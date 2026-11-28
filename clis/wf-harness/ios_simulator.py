@@ -233,6 +233,22 @@ def configure_android_dev_menu(adb):
         subprocess.run([*adb, write], input=ET.tostring(root, encoding="utf-8"), check=True)
 
 
+def back_online(adb, seconds):
+    """After a snapshot load the emulator runs on while adb can lose it for good ("device not found" with qemu alive, 28 Nov): the
+    server is started again, twice, so it looks for the emulator's port anew, before the device counts as gone."""
+    started = time.monotonic()
+    restarts = [20, 60]
+    while time.monotonic() - started < seconds:
+        if subprocess.run([*adb, "get-state"], capture_output=True, text=True).stdout.strip() == "device":
+            return
+        if restarts and time.monotonic() - started >= restarts[0]:
+            restarts.pop(0)
+            subprocess.run(["adb", "kill-server"], capture_output=True)
+            subprocess.run(["adb", "start-server"], capture_output=True)
+        time.sleep(1)
+    raise subprocess.SubprocessError(f"adb did not find {adb[2]} again within {seconds} s of the snapshot load")
+
+
 def prepare_android_learner(device, base, manifest):
     adb = ["adb", "-s", device]
     revision = hashlib.sha256(base.encode()).hexdigest()[:16]
@@ -249,14 +265,13 @@ def prepare_android_learner(device, base, manifest):
     if saved.exists():
         try:
             snapshot("load")
-            # after a load the device was offline for more than 30 s three times, and every later case then found it unreachable at once:
-            # whether it was slow or gone is not known yet, so it gets what a case's own 180 s leave and a gone one is named below
-            subprocess.run([*adb, "wait-for-device"], check=True, timeout=120)
+            back_online(adb, 120)
         except (RuntimeError, subprocess.SubprocessError):
             log = Path(os.environ["RUNNER_TEMP"]) / "emulator.log"
             lines = log.read_text(errors="replace").splitlines()[-60:] if log.exists() else ["no emulator.log"]
             alive = subprocess.run(["pgrep", "-fl", "qemu-system"], capture_output=True, text=True).stdout.strip() or "no emulator process"
-            print("The emulator after the snapshot load:", *lines, "Its process: " + alive, sep="\n", file=sys.stderr, flush=True)
+            seen = subprocess.run(["adb", "devices"], capture_output=True, text=True).stdout.strip()
+            print("The emulator after the snapshot load:", *lines, "Its process: " + alive, "adb sees: " + seen, sep="\n", file=sys.stderr, flush=True)
             raise
         return
     shell = [*adb, "shell"]

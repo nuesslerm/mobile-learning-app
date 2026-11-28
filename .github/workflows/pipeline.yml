@@ -118,13 +118,22 @@ jobs:
         with:
           name: ${{ matrix.arch == 'arm64' && 'clis-arm' || 'clis' }}
           upload: true
+      # a latency is compared with one measured on the same CPU model: hosted runners are of several, and a handshake pinned at 5.6 ms on
+      # one measured 10.8 and 11.1 ms on another, over the limit of a baseline that was never that machine's (28 Nov, two runs of ten)
+      - name: The CPU model the latency baseline belongs to
+        id: cpu
+        if: inputs.stages == 'cli' && matrix.arch == 'x64'
+        run: |
+          model=$(awk -F': ' '/^model name/ { print $2; exit }' /proc/cpuinfo)
+          echo "CPU model: $model"
+          echo "slug=$(printf '%s' "$model" | tr -cs 'A-Za-z0-9' '-' | sed 's/^-//; s/-$//')" >> "$GITHUB_OUTPUT"
       - name: Restore the first passing RCA performance baseline
         id: perf-baseline
         if: inputs.stages == 'cli' && matrix.arch == 'x64'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .performance/history.sqlite
-          key: perf-rca-hosts-catalog-v1-ubuntu24-x64
+          key: perf-rca-hosts-catalog-v1-ubuntu24-x64-${{ steps.cpu.outputs.slug }}
       - name: Measure RCA through Orca and T3 and check latency budgets
         if: inputs.stages == 'cli' && matrix.arch == 'x64'
         timeout-minutes: 30
@@ -144,7 +153,7 @@ jobs:
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .performance/history.sqlite
-          key: perf-rca-hosts-catalog-v1-ubuntu24-x64
+          key: perf-rca-hosts-catalog-v1-ubuntu24-x64-${{ steps.cpu.outputs.slug }}
       - name: Render every call and its outcome
         if: always() && inputs.stages == 'cli' && matrix.arch == 'x64' && hashFiles('.performance/history.sqlite') != ''
         run: wf test run --performance --db .performance/history.sqlite --report .performance/report.html
