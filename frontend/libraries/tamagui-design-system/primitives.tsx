@@ -12,6 +12,7 @@ export {
   createTamagui,
   Theme,
   useTheme,
+  useThemeName,
   View,
   type ColorTokens,
 } from '@tamagui/core';

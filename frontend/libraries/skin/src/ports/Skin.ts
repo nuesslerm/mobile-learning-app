@@ -35,6 +35,16 @@ import type {
   StatTileProps,
 } from './Surfaces';
 import type { AlertDialogProps, PageSheetProps, PromptDialogProps, SheetPagerProps, SheetProps, SheetScrollProps } from './Overlays';
+import type {
+  CompactHeaderProps,
+  CompactIconButtonProps,
+  CompactTabsProps,
+  DenseActionRowProps,
+  FloatingBarProps,
+  FloatingSurfaceProps,
+  ScreenHeaderProps,
+  SearchPillProps,
+} from './Chrome';
 import type { ComposerOptionsProps, NewTabSheetProps, SessionTabsSheetProps, SessionHeaderProps, ChatMessageTextProps, ChatMessageMetaProps, ChatToolActivityProps, ChatImageProps, ChatImageViewerProps, ComposerProps, ComposerAddButtonProps, ComposerSuggestionListProps, ComposerSendButtonProps, MessageBubbleProps } from './ChatComponents';
 
 export interface OnboardingChoiceProps {
@@ -354,6 +364,14 @@ export interface Skin {
   SheetPager: ComponentType<SheetPagerProps>;
   AlertDialog: ComponentType<AlertDialogProps>;
   PromptDialog: ComponentType<PromptDialogProps>;
+  ScreenHeader: ComponentType<ScreenHeaderProps>;
+  CompactHeader: ComponentType<CompactHeaderProps>;
+  CompactIconButton: ComponentType<CompactIconButtonProps>;
+  CompactTabs: ComponentType<CompactTabsProps>;
+  DenseActionRow: ComponentType<DenseActionRowProps>;
+  FloatingBar: ComponentType<FloatingBarProps>;
+  FloatingSurface: ComponentType<FloatingSurfaceProps>;
+  SearchPill: ComponentType<SearchPillProps>;
   HomeSettingsSectionTitle: ComponentType<HomeSettingsSectionTitleProps>;
   HomeSettingsSpacer: ComponentType<HomeSettingsSpacerProps>;
   ChatTextPreview: ComponentType<ChatTextPreviewProps>;

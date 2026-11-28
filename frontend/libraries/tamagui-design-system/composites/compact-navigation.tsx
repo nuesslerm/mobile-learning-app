@@ -1,9 +1,9 @@
 import type { LucideIcon } from 'lucide-react-native';
 import type { ComponentRef, ReactNode, Ref } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ChevronLeft, CircleX, Search, X } from '../icons';
-import { usePresetThemeStore } from '../theme/state/presetThemeStore';
+import { useThemeName } from '../primitives';
 import { GlassControlBackground, supportsGlassControl } from '../ui/glass-control-background';
 import { Icon } from '../ui/icon';
 
@@ -16,10 +16,9 @@ const lightColors: typeof darkColors = {
   muted: '#66666e', line: '#dddde2', green: '#187c32', gold: '#9a5600', red: '#c62a46',
 };
 
+/** The compact set's colors for the theme in effect where it is drawn: a subtree pinned to dark (the agent's own appearance) is dark, whatever the app's mode. */
 export function useCompactColors() {
-  const system = useColorScheme();
-  const mode = usePresetThemeStore((state) => state.themeMode);
-  return (mode === 'system' ? system : mode) === 'dark' ? darkColors : lightColors;
+  return useThemeName().split('_').includes('dark') ? darkColors : lightColors;
 }
 
 export function FloatingSurface({ children, style, testID, tone = 'regular', interactive, tintColor, glass: wantsGlass = true }: {

@@ -29,6 +29,7 @@ import { BrandMark } from './adapters/pairing/BrandMark';
 import { NotificationChoices, OnboardingChoice, PairDesktopButton, PairedDesktops, PairingCodeSheet, PairingScreen, UnpairedHome } from './adapters/pairing/pairing';
 import { Badge, Button, IconButton, Notice, Separator, Spinner, Switch, Textarea, TextField } from './adapters/controls/controls';
 import { Chip, SegmentedControl, Tabs, ToggleGroup } from './adapters/controls/pickers';
+import { CompactHeader, CompactIconButton, CompactTabs, DenseActionRow, FloatingBar, FloatingSurface, ScreenHeader, SearchPill } from './adapters/chrome/chrome';
 import { AlertDialog, PageSheet, PromptDialog, Sheet, SheetPager, SheetScroll } from './adapters/overlays/overlays';
 import { Admonition, Card, CardContent, CardHeader, CodeBlock, DiffView, InsetGroup, ListItem, Markdown, StatTile } from './adapters/surfaces/surfaces';
 import { Icon } from './adapters/controls/icon';
@@ -110,6 +111,14 @@ export const tamaguiSkin: Skin = {
   SheetPager,
   AlertDialog,
   PromptDialog,
+  ScreenHeader,
+  CompactHeader,
+  CompactIconButton,
+  CompactTabs,
+  DenseActionRow,
+  FloatingBar,
+  FloatingSurface,
+  SearchPill,
   Notice,
   HomeSettingsSectionTitle,
   HomeSettingsSpacer,

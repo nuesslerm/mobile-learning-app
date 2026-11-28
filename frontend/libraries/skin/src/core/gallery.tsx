@@ -88,6 +88,14 @@ export const GALLERY_ENTRIES = {
   PageSheet: 'overlay-page',
   AlertDialog: 'overlay-alert',
   PromptDialog: 'overlay-prompt',
+  ScreenHeader: 'chrome',
+  CompactHeader: 'chrome',
+  CompactIconButton: 'chrome',
+  CompactTabs: 'chrome',
+  DenseActionRow: 'chrome',
+  FloatingBar: 'chrome',
+  FloatingSurface: 'chrome',
+  SearchPill: 'chrome',
   HomeSettingsSectionTitle: 'chat-settings',
   HomeSettingsSpacer: 'chat-settings',
   ChatTextPreview: 'chat-settings',
@@ -686,6 +694,42 @@ function TextSurfaces() {
   );
 }
 
+const LISTS = [
+  { id: 'all', label: 'All' },
+  { id: 'due', label: 'Due', accent: true },
+  { id: 'saved', label: 'Saved' },
+] as const;
+
+function Chrome() {
+  const skin = useSkin();
+  const [list, setList] = useState('all');
+  const [query, setQuery] = useState('two sum');
+  return (
+    <View style={{ flex: 1 }}>
+      <skin.ScreenHeader title="Algorithms" subtitle="75 problems" onBack={noop} testID="gallery-screen-header" />
+      <skin.CompactHeader title="Saved lists" onClose={noop} closeLabel="Close lists" trailing={<skin.CompactIconButton icon="plus" label="New list" onPress={noop} />} />
+      <skin.CompactTabs items={LISTS} value={list} onChange={setList} testID="gallery-compact-tabs" />
+      <skin.Stack paddingX="lg" paddingY="md" gap="md">
+        <skin.SearchPill value={query} onChangeText={setQuery} onCancel={noop} testID="gallery-search-pill" />
+        <skin.DenseActionRow label="Two Sum" onPress={noop} trailing={<skin.Icon name="chevron-right" size={16} tone="muted" />} testID="gallery-dense-row">
+          <skin.Stack gap="xs">
+            <skin.Text variant="strong">Two Sum</skin.Text>
+            <skin.Text variant="muted">Arrays, hashing</skin.Text>
+          </skin.Stack>
+        </skin.DenseActionRow>
+        <skin.FloatingSurface tone="subtle" padding="md" glass={false} testID="gallery-floating-surface">
+          <skin.Text>A surface that floats over content.</skin.Text>
+        </skin.FloatingSurface>
+      </skin.Stack>
+      <skin.FloatingBar bottom={24} testID="gallery-floating-bar">
+        <skin.CompactIconButton icon="menu" label="Menu" onPress={noop} />
+        <skin.CompactIconButton icon="play" label="Run" emphasis filled onPress={noop} />
+        <skin.CompactIconButton icon="trash-2" label="Delete" tone="danger" disabled onPress={noop} />
+      </skin.FloatingBar>
+    </View>
+  );
+}
+
 function TabControls() {
   const { WorkspaceTabControl } = useSkin();
   const { tabs } = useSkinTheme();
@@ -988,6 +1032,9 @@ export function SkinGallery({ section, topInset, bottomInset, onOpen }: Insets &
     case 'lists':
       body = <Lists />;
       break;
+    case 'chrome':
+      body = <Chrome />;
+      break;
     case 'text-surfaces':
       body = <TextSurfaces />;
       break;
@@ -1000,7 +1047,7 @@ export function SkinGallery({ section, topInset, bottomInset, onOpen }: Insets &
     default:
       body = <Overlay section={known} {...insets} />;
   }
-  const ownsTopInset = known === undefined || known === 'chat' || known === 'settings' || known === 'chat-settings';
+  const ownsTopInset = known === undefined || known === 'chat' || known === 'settings' || known === 'chat-settings' || known === 'chrome';
   return (
     <View testID={`SkinGallery-${known ?? 'index'}`} style={{ flex: 1, paddingTop: ownsTopInset ? 0 : topInset, backgroundColor: colors.bgBase }}>
       {body}

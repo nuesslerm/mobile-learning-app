@@ -1,0 +1,100 @@
+import type {
+  CompactHeaderProps,
+  CompactIconButtonProps,
+  CompactTabsProps,
+  DenseActionRowProps,
+  FloatingBarProps,
+  FloatingSurfaceProps,
+  ScreenHeaderProps,
+  SearchPillProps,
+} from '@lib/skin';
+import {
+  CompactHeader as DesignCompactHeader,
+  CompactIconButton as DesignCompactIconButton,
+  CompactTabs as DesignCompactTabs,
+  DenseActionRow as DesignDenseActionRow,
+  FloatingBar as DesignFloatingBar,
+  FloatingSurface as DesignFloatingSurface,
+  ScreenHeader as DesignScreenHeader,
+  SearchPill as DesignSearchPill,
+} from '@lib/tamagui-design-system';
+
+import { glyph, INK } from '../controls/icon';
+
+export function ScreenHeader(props: ScreenHeaderProps) {
+  return <DesignScreenHeader title={props.title} subtitle={props.subtitle} onBack={props.onBack} backAccessibilityLabel={props.backAccessibilityLabel} testID={props.testID} />;
+}
+
+export function CompactHeader(props: CompactHeaderProps) {
+  return (
+    <DesignCompactHeader
+      title={props.title}
+      onClose={props.onClose}
+      {...(props.closeIcon ? { closeIcon: glyph(props.closeIcon) } : {})}
+      closeLabel={props.closeLabel}
+      leading={props.leading}
+      trailing={props.trailing}
+    />
+  );
+}
+
+export function CompactIconButton(props: CompactIconButtonProps) {
+  return (
+    <DesignCompactIconButton
+      icon={glyph(props.icon)}
+      label={props.label}
+      onPress={props.onPress}
+      {...(props.tone ? { color: INK[props.tone] } : {})}
+      filled={props.filled}
+      emphasis={props.emphasis}
+      disabled={props.disabled}
+      testID={props.testID}
+    />
+  );
+}
+
+export function CompactTabs(props: CompactTabsProps) {
+  return <DesignCompactTabs items={props.items} value={props.value} onChange={props.onChange} testID={props.testID} />;
+}
+
+export function DenseActionRow(props: DenseActionRowProps) {
+  return (
+    <DesignDenseActionRow trailing={props.trailing} onPress={props.onPress} label={props.label} density={props.density} testID={props.testID}>
+      {props.children}
+    </DesignDenseActionRow>
+  );
+}
+
+export function FloatingBar(props: FloatingBarProps) {
+  return (
+    <DesignFloatingBar bottom={props.bottom} testID={props.testID}>
+      {props.children}
+    </DesignFloatingBar>
+  );
+}
+
+// the surface takes a style, which reads no tokens: the spacing scale in points
+const POINTS = { none: 0, xs: 4, sm: 8, md: 12, lg: 16, xl: 20 } as const;
+
+export function FloatingSurface(props: FloatingSurfaceProps) {
+  const padding = typeof props.padding === 'string' ? POINTS[props.padding] : props.padding;
+  return (
+    <DesignFloatingSurface tone={props.tone} glass={props.glass} testID={props.testID} {...(padding === undefined ? {} : { style: { padding } })}>
+      {props.children}
+    </DesignFloatingSurface>
+  );
+}
+
+export function SearchPill(props: SearchPillProps) {
+  return (
+    <DesignSearchPill
+      value={props.value}
+      onChangeText={props.onChangeText}
+      onSubmit={props.onSubmit}
+      onCancel={props.onCancel}
+      onFocus={props.onFocus}
+      placeholder={props.placeholder}
+      testID={props.testID}
+    />
+  );
+}

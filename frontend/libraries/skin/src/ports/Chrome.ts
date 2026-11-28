@@ -1,0 +1,88 @@
+import type { ReactNode } from 'react';
+
+import type { IconName, IconProps } from './Icon';
+import type { Space } from './Layout';
+
+/** The bar at the top of a screen: where the user is, and the way back. */
+export interface ScreenHeaderProps {
+  title: string;
+  /** A second line under the title, for context. */
+  subtitle?: string;
+  onBack?: () => void;
+  backAccessibilityLabel?: string;
+  testID: string;
+}
+
+/** A slim bar inside a sheet or a panel: a title in the middle, the way out on the left. */
+export interface CompactHeaderProps {
+  title?: string;
+  onClose: () => void;
+  closeIcon?: IconName;
+  closeLabel?: string;
+  /** Sits before the way out. */
+  leading?: ReactNode;
+  trailing?: ReactNode;
+}
+
+/** A round icon button that floats over content. */
+export interface CompactIconButtonProps {
+  icon: IconName;
+  /** Read aloud, since the button shows no text. */
+  label: string;
+  onPress: () => void;
+  tone?: IconProps['tone'];
+  filled?: boolean;
+  /** The one large button a floating bar leads with. */
+  emphasis?: boolean;
+  disabled?: boolean;
+  testID?: string;
+}
+
+/** Tabs as a strip of pills that scrolls sideways. Each tab's testID is the strip's, a dash and its id. */
+export interface CompactTabsProps {
+  items: readonly { id: string; label: string; /** Stands out among the rest, as a tab with something new. */ accent?: boolean }[];
+  value: string;
+  onChange: (value: string) => void;
+  testID: string;
+}
+
+/** A row of a dense list: pressed as a whole, with room for a control of its own at the end. */
+export interface DenseActionRowProps {
+  children: ReactNode;
+  trailing?: ReactNode;
+  onPress: () => void;
+  /** Read aloud for the row. */
+  label: string;
+  density?: 'compact' | 'comfortable';
+  testID?: string;
+}
+
+/** Controls that float over the bottom of a screen, the first at the left edge and the last at the right. */
+export interface FloatingBarProps {
+  children: ReactNode;
+  /** Points above the screen's bottom edge. */
+  bottom?: number;
+  testID?: string;
+}
+
+/** A rounded surface that floats over content. */
+export interface FloatingSurfaceProps {
+  children: ReactNode;
+  tone?: 'regular' | 'subtle' | 'overlay';
+  /** False for a card of content: glass is for what floats over content, and a glass control inside a glass card reads as mud. */
+  glass?: boolean;
+  padding?: Space;
+  testID?: string;
+}
+
+/** A search field shaped as a pill, with a way to give the search up beside it. */
+export interface SearchPillProps {
+  value: string;
+  onChangeText: (value: string) => void;
+  onSubmit?: () => void;
+  /** Shows a cancel button beside the field (`testID` and `Cancel`). */
+  onCancel?: () => void;
+  onFocus?: () => void;
+  placeholder?: string;
+  testID: string;
+}

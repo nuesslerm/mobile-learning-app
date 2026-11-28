@@ -219,7 +219,8 @@ const ICONS: Record<IconName, LucideIcon> = {
   'zap': Zap,
 };
 
-const INK = {
+/** A tone's theme color, for a design-system component that takes one. */
+export const INK = {
   default: '$color',
   muted: '$color11',
   accent: '$blue10',
@@ -229,10 +230,10 @@ const INK = {
   onAccent: '$color1',
 } as const;
 
-/** An icon by what it shows, in the app's icon set and the theme's colors. */
 /** The design system's glyph for a name, for a component of its own that takes one. */
 export const glyph = (name: IconName) => ICONS[name];
 
+/** An icon by what it shows, in the app's icon set and the theme's colors. */
 export function Icon({ name, size, tone = 'default', filled, testID }: IconProps) {
   return <DesignIcon as={ICONS[name]} size={size} color={INK[tone]} filled={filled} testID={testID} />;
 }

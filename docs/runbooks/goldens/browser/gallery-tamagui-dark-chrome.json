@@ -1,0 +1,44 @@
+{
+  "platform": "browser",
+  "step": 64,
+  "last_action": "open_link{link='http://127.0.0.1:62398/mla-tamagui/gallery?section=chrome&scheme=dark'}",
+  "warnings": [],
+  "summary": {
+    "url": "http://127.0.0.1:62398/mla-tamagui/gallery?section=chrome&scheme=dark",
+    "title": "",
+    "testids": [
+      "SkinGallery-chrome",
+      "gallery-screen-header",
+      "gallery-screen-headerBack",
+      "gallery-screen-headerTitle",
+      "gallery-screen-headerSubtitle",
+      "gallery-compact-tabs-all",
+      "gallery-compact-tabs-due",
+      "gallery-compact-tabs-saved",
+      "gallery-search-pill",
+      "gallery-search-pillCancel",
+      "gallery-dense-row",
+      "gallery-floating-surface",
+      "gallery-floating-bar"
+    ],
+    "text": "Algorithms\n75 problems\nSaved lists\nAll\nDue\nSaved\nTwo Sum\nArrays, hashing\nA surface that floats over content."
+  },
+  "screen": {
+    "width": 1254,
+    "height": 2748
+  },
+  "timings": {
+    "since_start_ms": 165305,
+    "capture_ms": 109
+  },
+  "tolerance": {
+    "threshold": 0.1,
+    "max_ratio": 0.07999999999999996,
+    "ignore": []
+  },
+  "name": "gallery-tamagui-dark-chrome",
+  "image": {
+    "width": 360,
+    "height": 789
+  }
+}
