@@ -50,7 +50,8 @@ export type ButtonProps = Omit<TamaguiButtonProps, 'variant'> & {
  */
 const VARIANT_PROPS: Record<ButtonVariant, Partial<TamaguiButtonProps>> = {
   default: { theme: 'blue', bg: '$color9', color: '$color1' },
-  destructive: { theme: 'red', bg: '$color9', color: '$color1' },
+  // the app's themes have no red sub-theme: `theme: 'red'` left the fill on the accent, and a destructive button read as the main action
+  destructive: { bg: '$red9', color: 'white' },
   secondary: { bg: '$color4', color: '$color' },
   outline: {
     bg: 'transparent',

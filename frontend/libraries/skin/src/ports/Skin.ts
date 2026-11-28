@@ -34,6 +34,7 @@ import type {
   MarkdownProps,
   StatTileProps,
 } from './Surfaces';
+import type { AlertDialogProps, PageSheetProps, PromptDialogProps, SheetPagerProps, SheetProps, SheetScrollProps } from './Overlays';
 import type { ComposerOptionsProps, NewTabSheetProps, SessionTabsSheetProps, SessionHeaderProps, ChatMessageTextProps, ChatMessageMetaProps, ChatToolActivityProps, ChatImageProps, ChatImageViewerProps, ComposerProps, ComposerAddButtonProps, ComposerSuggestionListProps, ComposerSendButtonProps, MessageBubbleProps } from './ChatComponents';
 
 export interface OnboardingChoiceProps {
@@ -347,6 +348,12 @@ export interface Skin {
   CodeBlock: ComponentType<CodeBlockProps>;
   Markdown: ComponentType<MarkdownProps>;
   DiffView: ComponentType<DiffViewProps>;
+  Sheet: ComponentType<SheetProps>;
+  SheetScroll: ComponentType<SheetScrollProps>;
+  PageSheet: ComponentType<PageSheetProps>;
+  SheetPager: ComponentType<SheetPagerProps>;
+  AlertDialog: ComponentType<AlertDialogProps>;
+  PromptDialog: ComponentType<PromptDialogProps>;
   HomeSettingsSectionTitle: ComponentType<HomeSettingsSectionTitleProps>;
   HomeSettingsSpacer: ComponentType<HomeSettingsSpacerProps>;
   ChatTextPreview: ComponentType<ChatTextPreviewProps>;

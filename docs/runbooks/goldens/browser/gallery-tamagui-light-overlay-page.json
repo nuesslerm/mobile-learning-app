@@ -1,0 +1,33 @@
+{
+  "platform": "browser",
+  "step": 31,
+  "last_action": "open_link{link='http://127.0.0.1:63213/mla-tamagui/gallery?section=overlay-page&scheme=light'}",
+  "warnings": [],
+  "summary": {
+    "url": "http://127.0.0.1:63213/mla-tamagui/gallery?section=overlay-page&scheme=light",
+    "title": "",
+    "testids": [
+      "SkinGallery-overlay-page",
+      "gallery-page-sheet"
+    ],
+    "text": "A page sheet\nIt covers the page it opened from."
+  },
+  "screen": {
+    "width": 1254,
+    "height": 2748
+  },
+  "timings": {
+    "since_start_ms": 79573,
+    "capture_ms": 88
+  },
+  "tolerance": {
+    "threshold": 0.1,
+    "max_ratio": 0.07999999999999996,
+    "ignore": []
+  },
+  "name": "gallery-tamagui-light-overlay-page",
+  "image": {
+    "width": 360,
+    "height": 789
+  }
+}

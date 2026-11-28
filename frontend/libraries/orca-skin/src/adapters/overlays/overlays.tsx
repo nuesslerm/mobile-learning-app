@@ -1,0 +1,166 @@
+import type { AlertDialogProps, PageSheetProps, PromptDialogProps, SheetPagerProps, SheetProps, SheetScrollProps } from '@lib/skin';
+import { useState, type ReactNode } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+
+import { homeRadii, homeSpacing } from '../appearance';
+import { BottomSheet } from '../BottomSheet';
+import { useChatPalette } from '../chatPalette';
+
+export function Sheet(props: SheetProps) {
+  const colors = useChatPalette();
+  const window = useWindowDimensions();
+  const share = (props.snapPoints?.[0] ?? 45) / 100;
+  return (
+    <BottomSheet
+      visible={props.open}
+      label={props.handleLabel}
+      onClose={() => props.onOpenChange(false)}
+      style={[styles.sheet, { height: window.height * share, backgroundColor: colors.sheetSurface }]}
+    >
+      {() => (
+        <View testID={props.testID} accessible={props.accessible} style={styles.fill}>
+          {props.children}
+        </View>
+      )}
+    </BottomSheet>
+  );
+}
+
+export function SheetScroll(props: SheetScrollProps) {
+  return (
+    <ScrollView testID={props.testID} keyboardShouldPersistTaps={props.tapsReachControls ? 'handled' : 'never'}>
+      {props.children}
+    </ScrollView>
+  );
+}
+
+export function PageSheet(props: PageSheetProps) {
+  const colors = useChatPalette();
+  return (
+    <Modal visible={props.open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => props.onOpenChange(false)} onDismiss={props.onDismiss}>
+      <View testID={props.testID} style={[styles.page, { backgroundColor: colors.sheetSurface }]}>
+        {props.children}
+      </View>
+    </Modal>
+  );
+}
+
+export function SheetPager(props: SheetPagerProps) {
+  const colors = useChatPalette();
+  return (
+    <View style={styles.fill}>
+      <View style={styles.fill}>{props.pages[props.page]?.content}</View>
+      <View accessibilityRole="tablist" style={styles.dots}>
+        {props.pages.map((page, index) => (
+          <Pressable
+            key={page.id}
+            accessibilityRole="tab"
+            accessibilityLabel={page.label}
+            accessibilityState={{ selected: index === props.page }}
+            hitSlop={10}
+            onPress={() => props.onPageChange(index)}
+            style={[styles.dot, { backgroundColor: index === props.page ? colors.textPrimary : colors.translucentFill }]}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+type DialogProps = Pick<AlertDialogProps, 'open' | 'onOpenChange' | 'title' | 'description' | 'modal' | 'testID'> & {
+  cancelLabel?: string;
+  confirmLabel: string;
+  destructive?: boolean;
+  onConfirm: () => void;
+  children?: ReactNode;
+};
+
+/** Orca's one dialog: a raised card in the middle of a dimmed screen, the way out on the left, the answer on the right. */
+function Dialog(props: DialogProps) {
+  const colors = useChatPalette();
+  if (!props.open) return null;
+  const close = () => props.onOpenChange(false);
+  const layer = (
+    <View style={styles.scrim}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" onPress={close} style={StyleSheet.absoluteFill} />
+      <View role="alertdialog" aria-label={props.title} testID={props.testID} style={[styles.dialog, { backgroundColor: colors.bgRaised, borderColor: colors.borderSubtle }]}>
+        <Text testID={`${props.testID}-Title`} style={[styles.dialogTitle, { color: colors.textPrimary }]}>
+          {props.title}
+        </Text>
+        {props.description ? (
+          <Text testID={`${props.testID}-Description`} style={[styles.dialogText, { color: colors.textSecondary }]}>
+            {props.description}
+          </Text>
+        ) : null}
+        {props.children}
+        <View style={styles.actions}>
+          <Pressable accessibilityRole="button" onPress={close} testID={`${props.testID}-Cancel`} style={styles.action}>
+            <Text style={[styles.actionLabel, { color: colors.textSecondary }]}>{props.cancelLabel ?? 'Cancel'}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={props.onConfirm} testID={`${props.testID}-Confirm`} style={styles.action}>
+            <Text style={[styles.actionLabel, { color: props.destructive ? colors.statusRed : colors.accentBlue }]}>{props.confirmLabel}</Text>
+          </Pressable>
+        </View>
+      </View>
+    </View>
+  );
+  if (props.modal === false) return layer;
+  return (
+    <Modal transparent visible animationType="fade" onRequestClose={close}>
+      {layer}
+    </Modal>
+  );
+}
+
+export function AlertDialog(props: AlertDialogProps) {
+  return (
+    <Dialog
+      {...props}
+      confirmLabel={props.confirmLabel ?? 'Confirm'}
+      onConfirm={() => {
+        props.onConfirm();
+        props.onOpenChange(false);
+      }}
+    />
+  );
+}
+
+export function PromptDialog(props: PromptDialogProps) {
+  const colors = useChatPalette();
+  const [value, setValue] = useState(props.initialValue ?? '');
+  const submit = () => {
+    props.onSubmit(value);
+    props.onOpenChange(false);
+  };
+  return (
+    <Dialog {...props} confirmLabel={props.confirmLabel ?? 'Save'} onConfirm={submit}>
+      <TextInput
+        value={value}
+        onChangeText={setValue}
+        placeholder={props.placeholder}
+        placeholderTextColor={colors.textMuted}
+        accessibilityLabel={props.placeholder ?? props.title}
+        autoFocus
+        onSubmitEditing={submit}
+        testID={`${props.testID}-Input`}
+        style={[styles.input, { color: colors.textPrimary, backgroundColor: colors.bgBase, borderColor: colors.borderSubtle }]}
+      />
+    </Dialog>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  page: { flex: 1, paddingTop: homeSpacing.md, paddingHorizontal: homeSpacing.lg },
+  sheet: { borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingTop: homeSpacing.md },
+  dots: { flexDirection: 'row', gap: 10, justifyContent: 'center', alignItems: 'center', paddingBottom: 22 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  scrim: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: homeSpacing.xl, backgroundColor: 'rgba(0, 0, 0, 0.45)' },
+  dialog: { width: '100%', maxWidth: 360, padding: homeSpacing.lg, gap: homeSpacing.sm, borderRadius: homeRadii.surface, borderWidth: StyleSheet.hairlineWidth },
+  dialogTitle: { fontSize: 17, fontWeight: '600' },
+  dialogText: { fontSize: 14, lineHeight: 20 },
+  input: { minHeight: 44, paddingHorizontal: homeSpacing.md, borderRadius: homeRadii.control, borderWidth: StyleSheet.hairlineWidth, fontSize: 15 },
+  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: homeSpacing.lg, marginTop: homeSpacing.sm },
+  action: { minHeight: 44, justifyContent: 'center' },
+  actionLabel: { fontSize: 15, fontWeight: '600' },
+});

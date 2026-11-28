@@ -82,6 +82,12 @@ export const GALLERY_ENTRIES = {
   CodeBlock: 'text-surfaces',
   Markdown: 'text-surfaces',
   DiffView: 'text-surfaces',
+  Sheet: 'overlay-sheet',
+  SheetScroll: 'overlay-sheet',
+  SheetPager: 'overlay-sheet',
+  PageSheet: 'overlay-page',
+  AlertDialog: 'overlay-alert',
+  PromptDialog: 'overlay-prompt',
   HomeSettingsSectionTitle: 'chat-settings',
   HomeSettingsSpacer: 'chat-settings',
   ChatTextPreview: 'chat-settings',
@@ -844,6 +850,56 @@ function Overlay({ section, topInset, bottomInset }: Insets & { section: Gallery
             </>
           )}
         </skin.BottomSheet>
+      );
+    case 'overlay-sheet':
+      return (
+        <skin.Sheet open onOpenChange={noop} snapPoints={[55]} handleLabel="Close the example" accessible={false} testID="gallery-sheet">
+          <skin.SheetPager
+            page={0}
+            onPageChange={noop}
+            pages={[
+              {
+                id: 'first',
+                label: 'First page',
+                content: (
+                  <skin.SheetScroll testID="gallery-sheet-scroll">
+                    <skin.Stack padding="lg" gap="md">
+                      <skin.Text variant="large">A sheet</skin.Text>
+                      <skin.Text>Its body scrolls inside it, and a dot stands for each page.</skin.Text>
+                    </skin.Stack>
+                  </skin.SheetScroll>
+                ),
+              },
+              { id: 'second', label: 'Second page', content: <skin.Text>The second page</skin.Text> },
+            ]}
+          />
+        </skin.Sheet>
+      );
+    case 'overlay-page':
+      return (
+        <skin.PageSheet open onOpenChange={noop} testID="gallery-page-sheet">
+          <skin.Stack padding="lg" gap="md">
+            <skin.Text variant="large">A page sheet</skin.Text>
+            <skin.Text>It covers the page it opened from.</skin.Text>
+          </skin.Stack>
+        </skin.PageSheet>
+      );
+    case 'overlay-alert':
+      return (
+        <skin.AlertDialog
+          open
+          onOpenChange={noop}
+          title="Reset your code?"
+          description="The editor goes back to the starter code. This cannot be undone."
+          confirmLabel="Reset"
+          destructive
+          onConfirm={noop}
+          testID="gallery-alert"
+        />
+      );
+    case 'overlay-prompt':
+      return (
+        <skin.PromptDialog open onOpenChange={noop} title="Rename symbol" description="Every use in this file changes with it." initialValue="total" confirmLabel="Rename" onSubmit={noop} testID="gallery-prompt" />
       );
     case 'image-viewer':
       return (

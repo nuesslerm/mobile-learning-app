@@ -1,0 +1,38 @@
+{
+  "platform": "browser",
+  "step": 144,
+  "last_action": "open_link{link='http://127.0.0.1:63213/mla-tamagui/gallery?section=overlay-prompt&scheme=dark'}",
+  "warnings": [],
+  "summary": {
+    "url": "http://127.0.0.1:63213/mla-tamagui/gallery?section=overlay-prompt&scheme=dark",
+    "title": "",
+    "testids": [
+      "SkinGallery-overlay-prompt",
+      "gallery-prompt",
+      "gallery-prompt-Title",
+      "gallery-prompt-Description",
+      "gallery-prompt-Input",
+      "gallery-prompt-Cancel",
+      "gallery-prompt-Confirm"
+    ],
+    "text": "Rename symbol\nEvery use in this file changes with it.\nCancel\nRename"
+  },
+  "screen": {
+    "width": 1254,
+    "height": 2748
+  },
+  "timings": {
+    "since_start_ms": 351820,
+    "capture_ms": 117
+  },
+  "tolerance": {
+    "threshold": 0.1,
+    "max_ratio": 0.07999999999999996,
+    "ignore": []
+  },
+  "name": "gallery-tamagui-dark-overlay-prompt",
+  "image": {
+    "width": 360,
+    "height": 789
+  }
+}

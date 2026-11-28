@@ -22,8 +22,6 @@ export function Button(props: ButtonProps) {
   return (
     <DesignButton
       variant={props.tone === 'danger' ? 'destructive' : 'outline'}
-      // the app's themes have no red sub-theme, so the destructive variant's own fill resolves to the accent
-      {...(props.tone === 'danger' ? { bg: '$red9' } : {})}
       size="$3"
       disabled={props.disabled}
       onPress={props.onPress}

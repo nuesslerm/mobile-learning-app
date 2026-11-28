@@ -42,6 +42,7 @@ import { WorkspaceTabControl } from './adapters/WorkspaceTabControl';
 import { Row, Stack, Text } from './adapters/layout/layout';
 import { Badge, Button, IconButton, Notice, Separator, Spinner, Switch, Textarea, TextField } from './adapters/controls/controls';
 import { Chip, SegmentedControl, Tabs, ToggleGroup } from './adapters/controls/pickers';
+import { AlertDialog, PageSheet, PromptDialog, Sheet, SheetPager, SheetScroll } from './adapters/overlays/overlays';
 import { Admonition, Card, CardContent, CardHeader, CodeBlock, DiffView, InsetGroup, ListItem, Markdown, StatTile } from './adapters/surfaces/surfaces';
 import { Icon } from './adapters/controls/Icon';
 import { ChatTextPreview, HomeSettingsSectionTitle, HomeSettingsSpacer, OptionSheet } from './adapters/settingsExtras';
@@ -116,6 +117,12 @@ export const orcaSkin: Skin = {
   CodeBlock,
   Markdown,
   DiffView,
+  Sheet,
+  SheetScroll,
+  PageSheet,
+  SheetPager,
+  AlertDialog,
+  PromptDialog,
   Notice,
   HomeSettingsSectionTitle,
   HomeSettingsSpacer,
