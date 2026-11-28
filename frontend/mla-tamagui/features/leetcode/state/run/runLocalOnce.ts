@@ -14,8 +14,11 @@ export type RunLocalInput = {
   runner: CodeRunnerPort;
   editor: Pick<RunEditor, 'checkpoint'> | null | undefined;
   given: RunCodeParams;
-  /** Whether the editor still holds the code and language the run was made on. */
-  isCurrent: (params: RunCodeParams) => boolean;
+  /**
+   * Whether the code and language the run was made on still stand. `editorText` is what the editor holds after the run, when it
+   * answers: the screen's copy can trail it by seconds, and a right answer was thrown away for a key the screen had not heard of.
+   */
+  isCurrent: (params: RunCodeParams, editorText: string | undefined) => boolean;
   problemId: string | undefined;
   mode: string;
   now?: () => number;
@@ -32,7 +35,8 @@ export async function runLocalOnce({ runner, editor, given, isCurrent, problemId
     const params = checkpoint ? { ...given, code: checkpoint.text } : given;
     const response = await runner.run(params);
     const ms = now() - startedAt;
-    if (!isCurrent(params)) {
+    const held = checkpoint ? await editor?.checkpoint() : null;
+    if (!isCurrent(params, held?.text)) {
       Logger.info('editor_v2.run_local.discarded', { problemId, mode, lang: params.lang, ms });
       return { kind: 'discarded', params, ms };
     }

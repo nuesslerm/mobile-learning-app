@@ -167,9 +167,9 @@ export function useConsole(problem: Blind75Problem | undefined, runtime: Console
         runner: rt.runner,
         editor: rt.editor(),
         given: plan.params,
-        isCurrent: (params) => {
+        isCurrent: (params, editorText) => {
           const now = runtimeRef.current.latest();
-          return now.text === params.code && now.lang === params.lang;
+          return (editorText ?? now.text) === params.code && now.lang === params.lang;
         },
         problemId,
         mode: `console-${mode}`,
