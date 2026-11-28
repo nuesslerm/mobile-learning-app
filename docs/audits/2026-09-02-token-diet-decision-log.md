@@ -3873,3 +3873,20 @@ Question: what does it cost to take `Row`, `Stack` and `Text` from the skin at r
 Method as in the baseline entry above (flow harness in jsdom on a Mac, first 2 of 17 renders dropped). Run-to-run spread is about 10%, as large as the effect, so the 4 to 5% is an upper estimate rather than a measurement. Extraction is off, so no compile-time optimisation was lost.
 
 Decision (rule 12 of the issue: up to 10% slower, continue): layout goes through the contract. `Row`, `Stack` and `Text` stay entries.
+
+## 2026-11-29 · Tamagui 3.3.3 and its compiler ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), U1, U2)
+
+Tamagui 3.3.3 landed with the compiler off (`3412a445`), then the compiler was turned on for iOS and Android. What the compiler does, read from `expo export --platform ios --no-bytecode` of the same tree (n=1 per setting; the counts are of call sites in the bundle):
+
+| Measure | Compiler off | Compiler on |
+|---|---|---|
+| `YStack` call sites left to the runtime | 238 | 81 |
+| `XStack` call sites left to the runtime | 223 | 80 |
+| Styles built once and hoisted | 0 | 302 |
+| Views bound to the theme at build time (`_withStableStyle`) | 0 | 64 |
+| iOS JavaScript, bytes | 16,661,892 | 16,699,479 (+0.2 %) |
+| Bundle time on a Mac | 22 s | 27 to 51 s |
+
+On the web the Metro plugin of 3.3.3 is not usable: it flattens an element to class names and drops the CSS for them (only the Vite plugin and the zero-runtime mode write it), and it ignores `disableExtraction`. A web bundle therefore keeps the plain transformer (`tamaguiPlatformTransformer.cjs` picks by platform): the web export has no flattened element and the gallery replays 72 of 72 under both skins. Web export, all JS: 15,569,555 bytes (the 27 Nov baseline of 17,180,380 was Tamagui 2 with ten more screens, so the two are not a like-for-like pair).
+
+Decision: compiler on for iOS and Android, off for the web until the Metro plugin writes its CSS. Not measured yet: render counts and JS thread time on a simulator (Buoy), which is item P1 of the issue.

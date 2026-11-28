@@ -163,11 +163,24 @@ config.transformer.getTransformOptions = async () => ({
   transform: { experimentalImportSupport: true, inlineRequires: true },
 });
 
-module.exports = withTamagui(config, {
+// Tamagui's compiler runs for iOS and Android only. On the web the Metro plugin of 3.3.3 flattens an element to class
+// names and drops the CSS for them (it ignores `disableExtraction`), so a web bundle keeps the plain transformer.
+const plain = { transformer: config.transformer.babelTransformerPath, options: config.transformer.getTransformOptions };
+const compiled = withTamagui(config, {
   components: ['tamagui'],
   config: './tamagui.config.ts',
   outputCSS: './tamagui-web.css',
-  // The Metro plugin of 3.3.3 flattens a web element to class names and drops their CSS, and it ignores
-  // `disableExtraction`: only `disable` keeps the runtime path.
-  disable: true,
 });
+const compiledOptions = compiled.transformer.getTransformOptions;
+compiled.transformer.getTransformOptions = (entries, options, getDependencies) =>
+  (options.platform === 'web' ? plain.options : compiledOptions)(entries, options, getDependencies);
+
+// Metro loads a transformer by path in each worker, so the two paths travel in a generated module.
+const platforms = JSON.stringify({ web: plain.transformer, native: compiled.transformer.babelTransformerPath });
+const bridge = `module.exports = require(${JSON.stringify(require.resolve('./tamaguiPlatformTransformer.cjs'))})(${platforms});\n`;
+const bridgePath = path.join(__dirname, 'node_modules', '.cache', 'app-build', `tamagui-platform-${crypto.createHash('sha256').update(bridge).digest('hex').slice(0, 16)}.cjs`);
+fs.mkdirSync(path.dirname(bridgePath), { recursive: true });
+fs.writeFileSync(bridgePath, bridge);
+compiled.transformer.babelTransformerPath = bridgePath;
+
+module.exports = compiled;
