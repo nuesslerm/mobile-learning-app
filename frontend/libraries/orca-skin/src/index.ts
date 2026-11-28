@@ -40,7 +40,8 @@ import { OnboardingChoice } from './adapters/OnboardingChoice';
 import { BottomSheet } from './adapters/BottomSheet';
 import { WorkspaceTabControl } from './adapters/WorkspaceTabControl';
 import { Row, Stack, Text } from './adapters/layout/layout';
-import { Button, Notice, Spinner, Switch, TextField } from './adapters/controls/controls';
+import { Badge, Button, IconButton, Notice, Separator, Spinner, Switch, Textarea, TextField } from './adapters/controls/controls';
+import { Chip, SegmentedControl, Tabs, ToggleGroup } from './adapters/controls/pickers';
 import { Icon } from './adapters/controls/Icon';
 import { ChatTextPreview, HomeSettingsSectionTitle, HomeSettingsSpacer, OptionSheet } from './adapters/settingsExtras';
 import { ChatSizeControl, ChatSpacingControl } from './adapters/ChatTextControls';
@@ -96,6 +97,14 @@ export const orcaSkin: Skin = {
   Switch,
   Spinner,
   Icon,
+  IconButton,
+  Badge,
+  Chip,
+  SegmentedControl,
+  ToggleGroup,
+  Tabs,
+  Separator,
+  Textarea,
   Notice,
   HomeSettingsSectionTitle,
   HomeSettingsSpacer,

@@ -27,7 +27,8 @@ import { ChatSizeControl, ChatSpacingControl } from './adapters/chat/textControl
 import { Row, Stack, Text } from './adapters/layout/layout';
 import { BrandMark } from './adapters/pairing/BrandMark';
 import { NotificationChoices, OnboardingChoice, PairDesktopButton, PairedDesktops, PairingCodeSheet, PairingScreen, UnpairedHome } from './adapters/pairing/pairing';
-import { Button, Notice, Spinner, Switch, TextField } from './adapters/controls/controls';
+import { Badge, Button, IconButton, Notice, Separator, Spinner, Switch, Textarea, TextField } from './adapters/controls/controls';
+import { Chip, SegmentedControl, Tabs, ToggleGroup } from './adapters/controls/pickers';
 import { Icon } from './adapters/controls/icon';
 
 // Starts as the Orca set; each area replaces its entries with Tamagui ones.
@@ -83,6 +84,14 @@ export const tamaguiSkin: Skin = {
   Switch,
   Spinner,
   Icon,
+  IconButton,
+  Badge,
+  Chip,
+  SegmentedControl,
+  ToggleGroup,
+  Tabs,
+  Separator,
+  Textarea,
   Notice,
   HomeSettingsSectionTitle,
   HomeSettingsSpacer,

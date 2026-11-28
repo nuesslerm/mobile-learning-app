@@ -1,11 +1,22 @@
-import type { ButtonProps, NoticeProps, SpinnerProps, SwitchProps, TextFieldProps } from '@lib/skin';
+import type { BadgeProps, ButtonProps, IconButtonProps, NoticeProps, SeparatorProps, SpinnerProps, SwitchProps, TextareaProps, TextFieldProps } from '@lib/skin';
 import {
   Admonition,
+  Badge as DesignBadge,
   Button as DesignButton,
+  IconButton as DesignIconButton,
+  Separator as DesignSeparator,
   Spinner as DesignSpinner,
   Switch as DesignSwitch,
+  Textarea as DesignTextarea,
   TextField as DesignTextField,
 } from '@lib/tamagui-design-system';
+
+import { space } from '../layout/layout';
+
+import { glyph } from './icon';
+
+const ICON_BUTTON_VARIANTS = { primary: 'default', secondary: 'secondary', outline: 'outline', ghost: 'ghost' } as const;
+const BADGE_VARIANTS = { neutral: 'default', accent: 'primary', muted: 'secondary', success: 'success', warning: 'warning', danger: 'destructive', outline: 'outline' } as const;
 
 export function Button(props: ButtonProps) {
   return (
@@ -68,5 +79,46 @@ export function Notice(props: NoticeProps) {
         </DesignButton>
       </Admonition.Action>
     </Admonition>
+  );
+}
+
+export function IconButton(props: IconButtonProps) {
+  return (
+    <DesignIconButton
+      icon={glyph(props.icon)}
+      variant={ICON_BUTTON_VARIANTS[props.variant ?? 'ghost']}
+      {...(props.size === 'sm' ? { size: '$3' } : {})}
+      {...(props.tone === 'danger' ? { iconColor: '$red10' } : {})}
+      accessibilityLabel={props.accessibilityLabel}
+      disabled={props.disabled}
+      onPress={props.onPress}
+      testID={props.testID}
+    />
+  );
+}
+
+export function Badge(props: BadgeProps) {
+  return (
+    <DesignBadge variant={BADGE_VARIANTS[props.tone ?? 'neutral']} testID={props.testID}>
+      {props.label}
+    </DesignBadge>
+  );
+}
+
+export function Separator(props: SeparatorProps) {
+  return <DesignSeparator mb={space(props.marginBottom)} testID={props.testID} />;
+}
+
+export function Textarea(props: TextareaProps) {
+  return (
+    <DesignTextarea
+      value={props.value}
+      onChangeText={props.onChangeText}
+      placeholder={props.placeholder}
+      aria-label={props.accessibilityLabel ?? props.placeholder}
+      {...(props.rows ? { numberOfLines: props.rows } : {})}
+      editable={!props.disabled}
+      testID={props.testID}
+    />
   );
 }

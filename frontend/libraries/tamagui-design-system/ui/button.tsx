@@ -26,6 +26,8 @@ export type ButtonProps = Omit<TamaguiButtonProps, 'variant'> & {
   icon?: LucideIcon;
   iconSize?: number;
   iconFilled?: boolean;
+  /** The icon's own ink, when it differs from the label's: a theme token or a literal color. */
+  iconColor?: IconProps['color'];
   iconSystemSymbol?: IconProps['systemSymbol'];
   /** Uses a native glass capsule where supported. */
   glass?: boolean;
@@ -66,6 +68,7 @@ export function Button({
   icon,
   iconSize = 18,
   iconFilled,
+  iconColor,
   iconSystemSymbol,
   glass = true,
   pressLog,
@@ -104,7 +107,7 @@ export function Button({
       aria-label={rest['aria-label'] ?? accessibilityLabel}
     >
       {nativeGlass ? <GlassControlBackground interactive={!rest.disabled} tintColor={tints[variant]} /> : null}
-      {icon ? <Icon as={icon} size={iconSize} filled={iconFilled} systemSymbol={iconSystemSymbol} /> : null}
+      {icon ? <Icon as={icon} size={iconSize} color={iconColor} filled={iconFilled} systemSymbol={iconSystemSymbol} /> : null}
       {children}
     </TamaguiButton>
   );

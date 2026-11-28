@@ -228,7 +228,7 @@ export function Icon({ name, size = 18, tone = 'default', filled, testID }: Icon
     danger: colors.statusRed,
     success: colors.statusGreen,
     warning: colors.statusAmber,
-    onAccent: colors.bgBase,
+    onAccent: colors.onAccent,
   }[tone];
   const Glyph = ICONS[name];
   return <Glyph size={size} strokeWidth={2.1} color={color} {...(filled ? { fill: color } : {})} testID={testID} />;

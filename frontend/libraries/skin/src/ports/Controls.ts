@@ -1,3 +1,6 @@
+import type { IconName } from './Icon';
+import type { Space } from './Layout';
+
 export interface ButtonProps {
   label: string;
   onPress: () => void;
@@ -38,4 +41,89 @@ export interface NoticeProps {
   detail: string;
   actionLabel: string;
   onAction: () => void;
+}
+
+/** A round button that shows only an icon. */
+export interface IconButtonProps {
+  icon: IconName;
+  /** Read aloud, since the button shows no text. */
+  accessibilityLabel: string;
+  onPress: () => void;
+  /** How much it stands out: `primary` is a screen's main action, `ghost` has no surface of its own. */
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost';
+  size?: 'sm' | 'md';
+  tone?: 'default' | 'danger';
+  disabled?: boolean;
+  testID?: string;
+}
+
+/** A short status word in a pill. */
+export interface BadgeProps {
+  label: string;
+  /** What the status means; the skin owns the colors. */
+  tone?: 'neutral' | 'accent' | 'muted' | 'success' | 'warning' | 'danger' | 'outline';
+  testID?: string;
+}
+
+/** A pill that filters or picks. */
+export interface ChipProps {
+  label: string;
+  icon?: IconName;
+  selected?: boolean;
+  size?: 'sm' | 'md';
+  onPress?: () => void;
+  testID?: string;
+}
+
+/** One of the values a control offers. Its own testID is the control's, a dash and the value. */
+export interface Choice {
+  value: string;
+  label: string;
+}
+
+/** One value out of a few, all in sight on one track. */
+export interface SegmentedControlProps {
+  options: readonly Choice[];
+  value: string;
+  onChange: (value: string) => void;
+  /** `thumb` slides one thumb under the chosen label; `filled` paints the chosen segment. */
+  variant?: 'filled' | 'thumb';
+  tone?: 'accent' | 'neutral';
+  density?: 'default' | 'compact';
+  testID?: string;
+}
+
+/** One value out of a few, as a row of joined buttons. One stays chosen. */
+export interface ToggleGroupProps {
+  options: readonly Choice[];
+  value: string;
+  onValueChange: (value: string) => void;
+  size?: 'sm' | 'md';
+  testID?: string;
+}
+
+/** The tabs of a view, one of them open. The view draws the open tab's content itself. */
+export interface TabsProps {
+  tabs: readonly Choice[];
+  value: string;
+  onValueChange: (value: string) => void;
+  testID?: string;
+}
+
+/** A hairline between two parts of a screen. */
+export interface SeparatorProps {
+  marginBottom?: Space;
+  testID?: string;
+}
+
+/** A field for more than one line of text. */
+export interface TextareaProps {
+  value: string;
+  onChangeText: (value: string) => void;
+  placeholder?: string;
+  accessibilityLabel?: string;
+  /** The lines it shows before it scrolls. */
+  rows?: number;
+  disabled?: boolean;
+  testID?: string;
 }

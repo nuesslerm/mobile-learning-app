@@ -1,9 +1,12 @@
-import type { ButtonProps, NoticeProps, SpinnerProps, SwitchProps, TextFieldProps } from '@lib/skin';
+import type { BadgeProps, ButtonProps, IconButtonProps, IconProps, NoticeProps, SeparatorProps, SpinnerProps, SwitchProps, TextareaProps, TextFieldProps } from '@lib/skin';
 import { ActivityIndicator, Button as NativeButton, Pressable, StyleSheet, Switch as NativeSwitch, Text, TextInput, View } from 'react-native';
 
 import { homePalettes, homeRadii, homeSpacing, useOrcaScheme } from '../appearance';
 import { useChatPalette } from '../chatPalette';
+import { space } from '../layout/layout';
 import { tabPalettes } from '../tabPalette';
+
+import { Icon } from './Icon';
 
 /** The platform's own button, as the Orca app draws its plain actions. */
 export function Button(props: ButtonProps) {
@@ -69,7 +72,90 @@ export function Notice(props: NoticeProps) {
   );
 }
 
+export function IconButton(props: IconButtonProps) {
+  const colors = useChatPalette();
+  const variant = props.variant ?? 'ghost';
+  const small = props.size === 'sm';
+  const side = small ? 36 : 44;
+  let ink: IconProps['tone'] = variant === 'primary' ? 'onAccent' : 'default';
+  if (props.tone === 'danger') ink = 'danger';
+  const opacity = (pressed: boolean) => {
+    if (props.disabled) return 0.4;
+    return pressed ? 0.6 : 1;
+  };
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.accessibilityLabel}
+      accessibilityState={{ disabled: !!props.disabled }}
+      disabled={props.disabled}
+      onPress={props.onPress}
+      testID={props.testID}
+      style={({ pressed }) => [
+        styles.round,
+        { width: side, height: side, borderColor: colors.borderSubtle, opacity: opacity(pressed) },
+        variant === 'primary' && { backgroundColor: colors.accentBlue },
+        variant === 'secondary' && { backgroundColor: colors.bgRaised },
+        variant === 'outline' && styles.outlined,
+      ]}
+    >
+      <Icon name={props.icon} size={small ? 18 : 20} tone={ink} />
+    </Pressable>
+  );
+}
+
+export function Badge(props: BadgeProps) {
+  const colors = useChatPalette();
+  const tone = props.tone ?? 'neutral';
+  // a status is its color as ink on the raised surface: Orca fills nothing with green, amber or red
+  const [surface, ink] = {
+    neutral: [colors.bgRaised, colors.textPrimary],
+    accent: [colors.accentBlue, colors.onAccent],
+    muted: [colors.bgRaised, colors.textSecondary],
+    success: [colors.bgRaised, colors.statusGreen],
+    warning: [colors.bgRaised, colors.statusAmber],
+    danger: [colors.bgRaised, colors.statusRed],
+    outline: ['transparent', colors.textPrimary],
+  }[tone];
+  return (
+    <Text
+      testID={props.testID}
+      numberOfLines={1}
+      style={[styles.badge, { color: ink, backgroundColor: surface, borderColor: tone === 'outline' ? colors.borderSubtle : 'transparent' }]}
+    >
+      {props.label}
+    </Text>
+  );
+}
+
+export function Separator(props: SeparatorProps) {
+  const colors = useChatPalette();
+  return <View testID={props.testID} style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.borderSubtle, marginBottom: space(props.marginBottom) }} />;
+}
+
+export function Textarea(props: TextareaProps) {
+  const colors = homePalettes[useOrcaScheme()];
+  return (
+    <TextInput
+      multiline
+      value={props.value}
+      onChangeText={props.onChangeText}
+      placeholder={props.placeholder}
+      placeholderTextColor={colors.textMuted}
+      accessibilityLabel={props.accessibilityLabel ?? props.placeholder}
+      editable={!props.disabled}
+      textAlignVertical="top"
+      testID={props.testID}
+      style={[styles.field, styles.area, { minHeight: 20 * (props.rows ?? 4) + 24, color: colors.textPrimary, backgroundColor: colors.bgRaised, borderColor: colors.borderSubtle, opacity: props.disabled ? 0.5 : 1 }]}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
+  round: { alignItems: 'center', justifyContent: 'center', borderRadius: homeRadii.pill },
+  outlined: { borderWidth: 1 },
+  badge: { alignSelf: 'flex-start', overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 3, borderRadius: homeRadii.pill, borderWidth: StyleSheet.hairlineWidth, fontSize: 12, fontWeight: '600' },
+  area: { paddingVertical: homeSpacing.md, lineHeight: 20 },
   field: { minHeight: 44, paddingHorizontal: homeSpacing.md, borderRadius: homeRadii.control, borderWidth: StyleSheet.hairlineWidth, fontSize: 15 },
   card: { marginHorizontal: 12, marginVertical: 10, paddingHorizontal: 14, paddingTop: 14, borderRadius: 14 },
   title: { fontSize: 16, fontWeight: '600' },

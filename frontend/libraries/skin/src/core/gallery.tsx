@@ -63,6 +63,14 @@ export const GALLERY_ENTRIES = {
   Switch: 'controls',
   Spinner: 'controls',
   Notice: 'controls',
+  IconButton: 'more-controls',
+  Badge: 'more-controls',
+  Chip: 'more-controls',
+  SegmentedControl: 'more-controls',
+  ToggleGroup: 'more-controls',
+  Tabs: 'more-controls',
+  Separator: 'more-controls',
+  Textarea: 'more-controls',
   HomeSettingsSectionTitle: 'chat-settings',
   HomeSettingsSpacer: 'chat-settings',
   ChatTextPreview: 'chat-settings',
@@ -512,6 +520,56 @@ function Controls() {
   );
 }
 
+const PACES = [
+  { value: 'off', label: 'Off' },
+  { value: 'daily', label: 'Daily' },
+  { value: 'weekly', label: 'Weekly' },
+] as const;
+
+function MoreControls() {
+  const skin = useSkin();
+  const [pace, setPace] = useState('daily');
+  const [note, setNote] = useState('Two lines of text\nin a field that grows.');
+  return (
+    <skin.HomeSurface>
+      <skin.Stack padding="lg" gap="lg">
+        <skin.Row gap="md" align="center">
+          <skin.IconButton icon="plus" variant="primary" accessibilityLabel="Add" onPress={noop} />
+          <skin.IconButton icon="pencil" variant="secondary" accessibilityLabel="Edit" onPress={noop} />
+          <skin.IconButton icon="search" variant="outline" accessibilityLabel="Search" onPress={noop} />
+          <skin.IconButton icon="x" accessibilityLabel="Close" onPress={noop} />
+          <skin.IconButton icon="trash-2" tone="danger" size="sm" accessibilityLabel="Delete" onPress={noop} />
+          <skin.IconButton icon="check" variant="secondary" disabled accessibilityLabel="Done" onPress={noop} />
+        </skin.Row>
+        <skin.Row gap="sm" align="center">
+          <skin.Badge label="Neutral" />
+          <skin.Badge label="Accent" tone="accent" />
+          <skin.Badge label="Muted" tone="muted" />
+          <skin.Badge label="Outline" tone="outline" />
+        </skin.Row>
+        <skin.Row gap="sm" align="center">
+          <skin.Badge label="Passed" tone="success" />
+          <skin.Badge label="Slow" tone="warning" />
+          <skin.Badge label="Failed" tone="danger" />
+        </skin.Row>
+        <skin.Row gap="sm" align="center">
+          <skin.Chip label="Arrays" selected onPress={noop} />
+          <skin.Chip label="Graphs" onPress={noop} />
+          <skin.Chip label="Thinking" icon="brain" size="sm" onPress={noop} />
+        </skin.Row>
+        <skin.Separator />
+        <skin.SegmentedControl options={PACES} value={pace} onChange={setPace} />
+        <skin.SegmentedControl options={PACES} value={pace} onChange={setPace} variant="thumb" tone="neutral" density="compact" />
+        <skin.Row>
+          <skin.ToggleGroup options={PACES} value={pace} onValueChange={setPace} size="sm" />
+        </skin.Row>
+        <skin.Tabs tabs={PACES} value={pace} onValueChange={setPace} />
+        <skin.Textarea value={note} onChangeText={setNote} placeholder="Notes" rows={3} />
+      </skin.Stack>
+    </skin.HomeSurface>
+  );
+}
+
 function TabControls() {
   const { WorkspaceTabControl } = useSkin();
   const { tabs } = useSkinTheme();
@@ -754,6 +812,9 @@ export function SkinGallery({ section, topInset, bottomInset, onOpen }: Insets &
       break;
     case 'icons':
       body = <Icons />;
+      break;
+    case 'more-controls':
+      body = <MoreControls />;
       break;
     case 'layout':
       body = <Layout />;

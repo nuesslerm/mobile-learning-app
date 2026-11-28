@@ -32,6 +32,9 @@ const SIZE_HEIGHT = {
   lg: '$3.5',
 } as const;
 
+// an unstyled item is a <button> on the web, which draws the browser's own bevelled border unless it is told not to
+const BARE = { borderWidth: 0 } as const;
+
 type ToggleGroupContextValue = {
   value: string | string[] | undefined;
   segmented: boolean;
@@ -107,6 +110,7 @@ export function ToggleGroupItem({
     return (
       <TamaguiToggleGroup.Item
         unstyled
+        {...BARE}
         flex={1}
         flexDirection="row"
         items="center"
@@ -128,6 +132,7 @@ export function ToggleGroupItem({
   return (
     <TamaguiToggleGroup.Item
       unstyled
+      {...BARE}
       flex={1}
       flexDirection="row"
       items="center"

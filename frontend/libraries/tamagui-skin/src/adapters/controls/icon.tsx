@@ -230,6 +230,9 @@ const INK = {
 } as const;
 
 /** An icon by what it shows, in the app's icon set and the theme's colors. */
+/** The design system's glyph for a name, for a component of its own that takes one. */
+export const glyph = (name: IconName) => ICONS[name];
+
 export function Icon({ name, size, tone = 'default', filled, testID }: IconProps) {
   return <DesignIcon as={ICONS[name]} size={size} color={INK[tone]} filled={filled} testID={testID} />;
 }

@@ -4,7 +4,7 @@ import { Text as NativeText, View, type TextStyle, type ViewStyle } from 'react-
 import { homePalettes, homeRadii, homeSpacing, useOrcaScheme } from '../appearance';
 
 const SPACE = { none: 0, xs: homeSpacing.xs, sm: homeSpacing.sm, md: homeSpacing.md, lg: homeSpacing.lg, xl: homeSpacing.xl } as const;
-const space = (value: Space | undefined) => (value === undefined || typeof value === 'number' ? value : SPACE[value]);
+export const space = (value: Space | undefined) => (value === undefined || typeof value === 'number' ? value : SPACE[value]);
 
 const RADIUS = { none: 0, sm: homeRadii.mark, md: homeRadii.control, lg: homeRadii.surface, pill: homeRadii.pill } as const;
 const ALIGN = { start: 'flex-start', center: 'center', end: 'flex-end', stretch: 'stretch' } as const;

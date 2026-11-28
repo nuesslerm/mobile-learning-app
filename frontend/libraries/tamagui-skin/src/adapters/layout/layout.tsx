@@ -4,7 +4,7 @@ import { XStack, YStack, type XStackProps } from '@lib/tamagui-design-system/pri
 
 // The skin's scale in the design system's space tokens: 4, 8, 12, 16 and 20 points.
 const SPACE = { none: 0, xs: '$1', sm: '$2', md: '$3', lg: '$4', xl: '$5' } as const;
-const space = (value: Space | undefined) => (value === undefined || typeof value === 'number' ? value : SPACE[value]);
+export const space = (value: Space | undefined) => (value === undefined || typeof value === 'number' ? value : SPACE[value]);
 
 const SURFACE = { none: undefined, base: '$background', group: '$color2', raised: '$color3', accent: '$blue9', onAccent: 'rgba(255,255,255,0.2)' } as const;
 const RADIUS = { none: 0, sm: '$2', md: '$4', lg: '$6', pill: '$10' } as const;
