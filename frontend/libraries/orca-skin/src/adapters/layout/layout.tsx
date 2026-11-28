@@ -59,6 +59,7 @@ export function Text(props: TextProps) {
     <NativeText
       testID={props.testID}
       numberOfLines={props.numberOfLines}
+      selectable={props.selectable}
       style={[VARIANT[variant], { color, opacity: props.dimmed ? 0.85 : undefined, flex: props.grow ? 1 : undefined, marginTop: space(props.marginTop), marginBottom: space(props.marginBottom) }]}
     >
       {props.children}

@@ -1,56 +1,34 @@
+import { useSkin, type IconName } from '@lib/skin';
 import { useState } from 'react';
-import {
-  parseUnifiedDiff,
-  type WorkLogEntry,
-  type WorkLogKind,
-  type WorkLogStatus,
-} from '../../domain';
-import {
-  CodeBlock,
-  DiffView,
-  Icon,
-  Spinner,
-  Text,
-  View,
-} from '@lib/tamagui-design-system';
-import {
-  ChevronDown,
-  ChevronUp,
-  CircleCheck,
-  CircleX,
-  Code,
-  Eye,
-  FilePen,
-  Globe,
-  Plug,
-  Terminal,
-  Wrench,
-} from '@lib/tamagui-design-system/icons';
+import { Pressable, View } from 'react-native';
 
-const KIND_ICON: Record<WorkLogKind, typeof Terminal> = {
-  command: Terminal,
-  file_change: FilePen,
-  file_read: Eye,
-  web_search: Globe,
-  mcp: Plug,
-  tool: Wrench,
-  diff: Code,
+import { parseUnifiedDiff, type WorkLogEntry, type WorkLogKind, type WorkLogStatus } from '../../domain';
+
+const KIND_ICON: Record<WorkLogKind, IconName> = {
+  command: 'square-terminal',
+  file_change: 'file-pen',
+  file_read: 'eye',
+  web_search: 'globe',
+  mcp: 'plug',
+  tool: 'wrench',
+  diff: 'code',
 };
+
+const GROUP = { gap: 4 } as const;
+const HEAD = { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 4 } as const;
+const DETAIL = { paddingLeft: 20, gap: 6 } as const;
 
 export type WorkLogGroupProps = {
   groupId: string;
   entries: readonly WorkLogEntry[];
 };
 
-export function WorkLogGroup({
-  groupId,
-  entries,
-}: WorkLogGroupProps): React.ReactElement | null {
+export function WorkLogGroup({ groupId, entries }: WorkLogGroupProps): React.ReactElement | null {
   if (entries.length === 0) {
     return null;
   }
   return (
-    <View testID={`ToolGroup-${groupId}`} gap="$1">
+    <View testID={`ToolGroup-${groupId}`} style={GROUP}>
       {entries.map((entry) => (
         <WorkLogRow key={entry.id} entry={entry} />
       ))}
@@ -59,53 +37,31 @@ export function WorkLogGroup({
 }
 
 function WorkLogRow({ entry }: { entry: WorkLogEntry }): React.ReactElement {
+  const { CodeBlock, DiffView, Icon, Text } = useSkin();
   const [expanded, setExpanded] = useState(false);
   const canExpand = entry.output !== undefined || entry.diff !== undefined;
 
   return (
-    <View testID={`ToolRow-${entry.id}`} gap="$1">
-      <View testID={`WorkLogRow-${entry.id}`} gap="$1">
-        <View
-          flexDirection="row"
-          items="center"
-          gap="$2"
-          px="$1"
-          py="$1"
-          cursor={canExpand ? 'pointer' : undefined}
-          onPress={() => {
-            if (canExpand) {
-              setExpanded((current) => !current);
-            }
-          }}
+    <View testID={`ToolRow-${entry.id}`} style={GROUP}>
+      <View testID={`WorkLogRow-${entry.id}`} style={GROUP}>
+        <Pressable
+          accessibilityRole={canExpand ? 'button' : undefined}
+          accessibilityState={canExpand ? { expanded } : undefined}
+          disabled={!canExpand}
+          onPress={() => setExpanded((current) => !current)}
+          style={HEAD}
         >
-          <Icon as={KIND_ICON[entry.kind]} size={15} color="$color11" />
-          <Text size="$2" numberOfLines={1} flex={1}>
+          <Icon name={KIND_ICON[entry.kind]} size={15} tone="muted" />
+          <Text variant="small" numberOfLines={1} grow>
             {entry.title}
           </Text>
           <StatusGlyph status={entry.status} />
-          {canExpand ? (
-            <Icon
-              as={expanded ? ChevronUp : ChevronDown}
-              size={14}
-              color="$color11"
-            />
-          ) : null}
-        </View>
+          {canExpand ? <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={14} tone="muted" /> : null}
+        </Pressable>
         {expanded ? (
-          <View pl="$5" gap="$1.5">
-            {entry.output !== undefined ? (
-              <CodeBlock
-                code={entry.output}
-                title={entry.title}
-                testID={`ToolRowDetail-${entry.id}`}
-              />
-            ) : null}
-            {entry.diff !== undefined ? (
-              <DiffView
-                files={parseUnifiedDiff(entry.diff)}
-                testID={`ToolRowDiff-${entry.id}`}
-              />
-            ) : null}
+          <View style={DETAIL}>
+            {entry.output !== undefined ? <CodeBlock code={entry.output} title={entry.title} testID={`ToolRowDetail-${entry.id}`} /> : null}
+            {entry.diff !== undefined ? <DiffView files={parseUnifiedDiff(entry.diff)} testID={`ToolRowDiff-${entry.id}`} /> : null}
           </View>
         ) : null}
       </View>
@@ -113,19 +69,10 @@ function WorkLogRow({ entry }: { entry: WorkLogEntry }): React.ReactElement {
   );
 }
 
-function StatusGlyph({
-  status,
-}: {
-  status: WorkLogStatus;
-}): React.ReactElement {
+function StatusGlyph({ status }: { status: WorkLogStatus }): React.ReactElement {
+  const { Icon, Spinner } = useSkin();
   if (status === 'running') {
-    return <Spinner size="small" />;
+    return <Spinner />;
   }
-  return (
-    <Icon
-      as={status === 'done' ? CircleCheck : CircleX}
-      size={14}
-      color={status === 'done' ? '$green9' : '$red9'}
-    />
-  );
+  return <Icon name={status === 'done' ? 'circle-check' : 'circle-x'} size={14} tone={status === 'done' ? 'success' : 'danger'} />;
 }

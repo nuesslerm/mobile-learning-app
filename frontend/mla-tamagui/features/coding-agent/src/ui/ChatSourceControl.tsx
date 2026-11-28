@@ -1,8 +1,8 @@
 import { useSkin } from '@lib/skin';
 import { Logger } from '@lib/logging';
-import { Button, ScreenHeader, Text } from '@lib/tamagui-design-system';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RcaUnavailable, WorktreeMissing } from '../domain/t3Mobile';
 import type { Pairing } from '../domain/mobile';
@@ -11,7 +11,7 @@ import { useCodingAgentPorts } from '../state/ports';
 import { T3SourceControl } from './T3SourceControl';
 
 export function ChatSourceControl() {
-  const { Spinner } = useSkin();
+  const { Button, ScreenHeader, Spinner, Text } = useSkin();
   const { t3Mobile: api } = useCodingAgentPorts();
   const { thread, checkoutId } = useLocalSearchParams<{
     thread?: string;
@@ -79,8 +79,10 @@ export function ChatSourceControl() {
       />
       {error ? (
         <>
-          <Text role="alert">{error}</Text>
-          <Button onPress={() => retry((n) => n + 1)}>Try again</Button>
+          <View role="alert">
+            <Text>{error}</Text>
+          </View>
+          <Button label="Try again" onPress={() => retry((n) => n + 1)} />
         </>
       ) : (
         <Spinner accessibilityLabel="Loading checkout" />

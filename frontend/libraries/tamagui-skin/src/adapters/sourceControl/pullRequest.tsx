@@ -5,7 +5,7 @@ import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
 import { useState } from 'react';
 import { RefreshControl, ScrollView } from 'react-native';
 
-import { SELECTABLE } from '../chat/sessionFiles';
+import { SELECTABLE } from '../selectable';
 
 type Panel = SourceControlProps['prPanel'];
 

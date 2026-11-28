@@ -5,7 +5,7 @@ import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
 import { FlatList } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { SELECTABLE } from '../chat/sessionFiles';
+import { SELECTABLE } from '../selectable';
 import { BranchSheet } from './branchSheet';
 import { FileReview } from './fileReview';
 import { PullRequestPanel, SourceControlTabs } from './pullRequest';

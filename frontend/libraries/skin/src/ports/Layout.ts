@@ -36,6 +36,8 @@ export interface TextProps {
   dimmed?: boolean;
   grow?: boolean;
   numberOfLines?: number;
+  /** The reader can select and copy it. */
+  selectable?: boolean;
   marginTop?: Space;
   marginBottom?: Space;
   testID?: string;

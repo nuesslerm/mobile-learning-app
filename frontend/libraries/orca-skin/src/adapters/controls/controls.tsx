@@ -8,8 +8,23 @@ import { tabPalettes } from '../tabPalette';
 
 import { Icon } from './Icon';
 
-/** The platform's own button, as the Orca app draws its plain actions. */
+/** The platform's own button, as the Orca app draws its plain actions; one that leads with an icon is drawn to match it. */
 export function Button(props: ButtonProps) {
+  const colors = useChatPalette();
+  if (props.icon)
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !!props.disabled }}
+        disabled={props.disabled}
+        onPress={props.onPress}
+        testID={props.testID}
+        style={({ pressed }) => [styles.iconAction, { opacity: props.disabled || pressed ? 0.5 : 1 }]}
+      >
+        <Icon name={props.icon} size={18} tone={props.tone === 'danger' ? 'danger' : 'accent'} />
+        <Text style={[styles.iconActionLabel, { color: props.tone === 'danger' ? colors.statusRed : colors.accentBlue }]}>{props.label}</Text>
+      </Pressable>
+    );
   return (
     <NativeButton
       title={props.label}
@@ -152,6 +167,8 @@ export function Textarea(props: TextareaProps) {
 }
 
 const styles = StyleSheet.create({
+  iconAction: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, minHeight: 44 },
+  iconActionLabel: { fontSize: 17 },
   round: { alignItems: 'center', justifyContent: 'center', borderRadius: homeRadii.pill },
   outlined: { borderWidth: 1 },
   badge: { alignSelf: 'flex-start', overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 3, borderRadius: homeRadii.pill, borderWidth: StyleSheet.hairlineWidth, fontSize: 12, fontWeight: '600' },

@@ -3,6 +3,8 @@ import type { Space } from './Layout';
 
 export interface ButtonProps {
   label: string;
+  /** Leads the label. */
+  icon?: IconName;
   onPress: () => void;
   /** `danger` marks an action that discards or deletes. */
   tone?: 'default' | 'danger';

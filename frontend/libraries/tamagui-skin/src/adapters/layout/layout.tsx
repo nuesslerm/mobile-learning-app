@@ -2,6 +2,8 @@ import type { LayoutProps, Space, TextProps } from '@lib/skin';
 import { Text as DesignText, type TextProps as DesignTextProps } from '@lib/tamagui-design-system';
 import { XStack, YStack, type XStackProps } from '@lib/tamagui-design-system/primitives';
 
+import { SELECTABLE } from '../selectable';
+
 // The skin's scale in the design system's space tokens: 4, 8, 12, 16 and 20 points.
 const SPACE = { none: 0, xs: '$1', sm: '$2', md: '$3', lg: '$4', xl: '$5' } as const;
 export const space = (value: Space | undefined) => (value === undefined || typeof value === 'number' ? value : SPACE[value]);
@@ -58,6 +60,7 @@ export function Text(props: TextProps) {
       opacity={props.dimmed ? 0.85 : undefined}
       flex={props.grow ? 1 : undefined}
       numberOfLines={props.numberOfLines}
+      {...(props.selectable ? SELECTABLE : {})}
       mt={space(props.marginTop)}
       mb={space(props.marginBottom)}
       testID={props.testID}

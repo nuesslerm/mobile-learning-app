@@ -1,7 +1,7 @@
+import { useSkin } from '@lib/skin';
 import { useState } from 'react';
+
 import type { ThreadFeedEntry } from '../../domain';
-import { Chip, Markdown, Text, View } from '@lib/tamagui-design-system';
-import { Brain } from '@lib/tamagui-design-system/icons';
 
 export type AssistantMessageItemProps = {
   entry: Extract<ThreadFeedEntry, { kind: 'assistant-message' }>;
@@ -9,20 +9,17 @@ export type AssistantMessageItemProps = {
   streaming?: boolean;
 };
 
-export function AssistantMessageItem({
-  entry,
-  reasoning,
-  streaming = false,
-}: AssistantMessageItemProps): React.ReactElement {
+export function AssistantMessageItem({ entry, reasoning, streaming = false }: AssistantMessageItemProps): React.ReactElement {
+  const { Chip, Markdown, Stack, Text } = useSkin();
   const [reasoningExpanded, setReasoningExpanded] = useState(false);
   const hasReasoning = reasoning !== undefined && reasoning.length > 0;
 
   return (
-    <View gap="$1.5">
+    <Stack gap="xs">
       {hasReasoning ? (
         <>
           <Chip
-            icon={Brain}
+            icon="brain"
             label="Reasoning"
             size="sm"
             selected={reasoningExpanded}
@@ -30,10 +27,7 @@ export function AssistantMessageItem({
             testID={`AssistantMessageReasoningToggle-${entry.id}`}
           />
           {reasoningExpanded ? (
-            <Text
-              variant="muted"
-              testID={`AssistantMessageReasoning-${entry.id}`}
-            >
+            <Text variant="muted" testID={`AssistantMessageReasoning-${entry.id}`}>
               {reasoning}
             </Text>
           ) : null}
@@ -45,6 +39,6 @@ export function AssistantMessageItem({
           {'\u258D'}
         </Text>
       ) : null}
-    </View>
+    </Stack>
   );
 }

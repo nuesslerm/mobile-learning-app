@@ -1,7 +1,6 @@
+import { useSkin } from '@lib/skin';
 import { useState } from 'react';
-import { Icon, Text, View } from '@lib/tamagui-design-system';
-
-import { ChevronDown, ChevronUp } from '../icons';
+import { Pressable, View } from 'react-native';
 
 export type TurnFoldProps = {
   turnId: string;
@@ -9,26 +8,19 @@ export type TurnFoldProps = {
   children?: React.ReactNode;
 };
 
-export function TurnFold({
-  turnId,
-  title,
-  children,
-}: TurnFoldProps): React.ReactElement {
+const FOLD = { gap: 4 } as const;
+const HEAD = { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 } as const;
+
+export function TurnFold({ turnId, title, children }: TurnFoldProps): React.ReactElement {
+  const { Icon, Text } = useSkin();
   const [expanded, setExpanded] = useState(true);
 
   return (
-    <View testID={`TurnFold-${turnId}`} gap="$1">
-      <View
-        flexDirection="row"
-        items="center"
-        justify="space-between"
-        py="$1"
-        cursor="pointer"
-        onPress={() => setExpanded((current) => !current)}
-      >
+    <View testID={`TurnFold-${turnId}`} style={FOLD}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded((current) => !current)} style={HEAD}>
         <Text variant="muted">{title}</Text>
-        <Icon as={expanded ? ChevronUp : ChevronDown} size={14} color="$color11" />
-      </View>
+        <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={14} tone="muted" />
+      </Pressable>
       {expanded ? children : null}
     </View>
   );

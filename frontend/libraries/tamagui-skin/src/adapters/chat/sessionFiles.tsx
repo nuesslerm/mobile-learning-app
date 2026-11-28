@@ -14,15 +14,13 @@ import { ChevronDown, ChevronLeft, ChevronRight, FileText, Folder, FolderOpen, T
 import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
 import { Sheet } from '@lib/tamagui-design-system/ui/sheet';
 import type { ReactNode } from 'react';
-import { Platform } from 'react-native';
 
+import { SELECTABLE } from '../selectable';
 import { ScreenSheet } from '../sheet/ScreenSheet';
 
 const SNAP_POINTS: Record<SessionMenuPage, number[]> = { menu: [28], text: [48], files: [92] };
 const ROW_HEIGHT = 44;
 const LIST_END = { paddingBottom: 24 } as const;
-// react-native-web's Text takes `selectable`, but the design system's Text renders a plain DOM node on web
-export const SELECTABLE = Platform.OS === 'web' ? { userSelect: 'text' as const } : { selectable: true };
 
 function Centred({ children }: { children: ReactNode }) {
   return (

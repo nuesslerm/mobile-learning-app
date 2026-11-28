@@ -7,8 +7,9 @@ import { useState } from 'react';
 import { ScrollView } from 'react-native';
 
 import { longPress } from '../longPress';
+import { SELECTABLE } from '../selectable';
 import { ScreenSheet } from '../sheet/ScreenSheet';
-import { SELECTABLE, SessionMenuSheet } from './sessionFiles';
+import { SessionMenuSheet } from './sessionFiles';
 
 const TAB_ICONS: Record<string, LucideIcon> = { browser: Globe, markdown: FileText, terminal: SquareTerminal };
 const FLANK_WIDTH = 84;

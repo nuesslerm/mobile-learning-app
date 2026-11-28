@@ -22,6 +22,7 @@ export function Button(props: ButtonProps) {
   return (
     <DesignButton
       variant={props.tone === 'danger' ? 'destructive' : 'outline'}
+      {...(props.icon ? { icon: glyph(props.icon) } : {})}
       size="$3"
       disabled={props.disabled}
       onPress={props.onPress}
