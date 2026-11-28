@@ -41,47 +41,47 @@ function ThemeTile({
         aria-selected={isActive}
         aria-label={`${name}${isActive ? ', active' : ''}`}
         height={92}
-        gap="$1.5"
-        p="$2"
-        rounded="$xl"
-        bg="$card"
+        gap="1-5"
+        p="2"
+        rounded="xl"
+        bg="card"
         borderWidth={isActive ? 1.5 : 1}
-        borderColor={isActive ? '$primary' : '$border'}
-        pressStyle={{ opacity: 0.8 }}
+        borderColor={isActive ? "primary" : "border"}
+        opacity="press:0.8"
         cursor="pointer"
         testID={`AppearanceSettingsScreen-ThemeTilePress-${presetId}`}
       >
         <View
           flexDirection="row"
-          gap="$1"
+          gap="1"
           testID={`AppearanceSettingsScreen-ThemeTileSwatches-${presetId}`}
         >
           <View
             flex={1}
             height={30}
-            rounded="$md"
-            bg="$primary"
+            rounded="md"
+            bg="primary"
             testID={`AppearanceSettingsScreen-ThemeTilePrimary-${presetId}`}
           />
           <View
             flex={1}
             height={30}
-            rounded="$md"
-            bg="$accent"
+            rounded="md"
+            bg="accent"
             testID={`AppearanceSettingsScreen-ThemeTileAccent-${presetId}`}
           />
           <View
             flex={1}
             height={30}
-            rounded="$md"
-            bg="$color6"
+            rounded="md"
+            bg="color6"
             testID={`AppearanceSettingsScreen-ThemeTileColor6-${presetId}`}
           />
         </View>
         <View
           flexDirection="row"
           items="center"
-          gap="$1"
+          gap="1"
           testID={`AppearanceSettingsScreen-ThemeTileLabelRow-${presetId}`}
         >
           <Text
@@ -89,7 +89,7 @@ function ThemeTile({
             numberOfLines={1}
             ellipsizeMode="tail"
             flex={1}
-            color="$foreground"
+            color="foreground"
             testID={`AppearanceSettingsScreen-ThemeTileLabel-${presetId}`}
           >
             {name}
@@ -98,15 +98,15 @@ function ThemeTile({
             <View
               items="center"
               justify="center"
-              rounded="$pill"
-              p="$0.5"
-              bg="$primary"
+              rounded="pill"
+              p="0-5"
+              bg="primary"
               testID={`AppearanceSettingsScreen-ThemeTileCheck-${presetId}`}
             >
               <Icon
                 as={Check}
                 size={12}
-                color="$primary-foreground"
+                color="primary-foreground"
                 testID={`AppearanceSettingsScreen-ThemeTileCheckIcon-${presetId}`}
               />
             </View>
@@ -141,7 +141,7 @@ export function AppearanceSettingsScreen() {
   };
 
   return (
-    <View flex={1} bg="$background" testID="AppearanceSettingsScreen">
+    <View flex={1} bg="background" testID="AppearanceSettingsScreen">
       <ScreenHeader
         glass
         transparent
@@ -171,7 +171,7 @@ export function AppearanceSettingsScreen() {
           value={themeMode}
           onChange={handleModeChange}
         />
-        <View gap="$2" testID="AppearanceSettingsScreen-NativeHeaders">
+        <View gap="2" testID="AppearanceSettingsScreen-NativeHeaders">
           <Text
             variant="strong"
             testID="AppearanceSettingsScreen-NativeHeadersLabel"
@@ -194,7 +194,7 @@ export function AppearanceSettingsScreen() {
             onChange={(value) => setNativeHeaders(value === 'on')}
           />
         </View>
-        <View gap="$2" testID="AppearanceSettingsScreen-Design">
+        <View gap="2" testID="AppearanceSettingsScreen-Design">
           <Text variant="strong" testID="AppearanceSettingsScreen-DesignLabel">
             Design
           </Text>
@@ -214,7 +214,7 @@ export function AppearanceSettingsScreen() {
         <View
           flexDirection="row"
           flexWrap="wrap"
-          gap="$2"
+          gap="2"
           testID="AppearanceSettingsScreen-ThemeGrid"
         >
           {Object.keys(PRESET_COLORS).map((presetId) => (

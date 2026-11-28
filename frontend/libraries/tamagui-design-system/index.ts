@@ -46,7 +46,7 @@ export {
   type ToggleGroupProps,
 } from './ui/ToggleGroup';
 export { Textarea, type TextareaProps } from './ui/Textarea';
-export { TextField, type TextFieldProps, Input, Label } from './ui/text-field';
+export { TextField, type TextFieldProps, BareInput, Input, Label } from './ui/text-field';
 export {
   Admonition,
   type AdmonitionProps,

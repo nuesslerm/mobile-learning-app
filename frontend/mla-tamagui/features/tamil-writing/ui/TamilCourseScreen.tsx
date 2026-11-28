@@ -50,11 +50,11 @@ function LessonRow({
         router.push(`/tamil/${lesson.id}`);
       }}
     >
-      <XStack items="center" gap="$3">
+      <XStack items="center" gap="3">
         <Text variant="h3" testID="TamilLessonRowGlyph">
           {lesson.title.slice(0, 1)}
         </Text>
-        <YStack flex={1} gap="$1">
+        <YStack flex={1} gap="1">
           <Text numberOfLines={1} testID="TamilLessonRowTitle">
             {lesson.title}
           </Text>
@@ -66,11 +66,11 @@ function LessonRow({
           {badge.label}
         </Badge>
       </XStack>
-      <XStack items="center" gap="$3" mt="$1">
+      <XStack items="center" gap="3" mt="1">
         <View flex={1}>
           <MasteryBar ratio={progress.ratio} testID="TamilLessonRowBar" />
         </View>
-        <Text variant="small" color="$color11" testID="TamilLessonRowCount">
+        <Text variant="small" color="color11" testID="TamilLessonRowCount">
           {progress.mastered}/{progress.total}
         </Text>
       </XStack>
@@ -86,7 +86,7 @@ function HeroChip({
   testID: string;
 }) {
   return (
-    <YStack px="$2.5" py="$1" rounded="$10" bg="rgba(255,255,255,0.2)" testID={testID}>
+    <YStack px="2-5" py="1" rounded="10" bg="rgba(255,255,255,0.2)" testID={testID}>
       <Text variant="small" color="white" testID={`${testID}Text`}>
         {children}
       </Text>
@@ -124,7 +124,7 @@ export function TamilCourseScreen(): React.ReactElement {
   }, [navigation]);
 
   const expanded = (
-    <YStack bg="$green9" px="$4" pb="$5" pt={insets.top + 12} testID="TamilCourseHero">
+    <YStack bg="green9" px="4" pb="5" pt={insets.top + 12} testID="TamilCourseHero">
       <IconButton
         icon={Menu}
         variant="ghost"
@@ -132,16 +132,16 @@ export function TamilCourseScreen(): React.ReactElement {
         aria-label="Open menu"
         testID="TamilCourseMenuButton"
       />
-      <XStack items="center" gap="$2" mt="$2">
+      <XStack items="center" gap="2" mt="2">
         <HeroChip testID="TamilCourseHeroCount">{totalCharacters} LETTERS</HeroChip>
         <HeroChip testID="TamilCourseHeroMastered">
           {overall.mastered} MASTERED
         </HeroChip>
       </XStack>
-      <Text variant="h1" color="white" mt="$3" testID="TamilCourseHeroTitle">
+      <Text variant="h1" color="white" mt="3" testID="TamilCourseHeroTitle">
         தமிழ் எழுத்து
       </Text>
-      <Text color="white" opacity={0.85} mt="$1" testID="TamilCourseHeroSubtitle">
+      <Text color="white" opacity={0.85} mt="1" testID="TamilCourseHeroSubtitle">
         Trace every letter until your hand knows it. ✍️
       </Text>
     </YStack>
@@ -149,11 +149,11 @@ export function TamilCourseScreen(): React.ReactElement {
 
   const compact = (
     <XStack
-      bg="$green9"
+      bg="green9"
       items="center"
-      gap="$2"
-      px="$4"
-      pb="$3"
+      gap="2"
+      px="4"
+      pb="3"
       pt={insets.top + 6}
       testID="TamilCourseCompactBar"
     >
@@ -180,7 +180,7 @@ export function TamilCourseScreen(): React.ReactElement {
   );
 
   return (
-    <View flex={1} bg="$background" testID="TamilCourseScreen">
+    <View flex={1} bg="background" testID="TamilCourseScreen">
       <CollapsingHeader
         expanded={expanded}
         compact={compact}
@@ -188,7 +188,7 @@ export function TamilCourseScreen(): React.ReactElement {
         testID="TamilCourseHeader"
         scrollViewTestID="TamilCourseScroll"
       >
-        <YStack mx="$4" mt="$3" gap="$2" testID="TamilCourseOverall">
+        <YStack mx="4" mt="3" gap="2" testID="TamilCourseOverall">
           <XStack items="center" justify="space-between">
             <Text variant="strong" testID="TamilCourseOverallLabel">
               Course progress
@@ -226,9 +226,9 @@ export function TamilCourseScreen(): React.ReactElement {
           <Fragment key={group.section}>
             <Text
               variant="h3"
-              mt="$5"
-              mb="$2"
-              mx="$4"
+              mt="5"
+              mb="2"
+              mx="4"
               testID="TamilCourseSectionTitle"
             >
               {group.title}

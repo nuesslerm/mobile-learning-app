@@ -20,7 +20,7 @@ function Grip({ row, shell }: { row: BlockRowModel; shell: DragShell }) {
   return (
     <GestureDetector gesture={pan}>
       <View width={GUTTER} height={ROW_HEIGHT} items="center" justify="center" aria-label={`Move ${row.label}`} testID={`BlockHandle-${row.index}`}>
-        <Icon as={GripVertical} size={18} color="$color11" />
+        <Icon as={GripVertical} size={18} color="color11" />
       </View>
     </GestureDetector>
   );
@@ -32,10 +32,10 @@ type Props = { row: BlockRowModel; shell: DragShell };
 export const BlockRow = React.memo(function BlockRow({ row, shell }: Props) {
   const quiet = row.kind === 'text' || row.kind === 'clause';
   return (
-    <XStack position="absolute" l={0} r={0} t={rowTop(row.index)} height={ROW_HEIGHT} items="center" borderBottomWidth={1} borderColor="$borderColor" aria-label={rowDescription(row)} testID={`BlockRow-${row.index}`}>
+    <XStack position="absolute" l={0} r={0} t={rowTop(row.index)} height={ROW_HEIGHT} items="center" borderBottomWidth={1} borderColor="border-color" aria-label={rowDescription(row)} testID={`BlockRow-${row.index}`}>
       {row.movable ? <Grip row={row} shell={shell} /> : <View width={GUTTER} />}
-      <View flex={1} ml={row.depth * INDENT_STEP} pr="$2">
-        <Text variant="code" numberOfLines={1} color={quiet ? '$color11' : '$color'}>
+      <View flex={1} ml={row.depth * INDENT_STEP} pr="2">
+        <Text variant="code" numberOfLines={1} color={quiet ? 'color11' : 'color'}>
           {row.label}
         </Text>
       </View>

@@ -81,14 +81,14 @@ export function ComposerBase({
   return (
     <YStack
       testID={testID}
-      bg="$color2"
-      rounded="$6"
+      bg="color2"
+      rounded="6"
       borderWidth={1}
-      borderColor="$borderColor"
-      px="$3"
-      pt="$2"
-      pb="$2"
-      gap="$1.5"
+      borderColor="border-color"
+      px="3"
+      pt="2"
+      pb="2"
+      gap="1-5"
     >
       {chips}
       <ComposerInput
@@ -146,11 +146,11 @@ function ComposerInput({
       // `outlineWidth: 0` removes the browser focus ring (DS idiom).
       style={
         isWeb
-          ? { height, lineHeight: 20, outlineWidth: 0 }
+          ? { height, lineHeight: "20px", outlineWidth: 0 }
           : {
               minHeight: MIN_HEIGHT,
               maxHeight: MAX_HEIGHT,
-              lineHeight: 20,
+              lineHeight: "20px",
               outlineWidth: 0,
             }
       }
@@ -182,7 +182,7 @@ function ComposerControlRow({
   onStop?: () => void;
 }): React.ReactElement {
   return (
-    <XStack items="center" gap="$1.5">
+    <XStack items="center" gap="1-5">
       {leading}
       <YStack flex={1} />
       {trailing}

@@ -15,7 +15,7 @@ export function BottomSheet({ visible = true, children, onClose, onDismiss, labe
   };
   return (
     <ScreenSheet onClose={() => dismiss()} snapPoints={SHORT} handleLabel={label ?? 'Dismiss'} testID="skin-bottom-sheet">
-      <YStack px="$4" pb="$4" gap="$2">
+      <YStack px="4" pb="4" gap="2">
         {children(dismiss)}
       </YStack>
     </ScreenSheet>

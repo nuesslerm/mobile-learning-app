@@ -1,10 +1,10 @@
 {
   "platform": "browser",
-  "step": 42,
-  "last_action": "open_link{link='http://127.0.0.1:63303/mla-tamagui/gallery?section=chat-settings&scheme=dark'}",
+  "step": 47,
+  "last_action": "open_link{link='http://127.0.0.1:52027/mla-tamagui/gallery?section=chat-settings&scheme=dark'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:63303/mla-tamagui/gallery?section=chat-settings&scheme=dark",
+    "url": "http://127.0.0.1:52027/mla-tamagui/gallery?section=chat-settings&scheme=dark",
     "title": "",
     "testids": [
       "SkinGallery-chat-settings",
@@ -22,8 +22,8 @@
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 105362,
-    "capture_ms": 114
+    "since_start_ms": 117205,
+    "capture_ms": 121
   },
   "tolerance": {
     "threshold": 0.1,

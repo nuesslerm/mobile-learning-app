@@ -104,14 +104,14 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
 
   if (!character) {
     return (
-      <View flex={1} bg="$background" testID="TamilReviewEmpty">
+      <View flex={1} bg="background" testID="TamilReviewEmpty">
         <ScreenHeader
           glass
           title="Nothing to review"
           onBack={() => router.back()}
           testID="TamilReviewEmptyHeader"
         />
-        <YStack p="$4">
+        <YStack p="4">
           <Text variant="muted" testID="TamilReviewEmptyText">
             This deck has no letters in it.
           </Text>
@@ -123,7 +123,7 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
   const reviewed = tally.known + tally.learning;
 
   return (
-    <View flex={1} bg="$background" testID="TamilReviewScreen">
+    <View flex={1} bg="background" testID="TamilReviewScreen">
       <ScreenHeader
         glass
         title="Write from memory"
@@ -133,8 +133,8 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
       />
 
       <ScrollView flex={1} testID="TamilReviewScroll">
-        <YStack px="$4" pt="$3" pb="$6" gap="$3">
-          <XStack items="center" justify="space-between" gap="$2">
+        <YStack px="4" pt="3" pb="6" gap="3">
+          <XStack items="center" justify="space-between" gap="2">
             <Badge variant="success" testID="TamilReviewKnownCount">
               {tally.known} GOT IT
             </Badge>
@@ -153,7 +153,7 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
 
           <Card testID="TamilReviewPromptCard">
             <CardContent>
-              <YStack gap="$1">
+              <YStack gap="1">
                 <Text variant="muted">Write this letter</Text>
                 <Text variant="h2" testID="TamilReviewPrompt">
                   {character.transliteration}
@@ -182,11 +182,11 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
             testID="TamilReviewCanvas"
           />
 
-          <XStack items="center" justify="space-between" gap="$2">
+          <XStack items="center" justify="space-between" gap="2">
             <Text variant="muted" flex={1} testID="TamilReviewFeedback">
               {strokes.length > 0 ? FIT_MESSAGES[fit] : 'Write it with your finger.'}
             </Text>
-            <XStack gap="$2">
+            <XStack gap="2">
               <IconButton
                 icon={Eye}
                 variant={revealed ? 'secondary' : 'outline'}
@@ -214,11 +214,11 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
           {revealed ? (
             <Card testID="TamilReviewAnswerCard">
               <CardContent>
-                <XStack items="center" gap="$3">
+                <XStack items="center" gap="3">
                   <Text fontSize={56} lineHeight={72} testID="TamilReviewAnswerGlyph">
                     {character.glyph}
                   </Text>
-                  <YStack flex={1} gap="$1">
+                  <YStack flex={1} gap="1">
                     <Text variant="h3" testID="TamilReviewAnswerName">
                       {character.tamilName}
                     </Text>
@@ -231,7 +231,7 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
             </Card>
           ) : null}
 
-          <XStack gap="$3">
+          <XStack gap="3">
             <Button
               flex={1}
               variant="outline"

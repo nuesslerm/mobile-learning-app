@@ -47,8 +47,8 @@ function KeyPreview({ icon, label }: { icon?: typeof Plus; label?: string }) {
       height={36}
       items="center"
       justify="center"
-      rounded="$3"
-      bg="$color3"
+      rounded="3"
+      bg="color3"
       testID="ToolbarKeyPreview"
     >
       {icon ? (
@@ -80,10 +80,10 @@ function ConfigRow({ item, handle }: { item: ToolbarItem; handle: ReactNode }) {
     <XStack
       height={56}
       items="center"
-      gap="$2"
-      px="$3"
-      rounded="$4"
-      bg="$color2"
+      gap="2"
+      px="3"
+      rounded="4"
+      bg="color2"
       testID="ToolbarConfigRow"
     >
       <IconButton
@@ -92,7 +92,7 @@ function ConfigRow({ item, handle }: { item: ToolbarItem; handle: ReactNode }) {
         testID="ToolbarRemove"
         aria-label={`Remove ${info.name}`}
         pressLog="off"
-        color="$red10"
+        color="red10"
         onPress={() => {
           Logger.info('leetcode.toolbar.remove', {
             itemKey: toolbarItemKey(item),
@@ -120,11 +120,11 @@ function AddCommandSection() {
   if (available.length === 0) return null;
 
   return (
-    <YStack mt="$4" testID="ToolbarAddSection">
-      <Text variant="muted" mb="$2" px="$1">
+    <YStack mt="4" testID="ToolbarAddSection">
+      <Text variant="muted" mb="2" px="1">
         Add command
       </Text>
-      <YStack bg="$color2" rounded="$4" overflow="hidden">
+      <YStack bg="color2" rounded="4" overflow="hidden">
         {available.map((id, index) => {
           const def = BUILTIN_KEYS[id];
           return (
@@ -135,17 +135,17 @@ function AddCommandSection() {
                 role="button"
                 aria-label={`Add ${def.name}`}
                 items="center"
-                gap="$3"
-                px="$3"
-                py="$2.5"
-                pressStyle={{ bg: '$color4' }}
+                gap="3"
+                px="3"
+                py="2-5"
+                bg="press:color4"
                 cursor="pointer"
                 onPress={() => {
-                  Logger.info('leetcode.toolbar.add_builtin', { id });
-                  addBuiltin(id);
-                }}
+                                Logger.info('leetcode.toolbar.add_builtin', { id });
+                                addBuiltin(id);
+                              }}
               >
-                <Icon as={Plus} size={20} color="$blue10" />
+                <Icon as={Plus} size={20} color="blue10" />
                 <KeyPreview icon={def.icon} label={def.label} />
                 <Text flex={1}>{def.name}</Text>
               </XStack>
@@ -165,11 +165,11 @@ function CreateCustomSection() {
   const canAdd = label.trim().length > 0 && insert.length > 0;
 
   return (
-    <YStack mt="$4" testID="ToolbarCustomSection">
-      <Text variant="muted" mb="$2" px="$1">
+    <YStack mt="4" testID="ToolbarCustomSection">
+      <Text variant="muted" mb="2" px="1">
         Create custom key
       </Text>
-      <YStack bg="$color2" rounded="$4" gap="$3" p="$3">
+      <YStack bg="color2" rounded="4" gap="3" p="3">
         <TextField
           label="Key label (shown on the bar)"
           value={label}
@@ -229,7 +229,7 @@ export function ToolbarConfigScreen(): React.ReactElement {
 
   return (
     <GestureHandlerRootView style={FILL}>
-      <View flex={1} bg="$background" testID="ToolbarConfigScreen">
+      <View flex={1} bg="background" testID="ToolbarConfigScreen">
         <ScrollView
           ref={scrollViewRef}
           testID="ToolbarScroll"
@@ -240,7 +240,7 @@ export function ToolbarConfigScreen(): React.ReactElement {
           contentContainerStyle={SCROLL_CONTENT}
           keyboardShouldPersistTaps="handled"
         >
-          <Text variant="muted" mb="$2" px="$1">
+          <Text variant="muted" mb="2" px="1">
             Long-press the handle to drag · tap − to remove
           </Text>
 
@@ -262,14 +262,14 @@ export function ToolbarConfigScreen(): React.ReactElement {
           <Button
             variant="ghost"
             testID="ToolbarReset"
-            mt="$4"
+            mt="4"
             pressLog="off"
             onPress={() => {
               Logger.info('leetcode.toolbar.reset', {});
               resetToDefault();
             }}
           >
-            <Text color="$red10">Reset to default</Text>
+            <Text color="red10">Reset to default</Text>
           </Button>
         </ScrollView>
       </View>

@@ -1,4 +1,4 @@
-import { Input, Label, YStack, type InputProps } from '../primitives';
+import { BareInput, Input, Label, YStack, type InputProps } from '../primitives';
 
 import { Text } from './text';
 
@@ -18,20 +18,20 @@ export function TextField({
   ...rest
 }: TextFieldProps) {
   return (
-    <YStack gap="$1.5" testID={`${testID}-Field`}>
+    <YStack gap="1-5" testID={`${testID}-Field`}>
       {label ? (
-        <Label htmlFor={testID} size="$3">
+        <Label htmlFor={testID} size="3">
           {label}
         </Label>
       ) : null}
       <Input
         id={testID}
         testID={testID}
-        borderColor={error ? '$red8' : '$borderColor'}
+        borderColor={error ? "red8" : "border-color"}
         {...rest}
       />
       {error ? (
-        <Text variant="small" color="$red10" testID={`${testID}-Error`}>
+        <Text variant="small" color="red10" testID={`${testID}-Error`}>
           {error}
         </Text>
       ) : help ? (
@@ -43,4 +43,4 @@ export function TextField({
   );
 }
 
-export { Input, Label };
+export { BareInput, Input, Label };

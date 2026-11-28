@@ -57,7 +57,7 @@ if (Platform.OS === 'web' && typeof window !== 'undefined') {
 }
 
 const FALLBACK = (
-  <Text p="$4" testID="TamilTracingCanvasLoading">
+  <Text p="4" testID="TamilTracingCanvasLoading">
     Loading Skia…
   </Text>
 );
@@ -212,11 +212,11 @@ function SkiaTracingCanvas(): React.ReactElement {
     <View
       testID={testID}
       {...(height === 'fill' ? { flex: 1 } : { height })}
-      rounded="$4"
+      rounded="4"
       overflow="hidden"
       borderWidth={1}
-      borderColor="$borderColor"
-      bg="$color2"
+      borderColor="border-color"
+      bg="color2"
       onLayout={handleLayout}
     >
       {showGuide && !outline ? (

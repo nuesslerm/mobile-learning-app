@@ -91,13 +91,13 @@ export function ConsoleSheet({ problem, console: state, colorScheme, fieldError,
       <SegmentedControl variant="thumb" tone={floating ? "neutral" : "accent"} density={floating ? "compact" : "default"} trackStyle={darkGlass ? CONSOLE_TAB_TRACK : undefined} thumbStyle={darkGlass ? CONSOLE_TAB_THUMB : undefined} testID="ConsoleTabs" options={TABS} value={state.tab} onChange={(tab) => state.setTab(tab as ConsoleTab)} />
       <Sheet.ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingBottom: 12 }} testID="ConsoleBody">
         {state.tab === 'testcase' ? (
-          <YStack gap={floating ? (editing ? '$2' : 10) : '$3'} role="tabpanel" testID="ConsolePanel-testcase">
+          <YStack gap={floating ? (editing ? '2' : 10) : '3'} role="tabpanel" testID="ConsolePanel-testcase">
             <CaseChips neutral={floating} darkGlass={darkGlass} editing={editing} cases={state.cases} selectedId={selected?.id ?? null} atCap={state.atCap} onSelect={state.select} onAdd={add} onEdit={edit} onRemove={floating && editing ? state.removeCase : undefined} />
             {selected ? (
               <>
                 <CaseFields inset={floating} surfaceColor={darkGlass ? CASE_CARD : undefined} entry={selected} captions={captions} focusToken={focusToken} fieldError={fieldError} onEdit={(name, text) => state.editField(selected.id, name, text)} />
                 {selected.kind === 'custom' && !floating ? (
-                  <Button testID="ConsoleDeleteCase" variant="outline" size="$3" icon={Trash2} pressLog="off" onPress={() => state.removeCase(selected.id)}>
+                  <Button testID="ConsoleDeleteCase" variant="outline" size="3" icon={Trash2} pressLog="off" onPress={() => state.removeCase(selected.id)}>
                     Delete case
                   </Button>
                 ) : null}

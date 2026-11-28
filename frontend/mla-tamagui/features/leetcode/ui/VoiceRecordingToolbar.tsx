@@ -43,14 +43,14 @@ export function VoiceRecordingToolbar({
         role="button"
         aria-label="Start voice edit"
         items="center"
-        gap="$2"
-        px="$4"
+        gap="2"
+        px="4"
         height={TOOLBAR_MIN_HEIGHT}
-        rounded="$5"
+        rounded="5"
         borderWidth={1}
-        borderColor="$borderColor"
-        bg="$color2"
-        pressStyle={{ opacity: 0.7 }}
+        borderColor="border-color"
+        bg="color2"
+        opacity="press:0.7"
         cursor="pointer"
         onPress={() => void onSend()}
       >
@@ -75,13 +75,13 @@ export function VoiceRecordingToolbar({
       aria-label="Voice recording toolbar"
       items="center"
       justify="space-between"
-      gap="$3"
-      px="$3"
+      gap="3"
+      px="3"
       height={TOOLBAR_MIN_HEIGHT}
-      rounded="$5"
+      rounded="5"
       borderWidth={1}
-      borderColor="$borderColor"
-      bg="$color2"
+      borderColor="border-color"
+      bg="color2"
     >
       <IconButton
         testID={`${testID}-Cancel`}
@@ -94,7 +94,7 @@ export function VoiceRecordingToolbar({
         flex={1}
         items="center"
         justify="center"
-        gap="$3"
+        gap="3"
         testID={`${testID}-Center`}
       >
         <AnimatedWaveform

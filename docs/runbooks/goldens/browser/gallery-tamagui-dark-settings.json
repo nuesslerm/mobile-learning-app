@@ -1,10 +1,10 @@
 {
   "platform": "browser",
-  "step": 25,
-  "last_action": "open_link{link='http://127.0.0.1:61628/mla-tamagui/gallery?section=settings&scheme=dark'}",
+  "step": 35,
+  "last_action": "open_link{link='http://127.0.0.1:52027/mla-tamagui/gallery?section=settings&scheme=dark'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:61628/mla-tamagui/gallery?section=settings&scheme=dark",
+    "url": "http://127.0.0.1:52027/mla-tamagui/gallery?section=settings&scheme=dark",
     "title": "",
     "testids": [
       "SkinGallery-settings",
@@ -28,8 +28,8 @@
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 64623,
-    "capture_ms": 121
+    "since_start_ms": 88717,
+    "capture_ms": 106
   },
   "tolerance": {
     "threshold": 0.1,

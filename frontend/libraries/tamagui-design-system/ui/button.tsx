@@ -49,19 +49,19 @@ export type ButtonProps = Omit<TamaguiButtonProps, 'variant'> & {
  * an enabled one.
  */
 const VARIANT_PROPS: Record<ButtonVariant, Partial<TamaguiButtonProps>> = {
-  default: { theme: 'blue', bg: '$color9', color: '$color1' },
+  default: { theme: 'blue', bg: 'color9', color: 'color1' },
   // the app's themes have no red sub-theme: `theme: 'red'` left the fill on the accent, and a destructive button read as the main action
-  destructive: { bg: '$red9', color: 'white' },
-  secondary: { bg: '$color4', color: '$color' },
+  destructive: { bg: 'red9', color: 'white' },
+  secondary: { bg: 'color4', color: 'color' },
   outline: {
     bg: 'transparent',
     borderWidth: 1,
-    borderColor: '$borderColor',
-    color: '$color',
+    borderColor: 'border-color',
+    color: 'color',
   },
-  ghost: { bg: 'transparent', borderWidth: 0, color: '$color' },
-  link: { bg: 'transparent', borderWidth: 0, color: '$blue10' },
-  success: { bg: '$success', color: 'white' },
+  ghost: { bg: 'transparent', borderWidth: 0, color: 'color' },
+  link: { bg: 'transparent', borderWidth: 0, color: 'blue10' },
+  success: { bg: 'success', color: 'white' },
 };
 
 export function Button({
@@ -92,14 +92,13 @@ export function Button({
     <TamaguiButton
       testID={testID}
       onPress={handlePress}
-      pressStyle={{ opacity: 0.7 }}
       // A disabled button MUST look disabled. Without this, `disabled` only
       // sets aria-disabled and pointer-events: none -- computed opacity stays
       // 1 and the control is pixel-identical to an enabled one beside it. On a
       // device that is a control the user taps repeatedly while nothing
       // happens and nothing explains why. 0.4 matches app #1's
       // `disabled:opacity-40`, so the two design systems agree.
-      disabledStyle={{ opacity: 0.4 }}
+      opacity="press:0.7 disabled:0.4"
       {...VARIANT_PROPS[variant]}
       {...rest}
       // the glass is the button's surface: a fill or an outline of its own under it drew a second shape (an outlined button showed a box around its capsule)

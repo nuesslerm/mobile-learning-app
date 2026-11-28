@@ -286,7 +286,7 @@ export function AgentsDashboardScreen() {
   const renderOverview = () => {
     if (plansState.status === 'loading') {
       return (
-        <View items="center" py="$6" testID="AgentsDashboardScreen-Loading">
+        <View items="center" py="6" testID="AgentsDashboardScreen-Loading">
           <Spinner testID="AgentsDashboardScreen-LoadingSpinner" />
         </View>
       );
@@ -295,7 +295,7 @@ export function AgentsDashboardScreen() {
       return (
         <Text
           variant="muted"
-          mx="$4"
+          mx="4"
           testID="AgentsDashboardScreen-NotConfigured"
         >
           Reporting service is not configured, so there is nothing to chart.
@@ -306,7 +306,7 @@ export function AgentsDashboardScreen() {
       return (
         <Text
           variant="muted"
-          mx="$4"
+          mx="4"
           testID="AgentsDashboardScreen-Unreachable"
         >
           Reporting service unreachable: {plansState.reason}. Charts are
@@ -315,7 +315,7 @@ export function AgentsDashboardScreen() {
       );
     }
     return (
-      <YStack gap="$3" px="$4" testID="AgentsDashboardScreen-Content">
+      <YStack gap="3" px="4" testID="AgentsDashboardScreen-Content">
         <Text variant="muted" testID="AgentsDashboardScreen-OverviewSummary">
           {overviewSummary(plansState.data)}
         </Text>
@@ -359,7 +359,7 @@ export function AgentsDashboardScreen() {
       return (
         <View
           items="center"
-          py="$6"
+          py="6"
           testID="AgentsDashboardScreen-DetailLoading"
         >
           <Spinner testID="AgentsDashboardScreen-DetailLoadingSpinner" />
@@ -370,7 +370,7 @@ export function AgentsDashboardScreen() {
       return (
         <Text
           variant="muted"
-          mx="$4"
+          mx="4"
           testID="AgentsDashboardScreen-DetailNotConfigured"
         >
           Reporting service is not configured, so there is nothing to chart.
@@ -381,7 +381,7 @@ export function AgentsDashboardScreen() {
       return (
         <Text
           variant="muted"
-          mx="$4"
+          mx="4"
           testID="AgentsDashboardScreen-DetailUnreachable"
         >
           Reporting service unreachable: {detailState.reason}. Charts are
@@ -390,7 +390,7 @@ export function AgentsDashboardScreen() {
       );
     }
     return (
-      <YStack gap="$3" px="$4" testID="AgentsDashboardScreen-DetailContent">
+      <YStack gap="3" px="4" testID="AgentsDashboardScreen-DetailContent">
         <Text variant="muted" testID="AgentsDashboardScreen-DetailSummary">
           {detailSummary(detailState.data)}
         </Text>
@@ -449,7 +449,7 @@ export function AgentsDashboardScreen() {
   };
 
   return (
-    <View flex={1} bg="$background" testID="AgentsDashboardScreen">
+    <View flex={1} bg="background" testID="AgentsDashboardScreen">
       <ScreenHeader
         glass
         testID="AgentsDashboardScreenHeader"
@@ -463,7 +463,7 @@ export function AgentsDashboardScreen() {
         testID="AgentsDashboardScreen-ScrollView"
         contentContainerStyle={{ paddingVertical: 16, gap: 12 }}
       >
-        <View mx="$4" testID="AgentsMeasureSelector">
+        <View mx="4" testID="AgentsMeasureSelector">
           <SegmentedControl
             options={MEASURE_OPTIONS}
             value={measure}
@@ -480,8 +480,8 @@ export function AgentsDashboardScreen() {
         <XStack
           flexWrap="wrap"
           items="center"
-          gap="$2"
-          px="$4"
+          gap="2"
+          px="4"
           testID="AgentsBreadcrumb"
         >
           {crumbs.map((crumb, index) => (
@@ -495,7 +495,7 @@ export function AgentsDashboardScreen() {
                 <Text
                   variant="muted"
                   onPress={crumb.onPress}
-                  pressStyle={{ opacity: 0.7 }}
+                  opacity="press:0.7"
                   cursor="pointer"
                   testID={`AgentsBreadcrumb-${index}`}
                 >

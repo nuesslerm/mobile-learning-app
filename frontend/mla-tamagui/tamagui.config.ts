@@ -6,4 +6,4 @@
 export {
   tamaguiConfig,
   tamaguiConfig as default,
-} from '@lib/tamagui-design-system/theme';
+} from '@lib/tamagui-design-system/theme/tamagui.config';

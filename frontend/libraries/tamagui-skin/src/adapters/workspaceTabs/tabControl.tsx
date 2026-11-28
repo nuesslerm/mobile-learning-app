@@ -21,14 +21,13 @@ export function WorkspaceTabControl({ label, children, terminal, browser, displa
       rounded={12}
       items="center"
       justify="center"
-      bg={selected ? '$color' : tool ? 'transparent' : '$color4'}
-      opacity={disabled ? 0.4 : 1}
-      pressStyle={{ opacity: 0.65, ...(tool && !selected ? { bg: '$color4' } : {}) }}
+      bg={selected ? 'color' : tool ? 'transparent press:color4' : 'color4'}
+      opacity={disabled ? 0.4 : 'press:0.65'}
       cursor="pointer"
       onPress={onPress}
     >
       {children ?? (
-        <Text variant={mono ? 'code' : 'default'} fontSize={browser === 'key' ? 12 : 13} fontWeight={terminal ? '500' : undefined} color={selected ? '$background' : '$color'}>
+        <Text variant={mono ? 'code' : 'default'} fontSize={browser === 'key' ? 12 : 13} fontWeight={terminal ? '500' : undefined} color={selected ? 'background' : 'color'}>
           {display ?? label}
         </Text>
       )}

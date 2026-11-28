@@ -41,7 +41,7 @@ export function LanguagePicker({
     <Button
       testID={`${testID}-Trigger`}
       variant="outline"
-      size="$2"
+      size="2"
       disabled={disabled}
       pressLog="off"
       onPress={() => {
@@ -93,7 +93,7 @@ export function LanguageSheet({
   // Native's default black text -- invisible on the dark theme, which is
   // exactly how this shipped: a sheet titled "Language" over what looked like
   // an empty panel, with Python and JavaScript there but unreadable. Rows are
-  // rendered with the DS Text rather than RN's, so they take `$color` the same
+  // rendered with the DS Text rather than RN's, so they take `color` the same
   // way every other label in the app does instead of a literal that is only
   // right on one theme.
   const theme = useTheme();

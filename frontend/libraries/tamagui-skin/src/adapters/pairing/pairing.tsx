@@ -38,7 +38,7 @@ export function NotificationChoices(props: NotificationChoicesProps) {
   // taken from the skin, so a replaced choice replaces both of these
   const { OnboardingChoice: Choice } = useSkin();
   return (
-    <YStack gap="$2">
+    <YStack gap="2">
       <Choice
         label={props.enableLabel}
         accessibilityLabel={props.enableAccessibilityLabel}
@@ -69,12 +69,12 @@ export function PairDesktopButton(props: PairDesktopButtonProps) {
 
 // the button's own icon slot draws in the page's ink; on the filled button the glyph takes the label's colour
 function OnAccentIcon({ as }: { as: LucideIcon }) {
-  return <Icon as={as} size={18} color="$color1" />;
+  return <Icon as={as} size={18} color="color1" />;
 }
 
 function StepNumber({ value }: { value: number }) {
   return (
-    <YStack width={28} height={28} rounded={14} items="center" justify="center" bg="$color4">
+    <YStack width={28} height={28} rounded={14} items="center" justify="center" bg="color4">
       <Text variant="small">{value}</Text>
     </YStack>
   );
@@ -89,7 +89,7 @@ export function UnpairedHome(props: UnpairedHomeProps) {
         props.isWideLayout && { maxWidth: props.contentMaxWidth, width: '100%', alignSelf: 'center' },
       ]}
     >
-      <YStack items="center" gap="$3" px="$6">
+      <YStack items="center" gap="3" px="6">
         <BrandMark size={44} />
         <Text variant="h3" role="heading" text="center">
           {props.title}
@@ -101,9 +101,9 @@ export function UnpairedHome(props: UnpairedHomeProps) {
       <InsetGroup testID="skin-unpaired-steps" separatorInset={56}>
         {props.steps.map((step, index) => (
           <ListItem key={step.id} variant="grouped" testID="skin-unpaired-step">
-            <XStack gap="$3">
+            <XStack gap="3">
               <StepNumber value={index + 1} />
-              <YStack flex={1} gap="$1">
+              <YStack flex={1} gap="1">
                 <Text variant="strong">{step.title}</Text>
                 <Text variant="muted">{step.description}</Text>
               </YStack>
@@ -119,7 +119,7 @@ export function UnpairedHome(props: UnpairedHomeProps) {
 /** The paired desktop and the way to pair another; its screen pads the sides. */
 export function PairedDesktops({ desktop, onPair, onOpen }: PairedDesktopsProps) {
   return (
-    <YStack gap="$2" py="$3">
+    <YStack gap="2" py="3">
       <Text variant="muted" role="heading" textTransform="uppercase" letterSpacing={0.5}>
         Desktops
       </Text>
@@ -133,7 +133,7 @@ export function PairedDesktops({ desktop, onPair, onOpen }: PairedDesktopsProps)
             onPress={onOpen}
             testID="skin-desktop"
           >
-            <XStack items="center" gap="$3">
+            <XStack items="center" gap="3">
               <YStack>
                 <Icon as={Monitor} size={20} />
                 <YStack
@@ -143,10 +143,10 @@ export function PairedDesktops({ desktop, onPair, onOpen }: PairedDesktopsProps)
                   width={9}
                   height={9}
                   rounded={5}
-                  bg={desktop.offline ? '$yellow9' : '$green9'}
+                  bg={desktop.offline ? 'yellow9' : 'green9'}
                 />
               </YStack>
-              <YStack flex={1} gap="$1">
+              <YStack flex={1} gap="1">
                 <Text numberOfLines={1}>{desktop.name}</Text>
                 <Text variant="muted" numberOfLines={1}>
                   {desktop.summary}
@@ -156,9 +156,9 @@ export function PairedDesktops({ desktop, onPair, onOpen }: PairedDesktopsProps)
           </ListItem>
         ) : null}
         <ListItem variant="grouped" pressLog="off" accessibilityLabel="Pair a desktop" onPress={onPair} testID="skin-desktops-pair">
-          <XStack items="center" gap="$3">
-            <Icon as={Plus} size={18} color="$blue10" />
-            <Text color="$blue10">Pair a desktop</Text>
+          <XStack items="center" gap="3">
+            <Icon as={Plus} size={18} color="blue10" />
+            <Text color="blue10">Pair a desktop</Text>
           </XStack>
         </ListItem>
       </InsetGroup>
@@ -178,14 +178,14 @@ export function PairingScreen(props: PairingScreenProps) {
     </Button>
   );
   return (
-    <YStack flex={1} bg="$background" pb={props.bottomInset + 8}>
+    <YStack flex={1} bg="background" pb={props.bottomInset + 8}>
       <ScreenHeader testID="skin-pairing-header" title="Pairing" onBack={props.onBack} backAccessibilityLabel="Back" />
       {props.permission === 'loading' ? (
         <YStack flex={1} items="center" justify="center">
           <Spinner />
         </YStack>
       ) : intro ? (
-        <YStack flex={1} items="center" justify="center" gap="$3" px="$6">
+        <YStack flex={1} items="center" justify="center" gap="3" px="6">
           <Text variant="h4" text="center">
             {denied ? 'Camera Access Disabled' : 'Pair with desktop'}
           </Text>
@@ -202,11 +202,11 @@ export function PairingScreen(props: PairingScreenProps) {
         </YStack>
       ) : (
         <>
-          <YStack pt="$4">
+          <YStack pt="4">
             <InsetGroup testID="skin-pairing-steps" separatorInset={56}>
               {STEPS.map((step, index) => (
                 <ListItem key={step} variant="grouped" testID="skin-pairing-step">
-                  <XStack items="center" gap="$3">
+                  <XStack items="center" gap="3">
                     <StepNumber value={index + 1} />
                     <Text flex={1}>{step}</Text>
                   </XStack>
@@ -218,10 +218,10 @@ export function PairingScreen(props: PairingScreenProps) {
             <>
               <YStack
                 flex={1}
-                m="$4"
-                rounded="$4"
+                m="4"
+                rounded="4"
                 overflow="hidden"
-                bg="$color3"
+                bg="color3"
                 onLayout={({ nativeEvent: { layout } }) =>
                   setSize(Math.min(360, Math.round(Math.min(layout.width, layout.height) * 0.62)))
                 }
@@ -230,7 +230,7 @@ export function PairingScreen(props: PairingScreenProps) {
                   <>
                     {props.camera}
                     <YStack position="absolute" t={0} r={0} b={0} l={0} items="center" justify="center" pointerEvents="none">
-                      <YStack width={size} height={size} rounded="$4" borderWidth={2} borderColor="white" opacity={0.9} />
+                      <YStack width={size} height={size} rounded="4" borderWidth={2} borderColor="white" opacity={0.9} />
                     </YStack>
                   </>
                 )}
@@ -238,7 +238,7 @@ export function PairingScreen(props: PairingScreenProps) {
               {paste('Or paste pairing code')}
             </>
           ) : (
-            <YStack flex={1} items="center" justify="center" gap="$3" px="$6">
+            <YStack flex={1} items="center" justify="center" gap="3" px="6">
               {props.status === 'connecting' ? (
                 <>
                   <Spinner />
@@ -246,7 +246,7 @@ export function PairingScreen(props: PairingScreenProps) {
                 </>
               ) : (
                 <>
-                  <Text role="alert" color="$red10" text="center">
+                  <Text role="alert" color="red10" text="center">
                     {props.error}
                   </Text>
                   <Button pressLog="off" onPress={props.onRetry} testID="skin-pairing-retry">
@@ -284,8 +284,8 @@ function CodeEntry(props: Omit<PairingCodeSheetProps, 'visible'>) {
   };
   return (
     <ScreenSheet onClose={props.onCancel} snapPoints={[70]} handleLabel="Close" testID="skin-pairing-code">
-      <YStack gap="$3" px="$4" pb={Math.max(props.bottomInset, 16)}>
-        <YStack gap="$1">
+      <YStack gap="3" px="4" pb={Math.max(props.bottomInset, 16)}>
+        <YStack gap="1">
           <Text variant="large">Paste pairing code</Text>
           <Text variant="muted">Copy the code shown under the QR on your computer.</Text>
         </YStack>
@@ -300,9 +300,9 @@ function CodeEntry(props: Omit<PairingCodeSheetProps, 'visible'>) {
           returnKeyType="done"
           onSubmitEditing={save}
           placeholder="orca://pair?code=... or paste the code"
-          placeholderTextColor="$color10"
+          placeholderTextColor="color10"
         />
-        <XStack gap="$3" justify="flex-end">
+        <XStack gap="3" justify="flex-end">
           <Button variant="ghost" glass={false} pressLog="off" onPress={props.onCancel} testID="skin-pairing-code-cancel">
             Cancel
           </Button>

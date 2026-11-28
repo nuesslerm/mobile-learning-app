@@ -241,7 +241,7 @@ function Row<T>({
   const handle = (
     <GestureDetector gesture={pan}>
       <View style={HANDLE_STYLE} testID="ReorderableListHandle">
-        <Icon as={handleIcon} size={22} color={handleIconColor ?? "$color11"} systemSymbol={handleSystemSymbol} />
+        <Icon as={handleIcon} size={22} color={handleIconColor ?? "color11"} systemSymbol={handleSystemSymbol} />
       </View>
     </GestureDetector>
   );

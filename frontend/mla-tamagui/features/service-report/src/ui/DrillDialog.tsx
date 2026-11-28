@@ -75,7 +75,7 @@ function DrillDialogList({
     );
   }
   return (
-    <View gap="$2" testID="ServiceReportScreen-DrillDialog-List">
+    <View gap="2" testID="ServiceReportScreen-DrillDialog-List">
       {items.map((item) => (
         <ListItem
           key={item.id}
@@ -83,11 +83,11 @@ function DrillDialogList({
           testID={`ServiceReportScreen-DrillDialog-Item-${item.id}`}
         >
           <View
-            gap="$2"
+            gap="2"
             testID={`ServiceReportScreen-DrillDialog-Item-${item.id}-Row`}
           >
             <View
-              gap="$0.5"
+              gap="0-5"
               testID={`ServiceReportScreen-DrillDialog-Item-${item.id}-Info`}
             >
               <Text
@@ -122,7 +122,7 @@ function DrillDialogList({
 
 function DrillDialogDetail({ item }: { item: DrillItem }) {
   return (
-    <View gap="$3" testID="ServiceReportScreen-DrillDialog-Detail">
+    <View gap="3" testID="ServiceReportScreen-DrillDialog-Detail">
       {item.badge ? (
         <Badge
           variant={item.badge.variant}
@@ -134,7 +134,7 @@ function DrillDialogDetail({ item }: { item: DrillItem }) {
       {Object.entries(item.raw).map(([key, value]) => (
         <View
           key={key}
-          gap="$0.5"
+          gap="0-5"
           testID={`ServiceReportScreen-DrillDialog-Detail-Field-${key}`}
         >
           <Text

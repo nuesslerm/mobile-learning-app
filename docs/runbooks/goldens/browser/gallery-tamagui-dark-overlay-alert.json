@@ -1,10 +1,10 @@
 {
   "platform": "browser",
-  "step": 62,
-  "last_action": "open_link{link='http://127.0.0.1:63213/mla-tamagui/gallery?section=overlay-alert&scheme=dark'}",
+  "step": 64,
+  "last_action": "open_link{link='http://127.0.0.1:52027/mla-tamagui/gallery?section=overlay-alert&scheme=dark'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:63213/mla-tamagui/gallery?section=overlay-alert&scheme=dark",
+    "url": "http://127.0.0.1:52027/mla-tamagui/gallery?section=overlay-alert&scheme=dark",
     "title": "",
     "testids": [
       "SkinGallery-overlay-alert",
@@ -21,8 +21,8 @@
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 159842,
-    "capture_ms": 97
+    "since_start_ms": 163799,
+    "capture_ms": 104
   },
   "tolerance": {
     "threshold": 0.1,

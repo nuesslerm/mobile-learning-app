@@ -16,19 +16,19 @@ export function ConsoleDock({
   const bottomSpacing = ios ? (canvas ? 10 : 12) : 0;
   return (
     <YStack
-      px="$3"
-      pt="$1.5"
-      bg="$background"
+      px="3"
+      pt="1-5"
+      bg="background"
       borderTopWidth={ios ? 0 : 1}
-      borderColor="$borderColor"
+      borderColor="border-color"
+      pointerEvents={covered ? 'none' : 'auto'}
       aria-hidden={covered}
       importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
-      pointerEvents={covered ? 'none' : 'auto'}
       style={{
-        backgroundColor,
-        paddingBottom: Math.max(insets.bottom, 8) + bottomSpacing,
-        opacity: covered ? 0 : 1,
-      }}
+            backgroundColor,
+            paddingBottom: Math.max(insets.bottom, 8) + bottomSpacing,
+            opacity: covered ? 0 : 1,
+          }}
       testID="ConsoleDock"
     >
       <ConsoleActions variant="bar" canvas={canvas} {...props} />

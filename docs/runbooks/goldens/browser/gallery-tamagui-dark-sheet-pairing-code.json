@@ -1,10 +1,10 @@
 {
   "platform": "browser",
-  "step": 110,
-  "last_action": "open_link{link='http://127.0.0.1:63904/mla-tamagui/gallery?section=sheet-pairing-code&scheme=dark'}",
+  "step": 79,
+  "last_action": "open_link{link='http://127.0.0.1:52027/mla-tamagui/gallery?section=sheet-pairing-code&scheme=dark'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:63904/mla-tamagui/gallery?section=sheet-pairing-code&scheme=dark",
+    "url": "http://127.0.0.1:52027/mla-tamagui/gallery?section=sheet-pairing-code&scheme=dark",
     "title": "",
     "testids": [
       "SkinGallery-sheet-pairing-code",
@@ -22,8 +22,8 @@
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 265308,
-    "capture_ms": 107
+    "since_start_ms": 193090,
+    "capture_ms": 117
   },
   "tolerance": {
     "threshold": 0.1,

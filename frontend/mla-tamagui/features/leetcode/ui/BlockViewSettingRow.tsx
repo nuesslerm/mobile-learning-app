@@ -15,15 +15,15 @@ export function BlockViewSettingRow() {
   const setBlockView = useBlockViewSettingStore((s) => s.setBlockView);
   return (
     <YStack
-      gap="$2.5"
-      mt="$3"
-      mx="$4"
-      px="$3.5"
-      py="$3"
-      rounded="$4"
+      gap="2-5"
+      mt="3"
+      mx="4"
+      px="3-5"
+      py="3"
+      rounded="4"
       borderWidth={1}
-      borderColor="$borderColor"
-      bg="$background"
+      borderColor="border-color"
+      bg="background"
       testID="LeetcodeListBlockViewRow"
     >
       <YStack>
@@ -34,12 +34,12 @@ export function BlockViewSettingRow() {
           Shows the Python code as rows under the editor. Drag a row by its grip to move a statement, or a chip to add one. A line that does not parse stays plain text.
         </Text>
       </YStack>
-      <XStack gap="$2" role="radiogroup" aria-label="Block view of the code" testID="LeetcodeListBlockView">
+      <XStack gap="2" role="radiogroup" aria-label="Block view of the code" testID="LeetcodeListBlockView">
         {CHOICES.map(({ value, label, testID }) => (
           <Button
             key={testID}
             flex={1}
-            size="$3"
+            size="3"
             variant={blockView === value ? 'default' : 'outline'}
             role="radio"
             aria-checked={blockView === value}

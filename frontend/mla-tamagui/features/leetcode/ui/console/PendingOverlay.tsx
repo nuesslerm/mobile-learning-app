@@ -24,10 +24,10 @@ export function PendingOverlay() {
       testID="ConsolePending"
       style={[StyleSheet.absoluteFill, { zIndex: 3000, alignItems: 'center', justifyContent: 'center' }]}
     >
-      <YStack position="absolute" t={0} b={0} l={0} r={0} bg="$background" opacity={0.55} pointerEvents="none" />
-      <YStack width={160} height={140} items="center" justify="center" gap="$3" rounded="$5" borderWidth={1} borderColor="$borderColor" bg="$color2" style={{ opacity: 0.92 }}>
+      <YStack position="absolute" t={0} b={0} l={0} r={0} bg="background" opacity={0.55} pointerEvents="none" />
+      <YStack width={160} height={140} items="center" justify="center" gap="3" rounded="5" borderWidth={1} borderColor="border-color" bg="color2" style={{ opacity: 0.92 }}>
         <ScanGlyph />
-        <Text variant="strong" color="$warning" testID="ConsolePendingText">
+        <Text variant="strong" color="warning" testID="ConsolePendingText">
           Pending...
         </Text>
       </YStack>

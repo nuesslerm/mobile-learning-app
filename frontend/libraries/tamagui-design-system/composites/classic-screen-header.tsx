@@ -67,8 +67,7 @@ function CircleButton({
       items="center"
       justify="center"
       rounded={9999}
-      bg="$color3"
-      pressStyle={{ bg: '$color5' }}
+      bg="color3 press:color5"
       cursor="pointer"
       onPress={onPress}
     >
@@ -79,7 +78,7 @@ function CircleButton({
 
 function GroupPill({ group, testID }: { group: HeaderGroup; testID: string }) {
   return (
-    <XStack rounded={9999} bg="$color3" p="$0.5" gap="$0.5" testID={testID}>
+    <XStack rounded={9999} bg="color3" p="0-5" gap="0-5" testID={testID}>
       {group.map((member) =>
         isMenuSpec(member) ? (
           <MenuPanel
@@ -92,19 +91,19 @@ function GroupPill({ group, testID }: { group: HeaderGroup; testID: string }) {
           />
         ) : (
           <XStack
-            key={member.testID}
-            testID={member.testID}
-            role="button"
-            aria-label={member.accessibilityLabel}
-            width={ACTION_SIZE}
-            height={ACTION_SIZE}
-            items="center"
-            justify="center"
-            rounded={9999}
-            pressStyle={{ bg: '$color5' }}
-            cursor="pointer"
-            onPress={member.onPress}
-          >
+              key={member.testID}
+              testID={member.testID}
+              role="button"
+              aria-label={member.accessibilityLabel}
+              width={ACTION_SIZE}
+              height={ACTION_SIZE}
+              items="center"
+              justify="center"
+              rounded={9999}
+              bg="press:color5"
+              cursor="pointer"
+              onPress={member.onPress}
+            >
             <Icon as={member.icon} size={19} />
           </XStack>
         )
@@ -157,16 +156,14 @@ export function ClassicScreenHeader({
   return (
     <XStack
       testID={testID}
-      // Publishes what it actually laid out, so the toast host can sit clear of
-      // it without predicting its height. See lib/headerHeightStore.
       onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
       items="center"
-      px="$3"
-      pb="$2.5"
+      px="3"
+      pb="2-5"
       pt={topInset + 8}
-      bg="$background"
+      bg="background"
       borderBottomWidth={1}
-      borderColor="$borderColor"
+      borderColor="border-color"
     >
       <XStack width={flank} items="center">
         {onBack ? (
@@ -179,7 +176,7 @@ export function ClassicScreenHeader({
         ) : null}
       </XStack>
 
-      <YStack flex={1} items="center" gap="$0.5">
+      <YStack flex={1} items="center" gap="0-5">
         <Text variant="large" numberOfLines={1} testID={`${testID}Title`}>
           {title}
         </Text>

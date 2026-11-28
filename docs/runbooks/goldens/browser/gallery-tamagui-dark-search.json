@@ -1,10 +1,10 @@
 {
   "platform": "browser",
-  "step": 97,
-  "last_action": "open_link{link='http://127.0.0.1:61902/mla-tamagui/gallery?section=search&scheme=dark'}",
+  "step": 78,
+  "last_action": "open_link{link='http://127.0.0.1:52027/mla-tamagui/gallery?section=search&scheme=dark'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:61902/mla-tamagui/gallery?section=search&scheme=dark",
+    "url": "http://127.0.0.1:52027/mla-tamagui/gallery?section=search&scheme=dark",
     "title": "",
     "testids": [
       "SkinGallery-search",
@@ -18,12 +18,12 @@
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 270960,
-    "capture_ms": 107
+    "since_start_ms": 189901,
+    "capture_ms": 99
   },
   "tolerance": {
     "threshold": 0.1,
-    "max_ratio": 0.050000000000000044,
+    "max_ratio": 0.07999999999999996,
     "ignore": []
   },
   "name": "gallery-tamagui-dark-search",

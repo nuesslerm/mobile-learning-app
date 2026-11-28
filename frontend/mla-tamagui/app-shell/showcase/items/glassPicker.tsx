@@ -80,14 +80,14 @@ export function GlassPickerItem() {
     <>
       <Button
         variant="outline"
-        rounded="$7"
+        rounded="7"
         justify="space-between"
         testID="ShowcaseOpenApprovals"
         aria-expanded={open}
         onPress={() => setOpen(true)}
       >
         <SheetText style={styles.triggerLabel}>Approval mode</SheetText>
-        <XStack items="center" gap="$2">
+        <XStack items="center" gap="2">
           <SheetText testID="ShowcaseApprovalValue" style={styles.triggerLabel}>{selection.label}</SheetText>
           <Icon as={ChevronDown} size={16} />
         </XStack>

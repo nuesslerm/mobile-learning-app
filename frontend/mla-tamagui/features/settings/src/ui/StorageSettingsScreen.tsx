@@ -37,7 +37,7 @@ export function StorageSettingsScreen() {
   };
 
   return (
-    <View flex={1} bg="$background" testID="StorageSettingsScreen">
+    <View flex={1} bg="background" testID="StorageSettingsScreen">
       <ScreenHeader
         glass
         testID="StorageSettingsScreenHeader"
@@ -54,8 +54,8 @@ export function StorageSettingsScreen() {
         <InsetGroup testID="StorageSettingsScreen-Group">
           <View
             flexDirection="row"
-            gap="$2"
-            p="$3"
+            gap="2"
+            p="3"
             testID="StorageSettingsScreen-Tiles"
           >
             <StatTile
@@ -69,7 +69,7 @@ export function StorageSettingsScreen() {
               label="Image cache"
             />
           </View>
-          <View p="$3" testID="StorageSettingsScreen-ClearRow">
+          <View p="3" testID="StorageSettingsScreen-ClearRow">
             <Button
               variant="destructive"
               icon={Trash2}
@@ -80,7 +80,7 @@ export function StorageSettingsScreen() {
             </Button>
           </View>
         </InsetGroup>
-        <Text variant="muted" mx="$4" testID="StorageSettingsScreen-Note">
+        <Text variant="muted" mx="4" testID="StorageSettingsScreen-Note">
           Local only — this screen is not connected to an account service.
         </Text>
       </ScrollView>

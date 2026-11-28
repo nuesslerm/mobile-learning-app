@@ -38,7 +38,7 @@ export function NotificationSettingsScreen() {
   };
 
   return (
-    <View flex={1} bg="$background" testID="NotificationSettingsScreen">
+    <View flex={1} bg="background" testID="NotificationSettingsScreen">
       <ScreenHeader
         glass
         testID="NotificationSettingsScreenHeader"
@@ -64,21 +64,21 @@ export function NotificationSettingsScreen() {
                 flexDirection="row"
                 items="center"
                 justify="space-between"
-                gap="$3"
+                gap="3"
                 flex={1}
                 testID={`NotificationSettingsScreen-RowContent-${category.id}`}
               >
                 <View
                   flexDirection="row"
                   items="center"
-                  gap="$3"
+                  gap="3"
                   flex={1}
                   testID={`NotificationSettingsScreen-RowLeading-${category.id}`}
                 >
                   <Icon
                     as={category.icon}
                     size={18}
-                    color="$color11"
+                    color="color11"
                     testID={`NotificationSettingsScreen-Icon-${category.id}`}
                   />
                   <Text
@@ -91,7 +91,7 @@ export function NotificationSettingsScreen() {
                   type="single"
                   size="sm"
                   value={prefs[category.id]}
-                  onValueChange={(value) => {
+                  onValueChange={(value: string) => {
                     Logger.info('settings.notifications.categoryChanged', {
                       category: category.id,
                       value,
@@ -127,7 +127,7 @@ export function NotificationSettingsScreen() {
             </ListItem>
           ))}
         </InsetGroup>
-        <Text variant="muted" mx="$4" testID="NotificationSettingsScreen-Note">
+        <Text variant="muted" mx="4" testID="NotificationSettingsScreen-Note">
           Local only — this screen is not connected to an account service.
         </Text>
       </ScrollView>

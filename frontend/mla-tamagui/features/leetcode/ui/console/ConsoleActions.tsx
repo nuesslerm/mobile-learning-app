@@ -51,7 +51,7 @@ function ConsoleReset({ footer, canvas, onReset }: { footer: boolean; canvas?: b
         accessibilityLabel="Reset testcases"
         size={canvas ? 42 : 36}
         icon={RotateCcw}
-        trigger={footer ? <Text variant="small" px="$2" fontSize={canvas ? 16 : undefined}>Reset</Text> : <Icon as={RotateCcw} size={canvas ? 19 : 14} color={canvas ? "#f5f5f7" : undefined} systemSymbol={canvas ? 'arrow.counterclockwise' : undefined} />}
+        trigger={footer ? <Text variant="small" px="2" fontSize={canvas ? 16 : undefined}>Reset</Text> : <Icon as={RotateCcw} size={canvas ? 19 : 14} color={canvas ? "#f5f5f7" : undefined} systemSymbol={canvas ? 'arrow.counterclockwise' : undefined} />}
         triggerStyle={canvas ? (footer ? { ...FOOTER_PILL, ...FOOTER_SHADOW, minWidth: 76 } : CANVAS_PILL) : { backgroundColor: theme.color4?.val }}
         glassTrigger={canvas && !footer}
         placement={canvas && footer ? "beside" : "above"}
@@ -71,13 +71,16 @@ function ConsoleReset({ footer, canvas, onReset }: { footer: boolean; canvas?: b
     );
   }
   return footer ? (
-    <Button testID={testID} variant="secondary" size="$3" rounded="$10" pressLog="off" accessibilityLabel="Reset testcases" onPress={onReset}>
+    <Button testID={testID} variant="secondary" size="3" rounded="10" pressLog="off" accessibilityLabel="Reset testcases" onPress={onReset}>
       Reset
     </Button>
   ) : (
-    <IconButton testID={testID} icon={RotateCcw} variant="secondary" size="$3" pressLog="off" accessibilityLabel="Reset testcases" onPress={onReset} />
+    <IconButton testID={testID} icon={RotateCcw} variant="secondary" size="3" pressLog="off" accessibilityLabel="Reset testcases" onPress={onReset} />
   );
 }
+
+// Tamagui 2 sized a button from a bare number this way.
+const numericSize = (height: number) => ({ height, px: height * 0.25, rounded: height * 0.2, gap: height * 0.4 });
 
 export function ConsoleActions({ variant, canvas, onOpen, onReset, onRun, onSubmit, pending, noCases, noSelectedCase }: ConsoleActionsProps) {
   const footer = variant === 'footer';
@@ -92,7 +95,8 @@ export function ConsoleActions({ variant, canvas, onOpen, onReset, onRun, onSubm
       iconSystemSymbol={canvas ? 'play.fill' : undefined}
       variant="secondary"
       glass={canvas && !footer}
-      size={canvas ? (footer ? 40 : 42) : "$3"}
+      size={canvas ? undefined : "3"}
+      {...(canvas ? numericSize(footer ? 40 : 42) : {})}
       hitSlop={canvas && footer ? 2 : undefined}
       pressLog="off"
       disabled={off || noSelectedCase}
@@ -105,8 +109,8 @@ export function ConsoleActions({ variant, canvas, onOpen, onReset, onRun, onSubm
     <Button
       testID={`${prefix}Submit`}
       variant="success"
-      size="$3"
-      rounded="$10"
+      size="3"
+      rounded="10"
       pressLog="off"
       disabled={off}
       accessibilityLabel="Submit"
@@ -123,10 +127,10 @@ export function ConsoleActions({ variant, canvas, onOpen, onReset, onRun, onSubm
   ) : null;
   if (footer) {
     return (
-      <YStack gap="$1.5" testID="ConsoleFooter">
-        <XStack items="center" justify="space-between" gap="$2">
+      <YStack gap="1-5" testID="ConsoleFooter">
+        <XStack items="center" justify="space-between" gap="2">
           <ConsoleReset footer canvas={canvas} onReset={onReset} />
-          <XStack items="center" gap="$2">
+          <XStack items="center" gap="2">
             {run}
             {submit}
           </XStack>
@@ -136,13 +140,13 @@ export function ConsoleActions({ variant, canvas, onOpen, onReset, onRun, onSubm
     );
   }
   return (
-    <XStack items="center" justify="space-between" gap="$2" testID="ConsoleBar">
+    <XStack items="center" justify="space-between" gap="2" testID="ConsoleBar">
       <Button
         testID="ConsoleBarOpen"
         variant="secondary"
         glass={canvas}
-        size="$3"
-        rounded="$10"
+        size="3"
+        rounded="10"
         icon={canvas ? SquareTerminal : Terminal}
         iconSize={canvas ? 16 : iosIconSize}
         iconSystemSymbol={canvas ? { name: 'terminal', weight: 'medium' } : undefined}
@@ -153,7 +157,7 @@ export function ConsoleActions({ variant, canvas, onOpen, onReset, onRun, onSubm
       >
         Console
       </Button>
-      <XStack items="center" gap="$2">
+      <XStack items="center" gap="2">
         <ConsoleReset footer={false} canvas={canvas} onReset={onReset} />
         {run}
         {submit}

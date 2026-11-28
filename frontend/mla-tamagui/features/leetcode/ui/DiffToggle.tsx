@@ -40,26 +40,25 @@ export function DiffToggle({
       aria-label="Show diff"
       aria-checked={enabled}
       items="center"
-      gap="$2"
-      px="$3"
+      gap="2"
+      px="3"
       height={36}
       rounded={9999}
       borderWidth={1}
-      borderColor={enabled ? '$blue9' : '$borderColor'}
-      bg={enabled ? '$blue9' : '$color2'}
-      opacity={disabled ? 0.5 : 1}
-      pressStyle={{ opacity: 0.7 }}
+      borderColor={enabled ? "blue9" : "border-color"}
+      bg={enabled ? "blue9" : "color2"}
+      opacity={`${disabled ? 0.5 : 1} press:0.7`}
       cursor={disabled ? 'default' : 'pointer'}
       onPress={handlePress}
     >
       <Circle
         size={8}
-        bg={enabled ? '$color1' : '$color9'}
+        bg={enabled ? "color1" : "color9"}
         testID={`${testID}-Indicator`}
       />
       <Text
         variant="small"
-        color={enabled ? '$color1' : '$color'}
+        color={enabled ? 'color1' : 'color'}
         testID={`${testID}-Label`}
       >
         Diff

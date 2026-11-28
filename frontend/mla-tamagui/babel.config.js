@@ -27,28 +27,5 @@ module.exports = function babelConfig(api) {
         },
       ],
     ],
-    plugins: [
-      [
-        '@tamagui/babel-plugin',
-        {
-          components: ['tamagui'],
-          config: './tamagui.config.ts',
-          logTimings: true,
-          // Extraction OFF, and this is a correctness fix rather than a perf
-          // preference. With it on, every element carrying a THEME TOKEN
-          // (`bg="$color2"`) vanished from the static export -- the whole
-          // screen, since one failed element takes its Suspense boundary with
-          // it -- while the same element with a literal (`bg="red"`) rendered
-          // fine. Nothing was logged: `expo export` still exited 0 and wrote a
-          // page whose body held only the drawer.
-          //
-          // Diagnosing it needs one warning: Metro's transform cache survives a
-          // babel.config.js edit, so toggling this and re-exporting reports the
-          // OLD result. `rm -rf node_modules/.cache /tmp/metro-*` first, or the
-          // experiment lies to you -- it cost a wrong conclusion here already.
-          disableExtraction: true,
-        },
-      ],
-    ],
   };
 };

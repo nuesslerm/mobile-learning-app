@@ -19,15 +19,15 @@ export function RunnerSettingRow() {
   const setRunner = useRunnerSettingStore((s) => s.setRunner);
   return (
     <YStack
-      gap="$2.5"
-      mt="$3"
-      mx="$4"
-      px="$3.5"
-      py="$3"
-      rounded="$4"
+      gap="2-5"
+      mt="3"
+      mx="4"
+      px="3-5"
+      py="3"
+      rounded="4"
       borderWidth={1}
-      borderColor="$borderColor"
-      bg="$background"
+      borderColor="border-color"
+      bg="background"
       testID="LeetcodeListRunnerRow"
     >
       <YStack>
@@ -38,12 +38,12 @@ export function RunnerSettingRow() {
           On this device runs Python with no network. Other languages run on the server.
         </Text>
       </YStack>
-      <XStack gap="$2" role="radiogroup" aria-label="Where Run Local runs" testID="LeetcodeListRunner">
+      <XStack gap="2" role="radiogroup" aria-label="Where Run Local runs" testID="LeetcodeListRunner">
         {CHOICES.map(({ value, label }) => (
           <Button
             key={value}
             flex={1}
-            size="$3"
+            size="3"
             variant={runner === value ? 'default' : 'outline'}
             // a radio with its checked state: React Native maps these to the screen reader's role and state (it has no aria-pressed)
             role="radio"

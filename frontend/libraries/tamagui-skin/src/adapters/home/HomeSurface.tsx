@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 export function HomeSurface({ children }: { children: ReactNode }) {
   return (
-    <YStack flex={1} bg="$background">
+    <YStack flex={1} bg="background">
       {children}
     </YStack>
   );

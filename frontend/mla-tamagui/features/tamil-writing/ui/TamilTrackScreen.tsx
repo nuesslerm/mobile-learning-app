@@ -28,14 +28,14 @@ export function TamilTrackScreen({ trackId }: TamilTrackScreenProps) {
 
   if (!track) {
     return (
-      <View flex={1} bg="$background" testID="TamilTrackMissing">
+      <View flex={1} bg="background" testID="TamilTrackMissing">
         <ScreenHeader
           glass
           title="Track not found"
           onBack={() => router.back()}
           testID="TamilTrackMissingHeader"
         />
-        <YStack p="$4">
+        <YStack p="4">
           <Text variant="muted" testID="TamilTrackMissingText">
             No track with that id.
           </Text>
@@ -47,7 +47,7 @@ export function TamilTrackScreen({ trackId }: TamilTrackScreenProps) {
   const isWord = track.kind === 'words';
 
   return (
-    <View flex={1} bg="$background" testID="TamilTrackScreen">
+    <View flex={1} bg="background" testID="TamilTrackScreen">
       <ScreenHeader
         glass
         title={track.title}
@@ -56,7 +56,7 @@ export function TamilTrackScreen({ trackId }: TamilTrackScreenProps) {
         testID="TamilTrackHeader"
       />
       <ScrollView flex={1} testID="TamilTrackScroll">
-        <XStack flexWrap="wrap" px="$3" py="$3" gap="$2" testID="TamilTrackGrid">
+        <XStack flexWrap="wrap" px="3" py="3" gap="2" testID="TamilTrackGrid">
           {track.subjects.map((subject) => {
             const done =
               subject.characterIds.length > 0 &&
@@ -75,14 +75,14 @@ export function TamilTrackScreen({ trackId }: TamilTrackScreenProps) {
                 <YStack
                   width={isWord ? 160 : 76}
                   height={isWord ? 96 : 96}
-                  bg={done ? '$green3' : '$color2'}
+                  bg={done ? "green3" : "color2"}
                   borderWidth={1}
-                  borderColor={done ? '$green7' : '$borderColor'}
-                  rounded="$4"
+                  borderColor={done ? "green7" : "border-color"}
+                  rounded="4"
                   items="center"
                   justify="center"
-                  gap="$1"
-                  px="$2"
+                  gap="1"
+                  px="2"
                 >
                   <Text
                     fontSize={isWord ? 26 : 34}
@@ -92,7 +92,7 @@ export function TamilTrackScreen({ trackId }: TamilTrackScreenProps) {
                   >
                     {subject.glyph}
                   </Text>
-                  <Text variant="small" color="$color10" numberOfLines={1} testID="TamilTrackTileLabel">
+                  <Text variant="small" color="color10" numberOfLines={1} testID="TamilTrackTileLabel">
                     {subject.transliteration}
                   </Text>
                   {done ? (

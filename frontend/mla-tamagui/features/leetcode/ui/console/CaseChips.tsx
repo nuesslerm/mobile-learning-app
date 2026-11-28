@@ -31,8 +31,8 @@ export function CaseChips({ cases, selectedId, atCap, neutral = false, darkGlass
   const viewport = React.useRef(0);
   const scrollX = React.useRef(0);
   const positions = React.useRef(new Map<string, { x: number; width: number }>());
-  const activeColor = darkGlass ? '#262428' : neutral ? '$color6' : '$color9';
-  const inactiveColor = darkGlass ? '#1a1b1d' : '$color4';
+  const activeColor = darkGlass ? '#262428' : neutral ? 'color6' : 'color9';
+  const inactiveColor = darkGlass ? '#1a1b1d' : 'color4';
   const trailingGutter = editing ? EDIT_TRAILING_GUTTER : neutral ? FLOATING_TRAILING_GUTTER : undefined;
 
   const reveal = React.useCallback((chip: { x: number; width: number }) => {
@@ -48,7 +48,7 @@ export function CaseChips({ cases, selectedId, atCap, neutral = false, darkGlass
   React.useEffect(revealSelected, [cases.length, revealSelected]);
 
   return (
-    <XStack items="center" gap={neutral ? '$1' : '$2'} testID="ConsoleChips">
+    <XStack items="center" gap={neutral ? "1" : "2"} testID="ConsoleChips">
       <ScrollView
         ref={scrollRef}
         horizontal
@@ -86,10 +86,12 @@ export function CaseChips({ cases, selectedId, atCap, neutral = false, darkGlass
                 onPress={() => onSelect(entry.id)}
               >
                 <XStack
-                  px={neutral ? 13 : '$3'} py={neutral ? 8 : '$2'} rounded="$10"
+                  px={neutral ? 13 : '3'}
+                  py={neutral ? 8 : '2'}
+                  rounded="10"
                   bg={selected ? activeColor : inactiveColor}
                 >
-                  <Text variant="small" color={selected && !neutral ? '$color1' : '$color'} opacity={darkGlass && !selected ? 0.5 : undefined} {...(neutral ? FLOATING_CHIP_TEXT : {})}>
+                  <Text variant="small" color={selected && !neutral ? 'color1' : 'color'} opacity={darkGlass && !selected ? 0.5 : undefined} {...(neutral ? FLOATING_CHIP_TEXT : {})}>
                     {entry.label}
                   </Text>
                 </XStack>
@@ -110,8 +112,8 @@ export function CaseChips({ cases, selectedId, atCap, neutral = false, darkGlass
           );
         })}
       </ScrollView>
-      <IconButton testID="ConsoleChipAdd" icon={Plus} iconSize={neutral ? 15 : undefined} iconSystemSymbol={neutral ? 'plus' : undefined} variant="secondary" {...(darkGlass ? DARK_GLASS_ACTION : {})} y={neutral ? 1 : undefined} size="$3" pressLog="off" disabled={atCap} accessibilityLabel="Add a case" onPress={onAdd} />
-      <IconButton testID="ConsoleChipEdit" icon={editing ? Check : Pencil} iconSize={neutral ? 15 : undefined} iconSystemSymbol={neutral ? (editing ? 'checkmark' : 'pencil') : undefined} variant="secondary" {...(darkGlass ? DARK_GLASS_ACTION : {})} y={neutral ? 1 : undefined} size="$3" pressLog="off" accessibilityLabel={editing ? "Done editing test cases" : "Edit this case"} onPress={onEdit} />
+      <IconButton testID="ConsoleChipAdd" icon={Plus} iconSize={neutral ? 15 : undefined} iconSystemSymbol={neutral ? 'plus' : undefined} variant="secondary" {...(darkGlass ? DARK_GLASS_ACTION : {})} y={neutral ? 1 : undefined} size="3" pressLog="off" disabled={atCap} accessibilityLabel="Add a case" onPress={onAdd} />
+      <IconButton testID="ConsoleChipEdit" icon={editing ? Check : Pencil} iconSize={neutral ? 15 : undefined} iconSystemSymbol={neutral ? (editing ? 'checkmark' : 'pencil') : undefined} variant="secondary" {...(darkGlass ? DARK_GLASS_ACTION : {})} y={neutral ? 1 : undefined} size="3" pressLog="off" accessibilityLabel={editing ? "Done editing test cases" : "Edit this case"} onPress={onEdit} />
     </XStack>
   );
 }

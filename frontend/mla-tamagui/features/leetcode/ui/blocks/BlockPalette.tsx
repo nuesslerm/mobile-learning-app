@@ -16,7 +16,7 @@ function Chip({ item, index, shell }: { item: PaletteItem; index: number; shell:
   return (
     <GestureDetector gesture={pan}>
       <View width={CHIP_WIDTH} height={PALETTE_HEIGHT} items="center" justify="center" aria-label={`Add ${item.label}`} testID={`BlockPaletteItem-${item.id}`}>
-        <View px="$2.5" py="$1" rounded="$4" borderWidth={1} borderColor="$borderColor" bg="$color3">
+        <View px="2-5" py="1" rounded="4" borderWidth={1} borderColor="border-color" bg="color3">
           <Text variant="code">{item.label}</Text>
         </View>
       </View>
@@ -27,7 +27,7 @@ function Chip({ item, index, shell }: { item: PaletteItem; index: number; shell:
 /** The statements a person can add, in a row of a fixed height right above the rows. */
 export function BlockPalette({ shell }: { shell: DragShell }) {
   return (
-    <XStack height={PALETTE_HEIGHT} items="center" borderBottomWidth={1} borderColor="$borderColor" testID="BlockPalette">
+    <XStack height={PALETTE_HEIGHT} items="center" borderBottomWidth={1} borderColor="border-color" testID="BlockPalette">
       {PYTHON_PALETTE.map((item, index) => (
         <Chip key={item.id} item={item} index={index} shell={shell} />
       ))}

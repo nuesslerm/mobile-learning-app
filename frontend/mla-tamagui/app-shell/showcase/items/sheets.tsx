@@ -92,7 +92,7 @@ function ExampleHeader({
   testID: string;
 }) {
   return (
-    <XStack items="center" gap="$3" px="$2" testID={testID}>
+    <XStack items="center" gap="3" px="2" testID={testID}>
       <Text variant="h3" flex={1} role="heading">
         {title}
       </Text>
@@ -113,11 +113,10 @@ function NameForm({ testID }: { testID: string }) {
     <TextField
       label="Name"
       placeholder="Ada Lovelace"
-      placeholderTextColor="$color11"
+      placeholderTextColor="color11"
       bg={SHEET_CONTROL_FILL}
-      borderColor="rgba(127, 127, 127, 0.22)"
-      rounded="$5"
-      focusStyle={{ bg: SHEET_CONTROL_FILL, borderColor: '$color8' }}
+      borderColor="rgba(127, 127, 127, 0.22) focus:color8"
+      rounded="5"
       value={name}
       onChangeText={setName}
       testID={testID}
@@ -145,7 +144,7 @@ function ExampleBody({
   testID: string;
 }) {
   return (
-    <View px="$2" py="$3">
+    <View px="2" py="3">
       {example.id === 'Form' ? (
         <NameForm testID={`${testID}Field`} />
       ) : (

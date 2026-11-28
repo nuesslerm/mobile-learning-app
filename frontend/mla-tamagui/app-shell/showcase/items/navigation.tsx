@@ -6,13 +6,13 @@ export function DrawerItem() {
   const navigation = useNavigation();
 
   return (
-    <View items="flex-start" gap="$4">
+    <View items="flex-start" gap="4">
       <Text variant="muted">
         The page moves aside to reveal app navigation. Tap the page to close it.
       </Text>
       <Button
         variant="outline"
-        rounded="$12"
+        rounded="12"
         testID="ShowcaseOpenDrawer"
         onPress={() => navigation.getParent()?.dispatch({ type: 'OPEN_DRAWER' })}
       >

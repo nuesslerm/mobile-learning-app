@@ -53,8 +53,8 @@ export function ListItemsItem() {
             showChevron
             onPress={() => {}}
           >
-            <XStack gap="$2" items="center">
-              <Icon as={Settings} size={16} color="$color11" />
+            <XStack gap="2" items="center">
+              <Icon as={Settings} size={16} color="color11" />
               <Text testID="RowSettingsLabel">Settings</Text>
             </XStack>
           </ListItem>

@@ -164,7 +164,10 @@ config.transformer.getTransformOptions = async () => ({
 });
 
 module.exports = withTamagui(config, {
-  components: ['tamagui', '@lib/tamagui-design-system'],
+  components: ['tamagui'],
   config: './tamagui.config.ts',
   outputCSS: './tamagui-web.css',
+  // The Metro plugin of 3.3.3 flattens a web element to class names and drops their CSS, and it ignores
+  // `disableExtraction`: only `disable` keeps the runtime path.
+  disable: true,
 });

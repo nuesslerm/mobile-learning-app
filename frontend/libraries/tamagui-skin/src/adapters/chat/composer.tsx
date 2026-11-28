@@ -29,14 +29,14 @@ export function ComposerSendButton({ label, canSend, sending = false, onPress, o
       rounded={18}
       items="center"
       justify="center"
-      bg={canSend ? '$blue9' : '$color4'}
-      pressStyle={{ opacity: 0.7 }}
+      bg={canSend ? 'blue9' : 'color4'}
+      opacity="press:0.7"
       cursor="pointer"
       disabled={!enabled}
       onPress={onPress}
       onLongPress={onLongPress}
     >
-      {sending ? <Spinner colorToken="color1" /> : <Icon as={ArrowUp} size={19} color={canSend ? '$color1' : '$color10'} />}
+      {sending ? <Spinner colorToken="color1" /> : <Icon as={ArrowUp} size={19} color={canSend ? 'color1' : 'color10'} />}
     </XStack>
   );
 }
@@ -55,7 +55,7 @@ export function ComposerAddButton({ onSelect, onDismiss }: ComposerAddButtonProp
         icon={Plus}
         variant="secondary"
         glass={false}
-        size="$3"
+        size="3"
         accessibilityLabel="Add to message"
         pressLog="off"
         onPress={() => {
@@ -66,7 +66,7 @@ export function ComposerAddButton({ onSelect, onDismiss }: ComposerAddButtonProp
       />
       {open ? (
         <ScreenSheet onClose={close} snapPoints={[35]} handleLabel="Close" testID="skin-composer-add-sheet">
-          <YStack pb="$4">
+          <YStack pb="4">
             <InsetGroup testID="skin-composer-add-choices">
               {ADD_CHOICES.map(({ kind, label }) => (
                 <ListItem
@@ -80,8 +80,8 @@ export function ComposerAddButton({ onSelect, onDismiss }: ComposerAddButtonProp
                   }}
                   testID={`skin-composer-add-${kind}`}
                 >
-                  <XStack items="center" gap="$3">
-                    <Icon as={ADD_ICONS[kind]} size={16} color="$color11" />
+                  <XStack items="center" gap="3">
+                    <Icon as={ADD_ICONS[kind]} size={16} color="color11" />
                     <Text>{label}</Text>
                   </XStack>
                 </ListItem>
@@ -100,7 +100,7 @@ export function ComposerSuggestionList({ source, sigil, query, kind, onPick }: C
   const { error, empty, retry, groups } = useComposerSuggestionRows(source, sigil, query, kind);
   if (empty) return null;
   return (
-    <YStack mx="$3" mb="$1" rounded="$4" bg="$color2" borderWidth={1} borderColor="$borderColor" overflow="hidden">
+    <YStack mx="3" mb="1" rounded="4" bg="color2" borderWidth={1} borderColor="border-color" overflow="hidden">
       <ScrollView style={{ maxHeight: 300 }} keyboardShouldPersistTaps="always">
         {error ? (
           <ListItem variant="grouped" pressLog="off" accessibilityLabel="Couldn’t load suggestions. Try again" onPress={retry} testID="skin-composer-suggestions-retry">
@@ -109,15 +109,15 @@ export function ComposerSuggestionList({ source, sigil, query, kind, onPick }: C
         ) : null}
         {groups.map(({ group, heading, rows }) => (
           <YStack key={group}>
-            <Text variant="muted" textTransform="uppercase" letterSpacing={0.5} px="$4" pt="$2">
+            <Text variant="muted" textTransform="uppercase" letterSpacing={0.5} px="4" pt="2">
               {heading}
             </Text>
             {rows.map((row) => (
               <ListItem key={row.token} variant="grouped" pressLog="off" accessibilityLabel={row.token} onPress={() => onPick(row)} testID="skin-composer-suggestion">
-                <XStack gap="$3">
-                  <Icon as={SUGGESTION_ICONS[group]} size={16} color="$color11" />
-                  <YStack flex={1} gap="$1">
-                    <XStack items="baseline" gap="$2">
+                <XStack gap="3">
+                  <Icon as={SUGGESTION_ICONS[group]} size={16} color="color11" />
+                  <YStack flex={1} gap="1">
+                    <XStack items="baseline" gap="2">
                       <Text variant="code" numberOfLines={1} shrink={1}>
                         {row.token}
                       </Text>
@@ -152,15 +152,15 @@ export function Composer({ suggestions, notice, onPickSuggestion, value, placeho
   return (
     <>
       {notice ? (
-        <XStack justify="center" px="$3" pb="$1" role="alert" aria-live="assertive">
-          <Text variant="small" color="$red10" shrink={1}>
+        <XStack justify="center" px="3" pb="1" role="alert" aria-live="assertive">
+          <Text variant="small" color="red10" shrink={1}>
             {notice}
           </Text>
         </XStack>
       ) : null}
       {suggestions && trigger ? <Suggestions source={suggestions} sigil={trigger.sigil} query={trigger.query} kind={kind} onPick={pick} /> : null}
-      <YStack px="$3" pt="$1.5" pb="$2">
-        <YStack bg="$color2" rounded="$6" borderWidth={1} borderColor="$borderColor" px="$3" pt="$2" pb="$2" gap="$1.5">
+      <YStack px="3" pt="1-5" pb="2">
+        <YStack bg="color2" rounded="6" borderWidth={1} borderColor="border-color" px="3" pt="2" pb="2" gap="1-5">
           {/* the field is the platform's own: the caret and the selection it reports drive the suggestions */}
           <TextInput
             ref={field}
@@ -175,7 +175,7 @@ export function Composer({ suggestions, notice, onPickSuggestion, value, placeho
             textAlignVertical="top"
             style={{ minHeight: 38, maxHeight: 140, fontSize: 16, lineHeight: 22, color: theme.color?.val, outlineWidth: 0 }}
           />
-          <XStack items="center" gap="$1.5">
+          <XStack items="center" gap="1-5">
             {suggestions ? <Add onSelect={open} onDismiss={addDismissed} /> : null}
             {leadingControls}
             <YStack flex={1} />

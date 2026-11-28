@@ -7,7 +7,7 @@ import { ScreenSheet } from '../sheet/ScreenSheet';
 /** A caption above a group, as the app's Settings writes "PREFERENCES". */
 export function HomeSettingsSectionTitle(props: HomeSettingsSectionTitleProps) {
   return (
-    <Text variant="muted" textTransform="uppercase" letterSpacing={0.5} mx="$4">
+    <Text variant="muted" textTransform="uppercase" letterSpacing={0.5} mx="4">
       {props.children}
     </Text>
   );
@@ -22,11 +22,11 @@ export function ChatTextPreview(props: ChatTextPreviewProps) {
   const { ChatMessageText } = useSkin();
   const { value } = useChatText();
   return (
-    <View mx="$4" p="$3" gap="$3" rounded="$4" bg="$color2">
-      <View self="flex-end" px="$3" py="$2" rounded="$4" bg="$color4">
+    <View mx="4" p="3" gap="3" rounded="4" bg="color2">
+      <View self="flex-end" px="3" py="2" rounded="4" bg="color4">
         <ChatMessageText tone="user" text={props.question} />
       </View>
-      <Text color="$color10" fontSize={value.size} lineHeight={(20 * value.size) / 14}>
+      <Text color="color10" fontSize={value.size} lineHeight={(20 * value.size) / 14}>
         {props.activity}
       </Text>
       <ChatMessageText text={props.answer} copyCode={props.copyCode} />
@@ -37,8 +37,8 @@ export function ChatTextPreview(props: ChatTextPreviewProps) {
 export function OptionSheet(props: OptionSheetProps) {
   return (
     <ScreenSheet onClose={props.onClose} handleLabel={props.dismissLabel} testID="skin-option-sheet">
-      <View gap="$3" pb={props.bottomInset}>
-        <Text variant="muted" role="heading" mx="$4">
+      <View gap="3" pb={props.bottomInset}>
+        <Text variant="muted" role="heading" mx="4">
           {props.title}
         </Text>
         <InsetGroup testID="skin-option-sheet-options">
@@ -55,8 +55,8 @@ export function OptionSheet(props: OptionSheetProps) {
               }}
               testID={`skin-option-${option.id}`}
             >
-              <View flexDirection="row" items="center" gap="$3" flex={1}>
-                <View flex={1} gap="$1">
+              <View flexDirection="row" items="center" gap="3" flex={1}>
+                <View flex={1} gap="1">
                   <Text variant="strong">{option.label}</Text>
                   {option.subtitle ? <Text variant="muted">{option.subtitle}</Text> : null}
                 </View>

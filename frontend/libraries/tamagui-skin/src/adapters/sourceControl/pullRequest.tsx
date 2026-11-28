@@ -11,14 +11,14 @@ type Panel = SourceControlProps['prPanel'];
 
 const BODY = { padding: 16, gap: 14 } as const;
 // the app's themes have no purple: merged is the colour it has on GitHub
-const STATE_INK = { open: '$green9', draft: '$color11', merged: '#8250df', closed: '$red9' } as const;
-const CHECK_INK = { failing: '$red9', pending: '$yellow9', quiet: '$color11' } as const;
+const STATE_INK = { open: 'green9', draft: 'color11', merged: '#8250df', closed: 'red9' } as const;
+const CHECK_INK = { failing: 'red9', pending: 'yellow9', quiet: 'color11' } as const;
 
 /** The screen's two views of a branch, as the app's segmented choice. */
 export function SourceControlTabs({ selected, select }: { selected: SourceControlProps['tab']; select: SourceControlProps['selectTab'] }) {
   return (
-    <YStack px="$3" py="$2" borderBottomWidth={1} borderColor="$borderColor">
-      <XStack role="tablist" p="$1" gap="$1" rounded="$4" bg="$color3">
+    <YStack px="3" py="2" borderBottomWidth={1} borderColor="border-color">
+      <XStack role="tablist" p="1" gap="1" rounded="4" bg="color3">
         {(['changes', 'pr'] as const).map((tab) => (
           <XStack
             key={tab}
@@ -29,13 +29,13 @@ export function SourceControlTabs({ selected, select }: { selected: SourceContro
             minH={34}
             items="center"
             justify="center"
-            rounded="$3"
-            bg={selected === tab ? '$background' : 'transparent'}
-            pressStyle={{ opacity: 0.7 }}
+            rounded="3"
+            bg={selected === tab ? 'background' : 'transparent'}
+            opacity="press:0.7"
             cursor="pointer"
             onPress={() => select(tab)}
           >
-            <Text variant="small" color={selected === tab ? '$color' : '$color11'}>
+            <Text variant="small" color={selected === tab ? 'color' : 'color11'}>
               {tab === 'changes' ? 'Changes' : 'Pull request'}
             </Text>
           </XStack>
@@ -48,12 +48,12 @@ export function SourceControlTabs({ selected, select }: { selected: SourceContro
 function LinkPullRequest({ panel, cancel }: { panel: Panel; cancel: () => void }) {
   const { input, setInput, busy, error, number, submit, submitLabel } = useLinkPullRequest(panel, cancel);
   return (
-    <YStack gap="$3">
+    <YStack gap="3">
       <XStack items="center">
         <Text variant="large" flex={1}>
           Link existing pull request
         </Text>
-        <Button variant="ghost" glass={false} size="$3" disabled={busy} pressLog="off" onPress={cancel} testID="skin-pr-link-cancel">
+        <Button variant="ghost" glass={false} size="3" disabled={busy} pressLog="off" onPress={cancel} testID="skin-pr-link-cancel">
           Cancel
         </Button>
       </XStack>
@@ -65,13 +65,13 @@ function LinkPullRequest({ panel, cancel }: { panel: Panel; cancel: () => void }
         autoCapitalize="none"
         autoCorrect={false}
         placeholder="#123 or https://github.com/owner/repo/pull/123"
-        placeholderTextColor="$color10"
+        placeholderTextColor="color10"
         value={input}
         onChangeText={setInput}
         onSubmitEditing={() => void submit()}
       />
       {error ? (
-        <Text role="alert" color="$red10">
+        <Text role="alert" color="red10">
           {error}
         </Text>
       ) : null}
@@ -87,8 +87,8 @@ function PullRequestSummary({ pr, open }: { pr: SourcePullRequest; open: (url: s
   const ink = STATE_INK[facts.tone];
   return (
     <>
-      <XStack items="center" gap="$2">
-        <XStack items="center" gap="$1" px="$2" py="$1" rounded={9999} borderWidth={1} borderColor={ink}>
+      <XStack items="center" gap="2">
+        <XStack items="center" gap="1" px="2" py="1" rounded={9999} borderWidth={1} borderColor={ink}>
           <Icon as={pr.state === 'merged' ? GitMerge : GitPullRequest} size={12} color={ink} />
           <Text variant="small" color={ink}>
             {facts.state}
@@ -99,20 +99,20 @@ function PullRequestSummary({ pr, open }: { pr: SourcePullRequest; open: (url: s
           {pr.author}
         </Text>
       </XStack>
-      <YStack role="link" accessible aria-label={`Open pull request #${pr.number} on GitHub`} pressStyle={{ opacity: 0.7 }} cursor="pointer" onPress={() => open(pr.url)}>
+      <YStack role="link" accessible aria-label={`Open pull request #${pr.number} on GitHub`} opacity="press:0.7" cursor="pointer" onPress={() => open(pr.url)}>
         <Text variant="large">{pr.title}</Text>
       </YStack>
-      <XStack items="center" gap="$2">
-        <Text variant="code" color="$color11" px="$2" py="$1" rounded="$2" bg="$color3">
+      <XStack items="center" gap="2">
+        <Text variant="code" color="color11" px="2" py="1" rounded="2" bg="color3">
           {pr.head}
         </Text>
-        <Icon as={ArrowRight} size={12} color="$color10" />
-        <Text variant="code" color="$color11" px="$2" py="$1" rounded="$2" bg="$color3">
+        <Icon as={ArrowRight} size={12} color="color10" />
+        <Text variant="code" color="color11" px="2" py="1" rounded="2" bg="color3">
           {pr.base}
         </Text>
       </XStack>
       <InsetGroup inset={false} testID="skin-pr-facts">
-        <XStack role="link" accessible items="center" gap="$3" px="$4" py="$3" pressStyle={{ bg: '$color3' }} cursor="pointer" onPress={() => open(pr.url + '/checks')}>
+        <XStack role="link" accessible items="center" gap="3" px="4" py="3" bg="press:color3" cursor="pointer" onPress={() => open(pr.url + '/checks')}>
           <Icon as={Circle} size={18} color={CHECK_INK[facts.checksTone]} />
           <YStack flex={1}>
             <Text>{facts.checks}</Text>
@@ -120,24 +120,24 @@ function PullRequestSummary({ pr, open }: { pr: SourcePullRequest; open: (url: s
           </YStack>
         </XStack>
         {facts.review ? (
-          <XStack px="$4" py="$3">
+          <XStack px="4" py="3">
             <Text>{facts.review}</Text>
           </XStack>
         ) : null}
-        <XStack items="center" gap="$3" px="$4" py="$3">
-          <Icon as={CircleCheck} size={18} color={pr.mergeable === 'mergeable' ? '$green9' : '$color11'} />
+        <XStack items="center" gap="3" px="4" py="3">
+          <Icon as={CircleCheck} size={18} color={pr.mergeable === 'mergeable' ? 'green9' : 'color11'} />
           <Text flex={1}>{facts.merge}</Text>
         </XStack>
         {facts.filesChanged ? (
-          <XStack role="link" accessible aria-label="View changed files on GitHub" items="center" gap="$2" px="$4" py="$3" pressStyle={{ bg: '$color3' }} cursor="pointer" onPress={() => open(pr.url + '/files')}>
+          <XStack role="link" accessible aria-label="View changed files on GitHub" items="center" gap="2" px="4" py="3" bg="press:color3" cursor="pointer" onPress={() => open(pr.url + '/files')}>
             <Text flex={1}>{facts.filesChanged}</Text>
-            {pr.additions === null ? null : <Text color="$green9">+{pr.additions}</Text>}
-            {pr.deletions === null ? null : <Text color="$red9">−{pr.deletions}</Text>}
+            {pr.additions === null ? null : <Text color="green9">+{pr.additions}</Text>}
+            {pr.deletions === null ? null : <Text color="red9">−{pr.deletions}</Text>}
           </XStack>
         ) : null}
       </InsetGroup>
       <Text variant="muted">Description</Text>
-      <Text color={pr.description ? '$color' : '$color11'} {...SELECTABLE}>
+      <Text color={pr.description ? 'color' : 'color11'} {...SELECTABLE}>
         {pr.description || 'No description'}
       </Text>
     </>
@@ -150,7 +150,7 @@ export function PullRequestPanel({ panel }: { panel: Panel }) {
   const { result, error } = panel;
   if (error || !result)
     return (
-      <YStack flex={1} items="center" justify="center" gap="$2" p="$4">
+      <YStack flex={1} items="center" justify="center" gap="2" p="4">
         {error ? null : <Spinner />}
         <Text variant="muted">{error ?? 'Loading pull request…'}</Text>
         {error ? (
@@ -169,8 +169,8 @@ export function PullRequestPanel({ panel }: { panel: Panel }) {
         <LinkPullRequest panel={panel} cancel={() => setLinking(false)} />
       ) : (
         <>
-          <YStack items="center" gap="$2" py="$6">
-            <Icon as={GitPullRequest} size={28} color="$color10" />
+          <YStack items="center" gap="2" py="6">
+            <Icon as={GitPullRequest} size={28} color="color10" />
             <Text variant="large">No pull request yet</Text>
             <Text variant="muted" text="center">
               {(result.branch || 'The current branch') + ' is not linked to an open PR.'}
@@ -178,8 +178,8 @@ export function PullRequestPanel({ panel }: { panel: Panel }) {
           </YStack>
           <InsetGroup inset={false} testID="skin-pr-link">
             <ListItem variant="grouped" showChevron pressLog="off" accessibilityLabel="Link an existing pull request" onPress={() => setLinking(true)} testID="skin-pr-link-open">
-              <XStack items="center" gap="$3">
-                <Icon as={Link2} size={18} color="$color11" />
+              <XStack items="center" gap="3">
+                <Icon as={Link2} size={18} color="color11" />
                 <Text flex={1}>Link an existing pull request</Text>
               </XStack>
             </ListItem>

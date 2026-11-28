@@ -27,8 +27,8 @@ export function NewTabSheet({ workspace, bottomInset, agents, onAgent, onCreate,
   return (
     <ScreenSheet onClose={onClose} snapPoints={[60]} handleLabel="Close" testID="skin-new-tab">
       {browser ? (
-        <YStack gap="$3" px="$4" pb={Math.max(16, bottomInset)}>
-          <YStack gap="$1">
+        <YStack gap="3" px="4" pb={Math.max(16, bottomInset)}>
+          <YStack gap="1">
             <Text variant="large" role="heading">
               New Browser
             </Text>
@@ -44,12 +44,12 @@ export function NewTabSheet({ workspace, bottomInset, agents, onAgent, onCreate,
             returnKeyType="done"
             selectTextOnFocus
             placeholder="https://example.com"
-            placeholderTextColor="$color10"
+            placeholderTextColor="color10"
             value={url}
             onChangeText={setUrl}
             onSubmitEditing={openBrowser}
           />
-          <XStack gap="$3" justify="flex-end">
+          <XStack gap="3" justify="flex-end">
             <Button variant="ghost" glass={false} pressLog="off" onPress={onClose} testID="skin-new-tab-cancel">
               Cancel
             </Button>
@@ -59,8 +59,8 @@ export function NewTabSheet({ workspace, bottomInset, agents, onAgent, onCreate,
           </XStack>
         </YStack>
       ) : (
-        <YStack gap="$3" pb={Math.max(16, bottomInset)}>
-          <YStack px="$4" gap="$1">
+        <YStack gap="3" pb={Math.max(16, bottomInset)}>
+          <YStack px="4" gap="1">
             <Text variant="large" role="heading">
               New Tab
             </Text>
@@ -69,15 +69,15 @@ export function NewTabSheet({ workspace, bottomInset, agents, onAgent, onCreate,
             </Text>
           </YStack>
           {agents.length > 0 ? (
-            <YStack gap="$2">
-              <Text variant="muted" textTransform="uppercase" letterSpacing={0.5} mx="$4">
+            <YStack gap="2">
+              <Text variant="muted" textTransform="uppercase" letterSpacing={0.5} mx="4">
                 Agents
               </Text>
               <InsetGroup testID="skin-new-tab-agents">
                 {agents.map((agent) => (
                   <ListItem key={agent.id} variant="grouped" pressLog="off" accessibilityLabel={agent.name} onPress={then(() => onAgent(agent.id))} testID="skin-new-tab-agent">
-                    <XStack items="center" gap="$3">
-                      <Icon as={AGENT_ICONS[agent.id as keyof typeof AGENT_ICONS] ?? SquareTerminal} size={18} color="$color11" />
+                    <XStack items="center" gap="3">
+                      <Icon as={AGENT_ICONS[agent.id as keyof typeof AGENT_ICONS] ?? SquareTerminal} size={18} color="color11" />
                       <Text>{agent.name}</Text>
                     </XStack>
                   </ListItem>
@@ -96,8 +96,8 @@ export function NewTabSheet({ workspace, bottomInset, agents, onAgent, onCreate,
                 onPress={kind === 'browser' ? () => setBrowser(true) : then(() => onCreate(kind))}
                 testID={`skin-new-tab-${kind}`}
               >
-                <XStack items="center" gap="$3">
-                  <Icon as={icon} size={18} color="$color11" />
+                <XStack items="center" gap="3">
+                  <Icon as={icon} size={18} color="color11" />
                   <Text>{title}</Text>
                 </XStack>
               </ListItem>

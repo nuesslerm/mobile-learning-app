@@ -42,7 +42,7 @@ export function TamilTracksScreen() {
   ];
 
   return (
-    <View flex={1} bg="$background" testID="TamilTracksScreen">
+    <View flex={1} bg="background" testID="TamilTracksScreen">
       <ScreenHeader
         glass
         title="Write it large"
@@ -52,8 +52,8 @@ export function TamilTracksScreen() {
       />
       <ScrollView flex={1} testID="TamilTracksScroll">
         {groups.map((group) => (
-          <YStack key={group.kind} mt="$4">
-            <Text variant="h3" mx="$4" mb="$2" testID="TamilTracksSectionTitle">
+          <YStack key={group.kind} mt="4">
+            <Text variant="h3" mx="4" mb="2" testID="TamilTracksSectionTitle">
               {group.title}
             </Text>
             <InsetGroup testID={`TamilTracks-${group.kind}`}>
@@ -71,12 +71,12 @@ export function TamilTracksScreen() {
                       router.push(`/tamil/tracks/${track.id}`);
                     }}
                   >
-                    <XStack items="center" gap="$3" flex={1}>
-                      <YStack flex={1} gap="$0.5">
+                    <XStack items="center" gap="3" flex={1}>
+                      <YStack flex={1} gap="0-5">
                         <Text variant="strong" testID="TamilTrackRowTitle">
                           {track.title}
                         </Text>
-                        <Text variant="small" color="$color10" testID="TamilTrackRowSubtitle">
+                        <Text variant="small" color="color10" testID="TamilTrackRowSubtitle">
                           {track.subtitle}
                         </Text>
                         <MasteryBar

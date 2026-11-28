@@ -14,12 +14,12 @@ export function HomeTabHeader(props: HomeTabHeaderProps) {
     <XStack
       testID="skin-home-header"
       items="center"
-      px="$3"
-      pt="$2"
-      pb="$2.5"
-      bg="$background"
+      px="3"
+      pt="2"
+      pb="2-5"
+      bg="background"
       borderBottomWidth={1}
-      borderColor="$borderColor"
+      borderColor="border-color"
     >
       <XStack width={FLANK_WIDTH} />
       <YStack flex={1} items="center">
@@ -29,7 +29,7 @@ export function HomeTabHeader(props: HomeTabHeaderProps) {
       </YStack>
       <XStack width={FLANK_WIDTH} minH={ACTION_SIZE + 4} items="center" justify="flex-end">
         {actions.length > 0 ? (
-          <XStack rounded={9999} bg="$color3" p="$0.5" gap="$0.5">
+          <XStack rounded={9999} bg="color3" p="0-5" gap="0-5">
             {actions.map((action) => (
               <XStack
                 key={action.id}
@@ -42,9 +42,8 @@ export function HomeTabHeader(props: HomeTabHeaderProps) {
                 items="center"
                 justify="center"
                 rounded={9999}
-                bg={action.active ? '$color5' : 'transparent'}
+                bg={action.active ? 'color5' : 'transparent press:color5'}
                 opacity={action.disabled ? 0.4 : 1}
-                pressStyle={{ bg: '$color5' }}
                 cursor="pointer"
                 disabled={action.disabled}
                 onPress={action.onPress}

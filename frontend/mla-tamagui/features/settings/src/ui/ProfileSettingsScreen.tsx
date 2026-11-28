@@ -23,7 +23,7 @@ export function ProfileSettingsScreen() {
   };
 
   return (
-    <View flex={1} bg="$background" testID="ProfileSettingsScreen">
+    <View flex={1} bg="background" testID="ProfileSettingsScreen">
       <ScreenHeader
         glass
         testID="ProfileSettingsScreenHeader"
@@ -42,26 +42,26 @@ export function ProfileSettingsScreen() {
             flexDirection="row"
             items="center"
             justify="space-between"
-            gap="$3"
-            px="$4"
-            py="$3"
+            gap="3"
+            px="4"
+            py="3"
             testID="ProfileSettingsScreen-DisplayNameRow"
           >
             <View
               flexDirection="row"
               items="center"
-              gap="$3"
+              gap="3"
               flex={1}
               testID="ProfileSettingsScreen-DisplayNameLeading"
             >
               <Icon
                 as={Pencil}
                 size={18}
-                color="$color11"
+                color="color11"
                 testID="ProfileSettingsScreen-DisplayNameIcon"
               />
               <Text
-                color="$color11"
+                color="color11"
                 testID="ProfileSettingsScreen-DisplayNameLabel"
               >
                 Display name
@@ -75,20 +75,20 @@ export function ProfileSettingsScreen() {
             flexDirection="row"
             items="center"
             justify="space-between"
-            gap="$3"
-            px="$4"
-            py="$3"
+            gap="3"
+            px="4"
+            py="3"
             testID="ProfileSettingsScreen-AccountRow"
           >
             <View
               flexDirection="row"
               items="center"
-              gap="$3"
+              gap="3"
               flex={1}
               testID="ProfileSettingsScreen-AccountLeading"
             >
               <Text
-                color="$color11"
+                color="color11"
                 testID="ProfileSettingsScreen-AccountLabel"
               >
                 Account
@@ -98,7 +98,7 @@ export function ProfileSettingsScreen() {
               {account || 'Not signed in'}
             </Text>
           </View>
-          <View p="$3" testID="ProfileSettingsScreen-SignOutRow">
+          <View p="3" testID="ProfileSettingsScreen-SignOutRow">
             <Button
               variant="destructive"
               icon={LogOut}
@@ -109,7 +109,7 @@ export function ProfileSettingsScreen() {
             </Button>
           </View>
         </InsetGroup>
-        <Text variant="muted" mx="$4" testID="ProfileSettingsScreen-Note">
+        <Text variant="muted" mx="4" testID="ProfileSettingsScreen-Note">
           Local only — this screen is not connected to an account service.
         </Text>
       </ScrollView>

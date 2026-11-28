@@ -162,11 +162,11 @@ export function TracingCanvasSvg({
     <View
       testID={testID}
       {...(height === 'fill' ? { flex: 1 } : { height })}
-      rounded="$4"
+      rounded="4"
       overflow="hidden"
       borderWidth={1}
-      borderColor="$borderColor"
-      bg="$color2"
+      borderColor="border-color"
+      bg="color2"
       onLayout={handleLayout}
     >
       {showGuide && !outline ? (

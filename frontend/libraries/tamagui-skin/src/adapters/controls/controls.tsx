@@ -23,7 +23,7 @@ export function Button(props: ButtonProps) {
     <DesignButton
       variant={props.tone === 'danger' ? 'destructive' : 'outline'}
       {...(props.icon ? { icon: glyph(props.icon) } : {})}
-      size="$3"
+      size="3"
       disabled={props.disabled}
       onPress={props.onPress}
       testID={props.testID}
@@ -55,7 +55,7 @@ export function TextField(props: TextFieldProps) {
       value={props.value}
       onChangeText={props.onChangeText}
       placeholder={props.placeholder}
-      placeholderTextColor="$color10"
+      placeholderTextColor="color10"
       aria-label={props.accessibilityLabel ?? props.placeholder}
       autoFocus={props.autoFocus}
       autoCapitalize="none"
@@ -70,11 +70,11 @@ export function TextField(props: TextFieldProps) {
 
 export function Notice(props: NoticeProps) {
   return (
-    <Admonition variant="warning" testID="skin-notice" mx="$3" my="$2.5" role="alert" aria-live="polite">
+    <Admonition variant="warning" testID="skin-notice" mx="3" my="2-5" role="alert" aria-live="polite">
       <Admonition.Title>{props.title}</Admonition.Title>
       <Admonition.Body>{props.detail}</Admonition.Body>
       <Admonition.Action>
-        <DesignButton variant="outline" size="$3" self="flex-start" onPress={props.onAction}>
+        <DesignButton variant="outline" size="3" self="flex-start" onPress={props.onAction}>
           {props.actionLabel}
         </DesignButton>
       </Admonition.Action>
@@ -87,8 +87,8 @@ export function IconButton(props: IconButtonProps) {
     <DesignIconButton
       icon={glyph(props.icon)}
       variant={ICON_BUTTON_VARIANTS[props.variant ?? 'ghost']}
-      {...(props.size === 'sm' ? { size: '$3' } : {})}
-      {...(props.tone === 'danger' ? { iconColor: '$red10' } : {})}
+      {...(props.size === 'sm' ? { size: '3' } : {})}
+      {...(props.tone === 'danger' ? { iconColor: 'red10' } : {})}
       accessibilityLabel={props.accessibilityLabel}
       disabled={props.disabled}
       onPress={props.onPress}

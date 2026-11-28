@@ -68,8 +68,8 @@ export function CursorHandle({ editorRef, valueText }: Props) {
         accessibilityActions={CURSOR_ACTIONS}
         onAccessibilityAction={onAccessibilityAction}
       >
-        <View flex={1} items="center" justify="center" bg="$color3" borderRightWidth={1} borderColor="$borderColor">
-          <Icon as={Move} size={20} color="$color" />
+        <View flex={1} items="center" justify="center" bg="color3" borderRightWidth={1} borderColor="border-color">
+          <Icon as={Move} size={20} color="color" />
         </View>
       </NativeView>
     </GestureDetector>

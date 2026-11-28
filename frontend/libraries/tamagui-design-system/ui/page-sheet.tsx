@@ -25,9 +25,9 @@ export function PageSheet({ open, onOpenChange, onDismiss, testID, children, con
       <YStack
         testID={testID}
         flex={1}
-        bg="$color2"
-        px={contentStyle?.paddingHorizontal === undefined ? '$4' : undefined}
-        pt={contentStyle?.paddingTop === undefined ? '$3' : undefined}
+        bg="color2"
+        px={contentStyle?.paddingHorizontal === undefined ? "4" : undefined}
+        pt={contentStyle?.paddingTop === undefined ? "3" : undefined}
         style={contentStyle}
       >
         {children}

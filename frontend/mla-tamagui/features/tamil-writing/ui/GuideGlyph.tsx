@@ -64,17 +64,17 @@ export function GuideGlyph({
               }
               testID={`${testID}GuideMeasure`}
             >
-              <Text fontFamily="$tamil" fontSize={base} lineHeight={base * 1.1}>
+              <Text fontFamily="tamil" fontSize={base} lineHeight={base * 1.1}>
                 {glyph}
               </Text>
             </View>
           </View>
           <Text
-            fontFamily="$tamil"
+            fontFamily="tamil"
             fontSize={fontSize}
             lineHeight={fontSize * 1.1}
             text="center"
-            color="$color"
+            color="color"
             opacity={0.16}
             testID={`${testID}GuideGlyph`}
           >

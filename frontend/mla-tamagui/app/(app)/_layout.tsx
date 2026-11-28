@@ -29,7 +29,7 @@ export default function AppLayout() {
       : Math.min(width * 0.75, 360);
 
   return (
-    <View flex={1} bg={Platform.OS === 'ios' && scheme === 'dark' ? '#121212' : '$background'} style={{ zIndex: 0 }}>
+    <View flex={1} bg={Platform.OS === 'ios' && scheme === 'dark' ? "#121212" : "background"} style={{ zIndex: 0 }}>
       <Drawer
         drawerContent={(props) => <AppDrawerContent {...props} />}
         screenOptions={{

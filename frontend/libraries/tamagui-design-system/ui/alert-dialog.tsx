@@ -188,7 +188,7 @@ function ConfirmBody({
 }: AlertDialogConfirmProps) {
   return (
     <>
-      <YStack gap="$2">
+      <YStack gap="2">
         <Text variant="h4" testID={`${testID}-Title`}>
           {title}
         </Text>
@@ -198,10 +198,11 @@ function ConfirmBody({
           </Text>
         ) : null}
       </YStack>
-      <XStack gap="$3" justify="flex-end" mt="$3">
+      <XStack gap="3" justify="flex-end" mt="3">
         <Button
           testID={`${testID}-Cancel`}
-          chromeless
+          bg="transparent"
+          borderWidth={0}
           onPress={() => onOpenChange(false)}
         >
           {cancelLabel}
@@ -209,8 +210,8 @@ function ConfirmBody({
         <Button
           testID={`${testID}-Confirm`}
           theme={destructive ? 'red' : 'blue'}
-          bg="$color9"
-          color="$color1"
+          bg="color9"
+          color="color1"
           onPress={onConfirm}
         >
           {confirmLabel}
@@ -270,7 +271,7 @@ export function AlertDialogContent({
   ...props
 }: AlertDialogContentProps) {
   return (
-    <YStack gap="$3" mb={bottomOffset} {...props}>
+    <YStack gap="3" mb={bottomOffset} {...props}>
       {children}
     </YStack>
   );
@@ -279,13 +280,13 @@ export function AlertDialogContent({
 export type AlertDialogHeaderProps = YStackProps;
 
 export function AlertDialogHeader(props: AlertDialogHeaderProps) {
-  return <YStack gap="$2" {...props} />;
+  return <YStack gap="2" {...props} />;
 }
 
 export type AlertDialogFooterProps = XStackProps;
 
 export function AlertDialogFooter(props: AlertDialogFooterProps) {
-  return <XStack gap="$3" justify="flex-end" {...props} />;
+  return <XStack gap="3" justify="flex-end" {...props} />;
 }
 
 export type AlertDialogTitleProps = TextProps;
@@ -303,5 +304,5 @@ export function AlertDialogDescription(props: AlertDialogDescriptionProps) {
 export type AlertDialogActionProps = ButtonProps;
 
 export function AlertDialogAction(props: AlertDialogActionProps) {
-  return <Button theme="blue" bg="$color9" color="$color1" {...props} />;
+  return <Button theme="blue" bg="color9" color="color1" {...props} />;
 }

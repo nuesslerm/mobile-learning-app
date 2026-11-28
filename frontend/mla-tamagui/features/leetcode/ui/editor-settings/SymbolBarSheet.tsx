@@ -60,12 +60,12 @@ function GroupRow({
     <XStack
       height={ROW_HEIGHT}
       items="center"
-      gap={colors ? 0 : '$3'}
-      pl={colors ? 21 : '$4'}
+      gap={colors ? 0 : '3'}
+      pl={colors ? 21 : '4'}
       pr={colors ? 12 : 0}
       testID={`SymbolBarRow-${group.id}`}
     >
-      <Text flex={1} color={colors?.label ?? "$color"} fontSize={colors ? 18 : undefined} testID={`SymbolBarRowLabel-${group.id}`}>
+      <Text flex={1} color={colors?.label ?? "color"} fontSize={colors ? 18 : undefined} testID={`SymbolBarRowLabel-${group.id}`}>
         {groupLabel(index)}
       </Text>
       <Input
@@ -130,8 +130,8 @@ export function SymbolBarSheet({ open, onOpenChange, onDismiss, showRailStyle = 
           <Button
             testID="SymbolBarReset"
             variant={nativePage ? "secondary" : "outline"}
-            size="$3"
-            rounded="$10"
+            size="3"
+            rounded="10"
             {...headerPill}
             disabled={!nativePage && isDefaultGroups(groups)}
             pressLog="off"
@@ -147,8 +147,8 @@ export function SymbolBarSheet({ open, onOpenChange, onDismiss, showRailStyle = 
           <Button
             testID="SymbolBarDone"
             variant={nativePage ? "secondary" : "default"}
-            size="$3"
-            rounded="$10"
+            size="3"
+            rounded="10"
             {...headerPill}
             pressLog="off"
             onPress={() => {
@@ -160,25 +160,25 @@ export function SymbolBarSheet({ open, onOpenChange, onDismiss, showRailStyle = 
           </Button>
         }
       >
-        <Text variant="h4" text="center" fontSize={colors ? 17 : undefined} color={colors?.label ?? "$color"} testID="SymbolBarTitle">
+        <Text variant="h4" text="center" fontSize={colors ? 17 : undefined} color={colors?.label ?? "color"} testID="SymbolBarTitle">
           Symbol Bar
         </Text>
       </SheetHeader>
 
       <BodyScrollView testID="SymbolBarScroll" keyboardShouldPersistTaps="handled" contentContainerStyle={colors && styles.body}>
-        <YStack gap={colors ? 26 : "$4"} pb="$6">
-          <YStack gap={colors ? 8 : "$2"}>
+        <YStack gap={colors ? 26 : "4"} pb="6">
+          <YStack gap={colors ? 8 : "2"}>
             <XStack
               items="center"
               justify="space-between"
-              px={colors ? 21 : "$4"}
-              py={colors ? 0 : "$3"}
+              px={colors ? 21 : "4"}
+              py={colors ? 0 : "3"}
               height={colors ? 56 : undefined}
-              rounded={colors ? 28 : "$5"}
-              bg="$color3"
+              rounded={colors ? 28 : "5"}
+              bg="color3"
               style={colors && { backgroundColor: colors.group }}
             >
-              <Text color={colors?.label ?? "$color"} fontSize={colors ? 18 : undefined}>Show Symbol Bar</Text>
+              <Text color={colors?.label ?? "color"} fontSize={colors ? 18 : undefined}>Show Symbol Bar</Text>
               <View style={colors && styles.switchFrame}>
                 <Switch
                   testID="SymbolBarSwitch"
@@ -189,13 +189,13 @@ export function SymbolBarSheet({ open, onOpenChange, onDismiss, showRailStyle = 
                 />
               </View>
             </XStack>
-            <Text variant="muted" px={colors ? 21 : "$2"} style={colors && [styles.caption, { color: colors.caption }]} testID="SymbolBarSwitchCaption">
+            <Text variant="muted" px={colors ? 21 : "2"} style={colors && [styles.caption, { color: colors.caption }]} testID="SymbolBarSwitchCaption">
               Shown above the keyboard while editing code.
             </Text>
           </YStack>
 
-          <YStack gap={colors ? 8 : "$2"}>
-            <YStack rounded={colors ? 28 : "$5"} bg="$color3" style={colors && { backgroundColor: colors.group }} overflow={colors ? 'visible' : 'hidden'} testID="SymbolBarGroups">
+          <YStack gap={colors ? 8 : "2"}>
+            <YStack rounded={colors ? 28 : "5"} bg="color3" overflow={colors ? 'visible' : 'hidden'} style={colors && { backgroundColor: colors.group }} testID="SymbolBarGroups">
               <ReorderableList
                 data={groups.slice()}
                 keyExtractor={keyOf}
@@ -217,18 +217,18 @@ export function SymbolBarSheet({ open, onOpenChange, onDismiss, showRailStyle = 
                 )}
               />
             </YStack>
-            <Text variant="muted" px={colors ? 21 : "$2"} style={colors && [styles.caption, { color: colors.caption }]} testID="SymbolBarGroupsCaption">
+            <Text variant="muted" px={colors ? 21 : "2"} style={colors && [styles.caption, { color: colors.caption }]} testID="SymbolBarGroupsCaption">
               Each group holds up to 4 characters. Leave a group empty to hide it. Drag the handle to reorder.
             </Text>
           </YStack>
 
-          {showRailStyle ? <YStack gap="$2" testID="SymbolBarRailStyleRow">
-            <XStack gap="$2" role="radiogroup" aria-label="Which keys sit above the keyboard" testID="SymbolBarRailStyle">
+          {showRailStyle ? <YStack gap="2" testID="SymbolBarRailStyleRow">
+            <XStack gap="2" role="radiogroup" aria-label="Which keys sit above the keyboard" testID="SymbolBarRailStyle">
               {RAIL_STYLES.map((style) => (
                 <Button
                   key={style}
                   flex={1}
-                  size="$3"
+                  size="3"
                   variant={railStyle === style ? 'default' : 'outline'}
                   role="radio"
                   aria-checked={railStyle === style}
@@ -243,7 +243,7 @@ export function SymbolBarSheet({ open, onOpenChange, onDismiss, showRailStyle = 
                 </Button>
               ))}
             </XStack>
-            <Text variant="muted" px="$2">
+            <Text variant="muted" px="2">
               Symbols shows Tab and these groups; Classic shows the character keys and its own toolbar settings.
             </Text>
           </YStack> : null}

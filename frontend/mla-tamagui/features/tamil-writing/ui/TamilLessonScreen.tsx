@@ -50,7 +50,7 @@ export type TamilLessonScreenProps = {
 
 function MasteryDots({ level }: { level: number }) {
   return (
-    <XStack gap="$1" items="center" testID="TamilPracticeMasteryDots">
+    <XStack gap="1" items="center" testID="TamilPracticeMasteryDots">
       {Array.from({ length: MASTERY_MASTERED }, (_, i) => (
         <View
           key={i}
@@ -58,7 +58,7 @@ function MasteryDots({ level }: { level: number }) {
           width={8}
           height={8}
           rounded={9999}
-          bg={i < level ? '$green9' : '$color5'}
+          bg={i < level ? "green9" : "color5"}
         />
       ))}
     </XStack>
@@ -197,14 +197,14 @@ export function TamilLessonScreen({
 
   if (!lesson || !character) {
     return (
-      <View flex={1} bg="$background" testID="TamilLessonMissing">
+      <View flex={1} bg="background" testID="TamilLessonMissing">
         <ScreenHeader
           glass
           title="Lesson not found"
           onBack={() => router.back()}
           testID="TamilLessonMissingHeader"
         />
-        <YStack p="$4">
+        <YStack p="4">
           <Text variant="muted" testID="TamilLessonMissingText">
             No lesson with that id.
           </Text>
@@ -221,7 +221,7 @@ export function TamilLessonScreen({
   const feedback = assessment?.message ?? (guide ? null : FIT_MESSAGES[fit]);
 
   return (
-    <View flex={1} bg="$background" testID="TamilLessonScreen">
+    <View flex={1} bg="background" testID="TamilLessonScreen">
       <ScreenHeader
         glass
         title={lesson.title}
@@ -244,12 +244,12 @@ export function TamilLessonScreen({
       />
 
       <ScrollView flex={1} testID="TamilLessonScroll">
-        <YStack px="$4" pt="$3" pb="$6" gap="$3">
+        <YStack px="4" pt="3" pb="6" gap="3">
           <XStack items="center" justify="space-between">
             <Text variant="muted" testID="TamilPracticePosition">
               Letter {index + 1} of {characters.length}
             </Text>
-            <XStack items="center" gap="$2">
+            <XStack items="center" gap="2">
               <MasteryDots level={mastery} />
               {isMastered(mastery) ? (
                 <Badge variant="success" testID="TamilPracticeMasteredBadge">
@@ -259,7 +259,7 @@ export function TamilLessonScreen({
             </XStack>
           </XStack>
 
-          <XStack items="center" gap="$3">
+          <XStack items="center" gap="3">
             <IconButton
               icon={ChevronLeft}
               variant="ghost"
@@ -283,11 +283,11 @@ export function TamilLessonScreen({
 
           <Card testID="TamilPracticeCharacterCard">
             <CardContent>
-              <XStack items="center" gap="$4">
+              <XStack items="center" gap="4">
                 <Text fontSize={56} lineHeight={72} testID="TamilPracticeGlyph">
                   {character.glyph}
                 </Text>
-                <YStack flex={1} gap="$1">
+                <YStack flex={1} gap="1">
                   <Text variant="h3" testID="TamilPracticeTransliteration">
                     {character.transliteration}
                   </Text>
@@ -316,7 +316,7 @@ export function TamilLessonScreen({
               tone={done ? 'accent' : 'default'}
               testID="TamilPracticeStrokeCoach"
             >
-              <XStack items="center" justify="space-between" gap="$3">
+              <XStack items="center" justify="space-between" gap="3">
                 <Text variant="strong" testID="TamilPracticeStrokeStep">
                   {done
                     ? `All ${guide.strokes.length} stroke${guide.strokes.length === 1 ? '' : 's'} written`
@@ -352,16 +352,16 @@ export function TamilLessonScreen({
             testID="TamilPracticeCanvas"
           />
 
-          <XStack items="center" justify="space-between" gap="$2">
+          <XStack items="center" justify="space-between" gap="2">
             <Text
               variant="muted"
               flex={1}
-              color={assessment && !assessment.ok ? '$red10' : '$color11'}
+              color={assessment && !assessment.ok ? 'red10' : 'color11'}
               testID="TamilPracticeFeedback"
             >
               {feedback ?? ''}
             </Text>
-            <XStack gap="$2">
+            <XStack gap="2">
               <IconButton
                 icon={Eye}
                 variant={showGlyph ? 'secondary' : 'outline'}
@@ -400,7 +400,7 @@ export function TamilLessonScreen({
             Write it large, with instructions
           </Button>
 
-          <XStack gap="$3">
+          <XStack gap="3">
             <Button
               flex={1}
               variant="outline"

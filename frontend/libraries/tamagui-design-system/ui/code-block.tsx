@@ -52,16 +52,16 @@ export function CodeBlock({
   return (
     <YStack
       testID={testID}
-      rounded="$3"
+      rounded="3"
       borderWidth={1}
-      borderColor="$borderColor"
-      bg="$color3"
+      borderColor="border-color"
+      bg="color3"
       gap={0}
       style={{
-        backgroundColor: surface,
-        borderColor: border,
-        overflow: 'hidden',
-      }}
+            backgroundColor: surface,
+            borderColor: border,
+            overflow: 'hidden',
+          }}
     >
       {showHeader ? (
         <CodeBlockHeader
@@ -108,22 +108,22 @@ function CodeBlockHeader({
     <XStack
       items="center"
       justify="space-between"
-      gap="$2"
-      px="$3"
-      py="$2"
+      gap="2"
+      px="3"
+      py="2"
       borderBottomWidth={1}
-      borderColor="$borderColor"
+      borderColor="border-color"
     >
-      <XStack items="center" gap="$2" flex={1}>
+      <XStack items="center" gap="2" flex={1}>
         {title ? (
-          <Text size="$2" color="$color" numberOfLines={1}>
+          <Text size="2" color="color" numberOfLines={1}>
             {title}
           </Text>
         ) : null}
         {language ? (
           <Text
-            size="$2"
-            color="$color11"
+            size="2"
+            color="color11"
             style={{ color: mutedColor }}
             numberOfLines={1}
           >
@@ -136,7 +136,7 @@ function CodeBlockHeader({
           icon={Copy}
           iconSize={14}
           variant="ghost"
-          size="$3"
+          size="3"
           onPress={onCopy}
           testID={testID ? `${testID}-copy` : undefined}
           aria-label="Copy code"

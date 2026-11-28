@@ -67,7 +67,7 @@ function AuthRow({ pushRoute }: { pushRoute: ReturnType<typeof useRouteNavigatio
       {isLoggedIn ? (
         <Button
           variant="outline"
-          size="$3"
+          size="3"
           testID="LeetcodeListLogout"
           onPress={clearCredentials}
         >
@@ -76,7 +76,7 @@ function AuthRow({ pushRoute }: { pushRoute: ReturnType<typeof useRouteNavigatio
       ) : (
         <Button
           variant="default"
-          size="$3"
+          size="3"
           testID="LeetcodeListSignIn"
           pressLog="off"
           onPress={() => {

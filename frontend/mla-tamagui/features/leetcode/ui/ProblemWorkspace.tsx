@@ -35,7 +35,7 @@ export function ProblemWorkspace({ id, seed, lang }: { id?: string; seed?: strin
   return aiEdit || blockView ? (
     <TabbedWorkspace id={id} seed={seed} lang={lang} plan={aiEdit} blocks={blockView} />
   ) : (
-    <View flex={1} bg="$background">
+    <View flex={1} bg="background">
       <ProblemEditorScreen id={id} seed={seed} lang={lang} underlapNativeHeader />
     </View>
   );
@@ -80,7 +80,7 @@ function TabbedWorkspace({ id, seed, lang, plan, blocks }: { id?: string; seed?:
   );
 
   return (
-    <View flex={1} bg="$background">
+    <View flex={1} bg="background">
       {/* The responder sits on the tab shell, so a swipe is picked up over the
           tab bar and the Plan tab. The Code tab's editor is a web view that
           keeps its own gestures, so switching back is a tap on Code. */}

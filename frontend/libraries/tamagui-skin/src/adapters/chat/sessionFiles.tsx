@@ -24,7 +24,7 @@ const LIST_END = { paddingBottom: 24 } as const;
 
 function Centred({ children }: { children: ReactNode }) {
   return (
-    <YStack flex={1} items="center" justify="center" gap="$2">
+    <YStack flex={1} items="center" justify="center" gap="2">
       {children}
     </YStack>
   );
@@ -52,8 +52,8 @@ function FileTree({ source, onRead }: { source: SessionFileSource; onRead: (path
               minH={ROW_HEIGHT}
               items="center"
               pl={indent}
-              pr="$3"
-              {...(item.retry ? { role: 'button', accessible: true, cursor: 'pointer', pressStyle: { opacity: 0.7 }, onPress: () => load(item.parent) } : {})}
+              pr="3"
+              {...(item.retry ? { role: 'button', accessible: true, cursor: 'pointer', opacity: 'press:0.7', onPress: () => load(item.parent) } : {})}
             >
               <Text variant="muted">{item.status}</Text>
             </XStack>
@@ -69,16 +69,16 @@ function FileTree({ source, onRead }: { source: SessionFileSource; onRead: (path
             aria-expanded={directory ? open : undefined}
             minH={ROW_HEIGHT}
             items="center"
-            gap="$2"
+            gap="2"
             pl={indent}
-            pr="$3"
-            rounded="$3"
-            pressStyle={{ bg: '$color3' }}
+            pr="3"
+            rounded="3"
+            bg="press:color3"
             cursor="pointer"
             onPress={() => (directory ? toggle(entry.path) : onRead(entry.path))}
           >
-            {directory ? <Icon as={open ? ChevronDown : ChevronRight} size={16} color="$color10" /> : <XStack width={16} />}
-            <Icon as={directory ? (open ? FolderOpen : Folder) : FileText} size={17} color="$color11" />
+            {directory ? <Icon as={open ? ChevronDown : ChevronRight} size={16} color="color10" /> : <XStack width={16} />}
+            <Icon as={directory ? (open ? FolderOpen : Folder) : FileText} size={17} color="color11" />
             <Text flex={1} numberOfLines={1}>
               {name}
             </Text>
@@ -93,7 +93,7 @@ function FilePreview({ source, path }: { source: SessionFileSource; path: string
   const { file, failed, retry } = useFilePreview(source, path);
   if (failed)
     return (
-      <YStack flex={1} items="center" justify="center" role="button" accessible cursor="pointer" pressStyle={{ opacity: 0.7 }} onPress={retry}>
+      <YStack flex={1} items="center" justify="center" role="button" accessible cursor="pointer" opacity="press:0.7" onPress={retry}>
         <Text>Could not read this file. Try again</Text>
       </YStack>
     );
@@ -120,14 +120,14 @@ function MenuList({ menu }: { menu: Menu }) {
   return (
     <InsetGroup testID="skin-session-menu-list">
       <ListItem variant="grouped" showChevron pressLog="off" accessibilityLabel="File explorer" onPress={() => menu.setPage('files')} testID="skin-session-menu-files">
-        <XStack items="center" gap="$3">
-          <Icon as={Folder} size={18} color="$color11" />
+        <XStack items="center" gap="3">
+          <Icon as={Folder} size={18} color="color11" />
           <Text flex={1}>File explorer</Text>
         </XStack>
       </ListItem>
       <ListItem variant="grouped" showChevron pressLog="off" accessibilityLabel="Text size" onPress={() => menu.setPage('text')} testID="skin-session-menu-text">
-        <XStack items="center" gap="$3">
-          <Icon as={Type} size={18} color="$color11" />
+        <XStack items="center" gap="3">
+          <Icon as={Type} size={18} color="color11" />
           <Text flex={1}>Text size</Text>
         </XStack>
       </ListItem>
@@ -138,12 +138,12 @@ function MenuList({ menu }: { menu: Menu }) {
 function ChatText({ menu, onOpenTextSettings }: Pick<Props, 'menu' | 'onOpenTextSettings'>) {
   const { ChatSizeControl, ChatSpacingControl } = useSkin();
   return (
-    <YStack gap="$3" pb="$4">
-      <XStack items="center" px="$4">
+    <YStack gap="3" pb="4">
+      <XStack items="center" px="4">
         <Text variant="large" role="heading" flex={1}>
           Chat text
         </Text>
-        <Button variant="ghost" glass={false} size="$3" pressLog="off" onPress={menu.close} testID="skin-session-text-done">
+        <Button variant="ghost" glass={false} size="3" pressLog="off" onPress={menu.close} testID="skin-session-text-done">
           Done
         </Button>
       </XStack>
@@ -173,9 +173,9 @@ function ChatText({ menu, onOpenTextSettings }: Pick<Props, 'menu' | 'onOpenText
 function FileExplorer({ menu, files, workspace }: Pick<Props, 'menu' | 'files' | 'workspace'>) {
   const { path, setPath, back, backLabel } = menu;
   return (
-    <YStack flex={1} gap="$2">
-      <XStack items="center" gap="$2">
-        <IconButton icon={ChevronLeft} variant="secondary" glass={false} size="$3" accessibilityLabel={backLabel} pressLog="off" onPress={back} testID="skin-session-files-back" />
+    <YStack flex={1} gap="2">
+      <XStack items="center" gap="2">
+        <IconButton icon={ChevronLeft} variant="secondary" glass={false} size="3" accessibilityLabel={backLabel} pressLog="off" onPress={back} testID="skin-session-files-back" />
         <YStack flex={1} items="center">
           <Text variant="strong" numberOfLines={1}>
             {path ? fileName(path) : 'Files'}

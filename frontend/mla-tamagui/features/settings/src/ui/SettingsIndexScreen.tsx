@@ -30,7 +30,7 @@ export function SettingsIndexScreen() {
   const scrollUnder = useScrollUnder(true);
 
   return (
-    <View flex={1} bg="$background" testID="SettingsIndexScreen">
+    <View flex={1} bg="background" testID="SettingsIndexScreen">
       <ScreenHeader
         glass
         transparent
@@ -60,7 +60,7 @@ export function SettingsIndexScreen() {
           variant="muted"
           textTransform="uppercase"
           letterSpacing={0.5}
-          mx="$4"
+          mx="4"
           testID="SettingsIndexScreen-GroupLabelPreferences"
         >
           Preferences
@@ -84,7 +84,7 @@ export function SettingsIndexScreen() {
           variant="muted"
           textTransform="uppercase"
           letterSpacing={0.5}
-          mx="$4"
+          mx="4"
           testID="SettingsIndexScreen-GroupLabelSystem"
         >
           System

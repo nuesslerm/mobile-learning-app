@@ -18,13 +18,13 @@ export function HomeSettingsRow(props: HomeSettingsRowProps) {
       disabled={props.disabled}
       testID="skin-settings-row"
     >
-      <View flexDirection="row" items="center" gap="$3" flex={1}>
-        {props.icon ? <Icon as={homeIcons[props.icon]} size={18} color="$color11" /> : null}
+      <View flexDirection="row" items="center" gap="3" flex={1}>
+        {props.icon ? <Icon as={homeIcons[props.icon]} size={18} color="color11" /> : null}
         <Text flex={1} numberOfLines={1}>
           {props.label}
         </Text>
         {props.value ? (
-          <Text color="$color11" numberOfLines={1}>
+          <Text color="color11" numberOfLines={1}>
             {props.value}
           </Text>
         ) : null}

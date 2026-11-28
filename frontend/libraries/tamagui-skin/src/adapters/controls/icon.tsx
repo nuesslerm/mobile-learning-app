@@ -221,13 +221,13 @@ const ICONS: Record<IconName, LucideIcon> = {
 
 /** A tone's theme color, for a design-system component that takes one. */
 export const INK = {
-  default: '$color',
-  muted: '$color11',
-  accent: '$blue10',
-  danger: '$red10',
-  success: '$green10',
-  warning: '$yellow9',
-  onAccent: '$color1',
+  default: 'color',
+  muted: 'color11',
+  accent: 'blue10',
+  danger: 'red10',
+  success: 'green10',
+  warning: 'yellow9',
+  onAccent: 'color1',
 } as const;
 
 /** The design system's glyph for a name, for a component of its own that takes one. */

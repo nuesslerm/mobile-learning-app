@@ -870,7 +870,7 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
         testID={testID ?? 'CodeEditorContainer'}
         flex={1}
         overflow="hidden"
-        rounded={canvas ? 0 : "$3"}
+        rounded={canvas ? 0 : "3"}
         style={{ backgroundColor }}
       >
         <EditorPage nativeRef={webViewRef} source={source} canvas={canvas} beforeLoad={bootstrapScript}

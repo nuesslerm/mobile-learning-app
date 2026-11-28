@@ -7,7 +7,7 @@ import { Platform, ScrollView } from 'react-native';
 
 export function ChatSurface({ children }: { children: ReactNode }) {
   return (
-    <YStack flex={1} bg="$background">
+    <YStack flex={1} bg="background">
       {children}
     </YStack>
   );
@@ -17,11 +17,11 @@ export function ChatSurface({ children }: { children: ReactNode }) {
 export function MessageBubble({ role, children, footer, onLongPress }: MessageBubbleProps) {
   const user = role === 'user';
   return (
-    <YStack px="$4" py="$2" items={user ? 'flex-end' : 'stretch'}>
+    <YStack px="4" py="2" items={user ? 'flex-end' : 'stretch'}>
       <YStack
-        gap="$2"
+        gap="2"
         maxW={user ? '88%' : '100%'}
-        {...(user ? { bg: '$color3', rounded: '$4', px: '$3', py: '$2' } : {})}
+        {...(user ? { bg: 'color3', rounded: '4', px: '3', py: '2' } : {})}
         {...(onLongPress ? { onLongPress } : {})}
       >
         {children}
@@ -55,7 +55,7 @@ export function ChatMessageMeta({ time, accessibleTime, onCopy }: ChatMessageMet
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   return (
-    <XStack items="center" gap="$1.5">
+    <XStack items="center" gap="1-5">
       {time ? (
         <Text variant="muted" aria-label={accessibleTime}>
           {time}
@@ -69,7 +69,7 @@ export function ChatMessageMeta({ time, accessibleTime, onCopy }: ChatMessageMet
           height={24}
           items="center"
           justify="center"
-          pressStyle={{ opacity: 0.7 }}
+          opacity="press:0.7"
           cursor="pointer"
           onPress={async () => {
             if (!(await onCopy())) return;
@@ -78,7 +78,7 @@ export function ChatMessageMeta({ time, accessibleTime, onCopy }: ChatMessageMet
             timer.current = setTimeout(() => setCopied(false), 1500);
           }}
         >
-          <Icon as={copied ? Check : Copy} size={14} color="$color10" />
+          <Icon as={copied ? Check : Copy} size={14} color="color10" />
         </XStack>
       ) : null}
     </XStack>
@@ -90,48 +90,48 @@ export function ChatToolActivity({ summary, working, rows, children }: ChatToolA
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   return (
-    <YStack gap="$2" mt="$1">
+    <YStack gap="2" mt="1">
       <XStack
         role="button" accessible
         aria-label={summary}
         aria-expanded={open}
         items="center"
-        gap="$2"
-        pressStyle={{ opacity: 0.7 }}
+        gap="2"
+        opacity="press:0.7"
         cursor="pointer"
         onPress={() => setOpen(!open)}
       >
-        <Icon as={Wrench} size={15} color="$color10" />
+        <Icon as={Wrench} size={15} color="color10" />
         <Text variant="muted">{summary}</Text>
-        {open ? <Icon as={ChevronDown} size={13} color="$color10" /> : working ? null : <Icon as={Check} size={13} color="$color10" />}
+        {open ? <Icon as={ChevronDown} size={13} color="color10" /> : working ? null : <Icon as={Check} size={13} color="color10" />}
       </XStack>
       {open ? (
         <ScrollView nestedScrollEnabled style={{ maxHeight: 280 }}>
-          <YStack pl="$3" gap="$1.5" borderLeftWidth={1} borderColor="$borderColor">
+          <YStack pl="3" gap="1-5" borderLeftWidth={1} borderColor="border-color">
             {rows.map((row) => (
-              <YStack key={row.id} gap="$1">
+              <YStack key={row.id} gap="1">
                 <XStack
                   role="button" accessible
                   aria-expanded={detail === row.id}
                   items="center"
-                  gap="$1.5"
-                  pressStyle={{ opacity: 0.7 }}
+                  gap="1-5"
+                  opacity="press:0.7"
                   cursor="pointer"
                   onPress={() => setDetail(detail === row.id ? null : row.id)}
                 >
-                  <Icon as={ChevronRight} size={14} color="$color10" />
+                  <Icon as={ChevronRight} size={14} color="color10" />
                   <Text variant="muted">{row.name}</Text>
                   <Text variant="muted" numberOfLines={1} shrink={1}>
                     {row.input}
                   </Text>
                 </XStack>
                 {detail === row.id ? (
-                  <YStack pl="$4" gap="$1">
-                    <Text variant="code" color="$color11">
+                  <YStack pl="4" gap="1">
+                    <Text variant="code" color="color11">
                       {row.input}
                     </Text>
                     {row.output ? (
-                      <Text variant="code" color="$color11">
+                      <Text variant="code" color="color11">
                         {row.output}
                       </Text>
                     ) : null}

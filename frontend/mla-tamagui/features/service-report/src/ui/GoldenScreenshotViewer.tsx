@@ -128,12 +128,12 @@ function ImageCompareArea({
   if (mode === 'side-by-side') {
     return (
       <View
-        gap="$2"
+        gap="2"
         style={{ height: COMPARE_HEIGHT }}
         testID="GoldenScreenshotViewer-Compare-SideBySide"
       >
         <View
-          gap="$1"
+          gap="1"
           testID="GoldenScreenshotViewer-Compare-SideBySide-Baseline"
         >
           <Text
@@ -160,7 +160,7 @@ function ImageCompareArea({
           )}
         </View>
         <View
-          gap="$1"
+          gap="1"
           testID="GoldenScreenshotViewer-Compare-SideBySide-ActualBox"
         >
           <Text
@@ -192,12 +192,12 @@ function ImageCompareArea({
 
   return (
     <View
-      gap="$2"
+      gap="2"
       testID={
-        mode === 'swipe'
-          ? 'GoldenScreenshotViewer-Compare-Swipe'
-          : 'GoldenScreenshotViewer-Compare-Overlay'
-      }
+            mode === 'swipe'
+              ? 'GoldenScreenshotViewer-Compare-Swipe'
+              : 'GoldenScreenshotViewer-Compare-Overlay'
+          }
     >
       <View
         style={{ height: COMPARE_HEIGHT }}
@@ -299,7 +299,7 @@ function RunSelector({
       showsHorizontalScrollIndicator={false}
       testID="GoldenScreenshotViewer-RunSelector"
     >
-      <View gap="$2" testID="GoldenScreenshotViewer-RunSelector-Row">
+      <View gap="2" testID="GoldenScreenshotViewer-RunSelector-Row">
         {history.map((entry, index) => (
           <Pressable
             key={entry.generatedAt}
@@ -356,7 +356,7 @@ function CommentsSection({
   }, [author, commentText, comments]);
 
   return (
-    <View gap="$2" testID="GoldenScreenshotViewer-Comments">
+    <View gap="2" testID="GoldenScreenshotViewer-Comments">
       <Text variant="strong" testID="GoldenScreenshotViewer-Comments-Title">
         Comments
       </Text>
@@ -384,15 +384,15 @@ function CommentsSection({
           No comments yet.
         </Text>
       ) : (
-        <View gap="$2" testID="GoldenScreenshotViewer-Comments-List">
+        <View gap="2" testID="GoldenScreenshotViewer-Comments-List">
           {comments.comments.map((comment) => (
             <View
               key={comment.id}
-              gap="$0.5"
+              gap="0-5"
               testID={`GoldenScreenshotViewer-Comments-Item-${comment.id}`}
             >
               <View
-                gap="$2"
+                gap="2"
                 testID={`GoldenScreenshotViewer-Comments-Item-${comment.id}-Header`}
               >
                 <Text
@@ -419,7 +419,7 @@ function CommentsSection({
       )}
 
       {comments.status === 'not-configured' ? null : (
-        <View gap="$2" testID="GoldenScreenshotViewer-Comments-Form">
+        <View gap="2" testID="GoldenScreenshotViewer-Comments-Form">
           <Textarea
             testID="GoldenScreenshotViewer-Comments-AuthorInput"
             placeholder="Your name (optional)"
@@ -510,7 +510,7 @@ function GoldenScreenshotViewer({
             style={{ maxHeight: 520 }}
             testID="GoldenScreenshotViewer-Scroll"
           >
-            <View gap="$3" testID="GoldenScreenshotViewer-Body">
+            <View gap="3" testID="GoldenScreenshotViewer-Body">
               <RunSelector
                 history={history}
                 selectedIndex={selectedIndex}

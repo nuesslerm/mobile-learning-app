@@ -138,12 +138,12 @@ function Dot({ color, size = 8 }: { color: string; size?: number }) {
 function Card({ children, testID }: { children: ReactNode; testID: string }) {
   return (
     <View
-      bg="$card"
-      borderColor="$borderColor"
+      bg="card"
+      borderColor="border-color"
       borderWidth={1}
-      gap="$3"
-      p="$4"
-      rounded="$6"
+      gap="3"
+      p="4"
+      rounded="6"
       testID={testID}
     >
       {children}
@@ -162,19 +162,19 @@ function CardHeader({
   subtitle: string;
   value: string;
   valueNote: string;
-  valueColor?: '$color11' | '$destructive';
+  valueColor?: 'color11' | 'destructive';
 }) {
   return (
     <View flexDirection="row" items="flex-start" justify="space-between">
-      <View flex={1} gap="$1">
+      <View flex={1} gap="1">
         <Text variant="h3">{title}</Text>
-        <Text color="$color11" variant="small">
+        <Text color="color11" variant="small">
           {subtitle}
         </Text>
       </View>
       <View items="flex-end">
         <Text variant="h3">{value}</Text>
-        <Text color={valueColor ?? '$color11'} variant="small">
+        <Text color={valueColor ?? 'color11'} variant="small">
           {valueNote}
         </Text>
       </View>
@@ -191,11 +191,11 @@ function RangeControl({
 }) {
   return (
     <View
-      bg="$color3"
+      bg="color3"
       flexDirection="row"
-      gap="$1"
-      p="$1"
-      rounded="$10"
+      gap="1"
+      p="1"
+      rounded="10"
       testID="ChartSpikeRange"
     >
       {RANGES.map((r) => {
@@ -208,13 +208,13 @@ function RangeControl({
             testID={`ChartSpikeRange-${r.id}`}
           >
             <View
-              bg={active ? '$background' : 'transparent'}
+              bg={active ? "background" : "transparent"}
               items="center"
-              py="$2"
-              rounded="$10"
+              py="2"
+              rounded="10"
             >
               <Text
-                color={active ? '$color' : '$color11'}
+                color={active ? 'color' : 'color11'}
                 fontWeight={active ? '700' : '500'}
                 variant="small"
               >
@@ -300,7 +300,7 @@ function TokensCard({ days }: { days: number }) {
         valueNote={`${data.length} days`}
       />
 
-      <View flexDirection="row" flexWrap="wrap" gap="$2">
+      <View flexDirection="row" flexWrap="wrap" gap="2">
         {SERIES.map((s) => {
           const active = !hidden.includes(s.key);
           return (
@@ -310,20 +310,20 @@ function TokensCard({ days }: { days: number }) {
               testID={`ChartSpikeLegend-${s.key}`}
             >
               <View
-                bg={active ? '$color3' : 'transparent'}
-                borderColor="$borderColor"
+                bg={active ? "color3" : "transparent"}
+                borderColor="border-color"
                 borderWidth={1}
                 flexDirection="row"
-                gap="$2"
+                gap="2"
                 items="center"
-                px="$3"
-                py="$1.5"
-                rounded="$10"
+                px="3"
+                py="1-5"
+                rounded="10"
               >
                 <RNView style={{ opacity: active ? 1 : 0.3 }}>
                   <Dot color={s.color} size={10} />
                 </RNView>
-                <Text color={active ? '$color' : '$color11'} variant="small">
+                <Text color={active ? 'color' : 'color11'} variant="small">
                   {s.label}
                 </Text>
               </View>
@@ -363,10 +363,10 @@ function TokensCard({ days }: { days: number }) {
       </View>
 
       {data.length <= 14 ? (
-        <View flexDirection="row" justify="space-between" px="$2">
+        <View flexDirection="row" justify="space-between" px="2">
           {data.map((d, i) => (
             <Text
-              color={i === index ? '$color' : '$color11'}
+              color={i === index ? 'color' : 'color11'}
               fontWeight={i === index ? '700' : '400'}
               key={`${d.day}-${i}`}
               variant="small"
@@ -377,12 +377,12 @@ function TokensCard({ days }: { days: number }) {
         </View>
       ) : null}
 
-      <View bg="$color3" gap="$2" p="$3" rounded="$4" testID="ChartSpikeBreakdown">
+      <View bg="color3" gap="2" p="3" rounded="4" testID="ChartSpikeBreakdown">
         {drilled === null ? (
           <>
             <View flexDirection="row" justify="space-between">
               <Text fontWeight="700">{row.day}</Text>
-              <Text color="$color11" variant="small">
+              <Text color="color11" variant="small">
                 {formatTokens(rowTotal)} tokens · tap a plan
               </Text>
             </View>
@@ -395,18 +395,18 @@ function TokensCard({ days }: { days: number }) {
                   onPress={() => setDrilled(s.key)}
                   testID={`ChartSpikePlan-${s.key}`}
                 >
-                  <View gap="$1.5" py="$1">
-                    <View flexDirection="row" gap="$2" items="center">
+                  <View gap="1-5" py="1">
+                    <View flexDirection="row" gap="2" items="center">
                       <Dot color={s.color} />
                       <Text flex={1} variant="small">
                         {s.label}
                       </Text>
-                      <Text color="$color11" variant="small">
+                      <Text color="color11" variant="small">
                         {formatTokens(row[s.key])} · {runs.length} run
                         {runs.length === 1 ? '' : 's'} ›
                       </Text>
                     </View>
-                    <View bg="$borderColor" height={4} rounded={999} width="100%">
+                    <View bg="border-color" height={4} rounded={999} width="100%">
                       <RNView
                         style={{
                           backgroundColor: s.color,
@@ -427,8 +427,8 @@ function TokensCard({ days }: { days: number }) {
               onPress={() => setDrilled(null)}
               testID="ChartSpikeDrillBack"
             >
-              <View flexDirection="row" gap="$2" items="center" py="$1">
-                <Text color="$color11" variant="small">
+              <View flexDirection="row" gap="2" items="center" py="1">
+                <Text color="color11" variant="small">
                   ‹
                 </Text>
                 <Dot
@@ -437,7 +437,7 @@ function TokensCard({ days }: { days: number }) {
                 <Text flex={1} fontWeight="700" variant="small">
                   {SERIES.find((s) => s.key === drilled)?.label}
                 </Text>
-                <Text color="$color11" variant="small">
+                <Text color="color11" variant="small">
                   {row.day}
                 </Text>
               </View>
@@ -445,22 +445,22 @@ function TokensCard({ days }: { days: number }) {
             {RUNS_BY_PLAN[drilled].map((run) => (
               <Pressable key={run.id} testID={`ChartSpikeRun-${run.id}`}>
                 <View
-                  bg="$background"
+                  bg="background"
                   flexDirection="row"
-                  gap="$2"
+                  gap="2"
                   items="center"
-                  p="$2.5"
-                  rounded="$3"
+                  p="2-5"
+                  rounded="3"
                 >
-                  <View flex={1} gap="$1">
+                  <View flex={1} gap="1">
                     <Text fontWeight="600" variant="small">
                       {run.unit} · {run.model}
                     </Text>
-                    <Text color="$color11" variant="small">
+                    <Text color="color11" variant="small">
                       {run.id} · {formatTokens(run.tokens)} tokens · {run.seconds}s
                     </Text>
                   </View>
-                  <Text color="$color11">›</Text>
+                  <Text color="color11">›</Text>
                 </View>
               </Pressable>
             ))}
@@ -504,7 +504,7 @@ function CpuCard({ days }: { days: number }) {
         }
         title="Host CPU"
         value={`${shown.cpu.toFixed(2)} OCPU`}
-        valueColor={headroom < 20 ? '$destructive' : '$color11'}
+        valueColor={headroom < 20 ? 'destructive' : 'color11'}
         valueNote={`${headroom.toFixed(0)}% headroom`}
       />
 
@@ -556,17 +556,17 @@ function CpuCard({ days }: { days: number }) {
       </View>
 
       <View
-        bg="$color3"
+        bg="color3"
         flexDirection="row"
         justify="space-between"
-        p="$3"
-        rounded="$4"
+        p="3"
+        rounded="4"
         testID="ChartSpikeCpuFooter"
       >
-        <Text color="$color11" variant="small">
+        <Text color="color11" variant="small">
           Ceiling {CPU_CEILING.toFixed(1)} OCPU (Always-Free A1)
         </Text>
-        <Text color="$color11" variant="small">
+        <Text color="color11" variant="small">
           Peak {peak.toFixed(2)}
         </Text>
       </View>
@@ -592,9 +592,9 @@ function ContainersCard() {
         flexDirection="row"
         height={18}
         overflow="hidden"
-        rounded="$3"
-        testID="ChartSpikeMemoryBar"
+        rounded="3"
         width="100%"
+        testID="ChartSpikeMemoryBar"
       >
         {CONTAINERS.map((c) => (
           <RNView
@@ -609,7 +609,7 @@ function ContainersCard() {
         <RNView style={{ backgroundColor: '#0000001A', flexGrow: free }} />
       </View>
 
-      <View gap="$1">
+      <View gap="1">
         {CONTAINERS.map((c) => (
           <Pressable
             key={c.name}
@@ -617,18 +617,18 @@ function ContainersCard() {
             testID={`ChartSpikeContainer-${c.name}`}
           >
             <View
-              bg={open === c.name ? '$color3' : 'transparent'}
+              bg={open === c.name ? "color3" : "transparent"}
               flexDirection="row"
-              gap="$2"
+              gap="2"
               items="center"
-              p="$2"
-              rounded="$3"
+              p="2"
+              rounded="3"
             >
               <Dot color={c.color} />
               <Text flex={1} variant="small">
                 {c.name}
               </Text>
-              <Text color="$color11" variant="small">
+              <Text color="color11" variant="small">
                 {formatMb(c.mb)} ·{' '}
                 {((c.mb / MEMORY_CEILING_MB) * 100).toFixed(1)}%
               </Text>
@@ -649,12 +649,12 @@ export default function ChartSpike() {
       contentContainerStyle={{ paddingBottom: 64 }}
       testID="ChartSpikeScroll"
     >
-      <View bg="$background" gap="$4" p="$4" pt="$6">
-        <View gap="$1">
+      <View bg="background" gap="4" pr="4" pb="4" pl="4" pt="6">
+        <View gap="1">
           <Text testID="ChartSpikeHeading" variant="h1">
             Chart spike
           </Text>
-          <Text color="$color11" testID="ChartSpikeSubtitle" variant="muted">
+          <Text color="color11" testID="ChartSpikeSubtitle" variant="muted">
             victory-native on Skia: the interactions both dashboards need
           </Text>
         </View>

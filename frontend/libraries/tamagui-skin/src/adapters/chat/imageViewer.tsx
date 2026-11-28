@@ -17,9 +17,9 @@ export function ChatImageViewer({ uri, label, topInset, rightInset, bottomInset 
     <Modal visible transparent animationType="fade" onRequestClose={() => (menuOpen ? setMenuOpen(false) : onClose())}>
       {/* a Modal is a window of its own, and Android delivers gestures only under a root view inside it */}
       <GestureHandlerRootView style={StyleSheet.absoluteFill}>
-        <YStack flex={1} bg="$background">
+        <YStack flex={1} bg="background">
           <PanZoomImage uri={uri} label={label} />
-          <XStack position="absolute" t={topInset + 8} r={rightInset + 16} gap="$2">
+          <XStack position="absolute" t={topInset + 8} r={rightInset + 16} gap="2">
             {offered.length > 0 ? (
               <IconButton
                 icon={Share}
@@ -35,8 +35,8 @@ export function ChatImageViewer({ uri, label, topInset, rightInset, bottomInset 
           </XStack>
           {message ? (
             <XStack position="absolute" l={0} r={0} b={bottomInset + 20} justify="center" pointerEvents="none">
-              <YStack bg="$color12" rounded="$10" px="$4" py="$2">
-                <Text role="alert" color="$color1">
+              <YStack bg="color12" rounded="10" px="4" py="2">
+                <Text role="alert" color="color1">
                   {message}
                 </Text>
               </YStack>
@@ -47,8 +47,8 @@ export function ChatImageViewer({ uri, label, topInset, rightInset, bottomInset 
               <InsetGroup testID="skin-image-actions-list">
                 {offered.map((row) => (
                   <ListItem key={row.id} variant="grouped" pressLog="off" accessibilityLabel={row.label} onPress={() => run(row)} testID={`skin-image-action-${row.id}`}>
-                    <XStack items="center" gap="$3">
-                      <Icon as={ACTION_ICONS[row.id]} size={16} color="$color11" />
+                    <XStack items="center" gap="3">
+                      <Icon as={ACTION_ICONS[row.id]} size={16} color="color11" />
                       <Text>{row.label}</Text>
                     </XStack>
                   </ListItem>

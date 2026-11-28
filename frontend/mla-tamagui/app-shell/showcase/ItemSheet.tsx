@@ -50,9 +50,9 @@ export function ItemSheet({
         />
       </XStack>
       <Sheet.ScrollView style={styles.options}>
-        <View gap="$3" px="$3" py="$3">
+        <View gap="3" px="3" py="3">
           {SHOWCASE_GROUPS.map((group) => (
-            <View key={group.id} gap="$2">
+            <View key={group.id} gap="2">
               <Text variant="muted" testID={`ShowcaseItemGroup-${group.id}`}>
                 {group.title}
               </Text>
@@ -75,7 +75,7 @@ export function ItemSheet({
                           {item.title}
                         </Text>
                         {item.id === selectedId ? (
-                          <Icon as={Check} size={16} color="$color11" />
+                          <Icon as={Check} size={16} color="color11" />
                         ) : null}
                       </XStack>
                     </ListItem>

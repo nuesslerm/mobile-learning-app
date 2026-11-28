@@ -100,17 +100,17 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
   };
 
   return (
-    <View flex={1} bg="$background" testID="AppDrawer" aria-hidden={!open}>
+    <View flex={1} bg="background" testID="AppDrawer" aria-hidden={!open}>
       {dark && Platform.OS === 'ios' && (
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, surfaceStyle]} />
       )}
       <DrawerContentScrollView {...props} style={styles.scroll}>
-        <YStack px="$3" pt="$3" pb="$5">
+        <YStack px="3" pt="3" pb="5">
           <Text variant="h3" role="heading" testID="AppDrawerTitle">
             Learning workspace
           </Text>
         </YStack>
-        <YStack gap="$1">
+        <YStack gap="1">
           {DESTINATIONS.map(({ href, icon, label, testID }) => {
             const selected =
               pathname === href || (href !== '/' && pathname.startsWith(`${href}/`));
@@ -121,23 +121,21 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
             return (
               <XStack
                 {...selection}
+                items="center"
+                gap="3"
+                px="3"
+                minH={48}
+                rounded="6"
+                bg={`${selected ? "color3" : "transparent"} hover:color3 press:color4`}
+                cursor="pointer"
                 key={href}
                 testID={testID}
                 role="button"
                 tabIndex={open ? 0 : -1}
-                items="center"
-                gap="$3"
-                px="$3"
-                minH={48}
-                rounded="$6"
-                bg={selected ? '$color3' : 'transparent'}
-                hoverStyle={{ bg: '$color3' }}
-                pressStyle={{ bg: '$color4' }}
-                cursor="pointer"
                 onPress={() => {
-                  props.navigation.closeDrawer();
-                  if (pathname !== href) router.push(href);
-                }}
+                                props.navigation.closeDrawer();
+                                if (pathname !== href) router.push(href);
+                              }}
               >
                 <Icon as={icon} size={19} />
                 <Text testID={`${testID}Label`}>{label}</Text>
@@ -195,7 +193,7 @@ function DrawerFooter({
         style={[styles.account, { backgroundColor: dark ? '#303036' : '#E7E7EB' }]}
       >
         {glass && <GlassControlBackground />}
-        <View width={34} height={34} rounded={999} bg="$color5" items="center" justify="center">
+        <View width={34} height={34} rounded={999} bg="color5" items="center" justify="center">
           <Icon as={User} size={18} />
         </View>
       </Pressable>

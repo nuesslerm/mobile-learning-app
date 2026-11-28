@@ -27,12 +27,12 @@ export function CaseFields({ entry, captions, focusToken, fieldError, onEdit, in
   }, [focusToken, entry.kind, entry.id]);
 
   return (
-    <YStack gap={inset ? "$2" : "$3"} testID="ConsoleFields">
+    <YStack gap={inset ? "2" : "3"} testID="ConsoleFields">
       {captions.map(({ name, caption }, index) =>
         entry.kind === 'bundled' ? (
           <ValueCard key={`${entry.id}:${name}`} id={`ConsoleField-${name}`} caption={inset ? name : caption} inset={inset} surfaceColor={surfaceColor} value={entry.fields[name] ?? ''} />
         ) : (
-          <YStack key={`${entry.id}:${name}`} gap="$1" {...(inset ? INSET_VALUE_SURFACE : {})} style={surfaceColor ? { backgroundColor: surfaceColor } : undefined}>
+          <YStack key={`${entry.id}:${name}`} gap="1" {...(inset ? INSET_VALUE_SURFACE : {})} style={surfaceColor ? { backgroundColor: surfaceColor } : undefined}>
             <Text variant="muted" fontSize={inset ? 11 : undefined} opacity={inset && surfaceColor ? INSET_VALUE_CAPTION_OPACITY : undefined} testID={`ConsoleField-${name}-Caption`}>
               {inset ? name : caption}
             </Text>
@@ -58,7 +58,7 @@ export function CaseFields({ entry, captions, focusToken, fieldError, onEdit, in
               }}
             />
             {fieldError?.name === name ? (
-              <Text variant="small" color="$red10" role="alert" testID="ConsoleFieldError">
+              <Text variant="small" color="red10" role="alert" testID="ConsoleFieldError">
                 {fieldError.message}
               </Text>
             ) : null}

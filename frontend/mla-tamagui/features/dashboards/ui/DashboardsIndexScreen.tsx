@@ -71,11 +71,11 @@ function DashboardRow({
       <View
         flexDirection="row"
         items="center"
-        gap="$3"
+        gap="3"
         flex={1}
         testID={`${testID}Content`}
       >
-        <Icon as={icon} size={18} color="$color11" testID={`${testID}Icon`} />
+        <Icon as={icon} size={18} color="color11" testID={`${testID}Icon`} />
         <Text flex={1} testID={`${testID}Label`}>
           {label}
         </Text>
@@ -115,7 +115,7 @@ export function DashboardsIndexScreen() {
   }, [reportingGateway]);
 
   return (
-    <View flex={1} bg="$background" testID="DashboardsIndexScreen">
+    <View flex={1} bg="background" testID="DashboardsIndexScreen">
       <ScreenHeader
         glass
         transparent
@@ -147,7 +147,7 @@ export function DashboardsIndexScreen() {
         </InsetGroup>
         <Text
           variant="muted"
-          mx="$4"
+          mx="4"
           testID="DashboardsIndexScreen-DataAgeLine"
         >
           {dataAgeLine(dataAge)}

@@ -48,7 +48,7 @@ export function FontPresetsGrid({ onApplied }: FontPresetsGridProps) {
   };
 
   return (
-    <View gap="$3" testID="FontPresetsGrid" bg="$card" rounded="$lg">
+    <View gap="3" bg="card" rounded="lg" testID="FontPresetsGrid">
       {FONT_PRESETS.map((preset) => {
         const isActive = (activeFontId ?? FONT_PRESETS[0].id) === preset.id;
         const isPending = pendingId === preset.id;
@@ -69,8 +69,8 @@ export function FontPresetsGrid({ onApplied }: FontPresetsGridProps) {
       })}
 
       {pendingId && (
-        <View pb="$4" testID="FontPresetsGrid-ApplyRow">
-          <Separator testID="FontPresetsGrid-ApplySeparator" mb="$4" />
+        <View pb="4" testID="FontPresetsGrid-ApplyRow">
+          <Separator testID="FontPresetsGrid-ApplySeparator" mb="4" />
           <Button
             testID="FontPresetsGrid-ApplyBtn"
             onPress={handleApply}
@@ -78,7 +78,7 @@ export function FontPresetsGrid({ onApplied }: FontPresetsGridProps) {
           >
             <Text
               testID="FontPresetsGrid-ApplyBtnLabel"
-              color="$primary-foreground"
+              color="primary-foreground"
             >
               Apply Selected Font
             </Text>
@@ -122,23 +122,23 @@ function FontCard({
     >
       <View
         testID={`FontCard-Body-${preset.id}`}
-        bg="$card"
-        rounded="$xl"
+        bg="card"
+        rounded="xl"
         borderWidth={3}
-        borderColor={highlighted ? '$primary' : '$border'}
-        p="$4"
+        borderColor={highlighted ? "primary" : "border"}
+        p="4"
       >
         <View
           testID="FontCard-Header"
-          mb="$3"
+          mb="3"
           flexDirection="row"
           items="flex-start"
           justify="space-between"
         >
-          <View testID="FontCard-NameSection" flex={1} gap="$0.5">
+          <View testID="FontCard-NameSection" flex={1} gap="0-5">
             <Text
               testID={`FontCard-Name-${preset.id}`}
-              color="$foreground"
+              color="foreground"
               fontWeight="600"
             >
               {preset.name}
@@ -146,7 +146,7 @@ function FontCard({
             <Text
               testID={`FontCard-Description-${preset.id}`}
               variant="small"
-              color="$muted-foreground"
+              color="muted-foreground"
             >
               {preset.description}
             </Text>
@@ -155,25 +155,25 @@ function FontCard({
           {isActive && (
             <View
               testID={`FontCard-ActiveBadge-${preset.id}`}
-              bg="$primary"
-              ml="$2"
+              bg="primary"
+              ml="2"
               flexDirection="row"
               items="center"
-              gap="$1"
-              rounded="$pill"
-              px="$2.5"
-              py="$1"
+              gap="1"
+              rounded="pill"
+              px="2-5"
+              py="1"
             >
               <Icon
                 testID={`FontCard-ActiveIcon-${preset.id}`}
                 as={CircleCheck}
                 size={16}
-                color="$primary-foreground"
+                color="primary-foreground"
               />
               <Text
                 testID={`FontCard-ActiveLabel-${preset.id}`}
                 variant="strong"
-                color="$primary-foreground"
+                color="primary-foreground"
                 fontSize={12}
               >
                 ACTIVE
@@ -183,19 +183,19 @@ function FontCard({
           {!isActive && isPending && (
             <View
               testID={`FontCard-PendingBadge-${preset.id}`}
-              borderColor="$primary"
-              ml="$2"
+              borderColor="primary"
+              ml="2"
               flexDirection="row"
               items="center"
-              rounded="$pill"
+              rounded="pill"
               borderWidth={2}
-              px="$2.5"
-              py="$1"
+              px="2-5"
+              py="1"
             >
               <Text
                 testID={`FontCard-PendingLabel-${preset.id}`}
                 variant="strong"
-                color="$primary"
+                color="primary"
                 fontSize={12}
               >
                 SELECTED
@@ -206,7 +206,7 @@ function FontCard({
 
         <Text
           testID={`FontCard-Preview-${preset.id}`}
-          color="$foreground"
+          color="foreground"
           fontSize={28}
           style={previewStyle}
         >

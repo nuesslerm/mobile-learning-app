@@ -13,8 +13,8 @@ const CONTENT = { gap: 12, paddingBottom: 24 } as const;
 export function BranchSheet({ branches, current, truncated, error, close, retry, select }: NonNullable<SourceControlProps['picker']>) {
   return (
     <ScreenSheet onClose={close} snapPoints={TALL} handleLabel="Close branch picker" testID="skin-branches">
-      <YStack flex={1} gap="$3">
-        <Text variant="muted" textTransform="uppercase" letterSpacing={0.5} mx="$4">
+      <YStack flex={1} gap="3">
+        <Text variant="muted" textTransform="uppercase" letterSpacing={0.5} mx="4">
           Switch Branch
         </Text>
         {branches ? (
@@ -28,10 +28,10 @@ export function BranchSheet({ branches, current, truncated, error, close, retry,
                   aria-label={name}
                   aria-selected={current === name}
                   items="center"
-                  gap="$3"
-                  px="$4"
-                  py="$3"
-                  pressStyle={{ bg: '$color3' }}
+                  gap="3"
+                  px="4"
+                  py="3"
+                  bg="press:color3"
                   cursor="pointer"
                   onPress={() => {
                     close();
@@ -47,13 +47,13 @@ export function BranchSheet({ branches, current, truncated, error, close, retry,
               ))}
             </InsetGroup>
             {truncated ? (
-              <Text variant="muted" mx="$4">
+              <Text variant="muted" mx="4">
                 Branch list truncated.
               </Text>
             ) : null}
           </Sheet.ScrollView>
         ) : error ? (
-          <Button variant="ghost" glass={false} self="flex-start" mx="$2" pressLog="off" onPress={retry} testID="skin-branches-retry">
+          <Button variant="ghost" glass={false} self="flex-start" mx="2" pressLog="off" onPress={retry} testID="skin-branches-retry">
             {error} Retry
           </Button>
         ) : (

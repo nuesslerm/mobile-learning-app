@@ -108,7 +108,7 @@ export function ProblemEditorScreen(props: EditorScreenProps) {
   const draftProblemId = Platform.OS !== 'web' && props.seed === undefined ? props.id : undefined;
   const { session, loading } = useCodeDrafts(draftProblemId, EDITOR_LANGUAGES);
   if (loading) {
-    return <YStack flex={1} items="center" justify="center" bg="$background"><Spinner /></YStack>;
+    return <YStack flex={1} items="center" justify="center" bg="background"><Spinner /></YStack>;
   }
   return <ProblemEditorContent {...props} drafts={session} />;
 }
@@ -651,7 +651,7 @@ function ProblemEditorContent({
   return (
     <View
       flex={1}
-      bg="$background"
+      bg="background"
       style={{ backgroundColor: canvasBackground }}
       testID="ProblemEditorScreen"
       onLayout={(event: LayoutChangeEvent) => setRootHeight(Math.round(event.nativeEvent.layout.height))}
@@ -698,8 +698,8 @@ function ProblemEditorContent({
             <YStack
               flex={1}
               minH={EDITOR_ZONE_MIN_HEIGHT}
-              px={iosCanvas ? 0 : "$3"}
-              py={iosCanvas ? 0 : "$2"}
+              px={iosCanvas ? 0 : "3"}
+              py={iosCanvas ? 0 : "2"}
               testID="ProblemEditorEditorZone"
             >
               <EditorInput
@@ -723,7 +723,7 @@ function ProblemEditorContent({
               {iosCanvas && (!editorReady || startupBuffer !== null) && (
                 <XStack position="absolute" t={0} l={0} r={0} b={0} style={{ backgroundColor }}>
                   <Text accessible={false} width={36} pr={6} text="right" style={{ color: palette.defaultText }}
-                    opacity={0.55} fontFamily="$mono" fontSize={fontSize} lineHeight={lineHeightFor(fontSize)}>
+                    opacity={0.55} fontFamily="mono" fontSize={fontSize} lineHeight={lineHeightFor(fontSize)}>
                     {editorText.split('\n', 40).map((_, index) => index + 1).join('\n')}
                   </Text>
                   <TextInput ref={startupInput} testID="ProblemEditorStartupInput" accessibilityLabel="Code editor" multiline
@@ -750,12 +750,12 @@ function ProblemEditorContent({
               testID="ProblemEditorTapAway"
             >
             <XStack
-              items="center"
-              justify="space-between"
-              px="$3"
-              pt="$2"
-              testID="ProblemEditorDiffRow"
-            >
+                items="center"
+                justify="space-between"
+                px="3"
+                pt="2"
+                testID="ProblemEditorDiffRow"
+              >
               {!nativeEditorHeader ? <LanguagePicker
                 value={lang}
                 onOpen={() => setLanguageSheetOpen(true)}
@@ -771,7 +771,7 @@ function ProblemEditorContent({
                   testID="ProblemEditorDiffToggle"
                 />
               ) : null}
-              {aiEdit ? <XStack gap="$2">{editButtons}</XStack> : null}
+              {aiEdit ? <XStack gap="2">{editButtons}</XStack> : null}
             </XStack>
 
             </Pressable>
@@ -813,14 +813,14 @@ function ProblemEditorContent({
         <XStack
           position="absolute"
           b={80}
-          l="$4"
-          r="$4"
-          p="$3"
-          gap="$2"
-          rounded="$3"
+          l="4"
+          r="4"
+          p="3"
+          gap="2"
+          rounded="3"
           borderWidth={1}
-          borderColor="$borderColor"
-          bg="$background"
+          borderColor="border-color"
+          bg="background"
           items="center"
           testID="ProblemEditorVoiceProcessing"
         >
@@ -856,14 +856,14 @@ function ProblemEditorContent({
         <YStack
           position="absolute"
           b={80}
-          l="$4"
-          r="$4"
-          p="$3"
-          rounded="$3"
+          l="4"
+          r="4"
+          p="3"
+          rounded="3"
           borderWidth={1}
-          borderColor="$red9"
-          bg="$red2"
-          pressStyle={{ opacity: 0.7 }}
+          borderColor="red9"
+          bg="red2"
+          opacity="press:0.7"
           onPress={handleVoiceDismiss}
           role="button"
           aria-label="Dismiss voice edit error"
@@ -871,7 +871,7 @@ function ProblemEditorContent({
         >
           <Text
             variant="small"
-            color="$red10"
+            color="red10"
             testID="ProblemEditorVoiceErrorText"
           >
             {compactVoiceError(voiceEdit.state.error)}
@@ -887,12 +887,12 @@ function ProblemEditorContent({
           b={0}
           l={0}
           r={0}
-          px="$3"
-          pt="$2"
-          pb="$4"
+          px="3"
+          pt="2"
+          pb="4"
           borderTopWidth={1}
-          borderColor="$borderColor"
-          bg="$background"
+          borderColor="border-color"
+          bg="background"
           testID="ProblemEditorVoiceOverlay"
         >
           <VoiceRecordingToolbar

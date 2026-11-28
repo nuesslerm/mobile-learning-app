@@ -105,7 +105,7 @@ export function ChipItem() {
     <Compare
       testID="ShowcaseChip"
       tamagui={
-        <XStack gap="$2" flexWrap="wrap">
+        <XStack gap="2" flexWrap="wrap">
           <Chip
             label="Build"
             icon={Code}

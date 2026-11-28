@@ -15,15 +15,15 @@ export function CursorHandleSettingRow() {
   const setCursorHandle = useCursorHandleSettingStore((s) => s.setCursorHandle);
   return (
     <YStack
-      gap="$2.5"
-      mt="$3"
-      mx="$4"
-      px="$3.5"
-      py="$3"
-      rounded="$4"
+      gap="2-5"
+      mt="3"
+      mx="4"
+      px="3-5"
+      py="3"
+      rounded="4"
       borderWidth={1}
-      borderColor="$borderColor"
-      bg="$background"
+      borderColor="border-color"
+      bg="background"
       testID="LeetcodeListCursorHandleRow"
     >
       <YStack>
@@ -34,12 +34,12 @@ export function CursorHandleSettingRow() {
           A pad at the left end of the action row above the keyboard. Drag it sideways to move the caret by characters and then by words, and up or down by lines. With text selected, it moves the end of the selection.
         </Text>
       </YStack>
-      <XStack gap="$2" role="radiogroup" aria-label="Cursor handle on the keyboard row" testID="LeetcodeListCursorHandle">
+      <XStack gap="2" role="radiogroup" aria-label="Cursor handle on the keyboard row" testID="LeetcodeListCursorHandle">
         {CHOICES.map(({ value, label, testID }) => (
           <Button
             key={testID}
             flex={1}
-            size="$3"
+            size="3"
             variant={cursorHandle === value ? 'default' : 'outline'}
             role="radio"
             aria-checked={cursorHandle === value}

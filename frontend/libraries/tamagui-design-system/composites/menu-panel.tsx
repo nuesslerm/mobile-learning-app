@@ -160,7 +160,7 @@ function MenuRow({
       </View>
       {trailing ? (
         <View style={styles.rowTrailing}>
-          <Icon as={trailing} size={17} color="$color11" />
+          <Icon as={trailing} size={17} color="color11" />
         </View>
       ) : null}
     </Pressable>

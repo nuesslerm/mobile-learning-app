@@ -6,7 +6,7 @@ import { jsonText } from '../../domain/console/caseFields';
 import type { CaseFocus, ConsoleResult, LastInput } from '../../domain/console/consoleResult';
 import { ValueCard } from './ValueCard';
 
-type Tone = '$success' | '$destructive' | undefined;
+type Tone = 'success' | 'destructive' | undefined;
 
 export type ResultActions = {
   marked: boolean;
@@ -21,7 +21,7 @@ const runtimeText = (ms: number) => `Runtime ${Math.round(ms)} ms`;
 
 function Headline({ text, tone }: { text: string; tone: Tone }) {
   return (
-    <Text variant="large" color={tone ?? '$color'} role="status" aria-live="polite" testID="ConsoleResultVerdict">
+    <Text variant="large" color={tone ?? 'color'} role="status" aria-live="polite" testID="ConsoleResultVerdict">
       {text}
     </Text>
   );
@@ -51,9 +51,9 @@ function Stdout({ text }: { text: string }) {
 
 function Focus({ focus, wrong }: { focus: CaseFocus; wrong: boolean }) {
   return (
-    <YStack gap="$3" testID="ConsoleResultFocus">
+    <YStack gap="3" testID="ConsoleResultFocus">
       <Inputs inputs={focus.inputs} id="ConsoleResultInput" />
-      <ValueCard id="ConsoleResultOutput" caption="Output" value={jsonText(focus.actual)} tone={wrong ? '$red10' : undefined} />
+      <ValueCard id="ConsoleResultOutput" caption="Output" value={jsonText(focus.actual)} tone={wrong ? 'red10' : undefined} />
       <ValueCard id="ConsoleResultExpected" caption="Expected" value={jsonText(focus.expected)} />
       <Stdout text={focus.stdout} />
     </YStack>
@@ -62,11 +62,11 @@ function Focus({ focus, wrong }: { focus: CaseFocus; wrong: boolean }) {
 
 function LastExecuted({ input, actions }: { input: LastInput; actions: ResultActions }) {
   return (
-    <YStack gap="$2" testID="ConsoleResultLastInput">
+    <YStack gap="2" testID="ConsoleResultLastInput">
       <XStack items="center" justify="space-between">
         <Text variant="muted">Last Executed Input</Text>
         {actions.canOpenCase(input.label) ? (
-          <Button testID="ConsoleResultOpenCase" variant="link" size="$2" icon={FileText} pressLog="off" onPress={() => actions.onOpenCase(input.label)}>
+          <Button testID="ConsoleResultOpenCase" variant="link" size="2" icon={FileText} pressLog="off" onPress={() => actions.onOpenCase(input.label)}>
             Open Testcase
           </Button>
         ) : null}
@@ -81,17 +81,17 @@ function LastExecuted({ input, actions }: { input: LastInput; actions: ResultAct
 function ErrorBox({ message, line, fileName, actions }: { message: string; line: number | undefined; fileName: string; actions: ResultActions }) {
   const where = line !== undefined ? `Line ${line} (${fileName})` : null;
   return (
-    <YStack gap="$2" px="$3" py="$2.5" rounded="$3" borderWidth={1} borderColor="$red9" role="alert" testID="ConsoleResultError">
-      <Text variant="code" color="$red10" testID="ConsoleResultErrorText">
+    <YStack gap="2" px="3" py="2-5" rounded="3" borderWidth={1} borderColor="red9" role="alert" testID="ConsoleResultError">
+      <Text variant="code" color="red10" testID="ConsoleResultErrorText">
         {message}
       </Text>
       {where ? (
         actions.marked ? (
-          <Button testID="ConsoleResultLine" variant="link" size="$2" pressLog="off" accessibilityLabel={`Show line ${line} in the editor`} onPress={actions.onShowLine}>
+          <Button testID="ConsoleResultLine" variant="link" size="2" pressLog="off" accessibilityLabel={`Show line ${line} in the editor`} onPress={actions.onShowLine}>
             {where}
           </Button>
         ) : (
-          <Text variant="small" color="$red10" testID="ConsoleResultLine">
+          <Text variant="small" color="red10" testID="ConsoleResultLine">
             {where}
           </Text>
         )
@@ -106,8 +106,8 @@ export function ResultCards({ result, actions }: { result: ConsoleResult; action
   switch (result.kind) {
     case 'accepted':
       return (
-        <YStack gap="$3">
-          <Headline text={headline} tone="$success" />
+        <YStack gap="3">
+          <Headline text={headline} tone="success" />
           <Counts result={result} />
           <Text variant="muted" testID="ConsoleResultRuntime">
             {runtimeText(result.runtimeMs)}
@@ -117,8 +117,8 @@ export function ResultCards({ result, actions }: { result: ConsoleResult; action
       );
     case 'wrong-answer':
       return (
-        <YStack gap="$3">
-          <Headline text={headline} tone="$destructive" />
+        <YStack gap="3">
+          <Headline text={headline} tone="destructive" />
           <Counts result={result} />
           <Focus focus={result.focus} wrong />
         </YStack>
@@ -127,8 +127,8 @@ export function ResultCards({ result, actions }: { result: ConsoleResult; action
     case 'time-limit':
     case 'compile-error':
       return (
-        <YStack gap="$3">
-          <Headline text={headline} tone="$destructive" />
+        <YStack gap="3">
+          <Headline text={headline} tone="destructive" />
           <Counts result={result} />
           <ErrorBox message={result.message} line={result.errorAt?.line} fileName={result.fileName} actions={actions} />
           {result.lastInput ? <LastExecuted input={result.lastInput} actions={actions} /> : null}
@@ -137,7 +137,7 @@ export function ResultCards({ result, actions }: { result: ConsoleResult; action
       );
     case 'custom':
       return (
-        <YStack gap="$3">
+        <YStack gap="3">
           <Headline text={headline} tone={undefined} />
           <Inputs inputs={result.inputs} id="ConsoleResultInput" />
           <ValueCard id="ConsoleResultOutput" caption="Output" value={jsonText(result.result)} />
@@ -149,9 +149,9 @@ export function ResultCards({ result, actions }: { result: ConsoleResult; action
       );
     case 'run-failed':
       return (
-        <YStack gap="$2">
-          <Headline text={headline} tone="$destructive" />
-          <Text variant="code" color="$red10" testID="ConsoleResultErrorText">
+        <YStack gap="2">
+          <Headline text={headline} tone="destructive" />
+          <Text variant="code" color="red10" testID="ConsoleResultErrorText">
             {result.message}
           </Text>
           <Text variant="muted" testID="ConsoleResultHint">

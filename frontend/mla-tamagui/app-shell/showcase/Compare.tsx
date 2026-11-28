@@ -12,11 +12,11 @@ type Props = {
 /** One item twice: the design system's Tamagui component, then the Expo UI one drawn by the platform's own toolkit. */
 export function Compare({ tamagui, expoUi, testID }: Props) {
   return (
-    <View gap="$3" testID={testID}>
+    <View gap="3" testID={testID}>
       <Text variant="muted" testID={`${testID}-TamaguiLabel`}>
         Tamagui
       </Text>
-      <View gap="$2" testID={`${testID}-Tamagui`}>
+      <View gap="2" testID={`${testID}-Tamagui`}>
         {tamagui}
       </View>
       <Separator />
@@ -24,7 +24,7 @@ export function Compare({ tamagui, expoUi, testID }: Props) {
         Expo UI
       </Text>
       {expoUi ? (
-        <View gap="$2" testID={`${testID}-ExpoUi`}>
+        <View gap="2" testID={`${testID}-ExpoUi`}>
           {expoUi}
         </View>
       ) : (

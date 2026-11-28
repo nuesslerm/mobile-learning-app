@@ -20,7 +20,7 @@ export function TextItem() {
     <Compare
       testID="ShowcaseText"
       tamagui={
-        <View gap="$1">
+        <View gap="1">
           <Text variant="h1">Heading 1</Text>
           <Text variant="h2">Heading 2</Text>
           <Text>Body text</Text>
@@ -48,7 +48,7 @@ export function BadgeItem() {
     <Compare
       testID="ShowcaseBadge"
       tamagui={
-        <XStack gap="$2" flexWrap="wrap">
+        <XStack gap="2" flexWrap="wrap">
           <Badge testID="BadgeDefault">default</Badge>
           <Badge variant="primary" testID="BadgePrimary">
             primary
@@ -73,7 +73,7 @@ export function ButtonItem() {
     <Compare
       testID="ShowcaseButton"
       tamagui={
-        <XStack gap="$2" flexWrap="wrap">
+        <XStack gap="2" flexWrap="wrap">
           <Button testID="ButtonDefault" icon={Rocket}>
             Default
           </Button>
@@ -112,7 +112,7 @@ export function IconButtonItem() {
     <Compare
       testID="ShowcaseIconButton"
       tamagui={
-        <XStack gap="$2">
+        <XStack gap="2">
           <IconButton
             icon={Settings}
             accessibilityLabel="Settings"
@@ -135,10 +135,10 @@ export function IconItem() {
     <Compare
       testID="ShowcaseIcon"
       tamagui={
-        <XStack gap="$3" items="center">
-          <Icon as={Settings} size={16} color="$color11" />
-          <Icon as={Rocket} size={24} color="$color11" />
-          <Icon as={Sparkles} size={32} color="$color11" />
+        <XStack gap="3" items="center">
+          <Icon as={Settings} size={16} color="color11" />
+          <Icon as={Rocket} size={24} color="color11" />
+          <Icon as={Sparkles} size={32} color="color11" />
         </XStack>
       }
     />
@@ -150,7 +150,7 @@ export function SeparatorItem() {
     <Compare
       testID="ShowcaseSeparator"
       tamagui={
-        <View gap="$2">
+        <View gap="2">
           <Text>Above</Text>
           <Separator />
           <Text>Below</Text>
@@ -165,7 +165,7 @@ export function SpinnerItem() {
     <Compare
       testID="ShowcaseSpinner"
       tamagui={
-        <XStack gap="$4" items="center">
+        <XStack gap="4" items="center">
           <Spinner size="small" accessibilityLabel="Loading, small" />
           <Spinner size="large" accessibilityLabel="Loading, large" />
         </XStack>

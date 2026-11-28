@@ -1,10 +1,10 @@
 {
   "platform": "browser",
   "step": 44,
-  "last_action": "open_link{link='http://127.0.0.1:60632/mla-tamagui/gallery?section=tab-controls&scheme=dark'}",
+  "last_action": "open_link{link='http://127.0.0.1:52027/mla-tamagui/gallery?section=tab-controls&scheme=dark'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:60632/mla-tamagui/gallery?section=tab-controls&scheme=dark",
+    "url": "http://127.0.0.1:52027/mla-tamagui/gallery?section=tab-controls&scheme=dark",
     "title": "",
     "testids": [
       "SkinGallery-tab-controls"
@@ -16,8 +16,8 @@
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 111036,
-    "capture_ms": 101
+    "since_start_ms": 109827,
+    "capture_ms": 90
   },
   "tolerance": {
     "threshold": 0.1,

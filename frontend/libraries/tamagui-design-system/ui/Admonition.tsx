@@ -14,8 +14,8 @@
  *
  * The variant intent that app #1
  * encoded as `border-l-primary` / `text-success` classNames is expressed as
- * the same semantic theme keys (`$primary`, `$success`, `$warning`,
- * `$destructive`) resolved from the transcribed preset themes.
+ * the same semantic theme keys (`primary`, `success`, `warning`,
+ * `destructive`) resolved from the transcribed preset themes.
  */
 import type { LucideIcon } from 'lucide-react-native';
 import * as React from 'react';
@@ -29,10 +29,10 @@ import { Text } from './text';
 export type AdmonitionVariant = 'info' | 'success' | 'warning' | 'error';
 
 const variantColorToken: Record<AdmonitionVariant, ColorTokens> = {
-  info: '$primary',
-  success: '$success',
-  warning: '$warning',
-  error: '$destructive',
+  info: 'primary',
+  success: 'success',
+  warning: 'warning',
+  error: 'destructive',
 };
 
 const variantIcon: Record<AdmonitionVariant, LucideIcon> = {
@@ -78,12 +78,12 @@ function AdmonitionRoot({
     <AdmonitionContext.Provider value={contextValue}>
       <YStack
         testID={resolvedTestID}
-        gap="$2"
-        rounded="$md"
+        gap="2"
+        rounded="md"
         borderLeftWidth={4}
         borderLeftColor={variantColorToken[variant]}
-        p="$4"
-        bg="$card"
+        p="4"
+        bg="card"
         {...props}
       >
         {children}
@@ -123,7 +123,7 @@ export type AdmonitionBodyProps = {
 
 function AdmonitionBody({ children }: AdmonitionBodyProps) {
   return (
-    <Text testID="AdmonitionUi-Body" color="$muted-foreground" size="$base">
+    <Text testID="AdmonitionUi-Body" color="muted-foreground" size="base">
       {children}
     </Text>
   );
@@ -135,7 +135,7 @@ export type AdmonitionActionProps = {
 
 function AdmonitionAction({ children }: AdmonitionActionProps) {
   return (
-    <YStack mt="$1" testID="AdmonitionUi-Action">
+    <YStack mt="1" testID="AdmonitionUi-Action">
       {children}
     </YStack>
   );

@@ -8,7 +8,7 @@ export function ConsoleActionBar({
   ...props
 }: Omit<ConsoleActionsProps, 'variant'> & { backgroundColor?: string }) {
   return (
-    <YStack px="$3" py="$1.5" bg="$color2" borderTopWidth={backgroundColor ? 0 : 1} borderColor="$borderColor" style={{ backgroundColor }} testID="ConsoleActionBar">
+    <YStack px="3" py="1-5" bg="color2" borderTopWidth={backgroundColor ? 0 : 1} borderColor="border-color" style={{ backgroundColor }} testID="ConsoleActionBar">
       <ConsoleActions variant="bar" {...props} />
     </YStack>
   );

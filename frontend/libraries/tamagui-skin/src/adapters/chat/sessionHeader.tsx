@@ -22,14 +22,14 @@ export function SessionHeader(props: SessionHeaderProps) {
   const [details, setDetails] = useState(false);
   return (
     <>
-      <YStack testID="MobileT3Header" pt={props.topInset} bg="$background" borderBottomWidth={1} borderColor="$borderColor">
-        <XStack items="center" px="$3" minH={52}>
+      <YStack testID="MobileT3Header" pt={props.topInset} bg="background" borderBottomWidth={1} borderColor="border-color">
+        <XStack items="center" px="3" minH={52}>
           <XStack width={FLANK_WIDTH}>
             <IconButton
               icon={ChevronLeft}
               variant="secondary"
               glass={false}
-              size="$3"
+              size="3"
               accessibilityLabel="Back to worktrees"
               pressLog="off"
               onPress={props.onBack}
@@ -43,15 +43,15 @@ export function SessionHeader(props: SessionHeaderProps) {
               aria-expanded={details}
               items="center"
               maxW="100%"
-              pressStyle={{ opacity: 0.7 }}
+              opacity="press:0.7"
               cursor="pointer"
               onPress={() => setDetails(true)}
             >
               <Text variant="strong" numberOfLines={1}>
                 {props.workspace}
               </Text>
-              <XStack items="center" gap="$2">
-                <YStack width={8} height={8} rounded={4} bg={props.connected ? '$green9' : '$yellow9'} />
+              <XStack items="center" gap="2">
+                <YStack width={8} height={8} rounded={4} bg={props.connected ? 'green9' : 'yellow9'} />
                 <Text variant="muted" numberOfLines={1} shrink={1}>
                   {sessionStatus(props.connected, props.branch)}
                 </Text>
@@ -61,13 +61,13 @@ export function SessionHeader(props: SessionHeaderProps) {
               <YStack role="button" accessible aria-label="Reconnect to desktop" position="absolute" l={0} r={0} b={0} height={18} cursor="pointer" onPress={props.onReconnect} />
             )}
           </YStack>
-          <XStack width={FLANK_WIDTH} justify="flex-end" gap="$2">
+          <XStack width={FLANK_WIDTH} justify="flex-end" gap="2">
             {props.onOpenSourceControl ? (
               <IconButton
                 icon={GitBranch}
                 variant="secondary"
                 glass={false}
-                size="$3"
+                size="3"
                 accessibilityLabel="Open source control"
                 pressLog="off"
                 onPress={props.onOpenSourceControl}
@@ -78,7 +78,7 @@ export function SessionHeader(props: SessionHeaderProps) {
               icon={Ellipsis}
               variant="secondary"
               glass={false}
-              size="$3"
+              size="3"
               accessibilityLabel="More actions"
               pressLog="off"
               onPress={() => menu.setPage('menu')}
@@ -86,7 +86,7 @@ export function SessionHeader(props: SessionHeaderProps) {
             />
           </XStack>
         </XStack>
-        <XStack height={44} items="center" borderTopWidth={1} borderColor="$borderColor">
+        <XStack height={44} items="center" borderTopWidth={1} borderColor="border-color">
           {props.tabs ? (
             <ScrollView
               ref={strip}
@@ -99,7 +99,7 @@ export function SessionHeader(props: SessionHeaderProps) {
             >
               {props.tabs.map((tab) => {
                 const selected = tab.id === props.activeId;
-                const ink = selected ? '$color' : '$color10';
+                const ink = selected ? 'color' : 'color10';
                 return (
                   <XStack
                     key={tab.id}
@@ -109,12 +109,12 @@ export function SessionHeader(props: SessionHeaderProps) {
                     onLayout={(event) => place(tab.id, event.nativeEvent.layout.x)}
                     height={32}
                     maxW={160}
-                    px="$3"
-                    gap="$1.5"
+                    px="3"
+                    gap="1-5"
                     items="center"
                     rounded={9999}
-                    bg={selected ? '$color4' : 'transparent'}
-                    pressStyle={{ opacity: 0.7 }}
+                    bg={selected ? 'color4' : 'transparent'}
+                    opacity="press:0.7"
                     cursor="pointer"
                     onPress={() => props.onSelectTab?.(tab.id)}
                     {...longPress(props.onShowTabs)}
@@ -129,8 +129,8 @@ export function SessionHeader(props: SessionHeaderProps) {
             </ScrollView>
           ) : (
             <>
-              <XStack flex={1} minW={0} items="center" gap="$2" px="$4">
-                <Icon as={SquareTerminal} size={15} color="$color10" />
+              <XStack flex={1} minW={0} items="center" gap="2" px="4">
+                <Icon as={SquareTerminal} size={15} color="color10" />
                 <Text variant="strong" numberOfLines={1} shrink={1}>
                   {props.title}
                 </Text>
@@ -138,7 +138,7 @@ export function SessionHeader(props: SessionHeaderProps) {
               <Button
                 variant="secondary"
                 glass={false}
-                size="$2"
+                size="2"
                 accessibilityLabel={tabCountLabel(props.tabCount)}
                 pressLog="off"
                 onPress={props.onShowTabs}
@@ -153,8 +153,8 @@ export function SessionHeader(props: SessionHeaderProps) {
               icon={Plus}
               variant="secondary"
               glass={false}
-              size="$3"
-              mx="$2"
+              size="3"
+              mx="2"
               accessibilityLabel="New Tab"
               pressLog="off"
               onPress={props.onNewTab}
@@ -165,7 +165,7 @@ export function SessionHeader(props: SessionHeaderProps) {
       </YStack>
       {details ? (
         <ScreenSheet onClose={() => setDetails(false)} snapPoints={[30]} handleLabel="Close workspace details" testID="skin-session-workspace">
-          <YStack role="dialog" aria-label={props.workspace} px="$4" gap="$1">
+          <YStack role="dialog" aria-label={props.workspace} px="4" gap="1">
             <Text variant="large" {...SELECTABLE}>
               {props.workspace}
             </Text>

@@ -43,8 +43,8 @@ function AlternativeRow({
       pressLog="off"
       onPress={() => onPress(alternative)}
     >
-      <XStack items="center" gap="$3">
-        <YStack flex={1} gap="$1" opacity={isInvalid ? 0.5 : 1}>
+      <XStack items="center" gap="3">
+        <YStack flex={1} gap="1" opacity={isInvalid ? 0.5 : 1}>
           <Text variant="strong" testID={`${testID}-Label`}>
             {alternative.label}
           </Text>
@@ -56,7 +56,7 @@ function AlternativeRow({
           {isInvalid && alternative.invalidReason ? (
             <Text
               variant="small"
-              color="$red10"
+              color="red10"
               testID={`${testID}-InvalidReason`}
             >
               {alternative.invalidReason}
@@ -128,7 +128,7 @@ export function AlternativePicker({
       testID={testID}
     >
       <SheetHeader testID={`${testID}-Header`}>
-        <XStack items="center" gap="$3">
+        <XStack items="center" gap="3">
           <Text
             flex={1}
             variant="muted"
@@ -147,11 +147,11 @@ export function AlternativePicker({
         </XStack>
       </SheetHeader>
       <Sheet.ScrollView testID={`${testID}-Content`}>
-        <YStack gap="$2.5" pb="$6">
+        <YStack gap="2-5" pb="6">
           {alternatives.length === 0 ? (
             <Text
               variant="muted"
-              py="$10"
+              py="10"
               text="center"
               testID={`${testID}-Empty`}
             >

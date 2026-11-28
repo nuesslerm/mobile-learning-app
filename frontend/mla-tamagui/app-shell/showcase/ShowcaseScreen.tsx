@@ -52,7 +52,7 @@ export function ShowcaseScreen() {
   const pickerButton = (
     <Button
       variant={glass ? 'ghost' : 'outline'}
-      rounded="$12"
+      rounded="12"
       accessibilityLabel="Browse components"
       testID="ShowcaseItemButton"
       onPress={() => setPickerOpen(true)}
@@ -63,7 +63,7 @@ export function ShowcaseScreen() {
   );
 
   return (
-    <View flex={1} bg="$background">
+    <View flex={1} bg="background">
       <ScreenHeader
         title="Design system"
         testID="ShowcaseNavigation"
@@ -72,8 +72,8 @@ export function ShowcaseScreen() {
         }
       />
       <ScrollView flex={1} contentInsetAdjustmentBehavior="automatic">
-        <View gap="$6" px="$5" py="$6">
-          <View gap="$3" items="flex-start">
+        <View gap="6" px="5" py="6">
+          <View gap="3" items="flex-start">
             {glass ? (
               <GlassView
                 style={styles.picker}
@@ -85,7 +85,7 @@ export function ShowcaseScreen() {
             ) : (
               pickerButton
             )}
-            <View gap="$1" mt="$2">
+            <View gap="1" mt="2">
               <Text variant="muted">{group?.title}</Text>
               <Text variant="h1" role="heading" testID="ShowcaseItemTitle">
                 {selected.title}

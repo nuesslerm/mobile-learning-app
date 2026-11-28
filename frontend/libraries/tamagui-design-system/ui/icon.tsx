@@ -6,7 +6,7 @@ import { renderSystemSymbol, type SystemSymbol } from './system-symbol';
 export type IconProps = {
   as: LucideIcon;
   size?: number;
-  /** Tamagui theme token or a literal color. Defaults to the active `$color`. */
+  /** Tamagui theme token or a literal color. Defaults to the active `color`. */
   color?: string;
   filled?: boolean;
   systemSymbol?: SystemSymbol;
@@ -21,7 +21,7 @@ export type IconProps = {
  */
 export function Icon({ as: Component, size = 20, color, filled, systemSymbol, testID }: IconProps) {
   const theme = useTheme();
-  const resolved = (color && !color.startsWith('$') ? color : theme[color ?? 'color']?.get()) as string;
+  const resolved = (theme[color ?? 'color']?.get() ?? color) as string;
   const symbol = systemSymbol ? renderSystemSymbol(systemSymbol, size, resolved, testID) : null;
   return symbol ?? <Component size={size} color={resolved} {...(filled ? { fill: resolved } : {})} testID={testID} />;
 }

@@ -1,10 +1,10 @@
 {
   "platform": "browser",
-  "step": 54,
-  "last_action": "open_link{link='http://127.0.0.1:63303/mla-tamagui/gallery?section=surfaces&scheme=dark'}",
+  "step": 59,
+  "last_action": "open_link{link='http://127.0.0.1:52027/mla-tamagui/gallery?section=surfaces&scheme=dark'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:63303/mla-tamagui/gallery?section=surfaces&scheme=dark",
+    "url": "http://127.0.0.1:52027/mla-tamagui/gallery?section=surfaces&scheme=dark",
     "title": "",
     "testids": [
       "SkinGallery-surfaces",
@@ -25,8 +25,8 @@
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 139483,
-    "capture_ms": 100
+    "since_start_ms": 151149,
+    "capture_ms": 102
   },
   "tolerance": {
     "threshold": 0.1,

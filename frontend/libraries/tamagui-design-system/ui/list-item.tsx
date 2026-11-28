@@ -55,11 +55,12 @@ export function ListItem({
     <XStack
       testID={testID}
       items="center"
-      gap="$3"
-      px="$4"
-      py="$3"
-      bg={variant === 'grouped' ? 'transparent' : '$color2'}
-      rounded={variant === 'grouped' ? 0 : '$4'}
+      gap="3"
+      px="4"
+      py="3"
+      // one value holds the fill at rest and under a press: a second `bg` for the press replaced the first, and a row of its own lost its fill
+      bg={`${variant === 'grouped' ? 'transparent' : 'color2'}${onPress ? ' press:color3' : ''}`}
+      rounded={variant === 'grouped' ? 0 : '4'}
       {...(disabled ? { opacity: 0.4 } : {})}
       {...(onPress
         ? {
@@ -68,16 +69,15 @@ export function ListItem({
             ...(accessibilityLabel
               ? { role: 'button' as const, accessible: true, 'aria-label': accessibilityLabel, 'aria-selected': selected, 'aria-disabled': Boolean(disabled) }
               : {}),
-            pressStyle: { bg: '$color3' },
             cursor: 'pointer',
           }
         : {})}
     >
-      <YStack flex={1} gap="$1">
+      <YStack flex={1} gap="1">
         {children}
       </YStack>
       {showChevron ? (
-        <Icon as={ChevronRight} size={18} color="$color11" />
+        <Icon as={ChevronRight} size={18} color="color11" />
       ) : null}
     </XStack>
   );

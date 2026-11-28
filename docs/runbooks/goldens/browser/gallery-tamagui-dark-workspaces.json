@@ -1,10 +1,10 @@
 {
   "platform": "browser",
-  "step": 32,
-  "last_action": "open_link{link='http://127.0.0.1:52632/mla-tamagui/gallery?section=workspaces&scheme=dark'}",
+  "step": 42,
+  "last_action": "open_link{link='http://127.0.0.1:52027/mla-tamagui/gallery?section=workspaces&scheme=dark'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:52632/mla-tamagui/gallery?section=workspaces&scheme=dark",
+    "url": "http://127.0.0.1:52027/mla-tamagui/gallery?section=workspaces&scheme=dark",
     "title": "",
     "testids": [
       "SkinGallery-workspaces",
@@ -19,8 +19,8 @@
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 85174,
-    "capture_ms": 103
+    "since_start_ms": 105286,
+    "capture_ms": 98
   },
   "tolerance": {
     "threshold": 0.1,

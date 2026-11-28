@@ -238,7 +238,7 @@ export function InfraDashboardScreen() {
   }, [window]);
 
   return (
-    <View flex={1} bg="$background" testID="InfraDashboardScreen">
+    <View flex={1} bg="background" testID="InfraDashboardScreen">
       <ScreenHeader
         glass
         testID="InfraDashboardScreenHeader"
@@ -252,7 +252,7 @@ export function InfraDashboardScreen() {
         testID="InfraDashboardScreen-ScrollView"
         contentContainerStyle={{ paddingVertical: 16, gap: 12 }}
       >
-        <View mx="$4" testID="InfraWindowSelector">
+        <View mx="4" testID="InfraWindowSelector">
           <SegmentedControl
             options={WINDOW_OPTIONS}
             value={window}
@@ -267,7 +267,7 @@ export function InfraDashboardScreen() {
         {state.status === 'loading' ? (
           <View
             items="center"
-            py="$6"
+            py="6"
             testID="InfraDashboardScreen-Loading"
           >
             <Spinner testID="InfraDashboardScreen-LoadingSpinner" />
@@ -275,7 +275,7 @@ export function InfraDashboardScreen() {
         ) : state.status === 'not-configured' ? (
           <Text
             variant="muted"
-            mx="$4"
+            mx="4"
             testID="InfraDashboardScreen-NotConfigured"
           >
             Reporting service is not configured, so there is nothing to chart.
@@ -283,14 +283,14 @@ export function InfraDashboardScreen() {
         ) : state.status === 'unreachable' ? (
           <Text
             variant="muted"
-            mx="$4"
+            mx="4"
             testID="InfraDashboardScreen-Unreachable"
           >
             Reporting service unreachable: {state.reason}. Charts are
             unavailable until it recovers.
           </Text>
         ) : (
-          <YStack gap="$3" px="$4" testID="InfraDashboardScreen-Content">
+          <YStack gap="3" px="4" testID="InfraDashboardScreen-Content">
             <Text
               variant="muted"
               testID="InfraDashboardScreen-Headroom"
@@ -356,7 +356,7 @@ export function InfraDashboardScreen() {
                       {container.name}
                     </Text>
                   </CardHeader>
-                  <CardContent gap="$3">
+                  <CardContent gap="3">
                     <TimeSeriesChart
                       series={[container.cpu]}
                       height={110}

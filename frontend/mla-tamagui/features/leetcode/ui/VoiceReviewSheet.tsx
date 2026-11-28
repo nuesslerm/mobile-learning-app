@@ -44,12 +44,12 @@ function PlaybackRow({
   return (
     <XStack
       items="center"
-      gap="$3"
-      px="$3"
-      py="$2"
-      rounded="$4"
+      gap="3"
+      px="3"
+      py="2"
+      rounded="4"
       borderWidth={1}
-      borderColor="$borderColor"
+      borderColor="border-color"
       testID={testID}
     >
       <IconButton
@@ -97,7 +97,7 @@ export function VoiceReviewSheet({
       testID={testID}
     >
       <SheetHeader testID={`${testID}-Header`}>
-        <XStack items="center" gap="$3">
+        <XStack items="center" gap="3">
           <Text flex={1} variant="strong" testID={`${testID}-Title`}>
             {mode === 'text'
               ? 'Describe the edit'
@@ -112,7 +112,7 @@ export function VoiceReviewSheet({
           />
         </XStack>
       </SheetHeader>
-      <YStack gap="$3" px="$4" pb="$4" testID={`${testID}-Content`}>
+      <YStack gap="3" px="4" pb="4" testID={`${testID}-Content`}>
         {mode === 'voice' ? (
           <PlaybackRow
             recordingUri={recordingUri}
@@ -126,8 +126,8 @@ export function VoiceReviewSheet({
         {transcript === null ? (
           <XStack
             items="center"
-            gap="$2"
-            py="$4"
+            gap="2"
+            py="4"
             testID={`${testID}-Transcribing`}
           >
             <Spinner size="small" />
@@ -158,7 +158,7 @@ export function VoiceReviewSheet({
           />
         )}
 
-        <XStack gap="$2.5" pt="$1">
+        <XStack gap="2-5" pt="1">
           {mode === 'voice' ? (
             <Button
               testID={`${testID}-ReRecord`}

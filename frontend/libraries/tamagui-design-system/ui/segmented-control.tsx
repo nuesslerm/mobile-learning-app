@@ -74,10 +74,10 @@ export function SegmentedControl({ options, value, onChange, pressLog, variant =
     <XStack
       testID={testID}
       style={trackStyle}
-      bg={neutral ? "$color4" : "$color3"}
-      rounded={compact ? "$10" : "$4"}
-      p={compact ? padding : "$1"}
-      gap="$1"
+      bg={neutral ? "color4" : "color3"}
+      rounded={compact ? "10" : "4"}
+      p={compact ? padding : "1"}
+      gap="1"
       {...(thumb ? { role: 'tablist' as const, onLayout: (event: LayoutChangeEvent) => setTrackWidth(event.nativeEvent.layout.width) } : {})}
     >
       {thumb ? <Thumb index={selectedIndex} count={options.length} trackWidth={trackWidth} padding={padding} tone={tone} thumbStyle={thumbStyle} /> : null}
@@ -100,15 +100,15 @@ export function SegmentedControl({ options, value, onChange, pressLog, variant =
             flex={1}
             items="center"
             justify="center"
-            py={compact ? "$1" : "$2"}
-            rounded="$3"
-            bg={selected && !thumb ? (neutral ? '$color7' : '$color9') : 'transparent'}
-            pressStyle={selected ? undefined : { opacity: 0.7 }}
+            py={compact ? "1" : "2"}
+            rounded="3"
+            bg={selected && !thumb ? neutral ? "color7" : "color9" : "transparent"}
+            opacity={selected ? undefined : 'press:0.7'}
             cursor="pointer"
-            onPress={handlePress}
             {...(thumb ? { role: 'tab' as const, 'aria-selected': selected } : {})}
+            onPress={handlePress}
           >
-            <Text variant={compact ? "small" : undefined} color={selected && !neutral ? '$color1' : '$color'}>{option.label}</Text>
+            <Text variant={compact ? "small" : undefined} color={selected && !neutral ? 'color1' : 'color'}>{option.label}</Text>
           </XStack>
         );
       })}

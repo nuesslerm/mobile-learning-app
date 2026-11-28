@@ -30,20 +30,18 @@ export function InsetGroup({
   return (
     <YStack
       testID={testID}
-      bg={transparent ? 'transparent' : '$color2'}
-      rounded={transparent ? 0 : '$4'}
+      bg={transparent ? "transparent" : "color2"}
+      rounded={transparent ? 0 : '4'}
       overflow="hidden"
-      mx={inset ? '$4' : 0}
+      mx={inset ? '4' : 0}
     >
       {rows.map((row, i) => (
         <YStack key={i}>
           {row}
           {i < rows.length - 1 ? (
             <Separator
-              ml={separatorInset ?? '$4'}
-              borderColor={
-                transparent ? 'rgba(127, 127, 127, 0.22)' : '$borderColor'
-              }
+              ml={separatorInset ?? '4'}
+              borderColor={transparent ? "rgba(127, 127, 127, 0.22)" : "border-color"}
             />
           ) : null}
         </YStack>

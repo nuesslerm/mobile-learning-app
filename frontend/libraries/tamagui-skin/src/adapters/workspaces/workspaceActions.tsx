@@ -12,8 +12,8 @@ const FORM = [70];
 function Action({ icon, label, disabled, onPress }: { icon: LucideIcon; label: string; disabled: boolean; onPress: () => void }) {
   return (
     <ListItem variant="grouped" pressLog="off" accessibilityLabel={label} disabled={disabled} onPress={onPress} testID="skin-workspace-action">
-      <XStack items="center" gap="$3">
-        <Icon as={icon} size={17} color="$color11" />
+      <XStack items="center" gap="3">
+        <Icon as={icon} size={17} color="color11" />
         <Text flex={1}>{label}</Text>
       </XStack>
     </ListItem>
@@ -23,7 +23,7 @@ function Action({ icon, label, disabled, onPress }: { icon: LucideIcon; label: s
 function Statuses({ picker, saving, onRetry, onStatus }: { picker: NonNullable<WorkspaceActionsProps['statusPicker']>; saving: boolean; onRetry: () => void; onStatus: (id: string) => void }) {
   return (
     <>
-      <Text variant="muted" textTransform="uppercase" letterSpacing={0.5} mx="$4">
+      <Text variant="muted" textTransform="uppercase" letterSpacing={0.5} mx="4">
         Move to Status
       </Text>
       {picker.failed ? (
@@ -48,14 +48,14 @@ function Statuses({ picker, saving, onRetry, onStatus }: { picker: NonNullable<W
                 aria-disabled={saving}
                 disabled={saving}
                 items="center"
-                gap="$3"
-                px="$4"
-                py="$3"
-                pressStyle={{ bg: '$color3' }}
+                gap="3"
+                px="4"
+                py="3"
+                bg="press:color3"
                 cursor="pointer"
                 onPress={() => onStatus(status.id)}
               >
-                <Icon as={Circle} size={16} color="$color11" />
+                <Icon as={Circle} size={16} color="color11" />
                 <Text flex={1}>{status.label}</Text>
                 {checked ? <Icon as={Check} size={18} /> : null}
               </XStack>
@@ -73,12 +73,12 @@ export function WorkspaceActions(props: WorkspaceActionsProps) {
   const guard = useHeldTouchGuard();
   return (
     <ScreenSheet onClose={props.onClose} snapPoints={renaming ? FORM : LIST} handleLabel="Dismiss" windowRef={guard} testID="skin-workspace-actions">
-      <YStack gap="$3" pb="$4">
+      <YStack gap="3" pb="4">
         {props.statusPicker ? (
           <Statuses picker={props.statusPicker} saving={props.saving} onRetry={props.onOpenStatuses} onStatus={props.onStatus} />
         ) : renaming ? (
-          <YStack gap="$3" px="$4">
-            <YStack gap="$1">
+          <YStack gap="3" px="4">
+            <YStack gap="1">
               <Text variant="large" role="heading">
                 Rename Workspace
               </Text>
@@ -97,9 +97,9 @@ export function WorkspaceActions(props: WorkspaceActionsProps) {
               returnKeyType="done"
               onSubmitEditing={save}
               placeholder={props.automaticName}
-              placeholderTextColor="$color10"
+              placeholderTextColor="color10"
             />
-            <XStack gap="$3" justify="flex-end">
+            <XStack gap="3" justify="flex-end">
               <Button variant="ghost" glass={false} disabled={props.saving} pressLog="off" onPress={props.onClose} testID="skin-workspace-rename-cancel">
                 Cancel
               </Button>
@@ -110,7 +110,7 @@ export function WorkspaceActions(props: WorkspaceActionsProps) {
           </YStack>
         ) : (
           <>
-            <YStack px="$4" gap="$1">
+            <YStack px="4" gap="1">
               <Text variant="large" role="heading" numberOfLines={1}>
                 {props.name}
               </Text>
@@ -138,7 +138,7 @@ export function WorkspaceActions(props: WorkspaceActionsProps) {
           </>
         )}
         {props.error ? (
-          <Text role="alert" mx="$4">
+          <Text role="alert" mx="4">
             {props.error}
           </Text>
         ) : null}

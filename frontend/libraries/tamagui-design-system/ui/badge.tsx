@@ -12,17 +12,17 @@ type BadgeVariant =
 export type BadgeProps = SizableTextProps & { variant?: BadgeVariant };
 
 const VARIANT_PROPS: Record<BadgeVariant, SizableTextProps> = {
-  default: { bg: '$color4', color: '$color' },
-  primary: { bg: '$blue9', color: '$color1' },
-  secondary: { bg: '$color3', color: '$color11' },
-  destructive: { bg: '$red9', color: '$color1' },
-  success: { bg: '$green9', color: '$color1' },
-  warning: { bg: '$yellow9', color: '$color1' },
+  default: { bg: 'color4', color: 'color' },
+  primary: { bg: 'blue9', color: 'color1' },
+  secondary: { bg: 'color3', color: 'color11' },
+  destructive: { bg: 'red9', color: 'color1' },
+  success: { bg: 'green9', color: 'color1' },
+  warning: { bg: 'yellow9', color: 'color1' },
   outline: {
     bg: 'transparent',
     borderWidth: 1,
-    borderColor: '$borderColor',
-    color: '$color',
+    borderColor: 'border-color',
+    color: 'color',
   },
 };
 
@@ -34,10 +34,10 @@ const VARIANT_PROPS: Record<BadgeVariant, SizableTextProps> = {
 export function Badge({ variant = 'default', ...rest }: BadgeProps) {
   return (
     <SizableText
-      px="$2.5"
-      py="$1"
+      px="2-5"
+      py="1"
       rounded={9999}
-      size="$2"
+      size="2"
       fontWeight="600"
       overflow="hidden"
       whiteSpace="nowrap"

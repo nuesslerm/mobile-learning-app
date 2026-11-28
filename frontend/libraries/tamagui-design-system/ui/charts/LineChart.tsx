@@ -78,8 +78,8 @@ function LineChart({
         height={height}
         items="center"
         justify="center"
-        py="$6"
-        rounded="$xl"
+        py="6"
+        rounded="xl"
         onLayout={handleLayout}
         testID={`${testID}-Empty`}
       >
@@ -120,7 +120,7 @@ function LineChart({
   return (
     <View
       overflow="hidden"
-      rounded="$xl"
+      rounded="xl"
       onLayout={handleLayout}
       testID={testID}
     >

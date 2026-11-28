@@ -12,5 +12,5 @@ export function IconButton({
   variant = 'ghost',
   ...rest
 }: IconButtonProps) {
-  return <Button variant={variant} icon={icon} circular size="$4" {...rest} />;
+  return <Button variant={variant} icon={icon} circular size="4" {...rest} />;
 }

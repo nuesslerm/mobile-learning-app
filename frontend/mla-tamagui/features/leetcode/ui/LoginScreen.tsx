@@ -80,8 +80,8 @@ export function LoginScreen(): React.ReactElement {
   }, [gateway]);
 
   return (
-    <View flex={1} bg="$background" testID="LoginScreen">
-      <YStack gap="$1" px="$4" pt="$3" pb="$2" testID="LoginScreenStatus">
+    <View flex={1} bg="background" testID="LoginScreen">
+      <YStack gap="1" px="4" pt="3" pb="2" testID="LoginScreenStatus">
         <Text variant="strong" testID="LoginScreenMessage">
           {message}
         </Text>
@@ -93,7 +93,7 @@ export function LoginScreen(): React.ReactElement {
         {captureBanner ? (
           <Text
             variant="small"
-            color="$yellow10"
+            color="yellow10"
             testID="LoginScreenCaptureBanner"
           >
             {captureBanner}

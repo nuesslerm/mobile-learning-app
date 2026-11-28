@@ -48,16 +48,16 @@ export function PromptDialog({
   return (
     <TamaguiAlertDialog open={open} onOpenChange={onOpenChange} modal={modal}>
       <TamaguiAlertDialog.Portal>
-        <TamaguiAlertDialog.Overlay key="overlay" bg="$shadow6" opacity={0.5} />
+        <TamaguiAlertDialog.Overlay key="overlay" bg="shadow6" opacity={0.5} />
         <TamaguiAlertDialog.Content
           key="content"
           testID={testID}
           bordered
           elevate
-          gap="$3"
+          gap="3"
           width="90%"
         >
-          <YStack gap="$2">
+          <YStack gap="2">
             <Text variant="h4" testID={`${testID}-Title`}>
               {title}
             </Text>
@@ -75,9 +75,9 @@ export function PromptDialog({
             autoFocus
             onSubmitEditing={() => onSubmit(value)}
           />
-          <XStack gap="$3" justify="flex-end">
+          <XStack gap="3" justify="flex-end">
             <TamaguiAlertDialog.Cancel asChild>
-              <Button testID={`${testID}-Cancel`} chromeless>
+              <Button testID={`${testID}-Cancel`} bg="transparent" borderWidth={0}>
                 Cancel
               </Button>
             </TamaguiAlertDialog.Cancel>
@@ -85,8 +85,8 @@ export function PromptDialog({
               <Button
                 testID={`${testID}-Confirm`}
                 theme="blue"
-                bg="$color9"
-                color="$color1"
+                bg="color9"
+                color="color1"
                 onPress={() => onSubmit(value)}
               >
                 {confirmLabel}

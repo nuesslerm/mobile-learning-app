@@ -240,8 +240,8 @@ function TimeSeriesChart({
         height={height}
         items="center"
         justify="center"
-        py="$6"
-        rounded="$xl"
+        py="6"
+        rounded="xl"
         testID={`${testID}-Empty`}
       >
         <Text variant="muted" testID={`${testID}-Empty-Text`}>
@@ -279,7 +279,7 @@ function TimeSeriesChart({
     tokenValue(theme, resolveTokenName(color));
 
   return (
-    <View overflow="hidden" rounded="$xl" testID={testID}>
+    <View overflow="hidden" rounded="xl" testID={testID}>
       <View height={height} position="relative" testID={`${testID}-Canvas`}>
         <Suspense fallback={null}>
           <VictoryCanvas
@@ -295,38 +295,34 @@ function TimeSeriesChart({
         {threshold != null && geometry?.thresholdY != null && (
           <View
             position="absolute"
-            t={thresholdLabelTop(
-              geometry.thresholdY,
-              geometry.top,
-              geometry.bottom
-            )}
+            t={thresholdLabelTop( geometry.thresholdY, geometry.top, geometry.bottom )}
             r={8}
-            px="$2"
-            py="$0.5"
-            rounded="$4"
-            bg="$background"
-            borderColor="$borderColor"
+            px="2"
+            py="0-5"
+            rounded="4"
+            bg="background"
+            borderColor="border-color"
             borderWidth={1}
             testID={`${testID}-Threshold-Label`}
           >
-            <Text color="$muted-foreground" variant="small">
+            <Text color="muted-foreground" variant="small">
               {threshold.label}
             </Text>
           </View>
         )}
       </View>
-      <YStack gap="$2" testID={`${testID}-Series`}>
+      <YStack gap="2" testID={`${testID}-Series`}>
         {series.map((s, index) => (
           <XStack
             key={s.key}
             items="center"
-            gap="$1"
+            gap="1"
             testID={`${testID}-Series-${index}`}
           >
             <YStack
               width={10}
               height={10}
-              rounded="$pill"
+              rounded="pill"
               style={{ backgroundColor: seriesColor(s.color) }}
             />
             <Text variant="small">{s.key}</Text>

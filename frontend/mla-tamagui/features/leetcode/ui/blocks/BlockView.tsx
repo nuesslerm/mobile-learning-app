@@ -100,7 +100,7 @@ export function BlockView({ language, ready, editorRef }: BlocksSource) {
 
   if (!visible) {
     return language === 'python' ? null : (
-      <Text variant="muted" p="$3" testID="BlockViewUnavailable">
+      <Text variant="muted" p="3" testID="BlockViewUnavailable">
         Blocks show Python code only.
       </Text>
     );
@@ -111,14 +111,14 @@ export function BlockView({ language, ready, editorRef }: BlocksSource) {
   const source = drag?.source;
   const draggedLabel = source?.kind === 'block' ? rows.find((row) => row.id === source.id)?.label : source?.kind === 'palette' ? paletteItem(source.item)?.label : undefined;
   return (
-    <YStack m="$3" rounded="$3" borderWidth={1} borderColor="$borderColor" bg="$background" overflow="hidden" testID="ProblemEditorBlockView">
+    <YStack m="3" rounded="3" borderWidth={1} borderColor="border-color" bg="background" overflow="hidden" testID="ProblemEditorBlockView">
       {model ? <BlockPalette shell={shell} /> : null}
       <View height={listHeight(rows.length)} testID="BlockViewRows">
         {rows.map((row) => (
           <BlockRow key={row.id} row={row} shell={shell} />
         ))}
         {drag && draggedLabel !== undefined ? (
-          <View position="absolute" l={GUTTER} r="$2" t={drag.pointer.y - ROW_HEIGHT / 2} height={ROW_HEIGHT} px="$2" justify="center" rounded="$2" borderWidth={1} borderColor="$blue9" bg="$color3" opacity={0.9} pointerEvents="none" testID="BlockGhost">
+          <View position="absolute" l={GUTTER} r="2" t={drag.pointer.y - ROW_HEIGHT / 2} height={ROW_HEIGHT} px="2" justify="center" rounded="2" borderWidth={1} borderColor="blue9" bg="color3" opacity={0.9} pointerEvents="none" testID="BlockGhost">
             <Text variant="code" numberOfLines={1}>
               {draggedLabel}
             </Text>
@@ -127,7 +127,7 @@ export function BlockView({ language, ready, editorRef }: BlocksSource) {
         {drag?.plan ? <BlockDropIndicator plan={drag.plan} /> : null}
       </View>
       {message ? (
-        <Text variant="muted" px="$3" py="$2" testID="BlockViewMessage">
+        <Text variant="muted" px="3" py="2" testID="BlockViewMessage">
           {message}
         </Text>
       ) : null}

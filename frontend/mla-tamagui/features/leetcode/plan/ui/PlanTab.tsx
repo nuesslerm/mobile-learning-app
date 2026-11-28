@@ -124,7 +124,7 @@ export function PlanTab({
   return (
     <YStack testID="ProblemPlanTab" flex={1} width="100%">
       {canRealize ? null : (
-        <Text testID="ProblemPlanRealizeHint" variant="muted" px="$3" pt="$2">
+        <Text testID="ProblemPlanRealizeHint" variant="muted" px="3" pt="2">
           Opening the editor…
         </Text>
       )}
@@ -137,17 +137,17 @@ export function PlanTab({
         {steps.length === 0 ? (
           <Text variant="muted">No steps yet.</Text>
         ) : (
-          <YStack borderWidth={1} borderColor="$borderColor" rounded="$4">
+          <YStack borderWidth={1} borderColor="borderColor" rounded="4">
             {steps.map((step, i) => (
               <YStack
                 key={step.id}
                 testID={`ProblemPlanStep-${i}`}
-                gap="$1.5"
-                p="$2"
+                gap="1-5"
+                p="2"
                 borderBottomWidth={i === steps.length - 1 ? 0 : 1}
-                borderBottomColor="$borderColor"
+                borderBottomColor="border-color"
               >
-                <XStack items="center" gap="$2">
+                <XStack items="center" gap="2">
                   <Text
                     variant="muted"
                     width={20}
@@ -183,7 +183,7 @@ export function PlanTab({
                     {statusLabel(step)}
                   </Badge>
                 </XStack>
-                <XStack gap="$1.5" pl={28} flexWrap="wrap">
+                <XStack gap="1-5" pl={28} flexWrap="wrap">
                   <IconButton
                     testID={`ProblemPlanStep-${i}-Realize`}
                     icon={Play}
@@ -233,14 +233,14 @@ export function PlanTab({
 
       <YStack
         testID="ProblemPlanComposer"
-        gap="$2"
-        px="$3"
-        pt="$2"
+        gap="2"
+        px="3"
+        pt="2"
         pb={composerInset + 12}
         borderTopWidth={1}
-        borderTopColor="$borderColor"
+        borderTopColor="border-color"
       >
-        <XStack items="center" gap="$2">
+        <XStack items="center" gap="2">
           <IconButton
             testID="ProblemPlanMicButton"
             icon={live.listening ? Square : Mic}
@@ -254,7 +254,7 @@ export function PlanTab({
           ) : null}
         </XStack>
 
-        <XStack items="center" gap="$2">
+        <XStack items="center" gap="2">
           <TextInput
             testID="ProblemPlanTextInput"
             value={draft}
@@ -274,7 +274,7 @@ export function PlanTab({
         </XStack>
 
         {error ? (
-          <Text testID="ProblemPlanError" color="$red10" variant="small">
+          <Text testID="ProblemPlanError" color="red10" variant="small">
             {error}
           </Text>
         ) : null}

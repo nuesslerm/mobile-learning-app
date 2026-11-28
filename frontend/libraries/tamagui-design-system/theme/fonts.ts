@@ -6,9 +6,9 @@
 // undefined name and the whole config fails to load -- which showed up only as
 // `Missing "themes" in your tamagui.config file` and an `expo export` that
 // exited 0 having written no index.html.
-import { defaultConfig } from '@tamagui/config/v4';
+import { v4Fonts } from './config/v4Defaults';
 
-import { createFont } from '../primitives';
+import { createFont } from '@tamagui/core';
 
 import { tokens } from './tokens';
 
@@ -47,12 +47,16 @@ const namedLetterSpacing = Object.fromEntries(
   (Object.keys(namedSizes) as NamedSizeKey[]).map((key) => [key, 0])
 ) as Record<NamedSizeKey, number>;
 
+// Tamagui 3 reads a bare number as a ratio of the font size; the scale is in points.
+export const pixels = <K extends string>(heights: Record<K, number>) =>
+  Object.fromEntries(Object.entries<number>(heights).map(([step, height]) => [step, `${height}px`])) as Record<K, `${number}px`>;
+
 function font(family: string) {
-  const base = defaultConfig.fonts.body;
+  const base = v4Fonts.body;
   return createFont({
     family,
     size: { ...base.size, ...namedSizes },
-    lineHeight: { ...base.lineHeight, ...namedLineHeights },
+    lineHeight: pixels({ ...base.lineHeight, ...namedLineHeights }),
     letterSpacing: { ...base.letterSpacing, ...namedLetterSpacing },
     weight: { ...base.weight, ...NAMED_WEIGHTS },
   });

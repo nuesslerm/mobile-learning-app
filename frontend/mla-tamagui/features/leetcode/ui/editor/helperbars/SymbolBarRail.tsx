@@ -56,10 +56,10 @@ function SymbolGroupBlock({
   const content = (
     <YStack
       testID={compact ? undefined : testID}
-      rounded="$3"
+      rounded="3"
       height={compact ? COMPACT_KEY_HEIGHT : undefined}
       justify={compact ? "center" : undefined}
-      bg="$color3"
+      bg="color3"
       overflow="hidden"
       pointerEvents={compact ? "none" : undefined}
       style={canvas ? styles.canvasKey : undefined}
@@ -77,7 +77,7 @@ function SymbolGroupBlock({
                 height={compact ? COMPACT_CELL_HEIGHT : CELL_HEIGHT}
                 items="center"
                 justify="center"
-                pressStyle={compact ? undefined : { bg: '$color5' }}
+                bg={compact ? undefined : 'press:color5'}
                 cursor={compact ? undefined : "pointer"}
               >
                 <Text variant="code" fontSize={compact ? 12 : undefined} style={canvas ? styles.canvasGlyph : undefined}>{char}</Text>

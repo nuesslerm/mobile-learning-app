@@ -1,10 +1,10 @@
 {
   "platform": "browser",
-  "step": 46,
-  "last_action": "open_link{link='http://127.0.0.1:55069/mla-tamagui/gallery?section=image-viewer&scheme=dark'}",
+  "step": 56,
+  "last_action": "open_link{link='http://127.0.0.1:52027/mla-tamagui/gallery?section=image-viewer&scheme=dark'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:55069/mla-tamagui/gallery?section=image-viewer&scheme=dark",
+    "url": "http://127.0.0.1:52027/mla-tamagui/gallery?section=image-viewer&scheme=dark",
     "title": "",
     "testids": [
       "SkinGallery-image-viewer",
@@ -17,8 +17,8 @@
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 120205,
-    "capture_ms": 92
+    "since_start_ms": 143896,
+    "capture_ms": 86
   },
   "tolerance": {
     "threshold": 0.1,

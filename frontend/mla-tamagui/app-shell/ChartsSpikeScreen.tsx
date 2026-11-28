@@ -38,7 +38,7 @@ if (Platform.OS === 'web' && typeof window !== 'undefined') {
 }
 
 const FALLBACK = (
-  <Text p="$4" testID="ChartSpikeLoading">
+  <Text p="4" testID="ChartSpikeLoading">
     Loading Skia…
   </Text>
 );

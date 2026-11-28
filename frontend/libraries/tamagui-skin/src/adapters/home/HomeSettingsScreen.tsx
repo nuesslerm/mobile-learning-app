@@ -8,7 +8,7 @@ export function HomeSettingsScreen(props: HomeSettingsScreenProps) {
   const { bottom } = useSafeAreaInsets();
   const scrollUnder = useScrollUnder(true);
   return (
-    <View flex={1} bg="$background" testID="skin-settings-screen">
+    <View flex={1} bg="background" testID="skin-settings-screen">
       <ScreenHeader glass transparent testID="skin-settings-header" title={props.title} onBack={props.onBack} backAccessibilityLabel="Back" />
       <ScrollView
         {...scrollUnder}

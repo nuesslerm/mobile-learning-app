@@ -56,13 +56,13 @@ function SnapshotRow({
   return (
     <YStack
       testID="CodeHistoryRow"
-      gap="$1.5"
-      py="$3"
+      gap="1-5"
+      py="3"
       borderBottomWidth={1}
-      borderColor="$borderColor"
+      borderColor="border-color"
     >
-      <XStack items="center" justify="space-between" gap="$2">
-        <XStack items="center" gap="$2" flex={1}>
+      <XStack items="center" justify="space-between" gap="2">
+        <XStack items="center" gap="2" flex={1}>
           <Text testID="CodeHistoryRowReason" numberOfLines={1}>
             {REASON_LABEL[snapshot.reason]}
           </Text>
@@ -77,11 +77,11 @@ function SnapshotRow({
         {firstMeaningfulLine(snapshot.code)}
       </Text>
 
-      <XStack items="center" justify="space-between" gap="$2">
+      <XStack items="center" justify="space-between" gap="2">
         <Text variant="muted">{snapshot.code.length} chars</Text>
         <Button
           variant="secondary"
-          size="$2"
+          size="2"
           testID="CodeHistoryRestore"
           pressLog="off"
           onPress={() => onRestore(snapshot)}
@@ -133,7 +133,7 @@ export function CodeHistorySheet({ problemId, onRestore, onClose }: Props) {
       </SheetHeader>
 
       {ordered.length === 0 ? (
-        <YStack py="$6" items="center" gap="$2" testID="CodeHistoryEmpty">
+        <YStack py="6" items="center" gap="2" testID="CodeHistoryEmpty">
           <Text variant="muted">
             Versions are saved automatically before Format, Reset, a
           </Text>

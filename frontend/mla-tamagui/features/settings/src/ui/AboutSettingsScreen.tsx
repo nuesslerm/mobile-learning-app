@@ -57,20 +57,20 @@ function AboutValueRow({ icon, label, value, testID }: AboutValueRowProps) {
       flexDirection="row"
       items="center"
       justify="space-between"
-      gap="$3"
-      px="$4"
-      py="$3"
+      gap="3"
+      px="4"
+      py="3"
       testID={testID}
     >
       <View
         flexDirection="row"
         items="center"
-        gap="$3"
+        gap="3"
         flex={1}
         testID={`${testID}Leading`}
       >
-        <Icon as={icon} size={18} color="$color11" testID={`${testID}Icon`} />
-        <Text color="$color11" testID={`${testID}Label`}>
+        <Icon as={icon} size={18} color="color11" testID={`${testID}Icon`} />
+        <Text color="color11" testID={`${testID}Label`}>
           {label}
         </Text>
       </View>
@@ -107,7 +107,7 @@ export function AboutSettingsScreen() {
   }, []);
 
   return (
-    <View flex={1} bg="$background" testID="AboutSettingsScreen">
+    <View flex={1} bg="background" testID="AboutSettingsScreen">
       <ScreenHeader
         glass
         testID="AboutSettingsScreenHeader"
@@ -139,7 +139,7 @@ export function AboutSettingsScreen() {
           variant="muted"
           textTransform="uppercase"
           letterSpacing={0.5}
-          mx="$4"
+          mx="4"
           testID="AboutSettingsScreen-GroupLabelLinks"
         >
           Resources
@@ -153,13 +153,13 @@ export function AboutSettingsScreen() {
             <View
               flexDirection="row"
               items="center"
-              gap="$3"
+              gap="3"
               testID="AboutSettingsScreen-RepositoryContent"
             >
               <Icon
                 as={Code}
                 size={18}
-                color="$color11"
+                color="color11"
                 testID="AboutSettingsScreen-RepositoryIcon"
               />
               <Text testID="AboutSettingsScreen-RepositoryLabel">
@@ -175,13 +175,13 @@ export function AboutSettingsScreen() {
             <View
               flexDirection="row"
               items="center"
-              gap="$3"
+              gap="3"
               testID="AboutSettingsScreen-LicencesContent"
             >
               <Icon
                 as={Globe}
                 size={18}
-                color="$color11"
+                color="color11"
                 testID="AboutSettingsScreen-LicencesIcon"
               />
               <Text testID="AboutSettingsScreen-LicencesLabel">

@@ -30,9 +30,9 @@ function renderExamples(markdown: string): ReactNode[] {
       nodes.push(
         <YStack
           key={key++}
-          bg="$color3"
-          rounded="$3"
-          p="$2.5"
+          bg="color3"
+          rounded="3"
+          p="2-5"
           testID="ProblemDescriptionCode"
         >
           <Text variant="code">{code}</Text>
@@ -77,7 +77,7 @@ function Section({
   testID: string;
 }) {
   return (
-    <YStack gap="$2" mt="$2" testID={testID}>
+    <YStack gap="2" mt="2" testID={testID}>
       <Text variant="h4">{title}</Text>
       {children}
     </YStack>
@@ -107,7 +107,7 @@ export function ProblemDescriptionSheet({ problem, onClose }: Props) {
       </SheetHeader>
 
       <Sheet.ScrollView testID="ProblemDescriptionScroll">
-        <YStack gap="$3" pb="$10">
+        <YStack gap="3" pb="10">
           {/* The difficulty/category badge moved into the sheet header, which
               now carries it next to the title. Two copies a scroll apart was
               one too many. */}

@@ -288,9 +288,9 @@ function ErrorTrendChart({
     const report = reports[0];
     return (
       <View
-        bg="$color3"
-        gap="$2"
-        py="$2"
+        bg="color3"
+        gap="2"
+        py="2"
         testID="ServiceReportScreen-ErrorTrendChart"
       >
         <Pressable
@@ -325,7 +325,7 @@ function ErrorTrendChart({
   const oldestFirstReports = [...reports].reverse();
 
   return (
-    <View bg="$color3" testID="ServiceReportScreen-ErrorTrendChart">
+    <View bg="color3" testID="ServiceReportScreen-ErrorTrendChart">
       <LineChart
         data={points.map((p, index) => ({
           value: p.totalErrors,
@@ -362,7 +362,7 @@ function ServiceUptimeChart({
     );
   }
   return (
-    <View bg="$color3" testID="ServiceReportScreen-UptimeChart">
+    <View bg="color3" testID="ServiceReportScreen-UptimeChart">
       <BarChart
         data={summary.map((s) => ({
           label: serviceShortLabel(s.app),
@@ -397,7 +397,7 @@ function LogLevelsChart({
     );
   }
   return (
-    <View bg="$color3" testID="ServiceReportScreen-LogLevelsChart">
+    <View bg="color3" testID="ServiceReportScreen-LogLevelsChart">
       <PieChart
         data={counts.map((c) => ({
           label: c.level,
@@ -428,7 +428,7 @@ function ServiceStatusGrid({
   onServicePress: (app: string) => void;
 }) {
   return (
-    <View gap="$2" testID="ServiceReportScreen-ServiceStatusGrid">
+    <View gap="2" testID="ServiceReportScreen-ServiceStatusGrid">
       {report.services.map((service) => (
         <ListItem
           key={service.app}
@@ -439,7 +439,7 @@ function ServiceStatusGrid({
         >
           <View testID={`ServiceReportScreen-ServiceRow-${service.app}-Row`}>
             <View
-              gap="$0.5"
+              gap="0-5"
               testID={`ServiceReportScreen-ServiceRow-${service.app}-Info`}
             >
               <Text
@@ -495,7 +495,7 @@ function RecentLogsList({
   }
 
   return (
-    <View gap="$2" testID="ServiceReportScreen-RecentLogs-List">
+    <View gap="2" testID="ServiceReportScreen-RecentLogs-List">
       {lines.map((line, index) => (
         <ListItem
           // eslint-disable-next-line react/no-array-index-key -- dt/module/message can repeat; index disambiguates
@@ -506,15 +506,15 @@ function RecentLogsList({
           testID={`ServiceReportScreen-RecentLogs-Row-${index}`}
         >
           <View
-            gap="$1"
+            gap="1"
             testID={`ServiceReportScreen-RecentLogs-Row-${index}-Content`}
           >
             <View
-              gap="$2"
+              gap="2"
               testID={`ServiceReportScreen-RecentLogs-Row-${index}-Header`}
             >
               <View
-                gap="$2"
+                gap="2"
                 testID={`ServiceReportScreen-RecentLogs-Row-${index}-Meta`}
               >
                 <Badge
@@ -565,7 +565,7 @@ function RecentTracesList({
   }
 
   return (
-    <View gap="$2" testID="ServiceReportScreen-RecentTraces-List">
+    <View gap="2" testID="ServiceReportScreen-RecentTraces-List">
       {spans.map((span, index) => (
         <ListItem
           // eslint-disable-next-line react/no-array-index-key -- dt/service/name can repeat; index disambiguates
@@ -576,11 +576,11 @@ function RecentTracesList({
           testID={`ServiceReportScreen-RecentTraces-Row-${index}`}
         >
           <View
-            gap="$2"
+            gap="2"
             testID={`ServiceReportScreen-RecentTraces-Row-${index}-Row`}
           >
             <View
-              gap="$0.5"
+              gap="0-5"
               testID={`ServiceReportScreen-RecentTraces-Row-${index}-Info`}
             >
               <Text
@@ -616,11 +616,11 @@ function RecentTracesList({
 function TestTierSummary({ report }: { report: HealthReport }) {
   if (!report.tests || report.tests.length === 0) return null;
   return (
-    <View gap="$2" testID="ServiceReportScreen-TestTierSummary">
+    <View gap="2" testID="ServiceReportScreen-TestTierSummary">
       {report.tests.map((pkg) => (
         <View
           key={pkg.pkgName}
-          gap="$1"
+          gap="1"
           testID={`ServiceReportScreen-TestTierSummary-${pkg.pkgName}`}
         >
           <Text
@@ -686,7 +686,7 @@ function TestCoverageList({
   }
 
   return (
-    <View gap="$2" testID="ServiceReportScreen-TestCoverage-List">
+    <View gap="2" testID="ServiceReportScreen-TestCoverage-List">
       {rows.map(({ pkgName, tier }) => (
         <ListItem
           key={`${pkgName}-${tier.tier}`}
@@ -699,7 +699,7 @@ function TestCoverageList({
             testID={`ServiceReportScreen-TestCoverage-Row-${pkgName}-${tier.tier}-Row`}
           >
             <View
-              gap="$0.5"
+              gap="0-5"
               testID={`ServiceReportScreen-TestCoverage-Row-${pkgName}-${tier.tier}-Info`}
             >
               <Text
@@ -768,7 +768,7 @@ function GoldenScreenshotsList({
   }
 
   return (
-    <View gap="$2" testID="ServiceReportScreen-GoldenScreenshots-List">
+    <View gap="2" testID="ServiceReportScreen-GoldenScreenshots-List">
       {rows.map(({ pkgName, testCase }) => (
         <ListItem
           key={`${pkgName}-${testCase.suite}-${testCase.name}`}
@@ -781,7 +781,7 @@ function GoldenScreenshotsList({
             testID={`ServiceReportScreen-GoldenScreenshots-Row-${pkgName}-${testCase.name}-Row`}
           >
             <View
-              gap="$0.5"
+              gap="0-5"
               testID={`ServiceReportScreen-GoldenScreenshots-Row-${pkgName}-${testCase.name}-Info`}
             >
               <Text
@@ -878,7 +878,7 @@ function HealthReportDashboard({
   const latest = reports[0];
   if (!latest) {
     return (
-      <View gap="$4" p="$6" testID="ServiceReportScreen">
+      <View gap="4" p="6" testID="ServiceReportScreen">
         <Text variant="muted" testID="ServiceReportScreen-EmptyText">
           No health reports available yet.
         </Text>
@@ -925,8 +925,8 @@ function HealthReportDashboard({
             {`Generated ${latest.generatedAt}`}
           </Text>
         </CardHeader>
-        <CardContent gap="$3">
-          <View gap="$2" testID="ServiceReportScreen-SummaryCard-VmOpsRow">
+        <CardContent gap="3">
+          <View gap="2" testID="ServiceReportScreen-SummaryCard-VmOpsRow">
             <Text testID="ServiceReportScreen-SummaryCard-VmOpsLabel">
               vm-ops-api:
             </Text>
@@ -937,7 +937,7 @@ function HealthReportDashboard({
               {latest.vmOps.reachable ? 'reachable' : 'unreachable'}
             </Badge>
           </View>
-          <View gap="$3" testID="ServiceReportScreen-SummaryCard-StatRow">
+          <View gap="3" testID="ServiceReportScreen-SummaryCard-StatRow">
             <StatTile
               icon={Server}
               value={`${counts.up}/${counts.total}`}
@@ -1145,7 +1145,7 @@ function ServiceReportScreen(): React.ReactElement {
 
   if (history.status === 'loading') {
     return (
-      <View gap="$3" p="$6" testID="ServiceReportScreen">
+      <View gap="3" p="6" testID="ServiceReportScreen">
         <ActivityIndicator testID="ServiceReportScreen-LoadingIndicator" />
         <Text variant="muted" testID="ServiceReportScreen-LoadingText">
           Loading service health history…
@@ -1156,7 +1156,7 @@ function ServiceReportScreen(): React.ReactElement {
 
   if (history.status === 'not-configured') {
     return (
-      <View gap="$4" p="$6" testID="ServiceReportScreen">
+      <View gap="4" p="6" testID="ServiceReportScreen">
         <Admonition
           variant="info"
           testID="ServiceReportScreen-NotConfiguredAdmonition"
@@ -1174,7 +1174,7 @@ function ServiceReportScreen(): React.ReactElement {
 
   if (history.status === 'unreachable') {
     return (
-      <View gap="$4" p="$6" testID="ServiceReportScreen">
+      <View gap="4" p="6" testID="ServiceReportScreen">
         <Admonition
           variant="error"
           testID="ServiceReportScreen-UnreachableAdmonition"
