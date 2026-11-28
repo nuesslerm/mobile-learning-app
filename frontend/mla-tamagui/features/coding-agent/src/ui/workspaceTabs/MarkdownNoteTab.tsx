@@ -1,6 +1,6 @@
 import { useSkin } from '@lib/skin';
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, Pressable, Text, View } from 'react-native';
+import { Keyboard, Pressable, View } from 'react-native';
 import type { Pairing } from '../../domain/mobile';
 import type {
   NoteDraft,
@@ -11,6 +11,7 @@ import { Logger } from '@lib/logging';
 import { RichNoteEditor } from './RichNoteEditor';
 import { useTabColors } from './TabControls';
 import { useCodingAgentPorts } from '../../state/ports';
+import { TabText as Text } from './tabParts';
 
 type Props = {
   directory: string;

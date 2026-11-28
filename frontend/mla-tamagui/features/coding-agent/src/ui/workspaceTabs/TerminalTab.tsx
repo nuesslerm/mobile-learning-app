@@ -1,18 +1,15 @@
-import { useSkin } from '@lib/skin';
+import { useSkin, type WorkspaceTabInputHandle } from '@lib/skin';
 import {
   lazy,
   Suspense,
   useEffect,
   useRef,
   useState,
-  type ComponentRef,
 } from 'react';
 import {
   Keyboard,
   Pressable,
   ScrollView,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
 import type { Pairing } from '../../domain/mobile';
@@ -25,8 +22,8 @@ import type {
 import { Logger } from '@lib/logging';
 
 import { TerminalMedia } from './TerminalMedia';
-import { Keyboard as KeyboardIcon, Monitor } from 'lucide-react-native';
 import { TabControl, useTabColors } from './TabControls';
+import { TabIcon, TabText as Text, TabInput as TextInput } from './tabParts';
 
 const TerminalScreen = lazy(() => import('./TerminalScreen'));
 
@@ -89,7 +86,7 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
   }, [api, pair, layout, tab, revision]);
   const c = useTabColors();
   const { Button } = useSkin();
-  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const input = useRef<WorkspaceTabInputHandle>(null);
   const [mediaError, setMediaError] = useState('');
   const [focused, setFocused] = useState(false);
   const [fit, setFit] = useState(true);
@@ -196,14 +193,14 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
               focused ? Keyboard.dismiss() : input.current?.focus()
             }
           >
-            <KeyboardIcon size={17} color={c.ink} />
+            <TabIcon name="keyboard" size={17} color={c.ink} />
           </TabControl>
           <TabControl
             terminal
             label="Fit terminal to screen"
             onPress={() => setFit((v) => !v)}
           >
-            <Monitor size={16} color={c.ink} />
+            <TabIcon name="monitor" size={16} color={c.ink} />
           </TabControl>
           <TabControl
             terminal
@@ -279,7 +276,7 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
               paddingHorizontal: 10,
             }}
           >
-            <KeyboardIcon size={16} color={c.muted} />
+            <TabIcon name="keyboard" size={16} color={c.muted} />
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 10, fontWeight: '600', color: c.muted }}>
                 Live input

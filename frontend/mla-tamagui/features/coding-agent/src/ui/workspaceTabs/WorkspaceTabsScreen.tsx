@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   Platform,
   ScrollView,
-  Text,
   View,
 } from 'react-native';
 import { router } from 'expo-router';
@@ -29,6 +28,7 @@ import { AvailabilityNotice } from '../AvailabilityNotice';
 import { TerminalTab } from './TerminalTab';
 import { BrowserTab } from './BrowserTab';
 import { MarkdownNoteTab } from './MarkdownNoteTab';
+import { TabText as Text } from './tabParts';
 
 type Props = {
   api: WorkspaceTabsPort;

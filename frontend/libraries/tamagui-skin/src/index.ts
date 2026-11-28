@@ -21,6 +21,7 @@ import { WorkspaceOptions } from './adapters/workspaces/workspaceOptions';
 import { SourceControl } from './adapters/sourceControl/sourceControl';
 import { BottomSheet } from './adapters/sheet/BottomSheet';
 import { WorkspaceTabControl } from './adapters/workspaceTabs/tabControl';
+import { WorkspaceTabIcon, WorkspaceTabInput, WorkspaceTabText } from './adapters/workspaceTabs/tabParts';
 import { NewTabSheet } from './adapters/chat/newTab';
 import { ChatImage, SessionTabsSheet } from './adapters/chat/sessionTabs';
 import { ChatSizeControl, ChatSpacingControl } from './adapters/chat/textControls';
@@ -76,6 +77,9 @@ export const tamaguiSkin: Skin = {
   SourceControl,
   BottomSheet,
   WorkspaceTabControl,
+  WorkspaceTabText,
+  WorkspaceTabInput,
+  WorkspaceTabIcon,
   HomeSettingsGroup,
   HomeSettingsNote,
   HomeSettingsRow,

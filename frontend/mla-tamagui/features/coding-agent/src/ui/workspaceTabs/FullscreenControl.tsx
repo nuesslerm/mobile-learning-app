@@ -1,7 +1,7 @@
 import { useSkinTheme } from '@lib/skin';
 import { useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, View } from 'react-native';
-import { Maximize2, Minimize2 } from 'lucide-react-native';
+import { TabIcon } from './tabParts';
 
 type Props = {
   fullscreen: boolean;
@@ -78,9 +78,9 @@ export function FullscreenControl(props: Props) {
         }}
       >
         {props.fullscreen ? (
-          <Minimize2 color="white" size={19} />
+          <TabIcon name="minimize-2" color="white" size={19} />
         ) : (
-          <Maximize2 color="white" size={19} />
+          <TabIcon name="maximize-2" color="white" size={19} />
         )}
       </Pressable>
     </View>

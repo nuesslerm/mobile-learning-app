@@ -47,6 +47,9 @@ export const GALLERY_ENTRIES = {
   HostWorkspaceList: 'workspaces',
   SourceControl: 'source-control',
   WorkspaceTabControl: 'tab-controls',
+  WorkspaceTabText: 'tab-controls',
+  WorkspaceTabInput: 'tab-controls',
+  WorkspaceTabIcon: 'tab-controls',
   HomeActionSheet: 'sheet-home-actions',
   NewTabSheet: 'sheet-new-tab',
   SessionTabsSheet: 'sheet-session-tabs',
@@ -792,7 +795,7 @@ function MoreCharts() {
 }
 
 function TabControls() {
-  const { WorkspaceTabControl } = useSkin();
+  const { WorkspaceTabControl, WorkspaceTabIcon, WorkspaceTabInput, WorkspaceTabText } = useSkin();
   const { tabs } = useSkinTheme();
   return (
     <View style={{ flex: 1, backgroundColor: tabs.bg }}>
@@ -813,6 +816,12 @@ function TabControls() {
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <WorkspaceTabControl label="Copy" onPress={noop} />
           <WorkspaceTabControl label="Copy path" selected onPress={noop} />
+        </View>
+        <Caption>A tab's own text, field and icons</Caption>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <WorkspaceTabIcon name="monitor" size={16} color={tabs.ink} />
+          <WorkspaceTabText style={{ color: tabs.ink }}>localhost:3000</WorkspaceTabText>
+          <WorkspaceTabInput value="ls -la" onChangeText={noop} style={{ flex: 1, color: tabs.ink }} />
         </View>
       </Stage>
     </View>

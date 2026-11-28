@@ -49,7 +49,13 @@ export type { AppearancePreference, AppearancePreferenceValue } from './core/app
 export { AppearancePreferenceContextProvider, useAppearancePreference } from './core/appearance';
 export { ChatTextContext, useChatText } from './core/chatText';
 export type { BottomSheetProps } from './ports/BottomSheet';
-export type { WorkspaceTabControlProps } from './ports/WorkspaceTabComponents';
+export type {
+  WorkspaceTabControlProps,
+  WorkspaceTabIconProps,
+  WorkspaceTabInputHandle,
+  WorkspaceTabInputProps,
+  WorkspaceTabTextProps,
+} from './ports/WorkspaceTabComponents';
 export type { SkinPreference, SkinPreferenceValue } from './core/skinPreference';
 export { ActiveSkinThemeProvider, SkinPreferenceProvider, SkinThemeBoundary, useSkinPreference } from './core/skinPreference';
 export { BRAND_MARK } from './core/brandMark';

@@ -218,6 +218,9 @@ const ICONS: Record<IconName, LucideIcon> = {
   'zap': Zap,
 };
 
+/** The glyph for a name, for a part that draws it in a color of its own. */
+export const glyph = (name: IconName) => ICONS[name];
+
 /** An icon by what it shows, in Orca's line weight and palette. */
 export function Icon({ name, size = 18, tone = 'default', filled, testID }: IconProps) {
   const colors = useChatPalette();

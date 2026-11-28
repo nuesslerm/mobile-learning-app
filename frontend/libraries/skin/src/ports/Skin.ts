@@ -4,7 +4,7 @@ import type { WorkspaceOptionsProps } from './WorkspaceOptions';
 import type { PairingScreenProps, PairingCodeSheetProps } from './PairingComponents';
 import type { ComponentType, ReactNode } from 'react';
 import type { BottomSheetProps } from './BottomSheet';
-import type { WorkspaceTabControlProps } from './WorkspaceTabComponents';
+import type { WorkspaceTabControlProps, WorkspaceTabIconProps, WorkspaceTabInputProps, WorkspaceTabTextProps } from './WorkspaceTabComponents';
 import type { LayoutProps, TextProps } from './Layout';
 import type { IconProps } from './Icon';
 import type {
@@ -330,6 +330,9 @@ export interface Skin {
   ChatSizeControl: ComponentType<{ label: string }>;
   ChatSpacingControl: ComponentType<{ label?: boolean }>;
   WorkspaceTabControl: ComponentType<WorkspaceTabControlProps>;
+  WorkspaceTabText: ComponentType<WorkspaceTabTextProps>;
+  WorkspaceTabInput: ComponentType<WorkspaceTabInputProps>;
+  WorkspaceTabIcon: ComponentType<WorkspaceTabIconProps>;
   Icon: ComponentType<IconProps>;
   /** Lays its children out side by side. */
   Row: ComponentType<LayoutProps>;
