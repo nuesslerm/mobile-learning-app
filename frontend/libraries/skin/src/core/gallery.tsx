@@ -96,6 +96,11 @@ export const GALLERY_ENTRIES = {
   FloatingBar: 'chrome',
   FloatingSurface: 'chrome',
   SearchPill: 'chrome',
+  BarChart: 'charts',
+  LineChart: 'charts',
+  PieChart: 'charts',
+  StackedBarChart: 'more-charts',
+  TimeSeriesChart: 'more-charts',
   HomeSettingsSectionTitle: 'chat-settings',
   HomeSettingsSpacer: 'chat-settings',
   ChatTextPreview: 'chat-settings',
@@ -730,6 +735,62 @@ function Chrome() {
   );
 }
 
+function Charts() {
+  const skin = useSkin();
+  return (
+    <skin.HomeSurface>
+      <skin.Stack padding="lg" gap="lg">
+        <skin.BarChart
+          testID="gallery-bars"
+          data={[
+            { label: 'api', value: 99, color: 'success' },
+            { label: 'web', value: 92, color: 'warning' },
+            { label: 'jobs', value: 61, color: 'destructive' },
+            { label: 'docs', value: 100 },
+          ]}
+        />
+        <skin.LineChart testID="gallery-line" data={[3, 1, 4, 1, 5, 9, 2, 6].map((value) => ({ value }))} color="destructive" />
+        <skin.PieChart
+          testID="gallery-pie"
+          radius={56}
+          data={[
+            { label: 'info', value: 60, color: 'primary' },
+            { label: 'warn', value: 25, color: 'warning' },
+            { label: 'error', value: 15, color: 'destructive' },
+          ]}
+        />
+      </skin.Stack>
+    </skin.HomeSurface>
+  );
+}
+
+function MoreCharts() {
+  const skin = useSkin();
+  return (
+    <skin.HomeSurface>
+      <skin.Stack padding="lg" gap="lg">
+        <skin.StackedBarChart
+          testID="gallery-stacked"
+          onSegmentPress={noop}
+          data={[
+            { label: 'Mon', segments: [{ key: 'passed', value: 8, color: 'success' }, { key: 'failed', value: 2, color: 'destructive' }] },
+            { label: 'Tue', segments: [{ key: 'passed', value: 5, color: 'success' }, { key: 'failed', value: 1, color: 'destructive' }] },
+          ]}
+        />
+        <skin.TimeSeriesChart
+          testID="gallery-series"
+          threshold={{ value: 80, label: '80 %' }}
+          series={[
+            { key: 'cpu', color: 'primary', points: [10, 35, 60, 85, 40, 55].map((v, t) => ({ t, v })) },
+            { key: 'memory', color: 'accent', points: [50, 52, 58, 61, 66, 70].map((v, t) => ({ t, v })) },
+          ]}
+        />
+        <skin.BarChart testID="gallery-no-bars" data={[]} emptyLabel="No runs yet" height={60} />
+      </skin.Stack>
+    </skin.HomeSurface>
+  );
+}
+
 function TabControls() {
   const { WorkspaceTabControl } = useSkin();
   const { tabs } = useSkinTheme();
@@ -1034,6 +1095,12 @@ export function SkinGallery({ section, topInset, bottomInset, onOpen }: Insets &
       break;
     case 'chrome':
       body = <Chrome />;
+      break;
+    case 'charts':
+      body = <Charts />;
+      break;
+    case 'more-charts':
+      body = <MoreCharts />;
       break;
     case 'text-surfaces':
       body = <TextSurfaces />;

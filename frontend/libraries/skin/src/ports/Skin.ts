@@ -45,6 +45,7 @@ import type {
   ScreenHeaderProps,
   SearchPillProps,
 } from './Chrome';
+import type { BarChartProps, LineChartProps, PieChartProps, StackedBarChartProps, TimeSeriesChartProps } from './Charts';
 import type { ComposerOptionsProps, NewTabSheetProps, SessionTabsSheetProps, SessionHeaderProps, ChatMessageTextProps, ChatMessageMetaProps, ChatToolActivityProps, ChatImageProps, ChatImageViewerProps, ComposerProps, ComposerAddButtonProps, ComposerSuggestionListProps, ComposerSendButtonProps, MessageBubbleProps } from './ChatComponents';
 
 export interface OnboardingChoiceProps {
@@ -372,6 +373,11 @@ export interface Skin {
   FloatingBar: ComponentType<FloatingBarProps>;
   FloatingSurface: ComponentType<FloatingSurfaceProps>;
   SearchPill: ComponentType<SearchPillProps>;
+  BarChart: ComponentType<BarChartProps>;
+  LineChart: ComponentType<LineChartProps>;
+  PieChart: ComponentType<PieChartProps>;
+  StackedBarChart: ComponentType<StackedBarChartProps>;
+  TimeSeriesChart: ComponentType<TimeSeriesChartProps>;
   HomeSettingsSectionTitle: ComponentType<HomeSettingsSectionTitleProps>;
   HomeSettingsSpacer: ComponentType<HomeSettingsSpacerProps>;
   ChatTextPreview: ComponentType<ChatTextPreviewProps>;
