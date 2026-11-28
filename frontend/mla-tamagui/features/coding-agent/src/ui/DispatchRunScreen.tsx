@@ -1,15 +1,9 @@
 import { useCallback, useMemo } from 'react';
-import { Linking } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { buildDispatchRunFeed } from '../domain';
 import { Logger } from '@lib/logging';
-import {
-  Button,
-  ScreenHeader,
-  Spinner,
-  Text,
-  View,
-} from '@lib/tamagui-design-system';
+import { useSkin } from '@lib/skin';
 
 import { useDispatchRun } from '../state/useDispatchRuns';
 import { ThreadFeed } from './feed/ThreadFeed';
@@ -46,6 +40,7 @@ export type DispatchRunScreenProps = {
 export function DispatchRunScreen({
   runId,
 }: DispatchRunScreenProps): React.ReactElement {
+  const { Button, ScreenHeader, Spinner, Text } = useSkin();
   const { detail, status, error, dashboardUrl: effectiveDashboardUrl } = useDispatchRun(runId);
 
   const feedView = useMemo(() => {
@@ -81,7 +76,7 @@ export function DispatchRunScreen({
   const subtitle = formatSubtitle(detail);
 
   return (
-    <View flex={1} testID="DispatchRunScreen">
+    <View style={styles.fill} testID="DispatchRunScreen">
       <ScreenHeader
         glass
         title={title}
@@ -92,16 +87,16 @@ export function DispatchRunScreen({
         testID="DispatchRunHeader"
       />
       {status === 'loading' && detail === undefined ? (
-        <View flex={1} items="center" justify="center" testID="DispatchRunLoading">
+        <View style={styles.centre} testID="DispatchRunLoading">
           <Spinner />
         </View>
       ) : status === 'error' && detail === undefined ? (
-        <View flex={1} items="center" justify="center" p="$6">
+        <View style={[styles.centre, styles.padded]}>
           <Text testID="DispatchRunError">{error ?? 'Unknown error'}</Text>
         </View>
       ) : (
         <>
-          <View flex={1} testID="DispatchRunFeed">
+          <View style={styles.fill} testID="DispatchRunFeed">
             <ThreadFeed
               feed={feedView.feed}
               reasoningByTurnId={feedView.reasoningByTurnId}
@@ -111,14 +106,8 @@ export function DispatchRunScreen({
             />
           </View>
           {effectiveDashboardUrl !== undefined ? (
-            <View p="$4">
-              <Button
-                variant="secondary"
-                onPress={handleOpenDashboard}
-                testID="DispatchRunDashboardLink"
-              >
-                Open in dashboard
-              </Button>
+            <View style={styles.foot}>
+              <Button label="Open in dashboard" onPress={handleOpenDashboard} testID="DispatchRunDashboardLink" />
             </View>
           ) : null}
         </>
@@ -126,3 +115,10 @@ export function DispatchRunScreen({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  centre: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  padded: { padding: 24 },
+  foot: { padding: 16 },
+});

@@ -1,14 +1,6 @@
 import type { ThreadId } from '@app/remote-chat-agent-contracts/orchestration';
 import { Logger } from '@lib/logging';
-import {
-  Button,
-  ListItem,
-  SegmentedControl,
-  Text,
-  TextField,
-  View,
-} from '@lib/tamagui-design-system';
-import { Sheet, SheetHeader } from '@lib/tamagui-design-system/ui/sheet';
+import { useSkin } from '@lib/skin';
 import { useEffect, useMemo, useState } from 'react';
 
 import { useCodingAgentPorts } from '../state/ports';
@@ -26,6 +18,7 @@ import { useServerConfigStore } from '../state/serverConfigStore';
 import { useThreadSettingsRequestStore } from '../state/threadSettingsRequestStore';
 
 export function ThreadSettingsSheet(): React.ReactElement | null {
+  const { Button, CompactHeader, ListItem, SegmentedControl, Sheet, SheetScroll, Stack, Text, TextField } = useSkin();
   const payload = useThreadSettingsRequestStore((state) => state.payload);
   const clear = useThreadSettingsRequestStore((state) => state.clear);
   const threadId = payload?.threadId as ThreadId | undefined;
@@ -112,106 +105,71 @@ export function ThreadSettingsSheet(): React.ReactElement | null {
       }}
       testID="ThreadSettingsSheet"
     >
-      <SheetHeader onClose={() => clear()} testID="ThreadSettingsSheetHeader">
-        <Text variant="h4">Thread settings</Text>
-      </SheetHeader>
-      <Sheet.ScrollView>
-        <View gap="$3" pb="$4">
-          <View gap="$1">
+      <CompactHeader title="Thread settings" onClose={clear} closeIcon="x" closeLabel="Close" />
+      <SheetScroll tapsReachControls>
+        <Stack gap="md" paddingX="lg" paddingBottom="lg">
+          <Stack gap="xs">
             <Text variant="strong" testID="ThreadSettingsModelSection">
               Model
             </Text>
             {groups.map((group) => (
-              <View key={group.cli} gap="$1">
-                <Text
-                  variant="muted"
-                  size="$3"
-                  testID={`ModelGroup-${group.cli}`}
-                >
+              <Stack key={group.cli} gap="xs">
+                <Text variant="muted" testID={`ModelGroup-${group.cli}`}>
                   {group.cliLabel}
                   {group.isAvailable ? '' : ' (unavailable)'}
                 </Text>
                 {group.options.map((option) => (
-                  <ListItem
-                    key={option.key}
-                    testID={`ModelOption-${option.cli}-${option.modelID}`}
-                    showChevron={false}
-                    onPress={() => handleSelectModel(option.selection)}
-                  >
+                  <ListItem key={option.key} testID={`ModelOption-${option.cli}-${option.modelID}`} accessibilityLabel={option.label} onPress={() => handleSelectModel(option.selection)}>
                     <Text>{option.label}</Text>
-                    <Text variant="muted">
-                      {option.isCurrent
-                        ? 'Current'
-                        : option.isLegacy
-                          ? 'Legacy'
-                          : option.subtitle}
-                    </Text>
+                    <Text variant="muted">{modelNote(option)}</Text>
                   </ListItem>
                 ))}
-              </View>
+              </Stack>
             ))}
-          </View>
+          </Stack>
 
-          <View gap="$1">
+          <Stack gap="xs">
             <Text variant="strong" testID="ThreadSettingsRuntimeSection">
               Runtime mode
             </Text>
             <SegmentedControl
               testID="RuntimeModeOption"
-              options={RUNTIME_MODE_OPTIONS.map((option) => ({
-                value: option.mode,
-                label: option.label,
-              }))}
+              options={RUNTIME_MODE_OPTIONS.map((option) => ({ value: option.mode, label: option.label }))}
               value={runtimeMode ?? RUNTIME_MODE_OPTIONS[0].mode}
               onChange={(value) => {
                 void setRuntimeMode(value as RuntimeMode);
               }}
-              pressLog="off"
             />
-          </View>
+          </Stack>
 
-          <View gap="$1">
+          <Stack gap="xs">
             <Text variant="strong" testID="ThreadSettingsInteractionSection">
               Interaction mode
             </Text>
             <SegmentedControl
               testID="InteractionModeOption"
-              options={INTERACTION_MODE_OPTIONS.map((option) => ({
-                value: option.mode,
-                label: option.label,
-              }))}
+              options={INTERACTION_MODE_OPTIONS.map((option) => ({ value: option.mode, label: option.label }))}
               value={interactionMode ?? INTERACTION_MODE_OPTIONS[0].mode}
               onChange={(value) => {
                 void setInteractionMode(value as InteractionMode);
               }}
-              pressLog="off"
             />
-          </View>
+          </Stack>
 
-          <View gap="$1.5">
+          <Stack gap="xs">
             <Text variant="strong" testID="ThreadSettingsTokenSection">
               API token
             </Text>
-            <TextField
-              testID="ThreadSettingsToken"
-              placeholder="Masked token"
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-              value={token}
-              onChangeText={setToken}
-            />
-            <Button
-              variant="secondary"
-              testID="ThreadSettingsTokenSave"
-              disabled={saving}
-              onPress={() => void handleSaveToken()}
-            >
-              Save token
-            </Button>
-          </View>
-        </View>
-      </Sheet.ScrollView>
+            <TextField testID="ThreadSettingsToken" placeholder="Masked token" secure value={token} onChangeText={setToken} />
+            <Button label="Save token" disabled={saving} onPress={() => void handleSaveToken()} testID="ThreadSettingsTokenSave" />
+          </Stack>
+        </Stack>
+      </SheetScroll>
     </Sheet>
   );
+}
+
+function modelNote(option: { isCurrent: boolean; isLegacy: boolean; subtitle?: string }): string | undefined {
+  if (option.isCurrent) return 'Current';
+  return option.isLegacy ? 'Legacy' : option.subtitle;
 }

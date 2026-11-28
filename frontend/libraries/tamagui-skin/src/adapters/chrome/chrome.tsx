@@ -22,7 +22,7 @@ import {
 import { glyph, INK } from '../controls/icon';
 
 export function ScreenHeader(props: ScreenHeaderProps) {
-  return <DesignScreenHeader title={props.title} subtitle={props.subtitle} onBack={props.onBack} backAccessibilityLabel={props.backAccessibilityLabel} testID={props.testID} />;
+  return <DesignScreenHeader glass={props.glass} title={props.title} subtitle={props.subtitle} onBack={props.onBack} backAccessibilityLabel={props.backAccessibilityLabel} testID={props.testID} />;
 }
 
 export function CompactHeader(props: CompactHeaderProps) {

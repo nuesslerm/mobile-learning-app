@@ -61,6 +61,7 @@ export function TextField(props: TextFieldProps) {
       autoCapitalize="none"
       autoCorrect={false}
       keyboardType={props.keyboard === 'url' ? 'url' : 'default'}
+      secureTextEntry={props.secure}
       onSubmitEditing={props.onSubmit}
       testID={props.testID ?? 'skin-text-field'}
     />

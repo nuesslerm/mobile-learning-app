@@ -10,6 +10,8 @@ export interface ScreenHeaderProps {
   subtitle?: string;
   onBack?: () => void;
   backAccessibilityLabel?: string;
+  /** The screen takes the platform's own glass bar where there is one, in place of a bar drawn in the screen. */
+  glass?: boolean;
   testID: string;
 }
 

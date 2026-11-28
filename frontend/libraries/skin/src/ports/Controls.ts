@@ -31,6 +31,8 @@ export interface TextFieldProps {
   placeholder?: string;
   accessibilityLabel?: string;
   keyboard?: 'default' | 'url';
+  /** What is typed is a secret: shown as dots. */
+  secure?: boolean;
   autoFocus?: boolean;
   /** The keyboard's return key was pressed. */
   onSubmit?: () => void;

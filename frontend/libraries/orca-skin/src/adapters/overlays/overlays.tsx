@@ -1,5 +1,5 @@
 import type { AlertDialogProps, PageSheetProps, PromptDialogProps, SheetPagerProps, SheetProps, SheetScrollProps } from '@lib/skin';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import { homeRadii, homeSpacing } from '../appearance';
@@ -10,9 +10,12 @@ export function Sheet(props: SheetProps) {
   const colors = useChatPalette();
   const window = useWindowDimensions();
   const share = (props.snapPoints?.[0] ?? 45) / 100;
+  // a sheet that is open from the first render waits for the client: its window is a portal, which a static render cannot draw
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!props.open || !mounted) return null;
   return (
     <BottomSheet
-      visible={props.open}
       label={props.handleLabel}
       onClose={() => props.onOpenChange(false)}
       style={[styles.sheet, { height: window.height * share, backgroundColor: colors.sheetSurface }]}
