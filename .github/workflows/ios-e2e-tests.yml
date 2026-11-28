@@ -106,6 +106,8 @@ jobs:
       - name: Boot the pinned simulator
         if: steps.pick.outputs.run != '0'
         run: |
+          # without this a prepare that failed is hidden by tee, and the next step fails on an empty device id
+          set -o pipefail
           wf test prepare-ios | tee "$RUNNER_TEMP/ios-device.json"
           echo "WF_IOS_UDID=$(jq -er .udid "$RUNNER_TEMP/ios-device.json")" >> "$GITHUB_ENV"
           echo "WF_NATIVE_DEVICE_INFO=$(jq -c . "$RUNNER_TEMP/ios-device.json")" >> "$GITHUB_ENV"
@@ -132,7 +134,7 @@ jobs:
           WF_PERFORMANCE_DB="$RUNNER_TEMP/harness-spans.sqlite" wf --performance test run --stage ios-e2e-tests --plan "$RUNNER_TEMP/plan.json" --out "$RUNNER_TEMP/e2e-runs" "${flags[@]}"
       # says why a simulator shut down under a case; copied because an upload path outside the temp folder moves the artifact's root
       - name: Keep the simulator service's log
-        if: ${{ !cancelled() && env.WF_IOS_UDID != '' }}
+        if: ${{ !cancelled() && steps.pick.outputs.run != '0' }}
         run: cp ~/Library/Logs/CoreSimulator/CoreSimulator.log "$RUNNER_TEMP/core-simulator.log"
       - name: Close XCTest automation
         if: always() && env.WF_IOS_UDID != ''

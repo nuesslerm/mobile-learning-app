@@ -28,15 +28,35 @@ SHA256 = "17ab20f856c72690a750e79826ab5c90550a1441b1d1d67db6cd252af979b903"
 
 
 def sim(*args):
-    # simctl aborts before it runs its verb when it reads the device set while CoreSimulator rewrites the device pairs
-    # ("Invalid parameter not satisfying: devicePair"): that is no answer from the simulator, so the command is asked again
+    # simctl gives no answer from the simulator when CoreSimulator's service is rewriting its device pairs (it aborts with
+    # "Invalid parameter not satisfying: devicePair") or has just died ("server died"): the service returns, so the command is asked again
     for attempt in range(3):
-        try:
-            return subprocess.check_output(["xcrun", "simctl", *args], text=True).strip()
-        except subprocess.CalledProcessError as error:
-            if error.returncode != -signal.SIGABRT or attempt == 2:
-                raise
-            time.sleep(2)
+        result = subprocess.run(["xcrun", "simctl", *args], text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if result.returncode == 0:
+            return result.stdout.strip()
+        unanswered = result.returncode == -signal.SIGABRT or "server died" in result.stderr
+        if not unanswered or attempt == 2:
+            sys.stderr.write(result.stderr)
+            raise subprocess.CalledProcessError(result.returncode, result.args, result.stdout, result.stderr)
+        time.sleep(3)
+
+
+def boot(udid):
+    state = next((d["state"] for rows in json.loads(sim("list", "devices", "-j"))["devices"].values() for d in rows if d["udid"] == udid), None)
+    if state != "Booted":
+        sim("boot", udid)
+    subprocess.run(["xcrun", "simctl", "bootstatus", udid, "-b"], check=True, stdout=sys.stderr)
+
+
+def install(udid, app):
+    try:
+        sim("install", udid, str(app))
+    except subprocess.CalledProcessError as error:
+        # a service that died took the booted device down with it: the answer it gives next is that the device is shut down
+        if "Shutdown" not in (error.stderr or ""):
+            raise
+        boot(udid)
+        sim("install", udid, str(app))
 
 
 def quiet_dev_menu(udid):
@@ -79,9 +99,9 @@ def prepare(udid):
             app = folder / "Expo Go.app"
             app.mkdir()
             subprocess.run(["tar", "-xzf", archive, "-C", app], check=True)
-            subprocess.run(["xcrun", "simctl", "bootstatus", udid, "-b"], check=True, stdout=sys.stderr)
+            boot(udid)
             print(f"Installing Expo Go {VERSION} on {udid}", file=sys.stderr, flush=True)
-            sim("install", udid, str(app))
+            install(udid, app)
         # A fresh simulator may expose only an empty AXApplication until these are on before app launch.
         for key in ("AccessibilityEnabled", "ApplicationAccessibilityEnabled"):
             sim("spawn", udid, "defaults", "write", "com.apple.Accessibility", key, "-bool", "true")
@@ -116,9 +136,7 @@ def fresh(name, source, bundles, schemes=(), reset=()):
         raise ValueError(f"No simulator is named {source}")
     target = next((d for d in devices if d["name"] == name), None)
     udid = target["udid"] if target else sim("create", name, origin["deviceTypeIdentifier"], origin["runtime"])
-    if not target or target["state"] != "Booted":
-        sim("boot", udid)
-    subprocess.run(["xcrun", "simctl", "bootstatus", udid, "-b"], check=True, stdout=sys.stderr)
+    boot(udid)
     apps = []
     for bundle in bundles:
         if bundle in reset:
