@@ -11,7 +11,7 @@ import {
   View,
   type TimeSeries,
 } from '@lib/tamagui-design-system';
-import { backTo } from '@lib/tamagui-design-system/lib/backTo';
+import { backTo } from '@lib/navigation';
 import { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { YStack } from '@lib/tamagui-design-system/primitives';

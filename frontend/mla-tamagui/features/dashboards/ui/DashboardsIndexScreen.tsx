@@ -9,7 +9,7 @@ import {
   useScrollUnder,
 } from '@lib/tamagui-design-system';
 import { Bot, Cpu } from '@lib/tamagui-design-system/icons';
-import { backTo } from '@lib/tamagui-design-system/lib/backTo';
+import { backTo } from '@lib/navigation';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { useEffect, useState } from 'react';

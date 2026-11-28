@@ -20,7 +20,7 @@ import { ScrollView } from 'react-native';
 import { router } from 'expo-router';
 
 import { SettingsRow } from './SettingsRow';
-import { backTo } from '@lib/tamagui-design-system/lib/backTo';
+import { backTo } from '@lib/navigation';
 
 export function SettingsIndexScreen() {
   const activeThemeId = usePresetThemeStore((s) => s.activeThemeId);

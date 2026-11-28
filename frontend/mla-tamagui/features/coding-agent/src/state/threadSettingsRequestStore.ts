@@ -1,4 +1,4 @@
-import { createOverlayRequestStore } from '@lib/tamagui-design-system';
+import { createOverlayRequestStore } from '@lib/navigation';
 
 // Cross-instance request channel for the per-thread settings overlay.
 // `ThreadSettingsSheet` is router-addressable (`app/coding-agent/[threadId]/

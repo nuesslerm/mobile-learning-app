@@ -13,7 +13,7 @@ import {
   type StackedBarChartColor,
   type StackedBarChartSegment,
 } from '@lib/tamagui-design-system';
-import { backTo } from '@lib/tamagui-design-system/lib/backTo';
+import { backTo } from '@lib/navigation';
 import { router } from 'expo-router';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { ScrollView } from 'react-native';
