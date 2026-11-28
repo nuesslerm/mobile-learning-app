@@ -83,3 +83,18 @@ export type {
   TextFieldProps,
   ToggleGroupProps,
 } from './ports/Controls';
+export type {
+  AdmonitionProps,
+  CardContentProps,
+  CardHeaderProps,
+  CardProps,
+  CodeBlockProps,
+  DiffFile,
+  DiffHunk,
+  DiffLine,
+  DiffViewProps,
+  InsetGroupProps,
+  ListItemProps,
+  MarkdownProps,
+  StatTileProps,
+} from './ports/Surfaces';

@@ -4,6 +4,7 @@ import { ScrollView, View } from 'react-native';
 import { ICON_NAMES } from '../ports/Icon';
 import type { Skin } from '../ports/Skin';
 import type { SourceCommit, SourceFile } from '../ports/SourceControl';
+import type { DiffFile } from '../ports/Surfaces';
 import { useSkin } from './SkinContext';
 import { useSkinTheme } from './SkinThemeContext';
 
@@ -71,6 +72,16 @@ export const GALLERY_ENTRIES = {
   Tabs: 'more-controls',
   Separator: 'more-controls',
   Textarea: 'more-controls',
+  Card: 'surfaces',
+  CardHeader: 'surfaces',
+  CardContent: 'surfaces',
+  ListItem: 'lists',
+  InsetGroup: 'lists',
+  StatTile: 'surfaces',
+  Admonition: 'surfaces',
+  CodeBlock: 'text-surfaces',
+  Markdown: 'text-surfaces',
+  DiffView: 'text-surfaces',
   HomeSettingsSectionTitle: 'chat-settings',
   HomeSettingsSpacer: 'chat-settings',
   ChatTextPreview: 'chat-settings',
@@ -570,6 +581,105 @@ function MoreControls() {
   );
 }
 
+function Surfaces() {
+  const skin = useSkin();
+  return (
+    <skin.HomeSurface>
+      <skin.Stack padding="lg" gap="lg">
+        <skin.Card testID="gallery-card">
+          <skin.CardHeader>
+            <skin.Text variant="large">Runs per day</skin.Text>
+            <skin.Text variant="muted">The last seven days</skin.Text>
+          </skin.CardHeader>
+          <skin.CardContent>
+            <skin.Text>A card holds one topic under its header.</skin.Text>
+          </skin.CardContent>
+        </skin.Card>
+        <skin.Row gap="md">
+          <skin.Card tone="accent" testID="gallery-card-accent">
+            <skin.Text>Accent</skin.Text>
+          </skin.Card>
+          <skin.Card tone="warning" testID="gallery-card-warning">
+            <skin.Text>Warning</skin.Text>
+          </skin.Card>
+          <skin.Card tone="danger" testID="gallery-card-danger">
+            <skin.Text>Danger</skin.Text>
+          </skin.Card>
+        </skin.Row>
+        <skin.Row gap="md">
+          <skin.StatTile icon="zap" value="42" label="Runs" />
+          <skin.StatTile icon="clock" value="1.8 s" label="Median" />
+        </skin.Row>
+        <skin.Admonition variant="info" title="Heads up" testID="gallery-note-info">
+          The desktop answers again.
+        </skin.Admonition>
+        <skin.Admonition variant="error" title="Deploy failed" testID="gallery-note-error">
+          The image did not start.
+        </skin.Admonition>
+      </skin.Stack>
+    </skin.HomeSurface>
+  );
+}
+
+function Lists() {
+  const skin = useSkin();
+  return (
+    <skin.HomeSurface>
+      <skin.Stack paddingY="lg" gap="lg">
+        <skin.InsetGroup testID="gallery-group">
+          <skin.ListItem variant="grouped" showChevron onPress={noop} accessibilityLabel="Appearance" testID="gallery-row-appearance">
+            <skin.Text>Appearance</skin.Text>
+          </skin.ListItem>
+          <skin.ListItem variant="grouped" selected onPress={noop} accessibilityLabel="Notifications" testID="gallery-row-notifications">
+            <skin.Text>Notifications</skin.Text>
+          </skin.ListItem>
+          <skin.ListItem variant="grouped" disabled onPress={noop} accessibilityLabel="Account" testID="gallery-row-account">
+            <skin.Text>Account</skin.Text>
+          </skin.ListItem>
+        </skin.InsetGroup>
+        <skin.Stack paddingX="lg">
+          <skin.ListItem showChevron onPress={noop} accessibilityLabel="A row of its own" testID="gallery-row-standalone">
+            <skin.Text>A row of its own</skin.Text>
+          </skin.ListItem>
+        </skin.Stack>
+      </skin.Stack>
+    </skin.HomeSurface>
+  );
+}
+
+const DIFF: DiffFile[] = [
+  {
+    path: 'src/retry.ts',
+    additions: 2,
+    deletions: 1,
+    hunks: [
+      {
+        header: '@@ -4,4 +4,5 @@',
+        lines: [
+          { kind: 'ctx', text: 'export async function retry(run) {', oldNo: 4, newNo: 4 },
+          { kind: 'del', text: '  return run();', oldNo: 5 },
+          { kind: 'add', text: '  const first = await run();', newNo: 5 },
+          { kind: 'add', text: '  return first ?? run();', newNo: 6 },
+          { kind: 'ctx', text: '}', oldNo: 6, newNo: 7 },
+        ],
+      },
+    ],
+  },
+];
+
+function TextSurfaces() {
+  const skin = useSkin();
+  return (
+    <skin.HomeSurface>
+      <skin.Stack padding="lg" gap="lg">
+        <skin.CodeBlock title="retry.ts" language="ts" code={'export const attempts = 3;\nexport const delayMs = 250;'} testID="gallery-code" />
+        <skin.Markdown content={'## What changed\n\nThe call is tried **twice**:\n\n- once at once\n- once after `250 ms`'} />
+        <skin.DiffView files={DIFF} testID="gallery-diff" />
+      </skin.Stack>
+    </skin.HomeSurface>
+  );
+}
+
 function TabControls() {
   const { WorkspaceTabControl } = useSkin();
   const { tabs } = useSkinTheme();
@@ -815,6 +925,15 @@ export function SkinGallery({ section, topInset, bottomInset, onOpen }: Insets &
       break;
     case 'more-controls':
       body = <MoreControls />;
+      break;
+    case 'surfaces':
+      body = <Surfaces />;
+      break;
+    case 'lists':
+      body = <Lists />;
+      break;
+    case 'text-surfaces':
+      body = <TextSurfaces />;
       break;
     case 'layout':
       body = <Layout />;

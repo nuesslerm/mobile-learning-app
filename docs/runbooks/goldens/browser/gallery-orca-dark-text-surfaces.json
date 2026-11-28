@@ -1,0 +1,34 @@
+{
+  "platform": "browser",
+  "step": 118,
+  "last_action": "open_link{link='http://127.0.0.1:63303/mla-tamagui/gallery?section=text-surfaces&scheme=dark'}",
+  "warnings": [],
+  "summary": {
+    "url": "http://127.0.0.1:63303/mla-tamagui/gallery?section=text-surfaces&scheme=dark",
+    "title": "",
+    "testids": [
+      "SkinGallery-text-surfaces",
+      "gallery-code",
+      "gallery-diff"
+    ],
+    "text": "retry.ts\nTS\n1\n2\nexport const attempts = 3;\nexport const delayMs = 250;\nWhat changed\nThe call is tried twice:\n•\nonce at once\n•\nonce after 250 ms\nsrc/retry.ts\n+2\n-1\n@@ -4,4 +4,5 @@\n  export async function retry(run) {\n-   return run();\n+   const first = await run();\n+   return first ?? run();\n  }"
+  },
+  "screen": {
+    "width": 1254,
+    "height": 2748
+  },
+  "timings": {
+    "since_start_ms": 293580,
+    "capture_ms": 114
+  },
+  "tolerance": {
+    "threshold": 0.1,
+    "max_ratio": 0.07999999999999996,
+    "ignore": []
+  },
+  "name": "gallery-orca-dark-text-surfaces",
+  "image": {
+    "width": 360,
+    "height": 789
+  }
+}

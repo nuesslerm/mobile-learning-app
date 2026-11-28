@@ -29,10 +29,11 @@ export function StatTile({ icon, value, label }: StatTileProps) {
       bg="$card"
       p="$4"
     >
+      {/* a round 40 point chip: the size token of that name is 104 points and the pill radius 16, which drew a large square */}
       <XStack
-        width="$10"
-        height="$10"
-        rounded="$pill"
+        width={40}
+        height={40}
+        rounded={9999}
         items="center"
         justify="center"
       >
@@ -42,7 +43,7 @@ export function StatTile({ icon, value, label }: StatTileProps) {
           b={0}
           l={0}
           r={0}
-          rounded="$pill"
+          rounded={9999}
           bg="$primary"
           opacity={0.1}
         />

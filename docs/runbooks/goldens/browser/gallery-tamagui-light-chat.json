@@ -1,10 +1,10 @@
 {
   "platform": "browser",
   "step": 8,
-  "last_action": "open_link{link='http://127.0.0.1:61242/mla-tamagui/gallery?section=chat&scheme=light'}",
+  "last_action": "open_link{link='http://127.0.0.1:63303/mla-tamagui/gallery?section=chat&scheme=light'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:61242/mla-tamagui/gallery?section=chat&scheme=light",
+    "url": "http://127.0.0.1:63303/mla-tamagui/gallery?section=chat&scheme=light",
     "title": "",
     "testids": [
       "SkinGallery-chat",
@@ -22,8 +22,8 @@
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 18482,
-    "capture_ms": 123
+    "since_start_ms": 18606,
+    "capture_ms": 119
   },
   "tolerance": {
     "threshold": 0.1,

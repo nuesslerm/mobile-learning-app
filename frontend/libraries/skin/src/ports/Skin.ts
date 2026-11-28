@@ -22,6 +22,18 @@ import type {
   TextFieldProps,
   ToggleGroupProps,
 } from './Controls';
+import type {
+  AdmonitionProps,
+  CardContentProps,
+  CardHeaderProps,
+  CardProps,
+  CodeBlockProps,
+  DiffViewProps,
+  InsetGroupProps,
+  ListItemProps,
+  MarkdownProps,
+  StatTileProps,
+} from './Surfaces';
 import type { ComposerOptionsProps, NewTabSheetProps, SessionTabsSheetProps, SessionHeaderProps, ChatMessageTextProps, ChatMessageMetaProps, ChatToolActivityProps, ChatImageProps, ChatImageViewerProps, ComposerProps, ComposerAddButtonProps, ComposerSuggestionListProps, ComposerSendButtonProps, MessageBubbleProps } from './ChatComponents';
 
 export interface OnboardingChoiceProps {
@@ -325,6 +337,16 @@ export interface Skin {
   Tabs: ComponentType<TabsProps>;
   Separator: ComponentType<SeparatorProps>;
   Textarea: ComponentType<TextareaProps>;
+  Card: ComponentType<CardProps>;
+  CardHeader: ComponentType<CardHeaderProps>;
+  CardContent: ComponentType<CardContentProps>;
+  ListItem: ComponentType<ListItemProps>;
+  InsetGroup: ComponentType<InsetGroupProps>;
+  StatTile: ComponentType<StatTileProps>;
+  Admonition: ComponentType<AdmonitionProps>;
+  CodeBlock: ComponentType<CodeBlockProps>;
+  Markdown: ComponentType<MarkdownProps>;
+  DiffView: ComponentType<DiffViewProps>;
   HomeSettingsSectionTitle: ComponentType<HomeSettingsSectionTitleProps>;
   HomeSettingsSpacer: ComponentType<HomeSettingsSpacerProps>;
   ChatTextPreview: ComponentType<ChatTextPreviewProps>;

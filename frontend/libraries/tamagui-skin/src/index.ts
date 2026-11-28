@@ -29,6 +29,7 @@ import { BrandMark } from './adapters/pairing/BrandMark';
 import { NotificationChoices, OnboardingChoice, PairDesktopButton, PairedDesktops, PairingCodeSheet, PairingScreen, UnpairedHome } from './adapters/pairing/pairing';
 import { Badge, Button, IconButton, Notice, Separator, Spinner, Switch, Textarea, TextField } from './adapters/controls/controls';
 import { Chip, SegmentedControl, Tabs, ToggleGroup } from './adapters/controls/pickers';
+import { Admonition, Card, CardContent, CardHeader, CodeBlock, DiffView, InsetGroup, ListItem, Markdown, StatTile } from './adapters/surfaces/surfaces';
 import { Icon } from './adapters/controls/icon';
 
 // Starts as the Orca set; each area replaces its entries with Tamagui ones.
@@ -92,6 +93,16 @@ export const tamaguiSkin: Skin = {
   Tabs,
   Separator,
   Textarea,
+  Card,
+  CardHeader,
+  CardContent,
+  ListItem,
+  InsetGroup,
+  StatTile,
+  Admonition,
+  CodeBlock,
+  Markdown,
+  DiffView,
   Notice,
   HomeSettingsSectionTitle,
   HomeSettingsSpacer,

@@ -72,6 +72,9 @@ export function Markdown({
         backgroundColor: codeBg,
         fontFamily: 'Menlo, Courier, monospace',
         fontSize: 13,
+        // the renderer's own inline code has a grey border and 10 points of padding, which drew a tall outlined box in the line
+        borderWidth: 0,
+        padding: 0,
         paddingHorizontal: 4,
         borderRadius: 4,
       },
