@@ -28,20 +28,28 @@ impl Job {
         self.path("home")
     }
 
-    fn event(&self, args: &[&str]) -> RunResult {
-        let mut argv = vec!["cache", "event"];
-        argv.extend(args);
-        let opts = RunOpts::default()
+    /// The job these tests describe. The suite itself runs inside a CI job whose restore exported its own snapshot, stage and key:
+    /// left set, `wf cache gate` compares against that job's cache and not the one a test built.
+    fn job_env(&self) -> RunOpts {
+        RunOpts::default()
+            .env("WF_CACHE_RESTORE_FILE", "")
+            .env("WF_CACHE_STAGE", "")
+            .env("WF_CACHE_RESTORED_KEY", "")
             .env("WF_CI_DB", &self.path("rows.sqlite").display().to_string())
             .env("HOME", &self.home().display().to_string())
             .env("RUNNER_TEMP", &self.path("temp").display().to_string())
             .env("GITHUB_STEP_SUMMARY", &self.path("summary.md").display().to_string())
-            .env("GITHUB_ENV", &self.path("github.env").display().to_string())
             .env("GITHUB_RUN_ID", "4242")
             .env("GITHUB_RUN_ATTEMPT", "1")
             .env("GITHUB_WORKFLOW", "CI core")
             .env("GITHUB_JOB", "core-tests")
-            .env("WF_CI_METRICS_BASE", &format!("http://127.0.0.1:{}", self.source.port));
+            .env("WF_CI_METRICS_BASE", &format!("http://127.0.0.1:{}", self.source.port))
+    }
+
+    fn event(&self, args: &[&str]) -> RunResult {
+        let mut argv = vec!["cache", "event"];
+        argv.extend(args);
+        let opts = self.job_env().env("GITHUB_ENV", &self.path("github.env").display().to_string());
         run_wf(&argv, &opts)
     }
 
@@ -269,17 +277,7 @@ impl Job {
         argv.extend(extra);
         let mut full = vec!["cache"];
         full.extend(argv);
-        let opts = RunOpts::default()
-            .env("WF_CI_DB", &self.path("rows.sqlite").display().to_string())
-            .env("HOME", &self.home().display().to_string())
-            .env("RUNNER_TEMP", &self.path("temp").display().to_string())
-            .env("GITHUB_STEP_SUMMARY", &self.path("summary.md").display().to_string())
-            .env("GITHUB_OUTPUT", &self.path("github.output").display().to_string())
-            .env("GITHUB_RUN_ID", "4242")
-            .env("GITHUB_RUN_ATTEMPT", "1")
-            .env("GITHUB_WORKFLOW", "CI core")
-            .env("GITHUB_JOB", "core-tests")
-            .env("WF_CI_METRICS_BASE", &format!("http://127.0.0.1:{}", self.source.port));
+        let opts = self.job_env().env("GITHUB_OUTPUT", &self.path("github.output").display().to_string());
         let r = run_wf(&full, &opts);
         let out = last_json(&r);
         (r, out)
