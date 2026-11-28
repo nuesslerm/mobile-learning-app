@@ -96,8 +96,9 @@ fn git_timed(args: &[String], envs: &[(String, String)], limit: Duration) -> Res
             break status;
         }
         if started.elapsed() >= limit {
-            // git's transport helper holds the pipes open, so the whole group goes and the readers are not waited for
-            let _ = Command::new("kill").args(["-KILL", &format!("-{}", child.id())]).status();
+            // git's transport helper holds the pipes open, so the whole group goes and the readers are not waited for.
+            // `--` matters: without it procps 4.0.4 reads a group that starts with 1 as pid -1 and kills every process of the user
+            let _ = Command::new("kill").args(["-KILL", "--", &format!("-{}", child.id())]).status();
             let _ = child.kill();
             let _ = child.wait();
             return Err(format!("git did not finish within {} s (the remote did not answer in time): {}", limit.as_secs(), args.last().map_or("", String::as_str)));
