@@ -443,6 +443,8 @@ describe('ProblemEditorScreen flow (keyboard)', () => {
 
     // Then the dismissal is logged, so the result does not land under the keyboard, and the editor has let go of the caret
     await waitFor(() => expect(editor.focused()).toBe(false));
+    // the run the tap started ends inside a wait: ending while the log was read, it updated the screen outside one (CI run 46179296871)
+    await waitFor(() => expect(screen.getByTestId('ConsoleResultVerdict')).toBeTruthy());
     expect(await loggedLines('editor_v2.keyboard_dismiss')).not.toHaveLength(0);
   });
 });
