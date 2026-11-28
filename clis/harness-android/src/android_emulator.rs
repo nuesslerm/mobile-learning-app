@@ -63,7 +63,10 @@ until [ \"$(adb -s {SERIAL} shell getprop sys.boot_completed 2>/dev/null | tr -d
   [ $(( $(date +%s) - t0 )) -gt 900 ] && {{ echo 'no boot after 900 s'; tail -30 \"$log\"; exit 1; }}\n\
   sleep 3\n\
 done\n\
-adb -s {SERIAL} root >/dev/null; sleep 3; adb -s {SERIAL} wait-for-device\n\
+# adbd restarts as the boot completes and can close the connection under the command (\"unable to connect for root: closed\"): root is asked for again\n\
+for _ in 1 2 3 4 5; do adb -s {SERIAL} root >/dev/null 2>&1 && break; sleep 2; adb -s {SERIAL} wait-for-device; done\n\
+sleep 3; adb -s {SERIAL} wait-for-device\n\
+[ \"$(adb -s {SERIAL} shell id -u | tr -d '\\r')\" = 0 ] || {{ echo 'adb did not become root on {SERIAL}'; exit 1; }}\n\
 adb -s {SERIAL} shell wm size {w}x{h}; adb -s {SERIAL} shell wm density {dpi}\n\
 {HOSTS_STEP}\
 echo \"{SERIAL} up {w}x{h}@{dpi} after $(( $(date +%s) - t0 )) s\"\n\

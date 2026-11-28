@@ -2,6 +2,7 @@
 platform: browser
 against: export
 timeout: 900
+units: skin=tamagui; skin=orca
 focus: true
 features: *
 ---]]
@@ -75,8 +76,10 @@ local function capture_explorer(skin)
   end
 end
 
-for _, skin in ipairs({"tamagui", "orca"}) do
+-- One unit per skin: the two together took 835 s of the 900 a run has on a hosted runner, and passed that once.
+local skins = env.skin and {env.skin} or {"tamagui", "orca"}
+for _, skin in ipairs(skins) do
   capture(skin, SECTIONS)
   capture_explorer(skin)
 end
-for _, skin in ipairs({"tamagui", "orca"}) do capture(skin, WITH_KEYBOARD) end
+for _, skin in ipairs(skins) do capture(skin, WITH_KEYBOARD) end
