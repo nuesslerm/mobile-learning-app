@@ -233,6 +233,23 @@ async def accessibility_tree(client):
     return json.loads((await client.accessibility_info(None, False)).json)
 
 
+def keys_on_screen(rows, height):
+    return sorted((row["frame"]["x"], row["frame"]["y"]) for row in rows if row.get("type") == "Key" and row["frame"]["y"] < height)
+
+
+async def keyboard_back(tree, height):
+    """XCTest types through a hardware keyboard, which slides the software one off the screen's bottom edge (its keys stay in the tree,
+    below the screen). It rises again a moment after the last key and moves what sits above it, so typing is over only once its keys
+    are back on the screen and still. A field that gave up the focus gets no keyboard: 4 s."""
+    deadline, last = time.monotonic() + 4, None
+    while time.monotonic() < deadline:
+        keys = keys_on_screen(await tree(), height)
+        if keys and keys == last:
+            return
+        last = keys
+        await asyncio.sleep(.2)
+
+
 def has_keyboard(rows):
     return any(row.get("type") in ("Keyboard", "Key") or row.get("AXLabel") in
                ("space", "Space", "shift", "Shift", "more, numbers") or
@@ -353,6 +370,9 @@ async def drive(socket, udid, info=None):
                         rows = await tree()
                         await dismiss_keyboard_intro(client, rows, info["screen_dimensions"]["height_points"])
                         xcui.call(folder, "text", text=args[0])
+                        height = info["screen_dimensions"]["height_points"]
+                        if keys_on_screen(rows, height):
+                            await keyboard_back(tree, height)
                     elif args[0].isascii() and all(c.islower() or c.isdigit() or c == " " for c in args[0]):
                         await type_on_keyboard(client, args[0], info["screen_dimensions"], tree)
                     else:
