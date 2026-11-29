@@ -782,9 +782,6 @@ importers:
 
   frontend/libraries/tamagui-skin:
     dependencies:
-      '@lib/orca-skin':
-        specifier: workspace:*
-        version: link:../orca-skin
       '@lib/skin':
         specifier: workspace:*
         version: link:../skin

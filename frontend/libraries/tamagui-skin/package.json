@@ -27,7 +27,6 @@
   },
   "dependencies": {
     "@lib/skin": "workspace:*",
-    "@lib/orca-skin": "workspace:*",
     "@lib/tamagui-design-system": "workspace:*"
   },
   "arch": {

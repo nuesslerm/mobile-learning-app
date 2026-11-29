@@ -1,5 +1,4 @@
 import type { Skin } from '@lib/skin';
-import { orcaSkin } from '@lib/orca-skin';
 
 import { HomeSettingsGroup } from './adapters/home/HomeSettingsGroup';
 import { HomeSettingsNote } from './adapters/home/HomeSettingsNote';
@@ -39,7 +38,6 @@ import { Icon } from './adapters/controls/icon';
 
 // Starts as the Orca set; each area replaces its entries with Tamagui ones.
 export const tamaguiSkin: Skin = {
-  ...orcaSkin,
   HomeSurface,
   HomeTabBar,
   HomeTabHeader,
