@@ -176,8 +176,11 @@ fn an_integration_or_cli_e2e_shard_a_job_already_proved_is_left_out_of_the_matri
         assert!(block.contains(&format!("fromJSON(needs.plan.outputs.{keys})[matrix.shard]")) && block.contains("success() && needs.plan.outputs.fresh != 'true'"), "{job}");
         assert!(block.contains("actions/cache/save@") && !block.contains("state write"), "{job}");
     }
-    // And core-tests keeps every shard: its shards run packages, which a fingerprint cannot prove
-    assert!(job_block(&text, "core-tests").contains("shard: ${{ fromJSON(needs.plan.outputs.shards) }}"));
+    // Core uses its own work list and does not consume proof markers.
+    let core = job_block(&text, "core-tests");
+    assert!(core.contains("shard: ${{ fromJSON(needs.plan.outputs.core_run_shards) }}"));
+    assert!(core.contains("needs.plan.outputs.core_run_shards != '[]'"));
+    assert!(core.contains("matrix.shard == fromJSON(needs.plan.outputs.core_run_shards)[0]"));
 }
 
 #[test]

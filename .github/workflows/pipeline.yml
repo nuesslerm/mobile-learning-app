@@ -210,6 +210,7 @@ jobs:
       shard_count: ${{ steps.shards.outputs.count }}
       integration_shard_keys: ${{ steps.shardkeys.outputs.integration }}
       core_shard_keys: ${{ steps.shardkeys.outputs.core }}
+      core_run_shards: ${{ steps.shardkeys.outputs.core_runs }}
       cli_e2e_shard_keys: ${{ steps.shardkeys.outputs.cli_e2e }}
       integration_run_shards: ${{ steps.proven.outputs.integration_tests_run_shards || steps.shards.outputs.list }}
       integration_proof_keys: ${{ steps.proven.outputs.integration_tests_proof_keys || '[]' }}
@@ -323,6 +324,9 @@ jobs:
       # while other crates start at once, and no two shards of one run share a group (a shard with nothing to run has the key `none`; the index keeps those apart). The owner accepts that a newer pending job replaces an older pending one (it ends cancelled, never started); a running job is never cancelled.
       - name: Which crates each integration shard runs
         id: shardkeys
+        env:
+          RUN_FLOW: ${{ steps.tags.outputs.run_flow }}
+          RUN_UNIT: ${{ steps.tags.outputs.run_unit }}
         run: |
           # a leading empty key: an expression has no arithmetic, so the 1-based matrix.shard indexes the array directly
           echo "integration=$(wf ci plan shard-keys --stage integration-tests --count "${{ steps.shards.outputs.count }}" --plan "$RUNNER_TEMP/plan.json" | jq -c '[""] + .')" >> "$GITHUB_OUTPUT"
@@ -333,6 +337,9 @@ jobs:
           unit=$(wf ci plan shard-keys --stage typecheck-lint-unit-tests --count "$n" --plan "$RUNNER_TEMP/plan.json")
           core=$(jq -cn --argjson f "$flow" --argjson u "$unit" --argjson n "$n" '[range(0; $n) | "\($f[.])/\($u[$n - 1 - .])"] | .[]' | while read -r k; do printf '%s' "$k" | sha256sum | cut -c1-24; done | jq -R . | jq -sc '[""] + .')
           echo "core=$core" >> "$GITHUB_OUTPUT"
+          core_runs=$(jq -cn --argjson f "$flow" --argjson u "$unit" --argjson n "$n" --arg flow "$RUN_FLOW" --arg unit "$RUN_UNIT" '
+            [range(0; $n) | select(($flow == "true" and $f[.] != "none") or ($unit == "true" and $u[$n - 1 - .] != "none")) | . + 1]')
+          echo "core_runs=$core_runs" >> "$GITHUB_OUTPUT"
           echo "cli_e2e=$(wf ci plan shard-keys --stage cli-e2e-tests --count "$n" --plan "$RUNNER_TEMP/plan.json" | jq -c '[""] + .')" >> "$GITHUB_OUTPUT"
       # A shard whose crates, their dependencies and the shared test inputs are the ones a passing shard of an earlier run marked needs no runner (docs/solutions/ci/proven-work-skip.md):
       # the matrix of the job keeps the others. Best effort: a failed step leaves every shard to run.
@@ -407,7 +414,7 @@ jobs:
   core-tests:
     name: core-tests${{ needs.plan.outputs.shard_count > 1 && format(' ({0}/{1})', matrix.shard, needs.plan.outputs.shard_count) || '' }}
     needs: plan
-    if: ${{ ((needs.plan.outputs.flow_tests != '0' && needs.plan.outputs.run_flow == 'true') || (needs.plan.outputs.typecheck_lint_unit_tests != '0' && needs.plan.outputs.run_unit == 'true')) && (inputs.stages == 'all' || inputs.stages == 'core') }}
+    if: ${{ ((needs.plan.outputs.flow_tests != '0' && needs.plan.outputs.run_flow == 'true') || (needs.plan.outputs.typecheck_lint_unit_tests != '0' && needs.plan.outputs.run_unit == 'true')) && needs.plan.outputs.core_run_shards != '[]' && (inputs.stages == 'all' || inputs.stages == 'core') }}
     runs-on: ${{ fromJSON(inputs.runner) }}
     timeout-minutes: 30
     # checks: write for the guard's heartbeat check run; a job's permissions replace the workflow's, so the others stay listed
@@ -423,7 +430,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+        shard: ${{ fromJSON(needs.plan.outputs.core_run_shards) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -433,7 +440,7 @@ jobs:
         with:
           wf-source: artifact
           job: core-tests-${{ matrix.shard }}
-          save-pnpm: ${{ matrix.shard == 1 }}
+          save-pnpm: ${{ matrix.shard == fromJSON(needs.plan.outputs.core_run_shards)[0] }}
           # flow, typecheck, lint and unit tests reach nothing deployed; a kernel-mode tailnet join can cut a hosted runner off from GitHub (no log, no timeout)
           tailnet: 'false'
       - name: The test plan
