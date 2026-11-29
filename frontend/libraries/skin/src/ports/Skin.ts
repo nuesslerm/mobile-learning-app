@@ -5,7 +5,7 @@ import type { PairingScreenProps, PairingCodeSheetProps } from './PairingCompone
 import type { ComponentType, ReactNode } from 'react';
 import type { BottomSheetProps } from './BottomSheet';
 import type { WorkspaceTabControlProps, WorkspaceTabIconProps, WorkspaceTabInputProps, WorkspaceTabTextProps } from './WorkspaceTabComponents';
-import type { LayoutProps, TextProps } from './Layout';
+import type { LayoutProps, PlacedTextProps, ProgressBarProps, TextProps } from './Layout';
 import type { IconProps } from './Icon';
 import type {
   BadgeProps,
@@ -341,6 +341,8 @@ export interface Skin {
   /** Lays its children out one under the other. */
   Stack: ComponentType<LayoutProps>;
   Text: ComponentType<TextProps>;
+  PlacedText: ComponentType<PlacedTextProps>;
+  ProgressBar: ComponentType<ProgressBarProps>;
   Button: ComponentType<ButtonProps>;
   TextField: ComponentType<TextFieldProps>;
   Switch: ComponentType<SwitchProps>;

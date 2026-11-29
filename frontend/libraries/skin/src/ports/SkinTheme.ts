@@ -49,6 +49,19 @@ export interface SkinTabColors {
   terminal: { background: string; foreground: string; cursor: string };
 }
 
+/** What the compact screens (a course, a library, a writing pad) paint with. */
+export interface SkinCompactColors {
+  background: string;
+  surface: string;
+  raised: string;
+  line: string;
+  foreground: string;
+  muted: string;
+  green: string;
+  gold: string;
+  red: string;
+}
+
 /** The colors a skin paints with; screens read them instead of a skin's own palette. */
 export interface SkinTheme {
   scheme: 'light' | 'dark';
@@ -56,4 +69,5 @@ export interface SkinTheme {
   appearanceName: string;
   colors: SkinColors;
   tabs: SkinTabColors;
+  compact: SkinCompactColors;
 }

@@ -1,4 +1,4 @@
-import type { LayoutProps, Space, TextProps } from '@lib/skin';
+import type { LayoutProps, PlacedTextProps, ProgressBarProps, Space, TextProps } from '@lib/skin';
 import { Text as NativeText, View, type TextStyle, type ViewStyle } from 'react-native';
 
 import { homePalettes, homeRadii, homeSpacing, useOrcaScheme } from '../appearance';
@@ -66,5 +66,20 @@ export function Text(props: TextProps) {
     >
       {props.children}
     </NativeText>
+  );
+}
+
+export function PlacedText(props: PlacedTextProps) {
+  return <NativeText {...props} />;
+}
+
+export function ProgressBar({ ratio, testID }: ProgressBarProps) {
+  const colors = homePalettes[useOrcaScheme()];
+  const clamped = Math.min(Math.max(Number.isFinite(ratio) ? ratio : 0, 0), 1);
+  return (
+    <View testID={testID} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(clamped * 100)} style={{ flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.bgRaised }}>
+      <View testID={`${testID}Fill`} style={{ flex: clamped, backgroundColor: colors.statusGreen }} />
+      <View testID={`${testID}Track`} style={{ flex: 1 - clamped }} />
+    </View>
   );
 }

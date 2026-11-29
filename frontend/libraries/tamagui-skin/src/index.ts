@@ -25,7 +25,7 @@ import { WorkspaceTabIcon, WorkspaceTabInput, WorkspaceTabText } from './adapter
 import { NewTabSheet } from './adapters/chat/newTab';
 import { ChatImage, SessionTabsSheet } from './adapters/chat/sessionTabs';
 import { ChatSizeControl, ChatSpacingControl } from './adapters/chat/textControls';
-import { Row, Stack, Text } from './adapters/layout/layout';
+import { PlacedText, ProgressBar, Row, Stack, Text } from './adapters/layout/layout';
 import { BrandMark } from './adapters/pairing/BrandMark';
 import { NotificationChoices, OnboardingChoice, PairDesktopButton, PairedDesktops, PairingCodeSheet, PairingScreen, UnpairedHome } from './adapters/pairing/pairing';
 import { Badge, Button, IconButton, Notice, Separator, Spinner, Switch, Textarea, TextField } from './adapters/controls/controls';
@@ -88,6 +88,8 @@ export const tamaguiSkin: Skin = {
   Row,
   Stack,
   Text,
+  PlacedText,
+  ProgressBar,
   Button,
   TextField,
   Switch,

@@ -24,7 +24,8 @@ async function activeGuidePoints(session: FlowSession): Promise<GuidePoint[]> {
         .filter((nums) => nums.length >= 2 && nums.every((n) => Number.isFinite(n)))
         .map((nums) => nums.slice(-2))
         .map(([x, y]) => ({ x: x / box.width, y: y / box.height }));
-      expect(points.some((p) => p.x !== 0 || p.y !== 0)).toBe(true);
+      // both axes: a guide drawn before the pad's width arrived has every x at 0
+      expect(points.some((p) => p.x !== 0) && points.some((p) => p.y !== 0)).toBe(true);
       expect(points.length).toBeGreaterThan(1);
     },
     { timeout: 5000 }

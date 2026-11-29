@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { TextProps as NativeTextProps } from 'react-native';
 
 /** A step of the skin's spacing scale, or points when a screen computes the distance (a safe-area inset). */
 export type Space = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number;
@@ -46,4 +47,14 @@ export interface TextProps {
   marginTop?: Space;
   marginBottom?: Space;
   testID?: string;
+}
+
+/** Text a screen places and sizes itself, as a glyph to trace or a figure of a bespoke layout: React Native's own text props, in the skin's typeface unless the style names one. */
+export type PlacedTextProps = NativeTextProps;
+
+/** How far along something is, as a filled track. Its parts are the testID and `Fill` or `Track`. */
+export interface ProgressBarProps {
+  /** From 0 to 1; a value outside is clamped. */
+  ratio: number;
+  testID: string;
 }

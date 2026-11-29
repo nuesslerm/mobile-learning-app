@@ -218,7 +218,7 @@ describe('Tamil writing course flow', () => {
 
     const glyph = await waitFor(() => screen.getByTestId('TamilWriteCanvasGuideGlyph'));
     expect(glyph.textContent).toBe('இலை');
-    expect(glyph.className).toContain('font_tamil');
+    expect(getComputedStyle(glyph).fontFamily).toContain('NotoSansTamil');
   });
 
   it('Given a pure consonant pad with ink, When the learner self-checks, Then local mastery records the attempt once', async () => {

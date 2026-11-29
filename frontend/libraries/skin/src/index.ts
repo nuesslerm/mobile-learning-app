@@ -43,7 +43,7 @@ export type { HostWorkspaceListProps, WorkspaceActionsProps } from './ports/Host
 
 export type { SourceControlProps, SourceCommit, SourceFile, SourceCodeLine, SourceFileReview } from './ports/SourceControl';
 
-export type { SkinTheme, SkinColors, SkinSyntaxColors, SkinTabColors } from './ports/SkinTheme';
+export type { SkinTheme, SkinColors, SkinCompactColors, SkinSyntaxColors, SkinTabColors } from './ports/SkinTheme';
 export { SkinThemeProvider, useSkinTheme } from './core/SkinThemeContext';
 export type { AppearancePreference, AppearancePreferenceValue } from './core/appearance';
 export { AppearancePreferenceContextProvider, useAppearancePreference } from './core/appearance';
@@ -70,7 +70,7 @@ export type { FileTreeRow, SessionFileEntry, SessionFileSource, SessionMenuPage 
 export { ADD_CHOICES, fileToken, suggestionTrigger, useComposerEditing, useComposerSuggestionRows } from './core/composer';
 export { GALLERY_ENTRIES, GALLERY_SECTIONS, SkinGallery } from './core/gallery';
 export type { GallerySection } from './core/gallery';
-export type { LayoutProps, Space, Surface, TextProps } from './ports/Layout';
+export type { LayoutProps, PlacedTextProps, ProgressBarProps, Space, Surface, TextProps } from './ports/Layout';
 export { ICON_NAMES } from './ports/Icon';
 export type { IconName, IconProps } from './ports/Icon';
 export type {

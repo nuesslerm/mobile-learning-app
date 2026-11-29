@@ -832,7 +832,7 @@ function HealthReportDashboard({
   const latest = reports[0];
   if (!latest) {
     return (
-      <skin.Stack gap="lg" padding={24} testID="ServiceReportScreen">
+      <skin.Stack gap="lg" padding={32} testID="ServiceReportScreen">
         <skin.Text variant="muted" testID="ServiceReportScreen-EmptyText">
           No health reports available yet.
         </skin.Text>
@@ -1095,7 +1095,7 @@ function ServiceReportScreen(): React.ReactElement {
 
   if (history.status === 'loading') {
     return (
-      <skin.Stack gap="md" padding={24} testID="ServiceReportScreen">
+      <skin.Stack gap="md" padding={32} testID="ServiceReportScreen">
         <skin.Stack testID="ServiceReportScreen-LoadingIndicator">
           <skin.Spinner accessibilityLabel="Loading" />
         </skin.Stack>
@@ -1108,7 +1108,7 @@ function ServiceReportScreen(): React.ReactElement {
 
   if (history.status === 'not-configured') {
     return (
-      <skin.Stack gap="lg" padding={24} testID="ServiceReportScreen">
+      <skin.Stack gap="lg" padding={32} testID="ServiceReportScreen">
         <skin.Admonition variant="info" title="Not configured yet" testID="ServiceReportScreen-NotConfiguredAdmonition">
           {history.reason}
         </skin.Admonition>
@@ -1122,7 +1122,7 @@ function ServiceReportScreen(): React.ReactElement {
 
   if (history.status === 'unreachable') {
     return (
-      <skin.Stack gap="lg" padding={24} testID="ServiceReportScreen">
+      <skin.Stack gap="lg" padding={32} testID="ServiceReportScreen">
         <skin.Admonition variant="error" title="Could not reach the health-reports endpoint" testID="ServiceReportScreen-UnreachableAdmonition">
           {history.error}
         </skin.Admonition>

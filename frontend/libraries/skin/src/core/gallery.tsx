@@ -62,6 +62,8 @@ export const GALLERY_ENTRIES = {
   Row: 'layout',
   Stack: 'layout',
   Text: 'layout',
+  PlacedText: 'layout',
+  ProgressBar: 'layout',
   Button: 'controls',
   TextField: 'controls',
   Switch: 'controls',
@@ -471,10 +473,17 @@ function SourceControlSection() {
 }
 
 function Layout() {
-  const { HomeSurface, Row, Stack, Text } = useSkin();
+  const { HomeSurface, PlacedText, ProgressBar, Row, Stack, Text } = useSkin();
+  const { compact } = useSkinTheme();
   return (
     <HomeSurface>
       <Stack padding="lg" gap="lg">
+        <Row gap="md" align="center">
+          <PlacedText style={{ fontSize: 30, fontWeight: '700', color: compact.foreground }}>அ</PlacedText>
+          <Stack grow>
+            <ProgressBar ratio={0.4} testID="gallery-progress" />
+          </Stack>
+        </Row>
         <Stack gap="xs">
           <Text variant="title">Title</Text>
           <Text variant="heading">Heading</Text>

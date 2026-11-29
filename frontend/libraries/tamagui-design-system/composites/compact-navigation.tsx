@@ -16,6 +16,9 @@ const lightColors: typeof darkColors = {
   muted: '#66666e', line: '#dddde2', green: '#187c32', gold: '#9a5600', red: '#c62a46',
 };
 
+/** The compact set's two palettes, for a caller that already knows the scheme. */
+export const compactColors = { light: lightColors, dark: darkColors };
+
 /** The compact set's colors for the theme in effect where it is drawn: a subtree pinned to dark (the agent's own appearance) is dark, whatever the app's mode. */
 export function useCompactColors() {
   return useThemeName().split('_').includes('dark') ? darkColors : lightColors;

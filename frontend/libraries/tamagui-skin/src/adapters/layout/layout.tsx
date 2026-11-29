@@ -1,5 +1,6 @@
-import type { LayoutProps, Space, TextProps } from '@lib/skin';
-import { Text as DesignText, type TextProps as DesignTextProps } from '@lib/tamagui-design-system';
+import type { LayoutProps, PlacedTextProps, ProgressBarProps, Space, TextProps } from '@lib/skin';
+import { Text as DesignText, View as DesignView, type TextProps as DesignTextProps } from '@lib/tamagui-design-system';
+import { Text as NativeText } from 'react-native';
 import { XStack, YStack, type XStackProps } from '@lib/tamagui-design-system/primitives';
 
 import { SELECTABLE } from '../selectable';
@@ -70,5 +71,20 @@ export function Text(props: TextProps) {
     >
       {props.children}
     </DesignText>
+  );
+}
+
+export function PlacedText(props: PlacedTextProps) {
+  return <NativeText {...props} />;
+}
+
+// The fill is sized by flex, not a percentage width: Tamagui drops `width="0%"`, so an empty bar drew as a full one.
+export function ProgressBar({ ratio, testID }: ProgressBarProps) {
+  const clamped = Math.min(Math.max(Number.isFinite(ratio) ? ratio : 0, 0), 1);
+  return (
+    <XStack testID={testID} height={6} rounded={9999} overflow="hidden" bg="color3" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(clamped * 100)}>
+      <DesignView testID={`${testID}Fill`} flex={clamped} bg="green9" />
+      <DesignView testID={`${testID}Track`} flex={1 - clamped} />
+    </XStack>
   );
 }

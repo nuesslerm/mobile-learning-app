@@ -1,9 +1,8 @@
-import { View } from '@lib/tamagui-design-system';
+import { useSkinTheme } from '@lib/skin';
 import { useCallback, useEffect, useReducer, useState } from 'react';
-import { Platform, type LayoutChangeEvent } from 'react-native';
+import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Circle, Path, Polygon } from 'react-native-svg';
-import { useTheme } from '@lib/tamagui-design-system/primitives';
 
 import type { GlyphContour } from '../domain/glyphGeometry';
 import type { ReferenceStroke } from '../domain/strokeGuide';
@@ -103,9 +102,9 @@ export function TracingCanvasSvg({
   templateScale = GUIDE_SCALE,
   testID = 'TamilTracingCanvas',
 }: TracingCanvasProps): React.ReactElement {
-  const theme = useTheme();
-  const inkColor = theme.blue9?.val ?? '#0091ff';
-  const guideColor = theme.green9?.val ?? '#30a46c';
+  const { colors } = useSkinTheme();
+  const inkColor = colors.accentBlue;
+  const guideColor = colors.statusGreen;
   const [size, setSize] = useState<CanvasSize>({
     width: 0,
     height: height === 'fill' ? 0 : height,
@@ -161,12 +160,7 @@ export function TracingCanvasSvg({
   return (
     <View
       testID={testID}
-      {...(height === 'fill' ? { flex: 1 } : { height })}
-      rounded="4"
-      overflow="hidden"
-      borderWidth={1}
-      borderColor="border-color"
-      bg="color2"
+      style={[styles.pad, height === 'fill' ? styles.fill : { height }, { borderColor: colors.borderSubtle, backgroundColor: colors.bgGroup }]}
       onLayout={handleLayout}
     >
       {showGuide && !outline ? (
@@ -181,24 +175,22 @@ export function TracingCanvasSvg({
 
       <GestureDetector gesture={pan}>
         <View
-          flex={1}
+          style={styles.fill}
           testID={`${testID}Surface`}
           {...(Platform.OS === 'ios' && process.env.EXPO_PUBLIC_NATIVE_SUITE === '1' ? {
             accessible: true,
             accessibilityLabel: 'Tracing surface',
             accessibilityValue: { text: traceGuideValue(activePath) },
           } : {})}
-          data-active-guide={
-            activePath.length > 1 ? pointsToPath(activePath) : ''
-          }
-          data-ink-count={strokes.length}
+          // react-native-web writes dataSet as data-* attributes, which the browser tests read
+          {...{ dataSet: { 'active-guide': activePath.length > 1 ? pointsToPath(activePath) : '', 'ink-count': strokes.length } }}
         >
           <Svg width="100%" height="100%">
             {showGuide && outline ? (
               <Path
                 testID={`${testID}Outline`}
                 d={outlinePath(outline, size)}
-                fill={theme.color?.val ?? '#000'}
+                fill={colors.textPrimary}
                 // Nonzero, like the font: these contours overlap, and even-odd
                 // turns every overlap into a hole through the letter.
                 fillRule="nonzero"
@@ -305,3 +297,9 @@ function arrowPoints(from: Point, tip: Point): string {
   };
   return `${tip.x},${tip.y} ${corner(0.5)} ${corner(-0.5)}`;
 }
+
+// 9 points is the design system's radius 4.
+const styles = StyleSheet.create({
+  pad: { borderRadius: 9, overflow: 'hidden', borderWidth: 1 },
+  fill: { flex: 1 },
+});

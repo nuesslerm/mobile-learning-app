@@ -1,4 +1,5 @@
 import type { SkinTheme } from '@lib/skin';
+import { compactColors } from '@lib/tamagui-design-system';
 
 /** Builds the agent's colors from a Tamagui theme; `read` answers a theme name such as `color11`. */
 export function agentThemeFrom(
@@ -68,5 +69,6 @@ export function agentThemeFrom(
       scrim: 'rgba(0,0,0,0.74)',
       terminal: { background: '#191b26', foreground: '#e1e4ed', cursor: '#c3cbdf' },
     },
+    compact: compactColors[scheme],
   };
 }
