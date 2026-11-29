@@ -93,7 +93,16 @@ def prepare(udid):
             folder = Path(temp)
             archive = folder / ARCHIVE
             print(f"Downloading Expo Go {VERSION}", file=sys.stderr, flush=True)
-            urllib.request.urlretrieve(DOWNLOAD, archive)
+            # the download is 200 MB from a CDN: a dropped connection (BrokenPipeError, run 46288797933) gets two more tries
+            for attempt in range(3):
+                try:
+                    urllib.request.urlretrieve(DOWNLOAD, archive)
+                    break
+                except OSError as error:
+                    if attempt == 2:
+                        raise
+                    print(f"Expo Go download failed ({error}); trying again", file=sys.stderr, flush=True)
+                    time.sleep(5)
             if hashlib.sha256(archive.read_bytes()).hexdigest() != SHA256:
                 raise ValueError("Expo Go simulator download failed checksum verification")
             app = folder / "Expo Go.app"
