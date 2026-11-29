@@ -187,6 +187,9 @@ function LabeledHandle({ label, testID, indicatorStyle, onDismiss }: {
   );
 }
 
+// gorhom's way down takes 250 ms on iOS and up to 500 ms elsewhere
+const LANDING_MS = 600;
+
 export function Sheet({
   open,
   onOpenChange,
@@ -260,20 +263,28 @@ export function Sheet({
     onOpenChangeRef.current(false);
   }, [testID]);
 
-  // The sheet stays mounted from the caller's `open` going false until gorhom has reached the bottom. Unmounted with `open`, a
-  // sheet closed by a tap (its handle, a button behind it) was cut away with no way down.
+  // A sheet swiped or tapped away by the person stays mounted for its way down ('closing') although the caller already has
+  // `open` false. A close by the caller takes it away at once, as before: the library does not animate that close on the web.
   const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>(open ? 'open' : 'closed');
   if (open && phase !== 'open') setPhase('open');
-  if (!open && phase === 'open') setPhase('closing');
+  if (!open && phase === 'open') setPhase('closed');
   const handleClose = useCallback(() => {
     setPhase('closed');
     dismiss();
   }, [dismiss]);
-  // A swipe down or a backdrop tap is told to the caller as the way down starts, not when it ends: what the sheet covered (a bar
-  // and its icons) used to come back only after the sheet had gone.
+  // The caller hears of it as the way down starts, not when it ends: what the sheet covered (a bar and its icons) used to
+  // come back only after the sheet had gone.
   const handleAnimate = useCallback((_from: number, to: number) => {
-    if (to === -1) dismiss();
+    if (to !== -1 || !openRef.current) return;
+    setPhase('closing');
+    dismiss();
   }, [dismiss]);
+  // Should the library not report the bottom, the sheet is taken away once its way down must be over.
+  useEffect(() => {
+    if (phase !== 'closing') return;
+    const overdue = setTimeout(() => setPhase('closed'), LANDING_MS);
+    return () => clearTimeout(overdue);
+  }, [phase]);
 
   useEffect(() => {
     if (open) ref.current?.snapToIndex(openIndex);
@@ -369,7 +380,7 @@ export function Sheet({
       enableDynamicSizing={false}
       backdropComponent={backdrop === 'none' ? undefined : renderDimBackdrop}
       // gorhom's web container is a full-size absolute div that would swallow every tap meant for what is behind a sheet with no backdrop
-      {...(backdrop === 'none' ? { containerStyle: styles.passThrough } : {})}
+      {...(backdrop === 'none' || phase === 'closing' ? { containerStyle: styles.passThrough } : {})}
       {...(handleLabel ? { handleComponent: renderHandle } : {})}
       keyboardBehavior={keyboardOverlay ? 'extend' : 'interactive'}
       // gorhom default is 'none', which leaves the keyboard up over the sheet.

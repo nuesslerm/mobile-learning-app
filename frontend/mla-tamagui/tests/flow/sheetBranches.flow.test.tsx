@@ -176,7 +176,7 @@ describe('Sheet platform branches', () => {
       expect(sheetOnScreen()).toBeNull();
     });
 
-    it('Given an open sheet, When its handle is tapped, Then the sheet stays until it has landed', async () => {
+    it('Given an open sheet, When its handle is tapped, Then the sheet is gone at once and the screen has its bar back', async () => {
       sheetDouble().hold = true;
       const view = renderScreen(<Screen />);
       await waitFor(() => expect(sheetOnScreen()).not.toBeNull());
@@ -184,9 +184,6 @@ describe('Sheet platform branches', () => {
       fireEvent.click(view.getByTestId('TheSheetHandle'));
 
       expect(view.getByTestId('BarUnderTheSheet')).toBeTruthy();
-      expect(sheetOnScreen()).not.toBeNull();
-
-      act(() => sheetDouble().landed());
       expect(sheetOnScreen()).toBeNull();
     });
 

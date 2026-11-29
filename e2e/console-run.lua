@@ -141,6 +141,17 @@ local function verdict(want, secs)
   device:extended_wait_until{visible={id='ConsoleResultVerdict', text=want}, timeout=(secs or 120) * 1000, label='the verdict ' .. want}
 end
 
+-- the sheet rises over a few frames: a picture taken on the way showed it lower than its golden (6 % off, once in three runs)
+local function sheet_at_rest()
+  local last
+  device:extended_wait_until{condition=function()
+    local now = bounds('ConsoleSheet')
+    local same = last ~= nil and now ~= nil and now.top == last.top and now.bottom == last.bottom
+    last = now
+    return same
+  end, timeout=5000, interval=150, label='the sheet holds still'}
+end
+
 local function assert_clean_log()
   local warnings = device:get_logs()
   assert_true(#warnings == 0, "JS warnings: " .. table.concat(warnings, " | "))
@@ -191,6 +202,7 @@ local ok, failure = pcall(function()
     device:extended_wait_until{visible={id='ConsoleField-s'}, timeout=10000, label='the field'}
     input_before = text('ConsoleField-s')
     assert_true(input_before and #input_before > 0, "the field is empty")
+    sheet_at_rest()
     device:assert_screenshot("console-testcase")
     local before = count_logged('editor_v2.console.run_end')
     device:tap_on({id='ConsoleFooterRun'})
@@ -259,6 +271,7 @@ local ok, failure = pcall(function()
     verdict('Wrong Answer')
     device:extended_wait_until{visible={id='ConsoleResultCounts', text='.* / .* testcases passed'}, timeout=10000, label='the counts'}
     assert_true(text('ConsoleResultOutput') ~= text('ConsoleResultExpected'), "Output equals Expected on a wrong answer")
+    sheet_at_rest()
     device:assert_screenshot("console-submit-wrong-answer")
     assert_clean_log()
   end)
@@ -272,6 +285,7 @@ local ok, failure = pcall(function()
     verdict('Runtime Error')
     device:extended_wait_until{visible={id='ConsoleResultLine', text='Line 3.*'}, timeout=10000, label='Line 3'}
     device:extended_wait_until{condition=function() return marked() ~= nil end, timeout=10000, label='the failing line is marked'}
+    sheet_at_rest()
     device:assert_screenshot("console-result-error")
     local sheet_top = bounds('ConsoleSheet').top
     device:tap_on({id='ConsoleResultLine'})
