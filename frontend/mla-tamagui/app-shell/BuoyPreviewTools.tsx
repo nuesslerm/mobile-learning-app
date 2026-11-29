@@ -12,6 +12,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOpenSheetStore, usePresetThemeStore } from '@lib/tamagui-design-system';
 
 const stores = { theme: usePresetThemeStore, sheets: useOpenSheetStore };
+// What Buoy Desktop may do in a preview build: it measures (renders, frames), and to do so it taps and changes the route.
+const BUOY_DESKTOP = {
+  enableInRelease: true,
+  socketURL: 'http://localhost:42831',
+  releaseActions: ['highlight-updates', 'route-events', 'perf-monitor'],
+};
 const clamp = (n: number, limit: number) => Math.max(0, Math.min(n, limit));
 
 function BuoyAccountControl() {
@@ -63,7 +69,15 @@ export function BuoyPreviewTools() {
   const accountOnly = !__DEV__ && !isLicensed;
   return (
     <>
-      <FloatingDevTools licenseKey={process.env.EXPO_PUBLIC_BUOY_KEY || undefined} signIn={!__DEV__} headless={accountOnly} zustandStores={stores} />
+      <FloatingDevTools
+        licenseKey={process.env.EXPO_PUBLIC_BUOY_KEY || undefined}
+        signIn={!__DEV__}
+        headless={accountOnly}
+        zustandStores={stores}
+        // A licensed preview build reaches Buoy Desktop on its own machine, so renders can be measured on a release bundle in a
+        // simulator. The address is named: left to Buoy, it is the host the bundle came from, which for an update is Expo's.
+        externalSync={BUOY_DESKTOP}
+      />
       {accountOnly && <BuoyAccountControl />}
     </>
   );

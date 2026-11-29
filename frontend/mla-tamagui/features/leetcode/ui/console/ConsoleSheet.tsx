@@ -22,7 +22,6 @@ const CONSOLE_HANDLE = { width: 60, height: 4, backgroundColor: 'rgba(175,175,18
 const CASE_CARD = '#1d1c1f';
 const CONSOLE_TAB_TRACK = { backgroundColor: '#222227', transform: [{ translateY: -4 }] };
 const CONSOLE_TAB_THUMB = { backgroundColor: '#595860', borderRadius: 16 };
-const BACKDROP_OPACITY = 0.5;
 const TABS = [
   { value: 'testcase', label: 'Testcase' },
   { value: 'result', label: 'Run Result' },
@@ -74,7 +73,9 @@ export function ConsoleSheet({ problem, console: state, colorScheme, fieldError,
       onOpenChange={(open) => !open && onSheetClosed()}
       snapPoints={floating ? FLOATING_SNAP_POINTS : SNAP_POINTS}
       backdrop={floating ? 'dim' : 'none'}
-      backdropOpacity={BACKDROP_OPACITY}
+      // Nothing behind the floating console is dimmed: over the dark editor a dim only showed on the header, which turned grey
+      // the moment the sheet rose. The clear backdrop still closes the sheet on a tap.
+      backdropOpacity={0}
       floating={floating}
       floatingHorizontalInset={8}
       floatingBottomInset={8}
@@ -138,7 +139,6 @@ export function ConsoleSheet({ problem, console: state, colorScheme, fieldError,
               left: 0,
               right: 0,
               height: headerHeight,
-              backgroundColor: `rgba(0,0,0,${BACKDROP_OPACITY})`,
             }}
           />
         </FullWindowOverlay>

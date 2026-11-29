@@ -7,8 +7,20 @@ const Box = (props) =>
   React.createElement(RN.View, { testID: props.testID }, props.children);
 // `data-active-offset-y` mirrors the one prop the design-system Sheet sets only on web, so a flow test can assert each platform branch;
 // `data-keyboard-lift` mirrors how far the design-system Sheet lifts its bottom edge for the keyboard (`bottomInset`), which no jsdom layout can show.
-const Sheet = (props) =>
-  React.createElement(
+// A test plays the sheet's own signals through `globalThis.__flowSheet`: `swipeDown()` is its way down starting, `landed()` its end.
+// The end comes at once when the caller closes the sheet, unless the test sets `hold` to look at the way down.
+const control = (globalThis.__flowSheet ??= { hold: false, swipeDown() {}, landed() {} });
+const Sheet = (props) => {
+  const live = React.useRef(props);
+  live.current = props;
+  React.useEffect(() => {
+    control.swipeDown = () => live.current.onAnimate && live.current.onAnimate(0, -1);
+    control.landed = () => live.current.onClose && live.current.onClose();
+  }, []);
+  React.useEffect(() => {
+    if (props.index === -1 && !control.hold && props.onClose) props.onClose();
+  }, [props.index, props.onClose]);
+  return React.createElement(
     RN.View,
     {
       testID: props.testID,
@@ -27,6 +39,7 @@ const Sheet = (props) =>
     props.handleComponent ? React.createElement(props.handleComponent, {}) : null,
     props.children
   );
+};
 const named = {
   __esModule: true,
   BottomSheet: Sheet,

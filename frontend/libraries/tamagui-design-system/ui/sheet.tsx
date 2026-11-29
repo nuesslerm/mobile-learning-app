@@ -249,13 +249,31 @@ export function Sheet({
   // The caller's callback is read at call time: gorhom mounts `handleComponent` as a component, so a handle whose identity followed
   // the callback was unmounted on every render of the screen, and a press that began before one was lost.
   const onOpenChangeRef = useRef(onOpenChange);
+  const openRef = useRef(open);
   useLayoutEffect(() => {
     onOpenChangeRef.current = onOpenChange;
-  }, [onOpenChange]);
-  const handleClose = useCallback(() => {
+    openRef.current = open;
+  }, [onOpenChange, open]);
+  const dismiss = useCallback(() => {
+    if (!openRef.current) return;
     Logger.info('ds.sheet.dismissed', { testID });
     onOpenChangeRef.current(false);
   }, [testID]);
+
+  // The sheet stays mounted from the caller's `open` going false until gorhom has reached the bottom. Unmounted with `open`, a
+  // sheet closed by a tap (its handle, a button behind it) was cut away with no way down.
+  const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>(open ? 'open' : 'closed');
+  if (open && phase !== 'open') setPhase('open');
+  if (!open && phase === 'open') setPhase('closing');
+  const handleClose = useCallback(() => {
+    setPhase('closed');
+    dismiss();
+  }, [dismiss]);
+  // A swipe down or a backdrop tap is told to the caller as the way down starts, not when it ends: what the sheet covered (a bar
+  // and its icons) used to come back only after the sheet had gone.
+  const handleAnimate = useCallback((_from: number, to: number) => {
+    if (to === -1) dismiss();
+  }, [dismiss]);
 
   useEffect(() => {
     if (open) ref.current?.snapToIndex(openIndex);
@@ -296,10 +314,10 @@ export function Sheet({
         label={handleLabel ?? ''}
         testID={testID}
         indicatorStyle={[{ backgroundColor: indicatorColor }, handleIndicatorStyle]}
-        onDismiss={handleClose}
+        onDismiss={dismiss}
       />
     ),
-    [handleLabel, testID, indicatorColor, handleIndicatorStyle, handleClose]
+    [handleLabel, testID, indicatorColor, handleIndicatorStyle, dismiss]
   );
   const bottomCorners = useMemo(() => bottomCornerRadius === undefined ? undefined : {
     borderBottomLeftRadius: bottomCornerRadius,
@@ -334,7 +352,7 @@ export function Sheet({
     [backdropOpacity]
   );
 
-  if (!mounted || !open) return null;
+  if (!mounted || (!open && phase !== 'closing')) return null;
 
   return (
     <BottomSheet
@@ -343,6 +361,7 @@ export function Sheet({
       index={index}
       snapPoints={points}
       onClose={handleClose}
+      onAnimate={handleAnimate}
       // gorhom default is false -- without this the sheet cannot be swiped away.
       enablePanDownToClose
       enableContentPanningGesture={!disableContentPanningGesture}

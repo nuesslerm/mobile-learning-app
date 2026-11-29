@@ -88,6 +88,41 @@
           "BASIC_MEMORY_CONFIG_DIR": "__PROJECT_ROOT__/.agents/tmp/basic-memory-config"
         }
       }
+    },
+    "buoy": {
+      "default": {
+        "type": "local",
+        "enabled": false,
+        "command": [
+          "npx",
+          "-y",
+          "@buoy-gg/mcp@7.0.107"
+        ]
+      },
+      "opencode": {
+        "type": "local",
+        "enabled": false,
+        "command": [
+          "npx",
+          "-y",
+          "@buoy-gg/mcp@7.0.107"
+        ]
+      },
+      "claude": {
+        "type": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "@buoy-gg/mcp@7.0.107"
+        ]
+      },
+      "codex": {
+        "command": "npx",
+        "args": [
+          "-y",
+          "@buoy-gg/mcp@7.0.107"
+        ]
+      }
     }
   }
 }
