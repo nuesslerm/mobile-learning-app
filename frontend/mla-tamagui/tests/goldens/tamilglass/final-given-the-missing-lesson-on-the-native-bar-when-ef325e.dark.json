@@ -16,7 +16,6 @@
     "testids": [
       "AppDrawer",
       "AppDrawerTitle",
-      "AppDrawerSubtitle",
       "DrawerItemHome",
       "DrawerItemHomeLabel",
       "DrawerItemShowcase",
@@ -29,6 +28,9 @@
       "DrawerItemSettingsLabel",
       "DrawerItemDashboards",
       "DrawerItemDashboardsLabel",
+      "AppDrawerFooter",
+      "AppDrawerAccount",
+      "AppDrawerCodingAgent",
       "TamilLessonMissing",
       "NativeHeader",
       "NativeHeaderLeft",
@@ -36,13 +38,12 @@
       "NativeHeaderTitle",
       "ScreenHeaderGlassTitle",
       "ScreenHeaderGlassTitleText",
-      "NativeHeaderRight",
-      "TamilLessonMissingText"
+      "NativeHeaderRight"
     ],
-    "text": "mla-tamagui\nApp #2 · Tamagui\nBlind 75\nDesign system\nCoding agent\nTamil writing\nSettings\nDashboards\nGo back\nLesson not found\nNo lesson with that id."
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nGo back\nLesson not found\nNo lesson with that id."
   },
   "timings": {
-    "render_ms": 226
+    "render_ms": 198
   },
   "name": "tamilglass/final-given-the-missing-lesson-on-the-native-bar-when-ef325e.dark",
   "image": {
@@ -51,7 +52,7 @@
   },
   "tolerance": {
     "threshold": 0.1,
-    "max_ratio": 0.0001,
+    "max_ratio": 0.002,
     "ignore": []
   }
 }

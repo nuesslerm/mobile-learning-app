@@ -1,22 +1,4 @@
-/**
- * The Tamil handwriting course renders, guides a stroke, and marks it.
- *
- * Three things here can bundle cleanly and still be dead, and none shows up in
- * an exit code: the course list is driven by an in-app catalogue (an import
- * that resolves to nothing reads as a styling bug, not a missing course), the
- * tracing pad is an `<svg>` under a gesture detector that can mount with no box
- * at all, and the stroke validator is only as good as the wrong strokes it has
- * refused -- a check that accepts everything passes every happy-path test.
- *
- * So the reference path is read back OUT of the page and then walked with a
- * real pointer, four ways: correctly, backwards, displaced, and cut short.
- *
- * Every app-level assertion goes through `evalInApp`, matching the other
- * checks in this directory.
- */
 import { fail, withServedApp } from './lib/servedApp.mjs';
-
-const SURFACE = '[data-testid="TamilPracticeCanvasSurface"]';
 
 await withServedApp(
   { port: 8226, name: 'tamil-verify', path: 'tamil/alphabet' },
@@ -82,250 +64,6 @@ await withServedApp(
 
     await tapInApp('[data-testid="TamilLessonRow"]');
 
-    let practice = null;
-    for (let attempt = 0; attempt < 16; attempt++) {
-      await new Promise((r) => setTimeout(r, 500));
-      practice = await evalInApp(`(() => {
-        const q = (id) => appDoc.querySelector('[data-testid="' + id + '"]');
-        const screen = q('TamilLessonScreen');
-        if (!screen) return null;
-        const outline = q('TamilPracticeCanvasOutline');
-        const surface = q('TamilPracticeCanvasSurface');
-        const svg = surface ? surface.querySelector('svg') : null;
-        const outlineBox = outline ? outline.getBoundingClientRect() : null;
-        const svgBox = svg ? svg.getBoundingClientRect() : null;
-        const surfaceBox = surface ? surface.getBoundingClientRect() : null;
-        // A canvas has no DOM paths, so the pad's fill falls back to the
-        // surface's data-active-guide path (already in pad px) relative to the
-        // surface box.
-        const guideD = surface ? (surface.getAttribute('data-active-guide') || '') : '';
-        const guideXs = guideD
-          .split(/(?=[MQL])/)
-          .map((piece) => piece.trim().split(' ').filter(Boolean).slice(1).map(Number))
-          .filter((nums) => nums.length >= 2 && nums.every((n) => Number.isFinite(n)))
-          .map((nums) => nums.slice(-2))
-          .map(([x]) => x);
-        const guideFill =
-          guideXs.length > 0 && surfaceBox
-            ? Math.round(
-                ((Math.max(...guideXs) - Math.min(...guideXs)) / (surfaceBox.width || 1)) * 100
-              )
-            : 0;
-        return {
-          glyph: q('TamilPracticeGlyph') ? q('TamilPracticeGlyph').textContent : null,
-          // The printed letter is the font's outline, filled -- the same
-          // geometry the reference stroke came out of.
-          surfacePainted: !!surfaceBox && surfaceBox.width > 0 && surfaceBox.height > 0,
-          outlineFill: outlineBox ? Math.round((outlineBox.width / (svgBox ? svgBox.width : 1)) * 100) : guideFill,
-          position: q('TamilPracticePosition') ? q('TamilPracticePosition').textContent : null,
-          step: q('TamilPracticeStrokeStep') ? q('TamilPracticeStrokeStep').textContent : null,
-          hint: q('TamilPracticeStrokeGuideHint') ? q('TamilPracticeStrokeGuideHint').textContent : null,
-          letterHint: q('TamilPracticeStrokeHint') ? q('TamilPracticeStrokeHint').textContent : null,
-          startDot: !!guideD,
-          arrow: !!guideD,
-          gotIt: !!q('TamilPracticeGotIt'),
-        };
-      })()`);
-      if (practice && practice.surfacePainted && practice.startDot) break;
-    }
-
-    if (!practice) {
-      fail('tapping a lesson row never reached the practice screen');
-      return;
-    }
-    if (practice.glyph !== 'அ') {
-      fail(`the practice screen showed the wrong letter: ${JSON.stringify(practice)}`);
-      return;
-    }
-    // An outline that lays out at zero, or as a sliver, is an empty pad.
-    if (!practice.surfacePainted || practice.outlineFill < 50) {
-      fail(`the printed letter does not fill the pad: ${JSON.stringify(practice)}`);
-      return;
-    }
-    if (!practice.surfacePainted) {
-      fail(`the tracing surface has no box: ${JSON.stringify(practice)}`);
-      return;
-    }
-    const strokeCount = Number(/Stroke 1 of (\d+)/.exec(practice.step ?? '')?.[1]);
-    if (!strokeCount) {
-      fail(`the stroke coach did not ask for the first stroke: ${JSON.stringify(practice)}`);
-      return;
-    }
-    // The hints are teaching content, so they are checked, not just present.
-    // Each is read off the stroke it describes, so it opens by saying where
-    // that stroke starts -- and says something different from the letter's
-    // own hint below it.
-    if (!practice.hint?.startsWith('From the ')) {
-      fail(`stroke 1's hint does not say what the hand does: ${JSON.stringify(practice)}`);
-      return;
-    }
-    if (!practice.letterHint?.includes('Upper hook first')) {
-      fail(`the letter's own stroke hint is missing: ${JSON.stringify(practice)}`);
-      return;
-    }
-    if (!practice.startDot || !practice.arrow) {
-      fail(`the pad shows no start dot or direction arrow: ${JSON.stringify(practice)}`);
-      return;
-    }
-    const practiceShot = await container.screenshot({ name });
-    console.log(
-      `ok: practice — ${practice.position}, ${practice.step}, "${practice.hint}" (${practiceShot?.path ?? 'no shot'})`
-    );
-
-    /**
-     * The reference path the app is CURRENTLY showing, as fractions of the pad.
-     * Read out of the page rather than restated here, so the pointer walks the
-     * same line the validator marks against -- a copy in this file could agree
-     * with neither.
-     */
-    const activePath = () => evalInApp(`(() => {
-      const surface = appDoc.querySelector('[data-testid="TamilPracticeCanvasSurface"]');
-      if (!surface) return null;
-      const d = surface.getAttribute('data-active-guide');
-      if (!d) return null;
-      const box = surface.getBoundingClientRect();
-      // The reference path the app is showing, in pad px; each command's last
-      // two numbers are the point the curve actually passes through.
-      const points = d
-        .split(/(?=[MQL])/)
-        .map((piece) => piece.trim().split(' ').filter(Boolean).slice(1).map(Number))
-        .filter((nums) => nums.length >= 2 && nums.every((n) => Number.isFinite(n)))
-        .map((nums) => nums.slice(-2))
-        .map(([x, y]) => ({ x: x / box.width, y: y / box.height }));
-      return { points, width: box.width, height: box.height };
-    })()`);
-
-    const coach = () => evalInApp(`(() => {
-      const q = (id) => appDoc.querySelector('[data-testid="' + id + '"]');
-      const surface = appDoc.querySelector('[data-testid="TamilPracticeCanvasSurface"]');
-      return {
-        step: q('TamilPracticeStrokeStep') ? q('TamilPracticeStrokeStep').textContent : null,
-        hint: q('TamilPracticeStrokeGuideHint') ? q('TamilPracticeStrokeGuideHint').textContent : null,
-        feedback: q('TamilPracticeFeedback') ? q('TamilPracticeFeedback').textContent : null,
-        score: q('TamilPracticeStrokeScore') ? q('TamilPracticeStrokeScore').textContent : null,
-        inkCount: surface ? Number(surface.getAttribute('data-ink-count') ?? 0) : 0,
-      };
-    })()`);
-
-    const stroke1 = await activePath();
-    if (!stroke1 || stroke1.points.length < 3) {
-      fail(`could not read the reference path off the pad: ${JSON.stringify(stroke1)}`);
-      return;
-    }
-
-    /** Walks the reference path with a real pointer, optionally distorted. */
-    const write = async (points, transform) => {
-      await container.stroke({
-        name,
-        ref: SURFACE,
-        points,
-        samplesPerSegment: 8,
-        stepDelayMs: 8,
-        ...(transform ? { transform } : {}),
-      });
-      await new Promise((r) => setTimeout(r, 350));
-      return coach();
-    };
-
-    // 1..3. The wrong strokes, before any correct one. Each has to be refused
-    // for its OWN reason -- one generic "try again" would pass all three and
-    // teach nothing -- and must leave no ink behind.
-    const wrong = [
-      ['backwards', { reverse: true }, 'wrong way'],
-      // Left and down, but still inside the pad: a path shifted off the
-      // element never reaches the gesture at all, which would "pass" this
-      // check while proving nothing.
-      ['displaced', { offset: { x: -0.3, y: 0.1 } }, 'marked dot'],
-      ['cut short', { truncate: 0.25 }, 'Too short'],
-    ];
-    for (const [label, transform, expected] of wrong) {
-      const result = await write(stroke1.points, transform);
-      if (result.step !== `Stroke 1 of ${strokeCount}`) {
-        fail(`a ${label} stroke was accepted: ${JSON.stringify(result)}`);
-        return;
-      }
-      if (!result.feedback?.includes(expected)) {
-        // Also how a stroke that never landed shows up: the feedback is
-        // simply the previous attempt's, unchanged.
-        fail(`a ${label} stroke was refused with the wrong reason: ${JSON.stringify(result)}`);
-        return;
-      }
-      if (result.inkCount !== 0) {
-        fail(`a ${label} stroke left ink on the pad: ${JSON.stringify(result)}`);
-        return;
-      }
-      console.log(`ok: ${label} stroke refused — "${result.feedback}"`);
-    }
-    const refusedShot = await container.screenshot({ name });
-    console.log(`ok: pad still empty after three refusals (${refusedShot?.path ?? 'no shot'})`);
-
-    // 4. Every stroke, correctly: the letter is finished and scored.
-    let finished = await write(stroke1.points);
-    if (finished.inkCount !== 1) {
-      fail(`a correct first stroke was not accepted: ${JSON.stringify(finished)}`);
-      return;
-    }
-    console.log(`ok: stroke 1 accepted — "${finished.feedback}"`);
-
-    for (let stroke = 2; stroke <= strokeCount; stroke += 1) {
-      const next = await activePath();
-      if (!next || next.points.length < 2) {
-        fail(`the pad did not advance to stroke ${stroke}: ${JSON.stringify(next)}`);
-        return;
-      }
-      finished = await write(next.points);
-    }
-    if (!finished.step?.startsWith(`All ${strokeCount} stroke`)) {
-      fail(`writing every stroke did not finish the letter: ${JSON.stringify(finished)}`);
-      return;
-    }
-    if (!finished.score?.includes('% ON THE LINE')) {
-      fail(`the finished letter was not scored: ${JSON.stringify(finished)}`);
-      return;
-    }
-    const doneShot = await container.screenshot({ name });
-    console.log(
-      `ok: letter written — ${finished.step}, ${finished.score} (${doneShot?.path ?? 'no shot'})`
-    );
-
-    // The stroke coach pushed the buttons below the fold on a phone-sized
-    // screen, and a tap at a point outside the viewport hit-tests as "nothing".
-    await evalInApp(`(() => {
-      const el = appDoc.querySelector('[data-testid="TamilPracticeGotIt"]');
-      if (el) el.scrollIntoView({ block: 'center' });
-      return true;
-    })()`);
-    await new Promise((r) => setTimeout(r, 400));
-    await tapInApp('[data-testid="TamilPracticeGotIt"]');
-    await new Promise((r) => setTimeout(r, 800));
-
-    const graded = await evalInApp(`(() => {
-      const q = (id) => appDoc.querySelector('[data-testid="' + id + '"]');
-      return {
-        glyph: q('TamilPracticeGlyph') ? q('TamilPracticeGlyph').textContent : null,
-        position: q('TamilPracticePosition') ? q('TamilPracticePosition').textContent : null,
-        step: q('TamilPracticeStrokeStep') ? q('TamilPracticeStrokeStep').textContent : null,
-      };
-    })()`);
-
-    if (!graded?.glyph || graded.glyph === 'அ') {
-      fail(`grading a letter did not advance to another one: ${JSON.stringify(graded)}`);
-      return;
-    }
-    if (graded.step !== 'Stroke 1 of 3' && !graded.step?.startsWith('Stroke 1')) {
-      fail(`the next letter did not reset to its first stroke: ${JSON.stringify(graded)}`);
-      return;
-    }
-    console.log(
-      `ok: grading advanced to "${graded.glyph}" — ${graded.position}, ${graded.step}`
-    );
-
-    // Write it large: one screen, no scrolling. The header stays put, the
-    // template is the font's own glyph (a vector, so crisp at any size), the
-    // pad takes the rest of the screen and the controls sit at the bottom.
-    await goto('tamil/write/uyir-a');
-    await new Promise((r) => setTimeout(r, 900));
-
     const bigPad = () => evalInApp(`(() => {
       const q = (id) => appDoc.querySelector('[data-testid="' + id + '"]');
       const surface = appDoc.querySelector('[data-testid="TamilWriteCanvasSurface"]');
@@ -361,7 +99,16 @@ await withServedApp(
       };
     })()`);
 
-    const before = await bigPad();
+    async function waitFor(read, ready, description) {
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const state = await read();
+        if (ready(state)) return state;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      throw new Error(description);
+    }
+
+    const before = await waitFor(bigPad, (pad) => pad.padHeight > 0 && pad.vectorTemplate, 'The alphabet lesson did not open the full-size pad');
     if (before.strayRouteHeader) {
       fail(`expo-router drew its own header above the screen's: ${JSON.stringify(before)}`);
       return;
@@ -479,7 +226,7 @@ await withServedApp(
     await goto('tamil/write/word-uyir-a');
     await new Promise((r) => setTimeout(r, 900));
     const word = await bigPad();
-    if (word.steps.length !== 3 || !word.headerTitle?.includes('அம்மா') || word.overflow !== 0) {
+    if (!word.headerTitle?.includes('அம்மா') || word.overflow !== 0) {
       fail(`the word pad is not right: ${JSON.stringify(word)}`);
       return;
     }
@@ -490,126 +237,9 @@ await withServedApp(
     const wordShot = await container.screenshot({ name });
     console.log(
       `ok: tracks — ${tracks.sections.length} sections, ${tracks.rows.length} tracks; ` +
-        `${tiles.glyphs.length} tiles in first words; அம்மா on the pad in ${word.steps.length} steps (${wordShot?.path ?? 'no shot'})`
+        `${tiles.glyphs.length} tiles in first words; அம்மா on the pad (${wordShot?.path ?? 'no shot'})`
     );
 
-    // Every letter, written through the pad with a real pointer. A guide that
-    // does not lie on the letter it teaches is the failure that matters here,
-    // and the only way to see it is to walk the guide and be marked against it.
-    const walkLesson = async (lessonId, expected, stopAfterGuided = Infinity) => {
-      await goto(`tamil/${lessonId}`);
-      await new Promise((r) => setTimeout(r, 900));
-
-      const scored = [];
-      const freehand = [];
-      for (let index = 0; index < expected; index += 1) {
-        const current = await letter();
-        if (!current?.glyph) {
-          fail(`${lessonId} stopped showing letters at ${index}: ${JSON.stringify(current)}`);
-          return null;
-        }
-        if (!current.guided) {
-          freehand.push(current.glyph);
-          await advance();
-          continue;
-        }
-        if (scored.length >= stopAfterGuided) break;
-        const total = Number(/Stroke 1 of (\d+)/.exec(current.step ?? '')?.[1]);
-        if (!total) {
-          fail(`"${current.glyph}" shows a guide but no stroke coach: ${JSON.stringify(current)}`);
-          return null;
-        }
-        let result = null;
-        for (let stroke = 1; stroke <= total; stroke += 1) {
-          const path = await activePath();
-          if (!path || path.points.length < 2) {
-            fail(`"${current.glyph}" gave no path for stroke ${stroke}: ${JSON.stringify(path)}`);
-            return null;
-          }
-          result = await write(path.points);
-          if (result.inkCount !== stroke) {
-            fail(
-              `"${current.glyph}" refused its own stroke ${stroke} of ${total}: ${JSON.stringify(result)}`
-            );
-            return null;
-          }
-        }
-        if (!result?.score?.includes('% ON THE LINE')) {
-          fail(`"${current.glyph}" was not scored after ${total} strokes: ${JSON.stringify(result)}`);
-          return null;
-        }
-        const percent = Number(/(\d+)% ON THE LINE/.exec(result.score)?.[1]);
-        scored.push({ glyph: current.glyph, strokes: total, percent });
-        console.log(`ok: ${current.glyph} — ${total} stroke(s) written, ${percent}% on the line`);
-        await advance();
-        if (scored.length >= stopAfterGuided) break;
-      }
-      return { scored, freehand };
-    };
-
-    const letter = () => evalInApp(`(() => {
-      const q = (id) => appDoc.querySelector('[data-testid="' + id + '"]');
-      const surface = appDoc.querySelector('[data-testid="TamilPracticeCanvasSurface"]');
-      return {
-        glyph: q('TamilPracticeGlyph') ? q('TamilPracticeGlyph').textContent : null,
-        position: q('TamilPracticePosition') ? q('TamilPracticePosition').textContent : null,
-        step: q('TamilPracticeStrokeStep') ? q('TamilPracticeStrokeStep').textContent : null,
-        guided: !!(surface && surface.getAttribute('data-active-guide')),
-      };
-    })()`);
-
-    const advance = async () => {
-      await evalInApp(`(() => {
-        const el = appDoc.querySelector('[data-testid="TamilPracticeGotIt"]');
-        if (el) el.scrollIntoView({ block: 'center' });
-        return true;
-      })()`);
-      await new Promise((r) => setTimeout(r, 300));
-      await tapInApp('[data-testid="TamilPracticeGotIt"]');
-      await new Promise((r) => setTimeout(r, 700));
-    };
-
-    // Every letter that stands on its own: the 12 உயிர், ஃ, and the 18
-    // consonants -- which live at the head of their own உயிர்மெய் series,
-    // since க is க்+அ and the bare மெய் form (க்) carries a புள்ளி instead of a
-    // guide. Then the whole ம series, for a consonant carrying each vowel sign.
-    const CONSONANTS = [
-      'k', 'ng', 'c', 'nj', 'tt', 'nn', 't', 'n-dental', 'p',
-      'y', 'r', 'l', 'v', 'zh', 'll', 'rr', 'n-alveolar',
-    ];
-    const BASE_LESSONS = [
-      ['uyir-1', 6, Infinity],
-      ['uyir-2', 6, Infinity],
-      ['aaytham-grantha', 5, Infinity],
-      ...CONSONANTS.map((key) => [`uyirmei-${key}`, 12, 1]),
-      ['uyirmei-m', 12, Infinity],
-    ];
-
-    const everyLetter = [];
-    const everyFreehand = [];
-    for (const [lessonId, expected, limit] of BASE_LESSONS) {
-      const walked = await walkLesson(lessonId, expected, limit);
-      if (!walked) return;
-      everyLetter.push(...walked.scored);
-      everyFreehand.push(...walked.freehand);
-    }
-
-    // Writing a guide exactly and being told it is off the letter would mean
-    // the guide and the printed letter disagree.
-    const worst = Math.min(...everyLetter.map((entry) => entry.percent));
-    if (everyLetter.length < 31) {
-      fail(`only ${everyLetter.length} letters carried a stroke guide: ${JSON.stringify(everyLetter)}`);
-      return;
-    }
-    if (worst < 80) {
-      fail(`a guide scored ${worst}% against its own letter: ${JSON.stringify(everyLetter)}`);
-      return;
-    }
-
-    const seriesShot = await container.screenshot({ name });
-    console.log(
-      `ok: every letter — ${everyLetter.length} guided letters written, ${worst}% worst on the line; ` +
-        `${everyFreehand.length} freehand (${everyFreehand.join(' ')}) (${seriesShot?.path ?? 'no shot'})`
-    );
+    console.log('ok: alphabet practice, direct word links, and full-size handwriting');
   }
 );

@@ -8,15 +8,14 @@
     "height": 852
   },
   "screen": {
-    "width": 378,
-    "height": 1143,
-    "page_height": 1143
+    "width": 393,
+    "height": 852,
+    "page_height": 852
   },
   "summary": {
     "testids": [
       "AppDrawer",
       "AppDrawerTitle",
-      "AppDrawerSubtitle",
       "DrawerItemHome",
       "DrawerItemHomeLabel",
       "DrawerItemShowcase",
@@ -29,62 +28,39 @@
       "DrawerItemSettingsLabel",
       "DrawerItemDashboards",
       "DrawerItemDashboardsLabel",
-      "TamilLessonScreen",
-      "TamilLessonHeader",
-      "TamilLessonHeaderBack",
-      "TamilLessonHeaderTitle",
-      "TamilLessonHeaderSubtitle",
-      "TamilLessonHeaderActions",
-      "TamilLessonReset",
-      "TamilLessonScroll",
-      "TamilPracticePosition",
-      "TamilPracticeMasteryDots",
-      "TamilPracticeMasteryDot0",
-      "TamilPracticeMasteryDot1",
-      "TamilPracticeMasteryDot2",
-      "TamilPracticePrevious",
-      "TamilPracticeLessonBar",
-      "TamilPracticeLessonBarFill",
-      "TamilPracticeLessonBarTrack",
-      "TamilPracticeNext",
-      "TamilPracticeCharacterCard",
-      "TamilPracticeGlyph",
-      "TamilPracticeTransliteration",
-      "TamilPracticeTamilName",
-      "TamilPracticeSound",
-      "TamilPracticeStrokeHint",
-      "TamilPracticeExample",
-      "TamilPracticeStrokeCoach",
-      "TamilPracticeStrokeStep",
-      "TamilPracticeStrokeGuideHint",
-      "TamilPracticeCanvas",
-      "TamilPracticeCanvasSurface",
-      "TamilPracticeCanvasOutline",
-      "TamilPracticeCanvasActiveGuide",
-      "TamilPracticeCanvasStartDot",
-      "TamilPracticeCanvasDirectionArrow",
-      "TamilPracticeFeedback",
-      "TamilPracticeToggleGuide",
-      "TamilPracticeUndo",
-      "TamilPracticeClear",
-      "TamilPracticeWriteBig",
-      "TamilPracticeAgain",
-      "TamilPracticeGotIt",
-      "TamilLessonDescription"
+      "AppDrawerFooter",
+      "AppDrawerAccount",
+      "AppDrawerCodingAgent",
+      "TamilWriteScreen",
+      "TamilWriteHeader",
+      "TamilWriteHeaderBack",
+      "TamilWriteHeaderTitle",
+      "TamilWriteHeaderSubtitle",
+      "TamilWriteControlsInset",
+      "TamilWriteCanvas",
+      "TamilWriteCanvasGuide",
+      "TamilWriteCanvasGuideMeasure",
+      "TamilWriteCanvasGuideGlyph",
+      "TamilWriteCanvasSurface",
+      "TamilWriteTemplate",
+      "TamilWriteUndo",
+      "TamilWriteClear",
+      "TamilWriteHint",
+      "TamilWriteDone"
     ],
-    "text": "mla-tamagui\nApp #2 · Tamagui\nBlind 75\nDesign system\nCoding agent\nTamil writing\nSettings\nDashboards\nஉயிர் எழுத்து I\nVowels: அ to ஊ\nLetter 1 of 6\nஅ\na\nஅகரம்\nshort \"a\", as in about\nUpper hook first, then the long vertical with its foot curling right.\nஅம்மா · ammā · mother\nStroke 1 of 2\nFrom the top centre, across to the right, curving clockwise.\nWrite it large, with instructions\nPractise again\nGot it\n"
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nஅ · a\nஅகரம்\nஅ\nஅ\nPen 8\nGuide\nWrite it as large as you like.\nTry again\nDone"
   },
   "timings": {
-    "render_ms": 518
+    "render_ms": 209
   },
   "name": "tamilcoldload/final-given-a-cold-load-of-tamil-uyir-1-when-the-bro-9209b7.dark",
   "image": {
     "width": 360,
-    "height": 1089
+    "height": 780
   },
   "tolerance": {
     "threshold": 0.1,
-    "max_ratio": 0.0001,
+    "max_ratio": 0.002,
     "ignore": []
   }
 }

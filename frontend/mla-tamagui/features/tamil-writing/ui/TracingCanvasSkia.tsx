@@ -14,6 +14,7 @@ import {
   createContext,
   useContext,
   useCallback,
+  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
@@ -34,14 +35,10 @@ import { GuideGlyph } from './GuideGlyph';
 import { traceGuideValue } from './traceGuideValue';
 import type { TracingCanvasProps } from './TracingCanvasSvg';
 
-const DEFAULT_HEIGHT = 300;
 const STROKE_WIDTH = 8;
 const GUIDE_WIDTH = 10;
 const ARROW = 11;
-// Tamil letters are wide -- ஔ and கௌ run nearly twice the width of அ -- so the
-// guide is sized off the pad's shorter side with room to spare. At 0.62 the
-// widest glyphs were clipped by the pad's own `overflow: hidden`.
-const GUIDE_SCALE = 0.45;
+const TEMPLATE_SCALE = 0.82;
 
 // The web path is a CanvasKit WASM bundle loaded by LoadSkiaWeb, the same way
 // the charts-spike probe does: kick the fetch off at module scope on the
@@ -148,8 +145,7 @@ function SkiaTracingCanvas(): React.ReactElement {
     completedGuides,
     activeGuide,
     outline,
-    height = DEFAULT_HEIGHT,
-    templateScale = GUIDE_SCALE,
+    templateScale = TEMPLATE_SCALE,
     testID = 'TamilTracingCanvas',
   } = props;
 
@@ -158,8 +154,9 @@ function SkiaTracingCanvas(): React.ReactElement {
   const guideColor = colors.statusGreen;
   const [size, setSize] = useState<CanvasSize>({
     width: 0,
-    height: height === 'fill' ? 0 : height,
+    height: 0,
   });
+  const pendingStroke = useRef<Stroke | null>(null);
   const [current, setCurrent] = useState<Stroke | null>(null);
 
   const handleLayout = useCallback(
@@ -175,18 +172,20 @@ function SkiaTracingCanvas(): React.ReactElement {
   );
 
   const beginStroke = useCallback((point: Point) => {
-    setCurrent([point]);
+    pendingStroke.current = [point];
+    setCurrent(pendingStroke.current);
   }, []);
 
   const extendStroke = useCallback((point: Point) => {
-    setCurrent((stroke) => (stroke ? appendPoint(stroke, point) : [point]));
+    pendingStroke.current = pendingStroke.current ? appendPoint(pendingStroke.current, point) : [point];
+    setCurrent(pendingStroke.current);
   }, []);
 
   const endStroke = useCallback(() => {
-    setCurrent((stroke) => {
-      if (stroke && stroke.length > 0) onStroke(stroke);
-      return null;
-    });
+    const completed = pendingStroke.current;
+    pendingStroke.current = null;
+    setCurrent(null);
+    if (completed?.length) onStroke(completed);
   }, [onStroke]);
 
   // runOnJS(true) keeps every callback on the JS thread: the stroke lives in
@@ -215,7 +214,7 @@ function SkiaTracingCanvas(): React.ReactElement {
   return (
     <View
       testID={testID}
-      style={[styles.pad, height === 'fill' ? styles.fill : { height }, { borderColor: colors.borderSubtle, backgroundColor: colors.bgGroup }]}
+      style={[styles.pad, styles.fill, { borderColor: colors.borderSubtle, backgroundColor: colors.bgGroup }]}
       onLayout={handleLayout}
     >
       {showGuide && !outline ? (

@@ -1,0 +1,66 @@
+{
+  "suite": "tamilwriting",
+  "step": "final-given-the-last-letter-of-an-alphabet-lesson-whe-8a5bcd",
+  "scheme": "dark",
+  "snapshot": "tamilwriting/final-given-the-last-letter-of-an-alphabet-lesson-whe-8a5bcd.html",
+  "viewport": {
+    "width": 393,
+    "height": 852
+  },
+  "screen": {
+    "width": 393,
+    "height": 852,
+    "page_height": 852
+  },
+  "summary": {
+    "testids": [
+      "AppDrawer",
+      "AppDrawerTitle",
+      "DrawerItemHome",
+      "DrawerItemHomeLabel",
+      "DrawerItemShowcase",
+      "DrawerItemShowcaseLabel",
+      "DrawerItemCodingAgent",
+      "DrawerItemCodingAgentLabel",
+      "DrawerItemTamil",
+      "DrawerItemTamilLabel",
+      "DrawerItemSettings",
+      "DrawerItemSettingsLabel",
+      "DrawerItemDashboards",
+      "DrawerItemDashboardsLabel",
+      "AppDrawerFooter",
+      "AppDrawerAccount",
+      "AppDrawerCodingAgent",
+      "TamilWriteScreen",
+      "TamilWriteHeader",
+      "TamilWriteHeaderBack",
+      "TamilWriteHeaderTitle",
+      "TamilWriteHeaderSubtitle",
+      "TamilWriteControlsInset",
+      "TamilWriteCanvas",
+      "TamilWriteCanvasGuide",
+      "TamilWriteCanvasGuideMeasure",
+      "TamilWriteCanvasGuideGlyph",
+      "TamilWriteCanvasSurface",
+      "TamilWriteTemplate",
+      "TamilWriteUndo",
+      "TamilWriteClear",
+      "TamilWriteHint",
+      "TamilWriteDone"
+    ],
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nஊ · ū\nஊகாரம்\nஊ\nஊ\nPen 8\nGuide\nWrite it as large as you like.\nTry again\nDone"
+  },
+  "timings": {
+    "render_ms": 213
+  },
+  "name": "tamilwriting/final-given-the-last-letter-of-an-alphabet-lesson-whe-8a5bcd.dark",
+  "image": {
+    "width": 360,
+    "height": 780
+  },
+  "tolerance": {
+    "threshold": 0.1,
+    "max_ratio": 0.002,
+    "ignore": []
+  }
+}

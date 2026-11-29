@@ -1,7 +1,13 @@
-import { TracingCanvasSkia } from './TracingCanvasSkia';
-import { TracingCanvasSvg } from './TracingCanvasSvg';
+import { useSyncExternalStore } from 'react';
 
-export const TracingCanvas =
-  process.env.EXPO_PUBLIC_TAMIL_CANVAS === 'skia'
-    ? TracingCanvasSkia
-    : TracingCanvasSvg;
+import { TracingCanvasSkia } from './TracingCanvasSkia';
+import { TracingCanvasSvg, type TracingCanvasProps } from './TracingCanvasSvg';
+
+const Renderer = process.env.EXPO_PUBLIC_TAMIL_CANVAS === 'skia' ? TracingCanvasSkia : TracingCanvasSvg;
+const subscribeNever = () => () => undefined;
+
+export function TracingCanvas(props: TracingCanvasProps) {
+  // Repaint the exported canvas once so its inline colors use the reader’s appearance.
+  const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
+  return <Renderer key={String(hydrated)} {...props} />;
+}

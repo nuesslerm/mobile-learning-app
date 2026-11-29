@@ -1,0 +1,93 @@
+{
+  "suite": "tamilwriting",
+  "step": "final-given-a-lesson-pad-with-ink-when-the-learner-fi-c4fd8f",
+  "scheme": "light",
+  "snapshot": "tamilwriting/final-given-a-lesson-pad-with-ink-when-the-learner-fi-c4fd8f.html",
+  "viewport": {
+    "width": 393,
+    "height": 852
+  },
+  "screen": {
+    "width": 378,
+    "height": 1704,
+    "page_height": 3675
+  },
+  "summary": {
+    "testids": [
+      "AppDrawer",
+      "AppDrawerTitle",
+      "DrawerItemHome",
+      "DrawerItemHomeLabel",
+      "DrawerItemShowcase",
+      "DrawerItemShowcaseLabel",
+      "DrawerItemCodingAgent",
+      "DrawerItemCodingAgentLabel",
+      "DrawerItemTamil",
+      "DrawerItemTamilLabel",
+      "DrawerItemSettings",
+      "DrawerItemSettingsLabel",
+      "DrawerItemDashboards",
+      "DrawerItemDashboardsLabel",
+      "AppDrawerFooter",
+      "AppDrawerAccount",
+      "AppDrawerCodingAgent",
+      "TamilWriteScreen",
+      "TamilWriteHeader",
+      "TamilWriteHeaderBack",
+      "TamilWriteHeaderTitle",
+      "TamilWriteHeaderSubtitle",
+      "TamilWriteControlsInset",
+      "TamilWriteCanvas",
+      "TamilWriteCanvasGuide",
+      "TamilWriteCanvasGuideMeasure",
+      "TamilWriteCanvasGuideGlyph",
+      "TamilWriteCanvasSurface",
+      "TamilWriteTemplate",
+      "TamilWriteUndo",
+      "TamilWriteClear",
+      "TamilWriteVerdict",
+      "TamilWriteDone",
+      "TamilCourseScreen",
+      "TamilCourseHeader",
+      "TamilCourseScroll",
+      "TamilCourseHero",
+      "TamilCourseMenuButton",
+      "TamilCourseHeroCount",
+      "TamilCourseHeroCountText",
+      "TamilCourseHeroMastered",
+      "TamilCourseHeroMasteredText",
+      "TamilCourseHeroTitle",
+      "TamilCourseHeroSubtitle",
+      "TamilCourseOverall",
+      "TamilCourseOverallLabel",
+      "TamilCourseOverallValue",
+      "TamilCourseOverallBar",
+      "TamilCourseOverallBarFill",
+      "TamilCourseOverallBarTrack",
+      "TamilCourseTracks",
+      "TamilCourseReview",
+      "TamilCourseSectionTitle",
+      "TamilCourseLessons",
+      "TamilLessonRow",
+      "TamilLessonRowGlyph",
+      "TamilLessonRowTitle",
+      "TamilLessonRowSubtitle",
+      "TamilLessonRowBadge",
+      "TamilLessonRowBar"
+    ],
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nஅ · a\nஅகரம்\nஅ\nஅ\nPen 8\nGuide\nPractice complete\nTry again\nDone\nLearning workspace\nLeetCode Library\nDesign system\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\n251 LETTERS\n0 MASTERED\nதமிழ் எழுத்து\nTrace every letter until your hand knows it. ✍️\nCourse progress\n0%\nWrite it large · letters and wo"
+  },
+  "timings": {
+    "render_ms": 328
+  },
+  "name": "tamilwriting/final-given-a-lesson-pad-with-ink-when-the-learner-fi-c4fd8f.light",
+  "image": {
+    "width": 360,
+    "height": 1623
+  },
+  "tolerance": {
+    "threshold": 0.1,
+    "max_ratio": 0.002,
+    "ignore": []
+  }
+}

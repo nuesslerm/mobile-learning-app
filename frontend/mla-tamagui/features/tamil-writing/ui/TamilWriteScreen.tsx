@@ -2,10 +2,11 @@ import { Logger } from '@lib/logging';
 import { useSkinTheme } from '@lib/skin';
 import { CompactIconButton, FloatingSurface, PlacedText, ScreenHeader } from '@lib/skin/ui';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { TamilCourse } from '../domain/course';
 import { characterPosition } from '../domain/handwriting/catalog';
 import { getStrokeGuide } from '../domain/strokeGuide';
 import { assessStroke } from '../domain/strokeValidation';
@@ -19,15 +20,31 @@ const palette = [
   { label: 'Blue', color: '#267ef2' }, { label: 'Red', color: '#eb4f59' }, { label: 'Green', color: '#24a977' },
 ];
 
-export function TamilWriteScreen({ subjectId }: { subjectId: string }) {
+const subscribeNever = () => () => undefined;
+type TamilWriteScreenProps = { subjectId: string; lessonId?: string };
+
+export function TamilWriteScreen({ subjectId, lessonId }: TamilWriteScreenProps) {
+  // The static export runs without the reader’s appearance or lesson query.
+  const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
+  return <TamilWritingPad key={String(hydrated)} subjectId={subjectId} lessonId={hydrated ? lessonId : undefined} />;
+}
+
+function TamilWritingPad({ subjectId, lessonId }: TamilWriteScreenProps) {
   const colors = useSkinTheme().compact;
   const { bottom } = useSafeAreaInsets();
   const recordAttempt = useTamilProgressStore((state) => state.recordAttempt);
   const subject = getWritingSubject(subjectId);
   const position = characterPosition(subjectId);
   const track = subjectPosition(subjectId);
-  const previous = position?.previous ?? (position ? undefined : track?.track.subjects[track.index - 1]);
-  const next = position?.next ?? (position ? undefined : track?.track.subjects[track.index + 1]);
+  const lesson = lessonId ? TamilCourse.getLesson(lessonId) : undefined;
+  const lessonIndex = lesson?.characterIds.indexOf(subjectId) ?? -1;
+  const currentLesson = lessonIndex >= 0 ? lesson : undefined;
+  const previous = currentLesson
+    ? currentLesson.characterIds[lessonIndex - 1]
+    : position ? position.previous?.id : track?.track.subjects[track.index - 1]?.id;
+  const next = currentLesson
+    ? currentLesson.characterIds[lessonIndex + 1]
+    : position ? position.next?.id : track?.track.subjects[track.index + 1]?.id;
   const guide = getStrokeGuide(subjectId);
   const [showTemplate, setShowTemplate] = useState(true);
   const [mode, setMode] = useState<'none' | 'guide' | 'demo'>('none');
@@ -52,7 +69,10 @@ export function TamilWriteScreen({ subjectId }: { subjectId: string }) {
   }, [demoStep, guide, mode]);
 
   function open(id: string) {
-    router.replace({ pathname: '/tamil/write/[subjectId]', params: { subjectId: id } });
+    router.replace({
+      pathname: '/tamil/write/[subjectId]',
+      params: currentLesson ? { subjectId: id, lessonId: currentLesson.id } : { subjectId: id },
+    });
   }
 
   function reset() {
@@ -98,7 +118,7 @@ export function TamilWriteScreen({ subjectId }: { subjectId: string }) {
   const completedGuides = mode !== 'none' ? guide?.strokes.slice(0, reference) : undefined;
   const started = ink.length > 0;
   const title = subject ? `${subject.glyph} · ${subject.transliteration}` : 'Nothing to write';
-  const back = () => backTo('/tamil/handwriting');
+  const back = () => backTo(currentLesson ? '/tamil/alphabet' : '/tamil/handwriting');
 
   return (
     <CourseLayout title={title} onBack={back} testID={subject ? 'TamilWriteScreen' : 'TamilWriteMissing'}
@@ -117,11 +137,11 @@ export function TamilWriteScreen({ subjectId }: { subjectId: string }) {
             }} onSizeChange={setSize} showGuide={showTemplate}
             completedGuides={completedGuides} activeGuide={activeGuide}
             outline={mode !== 'none' ? guide?.contours : undefined}
-            templateScale={subject.kind === 'word' ? 0.34 : 0.82} height="fill" testID="TamilWriteCanvas" />
+            templateScale={subject.kind === 'word' ? 0.34 : undefined} testID="TamilWriteCanvas" />
           <FloatingSurface style={styles.controls}>
             <View style={styles.row}>
               <CompactIconButton icon="chevron-left" label="Previous character" disabled={!previous}
-                onPress={() => { if (previous) open(previous.id); }} />
+                onPress={() => { if (previous) open(previous); }} />
               {guide && <CompactIconButton icon="play" label={mode === 'demo' ? 'Stop demo' : 'Play stroke demo'}
                 onPress={() => { setDemoStep(0); setMode(mode === 'demo' ? 'none' : 'demo'); }} />}
               <CompactIconButton icon="eye" label={showTemplate ? 'Hide template' : 'Show template'}
@@ -130,7 +150,7 @@ export function TamilWriteScreen({ subjectId }: { subjectId: string }) {
                 testID="TamilWriteUndo" onPress={() => { attempt.current = undefined; setInk((marks) => marks.slice(0, -1)); setFeedback(undefined); setSaved(false); }} />
               <CompactIconButton icon="trash-2" label="Clear ink" disabled={!started} testID="TamilWriteClear" onPress={reset} />
               <CompactIconButton icon="chevron-right" label="Next character" disabled={!next}
-                onPress={() => { if (next) open(next.id); }} />
+                onPress={() => { if (next) open(next); }} />
             </View>
             <View style={styles.row}>
               {palette.map((item) => (
@@ -164,6 +184,21 @@ export function TamilWriteScreen({ subjectId }: { subjectId: string }) {
           </View>
         </View>
       )}
+    </CourseLayout>
+  );
+}
+
+export function TamilLessonPad({ lessonId }: { lessonId: string }) {
+  const first = TamilCourse.getLessonCharacters(lessonId)[0];
+  if (first) {
+    return <TamilWriteScreen key={first.id} subjectId={first.id} lessonId={lessonId} />;
+  }
+
+  const back = () => backTo('/tamil/alphabet');
+  return (
+    <CourseLayout title="Lesson not found" testID="TamilLessonMissing" onBack={back}
+      header={<ScreenHeader glass title="Lesson not found" onBack={back} testID="TamilLessonMissingHeader" />}>
+      <CourseMessage text="No lesson with that id." />
     </CourseLayout>
   );
 }

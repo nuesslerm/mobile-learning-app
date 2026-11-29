@@ -95,27 +95,16 @@ cases.typed = function()
   input.tap_above_keyboard({id="TamilCheck"})
   text("Correct")
 end
-local function trace(redraw)
-  local pad = {id="TamilPracticeCanvasSurface"}
-  open("/tamil/uyir-1", device.platform == "android" and "TamilPracticePosition" or "TamilPracticeUndo")
-  if device.platform == "android" then
-    local screen = device:get_device_state("screen")
-    device:swipe(("9,%d"):format(math.floor(screen.height*.86)), ("9,%d"):format(math.floor(screen.height*.31)), {duration=600})
-  end
-  show("TamilPracticeUndo")
-  if redraw then
-    local box = assert(device:get_element(pad), "tracing surface missing").bounds
-    device:swipe(("%d,%d"):format(box.left+8, box.top+8), ("%d,%d"):format(box.left+26, box.top+8), {duration=200})
-    text("Stroke 1 of 2")
-    device:assert_not_visible({text="[0-9]+% ON THE LINE"})
-    tap("TamilPracticeClear")
-  end
-  device:draw_strokes_on(pad, {source="guide", human=true})
-  text("Stroke 2 of 2")
-  device:draw_strokes_on(pad, {source="guide", human=true})
-  text("[0-9]+% ON THE LINE")
-  local score = assert(device:get_element({text="[0-9]+% ON THE LINE"}).text):match("(%d+)%%")
-  assert_true(tonumber(score) and tonumber(score) >= 90, "tracing score must reach 90%")
+local function trace()
+  open("/tamil/handwriting", "TamilHandwritingCatalog")
+  tap("TamilCharacter-uyir-a")
+  show("TamilWriteCanvasSurface")
+  device:assert_visible({id="TamilWriteCanvasGuideGlyph", text="அ"})
+  device:draw_strokes_on({id="TamilWriteCanvasSurface"}, {source="template", human=true})
+  device:assert_visible({id="TamilWriteHint", text="[1-9][0-9]* strokes?"})
+  tap("TamilWriteDone")
+  device:assert_visible({id="TamilWriteVerdict", text="Practice complete"})
+  if env.out then device:take_screenshot(env.out .. "/tamil-full-size-pad.png") end
 end
 local function scroll_to(id)
   device:scroll_until_visible{element={id=id}, direction="DOWN"}
@@ -133,7 +122,7 @@ cases.library = function()
   text(headings.fill)
   text(deck.exercises[1].english)
 end
-cases.trace = function() trace(false) end
+cases.trace = trace
 
 run_flow("Given a Tamil learner, when practicing " .. env.case .. ", then progress and feedback match their actions", function()
   open_library(device, env.base)

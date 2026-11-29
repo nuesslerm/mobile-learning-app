@@ -45,7 +45,10 @@ function LessonRow({
           mastered: progress.mastered,
           total: progress.total,
         });
-        router.push(`/tamil/${lesson.id}`);
+        router.push({
+          pathname: '/tamil/write/[subjectId]',
+          params: { subjectId: lesson.characterIds[0], lessonId: lesson.id },
+        });
       }}
     >
       <Row align="center" gap="md">

@@ -17,7 +17,7 @@ local ROUTES = {
   { path = "/tamil", sel = {id='TamilLibrary'} },
   { path = "/tamil/alphabet", sel = {id='TamilCourseScreen'} },
   -- dynamic routes the export holds a page per id for (generateStaticParams), and one id it has none for
-  { path = "/tamil/uyir-1", sel = {id='TamilLessonScreen'} },
+  { path = "/tamil/uyir-1", sel = {id='TamilWriteScreen'} },
   { path = "/tamil/tracks/vowels", sel = {id='TamilTrackScreen'} },
   { path = "/tamil/write/uyir-a", sel = {id='TamilWriteScreen'} },
   { path = "/tamil/no-such-lesson", sel = {id='TamilLessonMissing'} },

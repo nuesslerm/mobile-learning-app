@@ -39,115 +39,63 @@ describe('Tamil writing course flow', () => {
     expect(firstTitle.textContent).toContain('உயிர் எழுத்து');
   });
 
-  it('given a lesson row, when tapped, then the app pushes that lesson route', async () => {
-    const router = routerHarness();
+  it('given a lesson row, when tapped, then the full-size pad opens with the lesson’s first letter', async () => {
     await app.render('/tamil/alphabet');
+    const rows = await screen.findAllByTestId('TamilLessonRow');
 
-    await waitFor(() => {
-      expect(screen.getAllByTestId('TamilLessonRow').length).toBeGreaterThan(0);
-    });
+    await userEvent.click(rows[0]);
 
-    await userEvent.click(screen.getAllByTestId('TamilLessonRow')[0]);
-
-    await waitFor(() => {
-      expect(router.lastPush()).toBe('/tamil/uyir-1');
-    });
+    expect(routerHarness().calls()).toContainEqual([
+      'push',
+      { pathname: '/tamil/write/[subjectId]', params: { subjectId: 'uyir-a', lessonId: 'uyir-1' } },
+    ]);
   });
 
-  it('given the vowel lesson, when the practice screen renders, then the first letter and its guide glyph are shown', async () => {
+  it('given an existing vowel lesson link, when opened, then it shows the full-size pad for its first letter', async () => {
     await app.render('/tamil/uyir-1');
 
-    await waitFor(() => {
-      expect(screen.getByTestId('TamilLessonScreen')).toBeTruthy();
-    });
-
-    expect(screen.getByTestId('TamilPracticeGlyph').textContent).toBe('அ');
-    expect(screen.getByTestId('TamilPracticePosition').textContent).toContain('1 of 6');
+    const glyph = await screen.findByTestId('TamilWriteCanvasGuideGlyph');
+    expect(glyph.textContent).toBe('அ');
+    expect(getComputedStyle(glyph).fontFamily).toContain('NotoSansTamil');
   });
 
-  it('given a letter with authored stroke data, when the practice screen renders, then it asks for the first stroke and names what the hand does', async () => {
+  it('given a lesson pad with ink, when the learner finishes and advances, then the correct letter earns progress and the next letter stays in the lesson', async () => {
+    const session = await app.render('/tamil/write/uyir-a', { search: { lessonId: 'uyir-1' } });
+    await session.layout('TamilWriteCanvas', { width: 320, height: 420 });
+    await session.layout('TamilWriteCanvasSurface', { width: 320, height: 420 });
+    await session.stroke('TamilWriteCanvasSurface', [{ x: 0.2, y: 0.25 }, { x: 0.7, y: 0.7 }]);
+
+    await userEvent.click(screen.getByTestId('TamilWriteDone'));
+    expect((await screen.findByTestId('TamilWriteVerdict')).textContent).toBe('Practice complete');
+    expect(useTamilProgressStore.getState().masteryOf('uyir-a')).toBe(1);
+    expect(useTamilProgressStore.getState().masteryOf('uyir-aa')).toBe(0);
+
+    await userEvent.click(screen.getByLabelText('Next character'));
+    expect(routerHarness().calls()).toContainEqual([
+      'replace',
+      { pathname: '/tamil/write/[subjectId]', params: { subjectId: 'uyir-aa', lessonId: 'uyir-1' } },
+    ]);
+
+    await app.render('/tamil/alphabet');
+    expect((await screen.findAllByTestId('TamilLessonRowBadge'))[0].textContent).toBe('IN PROGRESS');
+  });
+
+  it('given the last letter of an alphabet lesson, when its pad opens, then next cannot leave the lesson', async () => {
+    await app.render('/tamil/write/uyir-uu', { search: { lessonId: 'uyir-1' } });
+
+    const next = await screen.findByLabelText('Next character');
+    expect(next.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('given a lesson pad, when a deep link changes the lesson, then the new lesson opens on its first letter', async () => {
     await app.render('/tamil/uyir-1');
+    expect((await screen.findByTestId('TamilWriteCanvasGuideGlyph')).textContent).toBe('அ');
 
-    await waitFor(() => {
-      expect(screen.getByTestId('TamilPracticeStrokeCoach')).toBeTruthy();
-    });
-
-    expect(screen.getByTestId('TamilPracticeStrokeStep').textContent).toMatch(
-      /^Stroke 1 of \d+$/
-    );
-    // The hint is read off the stroke it describes, so it always opens by
-    // saying where the stroke begins.
-    expect(
-      screen.getByTestId('TamilPracticeStrokeGuideHint').textContent
-    ).toMatch(/^From the /);
-    // The printed letter is the font's own outline, filled -- the same
-    // geometry the reference stroke was thinned out of, and the same one the
-    // validator marks against.
-    expect(screen.getByTestId('TamilPracticeCanvasOutline')).toBeTruthy();
-    expect(screen.getByTestId('TamilPracticeCanvasActiveGuide')).toBeTruthy();
-    expect(screen.getByTestId('TamilPracticeCanvasStartDot')).toBeTruthy();
-    expect(screen.getByTestId('TamilPracticeCanvasDirectionArrow')).toBeTruthy();
-  });
-
-  it('given a letter with no authored stroke data, when the practice screen renders, then it falls back to free tracing', async () => {
-    await app.render('/tamil/vallinam');
-
-    await waitFor(() => {
-      expect(screen.getByTestId('TamilLessonScreen')).toBeTruthy();
-    });
-
-    expect(screen.queryByTestId('TamilPracticeStrokeCoach')).toBeNull();
-    expect(screen.queryByTestId('TamilPracticeCanvasOutline')).toBeNull();
-    expect(screen.getByTestId('TamilPracticeCanvasGuideGlyph').textContent).toBe('க்');
-    expect(screen.getByTestId('TamilPracticeFeedback').textContent).toContain(
-      'Trace over the guide letter'
-    );
-  });
-
-  it('given a letter on the pad, when graded Got it, then its mastery is recorded and a different letter is shown', async () => {
-    await app.render('/tamil/uyir-1');
-
-    await waitFor(() => {
-      expect(screen.getByTestId('TamilPracticeGotIt')).toBeTruthy();
-    });
-
-    await userEvent.click(screen.getByTestId('TamilPracticeGotIt'));
-
-    await waitFor(() => {
-      expect(useTamilProgressStore.getState().masteryOf('uyir-a')).toBe(1);
-      expect(screen.getByTestId('TamilPracticeGlyph').textContent).not.toBe('அ');
-    });
-  });
-
-  it('given the second letter of one lesson, when a link opens another lesson on the same screen, then it starts at its first letter', async () => {
-    const session = await app.render('/tamil/uyir-1');
-    await waitFor(() => {
-      expect(screen.getByTestId('TamilPracticeNext')).toBeTruthy();
-    });
-    await userEvent.click(screen.getByTestId('TamilPracticeNext'));
-    await waitFor(() => {
-      expect(screen.getByTestId('TamilPracticePosition').textContent).toContain('2 of 6');
-    });
-
-    // expo-router follows a link to the same route with new params by updating the mounted screen
     act(() => {
       routerHarness().setParams({ lessonId: 'uyirmei-k' });
     });
 
-    await waitFor(() => {
-      expect(screen.getByTestId('TamilPracticePosition').textContent).toContain('1 of 12');
-    });
-
-    await session.layout('TamilPracticeCanvas', { width: 320, height: 320 });
-    await session.layout('TamilPracticeCanvasSurface', { width: 320, height: 320 });
-    const surface = screen.getByTestId('TamilPracticeCanvasSurface');
-    await waitFor(
-      () => {
-        expect(surface.getAttribute('data-active-guide')).not.toMatch(/^M 0 0 L 0 0/);
-      },
-      { timeout: 5000 }
-    );
-    expect(screen.getByTestId('TamilPracticeGlyph').textContent).toBe('க');
+    await waitFor(() => expect(screen.getByTestId('TamilWriteCanvasGuideGlyph').textContent).toBe('க'));
   });
 
   it('given an unknown lesson id, when the practice screen renders, then it says so instead of crashing', async () => {
@@ -168,7 +116,7 @@ describe('Tamil writing course flow', () => {
     // The prompt is what the letter is called, never the letter itself.
     const prompt = screen.getByTestId('TamilReviewPrompt').textContent;
     expect(prompt).toBeTruthy();
-    expect(screen.queryByTestId('TamilReviewAnswerGlyph')).toBeNull();
+    expect(screen.queryByTestId('TamilReviewCanvasGuideGlyph')).toBeNull();
     expect(screen.getByTestId('TamilReviewKnownCount').textContent).toContain('0 GOT IT');
 
     await userEvent.click(screen.getByTestId('TamilReviewGotIt'));
@@ -193,13 +141,14 @@ describe('Tamil writing course flow', () => {
       expect(screen.getByTestId('TamilReviewAnswerGlyph')).toBeTruthy();
     });
     expect(screen.getByTestId('TamilReviewAnswerName').textContent).toBeTruthy();
+    expect(screen.getByTestId('TamilReviewCanvasGuideGlyph').textContent).toBe(screen.getByTestId('TamilReviewAnswerGlyph').textContent);
 
     // Missing it puts it in the other pile, and the answer hides again.
     await userEvent.click(screen.getByTestId('TamilReviewAgain'));
     await waitFor(() => {
       expect(screen.getByTestId('TamilReviewLearningCount').textContent).toContain('1 AGAIN');
     });
-    expect(screen.queryByTestId('TamilReviewAnswerGlyph')).toBeNull();
+    expect(screen.queryByTestId('TamilReviewCanvasGuideGlyph')).toBeNull();
   });
 
   it('Given a guided character, When its pad opens, Then it shows a clean glyph and lets the learner opt into guidance', async () => {

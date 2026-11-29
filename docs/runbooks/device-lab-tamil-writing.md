@@ -1,6 +1,6 @@
 ---
 title: device-lab G2 — Tamil letters and words on the tracing canvas
-verifies: In the phone-sized web export, local guided tracing advances after a valid stroke, while free tracing for letters and words keeps the ink and records the learner’s self-check.
+verifies: In the phone-sized web export, the alphabet lessons and Handwriting library open the full-size pad, where tracing keeps the ink and records the learner’s self-check.
 tier: agent-driven
 packages: frontend/mla-tamagui, frontend/libraries/tamagui-design-system, frontend/libraries/gesture-geometry, clis/wf-harness
 maxAgeDays: 30
@@ -20,10 +20,7 @@ input log and `wf browser check-taps`.
 - **Act only through input.** Strokes go through `wf browser draw-strokes-on`; taps through `wf browser tap-on`;
   scrolling through `wf browser swipe` or `wf browser scroll-until-visible`. `wf browser get-element` and
   `wf browser hierarchy` read the page; nothing clicks, focuses, sets a value or dispatches an event.
-- **Write from what the screen shows.** On the lesson pad, follow the guide line the pad draws
-  (`wf browser draw-strokes-on --id TamilPracticeCanvasSurface --source guide`). On the write pad, write over the faint
-  template (`--source template`, which reads the template's centre lines off the pad's pixels).
-  Never take strokes from glyph tables, course data or an injected SVG.
+- **Write from what the screen shows.** Trace the faint font template with `wf browser draw-strokes-on --id TamilWriteCanvasSurface --source template`. Enter Guide mode to trace the active guide with `--source guide`.
 - **Human strokes.** Every stroke is a touch stroke at hand speed, with tremor (`draw-strokes-on`'s default;
   `--human=false` draws straight and evenly).
 - **Look before each decision.** Take a screenshot before each letter, after each stroke and after each check.
@@ -44,47 +41,42 @@ wf browser start-recording .agents/tmp/device-lab-g2/g2.mp4
 
 ## Steps
 
-### A. Letters on the lesson pad (local similarity check)
+### A. Alphabet lessons and existing links
 
 | # | Do | Expect |
 | --- | --- | --- |
-| 1 | `wf browser open-link http://127.0.0.1:8800/mla-tamagui/tamil/uyir-1`; `wf browser assert-visible --id TamilPracticeStrokeStep --timeout 30000`; screenshot (`wf browser take-screenshot .agents/tmp/device-lab-g2/<step>.png`) | The stroke coach on அ: `TamilPracticeStrokeStep` reads "Stroke 1 of N" |
-| 2 | For each stroke: `wf browser draw-strokes-on --id TamilPracticeCanvasSurface --source guide`, then a screenshot | The step advances to the next stroke. A refusal (the step stays, with feedback) gets one more attempt |
-| 3 | After the last stroke, read `TamilPracticeStrokeScore` (`wf browser get-element --id TamilPracticeStrokeScore`) | "NN% ON THE LINE" with NN ≥ 80; note it with the glyph |
-| 4 | `wf browser tap-on --id TamilPracticeNext`, the › above the card. "Got it" sits below the fold, and only a swipe reaches it (I13): `wf browser scroll-until-visible --element-text "Got it"` | The next letter, back on stroke 1 |
-| 5 | Steps 2–4 for every letter of `uyir-1`: அ ஆ இ ஈ உ ஊ | Six letters scored |
-| 6 | Navigate to `/mla-tamagui/tamil/uyirmei-k`; steps 2–3 for its first letter, க | Seven letters scored |
+| 1 | Open `/mla-tamagui/tamil/alphabet`, tap the first `TamilLessonRow`, then take a screenshot | The full-size pad shows அ in `TamilWriteCanvasGuideGlyph` |
+| 2 | Trace with `wf browser draw-strokes-on --id TamilWriteCanvasSurface --source template`, then tap `TamilWriteDone` | Ink is visible and `TamilWriteVerdict` says “Practice complete” |
+| 3 | Tap “Next character” and repeat step 2 for ஆ இ ஈ உ ஊ | Each pad shows the selected letter and saves its attempt |
+| 4 | Open the existing `/mla-tamagui/tamil/uyirmei-k` link and repeat step 2 | The full-size pad opens on க and saves the attempt |
 
-### B. A letter written large (local self-check)
+### B. Handwriting library
 
 | # | Do | Expect |
 | --- | --- | --- |
-| 7 | Navigate to `/mla-tamagui/tamil/write/uyir-a`; screenshot | The large pad with the faint அ template |
-| 8 | `wf browser draw-strokes-on --id TamilWriteCanvasSurface --source template`; screenshot | Ink over the template |
-| 9 | `wf browser tap-on --id TamilWriteDone`; `wf browser assert-visible --id TamilWriteVerdict --timeout 30000`; screenshot | "Practice complete"; the ink stays visible |
+| 5 | Open `/mla-tamagui/tamil/handwriting` and tap `TamilCharacter-uyir-a` | The full-size pad shows the faint அ template |
+| 6 | Repeat step 2 | “Practice complete” and the ink stays visible |
 
-### C. Words (local self-check)
+### C. Words
 
 | # | Do | Expect |
 | --- | --- | --- |
-| 10 | Steps 7–9 on `/mla-tamagui/tamil/write/word-uyir-a` | அம்மா: "Practice complete" |
-| 11 | Steps 7–9 on `/mla-tamagui/tamil/write/word-uyir-aa` | ஆடு: "Practice complete" |
-| 12 | Steps 7–9 on `/mla-tamagui/tamil/write/word-uyir-i` | இலை: "Practice complete" |
+| 7 | Repeat step 2 at `/mla-tamagui/tamil/write/word-uyir-a` | அம்மா shows “Practice complete” |
+| 8 | Repeat step 2 at `/mla-tamagui/tamil/write/word-uyir-aa` | ஆடு shows “Practice complete” |
+| 9 | Repeat step 2 at `/mla-tamagui/tamil/write/word-uyir-i` | இலை shows “Practice complete” |
 
 ### D. Recording
 
 | # | Do | Expect |
 | --- | --- | --- |
-| 13 | `wf browser stop-recording`, then `wf browser stop-device --device tamil`; the `.mp4`, its input log and the screenshots are in `.agents/tmp/device-lab-g2/` | The files are there |
-| 14 | `wf browser check-taps .agents/tmp/device-lab-g2/g2.mp4` | A dot at every logged tap |
-| 15 | Publish `.agents/tmp/device-lab-g2` (videos, screenshots, input logs) as one page | Its link; put it in the result record and the last step's notes |
+| 10 | `wf browser stop-recording`, then `wf browser stop-device --device tamil`; the `.mp4`, its input log and the screenshots are in `.agents/tmp/device-lab-g2/` | The files are there |
+| 11 | `wf browser check-taps .agents/tmp/device-lab-g2/g2.mp4` | A dot at every logged tap |
+| 12 | Publish `.agents/tmp/device-lab-g2` (videos, screenshots, input logs) as one page | Its link; put it in the result record and the last step's notes |
 
 ## Gates
 
-1. **Traced letters.** Every stroke is accepted within two attempts, and all seven letters score at least
-   80 % ON THE LINE. That is the floor `frontend/mla-tamagui/e2e/verify-tamil.mjs` holds exact walks to, so
-   a human stroke that falls below it is a finding about the stroke model or the validator, not a pass.
-2. **Freehand letter.** அ written large shows "Practice complete" after self-check.
+1. **Alphabet and existing links.** All seven letters show visible ink and “Practice complete” on the full-size pad.
+2. **Handwriting library.** Selecting அ opens its pad and records an actual drawing.
 3. **Words.** அம்மா, ஆடு and இலை each show "Practice complete" after self-check.
 4. **Input only.** The input log holds only touch strokes, taps and swipes; `check-taps` passes.
 
@@ -93,5 +85,5 @@ The gate fails on any miss. Fix the app, the mock or the driver, then run it aga
 ## Recording the run
 
 `--record` writes `docs/runbooks/.results/device-lab-tamil-writing.json`. Then tick G2 in
-[`progress.md`](../plans/device-lab/progress.md) with the record's sha, every score and verdict, and the
+[`progress.md`](../plans/device-lab/progress.md) with the record's sha, each verdict, and the
 artifacts link.

@@ -22,7 +22,7 @@ function nativeBar() {
 }
 
 const screens = [
-  ['/tamil/uyir-1', 'TamilLessonHeader'],
+  ['/tamil/uyir-1', 'TamilWriteHeader'],
   ['/tamil/no-such-lesson', 'TamilLessonMissingHeader'],
   ['/tamil/review', 'TamilReviewHeader'],
   ['/tamil/tracks', 'TamilTracksHeader'],
@@ -48,31 +48,6 @@ describe.runIf(flowSkin === 'tamagui')('Tamil screens on the native header', () 
       expect(routerHarness().calls()).toContainEqual(['back']);
     }
   );
-
-  it('Given the lesson on the native bar and its second letter, When the reset action is pressed, Then the lesson starts again at its first letter', async () => {
-    // Given the second letter of a lesson
-    nativeBar();
-    await app.render('/tamil/uyir-1');
-    await waitFor(() => screen.getByTestId('TamilPracticeNext'));
-    await userEvent.click(screen.getByTestId('TamilPracticeNext'));
-    await waitFor(() =>
-      expect(screen.getByTestId('TamilPracticePosition').textContent).toContain(
-        '2 of 6'
-      )
-    );
-
-    // When the reset action is pressed
-    await userEvent.click(
-      screen.getByTestId('NativeHeaderItem-Reset this lesson')
-    );
-
-    // Then the lesson is at its first letter
-    await waitFor(() =>
-      expect(screen.getByTestId('TamilPracticePosition').textContent).toContain(
-        '1 of 6'
-      )
-    );
-  });
 
   it('Given the write screen on the native bar, When it mounts, Then the capsule holds the glyph and transliteration and the label', async () => {
     // Given the native bar

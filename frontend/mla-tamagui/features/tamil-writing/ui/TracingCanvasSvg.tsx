@@ -36,25 +36,15 @@ export type TracingCanvasProps = {
   /** The letter's own outline. Filled instead of drawing the glyph as text, so
    * the printed letter and the stroke guide are the same geometry. */
   outline?: readonly GlyphContour[];
-  /** Pixels, or `'fill'` to take whatever height the parent gives. */
-  height?: number | 'fill';
-  /**
-   * How much of the pad's shorter side the printed glyph takes. The stroke
-   * coach keeps it small so the guide lines fit around it; the write-large
-   * pad wants the letter to fill the page.
-   */
+  /** Fraction of the pad used by the font template. */
   templateScale?: number;
   testID?: string;
 };
 
-const DEFAULT_HEIGHT = 300;
 const STROKE_WIDTH = 8;
 const GUIDE_WIDTH = 10;
 const ARROW = 11;
-// Tamil letters are wide -- ஔ and கௌ run nearly twice the width of அ -- so the
-// guide is sized off the pad's shorter side with room to spare. At 0.62 the
-// widest glyphs were clipped by the pad's own `overflow: hidden`.
-const GUIDE_SCALE = 0.45;
+const TEMPLATE_SCALE = 0.82;
 
 /**
  * The writing pad: a faint guide letter, the stroke being asked for drawn over
@@ -98,8 +88,7 @@ export function TracingCanvasSvg({
   completedGuides,
   activeGuide,
   outline,
-  height = DEFAULT_HEIGHT,
-  templateScale = GUIDE_SCALE,
+  templateScale = TEMPLATE_SCALE,
   testID = 'TamilTracingCanvas',
 }: TracingCanvasProps): React.ReactElement {
   const { colors } = useSkinTheme();
@@ -107,7 +96,7 @@ export function TracingCanvasSvg({
   const guideColor = colors.statusGreen;
   const [size, setSize] = useState<CanvasSize>({
     width: 0,
-    height: height === 'fill' ? 0 : height,
+    height: 0,
   });
   // A finished stroke is handed to `onStroke` from an effect, never from the reducer: calling the parent while this
   // component renders makes React report an update of the screen during render.
@@ -160,7 +149,7 @@ export function TracingCanvasSvg({
   return (
     <View
       testID={testID}
-      style={[styles.pad, height === 'fill' ? styles.fill : { height }, { borderColor: colors.borderSubtle, backgroundColor: colors.bgGroup }]}
+      style={[styles.pad, styles.fill, { borderColor: colors.borderSubtle, backgroundColor: colors.bgGroup }]}
       onLayout={handleLayout}
     >
       {showGuide && !outline ? (

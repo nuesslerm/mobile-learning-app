@@ -4,7 +4,7 @@ import { Row, Stack } from '@lib/skin/layout';
 import { Badge, Button, Card, CardContent, IconButton, PlacedText, ScreenHeader, Text } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { TamilCourse } from '../domain/course';
 import type { TamilCharacter } from '../domain/characters';
@@ -15,7 +15,6 @@ import {
   currentCard,
   type ReviewDeck,
 } from '../domain/reviewDeck';
-import { getStrokeGuide } from '../domain/strokeGuide';
 import { FIT_MESSAGES, describeFit, type CanvasSize, type Stroke } from '../domain/strokes';
 import { useTamilProgressStore } from '../state/tamilProgressStore';
 
@@ -68,7 +67,6 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
 
   const cardId = currentCard(deck);
   const character = cardId ? byId.get(cardId) : undefined;
-  const guide = character ? getStrokeGuide(character.id) : undefined;
   const tally = counts(deck);
 
   const fit = describeFit(strokes, canvasSize);
@@ -125,8 +123,8 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
         testID="TamilReviewHeader"
       />
 
-      <ScrollView style={styles.fill} testID="TamilReviewScroll">
-        <Stack paddingX="lg" paddingTop="md" paddingBottom={32} gap="md">
+      <ScrollView style={styles.fill} contentContainerStyle={styles.grow} testID="TamilReviewScroll">
+        <Stack fill paddingX="lg" paddingTop="md" paddingBottom={32} gap="md">
           <Row align="center" distribute="between" gap="sm">
             <Badge label={`${tally.known} GOT IT`} tone="success" testID="TamilReviewKnownCount" />
             <Badge label={`${tally.learning} AGAIN`} tone="warning" testID="TamilReviewLearningCount" />
@@ -159,15 +157,16 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
             </CardContent>
           </Card>
 
-          <TracingCanvas
-            glyph={character.glyph}
-            strokes={strokes}
-            onStroke={(stroke) => setStrokes((current) => [...current, stroke])}
-            onSizeChange={setCanvasSize}
-            showGuide={revealed}
-            {...(revealed && guide ? { outline: guide.contours } : {})}
-            testID="TamilReviewCanvas"
-          />
+          <View style={styles.canvas}>
+            <TracingCanvas
+              glyph={character.glyph}
+              strokes={strokes}
+              onStroke={(stroke) => setStrokes((current) => [...current, stroke])}
+              onSizeChange={setCanvasSize}
+              showGuide={revealed}
+              testID="TamilReviewCanvas"
+            />
+          </View>
 
           <Row align="center" distribute="between" gap="sm">
             <Text variant="muted" grow testID="TamilReviewFeedback">
@@ -236,5 +235,7 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  grow: { flexGrow: 1 },
+  canvas: { flex: 1, minHeight: 180 },
   glyph: { fontSize: 56, lineHeight: 72 },
 });

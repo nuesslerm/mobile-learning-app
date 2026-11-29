@@ -1,8 +1,6 @@
 """Replay the native exercise goldens on a disposable Expo Go simulator."""
 import argparse
-import asyncio
 import json
-import logging
 import os
 from pathlib import Path
 import plistlib
@@ -10,9 +8,6 @@ import shutil
 import subprocess
 import tempfile
 import time
-
-from idb.common.types import DomainSocketAddress, HIDDelay, HIDDirection, HIDPress, HIDTouch, Point
-from idb.grpc.client import Client
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -114,33 +109,18 @@ class ExerciseRun:
             self.frame(verdict)
             self.screenshot(f"tamil-{kind}-{verdict.lower()}", "TamilContinue")
 
-    async def trace_letter(self, points):
-        async def events():
-            for point in points:
-                yield HIDPress(action=HIDTouch(point), direction=HIDDirection.DOWN)
-                yield HIDDelay(0.035)
-            yield HIDPress(action=HIDTouch(points[-1]), direction=HIDDirection.UP)
-
-        async with Client.build(DomainSocketAddress(self.socket), logging.getLogger(__name__)) as client:
-            await client.hid(events())
-
     def handwriting(self):
         self.open("tamil/uyir-1?visualCapture=1")
-        self.frame("Stroke 1 of 2")
-        self.screenshot("tamil-handwriting-guide", "TamilPracticeUndo")
-        glyphs = FEATURES / "tamil-writing/domain/glyphs.generated.ts"
-        js = ("import {pathToFileURL} from 'node:url';"
-              "const {GENERATED_GLYPHS}=await import(pathToFileURL(process.argv[1]));"
-              "console.log(JSON.stringify(GENERATED_GLYPHS.find(g=>g.characterId==='uyir-a').strokes[0]))")
-        stroke = json.loads(subprocess.check_output(
-            ["node", "--experimental-strip-types", "--input-type=module", "-e", js, str(glyphs)]
-        ))
-        # The native drawing surface is absent from AX. The Undo row anchors the 404 x 300 pt pad.
-        top = self.frame("TamilPracticeUndo")["y"] - 12 - 300
-        points = [Point(18 + 404 * p["x"], top + 300 * p["y"]) for p in stroke]
-        asyncio.run(self.trace_letter(points))
-        self.frame("Stroke 2 of 2")
-        self.screenshot("tamil-handwriting-accepted", "TamilPracticeUndo")
+        self.frame("TamilWriteCanvasGuideGlyph")
+        self.screenshot("tamil-handwriting-guide", "TamilWriteCanvasGuideGlyph")
+        subprocess.run(
+            [self.args.wf, "ios", "draw-strokes-on", "--device", self.args.device,
+             "--id", "TamilWriteCanvasSurface", "--source", "template"],
+            cwd=ROOT, env=self.env, check=True, timeout=90,
+        )
+        self.tap("TamilWriteDone")
+        self.frame("Practice complete")
+        self.screenshot("tamil-handwriting-accepted", "TamilWriteVerdict")
 
     def wait_for_code_line(self):
         # The WebView exposes individual lines to point queries after CodeMirror hydrates.

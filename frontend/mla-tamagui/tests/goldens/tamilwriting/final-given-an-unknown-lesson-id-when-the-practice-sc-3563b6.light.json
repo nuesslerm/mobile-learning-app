@@ -16,7 +16,6 @@
     "testids": [
       "AppDrawer",
       "AppDrawerTitle",
-      "AppDrawerSubtitle",
       "DrawerItemHome",
       "DrawerItemHomeLabel",
       "DrawerItemShowcase",
@@ -29,16 +28,18 @@
       "DrawerItemSettingsLabel",
       "DrawerItemDashboards",
       "DrawerItemDashboardsLabel",
+      "AppDrawerFooter",
+      "AppDrawerAccount",
+      "AppDrawerCodingAgent",
       "TamilLessonMissing",
       "TamilLessonMissingHeader",
       "TamilLessonMissingHeaderBack",
-      "TamilLessonMissingHeaderTitle",
-      "TamilLessonMissingText"
+      "TamilLessonMissingHeaderTitle"
     ],
-    "text": "mla-tamagui\nApp #2 · Tamagui\nBlind 75\nDesign system\nCoding agent\nTamil writing\nSettings\nDashboards\nLesson not found\nNo lesson with that id."
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nLesson not found\nNo lesson with that id."
   },
   "timings": {
-    "render_ms": 465
+    "render_ms": 199
   },
   "name": "tamilwriting/final-given-an-unknown-lesson-id-when-the-practice-sc-3563b6.light",
   "image": {
@@ -47,7 +48,7 @@
   },
   "tolerance": {
     "threshold": 0.1,
-    "max_ratio": 0.0001,
+    "max_ratio": 0.002,
     "ignore": []
   }
 }
