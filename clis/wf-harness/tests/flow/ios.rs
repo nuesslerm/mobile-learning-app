@@ -116,3 +116,46 @@ fn appium_sends_ios_shortcuts_as_keyboard_events() {
         json!({"script":"mobile: keys","args":[{"keys":[{"key":"XCUIKeyboardKeyDownArrow","modifierFlags":16}]}]})
     );
 }
+
+#[test]
+fn a_timed_out_ios_run_finalizes_its_recording() {
+    // Given an iOS recorder that finalizes its file when it receives SIGINT.
+    let sandbox = SlotSandbox::new("wf-ios-stop-recording-");
+    sandbox.stub(
+        "xcrun",
+        r#"trap 'printf "%s" "saved recording" > "$6"; exit 0' INT
+printf "%s\n" "$$" > recorder.pid
+while :; do sleep 0.05; done"#,
+    );
+    let script = sandbox.file(
+        "stop.lua",
+        r#"for _ = 1, 100 do
+    local pid_file = io.open("recorder.pid")
+    if pid_file then
+        local recorder = pid_file:read("*number")
+        pid_file:close()
+        if recorder then
+            assert(os.execute("kill -TERM " .. recorder .. "; kill -TERM $PPID"))
+            sleep_ms(30000)
+        end
+    end
+    sleep_ms(50)
+end
+error("recorder never started")"#,
+    );
+
+    // When the timeout signals both the recorder and the test process.
+    let run = sandbox.run(
+        &["ios", "test", &script, "--device", "fixture-ios", "--test-output-dir", "result"],
+        &[],
+    );
+
+    // Then the stopped test has a report and its recorder has finished.
+    assert_eq!(run.exit_code, 124, "{}{}", run.stdout, run.stderr);
+    let result = sandbox.repo.join("result");
+    let report: Value =
+        serde_json::from_slice(&std::fs::read(result.join("report.json")).unwrap()).unwrap();
+    assert!(report["message"].as_str().unwrap().contains("SIGTERM received"));
+    assert_eq!(std::fs::read(result.join("run.mp4")).unwrap(), b"saved recording");
+    assert_eq!(report["recordings"].as_array().unwrap().len(), 1);
+}

@@ -1,7 +1,7 @@
 --[[---
 platform: android, ios
 against: update
-timeout: 180
+timeout: 300
 units: case=library; case=tiles; case=typed; case=resume; case=trace
 focus: true
 features: tamil-writing

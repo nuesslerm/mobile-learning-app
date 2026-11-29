@@ -255,8 +255,12 @@ impl Device for Simulator {
         harness_core::device::png_size(path)
     }
     fn start_recording(&self, path: &str) -> Result<(), String> {
-        let child = Command::new("xcrun")
+        // The run's SIGTERM reaches the process group. simctl needs SIGINT to finalize the recording.
+        let child = Command::new("/bin/sh")
             .args([
+                "-c",
+                r#"trap '' TERM; exec xcrun "$@""#,
+                "simctl-record",
                 "simctl",
                 "io",
                 &self.udid,
