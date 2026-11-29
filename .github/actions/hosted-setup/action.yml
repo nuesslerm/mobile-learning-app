@@ -75,6 +75,7 @@ runs:
         mode: start
         job: ${{ inputs.job }}
     - name: Update the live comment on the pull request
+      if: ${{ inputs.job != 'report' }}
       shell: bash
       env:
         GITHUB_TOKEN: ${{ github.token }}
