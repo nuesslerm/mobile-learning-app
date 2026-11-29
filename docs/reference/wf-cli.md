@@ -603,7 +603,7 @@ Runs one Lua script against the browser harness (Maestro's `maestro test`): Chro
 
 Every run ends with <test-output-dir>/report.{json,html} (default .agents/tmp/runs/<script>-<ms>; schema in `wf browser test --api`), timing.jsonl and, unless --no-record, run.mp4; --publish uploads the run as a bundle (`wf test publish`) and posts its test_runs row. Output: the script's log lines and its report:, bundle:, recording: and goldens: lines.
 
-Usage: `wf browser test <script.lua> [--env K=V]... [--publish] [--test-output-dir D] [--no-record] [--update-goldens] [--goldens-dir D] [--logpoint file:line[:cond]]... [--device D] [--screen-size P] [--frame F]`
+Usage: `wf browser test <script.lua> [--env K=V]... [--publish] [--test-output-dir D] [--no-record] [--update-goldens] [--goldens-dir D] [--logpoint file:line[:cond]]... [--device D] [--screen-size P] [--frame F] [--cdp-endpoint URL]`
 
 Examples:
 
@@ -617,6 +617,7 @@ wf browser test e2e/web-goldens.lua --env base=http://127.0.0.1:8080 --screen-si
 ```text
 Usage: wf browser test <script.lua> [--env K=V]... [--publish] [--test-output-dir D] [--no-record] [--update-goldens]
                        [--goldens-dir D] [--logpoint file:line[:cond]]... [--device D] [--screen-size P] [--frame F]
+                       [--speed N] [--cdp-endpoint URL]
        wf browser test --api [--json]
 
 Runs one Lua script against the browser harness (Maestro's `maestro test`): Chromium framed as the phone preset
@@ -626,6 +627,13 @@ screen|bezel|document (else WF_BROWSER_FRAME). The script drives `device` with t
 run-<pid>), marked with the test's pid, so a verb typed by hand never drives it. --logpoint arms a source-mapped
 logpoint before the first page loads; its hits land in <test-output-dir>/debug.jsonl. assert_screenshot compares
 with its golden (docs/runbooks/goldens/browser/, or --goldens-dir) on every run; --update-goldens writes them instead.
+--speed N (else WF_TEST_SPEED; 1 to 4, default 1, anything else is a usage error) runs the user's gestures and typing
+at N times their pace: the swipe verb's default 400 ms, scroll_until_visible's 600 ms drags and the pauses between typed
+keys are divided by N, a swipe never below 250 ms so a drag stays a drag. A duration the script passes, a stroke, a
+sleep, a wait and a timeout keep their own time. The report's speed says which ran; CI runs the browser at 2.
+
+--cdp-endpoint URL attaches the run to a desktop page at a loopback DevTools endpoint.
+The script can read the existing page immediately, and the run detaches on exit.
 
 Every run ends with <test-output-dir>/report.{json,html} (default .agents/tmp/runs/<script>-<ms>; schema in
 `wf browser test --api`), timing.jsonl and, unless --no-record, run.mp4; --publish uploads the run as a bundle
@@ -4479,6 +4487,8 @@ Commands:
   fetch [options] <run-id|latest>  Download a published run into this checkout
   import [options] <format> <legacy-dir>  Convert legacy CLI fixtures into an imported set
   export [options] <format> <set>  Rebuild the legacy files of an imported set and check their hashes
+  conductor prepare <fixture-dir>  Prepare a private copy of pinned Conductor Desktop
+  conductor run <mode> <fixture-dir> <script.lua>  Drive the fixture through the browser harness
   proxy [options] --upstream <url> --out <file>  Observe the native T3 mobile app against its own server
   proxy record [options] --set <dir> --upstream <url>  Record a client against its server as a replayable cassette set
   proxy replay [options] <set>  Answer an unmodified client from a cassette set, with no server
@@ -5378,6 +5388,34 @@ Options:
 ```
 
 </details>
+
+### `wf mimic conductor prepare`
+
+```text
+Usage: wf mimic conductor prepare <fixture-dir> [--app <Conductor.app>]
+
+Verify the vendor signatures and SHA-256 pin for Conductor 0.101.2 on macOS.
+Prepare a private, locally signed copy with separate renderer and native data
+directories. Sign into a synthetic fixture account and import its test repository
+once before recording. Requires Python 3.11 or later, Node 22.12 or later, and pnpm.
+
+Output (schema mimic-conductor/1): {ok, version, fixture, sha256} or {ok, error}.
+```
+
+### `wf mimic conductor run`
+
+```text
+Usage: wf mimic conductor run <reference|replay|mapper> <fixture-dir> <script.lua>
+       --out <new-dir> [--publish] [--set <cassette-dir>] [--listener 127.0.0.1:<port>]
+
+Run one browser harness script against the fixture renderer. Reference starts the
+vendor native server. Replay starts Mimic from the required --set. Mapper sends
+the renderer to the required --listener for a running local adapter. --publish
+publishes the browser report and recording for the synthetic fixture.
+
+Output (schema mimic-conductor/1): {ok, mode, cdpEndpoint, proxyListener,
+  nativePort, report, exit, bundle?, replay?, error?}. The private fixture persists.
+```
 
 ### `wf mimic proxy`
 

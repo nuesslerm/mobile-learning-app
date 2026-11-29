@@ -4090,3 +4090,7 @@ One test attached to an already-open Chrome fixture, found its existing control,
 
 - 2026-11-30, Tamil native trace deadline (GitHub Actions run 46317586213). At the 180 s case limit, iOS passed 1 of 3 traces: 170.4 s for the pass with 74.0 s drawing and 42.3 s resolving visible assertions, then two deadline errors at 184.4 and 184.9 s including teardown. Android passed 3 of 3. Set the Tamil native per-case limit to 300 s to allow hosted simulator response time. Successful cases still finish as soon as their assertions pass.
 - 2026-11-30, iOS recording after timeout (GitHub Actions run 46317586213, sample 3). A LeetCode case timed out before Tamil, then the simulator reported an active recorder for 11 following cases. A local process-group SIGTERM reproduced a missing recording. Keep the recorder alive for teardown to finish it with SIGINT, while keeping it in the group for the timeout's hard kill. On a real local iOS simulator, the interrupted run and the next run each wrote a 59,297-byte video.
+
+## 2026-11-30 · Conductor Desktop fixture launcher
+
+A local smoke run on the pinned Conductor 0.101.2 app reached the blank fixture's sign-in screen in 1.9 s of browser harness time and published a bundle with a 2.76 s MP4. Both Conductor's CDP and native ports closed at exit. Keep preparation separate so a journey reuses the verified bundle and the fixture account without unpacking or signing the app again.

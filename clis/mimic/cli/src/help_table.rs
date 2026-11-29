@@ -18,6 +18,8 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("mimic coverage", false, include_str!("help/wf__mimic__coverage.txt")),
     ("mimic track", false, include_str!("help/wf__mimic__track.txt")),
     ("mimic export", false, include_str!("help/wf__mimic__export.txt")),
+    ("mimic conductor prepare", false, include_str!("help/wf__mimic__conductor__prepare.txt")),
+    ("mimic conductor run", false, include_str!("help/wf__mimic__conductor__run.txt")),
     ("mimic proxy", false, include_str!("help/wf__mimic__proxy.txt")),
     ("mimic proxy record", false, include_str!("help/wf__mimic__proxy__record.txt")),
     ("mimic proxy replay", false, include_str!("help/wf__mimic__proxy__replay.txt")),

@@ -7,6 +7,8 @@ mod coverage_support;
 #[path = "flow/proxy_support/mod.rs"]
 mod proxy_support;
 
+#[path = "flow/conductor.rs"]
+mod conductor;
 #[path = "flow/child_env.rs"]
 mod child_env;
 #[path = "flow/coverage_orca.rs"]
