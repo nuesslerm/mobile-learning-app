@@ -360,7 +360,17 @@ pub fn build(dir: &Path, f: &Facts) -> Value {
         "screenshots": shots.iter().map(|p| link(p)).collect::<Vec<_>>(),
         "recordings": videos.iter().map(|p| link(p)).collect::<Vec<_>>(),
         "goldens": goldens,
-        "evidence": evidence.iter().map(|p| link(p)).collect::<Vec<_>>(),
+        "evidence": evidence.iter().map(|p| {
+            let mut entry = link(p);
+            if let Some(timeline) = std::fs::read_to_string(p).ok()
+                .and_then(|body| serde_json::from_str::<Value>(&body).ok())
+                .and_then(|mut body| body.get_mut("browserTimeline").map(Value::take))
+                .filter(|v| v.as_array().is_some_and(|rows| !rows.is_empty()))
+            {
+                entry["browserTimeline"] = timeline;
+            }
+            entry
+        }).collect::<Vec<_>>(),
         "warnings": f.warnings,
         "debugHits": f.debug_hits,
         "logs": f.logs,
@@ -505,7 +515,22 @@ pub fn html(r: &Value) -> String {
     }
     let evidence = list(&r["evidence"]);
     if !evidence.is_empty() {
-        let items: String = evidence.iter().map(|p| format!("<li><a href=\"{h}\">{h}</a></li>", h = esc(&s(&p["href"])))).collect();
+        let items: String = evidence.iter().map(|p| {
+            let timeline = list(&p["browserTimeline"]);
+            let mut activity = String::new();
+            if let Some(first) = timeline.first().and_then(|row| row["at"].as_i64()) {
+                let rows = timeline.iter().map(|row| {
+                    let elapsed = row["at"].as_i64().unwrap_or(first) - first;
+                    let details = ["action", "method", "path", "status", "reason", "durationMs", "timeoutMs"].into_iter()
+                        .filter(|key| !row[*key].is_null())
+                        .map(|key| format!("{key} {}", esc(&s(&row[key]))))
+                        .collect::<Vec<_>>().join(" · ");
+                    format!("<tr><td>{elapsed}</td><td>{}</td><td>{details}</td></tr>", esc(&s(&row["kind"])))
+                }).collect::<String>();
+                activity = format!("<table><caption>Browser activity</caption><thead><tr><th>Elapsed ms</th><th>Event</th><th>Details</th></tr></thead><tbody>{rows}</tbody></table>");
+            }
+            format!("<li><a href=\"{h}\">{h}</a>{activity}</li>", h = esc(&s(&p["href"])))
+        }).collect();
         out.push_str(&section("Wait evidence", Some(evidence.len()), &format!("<ul>{items}</ul>")));
     }
     let goldens = list(&r["goldens"]);

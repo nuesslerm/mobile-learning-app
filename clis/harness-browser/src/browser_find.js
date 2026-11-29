@@ -138,6 +138,28 @@
   for (const { doc, frame } of frames) deepest(doc.documentElement, frame, all, seen);
   const els = all.map((m) => m.e);
   const pick = seen[0];
+  if (spec.tapPoint) {
+    if (!pick) return { blocker: 'no visible match' };
+    const interactive = 'button,a[href],input,select,textarea,summary,label,[role="button"],[role="link"],[role="checkbox"],[role="radio"],[role="switch"],[role="tab"]';
+    const target = pick.e;
+    let { x, y } = spec.tapPoint;
+    let receiver = document.elementFromPoint(x, y);
+    while (receiver && receiver !== target && receiver.tagName === 'IFRAME') {
+      const inner = docOf(receiver);
+      if (!inner) break;
+      const rect = receiver.getBoundingClientRect();
+      x = (x - rect.left) / (rect.width / receiver.offsetWidth) - receiver.clientLeft;
+      y = (y - rect.top) / (rect.height / receiver.offsetHeight) - receiver.clientTop;
+      receiver = inner.elementFromPoint(x, y);
+    }
+    const owner = target.closest(interactive);
+    const hitOwner = receiver?.closest(interactive);
+    if (receiver && (receiver === target || receiver === owner ||
+        (target.contains(receiver) && (!hitOwner || hitOwner === owner)) ||
+        (hitOwner?.tagName === 'LABEL' && hitOwner.control === target))) return { blocker: null };
+    if (!receiver) return { blocker: 'no element at the tap point' };
+    return { blocker: receiver.getAttribute('data-testid') || receiver.id || receiver.localName };
+  }
   if (!pick) return { hit: null, count: els.length, els };
   const hit = { bounds: rect(pick.c), full: rect(box(pick.e, pick.frame)), text: textOf(pick.e), frame: pick.frame.name, path: pathOf(pick.e) };
   return { hit, count: els.length, els };

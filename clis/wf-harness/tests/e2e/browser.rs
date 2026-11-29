@@ -63,6 +63,130 @@ fn serve_page(page: &str) -> String {
     format!("const http = require('node:http'); const page = {}; const s = http.createServer((q, r) => {{ r.writeHead(200, {{ 'content-type': 'text/html' }}); r.end(page); }}); s.listen(0, '127.0.0.1', () => console.log(s.address().port));", json!(page))
 }
 
+#[test]
+fn given_a_browser_flow_when_a_request_fails_then_the_report_orders_the_tap_response_and_timeout() {
+    let page = r#"<!doctype html><button data-testid="run" onclick="fetch('/runs?private=hidden#client').then(() => this.textContent = 'Finished')">Run</button>"#;
+    let server = serve_page(page).replace(
+        "r.writeHead(200",
+        "if (q.url.startsWith('/runs?')) { r.writeHead(503); r.end('private body'); return; } r.writeHead(200",
+    );
+    let s = browser_session("wf-browser-failure-timeline-", &server);
+    let script = s.repo.join("failure.lua");
+    std::fs::write(&script, format!("device:open_link('{}')\ndevice:tap_on({{id='run'}})\ndevice:extended_wait_until{{visible={{id='never'}}, timeout=500}}", s.base)).unwrap();
+
+    let run = s.wf_env(&["test", script.to_str().unwrap(), "--no-record", "--test-output-dir", "rec"], &[("WF_WAIT_DIAGNOSE_MS", "100")]);
+
+    assert_eq!(run.exit_code, 1, "{}{}", run.stdout, run.stderr);
+    let report = parse(&std::fs::read_to_string(s.repo.join("rec/report.json")).unwrap());
+    let timeline = &report["evidence"][0]["browserTimeline"];
+    let rows = timeline.as_array().unwrap_or_else(|| panic!("missing browser timeline in wait evidence: {}", report["message"]));
+    let tap = rows.iter().position(|row| row["kind"] == "tap" && row["action"].as_u64().is_some()).unwrap();
+    let response = rows.iter().position(|row| row["kind"] == "response" && row["method"] == "GET" && row["path"] == "/runs" && row["status"] == 503).unwrap();
+    let timeout = rows.iter().position(|row| row["kind"] == "timeout" && row["timeoutMs"] == 500).unwrap();
+    assert!(tap < response && response < timeout, "{timeline}");
+    assert!(rows[tap..=timeout].windows(2).all(|pair| pair[0]["at"].as_i64().unwrap() <= pair[1]["at"].as_i64().unwrap()));
+    assert!(!timeline.to_string().contains("private"), "{timeline}");
+    let html = std::fs::read_to_string(s.repo.join("rec/report.html")).unwrap();
+    assert!(html.contains("Browser activity") && html.contains("status 503"), "{timeline}");
+}
+
+#[test]
+fn given_two_browser_devices_when_one_loads_many_requests_then_its_recent_activity_stays_bounded_and_separate() {
+    // Given two framed devices and a fixture that sends one failure before a burst of requests.
+    let s = browser_session("wf-browser-activity-bounds-", &serve_page("<!doctype html><title>Activity</title>"));
+    for (name, capture) in [("first", true), ("second", true), ("baseline", false)] {
+        s.open(name, json!({ "browserActivity": capture }));
+        s.rpc("navigate", json!({ "name": name, "url": s.base }));
+    }
+
+    // When one device navigates and throws, and the first and baseline run the same request burst.
+    s.rpc("outerEval", json!({ "name": "first", "expression": "history.pushState({}, '', '/activity?private=hidden'); setTimeout(() => { throw new TypeError('private error'); }); new Promise(r => setTimeout(r, 0))" }));
+    let initial = s.rpc("browserActivity", json!({ "name": "first" }));
+    assert!(initial.as_array().unwrap().iter().any(|r| r["kind"] == "exception" && r["reason"] == "TypeError"), "{initial}");
+    assert!(initial.as_array().unwrap().iter().any(|r| r["kind"] == "navigation" && r["path"] == "/activity"), "{initial}");
+    assert!(!initial.to_string().contains("private"), "{initial}");
+    let burst = |name: &str| {
+        let r = s.rpc("outerEval", json!({ "name": name, "expression": "(async () => { const start = performance.now(); for (let i=0; i<160; i+=8) await Promise.all(Array.from({length:8}, (_, j) => fetch('/burst/' + (i+j)).then(r => r.text()))); return performance.now() - start })()" }));
+        r["result"].as_str().unwrap().parse::<f64>().unwrap()
+    };
+    let mut baseline = Vec::new();
+    let mut capture = Vec::new();
+    for _ in 0..3 {
+        baseline.push(burst("baseline"));
+        capture.push(burst("first"));
+    }
+    eprintln!("browser activity fixture (160 requests, ms): disabled {baseline:?}, enabled {capture:?}");
+
+    // Then the busy device keeps recent results and another device has none of its requests.
+    let recent = s.rpc("browserActivity", json!({ "name": "first" }));
+    let rows = recent.as_array().unwrap();
+    assert_eq!(rows.len(), 128);
+    assert!(rows.iter().any(|r| r["path"] == "/burst/159"));
+    assert!(rows.iter().all(|r| r["path"].as_str().is_some_and(|p| p.starts_with("/burst/"))), "{recent}");
+    let other = s.rpc("browserActivity", json!({ "name": "second" }));
+    assert!(other.as_array().unwrap().iter().any(|r| r["path"] == "/page.html"), "{other}");
+    assert!(!other.to_string().contains("/burst/"), "{other}");
+    assert_eq!(s.rpc("browserActivity", json!({ "name": "baseline" })), json!([]));
+}
+
+#[test]
+fn given_a_covered_control_when_tapped_by_selector_then_no_input_reaches_the_overlay() {
+    // Given a framed device with an overlay covering a button and its label.
+    let page = r#"<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+<button id="run" data-testid="run" style="position:absolute;left:20px;top:20px;width:100px;height:70px"><span data-testid="run-label">Run</span></button>
+<button id="overlay" data-testid="overlay" style="position:absolute;left:10px;top:10px;width:120px;height:90px">Overlay</button>
+<script>window.hits = []; for (const el of document.querySelectorAll('button')) el.onclick = () => hits.push(el.id);</script>"#;
+    let s = browser_session("wf-browser-tap-target-", &serve_page(page));
+    s.open("tap-target", json!({}));
+    s.result(&["open-link", &s.base, "--device", "tap-target"]);
+    let tap = |args: &[&str]| {
+        let mut command = vec!["tap-on", "--device", "tap-target"];
+        command.extend_from_slice(args);
+        s.wf(&command)
+    };
+    let hits = || s.eval_json("tap-target", "JSON.stringify(hits)");
+
+    // When a selector points through the overlay, then neither control receives the tap.
+    let refused = tap(&["--id", "run"]);
+    assert_eq!(refused.exit_code, 1, "{}{}", refused.stdout, refused.stderr);
+    assert!(parse(&refused.stdout)["error"].as_str().unwrap().contains("overlay"), "{}", refused.stdout);
+    assert_eq!(hits(), json!([]));
+
+    // When the caller explicitly taps the point, then the overlay receives it.
+    let point = tap(&["--point", "40,40"]);
+    assert_eq!(point.exit_code, 0, "{}{}", point.stdout, point.stderr);
+    assert_eq!(hits(), json!(["overlay"]));
+
+    // When the overlay is removed, then both the button and its nested label activate the button.
+    s.rpc("outerEval", json!({ "name": "tap-target", "expression": "document.getElementById('overlay').remove()" }));
+    for target in ["run", "run-label"] {
+        let tapped = tap(&["--id", target]);
+        assert_eq!(tapped.exit_code, 0, "{}{}", tapped.stdout, tapped.stderr);
+    }
+    assert_eq!(hits(), json!(["overlay", "run", "run"]));
+
+    let measure = |check: bool| {
+        let mut args = json!({ "name": "tap-target", "x": 40.0, "y": 40.0, "mouse": true });
+        if check {
+            args["selector"] = json!("id=run");
+            args["tapTarget"] = json!({ "mode": "one", "id": ["^run$", "i"], "tapPoint": { "x": 40.0, "y": 40.0 } });
+        }
+        let started = std::time::Instant::now();
+        s.rpc("tap", args);
+        started.elapsed().as_millis()
+    };
+    let timings: Vec<_> = (0..3).map(|_| (measure(false), measure(true))).collect();
+    eprintln!("framed mouse tap fixture (unchecked, checked ms): {timings:?}");
+    s.rpc("outerEval", json!({ "name": "tap-target", "expression": "hits.length = 0" }));
+
+    // A shell overlay can also intercept the transformed point before it reaches the app frame.
+    s.rpc("shellEval", json!({ "name": "tap-target", "expression": "const overlay = document.createElement('div'); overlay.id = 'shell-blocker'; overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647'; document.body.append(overlay)" }));
+    let refused = tap(&["--id", "run"]);
+    assert_eq!(refused.exit_code, 1, "{}{}", refused.stdout, refused.stderr);
+    assert!(parse(&refused.stdout)["error"].as_str().unwrap().contains("shell-blocker"), "{}", refused.stdout);
+    assert_eq!(hits(), json!([]));
+}
+
 const PHONE_PAGE: &str = "<!doctype html><title>app</title><meta name=viewport content=\"width=device-width,initial-scale=1\"><body style=\"margin:0\"><button id=b style=\"margin:20px;padding:10px 20px\">Go</button><input id=i placeholder=\"name\" style=\"margin:20px\"><div id=d style=\"width:100px;height:60px;background:red;margin:20px\"></div><p>hello</p><script>window.log=[];for (const t of ['click','touchstart','touchend','mousedown','mouseup']) addEventListener(t, e => log.push(t + ':' + (e.target.id||e.target.tagName)));addEventListener('keydown', e => log.push('key:' + e.key));window.strokes=[];for (const t of ['touchstart','touchmove','touchend']) addEventListener(t, e => { if (!window.slow) return; if (t === 'touchmove') { const t0 = performance.now(); while (performance.now() - t0 < 50); } strokes.push([t[5], e.touches[0] ? e.touches[0].clientX : null]); }, { passive: false });</script></body>";
 
 const STATE: &str = "JSON.stringify({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio, ua: navigator.userAgent, tp: navigator.maxTouchPoints, plat: navigator.platform, coarse: matchMedia(\"(pointer:coarse)\").matches, dark: matchMedia(\"(prefers-color-scheme: dark)\").matches })";
@@ -589,7 +713,7 @@ fn the_device_verbs_find_clip_tap_and_read_a_framed_page_without_writing_to_it()
     assert!(saved["width"].as_u64().unwrap() >= 393 * 3, "{saved}");
 }
 
-/// The lesson pad as e2e/tamil-writing.lua sees it: a three-stroke letter whose coach names the stroke whose guide shows, one
+/// A three-stroke letter whose coach names the stroke whose guide shows, one
 /// frame-ish (50 ms) after a stroke ends, and the score badge once the last is in.
 const TAMIL_PAD_PAGE: &str = "<!doctype html><title>pad</title><meta name=viewport content=\"width=device-width,initial-scale=1\"><body style=\"margin:0;font:16px sans-serif\">\
 <p data-testid=\"TamilPracticeStrokeStep\" style=\"margin:16px\"></p>\
@@ -606,13 +730,11 @@ pad.addEventListener('pointerup', () => setTimeout(() => { index += 1; show(); }
 fn a_traced_letter_goes_on_to_its_next_stroke_as_soon_as_that_strokes_guide_shows() {
     // Given the Tamil writing test case and a pad whose letter takes three strokes, the badge showing only after the last
     let s = browser_session("wf-flow-browser-tamil-", &serve_page(TAMIL_PAD_PAGE));
-    std::fs::create_dir_all(s.repo.join("e2e")).unwrap();
-    std::fs::copy(repo_root().join("e2e/tamil-writing.lua"), s.repo.join("e2e/tamil-writing.lua")).unwrap();
+    std::fs::write(s.repo.join("tamil-guide.lua"), include_str!("../flow/fixtures/trace/tamil-guide.lua")).unwrap();
 
     // When the test case traces the letter
-    let out = s.repo.join("out").display().to_string();
     let base = format!("--env=base={}", s.base);
-    let r = s.wf(&["test", "e2e/tamil-writing.lua", "--no-record", "--test-output-dir", "rec", "--env", "part=consonant", &base, "--env", &format!("out={out}")]);
+    let r = s.wf(&["test", "tamil-guide.lua", "--no-record", "--test-output-dir", "rec", &base]);
 
     // Then each stroke is drawn once, and the wait after it ends when the next stroke's guide shows rather than after its
     // 2 s bound: the user starts that stroke at once, and the last one ends at the badge, whose score is read

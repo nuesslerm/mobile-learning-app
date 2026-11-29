@@ -15,7 +15,7 @@ const WAIT_SLICE_MS: u64 = 1000;
 const CHANGE_FLOOR_MS: u64 = 50;
 
 /// The page finder called with `spec`: `{hit, count, els}`, or `{tree}` for `mode: 'tree'`.
-fn finder(spec: &Value) -> String {
+pub(crate) fn finder(spec: &Value) -> String {
     FIND.trim().trim_end_matches(';').replace("WF_FIND_SPEC", &spec.to_string())
 }
 
@@ -363,7 +363,9 @@ impl Device for BrowserDevice {
         let b = el.bounds;
         let at = |lo: i64, hi: i64| lo as f64 + (hi - lo) as f64 * (0.2 + 0.6 * jitter());
         let (x, y) = (at(b.left, b.right), at(b.top, b.bottom));
-        self.client.call("tap", json!({ "x": x, "y": y, "selector": sel.show() }))?;
+        let mut target = spec(sel, "one");
+        target["tapPoint"] = json!({ "x": x, "y": y });
+        self.client.call("tap", json!({ "x": x, "y": y, "selector": sel.show(), "tapTarget": target }))?;
         Ok((x, y))
     }
 
@@ -509,6 +511,13 @@ impl Device for BrowserDevice {
             return Ok(0);
         }
         Ok(self.client.call("consoleLogs", json!({ "clear": true }))?["count"].as_u64().unwrap_or(0) as usize)
+    }
+
+    fn browser_activity(&self) -> Vec<Value> {
+        if !self.opened.get() {
+            return Vec::new();
+        }
+        self.client.call("browserActivity", json!({})).ok().and_then(|v| v.as_array().cloned()).unwrap_or_default()
     }
 
     fn hierarchy(&self) -> Result<Value, String> {

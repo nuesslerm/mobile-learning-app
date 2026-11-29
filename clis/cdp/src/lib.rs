@@ -1,6 +1,7 @@
 //! A Chrome DevTools Protocol client: a tungstenite WebSocket to the browser, JSON-RPC request/response matching with events
 //! queued. No async runtime; DevTools endpoints are loopback.
 pub mod tiled;
+mod activity;
 pub mod attached;
 pub mod launch;
 pub mod record;
@@ -34,6 +35,7 @@ struct Shared {
     events: Mutex<VecDeque<Value>>,
     paused: Mutex<Option<PausedHandler>>,
     debug: Mutex<Option<DebugHandler>>,
+    activity: Mutex<Option<activity::Activity>>,
 }
 
 /// One end of the socket. The reader and the writer each hold a clone of the stream, and everything either writes goes through one
@@ -170,7 +172,7 @@ impl Cdp {
         let config = WebSocketConfig::default().max_message_size(None).max_frame_size(None);
         let (mut reader, _) = tungstenite::client::client_with_config(ws_url, wire(&stream)?, Some(config)).map_err(|e| format!("WebSocket upgrade refused: {e}"))?;
         let writer: Writer = Arc::new(Mutex::new(WebSocket::from_raw_socket(wire(&stream)?, tungstenite::protocol::Role::Client, Some(config))));
-        let shared = Arc::new(Shared { pending: Mutex::new(HashMap::new()), events: Mutex::new(VecDeque::new()), paused: Mutex::new(None), debug: Mutex::new(None) });
+        let shared = Arc::new(Shared { pending: Mutex::new(HashMap::new()), events: Mutex::new(VecDeque::new()), paused: Mutex::new(None), debug: Mutex::new(None), activity: Mutex::new(None) });
         let next_id = Arc::new(AtomicU64::new(1));
         stream.set_read_timeout(None).ok();
         let reader_shared = Arc::clone(&shared);
@@ -204,6 +206,13 @@ impl Cdp {
                                     handler(value);
                                 } else {
                                     std::thread::spawn(move || handler(value));
+                                }
+                            }
+                        }
+                        if activity::Activity::sees(value["method"].as_str()) {
+                            if let Ok(mut activity) = reader_shared.activity.lock() {
+                                if let Some(activity) = activity.as_mut() {
+                                    activity.event(&value);
                                 }
                             }
                         }
@@ -256,6 +265,24 @@ impl Cdp {
     /// Everything the browser sent that was not a reply, oldest first; the queue is emptied.
     pub fn take_events(&self) -> Vec<Value> {
         self.shared.events.lock().map(|mut q| q.drain(..).collect()).unwrap_or_default()
+    }
+
+    pub(crate) fn start_activity(&self, session: String) {
+        if let Ok(mut slot) = self.shared.activity.lock() {
+            *slot = Some(activity::Activity::new(session));
+        }
+    }
+
+    pub(crate) fn record_input(&self, kind: &str, action: u64) {
+        if let Ok(mut slot) = self.shared.activity.lock() {
+            if let Some(activity) = slot.as_mut() {
+                activity.input(kind, action);
+            }
+        }
+    }
+
+    pub(crate) fn activity(&self) -> Vec<Value> {
+        self.shared.activity.lock().ok().and_then(|slot| slot.as_ref().map(activity::Activity::snapshot)).unwrap_or_default()
     }
 
     /// One command on the browser connection.

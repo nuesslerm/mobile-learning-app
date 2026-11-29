@@ -211,6 +211,9 @@ pub trait Device {
     }
     /// The app's console lines at `level` or above, `'<level>: <message>'`.
     fn get_logs(&self, level: Level) -> Result<Vec<String>, String>;
+    fn browser_activity(&self) -> Vec<Value> {
+        Vec::new()
+    }
     /// Drops the buffered lines; returns how many there were.
     fn clear_logs(&self) -> Result<usize, String>;
     /// The screen's elements, for a failure's evidence and for writing a selector.

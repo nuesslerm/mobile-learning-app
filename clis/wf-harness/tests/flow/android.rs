@@ -750,7 +750,7 @@ fn a_traced_letter_goes_on_to_its_next_stroke_as_soon_as_that_strokes_guide_show
     // Given the Tamil writing test case and a lesson pad that opens on a three-stroke letter: each stroke brings the next
     // stroke's guide with the coach's "Stroke n of 3", the last one the score badge
     let s = sandbox("wf-flow-android-tamil-");
-    s.file("e2e/tamil-writing.lua", std::fs::read(repo_root().join("e2e/tamil-writing.lua")).unwrap());
+    s.file("tamil-guide.lua", include_str!("fixtures/trace/tamil-guide.lua"));
     s.file("ui.xml", r#"<hierarchy><node resource-id="" text="Expo Go" bounds="[0,0][480,80]" /></hierarchy>"#);
     let badge = r#"<node resource-id="TamilPracticeStrokeScore" text="100% ON THE LINE" bounds="[320,620][470,660]" />"#;
     let screens: Vec<String> = [("Stroke 1 of 3", ""), ("Stroke 2 of 3", ""), ("Stroke 3 of 3", ""), ("All 3 strokes written", badge)]
@@ -762,8 +762,7 @@ fn a_traced_letter_goes_on_to_its_next_stroke_as_soon_as_that_strokes_guide_show
     let png = fixtures_dir().join("trace/tamil-guide-pad.png").display().to_string();
 
     // When the test case traces the letter
-    let out_dir = s.repo.join("out").display().to_string();
-    let r = android(&s, &["test", "e2e/tamil-writing.lua", "--no-record", "--test-output-dir", "rec", "--update-goldens", "--goldens-dir", "goldens", "--env", "part=consonant", "--env", "base=exp://127.0.0.1:20000/--", "--env", &format!("out={out_dir}")], &[("STUB_PNG", &png), ("STUB_UI_SEQ", &seq)]);
+    let r = android(&s, &["test", "tamil-guide.lua", "--no-record", "--test-output-dir", "rec", "--env", "base=exp://127.0.0.1:20000/--"], &[("STUB_PNG", &png), ("STUB_UI_SEQ", &seq)]);
 
     // Then each stroke is drawn once, and the wait after it ends when the next stroke's guide shows rather than after its
     // 2 s bound; the last one ends at the badge, whose score is read

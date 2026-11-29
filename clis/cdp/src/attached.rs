@@ -558,6 +558,18 @@ impl Attached {
         }
     }
 
+    pub fn start_activity(&self) {
+        self.cdp.start_activity(self.session.clone());
+    }
+
+    pub fn record_input(&self, kind: &str, action: u64) {
+        self.cdp.record_input(kind, action);
+    }
+
+    pub fn activity(&self) -> Vec<Value> {
+        self.cdp.activity()
+    }
+
     /// The id of the page's main frame (a page target's main frame shares the target's id).
     pub fn main_frame(&self) -> &str {
         &self.target_id

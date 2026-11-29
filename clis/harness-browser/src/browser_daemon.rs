@@ -149,6 +149,9 @@ impl Daemon {
         }
         if text(args, "cdpEndpoint").is_none() {
             let mut session = crate::browser_launch::open(args)?;
+            if args["browserActivity"] != false {
+                session.page.start_activity();
+            }
             let wants_video = args.get("video").and_then(Value::as_bool) == Some(true);
             let (mut recording, mut input_log) = (None, None);
             if wants_video {
@@ -176,6 +179,9 @@ impl Daemon {
         }
         let endpoint = text(args, "cdpEndpoint").unwrap_or_default();
         let page = Attached::attach(endpoint)?;
+        if args["browserActivity"] != false {
+            page.start_activity();
+        }
         let pick = |key: &str, default: &str| json!(text(args, key).unwrap_or(default));
         let summary: Map<String, Value> = [
             ("name", json!(name)),
@@ -353,7 +359,9 @@ impl Daemon {
         // Taken before the command runs, so a breakpoint hit while it runs already records it.
         let action = if INPUT_METHODS.contains(&method) { self.find(args).ok().map(|b| b.actions.fetch_add(1, Ordering::SeqCst) + 1) } else { None };
         if let (Some(n), Ok(b)) = (action, self.find(args)) {
-            b.page().set_step(n);
+            let page = b.page();
+            page.set_step(n);
+            page.record_input(method, n);
         }
         let result = self.dispatch_inner(method, args)?;
         if let Some(action) = action {
@@ -414,6 +422,7 @@ impl Daemon {
                 Ok(json!({ "cookies": self.find(args)?.page().cookies(urls.as_deref())? }))
             }
             "screenshot" => self.screenshot(args),
+            "browserActivity" => Ok(json!(self.find(args)?.page().activity())),
             "memory" => self.memory(args),
             "coverage" => self.coverage(args),
             "snapshot" => {
@@ -425,10 +434,29 @@ impl Daemon {
             "tap" if text(args, "ref").is_none() && args.get("x").is_some() => {
                 let (x, y) = (args["x"].as_f64().ok_or("tap: x must be a number")?, args["y"].as_f64().ok_or("tap: y must be a number")?);
                 let force_mouse = args.get("mouse").and_then(Value::as_bool) == Some(true);
-                let b = self.find(args)?;
+                let b = if args["tapTarget"].is_object() {
+                    self.find_app(args, true)?
+                } else {
+                    self.find(args)?
+                };
                 let touch = b.session.as_ref().is_some_and(|s| s.touch()) && !force_mouse;
                 let (ox, oy, scale) = screen_origin(b);
-                let (px, py, hold) = b.page().tap_point(ox + x * scale, oy + y * scale, touch)?;
+                let (px, py) = (ox + x * scale, oy + y * scale);
+                if args["tapTarget"].is_object() {
+                    let target = crate::driver::finder(&args["tapTarget"]);
+                    let selector = text(args, "selector").unwrap_or("selector");
+                    let hit = b.page().eval(&target)?;
+                    if let Some(blocker) = text(&hit, "blocker") {
+                        return Err(format!("tap-on: {selector} cannot receive the tap at ({x:.0}, {y:.0}): {blocker:.120}"));
+                    }
+                    if b.session.as_ref().is_some_and(|s| s.framed()) {
+                        let check = format!("(() => {{ const hit = document.elementFromPoint({px}, {py}); return hit?.matches('iframe[name=\"device-frame-app\"]') ? null : hit?.id || hit?.localName || 'no element at the tap point'; }})()");
+                        if let Some(blocker) = b.page().eval_page(&check)?.as_str() {
+                            return Err(format!("tap-on: {selector} cannot receive the tap at ({x:.0}, {y:.0}): {blocker:.120}"));
+                        }
+                    }
+                }
+                let (px, py, hold) = b.page().tap_point(px, py, touch)?;
                 Ok(json!({ "tapped": format!("{x},{y}"), "x": px, "y": py, "screen": { "x": x, "y": y }, "holdMs": hold, "pointer": if touch { "touch" } else { "mouse" } }))
             }
             "tap" => {
