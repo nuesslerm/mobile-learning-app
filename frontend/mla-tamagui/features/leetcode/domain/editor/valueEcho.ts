@@ -10,11 +10,19 @@ export type ValueEcho = {
   write: boolean;
   /** The texts still expected back. */
   pending: string[];
+  /** The last value React rendered back, to pass to the next call. */
+  echoed: string | null;
 };
 
-export function valueEcho(value: string, editorText: string, pending: readonly string[]): ValueEcho {
-  if (value === editorText) return { write: false, pending: [] };
-  const echoed = pending.lastIndexOf(value);
-  if (echoed >= 0) return { write: false, pending: pending.slice(echoed + 1) };
-  return { write: true, pending: [] };
+/**
+ * `echoed` is what the last call returned. A screen can render again while it still holds a text it has rendered back before and
+ * the editor has reported a newer one since (a suggestion list opens between two keys): that text is behind the editor, not new to
+ * it, and writing it would delete the key typed in between.
+ */
+export function valueEcho(value: string, editorText: string, pending: readonly string[], echoed: string | null = null): ValueEcho {
+  if (value === editorText) return { write: false, pending: [], echoed: value };
+  const at = pending.lastIndexOf(value);
+  if (at >= 0) return { write: false, pending: pending.slice(at + 1), echoed: value };
+  if (value === echoed && pending.length > 0) return { write: false, pending: [...pending], echoed };
+  return { write: true, pending: [], echoed: null };
 }

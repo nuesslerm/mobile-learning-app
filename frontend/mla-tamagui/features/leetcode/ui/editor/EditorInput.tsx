@@ -163,6 +163,7 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
     const lastWebViewTextRef = useRef(value);
     // the texts the editor reported that React has not rendered back yet (see valueEcho)
     const pendingEchoRef = useRef<string[]>([]);
+    const echoedValueRef = useRef<string | null>(null);
     const [textMirror] = useState(() => createEditorTextSource(value));
     const holdText = useCallback(
       (text: string) => {
@@ -666,8 +667,9 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
         writeChainRef.current = writeChainRef.current.then(loadDocument, loadDocument);
         return;
       }
-      const echo = valueEcho(value, lastWebViewTextRef.current, pendingEchoRef.current);
+      const echo = valueEcho(value, lastWebViewTextRef.current, pendingEchoRef.current, echoedValueRef.current);
       pendingEchoRef.current = echo.pending;
+      echoedValueRef.current = echo.echoed;
       if (echo.write) {
         void writeDocument({ next: () => ({ text: valueRef.current }), label: 'react.value' });
       }
