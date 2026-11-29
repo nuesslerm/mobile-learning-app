@@ -19,7 +19,7 @@ const publicEnv = Object.keys(process.env)
   .sort()
   .map((key) => `${key}=${process.env[key]}`)
   .join('\n');
-config.cacheVersion = `${config.cacheVersion ?? ''}|public-env:${crypto.createHash('sha256').update(publicEnv).digest('hex')}`;
+config.cacheVersion = `${config.cacheVersion ?? ''}|public-env:${crypto.createHash('sha256').update(publicEnv).digest('hex')}|tamagui-compiler:${process.env.TAMAGUI_COMPILER ?? 'on'}`;
 
 // Metro's default store is os.tmpdir(), which is gone on a container recreate; under node_modules a kept checkout
 // starts warm.
@@ -170,6 +170,8 @@ const compiled = withTamagui(config, {
   components: ['tamagui'],
   config: './tamagui.config.ts',
   outputCSS: './tamagui-web.css',
+  // TAMAGUI_COMPILER=off bundles without the compiler, to measure what it buys.
+  disable: process.env.TAMAGUI_COMPILER === 'off',
 });
 const compiledOptions = compiled.transformer.getTransformOptions;
 compiled.transformer.getTransformOptions = (entries, options, getDependencies) =>

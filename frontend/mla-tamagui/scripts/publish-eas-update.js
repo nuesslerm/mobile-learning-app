@@ -149,7 +149,11 @@ const exportResult = spawnSync('pnpm', ['exec', 'nx', 'run', 'mla-tamagui:export
     ...exportEnv,
     EXPO_EXPORT_PLATFORM_FLAGS: exportPlatforms.flatMap((p) => ['--platform', p]).join(' '),
     // hermes-compiler ships no Linux arm64 hermesc, so the CI runner (an arm64 VM) publishes plain JS, which Hermes runs as is
-    EXPO_EXPORT_FLAGS: process.platform === 'linux' && process.arch === 'arm64' ? '--no-bytecode' : '',
+    // EAS_UPDATE_DEV=1 publishes a development bundle: React's DevTools hook is in it, which Buoy needs to count renders
+    EXPO_EXPORT_FLAGS: [
+      process.platform === 'linux' && process.arch === 'arm64' ? '--no-bytecode' : '',
+      process.env.EAS_UPDATE_DEV === '1' ? '--dev' : '',
+    ].filter(Boolean).join(' '),
   },
 });
 

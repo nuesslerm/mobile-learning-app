@@ -147,7 +147,8 @@
         { "env": "EXPO_EXPORT_PLATFORM_FLAGS" },
         { "env": "EXPO_PUBLIC_INITIAL_ROUTE" },
         { "env": "EXPO_PUBLIC_APP_ENV" },
-        { "env": "EXPO_PUBLIC_BUOY_KEY" }
+        { "env": "EXPO_PUBLIC_BUOY_KEY" },
+        { "env": "TAMAGUI_COMPILER" }
       ],
       "outputs": [
         "{projectRoot}/dist"
