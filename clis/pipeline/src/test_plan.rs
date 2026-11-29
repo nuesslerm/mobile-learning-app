@@ -6,7 +6,7 @@
 use crate::e2e_tests::{self as tq, E2eTest};
 use crate::verify::Package;
 use serde_json::{json, Map, Value};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -123,28 +123,39 @@ fn package_tests(root: &Path, scope: &Scope, packages: &[Package]) -> Result<Vec
         in_scope.push((ROOT.to_string(), ".".to_string(), if matches!(scope, Scope::All) { "all" } else { "a file outside every package changed" }.to_string()));
     }
     in_scope.sort();
+    let projects = crate::check_projects::discover(root)?;
+    let changed = match scope {
+        Scope::Changed(files) => Some(files.as_slice()),
+        _ => None,
+    };
+    let owned_lint: HashSet<&str> = changed.map(|files| crate::check_projects::package_lint_files(files, &projects))
+        .unwrap_or_default().iter().map(|file| crate::verify::owning_dir(file, &dirs)).collect();
     let mut out = Vec::new();
     for (stage, kind, script) in SCRIPTS {
         for (name, dir, why) in &in_scope {
             if name == ROOT && kind != "typecheck" {
                 continue;
             }
-            if scripts_of(root, dir).contains(script) {
+            let scripts = scripts_of(root, dir);
+            let script = if script == "lint" && changed.is_some() && scripts.contains("lint:affected") {
+                if why == "changed" && !owned_lint.contains(dir.as_str()) {
+                    continue;
+                }
+                "lint:affected"
+            } else {
+                script
+            };
+            if scripts.contains(script) {
                 out.push((stage.to_string(), json!({ "kind": kind, "package": name, "dir": dir, "script": script, "command": format!("pnpm --filter {name} run {script}"), "why": [why] })));
             }
         }
     }
-    let projects = crate::check_projects::discover(root, packages)?;
-    let reached = match scope {
-        Scope::Changed(files) => crate::check_projects::reached(files, packages, &projects),
-        _ => projects.iter().map(|p| p.name.clone()).collect(),
-    };
-    for (stage, kind, script) in SCRIPTS {
-        for project in projects.iter().filter(|p| reached.contains(&p.name) && p.targets.contains(script)) {
-            let name = &project.name;
-            let why = if matches!(scope, Scope::All) { "all" } else { "changed or reached through dependencies" };
-            out.push((stage.to_string(), json!({ "kind": kind, "package": name, "dir": project.dir, "script": script, "command": format!("pnpm exec nx run {name}:{script}"), "why": [why] })));
-        }
+    for task in crate::check_projects::select(changed, packages, &projects) {
+        let Some((stage, kind, _)) = SCRIPTS.iter().find(|(_, _, script)| *script == task.script) else { continue };
+        let name = &task.project.name;
+        let target = task.target;
+        let why = if changed.is_none() { "all" } else { "changed or reached through dependencies" };
+        out.push((stage.to_string(), json!({ "kind": kind, "package": name, "dir": task.project.dir, "script": target, "command": format!("pnpm exec nx run {name}:{target}"), "why": [why] })));
     }
     out.extend(crate_tests(root, scope, packages, every)?);
     Ok(out)
@@ -271,7 +282,7 @@ fn normalize(path: &Path) -> std::path::PathBuf {
 }
 
 /// Whether a repo-relative path matches a glob of `*` (within a segment) and `**` (any number of segments).
-fn glob_matches(glob: &str, path: &str) -> bool {
+pub(crate) fn glob_matches(glob: &str, path: &str) -> bool {
     fn segments(g: &[&str], p: &[&str]) -> bool {
         match (g.first(), p.first()) {
             (None, None) => true,
@@ -1018,7 +1029,16 @@ fn run_package_stage(nx: &Path, root: &Path, stage: &str, tests: &[Value], sha: 
         kinds.push(json!({ "kind": kind, "target": target, "projects": projects, "verdict": if ok { "pass" } else { "fail" }, "durationS": (started.elapsed().as_secs_f64() * 10.0).round() / 10.0 }));
     };
     for (_, kind, script) in SCRIPTS.iter().filter(|(s, _, _)| *s == stage) {
-        let mut projects: Vec<String> = tests.iter().filter(|t| t["kind"] == *kind && t["package"].is_string()).filter_map(|t| t["package"].as_str()).map(str::to_string).collect();
+        let mut by_target = BTreeMap::<&str, Vec<String>>::new();
+        for test in tests.iter().filter(|t| t["kind"] == *kind) {
+            if let Some(package) = test["package"].as_str() {
+                by_target.entry(test["script"].as_str().unwrap_or(script)).or_default().push(package.to_string());
+            }
+        }
+        let mut projects = by_target.remove(script).unwrap_or_default();
+        for (target, names) in by_target {
+            run(kind, target, names, parallel);
+        }
         let mut crates: Vec<String> = tests.iter().filter(|t| t["kind"] == *kind).filter_map(|t| t["crate"].as_str()).map(|c| format!("crate-{c}")).collect();
         crates.dedup();
         // a crate's e2e groups are targets of their own, run beside the crate's other cargo task

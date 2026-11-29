@@ -410,6 +410,39 @@ fn lint_projects(root: &Path, files: &[String], packages: &[Package]) -> Vec<Str
     names
 }
 
+fn run_project_checks(gate: &NxGate, root: &Path, tasks: &[crate::check_projects::CheckTask<'_>], scripts: &[&str]) -> i32 {
+    let mut projects_by_target = std::collections::BTreeMap::<&str, Vec<String>>::new();
+    for task in tasks.iter().filter(|task| scripts.contains(&task.script)) {
+        projects_by_target.entry(task.target).or_default().push(task.project.name.clone());
+    }
+    let mut targets_by_projects = std::collections::BTreeMap::<Vec<String>, Vec<&str>>::new();
+    for (target, projects) in projects_by_target {
+        targets_by_projects.entry(projects).or_default().push(target);
+    }
+    for (projects, targets) in targets_by_projects {
+        let code = run_nx(&gate.nx, root, &targets.join(","), &projects, &gate.env());
+        if code != 0 {
+            return code;
+        }
+    }
+    0
+}
+
+fn run_package_lint(gate: &NxGate, root: &Path, files: &[String]) -> i32 {
+    let projects = lint_projects(root, files, &gate.packages);
+    let (scoped, full): (Vec<_>, _) = projects.into_iter().partition(|name| gate.packages.iter().find(|package| &package.name == name)
+        .and_then(|package| read_json(&root.join(&package.dir).join("package.json")))
+        .is_some_and(|package| package["scripts"]["lint:affected"].is_string()));
+    let mut code = 0;
+    for (target, names) in [("lint", full), ("lint:affected", scoped)] {
+        if !names.is_empty() {
+            code = run_nx(&gate.nx, root, target, &names, &gate.env());
+            if code != 0 { break; }
+        }
+    }
+    code
+}
+
 /// What the gate runs Nx with: the workspace's `nx`, the packages (pnpm's graph), and the shim that serves the shared build cache
 /// (none when its links do not resolve), kept up until the gate is done.
 struct NxGate {
@@ -580,9 +613,16 @@ pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
         wf_kit::wf_err!("wf: {}", unreadable_input(&root));
         return Some(1);
     };
+    let projects = match crate::check_projects::discover(&root) {
+        Ok(projects) => projects,
+        Err(error) => {
+            wf_kit::wf_err!("wf: {error}");
+            return Some(1);
+        }
+    };
     let lintable: Vec<String> = files.iter().filter(|f| is_lintable(f)).cloned().collect();
     let code_files: Vec<String> = files.iter().filter(|f| is_code(f)).cloned().collect();
-    let gate = if lintable.is_empty() && code_files.is_empty() {
+    let gate = if lintable.is_empty() && code_files.is_empty() && !crate::check_projects::touches_layers(&files, &projects) {
         None
     } else {
         match nx_gate(&root) {
@@ -593,13 +633,13 @@ pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
             }
         }
     };
-    let lint_code = match &gate {
-        Some(g) if !lintable.is_empty() => {
-            let projects = lint_projects(&root, &lintable, &g.packages);
-            if projects.is_empty() { 0 } else { run_nx(&g.nx, &root, "lint", &projects, &g.env()) }
-        }
-        _ => 0,
-    };
+    let checks = gate.as_ref().map(|g| crate::check_projects::select(Some(&files), &g.packages, &projects)).unwrap_or_default();
+    let lint_code = gate.as_ref().map_or(0, |g| {
+        let lintable = crate::check_projects::package_lint_files(&lintable, &projects);
+        let package_code = run_package_lint(g, &root, &lintable);
+        let project_code = run_project_checks(g, &root, &checks, &["lint"]);
+        if package_code != 0 { package_code } else { project_code }
+    });
     let budget_code = report(&budgets, false);
     if budget_code != 0 {
         return Some(budget_code);
@@ -632,26 +672,10 @@ pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
         }
     }
     let tested = match &gate {
-        Some(g) if !code_files.is_empty() => {
-            let code = run_gate(&g.nx, &root, &code_files, &g.packages, &g.env());
+        Some(g) => {
+            let code = if code_files.is_empty() { 0 } else { run_gate(&g.nx, &root, &code_files, &g.packages, &g.env()) };
             if code != 0 { return Some(if lint_code != 0 { lint_code } else { code }); }
-            let projects = match crate::check_projects::discover(&root, &g.packages) {
-                Ok(projects) => projects,
-                Err(error) => {
-                    wf_kit::wf_err!("wf: {error}");
-                    return Some(1);
-                }
-            };
-            let reached = crate::check_projects::reached(&code_files, &g.packages, &projects);
-            let mut code = 0;
-            for target in ["typecheck", "test:unit"] {
-                let names: Vec<String> = projects.iter().filter(|p| reached.contains(&p.name) && p.targets.contains(target)).map(|p| p.name.clone()).collect();
-                if !names.is_empty() {
-                    code = run_nx(&g.nx, &root, target, &names, &g.env());
-                    if code != 0 { break; }
-                }
-            }
-            code
+            run_project_checks(g, &root, &checks, &["typecheck", "test:unit"])
         }
         _ => 0,
     };

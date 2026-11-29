@@ -211,7 +211,7 @@ pub(crate) fn plan(p: &Parsed) -> i32 {
     } else if p.flag("all") {
         crate::test_plan::Scope::All
     } else if p.flag("changed") {
-        crate::test_plan::Scope::Changed(git(&["diff", "--name-only", &base, &sha]).unwrap_or_default().lines().map(str::to_string).collect())
+        crate::test_plan::Scope::Changed(git(&["diff", "--name-only", "--no-renames", "-z", &base, &sha]).unwrap_or_default().split_terminator('\0').map(str::to_string).collect())
     } else {
         crate::test_plan::Scope::Named(Vec::new())
     };

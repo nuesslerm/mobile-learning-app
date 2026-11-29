@@ -16,6 +16,7 @@
     "build:js-runner": "node scripts/js-runner-bundle.mjs",
     "check:js-runner": "node scripts/js-runner-bundle.mjs --check",
     "lint": "oxlint -c ../.oxlintrc.json --deny-warnings $(node features/feature-map.cjs oxlint-ignore) && depcruise app app-shell lib $(node features/feature-map.cjs cruise) --config .dependency-cruiser.cjs --ignore-known",
+    "lint:affected": "oxlint -c ../.oxlintrc.json --deny-warnings $(node features/feature-map.cjs oxlint-ignore-scoped) && depcruise app app-shell lib $(node features/feature-map.cjs cruise) --config .dependency-cruiser.cjs --ignore-known",
     "export:web": "EXPO_PUBLIC_DEVICE_LAB=\"${EXPO_PUBLIC_DEVICE_LAB-1}\" EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL=\"${EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL:-http://127.0.0.1:8789}\" EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN=\"${EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN:-local-e2e-token}\" EXPO_PUBLIC_AGENT_BASE_URL=\"${EXPO_PUBLIC_AGENT_BASE_URL:-http://127.0.0.1:8787}\" EXPO_PUBLIC_VM_OPS_API_BASE_URL=\"${EXPO_PUBLIC_VM_OPS_API_BASE_URL:-http://127.0.0.1:8091}\" expo export --platform web --output-dir dist ${EXPO_EXPORT_FLAGS-} && node -e \"const fs=require('node:fs'),path=require('node:path');const mark='<!--'+String.fromCharCode(36,33)+'-->',bad=[];const walk=(d)=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){const f=path.join(d,e.name);if(e.isDirectory())walk(f);else if(f.endsWith('.html')&&fs.readFileSync(f,'utf8').includes(mark))bad.push(f)}};walk('dist');if(bad.length){fs.rmSync('dist.rejected',{recursive:true,force:true});fs.renameSync('dist','dist.rejected');process.stderr.write('the static render failed in '+bad.length+' pages (a client-rendered boundary), export moved to dist.rejected: '+bad.join(', ')+'\\\\n');process.exit(1)}fs.copyFileSync('dist/index.html','dist/404.html')\"",
     "export:eas": "expo export $EXPO_EXPORT_PLATFORM_FLAGS --output-dir dist --clear --source-maps $EXPO_EXPORT_FLAGS",
     "export:ios": "expo export --platform ios --output-dir dist-ios",
@@ -33,7 +34,8 @@
     "publish:eas": "node scripts/publish-eas-update.js",
     "test:e2e": "node e2e/run-all.mjs",
     "test:runbook": "node e2e/run-all.mjs",
-    "test:unit": "vitest run --passWithNoTests --exclude 'features/leetcode/**' --exclude 'features/tamil-writing/**' --exclude lib/device-lab/__tests__/platformForks.test.ts --exclude lib/device-lab/__tests__/nativeUiResiduals.test.ts",
+    "test:unit": "vitest run --passWithNoTests --exclude 'features/leetcode/**' --exclude 'features/tamil-writing/**' --exclude lib/device-lab/__tests__/platformForks.test.ts --exclude lib/device-lab/__tests__/nativeUiResiduals.test.ts --exclude tests/unit/layerScopedCoverage.test.ts",
+    "test:layer-coverage": "vitest run tests/unit/layerScopedCoverage.test.ts",
     "test:flow": "vitest run --config vitest.flow.config.ts --configLoader runner",
     "test:flow:debug": "vitest run --config vitest.flow.config.ts --configLoader runner tests/flow/inspectorBreakpoint.flow.test.ts",
     "test:flow:skia": "EXPO_PUBLIC_TAMIL_CANVAS=skia vitest run -c vitest.flow.config.ts --configLoader runner tests/flow/tamil-strokes.flow.test.tsx tests/flow/tamilWriting.flow.test.tsx",
@@ -146,6 +148,14 @@
   },
   "nx": {
     "targets": {
+      "lint:affected": {
+        "cache": true,
+        "inputs": ["default", "archRules", "{projectRoot}/features/*/project.json"]
+      },
+      "test:layer-coverage": {
+        "cache": true,
+        "inputs": ["default", "{projectRoot}/features/**/*", "^production"]
+      },
       "test:unit": {
         "inputs": [
           "default",

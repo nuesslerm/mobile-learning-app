@@ -130,6 +130,62 @@ fn entries<'a>(v: &'a Value, stage: &str) -> Vec<(&'a str, &'a str)> {
 }
 
 #[test]
+fn ci_keeps_layer_target_pairs_and_both_sides_of_moves() {
+    let w = Workspace::new("wf-flow-layer-plan-");
+    w.write("repo/frontend/app/package.json", r#"{"name":"app","dependencies":{"lib":"workspace:*"},"scripts":{"lint":"eslint","lint:affected":"eslint --ignore-pattern features/tamil/**"}}"#);
+    let feature = "repo/frontend/app/features/tamil";
+    w.write(&format!("{feature}/project.json"), &json!({
+        "name": "feature-tamil",
+        "metadata": { "layerChecks": { "sharedInputs": "unitShared" } },
+        "namedInputs": { "unitShared": [] },
+        "targets": {
+            "lint": {},
+            "check:imports": {},
+            "lint:domain": {},
+            "lint:ui": {},
+            "test:unit": {},
+            "test:unit:domain": { "inputs": ["{projectRoot}/domain/**/*"] },
+            "test:unit:ui": { "inputs": ["{projectRoot}/ui/**/*", "{projectRoot}/domain/**/*"] }
+        }
+    }).to_string());
+    w.write(&format!("{feature}/domain/Rules.ts"), "export const rules = [];");
+    w.write(&format!("{feature}/ui/Practice.ts"), "export const practice = [];");
+    w.commit("feature layers");
+
+    let feature_tasks = |v: &Value| {
+        let mut tasks: Vec<String> = v["stages"]["typecheck-lint-unit-tests"].as_array().unwrap().iter()
+            .filter(|t| t["package"] == "feature-tamil")
+            .map(|t| t["script"].as_str().unwrap().to_string()).collect();
+        tasks.sort();
+        tasks
+    };
+    // Given a UI-only change, when CI plans it, then no domain task appears.
+    w.write(&format!("{feature}/ui/Practice.ts"), "export const practice = [1];");
+    w.commit("UI edit");
+    let (plan, _) = w.plan("HEAD~1");
+    assert_eq!(feature_tasks(&plan), ["check:imports", "lint:ui", "test:unit:ui"]);
+    assert!(!entries(&plan, "typecheck-lint-unit-tests").contains(&("lint", "app")));
+    let stage = w.wf(&["test", "run", "--stage", "typecheck-lint-unit-tests", "--plan", &w.path("plan.json")], &[]);
+    assert!(stage.stderr.contains("test:unit:ui"), "{}", stage.stderr);
+    let invocations = std::fs::read_to_string(w.s.bin_dir.join("nx.log")).unwrap();
+    assert!(invocations.lines().any(|line| line.contains("-t test:unit:ui -p feature-tamil")), "{invocations}");
+    assert!(!invocations.lines().any(|line| line.contains("-t test:unit -p feature-tamil")), "{invocations}");
+
+    // When a file moves from domain to UI, then both owners and all consumers are selected.
+    w.git(&["mv", "frontend/app/features/tamil/domain/Rules.ts", "frontend/app/features/tamil/ui/Rules.ts"]);
+    w.commit("move rules");
+    assert_eq!(feature_tasks(&w.plan("HEAD~1").0), ["check:imports", "lint:domain", "lint:ui", "test:unit:domain", "test:unit:ui"]);
+
+    // When only the app shell changes, then the app's scoped lint runs.
+    w.write("repo/frontend/app/shell.ts", "export {}");
+    w.commit("shell edit");
+    let (plan, _) = w.plan("HEAD~1");
+    assert!(feature_tasks(&plan).is_empty());
+    assert!(plan["stages"]["typecheck-lint-unit-tests"].as_array().unwrap().iter()
+        .any(|task| task["package"] == "app" && task["script"] == "lint:affected"));
+}
+
+#[test]
 fn ci_plans_standalone_feature_units_for_feature_changes_and_full_runs() {
     let w = Workspace::new("wf-flow-feature-plan-");
     w.write("repo/frontend/app/features/tamil/project.json", r#"{"name":"feature-tamil","targets":{"test:unit":{}}}"#);

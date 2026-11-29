@@ -3941,3 +3941,20 @@ One local full plan per version. The previous planner selected zero standalone f
 One local Nx run of both targets with cache disabled took 22.5 s. Tamil Writing passed 470 tests in 17 files and LeetCode passed 1,213 tests in 106 files.
 
 Decision. Keep both targets in the full plan and select them by project ownership and dependencies for changed files. Measure cold and warm ring-scoped runs in the Tamil Writing pilot.
+
+## 2026-11-29 · Tamil Writing layer checks ([#107](https://github.com/nuesslerm/mobile-learning-app/issues/107), T1)
+
+One cold and one warm run per set of lint and unit targets selected for a `TamilTaskScreen.tsx` edit. Same checkout and pinned Node and pnpm. Cold runs bypassed the Nx cache, and warm runs used a seeded local cache. Durations include Nx startup and exclude app typecheck.
+
+| Tasks for the UI edit | Before | Layer-scoped |
+|---|---:|---:|
+| Lint and unit tasks selected | 3 | 4 |
+| Tamil Writing unit files scheduled | 17 | 1 |
+| Cold tasks executed | 3 | 4 |
+| Cold elapsed | 15.92 s | 11.17 s |
+| Warm tasks replayed | 3 of 3 | 4 of 4 |
+| Warm elapsed | 3.64 s | 4.65 s |
+
+The new tasks include a separate feature-wide import check. Moving from the full Tamil unit target to UI alone saved 16 unit files on this edit. A UI-only change in a disposable checkout kept the domain unit hash unchanged and replayed its result. All four scoped unit targets together passed the same 470 tests in 17 files as the full feature target.
+
+Decision. Keep the scoped setup for Tamil Writing. Use cold work and coverage as rollout criteria, with warm startup time recorded alongside them.

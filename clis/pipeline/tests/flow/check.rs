@@ -178,6 +178,56 @@ fn gate(pkgs: &[&str]) -> String {
 }
 
 #[test]
+fn staged_layer_checks_select_owners_consumers_and_shared_fallbacks() {
+    let w = Workspace::new();
+    let feature = "libraries/a/features/tamil";
+    w.put(&format!("{feature}/project.json"), &json!({
+        "name": "feature-tamil",
+        "metadata": { "layerChecks": { "sharedInputs": "unitShared" } },
+        "namedInputs": { "unitShared": ["{workspaceRoot}/test-setup.ts"] },
+        "targets": {
+            "lint": {},
+            "check:imports": {},
+            "lint:domain": {},
+            "lint:data": {},
+            "lint:ui": {},
+            "test:unit": {},
+            "test:unit:domain": { "inputs": ["{projectRoot}/domain/**/*"] },
+            "test:unit:data": { "inputs": ["{projectRoot}/data/**/*", "{projectRoot}/domain/**/*"] },
+            "test:unit:ui": { "inputs": ["{projectRoot}/ui/**/*", "{projectRoot}/domain/**/*"] }
+        }
+    }).to_string());
+    git(w.repo.path(), &["add", "."]);
+
+    // Given owners and unit inputs, when code or shared setup changes, then only the requested pairs run.
+    for (paths, expected) in [
+        (vec![format!("{feature}/ui/Practice.ts")], vec!["check:imports", "lint:ui", "test:unit:ui"]),
+        (vec![format!("{feature}/data/course.ts")], vec!["check:imports", "lint:data", "test:unit:data"]),
+        (vec![format!("{feature}/domain/exercise.ts")], vec!["check:imports", "lint:domain", "test:unit:data", "test:unit:domain", "test:unit:ui"]),
+        (vec![format!("{feature}/domain/old.ts"), format!("{feature}/ui/new.ts")], vec!["check:imports", "lint:domain", "lint:ui", "test:unit:data", "test:unit:domain", "test:unit:ui"]),
+        (vec![format!("{feature}/index.ts")], vec!["check:imports", "lint", "test:unit"]),
+        (vec!["test-setup.ts".to_string()], vec!["check:imports", "lint", "test:unit"]),
+    ] {
+        let args: Vec<&str> = ["--files"].into_iter().chain(paths.iter().map(String::as_str)).collect();
+        let result = w.staged(&args, json!([]), &[]);
+        assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
+        let mut calls: Vec<String> = w.nx_calls().iter()
+            .filter(|call| call["args"][4] == "feature-tamil")
+            .flat_map(|call| call["args"][2].as_str().unwrap().split(',').map(str::to_string))
+            .collect();
+        calls.sort();
+        assert_eq!(calls, expected, "{paths:?}");
+    }
+
+    // Given a prohibited import, when the feature-wide check fails, then the staged gate rejects the edit.
+    let path = format!("{feature}/domain/Invalid.ts");
+    let exits = json!([{ "match": "check:imports", "code": 3, "stderr": "domain-imports-nothing" }]);
+    let result = w.staged(&["--files", &path], exits, &[]);
+    assert_eq!(result.exit_code, 3);
+    assert!(result.stderr.contains("domain-imports-nothing"));
+}
+
+#[test]
 fn the_staged_gate_runs_the_standalone_feature_unit_target_only_for_feature_changes() {
     let w = Workspace::new();
     let feature = "libraries/a/features/tamil";
