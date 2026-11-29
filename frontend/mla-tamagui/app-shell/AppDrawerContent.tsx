@@ -1,8 +1,6 @@
-import { Icon, Text, View } from '@lib/tamagui-design-system';
-import {
-  GlassControlBackground,
-  supportsGlassControl,
-} from '@lib/tamagui-design-system/ui/glass-control-background';
+import { SkinThemeBoundary, useSkinTheme, type IconName } from '@lib/skin';
+import { Stack } from '@lib/skin/layout';
+import { GlassFill, Icon, PlacedText, Text } from '@lib/skin/ui';
 import {
   DrawerContentScrollView,
   useDrawerProgress,
@@ -10,56 +8,46 @@ import {
   type DrawerContentComponentProps,
 } from 'expo-router/drawer';
 import { router, usePathname } from 'expo-router';
-import {
-  Code,
-  Palette,
-  Bot,
-  PenLine,
-  Settings,
-  Cpu,
-  User,
-} from '@lib/tamagui-design-system/icons';
-import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
 import { useEffect, useRef } from 'react';
-import { AccessibilityInfo, findNodeHandle, Keyboard, Platform, Pressable, StyleSheet } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useResolvedScheme } from './NativeChromeBridge';
 
 const DESTINATIONS = [
-  { label: 'LeetCode Library', href: '/', icon: Code, testID: 'DrawerItemHome' },
+  { label: 'LeetCode Library', href: '/', icon: 'code', testID: 'DrawerItemHome' },
   {
     label: 'Design system',
     href: '/showcase',
-    icon: Palette,
+    icon: 'palette',
     testID: 'DrawerItemShowcase',
   },
   {
     label: 'Coding agent',
     href: '/coding-agent',
-    icon: Bot,
+    icon: 'bot',
     testID: 'DrawerItemCodingAgent',
   },
   {
     label: 'Tamil',
     href: '/tamil',
-    icon: PenLine,
+    icon: 'pen-line',
     testID: 'DrawerItemTamil',
   },
   {
     label: 'Settings',
     href: '/settings',
-    icon: Settings,
+    icon: 'settings',
     testID: 'DrawerItemSettings',
   },
   {
     label: 'Dashboards',
     href: '/dashboards',
-    icon: Cpu,
+    icon: 'cpu',
     testID: 'DrawerItemDashboards',
   },
-] as const;
+] as const satisfies readonly { label: string; href: string; icon: IconName; testID: string }[];
 
 export function AppDrawerContent(props: DrawerContentComponentProps) {
   const pathname = usePathname();
@@ -100,61 +88,70 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
   };
 
   return (
-    <View flex={1} bg="background" testID="AppDrawer" aria-hidden={!open}>
-      {dark && Platform.OS === 'ios' && (
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, surfaceStyle]} />
-      )}
-      <DrawerContentScrollView {...props} style={styles.scroll}>
-        <YStack px="3" pt="3" pb="5">
-          <Text variant="h3" role="heading" testID="AppDrawerTitle">
-            Learning workspace
-          </Text>
-        </YStack>
-        <YStack gap="1">
-          {DESTINATIONS.map(({ href, icon, label, testID }) => {
-            const selected =
-              pathname === href || (href !== '/' && pathname.startsWith(`${href}/`));
-            const selection = Platform.OS === 'web'
-              ? { 'aria-current': selected ? ('page' as const) : undefined }
-              : { 'aria-selected': selected };
-
-            return (
-              <XStack
-                {...selection}
-                items="center"
-                gap="3"
-                px="3"
-                minH={48}
-                rounded="6"
-                bg={`${selected ? "color3" : "transparent"} hover:color3 press:color4`}
-                cursor="pointer"
+    <SkinThemeBoundary>
+      <View style={styles.fill} testID="AppDrawer" aria-hidden={!open}>
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <Stack fill surface="base" />
+        </View>
+        {dark && Platform.OS === 'ios' && (
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, surfaceStyle]} />
+        )}
+        <DrawerContentScrollView {...props} style={styles.scroll}>
+          <Stack paddingX="md" paddingTop="md" paddingBottom="xl">
+            <Text variant="heading" testID="AppDrawerTitle">
+              Learning workspace
+            </Text>
+          </Stack>
+          <Stack gap="xs">
+            {DESTINATIONS.map(({ href, icon, label, testID }) => (
+              <DrawerRow
                 key={href}
+                icon={icon}
+                label={label}
                 testID={testID}
-                role="button"
-                tabIndex={open ? 0 : -1}
+                open={open}
+                selected={pathname === href || (href !== '/' && pathname.startsWith(`${href}/`))}
                 onPress={() => {
-                                props.navigation.closeDrawer();
-                                if (pathname !== href) router.push(href);
-                              }}
-              >
-                <Icon as={icon} size={19} />
-                <Text testID={`${testID}Label`}>{label}</Text>
-              </XStack>
-            );
-          })}
-        </YStack>
-      </DrawerContentScrollView>
-      <DrawerFooter
-        dark={dark}
-        open={open}
-        accountButton={accountButton}
-        onAccount={() => {
-          returningFromSettings.current = true;
-          router.push('/settings');
-        }}
-        onCodingAgent={openCodingAgent}
-      />
-    </View>
+                  props.navigation.closeDrawer();
+                  if (pathname !== href) router.push(href);
+                }}
+              />
+            ))}
+          </Stack>
+        </DrawerContentScrollView>
+        <DrawerFooter
+          dark={dark}
+          open={open}
+          accountButton={accountButton}
+          onAccount={() => {
+            returningFromSettings.current = true;
+            router.push('/settings');
+          }}
+          onCodingAgent={openCodingAgent}
+        />
+      </View>
+    </SkinThemeBoundary>
+  );
+}
+
+function DrawerRow({ icon, label, testID, open, selected, onPress }: { icon: IconName; label: string; testID: string; open: boolean; selected: boolean; onPress: () => void }) {
+  const { colors } = useSkinTheme();
+  const selection = Platform.OS === 'web' ? { 'aria-current': selected ? ('page' as const) : undefined } : { 'aria-selected': selected };
+  return (
+    <Pressable
+      {...selection}
+      role="button"
+      tabIndex={open ? 0 : -1}
+      testID={testID}
+      onPress={onPress}
+      style={(state) => {
+        const hovered = 'hovered' in state && state.hovered === true;
+        return [styles.row, { backgroundColor: state.pressed ? colors.translucentFill : selected || hovered ? colors.bgRaised : 'transparent' }];
+      }}
+    >
+      <Icon name={icon} size={19} />
+      <Text testID={`${testID}Label`}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -172,17 +169,9 @@ function DrawerFooter({
   onCodingAgent: () => void;
 }) {
   const { bottom } = useSafeAreaInsets();
-  const glass = Platform.OS === 'ios' && supportsGlassControl();
+  const { colors } = useSkinTheme();
   return (
-    <View
-      testID="AppDrawerFooter"
-      flexDirection="row"
-      items="center"
-      justify="space-between"
-      px={28}
-      pt={8}
-      pb={Math.max(28, bottom - 5)}
-    >
+    <View testID="AppDrawerFooter" style={[styles.footer, { paddingBottom: Math.max(28, bottom - 5) }]}>
       <Pressable
         ref={accountButton}
         testID="AppDrawerAccount"
@@ -192,9 +181,9 @@ function DrawerFooter({
         onPress={onAccount}
         style={[styles.account, { backgroundColor: dark ? '#303036' : '#E7E7EB' }]}
       >
-        {glass && <GlassControlBackground />}
-        <View width={34} height={34} rounded={999} bg="color5" items="center" justify="center">
-          <Icon as={User} size={18} />
+        {Platform.OS === 'ios' && <GlassFill />}
+        <View style={[styles.avatar, { backgroundColor: colors.translucentFill }]}>
+          <Icon name="user" size={18} />
         </View>
       </Pressable>
       <Pressable
@@ -205,15 +194,22 @@ function DrawerFooter({
         onPress={onCodingAgent}
         style={[styles.shortcut, { backgroundColor: dark ? '#FAFAFA' : '#24242A' }]}
       >
-        <Icon as={Bot} size={16} color={dark ? '#222222' : '#FAFAFA'} />
-        <Text color={dark ? '#222222' : '#FAFAFA'} fontSize={13} numberOfLines={1}>Coding agent</Text>
+        <Icon name="bot" size={16} color={dark ? '#222222' : '#FAFAFA'} />
+        <PlacedText numberOfLines={1} style={{ color: dark ? '#222222' : '#FAFAFA', fontSize: 13 }}>
+          Coding agent
+        </PlacedText>
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   scroll: { flex: 1 },
+  // 13, 48 and 16 are the design system's space 3, the row's height and its radius 6
+  row: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 13, minHeight: 48, borderRadius: 16, cursor: 'pointer' },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 28, paddingTop: 8 },
+  avatar: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   account: { width: 48, height: 48, borderRadius: 24, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   shortcut: { width: 122, height: 48, borderRadius: 24, paddingHorizontal: 7, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
 });

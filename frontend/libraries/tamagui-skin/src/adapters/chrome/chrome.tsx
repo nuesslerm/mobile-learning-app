@@ -7,7 +7,8 @@ import type {
   FloatingSurfaceProps,
   ScreenHeaderProps,
   ScreenScrollProps,
-  SearchPillProps, CollapsingHeaderProps, ScreenHeaderAction } from '@lib/skin';
+  SearchPillProps, CollapsingHeaderProps, ScreenHeaderAction, GlassFillProps } from '@lib/skin';
+import { GlassControlBackground, supportsGlassControl } from '@lib/tamagui-design-system/ui/glass-control-background';
 import { CollapsingHeader as DesignCollapsingHeader } from '@lib/tamagui-design-system/composites/collapsing-header';
 import {
   CompactHeader as DesignCompactHeader,
@@ -133,4 +134,8 @@ export function CollapsingHeader(props: CollapsingHeaderProps) {
       {props.children}
     </DesignCollapsingHeader>
   );
+}
+
+export function GlassFill(props: GlassFillProps) {
+  return supportsGlassControl() ? <GlassControlBackground interactive={props.interactive} /> : null;
 }

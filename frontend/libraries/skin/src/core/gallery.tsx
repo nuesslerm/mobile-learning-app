@@ -98,6 +98,7 @@ export const GALLERY_ENTRIES = {
   ScreenHeader: 'chrome',
   ScreenScroll: 'chrome',
   CollapsingHeader: 'chrome',
+  GlassFill: 'chrome',
   AppearanceSettings: 'chrome',
   CompactHeader: 'chrome',
   CompactIconButton: 'chrome',

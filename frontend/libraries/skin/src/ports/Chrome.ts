@@ -135,3 +135,10 @@ export interface CollapsingHeaderProps {
   /** The scroller's own testID. */
   scrollViewTestID?: string;
 }
+
+/** The platform's glass behind a floating control, filling the control it sits in, where the platform and the skin have it; nothing elsewhere. */
+export interface GlassFillProps {
+  /** The control answers a touch, so the glass does too. */
+  interactive?: boolean;
+}
+

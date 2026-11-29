@@ -235,6 +235,11 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, minHeight: 39, paddingVertical: 4, fontSize: 15 },
 });
 
+// Orca draws no glass: its controls have surfaces of their own.
+export function GlassFill() {
+  return null;
+}
+
 const COLLAPSE_DISTANCE = 120;
 
 // The tall header is the scroller's first child, so rows under it take their own taps; only the short bar lies over them.

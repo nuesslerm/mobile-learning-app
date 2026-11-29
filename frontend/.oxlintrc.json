@@ -117,7 +117,6 @@
     {
       // skin-pending: files that still import a design system. The list only shrinks: move a screen behind @lib/skin, then delete its line (lint-rules/tests/skin-pending.test.ts fails on a line that no longer applies)
       "files": [
-        "mla-tamagui/app-shell/AppDrawerContent.tsx",
         "mla-tamagui/app-shell/ChartSpike.tsx",
         "mla-tamagui/app-shell/ChartsSpikeScreen.tsx",
         "mla-tamagui/app-shell/showcase/Compare.tsx",

@@ -89,6 +89,7 @@ export const ContentDialog = skin.ContentDialog;
 export const ScreenHeader = skin.ScreenHeader;
 export const ScreenScroll = skin.ScreenScroll;
 export const CollapsingHeader = skin.CollapsingHeader;
+export const GlassFill = skin.GlassFill;
 export const AppearanceSettings = skin.AppearanceSettings;
 export const CompactHeader = skin.CompactHeader;
 export const CompactIconButton = skin.CompactIconButton;

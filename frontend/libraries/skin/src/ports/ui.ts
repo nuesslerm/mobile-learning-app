@@ -101,6 +101,7 @@ export declare const ContentDialog: Skin['ContentDialog'];
 export declare const ScreenHeader: Skin['ScreenHeader'];
 export declare const ScreenScroll: Skin['ScreenScroll'];
 export declare const CollapsingHeader: Skin['CollapsingHeader'];
+export declare const GlassFill: Skin['GlassFill'];
 export declare const AppearanceSettings: Skin['AppearanceSettings'];
 export declare const CompactHeader: Skin['CompactHeader'];
 export declare const CompactIconButton: Skin['CompactIconButton'];
