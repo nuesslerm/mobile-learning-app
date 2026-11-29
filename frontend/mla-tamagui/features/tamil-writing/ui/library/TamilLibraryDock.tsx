@@ -1,4 +1,5 @@
-import { useSkin, useSkinTheme } from '@lib/skin';
+import { useSkinTheme } from '@lib/skin';
+import { FloatingBar, FloatingSurface, Icon, PlacedText } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,11 +11,10 @@ const tabs = [
 ] as const;
 
 export function TamilLibraryDock({ selected }: { selected?: typeof tabs[number]['label'] }) {
-  const skin = useSkin();
   const colors = useSkinTheme().compact;
   const { bottom } = useSafeAreaInsets();
-  return <skin.FloatingBar style={{ left: 21, right: 21 }} bottom={Math.max(bottom - 14, 10)}>
-    <skin.FloatingSurface tone="overlay" style={{ flex: 1, flexDirection: 'row', borderRadius: 32, padding: 6 }}>
+  return <FloatingBar style={{ left: 21, right: 21 }} bottom={Math.max(bottom - 14, 10)}>
+    <FloatingSurface tone="overlay" style={{ flex: 1, flexDirection: 'row', borderRadius: 32, padding: 6 }}>
       {tabs.map((tab) => {
         const active = tab.label === selected;
         const color = active ? colors.gold : colors.foreground;
@@ -22,9 +22,9 @@ export function TamilLibraryDock({ selected }: { selected?: typeof tabs[number][
           testID={tab.label === 'Handwriting' ? 'TamilHandwritingEntry' : `TamilTab-${tab.label}`}
           onPress={() => { if (!active) router.navigate(tab.path); }}
           style={{ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: active ? colors.background : 'transparent' }}>
-          <skin.Icon name={tab.icon} size={21} color={color} /><skin.PlacedText style={{ color, fontSize: 11, fontWeight: '600' }}>{tab.label}</skin.PlacedText>
+          <Icon name={tab.icon} size={21} color={color} /><PlacedText style={{ color, fontSize: 11, fontWeight: '600' }}>{tab.label}</PlacedText>
         </Pressable>;
       })}
-    </skin.FloatingSurface>
-  </skin.FloatingBar>;
+    </FloatingSurface>
+  </FloatingBar>;
 }

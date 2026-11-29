@@ -1,5 +1,6 @@
 import { Logger } from '@lib/logging';
-import { useSkin, type ChartColor, type StackedBar, type StackedBarSegment } from '@lib/skin';
+import { type ChartColor, type StackedBar, type StackedBarSegment } from '@lib/skin';
+import { Card, CardContent, CardHeader, Row, ScreenHeader, ScreenScroll, SegmentedControl, Spinner, Stack, StackedBarChart, Text } from '@lib/skin/ui';
 import { backTo } from '@lib/navigation';
 import { router } from 'expo-router';
 import { Fragment, useEffect, useMemo, useState } from 'react';
@@ -192,7 +193,6 @@ function detailSummary(detail: PlanDetail): string {
 }
 
 export function AgentsDashboardScreen() {
-  const skin = useSkin();
   const [measure, setMeasure] = useState<Measure>('tokens');
   const [plansState, setPlansState] = useState<PlansState>({
     status: 'loading',
@@ -273,47 +273,47 @@ export function AgentsDashboardScreen() {
   const renderOverview = () => {
     if (plansState.status === 'loading') {
       return (
-        <skin.Stack align="center" paddingY={32} testID="AgentsDashboardScreen-Loading">
-          <skin.Spinner />
-        </skin.Stack>
+        <Stack align="center" paddingY={32} testID="AgentsDashboardScreen-Loading">
+          <Spinner />
+        </Stack>
       );
     }
     if (plansState.status === 'not-configured') {
       return (
-        <skin.Text
+        <Text
           variant="muted"
           marginX="lg"
           testID="AgentsDashboardScreen-NotConfigured"
         >
           Reporting service is not configured, so there is nothing to chart.
-        </skin.Text>
+        </Text>
       );
     }
     if (plansState.status === 'unreachable') {
       return (
-        <skin.Text
+        <Text
           variant="muted"
           marginX="lg"
           testID="AgentsDashboardScreen-Unreachable"
         >
           Reporting service unreachable: {plansState.reason}. Charts are
           unavailable until it recovers.
-        </skin.Text>
+        </Text>
       );
     }
     return (
-      <skin.Stack gap="md" paddingX="lg" testID="AgentsDashboardScreen-Content">
-        <skin.Text variant="muted" testID="AgentsDashboardScreen-OverviewSummary">
+      <Stack gap="md" paddingX="lg" testID="AgentsDashboardScreen-Content">
+        <Text variant="muted" testID="AgentsDashboardScreen-OverviewSummary">
           {overviewSummary(plansState.data)}
-        </skin.Text>
-        <skin.Card testID="AgentsOverviewCard">
-          <skin.CardHeader>
-            <skin.Text variant="large" testID="AgentsOverviewTitle">
+        </Text>
+        <Card testID="AgentsOverviewCard">
+          <CardHeader>
+            <Text variant="large" testID="AgentsOverviewTitle">
               {MEASURE_LABEL[measure]} per day
-            </skin.Text>
-          </skin.CardHeader>
-          <skin.CardContent>
-            <skin.StackedBarChart
+            </Text>
+          </CardHeader>
+          <CardContent>
+            <StackedBarChart
               data={overviewBars}
               onSegmentPress={(bar, segment) => {
                 const agentSegment = segment as AgentSegment;
@@ -333,9 +333,9 @@ export function AgentsDashboardScreen() {
               emptyLabel="No plan activity recorded yet."
               testID="AgentsOverviewChart"
             />
-          </skin.CardContent>
-        </skin.Card>
-      </skin.Stack>
+          </CardContent>
+        </Card>
+      </Stack>
     );
   };
 
@@ -344,49 +344,49 @@ export function AgentsDashboardScreen() {
   ) => {
     if (detailState.status === 'loading') {
       return (
-        <skin.Stack align="center" paddingY={32} testID="AgentsDashboardScreen-DetailLoading">
-          <skin.Spinner />
-          </skin.Stack>
+        <Stack align="center" paddingY={32} testID="AgentsDashboardScreen-DetailLoading">
+          <Spinner />
+          </Stack>
       );
     }
     if (detailState.status === 'not-configured') {
       return (
-        <skin.Text
+        <Text
           variant="muted"
           marginX="lg"
           testID="AgentsDashboardScreen-DetailNotConfigured"
         >
           Reporting service is not configured, so there is nothing to chart.
-        </skin.Text>
+        </Text>
       );
     }
     if (detailState.status === 'unreachable') {
       return (
-        <skin.Text
+        <Text
           variant="muted"
           marginX="lg"
           testID="AgentsDashboardScreen-DetailUnreachable"
         >
           Reporting service unreachable: {detailState.reason}. Charts are
           unavailable until it recovers.
-        </skin.Text>
+        </Text>
       );
     }
     return (
-      <skin.Stack gap="md" paddingX="lg" testID="AgentsDashboardScreen-DetailContent">
-        <skin.Text variant="muted" testID="AgentsDashboardScreen-DetailSummary">
+      <Stack gap="md" paddingX="lg" testID="AgentsDashboardScreen-DetailContent">
+        <Text variant="muted" testID="AgentsDashboardScreen-DetailSummary">
           {detailSummary(detailState.data)}
-        </skin.Text>
-        <skin.Card testID="AgentsDetailCard">
-          <skin.CardHeader>
-            <skin.Text variant="large" testID="AgentsDetailTitle">
+        </Text>
+        <Card testID="AgentsDetailCard">
+          <CardHeader>
+            <Text variant="large" testID="AgentsDetailTitle">
               {MEASURE_LABEL[measure]} ·{' '}
               {current.level === 'plan' ? 'units' : 'runs'}
-            </skin.Text>
-          </skin.CardHeader>
-          <skin.CardContent>
+            </Text>
+          </CardHeader>
+          <CardContent>
             {current.level === 'plan' ? (
-              <skin.StackedBarChart
+              <StackedBarChart
                 data={buildPlanBars(detailState.data, measure)}
                 onSegmentPress={(_bar, segment) => {
                   const agentSegment = segment as AgentSegment;
@@ -406,7 +406,7 @@ export function AgentsDashboardScreen() {
                 testID="AgentsPlanChart"
               />
             ) : (
-              <skin.StackedBarChart
+              <StackedBarChart
                 data={buildUnitBars(
                   detailState.data,
                   current.unitId,
@@ -425,15 +425,15 @@ export function AgentsDashboardScreen() {
                 testID="AgentsUnitChart"
               />
             )}
-          </skin.CardContent>
-        </skin.Card>
-      </skin.Stack>
+          </CardContent>
+        </Card>
+      </Stack>
     );
   };
 
   return (
-    <skin.Stack grow surface="base" testID="AgentsDashboardScreen">
-      <skin.ScreenHeader
+    <Stack fill surface="base" testID="AgentsDashboardScreen">
+      <ScreenHeader
         glass
         testID="AgentsDashboardScreenHeader"
         title="Agents"
@@ -442,9 +442,9 @@ export function AgentsDashboardScreen() {
           backTo('/dashboards');
         }}
       />
-      <skin.ScreenScroll testID="AgentsDashboardScreen-ScrollView">
-        <skin.Stack marginX="lg" testID="AgentsMeasureSelector">
-          <skin.SegmentedControl
+      <ScreenScroll testID="AgentsDashboardScreen-ScrollView">
+        <Stack marginX="lg" testID="AgentsMeasureSelector">
+          <SegmentedControl
             options={MEASURE_OPTIONS}
             value={measure}
             onChange={(value) => {
@@ -455,31 +455,31 @@ export function AgentsDashboardScreen() {
             }}
             testID="AgentsMeasureSelectorControl"
           />
-        </skin.Stack>
-        <skin.Row wrap align="center" gap="sm" paddingX="lg" testID="AgentsBreadcrumb">
+        </Stack>
+        <Row wrap align="center" gap="sm" paddingX="lg" testID="AgentsBreadcrumb">
           {crumbs.map((crumb, index) => (
             <Fragment key={`${crumb.label}-${index}`}>
               {index > 0 ? (
-                <skin.Text variant="muted" testID="AgentsBreadcrumbSeparator">
+                <Text variant="muted" testID="AgentsBreadcrumbSeparator">
                   ›
-                </skin.Text>
+                </Text>
               ) : null}
               {crumb.onPress ? (
                 <Pressable onPress={crumb.onPress} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-                  <skin.Text variant="muted" testID={`AgentsBreadcrumb-${index}`}>
+                  <Text variant="muted" testID={`AgentsBreadcrumb-${index}`}>
                     {crumb.label}
-                  </skin.Text>
+                  </Text>
                 </Pressable>
               ) : (
-                <skin.Text variant="muted" testID={`AgentsBreadcrumb-${index}`}>
+                <Text variant="muted" testID={`AgentsBreadcrumb-${index}`}>
                   {crumb.label}
-                </skin.Text>
+                </Text>
               )}
             </Fragment>
           ))}
-        </skin.Row>
+        </Row>
         {drill.level === 'overview' ? renderOverview() : renderDetail(drill)}
-      </skin.ScreenScroll>
-    </skin.Stack>
+      </ScreenScroll>
+    </Stack>
   );
 }

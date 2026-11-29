@@ -1,17 +1,17 @@
 import { Logger } from '@lib/logging';
 import { backTo } from '@lib/navigation';
-import { useSkin, useSkinTheme } from '@lib/skin';
+import { useSkinTheme } from '@lib/skin';
+import { InsetGroup, ScreenHeader, ScreenScroll, Stack, Text } from '@lib/skin/ui';
 import { router } from 'expo-router';
 
 import { SettingsRow } from './SettingsRow';
 
 export function SettingsIndexScreen() {
-  const skin = useSkin();
   const { appearanceName } = useSkinTheme();
 
   return (
-    <skin.Stack grow surface="base" testID="SettingsIndexScreen">
-      <skin.ScreenHeader
+    <Stack fill surface="base" testID="SettingsIndexScreen">
+      <ScreenHeader
         glass
         overContent
         testID="SettingsIndexScreenHeader"
@@ -22,8 +22,8 @@ export function SettingsIndexScreen() {
           else backTo('/');
         }}
       />
-      <skin.ScreenScroll underHeader testID="SettingsIndexScreen-ScrollView">
-        <skin.InsetGroup testID="SettingsIndexScreen-GroupProfile">
+      <ScreenScroll underHeader testID="SettingsIndexScreen-ScrollView">
+        <InsetGroup testID="SettingsIndexScreen-GroupProfile">
           <SettingsRow
             icon="user"
             label="Profile"
@@ -31,13 +31,13 @@ export function SettingsIndexScreen() {
             href="/settings/profile"
             testID="SettingsRow-Profile"
           />
-        </skin.InsetGroup>
-        <skin.Text variant="muted" caps marginX="lg"
+        </InsetGroup>
+        <Text variant="muted" caps marginX="lg"
           testID="SettingsIndexScreen-GroupLabelPreferences"
         >
           Preferences
-        </skin.Text>
-        <skin.InsetGroup testID="SettingsIndexScreen-GroupPreferences">
+        </Text>
+        <InsetGroup testID="SettingsIndexScreen-GroupPreferences">
           <SettingsRow
             icon="palette"
             label="Appearance"
@@ -51,13 +51,13 @@ export function SettingsIndexScreen() {
             href="/settings/notifications"
             testID="SettingsRow-Notifications"
           />
-        </skin.InsetGroup>
-        <skin.Text variant="muted" caps marginX="lg"
+        </InsetGroup>
+        <Text variant="muted" caps marginX="lg"
           testID="SettingsIndexScreen-GroupLabelSystem"
         >
           System
-        </skin.Text>
-        <skin.InsetGroup testID="SettingsIndexScreen-GroupSystem">
+        </Text>
+        <InsetGroup testID="SettingsIndexScreen-GroupSystem">
           <SettingsRow
             icon="hard-drive"
             label="Storage"
@@ -71,8 +71,8 @@ export function SettingsIndexScreen() {
             href="/settings/about"
             testID="SettingsRow-About"
           />
-        </skin.InsetGroup>
-      </skin.ScreenScroll>
-    </skin.Stack>
+        </InsetGroup>
+      </ScreenScroll>
+    </Stack>
   );
 }

@@ -1,5 +1,6 @@
 import { Logger } from '@lib/logging';
-import { useSkin, type TimeSeriesChartProps } from '@lib/skin';
+import { type TimeSeriesChartProps } from '@lib/skin';
+import { Card, CardContent, CardHeader, ScreenHeader, ScreenScroll, SegmentedControl, Spinner, Stack, Text, TimeSeriesChart } from '@lib/skin/ui';
 
 type TimeSeries = TimeSeriesChartProps['series'][number];
 import { backTo } from '@lib/navigation';
@@ -205,7 +206,6 @@ function resolveState(
 }
 
 export function InfraDashboardScreen() {
-  const skin = useSkin();
   const [window, setWindow] = useState<SeriesWindow>('24h');
   const [state, setState] = useState<InfraState>({ status: 'loading' });
 
@@ -228,8 +228,8 @@ export function InfraDashboardScreen() {
   }, [window]);
 
   return (
-    <skin.Stack grow surface="base" testID="InfraDashboardScreen">
-      <skin.ScreenHeader
+    <Stack fill surface="base" testID="InfraDashboardScreen">
+      <ScreenHeader
         glass
         testID="InfraDashboardScreenHeader"
         title="Infrastructure"
@@ -238,9 +238,9 @@ export function InfraDashboardScreen() {
           backTo('/dashboards');
         }}
       />
-      <skin.ScreenScroll testID="InfraDashboardScreen-ScrollView">
-        <skin.Stack marginX="lg" testID="InfraWindowSelector">
-          <skin.SegmentedControl
+      <ScreenScroll testID="InfraDashboardScreen-ScrollView">
+        <Stack marginX="lg" testID="InfraWindowSelector">
+          <SegmentedControl
             options={WINDOW_OPTIONS}
             value={window}
             onChange={(value) => {
@@ -249,44 +249,44 @@ export function InfraDashboardScreen() {
             }}
             testID="InfraWindowSelectorControl"
           />
-        </skin.Stack>
+        </Stack>
         {state.status === 'loading' ? (
-          <skin.Stack align="center" paddingY={32} testID="InfraDashboardScreen-Loading">
-            <skin.Spinner />
-          </skin.Stack>
+          <Stack align="center" paddingY={32} testID="InfraDashboardScreen-Loading">
+            <Spinner />
+          </Stack>
         ) : state.status === 'not-configured' ? (
-          <skin.Text
+          <Text
             variant="muted"
             marginX="lg"
             testID="InfraDashboardScreen-NotConfigured"
           >
             Reporting service is not configured, so there is nothing to chart.
-          </skin.Text>
+          </Text>
         ) : state.status === 'unreachable' ? (
-          <skin.Text
+          <Text
             variant="muted"
             marginX="lg"
             testID="InfraDashboardScreen-Unreachable"
           >
             Reporting service unreachable: {state.reason}. Charts are
             unavailable until it recovers.
-          </skin.Text>
+          </Text>
         ) : (
-          <skin.Stack gap="md" paddingX="lg" testID="InfraDashboardScreen-Content">
-            <skin.Text
+          <Stack gap="md" paddingX="lg" testID="InfraDashboardScreen-Content">
+            <Text
               variant="muted"
               testID="InfraDashboardScreen-Headroom"
             >
               {state.data.headroomSentence}
-            </skin.Text>
-            <skin.Card testID="InfraHostCpuCard">
-              <skin.CardHeader>
-                <skin.Text variant="large" testID="InfraHostCpuTitle">
+            </Text>
+            <Card testID="InfraHostCpuCard">
+              <CardHeader>
+                <Text variant="large" testID="InfraHostCpuTitle">
                   Host CPU
-                </skin.Text>
-              </skin.CardHeader>
-              <skin.CardContent>
-                <skin.TimeSeriesChart
+                </Text>
+              </CardHeader>
+              <CardContent>
+                <TimeSeriesChart
                   series={[state.data.hostCpu]}
                   threshold={{
                     value: OCPU_CEILING,
@@ -296,16 +296,16 @@ export function InfraDashboardScreen() {
                   emptyLabel="No host CPU samples in this window."
                   testID="InfraHostCpuChart"
                 />
-              </skin.CardContent>
-            </skin.Card>
-            <skin.Card testID="InfraHostMemoryCard">
-              <skin.CardHeader>
-                <skin.Text variant="large" testID="InfraHostMemoryTitle">
+              </CardContent>
+            </Card>
+            <Card testID="InfraHostMemoryCard">
+              <CardHeader>
+                <Text variant="large" testID="InfraHostMemoryTitle">
                   Host memory
-                </skin.Text>
-              </skin.CardHeader>
-              <skin.CardContent>
-                <skin.TimeSeriesChart
+                </Text>
+              </CardHeader>
+              <CardContent>
+                <TimeSeriesChart
                   series={[state.data.hostMemory]}
                   threshold={{
                     value: MEMORY_CEILING_GB,
@@ -315,55 +315,55 @@ export function InfraDashboardScreen() {
                   emptyLabel="No host memory samples in this window."
                   testID="InfraHostMemoryChart"
                 />
-              </skin.CardContent>
-            </skin.Card>
-            <skin.Text variant="large" testID="InfraContainersTitle">
+              </CardContent>
+            </Card>
+            <Text variant="large" testID="InfraContainersTitle">
               Containers
-            </skin.Text>
+            </Text>
             {state.data.containers.length === 0 ? (
-              <skin.Text variant="muted" testID="InfraContainersEmpty">
+              <Text variant="muted" testID="InfraContainersEmpty">
                 No containers sampled in this window.
-              </skin.Text>
+              </Text>
             ) : (
               state.data.containers.map((container) => (
-                <skin.Card
+                <Card
                   key={container.name}
                   testID={`InfraContainerCard-${container.name}`}
                 >
-                  <skin.CardHeader>
-                    <skin.Text
+                  <CardHeader>
+                    <Text
                       variant="large"
                       testID={`InfraContainerTitle-${container.name}`}
                     >
                       {container.name}
-                    </skin.Text>
-                  </skin.CardHeader>
-                  <skin.CardContent gap="md">
-                    <skin.TimeSeriesChart
+                    </Text>
+                  </CardHeader>
+                  <CardContent gap="md">
+                    <TimeSeriesChart
                       series={[container.cpu]}
                       height={110}
                       emptyLabel="No CPU samples in this window."
                       testID={`InfraContainerCpu-${container.name}`}
                     />
-                    <skin.TimeSeriesChart
+                    <TimeSeriesChart
                       series={[container.memory]}
                       height={110}
                       emptyLabel="No memory samples in this window."
                       testID={`InfraContainerMemory-${container.name}`}
                     />
-                    <skin.Text
+                    <Text
                       variant="small"
                       testID={`InfraContainerStorage-${container.name}`}
                     >
                       Storage: {container.storageText}
-                    </skin.Text>
-                  </skin.CardContent>
-                </skin.Card>
+                    </Text>
+                  </CardContent>
+                </Card>
               ))
             )}
-          </skin.Stack>
+          </Stack>
         )}
-      </skin.ScreenScroll>
-    </skin.Stack>
+      </ScreenScroll>
+    </Stack>
   );
 }

@@ -6,7 +6,8 @@ import {
   Skia,
   type SkPath,
 } from '@shopify/react-native-skia';
-import { useSkin, useSkinTheme } from '@lib/skin';
+import { useSkinTheme } from '@lib/skin';
+import { Stack, Text } from '@lib/skin/ui';
 import {
   type ComponentProps,
   createContext,
@@ -56,11 +57,10 @@ if (Platform.OS === 'web' && typeof window !== 'undefined') {
 }
 
 function Fallback() {
-  const skin = useSkin();
   return (
-    <skin.Stack padding={18} testID="TamilTracingCanvasLoading">
-      <skin.Text>Loading Skia…</skin.Text>
-    </skin.Stack>
+    <Stack padding={18} testID="TamilTracingCanvasLoading">
+      <Text>Loading Skia…</Text>
+    </Stack>
   );
 }
 const FALLBACK = <Fallback />;

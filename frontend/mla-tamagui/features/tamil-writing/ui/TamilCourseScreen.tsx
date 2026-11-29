@@ -1,5 +1,6 @@
 import { Logger } from '@lib/logging';
-import { useSkin, useSkinTheme } from '@lib/skin';
+import { useSkinTheme } from '@lib/skin';
+import { Badge, Button, CollapsingHeader, IconButton, InsetGroup, ListItem, Row, Stack, Text } from '@lib/skin/ui';
 import { router, useNavigation } from 'expo-router';
 import { Fragment, useCallback, useMemo } from 'react';
 import { View } from 'react-native';
@@ -30,11 +31,10 @@ function LessonRow({
   lesson: TamilLesson;
   progress: LessonProgress;
 }) {
-  const skin = useSkin();
   const badge = progressBadge(progress);
 
   return (
-    <skin.ListItem
+    <ListItem
       testID="TamilLessonRow"
       variant="grouped"
       showChevron
@@ -47,45 +47,43 @@ function LessonRow({
         router.push(`/tamil/${lesson.id}`);
       }}
     >
-      <skin.Row align="center" gap="md">
-        <skin.Text variant="heading" testID="TamilLessonRowGlyph">
+      <Row align="center" gap="md">
+        <Text variant="heading" testID="TamilLessonRowGlyph">
           {lesson.title.slice(0, 1)}
-        </skin.Text>
-        <skin.Stack grow gap="xs">
-          <skin.Text numberOfLines={1} testID="TamilLessonRowTitle">
+        </Text>
+        <Stack fill gap="xs">
+          <Text numberOfLines={1} testID="TamilLessonRowTitle">
             {lesson.title}
-          </skin.Text>
-          <skin.Text variant="muted" numberOfLines={1} testID="TamilLessonRowSubtitle">
+          </Text>
+          <Text variant="muted" numberOfLines={1} testID="TamilLessonRowSubtitle">
             {lesson.subtitle}
-          </skin.Text>
-        </skin.Stack>
-        <skin.Badge label={badge.label} tone={badge.tone} testID="TamilLessonRowBadge" />
-      </skin.Row>
-      <skin.Row align="center" gap="md" marginTop="xs">
-        <skin.Stack grow>
+          </Text>
+        </Stack>
+        <Badge label={badge.label} tone={badge.tone} testID="TamilLessonRowBadge" />
+      </Row>
+      <Row align="center" gap="md" marginTop="xs">
+        <Stack fill>
           <MasteryBar ratio={progress.ratio} testID="TamilLessonRowBar" />
-        </skin.Stack>
-        <skin.Text variant="small" tone="muted" testID="TamilLessonRowCount">
+        </Stack>
+        <Text variant="small" tone="muted" testID="TamilLessonRowCount">
           {progress.mastered}/{progress.total}
-        </skin.Text>
-      </skin.Row>
-    </skin.ListItem>
+        </Text>
+      </Row>
+    </ListItem>
   );
 }
 
 function HeroChip({ children, testID }: { children: React.ReactNode; testID: string }) {
-  const skin = useSkin();
   return (
-    <skin.Stack paddingX={10} paddingY="xs" radius="pill" surface="onAccent" testID={testID}>
-      <skin.Text variant="small" tone="onAccent" testID={`${testID}Text`}>
+    <Stack paddingX={10} paddingY="xs" radius="pill" surface="onAccent" testID={testID}>
+      <Text variant="small" tone="onAccent" testID={`${testID}Text`}>
         {children}
-      </skin.Text>
-    </skin.Stack>
+      </Text>
+    </Stack>
   );
 }
 
 export function TamilCourseScreen(): React.ReactElement {
-  const skin = useSkin();
   const { colors } = useSkinTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -115,22 +113,22 @@ export function TamilCourseScreen(): React.ReactElement {
     navigation.getParent()?.dispatch({ type: 'OPEN_DRAWER' });
   }, [navigation]);
 
-  const menuButton = (testID: string) => <skin.IconButton icon="menu" variant="ghost" onPress={openDrawer} accessibilityLabel="Open menu" testID={testID} />;
+  const menuButton = (testID: string) => <IconButton icon="menu" variant="ghost" onPress={openDrawer} accessibilityLabel="Open menu" testID={testID} />;
 
   // The hero is green in both skins: the colour is the course's, not a surface of the skin's scale.
   const expanded = (
     <View style={{ backgroundColor: colors.statusGreen, paddingHorizontal: 18, paddingBottom: 24, paddingTop: insets.top + 12 }} testID="TamilCourseHero">
       {menuButton('TamilCourseMenuButton')}
-      <skin.Row align="center" gap="sm" marginTop="sm">
+      <Row align="center" gap="sm" marginTop="sm">
         <HeroChip testID="TamilCourseHeroCount">{totalCharacters} LETTERS</HeroChip>
         <HeroChip testID="TamilCourseHeroMastered">{overall.mastered} MASTERED</HeroChip>
-      </skin.Row>
-      <skin.Text variant="title" tone="onAccent" marginTop="md" testID="TamilCourseHeroTitle">
+      </Row>
+      <Text variant="title" tone="onAccent" marginTop="md" testID="TamilCourseHeroTitle">
         தமிழ் எழுத்து
-      </skin.Text>
-      <skin.Text tone="onAccent" dimmed marginTop="xs" testID="TamilCourseHeroSubtitle">
+      </Text>
+      <Text tone="onAccent" dimmed marginTop="xs" testID="TamilCourseHeroSubtitle">
         Trace every letter until your hand knows it. ✍️
-      </skin.Text>
+      </Text>
     </View>
   );
 
@@ -140,9 +138,9 @@ export function TamilCourseScreen(): React.ReactElement {
       testID="TamilCourseCompactBar"
     >
       {menuButton('TamilCourseMenuButtonCompact')}
-      <skin.Text variant="large" tone="onAccent" grow numberOfLines={1} testID="TamilCourseCompactTitle">
+      <Text variant="large" tone="onAccent" grow numberOfLines={1} testID="TamilCourseCompactTitle">
         தமிழ் எழுத்து
-      </skin.Text>
+      </Text>
       <HeroChip testID="TamilCourseCompactCount">
         {overall.mastered}/{totalCharacters}
       </HeroChip>
@@ -150,19 +148,19 @@ export function TamilCourseScreen(): React.ReactElement {
   );
 
   return (
-    <skin.Stack grow surface="base" testID="TamilCourseScreen">
-      <skin.CollapsingHeader expanded={expanded} compact={compact} bottomPadding={24} testID="TamilCourseHeader" scrollViewTestID="TamilCourseScroll">
-        <skin.Stack marginX="lg" marginTop="md" gap="sm" testID="TamilCourseOverall">
-          <skin.Row align="center" justify="between">
-            <skin.Text variant="strong" testID="TamilCourseOverallLabel">
+    <Stack fill surface="base" testID="TamilCourseScreen">
+      <CollapsingHeader expanded={expanded} compact={compact} bottomPadding={24} testID="TamilCourseHeader" scrollViewTestID="TamilCourseScroll">
+        <Stack marginX="lg" marginTop="md" gap="sm" testID="TamilCourseOverall">
+          <Row align="center" distribute="between">
+            <Text variant="strong" testID="TamilCourseOverallLabel">
               Course progress
-            </skin.Text>
-            <skin.Text variant="muted" testID="TamilCourseOverallValue">
+            </Text>
+            <Text variant="muted" testID="TamilCourseOverallValue">
               {Math.round(overall.ratio * 100)}%
-            </skin.Text>
-          </skin.Row>
+            </Text>
+          </Row>
           <MasteryBar ratio={overall.ratio} testID="TamilCourseOverallBar" />
-          <skin.Button
+          <Button
             label="Write it large · letters and words"
             size="regular"
             testID="TamilCourseTracks"
@@ -171,7 +169,7 @@ export function TamilCourseScreen(): React.ReactElement {
               router.push('/tamil/tracks');
             }}
           />
-          <skin.Button
+          <Button
             label="Write from memory"
             size="regular"
             emphasis="primary"
@@ -181,21 +179,21 @@ export function TamilCourseScreen(): React.ReactElement {
               router.push('/tamil/review');
             }}
           />
-        </skin.Stack>
+        </Stack>
 
         {groups.map((group) => (
           <Fragment key={group.section}>
-            <skin.Text variant="heading" marginTop="xl" marginBottom="sm" marginX="lg" testID="TamilCourseSectionTitle">
+            <Text variant="heading" marginTop="xl" marginBottom="sm" marginX="lg" testID="TamilCourseSectionTitle">
               {group.title}
-            </skin.Text>
-            <skin.InsetGroup testID="TamilCourseLessons">
+            </Text>
+            <InsetGroup testID="TamilCourseLessons">
               {group.lessons.map((lesson) => (
                 <LessonRow key={lesson.id} lesson={lesson} progress={lessonProgress(lesson.characterIds, mastery)} />
               ))}
-            </skin.InsetGroup>
+            </InsetGroup>
           </Fragment>
         ))}
-      </skin.CollapsingHeader>
-    </skin.Stack>
+      </CollapsingHeader>
+    </Stack>
   );
 }

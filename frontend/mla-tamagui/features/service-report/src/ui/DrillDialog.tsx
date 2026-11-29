@@ -17,7 +17,8 @@
  * keeps every entry point consistent.
  */
 
-import { useSkin, type BadgeProps } from '@lib/skin';
+import { type BadgeProps } from '@lib/skin';
+import { Badge, ContentDialog, ListItem, Stack, Text } from '@lib/skin/ui';
 
 export type DrillItem = {
   id: string;
@@ -46,60 +47,57 @@ type DrillDialogProps = {
 const ID = 'ServiceReportScreen-DrillDialog';
 
 function DrillDialogList({ items, onSelect }: { items: DrillItem[]; onSelect: (item: DrillItem) => void }) {
-  const skin = useSkin();
   if (items.length === 0) {
     return (
-      <skin.Text variant="muted" testID={`${ID}-Empty`}>
+      <Text variant="muted" testID={`${ID}-Empty`}>
         Nothing to show.
-      </skin.Text>
+      </Text>
     );
   }
   return (
-    <skin.Stack gap="sm" testID={`${ID}-List`}>
+    <Stack gap="sm" testID={`${ID}-List`}>
       {items.map((item) => (
-        <skin.ListItem key={item.id} onPress={() => onSelect(item)} testID={`${ID}-Item-${item.id}`}>
-          <skin.Stack gap="sm" testID={`${ID}-Item-${item.id}-Row`}>
-            <skin.Stack gap={2} testID={`${ID}-Item-${item.id}-Info`}>
-              <skin.Text variant="strong" testID={`${ID}-Item-${item.id}-Title`}>
+        <ListItem key={item.id} onPress={() => onSelect(item)} testID={`${ID}-Item-${item.id}`}>
+          <Stack gap="sm" testID={`${ID}-Item-${item.id}-Row`}>
+            <Stack gap={2} testID={`${ID}-Item-${item.id}-Info`}>
+              <Text variant="strong" testID={`${ID}-Item-${item.id}-Title`}>
                 {item.title}
-              </skin.Text>
+              </Text>
               {item.subtitle ? (
-                <skin.Text variant="muted" testID={`${ID}-Item-${item.id}-Subtitle`}>
+                <Text variant="muted" testID={`${ID}-Item-${item.id}-Subtitle`}>
                   {item.subtitle}
-                </skin.Text>
+                </Text>
               ) : null}
-            </skin.Stack>
-            {item.badge ? <skin.Badge label={item.badge.label} tone={item.badge.tone} testID={`${ID}-Item-${item.id}-Badge`} /> : null}
-          </skin.Stack>
-        </skin.ListItem>
+            </Stack>
+            {item.badge ? <Badge label={item.badge.label} tone={item.badge.tone} testID={`${ID}-Item-${item.id}-Badge`} /> : null}
+          </Stack>
+        </ListItem>
       ))}
-    </skin.Stack>
+    </Stack>
   );
 }
 
 function DrillDialogDetail({ item }: { item: DrillItem }) {
-  const skin = useSkin();
   return (
-    <skin.Stack gap="md" testID={`${ID}-Detail`}>
-      {item.badge ? <skin.Badge label={item.badge.label} tone={item.badge.tone} testID={`${ID}-Detail-Badge`} /> : null}
+    <Stack gap="md" testID={`${ID}-Detail`}>
+      {item.badge ? <Badge label={item.badge.label} tone={item.badge.tone} testID={`${ID}-Detail-Badge`} /> : null}
       {Object.entries(item.raw).map(([key, value]) => (
-        <skin.Stack key={key} gap={2} testID={`${ID}-Detail-Field-${key}`}>
-          <skin.Text variant="muted" testID={`${ID}-Detail-Field-${key}-Label`}>
+        <Stack key={key} gap={2} testID={`${ID}-Detail-Field-${key}`}>
+          <Text variant="muted" testID={`${ID}-Detail-Field-${key}-Label`}>
             {key}
-          </skin.Text>
-          <skin.Text testID={`${ID}-Detail-Field-${key}-Value`}>{String(value)}</skin.Text>
-        </skin.Stack>
+          </Text>
+          <Text testID={`${ID}-Detail-Field-${key}-Value`}>{String(value)}</Text>
+        </Stack>
       ))}
-    </skin.Stack>
+    </Stack>
   );
 }
 
 function DrillDialog({ state, onClose, onSelect, onShowRaw, onBack }: DrillDialogProps) {
-  const skin = useSkin();
   const selected = state?.selected;
   const showsRaw = Boolean(selected && state?.showRaw);
   return (
-    <skin.ContentDialog
+    <ContentDialog
       open={state !== null}
       onOpenChange={(next) => {
         if (!next) onClose();
@@ -115,13 +113,13 @@ function DrillDialog({ state, onClose, onSelect, onShowRaw, onBack }: DrillDialo
       {!selected ? (
         <DrillDialogList items={state?.items ?? []} onSelect={onSelect} />
       ) : showsRaw ? (
-        <skin.Text variant="small" testID={`${ID}-Raw`}>
+        <Text variant="small" testID={`${ID}-Raw`}>
           {JSON.stringify(selected.raw, null, 2)}
-        </skin.Text>
+        </Text>
       ) : (
         <DrillDialogDetail item={selected} />
       )}
-    </skin.ContentDialog>
+    </ContentDialog>
   );
 }
 

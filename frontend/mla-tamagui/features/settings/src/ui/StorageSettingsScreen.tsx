@@ -1,6 +1,6 @@
 import { Logger } from '@lib/logging';
 import { backTo } from '@lib/navigation';
-import { useSkin } from '@lib/skin';
+import { Button, InsetGroup, Row, ScreenHeader, ScreenScroll, Stack, StatTile, Text } from '@lib/skin/ui';
 import * as React from 'react';
 
 function formatBytes(bytes: number): string {
@@ -26,10 +26,9 @@ export function StorageSettingsScreen() {
     setImageBytes(0);
   };
 
-  const skin = useSkin();
   return (
-    <skin.Stack grow surface="base" testID="StorageSettingsScreen">
-      <skin.ScreenHeader
+    <Stack fill surface="base" testID="StorageSettingsScreen">
+      <ScreenHeader
         glass
         testID="StorageSettingsScreenHeader"
         title="Storage"
@@ -38,20 +37,20 @@ export function StorageSettingsScreen() {
           backTo('/settings');
         }}
       />
-      <skin.ScreenScroll testID="StorageSettingsScreen-ScrollView">
-        <skin.InsetGroup testID="StorageSettingsScreen-Group">
-          <skin.Row gap="sm" padding="md" testID="StorageSettingsScreen-Tiles">
-            <skin.StatTile icon="cpu" value={formatBytes(bundleBytes)} label="Bundle cache" />
-            <skin.StatTile icon="square" value={formatBytes(imageBytes)} label="Image cache" />
-          </skin.Row>
-          <skin.Stack padding="md" testID="StorageSettingsScreen-ClearRow">
-            <skin.Button tone="danger" size="regular" icon="trash-2" label="Clear cache" onPress={handleClearCache} testID="StorageSettingsScreen-ClearCacheButton" />
-          </skin.Stack>
-        </skin.InsetGroup>
-        <skin.Text variant="muted" marginX="lg" testID="StorageSettingsScreen-Note">
+      <ScreenScroll testID="StorageSettingsScreen-ScrollView">
+        <InsetGroup testID="StorageSettingsScreen-Group">
+          <Row gap="sm" padding="md" testID="StorageSettingsScreen-Tiles">
+            <StatTile icon="cpu" value={formatBytes(bundleBytes)} label="Bundle cache" />
+            <StatTile icon="square" value={formatBytes(imageBytes)} label="Image cache" />
+          </Row>
+          <Stack padding="md" testID="StorageSettingsScreen-ClearRow">
+            <Button tone="danger" size="regular" icon="trash-2" label="Clear cache" onPress={handleClearCache} testID="StorageSettingsScreen-ClearCacheButton" />
+          </Stack>
+        </InsetGroup>
+        <Text variant="muted" marginX="lg" testID="StorageSettingsScreen-Note">
           Local only — this screen is not connected to an account service.
-        </skin.Text>
-      </skin.ScreenScroll>
-    </skin.Stack>
+        </Text>
+      </ScreenScroll>
+    </Stack>
   );
 }

@@ -1,5 +1,6 @@
 import { Logger } from '@lib/logging';
-import { useSkin, useSkinTheme } from '@lib/skin';
+import { useSkinTheme } from '@lib/skin';
+import { Badge, Button, Card, CardContent, IconButton, PlacedText, Row, ScreenHeader, Stack, Text } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
@@ -39,7 +40,6 @@ export type TamilReviewScreenProps = {
  * sooner than the rest.
  */
 export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
-  const skin = useSkin();
   const { colors } = useSkinTheme();
   const masteryMap = useTamilProgressStore((state) => state.masteryMap);
   const recordAttempt = useTamilProgressStore((state) => state.recordAttempt);
@@ -96,27 +96,27 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
 
   if (!character) {
     return (
-      <skin.Stack grow surface="base" testID="TamilReviewEmpty">
-        <skin.ScreenHeader
+      <Stack fill surface="base" testID="TamilReviewEmpty">
+        <ScreenHeader
           glass
           title="Nothing to review"
           onBack={() => router.back()}
           testID="TamilReviewEmptyHeader"
         />
-        <skin.Stack padding="lg">
-          <skin.Text variant="muted" testID="TamilReviewEmptyText">
+        <Stack padding="lg">
+          <Text variant="muted" testID="TamilReviewEmptyText">
             This deck has no letters in it.
-          </skin.Text>
-        </skin.Stack>
-      </skin.Stack>
+          </Text>
+        </Stack>
+      </Stack>
     );
   }
 
   const reviewed = tally.known + tally.learning;
 
   return (
-    <skin.Stack grow surface="base" testID="TamilReviewScreen">
-      <skin.ScreenHeader
+    <Stack fill surface="base" testID="TamilReviewScreen">
+      <ScreenHeader
         glass
         title="Write from memory"
         subtitle={lessonId ? 'This lesson' : 'Every letter'}
@@ -125,38 +125,38 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
       />
 
       <ScrollView style={styles.fill} testID="TamilReviewScroll">
-        <skin.Stack paddingX="lg" paddingTop="md" paddingBottom={32} gap="md">
-          <skin.Row align="center" justify="between" gap="sm">
-            <skin.Badge label={`${tally.known} GOT IT`} tone="success" testID="TamilReviewKnownCount" />
-            <skin.Badge label={`${tally.learning} AGAIN`} tone="warning" testID="TamilReviewLearningCount" />
-            <skin.Badge label={`${tally.unseen} TO GO`} tone="outline" testID="TamilReviewRemainingCount" />
-          </skin.Row>
+        <Stack paddingX="lg" paddingTop="md" paddingBottom={32} gap="md">
+          <Row align="center" distribute="between" gap="sm">
+            <Badge label={`${tally.known} GOT IT`} tone="success" testID="TamilReviewKnownCount" />
+            <Badge label={`${tally.learning} AGAIN`} tone="warning" testID="TamilReviewLearningCount" />
+            <Badge label={`${tally.unseen} TO GO`} tone="outline" testID="TamilReviewRemainingCount" />
+          </Row>
 
           <MasteryBar
             ratio={characters.length > 0 ? reviewed / characters.length : 0}
             testID="TamilReviewBar"
           />
 
-          <skin.Card testID="TamilReviewPromptCard">
-            <skin.CardContent>
-              <skin.Stack gap="xs">
-                <skin.Text variant="muted">Write this letter</skin.Text>
-                <skin.Text variant="title" testID="TamilReviewPrompt">
+          <Card testID="TamilReviewPromptCard">
+            <CardContent>
+              <Stack gap="xs">
+                <Text variant="muted">Write this letter</Text>
+                <Text variant="title" testID="TamilReviewPrompt">
                   {character.transliteration}
-                </skin.Text>
-                <skin.Text variant="small" testID="TamilReviewSound">
+                </Text>
+                <Text variant="small" testID="TamilReviewSound">
                   {character.sound}
-                </skin.Text>
+                </Text>
                 {character.example ? (
-                  <skin.Text variant="small" testID="TamilReviewExample">
+                  <Text variant="small" testID="TamilReviewExample">
                     {revealed
                       ? `${character.example.word} · ${character.example.transliteration} · ${character.example.meaning}`
                       : `as in ${character.example.transliteration} — ${character.example.meaning}`}
-                  </skin.Text>
+                  </Text>
                 ) : null}
-              </skin.Stack>
-            </skin.CardContent>
-          </skin.Card>
+              </Stack>
+            </CardContent>
+          </Card>
 
           <TracingCanvas
             glyph={character.glyph}
@@ -168,68 +168,68 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
             testID="TamilReviewCanvas"
           />
 
-          <skin.Row align="center" justify="between" gap="sm">
-            <skin.Text variant="muted" grow testID="TamilReviewFeedback">
+          <Row align="center" distribute="between" gap="sm">
+            <Text variant="muted" grow testID="TamilReviewFeedback">
               {strokes.length > 0 ? FIT_MESSAGES[fit] : 'Write it with your finger.'}
-            </skin.Text>
-            <skin.Row gap="sm">
-              <skin.IconButton
+            </Text>
+            <Row gap="sm">
+              <IconButton
                 icon="eye"
                 variant={revealed ? 'secondary' : 'outline'}
                 accessibilityLabel={revealed ? 'Hide the letter' : 'Show the letter'}
                 testID="TamilReviewReveal"
                 onPress={() => setRevealed((visible) => !visible)}
               />
-              <skin.IconButton
+              <IconButton
                 icon="trash-2"
                 variant="outline"
                 accessibilityLabel="Clear the pad"
                 testID="TamilReviewClear"
                 onPress={clear}
               />
-              <skin.IconButton
+              <IconButton
                 icon="rotate-ccw"
                 variant="outline"
                 accessibilityLabel="Undo last stroke"
                 testID="TamilReviewUndo"
                 onPress={() => setStrokes((current) => current.slice(0, -1))}
               />
-            </skin.Row>
-          </skin.Row>
+            </Row>
+          </Row>
 
           {revealed ? (
-            <skin.Card testID="TamilReviewAnswerCard">
-              <skin.CardContent>
-                <skin.Row align="center" gap="md">
-                  <skin.PlacedText style={[styles.glyph, { color: colors.textPrimary }]} testID="TamilReviewAnswerGlyph">{character.glyph}</skin.PlacedText>
-                  <skin.Stack grow gap="xs">
-                    <skin.Text variant="heading" testID="TamilReviewAnswerName">
+            <Card testID="TamilReviewAnswerCard">
+              <CardContent>
+                <Row align="center" gap="md">
+                  <PlacedText style={[styles.glyph, { color: colors.textPrimary }]} testID="TamilReviewAnswerGlyph">{character.glyph}</PlacedText>
+                  <Stack fill gap="xs">
+                    <Text variant="heading" testID="TamilReviewAnswerName">
                       {character.tamilName}
-                    </skin.Text>
-                    <skin.Text variant="muted" testID="TamilReviewAnswerHint">
+                    </Text>
+                    <Text variant="muted" testID="TamilReviewAnswerHint">
                       {character.strokeHint}
-                    </skin.Text>
-                  </skin.Stack>
-                </skin.Row>
-              </skin.CardContent>
-            </skin.Card>
+                    </Text>
+                  </Stack>
+                </Row>
+              </CardContent>
+            </Card>
           ) : null}
 
-          <skin.Row gap="md">
-            <skin.Stack grow>
-              <skin.Button label="Not yet" size="regular" testID="TamilReviewAgain" onPress={() => mark('again')} />
-            </skin.Stack>
-            <skin.Stack grow>
-              <skin.Button label="Got it" size="regular" emphasis="primary" testID="TamilReviewGotIt" onPress={() => mark('got-it')} />
-            </skin.Stack>
-          </skin.Row>
+          <Row gap="md">
+            <Stack fill>
+              <Button label="Not yet" size="regular" testID="TamilReviewAgain" onPress={() => mark('again')} />
+            </Stack>
+            <Stack fill>
+              <Button label="Got it" size="regular" emphasis="primary" testID="TamilReviewGotIt" onPress={() => mark('got-it')} />
+            </Stack>
+          </Row>
 
-          <skin.Text variant="muted" testID="TamilReviewAnsweredCount">
+          <Text variant="muted" testID="TamilReviewAnsweredCount">
             {tally.answered} answered · missed letters come back sooner
-          </skin.Text>
-        </skin.Stack>
+          </Text>
+        </Stack>
       </ScrollView>
-    </skin.Stack>
+    </Stack>
   );
 }
 

@@ -1,6 +1,7 @@
 import { Logger } from '@lib/logging';
 import { backTo } from '@lib/navigation';
-import { useSkin, useSkinPreference } from '@lib/skin';
+import { useSkinPreference } from '@lib/skin';
+import { AppearanceSettings, ScreenHeader, SegmentedControl, Stack, Text } from '@lib/skin/ui';
 
 const DESIGNS = [
   { value: 'tamagui', label: 'App' },
@@ -8,11 +9,10 @@ const DESIGNS = [
 ];
 
 export function AppearanceSettingsScreen() {
-  const skin = useSkin();
   const design = useSkinPreference();
   return (
-    <skin.Stack grow surface="base" testID="AppearanceSettingsScreen">
-      <skin.ScreenHeader
+    <Stack fill surface="base" testID="AppearanceSettingsScreen">
+      <ScreenHeader
         glass
         overContent
         testID="AppearanceSettingsScreenHeader"
@@ -22,22 +22,22 @@ export function AppearanceSettingsScreen() {
           backTo('/settings');
         }}
       />
-      <skin.AppearanceSettings testID="AppearanceSettingsScreen-ScrollView">
-        <skin.Stack gap="sm" testID="AppearanceSettingsScreen-Design">
-          <skin.Text variant="strong" testID="AppearanceSettingsScreen-DesignLabel">
+      <AppearanceSettings testID="AppearanceSettingsScreen-ScrollView">
+        <Stack gap="sm" testID="AppearanceSettingsScreen-Design">
+          <Text variant="strong" testID="AppearanceSettingsScreen-DesignLabel">
             Design
-          </skin.Text>
-          <skin.Text variant="muted" testID="AppearanceSettingsScreen-DesignHint">
+          </Text>
+          <Text variant="muted" testID="AppearanceSettingsScreen-DesignHint">
             App is this app's own look. Orca mirrors the Orca app where a screen has an Orca version.
-          </skin.Text>
-          <skin.SegmentedControl
+          </Text>
+          <SegmentedControl
             testID="AppearanceSettingsScreen-DesignControl"
             options={DESIGNS}
             value={design.preference}
             onChange={(value) => design.select(value === 'orca' ? 'orca' : 'tamagui')}
           />
-        </skin.Stack>
-      </skin.AppearanceSettings>
-    </skin.Stack>
+        </Stack>
+      </AppearanceSettings>
+    </Stack>
   );
 }

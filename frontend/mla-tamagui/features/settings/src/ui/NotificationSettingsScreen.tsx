@@ -1,6 +1,7 @@
 import { Logger } from '@lib/logging';
 import { backTo } from '@lib/navigation';
-import { useSkin, type IconName } from '@lib/skin';
+import { type IconName } from '@lib/skin';
+import { Icon, InsetGroup, ListItem, Row, ScreenHeader, ScreenScroll, Stack, Text, ToggleGroup } from '@lib/skin/ui';
 import * as React from 'react';
 
 type CategoryId = 'push' | 'digest' | 'updates';
@@ -16,7 +17,6 @@ const CHOICES = [
 ];
 
 export function NotificationSettingsScreen() {
-  const skin = useSkin();
   const [prefs, setPrefs] = React.useState<Record<CategoryId, 'on' | 'off'>>({
     push: 'on',
     digest: 'off',
@@ -24,8 +24,8 @@ export function NotificationSettingsScreen() {
   });
 
   return (
-    <skin.Stack grow surface="base" testID="NotificationSettingsScreen">
-      <skin.ScreenHeader
+    <Stack fill surface="base" testID="NotificationSettingsScreen">
+      <ScreenHeader
         glass
         testID="NotificationSettingsScreenHeader"
         title="Notifications"
@@ -34,16 +34,16 @@ export function NotificationSettingsScreen() {
           backTo('/settings');
         }}
       />
-      <skin.ScreenScroll testID="NotificationSettingsScreen-ScrollView">
-        <skin.InsetGroup testID="NotificationSettingsScreen-Group">
+      <ScreenScroll testID="NotificationSettingsScreen-ScrollView">
+        <InsetGroup testID="NotificationSettingsScreen-Group">
           {CATEGORIES.map((category) => (
-            <skin.ListItem key={category.id} variant="grouped" testID={`NotificationSettingsScreen-Row-${category.id}`}>
-              <skin.Row align="center" justify="between" gap="md" grow testID={`NotificationSettingsScreen-RowContent-${category.id}`}>
-                <skin.Row align="center" gap="md" grow testID={`NotificationSettingsScreen-RowLeading-${category.id}`}>
-                  <skin.Icon name={category.icon} size={18} tone="muted" testID={`NotificationSettingsScreen-Icon-${category.id}`} />
-                  <skin.Text testID={`NotificationSettingsScreen-Label-${category.id}`}>{category.label}</skin.Text>
-                </skin.Row>
-                <skin.ToggleGroup
+            <ListItem key={category.id} variant="grouped" testID={`NotificationSettingsScreen-Row-${category.id}`}>
+              <Row align="center" distribute="between" gap="md" fill testID={`NotificationSettingsScreen-RowContent-${category.id}`}>
+                <Row align="center" gap="md" fill testID={`NotificationSettingsScreen-RowLeading-${category.id}`}>
+                  <Icon name={category.icon} size={18} tone="muted" testID={`NotificationSettingsScreen-Icon-${category.id}`} />
+                  <Text testID={`NotificationSettingsScreen-Label-${category.id}`}>{category.label}</Text>
+                </Row>
+                <ToggleGroup
                   size="sm"
                   options={CHOICES}
                   value={prefs[category.id]}
@@ -53,14 +53,14 @@ export function NotificationSettingsScreen() {
                   }}
                   testID={`NotificationSettingsScreen-Toggle-${category.id}`}
                 />
-              </skin.Row>
-            </skin.ListItem>
+              </Row>
+            </ListItem>
           ))}
-        </skin.InsetGroup>
-        <skin.Text variant="muted" marginX="lg" testID="NotificationSettingsScreen-Note">
+        </InsetGroup>
+        <Text variant="muted" marginX="lg" testID="NotificationSettingsScreen-Note">
           Local only — this screen is not connected to an account service.
-        </skin.Text>
-      </skin.ScreenScroll>
-    </skin.Stack>
+        </Text>
+      </ScreenScroll>
+    </Stack>
   );
 }

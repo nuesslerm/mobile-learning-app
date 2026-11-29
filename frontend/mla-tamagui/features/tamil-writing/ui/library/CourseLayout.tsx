@@ -1,5 +1,6 @@
 import { useKeyboardFrame } from '@lib/keyboard';
-import { useSkin, useSkinTheme } from '@lib/skin';
+import { useSkinTheme } from '@lib/skin';
+import { CompactHeader, FloatingSurface, PlacedText } from '@lib/skin/ui';
 import { router, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -19,7 +20,6 @@ export function CourseLayout({ title, children, testID, onBack, header, leading,
   leading?: ReactNode;
   trailing?: ReactNode;
 }) {
-  const skin = useSkin();
   const colors = useSkinTheme().compact;
   const { top } = useSafeAreaInsets();
   const keyboard = useKeyboardFrame();
@@ -30,7 +30,7 @@ export function CourseLayout({ title, children, testID, onBack, header, leading,
         paddingTop: header ? 0 : top,
         paddingBottom: Platform.OS === 'web' ? keyboard.height : 0,
       }]} testID={testID}>
-      {header ?? <skin.CompactHeader onClose={onBack} closeIcon="chevron-left" title={title} leading={leading} trailing={trailing} />}
+      {header ?? <CompactHeader onClose={onBack} closeIcon="chevron-left" title={title} leading={leading} trailing={trailing} />}
       {children}
     </KeyboardAvoidingView>
   );
@@ -43,24 +43,22 @@ export function CourseButton({ label, onPress, disabled, testID, accessibilityLa
   testID?: string;
   accessibilityLabel?: string;
 }) {
-  const skin = useSkin();
   const colors = useSkinTheme().compact;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} disabled={disabled} onPress={onPress} testID={testID}
       style={{ opacity: disabled ? 0.45 : 1 }}>
-      <skin.FloatingSurface style={styles.button}>
-        <skin.PlacedText style={{ color: disabled ? colors.muted : colors.green, fontWeight: '700', fontSize: 16 }}>{label}</skin.PlacedText>
-      </skin.FloatingSurface>
+      <FloatingSurface style={styles.button}>
+        <PlacedText style={{ color: disabled ? colors.muted : colors.green, fontWeight: '700', fontSize: 16 }}>{label}</PlacedText>
+      </FloatingSurface>
     </Pressable>
   );
 }
 
 export function CourseMessage({ text, retry }: { text: string; retry?: () => void }) {
-  const skin = useSkin();
   const colors = useSkinTheme().compact;
   return (
     <View style={styles.message}>
-      <skin.PlacedText style={{ color: colors.muted, textAlign: 'center' }}>{text}</skin.PlacedText>
+      <PlacedText style={{ color: colors.muted, textAlign: 'center' }}>{text}</PlacedText>
       {retry && <CourseButton label="Try again" onPress={retry} />}
     </View>
   );

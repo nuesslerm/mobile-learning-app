@@ -1,5 +1,6 @@
 import { Logger } from '@lib/logging';
-import { useSkin, useSkinTheme } from '@lib/skin';
+import { useSkinTheme } from '@lib/skin';
+import { Badge, PlacedText, Row, ScreenHeader, Stack, Text } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
@@ -17,7 +18,6 @@ export type TamilTrackScreenProps = {
  * every letter in it is mastered. Tap a tile to write it.
  */
 export function TamilTrackScreen({ trackId }: TamilTrackScreenProps) {
-  const skin = useSkin();
   const { colors } = useSkinTheme();
   const track = useMemo(() => getTrack(trackId), [trackId]);
   const mastery = useTamilProgressStore((state) => state.characters);
@@ -29,24 +29,24 @@ export function TamilTrackScreen({ trackId }: TamilTrackScreenProps) {
 
   if (!track) {
     return (
-      <skin.Stack grow surface="base" testID="TamilTrackMissing">
-        <skin.ScreenHeader glass title="Track not found" onBack={() => router.back()} testID="TamilTrackMissingHeader" />
-        <skin.Stack padding="lg">
-          <skin.Text variant="muted" testID="TamilTrackMissingText">
+      <Stack fill surface="base" testID="TamilTrackMissing">
+        <ScreenHeader glass title="Track not found" onBack={() => router.back()} testID="TamilTrackMissingHeader" />
+        <Stack padding="lg">
+          <Text variant="muted" testID="TamilTrackMissingText">
             No track with that id.
-          </skin.Text>
-        </skin.Stack>
-      </skin.Stack>
+          </Text>
+        </Stack>
+      </Stack>
     );
   }
 
   const isWord = track.kind === 'words';
 
   return (
-    <skin.Stack grow surface="base" testID="TamilTrackScreen">
-      <skin.ScreenHeader glass title={track.title} subtitle={track.subtitle} onBack={() => router.back()} testID="TamilTrackHeader" />
+    <Stack fill surface="base" testID="TamilTrackScreen">
+      <ScreenHeader glass title={track.title} subtitle={track.subtitle} onBack={() => router.back()} testID="TamilTrackHeader" />
       <ScrollView style={styles.fill} testID="TamilTrackScroll">
-        <skin.Row wrap paddingX="md" paddingY="md" gap="sm" testID="TamilTrackGrid">
+        <Row wrap paddingX="md" paddingY="md" gap="sm" testID="TamilTrackGrid">
           {track.subjects.map((subject) => {
             const done = subject.characterIds.length > 0 && subject.characterIds.every((id) => isMastered(mastery[id]?.mastery ?? 0));
             return (
@@ -61,25 +61,25 @@ export function TamilTrackScreen({ trackId }: TamilTrackScreenProps) {
                   router.push(`/tamil/write/${subject.id}`);
                 }}
               >
-                <skin.Stack grow surface={done ? 'done' : 'group'} bordered radius="md" align="center" justify="center" gap="xs" paddingX="sm">
-                  <skin.PlacedText
+                <Stack fill surface={done ? 'done' : 'group'} bordered radius="md" align="center" distribute="center" gap="xs" paddingX="sm">
+                  <PlacedText
                     numberOfLines={1}
                     style={[isWord ? styles.wordGlyph : styles.letterGlyph, { color: colors.textPrimary }]}
                     testID="TamilTrackTileGlyph"
                   >
                     {subject.glyph}
-                  </skin.PlacedText>
-                  <skin.Text variant="small" tone="muted" numberOfLines={1} testID="TamilTrackTileLabel">
+                  </PlacedText>
+                  <Text variant="small" tone="muted" numberOfLines={1} testID="TamilTrackTileLabel">
                     {subject.transliteration}
-                  </skin.Text>
-                  {done ? <skin.Badge label="✓" tone="success" testID="TamilTrackTileDone" /> : null}
-                </skin.Stack>
+                  </Text>
+                  {done ? <Badge label="✓" tone="success" testID="TamilTrackTileDone" /> : null}
+                </Stack>
               </Pressable>
             );
           })}
-        </skin.Row>
+        </Row>
       </ScrollView>
-    </skin.Stack>
+    </Stack>
   );
 }
 

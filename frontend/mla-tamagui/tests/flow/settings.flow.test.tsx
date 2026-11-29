@@ -2,8 +2,7 @@ import {
   routerHarness,
   screen,
   userEvent,
-  waitFor,
-} from '@lib/flow-test-harness';
+  waitFor, flowSkin } from '@lib/flow-test-harness';
 import {
   useNativeHeaderStore,
   usePresetThemeStore,
@@ -55,7 +54,7 @@ describe('Settings flow (index and appearance screens)', () => {
     expect(router.calls()).toHaveLength(1);
   });
 
-  it('given the Appearance screen with preset tiles, when a preset tile is pressed, then the store holds that preset as the active theme', async () => {
+  it.runIf(flowSkin === 'tamagui')('given the Appearance screen with preset tiles, when a preset tile is pressed, then the store holds that preset as the active theme', async () => {
     await app.render('/settings/appearance');
 
     await userEvent.click(
@@ -65,7 +64,7 @@ describe('Settings flow (index and appearance screens)', () => {
     expect(usePresetThemeStore.getState().activeThemeId).toBe('forest-fresh');
   });
 
-  it('given themeMode is set to dark, when the Appearance screen renders, then the segmented control reports dark as selected', async () => {
+  it.runIf(flowSkin === 'tamagui')('given themeMode is set to dark, when the Appearance screen renders, then the segmented control reports dark as selected', async () => {
     usePresetThemeStore.setState({ themeMode: 'dark' });
 
     await app.render('/settings/appearance');
@@ -82,7 +81,7 @@ describe('Settings flow (index and appearance screens)', () => {
   });
 });
 
-describe('the Native headers row on the Appearance screen', () => {
+describe.runIf(flowSkin === 'tamagui')('the Native headers row on the Appearance screen', () => {
   beforeEach(() => {
     useNativeHeaderStore.setState({ enabled: true });
   });

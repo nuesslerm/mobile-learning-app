@@ -1,4 +1,5 @@
-import { useSkin, useSkinTheme } from '@lib/skin';
+import { useSkinTheme } from '@lib/skin';
+import { FloatingSurface, PlacedInput, PlacedText } from '@lib/skin/ui';
 import { useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,7 +31,6 @@ export function TamilTaskScreen({ topicId, taskId, flashCards }: { topicId: stri
 function TaskPractice({ topic, task, progress, save }: {
   topic: Topic; task: Task; progress: CourseProgress; save: ReturnType<typeof useCourse>['save'];
 }) {
-  const skin = useSkin();
   const colors = useSkinTheme().compact;
   const { bottom } = useSafeAreaInsets();
   const practice = useTaskPractice(topic.id, task, progress, save);
@@ -39,13 +39,13 @@ function TaskPractice({ topic, task, progress, save }: {
     return (
       <>
         <ScrollView contentContainerStyle={styles.body}>
-          <skin.PlacedText style={[styles.heading, { color: colors.foreground }]}>{task.title}</skin.PlacedText>
-          <skin.PlacedText style={[styles.label, { color: colors.muted }]}>Worked example</skin.PlacedText>
-          <skin.FloatingSurface glass={false} style={styles.card}>
-            <skin.PlacedText style={[styles.prompt, { color: colors.foreground }]}>{example.english}</skin.PlacedText>
-            <skin.PlacedText style={[styles.prompt, { color: colors.foreground }]} accessibilityLanguage="ta-IN">{example.tamil}</skin.PlacedText>
-            <skin.PlacedText style={[styles.label, { color: colors.muted }]}>{example.transliteration}</skin.PlacedText>
-          </skin.FloatingSurface>
+          <PlacedText style={[styles.heading, { color: colors.foreground }]}>{task.title}</PlacedText>
+          <PlacedText style={[styles.label, { color: colors.muted }]}>Worked example</PlacedText>
+          <FloatingSurface glass={false} style={styles.card}>
+            <PlacedText style={[styles.prompt, { color: colors.foreground }]}>{example.english}</PlacedText>
+            <PlacedText style={[styles.prompt, { color: colors.foreground }]} accessibilityLanguage="ta-IN">{example.tamil}</PlacedText>
+            <PlacedText style={[styles.label, { color: colors.muted }]}>{example.transliteration}</PlacedText>
+          </FloatingSurface>
           <CourseButton label="Play Tamil" onPress={() => { void practice.play(example.id, false); }} />
           {practice.error && <CourseMessage text={practice.error} />}
         </ScrollView>
@@ -64,11 +64,11 @@ function TaskPractice({ topic, task, progress, save }: {
   const skipped = answers.filter((answer) => answer === 'skipped').length;
   return (
     <ScrollView contentContainerStyle={[styles.body, { paddingBottom: bottom + 20 }]} testID="TamilTaskSummary">
-      <skin.PlacedText style={[styles.heading, { color: colors.foreground }]}>Task complete</skin.PlacedText>
-      <skin.FloatingSurface glass={false} style={styles.card}>
-        <skin.PlacedText style={[styles.prompt, { color: colors.green }]}>{correct} correct</skin.PlacedText>
-        <skin.PlacedText style={[styles.label, { color: colors.foreground }]}>{missed} missed · {skipped} skipped</skin.PlacedText>
-      </skin.FloatingSurface>
+      <PlacedText style={[styles.heading, { color: colors.foreground }]}>Task complete</PlacedText>
+      <FloatingSurface glass={false} style={styles.card}>
+        <PlacedText style={[styles.prompt, { color: colors.green }]}>{correct} correct</PlacedText>
+        <PlacedText style={[styles.label, { color: colors.foreground }]}>{missed} missed · {skipped} skipped</PlacedText>
+      </FloatingSurface>
       {missed + skipped > 0 && <CourseButton label="Review missed and skipped" onPress={practice.review} />}
       <CourseButton label="Practice again" onPress={practice.restart} />
       <CourseButton label="Back to tasks" onPress={() => backTo({ pathname: '/tamil/lessons/[groupId]', params: { groupId: topic.id } })} />
@@ -77,7 +77,6 @@ function TaskPractice({ topic, task, progress, save }: {
 }
 
 function Prompt({ exercise, practice }: { exercise: Exercise; practice: ReturnType<typeof useTaskPractice> }) {
-  const skin = useSkin();
   const colors = useSkinTheme().compact;
   const { bottom } = useSafeAreaInsets();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -112,9 +111,9 @@ function Prompt({ exercise, practice }: { exercise: Exercise; practice: ReturnTy
           <View style={[styles.track, { backgroundColor: colors.raised }]}>
             <View style={{ width: `${100 * (practice.number - 1) / practice.total}%`, height: 5, backgroundColor: colors.green }} />
           </View>
-          <skin.PlacedText style={[styles.label, { color: colors.muted }]}>{practice.number}/{practice.total}</skin.PlacedText>
+          <PlacedText style={[styles.label, { color: colors.muted }]}>{practice.number}/{practice.total}</PlacedText>
         </View>
-        <skin.PlacedText style={[styles.heading, { color: colors.foreground }]}>{titles[exercise.kind]}</skin.PlacedText>
+        <PlacedText style={[styles.heading, { color: colors.foreground }]}>{titles[exercise.kind]}</PlacedText>
         {exercise.kind === 'listen' && (
           <View style={styles.audio}>
             <CourseButton label="Play Tamil" testID="TamilPlayAudio"
@@ -124,29 +123,29 @@ function Prompt({ exercise, practice }: { exercise: Exercise; practice: ReturnTy
           </View>
         )}
         {exercise.kind === 'translate' && (
-          <skin.FloatingSurface glass={false} style={styles.card}><skin.PlacedText style={[styles.prompt, { color: colors.foreground }]}>{exercise.english}</skin.PlacedText></skin.FloatingSurface>
+          <FloatingSurface glass={false} style={styles.card}><PlacedText style={[styles.prompt, { color: colors.foreground }]}>{exercise.english}</PlacedText></FloatingSurface>
         )}
-        {exercise.kind === 'fill' && <skin.PlacedText style={[styles.label, { color: colors.muted }]}>{exercise.english}</skin.PlacedText>}
+        {exercise.kind === 'fill' && <PlacedText style={[styles.label, { color: colors.muted }]}>{exercise.english}</PlacedText>}
         {exercise.kind === 'fill' ? (
           <View style={styles.tiles}>
             {exercise.words.map((word, index) => index === exercise.blank
               ? selected[0] ? <AnswerTile key={index} tile={selected[0]} disabled={disabled} selected onPress={() => remove(selected[0])} />
                 : <View key={index} style={[styles.blank, { borderColor: colors.gold }]} accessibilityLabel="Blank" />
-              : <skin.PlacedText key={index} style={[styles.prompt, { color: colors.foreground }]} accessibilityLanguage="ta-IN">{word}</skin.PlacedText>)}
+              : <PlacedText key={index} style={[styles.prompt, { color: colors.foreground }]} accessibilityLanguage="ta-IN">{word}</PlacedText>)}
           </View>
         ) : tileMode ? (
           <View style={[styles.tiles, styles.answerArea, { borderColor: colors.raised }]} testID="TamilAnswerTiles" collapsable={false}>
             {selected.map((tile) => <AnswerTile key={tile.id} tile={tile} selected disabled={disabled} onPress={() => remove(tile)} />)}
           </View>
         ) : (
-          <skin.PlacedInput accessibilityLabel="Type your answer in Tamil" testID="TamilTypedAnswer"
+          <PlacedInput accessibilityLabel="Type your answer in Tamil" testID="TamilTypedAnswer"
             placeholder="Type in Tamil" placeholderTextColor={colors.muted} value={typed} editable={!disabled}
             onChangeText={setTyped} autoCorrect={false} multiline style={[styles.input, { color: colors.foreground, backgroundColor: colors.surface }]} />
         )}
         {tileMode && (
           <View style={styles.tiles} testID="TamilWordBank" collapsable={false}>
             {tiles.map((tile) => selected.some((item) => item.id === tile.id)
-              ? <View key={tile.id} style={[styles.ghost, { backgroundColor: colors.surface }]}><skin.PlacedText style={styles.hidden}>{tile.word}</skin.PlacedText></View>
+              ? <View key={tile.id} style={[styles.ghost, { backgroundColor: colors.surface }]}><PlacedText style={styles.hidden}>{tile.word}</PlacedText></View>
               : <AnswerTile key={tile.id} tile={tile} disabled={disabled} onPress={() => select(tile)} />)}
           </View>
         )}
@@ -157,15 +156,15 @@ function Prompt({ exercise, practice }: { exercise: Exercise; practice: ReturnTy
           <CourseButton label="Can’t listen now" testID="TamilSkipListening" disabled={pending} onPress={() => { void practice.skip(); }} />
         )}
         {feedback && (
-          <skin.FloatingSurface glass={false} style={styles.card} testID="TamilAnswerFeedback">
-            <skin.PlacedText accessibilityLiveRegion="polite" style={[styles.prompt, { color: feedback.correct ? colors.green : colors.red }]}>
+          <FloatingSurface glass={false} style={styles.card} testID="TamilAnswerFeedback">
+            <PlacedText accessibilityLiveRegion="polite" style={[styles.prompt, { color: feedback.correct ? colors.green : colors.red }]}>
               {feedback.correct ? 'Correct' : 'Incorrect'}
-            </skin.PlacedText>
-            <skin.PlacedText style={[styles.prompt, { color: colors.foreground }]} accessibilityLanguage="ta-IN">{exercise.tamil}</skin.PlacedText>
-            {!feedback.correct && exercise.kind === 'fill' && <skin.PlacedText style={[styles.label, { color: colors.foreground }]}>Missing word · {feedback.expected}</skin.PlacedText>}
-            <skin.PlacedText style={[styles.label, { color: colors.muted }]}>{exercise.transliteration} · {exercise.english}</skin.PlacedText>
+            </PlacedText>
+            <PlacedText style={[styles.prompt, { color: colors.foreground }]} accessibilityLanguage="ta-IN">{exercise.tamil}</PlacedText>
+            {!feedback.correct && exercise.kind === 'fill' && <PlacedText style={[styles.label, { color: colors.foreground }]}>Missing word · {feedback.expected}</PlacedText>}
+            <PlacedText style={[styles.label, { color: colors.muted }]}>{exercise.transliteration} · {exercise.english}</PlacedText>
             {exercise.kind !== 'listen' && <CourseButton label="Play Tamil" onPress={() => { void practice.play(exercise.id, false); }} />}
-          </skin.FloatingSurface>
+          </FloatingSurface>
         )}
         {practice.error && <CourseMessage text={practice.error} />}
       </ScrollView>
@@ -185,14 +184,13 @@ function Prompt({ exercise, practice }: { exercise: Exercise; practice: ReturnTy
 function AnswerTile({ tile, selected, disabled, onPress }: {
   tile: Tile; selected?: boolean; disabled: boolean; onPress: () => void;
 }) {
-  const skin = useSkin();
   const colors = useSkinTheme().compact;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={selected ? `Remove ${tile.word}` : `Add ${tile.word}`}
       testID={`TamilTile-${selected ? 'answer' : 'bank'}-${tile.id}`} disabled={disabled} onPress={onPress}>
-      <skin.FloatingSurface tone={selected ? 'subtle' : undefined} style={[styles.tile, { borderColor: selected ? colors.gold : colors.raised }]}>
-        <skin.PlacedText style={[styles.tileText, { color: colors.foreground }]} accessibilityLanguage="ta-IN">{tile.word}</skin.PlacedText>
-      </skin.FloatingSurface>
+      <FloatingSurface tone={selected ? 'subtle' : undefined} style={[styles.tile, { borderColor: selected ? colors.gold : colors.raised }]}>
+        <PlacedText style={[styles.tileText, { color: colors.foreground }]} accessibilityLanguage="ta-IN">{tile.word}</PlacedText>
+      </FloatingSurface>
     </Pressable>
   );
 }

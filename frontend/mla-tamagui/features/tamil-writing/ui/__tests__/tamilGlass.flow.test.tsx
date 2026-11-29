@@ -4,8 +4,7 @@ import {
   setStackHeadersRendered,
   userEvent,
   waitFor,
-  within,
-} from '@lib/flow-test-harness';
+  within, flowSkin } from '@lib/flow-test-harness';
 import { Platform } from 'react-native';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -32,7 +31,7 @@ const screens = [
   ['/tamil/write/no-such-subject', 'TamilWriteMissingHeader'],
 ] as const;
 
-describe('Tamil screens on the native header', () => {
+describe.runIf(flowSkin === 'tamagui')('Tamil screens on the native header', () => {
   it.each(screens)(
     'Given %s on the native bar, When the back item is pressed, Then the router went back and the classic header is absent',
     async (route, headerId) => {

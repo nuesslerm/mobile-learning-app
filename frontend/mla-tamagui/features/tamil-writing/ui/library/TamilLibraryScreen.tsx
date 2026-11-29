@@ -1,4 +1,5 @@
-import { useSkin, useSkinTheme } from '@lib/skin';
+import { useSkinTheme } from '@lib/skin';
+import { CompactIconButton, Icon, PlacedText } from '@lib/skin/ui';
 import { router, useNavigation } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,7 +13,6 @@ const covers = ['#493984', '#1b655a', '#8a4148', '#24567e', '#6e4830'];
 const accents = ['#bda4ff', '#78e4cd', '#ffabac', '#8ed1ff', '#fac98c'];
 
 export function TamilLibraryScreen() {
-  const skin = useSkin();
   const colors = useSkinTheme().compact;
   const navigation = useNavigation();
   const { top, bottom } = useSafeAreaInsets();
@@ -24,9 +24,9 @@ export function TamilLibraryScreen() {
 
   return <View testID="TamilLibrary" style={{ flex: 1, backgroundColor: colors.background, paddingTop: top }}>
     <View style={styles.header}>
-      <skin.CompactIconButton icon="menu" label="Open menu" testID="TamilCourseMenuButton"
+      <CompactIconButton icon="menu" label="Open menu" testID="TamilCourseMenuButton"
         onPress={() => navigation.dispatch({ type: 'OPEN_DRAWER' })} />
-      <skin.PlacedText accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>Tamil Library</skin.PlacedText>
+      <PlacedText accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>Tamil Library</PlacedText>
     </View>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 20, paddingBottom: bottom + 100 }}>
       {error && <CourseMessage text="Couldn’t load the Tamil course." retry={() => { void reload(); }} />}
@@ -38,39 +38,39 @@ export function TamilLibraryScreen() {
             return <Pressable key={section.id} accessibilityRole="button" accessibilityLabel={section.title}
               testID={`TamilCollection-${section.id}`} onPress={() => openSection(section.id)}
               style={[styles.cover, { width: bannerWidth, backgroundColor: covers[index % covers.length] }]}>
-              {sample && <skin.PlacedText numberOfLines={1} accessibilityLanguage="ta-IN" style={[styles.sample, { color: accents[index % accents.length] }]}>{sample.tamil}</skin.PlacedText>}
-              <skin.PlacedText style={styles.coverTitle}>{section.title}</skin.PlacedText>
-              <skin.PlacedText style={styles.coverCount}>{section.topics.length} topics · {exerciseCount(section.topics)} exercises</skin.PlacedText>
+              {sample && <PlacedText numberOfLines={1} accessibilityLanguage="ta-IN" style={[styles.sample, { color: accents[index % accents.length] }]}>{sample.tamil}</PlacedText>}
+              <PlacedText style={styles.coverTitle}>{section.title}</PlacedText>
+              <PlacedText style={styles.coverCount}>{section.topics.length} topics · {exerciseCount(section.topics)} exercises</PlacedText>
             </Pressable>;
           })}
         </ScrollView>
         <View style={styles.section}>
-          <skin.PlacedText accessibilityRole="header" style={[styles.label, { color: colors.foreground }]}>Categories</skin.PlacedText>
+          <PlacedText accessibilityRole="header" style={[styles.label, { color: colors.foreground }]}>Categories</PlacedText>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
             <Pressable accessibilityRole="button" testID="TamilAllTopics" onPress={() => router.push('/tamil/all-topics')}
               style={[styles.tile, { backgroundColor: colors.surface }]}>
-              <skin.Icon name="book-open" size={22} color={colors.gold} /><skin.PlacedText style={[styles.tileName, { color: colors.foreground }]}>All Topics</skin.PlacedText>
+              <Icon name="book-open" size={22} color={colors.gold} /><PlacedText style={[styles.tileName, { color: colors.foreground }]}>All Topics</PlacedText>
             </Pressable>
             {course.sections.map((section, index) => <Pressable key={section.id} accessibilityRole="button"
               onPress={() => openSection(section.id)} style={[styles.tile, { backgroundColor: colors.surface }]}>
-              <skin.Icon name="book-open" size={22} color={accents[index % accents.length]} />
-              <skin.PlacedText style={[styles.tileName, { color: colors.foreground }]}>{section.title}</skin.PlacedText>
+              <Icon name="book-open" size={22} color={accents[index % accents.length]} />
+              <PlacedText style={[styles.tileName, { color: colors.foreground }]}>{section.title}</PlacedText>
             </Pressable>)}
           </ScrollView>
         </View>
         <View style={styles.section}>
           <Pressable accessibilityRole="button" onPress={() => router.push('/tamil/all-topics')} style={styles.link}>
-            <skin.PlacedText accessibilityRole="header" style={[styles.label, { color: colors.foreground }]}>Topics</skin.PlacedText>
-            <skin.Icon name="chevron-right" size={16} color={colors.muted} />
+            <PlacedText accessibilityRole="header" style={[styles.label, { color: colors.foreground }]}>Topics</PlacedText>
+            <Icon name="chevron-right" size={16} color={colors.muted} />
           </Pressable>
           <View style={styles.chips}>{topics.map((topic) => <Pressable key={topic.id} accessibilityRole="button"
             testID={`TamilTopic-${topic.id}`} style={[styles.chip, { backgroundColor: colors.surface }]}
             onPress={() => router.push({ pathname: '/tamil/lessons/[groupId]', params: { groupId: topic.id } })}>
-            <skin.PlacedText style={{ color: colors.foreground, fontWeight: '500' }}>{topic.title}</skin.PlacedText>
+            <PlacedText style={{ color: colors.foreground, fontWeight: '500' }}>{topic.title}</PlacedText>
           </Pressable>)}</View>
         </View>
-        <skin.PlacedText style={[styles.note, { color: colors.muted }]}>{topics.length} topics · {topics.reduce((sum, topic) => sum + topic.tasks.length, 0)} tasks · {exerciseCount(topics).toLocaleString('en-US')} exercises</skin.PlacedText>
-        <skin.PlacedText style={[styles.note, { color: colors.muted }]}>Adapted from Learn Tamil Quickly English to Tamil by Charu Mamun.</skin.PlacedText>
+        <PlacedText style={[styles.note, { color: colors.muted }]}>{topics.length} topics · {topics.reduce((sum, topic) => sum + topic.tasks.length, 0)} tasks · {exerciseCount(topics).toLocaleString('en-US')} exercises</PlacedText>
+        <PlacedText style={[styles.note, { color: colors.muted }]}>Adapted from Learn Tamil Quickly English to Tamil by Charu Mamun.</PlacedText>
       </>}
     </ScrollView>
     <TamilLibraryDock selected="Library" />

@@ -1,5 +1,6 @@
 import { Logger } from '@lib/logging';
-import { useSkin, type IconName } from '@lib/skin';
+import { type IconName } from '@lib/skin';
+import { Icon, ListItem, Row, Text } from '@lib/skin/ui';
 import { router, type Href } from 'expo-router';
 
 export type SettingsRowProps = {
@@ -12,9 +13,8 @@ export type SettingsRowProps = {
 };
 
 export function SettingsRow({ icon, label, value, href, testID }: SettingsRowProps) {
-  const skin = useSkin();
   return (
-    <skin.ListItem
+    <ListItem
       variant="grouped"
       showChevron
       onPress={() => {
@@ -23,17 +23,17 @@ export function SettingsRow({ icon, label, value, href, testID }: SettingsRowPro
       }}
       testID={testID}
     >
-      <skin.Row align="center" gap="md" grow testID={`${testID}Content`}>
-        <skin.Icon name={icon} size={18} tone="muted" testID={`${testID}Icon`} />
-        <skin.Text grow testID={`${testID}Label`}>
+      <Row align="center" gap="md" fill testID={`${testID}Content`}>
+        <Icon name={icon} size={18} tone="muted" testID={`${testID}Icon`} />
+        <Text grow testID={`${testID}Label`}>
           {label}
-        </skin.Text>
+        </Text>
         {value ? (
-          <skin.Text tone="muted" testID={`${testID}Value`}>
+          <Text tone="muted" testID={`${testID}Value`}>
             {value}
-          </skin.Text>
+          </Text>
         ) : null}
-      </skin.Row>
-    </skin.ListItem>
+      </Row>
+    </ListItem>
   );
 }

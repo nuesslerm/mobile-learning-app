@@ -1,7 +1,7 @@
 import { useRouteNavigation } from './useRouteAction';
 import type { Blind75Problem, Difficulty } from '../domain';
 import { Logger } from '@lib/logging';
-import { useSkin } from '@lib/skin';
+import { Row, Stack, Text } from '@lib/skin/ui';
 import { Badge, Button, IconButton, InsetGroup, ListItem } from '@lib/tamagui-design-system';
 import { CollapsingHeader } from '@lib/tamagui-design-system/composites/collapsing-header';
 import { useNavigation } from 'expo-router';
@@ -35,12 +35,11 @@ function AuthRow({ pushRoute }: { pushRoute: ReturnType<typeof useRouteNavigatio
   const isLoggedIn = useLeetCodeAuthStore((s) => s.isLoggedIn);
   const username = useLeetCodeAuthStore((s) => s.username);
   const clearCredentials = useLeetCodeAuthStore((s) => s.clearCredentials);
-  const { Row, Stack, Text } = useSkin();
 
   return (
     <Row
       align="center"
-      justify="between"
+      distribute="between"
       gap="md"
       marginTop="md"
       marginX="lg"
@@ -51,7 +50,7 @@ function AuthRow({ pushRoute }: { pushRoute: ReturnType<typeof useRouteNavigatio
       surface="base"
       testID="LeetcodeListAuthRow"
     >
-      <Stack grow>
+      <Stack fill>
         <Text variant="muted" testID="LeetcodeListAuthLabel">
           {isLoggedIn ? 'Signed in as' : 'Not signed in'}
         </Text>
@@ -92,7 +91,6 @@ function AuthRow({ pushRoute }: { pushRoute: ReturnType<typeof useRouteNavigatio
 }
 
 function ProblemRow({ problem, pushRoute }: { problem: Blind75Problem; pushRoute: ReturnType<typeof useRouteNavigation>['pushRoute'] }) {
-  const { Row, Text } = useSkin();
   return (
     <ListItem
       testID="LeetcodeListItem"
@@ -129,7 +127,6 @@ function HeroChip({
   children: React.ReactNode;
   testID: string;
 }) {
-  const { Stack, Text } = useSkin();
   return (
     <Stack paddingX={10} paddingY="xs" radius="pill" surface="onAccent" testID={testID}>
       <Text variant="small" tone="onAccent" testID={`${testID}Text`}>
@@ -146,7 +143,6 @@ export function ProblemListScreen(): React.ReactElement {
   const categories = useMemo(() => ProblemCatalog.getCategories(), []);
   const total = useMemo(() => ProblemCatalog.getAll().length, []);
   const navigation = useNavigation();
-  const { Row, Stack, Text } = useSkin();
 
   // This screen sits one level inside the drawer's own Stack, so the Stack's
   // navigation parent is the Drawer navigator. `{ type: 'OPEN_DRAWER' }` is
@@ -195,7 +191,7 @@ export function ProblemListScreen(): React.ReactElement {
   );
 
   return (
-    <Stack grow surface="base" testID="LeetcodeListScreen">
+    <Stack fill surface="base" testID="LeetcodeListScreen">
       <CollapsingHeader
         expanded={expanded}
         compact={compact}

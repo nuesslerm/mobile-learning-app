@@ -1,5 +1,6 @@
 import { Logger } from '@lib/logging';
-import { useSkin, useSkinTheme } from '@lib/skin';
+import { useSkinTheme } from '@lib/skin';
+import { CompactIconButton, FloatingSurface, PlacedText, ScreenHeader } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -19,7 +20,6 @@ const palette = [
 ];
 
 export function TamilWriteScreen({ subjectId }: { subjectId: string }) {
-  const skin = useSkin();
   const colors = useSkinTheme().compact;
   const { bottom } = useSafeAreaInsets();
   const recordAttempt = useTamilProgressStore((state) => state.recordAttempt);
@@ -102,7 +102,7 @@ export function TamilWriteScreen({ subjectId }: { subjectId: string }) {
 
   return (
     <CourseLayout title={title} onBack={back} testID={subject ? 'TamilWriteScreen' : 'TamilWriteMissing'}
-      header={<skin.ScreenHeader glass title={title} subtitle={subject?.label} onBack={back}
+      header={<ScreenHeader glass title={title} subtitle={subject?.label} onBack={back}
         testID={subject ? 'TamilWriteHeader' : 'TamilWriteMissingHeader'} />}>
       {!subject ? <CourseMessage text="No letter or word with that id." /> : (
         <View testID="TamilWriteControlsInset" style={[styles.content, { paddingBottom: Math.max(bottom, 12) }]}>
@@ -118,18 +118,18 @@ export function TamilWriteScreen({ subjectId }: { subjectId: string }) {
             completedGuides={completedGuides} activeGuide={activeGuide}
             outline={mode !== 'none' ? guide?.contours : undefined}
             templateScale={subject.kind === 'word' ? 0.34 : 0.82} height="fill" testID="TamilWriteCanvas" />
-          <skin.FloatingSurface style={styles.controls}>
+          <FloatingSurface style={styles.controls}>
             <View style={styles.row}>
-              <skin.CompactIconButton icon="chevron-left" label="Previous character" disabled={!previous}
+              <CompactIconButton icon="chevron-left" label="Previous character" disabled={!previous}
                 onPress={() => { if (previous) open(previous.id); }} />
-              {guide && <skin.CompactIconButton icon="play" label={mode === 'demo' ? 'Stop demo' : 'Play stroke demo'}
+              {guide && <CompactIconButton icon="play" label={mode === 'demo' ? 'Stop demo' : 'Play stroke demo'}
                 onPress={() => { setDemoStep(0); setMode(mode === 'demo' ? 'none' : 'demo'); }} />}
-              <skin.CompactIconButton icon="eye" label={showTemplate ? 'Hide template' : 'Show template'}
+              <CompactIconButton icon="eye" label={showTemplate ? 'Hide template' : 'Show template'}
                 testID="TamilWriteTemplate" onPress={() => setShowTemplate(!showTemplate)} />
-              <skin.CompactIconButton icon="rotate-ccw" label="Undo last stroke" disabled={!started}
+              <CompactIconButton icon="rotate-ccw" label="Undo last stroke" disabled={!started}
                 testID="TamilWriteUndo" onPress={() => { attempt.current = undefined; setInk((marks) => marks.slice(0, -1)); setFeedback(undefined); setSaved(false); }} />
-              <skin.CompactIconButton icon="trash-2" label="Clear ink" disabled={!started} testID="TamilWriteClear" onPress={reset} />
-              <skin.CompactIconButton icon="chevron-right" label="Next character" disabled={!next}
+              <CompactIconButton icon="trash-2" label="Clear ink" disabled={!started} testID="TamilWriteClear" onPress={reset} />
+              <CompactIconButton icon="chevron-right" label="Next character" disabled={!next}
                 onPress={() => { if (next) open(next.id); }} />
             </View>
             <View style={styles.row}>
@@ -140,22 +140,22 @@ export function TamilWriteScreen({ subjectId }: { subjectId: string }) {
               ))}
               <Pressable accessibilityRole="button" accessibilityLabel={`Pen width ${width}. Tap to change.`}
                 onPress={() => setWidth(width === 8 ? 12 : width === 12 ? 4 : 8)} style={styles.option}>
-                <skin.PlacedText style={{ color: colors.foreground }}>Pen {width}</skin.PlacedText>
+                <PlacedText style={{ color: colors.foreground }}>Pen {width}</PlacedText>
               </Pressable>
               {guide && <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === 'guide' }}
                 accessibilityLabel="Toggle stroke guide"
                 onPress={() => { setShowTemplate(true); setMode(mode === 'guide' ? 'none' : 'guide'); }} style={styles.option}>
-                <skin.PlacedText style={{ color: mode === 'guide' ? colors.gold : colors.foreground }}>Guide</skin.PlacedText>
+                <PlacedText style={{ color: mode === 'guide' ? colors.gold : colors.foreground }}>Guide</PlacedText>
               </Pressable>}
             </View>
-          </skin.FloatingSurface>
+          </FloatingSurface>
           <View style={styles.status}>
             {feedback
-              ? <skin.PlacedText testID="TamilWriteVerdict" accessibilityLiveRegion="polite" style={[styles.label, { color: colors.foreground }]}>{feedback}</skin.PlacedText>
-              : <skin.PlacedText testID="TamilWriteHint" style={[styles.label, { color: colors.muted }]}>
+              ? <PlacedText testID="TamilWriteVerdict" accessibilityLiveRegion="polite" style={[styles.label, { color: colors.foreground }]}>{feedback}</PlacedText>
+              : <PlacedText testID="TamilWriteHint" style={[styles.label, { color: colors.muted }]}>
                   {mode === 'guide' && activeGuide ? activeGuide.hint
                     : started ? `${ink.length} stroke${ink.length === 1 ? '' : 's'}` : 'Write it as large as you like.'}
-                </skin.PlacedText>}
+                </PlacedText>}
           </View>
           <View style={styles.actions}>
             <CourseButton label="Try again" disabled={!started || saved || pending} onPress={() => { void finish('again'); }} />

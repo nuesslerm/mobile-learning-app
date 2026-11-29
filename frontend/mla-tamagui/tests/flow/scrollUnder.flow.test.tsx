@@ -2,8 +2,7 @@ import {
   act,
   setStackHeadersRendered,
   screen,
-  waitFor,
-} from '@lib/flow-test-harness';
+  waitFor, flowSkin } from '@lib/flow-test-harness';
 import { useNativeHeaderStore } from '@lib/tamagui-design-system';
 import { Platform } from 'react-native';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -25,7 +24,7 @@ const lists = [
   ['/dashboards', 'DashboardsIndexScreen'],
 ] as const;
 
-describe('Lists that scroll under the top bar', () => {
+describe.runIf(flowSkin === 'tamagui')('Lists that scroll under the top bar', () => {
   it.each(lists)(
     'Given %s on the native bar, When it mounts, Then the bar is transparent and the classic header is gone',
     async (route, id) => {

@@ -1,4 +1,5 @@
-import { useSkin, useSkinTheme } from '@lib/skin';
+import { useSkinTheme } from '@lib/skin';
+import { PlacedText } from '@lib/skin/ui';
 import { useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
@@ -29,7 +30,6 @@ export function GuideGlyph({
   scale,
   testID,
 }: GuideGlyphProps): React.ReactElement {
-  const skin = useSkin();
   const { colors } = useSkinTheme();
   const [natural, setNatural] = useState(0);
   const fontReady = useTamilFont();
@@ -43,15 +43,15 @@ export function GuideGlyph({
         <>
           <View aria-hidden style={styles.measure}>
             <View style={styles.natural} onLayout={(event: LayoutChangeEvent) => setNatural(event.nativeEvent.layout.width)} testID={`${testID}GuideMeasure`}>
-              <skin.PlacedText style={{ fontFamily: TAMIL_FONT_FAMILY, fontSize: base, lineHeight: base * 1.1 }}>{glyph}</skin.PlacedText>
+              <PlacedText style={{ fontFamily: TAMIL_FONT_FAMILY, fontSize: base, lineHeight: base * 1.1 }}>{glyph}</PlacedText>
             </View>
           </View>
-          <skin.PlacedText
+          <PlacedText
             style={{ fontFamily: TAMIL_FONT_FAMILY, fontSize, lineHeight: fontSize * 1.1, textAlign: 'center', color: colors.textPrimary, opacity: 0.16 }}
             testID={`${testID}GuideGlyph`}
           >
             {glyph}
-          </skin.PlacedText>
+          </PlacedText>
         </>
       ) : null}
     </View>

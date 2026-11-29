@@ -1,4 +1,4 @@
-import { useSkin } from '@lib/skin';
+import { Stack } from '@lib/skin/ui';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { Drawer } from 'expo-router/drawer';
 import type { ViewStyle } from 'react-native';
@@ -18,7 +18,6 @@ import { useResolvedScheme } from '@/app-shell/NativeChromeBridge';
  * documented it; the same navigator is in use here.
  */
 export default function AppLayout() {
-  const skin = useSkin();
   const path = usePathname();
   const { workspace } = useGlobalSearchParams<{ workspace?: string }>();
   const workspaceTabsOpen = path === '/coding-agent' && workspace === '1';
@@ -54,7 +53,7 @@ export default function AppLayout() {
     <View style={[styles.shell, iosDark && styles.iosDark]}>
       {iosDark ? null : (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <skin.Stack grow surface="base" />
+          <Stack fill surface="base" />
         </View>
       )}
       {drawer}

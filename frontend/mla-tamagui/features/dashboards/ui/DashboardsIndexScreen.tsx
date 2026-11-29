@@ -1,5 +1,6 @@
 import { Logger } from '@lib/logging';
-import { useSkin, type IconName } from '@lib/skin';
+import { type IconName } from '@lib/skin';
+import { Icon, InsetGroup, ListItem, ScreenHeader, ScreenScroll, Text } from '@lib/skin/ui';
 import { Row, Stack } from '@lib/skin/ui';
 import { backTo } from '@lib/navigation';
 import { router } from 'expo-router';
@@ -38,9 +39,8 @@ function dataAgeLine(state: DataAgeState): string {
 }
 
 function DashboardRow({ icon, label, href, testID }: { icon: IconName; label: string; href: Href; testID: string }) {
-  const skin = useSkin();
   return (
-    <skin.ListItem
+    <ListItem
       variant="grouped"
       showChevron
       onPress={() => {
@@ -50,17 +50,16 @@ function DashboardRow({ icon, label, href, testID }: { icon: IconName; label: st
       testID={testID}
     >
       <Row align="center" gap="md" fill testID={`${testID}Content`}>
-        <skin.Icon name={icon} size={18} tone="muted" testID={`${testID}Icon`} />
-        <skin.Text grow testID={`${testID}Label`}>
+        <Icon name={icon} size={18} tone="muted" testID={`${testID}Icon`} />
+        <Text grow testID={`${testID}Label`}>
           {label}
-        </skin.Text>
+        </Text>
       </Row>
-    </skin.ListItem>
+    </ListItem>
   );
 }
 
 export function DashboardsIndexScreen() {
-  const skin = useSkin();
   const [dataAge, setDataAge] = useState<DataAgeState>({ status: 'loading' });
   const { reportingGateway } = useDashboardsPorts();
 
@@ -91,7 +90,7 @@ export function DashboardsIndexScreen() {
 
   return (
     <Stack fill surface="base" testID="DashboardsIndexScreen">
-      <skin.ScreenHeader
+      <ScreenHeader
         glass
         overContent
         testID="DashboardsIndexScreenHeader"
@@ -101,15 +100,15 @@ export function DashboardsIndexScreen() {
           backTo('/');
         }}
       />
-      <skin.ScreenScroll underHeader testID="DashboardsIndexScreen-ScrollView">
-        <skin.InsetGroup testID="DashboardsIndexScreen-Group">
+      <ScreenScroll underHeader testID="DashboardsIndexScreen-ScrollView">
+        <InsetGroup testID="DashboardsIndexScreen-Group">
           <DashboardRow icon="cpu" label="Infrastructure" href={'/dashboards/infra' as Href} testID="DashboardsRow-Infrastructure" />
           <DashboardRow icon="bot" label="Agents" href={'/dashboards/agents' as Href} testID="DashboardsRow-Agents" />
-        </skin.InsetGroup>
-        <skin.Text variant="muted" marginX="lg" testID="DashboardsIndexScreen-DataAgeLine">
+        </InsetGroup>
+        <Text variant="muted" marginX="lg" testID="DashboardsIndexScreen-DataAgeLine">
           {dataAgeLine(dataAge)}
-        </skin.Text>
-      </skin.ScreenScroll>
+        </Text>
+      </ScreenScroll>
     </Stack>
   );
 }

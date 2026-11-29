@@ -1,5 +1,5 @@
 import { Logger } from '@lib/logging';
-import { useSkin } from '@lib/skin';
+import { Badge, InsetGroup, ListItem, Row, ScreenHeader, Stack, Text } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
@@ -19,7 +19,6 @@ import { MasteryBar } from './MasteryBar';
  * there count towards the same thing.
  */
 export function TamilTracksScreen() {
-  const skin = useSkin();
   const mastery = useTamilProgressStore((state) => state.characters);
 
   const progress = useMemo(() => {
@@ -43,19 +42,19 @@ export function TamilTracksScreen() {
   ];
 
   return (
-    <skin.Stack grow surface="base" testID="TamilTracksScreen">
-      <skin.ScreenHeader glass title="Write it large" subtitle="Pick a track" onBack={() => router.back()} testID="TamilTracksHeader" />
+    <Stack fill surface="base" testID="TamilTracksScreen">
+      <ScreenHeader glass title="Write it large" subtitle="Pick a track" onBack={() => router.back()} testID="TamilTracksHeader" />
       <ScrollView style={styles.fill} testID="TamilTracksScroll">
         {groups.map((group) => (
-          <skin.Stack key={group.kind} marginTop="lg">
-            <skin.Text variant="heading" marginX="lg" marginBottom="sm" testID="TamilTracksSectionTitle">
+          <Stack key={group.kind} marginTop="lg">
+            <Text variant="heading" marginX="lg" marginBottom="sm" testID="TamilTracksSectionTitle">
               {group.title}
-            </skin.Text>
-            <skin.InsetGroup testID={`TamilTracks-${group.kind}`}>
+            </Text>
+            <InsetGroup testID={`TamilTracks-${group.kind}`}>
               {group.tracks.map((track) => {
                 const p = progress.get(track.id) ?? { done: 0, total: track.subjects.length };
                 return (
-                  <skin.ListItem
+                  <ListItem
                     key={track.id}
                     testID="TamilTrackRow"
                     variant="grouped"
@@ -65,26 +64,26 @@ export function TamilTracksScreen() {
                       router.push(`/tamil/tracks/${track.id}`);
                     }}
                   >
-                    <skin.Row align="center" gap="md" grow>
-                      <skin.Stack grow gap={2}>
-                        <skin.Text variant="strong" testID="TamilTrackRowTitle">
+                    <Row align="center" gap="md" fill>
+                      <Stack fill gap={2}>
+                        <Text variant="strong" testID="TamilTrackRowTitle">
                           {track.title}
-                        </skin.Text>
-                        <skin.Text variant="small" tone="muted" testID="TamilTrackRowSubtitle">
+                        </Text>
+                        <Text variant="small" tone="muted" testID="TamilTrackRowSubtitle">
                           {track.subtitle}
-                        </skin.Text>
+                        </Text>
                         <MasteryBar ratio={p.total ? p.done / p.total : 0} testID="TamilTrackRowBar" />
-                      </skin.Stack>
-                      <skin.Badge label={`${p.done}/${p.total}`} tone={p.done === p.total ? 'success' : 'outline'} testID="TamilTrackRowCount" />
-                    </skin.Row>
-                  </skin.ListItem>
+                      </Stack>
+                      <Badge label={`${p.done}/${p.total}`} tone={p.done === p.total ? 'success' : 'outline'} testID="TamilTrackRowCount" />
+                    </Row>
+                  </ListItem>
                 );
               })}
-            </skin.InsetGroup>
-          </skin.Stack>
+            </InsetGroup>
+          </Stack>
         ))}
       </ScrollView>
-    </skin.Stack>
+    </Stack>
   );
 }
 
