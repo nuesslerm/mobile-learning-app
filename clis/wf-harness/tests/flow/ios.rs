@@ -57,11 +57,62 @@ fn appium_lists_and_taps_with_the_existing_ios_selectors() {
     assert_eq!(tap["y"], json!(20.0));
     assert_eq!(after, first);
     let requests = service.requests();
-    assert_eq!(requests.iter().filter(|r| r.url == "/session").count(), 1);
+    let mut starts = requests.iter().filter(|r| r.url == "/session");
+    let start: Value = serde_json::from_str(&starts.next().unwrap().body).unwrap();
+    assert!(starts.next().is_none());
+    assert_eq!(
+        start["capabilities"]["alwaysMatch"]["appium:wdaLaunchTimeout"],
+        150_000
+    );
     let gesture = requests
         .iter()
         .find(|r| r.url.ends_with("/actions"))
         .unwrap();
     let payload: Value = serde_json::from_str(&gesture.body).unwrap();
     assert_eq!(payload["actions"][0]["actions"][0]["x"], 25);
+}
+
+#[test]
+fn appium_sends_ios_shortcuts_as_keyboard_events() {
+    // Given a focused field and a visible keyboard on a selected Appium simulator.
+    let sandbox = SlotSandbox::new("wf-ios-appium-keys-");
+    sandbox.file(
+        "clis/wf-harness/src/ios/appium.py",
+        include_str!("../../src/ios/appium.py"),
+    );
+    let service = MockServer::start(None);
+    let url = format!("http://127.0.0.1:{}", service.port);
+    service.routes(&[
+        (
+            "POST /session",
+            MockReply::json(200, json!({"value":{"sessionId":"keyboard"}})),
+        ),
+        (
+            "POST /session/keyboard/execute/sync",
+            MockReply::json(200, json!({"value":true})),
+        ),
+    ]);
+
+    // When a script or caller asks to move the caret to the end.
+    let run = sandbox.run(
+        &[
+            "ios",
+            "press-key",
+            "Ctrl+End",
+            "--device",
+            "keyboard-sim",
+            "--driver",
+            "appium",
+        ],
+        &[("WF_IOS_APPIUM_URL", &url)],
+    );
+
+    // Then Appium receives the native key and command modifier instead of typed characters.
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    let requests = service.requests();
+    let event: Value = serde_json::from_str(&requests.last().unwrap().body).unwrap();
+    assert_eq!(
+        event,
+        json!({"script":"mobile: keys","args":[{"keys":[{"key":"XCUIKeyboardKeyDownArrow","modifierFlags":16}]}]})
+    );
 }

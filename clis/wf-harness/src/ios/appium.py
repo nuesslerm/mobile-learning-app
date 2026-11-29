@@ -73,7 +73,8 @@ class Appium:
                 "appium:udid": self.udid, "appium:bundleId": self.bundle, "appium:noReset": True,
                 "appium:forceAppLaunch": False, "appium:shouldTerminateApp": False,
                 "appium:newCommandTimeout": 600, "appium:waitForIdleTimeout": 2,
-                "appium:connectHardwareKeyboard": False, "appium:settings[snapshotMaxDepth]": 80}
+                "appium:connectHardwareKeyboard": False, "appium:settings[snapshotMaxDepth]": 80,
+                "appium:wdaLaunchTimeout": 150_000, "appium:wdaStartupRetries": 1}
         session = self.request("POST", "/session", {"capabilities": {"alwaysMatch": caps}}, timeout=180)
         self.session = session["sessionId"]
         pending = self.record.with_suffix(".tmp")
@@ -172,10 +173,10 @@ class Appium:
         if op == "text":
             return self.keys(args[0])
         if op == "key":
-            return self.keys({40: "\ue007", 42: "\ue003", 43: "\ue004", 79: "\ue014",
-                              80: "\ue012", 81: "\ue015", 82: "\ue013"}[args[0]])
+            return self.mobile("performIoHidEvent", page=7, usage=args[0], durationSeconds=0.005)
         if op in ("select-all", "end"):
-            return self.keys("\ue03d" + ("a" if op == "select-all" else "\ue015") + "\ue000")
+            key = "a" if op == "select-all" else "XCUIKeyboardKeyDownArrow"
+            return self.mobile("keys", keys=[{"key": key, "modifierFlags": 1 << 4}])
         if op == "screenshot":
             Path(args[0]).write_bytes(base64.b64decode(self.driver("GET", "/screenshot")))
             return

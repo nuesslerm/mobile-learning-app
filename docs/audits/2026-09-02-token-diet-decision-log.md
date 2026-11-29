@@ -3987,6 +3987,10 @@ One local run on a fresh iOS 27.0 iPhone 18 Pro Max simulator with Expo Go 58.0.
 
 Decision. Keep idb selectable and let the hosted learner suite qualify Appium. This measurement establishes local coverage for the startup and search paths. The runs provide one timing for each driver and cover startup, search, tracing and Unicode input. Full native-suite coverage remains to be verified.
 
+A second cold local session, after reinstalling the runner outside the checkout, hit Appium's 60 s WebDriverAgent launch deadline while Xcode was still building. One launch with a 150 s deadline returned 96 hierarchy elements in 76.1 s. Keep one cold launch attempt within the harness's 180 s session request, then reuse the session across commands.
+
+The LeetCode custom-input case exposed literal WebDriver shortcut characters in the field. An isolated iPhone simulator run verified native Command-Up and Command-Down against the caret, Command-A against the selected value, and a single keyboard HID event for Backspace. After routing keys through those Appium commands, the existing custom-input case passed in 42.5 s against the current hosted fixture. The idb control also passed the same fixture's Tamil typed-answer and tracing cases in 10.8 s and 11.6 s.
+
 ## 2026-11-29 · CI report crate extraction ([#107](https://github.com/nuesslerm/mobile-learning-app/issues/107), R2)
 
 Move pure report parsing, formatting and section rendering into `pipeline-reporting`. The `pipeline` crate owns command dispatch, GitHub requests and storage. From the same development baseline, `pipeline/src` dropped from 53 Rust files and 17,343 lines to 51 files and 16,702 lines. The new crate has 4 files and 649 lines, including 8 tests moved from the old crate. Together their unit suites still pass 105 tests with the same one ignored case.
