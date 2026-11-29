@@ -14,6 +14,9 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 
+TYPING_KEYS_PER_SECOND = 5
+
+
 class AppiumError(RuntimeError):
     def __init__(self, value):
         self.code = value.get("error")
@@ -53,8 +56,8 @@ class Appium:
         except urllib.error.URLError as error:
             raise RuntimeError(f"Cannot reach Appium at {self.url}: {error.reason}") from error
 
-    def driver(self, method, path, value=None):
-        return self.request(method, f"/session/{self.session}{path}", value)
+    def driver(self, method, path, value=None, timeout=45):
+        return self.request(method, f"/session/{self.session}{path}", value, timeout=timeout)
 
     def mobile(self, method, **args):
         return self.driver("POST", "/execute/sync", {"script": f"mobile: {method}", "args": [args]})
@@ -74,6 +77,7 @@ class Appium:
                 "appium:forceAppLaunch": False, "appium:shouldTerminateApp": False,
                 "appium:newCommandTimeout": 600, "appium:waitForIdleTimeout": 2,
                 "appium:connectHardwareKeyboard": False, "appium:settings[snapshotMaxDepth]": 80,
+                "appium:maxTypingFrequency": TYPING_KEYS_PER_SECOND,
                 "appium:wdaLaunchTimeout": 150_000, "appium:wdaStartupRetries": 1}
         session = self.request("POST", "/session", {"capabilities": {"alwaysMatch": caps}}, timeout=180)
         self.session = session["sessionId"]
@@ -129,7 +133,9 @@ class Appium:
         ]})
 
     def keys(self, text):
-        self.driver("POST", "/keys", {"value": list(text)})
+        # Controlled native inputs can lose keys at the default XCTest typing rate.
+        timeout = 45 + math.ceil(len(text) / TYPING_KEYS_PER_SECOND)
+        self.driver("POST", "/keys", {"value": list(text)}, timeout=timeout)
 
     def dispatch(self, command):
         op, *args = command
