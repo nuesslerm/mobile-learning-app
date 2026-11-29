@@ -9,14 +9,44 @@ use std::{
     rc::Rc,
     time::{Duration, Instant},
 };
-use wf_kit::args::Parsed;
+use wf_kit::args::{parse_spec, Parsed, Spec};
+
 
 struct Bridge {
     child: Child,
     responses: BufReader<ChildStdout>,
 }
+#[derive(Clone, Copy)]
+enum Driver {
+    Idb,
+    Appium,
+}
+
+impl Driver {
+    fn parse(value: &str) -> Result<Self, String> {
+        match value {
+            "idb" => Ok(Self::Idb),
+            "appium" => Ok(Self::Appium),
+            _ => Err(format!("unknown iOS driver '{value}'; use appium or idb")),
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Idb => "idb",
+            Self::Appium => "appium",
+        }
+    }
+
+    fn selected(explicit: Option<&str>) -> Result<Self, String> {
+        let default = std::env::var("WF_IOS_DRIVER").unwrap_or_else(|_| "idb".into());
+        Self::parse(explicit.unwrap_or(&default))
+    }
+}
+
 struct Simulator {
     udid: String,
+    driver: Driver,
     bridge: RefCell<Option<Bridge>>,
     recording: RefCell<Option<(Child, String)>>,
 }
@@ -26,9 +56,10 @@ fn unsupported<T>(what: &str) -> Result<T, String> {
 }
 
 impl Simulator {
-    fn new(udid: String) -> Self {
+    fn new(udid: String, driver: Driver) -> Self {
         Self {
             udid,
+            driver,
             bridge: RefCell::new(None),
             recording: RefCell::new(None),
         }
@@ -44,8 +75,11 @@ impl Simulator {
     fn exchange(&self, request: Value) -> Result<Value, String> {
         let mut bridge = self.bridge.borrow_mut();
         if bridge.is_none() {
-            let script = wf_kit::root::repo_root().join("clis/wf-harness/src/ios/bridge.py");
-            let python = std::env::var("WF_IDB_PYTHON").unwrap_or_else(|_| "python3".into());
+            let (script, python) = match self.driver {
+                Driver::Idb => ("bridge.py", std::env::var("WF_IDB_PYTHON").unwrap_or_else(|_| "python3".into())),
+                Driver::Appium => ("appium.py", "python3".into()),
+            };
+            let script = wf_kit::root::repo_root().join("clis/wf-harness/src/ios").join(script);
             let mut child = Command::new(python)
                 .arg(script)
                 .arg(&self.udid)
@@ -84,7 +118,7 @@ impl Simulator {
         let mut found = Vec::new();
         for row in tree.as_array().ok_or("invalid accessibility tree")? {
             let text = |key: &str| row[key].as_str().unwrap_or("");
-            if sel
+            if row["visible"] == false || sel
                 .id
                 .as_ref()
                 .is_some_and(|p| !p.is_match(text("AXUniqueId")))
@@ -344,43 +378,110 @@ impl Device for Simulator {
     }
 }
 
-struct Ios;
+fn device_id(given: Option<&str>) -> Result<&str, String> {
+    given.filter(|id| !id.is_empty()).ok_or_else(|| "select the iOS simulator using --device <UDID>".into())
+}
+
+fn open_device(id: &str, driver: Driver) -> Rc<dyn Device> {
+    Rc::new(Simulator::new(id.into(), driver))
+}
+
+struct Ios(Driver);
 impl Platform for Ios {
     fn name(&self) -> &'static str {
         "ios"
     }
     fn usage_options(&self) -> (&'static str, &'static str) {
-        ("", "")
+        ("", " [--driver appium|idb]")
     }
     fn check_options(&self, p: &Parsed) -> Result<(), String> {
-        p.val("device")
-            .filter(|s| !s.is_empty())
-            .map(|_| ())
-            .ok_or("select the iOS simulator using --device <UDID>".into())
+        device_id(p.val("device")).map(drop)
     }
     fn begin_run(&self, _: &str, _: i64, _: &Parsed) -> Box<dyn RunScope> {
         Box::new(NoScope)
     }
     fn open_run_device(&self, serial: Option<String>, _: String, f: &mut Facts) -> Rc<dyn Device> {
         f.device = serial.clone();
-        Rc::new(Simulator::new(serial.unwrap_or_default()))
+        f.notes.push(format!("iOS driver: {}", self.0.name()));
+        open_device(serial.as_deref().unwrap_or_default(), self.0)
     }
     fn refuse_option(&self, p: &Parsed) -> Option<String> {
         (!p.values("logpoint").is_empty()).then(|| "logpoints require the browser".into())
     }
     fn before_script(&self, _: &dyn Device, _: &Parsed, _: &mut Facts) {}
     fn pick(&self, given: Option<&str>) -> Result<(Rc<dyn Device>, String), (i32, String)> {
-        let udid = given
-            .filter(|s| !s.is_empty())
-            .ok_or((2, "select a simulator with --device <UDID>".into()))?;
-        Ok((Rc::new(Simulator::new(udid.into())), udid.into()))
+        let id = device_id(given).map_err(|error| (2, error))?;
+        Ok((open_device(id, self.0), id.into()))
     }
 }
+
+pub(crate) fn appium_simulator(id: &str, driver: Option<&str>) -> Result<Option<impl Device>, String> {
+    Ok(match Driver::selected(driver)? {
+        Driver::Appium => Some(Simulator::new(id.into(), Driver::Appium)),
+        Driver::Idb => None,
+    })
+}
+
+fn split_driver(args: &[String]) -> Result<(Driver, Vec<String>), String> {
+    let mut explicit = None;
+    let mut remaining = Vec::new();
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        let value = if arg == "--driver" {
+            Some(rest.next().filter(|value| !value.starts_with("--")).ok_or("--driver needs appium or idb")?.as_str())
+        } else {
+            arg.strip_prefix("--driver=")
+        };
+        if let Some(value) = value {
+            if explicit.replace(value).is_some() {
+                return Err("give --driver once".into());
+            }
+        } else {
+            remaining.push(arg.clone());
+        }
+    }
+    Ok((Driver::selected(explicit)?, remaining))
+}
+
+fn usage_error(error: &str) -> i32 {
+    println!("{}", json!({ "ok": false, "error": error }));
+    2
+}
+
+fn hierarchy(target: &Ios, rest: &[String]) -> i32 {
+    let Some(args) = parse_spec(rest, &Spec { values: &["device"], flags: &["json"], ..Spec::NONE }) else {
+        return usage_error("usage: wf ios hierarchy --device UDID [--driver appium|idb]");
+    };
+    let (device, name) = match target.pick(args.val("device")) {
+        Ok(device) => device,
+        Err((_, error)) => return usage_error(&error),
+    };
+    let start = Instant::now();
+    let result = device.hierarchy();
+    device.shutdown();
+    let ms = start.elapsed().as_millis() as u64;
+    match result {
+        Ok(tree) => {
+            println!("{}", json!({ "ok": true, "platform": "ios", "command": "hierarchy", "device": name, "ms": ms, "result": tree }));
+            0
+        }
+        Err(error) => {
+            println!("{}", json!({ "ok": false, "platform": "ios", "command": "hierarchy", "device": name, "ms": ms, "error": error }));
+            1
+        }
+    }
+}
+
 pub fn run(args: &[String]) -> Option<i32> {
     let (verb, rest) = args.split_first()?;
-    if verb == "test" {
-        harness_core::run::test_for(&Ios, rest)
-    } else {
-        Some(cli::run(&Ios, verb, rest))
+    let (driver, rest) = match split_driver(rest) {
+        Ok(parsed) => parsed,
+        Err(error) => return Some(usage_error(&error)),
+    };
+    let ios = Ios(driver);
+    match verb.as_str() {
+        "test" => harness_core::run::test_for(&ios, &rest),
+        "hierarchy" => Some(hierarchy(&ios, &rest)),
+        _ => Some(cli::run(&ios, verb, &rest)),
     }
 }

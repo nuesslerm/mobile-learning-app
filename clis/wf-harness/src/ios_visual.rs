@@ -1,3 +1,4 @@
+use harness_core::device::Device;
 use harness_core::golden::{self, Outcome, Tolerance};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -9,7 +10,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     let args = parse_spec(
         args,
         &Spec {
-            values: &["device", "expect", "out", "ignore", "reference", "max-diff-ratio", "capture"],
+            values: &["device", "driver", "expect", "out", "ignore", "reference", "max-diff-ratio", "capture"],
             flags: &["update-goldens", "exact"],
             positional: Positional::Exactly(1),
             ..Spec::NONE
@@ -53,12 +54,23 @@ fn capture(args: &Parsed) -> Result<Outcome, String> {
     } else {
         let device = args.val("device").ok_or("give --device and --expect to capture the simulator")?;
         let expected_id = args.val("expect").ok_or("give --device and --expect to capture the simulator")?;
-        let tree: Vec<Value> = serde_json::from_slice(&idb(device, &["ui", "describe-all", "--json"])?)
-            .map_err(|err| format!("cannot read idb accessibility tree: {err}"))?;
-        if !tree.iter().any(|element| element["AXUniqueId"].as_str() == Some(expected_id)) {
-            return Err(format!("'{expected_id}' is missing from the simulator's accessibility tree"));
-        }
-        (idb(device, &["screenshot", "-"])?, json!({ "platform": "ios", "expectedTestID": expected_id }))
+        let screenshot = if let Some(driver) = crate::ios::appium_simulator(device, args.val("driver"))? {
+            let frame = tempfile::Builder::new().suffix(".png").tempfile().map_err(|error| error.to_string())?;
+            let path = frame.path().to_str().ok_or("invalid screenshot path")?;
+            let result = (|| {
+                has_expected(&driver.hierarchy()?, expected_id)?;
+                driver.take_screenshot(path)?;
+                std::fs::read(path).map_err(|error| error.to_string())
+            })();
+            driver.shutdown();
+            result?
+        } else {
+            let tree = serde_json::from_slice(&idb(device, &["ui", "describe-all", "--json"])?)
+                .map_err(|err| format!("cannot read idb accessibility tree: {err}"))?;
+            has_expected(&tree, expected_id)?;
+            idb(device, &["screenshot", "-"])?
+        };
+        (screenshot, json!({ "platform": "ios", "expectedTestID": expected_id }))
     };
     let img = golden::decode(&bytes)?;
     if img.width >= img.height {
@@ -79,6 +91,15 @@ fn capture(args: &Parsed) -> Result<Outcome, String> {
         ..Tolerance::default()
     };
     golden::check(name, &img, &baseline, &out.join(name), args.flag("update-goldens"), &tol, meta)
+}
+
+fn has_expected(tree: &Value, expected_id: &str) -> Result<(), String> {
+    let rows = tree.as_array().ok_or("invalid simulator accessibility tree")?;
+    if rows.iter().any(|row| row["visible"] != false && row["AXUniqueId"].as_str() == Some(expected_id)) {
+        Ok(())
+    } else {
+        Err(format!("'{expected_id}' is missing from the simulator's accessibility tree"))
+    }
 }
 
 fn parse_ratio(value: &str) -> Result<f64, String> {

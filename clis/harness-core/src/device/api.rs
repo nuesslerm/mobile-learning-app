@@ -599,7 +599,11 @@ pub fn verb_help(platform: &str, cmd: &Command) -> String {
         };
         s.push_str(&format!("  {name:<30} {}{default}\n", p.doc));
     }
-    let device = if platform == "android" { "the adb serial (default: --device, ANDROID_SERIAL, WF_ANDROID_SERIAL, else the only device)" } else { "the browser session (default: the only one)" };
+    let device = match platform {
+        "android" => "the adb serial (default: --device, ANDROID_SERIAL, WF_ANDROID_SERIAL, else the only device)",
+        "ios" => "the selected iOS simulator UDID",
+        _ => "the browser session (default: the only one)",
+    };
     s.push_str(&format!("  {:<30} {device}\n  {:<30} accepted and ignored: the output is always one JSON line\n", "--device D", "--json"));
     s.push_str(&format!("\nResult: {}\n\nOutput: one JSON line. Success {{ok:true, command, platform, device, ms, result}}, exit 0; a failure {{ok:false, command, platform, device, ms, error, evidence, verdict, met_after_ms, next}}, exit 1; a usage error {{ok:false, error, usage}}, exit 2; an Android lease conflict, exit 3.\n\n{SELECTORS}\n", cmd.result));
     s

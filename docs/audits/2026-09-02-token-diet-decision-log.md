@@ -3980,3 +3980,9 @@ One cold Linux run of the LeetCode unit target took 43.2 s for 1,213 tests acros
 A UI-only edit selects the UI lint and unit targets plus the import check. A judge protocol edit selects the data, composition and judge unit suites and both judge bundle checks. A nested plan UI edit selects its own lint target and the import check. The full plan selects all three bundle checks, full lint, the import check and full unit coverage.
 
 The coverage check hashes the feature directories as workspace inputs. Adding an unassigned test after a warm pass reran the check and failed on the new file. Removing the file restored the passing result.
+
+## 2026-11-29 · iOS Appium driver trial ([#108](https://github.com/nuesslerm/mobile-learning-app/issues/108), A)
+
+One local run on a fresh iOS 27.0 iPhone 18 Pro Max simulator with Expo Go 58.0.7, Appium 3.9.1 and XCUITest driver 12.22.0. Learner startup took 42.2 s including the first WebDriverAgent session. The existing LeetCode search case took 19.2 s with that session already running and verified text input and navigation to the Two Sum problem. The existing Tamil tracing and typed-answer cases passed in 111.6 s and 92.2 s against the hosted native-suite update. The same LeetCode search case took 8.6 s with idb and its XCTest helper already running on a second fresh simulator of the same model. The Appium CLI smoke verified an accessibility listing before and after tapping an element by ID. The flow test confirmed the three CLI calls reused one session.
+
+Decision. Keep idb selectable and let the hosted learner suite qualify Appium. This measurement establishes local coverage for the startup and search paths. The runs provide one timing for each driver and cover startup, search, tracing and Unicode input. Full native-suite coverage remains to be verified.

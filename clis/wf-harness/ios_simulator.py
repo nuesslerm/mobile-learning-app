@@ -393,8 +393,12 @@ def main():
             print(json.dumps({"device": args.device, "orientation": args.orientation}))
             return 0
         if args.stop_automation:
-            import xcui
-            xcui.stop(args.stop_automation)
+            if os.getenv("WF_IOS_DRIVER") == "appium":
+                from appium import Appium
+                Appium(args.stop_automation).perform(["stop-session"])
+            else:
+                import xcui
+                xcui.stop(args.stop_automation)
             print(json.dumps({"stopped": args.stop_automation}))
             return
         elif args.build_input:

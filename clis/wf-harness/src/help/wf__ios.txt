@@ -1,11 +1,15 @@
 Usage: wf ios <command> [options]
 
-The iOS harness: one booted iOS simulator, driven through idb and an XCTest session. Every verb needs the simulator
-named with --device <UDID>; `wf test prepare-ios` provisions or verifies one (`--fresh NAME --apps-from DEVICE` copies
-a simulator of its own for one piece of work). Every verb prints one JSON line: {ok, command, platform, device, ms,
-result} with exit 0; a failure {ok:false, ..., error, next} with exit 1; a usage error {ok:false, error, usage} with
-exit 2. `wf ios <command> --help` prints one in full.
+Select a simulator with --device <UDID> and --driver appium|idb (idb by default). Use wf test prepare-ios
+to provision a simulator. Each command returns one JSON line. Use --help on a verb
+for its arguments and result.
+
+Simulator:
+  hierarchy --device <UDID> --driver appium  list the current accessibility tree as JSON.
+  tap-on --id <testID> --device <UDID> --driver appium  tap an element from the tree.
+  WF_IOS_DRIVER selects a default for a run, and WF_IOS_APPIUM_URL selects the local Appium server.
+  Appium defaults to http://127.0.0.1:4723 and WF_IOS_APP_ID defaults to host.exp.Exponent.
 
 Tests:
-  test <file.lua> --device <UDID> [options]
-                         runs a Lua test on the simulator (`wf ios test --api` lists the script API)
+  test <file.lua> --device <UDID> [--driver appium|idb] [options]
+                         runs a Lua test (wf ios test --api lists the script API)

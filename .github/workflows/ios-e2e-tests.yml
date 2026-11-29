@@ -14,6 +14,9 @@ on:
       fresh:
         type: boolean
         required: true
+      driver:
+        type: string
+        default: appium
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN:
         required: false
@@ -28,8 +31,9 @@ jobs:
     timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
-      WF_NATIVE_RUNTIME: xcode-27-iphone17-ios27.0-expo58.0.7
-      WF_IOS_XCTEST_DRIVER: '1'
+      WF_NATIVE_RUNTIME: xcode-27-iphone17-ios27.0-expo58.0.7-${{ inputs.driver }}
+      WF_IOS_DRIVER: ${{ inputs.driver }}
+      WF_IOS_XCTEST_DRIVER: ${{ inputs.driver == 'idb' && '1' || '0' }}
       WF_NATIVE_SAMPLE: ${{ inputs.sample }}
       WF_E2E_SHA: ${{ github.sha }}
       WF_EAS_UPDATE_BRANCH: ${{ inputs.update_branch }}
@@ -79,8 +83,27 @@ jobs:
           if [[ "$FRESH" == true ]]; then flags+=(--fresh); fi
           wf test run --stage ios-e2e-tests --plan "$RUNNER_TEMP/plan.json" --probe "${flags[@]}" > "$RUNNER_TEMP/probe.json"
           echo "run=$(jq -er '.ran | length' "$RUNNER_TEMP/probe.json")" >> "$GITHUB_OUTPUT"
-      - name: Install simulator harness
-        if: steps.pick.outputs.run != '0'
+      - name: Start Appium for the simulator
+        if: steps.pick.outputs.run != '0' && inputs.driver == 'appium'
+        run: |
+          appium_dir="$RUNNER_TEMP/appium"
+          export APPIUM_HOME="$appium_dir/extensions"
+          npm install --prefix "$appium_dir" appium@3.9.1
+          "$appium_dir/node_modules/.bin/appium" driver install xcuitest@12.22.0
+          mkdir -p "$RUNNER_TEMP/test-runs"
+          env -u RUNNER_TRACKING_ID nohup "$appium_dir/node_modules/.bin/appium" --address 127.0.0.1 --port 4723 --log-no-colors --log-level warn \
+            > "$RUNNER_TEMP/test-runs/appium.log" 2>&1 < /dev/null &
+          echo "$!" > "$appium_dir/server.pid"
+          for _ in {1..30}; do
+            if curl --fail --silent --max-time 1 http://127.0.0.1:4723/status | jq -e '.value.ready' >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          tail -40 "$RUNNER_TEMP/test-runs/appium.log" >&2
+          exit 1
+      - name: Install idb simulator harness
+        if: steps.pick.outputs.run != '0' && inputs.driver == 'idb'
         run: |
           brew tap facebook/fb
           brew trust --formula facebook/fb/idb-companion
@@ -89,7 +112,7 @@ jobs:
           "$RUNNER_TEMP/idb/bin/pip" install fb-idb==1.1.7
           echo "$RUNNER_TEMP/idb/bin" >> "$GITHUB_PATH"
       - name: Build the native keyboard input harness
-        if: steps.pick.outputs.run != '0'
+        if: steps.pick.outputs.run != '0' && inputs.driver == 'idb'
         run: |
           runner=$(wf test prepare-ios --build-input | jq -er .xctestrun)
           echo "WF_IOS_INPUT_RUNNER=$runner" >> "$GITHUB_ENV"
@@ -136,9 +159,15 @@ jobs:
       - name: Keep the simulator service's log
         if: ${{ !cancelled() && steps.pick.outputs.run != '0' }}
         run: cp ~/Library/Logs/CoreSimulator/CoreSimulator.log "$RUNNER_TEMP/core-simulator.log"
-      - name: Close XCTest automation
-        if: always() && env.WF_IOS_UDID != ''
-        run: wf test prepare-ios --stop-automation "$WF_IOS_UDID"
+      - name: Close the simulator driver
+        if: always() && steps.pick.outputs.run != '0'
+        run: |
+          if [[ -n "$WF_IOS_UDID" ]]; then
+            wf test prepare-ios --stop-automation "$WF_IOS_UDID"
+          fi
+          if [[ "$WF_IOS_DRIVER" == appium && -f "$RUNNER_TEMP/appium/server.pid" ]]; then
+            kill -TERM "$(cat "$RUNNER_TEMP/appium/server.pid")"
+          fi
       - name: Upload simulator evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
