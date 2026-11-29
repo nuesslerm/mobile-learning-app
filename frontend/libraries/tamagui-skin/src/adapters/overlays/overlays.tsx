@@ -1,5 +1,20 @@
-import type { AlertDialogProps, PageSheetProps, PromptDialogProps, SheetPagerProps, SheetProps, SheetScrollProps } from '@lib/skin';
-import { AlertDialog as DesignAlertDialog, PageSheet as DesignPageSheet, PromptDialog as DesignPromptDialog, SheetPager as DesignSheetPager } from '@lib/tamagui-design-system';
+import type { AlertDialogProps, ContentDialogProps, PageSheetProps, PromptDialogProps, SheetPagerProps, SheetProps, SheetScrollProps } from '@lib/skin';
+import {
+  AlertDialog as DesignAlertDialog,
+  AlertDialogAction,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  PageSheet as DesignPageSheet,
+  PromptDialog as DesignPromptDialog,
+  SheetPager as DesignSheetPager,
+  useOpenSheetStore,
+} from '@lib/tamagui-design-system';
+import { useEffect } from 'react';
+import { ScrollView } from 'react-native';
 import { Sheet as DesignSheet } from '@lib/tamagui-design-system/ui/sheet';
 
 export function Sheet(props: SheetProps) {
@@ -68,5 +83,39 @@ export function PromptDialog(props: PromptDialogProps) {
       modal={props.modal}
       testID={props.testID}
     />
+  );
+}
+
+export function ContentDialog(props: ContentDialogProps) {
+  const close = () => props.onOpenChange(false);
+  // counted as an open sheet, so the keyboard's rail and the like step back while it is up
+  const { open: sheetOpened, close: sheetClosed } = useOpenSheetStore();
+  useEffect(() => {
+    if (!props.open) return undefined;
+    sheetOpened();
+    return sheetClosed;
+  }, [props.open, sheetOpened, sheetClosed]);
+  return (
+    <DesignAlertDialog open={props.open} onOpenChange={props.onOpenChange}>
+      <AlertDialogContent testID={`${props.testID}-Content`}>
+        <AlertDialogHeader>
+          <AlertDialogTitle testID={`${props.testID}-Title`}>{props.title}</AlertDialogTitle>
+          {props.subtitle ? <AlertDialogDescription testID={`${props.testID}-Subtitle`}>{props.subtitle}</AlertDialogDescription> : null}
+        </AlertDialogHeader>
+        <ScrollView style={{ maxHeight: props.maxContentHeight ?? 360 }} testID={`${props.testID}-Scroll`}>
+          {props.children}
+        </ScrollView>
+        <AlertDialogFooter flexWrap="wrap">
+          {props.actions?.map((action) => (
+            <Button key={action.testID} variant={action.emphasis} onPress={action.onPress} testID={action.testID}>
+              {action.label}
+            </Button>
+          ))}
+          <AlertDialogAction onPress={close} testID={`${props.testID}-Close`}>
+            {props.closeLabel ?? 'Close'}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </DesignAlertDialog>
   );
 }

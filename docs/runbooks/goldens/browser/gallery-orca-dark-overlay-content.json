@@ -1,0 +1,39 @@
+{
+  "platform": "browser",
+  "step": 66,
+  "last_action": "open_link{link='http://127.0.0.1:55476/mla-tamagui/gallery?section=overlay-content&scheme=dark'}",
+  "warnings": [],
+  "summary": {
+    "url": "http://127.0.0.1:55476/mla-tamagui/gallery?section=overlay-content&scheme=dark",
+    "title": "",
+    "testids": [
+      "SkinGallery-overlay-content",
+      "gallery-content-Content",
+      "gallery-content-Title",
+      "gallery-content-Subtitle",
+      "gallery-content-Scroll",
+      "gallery-content-raw",
+      "gallery-content-back",
+      "gallery-content-Close"
+    ],
+    "text": "Errors on 28 Nov\n3 of 3\nRequest timed out after 30 s.\nUpstream answered 502.\nToken expired.\nView raw JSON\nBack\nClose"
+  },
+  "screen": {
+    "width": 1254,
+    "height": 2748
+  },
+  "timings": {
+    "since_start_ms": 171145,
+    "capture_ms": 105
+  },
+  "tolerance": {
+    "threshold": 0.1,
+    "max_ratio": 0.07999999999999996,
+    "ignore": []
+  },
+  "name": "gallery-orca-dark-overlay-content",
+  "image": {
+    "width": 360,
+    "height": 789
+  }
+}

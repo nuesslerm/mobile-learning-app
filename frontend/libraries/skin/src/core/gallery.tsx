@@ -91,6 +91,7 @@ export const GALLERY_ENTRIES = {
   PageSheet: 'overlay-page',
   AlertDialog: 'overlay-alert',
   PromptDialog: 'overlay-prompt',
+  ContentDialog: 'overlay-content',
   ScreenHeader: 'chrome',
   ScreenScroll: 'chrome',
   AppearanceSettings: 'chrome',
@@ -1016,6 +1017,23 @@ function Overlay({ section, topInset, bottomInset }: Insets & { section: Gallery
     case 'overlay-prompt':
       return (
         <skin.PromptDialog open onOpenChange={noop} title="Rename symbol" description="Every use in this file changes with it." initialValue="total" confirmLabel="Rename" onSubmit={noop} testID="gallery-prompt" />
+      );
+    case 'overlay-content':
+      return (
+        <skin.ContentDialog
+          open
+          onOpenChange={noop}
+          title="Errors on 28 Nov"
+          subtitle="3 of 3"
+          actions={[{ label: 'View raw JSON', emphasis: 'outline', onPress: noop, testID: 'gallery-content-raw' }, { label: 'Back', emphasis: 'secondary', onPress: noop, testID: 'gallery-content-back' }]}
+          testID="gallery-content"
+        >
+          <skin.Stack gap="sm">
+            <skin.Text>Request timed out after 30 s.</skin.Text>
+            <skin.Text>Upstream answered 502.</skin.Text>
+            <skin.Text>Token expired.</skin.Text>
+          </skin.Stack>
+        </skin.ContentDialog>
       );
     case 'image-viewer':
       return (

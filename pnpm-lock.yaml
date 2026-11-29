@@ -1103,7 +1103,7 @@ importers:
         version: link:../libraries/lint-rules
       '@tamagui/cli':
         specifier: 3.3.3
-        version: 3.3.3(d06c3163854a071fe68a08ca0073df04)
+        version: 3.3.3(c13a45b78d5ffa0698c3e1cc2490c2bf)
       '@tamagui/metro-plugin':
         specifier: ^3.3.3
         version: 3.3.3(f59c4bde74c576325013f2a257875c6e)
@@ -1288,6 +1288,9 @@ importers:
       '@lib/logging':
         specifier: workspace:*
         version: link:../../../libraries/logging
+      '@lib/skin':
+        specifier: workspace:*
+        version: link:../../../libraries/skin
       '@lib/tamagui-design-system':
         specifier: workspace:*
         version: link:../../../libraries/tamagui-design-system
@@ -1334,6 +1337,12 @@ importers:
       '@lib/lint-rules':
         specifier: workspace:*
         version: link:../../../libraries/lint-rules
+      '@lib/orca-skin':
+        specifier: workspace:*
+        version: link:../../../libraries/orca-skin
+      '@lib/tamagui-skin':
+        specifier: workspace:*
+        version: link:../../../libraries/tamagui-skin
       '@typescript/native':
         specifier: 'catalog:'
         version: typescript@7.0.2
@@ -12003,12 +12012,12 @@ snapshots:
 
   '@tamagui/cli-color@3.3.3': {}
 
-  '@tamagui/cli@3.3.3(d06c3163854a071fe68a08ca0073df04)':
+  '@tamagui/cli@3.3.3(c13a45b78d5ffa0698c3e1cc2490c2bf)':
     dependencies:
       '@tamagui/generate-themes': 3.3.3(esbuild@0.28.1)
       '@tamagui/language-service': 3.3.3
       '@tamagui/metro-plugin': 3.3.3(f59c4bde74c576325013f2a257875c6e)
-      '@tamagui/static': 3.3.3(00b00a941b837ceb8e383b2db5be850d)
+      '@tamagui/static': 3.3.3(f70a47864a6c9d8ae847fc39bdd37f82)
       '@tamagui/to-tailwind': 3.3.3(2f1ec1dab8e715ac403506e7be995aad)
       '@tamagui/types': 3.3.3
       '@tamagui/vite-plugin': 3.3.3(6e640223e257dbcfa7cd740101d416f2)
@@ -12479,7 +12488,7 @@ snapshots:
   '@tamagui/generate-themes@3.3.3(esbuild@0.28.1)':
     dependencies:
       '@tamagui/types': 3.3.3
-      esbuild-register: 3.6.0(esbuild@0.28.1)
+      esbuild-register: 3.6.0(esbuild@0.28.1)(supports-color@7.2.0)
       fs-extra: 11.4.0
     transitivePeerDependencies:
       - esbuild
@@ -12737,7 +12746,7 @@ snapshots:
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@tamagui/compiler-core': 3.3.3
-      '@tamagui/static': 3.3.3(00b00a941b837ceb8e383b2db5be850d)
+      '@tamagui/static': 3.3.3(f70a47864a6c9d8ae847fc39bdd37f82)
       get-tsconfig: 4.14.0
       ignore: 5.3.2
       metro: 0.87.1(bufferutil@4.1.0)(utf-8-validate@5.0.10)
@@ -13303,7 +13312,7 @@ snapshots:
     dependencies:
       react: 19.3.0
 
-  '@tamagui/static@3.3.3(00b00a941b837ceb8e383b2db5be850d)':
+  '@tamagui/static@3.3.3(f70a47864a6c9d8ae847fc39bdd37f82)':
     dependencies:
       '@tamagui/animation-helpers': 3.3.3
       '@tamagui/cli-color': 3.3.3
@@ -13324,7 +13333,7 @@ snapshots:
       browserslist: 4.28.2
       check-dependency-version-consistency: 4.1.1
       esbuild: 0.28.1
-      esbuild-register: 3.6.0(esbuild@0.28.1)
+      esbuild-register: 3.6.0(esbuild@0.28.1)(supports-color@7.2.0)
       fast-glob: 3.3.3
       find-root: 1.1.0
       fs-extra: 11.4.0
@@ -13799,7 +13808,7 @@ snapshots:
       '@tamagui/proxy-worm': 3.3.3(react-native@0.88.1(@babel/core@7.29.7)(@react-native/metro-config@0.88.1(@babel/core@7.29.7)(bufferutil@4.1.0)(utf-8-validate@5.0.10))(@types/react@19.2.17)(bufferutil@4.1.0)(react@19.3.0)(utf-8-validate@5.0.10))
       '@tamagui/react-native-svg': 3.3.3(react@19.3.0)
       '@tamagui/react-native-web-lite': 3.3.3(2f1ec1dab8e715ac403506e7be995aad)
-      '@tamagui/static': 3.3.3(00b00a941b837ceb8e383b2db5be850d)
+      '@tamagui/static': 3.3.3(f70a47864a6c9d8ae847fc39bdd37f82)
       '@tamagui/types': 3.3.3
       esm-resolve: 1.0.11
       fs-extra: 11.4.0
@@ -15124,7 +15133,7 @@ snapshots:
       has-tostringtag: 1.0.2
       hasown: 2.0.4
 
-  esbuild-register@3.6.0(esbuild@0.28.1):
+  esbuild-register@3.6.0(esbuild@0.28.1)(supports-color@7.2.0):
     dependencies:
       debug: 4.4.3(supports-color@7.2.0)
       esbuild: 0.28.1

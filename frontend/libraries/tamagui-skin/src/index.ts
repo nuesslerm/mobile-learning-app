@@ -33,7 +33,7 @@ import { Chip, SegmentedControl, Tabs, ToggleGroup } from './adapters/controls/p
 import { BarChart, LineChart, PieChart, StackedBarChart, TimeSeriesChart } from './adapters/charts/charts';
 import { CompactHeader, CompactIconButton, CompactTabs, DenseActionRow, FloatingBar, FloatingSurface, ScreenHeader, ScreenScroll, SearchPill } from './adapters/chrome/chrome';
 import { AppearanceSettings } from './adapters/chrome/appearanceSettings';
-import { AlertDialog, PageSheet, PromptDialog, Sheet, SheetPager, SheetScroll } from './adapters/overlays/overlays';
+import { AlertDialog, ContentDialog, PageSheet, PromptDialog, Sheet, SheetPager, SheetScroll } from './adapters/overlays/overlays';
 import { Admonition, Card, CardContent, CardHeader, CodeBlock, DiffView, InsetGroup, ListItem, Markdown, StatTile } from './adapters/surfaces/surfaces';
 import { Icon } from './adapters/controls/icon';
 
@@ -117,6 +117,7 @@ export const tamaguiSkin: Skin = {
   SheetPager,
   AlertDialog,
   PromptDialog,
+  ContentDialog,
   ScreenHeader,
   ScreenScroll,
   AppearanceSettings,

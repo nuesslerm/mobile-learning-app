@@ -34,7 +34,7 @@ import type {
   MarkdownProps,
   StatTileProps,
 } from './Surfaces';
-import type { AlertDialogProps, PageSheetProps, PromptDialogProps, SheetPagerProps, SheetProps, SheetScrollProps } from './Overlays';
+import type { AlertDialogProps, ContentDialogProps, PageSheetProps, PromptDialogProps, SheetPagerProps, SheetProps, SheetScrollProps } from './Overlays';
 import type {
   CompactHeaderProps,
   CompactIconButtonProps,
@@ -370,6 +370,7 @@ export interface Skin {
   SheetPager: ComponentType<SheetPagerProps>;
   AlertDialog: ComponentType<AlertDialogProps>;
   PromptDialog: ComponentType<PromptDialogProps>;
+  ContentDialog: ComponentType<ContentDialogProps>;
   ScreenHeader: ComponentType<ScreenHeaderProps>;
   ScreenScroll: ComponentType<ScreenScrollProps>;
   AppearanceSettings: ComponentType<AppearanceSettingsProps>;

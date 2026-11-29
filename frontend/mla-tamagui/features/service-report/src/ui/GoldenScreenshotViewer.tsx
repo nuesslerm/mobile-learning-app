@@ -19,24 +19,7 @@ import {
   buildScreenshotKey,
   type GoldenScreenshotHistoryEntry,
 } from '../domain';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  Badge,
-  Button,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-  Text,
-  Textarea,
-  View,
-  useOpenSheetStore,
-} from '@lib/tamagui-design-system';
+import { useSkin } from '@lib/skin';
 import * as React from 'react';
 import {
   Image,
@@ -44,6 +27,7 @@ import {
   PanResponder,
   Pressable,
   ScrollView,
+  View,
 } from 'react-native';
 
 import { useGoldenScreenshotComments } from '../state/useGoldenScreenshotComments';
@@ -57,6 +41,11 @@ export type GoldenScreenshotViewerState = {
 } | null;
 
 type CompareMode = 'swipe' | 'overlay' | 'side-by-side';
+const COMPARE_TABS: readonly { value: CompareMode; label: string }[] = [
+  { value: 'swipe', label: 'Swipe' },
+  { value: 'overlay', label: 'Overlay' },
+  { value: 'side-by-side', label: 'Side by side' },
+];
 
 /**
  * A horizontal drag value in `[0, 1]`, driven by touch delta from the pixel
@@ -103,15 +92,16 @@ function ImageCompareArea({
   baselineUri?: string;
   actualUri?: string;
 }) {
+  const skin = useSkin();
   const widthRef = React.useRef(0);
   const [, forceLayoutUpdate] = React.useState(0);
   const { value, panResponder } = useDragSlider(widthRef, 0.5);
 
   if (!baselineUri && !actualUri) {
     return (
-      <Text variant="muted" testID="GoldenScreenshotViewer-Compare-Empty">
+      <skin.Text variant="muted" testID="GoldenScreenshotViewer-Compare-Empty">
         No images captured for this run.
-      </Text>
+      </skin.Text>
     );
   }
 
@@ -128,20 +118,19 @@ function ImageCompareArea({
   if (mode === 'side-by-side') {
     return (
       <View
-        gap="2"
-        style={{ height: COMPARE_HEIGHT }}
+        style={{ gap: 8, height: COMPARE_HEIGHT }}
         testID="GoldenScreenshotViewer-Compare-SideBySide"
       >
-        <View
-          gap="1"
+        <skin.Stack
+          gap="xs"
           testID="GoldenScreenshotViewer-Compare-SideBySide-Baseline"
         >
-          <Text
+          <skin.Text
             variant="muted"
             testID="GoldenScreenshotViewer-Compare-SideBySide-BaselineLabel"
           >
             Baseline
-          </Text>
+          </skin.Text>
           {baselineUri ? (
             <Image
               source={{ uri: baselineUri }}
@@ -151,24 +140,24 @@ function ImageCompareArea({
               testID="GoldenScreenshotViewer-Compare-Baseline"
             />
           ) : (
-            <Text
+            <skin.Text
               variant="muted"
               testID="GoldenScreenshotViewer-Compare-SideBySide-BaselineNone"
             >
               (none)
-            </Text>
+            </skin.Text>
           )}
-        </View>
-        <View
-          gap="1"
+        </skin.Stack>
+        <skin.Stack
+          gap="xs"
           testID="GoldenScreenshotViewer-Compare-SideBySide-ActualBox"
         >
-          <Text
+          <skin.Text
             variant="muted"
             testID="GoldenScreenshotViewer-Compare-SideBySide-ActualLabel"
           >
             Actual
-          </Text>
+          </skin.Text>
           {actualUri ? (
             <Image
               source={{ uri: actualUri }}
@@ -178,21 +167,21 @@ function ImageCompareArea({
               testID="GoldenScreenshotViewer-Compare-Actual"
             />
           ) : (
-            <Text
+            <skin.Text
               variant="muted"
               testID="GoldenScreenshotViewer-Compare-SideBySide-ActualNone"
             >
               (none)
-            </Text>
+            </skin.Text>
           )}
-        </View>
+        </skin.Stack>
       </View>
     );
   }
 
   return (
-    <View
-      gap="2"
+    <skin.Stack
+      gap="sm"
       testID={
             mode === 'swipe'
               ? 'GoldenScreenshotViewer-Compare-Swipe'
@@ -275,12 +264,12 @@ function ImageCompareArea({
           </View>
         </View>
       ) : null}
-      <Text variant="muted" testID="GoldenScreenshotViewer-Compare-Caption">
+      <skin.Text variant="muted" testID="GoldenScreenshotViewer-Compare-Caption">
         {mode === 'swipe'
           ? 'Drag the divider to reveal baseline vs. actual'
           : `Actual opacity ${Math.round(value * 100)}% — drag to blend`}
-      </Text>
-    </View>
+      </skin.Text>
+    </skin.Stack>
   );
 }
 
@@ -293,13 +282,14 @@ function RunSelector({
   selectedIndex: number;
   onSelect: (index: number) => void;
 }) {
+  const skin = useSkin();
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       testID="GoldenScreenshotViewer-RunSelector"
     >
-      <View gap="2" testID="GoldenScreenshotViewer-RunSelector-Row">
+      <skin.Stack gap="sm" testID="GoldenScreenshotViewer-RunSelector-Row">
         {history.map((entry, index) => (
           <Pressable
             key={entry.generatedAt}
@@ -308,15 +298,14 @@ function RunSelector({
             }}
             testID={`GoldenScreenshotViewer-RunSelector-Run-${index}`}
           >
-            <Badge
-              variant={index === selectedIndex ? 'default' : 'outline'}
+            <skin.Badge
+              label={entry.generatedAt}
+              tone={index === selectedIndex ? 'neutral' : 'outline'}
               testID={`GoldenScreenshotViewer-RunSelector-Run-${index}-Badge`}
-            >
-              {entry.generatedAt}
-            </Badge>
+            />
           </Pressable>
         ))}
-      </View>
+      </skin.Stack>
     </ScrollView>
   );
 }
@@ -326,6 +315,7 @@ function CommentsSection({
 }: {
   screenshotKey: string | undefined;
 }) {
+  const skin = useSkin();
   const comments = useGoldenScreenshotComments(screenshotKey);
   const [author, setAuthor] = React.useState('');
   const [commentText, setCommentText] = React.useState('');
@@ -356,101 +346,101 @@ function CommentsSection({
   }, [author, commentText, comments]);
 
   return (
-    <View gap="2" testID="GoldenScreenshotViewer-Comments">
-      <Text variant="strong" testID="GoldenScreenshotViewer-Comments-Title">
+    <skin.Stack gap="sm" testID="GoldenScreenshotViewer-Comments">
+      <skin.Text variant="strong" testID="GoldenScreenshotViewer-Comments-Title">
         Comments
-      </Text>
+      </skin.Text>
 
       {comments.status === 'loading' ? (
-        <Text variant="muted" testID="GoldenScreenshotViewer-Comments-Loading">
+        <skin.Text variant="muted" testID="GoldenScreenshotViewer-Comments-Loading">
           Loading comments…
-        </Text>
+        </skin.Text>
       ) : comments.status === 'not-configured' ? (
-        <Text
+        <skin.Text
           variant="muted"
           testID="GoldenScreenshotViewer-Comments-NotConfigured"
         >
           {comments.reason}
-        </Text>
+        </skin.Text>
       ) : comments.status === 'unreachable' ? (
-        <Text
+        <skin.Text
           variant="muted"
           testID="GoldenScreenshotViewer-Comments-Unreachable"
         >
           {comments.error}
-        </Text>
+        </skin.Text>
       ) : comments.comments.length === 0 ? (
-        <Text variant="muted" testID="GoldenScreenshotViewer-Comments-Empty">
+        <skin.Text variant="muted" testID="GoldenScreenshotViewer-Comments-Empty">
           No comments yet.
-        </Text>
+        </skin.Text>
       ) : (
-        <View gap="2" testID="GoldenScreenshotViewer-Comments-List">
+        <skin.Stack gap="sm" testID="GoldenScreenshotViewer-Comments-List">
           {comments.comments.map((comment) => (
-            <View
+            <skin.Stack
               key={comment.id}
-              gap="0-5"
+              gap={2}
               testID={`GoldenScreenshotViewer-Comments-Item-${comment.id}`}
             >
-              <View
-                gap="2"
+              <skin.Stack
+                gap="sm"
                 testID={`GoldenScreenshotViewer-Comments-Item-${comment.id}-Header`}
               >
-                <Text
+                <skin.Text
                   variant="strong"
                   testID={`GoldenScreenshotViewer-Comments-Item-${comment.id}-Author`}
                 >
                   {comment.author || 'anonymous'}
-                </Text>
-                <Text
+                </skin.Text>
+                <skin.Text
                   variant="muted"
                   testID={`GoldenScreenshotViewer-Comments-Item-${comment.id}-CreatedAt`}
                 >
                   {comment.createdAt}
-                </Text>
-              </View>
-              <Text
+                </skin.Text>
+              </skin.Stack>
+              <skin.Text
                 testID={`GoldenScreenshotViewer-Comments-Item-${comment.id}-Text`}
               >
                 {comment.commentText}
-              </Text>
-            </View>
+              </skin.Text>
+            </skin.Stack>
           ))}
-        </View>
+        </skin.Stack>
       )}
 
       {comments.status === 'not-configured' ? null : (
-        <View gap="2" testID="GoldenScreenshotViewer-Comments-Form">
-          <Textarea
+        <skin.Stack gap="sm" testID="GoldenScreenshotViewer-Comments-Form">
+          <skin.Textarea
             testID="GoldenScreenshotViewer-Comments-AuthorInput"
             placeholder="Your name (optional)"
             value={author}
             onChangeText={setAuthor}
-            numberOfLines={1}
+            rows={1}
           />
-          <Textarea
+          <skin.Textarea
             testID="GoldenScreenshotViewer-Comments-BodyInput"
             placeholder="Add a comment…"
             value={commentText}
             onChangeText={setCommentText}
           />
           {postError ? (
-            <Text
+            <skin.Text
               variant="muted"
               testID="GoldenScreenshotViewer-Comments-PostError"
             >
               {postError}
-            </Text>
+            </skin.Text>
           ) : null}
-          <Button
+          <skin.Button
+            label={posting ? 'Posting…' : 'Post comment'}
+            size="regular"
             onPress={submit}
             disabled={posting || commentText.trim().length === 0}
             testID="GoldenScreenshotViewer-Comments-PostButton"
-          >
-            {posting ? 'Posting…' : 'Post comment'}
-          </Button>
-        </View>
+          />
+        </skin.Stack>
       )}
-    </View>
+    </skin.Stack>
   );
 }
 
@@ -463,18 +453,9 @@ function GoldenScreenshotViewer({
   history: GoldenScreenshotHistoryEntry[];
   onClose: () => void;
 }) {
+  const skin = useSkin();
   const [selectedIndex, setSelectedIndex] = React.useState(0);
   const [mode, setMode] = React.useState<CompareMode>('swipe');
-  const { open, close } = useOpenSheetStore();
-
-  React.useEffect(() => {
-    if (state !== null) {
-      open();
-    } else {
-      close();
-    }
-  }, [state, open, close]);
-
   // Reset to the latest run and default mode each time a different case opens.
   React.useEffect(() => {
     setSelectedIndex(0);
@@ -488,99 +469,36 @@ function GoldenScreenshotViewer({
       : undefined;
 
   return (
-    <AlertDialog
+    <skin.ContentDialog
       open={state !== null}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
+      title={state ? `${state.suite} — ${state.name}` : ''}
+      maxContentHeight={520}
+      testID="GoldenScreenshotViewer"
     >
-      <AlertDialogContent testID="GoldenScreenshotViewer-Content">
-        <AlertDialogHeader>
-          <AlertDialogTitle testID="GoldenScreenshotViewer-Title">
-            {state ? `${state.suite} — ${state.name}` : ''}
-          </AlertDialogTitle>
-        </AlertDialogHeader>
-
-        {history.length === 0 ? (
-          <Text variant="muted" testID="GoldenScreenshotViewer-Empty">
-            No captured runs for this test case yet.
-          </Text>
-        ) : (
-          <ScrollView
-            style={{ maxHeight: 520 }}
-            testID="GoldenScreenshotViewer-Scroll"
-          >
-            <View gap="3" testID="GoldenScreenshotViewer-Body">
-              <RunSelector
-                history={history}
-                selectedIndex={selectedIndex}
-                onSelect={setSelectedIndex}
-              />
-
-              <Tabs
-                value={mode}
-                onValueChange={(v) => {
-                  setMode(v as CompareMode);
-                }}
-              >
-                <TabsList testID="GoldenScreenshotViewer-Tabs">
-                  <TabsTrigger
-                    value="swipe"
-                    testID="GoldenScreenshotViewer-Tab-Swipe"
-                  >
-                    Swipe
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="overlay"
-                    testID="GoldenScreenshotViewer-Tab-Overlay"
-                  >
-                    Overlay
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="side-by-side"
-                    testID="GoldenScreenshotViewer-Tab-SideBySide"
-                  >
-                    Side by side
-                  </TabsTrigger>
-                </TabsList>
-                <TabsContent value="swipe">
-                  <ImageCompareArea
-                    mode="swipe"
-                    baselineUri={selected?.testCase.baselineImageUrl}
-                    actualUri={selected?.testCase.actualImageUrl}
-                  />
-                </TabsContent>
-                <TabsContent value="overlay">
-                  <ImageCompareArea
-                    mode="overlay"
-                    baselineUri={selected?.testCase.baselineImageUrl}
-                    actualUri={selected?.testCase.actualImageUrl}
-                  />
-                </TabsContent>
-                <TabsContent value="side-by-side">
-                  <ImageCompareArea
-                    mode="side-by-side"
-                    baselineUri={selected?.testCase.baselineImageUrl}
-                    actualUri={selected?.testCase.actualImageUrl}
-                  />
-                </TabsContent>
-              </Tabs>
-
-              <CommentsSection screenshotKey={screenshotKey} />
-            </View>
-          </ScrollView>
-        )}
-
-        <AlertDialogFooter>
-          <AlertDialogAction
-            onPress={onClose}
-            testID="GoldenScreenshotViewer-Close"
-          >
-            Close
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      {history.length === 0 ? (
+        <skin.Text variant="muted" testID="GoldenScreenshotViewer-Empty">
+          No captured runs for this test case yet.
+        </skin.Text>
+      ) : (
+        <skin.Stack gap="md" testID="GoldenScreenshotViewer-Body">
+          <RunSelector history={history} selectedIndex={selectedIndex} onSelect={setSelectedIndex} />
+          <skin.Tabs
+            tabs={COMPARE_TABS}
+            value={mode}
+            onValueChange={(next) => {
+              const tab = COMPARE_TABS.find(({ value }) => value === next);
+              if (tab) setMode(tab.value);
+            }}
+            testID="GoldenScreenshotViewer-Tabs"
+          />
+          <ImageCompareArea mode={mode} baselineUri={selected?.testCase.baselineImageUrl} actualUri={selected?.testCase.actualImageUrl} />
+          <CommentsSection screenshotKey={screenshotKey} />
+        </skin.Stack>
+      )}
+    </skin.ContentDialog>
   );
 }
 

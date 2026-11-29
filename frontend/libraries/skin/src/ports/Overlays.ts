@@ -71,3 +71,19 @@ export interface PromptDialogProps {
   /** Its parts are this, a dash and `Title`, `Description`, `Input`, `Cancel` or `Confirm`. */
   testID: string;
 }
+
+/** A dialog around content of the caller's own, which scrolls when it is tall, over a row of buttons that ends in Close. */
+export interface ContentDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  subtitle?: string;
+  children: ReactNode;
+  /** The tallest the content gets before it scrolls, in points. */
+  maxContentHeight?: number;
+  /** The buttons before Close, in order. */
+  actions?: readonly { label: string; emphasis: 'outline' | 'secondary'; onPress: () => void; testID: string }[];
+  closeLabel?: string;
+  /** Its parts are this, a dash and `Content`, `Title`, `Subtitle`, `Scroll` or `Close`. */
+  testID: string;
+}

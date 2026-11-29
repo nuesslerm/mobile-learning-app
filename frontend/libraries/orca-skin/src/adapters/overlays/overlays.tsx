@@ -1,4 +1,4 @@
-import type { AlertDialogProps, PageSheetProps, PromptDialogProps, SheetPagerProps, SheetProps, SheetScrollProps } from '@lib/skin';
+import type { AlertDialogProps, ContentDialogProps, PageSheetProps, PromptDialogProps, SheetPagerProps, SheetProps, SheetScrollProps } from '@lib/skin';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
@@ -125,6 +125,42 @@ export function AlertDialog(props: AlertDialogProps) {
         props.onOpenChange(false);
       }}
     />
+  );
+}
+
+export function ContentDialog(props: ContentDialogProps) {
+  const colors = useChatPalette();
+  if (!props.open) return null;
+  const close = () => props.onOpenChange(false);
+  return (
+    <Modal transparent visible animationType="fade" onRequestClose={close}>
+      <View style={styles.scrim}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" onPress={close} style={StyleSheet.absoluteFill} />
+        <View role="dialog" aria-label={props.title} testID={`${props.testID}-Content`} style={[styles.dialog, { backgroundColor: colors.bgRaised, borderColor: colors.borderSubtle }]}>
+          <Text testID={`${props.testID}-Title`} style={[styles.dialogTitle, { color: colors.textPrimary }]}>
+            {props.title}
+          </Text>
+          {props.subtitle ? (
+            <Text testID={`${props.testID}-Subtitle`} style={[styles.dialogText, { color: colors.textSecondary }]}>
+              {props.subtitle}
+            </Text>
+          ) : null}
+          <ScrollView style={{ maxHeight: props.maxContentHeight ?? 360 }} testID={`${props.testID}-Scroll`}>
+            {props.children}
+          </ScrollView>
+          <View style={styles.actions}>
+            {props.actions?.map((action) => (
+              <Pressable key={action.testID} accessibilityRole="button" onPress={action.onPress} testID={action.testID} style={styles.action}>
+                <Text style={[styles.actionLabel, { color: colors.textSecondary }]}>{action.label}</Text>
+              </Pressable>
+            ))}
+            <Pressable accessibilityRole="button" onPress={close} testID={`${props.testID}-Close`} style={styles.action}>
+              <Text style={[styles.actionLabel, { color: colors.accentBlue }]}>{props.closeLabel ?? 'Close'}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
   );
 }
 

@@ -104,7 +104,7 @@ export type {
   MarkdownProps,
   StatTileProps,
 } from './ports/Surfaces';
-export type { AlertDialogProps, PageSheetProps, PromptDialogProps, SheetPagerProps, SheetProps, SheetScrollProps } from './ports/Overlays';
+export type { AlertDialogProps, ContentDialogProps, PageSheetProps, PromptDialogProps, SheetPagerProps, SheetProps, SheetScrollProps } from './ports/Overlays';
 export type {
   CompactHeaderProps,
   CompactIconButtonProps,

@@ -15,7 +15,7 @@ local base = env.base or "http://127.0.0.1:8800/mla-tamagui"
 local SECTIONS = {
   "settings", "home", "unpaired", "onboarding", "pairing", "chat", "suggestions", "workspaces", "source-control", "tab-controls", "layout", "controls", "chat-settings",
   "sheet-home-actions", "sheet-new-tab", "sheet-session-tabs", "sheet-composer-options",
-  "sheet-workspace-actions", "sheet-workspace-options", "sheet-plain", "sheet-options", "image-viewer", "icons", "more-controls", "surfaces", "lists", "text-surfaces", "overlay-sheet", "overlay-page", "overlay-alert", "chrome", "charts",
+  "sheet-workspace-actions", "sheet-workspace-options", "sheet-plain", "sheet-options", "image-viewer", "icons", "more-controls", "surfaces", "lists", "text-surfaces", "overlay-sheet", "overlay-page", "overlay-alert", "overlay-content", "chrome", "charts",
 }
 -- Not here: "more-charts". The Tamagui skin's stacked and time-series charts draw through Skia, which the web build loads only on the
 -- screens that ask for it; a flow test draws that section under both skins, and its look is baselined on a device.
