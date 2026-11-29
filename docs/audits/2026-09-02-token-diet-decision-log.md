@@ -4058,6 +4058,12 @@ Follow-up. The warm [mobile](https://github.com/nuesslerm/mobile-learning-app/ac
 
 Quota check. In the first [CLI cache refresh](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46318606935), shard 1 saved 837 MiB after 266 hits and 14 misses (95.0%) and shard 2 saved 66 MiB after 0 hits and 142 misses. The dev branch held 7.13 GiB of sccache archives against the repository’s 10 GiB shared cache. Keep a core fallback at 90% or higher cacheable compiler hits so sparse archives can still improve without reuploading ones that already serve most compiles. Nine local save-decision cases covered cold, exact and partial restores, the 90% boundary, zero compiles and the size cap.
 
+## 2026-11-29 · Browser device command isolation ([#109](https://github.com/nuesslerm/mobile-learning-app/issues/109))
+
+A local framed Chromium test read device B three times idle and three times after device A entered a 1.2 s wait. Before isolation, median hierarchy latency was 90.0 ms idle and 1209.8 ms contended. After isolation it was 118.7 ms idle and 77.7 ms contended. B completed while A was still waiting in zero of three before and three of three after. The small sample measures removal of the shared wait, and does not establish a difference in baseline read speed.
+
+Decision. Give each device a serial queue. Keep the HTTP endpoint and registry shared. The regression fixture also checks same-device ordering and daemon cleanup.
+
 ## 2026-11-29 · Interactive browser hierarchy ([#109](https://github.com/nuesslerm/mobile-learning-app/issues/109))
 
 A single local framed Chromium read over four controls took 101 ms with the existing visible hierarchy and 109 ms with computed roles and names, including CLI startup. A visible diff for a spinner replaced by output took 97 ms. The fixture also checked that geometry-only changes emitted no diff and that a second device did not share the baseline.

@@ -8,9 +8,11 @@ use crate::browser_launch::Session;
 use cdp::attached::Attached;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
+
+mod workers;
 
 /// A pen lifts between strokes.
 const PEN_LIFT_MS: u64 = 300;
@@ -86,7 +88,8 @@ impl Browser {
 struct Daemon {
     url: String,
     screenshot_dir: PathBuf,
-    shots: u32,
+    shots: Arc<AtomicU32>,
+    stopping: Arc<AtomicBool>,
     browsers: Vec<Browser>,
     active: Option<String>,
 }
@@ -208,18 +211,21 @@ impl Daemon {
         Ok(self.summaries().pop().unwrap_or(Value::Null))
     }
 
-    /// Closes `run-<pid>` sessions whose `wf run` is gone (killed, timed out): their browser would otherwise live on.
-    fn reap_dead_runs(&mut self) {
-        let dead: Vec<String> = self
-            .browsers
-            .iter()
-            .filter_map(|b| {
-                let pid: i32 = b.summary.get("owner").and_then(Value::as_i64).map(|p| p as i32).or_else(|| b.name.strip_prefix("run-")?.parse().ok())?;
-                (nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid), None).is_err()).then(|| b.name.clone())
-            })
-            .collect();
-        for name in dead {
-            let _ = self.close(&json!({ "name": name }));
+    fn tick(&mut self) {
+        for browser in &mut self.browsers {
+            if let Some(session) = browser.session.as_mut() {
+                session.tick();
+            }
+        }
+    }
+
+    fn shutdown(&mut self) {
+        for b in self.browsers.drain(..) {
+            match (b.page, b.session) {
+                (Some(p), _) => p.detach(),
+                (None, Some(s)) => s.close(),
+                (None, None) => {}
+            }
         }
     }
 
@@ -290,8 +296,7 @@ impl Daemon {
 
     fn screenshot(&mut self, args: &Value) -> Res<Value> {
         let full = args.get("fullPage").and_then(Value::as_bool).unwrap_or(false);
-        self.shots += 1;
-        let index = self.shots;
+        let index = self.shots.fetch_add(1, Ordering::Relaxed) + 1;
         let dir = self.screenshot_dir.clone();
         let png = self.find(args)?.page().screenshot_png(full)?;
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -794,12 +799,16 @@ impl Daemon {
                 let expression = text(args, "expression").ok_or("expression is required")?.to_string();
                 let ms = args.get("timeout").and_then(Value::as_u64).unwrap_or(10_000);
                 let outer = args.get("outer").and_then(Value::as_bool) == Some(true);
+                let stopping = Arc::clone(&self.stopping);
                 let b = self.find_app(args, outer)?;
                 let session = b.session.as_mut().ok_or("Shell not loaded, open first")?;
                 session.device.wait_done = None;
                 session.page.eval(&expression)?;
                 let deadline = std::time::Instant::now() + std::time::Duration::from_millis(ms + 1500);
                 loop {
+                    if stopping.load(Ordering::SeqCst) {
+                        return Err("wait-observe: daemon stopped".into());
+                    }
                     session.tick();
                     if let Some(payload) = session.device.wait_done.take() {
                         return Ok(json!({ "result": payload }));
@@ -1086,10 +1095,9 @@ pub fn run(args: &[String]) -> Option<i32> {
     }
     register(&slot, &url);
     println!("daemon ready {url}");
-    let mut daemon = Daemon { url: url.clone(), screenshot_dir: shots, shots: 0, browsers: vec![], active: None };
+    let mut devices = workers::Devices::new(url.clone(), shots, Arc::clone(&stop));
     let (jobs, queue) = mpsc::channel::<Job>();
-    // Connections are served on their own threads: the harness page fetches its assets from this server while a command
-    // is waiting for it to load, so commands (run on this thread, in order) must not hold the listener.
+    // Assets and device requests can arrive while another device waits in its own queue.
     std::thread::spawn(move || {
         for request in server.incoming_requests() {
             let jobs = jobs.clone();
@@ -1111,8 +1119,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         }
         match job {
             Ok(Job::Status(reply)) => {
-                let summaries = daemon.summaries();
-                let _ = reply.send(json!({ "activeBrowserName": daemon.active, "browserCount": summaries.len(), "browsers": summaries }));
+                let _ = reply.send(devices.status());
             }
             Ok(Job::Stop(reply)) => {
                 stopped = Some(reply);
@@ -1121,32 +1128,18 @@ pub fn run(args: &[String]) -> Option<i32> {
             Ok(Job::Call(request, reply)) => {
                 let method = request["method"].as_str().unwrap_or("");
                 let call_args = if request["args"].is_object() { request["args"].clone() } else { json!({}) };
-                let _ = reply.send(match daemon.dispatch(method, &call_args) {
-                    Ok(result) => json!({ "ok": true, "result": result }),
-                    Err(error) => json!({ "ok": false, "error": error }),
-                });
+                devices.call(method, call_args, reply);
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => break 'serve,
         }
-        for b in &mut daemon.browsers {
-            if let Some(session) = b.session.as_mut() {
-                session.tick();
-            }
-        }
         if last_reap.elapsed() >= std::time::Duration::from_secs(1) {
             last_reap = std::time::Instant::now();
-            daemon.reap_dead_runs();
+            devices.reap();
         }
     }
-    for b in daemon.browsers.drain(..) {
-        match (b.page, b.session) {
-            (Some(p), _) => p.detach(),
-            (None, Some(s)) => s.close(),
-            (None, None) => {}
-        }
-    }
-    unregister(&slot, &daemon.url);
+    devices.shutdown();
+    unregister(&slot, &url);
     if let Some(reply) = stopped {
         let _ = reply.send(());
         // The connection thread writes the answer; the process must outlive it.

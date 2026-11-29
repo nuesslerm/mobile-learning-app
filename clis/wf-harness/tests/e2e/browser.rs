@@ -259,6 +259,54 @@ fn given_separate_hierarchy_baselines_when_a_screen_changes_then_only_its_scope_
     }
 }
 
+#[test]
+fn given_two_devices_when_one_waits_then_other_reads_run_while_its_own_commands_stay_ordered() {
+    // Given two framed devices on a fixture that can signal the start and release of a wait.
+    let page = r#"<!doctype html><button data-testid="run">Run</button>"#;
+    let server = serve_page(page).replace(
+        "const s = http.createServer((q, r) => {",
+        "let entered = false, released = false; const s = http.createServer((q, r) => { if (q.url === '/enter') { entered = true; return r.end('entered'); } if (q.url === '/entered') return r.end(String(entered)); if (q.url === '/release') { released = true; return r.end('released'); } if (q.url === '/released') return r.end(String(released));",
+    );
+    let s = browser_session("wf-browser-independent-queues-", &server);
+    for name in ["waiting", "reading"] {
+        s.open(name, json!({}));
+        s.result(&["open-link", &s.base, "--device", name]);
+    }
+    let daemon = s.daemon();
+    let host = s.origin.strip_prefix("http://").unwrap();
+    let (waiting, reading) = ("waiting", "reading");
+    let started = std::time::Instant::now();
+    s.result(&["hierarchy", "--device", reading]);
+    let idle_ms = started.elapsed().as_millis();
+
+    // When A waits for release and a read is queued on each device.
+    std::thread::scope(|threads| {
+        let waiting_rpc = threads.spawn(|| call_at(&daemon, "waitObserve", json!({
+            "name": waiting, "outer": true, "timeout": 3000,
+            "expression": "void (async () => { const stop = performance.now() + 2500; await fetch('/enter'); while (performance.now() < stop && await (await fetch('/released')).text() === 'false') await new Promise(r => setTimeout(r, 30)); window.waitFinished = true; window.__wfWaitDone('done'); })()",
+        })));
+        crate::support::wait_until(Duration::from_secs(5), "device A to enter its wait", || http_get(host, "/entered").1 == "true");
+        let same_device = threads.spawn(|| call_at(&daemon, "outerEval", json!({ "name": waiting, "expression": "window.waitFinished === true" })));
+        let started = std::time::Instant::now();
+        let read = s.result(&["hierarchy", "--device", reading]);
+        let busy_ms = started.elapsed().as_millis();
+        let independent = !waiting_rpc.is_finished();
+        http_get(host, "/release");
+
+        // Then B reads its page before A is released, while A observes its own wait before its queued read.
+        assert_eq!(waiting_rpc.join().unwrap().unwrap()["result"], "done");
+        assert_eq!(same_device.join().unwrap().unwrap()["result"], "true");
+        assert!(read["elements"].as_array().unwrap().iter().any(|element| element["id"] == "run"));
+        eprintln!("two-device hierarchy fixture: idle {idle_ms} ms, other device waiting {busy_ms} ms");
+        assert!(independent, "device B read took {busy_ms} ms with A waiting, compared with {idle_ms} ms idle");
+    });
+
+    // The daemon stops both devices and releases its registration.
+    let stopped = s.wf(&["stop"]);
+    assert_eq!(stopped.exit_code, 0, "{}{}", stopped.stdout, stopped.stderr);
+    assert!(daemon_url(&s.reg_dir).is_none());
+}
+
 const PHONE_PAGE: &str = "<!doctype html><title>app</title><meta name=viewport content=\"width=device-width,initial-scale=1\"><body style=\"margin:0\"><button id=b style=\"margin:20px;padding:10px 20px\">Go</button><input id=i placeholder=\"name\" style=\"margin:20px\"><div id=d style=\"width:100px;height:60px;background:red;margin:20px\"></div><p>hello</p><script>window.log=[];for (const t of ['click','touchstart','touchend','mousedown','mouseup']) addEventListener(t, e => log.push(t + ':' + (e.target.id||e.target.tagName)));addEventListener('keydown', e => log.push('key:' + e.key));window.strokes=[];for (const t of ['touchstart','touchmove','touchend']) addEventListener(t, e => { if (!window.slow) return; if (t === 'touchmove') { const t0 = performance.now(); while (performance.now() - t0 < 50); } strokes.push([t[5], e.touches[0] ? e.touches[0].clientX : null]); }, { passive: false });</script></body>";
 
 const STATE: &str = "JSON.stringify({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio, ua: navigator.userAgent, tp: navigator.maxTouchPoints, plat: navigator.platform, coarse: matchMedia(\"(pointer:coarse)\").matches, dark: matchMedia(\"(prefers-color-scheme: dark)\").matches })";
