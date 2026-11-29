@@ -1,7 +1,7 @@
 //! `BlobStore` over plain HTTP object requests: `GET`, `PUT` and `HEAD` on `<base><object name>`, with the credential an `Auth`
 //! strategy supplies: none (a PAR carries it in the URL), a bearer token, or an S3 SigV4 signature.
 use super::sigv4::{self, Credentials, Parts, UNSIGNED_PAYLOAD};
-use crate::domain::Key;
+use crate::domain::{Key, Kind};
 use crate::ports::{BlobStore, PutOutcome, StoreError};
 use cli_http::{Request, Response, Via};
 use std::path::Path;
@@ -199,14 +199,22 @@ impl HttpStore {
         let Some(write) = &self.write else {
             return Err(StoreError::Rejected(format!("PUT {key}: no write link is configured")));
         };
-        if if_absent && !self.conditional_put && self.exists(key)? {
+        // Nx skips the first-writer check after a miss, but Azure can gain the same result while the task runs.
+        let azure_nx = matches!(write.auth, Auth::AzureBlob(_)) && key.kind() == Some(Kind::Nx);
+        let if_absent = if_absent || azure_nx;
+        let conditional = self.conditional_put || azure_nx;
+        if if_absent && !conditional && self.exists(key)? {
             return Ok(PutOutcome::Exists);
         }
-        let response = self.send("PUT", write, key, payload, if_absent && self.conditional_put)?;
+        let response = self.send("PUT", write, key, payload, if_absent && conditional)?;
         match response.status {
             200 | 201 | 204 => Ok(PutOutcome::Stored),
             412 if if_absent => Ok(PutOutcome::Exists),
-            403 if if_absent && matches!(write.auth, Auth::AzureBlob(_)) && response.header("x-ms-error-code") == Some("UnauthorizedBlobOverwrite") => Ok(PutOutcome::Exists),
+            403 if if_absent && matches!(write.auth, Auth::AzureBlob(_)) => {
+                // Azure can deny a create-only write after another runner creates the same key.
+                let exists = response.header("x-ms-error-code") == Some("UnauthorizedBlobOverwrite") || matches!(self.exists(key), Ok(true));
+                if exists { Ok(PutOutcome::Exists) } else { Err(self.failure("PUT", key, &response)) }
+            }
             400 if String::from_utf8_lossy(&response.body).contains("StorageQuotaExceeded") => Err(StoreError::Rejected(format!("PUT {key}: HTTP 400 StorageQuotaExceeded"))),
             _ => Err(self.failure("PUT", key, &response)),
         }

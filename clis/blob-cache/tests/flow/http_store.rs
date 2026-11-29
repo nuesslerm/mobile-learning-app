@@ -155,26 +155,45 @@ fn given_a_bearer_server_when_the_token_is_right_or_wrong_then_requests_carry_it
 fn given_azure_create_only_access_when_two_puts_use_one_key_then_only_the_first_stores() {
     use tiny_http::{Header, Response, Server};
 
+    // Given Azure accepts the first write and can reject later writes with either authorization code
     let server = Server::http("127.0.0.1:0").unwrap();
     let base = format!("http://{}/nx-cache", server.server_addr());
-    let replies = [(201, ""), (403, "UnauthorizedBlobOverwrite"), (403, "AuthorizationPermissionMismatch")];
+    let replies = [
+        ("PUT", "nx/g0/entry", Some("*"), 201, ""),
+        ("PUT", "nx/g0/entry", Some("*"), 403, "UnauthorizedBlobOverwrite"),
+        ("PUT", "nx/g0/entry", Some("*"), 403, "AuthorizationPermissionMismatch"),
+        ("HEAD", "nx/g0/entry", None, 200, ""),
+        ("PUT", "nx/g0/absent", Some("*"), 403, "AuthorizationPermissionMismatch"),
+        ("HEAD", "nx/g0/absent", None, 404, "BlobNotFound"),
+        ("PUT", "nx/g0/hidden", Some("*"), 403, "AuthorizationPermissionMismatch"),
+        ("HEAD", "nx/g0/hidden", None, 403, "AuthorizationPermissionMismatch"),
+        ("PUT", "metro/g0/entry", None, 403, "AuthorizationPermissionMismatch"),
+    ];
     let worker = std::thread::spawn(move || {
-        for (status, code) in replies {
+        for (method, name, conditional, status, code) in replies {
             let request = server.recv_timeout(std::time::Duration::from_secs(5)).unwrap().unwrap();
             let header = |name: &'static str| request.headers().iter().find(|header| header.field.equiv(name)).map(|header| header.value.as_str());
-            assert_eq!(request.url(), "/nx-cache/nx/g0/entry");
+            assert_eq!(request.method().as_str(), method);
+            assert_eq!(request.url(), format!("/nx-cache/{name}"));
             assert_eq!(header("Authorization"), Some("Bearer fixture-token"));
             assert_eq!(header("x-ms-version"), Some("2023-11-03"));
-            assert_eq!(header("x-ms-blob-type"), Some("BlockBlob"));
-            assert_eq!(header("If-None-Match"), Some("*"));
+            assert_eq!(header("x-ms-blob-type"), (method == "PUT").then_some("BlockBlob"));
+            assert_eq!(header("If-None-Match"), conditional);
             request.respond(Response::empty(status).with_header(Header::from_bytes("x-ms-error-code", code).unwrap())).unwrap();
         }
     });
     let store = HttpStore::azure_blob(&base, "fixture-token".into(), true).via(Via::Direct);
     let k = key("entry");
 
+    // When conditional writes overlap, then either response for the existing key preserves the first result
     assert_eq!(store.put(&k, b"first", true), Ok(PutOutcome::Stored));
     assert_eq!(store.put(&k, b"second", true), Ok(PutOutcome::Exists));
-    assert!(matches!(store.put(&k, b"denied", true), Err(StoreError::Credential(_))));
+    assert_eq!(store.put(&k, b"third", false), Ok(PutOutcome::Exists));
+
+    // A denied write remains an error when the result is absent or unreadable, or an overwrite of a mutable key was requested
+    assert!(matches!(store.put(&key("absent"), b"denied", true), Err(StoreError::Credential(_))));
+    assert!(matches!(store.put(&key("hidden"), b"denied", true), Err(StoreError::Credential(_))));
+    let mutable = Key::new(Kind::Metro, Generation(0), "entry").unwrap();
+    assert!(matches!(store.put(&mutable, b"denied", false), Err(StoreError::Credential(_))));
     worker.join().unwrap();
 }
