@@ -106,7 +106,7 @@ runs:
     - name: pnpm install
       if: ${{ inputs.install == 'true' }}
       shell: bash
-      run: pnpm install --frozen-lockfile
+      run: pnpm install --frozen-lockfile --prefer-offline
     - name: Save the pnpm store
       if: ${{ inputs.install == 'true' && env.CACHE_PNPM != 'off' && inputs.save-pnpm == 'true' && steps.pnpm-cache.outputs.cache-hit != 'true' }}
       continue-on-error: true

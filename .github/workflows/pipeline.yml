@@ -476,6 +476,7 @@ jobs:
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
         continue-on-error: true
+        if: ${{ steps.needs.outputs.rust == 'true' }}
         with:
           mode: restore
           stage: flow-tests
@@ -618,7 +619,7 @@ jobs:
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
         continue-on-error: true
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.needs.outputs.rust == 'true' }}
         with:
           mode: save
           stage: flow-tests
