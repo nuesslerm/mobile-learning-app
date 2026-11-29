@@ -54,13 +54,14 @@ const VARIANT: Record<NonNullable<TextProps['variant']>, TextStyle> = {
 export function Text(props: TextProps) {
   const colors = homePalettes[useOrcaScheme()];
   const variant = props.variant ?? 'body';
-  const color = props.tone === 'onAccent' ? colors.onAccent : variant === 'muted' ? colors.textSecondary : colors.textPrimary;
+  const color = props.tone === 'onAccent' ? colors.onAccent : variant === 'muted' || props.tone === 'muted' ? colors.textSecondary : colors.textPrimary;
+  const caps = props.caps ? ({ textTransform: 'uppercase', letterSpacing: 0.5 } as const) : null;
   return (
     <NativeText
       testID={props.testID}
       numberOfLines={props.numberOfLines}
       selectable={props.selectable}
-      style={[VARIANT[variant], { color, opacity: props.dimmed ? 0.85 : undefined, flex: props.grow ? 1 : undefined, marginTop: space(props.marginTop), marginBottom: space(props.marginBottom) }]}
+      style={[VARIANT[variant], caps, { color, opacity: props.dimmed ? 0.85 : undefined, flex: props.grow ? 1 : undefined, marginHorizontal: space(props.marginX), marginTop: space(props.marginTop), marginBottom: space(props.marginBottom) }]}
     >
       {props.children}
     </NativeText>

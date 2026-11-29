@@ -12,6 +12,23 @@ export interface ScreenHeaderProps {
   backAccessibilityLabel?: string;
   /** The screen takes the platform's own glass bar where there is one, in place of a bar drawn in the screen. */
   glass?: boolean;
+  /** The bar lies over the screen's content, which a `ScreenScroll` with `underHeader` scrolls beneath it. */
+  overContent?: boolean;
+  testID: string;
+}
+
+/** The skin's own choices of look (light or dark, its themes), as the body of the Appearance screen. */
+export interface AppearanceSettingsProps {
+  /** The app's choices that are no skin's own (which skin), drawn among the skin's. */
+  children?: ReactNode;
+  testID: string;
+}
+
+/** The scrolling body of a screen: its groups with even gaps between them. */
+export interface ScreenScrollProps {
+  children: ReactNode;
+  /** Starts below a header that lies over the content and scrolls beneath it. */
+  underHeader?: boolean;
   testID: string;
 }
 

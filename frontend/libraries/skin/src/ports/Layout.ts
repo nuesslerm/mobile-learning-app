@@ -31,13 +31,16 @@ export interface LayoutProps {
 export interface TextProps {
   children?: ReactNode;
   variant?: 'body' | 'title' | 'heading' | 'large' | 'small' | 'muted' | 'strong';
-  tone?: 'default' | 'onAccent';
+  tone?: 'default' | 'muted' | 'onAccent';
+  /** Set in capitals, as the label over a group. */
+  caps?: boolean;
   /** Less than fully opaque, for a secondary line on an accent surface. */
   dimmed?: boolean;
   grow?: boolean;
   numberOfLines?: number;
   /** The reader can select and copy it. */
   selectable?: boolean;
+  marginX?: Space;
   marginTop?: Space;
   marginBottom?: Space;
   testID?: string;

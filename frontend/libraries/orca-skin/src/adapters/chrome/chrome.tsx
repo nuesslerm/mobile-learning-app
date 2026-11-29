@@ -5,7 +5,9 @@ import type {
   DenseActionRowProps,
   FloatingBarProps,
   FloatingSurfaceProps,
+  AppearanceSettingsProps,
   ScreenHeaderProps,
+  ScreenScrollProps,
   SearchPillProps,
 } from '@lib/skin';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -15,6 +17,24 @@ import { homeRadii, homeSpacing } from '../appearance';
 import { useChatPalette } from '../chatPalette';
 import { Icon } from '../controls/Icon';
 import { space } from '../layout/layout';
+
+/** Orca has one look, and its light or dark is chosen in the agent's own settings: only the app's choices are drawn. */
+export function AppearanceSettings(props: AppearanceSettingsProps) {
+  return (
+    <ScrollView testID={props.testID} contentContainerStyle={styles.appearance}>
+      {props.children}
+    </ScrollView>
+  );
+}
+
+// Orca's header is never over the content, so `underHeader` changes nothing here.
+export function ScreenScroll(props: ScreenScrollProps) {
+  return (
+    <ScrollView testID={props.testID} contentContainerStyle={styles.screenScroll}>
+      {props.children}
+    </ScrollView>
+  );
+}
 
 export function ScreenHeader(props: ScreenHeaderProps) {
   const colors = useChatPalette();
@@ -177,6 +197,8 @@ export function SearchPill(props: SearchPillProps) {
 }
 
 const styles = StyleSheet.create({
+  appearance: { padding: 16, gap: 16 },
+  screenScroll: { paddingVertical: 16, gap: 12 },
   screenHeader: { minHeight: 52, justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
   screenTitle: { minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 64 },
   title: { fontSize: 17, fontWeight: '600' },

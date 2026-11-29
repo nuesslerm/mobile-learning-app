@@ -1,15 +1,7 @@
 import { Logger } from '@lib/logging';
-import {
-  Icon,
-  InsetGroup,
-  ListItem,
-  ScreenHeader,
-  Text,
-  View,
-} from '@lib/tamagui-design-system';
-import { Code, Globe, Info, Zap } from '@lib/tamagui-design-system/icons';
+import { useSkin, type IconName } from '@lib/skin';
 import * as React from 'react';
-import { Linking, ScrollView } from 'react-native';
+import { Linking } from 'react-native';
 
 import { backTo } from '@lib/navigation';
 
@@ -45,41 +37,26 @@ async function loadAppInfo(): Promise<AppInfo> {
 }
 
 type AboutValueRowProps = {
-  icon: typeof Info;
+  icon: IconName;
   label: string;
   value: string | null | undefined;
   testID: string;
 };
 
 function AboutValueRow({ icon, label, value, testID }: AboutValueRowProps) {
+  const skin = useSkin();
   return (
-    <View
-      flexDirection="row"
-      items="center"
-      justify="space-between"
-      gap="3"
-      px="4"
-      py="3"
-      testID={testID}
-    >
-      <View
-        flexDirection="row"
-        items="center"
-        gap="3"
-        flex={1}
-        testID={`${testID}Leading`}
-      >
-        <Icon as={icon} size={18} color="color11" testID={`${testID}Icon`} />
-        <Text color="color11" testID={`${testID}Label`}>
+    <skin.Row align="center" justify="between" gap="md" paddingX="lg" paddingY="md" testID={testID}>
+      <skin.Row align="center" gap="md" grow testID={`${testID}Leading`}>
+        <skin.Icon name={icon} size={18} tone="muted" testID={`${testID}Icon`} />
+        <skin.Text tone="muted" testID={`${testID}Label`}>
           {label}
-        </Text>
-      </View>
-      <View flex={1} testID={`${testID}ValueWrap`}>
-        <Text testID={`${testID}Value`}>
-          {value?.trim() ? value : NOT_AVAILABLE}
-        </Text>
-      </View>
-    </View>
+        </skin.Text>
+      </skin.Row>
+      <skin.Stack grow testID={`${testID}ValueWrap`}>
+        <skin.Text testID={`${testID}Value`}>{value?.trim() ? value : NOT_AVAILABLE}</skin.Text>
+      </skin.Stack>
+    </skin.Row>
   );
 }
 
@@ -106,9 +83,10 @@ export function AboutSettingsScreen() {
     };
   }, []);
 
+  const skin = useSkin();
   return (
-    <View flex={1} bg="background" testID="AboutSettingsScreen">
-      <ScreenHeader
+    <skin.Stack grow surface="base" testID="AboutSettingsScreen">
+      <skin.ScreenHeader
         glass
         testID="AboutSettingsScreenHeader"
         title="About"
@@ -117,80 +95,29 @@ export function AboutSettingsScreen() {
           backTo('/settings');
         }}
       />
-      <ScrollView
-        testID="AboutSettingsScreen-ScrollView"
-        contentContainerStyle={{ paddingVertical: 16, gap: 12 }}
-      >
-        <InsetGroup testID="AboutSettingsScreen-GroupApp">
-          <AboutValueRow
-            icon={Info}
-            label="App version"
-            value={info.version}
-            testID="AboutSettingsScreen-Version"
-          />
-          <AboutValueRow
-            icon={Zap}
-            label="Update channel"
-            value={info.channel}
-            testID="AboutSettingsScreen-Channel"
-          />
-        </InsetGroup>
-        <Text
-          variant="muted"
-          textTransform="uppercase"
-          letterSpacing={0.5}
-          mx="4"
-          testID="AboutSettingsScreen-GroupLabelLinks"
-        >
+      <skin.ScreenScroll testID="AboutSettingsScreen-ScrollView">
+        <skin.InsetGroup testID="AboutSettingsScreen-GroupApp">
+          <AboutValueRow icon="info" label="App version" value={info.version} testID="AboutSettingsScreen-Version" />
+          <AboutValueRow icon="zap" label="Update channel" value={info.channel} testID="AboutSettingsScreen-Channel" />
+        </skin.InsetGroup>
+        <skin.Text variant="muted" caps marginX="lg" testID="AboutSettingsScreen-GroupLabelLinks">
           Resources
-        </Text>
-        <InsetGroup testID="AboutSettingsScreen-GroupLinks">
-          <ListItem
-            variant="grouped"
-            onPress={openUrl(REPOSITORY_URL, 'settings.about.open_repository')}
-            testID="AboutSettingsScreen-Repository"
-          >
-            <View
-              flexDirection="row"
-              items="center"
-              gap="3"
-              testID="AboutSettingsScreen-RepositoryContent"
-            >
-              <Icon
-                as={Code}
-                size={18}
-                color="color11"
-                testID="AboutSettingsScreen-RepositoryIcon"
-              />
-              <Text testID="AboutSettingsScreen-RepositoryLabel">
-                Repository
-              </Text>
-            </View>
-          </ListItem>
-          <ListItem
-            variant="grouped"
-            onPress={openUrl(LICENCES_URL, 'settings.about.open_licences')}
-            testID="AboutSettingsScreen-Licences"
-          >
-            <View
-              flexDirection="row"
-              items="center"
-              gap="3"
-              testID="AboutSettingsScreen-LicencesContent"
-            >
-              <Icon
-                as={Globe}
-                size={18}
-                color="color11"
-                testID="AboutSettingsScreen-LicencesIcon"
-              />
-              <Text testID="AboutSettingsScreen-LicencesLabel">
-                Open-source licences
-              </Text>
-            </View>
-          </ListItem>
-        </InsetGroup>
-      </ScrollView>
-    </View>
+        </skin.Text>
+        <skin.InsetGroup testID="AboutSettingsScreen-GroupLinks">
+          <skin.ListItem variant="grouped" onPress={openUrl(REPOSITORY_URL, 'settings.about.open_repository')} testID="AboutSettingsScreen-Repository">
+            <skin.Row align="center" gap="md" testID="AboutSettingsScreen-RepositoryContent">
+              <skin.Icon name="code" size={18} tone="muted" testID="AboutSettingsScreen-RepositoryIcon" />
+              <skin.Text testID="AboutSettingsScreen-RepositoryLabel">Repository</skin.Text>
+            </skin.Row>
+          </skin.ListItem>
+          <skin.ListItem variant="grouped" onPress={openUrl(LICENCES_URL, 'settings.about.open_licences')} testID="AboutSettingsScreen-Licences">
+            <skin.Row align="center" gap="md" testID="AboutSettingsScreen-LicencesContent">
+              <skin.Icon name="globe" size={18} tone="muted" testID="AboutSettingsScreen-LicencesIcon" />
+              <skin.Text testID="AboutSettingsScreen-LicencesLabel">Open-source licences</skin.Text>
+            </skin.Row>
+          </skin.ListItem>
+        </skin.InsetGroup>
+      </skin.ScreenScroll>
+    </skin.Stack>
   );
 }

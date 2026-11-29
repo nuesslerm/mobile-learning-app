@@ -92,6 +92,8 @@ export const GALLERY_ENTRIES = {
   AlertDialog: 'overlay-alert',
   PromptDialog: 'overlay-prompt',
   ScreenHeader: 'chrome',
+  ScreenScroll: 'chrome',
+  AppearanceSettings: 'chrome',
   CompactHeader: 'chrome',
   CompactIconButton: 'chrome',
   CompactTabs: 'chrome',

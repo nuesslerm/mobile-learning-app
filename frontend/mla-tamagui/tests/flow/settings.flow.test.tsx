@@ -8,7 +8,7 @@ import {
   useNativeHeaderStore,
   usePresetThemeStore,
 } from '@lib/tamagui-design-system';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { useSkinStore } from '../../app-shell/skin/skinStore';
 import { app } from './app';
@@ -137,5 +137,36 @@ describe('the Design choice on the Appearance screen', () => {
     await userEvent.click(screen.getByTestId('AppearanceSettingsScreen-DesignControl-orca'));
 
     await waitFor(() => expect(useSkinStore.getState().skin).toBe('orca'));
+  });
+});
+
+describe.each(['tamagui', 'orca'] as const)('Settings under the %s skin', (skin) => {
+  afterAll(() => {
+    useSkinStore.setState({ skin: 'tamagui' });
+  });
+
+  it('Given the skin is chosen, When Settings opens, Then its five rows are there and a row asks for its screen', async () => {
+    useSkinStore.setState({ skin });
+    const router = routerHarness();
+
+    await app.render('/settings');
+
+    for (const { label } of ROWS) expect(screen.getByText(label)).toBeTruthy();
+    await userEvent.click(screen.getByTestId('SettingsRow-About'));
+    expect(router.lastPush()).toBe('/settings/about');
+  });
+
+  it.each([
+    ['appearance', 'AppearanceSettingsScreen-DesignControl'],
+    ['profile', 'ProfileSettingsScreen-SignOutButton'],
+    ['notifications', 'NotificationSettingsScreen-Toggle-push'],
+    ['storage', 'StorageSettingsScreen-ClearCacheButton'],
+    ['about', 'AboutSettingsScreen-Repository'],
+  ])('Given the skin is chosen, When /settings/%s opens, Then the skin draws its controls', async (route, control) => {
+    useSkinStore.setState({ skin });
+
+    await app.render(`/settings/${route}`);
+
+    expect(await screen.findByTestId(control)).toBeTruthy();
   });
 });

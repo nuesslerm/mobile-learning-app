@@ -42,7 +42,9 @@ import type {
   DenseActionRowProps,
   FloatingBarProps,
   FloatingSurfaceProps,
+  AppearanceSettingsProps,
   ScreenHeaderProps,
+  ScreenScrollProps,
   SearchPillProps,
 } from './Chrome';
 import type { BarChartProps, LineChartProps, PieChartProps, StackedBarChartProps, TimeSeriesChartProps } from './Charts';
@@ -369,6 +371,8 @@ export interface Skin {
   AlertDialog: ComponentType<AlertDialogProps>;
   PromptDialog: ComponentType<PromptDialogProps>;
   ScreenHeader: ComponentType<ScreenHeaderProps>;
+  ScreenScroll: ComponentType<ScreenScrollProps>;
+  AppearanceSettings: ComponentType<AppearanceSettingsProps>;
   CompactHeader: ComponentType<CompactHeaderProps>;
   CompactIconButton: ComponentType<CompactIconButtonProps>;
   CompactTabs: ComponentType<CompactTabsProps>;

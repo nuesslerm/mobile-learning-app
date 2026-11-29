@@ -6,6 +6,7 @@ import type {
   FloatingBarProps,
   FloatingSurfaceProps,
   ScreenHeaderProps,
+  ScreenScrollProps,
   SearchPillProps,
 } from '@lib/skin';
 import {
@@ -17,13 +18,25 @@ import {
   FloatingSurface as DesignFloatingSurface,
   ScreenHeader as DesignScreenHeader,
   SearchPill as DesignSearchPill,
+  useScrollUnder,
 } from '@lib/tamagui-design-system';
+import { ScrollView } from 'react-native';
 
 import { glyph, INK } from '../controls/icon';
 
 export function ScreenHeader(props: ScreenHeaderProps) {
-  return <DesignScreenHeader glass={props.glass} title={props.title} subtitle={props.subtitle} onBack={props.onBack} backAccessibilityLabel={props.backAccessibilityLabel} testID={props.testID} />;
+  return <DesignScreenHeader glass={props.glass} transparent={props.overContent} title={props.title} subtitle={props.subtitle} onBack={props.onBack} backAccessibilityLabel={props.backAccessibilityLabel} testID={props.testID} />;
 }
+
+export function ScreenScroll(props: ScreenScrollProps) {
+  const scrollUnder = useScrollUnder(Boolean(props.underHeader));
+  return (
+    <ScrollView {...scrollUnder} testID={props.testID} contentContainerStyle={SCREEN_SCROLL}>
+      {props.children}
+    </ScrollView>
+  );
+}
+const SCREEN_SCROLL = { paddingVertical: 16, gap: 12 };
 
 export function CompactHeader(props: CompactHeaderProps) {
   return (

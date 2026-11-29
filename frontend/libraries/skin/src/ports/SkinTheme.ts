@@ -52,6 +52,8 @@ export interface SkinTabColors {
 /** The colors a skin paints with; screens read them instead of a skin's own palette. */
 export interface SkinTheme {
   scheme: 'light' | 'dark';
+  /** What the look in use is called, for the Settings row that leads to it. */
+  appearanceName: string;
   colors: SkinColors;
   tabs: SkinTabColors;
 }

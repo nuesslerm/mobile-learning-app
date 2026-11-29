@@ -4,6 +4,8 @@ import {
 } from '@lib/skin';
 import { Theme, useTheme } from '@lib/tamagui-design-system/primitives';
 import {
+  getDefaultTheme,
+  getPresetThemeById,
   resolveActiveThemeName,
   usePresetThemeStore,
 } from '@lib/tamagui-design-system/theme';
@@ -12,11 +14,11 @@ import { useColorScheme } from 'react-native';
 
 import { agentThemeFrom } from '../../core/agentTheme';
 
-function SkinThemeBridge({ scheme, children }: { scheme: 'light' | 'dark'; children: ReactNode }) {
+function SkinThemeBridge({ scheme, appearanceName, children }: { scheme: 'light' | 'dark'; appearanceName: string; children: ReactNode }) {
   const theme = useTheme();
   const value = useMemo(
-    () => agentThemeFrom((name) => theme[name]?.val as string | undefined, scheme),
-    [theme, scheme]
+    () => agentThemeFrom((name) => theme[name]?.val as string | undefined, scheme, appearanceName),
+    [theme, scheme, appearanceName]
   );
   return <SkinThemeProvider value={value}>{children}</SkinThemeProvider>;
 }
@@ -34,7 +36,7 @@ export function TamaguiThemeProvider({ children }: { children: ReactNode }) {
   );
   return (
     <Theme name={name}>
-      <SkinThemeBridge scheme={name.endsWith('_dark') ? 'dark' : 'light'}>
+      <SkinThemeBridge scheme={name.endsWith('_dark') ? 'dark' : 'light'} appearanceName={((activeThemeId && getPresetThemeById(activeThemeId)) || getDefaultTheme()).name}>
         {children}
       </SkinThemeBridge>
     </Theme>

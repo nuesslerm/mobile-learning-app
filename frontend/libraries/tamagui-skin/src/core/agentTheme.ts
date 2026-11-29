@@ -3,7 +3,8 @@ import type { SkinTheme } from '@lib/skin';
 /** Builds the agent's colors from a Tamagui theme; `read` answers a theme name such as `color11`. */
 export function agentThemeFrom(
   read: (name: string) => string | undefined,
-  scheme: 'light' | 'dark'
+  scheme: 'light' | 'dark',
+  appearanceName: string
 ): SkinTheme {
   const dark = scheme === 'dark';
   const pick = (name: string, fallback: string) => read(name) ?? fallback;
@@ -20,6 +21,7 @@ export function agentThemeFrom(
   const orange = pick('orange9', dark ? '#ff9f0a' : '#ff9500');
   return {
     scheme,
+    appearanceName,
     colors: {
       bgBase: background,
       bgPanel: group,

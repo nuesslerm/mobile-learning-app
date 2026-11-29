@@ -1,39 +1,19 @@
 import { Logger } from '@lib/logging';
-import {
-  getDefaultTheme,
-  getPresetThemeById,
-  InsetGroup,
-  ScreenHeader,
-  Text,
-  usePresetThemeStore,
-  useScrollUnder,
-  View,
-} from '@lib/tamagui-design-system';
-import {
-  Bell,
-  HardDrive,
-  Info,
-  Palette,
-  User,
-} from '@lib/tamagui-design-system/icons';
-import { ScrollView } from 'react-native';
+import { backTo } from '@lib/navigation';
+import { useSkin, useSkinTheme } from '@lib/skin';
 import { router } from 'expo-router';
 
 import { SettingsRow } from './SettingsRow';
-import { backTo } from '@lib/navigation';
 
 export function SettingsIndexScreen() {
-  const activeThemeId = usePresetThemeStore((s) => s.activeThemeId);
-  const activePreset =
-    (activeThemeId ? getPresetThemeById(activeThemeId) : undefined) ??
-    getDefaultTheme();
-  const scrollUnder = useScrollUnder(true);
+  const skin = useSkin();
+  const { appearanceName } = useSkinTheme();
 
   return (
-    <View flex={1} bg="background" testID="SettingsIndexScreen">
-      <ScreenHeader
+    <skin.Stack grow surface="base" testID="SettingsIndexScreen">
+      <skin.ScreenHeader
         glass
-        transparent
+        overContent
         testID="SettingsIndexScreenHeader"
         title="Settings"
         onBack={() => {
@@ -42,69 +22,57 @@ export function SettingsIndexScreen() {
           else backTo('/');
         }}
       />
-      <ScrollView
-        {...scrollUnder}
-        testID="SettingsIndexScreen-ScrollView"
-        contentContainerStyle={{ paddingVertical: 16, gap: 12 }}
-      >
-        <InsetGroup testID="SettingsIndexScreen-GroupProfile">
+      <skin.ScreenScroll underHeader testID="SettingsIndexScreen-ScrollView">
+        <skin.InsetGroup testID="SettingsIndexScreen-GroupProfile">
           <SettingsRow
-            icon={User}
+            icon="user"
             label="Profile"
             value="Ada Lovelace"
             href="/settings/profile"
             testID="SettingsRow-Profile"
           />
-        </InsetGroup>
-        <Text
-          variant="muted"
-          textTransform="uppercase"
-          letterSpacing={0.5}
-          mx="4"
+        </skin.InsetGroup>
+        <skin.Text variant="muted" caps marginX="lg"
           testID="SettingsIndexScreen-GroupLabelPreferences"
         >
           Preferences
-        </Text>
-        <InsetGroup testID="SettingsIndexScreen-GroupPreferences">
+        </skin.Text>
+        <skin.InsetGroup testID="SettingsIndexScreen-GroupPreferences">
           <SettingsRow
-            icon={Palette}
+            icon="palette"
             label="Appearance"
-            value={activePreset.name}
+            value={appearanceName}
             href="/settings/appearance"
             testID="SettingsRow-Appearance"
           />
           <SettingsRow
-            icon={Bell}
+            icon="bell"
             label="Notifications"
             href="/settings/notifications"
             testID="SettingsRow-Notifications"
           />
-        </InsetGroup>
-        <Text
-          variant="muted"
-          textTransform="uppercase"
-          letterSpacing={0.5}
-          mx="4"
+        </skin.InsetGroup>
+        <skin.Text variant="muted" caps marginX="lg"
           testID="SettingsIndexScreen-GroupLabelSystem"
         >
           System
-        </Text>
-        <InsetGroup testID="SettingsIndexScreen-GroupSystem">
+        </skin.Text>
+        <skin.InsetGroup testID="SettingsIndexScreen-GroupSystem">
           <SettingsRow
-            icon={HardDrive}
+            icon="hard-drive"
             label="Storage"
             href="/settings/storage"
             testID="SettingsRow-Storage"
           />
           <SettingsRow
-            icon={Info}
+            icon="info"
             label="About"
             value="1.0.0"
             href="/settings/about"
             testID="SettingsRow-About"
           />
-        </InsetGroup>
-      </ScrollView>
-    </View>
+        </skin.InsetGroup>
+      </skin.ScreenScroll>
+    </skin.Stack>
   );
 }

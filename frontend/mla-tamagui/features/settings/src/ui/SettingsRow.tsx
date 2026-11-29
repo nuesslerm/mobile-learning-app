@@ -1,52 +1,39 @@
 import { Logger } from '@lib/logging';
-import { Icon, ListItem, Text, View } from '@lib/tamagui-design-system';
+import { useSkin, type IconName } from '@lib/skin';
 import { router, type Href } from 'expo-router';
-import type { LucideIcon } from 'lucide-react-native';
 
 export type SettingsRowProps = {
-  icon: LucideIcon;
+  icon: IconName;
   label: string;
-  /** Optional right-hand current value, rendered in `color11`. */
+  /** The current value, in grey on the right. */
   value?: string;
   href: Href;
   testID: string;
 };
 
-export function SettingsRow({
-  icon,
-  label,
-  value,
-  href,
-  testID,
-}: SettingsRowProps) {
+export function SettingsRow({ icon, label, value, href, testID }: SettingsRowProps) {
+  const skin = useSkin();
   return (
-    <ListItem
+    <skin.ListItem
       variant="grouped"
       showChevron
-      pressLog="off"
       onPress={() => {
         Logger.info('settings.row.pressed', { href, label });
         router.push(href);
       }}
       testID={testID}
     >
-      <View
-        flexDirection="row"
-        items="center"
-        gap="3"
-        flex={1}
-        testID={`${testID}Content`}
-      >
-        <Icon as={icon} size={18} color="color11" testID={`${testID}Icon`} />
-        <Text flex={1} testID={`${testID}Label`}>
+      <skin.Row align="center" gap="md" grow testID={`${testID}Content`}>
+        <skin.Icon name={icon} size={18} tone="muted" testID={`${testID}Icon`} />
+        <skin.Text grow testID={`${testID}Label`}>
           {label}
-        </Text>
+        </skin.Text>
         {value ? (
-          <Text color="color11" testID={`${testID}Value`}>
+          <skin.Text tone="muted" testID={`${testID}Value`}>
             {value}
-          </Text>
+          </skin.Text>
         ) : null}
-      </View>
-    </ListItem>
+      </skin.Row>
+    </skin.ListItem>
   );
 }

@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint -c ../../../.oxlintrc.json --deny-warnings && depcruise src --config .dependency-cruiser.cjs --ignore-known",
     "test": "vitest run --passWithNoTests",
-    "test:flow": "vitest run --config vitest.flow.config.ts --configLoader runner"
+    "test:flow": "vitest run --passWithNoTests --config vitest.flow.config.ts --configLoader runner"
   },
   "dependencies": {
     "@lib/logging": "workspace:*",
