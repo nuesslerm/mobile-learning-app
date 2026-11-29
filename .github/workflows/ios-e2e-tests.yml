@@ -32,7 +32,7 @@ jobs:
     timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
-      WF_NATIVE_RUNTIME: xcode-27-iphone17-ios27.0-expo58.0.7-${{ inputs.driver }}
+      WF_NATIVE_RUNTIME: xcode-27-iphone17-ios27.0-expo58.0.7-${{ inputs.driver == 'appium' && 'appium-wda16.17.5-preinstalled' || 'idb' }}
       WF_IOS_DRIVER: ${{ inputs.driver }}
       WF_IOS_XCTEST_DRIVER: ${{ inputs.driver == 'idb' && '1' || '0' }}
       WF_NATIVE_SAMPLE: ${{ inputs.sample }}
@@ -94,9 +94,18 @@ jobs:
           npm install --prefix "$appium_dir" appium@3.9.1
           "$appium_dir/node_modules/.bin/appium" driver install xcuitest@12.22.0
           mkdir -p "$RUNNER_TEMP/test-runs"
-          # Reuse the booted simulator without restarting it to open a Device Hub window.
+          wda_archive="$appium_dir/wda-simulator.zip"
+          curl -fsSL --retry 2 -o "$wda_archive" 'https://github.com/appium/appium-ios/releases/download/appium-webdriveragent@16.17.5/WebDriverAgentRunner-Build-Sim-arm64.zip'
+          printf '%s  %s\n' 6213563eba0147dd72595046d8c08e18b96fefe122540ef22faf6b5239d7b16b "$wda_archive" | shasum -a 256 -c -
+          unzip -q "$wda_archive" -d "$appium_dir"
+          wda_app="$appium_dir/WebDriverAgentRunner-Runner.app"
+          # The simulator release omits the outer signature resources. Sign only this disposable simulator bundle.
+          codesign --force --deep --sign - --preserve-metadata=entitlements "$wda_app"
+          codesign --verify --deep --strict "$wda_app"
+          # Reuse the booted simulator and start the pinned WDA without an in-session Xcode build.
+          caps=$(jq -cn --arg app "$wda_app" '{"appium:isHeadless":true,"appium:usePreinstalledWDA":true,"appium:prebuiltWDAPath":$app}')
           env -u RUNNER_TRACKING_ID nohup "$appium_dir/node_modules/.bin/appium" --address 127.0.0.1 --port 4723 \
-            --default-capabilities '{"appium:isHeadless":true}' --log-no-colors --log-level warn \
+            --default-capabilities "$caps" --log-no-colors --log-level warn \
             > "$RUNNER_TEMP/test-runs/appium.log" 2>&1 < /dev/null &
           echo "$!" > "$appium_dir/server.pid"
           for _ in {1..30}; do
