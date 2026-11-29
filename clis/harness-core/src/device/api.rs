@@ -623,7 +623,7 @@ const SCRIPT: &str = include_str!("../help/wf__run__api.txt");
 
 /// `wf <noun> test --api`: the script API, generated from the table.
 pub fn text(platform: &str) -> String {
-    let (logpoint, extra) = if platform == "browser" { ("[--logpoint file:line[:cond]]... ", " [--screen-size P] [--frame screen|bezel|document]") } else { ("", " [--cold-start]") };
+    let (logpoint, extra) = if platform == "browser" { ("[--logpoint file:line[:cond]]... ", " [--screen-size P] [--frame screen|bezel|document] [--cdp-endpoint URL]") } else { ("", " [--cold-start]") };
     let mut s = format!(
         "wf {platform} test <script.lua> [--env K=V]... [--publish] [--test-output-dir D] [--no-record] [--update-goldens] [--goldens-dir D]\n\
          \x20   {logpoint}[--device D]{extra} [--speed N]\n\

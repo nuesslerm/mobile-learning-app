@@ -395,15 +395,19 @@ impl Platform for Ios {
         ("", " [--driver appium|idb]")
     }
     fn check_options(&self, p: &Parsed) -> Result<(), String> {
+        if p.val("cdp-endpoint").is_some() {
+            return Err("--cdp-endpoint requires wf browser test".into());
+        }
         device_id(p.val("device")).map(drop)
     }
     fn begin_run(&self, _: &str, _: i64, _: &Parsed) -> Box<dyn RunScope> {
         Box::new(NoScope)
     }
-    fn open_run_device(&self, serial: Option<String>, _: String, f: &mut Facts) -> Rc<dyn Device> {
-        f.device = serial.clone();
+    fn open_run_device(&self, p: &Parsed, _: String, f: &mut Facts) -> Result<Rc<dyn Device>, String> {
+        let serial = p.val("device");
+        f.device = serial.map(str::to_string);
         f.notes.push(format!("iOS driver: {}", self.0.name()));
-        open_device(serial.as_deref().unwrap_or_default(), self.0)
+        Ok(open_device(serial.unwrap_or_default(), self.0))
     }
     fn refuse_option(&self, p: &Parsed) -> Option<String> {
         (!p.values("logpoint").is_empty()).then(|| "logpoints require the browser".into())

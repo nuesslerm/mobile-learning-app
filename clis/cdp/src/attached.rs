@@ -114,6 +114,23 @@ pub fn browser_ws_url(endpoint: &str) -> Result<String, String> {
     version["webSocketDebuggerUrl"].as_str().map(str::to_string).ok_or_else(|| format!("{endpoint} did not report a webSocketDebuggerUrl"))
 }
 
+pub fn validate_loopback_endpoint(endpoint: &str) -> Result<(), String> {
+    let authority = endpoint
+        .strip_prefix("http://")
+        .or_else(|| endpoint.strip_prefix("ws://"))
+        .and_then(|rest| rest.split('/').next())
+        .filter(|authority| !authority.contains('@'))
+        .ok_or("CDP needs a loopback http:// or ws:// endpoint without credentials")?;
+    let (host, _) = crate::host_and_port(authority)
+        .map_err(|_| "CDP needs a loopback host and explicit port")?;
+    let loopback = host.eq_ignore_ascii_case("localhost")
+        || host.trim_matches(['[', ']']).parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback());
+    if !loopback {
+        return Err("CDP needs a loopback host".into());
+    }
+    Ok(())
+}
+
 /// `*` matches any run of characters.
 pub fn glob_match(glob: &str, text: &str) -> bool {
     let parts: Vec<&str> = glob.split('*').collect();
@@ -256,6 +273,13 @@ impl Attached {
     /// Attaches to the first page of the browser, opening a blank one when it has none.
     pub fn attach(endpoint: &str) -> Result<Attached, String> {
         Self::attach_with(endpoint, false)
+    }
+
+    pub fn attach_loopback(endpoint: &str) -> Result<Attached, String> {
+        validate_loopback_endpoint(endpoint)?;
+        let ws_url = browser_ws_url(endpoint)?;
+        validate_loopback_endpoint(&ws_url)?;
+        Self::attach(&ws_url)
     }
 
     /// Opens a page of its own in the browser and attaches to it, whatever pages the browser has.

@@ -75,7 +75,7 @@ pub fn gone(_: &[String]) -> Option<i32> {
 }
 
 fn harness(platform: &dyn Platform, args: &[String]) -> Option<i32> {
-    let Some(p) = parse_spec(args, &Spec { values: &["device", "env", "test-output-dir", "logpoint", "goldens-dir", "screen-size", "frame", "speed"], flags: &["no-record", "update-goldens", "publish", "cold-start"], positional: Positional::Any, ..Spec::NONE }) else {
+    let Some(p) = parse_spec(args, &Spec { values: &["device", "env", "test-output-dir", "logpoint", "goldens-dir", "screen-size", "frame", "speed", "cdp-endpoint"], flags: &["no-record", "update-goldens", "publish", "cold-start"], positional: Positional::Any, ..Spec::NONE }) else {
         let e = wf_kit::args::take_error().unwrap_or_default();
         let said = e.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default().trim_start_matches("error: ").to_string();
         println!("{}", json!({ "ok": false, "error": said, "usage": usage(platform) }));
@@ -170,10 +170,13 @@ fn execute(p: &Parsed, script: &str, platform: &dyn Platform, dir: &str, f: &mut
     let record_wanted = !p.flag("no-record");
     let _ = std::fs::create_dir_all(dir);
     let inputs = crate::video_check::input_log_path_for(&format!("{dir}/run.mp4"));
-    let device = platform.open_run_device(serial.clone(), inputs, f);
     if let Some(why) = platform.refuse_option(p) {
         return refuse(f, why);
     }
+    let device = match platform.open_run_device(p, inputs, f) {
+        Ok(device) => device,
+        Err(e) => return refuse(f, e),
+    };
     let mut debug_points = Vec::new();
     for spec in p.values("logpoint") {
         let mut parts = spec.splitn(3, ':');

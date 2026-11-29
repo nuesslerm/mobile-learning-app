@@ -182,7 +182,11 @@ impl Daemon {
             return Ok(self.summaries().pop().unwrap_or(Value::Null));
         }
         let endpoint = text(args, "cdpEndpoint").unwrap_or_default();
-        let page = Attached::attach(endpoint)?;
+        let page = if args["requireLoopback"] == true {
+            Attached::attach_loopback(endpoint)?
+        } else {
+            Attached::attach(endpoint)?
+        };
         if args["browserActivity"] != false {
             page.start_activity();
         }

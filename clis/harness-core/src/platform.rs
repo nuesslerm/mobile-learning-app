@@ -19,7 +19,7 @@ pub trait Platform: Sync {
     fn begin_run(&self, stem: &str, started_ms: i64, p: &Parsed) -> Box<dyn RunScope>;
 
     /// The device a run drives, with the facts about it recorded in `f`.
-    fn open_run_device(&self, serial: Option<String>, inputs: String, f: &mut Facts) -> Rc<dyn Device>;
+    fn open_run_device(&self, p: &Parsed, inputs: String, f: &mut Facts) -> Result<Rc<dyn Device>, String>;
 
     /// An option this platform cannot honour in a run, as the refusal's text.
     fn refuse_option(&self, p: &Parsed) -> Option<String>;

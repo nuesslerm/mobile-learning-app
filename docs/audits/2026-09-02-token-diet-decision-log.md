@@ -4081,3 +4081,7 @@ The local Chromium fixture sent 160 loopback requests three times with capture d
 Decision. Keep the bounded capture and the tap check. Preserve explicit point taps for callers that intend to interact with whatever is at that location.
 
 The first [hosted shard](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46319678063/job/141527092892) exposed partial clipping at the iPhone corner. The local regression fixes the clipped sample at (17, 13) and proves the verified center at (24, 18) reaches the button. The tap fixture still refused both app and shell overlays. A follow-up three-pair tap sample had an 8 ms median with and without the check.
+
+## 2026-11-30 · Browser tests over a desktop CDP connection ([#108](https://github.com/nuesslerm/mobile-learning-app/issues/108), B1)
+
+One test attached to an already-open Chrome fixture, found its existing control, tapped it in 137 ms and verified the changed page. The Lua run took 0.9 s and wrote a 1.56 s MP4. The browser daemon had no remaining session after the run, and Chrome still answered at its debugging endpoint. Keep the existing daemon attachment for desktop Lua runs. The CLI flow also verifies that an endpoint outside loopback is rejected before it opens a session.

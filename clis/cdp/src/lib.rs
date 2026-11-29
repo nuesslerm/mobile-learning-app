@@ -166,7 +166,7 @@ impl Cdp {
             return Err(format!("not a ws:// URL: {ws_url}"));
         }
         let (host, port) = host_and_port(ws_url)?;
-        let stream = TcpStream::connect((host.as_str(), port)).map_err(|e| format!("cannot reach {ws_url}: {e}"))?;
+        let stream = TcpStream::connect((host.trim_matches(['[', ']']), port)).map_err(|e| format!("cannot reach {ws_url}: {e}"))?;
         stream.set_read_timeout(Some(Duration::from_secs(30))).ok();
         let writes = Arc::new(Mutex::new(()));
         let wire = |stream: &TcpStream| -> Result<Wire, String> { Ok(Wire { stream: stream.try_clone().map_err(|e| e.to_string())?, writes: Arc::clone(&writes) }) };
