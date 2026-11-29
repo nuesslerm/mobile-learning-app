@@ -1,10 +1,10 @@
 {
   "platform": "browser",
   "step": 13,
-  "last_action": "open_link{link='http://127.0.0.1:58315/mla-tamagui/gallery?section=layout&scheme=light'}",
+  "last_action": "open_link{link='http://127.0.0.1:51989/mla-tamagui/gallery?section=layout&scheme=light'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:58315/mla-tamagui/gallery?section=layout&scheme=light",
+    "url": "http://127.0.0.1:51989/mla-tamagui/gallery?section=layout&scheme=light",
     "title": "",
     "testids": [
       "SkinGallery-layout",
@@ -12,15 +12,15 @@
       "gallery-progressFill",
       "gallery-progressTrack"
     ],
-    "text": "அ\nTitle\nHeading\nLarge\nStrong\nBody text in the default tone.\nMuted text for a secondary line.\nSMALL LABEL\nbase\ngroup\nraised\nON ACCENT\nAn accent surface\nWith a dimmed second line.\nA row\nwith its ends pushed apart\nEND"
+    "text": "Aa\nTitle\nHeading\nLarge\nStrong\nBody text in the default tone.\nMuted text for a secondary line.\nSMALL LABEL\nbase\ngroup\nraised\nON ACCENT\nAn accent surface\nWith a dimmed second line.\nA row\nwith its ends pushed apart\nEND"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 29521,
-    "capture_ms": 95
+    "since_start_ms": 29589,
+    "capture_ms": 108
   },
   "tolerance": {
     "threshold": 0.1,

@@ -481,7 +481,7 @@ function Layout() {
     <HomeSurface>
       <Stack padding="lg" gap="lg">
         <Row gap="md" align="center">
-          <PlacedText style={{ fontSize: 30, fontWeight: '700', color: compact.foreground }}>அ</PlacedText>
+          <PlacedText style={{ fontSize: 30, fontWeight: '700', color: compact.foreground }}>Aa</PlacedText>
           <Stack grow>
             <ProgressBar ratio={0.4} testID="gallery-progress" />
           </Stack>
