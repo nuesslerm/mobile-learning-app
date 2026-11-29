@@ -3991,6 +3991,8 @@ A second cold local session, after reinstalling the runner outside the checkout,
 
 The LeetCode custom-input case exposed literal WebDriver shortcut characters in the field. An isolated iPhone simulator run verified native Command-Up and Command-Down against the caret, Command-A against the selected value, and a single keyboard HID event for Backspace. After routing keys through those Appium commands, the existing custom-input case passed in 42.5 s against the current hosted fixture. The idb control also passed the same fixture's Tamil typed-answer and tracing cases in 10.8 s and 11.6 s.
 
+The first hosted Appium session timed out after 184.6 s on a prepared simulator. The pinned simulator driver's startup branch was exercised with a device double and the workflow's exact default capability. For a booted simulator without a window, the default called shutdown and opened a window. Headless reused the booted simulator in 1.3 ms with no lifecycle calls. Appium 3.9.1 also accepted the server configuration and reported ready. Enable headless mode only on CI, where the runner owns the simulator. The next hosted run will measure the actual session.
+
 ## 2026-11-29 · CI report crate extraction ([#107](https://github.com/nuesslerm/mobile-learning-app/issues/107), R2)
 
 Move pure report parsing, formatting and section rendering into `pipeline-reporting`. The `pipeline` crate owns command dispatch, GitHub requests and storage. From the same development baseline, `pipeline/src` dropped from 53 Rust files and 17,343 lines to 51 files and 16,702 lines. The new crate has 4 files and 649 lines, including 8 tests moved from the old crate. Together their unit suites still pass 105 tests with the same one ignored case.

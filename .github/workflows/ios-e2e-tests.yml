@@ -91,7 +91,9 @@ jobs:
           npm install --prefix "$appium_dir" appium@3.9.1
           "$appium_dir/node_modules/.bin/appium" driver install xcuitest@12.22.0
           mkdir -p "$RUNNER_TEMP/test-runs"
-          env -u RUNNER_TRACKING_ID nohup "$appium_dir/node_modules/.bin/appium" --address 127.0.0.1 --port 4723 --log-no-colors --log-level warn \
+          # Reuse the booted simulator without restarting it to open a Device Hub window.
+          env -u RUNNER_TRACKING_ID nohup "$appium_dir/node_modules/.bin/appium" --address 127.0.0.1 --port 4723 \
+            --default-capabilities '{"appium:isHeadless":true}' --log-no-colors --log-level warn \
             > "$RUNNER_TEMP/test-runs/appium.log" 2>&1 < /dev/null &
           echo "$!" > "$appium_dir/server.pid"
           for _ in {1..30}; do
