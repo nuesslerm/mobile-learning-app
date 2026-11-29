@@ -3913,3 +3913,23 @@ A production hook run for one Markdown file took 106.61 s on Linux. The pipeline
 Decision: run the pipeline flow suite in CI. Keep the staged document and repository checks. For code, lint the packages that own staged paths, including both owners of a cross-package rename. Extract the architecture checks into their own CLI crate while keeping the gate and CI planning in `pipeline`.
 
 In a second Linux hook run, one staged TypeScript file in `@lib/hook-runtime` linted one Nx project and passed in 8.44 s.
+
+## 2026-11-29 · What Tamagui's compiler buys at run time ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), P1)
+
+Two native debug builds of the same tree (`4150bdb2`), each with a development bundle inside (`FORCE_BUNDLING=1`; the second with `TAMAGUI_COMPILER=off`), each on one Buoy Sim Farm simulator (iPhone 17 Pro Max, iOS 27.0, stock profile), Buoy 7.0.103. Render numbers are one run per build from a cold start; frame rates are the median of 3 runs of 3 s on a settled screen.
+
+| Measure | Compiler on | Compiler off |
+|---|---|---|
+| Open Settings, then Appearance: renders / commits | 1,294 / 9 | 1,294 / 9 |
+| Same: render work | 145.1 ms | 148.8 ms |
+| Same: wasted renders | 275 | 275 |
+| Open the All Topics list: renders / commits | 3,284 / 13 | 3,284 / 12 |
+| Same: render work | 201.8 ms | 203.6 ms |
+| Same: wasted renders | 842 | 842 |
+| UI frames per second at rest, six screens | 58.5 to 59.3 | 58.7 to 59.3 |
+| JS frames per second at rest, six screens | 57.0 to 58.3 | 56.4 to 58.6 |
+| Janky frames | 0 | 0 |
+
+Decision: the compiler stays on, because it costs nothing that shows (the same pixels on 7 iOS routes, 0.2 % more JavaScript), but it is not a reason for further work: it changes no render count, and its 1 to 2.5 % less render work is inside the noise of one run. The render cost that is there is in the app's own tree: a quarter of the renders on the list are parent cascades and props that changed by identity only.
+
+What the measurement needs, found the hard way: Buoy's Bench does not run in Expo Go (a batch saves no runs), so it needs a native build; a debug build skips bundling, so the generated iOS project's bundle phase has to honour `FORCE_BUNDLING`; a batch needs `reloadBetweenCases: false` while the app mounts no resumer; copies of one farm template share a Buoy id, so one simulator per build; the farm's slim profile does not launch the app. Not measured: the LeetCode problem list and editor, which need a signed-in backend session on the simulator.
