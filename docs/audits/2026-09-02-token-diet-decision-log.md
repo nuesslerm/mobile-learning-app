@@ -4058,6 +4058,12 @@ Follow-up. The warm [mobile](https://github.com/nuesslerm/mobile-learning-app/ac
 
 Quota check. In the first [CLI cache refresh](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46318606935), shard 1 saved 837 MiB after 266 hits and 14 misses (95.0%) and shard 2 saved 66 MiB after 0 hits and 142 misses. The dev branch held 7.13 GiB of sccache archives against the repository’s 10 GiB shared cache. Keep a core fallback at 90% or higher cacheable compiler hits so sparse archives can still improve without reuploading ones that already serve most compiles. Nine local save-decision cases covered cold, exact and partial restores, the 90% boundary, zero compiles and the size cap.
 
+## 2026-11-29 · Interactive browser hierarchy ([#109](https://github.com/nuesslerm/mobile-learning-app/issues/109))
+
+A single local framed Chromium read over four controls took 101 ms with the existing visible hierarchy and 109 ms with computed roles and names, including CLI startup. A visible diff for a spinner replaced by output took 97 ms. The fixture also checked that geometry-only changes emitted no diff and that a second device did not share the baseline.
+
+Decision. Keep both reads opt-in and scope the comparison baseline to the device and hierarchy mode.
+
 ## 2026-11-29 · Browser failure evidence and selector taps ([#109](https://github.com/nuesslerm/mobile-learning-app/issues/109))
 
 The local Chromium fixture sent 160 loopback requests three times with capture disabled and three times with capture enabled. Median elapsed time was 34.6 ms disabled and 34.7 ms enabled. The enabled session retained its latest 128 rows and the second device saw none of its burst. A framed mouse tap at the same point took a median of 8 ms without a selector check and 9 ms with the check over three pairs. These small fixtures do not establish production overhead.

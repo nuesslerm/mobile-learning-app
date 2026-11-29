@@ -1,6 +1,7 @@
 //! A Chrome DevTools Protocol client: a tungstenite WebSocket to the browser, JSON-RPC request/response matching with events
 //! queued. No async runtime; DevTools endpoints are loopback.
 pub mod tiled;
+mod accessibility;
 mod activity;
 pub mod attached;
 pub mod launch;

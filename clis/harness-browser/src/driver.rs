@@ -19,6 +19,10 @@ pub(crate) fn finder(spec: &Value) -> String {
     FIND.trim().trim_end_matches(';').replace("WF_FIND_SPEC", &spec.to_string())
 }
 
+pub(crate) fn visible_hierarchy() -> String {
+    format!("({}).tree", finder(&json!({ "mode": "tree" })))
+}
+
 /// The page finder as a function of its spec.
 fn find_fn() -> &'static str {
     FIND.trim().trim_end_matches(';').trim_end_matches("(WF_FIND_SPEC)")
@@ -521,7 +525,7 @@ impl Device for BrowserDevice {
     }
 
     fn hierarchy(&self) -> Result<Value, String> {
-        let tree = self.client.eval(true, &format!("({}).tree", finder(&json!({ "mode": "tree" }))))?;
+        let tree = self.client.eval(true, &visible_hierarchy())?;
         Ok(json!({ "platform": "browser", "elements": tree }))
     }
 

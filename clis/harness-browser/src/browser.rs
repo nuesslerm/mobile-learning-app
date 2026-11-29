@@ -559,6 +559,7 @@ fn spec(verb: &str) -> Spec {
         "start-device" => (&["device", "screen-size", "frame", "color-scheme"], &["tailnet", "plain", "headless"], Positional::None),
         "stop-device" => (&["device"], &["all"], Positional::None),
         "list-devices" => (&[], &[], Positional::None),
+        "hierarchy" => (&["device"], &["interactive", "diff"], Positional::None),
         "check-taps" => (&["inputs"], &[], Positional::Exactly(1)),
         "tailnet-forward" => (&["host", "port", "local-port"], &[], Positional::None),
         "set-breakpoint" | "debug-eval" => (&["device"], &[], Positional::Exactly(1)),
@@ -602,7 +603,12 @@ fn verb(verb: &str, rest: &[String]) -> i32 {
         "list-devices" => Ok(list_devices()),
         "hierarchy" => {
             use harness_core::device::Device;
-            crate::driver::BrowserDevice::attach(name).hierarchy().map_err(|e| failed(e, "wf browser list-devices"))
+            if p.flag("interactive") || p.flag("diff") {
+                crate::driver::DaemonClient::new(name, false).call("inspectHierarchy", json!({ "interactive": p.flag("interactive"), "diff": p.flag("diff") }))
+            } else {
+                crate::driver::BrowserDevice::attach(name).hierarchy()
+            }
+            .map_err(|e| failed(e, "wf browser list-devices"))
         }
         "check-taps" => check_taps(&p),
         "set-breakpoint" => set_breakpoint(&name, &p),

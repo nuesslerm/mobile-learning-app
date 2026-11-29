@@ -12,7 +12,7 @@ Devices:
   stop-device [--device N | --all]
                          closes the session, or every session
   list-devices           the daemon, the open sessions (with the pid of a test that owns one) and the screen presets
-  hierarchy [--device N] the screen's elements as JSON, to write a selector from
+  hierarchy [--device N] [--interactive] [--diff] inspect elements or changes
 
 Tests:
   test <script.lua>      runs one Lua test (`wf browser test --help`); `test --api` prints the script API

@@ -187,6 +187,78 @@ fn given_a_covered_control_when_tapped_by_selector_then_no_input_reaches_the_ove
     assert_eq!(hits(), json!([]));
 }
 
+#[test]
+fn given_controls_with_browser_computed_names_when_hierarchy_is_interactive_then_names_and_roles_are_returned() {
+    // Given visible controls named using native labels, ARIA and the contents of a button.
+    let page = r#"<!doctype html><label for="query">Search query</label><input id="query" data-testid="query">
+<h2 id="title">Delete exercise</h2><button aria-labelledby="title" data-testid="delete">Remove</button>
+<button data-testid="save">Save</button><button data-testid="unnamed"></button>"#;
+    let s = browser_session("wf-browser-interactive-tree-", &serve_page(page));
+    s.open("controls", json!({}));
+    s.result(&["open-link", &s.base, "--device", "controls"]);
+
+    // When the interactive and default hierarchies and the existing selector lookup are read.
+    let started = std::time::Instant::now();
+    let result = s.result(&["hierarchy", "--interactive", "--device", "controls"]);
+    let interactive_ms = started.elapsed().as_millis();
+    let started = std::time::Instant::now();
+    let default = s.result(&["hierarchy", "--device", "controls"]);
+    eprintln!("four-control hierarchy fixture: visible {} ms, interactive {interactive_ms} ms", started.elapsed().as_millis());
+    let save = s.result(&["get-element", "--id", "save", "--device", "controls"]);
+
+    // Then roles and computed names are present (also for the unlabeled button), and default reads still work.
+    for (id, role, name) in [
+        ("query", "textbox", "Search query"),
+        ("delete", "button", "Delete exercise"),
+        ("save", "button", "Save"),
+        ("unnamed", "button", ""),
+    ] {
+        assert!(result["elements"].as_array().unwrap().iter().any(|row| row["id"] == id && row["role"] == role && row["name"] == name), "{result}");
+    }
+    assert!(default["elements"].as_array().unwrap().iter().any(|row| row["id"] == "save" && row["bounds"].is_object() && row.get("role").is_none()), "{default}");
+    assert_eq!(save["text"], "Save");
+}
+
+#[test]
+fn given_separate_hierarchy_baselines_when_a_screen_changes_then_only_its_scope_reports_the_change() {
+    // Given two framed devices on the same fixture, with a spinner and an editable status.
+    let page = r#"<!doctype html><p data-testid="spinner">Loading</p><button data-testid="status">Queued</button>"#;
+    let s = browser_session("wf-browser-hierarchy-diff-", &serve_page(page));
+    for name in ["main", "other"] {
+        s.open(name, json!({}));
+        s.result(&["open-link", &s.base, "--device", name]);
+    }
+    let diff = |name, interactive| {
+        let mut args = vec!["hierarchy", "--diff", "--device", name];
+        if interactive { args.push("--interactive"); }
+        s.result(&args)
+    };
+    assert_eq!(diff("main", false)["baseline"], false);
+    assert_eq!(diff("main", true)["baseline"], false);
+    assert_eq!(diff("other", false)["baseline"], false);
+
+    // When main swaps the spinner for output, relabels its button, and later moves the same elements.
+    s.rpc("outerEval", json!({ "name": "main", "expression": "const spinner = document.querySelector('[data-testid=spinner]'); const output = document.createElement('p'); output.dataset.testid = 'output'; output.textContent = 'Finished'; spinner.replaceWith(output); document.querySelector('[data-testid=status]').textContent = 'Complete'" }));
+    let started = std::time::Instant::now();
+    let changed = diff("main", false);
+    eprintln!("spinner-to-output hierarchy diff fixture: {} ms", started.elapsed().as_millis());
+    let interactive = diff("main", true);
+    s.rpc("outerEval", json!({ "name": "main", "expression": "document.body.style.paddingLeft = '16px'" }));
+
+    // Then only the affected models report their changes, and a geometry-only read and the other device stay empty.
+    assert_eq!(changed["baseline"], true);
+    assert_eq!(changed["added"][0]["id"], "output", "{changed}");
+    assert_eq!(changed["removed"][0]["id"], "spinner", "{changed}");
+    assert_eq!(changed["changed"][0]["after"]["text"], "Complete", "{changed}");
+    assert_eq!(interactive["changed"][0]["after"]["name"], "Complete", "{interactive}");
+    for result in [diff("main", false), diff("main", true), diff("other", false)] {
+        assert_eq!(result["baseline"], true);
+        for field in ["added", "removed", "changed"] {
+            assert_eq!(result[field], json!([]), "{result}");
+        }
+    }
+}
+
 const PHONE_PAGE: &str = "<!doctype html><title>app</title><meta name=viewport content=\"width=device-width,initial-scale=1\"><body style=\"margin:0\"><button id=b style=\"margin:20px;padding:10px 20px\">Go</button><input id=i placeholder=\"name\" style=\"margin:20px\"><div id=d style=\"width:100px;height:60px;background:red;margin:20px\"></div><p>hello</p><script>window.log=[];for (const t of ['click','touchstart','touchend','mousedown','mouseup']) addEventListener(t, e => log.push(t + ':' + (e.target.id||e.target.tagName)));addEventListener('keydown', e => log.push('key:' + e.key));window.strokes=[];for (const t of ['touchstart','touchmove','touchend']) addEventListener(t, e => { if (!window.slow) return; if (t === 'touchmove') { const t0 = performance.now(); while (performance.now() - t0 < 50); } strokes.push([t[5], e.touches[0] ? e.touches[0].clientX : null]); }, { passive: false });</script></body>";
 
 const STATE: &str = "JSON.stringify({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio, ua: navigator.userAgent, tp: navigator.maxTouchPoints, plat: navigator.platform, coarse: matchMedia(\"(pointer:coarse)\").matches, dark: matchMedia(\"(prefers-color-scheme: dark)\").matches })";

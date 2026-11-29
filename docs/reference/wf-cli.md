@@ -572,7 +572,7 @@ Devices:
   stop-device [--device N | --all]
                          closes the session, or every session
   list-devices           the daemon, the open sessions (with the pid of a test that owns one) and the screen presets
-  hierarchy [--device N] the screen's elements as JSON, to write a selector from
+  hierarchy [--device N] [--interactive] [--diff] inspect elements or changes
 
 Tests:
   test <script.lua>      runs one Lua test (`wf browser test --help`); `test --api` prints the script API
@@ -725,19 +725,20 @@ screens: [{id, label, viewport: {width, height}, dpr, ...}]}
 
 The screen's elements as JSON (Maestro's `maestro hierarchy`), so an agent can write a selector: every on-screen element with a test id, an accessibility label, its own text or a field value, the app page first, then its same-origin frames (the editor's web view), at most 500. Bounds are clipped to the screen; text is a field's value for an input. Every failed wait writes the same dump as evidence.
 
-Usage: `wf browser hierarchy [--device N]`
+Usage: `wf browser hierarchy [--device N] [--interactive] [--diff]`
 
 Examples:
 
 ```sh
 wf browser hierarchy
 wf browser hierarchy --device code
+wf browser hierarchy --interactive --diff
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf browser hierarchy [--device N]
+Usage: wf browser hierarchy [--device N] [--interactive] [--diff]
 
 The screen's elements as JSON (Maestro's `maestro hierarchy`), so an agent can write a selector: every on-screen element
 with a test id, an accessibility label, its own text or a field value, the app page first, then its same-origin frames
@@ -745,6 +746,13 @@ with a test id, an accessibility label, its own text or a field value, the app p
 failed wait writes the same dump as evidence.
 
 Result: {platform, elements: [{id, label, text, bounds: {left, top, right, bottom}, frame}]}
+
+`--interactive` reads Chrome's accessibility tree for the app. It reports interactive roles and computed names, including
+unnamed controls, with a test id when available. Result: {platform, scope, elements: [{id, role, name, frame}]}.
+
+`--diff` compares with the previous diff read for this device and scope. Its first read establishes the baseline. It ignores
+bounds changes and reports visible elements or, with `--interactive`, accessibility controls.
+Result: {platform, scope, baseline, added, removed, changed: [{before, after}]}.
 ```
 
 </details>

@@ -1247,6 +1247,12 @@ impl Attached {
         }
     }
 
+    pub fn interactive_controls(&mut self) -> Result<Vec<Value>, String> {
+        let frames = self.frames()?;
+        let root = self.target.as_deref().unwrap_or(self.main_frame());
+        crate::accessibility::controls(&self.cdp, &self.session, root, &frames)
+    }
+
     /// The bounding box (x, y, w, h) in main-frame viewport coordinates and the viewport size (w, h) of the element for
     /// `reference` (an `eN` ref from `snapshot`, else a CSS selector), looked up in the target frame.
     fn bounding_box(&mut self, action: &str, reference: &str) -> Result<([f64; 4], [f64; 2]), String> {

@@ -67,6 +67,7 @@ struct Browser {
     debugger: Option<std::sync::Arc<harness_core::browser_debug::Debugger>>,
     /// The id of the last input action (tap, type, press, ...): input-log lines carry it, debug hits record it.
     actions: Arc<AtomicU64>,
+    hierarchy_baselines: [Option<Vec<Value>>; 2],
 }
 
 /// Commands that act on the page like a user; each gets the next action id.
@@ -173,7 +174,7 @@ impl Daemon {
             if let Some(owner) = args.get("owner").and_then(Value::as_u64) {
                 summary.insert("owner".into(), json!(owner));
             }
-            self.browsers.push(Browser { name: name.clone(), page: None, session: Some(session), summary, recording, input_log, debugger: None, actions: Arc::default() });
+            self.browsers.push(Browser { name: name.clone(), page: None, session: Some(session), summary, recording, input_log, debugger: None, actions: Arc::default(), hierarchy_baselines: Default::default() });
             self.active = Some(name);
             return Ok(self.summaries().pop().unwrap_or(Value::Null));
         }
@@ -202,7 +203,7 @@ impl Daemon {
         if let Some(owner) = args.get("owner").and_then(Value::as_u64) {
             summary.insert("owner".into(), json!(owner));
         }
-        self.browsers.push(Browser { name: name.clone(), page: Some(page), session: None, summary, recording: None, input_log: None, debugger: None, actions: Arc::default() });
+        self.browsers.push(Browser { name: name.clone(), page: Some(page), session: None, summary, recording: None, input_log: None, debugger: None, actions: Arc::default(), hierarchy_baselines: Default::default() });
         self.active = Some(name);
         Ok(self.summaries().pop().unwrap_or(Value::Null))
     }
@@ -423,6 +424,23 @@ impl Daemon {
             }
             "screenshot" => self.screenshot(args),
             "browserActivity" => Ok(json!(self.find(args)?.page().activity())),
+            "inspectHierarchy" => {
+                let interactive = args["interactive"] == true;
+                let b = self.find_app(args, true)?;
+                let (scope, elements) = if interactive {
+                    ("interactive", b.page().interactive_controls()?)
+                } else {
+                    let elements = b.page().eval(&crate::driver::visible_hierarchy())?;
+                    ("visible", serde_json::from_value(elements).map_err(|e| e.to_string())?)
+                };
+                if args["diff"] != true {
+                    return Ok(json!({ "platform": "browser", "scope": scope, "elements": elements }));
+                }
+                let baseline = &mut b.hierarchy_baselines[usize::from(interactive)];
+                let answer = crate::hierarchy::diff(scope, baseline.as_deref(), &elements);
+                *baseline = Some(elements);
+                Ok(answer)
+            }
             "memory" => self.memory(args),
             "coverage" => self.coverage(args),
             "snapshot" => {
