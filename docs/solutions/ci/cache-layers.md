@@ -91,7 +91,7 @@ The hosted core, integration, CLI, browser, Android, and iOS E2E jobs opt in whe
 
 `pnpm run setup` installs the pinned sccache through mise and uses its local disk cache for Cargo builds during bootstrap when `RUSTC_WRAPPER` is unset. Local `wf test run --stage` and `wf check --staged` also use disk sccache when the Azure Nx bridge is active, sccache is installed and `RUSTC_WRAPPER` is unset. To use the same disk cache for a manual build, run `RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0 cargo build`. Check reuse with `sccache --show-stats`.
 
-Local setup uses the pnpm store at `pnpm store path`. Both local setup and hosted installs prefer cached packages and can fetch anything missing. Hosted CI still enforces the committed lockfile and restores the store through GitHub Actions.
+The local pnpm postinstall uses sccache for its Cargo build under the same conditions. Local setup uses the pnpm store at `pnpm store path`. Both local setup and hosted installs prefer cached packages and can fetch anything missing. Hosted CI still enforces the committed lockfile and restores the store through GitHub Actions.
 
 ## The tenancy cap and the storage guard
 

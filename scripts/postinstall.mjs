@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // On a dev machine: build the Rust wf with cargo, sync the generated agent config, and link the slot registry.
 // A backend Dockerfile's filtered install (DOCKER_BUILD=true) and CI (install-wf builds wf) skip all of it.
-import { execSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
   lstatSync,
@@ -13,8 +13,8 @@ import {
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-function run(cmd) {
-  execSync(cmd, { stdio: 'inherit' });
+function run(cmd, env) {
+  execSync(cmd, { stdio: 'inherit', env });
 }
 
 // Upsert a symlink from repo-root/.local/registry.json to wf's machine-local
@@ -58,7 +58,10 @@ if (process.env.DOCKER_BUILD === 'true') {
   // binaries it runs beside it. A machine without a toolchain keeps whatever binaries are already there and says so.
   try {
     execSync('cargo --version', { stdio: 'ignore' });
-    run('cargo build --release -p wf -p t3-serve -p rca-exec -p wf-mimic --manifest-path clis/Cargo.toml');
+    const useSccache = process.env.RUSTC_WRAPPER === undefined
+      && spawnSync('sccache', ['--version'], { stdio: 'ignore' }).status === 0;
+    const env = useSccache ? { ...process.env, RUSTC_WRAPPER: 'sccache', CARGO_INCREMENTAL: '0' } : process.env;
+    run('cargo build --release -p wf -p t3-serve -p rca-exec -p wf-mimic --manifest-path clis/Cargo.toml', env);
   } catch {
     console.warn('[postinstall] no cargo on PATH: the wf binary was not built');
   }
