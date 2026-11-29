@@ -18,7 +18,8 @@
  */
 
 import { type BadgeProps } from '@lib/skin';
-import { Badge, ContentDialog, ListItem, Stack, Text } from '@lib/skin/ui';
+import { Stack } from '@lib/skin/layout';
+import { Badge, ContentDialog, ListItem, Text } from '@lib/skin/ui';
 
 export type DrillItem = {
   id: string;

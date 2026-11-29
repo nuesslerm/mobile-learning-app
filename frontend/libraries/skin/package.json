@@ -7,7 +7,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./ui": "./src/ports/ui.ts"
+    "./ui": "./src/ports/ui.ts",
+    "./layout": "./src/ports/layoutUi.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

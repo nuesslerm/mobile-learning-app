@@ -1,7 +1,8 @@
 import { useRouteNavigation } from './useRouteAction';
 import type { Blind75Problem, Difficulty } from '../domain';
 import { Logger } from '@lib/logging';
-import { Row, Stack, Text } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
+import { Text } from '@lib/skin/ui';
 import { Badge, Button, IconButton, InsetGroup, ListItem } from '@lib/tamagui-design-system';
 import { CollapsingHeader } from '@lib/tamagui-design-system/composites/collapsing-header';
 import { useNavigation } from 'expo-router';

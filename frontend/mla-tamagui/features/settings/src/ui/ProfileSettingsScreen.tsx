@@ -1,6 +1,7 @@
 import { Logger } from '@lib/logging';
 import { backTo } from '@lib/navigation';
-import { Button, Icon, InsetGroup, Row, ScreenHeader, ScreenScroll, Stack, Text } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
+import { Button, Icon, InsetGroup, ScreenHeader, ScreenScroll, Text } from '@lib/skin/ui';
 import * as React from 'react';
 
 export function ProfileSettingsScreen() {

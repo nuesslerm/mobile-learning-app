@@ -1,19 +1,6 @@
-import type { BoxProps } from '@lib/skin/ui';
-
 import { orcaSkin as skin } from '../index';
 
-import { Row as SkinRow, Stack as SkinStack } from './layout/layout';
-
-// What a screen imports statically in a build made for this skin: the same boxes the skin object carries, under the static names.
-export function Row({ fill, distribute, ...rest }: BoxProps) {
-  return <SkinRow {...rest} grow={fill} justify={distribute} />;
-}
-
-export function Stack({ fill, distribute, ...rest }: BoxProps) {
-  return <SkinStack {...rest} grow={fill} justify={distribute} />;
-}
-
-// Every other entry, under the name a screen imports it by.
+// Every entry but the two boxes (see layout/boxes.tsx), under the name a screen imports it by.
 export const PairedDesktops = skin.PairedDesktops;
 export const SourceControl = skin.SourceControl;
 export const WorkspaceActions = skin.WorkspaceActions;

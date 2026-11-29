@@ -1,7 +1,8 @@
 import { Logger } from '@lib/logging';
 import { backTo } from '@lib/navigation';
 import { type IconName } from '@lib/skin';
-import { Icon, InsetGroup, ListItem, Row, ScreenHeader, ScreenScroll, Stack, Text, ToggleGroup } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
+import { Icon, InsetGroup, ListItem, ScreenHeader, ScreenScroll, Text, ToggleGroup } from '@lib/skin/ui';
 import * as React from 'react';
 
 type CategoryId = 'push' | 'digest' | 'updates';

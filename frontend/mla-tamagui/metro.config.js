@@ -118,10 +118,10 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     };
   }
   // The skin is chosen when the app is built: screens import their components from @lib/skin/ui, which is that skin's.
-  if (moduleName === '@lib/skin/ui') {
+  if (moduleName === '@lib/skin/ui' || moduleName === '@lib/skin/layout') {
     return context.resolveRequest(
       { ...context, originModulePath: path.join(__dirname, 'package.json') },
-      `@lib/${process.env.EXPO_PUBLIC_SKIN === 'orca' ? 'orca' : 'tamagui'}-skin/ui`,
+      moduleName.replace('@lib/skin', `@lib/${process.env.EXPO_PUBLIC_SKIN === 'orca' ? 'orca' : 'tamagui'}-skin`),
       platform
     );
   }

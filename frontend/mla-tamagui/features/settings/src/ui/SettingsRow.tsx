@@ -1,6 +1,7 @@
 import { Logger } from '@lib/logging';
 import { type IconName } from '@lib/skin';
-import { Icon, ListItem, Row, Text } from '@lib/skin/ui';
+import { Row } from '@lib/skin/layout';
+import { Icon, ListItem, Text } from '@lib/skin/ui';
 import { router, type Href } from 'expo-router';
 
 export type SettingsRowProps = {

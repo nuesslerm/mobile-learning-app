@@ -1,4 +1,4 @@
-import { Stack } from '@lib/skin/ui';
+import { Stack } from '@lib/skin/layout';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { Drawer } from 'expo-router/drawer';
 import type { ViewStyle } from 'react-native';

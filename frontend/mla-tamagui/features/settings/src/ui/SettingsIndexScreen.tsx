@@ -1,7 +1,8 @@
 import { Logger } from '@lib/logging';
 import { backTo } from '@lib/navigation';
 import { useSkinTheme } from '@lib/skin';
-import { InsetGroup, ScreenHeader, ScreenScroll, Stack, Text } from '@lib/skin/ui';
+import { Stack } from '@lib/skin/layout';
+import { InsetGroup, ScreenHeader, ScreenScroll, Text } from '@lib/skin/ui';
 import { router } from 'expo-router';
 
 import { SettingsRow } from './SettingsRow';

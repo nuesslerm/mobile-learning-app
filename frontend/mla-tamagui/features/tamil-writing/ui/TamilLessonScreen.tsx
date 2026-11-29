@@ -1,6 +1,7 @@
 import { Logger } from '@lib/logging';
 import { useSkinTheme } from '@lib/skin';
-import { Badge, Button, Card, CardContent, IconButton, PlacedText, Row, ScreenHeader, Stack, Text } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
+import { Badge, Button, Card, CardContent, IconButton, PlacedText, ScreenHeader, Text } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';

@@ -19,7 +19,8 @@ import {
   buildScreenshotKey,
   type GoldenScreenshotHistoryEntry,
 } from '../domain';
-import { Badge, Button, ContentDialog, Stack, Tabs, Text, Textarea } from '@lib/skin/ui';
+import { Stack } from '@lib/skin/layout';
+import { Badge, Button, ContentDialog, Tabs, Text, Textarea } from '@lib/skin/ui';
 import * as React from 'react';
 import {
   Image,

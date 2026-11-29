@@ -27,7 +27,8 @@ import {
   type TestTierResult,
 } from '../domain';
 import { type BadgeProps } from '@lib/skin';
-import { Admonition, Badge, BarChart, Button, Card, CardContent, CardHeader, LineChart, ListItem, PieChart, Spinner, Stack, StatTile, Text } from '@lib/skin/ui';
+import { Stack } from '@lib/skin/layout';
+import { Admonition, Badge, BarChart, Button, Card, CardContent, CardHeader, LineChart, ListItem, PieChart, Spinner, StatTile, Text } from '@lib/skin/ui';
 import React from 'react';
 import { Pressable, ScrollView } from 'react-native';
 

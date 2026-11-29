@@ -1,5 +1,6 @@
 import { Logger } from '@lib/logging';
-import { Badge, InsetGroup, ListItem, Row, ScreenHeader, Stack, Text } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
+import { Badge, InsetGroup, ListItem, ScreenHeader, Text } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';

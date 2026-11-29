@@ -1,6 +1,7 @@
 import { Logger } from '@lib/logging';
 import { backTo } from '@lib/navigation';
-import { Button, InsetGroup, Row, ScreenHeader, ScreenScroll, Stack, StatTile, Text } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
+import { Button, InsetGroup, ScreenHeader, ScreenScroll, StatTile, Text } from '@lib/skin/ui';
 import * as React from 'react';
 
 function formatBytes(bytes: number): string {

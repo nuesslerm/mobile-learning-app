@@ -1,6 +1,7 @@
 import { Logger } from '@lib/logging';
 import { type TimeSeriesChartProps } from '@lib/skin';
-import { Card, CardContent, CardHeader, ScreenHeader, ScreenScroll, SegmentedControl, Spinner, Stack, Text, TimeSeriesChart } from '@lib/skin/ui';
+import { Stack } from '@lib/skin/layout';
+import { Card, CardContent, CardHeader, ScreenHeader, ScreenScroll, SegmentedControl, Spinner, Text, TimeSeriesChart } from '@lib/skin/ui';
 
 type TimeSeries = TimeSeriesChartProps['series'][number];
 import { backTo } from '@lib/navigation';

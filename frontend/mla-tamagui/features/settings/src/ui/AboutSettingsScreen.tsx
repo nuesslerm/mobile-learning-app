@@ -1,6 +1,7 @@
 import { Logger } from '@lib/logging';
 import { type IconName } from '@lib/skin';
-import { Icon, InsetGroup, ListItem, Row, ScreenHeader, ScreenScroll, Stack, Text } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
+import { Icon, InsetGroup, ListItem, ScreenHeader, ScreenScroll, Text } from '@lib/skin/ui';
 import * as React from 'react';
 import { Linking } from 'react-native';
 

@@ -1,7 +1,8 @@
 import { Logger } from '@lib/logging';
 import { backTo } from '@lib/navigation';
 import { useSkinPreference } from '@lib/skin';
-import { AppearanceSettings, ScreenHeader, SegmentedControl, Stack, Text } from '@lib/skin/ui';
+import { Stack } from '@lib/skin/layout';
+import { AppearanceSettings, ScreenHeader, SegmentedControl, Text } from '@lib/skin/ui';
 
 const DESIGNS = [
   { value: 'tamagui', label: 'App' },
