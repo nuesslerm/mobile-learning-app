@@ -40,7 +40,8 @@ def call(folder, op, **fields):
 
 
 def tree(folder):
-    deadline = time.monotonic() + 4
+    # 15 s: while Expo Go starts an update its window keeps changing, and 4 s of that ended a 90 s wait (run 46299702967)
+    deadline = time.monotonic() + 15
     while True:
         try:
             return call(folder, "tree")
