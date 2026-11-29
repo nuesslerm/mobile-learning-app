@@ -369,8 +369,9 @@ impl Device for BrowserDevice {
         let (x, y) = (at(b.left, b.right), at(b.top, b.bottom));
         let mut target = spec(sel, "one");
         target["tapPoint"] = json!({ "x": x, "y": y });
-        self.client.call("tap", json!({ "x": x, "y": y, "selector": sel.show(), "tapTarget": target }))?;
-        Ok((x, y))
+        target["center"] = json!({ "x": (b.left as f64 + b.right as f64) / 2.0, "y": (b.top as f64 + b.bottom as f64) / 2.0 });
+        let result = self.client.call("tap", json!({ "x": x, "y": y, "selector": sel.show(), "tapTarget": target }))?;
+        Ok((result["screen"]["x"].as_f64().unwrap_or(x), result["screen"]["y"].as_f64().unwrap_or(y)))
     }
 
     fn swipe(&self, from: (f64, f64), to: (f64, f64), duration_ms: u64) -> Result<(), String> {

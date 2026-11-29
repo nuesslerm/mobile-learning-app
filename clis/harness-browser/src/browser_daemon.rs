@@ -455,7 +455,7 @@ impl Daemon {
                 Ok(json!({ "yaml": self.find_app(args, false)?.page().snapshot()? }))
             }
             "tap" if text(args, "ref").is_none() && args.get("x").is_some() => {
-                let (x, y) = (args["x"].as_f64().ok_or("tap: x must be a number")?, args["y"].as_f64().ok_or("tap: y must be a number")?);
+                let (mut x, mut y) = (args["x"].as_f64().ok_or("tap: x must be a number")?, args["y"].as_f64().ok_or("tap: y must be a number")?);
                 let force_mouse = args.get("mouse").and_then(Value::as_bool) == Some(true);
                 let b = if args["tapTarget"].is_object() {
                     self.find_app(args, true)?
@@ -464,22 +464,29 @@ impl Daemon {
                 };
                 let touch = b.session.as_ref().is_some_and(|s| s.touch()) && !force_mouse;
                 let (ox, oy, scale) = screen_origin(b);
-                let (px, py) = (ox + x * scale, oy + y * scale);
                 if args["tapTarget"].is_object() {
-                    let target = crate::driver::finder(&args["tapTarget"]);
                     let selector = text(args, "selector").unwrap_or("selector");
-                    let hit = b.page().eval(&target)?;
+                    let mut target = args["tapTarget"].clone();
+                    if b.session.as_ref().is_some_and(|s| s.framed()) {
+                        let screen = |x,y| [ox + x * scale, oy + y * scale];
+                        let center = target["center"]["x"].as_f64().zip(target["center"]["y"].as_f64());
+                        let fallback = center.map(|(x, y)| screen(x, y));
+                        let check = format!("{SHELL_TAP_POINT}({}, {})", json!(screen(x, y)), json!(fallback));
+                        let hit = b.page().eval_page(&check)?;
+                        if let Some(blocker) = text(&hit, "blocker") {
+                            return Err(format!("tap-on: {selector} cannot receive the tap at ({x:.0}, {y:.0}): {blocker:.120}"));
+                        }
+                        if let Some((cx, cy)) = center.filter(|_| hit["useCenter"] == true) {
+                            (x, y) = (cx, cy);
+                        }
+                    }
+                    target["tapPoint"] = json!({ "x": x, "y": y });
+                    let hit = b.page().eval(&crate::driver::finder(&target))?;
                     if let Some(blocker) = text(&hit, "blocker") {
                         return Err(format!("tap-on: {selector} cannot receive the tap at ({x:.0}, {y:.0}): {blocker:.120}"));
                     }
-                    if b.session.as_ref().is_some_and(|s| s.framed()) {
-                        let check = format!("(() => {{ const hit = document.elementFromPoint({px}, {py}); return hit?.matches('iframe[name=\"device-frame-app\"]') ? null : hit?.id || hit?.localName || 'no element at the tap point'; }})()");
-                        if let Some(blocker) = b.page().eval_page(&check)?.as_str() {
-                            return Err(format!("tap-on: {selector} cannot receive the tap at ({x:.0}, {y:.0}): {blocker:.120}"));
-                        }
-                    }
                 }
-                let (px, py, hold) = b.page().tap_point(px, py, touch)?;
+                let (px, py, hold) = b.page().tap_point(ox + x * scale, oy + y * scale, touch)?;
                 Ok(json!({ "tapped": format!("{x},{y}"), "x": px, "y": py, "screen": { "x": x, "y": y }, "holdMs": hold, "pointer": if touch { "touch" } else { "mouse" } }))
             }
             "tap" => {
@@ -994,6 +1001,15 @@ impl Daemon {
         }
     }
 }
+
+const SHELL_TAP_POINT: &str = r#"((point, center) => {
+    const frame = document.querySelector('iframe[name="device-frame-app"]');
+    const hit = document.elementFromPoint(...point);
+    if (frame && hit === frame) return { useCenter: false };
+    // A rounded screen can clip the initial point even though the app's box contains it.
+    if (frame && center && hit?.contains(frame) && document.elementFromPoint(...center) === frame) return { useCenter: true };
+    return { blocker: hit?.id || hit?.getAttribute('class') || hit?.localName || 'no element at the tap point' };
+})"#;
 
 /// Where the app's screen sits in the page, and its scale: the device frame's app frame, else the page itself.
 fn screen_origin(b: &mut Browser) -> (f64, f64, f64) {

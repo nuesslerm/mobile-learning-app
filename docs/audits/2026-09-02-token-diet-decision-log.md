@@ -4075,3 +4075,5 @@ Decision. Keep both reads opt-in and scope the comparison baseline to the device
 The local Chromium fixture sent 160 loopback requests three times with capture disabled and three times with capture enabled. Median elapsed time was 34.6 ms disabled and 34.7 ms enabled. The enabled session retained its latest 128 rows and the second device saw none of its burst. A framed mouse tap at the same point took a median of 8 ms without a selector check and 9 ms with the check over three pairs. These small fixtures do not establish production overhead.
 
 Decision. Keep the bounded capture and the tap check. Preserve explicit point taps for callers that intend to interact with whatever is at that location.
+
+The first [hosted shard](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46319678063/job/141527092892) exposed partial clipping at the iPhone corner. The local regression fixes the clipped sample at (17, 13) and proves the verified center at (24, 18) reaches the button. The tap fixture still refused both app and shell overlays. A follow-up three-pair tap sample had an 8 ms median with and without the check.

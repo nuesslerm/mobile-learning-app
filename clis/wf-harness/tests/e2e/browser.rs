@@ -65,7 +65,7 @@ fn serve_page(page: &str) -> String {
 
 #[test]
 fn given_a_browser_flow_when_a_request_fails_then_the_report_orders_the_tap_response_and_timeout() {
-    let page = r#"<!doctype html><button data-testid="run" onclick="fetch('/runs?private=hidden#client').then(() => this.textContent = 'Finished')">Run</button>"#;
+    let page = r#"<!doctype html><button data-testid="run" style="margin:60px" onclick="fetch('/runs?private=hidden#client').then(() => this.textContent = 'Finished')">Run</button>"#;
     let server = serve_page(page).replace(
         "r.writeHead(200",
         "if (q.url.startsWith('/runs?')) { r.writeHead(503); r.end('private body'); return; } r.writeHead(200",
@@ -185,6 +185,25 @@ fn given_a_covered_control_when_tapped_by_selector_then_no_input_reaches_the_ove
     assert_eq!(refused.exit_code, 1, "{}{}", refused.stdout, refused.stderr);
     assert!(parse(&refused.stdout)["error"].as_str().unwrap().contains("shell-blocker"), "{}", refused.stdout);
     assert_eq!(hits(), json!([]));
+}
+
+#[test]
+fn given_a_button_partly_in_the_rounded_corner_when_a_tap_is_clipped_then_its_visible_center_is_checked() {
+    // Given a button whose top-left part is clipped by the iPhone's rounded corner.
+    let page = r#"<!doctype html><button data-testid="run" style="position:absolute;left:8px;top:8px;width:32px;height:20px" onclick="window.clicked = true">Run</button>"#;
+    let s = browser_session("wf-browser-corner-tap-", &serve_page(page));
+    s.open("corner", json!({}));
+    s.result(&["open-link", &s.base, "--device", "corner"]);
+
+    // When the first point falls outside the shell's iframe and the center is inside it.
+    let tapped = s.rpc("tap", json!({
+        "name": "corner", "x": 17.0, "y": 13.0, "selector": "id=run",
+        "tapTarget": { "mode": "one", "id": ["^run$", "i"], "tapPoint": { "x": 17.0, "y": 13.0 }, "center": { "x": 24.0, "y": 18.0 } }
+    }));
+
+    // Then the actual sent point is the center and reaches the intended button.
+    assert_eq!(tapped["screen"], json!({ "x": 24.0, "y": 18.0 }));
+    assert_eq!(s.eval_json("corner", "JSON.stringify(window.clicked === true)"), true);
 }
 
 #[test]
