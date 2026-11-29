@@ -1,5 +1,6 @@
 import { Logger } from '@lib/logging';
 import { useSkin, type IconName } from '@lib/skin';
+import { Row, Stack } from '@lib/skin/ui';
 import { backTo } from '@lib/navigation';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
@@ -48,12 +49,12 @@ function DashboardRow({ icon, label, href, testID }: { icon: IconName; label: st
       }}
       testID={testID}
     >
-      <skin.Row align="center" gap="md" grow testID={`${testID}Content`}>
+      <Row align="center" gap="md" fill testID={`${testID}Content`}>
         <skin.Icon name={icon} size={18} tone="muted" testID={`${testID}Icon`} />
         <skin.Text grow testID={`${testID}Label`}>
           {label}
         </skin.Text>
-      </skin.Row>
+      </Row>
     </skin.ListItem>
   );
 }
@@ -89,7 +90,7 @@ export function DashboardsIndexScreen() {
   }, [reportingGateway]);
 
   return (
-    <skin.Stack grow surface="base" testID="DashboardsIndexScreen">
+    <Stack fill surface="base" testID="DashboardsIndexScreen">
       <skin.ScreenHeader
         glass
         overContent
@@ -109,6 +110,6 @@ export function DashboardsIndexScreen() {
           {dataAgeLine(dataAge)}
         </skin.Text>
       </skin.ScreenScroll>
-    </skin.Stack>
+    </Stack>
   );
 }

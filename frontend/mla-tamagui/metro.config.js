@@ -117,6 +117,14 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
       filePath: path.join(__dirname, 'app-shell/buoyRouterStore.tsx'),
     };
   }
+  // The skin is chosen when the app is built: screens import their components from @lib/skin/ui, which is that skin's.
+  if (moduleName === '@lib/skin/ui') {
+    return context.resolveRequest(
+      { ...context, originModulePath: path.join(__dirname, 'package.json') },
+      `@lib/${process.env.EXPO_PUBLIC_SKIN === 'orca' ? 'orca' : 'tamagui'}-skin/ui`,
+      platform
+    );
+  }
   if (moduleName === 'date-fns' && context.originModulePath.includes(WHEEL_PICKER_DIR)) {
     return { type: 'empty' };
   }
