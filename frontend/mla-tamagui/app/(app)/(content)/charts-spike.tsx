@@ -1,1 +1,1 @@
-export { ChartsSpikeScreen as default } from '@/app-shell/ChartsSpikeScreen';
+export { ChartsSpike as default } from '@lib/skin/showcase';

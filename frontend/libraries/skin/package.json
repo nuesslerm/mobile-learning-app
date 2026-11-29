@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./ui": "./src/ports/ui.ts",
-    "./layout": "./src/ports/layoutUi.ts"
+    "./layout": "./src/ports/layoutUi.ts",
+    "./showcase": "./src/ports/showcaseUi.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
