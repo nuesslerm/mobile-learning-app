@@ -14,12 +14,13 @@ use std::time::Instant;
 pub const STAGES: [&str; 8] = ["flow-tests", "typecheck-lint-unit-tests", "integration-tests", "cli-e2e-tests", "deployment-verification-tests", "browser-e2e-tests", "android-e2e-tests", "ios-e2e-tests"];
 
 /// Package scripts by stage and kind, in the order a stage runs them.
-const SCRIPTS: [(&str, &str, &str); 9] = [
+const SCRIPTS: [(&str, &str, &str); 10] = [
     ("flow-tests", "flow", "test:flow"),
     // no package defines this script: the stage runs the crates' `cargo-contract`, the Nx cache's contract suite
     ("flow-tests", "contract", "test:contract"),
     ("typecheck-lint-unit-tests", "typecheck", "typecheck"),
     ("typecheck-lint-unit-tests", "lint", "lint"),
+    ("typecheck-lint-unit-tests", "bundle", "check:bundle"),
     ("typecheck-lint-unit-tests", "unit", "test:unit"),
     ("integration-tests", "integration", "test:integration"),
     // no package defines this script: the stage runs the crates' `cargo-e2e`. A package's own `test:e2e` runs against local services (a

@@ -68,6 +68,11 @@ fn input_matches(input: &str, dir: &str, path: &str) -> bool {
     }
 }
 
+fn matches_inputs(inputs: &[String], dir: &str, path: &str) -> bool {
+    inputs.iter().any(|input| input_matches(input, dir, path))
+        && !inputs.iter().filter_map(|input| input.strip_prefix('!')).any(|input| input_matches(input, dir, path))
+}
+
 impl CheckProject {
     pub(crate) fn owns_layer_path(&self, path: &str) -> bool {
         self.shared_inputs.is_some() && owning_dir(path, &[&self.dir]) == self.dir
@@ -77,15 +82,15 @@ impl CheckProject {
         self.shared_inputs.as_ref().is_some_and(|inputs| files.iter().any(|file| inputs.iter().any(|input| input_matches(input, &self.dir, file))))
     }
 
-    fn ring_lint(&self, path: &str) -> Option<String> {
-        let (ring, _) = path.strip_prefix(&self.dir)?.strip_prefix('/')?.split_once('/')?;
-        let target = format!("lint:{ring}");
-        self.targets.contains_key(&target).then_some(target)
+    fn matching_inputs(&self, prefix: &str, path: &str) -> bool {
+        self.targets.iter().any(|(target, inputs)| target.starts_with(prefix) && matches_inputs(inputs, &self.dir, path))
     }
 }
 
 pub(crate) fn touches_layers(files: &[String], projects: &[CheckProject]) -> bool {
-    projects.iter().any(|project| project.shared_change(files) || files.iter().any(|file| project.owns_layer_path(file)))
+    projects.iter().any(|project| project.shared_change(files) || files.iter().any(|file| {
+        project.owns_layer_path(file) || project.matching_inputs("test:unit:", file) || project.matching_inputs("check:bundle:", file)
+    }))
 }
 
 pub(crate) fn package_lint_files(files: &[String], projects: &[CheckProject]) -> Vec<String> {
@@ -96,29 +101,34 @@ pub(crate) fn select<'a>(files: Option<&[String]>, packages: &[Package], project
     let code_files: Vec<String> = files.into_iter().flatten().filter(|file| is_code(file)).cloned().collect();
     let reached = reached(&code_files, packages, projects);
     let mut tasks = Vec::new();
+    let changed = files.unwrap_or_default();
     for project in projects {
-        let owned: Vec<&String> = files.into_iter().flatten().filter(|file| project.owns_layer_path(file)).collect();
-        let shared = files.is_some_and(|files| project.shared_change(files));
-        if files.is_some() && !shared && owned.is_empty() && !reached.contains(&project.name) {
-            continue;
-        }
-        let lint: Option<Vec<_>> = owned.iter().map(|file| project.ring_lint(file)).collect();
-        let scoped = !owned.is_empty() && !shared && lint.is_some();
+        let owned: Vec<&String> = changed.iter().filter(|file| project.owns_layer_path(file)).collect();
+        let shared = project.shared_change(changed);
+        let units_changed = changed.iter().any(|file| project.matching_inputs("test:unit:", file));
+        let affected = files.is_none() || shared || !owned.is_empty() || units_changed || reached.contains(&project.name);
+        let scoped = (!owned.is_empty() || units_changed)
+            && !shared
+            && owned.iter().all(|file| project.matching_inputs("lint:", file));
         for (target, inputs) in &project.targets {
             let script = match target.as_str() {
+                other if other.starts_with("check:bundle:") => {
+                    if files.is_some() && !changed.iter().any(|file| matches_inputs(inputs, &project.dir, file)) {
+                        continue;
+                    }
+                    "check:bundle"
+                }
+                _ if !affected => continue,
                 "lint" | "test:unit" if scoped => continue,
                 "check:imports" if project.shared_inputs.is_some() => "lint",
                 other if other.starts_with("lint:") => {
-                    if !scoped || !lint.as_ref().is_some_and(|lint| lint.contains(target)) {
+                    if !scoped || !owned.iter().any(|file| matches_inputs(inputs, &project.dir, file)) {
                         continue;
                     }
                     "lint"
                 }
                 other if other.starts_with("test:unit:") => {
-                    if !scoped || !owned.iter().any(|file| {
-                        inputs.iter().any(|input| input_matches(input, &project.dir, file)) &&
-                            !inputs.iter().filter_map(|input| input.strip_prefix('!')).any(|input| input_matches(input, &project.dir, file))
-                    }) {
+                    if !scoped || !changed.iter().any(|file| matches_inputs(inputs, &project.dir, file)) {
                         continue;
                     }
                     "test:unit"

@@ -188,9 +188,9 @@ fn staged_layer_checks_select_owners_consumers_and_shared_fallbacks() {
         "targets": {
             "lint": {},
             "check:imports": {},
-            "lint:domain": {},
-            "lint:data": {},
-            "lint:ui": {},
+            "lint:domain": { "inputs": ["{projectRoot}/domain/**/*"] },
+            "lint:data": { "inputs": ["{projectRoot}/data/**/*"] },
+            "lint:ui": { "inputs": ["{projectRoot}/ui/**/*"] },
             "test:unit": {},
             "test:unit:domain": { "inputs": ["{projectRoot}/domain/**/*"] },
             "test:unit:data": { "inputs": ["{projectRoot}/data/**/*", "{projectRoot}/domain/**/*"] },
@@ -315,13 +315,24 @@ fn the_staged_gate_runs_through_nx() {
     assert_eq!(r.exit_code, 2);
     assert!(r.stderr.contains("TS2322 broke"), "{}", r.stderr);
 
+    let manifest: Value = serde_json::from_str(include_str!("../../../../frontend/mla-tamagui/features/leetcode/project.json")).unwrap();
+    let bundle_targets: serde_json::Map<String, Value> = manifest["targets"].as_object().unwrap().iter()
+        .filter(|(target, _)| target.starts_with("check:bundle:"))
+        .map(|(target, config)| (target.clone(), json!({ "inputs": config["inputs"] }))).collect();
+    w.put("frontend/mla-tamagui/features/leetcode/project.json", &json!({
+        "name": "feature-leetcode",
+        "targets": bundle_targets,
+    }).to_string());
+    git(w.repo.path(), &["add", "frontend/mla-tamagui/features/leetcode/project.json"]);
+
     // Given a change to the editor bundle's inputs, Then its freshness check runs before the gate, and a stale bundle stops it
     w.put("frontend/libraries/logging/src/z.ts", "export {};\n");
-    let bundle = nx("check:editor-bundle", &["mla-tamagui"]);
+    let bundle = nx("check:bundle:editor", &["feature-leetcode"]);
     let lint_root = lint(&["root-ws"]);
-    assert_eq!(w.staged(&["--files", "frontend/libraries/logging/src/z.ts"], json!([]), &[]).exit_code, 0);
+    let result = w.staged(&["--files", "frontend/libraries/logging/src/z.ts"], json!([]), &[]);
+    assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
     assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), bundle.clone()]);
-    let stale = json!([{ "match": "check:editor-bundle", "code": 4 }]);
+    let stale = json!([{ "match": "check:bundle:editor", "code": 4 }]);
     assert_eq!(w.staged(&["--files", "frontend/libraries/logging/src/z.ts"], stale, &[]).exit_code, 4);
     assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), bundle.clone()]);
 
@@ -339,28 +350,33 @@ fn the_staged_gate_runs_through_nx() {
     // Given a change to the Pyodide runner's generated page or vendored files, Then its freshness check runs before the gate too, and a stale one stops it
     let page = "frontend/mla-tamagui/features/leetcode/data/pyodide/pyodidePage.ts";
     w.put(page, "export {};\n");
-    let pyodide = nx("check:pyodide", &["mla-tamagui"]);
+    let pyodide = nx("check:bundle:pyodide", &["feature-leetcode"]);
     assert_eq!(w.staged(&["--files", page], json!([]), &[]).exit_code, 0);
     assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), pyodide.clone()]);
-    let stale = json!([{ "match": "check:pyodide", "code": 4 }]);
+    let stale = json!([{ "match": "check:bundle:pyodide", "code": 4 }]);
     assert_eq!(w.staged(&["--files", page], stale, &[]).exit_code, 4);
     assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), pyodide.clone()]);
 
     // Given a change to the JavaScript runner's generated page or to the worker harness it carries, Then its freshness check runs before the gate too, and a stale one stops it
-    let js_runner = nx("check:js-runner", &["mla-tamagui"]);
+    let js_runner = nx("check:bundle:javascript", &["feature-leetcode"]);
     for source in [
         "frontend/mla-tamagui/features/leetcode/data/javascript/jsPage.ts",
         "frontend/mla-tamagui/features/leetcode/data/javascript/harness/values.ts",
-        "frontend/mla-tamagui/features/leetcode/data/runner/judgeProtocol.ts",
         "frontend/mla-tamagui/scripts/js-runner-build.mjs",
     ] {
         w.put(source, "export {};\n");
         assert_eq!(w.staged(&["--files", source], json!([]), &[]).exit_code, 0, "{source}");
         assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), js_runner.clone()], "{source}");
-        let stale = json!([{ "match": "check:js-runner", "code": 4 }]);
+        let stale = json!([{ "match": "check:bundle:javascript", "code": 4 }]);
         assert_eq!(w.staged(&["--files", source], stale, &[]).exit_code, 4, "{source}");
         assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), js_runner.clone()], "{source}");
     }
+
+    // Given the shared judge protocol changes, Then both judge bundles are checked.
+    let protocol = "frontend/mla-tamagui/features/leetcode/data/runner/judgeProtocol.ts";
+    w.put(protocol, "export {};\n");
+    assert_eq!(w.staged(&["--files", protocol], json!([]), &[]).exit_code, 0);
+    assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), nx("check:bundle:javascript,check:bundle:pyodide", &["feature-leetcode"])]);
 
     // Given a change under data/javascript/__tests__ only, Then the page is not rebuilt for it and its check does not run
     let test_file = "frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/judge.values.test.ts";
@@ -373,9 +389,7 @@ fn the_staged_gate_runs_through_nx() {
     w.put(rpc, "export {};\n");
     let r = w.staged(&["--files", rpc], json!([]), &[]);
     assert_eq!(r.exit_code, 0, "{}", r.stderr);
-    assert!(w.calls().contains(&pyodide), "{:?}", w.calls());
-    assert!(w.calls().contains(&bundle), "{:?}", w.calls());
-    assert!(w.calls().contains(&js_runner), "{:?}", w.calls());
+    assert_eq!(w.calls(), [LS.to_string(), lint_root, nx("check:bundle:editor,check:bundle:javascript,check:bundle:pyodide", &["feature-leetcode"])]);
 
     // Given a gated budget over its limit, Then lint ran, the gate did not, and the failure names the budget
     w.put("CLAUDE.md", &"x".repeat(10_000));

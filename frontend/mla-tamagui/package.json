@@ -154,7 +154,7 @@
       },
       "test:layer-coverage": {
         "cache": true,
-        "inputs": ["default", "{projectRoot}/features/**/*", "^production"]
+        "inputs": ["default", "{workspaceRoot}/frontend/mla-tamagui/features/**/*", "^production"]
       },
       "test:unit": {
         "inputs": [

@@ -3958,3 +3958,25 @@ One cold and one warm run per set of lint and unit targets selected for a `Tamil
 The new tasks include a separate feature-wide import check. Moving from the full Tamil unit target to UI alone saved 16 unit files on this edit. A UI-only change in a disposable checkout kept the domain unit hash unchanged and replayed its result. All four scoped unit targets together passed the same 470 tests in 17 files as the full feature target.
 
 Decision. Keep the scoped setup for Tamil Writing. Use cold work and coverage as rollout criteria, with warm startup time recorded alongside them.
+
+## 2026-11-29 · Package split ranking ([#107](https://github.com/nuesslerm/mobile-learning-app/issues/107), R1)
+
+Three one-file edits per candidate went through the changed CI planner at `05cd4dc1`. Source counts use tracked TS, JS and Rust source paths, excluding test, fixture, declaration, story and named generated files. Hosted times are sums of successful Nx task durations on cold executions. Tasks can run in parallel.
+
+| Rank | Candidate | Source files / lines | Cold package tasks | Core and flow tasks selected |
+|---|---|---:|---:|---:|
+| 1 | `clis/pipeline` | 53 / 17,372 | 883.93 s | 12 for the staged gate and 9 for each of the two report edits |
+| 2 | App shell and app libraries | 107 / 4,112 | 315.97 s | 4 for each of three shell edits |
+| 3 | Coding agent | 149 / 14,767 | 130.34 s | 8 for each of three feature edits |
+
+The app timing combines executed typecheck, unit and flow tasks from [mobile run 46305180503](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46305180503) with an executed app lint task from [mobile run 46304629822](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46304629822). Coding-agent times are from the same 46305180503 run and count only its own tasks. Its changed plans also selected the app consumer every time. Pipeline times use [CLI run 46304629824](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46304629824).
+
+Both pipeline report edits avoided all three Nx contract groups and still selected the pipeline, deploy and wf flow suites. Extract the pure report parsing and rendering capability first. Its boundary can follow the existing JSON and string inputs, leaving GitHub requests, storage and command dispatch in their existing callers. An edit to the remaining pipeline should omit the extracted crate's own checks. An edit to the extracted crate should select it and downstream consumers.
+
+### LeetCode check selection
+
+One cold Linux run of the LeetCode unit target took 43.2 s for 1,213 tests across 106 files. The UI-only unit target took 2.5 s for 7 tests across 3 files on the same machine, with cache disabled for both runs. All seven scoped targets together covered the same 106 files and 1,213 tests.
+
+A UI-only edit selects the UI lint and unit targets plus the import check. A judge protocol edit selects the data, composition and judge unit suites and both judge bundle checks. A nested plan UI edit selects its own lint target and the import check. The full plan selects all three bundle checks, full lint, the import check and full unit coverage.
+
+The coverage check hashes the feature directories as workspace inputs. Adding an unassigned test after a warm pass reran the check and failed on the new file. Removing the file restored the passing result.

@@ -141,8 +141,8 @@ fn ci_keeps_layer_target_pairs_and_both_sides_of_moves() {
         "targets": {
             "lint": {},
             "check:imports": {},
-            "lint:domain": {},
-            "lint:ui": {},
+            "lint:domain": { "inputs": ["{projectRoot}/domain/**/*"] },
+            "lint:ui": { "inputs": ["{projectRoot}/ui/**/*"] },
             "test:unit": {},
             "test:unit:domain": { "inputs": ["{projectRoot}/domain/**/*"] },
             "test:unit:ui": { "inputs": ["{projectRoot}/ui/**/*", "{projectRoot}/domain/**/*"] }
@@ -183,6 +183,60 @@ fn ci_keeps_layer_target_pairs_and_both_sides_of_moves() {
     assert!(feature_tasks(&plan).is_empty());
     assert!(plan["stages"]["typecheck-lint-unit-tests"].as_array().unwrap().iter()
         .any(|task| task["package"] == "app" && task["script"] == "lint:affected"));
+}
+
+#[test]
+fn ci_plans_nested_layers_and_generated_bundle_inputs() {
+    let w = Workspace::new("wf-flow-leetcode-layers-");
+    let feature = "repo/frontend/app/features/leetcode";
+    w.write(&format!("{feature}/project.json"), &json!({
+        "name": "feature-leetcode",
+        "metadata": { "layerChecks": { "sharedInputs": "unitShared" } },
+        "namedInputs": { "unitShared": [] },
+        "targets": {
+            "lint": {},
+            "check:imports": {},
+            "lint:data": { "inputs": ["{projectRoot}/data/**/*"] },
+            "lint:domain": { "inputs": ["{projectRoot}/domain/**/*"] },
+            "lint:ui": { "inputs": ["{projectRoot}/ui/**/*"] },
+            "lint:plan-ui": { "inputs": ["{projectRoot}/plan/ui/**/*"] },
+            "test:unit": {},
+            "test:unit:domain": { "inputs": ["{projectRoot}/domain/**/*"] },
+            "test:unit:judge": { "inputs": ["{projectRoot}/data/**/*", "{workspaceRoot}/lib/python.py"] },
+            "test:unit:ui": { "inputs": ["{projectRoot}/ui/**/*"] },
+            "check:bundle:javascript": { "inputs": ["{projectRoot}/data/judgeProtocol.ts", "{workspaceRoot}/lib/bridge.ts"] },
+            "check:bundle:pyodide": { "inputs": ["{projectRoot}/data/judgeProtocol.ts", "{workspaceRoot}/lib/bridge.ts"] },
+            "check:bundle:editor": { "inputs": ["{workspaceRoot}/lib/bridge.ts"] }
+        }
+    }).to_string());
+    w.commit("standalone checks");
+
+    // Given local rings and external inputs, when each changes, then the plan contains its exact target pairs.
+    for (file, expected) in [
+        ("repo/frontend/app/features/leetcode/ui/Problem.tsx", vec!["check:imports", "lint:ui", "test:unit:ui"]),
+        ("repo/frontend/app/features/leetcode/plan/ui/Plan.tsx", vec!["check:imports", "lint:plan-ui"]),
+        ("repo/frontend/app/features/leetcode/data/judgeProtocol.ts", vec!["check:bundle:javascript", "check:bundle:pyodide", "check:imports", "lint:data", "test:unit:judge"]),
+        ("repo/lib/bridge.ts", vec!["check:bundle:editor", "check:bundle:javascript", "check:bundle:pyodide"]),
+        ("repo/lib/python.py", vec!["check:imports", "test:unit:judge"]),
+    ] {
+        w.write(file, "one edit");
+        w.commit(file);
+        let (plan, _) = w.plan("HEAD~1");
+        let mut scripts: Vec<_> = plan["stages"]["typecheck-lint-unit-tests"].as_array().unwrap().iter()
+            .filter(|task| task["package"] == "feature-leetcode")
+            .map(|task| task["script"].as_str().unwrap()).collect();
+        scripts.sort();
+        assert_eq!(scripts, expected, "{file}");
+    }
+
+    let run = w.wf(&["ci", "plan", "tests", "--all", "--json"], &[]);
+    assert_eq!(run.exit_code, 0, "{}", run.stderr);
+    let all: Value = serde_json::from_str(&run.stdout).unwrap();
+    let mut scripts: Vec<_> = all["stages"]["typecheck-lint-unit-tests"].as_array().unwrap().iter()
+        .filter(|task| task["package"] == "feature-leetcode")
+        .map(|task| task["script"].as_str().unwrap()).collect();
+    scripts.sort();
+    assert_eq!(scripts, ["check:bundle:editor", "check:bundle:javascript", "check:bundle:pyodide", "check:imports", "lint", "test:unit"]);
 }
 
 #[test]

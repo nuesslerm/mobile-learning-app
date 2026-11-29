@@ -264,35 +264,6 @@ pub fn is_code(f: &str) -> bool {
     is_lintable(f) || f.ends_with(".json")
 }
 
-/// What the editor page's bundle is built from: the page source and every module it imports (the host, the editor API and the
-/// bridge under it, logging), so a change to any of them stales `cm6Bundle.ts` until it is rebuilt.
-fn is_cm6_input(f: &str) -> bool {
-    f == "pnpm-lock.yaml"
-        || f.starts_with("frontend/mla-tamagui/features/leetcode/data/editor/cm6/")
-        || f.starts_with("frontend/mla-tamagui/features/leetcode/domain/editor/")
-        || f.starts_with("frontend/libraries/code-editor-api/src/")
-        || f.starts_with("frontend/libraries/webview-rpc/src/")
-        || f.starts_with("frontend/libraries/logging/")
-}
-
-fn is_pyodide_input(f: &str) -> bool {
-    f == "pnpm-lock.yaml"
-        || f == "frontend/mla-tamagui/scripts/pyodide-bundle.mjs"
-        || f.starts_with("frontend/mla-tamagui/features/leetcode/data/pyodide/")
-        || f.starts_with("frontend/libraries/webview-rpc/")
-}
-
-/// What the JavaScript runner's page is built from: its sources and the worker harness (not its tests), the judge protocol it shares
-/// with the other runners, the bridge, and the two build scripts.
-fn is_js_runner_input(f: &str) -> bool {
-    f == "pnpm-lock.yaml"
-        || f == "frontend/mla-tamagui/scripts/js-runner-build.mjs"
-        || f == "frontend/mla-tamagui/scripts/js-runner-bundle.mjs"
-        || f == "frontend/mla-tamagui/features/leetcode/data/runner/judgeProtocol.ts"
-        || (f.starts_with("frontend/mla-tamagui/features/leetcode/data/javascript/") && !f.contains("/__tests__/"))
-        || f.starts_with("frontend/libraries/webview-rpc/src/")
-}
-
 pub struct Package {
     pub name: String,
     pub(crate) dir: String,
@@ -594,9 +565,6 @@ fn fixture_gate(root: &Path, files: &[String]) -> i32 {
     0
 }
 
-/// A generated page: whether a staged file is one it is built from, and the Nx target that checks it fresh.
-type PageGate = (fn(&str) -> bool, &'static str);
-
 /// `check --staged [--files ...]`: lint, the budget, `dead_refs`, the editor bundle, the Pyodide bundle, the JavaScript runner's page and the tests of what is staged (or named).
 pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     let p = parse_spec(args, &STAGED)?;
@@ -657,18 +625,10 @@ pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     if fixtures != 0 {
         return Some(fixtures);
     }
-    // the generated pages: each is checked fresh when a file it is built from is staged
-    let pages: [PageGate; 3] = [(is_cm6_input, "check:editor-bundle"), (is_pyodide_input, "check:pyodide"), (is_js_runner_input, "check:js-runner")];
-    for (is_input, target) in pages {
-        if !files.iter().any(|f| is_input(f)) {
-            continue;
-        }
-        let code = match &gate {
-            Some(g) => run_nx(&g.nx, &root, target, &["mla-tamagui".to_string()], &g.env()),
-            None => exec(&format!("pnpm --filter mla-tamagui run {target}")),
-        };
-        if code != 0 {
-            return Some(if lint_code != 0 { lint_code } else { code });
+    if let Some(g) = &gate {
+        let bundle_code = run_project_checks(g, &root, &checks, &["check:bundle"]);
+        if bundle_code != 0 {
+            return Some(if lint_code != 0 { lint_code } else { bundle_code });
         }
     }
     let tested = match &gate {
