@@ -1088,20 +1088,19 @@ fn a_chain_a_change_reaches_is_planned_once_when_its_table_has_pending_rows() {
 }
 
 #[test]
-fn given_the_nx_cache_action_when_its_keys_are_read_then_a_lineage_is_one_workflows_and_a_cold_workflow_falls_back_to_any_entry_of_the_shard() {
-    // Given the nx-cache action, which three callers workflows share through pipeline.yml with the same stage and shard count
-    let text = std::fs::read_to_string(crate::support::repo_root().join(".github/actions/nx-cache/action.yml")).unwrap();
-    let keys: Vec<&str> = text.lines().map(str::trim).filter(|l| l.starts_with("key: nx-")).collect();
-    let stage = "nx-${{ inputs.stage }}-${{ runner.os }}-${{ runner.arch }}-";
-    let own = "${{ steps.lineage.outputs.workflow }}-";
-    // When the restore and save keys are read
-    // Then both name the workflow, so a sibling workflow's save does not become this one's newest entry
-    assert_eq!(keys.len(), 2, "{keys:?}");
-    assert!(keys.iter().all(|k| k.contains(&format!("{stage}{own}${{{{ github.run_id }}}}"))), "{keys:?}");
-    // And the restore tries the workflow's own entries first, then any workflow's, so the first run of a workflow still starts warm
-    let own_at = text.find(&format!("          {stage}{own}\n")).expect("own restore key");
-    let any_at = text.find(&format!("          {stage}\n")).expect("any restore key");
-    assert!(own_at < any_at);
-    // And the workflow name is reduced to key-safe characters, since a caller's name holds characters such as `+`
-    assert!(text.contains("tr -c 'A-Za-z0-9_-' '-'"));
+fn given_hosted_test_workflows_when_cache_steps_are_read_then_nx_uses_azure_and_pnpm_uses_github() {
+    let root = crate::support::repo_root().join(".github");
+    let read = |path: &str| std::fs::read_to_string(root.join(path)).unwrap();
+    // Given the production workflows that run Nx test stages
+    for path in ["pipeline.yml", "e2e-tests.yml", "ios-e2e-tests.yml"] {
+        // When their cache steps are read, Then each uses Azure for Nx without restoring an Nx archive
+        let workflow = read(&format!("workflows/{path}"));
+        assert!(workflow.contains("uses: ./.github/actions/azure-nx-cache"), "{path}");
+        assert!(!workflow.contains("uses: ./.github/actions/nx-cache"), "{path}");
+        assert!(!workflow.contains("path: .nx/cache"), "{path}");
+    }
+    // And the pnpm store still has its own GitHub Actions restore and save
+    let setup = read("actions/hosted-setup/action.yml");
+    assert!(setup.contains("actions/cache/restore@") && setup.contains("actions/cache/save@"));
+    assert_eq!(setup.matches("path: ${{ steps.pnpm-store.outputs.path }}").count(), 2);
 }

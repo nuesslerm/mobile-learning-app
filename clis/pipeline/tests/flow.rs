@@ -45,8 +45,6 @@ mod ci_setup_cost;
 mod e2e_backends;
 #[path = "flow/workflow_steps.rs"]
 mod workflow_steps;
-#[path = "flow/nx_cache_restore_marker.rs"]
-mod nx_cache_restore_marker;
 #[path = "flow/e2e_nx_cache.rs"]
 mod e2e_nx_cache;
 #[path = "flow/core_tests_stage_bound.rs"]

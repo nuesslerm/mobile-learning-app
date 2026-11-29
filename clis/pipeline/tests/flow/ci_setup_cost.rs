@@ -386,7 +386,7 @@ fn the_core_tests_step_kills_only_the_processes_that_hold_its_own_output_pipe_op
 
     // When its test step is read
     let step = job.split("- name: Flow, typecheck, lint and unit tests").nth(1).expect("the test step is there");
-    let step = step.split("- uses: ./.github/actions/nx-cache").next().unwrap();
+    let step = step.split("- uses: ./.github/actions/sccache-cache").next().unwrap();
 
     // Then after the stages are waited for, a process is picked only because its stdout or stderr is the pipe of the step's own, the runner's processes are skipped by name,
     // each is named in a warning, and only the picked ones are killed (a session-wide kill took the runner down)
@@ -407,13 +407,13 @@ fn every_cache_step_of_the_pipeline_is_bounded_and_cannot_fail_the_job() {
     let lines: Vec<&str> = text.lines().collect();
 
     // When each step that restores or saves the Nx or sccache cache is read
-    let steps: Vec<usize> = (0..lines.len()).filter(|i| lines[*i].trim_start().starts_with("- uses: ./.github/actions/nx-cache") || lines[*i].trim_start().starts_with("- uses: ./.github/actions/sccache-cache")).collect();
-    assert!(steps.len() >= 8, "the pipeline restores and saves both caches: {}", steps.len());
+    let steps: Vec<usize> = (0..lines.len()).filter(|i| lines[*i].trim_start().starts_with("- uses: ./.github/actions/azure-nx-cache") || lines[*i].trim_start().starts_with("- uses: ./.github/actions/sccache-cache")).collect();
+    assert!(steps.len() >= 8, "the pipeline signs in to Azure and restores and saves sccache: {}", steps.len());
 
     // Then it has its own timeout and continues on error: a cache is an optimisation, and a stalled upload must not hold a job until the job timeout
     for i in steps {
         let head: String = lines[i..(i + 6).min(lines.len())].iter().take_while(|l| !l.trim_start().starts_with("with:")).map(|l| format!("{l}\n")).collect();
-        assert!(head.contains("timeout-minutes: 5"), "line {}: {head}", i + 1);
+        assert!(head.contains("timeout-minutes: 5") || head.contains("timeout-minutes: 2"), "line {}: {head}", i + 1);
         assert!(head.contains("continue-on-error: true"), "line {}: {head}", i + 1);
     }
 }
@@ -429,22 +429,4 @@ fn the_core_tests_job_does_not_join_the_tailnet_because_its_tests_reach_nothing_
 
     // Then it turns the tailnet join off
     assert!(setup.contains("tailnet: 'false'"), "{setup}");
-}
-
-#[test]
-fn the_nx_cache_action_decides_its_save_through_the_wf_gate_and_never_by_counting_entries() {
-    // Given the nx-cache action
-    let action = read(".github/actions/nx-cache/action.yml");
-
-    // When its save-mode steps are read
-    let gate = action.find("id: measure").expect("a step decides");
-    let save = action.find("id: save\n").expect("the save step");
-    let decide = &action[gate..save];
-
-    // Then the decision is the verb's, and no shell arithmetic over `ls | wc -l` is left to skip a save
-    assert!(decide.contains("wf cache gate nx"), "{decide}");
-    assert!(!action.contains("wc -l"), "the action must not count entries itself");
-    // And the save runs on the verb's answer, and its record carries the reason
-    assert!(action.contains("steps.measure.outputs.save == 'true'"));
-    assert!(action.contains("WHY: ${{ steps.measure.outputs.why }}"));
 }

@@ -22,7 +22,8 @@ pub(super) fn open(root: &Path, scope: Scope, account: &str) -> Result<(Stores, 
     };
     let platform = std::env::consts::OS;
     let arch = std::env::consts::ARCH;
-    let base = format!("https://{account}.blob.core.windows.net/nx-cache/v1/{platform}-{arch}/");
+    let namespace = if dev_ci && platform == "macos" { "ci-" } else { "" };
+    let base = format!("https://{account}.blob.core.windows.net/nx-cache/v1/{namespace}{platform}-{arch}/");
     let store = HttpStore::azure_blob(&base, token.stdout.trim().to_owned(), matches!(writes, Writes::Allowed));
     Ok((Stores::single("Azure Nx cache", store), writes))
 }

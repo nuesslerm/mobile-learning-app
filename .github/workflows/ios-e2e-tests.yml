@@ -23,6 +23,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   simulator:
@@ -69,11 +70,13 @@ jobs:
         run: |
           printf '%s\n' "$PLAN" > "$RUNNER_TEMP/plan.json"
           echo "WF_EAS_POINTER_DIR=$RUNNER_TEMP/ios-pointer" >> "$GITHUB_ENV"
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: ./.github/actions/azure-nx-cache
+        if: ${{ vars.AZURE_NX_CACHE_ACCOUNT != '' && vars.AZURE_NX_CACHE_IDENTITY != '' && github.event_name == 'push' && github.ref == 'refs/heads/dev' && !inputs.fresh }}
+        continue-on-error: true
+        timeout-minutes: 4
         with:
-          path: .nx/cache
-          key: native-ios-nx-${{ runner.arch }}-${{ github.sha }}
-          restore-keys: native-ios-nx-${{ runner.arch }}-
+          account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
+          identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
       - name: Check for cached journeys
         id: pick
         env:

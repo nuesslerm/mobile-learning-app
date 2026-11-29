@@ -13,7 +13,7 @@ inputs:
     description: The job's name (the runner sampler's file name)
     required: true
   install:
-    description: Fill the pnpm store from the bucket and run pnpm install
+    description: Restore the pnpm store from GitHub Actions cache and run pnpm install
     default: "true"
   save-pnpm:
     description: Save the pnpm store to the GitHub Actions cache after the install when the exact key missed

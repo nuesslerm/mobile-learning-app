@@ -96,6 +96,7 @@ on:
 permissions:
   actions: read
   contents: read
+  id-token: write
 
 jobs:
   e2e-tests:
@@ -110,6 +111,7 @@ jobs:
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
       # a called workflow does not take the caller's env: unset, the build-cache shim writes to the Oracle bucket that is gone (pipeline.yml has the switch)
       CACHE_BACKENDS: ${{ vars.CACHE_BACKENDS || 'gha' }}
+      CACHE_PNPM: ${{ vars.CACHE_PNPM || 'on' }}
       WF_BLOB_CACHE: ${{ contains(vars.CACHE_BACKENDS || 'gha', 'blob') && 'on' || 'off' }}
       PLATFORM: ${{ inputs.platform }}
       WF_NATIVE_SAMPLE: ${{ inputs.sample }}
@@ -159,13 +161,13 @@ jobs:
       - name: Point the tests at the downloaded EAS pointers
         if: ${{ steps.eas_pointer.outcome == 'success' }}
         run: echo "WF_EAS_POINTER_DIR=$RUNNER_TEMP/eas-pointer" >> "$GITHUB_ENV"
-      # the Nx tasks of each e2e test are cached (tooling/nx/e2e-tests.js): the replay below and the run read the local cache this restores, and the save after the run keeps the tests that passed
-      - uses: ./.github/actions/nx-cache
-        timeout-minutes: 5
+      - uses: ./.github/actions/azure-nx-cache
+        if: ${{ vars.AZURE_NX_CACHE_ACCOUNT != '' && vars.AZURE_NX_CACHE_IDENTITY != '' && github.event_name == 'push' && github.ref == 'refs/heads/dev' && !inputs.fresh && !inputs.flags }}
         continue-on-error: true
+        timeout-minutes: 4
         with:
-          mode: restore
-          stage: ${{ inputs.platform }}-e2e-tests-${{ inputs.shard || 1 }}of${{ inputs.shards || 1 }}
+          account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
+          identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
       - name: Which e2e tests
         id: pick
         shell: bash
@@ -403,14 +405,6 @@ jobs:
           first=wf
           if [[ "$WF_NATIVE_SAMPLE" == 2 ]]; then first=maestro; fi
           wf --performance bench drivers --platform android --device "$WF_ANDROID_SERIAL" --app-id host.exp.exponent --url "$library" --pairs 1 --first "$first" --out "$RUNNER_TEMP/driver-pair"
-      - uses: ./.github/actions/nx-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        # a run with test flags (--update-goldens skips the golden compare) passes under the hash of an unflagged one, so it is never stored
-        if: ${{ !cancelled() && !inputs.flags && (steps.pick.outputs.any == 'true' || steps.pick.outputs.replay > 0) }}
-        with:
-          mode: save
-          stage: ${{ inputs.platform }}-e2e-tests-${{ inputs.shard || 1 }}of${{ inputs.shards || 1 }}
       - name: Upload the run bundles
         if: ${{ !cancelled() && (steps.pick.outputs.any == 'true' || steps.pick.outputs.replay > 0) }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

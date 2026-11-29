@@ -4035,3 +4035,9 @@ Decision: keep it. A Tamagui build is 2,960,122 bytes (17.7 %) smaller than the 
 Both Android shards in [run 46313356273](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46313356273) were still waiting six minutes after the EAS job succeeded. One authenticated request from the workspace returned that job’s conclusion in 0.82 seconds. The reusable test workflow scoped its own token to Contents read, which left the Actions jobs endpoint unavailable to the readiness step. The existing flow probes cover one successful call without sleeping and 150 refused calls before timeout.
 
 Decision. Give the reusable test workflow Actions read access and check the effective job permission in its EAS wait flow tests. The permission lets the existing readiness check use the published artifact for the same run.
+
+### 2026-11-29 · Use Azure alone for hosted Nx task results
+
+The prior two-layer mobile run [46311941513](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46311941513) recorded 32 Azure hits and one Azure miss. The earlier executions of 26 of those hashes totalled 639.1 task-seconds. The November pnpm benchmark recorded 13–17 seconds per use in the benchmark and no gain in the observed hosted jobs. Use that as the comparison when checking the new pnpm restore and install steps.
+
+Decision. Keep GitHub Actions caching for the pnpm store. Remove GitHub Nx archives from the hosted test workflows and use the Azure cache before the E2E probes and throughout the test stages. Hosted macOS uses its own create-only namespace. Compare the first hosted runs by exact task hash and separate Azure hits from pnpm store restore results.

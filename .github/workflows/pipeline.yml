@@ -76,10 +76,9 @@ env:
   BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
   # Where the cache layers live. gha (default) is the GitHub Actions cache; blob is a store declared in BUILD_CACHE_READ_STORES and BUILD_CACHE_WRITE_STORES
   # (the Oracle bucket is gone since 13 Nov, so none is declared); `gha,blob` uses both. The repository variable CACHE_BACKENDS sets it, no workflow edit.
-  # WF_BLOB_CACHE=off keeps the build-cache shim away from a store that does not exist. Layers on gha: sccache (wf-build and the three test stages), metro, nx and the reference trees' git objects.
-  # CACHE_PNPM=on brings the pnpm store back (docs/benchmarks/reports/2026-11-14-ci-cache-bench/evidence/2026-11-14-ci-cache-bench.md: it does not pay).
+  # WF_BLOB_CACHE=off keeps the build-cache shim away from a store that does not exist. Layers on gha: sccache (wf-build and the three test stages), metro and the reference trees' git objects.
   CACHE_BACKENDS: ${{ vars.CACHE_BACKENDS || 'gha' }}
-  CACHE_PNPM: ${{ vars.CACHE_PNPM || 'off' }}
+  CACHE_PNPM: ${{ vars.CACHE_PNPM || 'on' }}
   WF_BLOB_CACHE: ${{ contains(vars.CACHE_BACKENDS || 'gha', 'blob') && 'on' || 'off' }}
 
 jobs:
@@ -481,12 +480,6 @@ jobs:
         with:
           account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
           identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
-      - uses: ./.github/actions/nx-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          mode: restore
-          stage: core-tests-${{ matrix.shard }}of${{ needs.plan.outputs.shard_count }}
       # A push that changes a crate every service builds runs everything cold (10 to 15 minutes, the slowest seen 14.8); a pass is cached, so the next push replays it. A cold run past the 20 minute step limit now fails
       - name: Flow, typecheck, lint and unit tests
         timeout-minutes: 20
@@ -615,13 +608,6 @@ jobs:
           [ "${#holders[@]}" -eq 0 ] || kill -KILL "${holders[@]}" 2>/dev/null || true
           sleep 1
           exit $rc
-      - uses: ./.github/actions/nx-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        if: ${{ !cancelled() }}
-        with:
-          mode: save
-          stage: core-tests-${{ matrix.shard }}of${{ needs.plan.outputs.shard_count }}
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
         continue-on-error: true
@@ -954,12 +940,6 @@ jobs:
         with:
           account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
           identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
-      - uses: ./.github/actions/nx-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          mode: restore
-          stage: integration-tests-${{ matrix.shard }}of${{ needs.plan.outputs.shard_count }}
       # Each built binary run as a black box (vm-ops-api's suite, the services') with every dependency a fake, through the Nx cache;
       # a task writes its suites' run records (<suite>/report.json, trace.json) to its own folder under .agents/tmp/test-output, an Nx output the cache restores
       - name: Integration tests
@@ -968,13 +948,6 @@ jobs:
           WF_TEST_OUTPUT_DIR: ${{ runner.temp }}/test-output
           WF_PERFORMANCE_DB: ${{ runner.temp }}/test-runs/integration-spans.sqlite
         run: wf --performance test run --stage integration-tests --plan "$RUNNER_TEMP/plan.json" --shard "${{ matrix.shard }}/${{ needs.plan.outputs.shard_count }}" ${{ needs.plan.outputs.fresh == 'true' && '--fresh' || '' }}
-      - uses: ./.github/actions/nx-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        if: ${{ !cancelled() }}
-        with:
-          mode: save
-          stage: integration-tests-${{ matrix.shard }}of${{ needs.plan.outputs.shard_count }}
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
         continue-on-error: true
@@ -1088,25 +1061,12 @@ jobs:
         with:
           account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
           identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
-      - uses: ./.github/actions/nx-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          mode: restore
-          stage: cli-e2e-tests-${{ matrix.shard }}of${{ needs.plan.outputs.shard_count }}
       # A real Chromium and ffmpeg driven through each CLI binary, network peers on loopback, with the freshly built CLIs
       - name: CLI e2e tests
         timeout-minutes: 60
         env:
           WF_TEST_OUTPUT_DIR: ${{ runner.temp }}/test-output
         run: wf test run --stage cli-e2e-tests --plan "$RUNNER_TEMP/plan.json" --shard "${{ matrix.shard }}/${{ needs.plan.outputs.shard_count }}"
-      - uses: ./.github/actions/nx-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        if: ${{ !cancelled() }}
-        with:
-          mode: save
-          stage: cli-e2e-tests-${{ matrix.shard }}of${{ needs.plan.outputs.shard_count }}
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
         continue-on-error: true
@@ -1525,6 +1485,9 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2]
+    permissions:
+      contents: read
+      id-token: write
     uses: ./.github/workflows/e2e-tests.yml
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
@@ -1548,6 +1511,9 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.native_samples == '[1,2,3]' && '[1]' || '[1,2]') }}
         sample: ${{ fromJSON(needs.plan.outputs.native_samples) }}
+    permissions:
+      contents: read
+      id-token: write
     uses: ./.github/workflows/e2e-tests.yml
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
@@ -1606,6 +1572,9 @@ jobs:
       fail-fast: false
       matrix:
         sample: ${{ fromJSON(needs.plan.outputs.native_samples) }}
+    permissions:
+      contents: read
+      id-token: write
     uses: ./.github/workflows/ios-e2e-tests.yml
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
