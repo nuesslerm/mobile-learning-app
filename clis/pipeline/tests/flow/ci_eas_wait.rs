@@ -8,10 +8,14 @@ const STEP: &str = "Wait for this run's EAS Update";
 
 const RATE_LIMITED: &str = "1|{\\n\\t\"message\": \"API rate limit exceeded for installation.\",\\n\\t\"status\": \"403\"\\n}\\n";
 
-fn step_script() -> String {
+fn workflow() -> Yaml {
     let text = std::fs::read_to_string(repo_root().join(".github/workflows/e2e-tests.yml")).unwrap();
-    let docs = YamlLoader::load_from_str(&text).unwrap();
-    let Yaml::Hash(jobs) = &docs[0]["jobs"] else { panic!("no jobs") };
+    YamlLoader::load_from_str(&text).unwrap().into_iter().next().unwrap()
+}
+
+fn step_script() -> String {
+    let workflow = workflow();
+    let Yaml::Hash(jobs) = &workflow["jobs"] else { panic!("no jobs") };
     jobs.values()
         .filter_map(|job| job["steps"].as_vec())
         .flatten()
@@ -61,6 +65,14 @@ fn stub(bin: &Path, name: &str, body: &str) {
     let path = bin.join(name);
     std::fs::write(&path, format!("#!/bin/bash\n{body}\n")).unwrap();
     std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+}
+
+#[test]
+fn given_the_android_job_waits_for_eas_when_github_scopes_its_token_then_it_can_read_actions_jobs() {
+    let workflow = workflow();
+    let job_permissions = &workflow["jobs"]["e2e-tests"]["permissions"];
+    let permissions = if job_permissions.is_badvalue() { &workflow["permissions"] } else { job_permissions };
+    assert_eq!(permissions["actions"].as_str(), Some("read"));
 }
 
 #[test]

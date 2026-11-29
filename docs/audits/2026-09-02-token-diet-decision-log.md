@@ -4029,3 +4029,9 @@ Before the screens imported statically the first column's hoisted styles were 26
 
 Decision: keep it. A Tamagui build is 2,960,122 bytes (17.7 %) smaller than the bundle that carried both. Not measured yet: render work with Buoy on the new build (P1's two journeys), so this entry claims more flattened elements and a smaller bundle, not faster screens. The Orca build is large because its adapters import the icon package's whole barrel.
 
+
+## 2026-11-29 · Hosted Android EAS readiness ([#107](https://github.com/nuesslerm/mobile-learning-app/issues/107), H1)
+
+Both Android shards in [run 46313356273](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46313356273) were still waiting six minutes after the EAS job succeeded. One authenticated request from the workspace returned that job’s conclusion in 0.82 seconds. The reusable test workflow scoped its own token to Contents read, which left the Actions jobs endpoint unavailable to the readiness step. The existing flow probes cover one successful call without sleeping and 150 refused calls before timeout.
+
+Decision. Give the reusable test workflow Actions read access and check the effective job permission in its EAS wait flow tests. The permission lets the existing readiness check use the published artifact for the same run.

@@ -1,6 +1,6 @@
 {
   "platform": "ios",
-  "expectedTestID": "TamilPracticeUndo",
+  "expectedTestID": "TamilWriteCanvasSurface",
   "name": "tamil-handwriting-guide-light",
   "image": {
     "width": 1320,

@@ -111,8 +111,9 @@ class ExerciseRun:
 
     def handwriting(self):
         self.open("tamil/uyir-1?visualCapture=1")
-        self.frame("TamilWriteCanvasGuideGlyph")
-        self.screenshot("tamil-handwriting-guide", "TamilWriteCanvasGuideGlyph")
+        self.frame("அ · a")
+        self.frame("Write it as large as you like.")
+        self.screenshot("tamil-handwriting-guide", "TamilWriteCanvasSurface")
         subprocess.run(
             [self.args.wf, "ios", "draw-strokes-on", "--device", self.args.device,
              "--id", "TamilWriteCanvasSurface", "--source", "template"],

@@ -94,6 +94,7 @@ on:
         required: false
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
