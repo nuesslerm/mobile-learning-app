@@ -580,6 +580,9 @@ importers:
       '@lib/skin':
         specifier: workspace:*
         version: link:../skin
+      expo-router:
+        specifier: ~58.0.32
+        version: 58.0.32(dffe09abffe86b86eb428a32a4ec5600)
       lowlight:
         specifier: 3.3.0
         version: 3.3.0

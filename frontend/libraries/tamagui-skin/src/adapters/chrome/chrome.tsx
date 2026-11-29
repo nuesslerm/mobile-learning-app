@@ -35,7 +35,7 @@ export const designAction = (action: ScreenHeaderAction): DesignScreenHeaderActi
 });
 
 export function ScreenHeader(props: ScreenHeaderProps) {
-  return <DesignScreenHeader glass={props.glass} transparent={props.overContent} title={props.title} subtitle={props.subtitle} onBack={props.onBack} backAccessibilityLabel={props.backAccessibilityLabel} actions={props.actions?.map(designAction)} testID={props.testID} />;
+  return <DesignScreenHeader glass={props.glass} transparent={props.overContent} title={props.title} subtitle={props.subtitle} onBack={props.onBack} backAccessibilityLabel={props.backAccessibilityLabel} actions={props.actions?.map(designAction)} placement={props.placement} testID={props.testID} />;
 }
 
 export function ScreenScroll(props: ScreenScrollProps) {

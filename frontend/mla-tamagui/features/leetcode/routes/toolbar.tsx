@@ -1,5 +1,5 @@
-import { ScreenHeader } from '@lib/tamagui-design-system';
 
+import { ScreenHeader } from '@lib/skin/ui';
 import { ToolbarConfigScreen } from '../ui/ToolbarConfigScreen';
 import { backOrReplace, useRouteAction } from '../ui/useRouteAction';
 

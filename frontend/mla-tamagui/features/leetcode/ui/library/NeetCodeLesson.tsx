@@ -1,25 +1,26 @@
-import { useCompactColors } from '@lib/tamagui-design-system';
+import { PlacedText } from '@lib/skin/ui';
+import { useSkinTheme } from '@lib/skin';
 import Constants from 'expo-constants';
 import { useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 import type { LibraryLesson } from '../../domain/library/library';
 
 function LessonLink({ label, url }: { label: string; url: string }) {
-  const colors = useCompactColors();
+  const colors = useSkinTheme().compact;
   return <Pressable accessibilityRole="link" onPress={() => { void Linking.openURL(url); }} style={{ paddingVertical: 6 }}>
-    <Text style={{ color: colors.green, fontSize: 16, fontWeight: '600' }}>{label} ↗</Text>
+    <PlacedText style={{ color: colors.green, fontSize: 16, fontWeight: '600' }}>{label} ↗</PlacedText>
   </Pressable>;
 }
 
 function LessonVideo({ url, title }: { url: string; title: string }) {
-  const colors = useCompactColors();
+  const colors = useSkinTheme().compact;
   const [opened, setOpened] = useState(false);
   const videoId = /^https:\/\/www\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})$/.exec(url)?.[1];
   if (!videoId) return <LessonLink label="Watch on YouTube" url={url} />;
   if (!opened) return <Pressable accessibilityRole="button" testID="LessonOpenVideo" onPress={() => setOpened(true)}
-    style={{ paddingVertical: 10 }}><Text style={{ color: colors.green, fontSize: 16, fontWeight: '600' }}>Watch video explanation</Text></Pressable>;
+    style={{ paddingVertical: 10 }}><PlacedText style={{ color: colors.green, fontSize: 16, fontWeight: '600' }}>Watch video explanation</PlacedText></Pressable>;
 
   const embed = `https://www.youtube.com/embed/${videoId}?playsinline=1`;
   const appId = Platform.OS === 'ios' ? Constants.expoConfig?.ios?.bundleIdentifier : Constants.expoConfig?.android?.package;
@@ -37,24 +38,24 @@ function LessonVideo({ url, title }: { url: string; title: string }) {
 }
 
 export function NeetCodeLesson({ title, lesson }: { title: string; lesson: LibraryLesson }) {
-  const colors = useCompactColors();
+  const colors = useSkinTheme().compact;
   return <ScrollView testID="NeetCodeLesson" contentContainerStyle={styles.content}>
-    <Text style={{ color: colors.muted, fontSize: 13 }}>NeetCode 150</Text>
-    <Text accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>{title}</Text>
+    <PlacedText style={{ color: colors.muted, fontSize: 13 }}>NeetCode 150</PlacedText>
+    <PlacedText accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>{title}</PlacedText>
     {lesson.video && <LessonVideo key={lesson.video} title={title} url={lesson.video} />}
     {lesson.prerequisites.map(({ title: name, url }) => <LessonLink key={url} label={name} url={url} />)}
     {lesson.blocks.map(({ kind, text }, index) => {
       if (kind === 'pre') return <View key={index} style={[styles.code, { backgroundColor: colors.surface }]}>
-        <Text style={{ color: colors.muted, fontSize: 12, paddingHorizontal: 12, paddingTop: 8 }}>Python</Text>
+        <PlacedText style={{ color: colors.muted, fontSize: 12, paddingHorizontal: 12, paddingTop: 8 }}>Python</PlacedText>
         <ScrollView horizontal>
-        <Text selectable style={{ color: colors.foreground, padding: 12, fontSize: 13, lineHeight: 19, fontFamily: 'monospace' }}>{text}</Text>
+        <PlacedText selectable style={{ color: colors.foreground, padding: 12, fontSize: 13, lineHeight: 19, fontFamily: 'monospace' }}>{text}</PlacedText>
         </ScrollView>
       </View>;
       const heading = kind === 'h2' || kind === 'h3';
-      return <Text key={index} accessibilityRole={heading ? 'header' : undefined} selectable
+      return <PlacedText key={index} accessibilityRole={heading ? 'header' : undefined} selectable
         style={[styles.paragraph, heading && styles.heading, kind === 'h2' && styles.title, { color: colors.foreground }]}>
         {kind === 'li' ? '•  ' : ''}{text}
-      </Text>;
+      </PlacedText>;
     })}
     <View style={[styles.source, { borderColor: colors.line }]}><LessonLink label="Read on NeetCode" url={lesson.url} />
       <LessonLink label="Anki-NeetCode source deck" url="https://github.com/krmanik/Anki-NeetCode" /></View>

@@ -1,12 +1,10 @@
+import { Badge, Button, CollapsingHeader, IconButton, InsetGroup, ListItem } from '@lib/skin/ui';
 import { useRouteNavigation } from './useRouteAction';
 import type { Blind75Problem, Difficulty } from '../domain';
 import { Logger } from '@lib/logging';
 import { Row, Stack } from '@lib/skin/layout';
 import { Text } from '@lib/skin/ui';
-import { Badge, Button, IconButton, InsetGroup, ListItem } from '@lib/tamagui-design-system';
-import { CollapsingHeader } from '@lib/tamagui-design-system/composites/collapsing-header';
 import { useNavigation } from 'expo-router';
-import { Menu } from '@lib/tamagui-design-system/icons';
 import { Fragment, useCallback, useMemo } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -18,18 +16,11 @@ import { BlockViewSettingRow } from './BlockViewSettingRow';
 import { CursorHandleSettingRow } from './editor/CursorHandleSettingRow';
 import { RunnerSettingRow } from './RunnerSettingRow';
 
-const CONTENT_STYLE = { paddingBottom: 24 } as const;
-
-// A Badge variant, not a hex string. App #1 reads rgbaColors() out of a theme
-// store and threads three colour strings down through three components; a
-// variant carries the same meaning and follows light/dark on its own.
-const DIFFICULTY_VARIANT: Record<
-  Difficulty,
-  'success' | 'warning' | 'destructive'
-> = {
+// A badge tone, not a hex string: a tone carries the meaning and follows light and dark on its own.
+const DIFFICULTY_TONE: Record<Difficulty, 'success' | 'warning' | 'danger'> = {
   easy: 'success',
   medium: 'warning',
-  hard: 'destructive',
+  hard: 'danger',
 };
 
 function AuthRow({ pushRoute }: { pushRoute: ReturnType<typeof useRouteNavigation>['pushRoute'] }) {
@@ -65,27 +56,16 @@ function AuthRow({ pushRoute }: { pushRoute: ReturnType<typeof useRouteNavigatio
         </Text>
       </Stack>
       {isLoggedIn ? (
-        <Button
-          variant="outline"
-          size="3"
+        <Button label="Log out"
           testID="LeetcodeListLogout"
-          onPress={clearCredentials}
-        >
-          Log out
-        </Button>
+          onPress={clearCredentials} />
       ) : (
-        <Button
-          variant="default"
-          size="3"
+        <Button label="Sign in" emphasis="primary"
           testID="LeetcodeListSignIn"
-          pressLog="off"
           onPress={() => {
             Logger.info('leetcode.list.signin_tap', { isLoggedIn });
             pushRoute('/leetcode/login');
-          }}
-        >
-          Sign in
-        </Button>
+          }} />
       )}
     </Row>
   );
@@ -97,7 +77,6 @@ function ProblemRow({ problem, pushRoute }: { problem: Blind75Problem; pushRoute
       testID="LeetcodeListItem"
       variant="grouped"
       showChevron
-      pressLog="off"
       onPress={() => {
         Logger.info('leetcode.list.open_problem', {
           problemId: problem.id,
@@ -110,12 +89,8 @@ function ProblemRow({ problem, pushRoute }: { problem: Blind75Problem; pushRoute
         <Text grow numberOfLines={1} testID="LeetcodeListItemTitle">
           {problem.leetcodeId}. {problem.title}
         </Text>
-        <Badge
-          variant={DIFFICULTY_VARIANT[problem.difficulty]}
-          testID="LeetcodeListItemDifficulty"
-        >
-          {problem.difficulty.toUpperCase()}
-        </Badge>
+        <Badge label={problem.difficulty.toUpperCase()} tone={DIFFICULTY_TONE[problem.difficulty]}
+          testID="LeetcodeListItemDifficulty" />
       </Row>
     </ListItem>
   );
@@ -156,10 +131,10 @@ export function ProblemListScreen(): React.ReactElement {
   const expanded = (
     <Stack surface="accent" paddingX="lg" paddingBottom="xl" paddingTop={insets.top + 12} testID="LeetcodeListHero">
       <IconButton
-        icon={Menu}
+        icon="menu"
         variant="ghost"
         onPress={openDrawer}
-        aria-label="Open menu"
+        accessibilityLabel="Open menu"
         testID="LeetcodeListMenuButton"
       />
       <Row align="center" gap="sm" marginTop="sm">
@@ -178,10 +153,10 @@ export function ProblemListScreen(): React.ReactElement {
   const compact = (
     <Row surface="accent" align="center" gap="sm" paddingX="lg" paddingBottom="md" paddingTop={insets.top + 6} testID="LeetcodeListCompactBar">
       <IconButton
-        icon={Menu}
+        icon="menu"
         variant="ghost"
         onPress={openDrawer}
-        aria-label="Open menu"
+        accessibilityLabel="Open menu"
         testID="LeetcodeListMenuButtonCompact"
       />
       <Text variant="large" tone="onAccent" grow numberOfLines={1} testID="LeetcodeListCompactTitle">
@@ -196,7 +171,7 @@ export function ProblemListScreen(): React.ReactElement {
       <CollapsingHeader
         expanded={expanded}
         compact={compact}
-        contentContainerStyle={CONTENT_STYLE}
+        bottomPadding={24}
         testID="LeetcodeListHeader"
         scrollViewTestID="LeetcodeListScroll"
       >

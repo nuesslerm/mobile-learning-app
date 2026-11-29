@@ -1,3 +1,4 @@
+import { Stack } from 'expo-router';
 import type {
   CompactHeaderProps,
   CompactIconButtonProps,
@@ -36,7 +37,12 @@ export function ScreenScroll(props: ScreenScrollProps) {
   );
 }
 
-export function ScreenHeader(props: ScreenHeaderProps) {
+export function ScreenHeader({ placement, ...props }: ScreenHeaderProps) {
+  if (placement === 'navigator') return <Stack.Screen options={{ headerShown: true, header: () => <ScreenHeader {...props} /> }} />;
+  return <ScreenHeaderBar {...props} />;
+}
+
+function ScreenHeaderBar(props: ScreenHeaderProps) {
   const colors = useChatPalette();
   const insets = useSafeAreaInsets();
   return (

@@ -1,5 +1,5 @@
-import { AlertDialog } from '@lib/tamagui-design-system';
 
+import { AlertDialog } from '@lib/skin/ui';
 import { useResetCodeRequestStore } from '../state/resetCodeRequestStore';
 
 type Props = {

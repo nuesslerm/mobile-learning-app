@@ -26,6 +26,8 @@ export interface ScreenHeaderProps {
   /** The bar lies over the screen's content, which a `ScreenScroll` with `underHeader` scrolls beneath it. */
   overContent?: boolean;
   actions?: readonly ScreenHeaderAction[];
+  /** `navigator`: the bar is declared to the navigator as the screen's header, for a route whose layout shows headers. The default draws it in the screen. */
+  placement?: 'body' | 'navigator';
   testID: string;
 }
 

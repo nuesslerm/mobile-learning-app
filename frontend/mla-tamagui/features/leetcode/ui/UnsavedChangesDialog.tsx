@@ -1,5 +1,5 @@
-import { AlertDialog } from '@lib/tamagui-design-system';
 
+import { AlertDialog } from '@lib/skin/ui';
 import { useUnsavedChangesRequestStore } from '../state/unsavedChangesRequestStore';
 
 type Props = {

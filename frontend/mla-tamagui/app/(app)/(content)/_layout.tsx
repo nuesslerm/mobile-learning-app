@@ -1,4 +1,5 @@
 import { useResolvedScheme } from '@/app-shell/NativeChromeBridge';
+import { SkinThemeBoundary } from '@lib/skin';
 import { useScreenHeaderOptions } from '@lib/skin/ui';
 import { router, Stack } from 'expo-router';
 import { useDrawerProgress } from 'expo-router/drawer';
@@ -40,7 +41,10 @@ export default function ContentLayout() {
   return (
     <Animated.View style={[styles.frame, ios && shadowStyle]}>
       <Animated.View style={[styles.page, pageStyle]}>
-        <ContentStack serviceReportHeader={serviceReportHeader} />
+        {/* the screens of this group that sit in no feature layout (the library, the problem list) read the skin's theme too */}
+        <SkinThemeBoundary>
+          <ContentStack serviceReportHeader={serviceReportHeader} />
+        </SkinThemeBoundary>
         <Animated.View
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, ios && dark ? styles.darkShade : styles.shade, shadeStyle]}

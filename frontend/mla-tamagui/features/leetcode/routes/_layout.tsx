@@ -1,3 +1,4 @@
+import { SkinThemeBoundary } from '@lib/skin';
 import { Stack } from 'expo-router';
 
 import { LeetCodeLiveContainer } from '../di/LeetCodeContainer';
@@ -7,6 +8,7 @@ export default function LeetCodeLayout() {
   return (
     <LeetCodeFixtureOverrides>
       <LeetCodeLiveContainer>
+        <SkinThemeBoundary>
         <Stack>
           <Stack.Screen name="library/collection" options={{ headerShown: false }} />
           <Stack.Screen name="library/contest" options={{ headerShown: false }} />
@@ -75,6 +77,7 @@ export default function LeetCodeLayout() {
           <Stack.Screen name="login" />
           <Stack.Screen name="toolbar" />
         </Stack>
+        </SkinThemeBoundary>
       </LeetCodeLiveContainer>
     </LeetCodeFixtureOverrides>
   );
