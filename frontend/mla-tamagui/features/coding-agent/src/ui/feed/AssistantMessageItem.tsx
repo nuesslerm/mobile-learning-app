@@ -1,4 +1,5 @@
-import { useSkin } from '@lib/skin';
+import { Stack } from '@lib/skin/layout';
+import { Chip, Markdown, Text } from '@lib/skin/ui';
 import { useState } from 'react';
 
 import type { ThreadFeedEntry } from '../../domain';
@@ -10,7 +11,6 @@ export type AssistantMessageItemProps = {
 };
 
 export function AssistantMessageItem({ entry, reasoning, streaming = false }: AssistantMessageItemProps): React.ReactElement {
-  const { Chip, Markdown, Stack, Text } = useSkin();
   const [reasoningExpanded, setReasoningExpanded] = useState(false);
   const hasReasoning = reasoning !== undefined && reasoning.length > 0;
 

@@ -1,7 +1,7 @@
-import { useSkin } from '@lib/skin';
+import { Stack } from '@lib/skin/layout';
+import { Spinner, Text } from '@lib/skin/ui';
 
 export function WorkingIndicator(): React.ReactElement {
-  const { Spinner, Stack, Text } = useSkin();
   return (
     <Stack testID="WorkingIndicator" align="center" gap="xs" paddingY="xs">
       <Spinner />

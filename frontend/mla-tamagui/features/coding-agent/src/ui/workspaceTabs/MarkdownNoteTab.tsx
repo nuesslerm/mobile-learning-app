@@ -1,4 +1,4 @@
-import { useSkin } from '@lib/skin';
+import { BottomSheet, Button } from '@lib/skin/ui';
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, View } from 'react-native';
 import type { Pairing } from '../../domain/mobile';
@@ -30,7 +30,6 @@ export function MarkdownNoteTab({
   directory,
 }: Props) {
   const { copyMessage } = useCodingAgentPorts();
-  const { BottomSheet, Button } = useSkin();
   const c = useTabColors();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [draft, setDraft] = useState<NoteDraft>();

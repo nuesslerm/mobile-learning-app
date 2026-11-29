@@ -130,6 +130,33 @@ fn entries<'a>(v: &'a Value, stage: &str) -> Vec<(&'a str, &'a str)> {
 }
 
 #[test]
+fn ci_plans_standalone_feature_units_for_feature_changes_and_full_runs() {
+    let w = Workspace::new("wf-flow-feature-plan-");
+    w.write("repo/frontend/app/features/tamil/project.json", r#"{"name":"feature-tamil","targets":{"test:unit":{}}}"#);
+    w.write("repo/frontend/app/features/leetcode/project.json", r#"{"name":"feature-leetcode","targets":{"test:unit":{}}}"#);
+    w.commit("feature metadata");
+
+    // Given two standalone features, when only Tamil changes, then CI picks only its unit target.
+    w.write("repo/frontend/app/features/tamil/ui/Practice.ts", "export {}");
+    w.commit("lesson edit");
+    let (changed, _) = w.plan("HEAD~1");
+    let feature_units = |plan: &Value| entries(plan, "typecheck-lint-unit-tests").into_iter()
+        .filter(|(kind, project)| *kind == "unit" && project.starts_with("feature-"))
+        .map(|(_, project)| project.to_string()).collect::<Vec<_>>();
+    assert_eq!(feature_units(&changed), ["feature-tamil"]);
+
+    // When CI plans all tests, then it picks each standalone unit target once.
+    let all = w.wf(&["ci", "plan", "tests", "--all", "--json"], &[]);
+    assert_eq!(all.exit_code, 0, "{}{}", all.stdout, all.stderr);
+    assert_eq!(feature_units(&serde_json::from_str(&all.stdout).unwrap()), ["feature-leetcode", "feature-tamil"]);
+
+    // When only the shell changes, then neither feature suite is selected.
+    w.write("repo/frontend/app/shell.ts", "export {}");
+    w.commit("shell edit");
+    assert!(feature_units(&w.plan("HEAD~1").0).is_empty());
+}
+
+#[test]
 fn ci_plans_the_stages_a_change_reaches_and_runs_each_planned_stage() {
     // Given a commit that changed only the library the app depends on
     let w = Workspace::new("wf-flow-plan-");

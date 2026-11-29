@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useSkin } from '@lib/skin';
+import { ComposerOptions } from '@lib/skin/ui';
 import type {
   T3Conversation,
   T3Effort,
@@ -29,7 +29,6 @@ export function T3ComposerOptions({
   session: T3Conversation;
   newId: () => string;
 }) {
-  const { ComposerOptions } = useSkin();
   const provider =
     thread.modelSelection?.instanceId ?? thread.providerInstanceId;
   const loadModels = useCallback(

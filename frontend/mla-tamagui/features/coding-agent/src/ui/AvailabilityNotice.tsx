@@ -1,11 +1,10 @@
-import { useSkin } from '@lib/skin';
+import { Notice } from '@lib/skin/ui';
 
 export function AvailabilityNotice({ missing, reconnecting, onAction }: {
   missing?: boolean;
   reconnecting?: boolean;
   onAction: () => void;
 }) {
-  const { Notice } = useSkin();
   return (
     <Notice
       title={missing ? 'Worktree unavailable' : 'RCA server unreachable'}

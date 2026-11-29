@@ -4,17 +4,14 @@
 // service, so the opt-in records what the user asked for and the screen says
 // what is still missing.
 
-import {
-  HOME_SETTINGS_SEPARATOR_INSET_PLAIN,
-  useSkin,
-} from '@lib/skin';
+import { HOME_SETTINGS_SEPARATOR_INSET_PLAIN } from '@lib/skin';
+import { HomeSettingsGroup, HomeSettingsNote, HomeSettingsRow } from '@lib/skin/ui';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useCodingAgentPorts } from '../../state/ports';
 import { OrcaSettingsScreen } from './OrcaSettingsScreen';
 
 export function NotificationsSettingsScreen() {
-  const { HomeSettingsGroup, HomeSettingsRow, HomeSettingsNote } = useSkin();
   const { preferences } = useCodingAgentPorts();
   const [enabled, setEnabled] = useState(false);
 

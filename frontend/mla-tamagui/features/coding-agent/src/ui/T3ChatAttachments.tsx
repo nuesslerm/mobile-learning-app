@@ -2,7 +2,7 @@ import { Logger } from '@lib/logging';
 import type { ImageActions } from '../domain/imageActions';
 import { useCodingAgentPorts } from '../state/ports';
 import { useEffect, useState } from 'react';
-import { useSkin } from '@lib/skin';
+import { ChatImage, ChatImageViewer, Text } from '@lib/skin/ui';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type {
@@ -18,7 +18,6 @@ function ImageAttachment({
   attachment: T3Attachment;
   session?: T3Conversation;
 }) {
-  const { ChatImage, ChatImageViewer } = useSkin();
   const insets = useSafeAreaInsets();
   const { imageActionsFor } = useCodingAgentPorts();
   const [source, setSource] = useState<T3ImageSource>();
@@ -94,7 +93,6 @@ export function T3ChatAttachments({
   attachments: readonly T3Attachment[];
   session?: T3Conversation;
 }) {
-  const { Text } = useSkin();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {attachments.map((attachment) =>

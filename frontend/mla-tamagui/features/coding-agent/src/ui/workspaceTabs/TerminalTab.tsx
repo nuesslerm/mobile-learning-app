@@ -1,4 +1,5 @@
-import { useSkin, type WorkspaceTabInputHandle } from '@lib/skin';
+import { type WorkspaceTabInputHandle } from '@lib/skin';
+import { Button } from '@lib/skin/ui';
 import {
   lazy,
   Suspense,
@@ -85,7 +86,6 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
     };
   }, [api, pair, layout, tab, revision]);
   const c = useTabColors();
-  const { Button } = useSkin();
   const input = useRef<WorkspaceTabInputHandle>(null);
   const [mediaError, setMediaError] = useState('');
   const [focused, setFocused] = useState(false);

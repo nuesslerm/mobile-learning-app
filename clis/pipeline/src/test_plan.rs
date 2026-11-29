@@ -134,6 +134,18 @@ fn package_tests(root: &Path, scope: &Scope, packages: &[Package]) -> Result<Vec
             }
         }
     }
+    let projects = crate::check_projects::discover(root, packages)?;
+    let reached = match scope {
+        Scope::Changed(files) => crate::check_projects::reached(files, packages, &projects),
+        _ => projects.iter().map(|p| p.name.clone()).collect(),
+    };
+    for (stage, kind, script) in SCRIPTS {
+        for project in projects.iter().filter(|p| reached.contains(&p.name) && p.targets.contains(script)) {
+            let name = &project.name;
+            let why = if matches!(scope, Scope::All) { "all" } else { "changed or reached through dependencies" };
+            out.push((stage.to_string(), json!({ "kind": kind, "package": name, "dir": project.dir, "script": script, "command": format!("pnpm exec nx run {name}:{script}"), "why": [why] })));
+        }
+    }
     out.extend(crate_tests(root, scope, packages, every)?);
     Ok(out)
 }

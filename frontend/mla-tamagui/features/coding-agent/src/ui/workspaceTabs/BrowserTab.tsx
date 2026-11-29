@@ -1,4 +1,5 @@
-import { useSkin, type WorkspaceTabInputHandle } from '@lib/skin';
+import { type WorkspaceTabInputHandle } from '@lib/skin';
+import { Button } from '@lib/skin/ui';
 import { FullscreenControl } from './FullscreenControl';
 import { pickTerminalImage } from './pickTerminalImage';
 import { useEffect, useRef, useState } from 'react';
@@ -48,7 +49,6 @@ export function BrowserTab({
   const [error, setError] = useState('');
   const [revision, retry] = useState(0);
   const c = useTabColors();
-  const { Button } = useSkin();
   const [mobile, setMobile] = useState(false);
   const [viewport, setViewport] = useState({ width: 390, height: 680 });
   const [history, setHistory] = useState({ back: false, forward: false });

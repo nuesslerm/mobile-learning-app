@@ -632,7 +632,27 @@ pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
         }
     }
     let tested = match &gate {
-        Some(g) if !code_files.is_empty() => run_gate(&g.nx, &root, &code_files, &g.packages, &g.env()),
+        Some(g) if !code_files.is_empty() => {
+            let code = run_gate(&g.nx, &root, &code_files, &g.packages, &g.env());
+            if code != 0 { return Some(if lint_code != 0 { lint_code } else { code }); }
+            let projects = match crate::check_projects::discover(&root, &g.packages) {
+                Ok(projects) => projects,
+                Err(error) => {
+                    wf_kit::wf_err!("wf: {error}");
+                    return Some(1);
+                }
+            };
+            let reached = crate::check_projects::reached(&code_files, &g.packages, &projects);
+            let mut code = 0;
+            for target in ["typecheck", "test:unit"] {
+                let names: Vec<String> = projects.iter().filter(|p| reached.contains(&p.name) && p.targets.contains(target)).map(|p| p.name.clone()).collect();
+                if !names.is_empty() {
+                    code = run_nx(&g.nx, &root, target, &names, &g.env());
+                    if code != 0 { break; }
+                }
+            }
+            code
+        }
         _ => 0,
     };
     Some(if lint_code != 0 { lint_code } else { tested })

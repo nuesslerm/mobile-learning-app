@@ -4,16 +4,13 @@
 // The original also links its own project pages; those are not shown here,
 // because they would point at another product's pages.
 
-import {
-  HOME_SETTINGS_SEPARATOR_INSET_PLAIN,
-  useSkin,
-} from '@lib/skin';
+import { HOME_SETTINGS_SEPARATOR_INSET_PLAIN } from '@lib/skin';
+import { HomeSettingsGroup, HomeSettingsRow } from '@lib/skin/ui';
 
 import { useAppInfo } from '../../state/useAppInfo';
 import { OrcaSettingsScreen } from './OrcaSettingsScreen';
 
 export function AboutSettingsScreen() {
-  const { HomeSettingsGroup, HomeSettingsRow } = useSkin();
   const { version, build } = useAppInfo();
   const label = version === null ? null : build === null ? `v${version}` : `v${version} (${build})`;
   return (

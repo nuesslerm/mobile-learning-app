@@ -1,4 +1,4 @@
-import { useSkin } from '@lib/skin';
+import { Button, ScreenHeader, Spinner, Text } from '@lib/skin/ui';
 import { Logger } from '@lib/logging';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -11,7 +11,6 @@ import { useCodingAgentPorts } from '../state/ports';
 import { T3SourceControl } from './T3SourceControl';
 
 export function ChatSourceControl() {
-  const { Button, ScreenHeader, Spinner, Text } = useSkin();
   const { t3Mobile: api } = useCodingAgentPorts();
   const { thread, checkoutId } = useLocalSearchParams<{
     thread?: string;

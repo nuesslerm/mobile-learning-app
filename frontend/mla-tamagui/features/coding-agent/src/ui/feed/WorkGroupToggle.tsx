@@ -1,4 +1,4 @@
-import { useSkin } from '@lib/skin';
+import { Chip } from '@lib/skin/ui';
 
 import { useThreadDetailStore } from '../../state/threadDetailStore';
 
@@ -8,7 +8,6 @@ export type WorkGroupToggleProps = {
 };
 
 export function WorkGroupToggle({ groupId, hiddenCount }: WorkGroupToggleProps): React.ReactElement {
-  const { Chip } = useSkin();
   const expanded = useThreadDetailStore((state) => state.expandedGroupIds.has(groupId));
   const toggleExpandedGroup = useThreadDetailStore((state) => state.toggleExpandedGroup);
 

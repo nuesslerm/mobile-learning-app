@@ -1,4 +1,4 @@
-import { useSkin } from '@lib/skin';
+import { HomeEmptyState, HomeTabHeader } from '@lib/skin/ui';
 import { ScrollView } from 'react-native';
 
 /**
@@ -8,7 +8,6 @@ import { ScrollView } from 'react-native';
  * original's empty state.
  */
 export function OrcaAutomationsTab() {
-  const { HomeTabHeader, HomeEmptyState } = useSkin();
   return (
     <>
       <HomeTabHeader title="Automations" />

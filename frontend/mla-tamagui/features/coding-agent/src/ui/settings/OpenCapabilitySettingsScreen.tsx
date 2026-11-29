@@ -3,10 +3,8 @@
 // The screen says so, and lists what the original offers, instead of showing
 // controls that would do nothing.
 
-import {
-  HOME_SETTINGS_SEPARATOR_INSET_PLAIN,
-  useSkin,
-} from '@lib/skin';
+import { HOME_SETTINGS_SEPARATOR_INSET_PLAIN } from '@lib/skin';
+import { HomeSettingsGroup, HomeSettingsNote, HomeSettingsRow } from '@lib/skin/ui';
 
 import type { SettingsCapability } from '../../domain/settingsCapabilities';
 import { OrcaSettingsScreen } from './OrcaSettingsScreen';
@@ -16,7 +14,6 @@ export function OpenCapabilitySettingsScreen(props: {
   note: string;
   capabilities: readonly SettingsCapability[];
 }) {
-  const { HomeSettingsGroup, HomeSettingsRow, HomeSettingsNote } = useSkin();
   return (
     <OrcaSettingsScreen title={props.title}>
       <HomeSettingsNote>{props.note}</HomeSettingsNote>

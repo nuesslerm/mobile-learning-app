@@ -1,5 +1,6 @@
 import { useCodingAgentPorts } from '../../state/ports';
-import { useChatText, useSkin } from '@lib/skin';
+import { useChatText } from '@lib/skin';
+import { ChatSizeControl, ChatSpacingControl, ChatTextPreview, HomeSettingsGroup, HomeSettingsNote, HomeSettingsRow, HomeSettingsSectionTitle, HomeSettingsSpacer, OptionSheet } from '@lib/skin/ui';
 import { useState } from 'react';
 import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,17 +28,6 @@ const code =
 export function ChatUiSettingsScreen() {
   const { copyMessage } = useCodingAgentPorts();
   const { value, update, reset, stored } = useChatText();
-  const {
-    ChatSizeControl,
-    ChatSpacingControl,
-    ChatTextPreview,
-    HomeSettingsGroup,
-    HomeSettingsRow,
-    HomeSettingsNote,
-    HomeSettingsSectionTitle,
-    HomeSettingsSpacer,
-    OptionSheet,
-  } = useSkin();
   const { bottom } = useSafeAreaInsets();
   const [picking, setPicking] = useState(false);
   return (

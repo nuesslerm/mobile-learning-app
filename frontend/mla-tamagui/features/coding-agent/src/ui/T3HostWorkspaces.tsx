@@ -1,6 +1,7 @@
 import { useCodingAgentPorts } from '../state/ports';
 import { AvailabilityNotice } from './AvailabilityNotice';
-import { useSkin, type HostWorkspaceListProps } from '@lib/skin';
+import { type HostWorkspaceListProps } from '@lib/skin';
+import { HostWorkspaceList, WorkspaceActions } from '@lib/skin/ui';
 import { Logger } from '@lib/logging';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -42,7 +43,6 @@ export function T3HostWorkspaces({
   onBack: () => void;
 }) {
   const { workspaceTabs } = useCodingAgentPorts();
-  const { HostWorkspaceList, WorkspaceActions } = useSkin();
   const [preferences, setPreferences] = useState<WorkspacePreferences>();
   const disclosure = useWorkspaceDisclosure(api, pair);
   const [search, setSearch] = useState('');

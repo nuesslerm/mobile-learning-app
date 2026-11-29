@@ -1,5 +1,5 @@
 import type { OrchestrationProposedPlan } from '@app/remote-chat-agent-contracts/orchestration';
-import { useSkin } from '@lib/skin';
+import { Button, Card, Markdown, Text } from '@lib/skin/ui';
 
 import type { ThreadFeedEntry } from '../../domain';
 
@@ -9,7 +9,6 @@ export type ProposedPlanCardProps = {
 };
 
 export function ProposedPlanCard({ entry, onImplement }: ProposedPlanCardProps): React.ReactElement {
-  const { Button, Card, Markdown, Text } = useSkin();
   return (
     <Card tone="accent" testID={`PlanCard-${entry.id}`} gap="sm">
       <Text variant="strong">Proposed plan</Text>

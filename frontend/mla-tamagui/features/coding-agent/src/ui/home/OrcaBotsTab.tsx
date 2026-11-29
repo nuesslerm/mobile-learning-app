@@ -1,7 +1,6 @@
-import { useSkin } from '@lib/skin';
+import { HomeEmptyState, HomeTabHeader } from '@lib/skin/ui';
 
 export function OrcaBotsTab({ computer }: { computer: string | null | undefined }) {
-  const { HomeTabHeader, HomeEmptyState } = useSkin();
   return (
     <>
       <HomeTabHeader title="Bots" />

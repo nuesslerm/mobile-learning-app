@@ -9,7 +9,8 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { useSkin, useSkinTheme } from '@lib/skin';
+import { useSkinTheme } from '@lib/skin';
+import { Button, ChatSurface, NewTabSheet, SessionHeader, SessionTabsSheet } from '@lib/skin/ui';
 import { Logger } from '@lib/logging';
 import { chatRoute } from '../../domain/workspaceCatalog';
 import type { Pairing } from '../../domain/mobile';
@@ -59,8 +60,6 @@ export function WorkspaceTabsScreen({
   const [agentError, setAgentError] = useState('');
   const { top, bottom } = useSafeAreaInsets();
   const color = useSkinTheme().tabs.headerInk;
-  const { Button, ChatSurface, SessionHeader, SessionTabsSheet, NewTabSheet } =
-    useSkin();
   useEffect(() => {
     if (showNew) setSheet('new');
   }, [showNew]);

@@ -3,11 +3,8 @@
 // The choice is kept on the device and applied at once: the design system
 // reads it, so the whole app follows the pick.
 
-import {
-  HOME_SETTINGS_SEPARATOR_INSET_PLAIN,
-  useSkin,
-  useAppearancePreference,
-} from '@lib/skin';
+import { HOME_SETTINGS_SEPARATOR_INSET_PLAIN, useAppearancePreference } from '@lib/skin';
+import { HomeSettingsGroup, HomeSettingsNote, HomeSettingsRow } from '@lib/skin/ui';
 
 import type { AppearancePreference } from '../../domain/ports';
 import { OrcaSettingsScreen } from './OrcaSettingsScreen';
@@ -19,7 +16,6 @@ const THEMES: readonly { value: AppearancePreference; label: string }[] = [
 ];
 
 export function AppearanceSettingsScreen() {
-  const { HomeSettingsGroup, HomeSettingsRow, HomeSettingsNote } = useSkin();
   const { preference, select } = useAppearancePreference();
   return (
     <OrcaSettingsScreen title="Appearance">

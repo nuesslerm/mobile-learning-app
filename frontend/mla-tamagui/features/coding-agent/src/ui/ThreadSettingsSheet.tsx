@@ -1,6 +1,7 @@
 import type { ThreadId } from '@app/remote-chat-agent-contracts/orchestration';
 import { Logger } from '@lib/logging';
-import { useSkin } from '@lib/skin';
+import { Stack } from '@lib/skin/layout';
+import { Button, CompactHeader, ListItem, SegmentedControl, Sheet, SheetScroll, Text, TextField } from '@lib/skin/ui';
 import { useEffect, useMemo, useState } from 'react';
 
 import { useCodingAgentPorts } from '../state/ports';
@@ -18,7 +19,6 @@ import { useServerConfigStore } from '../state/serverConfigStore';
 import { useThreadSettingsRequestStore } from '../state/threadSettingsRequestStore';
 
 export function ThreadSettingsSheet(): React.ReactElement | null {
-  const { Button, CompactHeader, ListItem, SegmentedControl, Sheet, SheetScroll, Stack, Text, TextField } = useSkin();
   const payload = useThreadSettingsRequestStore((state) => state.payload);
   const clear = useThreadSettingsRequestStore((state) => state.clear);
   const threadId = payload?.threadId as ThreadId | undefined;

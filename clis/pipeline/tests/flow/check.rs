@@ -178,6 +178,26 @@ fn gate(pkgs: &[&str]) -> String {
 }
 
 #[test]
+fn the_staged_gate_runs_the_standalone_feature_unit_target_only_for_feature_changes() {
+    let w = Workspace::new();
+    let feature = "libraries/a/features/tamil";
+    let manifest = format!("{feature}/project.json");
+    w.put(&manifest, r#"{"name":"feature-tamil","targets":{"test:unit":{}}}"#);
+    let lesson = format!("{feature}/ui/Practice.ts");
+    w.put(&lesson, "export {};\n");
+    w.put("libraries/a/shell.ts", "export {};\n");
+    git(w.repo.path(), &["add", "."]);
+
+    // Given a nested Nx project, when a lesson changes, then its unit target is scheduled.
+    assert_eq!(w.staged(&["--files", &lesson], json!([]), &[]).exit_code, 0);
+    assert!(w.calls().contains(&nx("test:unit", &["feature-tamil"])));
+
+    // When only the enclosing package changes, then the nested suite stays out.
+    assert_eq!(w.staged(&["--files", "libraries/a/shell.ts"], json!([]), &[]).exit_code, 0);
+    assert!(!w.calls().iter().any(|call| call.contains("feature-tamil")));
+}
+
+#[test]
 fn the_staged_gate_runs_through_nx() {
     let w = Workspace::new();
 

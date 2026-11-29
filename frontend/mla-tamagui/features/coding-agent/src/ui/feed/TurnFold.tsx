@@ -1,4 +1,4 @@
-import { useSkin } from '@lib/skin';
+import { Icon, Text } from '@lib/skin/ui';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -12,7 +12,6 @@ const FOLD = { gap: 4 } as const;
 const HEAD = { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 } as const;
 
 export function TurnFold({ turnId, title, children }: TurnFoldProps): React.ReactElement {
-  const { Icon, Text } = useSkin();
   const [expanded, setExpanded] = useState(true);
 
   return (

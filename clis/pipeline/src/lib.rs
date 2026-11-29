@@ -56,6 +56,7 @@ mod nx;
 mod nx_ledger;
 mod nx_drift;
 mod test_plan;
+mod check_projects;
 pub mod test_metrics;
 pub mod test_publish;
 pub mod verify;

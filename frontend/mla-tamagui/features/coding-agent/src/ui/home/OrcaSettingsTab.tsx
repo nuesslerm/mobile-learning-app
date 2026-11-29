@@ -1,7 +1,5 @@
-import {
-  HOME_SETTINGS_SEPARATOR_INSET,
-  useSkin,
-} from '@lib/skin';
+import { HOME_SETTINGS_SEPARATOR_INSET } from '@lib/skin';
+import { HomeSettingsGroup, HomeSettingsRow, HomeSettingsSpacer } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { OrcaSettingsScreen } from '../settings/OrcaSettingsScreen';
 
@@ -13,7 +11,6 @@ import { useCodingAgentPorts } from '../../state/ports';
 import { OrcaAppUpdateSection } from './OrcaAppUpdateSection';
 
 export function OrcaSettingsTab() {
-  const { HomeSettingsGroup, HomeSettingsRow, HomeSettingsSpacer } = useSkin();
   const { externalLinks } = useCodingAgentPorts();
 
   return (

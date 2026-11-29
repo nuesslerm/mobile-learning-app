@@ -5,7 +5,7 @@ import { desktopSummary } from '../domain/workspaceCatalog';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useSkin } from '@lib/skin';
+import { Button, ChatSurface, Composer, HostWorkspaceList, PairedDesktops, ScreenHeader, Text } from '@lib/skin/ui';
 import type { T3MobilePort } from '../domain/t3Mobile';
 import { useCodingAgentPorts } from '../state/ports';
 import { ChatKeyboardArea } from './ChatKeyboardArea';
@@ -27,7 +27,6 @@ export function T3MobileScreen({ threadId }: { threadId?: string }) {
 }
 
 function Session({ api, threadId }: { api: T3MobilePort; threadId?: string }) {
-  const { Button, ChatSurface, Composer, PairedDesktops, HostWorkspaceList, ScreenHeader, Text } = useSkin();
   const { workspace: workspaceMode, newTab, host, checkout, checkoutId } = useLocalSearchParams<{
     workspace?:string; newTab?:string; host?: string;
     checkout?: string;

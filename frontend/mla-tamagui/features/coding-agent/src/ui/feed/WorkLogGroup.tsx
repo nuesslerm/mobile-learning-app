@@ -1,4 +1,5 @@
-import { useSkin, type IconName } from '@lib/skin';
+import { type IconName } from '@lib/skin';
+import { CodeBlock, DiffView, Icon, Spinner, Text } from '@lib/skin/ui';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -37,7 +38,6 @@ export function WorkLogGroup({ groupId, entries }: WorkLogGroupProps): React.Rea
 }
 
 function WorkLogRow({ entry }: { entry: WorkLogEntry }): React.ReactElement {
-  const { CodeBlock, DiffView, Icon, Text } = useSkin();
   const [expanded, setExpanded] = useState(false);
   const canExpand = entry.output !== undefined || entry.diff !== undefined;
 
@@ -70,7 +70,6 @@ function WorkLogRow({ entry }: { entry: WorkLogEntry }): React.ReactElement {
 }
 
 function StatusGlyph({ status }: { status: WorkLogStatus }): React.ReactElement {
-  const { Icon, Spinner } = useSkin();
   if (status === 'running') {
     return <Spinner />;
   }

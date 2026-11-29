@@ -3,7 +3,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { buildDispatchRunFeed } from '../domain';
 import { Logger } from '@lib/logging';
-import { useSkin } from '@lib/skin';
+import { Button, ScreenHeader, Spinner, Text } from '@lib/skin/ui';
 
 import { useDispatchRun } from '../state/useDispatchRuns';
 import { ThreadFeed } from './feed/ThreadFeed';
@@ -40,7 +40,6 @@ export type DispatchRunScreenProps = {
 export function DispatchRunScreen({
   runId,
 }: DispatchRunScreenProps): React.ReactElement {
-  const { Button, ScreenHeader, Spinner, Text } = useSkin();
   const { detail, status, error, dashboardUrl: effectiveDashboardUrl } = useDispatchRun(runId);
 
   const feedView = useMemo(() => {
