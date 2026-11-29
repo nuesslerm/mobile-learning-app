@@ -3933,3 +3933,11 @@ Two native debug builds of the same tree (`4150bdb2`), each with a development b
 Decision: the compiler stays on, because it costs nothing that shows (the same pixels on 7 iOS routes, 0.2 % more JavaScript), but it is not a reason for further work: it changes no render count, and its 1 to 2.5 % less render work is inside the noise of one run. The render cost that is there is in the app's own tree: a quarter of the renders on the list are parent cascades and props that changed by identity only.
 
 What the measurement needs, found the hard way: Buoy's Bench does not run in Expo Go (a batch saves no runs), so it needs a native build; a debug build skips bundling, so the generated iOS project's bundle phase has to honour `FORCE_BUNDLING`; a batch needs `reloadBetweenCases: false` while the app mounts no resumer; copies of one farm template share a Buoy id, so one simulator per build; the farm's slim profile does not launch the app. Not measured: the LeetCode problem list and editor, which need a signed-in backend session on the simulator.
+
+## 2026-11-29 · Standalone feature unit coverage ([#107](https://github.com/nuesslerm/mobile-learning-app/issues/107), G1)
+
+One local full plan per version. The previous planner selected zero standalone feature unit targets. The updated planner selects two, one each for LeetCode and Tamil Writing. The changed-plan fixture selects only the edited feature and selects neither feature for an app-shell edit.
+
+One local Nx run of both targets with cache disabled took 22.5 s. Tamil Writing passed 470 tests in 17 files and LeetCode passed 1,213 tests in 106 files.
+
+Decision. Keep both targets in the full plan and select them by project ownership and dependencies for changed files. Measure cold and warm ring-scoped runs in the Tamil Writing pilot.
