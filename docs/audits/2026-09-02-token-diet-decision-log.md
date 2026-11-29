@@ -4009,3 +4009,19 @@ Decision. Keep the extracted boundary for independent report checks and apply no
 A macOS integration probe used Nx 23.2.1 and the pinned Node and pnpm versions. One cold invocation ran the fixture task, uploaded a 220-byte result, and verified it was present in the private container. A second invocation with a separate, empty local Nx cache restored the declared output from Azure. The task's execution counter was still one. End-to-end times including Azure CLI token acquisition were 6.11 s for the seed and 3.47 s for the replay (one run each). Measured Blob requests for the task were 96.3 ms for upload and 171.5 ms for remote read. These runs establish remote replay and operating overhead on a fixture.
 
 Decision. Keep the GitHub Actions shard archive as the first cache level in CI while evaluating Azure hits and latency on trusted hosted jobs. The local Mac and Linux CI use separate prefixes with Azure-enforced create-only permissions. The hosted run will measure changes to actual CI replay.
+
+## 2026-11-30 · The skin chosen at build time ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), B1, decision 19)
+
+The owner decided that a build carries one skin, so that Tamagui's compiler sees a screen's elements and the other skin is not shipped. Measured on `expo export --platform ios --no-bytecode` of the same tree (`a01edc5b`), one export per value of `EXPO_PUBLIC_SKIN`, n=1 each; the first column is the bundle before the change (`ac2e4d6f`, both skins in one bundle, picked at run time).
+
+| Measure | Both skins, run time | Tamagui build | Orca build |
+|---|---|---|---|
+| iOS JavaScript, bytes | 16,729,116 | 13,768,994 | 16,597,799 |
+| Hoisted styles (boxes the compiler flattened) | 400 | 408 | 241 |
+| `_withStableStyle` (flattened with a theme value) | 88 | 88 | 57 |
+| Code of the other skin in the bundle | all of it | none | none of the Tamagui skin; the design system stays, for the screens not yet converted |
+
+Before the screens imported statically the first column's hoisted styles were 265: a component read from `useSkin()` at run time is out of the compiler's reach. What made it work: screens import their boxes from `@lib/skin/layout` and every other entry from `@lib/skin/ui`, the bundler resolves both to the build's skin, and the Tamagui skin's boxes are `styled()` stacks in a module that holds nothing else (the compiler evaluates the module a component is imported from, and one that loads the whole skin does not evaluate). A static box takes `fill` and `distribute`, since `grow` and `justify` are shorthands of the design system and a shorthand wins over a variant.
+
+Decision: keep it. A Tamagui build is 2,960,122 bytes (17.7 %) smaller than the bundle that carried both. Not measured yet: render work with Buoy on the new build (P1's two journeys), so this entry claims more flattened elements and a smaller bundle, not faster screens. The Orca build is large because its adapters import the icon package's whole barrel.
+
