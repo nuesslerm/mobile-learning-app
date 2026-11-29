@@ -1,24 +1,8 @@
 import { Logger } from '@lib/logging';
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  IconButton,
-  ScreenHeader,
-  Text,
-  View,
-} from '@lib/tamagui-design-system';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  RotateCcw,
-  Trash2,
-} from '@lib/tamagui-design-system/icons';
+import { useSkin, useSkinTheme } from '@lib/skin';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, XStack, YStack } from '@lib/tamagui-design-system/primitives';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { TamilCourse } from '../domain/course';
 import {
@@ -49,25 +33,22 @@ export type TamilLessonScreenProps = {
 };
 
 function MasteryDots({ level }: { level: number }) {
+  const skin = useSkin();
+  const { colors } = useSkinTheme();
   return (
-    <XStack gap="1" items="center" testID="TamilPracticeMasteryDots">
+    <skin.Row gap="xs" align="center" testID="TamilPracticeMasteryDots">
       {Array.from({ length: MASTERY_MASTERED }, (_, i) => (
-        <View
-          key={i}
-          testID={`TamilPracticeMasteryDot${i}`}
-          width={8}
-          height={8}
-          rounded={9999}
-          bg={i < level ? "green9" : "color5"}
-        />
+        <View key={i} testID={`TamilPracticeMasteryDot${i}`} style={[styles.dot, { backgroundColor: i < level ? colors.statusGreen : colors.translucentFill }]} />
       ))}
-    </XStack>
+    </skin.Row>
   );
 }
 
 export function TamilLessonScreen({
   lessonId,
 }: TamilLessonScreenProps): React.ReactElement {
+  const skin = useSkin();
+  const { colors } = useSkinTheme();
   const lesson = useMemo(() => TamilCourse.getLesson(lessonId), [lessonId]);
   const characters = useMemo(
     () => TamilCourse.getLessonCharacters(lessonId),
@@ -197,19 +178,19 @@ export function TamilLessonScreen({
 
   if (!lesson || !character) {
     return (
-      <View flex={1} bg="background" testID="TamilLessonMissing">
-        <ScreenHeader
+      <skin.Stack grow surface="base" testID="TamilLessonMissing">
+        <skin.ScreenHeader
           glass
           title="Lesson not found"
           onBack={() => router.back()}
           testID="TamilLessonMissingHeader"
         />
-        <YStack p="4">
-          <Text variant="muted" testID="TamilLessonMissingText">
+        <skin.Stack padding="lg">
+          <skin.Text variant="muted" testID="TamilLessonMissingText">
             No lesson with that id.
-          </Text>
-        </YStack>
-      </View>
+          </skin.Text>
+        </skin.Stack>
+      </skin.Stack>
     );
   }
 
@@ -221,15 +202,15 @@ export function TamilLessonScreen({
   const feedback = assessment?.message ?? (guide ? null : FIT_MESSAGES[fit]);
 
   return (
-    <View flex={1} bg="background" testID="TamilLessonScreen">
-      <ScreenHeader
+    <skin.Stack grow surface="base" testID="TamilLessonScreen">
+      <skin.ScreenHeader
         glass
         title={lesson.title}
         subtitle={lesson.subtitle}
         onBack={() => router.back()}
         actions={[
           {
-            icon: RotateCcw,
+            icon: 'rotate-ccw',
             sfSymbol: 'arrow.counterclockwise',
             accessibilityLabel: 'Reset this lesson',
             testID: 'TamilLessonReset',
@@ -243,97 +224,91 @@ export function TamilLessonScreen({
         testID="TamilLessonHeader"
       />
 
-      <ScrollView flex={1} testID="TamilLessonScroll">
-        <YStack px="4" pt="3" pb="6" gap="3">
-          <XStack items="center" justify="space-between">
-            <Text variant="muted" testID="TamilPracticePosition">
+      <ScrollView style={styles.fill} testID="TamilLessonScroll">
+        <skin.Stack paddingX="lg" paddingTop="md" paddingBottom={32} gap="md">
+          <skin.Row align="center" justify="between">
+            <skin.Text variant="muted" testID="TamilPracticePosition">
               Letter {index + 1} of {characters.length}
-            </Text>
-            <XStack items="center" gap="2">
+            </skin.Text>
+            <skin.Row align="center" gap="sm">
               <MasteryDots level={mastery} />
               {isMastered(mastery) ? (
-                <Badge variant="success" testID="TamilPracticeMasteredBadge">
-                  MASTERED
-                </Badge>
+                <skin.Badge label="MASTERED" tone="success" testID="TamilPracticeMasteredBadge" />
               ) : null}
-            </XStack>
-          </XStack>
+            </skin.Row>
+          </skin.Row>
 
-          <XStack items="center" gap="3">
-            <IconButton
-              icon={ChevronLeft}
+          <skin.Row align="center" gap="md">
+            <skin.IconButton
+              icon="chevron-left"
               variant="ghost"
-              aria-label="Previous letter"
+              accessibilityLabel="Previous letter"
               testID="TamilPracticePrevious"
               onPress={() =>
                 goTo((index - 1 + characters.length) % characters.length)
               }
             />
-            <View flex={1}>
+            <skin.Stack grow>
               <MasteryBar ratio={lessonRatio} testID="TamilPracticeLessonBar" />
-            </View>
-            <IconButton
-              icon={ChevronRight}
+            </skin.Stack>
+            <skin.IconButton
+              icon="chevron-right"
               variant="ghost"
-              aria-label="Next letter"
+              accessibilityLabel="Next letter"
               testID="TamilPracticeNext"
               onPress={() => goTo((index + 1) % characters.length)}
             />
-          </XStack>
+          </skin.Row>
 
-          <Card testID="TamilPracticeCharacterCard">
-            <CardContent>
-              <XStack items="center" gap="4">
-                <Text fontSize={56} lineHeight={72} testID="TamilPracticeGlyph">
-                  {character.glyph}
-                </Text>
-                <YStack flex={1} gap="1">
-                  <Text variant="h3" testID="TamilPracticeTransliteration">
+          <skin.Card testID="TamilPracticeCharacterCard">
+            <skin.CardContent>
+              <skin.Row align="center" gap="lg">
+                <skin.PlacedText style={[styles.glyph, { color: colors.textPrimary }]} testID="TamilPracticeGlyph">{character.glyph}</skin.PlacedText>
+                <skin.Stack grow gap="xs">
+                  <skin.Text variant="heading" testID="TamilPracticeTransliteration">
                     {character.transliteration}
-                  </Text>
-                  <Text variant="muted" testID="TamilPracticeTamilName">
+                  </skin.Text>
+                  <skin.Text variant="muted" testID="TamilPracticeTamilName">
                     {character.tamilName}
-                  </Text>
-                  <Text variant="small" testID="TamilPracticeSound">
+                  </skin.Text>
+                  <skin.Text variant="small" testID="TamilPracticeSound">
                     {character.sound}
-                  </Text>
-                </YStack>
-              </XStack>
-              <Text variant="muted" testID="TamilPracticeStrokeHint">
+                  </skin.Text>
+                </skin.Stack>
+              </skin.Row>
+              <skin.Text variant="muted" testID="TamilPracticeStrokeHint">
                 {character.strokeHint}
-              </Text>
+              </skin.Text>
               {character.example ? (
-                <Text variant="small" testID="TamilPracticeExample">
+                <skin.Text variant="small" testID="TamilPracticeExample">
                   {character.example.word} · {character.example.transliteration} ·{' '}
                   {character.example.meaning}
-                </Text>
+                </skin.Text>
               ) : null}
-            </CardContent>
-          </Card>
+            </skin.CardContent>
+          </skin.Card>
 
           {guide ? (
-            <Card
+            <skin.Card
               tone={done ? 'accent' : 'default'}
               testID="TamilPracticeStrokeCoach"
             >
-              <XStack items="center" justify="space-between" gap="3">
-                <Text variant="strong" testID="TamilPracticeStrokeStep">
+              <skin.Row align="center" justify="between" gap="md">
+                <skin.Text variant="strong" testID="TamilPracticeStrokeStep">
                   {done
                     ? `All ${guide.strokes.length} stroke${guide.strokes.length === 1 ? '' : 's'} written`
                     : `Stroke ${strokeIndex + 1} of ${guide.strokes.length}`}
-                </Text>
+                </skin.Text>
                 {done ? (
-                  <Badge variant="success" testID="TamilPracticeStrokeScore">
-                    {averageScore}% ON THE LINE
-                  </Badge>
+                  <skin.Badge label={`${averageScore}% ON THE LINE`} tone="success" testID="TamilPracticeStrokeScore" />
                 ) : null}
-              </XStack>
-              <Text variant="muted" testID="TamilPracticeStrokeGuideHint">
+              </skin.Row>
+              <skin.Text variant="muted" testID="TamilPracticeStrokeGuideHint">
                 {done
                   ? 'Press Got it, or clear the pad to write it again.'
                   : (activeStroke?.hint ?? '')}
-              </Text>
-            </Card>
+              </skin.Text>
+            </skin.Card>
           ) : null}
 
           <TracingCanvas
@@ -352,80 +327,67 @@ export function TamilLessonScreen({
             testID="TamilPracticeCanvas"
           />
 
-          <XStack items="center" justify="space-between" gap="2">
-            <Text
+          <skin.Row align="center" justify="between" gap="sm">
+            <skin.Text
               variant="muted"
-              flex={1}
-              color={assessment && !assessment.ok ? 'red10' : 'color11'}
+              grow
+              tone={assessment && !assessment.ok ? 'danger' : 'muted'}
               testID="TamilPracticeFeedback"
             >
               {feedback ?? ''}
-            </Text>
-            <XStack gap="2">
-              <IconButton
-                icon={Eye}
+            </skin.Text>
+            <skin.Row gap="sm">
+              <skin.IconButton
+                icon="eye"
                 variant={showGlyph ? 'secondary' : 'outline'}
-                aria-label={
+                accessibilityLabel={
                   showGlyph ? 'Hide the printed letter' : 'Show the printed letter'
                 }
                 testID="TamilPracticeToggleGuide"
                 onPress={() => setShowGlyph((visible) => !visible)}
               />
-              <IconButton
-                icon={RotateCcw}
+              <skin.IconButton
+                icon="rotate-ccw"
                 variant="outline"
-                aria-label="Undo last stroke"
+                accessibilityLabel="Undo last stroke"
                 testID="TamilPracticeUndo"
                 onPress={undo}
               />
-              <IconButton
-                icon={Trash2}
+              <skin.IconButton
+                icon="trash-2"
                 variant="outline"
-                aria-label="Clear the pad"
+                accessibilityLabel="Clear the pad"
                 testID="TamilPracticeClear"
                 onPress={resetPad}
               />
-            </XStack>
-          </XStack>
+            </skin.Row>
+          </skin.Row>
 
-          <Button
-            variant="outline"
-            testID="TamilPracticeWriteBig"
-            pressLog="off"
-            onPress={() => {
+          <skin.Button label="Write it large, with instructions" size="regular" testID="TamilPracticeWriteBig" onPress={() => {
               Logger.info('tamil.write.open', { characterId: character.id });
               router.push(`/tamil/write/${character.id}`);
-            }}
-          >
-            Write it large, with instructions
-          </Button>
+            }} />
 
-          <XStack gap="3">
-            <Button
-              flex={1}
-              variant="outline"
-              testID="TamilPracticeAgain"
-              pressLog="off"
-              onPress={() => grade('again')}
-            >
-              Practise again
-            </Button>
-            <Button
-              flex={1}
-              variant="default"
-              testID="TamilPracticeGotIt"
-              pressLog="off"
-              onPress={() => grade('got-it')}
-            >
-              Got it
-            </Button>
-          </XStack>
+          <skin.Row gap="md">
+            <skin.Stack grow>
+              <skin.Button label="Practise again" size="regular" testID="TamilPracticeAgain" onPress={() => grade('again')} />
+            </skin.Stack>
+            <skin.Stack grow>
+              <skin.Button label="Got it" size="regular" emphasis="primary" testID="TamilPracticeGotIt" onPress={() => grade('got-it')} />
+            </skin.Stack>
+          </skin.Row>
 
-          <Text variant="muted" testID="TamilLessonDescription">
+          <skin.Text variant="muted" testID="TamilLessonDescription">
             {lesson.description}
-          </Text>
-        </YStack>
+          </skin.Text>
+        </skin.Stack>
       </ScrollView>
-    </View>
+    </skin.Stack>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  glyph: { fontSize: 56, lineHeight: 72 },
+});

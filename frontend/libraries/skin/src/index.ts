@@ -113,6 +113,7 @@ export type {
   FloatingBarProps,
   FloatingSurfaceProps,
   AppearanceSettingsProps,
+  ScreenHeaderAction,
   ScreenHeaderProps,
   ScreenScrollProps,
   SearchPillProps,

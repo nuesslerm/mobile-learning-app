@@ -58,7 +58,7 @@ export function Text(props: TextProps) {
   return (
     <DesignText
       variant={VARIANT[props.variant ?? 'body']}
-      {...(props.tone === 'onAccent' ? { color: 'white' } : props.tone === 'muted' ? { color: 'color11' } : {})}
+      {...(props.tone === 'onAccent' ? { color: 'white' } : props.tone === 'muted' ? { color: 'color11' } : props.tone === 'danger' ? { color: 'red10' } : {})}
       {...(props.caps ? { textTransform: 'uppercase', letterSpacing: 0.5 } : {})}
       opacity={props.dimmed ? 0.85 : undefined}
       flex={props.grow ? 1 : undefined}

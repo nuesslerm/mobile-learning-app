@@ -7,7 +7,7 @@ import type {
   FloatingSurfaceProps,
   ScreenHeaderProps,
   ScreenScrollProps,
-  SearchPillProps, CollapsingHeaderProps } from '@lib/skin';
+  SearchPillProps, CollapsingHeaderProps, ScreenHeaderAction } from '@lib/skin';
 import { CollapsingHeader as DesignCollapsingHeader } from '@lib/tamagui-design-system/composites/collapsing-header';
 import {
   CompactHeader as DesignCompactHeader,
@@ -17,6 +17,7 @@ import {
   FloatingBar as DesignFloatingBar,
   FloatingSurface as DesignFloatingSurface,
   ScreenHeader as DesignScreenHeader,
+  type ScreenHeaderAction as DesignScreenHeaderAction,
   SearchPill as DesignSearchPill,
   useScrollUnder,
 } from '@lib/tamagui-design-system';
@@ -24,8 +25,16 @@ import { ScrollView } from 'react-native';
 
 import { glyph, INK } from '../controls/icon';
 
+// The contract names a platform symbol as text; the design system's bar checks it against the symbols it knows.
+const designAction = (action: ScreenHeaderAction): DesignScreenHeaderAction => ({
+  ...action,
+  icon: glyph(action.icon),
+  // eslint-disable-next-line no-restricted-syntax -- a symbol name the screen wrote, which the native bar draws or ignores
+  sfSymbol: action.sfSymbol as DesignScreenHeaderAction['sfSymbol'],
+});
+
 export function ScreenHeader(props: ScreenHeaderProps) {
-  return <DesignScreenHeader glass={props.glass} transparent={props.overContent} title={props.title} subtitle={props.subtitle} onBack={props.onBack} backAccessibilityLabel={props.backAccessibilityLabel} testID={props.testID} />;
+  return <DesignScreenHeader glass={props.glass} transparent={props.overContent} title={props.title} subtitle={props.subtitle} onBack={props.onBack} backAccessibilityLabel={props.backAccessibilityLabel} actions={props.actions?.map(designAction)} testID={props.testID} />;
 }
 
 export function ScreenScroll(props: ScreenScrollProps) {

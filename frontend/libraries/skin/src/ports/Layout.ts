@@ -34,7 +34,7 @@ export interface LayoutProps {
 export interface TextProps {
   children?: ReactNode;
   variant?: 'body' | 'title' | 'heading' | 'large' | 'small' | 'muted' | 'strong';
-  tone?: 'default' | 'muted' | 'onAccent';
+  tone?: 'default' | 'muted' | 'onAccent' | 'danger';
   /** Set in capitals, as the label over a group. */
   caps?: boolean;
   /** Less than fully opaque, for a secondary line on an accent surface. */

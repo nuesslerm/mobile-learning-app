@@ -56,6 +56,15 @@ export function ScreenHeader(props: ScreenHeaderProps) {
           <Icon name="chevron-left" size={22} />
         </Pressable>
       ) : null}
+      {props.actions?.length ? (
+        <View style={styles.headerActions}>
+          {props.actions.map((action) => (
+            <Pressable key={action.testID} accessibilityRole="button" accessibilityLabel={action.accessibilityLabel} onPress={action.onPress} hitSlop={8} testID={action.testID}>
+              <Icon name={action.icon} size={20} />
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -204,6 +213,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 17, fontWeight: '600' },
   subtitle: { fontSize: 12, marginTop: 2 },
   back: { position: 'absolute', left: homeSpacing.md, bottom: 0, height: 52, width: 36, justifyContent: 'center' },
+  headerActions: { position: 'absolute', right: homeSpacing.md, bottom: 0, height: 52, flexDirection: 'row', alignItems: 'center', gap: homeSpacing.md },
   iconButton: { height: 42, width: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
   emphasis: { height: 56, width: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   header: { paddingHorizontal: 18, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

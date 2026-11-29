@@ -53,9 +53,11 @@ const VARIANT: Record<NonNullable<TextProps['variant']>, TextStyle> = {
 };
 
 export function Text(props: TextProps) {
-  const colors = homePalettes[useOrcaScheme()];
+  const scheme = useOrcaScheme();
+  const colors = homePalettes[scheme];
   const variant = props.variant ?? 'body';
-  const color = props.tone === 'onAccent' ? colors.onAccent : variant === 'muted' || props.tone === 'muted' ? colors.textSecondary : colors.textPrimary;
+  const toned = { onAccent: colors.onAccent, muted: colors.textSecondary, danger: scheme === 'dark' ? '#ff6568' : '#e40014', default: undefined }[props.tone ?? 'default'];
+  const color = toned ?? (variant === 'muted' ? colors.textSecondary : colors.textPrimary);
   const caps = props.caps ? ({ textTransform: 'uppercase', letterSpacing: 0.5 } as const) : null;
   return (
     <NativeText

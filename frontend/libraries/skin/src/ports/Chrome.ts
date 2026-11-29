@@ -4,6 +4,16 @@ import type { StyleProp, ViewStyle } from 'react-native';
 import type { IconName, IconProps } from './Icon';
 import type { Space } from './Layout';
 
+/** A button at the trailing end of a screen's bar. */
+export interface ScreenHeaderAction {
+  icon: IconName;
+  /** The platform's own symbol for the same thing, for a bar the platform draws. */
+  sfSymbol?: string;
+  accessibilityLabel: string;
+  onPress: () => void;
+  testID: string;
+}
+
 /** The bar at the top of a screen: where the user is, and the way back. */
 export interface ScreenHeaderProps {
   title: string;
@@ -15,6 +25,7 @@ export interface ScreenHeaderProps {
   glass?: boolean;
   /** The bar lies over the screen's content, which a `ScreenScroll` with `underHeader` scrolls beneath it. */
   overContent?: boolean;
+  actions?: readonly ScreenHeaderAction[];
   testID: string;
 }
 
