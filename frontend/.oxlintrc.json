@@ -136,7 +136,6 @@
         "mla-tamagui/app-shell/showcase/items/sheets.tsx",
         "mla-tamagui/app-shell/showcase/items/surfaces.tsx",
         "mla-tamagui/app/(app)/(content)/_layout.tsx",
-        "mla-tamagui/app/(app)/_layout.tsx",
         "mla-tamagui/app/_layout.tsx",
         "mla-tamagui/features/coding-agent/tamagui-env.d.ts",
         "mla-tamagui/features/leetcode/plan/ui/PlanTab.tsx",
@@ -199,7 +198,6 @@
         "mla-tamagui/features/leetcode/ui/library/ProblemDetailScreen.tsx",
         "mla-tamagui/features/leetcode/ui/library/ProblemInformationSheets.tsx",
         "mla-tamagui/features/leetcode/ui/library/SavedListSheets.tsx",
-        "mla-tamagui/lib/webview/ReactNativeWebView.web.tsx"
       ],
       "rules": { "mobile-learn/no-design-system-outside-a-skin": "off" }
     },

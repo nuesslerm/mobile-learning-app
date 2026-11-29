@@ -1,8 +1,8 @@
-import { View } from '@lib/tamagui-design-system';
+import { useSkin } from '@lib/skin';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { Drawer } from 'expo-router/drawer';
 import type { ViewStyle } from 'react-native';
-import { Platform, useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { AppDrawerContent } from '@/app-shell/AppDrawerContent';
 import { useResolvedScheme } from '@/app-shell/NativeChromeBridge';
@@ -18,6 +18,7 @@ import { useResolvedScheme } from '@/app-shell/NativeChromeBridge';
  * documented it; the same navigator is in use here.
  */
 export default function AppLayout() {
+  const skin = useSkin();
   const path = usePathname();
   const { workspace } = useGlobalSearchParams<{ workspace?: string }>();
   const workspaceTabsOpen = path === '/coding-agent' && workspace === '1';
@@ -28,8 +29,9 @@ export default function AppLayout() {
       ? ('min(75%, 360px)' as ViewStyle['width'])
       : Math.min(width * 0.75, 360);
 
-  return (
-    <View flex={1} bg={Platform.OS === 'ios' && scheme === 'dark' ? "#121212" : "background"} style={{ zIndex: 0 }}>
+  // iOS in the dark shows a grey of its own behind the pushed-back screen; everywhere else the skin's page colour.
+  const iosDark = Platform.OS === 'ios' && scheme === 'dark';
+  const drawer = (
       <Drawer
         drawerContent={(props) => <AppDrawerContent {...props} />}
         screenOptions={{
@@ -45,6 +47,22 @@ export default function AppLayout() {
       >
         <Drawer.Screen name="(content)" />
       </Drawer>
+  );
+  // The page colour is a layer behind the navigator, not a box around it: a box of the skin's would remount the
+  // navigator, and lose where the user is, each time the skin changes.
+  return (
+    <View style={[styles.shell, iosDark && styles.iosDark]}>
+      {iosDark ? null : (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <skin.Stack grow surface="base" />
+        </View>
+      )}
+      {drawer}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  shell: { flex: 1, zIndex: 0 },
+  iosDark: { backgroundColor: '#121212' },
+});
