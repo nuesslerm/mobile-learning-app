@@ -1,6 +1,6 @@
-import type { LayoutProps, PlacedTextProps, ProgressBarProps, Space, TextProps } from '@lib/skin';
+import type { LayoutProps, PlacedInputProps, PlacedTextProps, ProgressBarProps, Space, TextProps } from '@lib/skin';
 import { Text as DesignText, View as DesignView, type TextProps as DesignTextProps } from '@lib/tamagui-design-system';
-import { Text as NativeText } from 'react-native';
+import { Text as NativeText, TextInput as NativeTextInput } from 'react-native';
 import { XStack, YStack, type XStackProps } from '@lib/tamagui-design-system/primitives';
 
 import { SELECTABLE } from '../selectable';
@@ -76,6 +76,10 @@ export function Text(props: TextProps) {
 
 export function PlacedText(props: PlacedTextProps) {
   return <NativeText {...props} />;
+}
+
+export function PlacedInput(props: PlacedInputProps) {
+  return <NativeTextInput {...props} />;
 }
 
 // The fill is sized by flex, not a percentage width: Tamagui drops `width="0%"`, so an empty bar drew as a full one.

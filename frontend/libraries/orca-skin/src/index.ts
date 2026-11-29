@@ -40,7 +40,7 @@ import { OnboardingChoice } from './adapters/OnboardingChoice';
 import { BottomSheet } from './adapters/BottomSheet';
 import { WorkspaceTabControl } from './adapters/WorkspaceTabControl';
 import { WorkspaceTabIcon, WorkspaceTabInput, WorkspaceTabText } from './adapters/WorkspaceTabParts';
-import { PlacedText, ProgressBar, Row, Stack, Text } from './adapters/layout/layout';
+import { PlacedInput, PlacedText, ProgressBar, Row, Stack, Text } from './adapters/layout/layout';
 import { Badge, Button, IconButton, Notice, Separator, Spinner, Switch, Textarea, TextField } from './adapters/controls/controls';
 import { Chip, SegmentedControl, Tabs, ToggleGroup } from './adapters/controls/pickers';
 import { BarChart, LineChart, PieChart, StackedBarChart, TimeSeriesChart } from './adapters/charts/charts';
@@ -101,6 +101,7 @@ export const orcaSkin: Skin = {
   Stack,
   Text,
   PlacedText,
+  PlacedInput,
   ProgressBar,
   Button,
   TextField,

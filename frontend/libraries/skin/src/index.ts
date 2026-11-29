@@ -70,7 +70,7 @@ export type { FileTreeRow, SessionFileEntry, SessionFileSource, SessionMenuPage 
 export { ADD_CHOICES, fileToken, suggestionTrigger, useComposerEditing, useComposerSuggestionRows } from './core/composer';
 export { GALLERY_ENTRIES, GALLERY_SECTIONS, SkinGallery } from './core/gallery';
 export type { GallerySection } from './core/gallery';
-export type { LayoutProps, PlacedTextProps, ProgressBarProps, Space, Surface, TextProps } from './ports/Layout';
+export type { LayoutProps, PlacedInputProps, PlacedTextProps, ProgressBarProps, Space, Surface, TextProps } from './ports/Layout';
 export { ICON_NAMES } from './ports/Icon';
 export type { IconName, IconProps } from './ports/Icon';
 export type {

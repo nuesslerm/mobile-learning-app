@@ -1,8 +1,7 @@
-import { DenseActionRow, Icon, SearchPill, useCompactColors } from '@lib/tamagui-design-system';
-import { BookOpen, ChevronRight } from '@lib/tamagui-design-system/icons';
+import { useSkin, useSkinTheme } from '@lib/skin';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Keyboard, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Keyboard, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { exerciseCount, matchesTask, nextTask, reviewExercises } from '../../domain/lessons/course';
@@ -12,7 +11,8 @@ import { backTo, CourseButton, CourseLayout, CourseMessage } from '../library/Co
 import { TamilLibraryDock } from '../library/TamilLibraryDock';
 
 export function TamilTopicScreen({ topicId, sectionId }: { topicId?: string; sectionId?: string }) {
-  const colors = useCompactColors();
+  const skin = useSkin();
+  const colors = useSkinTheme().compact;
   const { bottom } = useSafeAreaInsets();
   const { course, error, reload } = useCourse();
   const [query, setQuery] = useState('');
@@ -41,17 +41,17 @@ export function TamilTopicScreen({ topicId, sectionId }: { topicId?: string; sec
         retry={error ? () => { void reload(); } : undefined} /> : (
         <>
           <View style={styles.search}>
-            <SearchPill value={query} onChangeText={setQuery} onSubmit={Keyboard.dismiss}
+            <skin.SearchPill value={query} onChangeText={setQuery} onSubmit={Keyboard.dismiss}
               onCancel={query ? () => { setQuery(''); Keyboard.dismiss(); } : undefined} testID="TamilTaskSearch" />
           </View>
           <FlatList data={filtered} keyExtractor={({ task }) => task.id} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: bottom + 100 }]}
             ListHeaderComponent={(
             <View style={styles.hero}>
               <View style={[styles.artwork, { backgroundColor: colors.surface }]}>
-                <Icon as={BookOpen} color={colors.gold} size={34} />
+                <skin.Icon name="book-open" color={colors.gold} size={34} />
               </View>
-              <Text accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>{title}</Text>
-              <Text style={{ color: colors.muted }}>{completed}/{tasks.length} tasks completed · {exerciseCount(topics).toLocaleString('en-US')} exercises</Text>
+              <skin.PlacedText accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>{title}</skin.PlacedText>
+              <skin.PlacedText style={{ color: colors.muted }}>{completed}/{tasks.length} tasks completed · {exerciseCount(topics).toLocaleString('en-US')} exercises</skin.PlacedText>
               <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: tasks.length, now: completed }}
                 style={[styles.track, { backgroundColor: colors.raised }]}>
                 <View style={{ backgroundColor: colors.green, height: 4, width: `${100 * completed / Math.max(tasks.length, 1)}%` }} />
@@ -65,14 +65,14 @@ export function TamilTopicScreen({ topicId, sectionId }: { topicId?: string; sec
               const tint = task.difficulty === 'Easy' ? colors.green : task.difficulty === 'Medium' ? colors.gold : colors.red;
               const finished = progress?.tasks[task.id]?.completed;
               return (
-                <View><DenseActionRow label={`${task.number}. ${task.title}`} onPress={() => openTask(topic.id, task.id)}
-                  testID={`TamilTask-${task.id}`} trailing={<Icon as={ChevronRight} size={17} color={colors.muted} />}>
+                <View><skin.DenseActionRow label={`${task.number}. ${task.title}`} onPress={() => openTask(topic.id, task.id)}
+                  testID={`TamilTask-${task.id}`} trailing={<skin.Icon name="chevron-right" size={17} color={colors.muted} />}>
                   <View style={styles.row}>
-                    <Text style={[styles.badge, { color: tint, backgroundColor: `${tint}23` }]}>{task.difficulty}</Text>
-                    <Text numberOfLines={1} style={[styles.rowTitle, { color: colors.foreground }]}>{task.number}. {task.title}</Text>
+                    <skin.PlacedText style={[styles.badge, { color: tint, backgroundColor: `${tint}23` }]}>{task.difficulty}</skin.PlacedText>
+                    <skin.PlacedText numberOfLines={1} style={[styles.rowTitle, { color: colors.foreground }]}>{task.number}. {task.title}</skin.PlacedText>
                   </View>
-                  <Text style={{ color: colors.muted, fontSize: 12 }}>{finished ? '✓  Completed' : `${task.exercises.length} exercises`}</Text>
-                </DenseActionRow>
+                  <skin.PlacedText style={{ color: colors.muted, fontSize: 12 }}>{finished ? '✓  Completed' : `${task.exercises.length} exercises`}</skin.PlacedText>
+                </skin.DenseActionRow>
                 <CourseButton label="Flash cards" testID={`TamilFlashCards-${task.id}`} onPress={() => {
                   Keyboard.dismiss();
                   router.push({ pathname: '/tamil/lessons/[groupId]/[taskId]', params: { groupId: topic.id, taskId: task.id, mode: 'flash-cards' } });

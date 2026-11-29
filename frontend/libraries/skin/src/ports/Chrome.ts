@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { StyleProp, ViewStyle } from 'react-native';
 
 import type { IconName, IconProps } from './Icon';
 import type { Space } from './Layout';
@@ -81,6 +82,8 @@ export interface FloatingBarProps {
   children: ReactNode;
   /** Points above the screen's bottom edge. */
   bottom?: number;
+  /** Where it sits across the screen, when not edge to edge. */
+  style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
@@ -91,6 +94,8 @@ export interface FloatingSurfaceProps {
   /** False for a card of content: glass is for what floats over content, and a glass control inside a glass card reads as mud. */
   glass?: boolean;
   padding?: Space;
+  /** Its shape and how it lays out what it holds; the skin owns its colors. */
+  style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 

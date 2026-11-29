@@ -63,6 +63,7 @@ export const GALLERY_ENTRIES = {
   Stack: 'layout',
   Text: 'layout',
   PlacedText: 'layout',
+  PlacedInput: 'layout',
   ProgressBar: 'layout',
   Button: 'controls',
   TextField: 'controls',
@@ -473,7 +474,7 @@ function SourceControlSection() {
 }
 
 function Layout() {
-  const { HomeSurface, PlacedText, ProgressBar, Row, Stack, Text } = useSkin();
+  const { HomeSurface, PlacedInput, PlacedText, ProgressBar, Row, Stack, Text } = useSkin();
   const { compact } = useSkinTheme();
   return (
     <HomeSurface>
@@ -484,6 +485,7 @@ function Layout() {
             <ProgressBar ratio={0.4} testID="gallery-progress" />
           </Stack>
         </Row>
+        <PlacedInput value="" placeholder="Type in Tamil" placeholderTextColor={compact.muted} style={{ minHeight: 44, padding: 12, borderRadius: 12, color: compact.foreground, backgroundColor: compact.surface }} />
         <Stack gap="xs">
           <Text variant="title">Title</Text>
           <Text variant="heading">Heading</Text>

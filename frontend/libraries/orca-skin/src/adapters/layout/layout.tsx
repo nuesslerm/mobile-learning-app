@@ -1,5 +1,5 @@
-import type { LayoutProps, PlacedTextProps, ProgressBarProps, Space, TextProps } from '@lib/skin';
-import { Text as NativeText, View, type TextStyle, type ViewStyle } from 'react-native';
+import type { LayoutProps, PlacedInputProps, PlacedTextProps, ProgressBarProps, Space, TextProps } from '@lib/skin';
+import { Text as NativeText, TextInput as NativeTextInput, View, type TextStyle, type ViewStyle } from 'react-native';
 
 import { homePalettes, homeRadii, homeSpacing, useOrcaScheme } from '../appearance';
 
@@ -71,6 +71,10 @@ export function Text(props: TextProps) {
 
 export function PlacedText(props: PlacedTextProps) {
   return <NativeText {...props} />;
+}
+
+export function PlacedInput(props: PlacedInputProps) {
+  return <NativeTextInput {...props} />;
 }
 
 export function ProgressBar({ ratio, testID }: ProgressBarProps) {

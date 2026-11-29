@@ -878,6 +878,9 @@ importers:
       '@lib/code-editor-api':
         specifier: workspace:*
         version: link:../libraries/code-editor-api
+      '@lib/keyboard':
+        specifier: workspace:*
+        version: link:../libraries/keyboard
       '@lib/logging':
         specifier: workspace:*
         version: link:../libraries/logging

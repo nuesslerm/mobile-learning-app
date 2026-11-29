@@ -1,5 +1,5 @@
-import { FloatingSurface, useCompactColors } from '@lib/tamagui-design-system';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSkin, useSkinTheme } from '@lib/skin';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { Task } from '../../domain/lessons/course';
 import { intervalLabel, ratingLabels, ratings } from '../../domain/lessons/flashCards';
@@ -7,7 +7,8 @@ import { useFlashCards } from '../../state/lessons/useFlashCards';
 import { CourseButton, CourseMessage } from '../library/CourseLayout';
 
 export function FlashCardPractice({ task }: { task: Task }) {
-  const colors = useCompactColors();
+  const skin = useSkin();
+  const colors = useSkinTheme().compact;
   const practice = useFlashCards(task);
   const { session, current, queue, options, pending, revealed } = practice;
   if (!session || !queue) return <CourseMessage text={practice.error ?? 'Loading flash cards…'}
@@ -16,7 +17,7 @@ export function FlashCardPractice({ task }: { task: Task }) {
   const foreground = { color: colors.foreground };
   return (
     <ScrollView contentContainerStyle={styles.body} testID="TamilFlashPractice">
-      <Text accessibilityRole="header" style={[styles.title, foreground]}>Task {task.number} · Flash cards</Text>
+      <skin.PlacedText accessibilityRole="header" style={[styles.title, foreground]}>Task {task.number} · Flash cards</skin.PlacedText>
       <View style={styles.directions}>
         {(['english-first', 'tamil-first'] as const).map((direction) => {
           const selected = session.direction === direction;
@@ -25,37 +26,37 @@ export function FlashCardPractice({ task }: { task: Task }) {
               disabled={pending} testID={`TamilFlash-${direction}`}
               style={[styles.direction, { backgroundColor: colors.surface, borderColor: selected ? colors.green : colors.raised }]}
               onPress={() => { if (!selected) void practice.load(direction); }}>
-              <Text style={{ color: selected ? colors.green : colors.foreground }}>
+              <skin.PlacedText style={{ color: selected ? colors.green : colors.foreground }}>
                 {direction === 'english-first' ? 'English → Tamil' : 'Tamil → English'}
-              </Text>
+              </skin.PlacedText>
             </Pressable>
           );
         })}
       </View>
-      <Text style={{ color: colors.muted }}>{queue.due} due · {queue.fresh} new</Text>
+      <skin.PlacedText style={{ color: colors.muted }}>{queue.due} due · {queue.fresh} new</skin.PlacedText>
       {current ? <>
-        <FloatingSurface glass={false} style={styles.card}>
-          <Text style={[styles.phrase, foreground]} accessibilityLanguage={englishFirst ? 'en' : 'ta-IN'}>
+        <skin.FloatingSurface glass={false} style={styles.card}>
+          <skin.PlacedText style={[styles.phrase, foreground]} accessibilityLanguage={englishFirst ? 'en' : 'ta-IN'}>
             {englishFirst ? current.english : current.tamil}
-          </Text>
+          </skin.PlacedText>
           {revealed && <View style={styles.answer}>
-            <Text style={[styles.phrase, foreground]} accessibilityLanguage={englishFirst ? 'ta-IN' : 'en'}>
+            <skin.PlacedText style={[styles.phrase, foreground]} accessibilityLanguage={englishFirst ? 'ta-IN' : 'en'}>
               {englishFirst ? current.tamil : current.english}
-            </Text>
-            <Text style={{ color: colors.muted }}>{current.transliteration}</Text>
+            </skin.PlacedText>
+            <skin.PlacedText style={{ color: colors.muted }}>{current.transliteration}</skin.PlacedText>
           </View>}
           {(!englishFirst || revealed) && <CourseButton label="Play Tamil" testID="TamilFlashAudio" accessibilityLabel={practice.played ? 'Play Tamil, recording played' : undefined}
             disabled={pending} onPress={() => { void practice.play(); }} />}
-        </FloatingSurface>
+        </skin.FloatingSurface>
         {options ? <View style={styles.directions}>
           {ratings.map((grade) => <CourseButton key={grade} disabled={pending}
             testID={`TamilFlashRate-${ratingLabels[grade]}`}
             label={`${ratingLabels[grade]} · ${intervalLabel(options[grade].card.due.getTime() - session.now)}`}
             onPress={() => { void practice.rate(grade); }} />)}
         </View> : <CourseButton label="Show answer" disabled={pending} testID="TamilFlashReveal" onPress={practice.reveal} />}
-      </> : <Text accessibilityLiveRegion="polite" style={foreground} testID="TamilFlashFinished">
+      </> : <skin.PlacedText accessibilityLiveRegion="polite" style={foreground} testID="TamilFlashFinished">
         {queue.nextDue ? 'Next review · ' + new Date(queue.nextDue).toLocaleString() : 'No phrases in this task.'}
-      </Text>}
+      </skin.PlacedText>}
       {practice.error && <CourseMessage text={practice.error} />}
     </ScrollView>
   );

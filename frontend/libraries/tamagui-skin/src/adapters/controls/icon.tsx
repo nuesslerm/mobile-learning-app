@@ -234,6 +234,6 @@ export const INK = {
 export const glyph = (name: IconName) => ICONS[name];
 
 /** An icon by what it shows, in the app's icon set and the theme's colors. */
-export function Icon({ name, size, tone = 'default', filled, testID }: IconProps) {
-  return <DesignIcon as={ICONS[name]} size={size} color={INK[tone]} filled={filled} testID={testID} />;
+export function Icon({ name, size, tone = 'default', color, filled, testID }: IconProps) {
+  return <DesignIcon as={ICONS[name]} size={size} color={color ?? INK[tone]} filled={filled} testID={testID} />;
 }

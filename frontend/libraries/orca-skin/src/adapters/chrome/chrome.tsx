@@ -148,7 +148,7 @@ export function DenseActionRow(props: DenseActionRowProps) {
 
 export function FloatingBar(props: FloatingBarProps) {
   return (
-    <View testID={props.testID} pointerEvents="box-none" style={[styles.bar, { bottom: props.bottom ?? 0 }]}>
+    <View testID={props.testID} pointerEvents="box-none" style={[styles.bar, { bottom: props.bottom ?? 0 }, props.style]}>
       {props.children}
     </View>
   );
@@ -158,7 +158,7 @@ export function FloatingSurface(props: FloatingSurfaceProps) {
   const colors = useChatPalette();
   const surface = { regular: colors.bgRaised, subtle: colors.translucentFill, overlay: colors.sheetSurface }[props.tone ?? 'regular'];
   return (
-    <View testID={props.testID} style={[styles.surface, { backgroundColor: surface, borderColor: colors.borderSubtle, padding: space(props.padding) }]}>
+    <View testID={props.testID} style={[styles.surface, { backgroundColor: surface, borderColor: colors.borderSubtle, padding: space(props.padding) }, props.style]}>
       {props.children}
     </View>
   );

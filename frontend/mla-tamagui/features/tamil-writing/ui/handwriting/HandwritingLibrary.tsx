@@ -1,8 +1,7 @@
-import { DenseActionRow, Icon, SearchPill, useCompactColors } from '@lib/tamagui-design-system';
-import { ChevronDown, ChevronRight } from '@lib/tamagui-design-system/icons';
+import { useSkin, useSkinTheme } from '@lib/skin';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { characterGroups, matchesCharacter } from '../../domain/handwriting/catalog';
@@ -11,7 +10,8 @@ import { backTo, CourseLayout, CourseMessage } from '../library/CourseLayout';
 import { TamilLibraryDock } from '../library/TamilLibraryDock';
 
 export function HandwritingLibrary() {
-  const colors = useCompactColors();
+  const skin = useSkin();
+  const colors = useSkinTheme().compact;
   const { bottom } = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<string | null>('vowels');
@@ -23,7 +23,7 @@ export function HandwritingLibrary() {
   return (
     <CourseLayout title="Handwriting" testID="TamilHandwritingCatalog" onBack={() => backTo('/tamil')}>
       <View style={styles.search}>
-        <SearchPill value={query} onChangeText={setQuery} onSubmit={Keyboard.dismiss}
+        <skin.SearchPill value={query} onChangeText={setQuery} onSubmit={Keyboard.dismiss}
           onCancel={searching ? () => { setQuery(''); Keyboard.dismiss(); } : undefined}
           testID="TamilHandwritingSearch" />
       </View>
@@ -32,33 +32,33 @@ export function HandwritingLibrary() {
           const open = searching || expanded === group.id;
           return (
             <View key={group.id}>
-              <DenseActionRow label={group.title} onPress={() => setExpanded(open ? null : group.id)}
-                trailing={<Icon as={open ? ChevronDown : ChevronRight} size={18} color={colors.muted} />}>
+              <skin.DenseActionRow label={group.title} onPress={() => setExpanded(open ? null : group.id)}
+                trailing={<skin.Icon name={open ? 'chevron-down' : 'chevron-right'} size={18} color={colors.muted} />}>
                 <View style={styles.row}>
-                  <Text style={[styles.title, { color: colors.foreground }]}>{group.title}</Text>
-                  <Text style={{ color: colors.muted }}>{group.characters.length}</Text>
+                  <skin.PlacedText style={[styles.title, { color: colors.foreground }]}>{group.title}</skin.PlacedText>
+                  <skin.PlacedText style={{ color: colors.muted }}>{group.characters.length}</skin.PlacedText>
                 </View>
-              </DenseActionRow>
+              </skin.DenseActionRow>
               {open && group.characters.map((item) => (
-                <DenseActionRow key={item.id} label={`${item.glyph} ${item.transliteration}`} density="comfortable"
+                <skin.DenseActionRow key={item.id} label={`${item.glyph} ${item.transliteration}`} density="comfortable"
                   testID={`TamilCharacter-${item.id}`}
                   onPress={() => {
                     Keyboard.dismiss();
                     router.push({ pathname: '/tamil/write/[subjectId]', params: { subjectId: item.id } });
                   }}>
                   <View style={styles.row}>
-                    <Text style={[styles.glyph, { color: colors.foreground }]} accessibilityLanguage="ta-IN">{item.glyph}</Text>
-                    <Text style={[styles.title, { color: colors.muted }]}>{item.transliteration}</Text>
+                    <skin.PlacedText style={[styles.glyph, { color: colors.foreground }]} accessibilityLanguage="ta-IN">{item.glyph}</skin.PlacedText>
+                    <skin.PlacedText style={[styles.title, { color: colors.muted }]}>{item.transliteration}</skin.PlacedText>
                   </View>
-                </DenseActionRow>
+                </skin.DenseActionRow>
               ))}
             </View>
           );
         })}
         {!groups.length && <CourseMessage text="No characters match your search." />}
-        <DenseActionRow label="Alphabet lessons" onPress={() => router.push('/tamil/alphabet')}>
-          <Text style={[styles.title, { color: colors.foreground }]}>Alphabet lessons</Text>
-        </DenseActionRow>
+        <skin.DenseActionRow label="Alphabet lessons" onPress={() => router.push('/tamil/alphabet')}>
+          <skin.PlacedText style={[styles.title, { color: colors.foreground }]}>Alphabet lessons</skin.PlacedText>
+        </skin.DenseActionRow>
       </ScrollView>
       <TamilLibraryDock selected="Handwriting" />
     </CourseLayout>

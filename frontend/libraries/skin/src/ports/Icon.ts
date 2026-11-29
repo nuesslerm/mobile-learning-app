@@ -116,6 +116,8 @@ export interface IconProps {
   size?: number;
   /** What the icon says with its color; the skin owns the colors. */
   tone?: 'default' | 'muted' | 'accent' | 'danger' | 'success' | 'warning' | 'onAccent';
+  /** A color the screen read from the theme, for a look no tone names; it wins over the tone. */
+  color?: string;
   filled?: boolean;
   testID?: string;
 }

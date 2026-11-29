@@ -58,6 +58,7 @@
     "@lib/logging": "workspace:*",
     "@lib/navigation": "workspace:*",
     "@lib/orca-skin": "workspace:*",
+    "@lib/keyboard": "workspace:*",
     "@lib/skin": "workspace:*",
     "@lib/tamagui-design-system": "workspace:*",
     "@lib/tamagui-skin": "workspace:*",

@@ -80,7 +80,7 @@ export function DenseActionRow(props: DenseActionRowProps) {
 
 export function FloatingBar(props: FloatingBarProps) {
   return (
-    <DesignFloatingBar bottom={props.bottom} testID={props.testID}>
+    <DesignFloatingBar bottom={props.bottom} style={props.style} testID={props.testID}>
       {props.children}
     </DesignFloatingBar>
   );
@@ -92,7 +92,7 @@ const POINTS = { none: 0, xs: 4, sm: 8, md: 12, lg: 16, xl: 20 } as const;
 export function FloatingSurface(props: FloatingSurfaceProps) {
   const padding = typeof props.padding === 'string' ? POINTS[props.padding] : props.padding;
   return (
-    <DesignFloatingSurface tone={props.tone} glass={props.glass} testID={props.testID} {...(padding === undefined ? {} : { style: { padding } })}>
+    <DesignFloatingSurface tone={props.tone} glass={props.glass} testID={props.testID} style={[padding === undefined ? null : { padding }, props.style]}>
       {props.children}
     </DesignFloatingSurface>
   );

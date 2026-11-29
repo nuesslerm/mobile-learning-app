@@ -222,9 +222,9 @@ const ICONS: Record<IconName, LucideIcon> = {
 export const glyph = (name: IconName) => ICONS[name];
 
 /** An icon by what it shows, in Orca's line weight and palette. */
-export function Icon({ name, size = 18, tone = 'default', filled, testID }: IconProps) {
+export function Icon({ name, size = 18, tone = 'default', color: picked, filled, testID }: IconProps) {
   const colors = useChatPalette();
-  const color = {
+  const color = picked ?? {
     default: colors.textPrimary,
     muted: colors.textSecondary,
     accent: colors.accentBlue,
