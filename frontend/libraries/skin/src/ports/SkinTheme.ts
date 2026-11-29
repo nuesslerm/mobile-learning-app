@@ -31,6 +31,20 @@ export interface SkinColors {
   userBorder: string;
   composerSurface: string;
   composerBorder: string;
+  /** Text or an icon on a filled accent or status surface. */
+  inkOnFill: string;
+  /** A fill one step stronger than `translucentFill`. */
+  fillStrong: string;
+  /** Ink fainter than `textMuted`, for a mark that should recede. */
+  inkFaint: string;
+  /** Text that reports a failure. */
+  dangerText: string;
+  /** The surface behind what reports a failure. */
+  dangerSurface: string;
+  /** Text that warns. */
+  warningText: string;
+  /** The accent one step stronger, for text on a plain surface. */
+  accentStrong: string;
   syntax: SkinSyntaxColors;
 }
 

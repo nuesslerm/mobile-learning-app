@@ -298,7 +298,8 @@ describe('the Console overlay', () => {
 
     await waitFor(() => expect(screen.queryByTestId('ConsoleSheet')).toBeNull());
     expect(editorZone.querySelector('iframe')).toBe(iframe);
-    expect(screen.getByTestId('ConsoleDock').getAttribute('aria-hidden')).toBe('false');
+    // not hidden: a plain view leaves the attribute out where the design system's wrote "false"
+    expect(screen.getByTestId('ConsoleDock').getAttribute('aria-hidden')).not.toBe('true');
   });
 });
 

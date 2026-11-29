@@ -21,7 +21,8 @@ const BADGE_VARIANTS = { neutral: 'default', accent: 'primary', muted: 'secondar
 export function Button(props: ButtonProps) {
   return (
     <DesignButton
-      variant={props.tone === 'danger' ? 'destructive' : props.emphasis === 'primary' ? 'default' : 'outline'}
+      variant={props.tone === 'danger' ? 'destructive' : props.emphasis === 'primary' || props.selected ? 'default' : 'outline'}
+      {...(props.selected === undefined ? {} : { role: 'radio' as const, 'aria-checked': props.selected })}
       {...(props.icon ? { icon: glyph(props.icon) } : {})}
       {...(props.size === 'regular' ? {} : { size: '3' })}
       disabled={props.disabled}

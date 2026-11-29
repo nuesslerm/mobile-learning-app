@@ -25,6 +25,19 @@ export function Button(props: ButtonProps) {
         <Text style={[styles.iconActionLabel, { color: props.tone === 'danger' ? colors.statusRed : colors.accentBlue }]}>{props.label}</Text>
       </Pressable>
     );
+  if (props.selected !== undefined)
+    return (
+      <Pressable
+        role="radio"
+        aria-checked={props.selected}
+        disabled={props.disabled}
+        onPress={props.onPress}
+        testID={props.testID}
+        style={[styles.choice, { borderColor: props.selected ? colors.accentBlue : colors.borderSubtle }]}
+      >
+        <Text style={[styles.iconActionLabel, { color: props.selected ? colors.accentBlue : colors.textPrimary }]}>{props.label}</Text>
+      </Pressable>
+    );
   return (
     <NativeButton
       title={props.label}
@@ -168,6 +181,7 @@ export function Textarea(props: TextareaProps) {
 }
 
 const styles = StyleSheet.create({
+  choice: { minHeight: 36, paddingHorizontal: 12, borderWidth: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   iconAction: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, minHeight: 44 },
   iconActionLabel: { fontSize: 17 },
   round: { alignItems: 'center', justifyContent: 'center', borderRadius: homeRadii.pill },

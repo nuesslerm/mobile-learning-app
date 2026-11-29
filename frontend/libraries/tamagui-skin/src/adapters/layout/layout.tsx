@@ -52,6 +52,7 @@ const VARIANT: Record<NonNullable<TextProps['variant']>, DesignTextProps['varian
   small: 'small',
   muted: 'muted',
   strong: 'strong',
+  code: 'code',
 };
 
 export function Text(props: TextProps) {

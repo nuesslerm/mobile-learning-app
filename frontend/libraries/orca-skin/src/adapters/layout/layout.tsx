@@ -50,6 +50,7 @@ const VARIANT: Record<NonNullable<TextProps['variant']>, TextStyle> = {
   small: { fontSize: 12, lineHeight: 16, fontWeight: '500' },
   muted: { fontSize: 13, lineHeight: 18 },
   strong: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  code: { fontSize: 13, lineHeight: 18, fontFamily: 'Menlo' },
 };
 
 export function Text(props: TextProps) {

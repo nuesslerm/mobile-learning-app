@@ -22,6 +22,13 @@ const chatPalettes = {
     composerSurface: '#ffffff',
     composerBorder: 'rgba(10, 10, 10, 0.11)',
     textMuted: '#696969',
+    inkOnFill: '#ffffff',
+    fillStrong: 'rgba(120, 120, 128, 0.24)',
+    inkFaint: '#8c8c8c',
+    dangerText: '#c10007',
+    dangerSurface: 'rgba(228, 0, 20, 0.08)',
+    warningText: '#a16207',
+    accentStrong: '#1d4ed8',
   },
   dark: {
     ...homePalettes.dark,
@@ -44,6 +51,13 @@ const chatPalettes = {
     composerSurface: '#1f1f1f',
     composerBorder: 'rgba(250, 250, 250, 0.09)',
     textMuted: '#898989',
+    inkOnFill: '#0a0a0a',
+    fillStrong: 'rgba(120, 120, 128, 0.48)',
+    inkFaint: '#6b6b6b',
+    dangerText: '#ff8a8c',
+    dangerSurface: 'rgba(255, 101, 104, 0.14)',
+    warningText: '#facc15',
+    accentStrong: '#6ea0ff',
   },
 };
 

@@ -33,7 +33,7 @@ export interface LayoutProps {
 
 export interface TextProps {
   children?: ReactNode;
-  variant?: 'body' | 'title' | 'heading' | 'large' | 'small' | 'muted' | 'strong';
+  variant?: 'body' | 'title' | 'heading' | 'large' | 'small' | 'muted' | 'strong' | 'code';
   tone?: 'default' | 'muted' | 'onAccent' | 'danger';
   /** Set in capitals, as the label over a group. */
   caps?: boolean;

@@ -1,6 +1,8 @@
+import { useSkinTheme } from '@lib/skin';
+import { Stack } from '@lib/skin/layout';
+import { Button, Text } from '@lib/skin/ui';
+import { View } from 'react-native';
 import { Logger } from '@lib/logging';
-import { Button, Text } from '@lib/tamagui-design-system';
-import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
 
 import type { RunnerChoice } from '../domain/ports';
 import { useRunnerSettingStore } from '../state/runnerSettingStore';
@@ -15,51 +17,31 @@ const CHOICES: { value: RunnerChoice; label: string }[] = [
  * Two buttons, not a toggle group: the group drew an empty box on the Android emulator (the hosted `local-run` could not find its items).
  */
 export function RunnerSettingRow() {
+  const { colors } = useSkinTheme();
   const runner = useRunnerSettingStore((s) => s.runner);
   const setRunner = useRunnerSettingStore((s) => s.setRunner);
   return (
-    <YStack
-      gap="2-5"
-      mt="3"
-      mx="4"
-      px="3-5"
-      py="3"
-      rounded="4"
-      borderWidth={1}
-      borderColor="border-color"
-      bg="background"
-      testID="LeetcodeListRunnerRow"
-    >
-      <YStack>
+    <View testID="LeetcodeListRunnerRow" style={{ gap: 10, marginTop: 13, marginHorizontal: 18, paddingHorizontal: 14, paddingVertical: 13, borderRadius: 9, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.bgBase }}>
+      <Stack>
         <Text variant="strong" testID="LeetcodeListRunnerLabel">
           Run code
         </Text>
         <Text variant="muted" testID="LeetcodeListRunnerHint">
           On this device runs Python with no network. Other languages run on the server.
         </Text>
-      </YStack>
-      <XStack gap="2" role="radiogroup" aria-label="Where Run Local runs" testID="LeetcodeListRunner">
+      </Stack>
+      <View role="radiogroup" accessibilityLabel="Where Run Local runs" testID="LeetcodeListRunner" style={{ flexDirection: 'row', gap: 7 }}>
         {CHOICES.map(({ value, label }) => (
-          <Button
-            key={value}
-            flex={1}
-            size="3"
-            variant={runner === value ? 'default' : 'outline'}
+          <Stack fill key={value}><Button label={label} selected={runner === value}
             // a radio with its checked state: React Native maps these to the screen reader's role and state (it has no aria-pressed)
-            role="radio"
-            aria-checked={runner === value}
-            pressLog="off"
             testID={value === 'backend' ? 'LeetcodeListRunnerBackend' : 'LeetcodeListRunnerDevice'}
             onPress={() => {
               // the chosen one tapped again keeps the choice; the tap is logged either way, so a test sees that it reached the screen
               Logger.info('leetcode.list.runner_tap', { runner: value });
               if (runner !== value) setRunner(value);
-            }}
-          >
-            {label}
-          </Button>
+            }} /></Stack>
         ))}
-      </XStack>
-    </YStack>
+      </View>
+    </View>
   );
 }

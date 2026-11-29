@@ -1,7 +1,7 @@
+import { Spinner } from '@lib/skin/ui';
 import { Logger } from '@lib/logging';
-import { Spinner, View } from '@lib/tamagui-design-system';
 import { useRef, useState } from 'react';
-import { StyleSheet, useColorScheme } from 'react-native';
+import { StyleSheet, View, useColorScheme } from 'react-native';
 import WebView, { type WebViewMessageEvent } from 'react-native-webview';
 
 type Props = {
@@ -90,9 +90,11 @@ export function MermaidDiagram({ code, problemId }: Props) {
   };
 
   return (
-    <View height={height} position="relative" testID="MermaidDiagram">
+    <View testID="MermaidDiagram" style={{ height: height, position: 'relative' }}>
       {loading ? (
-        <Spinner style={StyleSheet.absoluteFill} size="small" />
+        <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+          <Spinner />
+        </View>
       ) : null}
       <WebView<object>
         ref={webViewRef}

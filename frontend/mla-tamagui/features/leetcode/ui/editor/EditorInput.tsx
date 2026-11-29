@@ -1,6 +1,6 @@
+
 import { normalizeText, type CompletionEntry, type Language, type Reply } from '@lib/code-editor-api';
 import { Logger } from '@lib/logging';
-import { View } from '@lib/tamagui-design-system';
 import { decode } from '@lib/webview-rpc';
 import React, {
   forwardRef,
@@ -12,7 +12,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import type { WebView } from 'react-native-webview';
 
 import type {
@@ -868,13 +868,7 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
     );
 
     return (
-      <View
-        testID={testID ?? 'CodeEditorContainer'}
-        flex={1}
-        overflow="hidden"
-        rounded={canvas ? 0 : "3"}
-        style={{ backgroundColor }}
-      >
+      <View testID={testID ?? 'CodeEditorContainer'} style={[{ flex: 1, overflow: 'hidden', borderRadius: canvas ? 0 : 7 }, { backgroundColor }]}>
         <EditorPage nativeRef={webViewRef} source={source} canvas={canvas} beforeLoad={bootstrapScript}
           backgroundColor={backgroundColor} onData={handleMessage} onTerminate={() => {
             isReadyRef.current = false;

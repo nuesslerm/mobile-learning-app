@@ -1,4 +1,5 @@
-import { YStack } from '@lib/tamagui-design-system/primitives';
+import { useSkinTheme } from '@lib/skin';
+import { View } from 'react-native';
 
 import { ConsoleActions, type ConsoleActionsProps } from './ConsoleActions';
 
@@ -7,9 +8,10 @@ export function ConsoleActionBar({
   backgroundColor,
   ...props
 }: Omit<ConsoleActionsProps, 'variant'> & { backgroundColor?: string }) {
+  const { colors } = useSkinTheme();
   return (
-    <YStack px="3" py="1-5" bg="color2" borderTopWidth={backgroundColor ? 0 : 1} borderColor="border-color" style={{ backgroundColor }} testID="ConsoleActionBar">
+    <View testID="ConsoleActionBar" style={[{ paddingHorizontal: 13, paddingVertical: 6, backgroundColor: colors.bgGroup, borderTopWidth: backgroundColor ? 0 : 1, borderColor: colors.borderSubtle }, { backgroundColor }]}>
       <ConsoleActions variant="bar" {...props} />
-    </YStack>
+    </View>
   );
 }

@@ -44,6 +44,13 @@ export function agentThemeFrom(
       userBorder: border,
       composerSurface: group,
       composerBorder: border,
+      inkOnFill: pick('color1', dark ? '#000000' : '#ffffff'),
+      fillStrong: pick('color5', raised),
+      inkFaint: pick('color9', muted),
+      dangerText: pick('red10', red),
+      dangerSurface: pick('red2', raised),
+      warningText: pick('yellow10', orange),
+      accentStrong: pick('blue10', accent),
       syntax: {
         comment: muted,
         keyword: red,

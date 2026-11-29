@@ -1,7 +1,9 @@
+import { useSkinTheme } from '@lib/skin';
+import { Stack } from '@lib/skin/layout';
+import { Text } from '@lib/skin/ui';
+import { View } from 'react-native';
 import type { Language } from '@lib/code-editor-api';
 import { Logger } from '@lib/logging';
-import { Text, View } from '@lib/tamagui-design-system';
-import { YStack } from '@lib/tamagui-design-system/primitives';
 import React from 'react';
 
 import { applyDrop, describeOutcome } from '../../domain/blocks/applyDrop';
@@ -35,6 +37,7 @@ const sameDrag = (a: DragState | null, b: DragState): boolean => a !== null && a
 
 /** The code as rows, for Python once the editor is ready: the body of the Blocks tab. It reads the editor through its typed API and a drop is one call to it. */
 export function BlockView({ language, ready, editorRef }: BlocksSource) {
+  const { colors } = useSkinTheme();
   const visible = language === 'python' && ready;
   const [editor, setEditor] = React.useState<BlockEditor | null>(null);
   React.useEffect(() => {
@@ -100,9 +103,11 @@ export function BlockView({ language, ready, editorRef }: BlocksSource) {
 
   if (!visible) {
     return language === 'python' ? null : (
-      <Text variant="muted" p="3" testID="BlockViewUnavailable">
-        Blocks show Python code only.
-      </Text>
+      <Stack padding="md">
+        <Text variant="muted" testID="BlockViewUnavailable">
+          Blocks show Python code only.
+        </Text>
+      </Stack>
     );
   }
 
@@ -111,14 +116,14 @@ export function BlockView({ language, ready, editorRef }: BlocksSource) {
   const source = drag?.source;
   const draggedLabel = source?.kind === 'block' ? rows.find((row) => row.id === source.id)?.label : source?.kind === 'palette' ? paletteItem(source.item)?.label : undefined;
   return (
-    <YStack m="3" rounded="3" borderWidth={1} borderColor="border-color" bg="background" overflow="hidden" testID="ProblemEditorBlockView">
+    <View testID="ProblemEditorBlockView" style={[{  }, { margin: 13, borderRadius: 7, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.bgBase, overflow: 'hidden' }]}>
       {model ? <BlockPalette shell={shell} /> : null}
-      <View height={listHeight(rows.length)} testID="BlockViewRows">
+      <View testID="BlockViewRows" style={{ height: listHeight(rows.length) }}>
         {rows.map((row) => (
           <BlockRow key={row.id} row={row} shell={shell} />
         ))}
         {drag && draggedLabel !== undefined ? (
-          <View position="absolute" l={GUTTER} r="2" t={drag.pointer.y - ROW_HEIGHT / 2} height={ROW_HEIGHT} px="2" justify="center" rounded="2" borderWidth={1} borderColor="blue9" bg="color3" opacity={0.9} pointerEvents="none" testID="BlockGhost">
+          <View pointerEvents="none" testID="BlockGhost" style={{ position: 'absolute', left: GUTTER, right: 7, top: drag.pointer.y - ROW_HEIGHT / 2, height: ROW_HEIGHT, paddingHorizontal: 7, justifyContent: 'center', borderRadius: 5, borderWidth: 1, borderColor: colors.accentBlue, backgroundColor: colors.bgRaised, opacity: 0.9 }}>
             <Text variant="code" numberOfLines={1}>
               {draggedLabel}
             </Text>
@@ -127,10 +132,12 @@ export function BlockView({ language, ready, editorRef }: BlocksSource) {
         {drag?.plan ? <BlockDropIndicator plan={drag.plan} /> : null}
       </View>
       {message ? (
-        <Text variant="muted" px="3" py="2" testID="BlockViewMessage">
-          {message}
-        </Text>
+        <Stack paddingX="md" paddingY="sm">
+          <Text variant="muted" testID="BlockViewMessage">
+            {message}
+          </Text>
+        </Stack>
       ) : null}
-    </YStack>
+    </View>
   );
 }
