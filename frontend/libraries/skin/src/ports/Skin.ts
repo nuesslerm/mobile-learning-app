@@ -46,6 +46,7 @@ import type {
   ScreenHeaderProps,
   ScreenScrollProps,
   SearchPillProps,
+  CollapsingHeaderProps,
 } from './Chrome';
 import type { BarChartProps, LineChartProps, PieChartProps, StackedBarChartProps, TimeSeriesChartProps } from './Charts';
 import type { ComposerOptionsProps, NewTabSheetProps, SessionTabsSheetProps, SessionHeaderProps, ChatMessageTextProps, ChatMessageMetaProps, ChatToolActivityProps, ChatImageProps, ChatImageViewerProps, ComposerProps, ComposerAddButtonProps, ComposerSuggestionListProps, ComposerSendButtonProps, MessageBubbleProps } from './ChatComponents';
@@ -376,6 +377,7 @@ export interface Skin {
   ContentDialog: ComponentType<ContentDialogProps>;
   ScreenHeader: ComponentType<ScreenHeaderProps>;
   ScreenScroll: ComponentType<ScreenScrollProps>;
+  CollapsingHeader: ComponentType<CollapsingHeaderProps>;
   AppearanceSettings: ComponentType<AppearanceSettingsProps>;
   CompactHeader: ComponentType<CompactHeaderProps>;
   CompactIconButton: ComponentType<CompactIconButtonProps>;

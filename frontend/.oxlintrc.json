@@ -199,11 +199,8 @@
         "mla-tamagui/features/leetcode/ui/library/ProblemDetailScreen.tsx",
         "mla-tamagui/features/leetcode/ui/library/ProblemInformationSheets.tsx",
         "mla-tamagui/features/leetcode/ui/library/SavedListSheets.tsx",
-        "mla-tamagui/features/tamil-writing/ui/TamilCourseScreen.tsx",
         "mla-tamagui/features/tamil-writing/ui/TamilLessonScreen.tsx",
         "mla-tamagui/features/tamil-writing/ui/TamilReviewScreen.tsx",
-        "mla-tamagui/features/tamil-writing/ui/TamilTrackScreen.tsx",
-        "mla-tamagui/features/tamil-writing/ui/TamilTracksScreen.tsx",
         "mla-tamagui/lib/webview/ReactNativeWebView.web.tsx"
       ],
       "rules": { "mobile-learn/no-design-system-outside-a-skin": "off" }

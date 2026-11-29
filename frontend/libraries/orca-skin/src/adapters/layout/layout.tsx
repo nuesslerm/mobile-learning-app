@@ -12,7 +12,7 @@ const JUSTIFY = { start: 'flex-start', center: 'center', end: 'flex-end', betwee
 
 function useBox(props: LayoutProps, direction: 'row' | 'column'): ViewStyle {
   const colors = homePalettes[useOrcaScheme()];
-  const surfaces = { none: undefined, base: colors.bgBase, group: colors.bgGroup, raised: colors.bgRaised, accent: colors.accentBlue, onAccent: 'rgba(255,255,255,0.2)' };
+  const surfaces = { none: undefined, base: colors.bgBase, group: colors.bgGroup, raised: colors.bgRaised, accent: colors.accentBlue, onAccent: 'rgba(255,255,255,0.2)', done: 'rgba(52,199,89,0.16)' };
   return {
     flexDirection: direction,
     gap: space(props.gap),
@@ -30,7 +30,7 @@ function useBox(props: LayoutProps, direction: 'row' | 'column'): ViewStyle {
     flexWrap: props.wrap ? 'wrap' : undefined,
     backgroundColor: props.surface && surfaces[props.surface],
     borderRadius: props.radius && RADIUS[props.radius],
-    ...(props.bordered ? { borderWidth: 1, borderColor: colors.borderSubtle } : {}),
+    ...(props.bordered ? { borderWidth: 1, borderColor: props.surface === 'done' ? colors.statusGreen : colors.borderSubtle } : {}),
   };
 }
 

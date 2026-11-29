@@ -44,7 +44,7 @@ import { PlacedInput, PlacedText, ProgressBar, Row, Stack, Text } from './adapte
 import { Badge, Button, IconButton, Notice, Separator, Spinner, Switch, Textarea, TextField } from './adapters/controls/controls';
 import { Chip, SegmentedControl, Tabs, ToggleGroup } from './adapters/controls/pickers';
 import { BarChart, LineChart, PieChart, StackedBarChart, TimeSeriesChart } from './adapters/charts/charts';
-import { CompactHeader, CompactIconButton, CompactTabs, DenseActionRow, FloatingBar, FloatingSurface, AppearanceSettings, ScreenHeader, ScreenScroll, SearchPill } from './adapters/chrome/chrome';
+import { CompactHeader, CompactIconButton, CompactTabs, DenseActionRow, FloatingBar, FloatingSurface, AppearanceSettings, ScreenHeader, ScreenScroll, SearchPill, CollapsingHeader } from './adapters/chrome/chrome';
 import { AlertDialog, ContentDialog, PageSheet, PromptDialog, Sheet, SheetPager, SheetScroll } from './adapters/overlays/overlays';
 import { Admonition, Card, CardContent, CardHeader, CodeBlock, DiffView, InsetGroup, ListItem, Markdown, StatTile } from './adapters/surfaces/surfaces';
 import { Icon } from './adapters/controls/Icon';
@@ -135,6 +135,7 @@ export const orcaSkin: Skin = {
   ContentDialog,
   ScreenHeader,
   ScreenScroll,
+  CollapsingHeader,
   AppearanceSettings,
   CompactHeader,
   CompactIconButton,

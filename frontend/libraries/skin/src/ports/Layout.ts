@@ -4,8 +4,8 @@ import type { TextInputProps as NativeTextInputProps, TextProps as NativeTextPro
 /** A step of the skin's spacing scale, or points when a screen computes the distance (a safe-area inset). */
 export type Space = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number;
 
-/** What a box is painted with; the skin owns the colors. */
-export type Surface = 'none' | 'base' | 'group' | 'raised' | 'accent' | 'onAccent';
+/** What a box is painted with; the skin owns the colors. `done` marks what is finished or mastered. */
+export type Surface = 'none' | 'base' | 'group' | 'raised' | 'accent' | 'onAccent' | 'done';
 
 export interface LayoutProps {
   children?: ReactNode;

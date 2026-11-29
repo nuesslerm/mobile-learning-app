@@ -97,6 +97,7 @@ export const GALLERY_ENTRIES = {
   ContentDialog: 'overlay-content',
   ScreenHeader: 'chrome',
   ScreenScroll: 'chrome',
+  CollapsingHeader: 'chrome',
   AppearanceSettings: 'chrome',
   CompactHeader: 'chrome',
   CompactIconButton: 'chrome',

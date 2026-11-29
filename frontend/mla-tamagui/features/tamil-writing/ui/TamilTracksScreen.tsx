@@ -1,8 +1,8 @@
 import { Logger } from '@lib/logging';
-import { Badge, InsetGroup, ListItem, ScreenHeader, Text, View } from '@lib/tamagui-design-system';
+import { useSkin } from '@lib/skin';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { ScrollView, XStack, YStack } from '@lib/tamagui-design-system/primitives';
+import { ScrollView, StyleSheet } from 'react-native';
 
 import { isMastered } from '../domain/mastery';
 import { TRACKS, type Track } from '../domain/tracks';
@@ -19,6 +19,7 @@ import { MasteryBar } from './MasteryBar';
  * there count towards the same thing.
  */
 export function TamilTracksScreen() {
+  const skin = useSkin();
   const mastery = useTamilProgressStore((state) => state.characters);
 
   const progress = useMemo(() => {
@@ -42,62 +43,49 @@ export function TamilTracksScreen() {
   ];
 
   return (
-    <View flex={1} bg="background" testID="TamilTracksScreen">
-      <ScreenHeader
-        glass
-        title="Write it large"
-        subtitle="Pick a track"
-        onBack={() => router.back()}
-        testID="TamilTracksHeader"
-      />
-      <ScrollView flex={1} testID="TamilTracksScroll">
+    <skin.Stack grow surface="base" testID="TamilTracksScreen">
+      <skin.ScreenHeader glass title="Write it large" subtitle="Pick a track" onBack={() => router.back()} testID="TamilTracksHeader" />
+      <ScrollView style={styles.fill} testID="TamilTracksScroll">
         {groups.map((group) => (
-          <YStack key={group.kind} mt="4">
-            <Text variant="h3" mx="4" mb="2" testID="TamilTracksSectionTitle">
+          <skin.Stack key={group.kind} marginTop="lg">
+            <skin.Text variant="heading" marginX="lg" marginBottom="sm" testID="TamilTracksSectionTitle">
               {group.title}
-            </Text>
-            <InsetGroup testID={`TamilTracks-${group.kind}`}>
+            </skin.Text>
+            <skin.InsetGroup testID={`TamilTracks-${group.kind}`}>
               {group.tracks.map((track) => {
                 const p = progress.get(track.id) ?? { done: 0, total: track.subjects.length };
                 return (
-                  <ListItem
+                  <skin.ListItem
                     key={track.id}
                     testID="TamilTrackRow"
                     variant="grouped"
                     showChevron
-                    pressLog="off"
                     onPress={() => {
                       Logger.info('tamil.tracks.open', { trackId: track.id });
                       router.push(`/tamil/tracks/${track.id}`);
                     }}
                   >
-                    <XStack items="center" gap="3" flex={1}>
-                      <YStack flex={1} gap="0-5">
-                        <Text variant="strong" testID="TamilTrackRowTitle">
+                    <skin.Row align="center" gap="md" grow>
+                      <skin.Stack grow gap={2}>
+                        <skin.Text variant="strong" testID="TamilTrackRowTitle">
                           {track.title}
-                        </Text>
-                        <Text variant="small" color="color10" testID="TamilTrackRowSubtitle">
+                        </skin.Text>
+                        <skin.Text variant="small" tone="muted" testID="TamilTrackRowSubtitle">
                           {track.subtitle}
-                        </Text>
-                        <MasteryBar
-                          ratio={p.total ? p.done / p.total : 0}
-                          testID="TamilTrackRowBar"
-                        />
-                      </YStack>
-                      <Badge
-                        variant={p.done === p.total ? 'success' : 'outline'}
-                        testID="TamilTrackRowCount"
-                      >
-                        {p.done}/{p.total}
-                      </Badge>
-                    </XStack>
-                  </ListItem>
+                        </skin.Text>
+                        <MasteryBar ratio={p.total ? p.done / p.total : 0} testID="TamilTrackRowBar" />
+                      </skin.Stack>
+                      <skin.Badge label={`${p.done}/${p.total}`} tone={p.done === p.total ? 'success' : 'outline'} testID="TamilTrackRowCount" />
+                    </skin.Row>
+                  </skin.ListItem>
                 );
               })}
-            </InsetGroup>
-          </YStack>
+            </skin.InsetGroup>
+          </skin.Stack>
         ))}
       </ScrollView>
-    </View>
+    </skin.Stack>
   );
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });

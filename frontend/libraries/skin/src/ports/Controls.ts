@@ -8,6 +8,8 @@ export interface ButtonProps {
   onPress: () => void;
   /** `danger` marks an action that discards or deletes. */
   tone?: 'default' | 'danger';
+  /** `primary` is a screen's main action. A skin with one look for a button ignores it. */
+  emphasis?: 'outline' | 'primary';
   /** `regular` is the full-height action of a screen; `compact` (the default) sits in a row. A skin with one height ignores it. */
   size?: 'compact' | 'regular';
   disabled?: boolean;

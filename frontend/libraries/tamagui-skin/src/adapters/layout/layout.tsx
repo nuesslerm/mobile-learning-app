@@ -9,7 +9,7 @@ import { SELECTABLE } from '../selectable';
 const SPACE = { none: 0, xs: '1', sm: '2', md: '3', lg: '4', xl: '5' } as const;
 export const space = (value: Space | undefined) => (value === undefined || typeof value === 'number' ? value : SPACE[value]);
 
-const SURFACE = { none: undefined, base: 'background', group: 'color2', raised: 'color3', accent: 'blue9', onAccent: 'rgba(255,255,255,0.2)' } as const;
+const SURFACE = { none: undefined, base: 'background', group: 'color2', raised: 'color3', accent: 'blue9', onAccent: 'rgba(255,255,255,0.2)', done: 'green3' } as const;
 const RADIUS = { none: 0, sm: '2', md: '4', lg: '6', pill: '10' } as const;
 const ALIGN = { start: 'flex-start', center: 'center', end: 'flex-end', stretch: 'stretch' } as const;
 const JUSTIFY = { start: 'flex-start', center: 'center', end: 'flex-end', between: 'space-between' } as const;
@@ -31,7 +31,7 @@ function box(props: LayoutProps): XStackProps {
     flexWrap: props.wrap ? 'wrap' : undefined,
     bg: props.surface && SURFACE[props.surface],
     rounded: props.radius && RADIUS[props.radius],
-    ...(props.bordered ? { borderWidth: 1, borderColor: 'border-color' } : {}),
+    ...(props.bordered ? { borderWidth: 1, borderColor: props.surface === 'done' ? 'green7' : 'border-color' } : {}),
     testID: props.testID,
   };
 }

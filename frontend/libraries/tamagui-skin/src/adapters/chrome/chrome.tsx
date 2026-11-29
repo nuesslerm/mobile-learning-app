@@ -7,8 +7,8 @@ import type {
   FloatingSurfaceProps,
   ScreenHeaderProps,
   ScreenScrollProps,
-  SearchPillProps,
-} from '@lib/skin';
+  SearchPillProps, CollapsingHeaderProps } from '@lib/skin';
+import { CollapsingHeader as DesignCollapsingHeader } from '@lib/tamagui-design-system/composites/collapsing-header';
 import {
   CompactHeader as DesignCompactHeader,
   CompactIconButton as DesignCompactIconButton,
@@ -109,5 +109,19 @@ export function SearchPill(props: SearchPillProps) {
       placeholder={props.placeholder}
       testID={props.testID}
     />
+  );
+}
+
+export function CollapsingHeader(props: CollapsingHeaderProps) {
+  return (
+    <DesignCollapsingHeader
+      expanded={props.expanded}
+      compact={props.compact}
+      contentContainerStyle={props.bottomPadding === undefined ? undefined : { paddingBottom: props.bottomPadding }}
+      testID={props.testID}
+      scrollViewTestID={props.scrollViewTestID}
+    >
+      {props.children}
+    </DesignCollapsingHeader>
   );
 }

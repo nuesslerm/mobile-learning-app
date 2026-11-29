@@ -8,8 +8,8 @@ import type {
   AppearanceSettingsProps,
   ScreenHeaderProps,
   ScreenScrollProps,
-  SearchPillProps,
-} from '@lib/skin';
+  SearchPillProps, CollapsingHeaderProps } from '@lib/skin';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -223,4 +223,32 @@ const styles = StyleSheet.create({
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   search: { flex: 1, minHeight: 39, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: homeRadii.pill },
   searchInput: { flex: 1, minHeight: 39, paddingVertical: 4, fontSize: 15 },
+});
+
+const COLLAPSE_DISTANCE = 120;
+
+// The tall header is the scroller's first child, so rows under it take their own taps; only the short bar lies over them.
+export function CollapsingHeader(props: CollapsingHeaderProps) {
+  const [progress, setProgress] = useState(0);
+  return (
+    <View testID={props.testID} style={collapsing.fill}>
+      <ScrollView
+        testID={props.scrollViewTestID}
+        scrollEventThrottle={16}
+        onScroll={(event) => setProgress(Math.min(1, Math.max(0, event.nativeEvent.contentOffset.y / COLLAPSE_DISTANCE)))}
+        contentContainerStyle={props.bottomPadding === undefined ? undefined : { paddingBottom: props.bottomPadding }}
+      >
+        {props.expanded}
+        {props.children}
+      </ScrollView>
+      <View pointerEvents={progress > 0.5 ? 'auto' : 'none'} style={[collapsing.bar, { opacity: progress }]}>
+        {props.compact}
+      </View>
+    </View>
+  );
+}
+
+const collapsing = StyleSheet.create({
+  fill: { flex: 1 },
+  bar: { position: 'absolute', top: 0, left: 0, right: 0 },
 });

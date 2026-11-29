@@ -110,3 +110,17 @@ export interface SearchPillProps {
   placeholder?: string;
   testID: string;
 }
+
+/** A header that is tall at the top of a screen and gives way to a short bar as the content scrolls under it. */
+export interface CollapsingHeaderProps {
+  /** The tall header; it scrolls away with the content. */
+  expanded: ReactNode;
+  /** The short bar that takes its place. */
+  compact: ReactNode;
+  children: ReactNode;
+  /** Room under the content, in points. */
+  bottomPadding?: number;
+  testID: string;
+  /** The scroller's own testID. */
+  scrollViewTestID?: string;
+}
