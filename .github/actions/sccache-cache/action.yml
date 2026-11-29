@@ -3,7 +3,7 @@ description: >-
   Rust compiles served from a local sccache directory kept in the GitHub Actions cache. Restore (before the first cargo run of a job) installs
   sccache, restores the directory and puts RUSTC_WRAPPER, SCCACHE_DIR and CARGO_INCREMENTAL=0 into the job's environment; save (after the last one)
   stores the directory after a miss with new compiles. Core keys rotate daily so a snapshot can grow when the shard's work changes.
-  Other stages rotate weekly. Earlier snapshots of the same stage and shard seed the next period. It does nothing when the Actions cache is not a backend (CACHE_BACKENDS) or when a blob store is (WF_BLOB_CACHE=on):
+  Other stages rotate weekly. A core shard keeps a fallback snapshot that already hits at least 90% of cacheable compiler requests. It does nothing when the Actions cache is not a backend (CACHE_BACKENDS) or when a blob store is (WF_BLOB_CACHE=on):
   the build-cache shim of `wf test run` then owns RUSTC_WRAPPER, and sccache has one backend. An unset CACHE_BACKENDS means gha, since a
   reusable workflow does not inherit its caller's env.
 inputs:
@@ -54,6 +54,7 @@ runs:
       env:
         KEY: sccache-${{ inputs.stage }}${{ inputs.shard && format('-s{0}', inputs.shard) || '' }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.period }}-${{ hashFiles('backend/Cargo.lock', 'backend/leetcode-auth-cookie-capture/Cargo.lock', 'backend/leetcode-backend/Cargo.lock', 'backend/remote-chat-agent/Cargo.lock', 'backend/reporting-service/Cargo.lock', 'backend/vm-ops-api/Cargo.lock', 'backend/vm-ops-api/integration/Cargo.lock', 'backend/watchdog/Cargo.lock', 'clis/Cargo.lock', 'clis/telemetry/Cargo.lock', 'clis/vnc-auth-capture/listener/Cargo.lock', 'libraries/Cargo.lock', 'libraries/agent-api/Cargo.lock') }}
         HIT: ${{ steps.restore.outputs.cache-hit }}
+        MATCHED_KEY: ${{ steps.restore.outputs.cache-matched-key }}
       run: |
         # a failed download (install-sccache) leaves compiles uncached; it must not point cargo at a wrapper that is not there
         command -v sccache >/dev/null || { echo "::warning::sccache is not installed: this job compiles without a cache"; exit 0; }
@@ -64,7 +65,7 @@ runs:
           echo "SCCACHE_DIR=$HOME/.cache/sccache"
           echo "SCCACHE_CACHE_SIZE=2G"
         } >> "$GITHUB_ENV"
-        printf 'KEY=%s\nHIT=%s\n' "$KEY" "$HIT" > "$RUNNER_TEMP/sccache-cache-${{ inputs.stage }}.env"
+        printf 'KEY=%s\nHIT=%s\nMATCHED_KEY=%s\n' "$KEY" "$HIT" "$MATCHED_KEY" > "$RUNNER_TEMP/sccache-cache-${{ inputs.stage }}.env"
     - uses: ./.github/actions/cache-summary
       if: ${{ inputs.mode == 'restore' && contains(env.CACHE_BACKENDS || 'gha', 'gha') && env.WF_BLOB_CACHE != 'on' }}
       with:
@@ -79,17 +80,21 @@ runs:
       shell: bash
       env:
         MAX_MB: ${{ inputs.max-mb }}
+        STAGE: ${{ inputs.stage }}
       run: |
         f="$RUNNER_TEMP/sccache-cache-${{ inputs.stage }}.env"
         save=false; why="no restore step ran"
         if [ -f "$f" ]; then
           raw_stats=$(sccache --show-stats 2>/dev/null || true)
           compilations=$(awk '$1 == "Compilations" && NF == 2 { print $2 }' <<< "$raw_stats")
+          hits=$(awk '$1 == "Cache" && $2 == "hits" && NF == 3 { print $3 }' <<< "$raw_stats")
+          misses=$(awk '$1 == "Cache" && $2 == "misses" && NF == 3 { print $3 }' <<< "$raw_stats")
           . "$f"
           echo "key=$KEY" >> "$GITHUB_OUTPUT"
           mb=$(du -sm "$HOME/.cache/sccache" 2>/dev/null | cut -f1 || true); mb=${mb:-0}
           if [ "$HIT" = true ]; then why="exact key hit"
           elif [ "${compilations:-0}" -eq 0 ] || [ "$mb" -le 0 ]; then why="nothing compiled"
+          elif [ "$STAGE" = flow-tests ] && [ -n "${MATCHED_KEY:-}" ] && (( ${hits:-0} > 0 && ${hits:-0} >= 9 * ${misses:-0} )); then why="fallback compiler hit rate at least 90%"
           elif [ "$mb" -gt "$MAX_MB" ]; then why="over the size limit"; echo "::warning::sccache directory is $mb MB, over $MAX_MB MB: not saved"
           else save=true; fi
         fi
