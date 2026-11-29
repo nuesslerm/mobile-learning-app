@@ -28,6 +28,7 @@ path = "src/bin/pipeline.rs"
 test = false
 
 [dependencies]
+pipeline-architecture = { path = "../pipeline-architecture" }
 wf-kit = { path = "../wf-kit" }
 wf-bucket = { path = "../wf-bucket" }
 mimic-plan-core = { path = "../mimic/plan" }

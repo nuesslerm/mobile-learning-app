@@ -196,7 +196,7 @@ fn the_staged_gate_runs_through_nx() {
     assert!(r.stdout.contains("verify: nx lint over 1 projects: 1 of 2 tasks replayed from the cache\n"), "{}", r.stdout);
     assert!(r.stdout.contains("verify: nx typecheck,test:unit over 3 projects: 1 of 2 tasks replayed from the cache\n"), "{}", r.stdout);
 
-    // Given files in the git index, Then added and modified code is gated, and deletions and non-code are not
+    // Given modified and deleted code in the index, Then lint runs for both owning packages
     w.put("libraries/b/gone.ts", "old\n");
     w.put("notes.md", "# n\n");
     git(w.repo.path(), &["add", "-A"]);
@@ -206,8 +206,23 @@ fn the_staged_gate_runs_through_nx() {
     w.put("notes.md", "# changed\n");
     git(w.repo.path(), &["add", "-A"]);
     assert_eq!(w.staged(&[], json!([]), &[]).exit_code, 0);
-    assert_eq!(w.calls(), [LS.to_string(), lint(&["@lib/a"]), gate(&AFFECTED)]);
+    assert_eq!(w.calls(), [LS.to_string(), lint(&["@lib/a", "@lib/b"]), gate(&["@lib/a", "@cli/tool", "@app/svc", "@lib/b"])]);
     git(w.repo.path(), &["commit", "-qm", "staged"]);
+
+    // Given only a note staged, Then neither code from HEAD nor unstaged code runs lint or tests
+    w.put("libraries/a/x.ts", "export const x = 3;\n");
+    w.put("notes.md", "# docs only\n");
+    git(w.repo.path(), &["add", "notes.md"]);
+    assert_eq!(w.staged(&[], json!([]), &[]).exit_code, 0);
+    assert!(w.calls().is_empty());
+
+    // Given a rename across packages, Then both the source and destination owners are linted
+    w.put("libraries/a/café.mts", "export const moved = 1;\n");
+    git(w.repo.path(), &["add", "libraries/a/café.mts"]);
+    git(w.repo.path(), &["commit", "-qm", "add module"]);
+    git(w.repo.path(), &["mv", "libraries/a/café.mts", "libraries/b/café.mts"]);
+    assert_eq!(w.staged(&[], json!([]), &[]).exit_code, 0);
+    assert_eq!(w.calls(), [LS.to_string(), lint(&["@lib/a", "@lib/b"]), gate(&["@lib/a", "@cli/tool", "@app/svc", "@lib/b"])]);
 
     // Given a package nothing depends on, Then only it is typechecked and tested
     w.put("libraries/b/y.ts", "export {};\n");

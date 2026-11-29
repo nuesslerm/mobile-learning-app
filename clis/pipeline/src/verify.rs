@@ -257,11 +257,11 @@ fn report(budgets: &[Budget], strict: bool) -> i32 {
 /* ---------- --staged ---------- */
 
 fn is_lintable(f: &str) -> bool {
-    [".js", ".jsx", ".ts", ".tsx", ".cjs", ".mjs"].iter().any(|e| f.ends_with(e))
+    [".js", ".jsx", ".ts", ".tsx", ".cjs", ".mjs", ".cts", ".mts"].iter().any(|e| f.ends_with(e))
 }
 
 pub fn is_code(f: &str) -> bool {
-    [".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs", ".json"].iter().any(|e| f.ends_with(e))
+    is_lintable(f) || f.ends_with(".json")
 }
 
 /// What the editor page's bundle is built from: the page source and every module it imports (the host, the editor API and the
@@ -429,20 +429,17 @@ fn nx_gate(root: &Path) -> Result<NxGate, String> {
     Ok(NxGate { nx, packages, shim: wf_bucket::cache::Shim::start(root, wf_bucket::cache::Scope::Staged) })
 }
 
-fn staged_names() -> Vec<String> {
-    let cwd = std::env::var_os("REPO_ROOT").map_or_else(|| std::env::current_dir().unwrap_or_default(), PathBuf::from);
-    let out = Command::new("git").args(["diff", "--cached", "--name-only", "--diff-filter=ACMR"]).current_dir(cwd).stdin(Stdio::null()).output();
-    match out {
-        Ok(o) if o.status.success() => {
-            let text = String::from_utf8_lossy(&o.stdout).trim().to_string();
-            if text.is_empty() {
-                vec![]
-            } else {
-                text.split('\n').map(str::to_string).collect()
-            }
-        }
-        _ => vec![],
+fn staged_names(root: &Path) -> Result<Vec<String>, String> {
+    let out = Command::new("git")
+        .args(["diff", "--cached", "--name-only", "--no-renames", "-z"])
+        .current_dir(root)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("cannot read the Git index: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("cannot read the Git index: {}", String::from_utf8_lossy(&out.stderr).trim()));
     }
+    Ok(String::from_utf8_lossy(&out.stdout).split_terminator('\0').map(str::to_string).collect())
 }
 
 pub const STAGED: Spec = Spec { variadic: &["files"], flags: &["staged"], positional: Positional::None, ..Spec::NONE };
@@ -572,11 +569,17 @@ pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     let p = parse_spec(args, &STAGED)?;
     let files_arg: Option<Vec<String>> = p.flag("files").then(|| p.values("files").into_iter().map(str::to_string).collect());
     let root = repo_root();
+    let files = match files_arg.map_or_else(|| staged_names(&root), Ok) {
+        Ok(files) => files,
+        Err(message) => {
+            wf_kit::wf_err!("wf: {message}");
+            return Some(1);
+        }
+    };
     let Some(budgets) = measure(&root) else {
         wf_kit::wf_err!("wf: {}", unreadable_input(&root));
         return Some(1);
     };
-    let files = files_arg.unwrap_or_else(staged_names);
     let lintable: Vec<String> = files.iter().filter(|f| is_lintable(f)).cloned().collect();
     let code_files: Vec<String> = files.iter().filter(|f| is_code(f)).cloned().collect();
     let gate = if lintable.is_empty() && code_files.is_empty() {

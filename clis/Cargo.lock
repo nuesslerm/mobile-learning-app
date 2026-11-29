@@ -2129,6 +2129,7 @@ dependencies = [
  "libc",
  "mimic-plan-core",
  "nix",
+ "pipeline-architecture",
  "png",
  "rca-core",
  "regex",
@@ -2144,6 +2145,17 @@ dependencies = [
  "wf-testkit",
  "wf-vmops",
  "yaml-rust2",
+]
+
+[[package]]
+name = "pipeline-architecture"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "wf-kit",
 ]
 
 [[package]]
