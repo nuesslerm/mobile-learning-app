@@ -1099,6 +1099,10 @@ fn given_hosted_test_workflows_when_cache_steps_are_read_then_nx_uses_azure_and_
         assert!(!workflow.contains("uses: ./.github/actions/nx-cache"), "{path}");
         assert!(!workflow.contains("path: .nx/cache"), "{path}");
     }
+    // Along the nested calls, each browser and Android job grants the e2e workflow's permissions.
+    let workflow = read("workflows/pipeline.yml");
+    let permissions = "permissions:\n      actions: read\n      contents: read\n      id-token: write\n    uses: ./.github/workflows/e2e-tests.yml";
+    assert_eq!(workflow.matches(permissions).count(), 2);
     // And the pnpm store still has its own GitHub Actions restore and save
     let setup = read("actions/hosted-setup/action.yml");
     assert!(setup.contains("actions/cache/restore@") && setup.contains("actions/cache/save@"));

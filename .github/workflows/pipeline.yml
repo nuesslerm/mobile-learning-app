@@ -1486,6 +1486,7 @@ jobs:
       matrix:
         shard: [1, 2]
     permissions:
+      actions: read
       contents: read
       id-token: write
     uses: ./.github/workflows/e2e-tests.yml
@@ -1512,6 +1513,7 @@ jobs:
         shard: ${{ fromJSON(needs.plan.outputs.native_samples == '[1,2,3]' && '[1]' || '[1,2]') }}
         sample: ${{ fromJSON(needs.plan.outputs.native_samples) }}
     permissions:
+      actions: read
       contents: read
       id-token: write
     uses: ./.github/workflows/e2e-tests.yml
