@@ -1,14 +1,9 @@
-import { screen } from '@lib/flow-test-harness';
-import { afterAll, describe, expect, it } from 'vitest';
+import { screen, flowSkin } from '@lib/flow-test-harness';
+import { describe, expect, it } from 'vitest';
 
-import { useSkinStore } from '../../app-shell/skin/skinStore';
 import { app } from './app';
 
-describe.each(['tamagui', 'orca'] as const)('Tamil under the %s skin', (skin) => {
-  afterAll(() => {
-    useSkinStore.setState({ skin: 'tamagui' });
-  });
-
+describe(`Tamil under the ${flowSkin} skin`, () => {
   it.each([
     ['/tamil/alphabet', 'TamilCourseScreen'],
     ['/tamil/uyir-1', 'TamilLessonScreen'],
@@ -16,9 +11,7 @@ describe.each(['tamagui', 'orca'] as const)('Tamil under the %s skin', (skin) =>
     ['/tamil/tracks', 'TamilTracksScreen'],
     ['/tamil/write/uyir-a', 'TamilWriteScreen'],
     ['/tamil/handwriting', 'TamilHandwritingCatalog'],
-  ])('Given the skin is chosen, When %s opens, Then the skin draws the screen', async (route, id) => {
-    useSkinStore.setState({ skin });
-
+  ])('Given a build made for the skin, When %s opens, Then the skin draws the screen', async (route, id) => {
     await app.render(route);
 
     expect(await screen.findByTestId(id)).toBeTruthy();

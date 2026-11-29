@@ -39,19 +39,11 @@ local function settled()
   end, timeout=15000, interval=150, label='the screen holds still'}
 end
 
-local function choose_skin(skin)
-  device:open_link(base .. "/settings/appearance")
-  device:assert_visible({id='AppearanceSettingsScreen-DesignControl-' .. skin}, {timeout=60000})
-  settled()
-  device:tap_on({id='AppearanceSettingsScreen-DesignControl-' .. skin})
-end
-
 local function capture(skin, sections)
-  run_flow("Given the " .. skin .. " skin is chosen in Settings", function() choose_skin(skin) end)
   for _, scheme in ipairs({"light", "dark"}) do
     for _, section in ipairs(sections) do
       run_flow(("When the %s section opens in %s, then the %s skin draws it as its golden"):format(section, scheme, skin), function()
-        device:open_link(("%s/gallery?section=%s&scheme=%s"):format(base, section, scheme))
+        device:open_link(("%s/gallery?section=%s&scheme=%s&skin=%s"):format(base, section, scheme, skin))
         device:assert_visible({id='SkinGallery-' .. section}, {timeout=60000})
         settled()
         -- recorded on macOS, replayed on the Linux runners: a screen of large text differs by a little over the default 5 % there

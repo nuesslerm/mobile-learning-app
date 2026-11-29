@@ -1,18 +1,11 @@
 import { GALLERY_ENTRIES, GALLERY_SECTIONS } from '@lib/skin';
-import { screen, waitFor } from '@lib/flow-test-harness';
-import { afterAll, describe, expect, it } from 'vitest';
+import { screen, waitFor, flowSkin } from '@lib/flow-test-harness';
+import { describe, expect, it } from 'vitest';
 
-import { useSkinStore } from '../../app-shell/skin/skinStore';
 import { app } from './app';
 
-describe.each(['tamagui', 'orca'] as const)('The skin gallery under the %s skin', (skin) => {
-  afterAll(() => {
-    useSkinStore.setState({ skin: 'tamagui' });
-  });
-
+describe(`The skin gallery under the ${flowSkin} skin`, () => {
   it.each(['index', ...GALLERY_SECTIONS])('Given the %s section, when it opens, then the skin draws it', async (section) => {
-    useSkinStore.setState({ skin });
-
     await app.render('/gallery', section === 'index' ? {} : { search: { section } });
 
     await waitFor(() => expect(screen.getByTestId(`SkinGallery-${section}`)).toBeTruthy());

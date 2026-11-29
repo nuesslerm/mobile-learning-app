@@ -56,8 +56,7 @@ export type {
   WorkspaceTabInputProps,
   WorkspaceTabTextProps,
 } from './ports/WorkspaceTabComponents';
-export type { SkinPreference, SkinPreferenceValue } from './core/skinPreference';
-export { ActiveSkinThemeProvider, SkinPreferenceProvider, SkinThemeBoundary, useSkinPreference } from './core/skinPreference';
+export { ActiveSkinThemeProvider, SkinThemeBoundary } from './core/skinPreference';
 export { BRAND_MARK } from './core/brandMark';
 export { PanZoomImage } from './core/image/PanZoomImage';
 export { IMAGE_ACTIONS, useImageActions, type ImageAction } from './core/imageActions';

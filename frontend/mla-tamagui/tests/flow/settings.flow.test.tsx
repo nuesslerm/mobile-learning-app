@@ -7,9 +7,8 @@ import {
   useNativeHeaderStore,
   usePresetThemeStore,
 } from '@lib/tamagui-design-system';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import { useSkinStore } from '../../app-shell/skin/skinStore';
 import { app } from './app';
 
 const ROWS: { label: string; href: string }[] = [
@@ -125,27 +124,17 @@ describe.runIf(flowSkin === 'tamagui')('the Native headers row on the Appearance
   });
 });
 
-describe('the Design choice on the Appearance screen', () => {
-  beforeEach(() => {
-    useSkinStore.setState({ skin: 'tamagui' });
-  });
-
-  it('given the Appearance screen on the App design, when Orca is chosen, then the app keeps the Orca skin', async () => {
+describe('the design named on the Appearance screen', () => {
+  it('given a build made for a skin, when the Appearance screen opens, then it names that design and offers no switch', async () => {
     await app.render('/settings/appearance');
 
-    await userEvent.click(screen.getByTestId('AppearanceSettingsScreen-DesignControl-orca'));
-
-    await waitFor(() => expect(useSkinStore.getState().skin).toBe('orca'));
+    expect((await screen.findByTestId('AppearanceSettingsScreen-DesignName')).textContent).toBe(flowSkin === 'orca' ? 'Orca' : 'App');
+    expect(screen.queryByTestId('AppearanceSettingsScreen-DesignControl')).toBeNull();
   });
 });
 
-describe.each(['tamagui', 'orca'] as const)('Settings under the %s skin', (skin) => {
-  afterAll(() => {
-    useSkinStore.setState({ skin: 'tamagui' });
-  });
-
-  it('Given the skin is chosen, When Settings opens, Then its five rows are there and a row asks for its screen', async () => {
-    useSkinStore.setState({ skin });
+describe(`Settings under the ${flowSkin} skin`, () => {
+  it('Given a build made for the skin, When Settings opens, Then its five rows are there and a row asks for its screen', async () => {
     const router = routerHarness();
 
     await app.render('/settings');
@@ -156,13 +145,12 @@ describe.each(['tamagui', 'orca'] as const)('Settings under the %s skin', (skin)
   });
 
   it.each([
-    ['appearance', 'AppearanceSettingsScreen-DesignControl'],
+    ['appearance', 'AppearanceSettingsScreen-DesignName'],
     ['profile', 'ProfileSettingsScreen-SignOutButton'],
     ['notifications', 'NotificationSettingsScreen-Toggle-push'],
     ['storage', 'StorageSettingsScreen-ClearCacheButton'],
     ['about', 'AboutSettingsScreen-Repository'],
-  ])('Given the skin is chosen, When /settings/%s opens, Then the skin draws its controls', async (route, control) => {
-    useSkinStore.setState({ skin });
+  ])('Given a build made for the skin, When /settings/%s opens, Then the skin draws its controls', async (route, control) => {
 
     await app.render(`/settings/${route}`);
 

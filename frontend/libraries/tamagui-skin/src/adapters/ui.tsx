@@ -1,5 +1,9 @@
 import { tamaguiSkin as skin } from '../index';
 
+export { TamaguiThemeProvider as ThemeProvider } from './theme/TamaguiThemeProvider';
+export { skin };
+export const skinName = 'tamagui';
+
 // Every entry but the two boxes (see layout/boxes.tsx), under the name a screen imports it by.
 export const PairedDesktops = skin.PairedDesktops;
 export const SourceControl = skin.SourceControl;

@@ -35,7 +35,7 @@ export const onlyRootNamesASkin: Rule = {
     schema: [],
     messages: {
       onlyRootNamesASkin:
-        '`{{source}}` is a skin. Only the app root (app-shell/skin/SkinRoot.tsx) names one; take components from `useSkin()` in @lib/skin, so the screen works under every skin.',
+        '`{{source}}` is a skin. The build chooses the skin, so no screen names one; import components from `@lib/skin/ui` and boxes from `@lib/skin/layout`.',
     },
   },
   create(context) {

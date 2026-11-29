@@ -1,16 +1,11 @@
 import { Logger } from '@lib/logging';
 import { backTo } from '@lib/navigation';
-import { useSkinPreference } from '@lib/skin';
 import { Stack } from '@lib/skin/layout';
-import { AppearanceSettings, ScreenHeader, SegmentedControl, Text } from '@lib/skin/ui';
+import { AppearanceSettings, ScreenHeader, Text, skinName } from '@lib/skin/ui';
 
-const DESIGNS = [
-  { value: 'tamagui', label: 'App' },
-  { value: 'orca', label: 'Orca' },
-];
+const DESIGN_NAMES = { tamagui: 'App', orca: 'Orca' };
 
 export function AppearanceSettingsScreen() {
-  const design = useSkinPreference();
   return (
     <Stack fill surface="base" testID="AppearanceSettingsScreen">
       <ScreenHeader
@@ -28,15 +23,10 @@ export function AppearanceSettingsScreen() {
           <Text variant="strong" testID="AppearanceSettingsScreen-DesignLabel">
             Design
           </Text>
+          <Text testID="AppearanceSettingsScreen-DesignName">{DESIGN_NAMES[skinName]}</Text>
           <Text variant="muted" testID="AppearanceSettingsScreen-DesignHint">
-            App is this app's own look. Orca mirrors the Orca app where a screen has an Orca version.
+            The design is part of the build: App is this app's own look, Orca mirrors the Orca app. Another design is another build of the app.
           </Text>
-          <SegmentedControl
-            testID="AppearanceSettingsScreen-DesignControl"
-            options={DESIGNS}
-            value={design.preference}
-            onChange={(value) => design.select(value === 'orca' ? 'orca' : 'tamagui')}
-          />
         </Stack>
       </AppearanceSettings>
     </Stack>

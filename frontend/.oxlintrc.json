@@ -105,8 +105,8 @@
       }
     },
     {
-      // the app root picks the skin, a feature's test harness stands in for the root, and one test compares the two skins
-      "files": ["mla-tamagui/app-shell/skin/SkinRoot.tsx", "**/testing/SkinHarness.tsx", "mla-tamagui/tests/flow/skins.flow.test.tsx"],
+      // the lab gallery shows both skins, a feature's test harness stands in for the root, and one test compares the two skins
+      "files": ["mla-tamagui/app-shell/skin/labSkins.ts", "**/testing/SkinHarness.tsx", "mla-tamagui/tests/flow/skins.flow.test.tsx"],
       "rules": { "mobile-learn/only-root-names-a-skin": "off" }
     },
     {
@@ -197,7 +197,7 @@
         "mla-tamagui/features/leetcode/ui/library/NeetCodeLesson.tsx",
         "mla-tamagui/features/leetcode/ui/library/ProblemDetailScreen.tsx",
         "mla-tamagui/features/leetcode/ui/library/ProblemInformationSheets.tsx",
-        "mla-tamagui/features/leetcode/ui/library/SavedListSheets.tsx",
+        "mla-tamagui/features/leetcode/ui/library/SavedListSheets.tsx"
       ],
       "rules": { "mobile-learn/no-design-system-outside-a-skin": "off" }
     },
@@ -217,7 +217,7 @@
         "mla-tamagui/features/leetcode/ui/library/NeetCodeLesson.tsx",
         "mla-tamagui/features/leetcode/ui/library/ProblemDetailScreen.tsx",
         "mla-tamagui/features/leetcode/ui/library/ProblemInformationSheets.tsx",
-        "mla-tamagui/features/leetcode/ui/library/SavedListSheets.tsx",
+        "mla-tamagui/features/leetcode/ui/library/SavedListSheets.tsx"
       ],
       "rules": { "mobile-learn/no-react-native-controls": "off" }
     },
