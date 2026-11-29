@@ -27,6 +27,7 @@ function box(props: LayoutProps): XStackProps {
     items: props.align && ALIGN[props.align],
     justify: props.justify && JUSTIFY[props.justify],
     flex: props.grow ? 1 : undefined,
+    flexWrap: props.wrap ? 'wrap' : undefined,
     bg: props.surface && SURFACE[props.surface],
     rounded: props.radius && RADIUS[props.radius],
     ...(props.bordered ? { borderWidth: 1, borderColor: 'border-color' } : {}),

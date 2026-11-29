@@ -27,6 +27,7 @@ function useBox(props: LayoutProps, direction: 'row' | 'column'): ViewStyle {
     alignItems: props.align && ALIGN[props.align],
     justifyContent: props.justify && JUSTIFY[props.justify],
     flex: props.grow ? 1 : undefined,
+    flexWrap: props.wrap ? 'wrap' : undefined,
     backgroundColor: props.surface && surfaces[props.surface],
     borderRadius: props.radius && RADIUS[props.radius],
     ...(props.bordered ? { borderWidth: 1, borderColor: colors.borderSubtle } : {}),

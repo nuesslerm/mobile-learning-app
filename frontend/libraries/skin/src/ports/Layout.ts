@@ -19,6 +19,8 @@ export interface LayoutProps {
   marginBottom?: Space;
   align?: 'start' | 'center' | 'end' | 'stretch';
   justify?: 'start' | 'center' | 'end' | 'between';
+  /** What does not fit on the line goes on the next. */
+  wrap?: boolean;
   /** Takes the room its parent has left. */
   grow?: boolean;
   surface?: Surface;

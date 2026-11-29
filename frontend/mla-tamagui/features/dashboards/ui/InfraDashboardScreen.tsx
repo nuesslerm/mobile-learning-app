@@ -1,20 +1,9 @@
 import { Logger } from '@lib/logging';
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  ScreenHeader,
-  SegmentedControl,
-  Spinner,
-  Text,
-  TimeSeriesChart,
-  View,
-  type TimeSeries,
-} from '@lib/tamagui-design-system';
+import { useSkin, type TimeSeriesChartProps } from '@lib/skin';
+
+type TimeSeries = TimeSeriesChartProps['series'][number];
 import { backTo } from '@lib/navigation';
 import { useEffect, useState } from 'react';
-import { ScrollView } from 'react-native';
-import { YStack } from '@lib/tamagui-design-system/primitives';
 
 import type { ReportingResult, SeriesWindow } from '../domain/ports';
 import { useDashboardsPorts } from '../state/ports';
@@ -216,6 +205,7 @@ function resolveState(
 }
 
 export function InfraDashboardScreen() {
+  const skin = useSkin();
   const [window, setWindow] = useState<SeriesWindow>('24h');
   const [state, setState] = useState<InfraState>({ status: 'loading' });
 
@@ -238,8 +228,8 @@ export function InfraDashboardScreen() {
   }, [window]);
 
   return (
-    <View flex={1} bg="background" testID="InfraDashboardScreen">
-      <ScreenHeader
+    <skin.Stack grow surface="base" testID="InfraDashboardScreen">
+      <skin.ScreenHeader
         glass
         testID="InfraDashboardScreenHeader"
         title="Infrastructure"
@@ -248,63 +238,55 @@ export function InfraDashboardScreen() {
           backTo('/dashboards');
         }}
       />
-      <ScrollView
-        testID="InfraDashboardScreen-ScrollView"
-        contentContainerStyle={{ paddingVertical: 16, gap: 12 }}
-      >
-        <View mx="4" testID="InfraWindowSelector">
-          <SegmentedControl
+      <skin.ScreenScroll testID="InfraDashboardScreen-ScrollView">
+        <skin.Stack marginX="lg" testID="InfraWindowSelector">
+          <skin.SegmentedControl
             options={WINDOW_OPTIONS}
             value={window}
             onChange={(value) => {
               setState({ status: 'loading' });
               setWindow(value as SeriesWindow);
             }}
-            pressLog="off"
             testID="InfraWindowSelectorControl"
           />
-        </View>
+        </skin.Stack>
         {state.status === 'loading' ? (
-          <View
-            items="center"
-            py="6"
-            testID="InfraDashboardScreen-Loading"
-          >
-            <Spinner testID="InfraDashboardScreen-LoadingSpinner" />
-          </View>
+          <skin.Stack align="center" paddingY={32} testID="InfraDashboardScreen-Loading">
+            <skin.Spinner />
+          </skin.Stack>
         ) : state.status === 'not-configured' ? (
-          <Text
+          <skin.Text
             variant="muted"
-            mx="4"
+            marginX="lg"
             testID="InfraDashboardScreen-NotConfigured"
           >
             Reporting service is not configured, so there is nothing to chart.
-          </Text>
+          </skin.Text>
         ) : state.status === 'unreachable' ? (
-          <Text
+          <skin.Text
             variant="muted"
-            mx="4"
+            marginX="lg"
             testID="InfraDashboardScreen-Unreachable"
           >
             Reporting service unreachable: {state.reason}. Charts are
             unavailable until it recovers.
-          </Text>
+          </skin.Text>
         ) : (
-          <YStack gap="3" px="4" testID="InfraDashboardScreen-Content">
-            <Text
+          <skin.Stack gap="md" paddingX="lg" testID="InfraDashboardScreen-Content">
+            <skin.Text
               variant="muted"
               testID="InfraDashboardScreen-Headroom"
             >
               {state.data.headroomSentence}
-            </Text>
-            <Card testID="InfraHostCpuCard">
-              <CardHeader>
-                <Text variant="large" testID="InfraHostCpuTitle">
+            </skin.Text>
+            <skin.Card testID="InfraHostCpuCard">
+              <skin.CardHeader>
+                <skin.Text variant="large" testID="InfraHostCpuTitle">
                   Host CPU
-                </Text>
-              </CardHeader>
-              <CardContent>
-                <TimeSeriesChart
+                </skin.Text>
+              </skin.CardHeader>
+              <skin.CardContent>
+                <skin.TimeSeriesChart
                   series={[state.data.hostCpu]}
                   threshold={{
                     value: OCPU_CEILING,
@@ -314,16 +296,16 @@ export function InfraDashboardScreen() {
                   emptyLabel="No host CPU samples in this window."
                   testID="InfraHostCpuChart"
                 />
-              </CardContent>
-            </Card>
-            <Card testID="InfraHostMemoryCard">
-              <CardHeader>
-                <Text variant="large" testID="InfraHostMemoryTitle">
+              </skin.CardContent>
+            </skin.Card>
+            <skin.Card testID="InfraHostMemoryCard">
+              <skin.CardHeader>
+                <skin.Text variant="large" testID="InfraHostMemoryTitle">
                   Host memory
-                </Text>
-              </CardHeader>
-              <CardContent>
-                <TimeSeriesChart
+                </skin.Text>
+              </skin.CardHeader>
+              <skin.CardContent>
+                <skin.TimeSeriesChart
                   series={[state.data.hostMemory]}
                   threshold={{
                     value: MEMORY_CEILING_GB,
@@ -333,55 +315,55 @@ export function InfraDashboardScreen() {
                   emptyLabel="No host memory samples in this window."
                   testID="InfraHostMemoryChart"
                 />
-              </CardContent>
-            </Card>
-            <Text variant="large" testID="InfraContainersTitle">
+              </skin.CardContent>
+            </skin.Card>
+            <skin.Text variant="large" testID="InfraContainersTitle">
               Containers
-            </Text>
+            </skin.Text>
             {state.data.containers.length === 0 ? (
-              <Text variant="muted" testID="InfraContainersEmpty">
+              <skin.Text variant="muted" testID="InfraContainersEmpty">
                 No containers sampled in this window.
-              </Text>
+              </skin.Text>
             ) : (
               state.data.containers.map((container) => (
-                <Card
+                <skin.Card
                   key={container.name}
                   testID={`InfraContainerCard-${container.name}`}
                 >
-                  <CardHeader>
-                    <Text
+                  <skin.CardHeader>
+                    <skin.Text
                       variant="large"
                       testID={`InfraContainerTitle-${container.name}`}
                     >
                       {container.name}
-                    </Text>
-                  </CardHeader>
-                  <CardContent gap="3">
-                    <TimeSeriesChart
+                    </skin.Text>
+                  </skin.CardHeader>
+                  <skin.CardContent gap="md">
+                    <skin.TimeSeriesChart
                       series={[container.cpu]}
                       height={110}
                       emptyLabel="No CPU samples in this window."
                       testID={`InfraContainerCpu-${container.name}`}
                     />
-                    <TimeSeriesChart
+                    <skin.TimeSeriesChart
                       series={[container.memory]}
                       height={110}
                       emptyLabel="No memory samples in this window."
                       testID={`InfraContainerMemory-${container.name}`}
                     />
-                    <Text
+                    <skin.Text
                       variant="small"
                       testID={`InfraContainerStorage-${container.name}`}
                     >
                       Storage: {container.storageText}
-                    </Text>
-                  </CardContent>
-                </Card>
+                    </skin.Text>
+                  </skin.CardContent>
+                </skin.Card>
               ))
             )}
-          </YStack>
+          </skin.Stack>
         )}
-      </ScrollView>
-    </View>
+      </skin.ScreenScroll>
+    </skin.Stack>
   );
 }
