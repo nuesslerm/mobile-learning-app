@@ -4094,3 +4094,7 @@ One test attached to an already-open Chrome fixture, found its existing control,
 ## 2026-11-30 · Conductor Desktop fixture launcher
 
 A local smoke run on the pinned Conductor 0.101.2 app reached the blank fixture's sign-in screen in 1.9 s of browser harness time and published a bundle with a 2.76 s MP4. Both Conductor's CDP and native ports closed at exit. Keep preparation separate so a journey reuses the verified bundle and the fixture account without unpacking or signing the app again.
+
+## 2026-11-30 · Fresh iOS simulator accessibility
+
+T3 Code 2.3.0 on a newly provisioned iOS 27.0 simulator gave idb one zero-sized placeholder. The Appium read found 91 elements. A selector tap on Add environment took 2.39 s and the next read found 83 elements, including Address and Code. The recorded selector journey passed in 16.0 s. Keep both drivers and report the empty idb hierarchy explicitly.

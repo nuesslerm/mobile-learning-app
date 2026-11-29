@@ -465,7 +465,18 @@ fn hierarchy(target: &Ios, rest: &[String]) -> i32 {
         Err((_, error)) => return usage_error(&error),
     };
     let start = Instant::now();
-    let result = device.hierarchy();
+    let result = device.hierarchy().and_then(|tree| {
+        if matches!(target.0, Driver::Idb) && tree.as_array().is_some_and(|rows| {
+            rows.iter().all(|row| {
+                row["type"].is_null() && row["role"].is_null()
+                    && row["frame"]["width"].as_f64().unwrap_or(0.0) == 0.0
+                    && row["frame"]["height"].as_f64().unwrap_or(0.0) == 0.0
+            })
+        }) {
+            return Err("idb returned an empty accessibility tree. Open the app and retry, or use --driver appium.".into());
+        }
+        Ok(tree)
+    });
     device.shutdown();
     let ms = start.elapsed().as_millis() as u64;
     match result {

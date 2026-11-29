@@ -16,6 +16,20 @@ wf test prepare-ios --fresh mimic-proxy --apps-from rca \
 
 The command prints the simulator's `udid`. The device verbs below need `WF_IDB_PYTHON` (the Python that holds fb-idb) and `WF_IOS_APP_ID=com.t3tools.t3code`.
 
+On a fresh iOS 27.0 simulator, idb can return a single row with no accessible role
+and zero bounds. `wf ios hierarchy` reports that state explicitly. Use Appium
+with the local XCUITest server for selector reads and taps. Set
+`WF_IOS_APP_ID=com.t3tools.t3code` and select the `mimic-proxy` simulator.
+
+```sh
+wf ios hierarchy --driver appium --device <udid>
+wf ios tap-on "Add environment" --driver appium --device <udid>
+wf ios hierarchy --driver appium --device <udid>
+```
+
+The second read shows the `Address` and `Code` fields.
+
+
 ## 2. A reference with synthetic state
 
 Start the T3 distribution of [the pin](../../tooling/t3-conformance/t3-pin.json) on loopback with its own state directory, an isolated `HOME`, a fixture Git repository and a `PATH` whose `claude`, `codex` and `opencode` answer a version query and nothing else. No provider is reached: a turn fails at once and the chat shows the user's message and the provider error. Create one project for the repository, one thread and one message over the orchestration socket (`projects.mutate`, then `orchestration.dispatchCommand` with `thread.create` and `message.dispatch`).

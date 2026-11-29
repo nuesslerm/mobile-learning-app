@@ -2,6 +2,30 @@ use crate::support::{MockReply, MockServer, SlotSandbox};
 use serde_json::{json, Value};
 
 #[test]
+fn ios_hierarchy_reports_the_empty_tree_from_a_cold_idb_companion() {
+    // Given the zero-sized placeholder returned on a fresh simulator.
+    let sandbox = SlotSandbox::new("wf-ios-empty-idb-");
+    sandbox.file(
+        "clis/wf-harness/src/ios/bridge.py",
+        r#"import json, sys
+for request in sys.stdin:
+    print(json.dumps({"value": [{"role": None, "type": None, "frame": {"width": 0, "height": 0}}]}), flush=True)
+"#,
+    );
+
+    // When the caller asks for the hierarchy.
+    let run = sandbox.run(&["ios", "hierarchy", "--device", "fixture-sim", "--driver", "idb"], &[]);
+
+    // Then the result explains the empty screen and points to the Appium driver.
+    assert_eq!(run.exit_code, 1, "{}{}", run.stdout, run.stderr);
+    let reply: Value = serde_json::from_str(run.stdout.trim()).unwrap();
+    assert_eq!(reply["ok"], false);
+    let error = reply["error"].as_str().unwrap();
+    assert!(error.contains("idb returned an empty accessibility tree"), "{error}");
+    assert!(error.contains("--driver appium"), "{error}");
+}
+
+#[test]
 fn appium_lists_and_taps_with_the_existing_ios_selectors() {
     // Given a selected simulator whose Appium tree contains visible and hidden buttons.
     let sandbox = SlotSandbox::new("wf-ios-appium-");
