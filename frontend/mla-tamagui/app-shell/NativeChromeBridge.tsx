@@ -1,7 +1,5 @@
-import {
-  useNativeHeaderPath,
-  usePresetThemeStore,
-} from '@lib/tamagui-design-system';
+import { useNativeHeaderPath } from '@lib/navigation';
+import { useThemeMode } from '@lib/skin/ui';
 import { DarkTheme, DefaultTheme, type Theme } from 'expo-router';
 import { useEffect } from 'react';
 import { Appearance, Platform, useColorScheme } from 'react-native';
@@ -9,7 +7,7 @@ import { Appearance, Platform, useColorScheme } from 'react-native';
 import { chromeSchemeFor, navigationThemeFor } from './nativeChromeTheme';
 
 export function useResolvedScheme(): 'light' | 'dark' {
-  const themeMode = usePresetThemeStore((state) => state.themeMode);
+  const themeMode = useThemeMode();
   const systemScheme = useColorScheme();
   if (themeMode === 'system') return systemScheme === 'dark' ? 'dark' : 'light';
   return themeMode;
@@ -31,7 +29,7 @@ export function useNavigationTheme(): Theme {
  */
 export function useNativeChromeSync(): void {
   const applies = useNativeHeaderPath() && Platform.OS === 'ios';
-  const themeMode = usePresetThemeStore((state) => state.themeMode);
+  const themeMode = useThemeMode();
   useEffect(() => {
     if (applies) Appearance.setColorScheme(chromeSchemeFor(themeMode));
   }, [applies, themeMode]);

@@ -2,8 +2,7 @@ import {
   act,
   navigationTheme,
   renderHook,
-  setLiquidGlass,
-} from '@lib/flow-test-harness';
+  setLiquidGlass, flowSkin } from '@lib/flow-test-harness';
 import {
   useNativeHeaderStore,
   usePresetThemeStore,
@@ -58,7 +57,7 @@ afterEach(() => {
   setPlatform(realOS as 'web');
 });
 
-describe('the OS chrome follows the app only while the native bar is in play', () => {
+describe.runIf(flowSkin === 'tamagui')('the OS chrome follows the app only while the native bar is in play', () => {
   it('Given iOS, the setting on and Dark chosen, When the bridge mounts, Then the OS was told dark', () => {
     // Given the native path with the person's choice Dark
     nativePath();
@@ -144,7 +143,7 @@ describe('the OS chrome follows the app only while the native bar is in play', (
   );
 });
 
-describe('the navigator theme', () => {
+describe.runIf(flowSkin === 'tamagui')('the navigator theme', () => {
   it('Given the native path and Dark chosen, When the theme is read, Then it is react-navigation dark; and off the native path it is the light one', () => {
     // Given the native path with Dark
     nativePath();

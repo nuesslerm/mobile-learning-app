@@ -2,6 +2,7 @@ import { orcaSkin as skin } from '../index';
 
 export { OrcaThemeProvider as ThemeProvider } from './OrcaThemeProvider';
 export { skin };
+export { debugStores, useScreenHeaderOptions, useThemeMode } from './chrome/shell';
 export const skinName = 'orca';
 
 // Every entry but the two boxes (see layout/boxes.tsx), under the name a screen imports it by.

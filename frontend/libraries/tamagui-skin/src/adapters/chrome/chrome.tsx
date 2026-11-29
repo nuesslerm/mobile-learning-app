@@ -26,7 +26,7 @@ import { ScrollView } from 'react-native';
 import { glyph, INK } from '../controls/icon';
 
 // The contract names a platform symbol as text; the design system's bar checks it against the symbols it knows.
-const designAction = (action: ScreenHeaderAction): DesignScreenHeaderAction => ({
+export const designAction = (action: ScreenHeaderAction): DesignScreenHeaderAction => ({
   ...action,
   icon: glyph(action.icon),
   // eslint-disable-next-line no-restricted-syntax -- a symbol name the screen wrote, which the native bar draws or ignores

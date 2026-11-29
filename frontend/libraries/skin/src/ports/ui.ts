@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
 
+import type { ScreenHeaderProps } from './Chrome';
 import type { Skin } from './Skin';
 
 // The bundler resolves this module to the skin the build was made for (EXPO_PUBLIC_SKIN): these lines only give the names their types.
@@ -8,6 +9,12 @@ import type { Skin } from './Skin';
 export declare const skinName: 'tamagui' | 'orca';
 /** The build's skin as one object, for what draws every entry of it (the gallery). */
 export declare const skin: Skin;
+/** A top bar as the options of a navigator's screen, for a layout that declares its screens' headers. */
+export declare function useScreenHeaderOptions(props: ScreenHeaderProps): Record<string, unknown>;
+/** Light, dark or the device's, as the person chose it in this skin; the shell follows it outside any theme provider. */
+export declare function useThemeMode(): 'light' | 'dark' | 'system';
+/** The skin's own stores a debugging tool may show, by name. */
+export declare const debugStores: Record<string, unknown>;
 /** The build's theme provider, which the root hands to `ActiveSkinThemeProvider`. */
 export declare const ThemeProvider: ComponentType<{ children: ReactNode }>;
 

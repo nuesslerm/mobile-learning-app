@@ -118,11 +118,8 @@
       // skin-pending: files that still import a design system. The list only shrinks: move a screen behind @lib/skin, then delete its line (lint-rules/tests/skin-pending.test.ts fails on a line that no longer applies)
       "files": [
         "mla-tamagui/app-shell/AppDrawerContent.tsx",
-        "mla-tamagui/app-shell/BuoyPreviewTools.tsx",
         "mla-tamagui/app-shell/ChartSpike.tsx",
         "mla-tamagui/app-shell/ChartsSpikeScreen.tsx",
-        "mla-tamagui/app-shell/NativeChromeBridge.tsx",
-        "mla-tamagui/app-shell/NavigationTouchBoundary.tsx",
         "mla-tamagui/app-shell/showcase/Compare.tsx",
         "mla-tamagui/app-shell/showcase/ItemSheet.tsx",
         "mla-tamagui/app-shell/showcase/ShowcaseScreen.tsx",
@@ -135,7 +132,6 @@
         "mla-tamagui/app-shell/showcase/items/overlays.tsx",
         "mla-tamagui/app-shell/showcase/items/sheets.tsx",
         "mla-tamagui/app-shell/showcase/items/surfaces.tsx",
-        "mla-tamagui/app/(app)/(content)/_layout.tsx",
         "mla-tamagui/app/_layout.tsx",
         "mla-tamagui/features/coding-agent/tamagui-env.d.ts",
         "mla-tamagui/features/leetcode/plan/ui/PlanTab.tsx",

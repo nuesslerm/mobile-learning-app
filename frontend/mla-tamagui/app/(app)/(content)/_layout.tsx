@@ -1,5 +1,5 @@
 import { useResolvedScheme } from '@/app-shell/NativeChromeBridge';
-import { useScreenHeaderOptions } from '@lib/tamagui-design-system';
+import { useScreenHeaderOptions } from '@lib/skin/ui';
 import { router, Stack } from 'expo-router';
 import { useDrawerProgress } from 'expo-router/drawer';
 import { Platform, StyleSheet } from 'react-native';

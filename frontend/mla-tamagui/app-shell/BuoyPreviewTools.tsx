@@ -9,9 +9,10 @@ import {
 import { useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useOpenSheetStore, usePresetThemeStore } from '@lib/tamagui-design-system';
+import { useOpenSheetStore } from '@lib/navigation';
+import { debugStores } from '@lib/skin/ui';
 
-const stores = { theme: usePresetThemeStore, sheets: useOpenSheetStore };
+const stores = { ...debugStores, sheets: useOpenSheetStore };
 // What Buoy Desktop may do in a preview build: it measures (renders, frames), and to do so it taps and changes the route.
 const BUOY_DESKTOP = {
   enableInRelease: true,

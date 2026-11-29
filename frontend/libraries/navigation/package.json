@@ -6,7 +6,9 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./headerEnv": "./src/core/headerEnv.ts",
+    "./createNativeHeaderStore": "./src/core/createNativeHeaderStore.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -16,11 +18,13 @@
   },
   "dependencies": {
     "@lib/logging": "workspace:*",
+    "@react-native-async-storage/async-storage": "2.2.0",
     "zustand": "^5.0.14"
   },
   "peerDependencies": {
     "expo-router": "~58.0.32",
-    "react": "catalog:"
+    "react": "catalog:",
+    "react-native": "catalog:"
   },
   "devDependencies": {
     "@types/node": "^22.13.1",
