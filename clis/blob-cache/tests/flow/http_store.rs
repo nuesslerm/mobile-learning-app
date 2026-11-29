@@ -150,3 +150,31 @@ fn given_a_bearer_server_when_the_token_is_right_or_wrong_then_requests_carry_it
     assert!(matches!(down, StoreError::Unreachable(_)));
     assert!(!format!("{read} {write} {down}").contains("TOKEN"), "{read} {write} {down}");
 }
+
+#[test]
+fn given_azure_create_only_access_when_two_puts_use_one_key_then_only_the_first_stores() {
+    use tiny_http::{Header, Response, Server};
+
+    let server = Server::http("127.0.0.1:0").unwrap();
+    let base = format!("http://{}/nx-cache", server.server_addr());
+    let replies = [(201, ""), (403, "UnauthorizedBlobOverwrite"), (403, "AuthorizationPermissionMismatch")];
+    let worker = std::thread::spawn(move || {
+        for (status, code) in replies {
+            let request = server.recv_timeout(std::time::Duration::from_secs(5)).unwrap().unwrap();
+            let header = |name: &'static str| request.headers().iter().find(|header| header.field.equiv(name)).map(|header| header.value.as_str());
+            assert_eq!(request.url(), "/nx-cache/nx/g0/entry");
+            assert_eq!(header("Authorization"), Some("Bearer fixture-token"));
+            assert_eq!(header("x-ms-version"), Some("2023-11-03"));
+            assert_eq!(header("x-ms-blob-type"), Some("BlockBlob"));
+            assert_eq!(header("If-None-Match"), Some("*"));
+            request.respond(Response::empty(status).with_header(Header::from_bytes("x-ms-error-code", code).unwrap())).unwrap();
+        }
+    });
+    let store = HttpStore::azure_blob(&base, "fixture-token".into(), true).via(Via::Direct);
+    let k = key("entry");
+
+    assert_eq!(store.put(&k, b"first", true), Ok(PutOutcome::Stored));
+    assert_eq!(store.put(&k, b"second", true), Ok(PutOutcome::Exists));
+    assert!(matches!(store.put(&k, b"denied", true), Err(StoreError::Credential(_))));
+    worker.join().unwrap();
+}

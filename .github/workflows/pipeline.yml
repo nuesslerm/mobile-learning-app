@@ -417,6 +417,7 @@ jobs:
       contents: read
       pull-requests: write
       checks: write
+      id-token: write
     concurrency:
       group: ${{ format('hosted-core-tests-{0}-{1}-{2}{3}', github.workflow, matrix.shard, fromJSON(needs.plan.outputs.core_shard_keys)[matrix.shard], needs.plan.outputs.fresh == 'true' && '-fresh' || '') }}
       cancel-in-progress: false
@@ -473,6 +474,13 @@ jobs:
           mode: restore
           stage: flow-tests
           shard: ${{ matrix.shard }}
+      - uses: ./.github/actions/azure-nx-cache
+        if: ${{ vars.AZURE_NX_CACHE_ACCOUNT != '' && vars.AZURE_NX_CACHE_IDENTITY != '' && github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        with:
+          account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
+          identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
       - uses: ./.github/actions/nx-cache
         timeout-minutes: 5
         continue-on-error: true
@@ -900,6 +908,11 @@ jobs:
     if: ${{ (!cancelled() && needs.plan.result == 'success' && needs.plan.outputs.integration_tests != '0' && needs.plan.outputs.integration_run_shards != '[]' && needs.plan.outputs.run_service == 'true') && (inputs.stages == 'all' || inputs.stages == 'deploy') }}
     runs-on: ${{ fromJSON(inputs.runner) }}
     timeout-minutes: 40
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      pull-requests: write
     concurrency:
       group: ${{ format('hosted-integration-{0}-{1}-{2}', github.workflow, matrix.shard, fromJSON(needs.plan.outputs.integration_shard_keys)[matrix.shard]) }}
       cancel-in-progress: false
@@ -934,6 +947,13 @@ jobs:
           mode: restore
           stage: integration-tests
           shard: ${{ matrix.shard }}
+      - uses: ./.github/actions/azure-nx-cache
+        if: ${{ vars.AZURE_NX_CACHE_ACCOUNT != '' && vars.AZURE_NX_CACHE_IDENTITY != '' && github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        with:
+          account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
+          identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
       - uses: ./.github/actions/nx-cache
         timeout-minutes: 5
         continue-on-error: true
@@ -1021,6 +1041,11 @@ jobs:
     if: ${{ (!cancelled() && needs.plan.result == 'success' && needs.plan.outputs.cli_e2e_tests != '0' && needs.plan.outputs.cli_e2e_run_shards != '[]' && needs.plan.outputs.run_service == 'true') && (inputs.stages == 'all' || inputs.stages == 'cli') }}
     runs-on: ${{ fromJSON(inputs.runner) }}
     timeout-minutes: 65
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      pull-requests: write
     concurrency:
       group: ${{ format('hosted-cli-e2e-tests-{0}-{1}-{2}{3}', github.workflow, matrix.shard, fromJSON(needs.plan.outputs.cli_e2e_shard_keys)[matrix.shard], needs.plan.outputs.fresh == 'true' && '-fresh' || '') }}
       cancel-in-progress: false
@@ -1056,6 +1081,13 @@ jobs:
           mode: restore
           stage: cli-e2e-tests
           shard: ${{ matrix.shard }}
+      - uses: ./.github/actions/azure-nx-cache
+        if: ${{ vars.AZURE_NX_CACHE_ACCOUNT != '' && vars.AZURE_NX_CACHE_IDENTITY != '' && github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        with:
+          account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
+          identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
       - uses: ./.github/actions/nx-cache
         timeout-minutes: 5
         continue-on-error: true

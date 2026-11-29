@@ -3999,3 +3999,9 @@ Move pure report parsing, formatting and section rendering into `pipeline-report
 The gate edit selects neither new crate task. The report edit selects its own Clippy and unit tasks, plus the consuming pipeline checks. The planner also selects three Nx contract tasks for that indirect dependency change. The same tasks were omitted when the parser lived directly in `pipeline`. Full selection adds the two new crate tasks and retains the pipeline targets.
 
 Decision. Keep the extracted boundary for independent report checks and apply no further split in this batch. Another extraction from `pipeline` should first demonstrate that its ordinary source changes do not expand the Nx contract check set.
+
+## 2026-11-29 · Azure Blob Storage for Nx task results
+
+A macOS integration probe used Nx 23.2.1 and the pinned Node and pnpm versions. One cold invocation ran the fixture task, uploaded a 220-byte result, and verified it was present in the private container. A second invocation with a separate, empty local Nx cache restored the declared output from Azure. The task's execution counter was still one. End-to-end times including Azure CLI token acquisition were 6.11 s for the seed and 3.47 s for the replay (one run each). Measured Blob requests for the task were 96.3 ms for upload and 171.5 ms for remote read. These runs establish remote replay and operating overhead on a fixture.
+
+Decision. Keep the GitHub Actions shard archive as the first cache level in CI while evaluating Azure hits and latency on trusted hosted jobs. The local Mac and Linux CI use separate prefixes with Azure-enforced create-only permissions. The hosted run will measure changes to actual CI replay.

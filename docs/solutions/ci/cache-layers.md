@@ -72,6 +72,22 @@ Shard 1 is the one writer of the metro key only while it has work: if shard 1 pi
 - Not cached, and why: the toolchain and the cargo registry (seconds, hundreds of MB), the rust target directory (sccache wins) and the bench's Playwright control (it skipped `--with-deps`, so its 20 s is an upper bound). The pipeline itself caches Playwright's browser and the system packages' .deb files (the `playwright-cache` action and its `install.sh`, used by `install-test-deps` and by the browser e2e job; key: Playwright version, runner `ImageVersion`, arch; saved only when .debs and the browser were fetched, and by one shard per run; no key without `ImageVersion`), and a hit installs by dpkg with no apt mirror. A hit that fell back to the mirror is not saved again: an exact key is immutable once written, so the refreshed .deb files wait for the next Playwright version or image. The reference trees' git objects are cached by their pinned commits (the shallow clone is 56 s per job); the bench's first save of that layer raced a git auto gc, so the layer is measured on the pipeline itself (the `references` line of the job summary and the step's seconds) until the next bench run confirms it.
 - Limits: the repository shares 10 GB across all caches, evicted least recently used first, and an entry unused for 7 days expires. Caches saved on `dev` are readable by runs on `dev`; `dev` is not the default branch, so `main` and pull requests do not see them and a run on `main` cannot seed `dev`.
 
+## Azure Nx task cache
+
+Azure Blob Storage can serve individual Nx task results through the existing `wf` cache bridge. The GitHub Actions cache can still restore shard archives. Nx checks its local cache before asking Azure. The Azure bridge applies to `wf cache nx`, `wf test run --stage`, and `wf check --staged` when `WF_NX_AZURE_ACCOUNT` is set. `--fresh` bypasses it in `wf test run`.
+
+For the provisioned private container, sign in once locally and use the account name when running `wf`.
+
+```sh
+az login
+export WF_NX_AZURE_ACCOUNT=mybuildcache2026
+wf cache nx -- pnpm exec nx run mla-tamagui:typecheck
+```
+
+The bridge obtains a short-lived Storage access token from Azure CLI. Entries use `nx-cache/v1/<os>-<architecture>/nx/g0/<task-hash>` so different operating systems and CPU architectures keep their own task results. Local readers need `Storage Blob Data Reader` at the container scope. The local macOS writer's Azure role allows creating entries under `v1/macos-*/nx/*`; `wf` also checks the Git tree and toolchain pins before writing. Two matching Linux environments can share CI results. The Azure lifecycle rule deletes task blobs after 14 days.
+
+The hosted core, integration, and CLI E2E jobs opt in when both `AZURE_NX_CACHE_ACCOUNT` and `AZURE_NX_CACHE_IDENTITY` are set as repository variables. The identity variable holds the public `clientId` and `tenantId` from the Azure managed identity. GitHub uses OIDC on pushes to `dev`, and the Azure role can read or create entries only where authorized. CI writes are scoped to `v1/linux-*/nx/*`. A duplicate write preserves the first result. If Azure login fails, the job still has its existing GitHub Actions cache. Remove the account variable to turn off Azure in CI, or unset `WF_NX_AZURE_ACCOUNT` locally. `wf: build cache` reports task hits, writes, and storage failures.
+
 ## The tenancy cap and the storage guard
 
 The 20 GB Object Storage cap is the tenancy's, not the bucket's: build-cache, verification-artifacts, pnpm-cache, goldens and tfstate share it, and `always-free-quota.tf` stops writes at it. On 6 Nov it was full and every cache PUT was refused with HTTP 400 `StorageQuotaExceeded`, silently (a rejected PUT only skips the entry, so runs stayed green and cold). Two things now keep that loud and rare:

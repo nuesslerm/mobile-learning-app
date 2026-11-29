@@ -29,6 +29,7 @@ pub enum Auth {
     None,
     /// `Authorization: Bearer <token>` on every request.
     Bearer(String),
+    AzureBlob(String),
     /// AWS Signature Version 4 on every request; `service` is `s3`.
     SigV4 { access_key: String, secret_key: String, region: String, service: String },
 }
@@ -41,7 +42,7 @@ impl Auth {
     fn secrets(&self) -> Vec<&str> {
         match self {
             Auth::None => vec![],
-            Auth::Bearer(token) => vec![token],
+            Auth::Bearer(token) | Auth::AzureBlob(token) => vec![token],
             Auth::SigV4 { access_key, secret_key, .. } => vec![access_key, secret_key],
         }
     }
@@ -105,6 +106,11 @@ impl HttpStore {
         HttpStore { read, write, conditional_put: false, via: Via::Environment }
     }
 
+    pub fn azure_blob(base: &str, token: String, write: bool) -> HttpStore {
+        let side = Side::new(base, Auth::AzureBlob(token));
+        Self::new(side.clone(), write.then_some(side)).conditional_put(true)
+    }
+
     /// Write with `if-none-match: *` instead of checking first. Only for a store known to accept it.
     pub fn conditional_put(mut self, on: bool) -> HttpStore {
         self.conditional_put = on;
@@ -133,6 +139,12 @@ impl HttpStore {
         match &side.auth {
             Auth::None => {}
             Auth::Bearer(token) => request = request.header("Authorization", &format!("Bearer {token}")),
+            Auth::AzureBlob(token) => {
+                request = request.header("Authorization", &format!("Bearer {token}")).header("x-ms-version", "2023-11-03");
+                if method == "PUT" {
+                    request = request.header("x-ms-blob-type", "BlockBlob");
+                }
+            }
             Auth::SigV4 { access_key, secret_key, region, service } => {
                 let after_scheme = url.split_once("://").map_or(url.as_str(), |(_, rest)| rest);
                 let (host, path) = after_scheme.split_once('/').map_or((after_scheme, "/".to_string()), |(host, path)| (host, format!("/{path}")));
@@ -194,6 +206,7 @@ impl HttpStore {
         match response.status {
             200 | 201 | 204 => Ok(PutOutcome::Stored),
             412 if if_absent => Ok(PutOutcome::Exists),
+            403 if if_absent && matches!(write.auth, Auth::AzureBlob(_)) && response.header("x-ms-error-code") == Some("UnauthorizedBlobOverwrite") => Ok(PutOutcome::Exists),
             400 if String::from_utf8_lossy(&response.body).contains("StorageQuotaExceeded") => Err(StoreError::Rejected(format!("PUT {key}: HTTP 400 StorageQuotaExceeded"))),
             _ => Err(self.failure("PUT", key, &response)),
         }
@@ -230,6 +243,12 @@ impl HttpStore {
             _ => StoreError::Rejected(said),
         }
     }
+
+    fn missing_object(response: &Response) -> bool {
+        response.status == 404
+            && response.header("x-ms-error-code") != Some("ContainerNotFound")
+            && !String::from_utf8_lossy(&response.body).contains("<Code>NoSuchBucket</Code>")
+    }
 }
 
 impl BlobStore for HttpStore {
@@ -237,9 +256,7 @@ impl BlobStore for HttpStore {
         let response = self.send("GET", &self.read, key, Payload::Empty, false)?;
         match response.status {
             200 => Ok(Some(response.body)),
-            // a missing bucket is a misconfiguration, never a cold cache
-            404 if String::from_utf8_lossy(&response.body).contains("<Code>NoSuchBucket</Code>") => Err(self.failure("GET", key, &response)),
-            404 => Ok(None),
+            _ if Self::missing_object(&response) => Ok(None),
             _ => Err(self.failure("GET", key, &response)),
         }
     }
@@ -248,7 +265,7 @@ impl BlobStore for HttpStore {
         let response = self.send("HEAD", &self.read, key, Payload::Empty, false)?;
         match response.status {
             200 => Ok(true),
-            404 => Ok(false),
+            _ if Self::missing_object(&response) => Ok(false),
             _ => Err(self.failure("HEAD", key, &response)),
         }
     }
@@ -263,7 +280,7 @@ impl BlobStore for HttpStore {
         let response = self.with_retries(|| self.request("GET", side, key, FILE_TRANSFER, &hash).send_to_file(dest)).map_err(|error| self.unreachable(side, "GET", key, &error))?;
         match response.status {
             200 => Ok(true),
-            404 if !String::from_utf8_lossy(&response.body).contains("<Code>NoSuchBucket</Code>") => Ok(false),
+            _ if Self::missing_object(&response) => Ok(false),
             status => {
                 if (200..300).contains(&status) {
                     // saved by the stream, and not an object

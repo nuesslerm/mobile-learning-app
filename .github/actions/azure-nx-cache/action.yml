@@ -1,0 +1,26 @@
+name: Connect to Azure Nx cache
+description: Sign in to Azure with the dev workflow's federated identity.
+inputs:
+  account:
+    required: true
+    description: Azure Storage account containing the private nx-cache container.
+  identity:
+    required: true
+    description: JSON containing the clientId and tenantId of the CI identity.
+runs:
+  using: composite
+  steps:
+    - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      env:
+        AZURE_CORE_OUTPUT: none
+      with:
+        client-id: ${{ fromJSON(inputs.identity).clientId }}
+        tenant-id: ${{ fromJSON(inputs.identity).tenantId }}
+        allow-no-subscriptions: true
+    - name: Enable the Azure Nx cache for wf
+      shell: bash
+      env:
+        STORAGE_ACCOUNT: ${{ inputs.account }}
+      run: |
+        [[ "$STORAGE_ACCOUNT" =~ ^[a-z0-9]{3,24}$ ]]
+        printf 'WF_NX_AZURE_ACCOUNT=%s\n' "$STORAGE_ACCOUNT" >> "$GITHUB_ENV"

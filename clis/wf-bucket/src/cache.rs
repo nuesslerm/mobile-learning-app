@@ -2,6 +2,7 @@
 //! Nx runs: `wf test run --stage` and `wf check --staged` start it, hand Nx its address and a per-run token, and stop it when Nx
 //! is done. Whether a run may write is `write_allowed`, the one decision for the sandbox, the pre-commit gate and CI.
 mod admin;
+mod azure;
 mod guard;
 mod metro;
 mod pnpm;
@@ -187,6 +188,19 @@ impl Shim {
     /// `start` for the layers a caller names: `wf cache nx -- <cmd>` serves Nx only, `wf cache sccache -- <cmd>` compiles only.
     pub fn start_with(root: &Path, scope: Scope, layers: Layers) -> Option<Shim> {
         let budget = Budget::committed();
+        if budget.enabled && layers.nx {
+            if let Ok(account) = std::env::var("WF_NX_AZURE_ACCOUNT") {
+                let (stores, writes) = match azure::open(root, scope, &account) {
+                    Ok(pair) => pair,
+                    Err(why) => return disabled(why),
+                };
+                let cache = Arc::new(Cache::open(stores, budget.clone(), writes));
+                return match NxServer::start(cache.clone()) {
+                    Ok(server) => Some(Shim { server: Some(server), cache, compiles: None, started: Instant::now() }),
+                    Err(_) => disabled("the Azure Nx cache bridge could not listen"),
+                };
+            }
+        }
         if let Some(why) = switched_off(budget) {
             return disabled(why);
         }
