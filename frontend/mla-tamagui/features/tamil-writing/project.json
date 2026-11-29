@@ -1,8 +1,20 @@
 {
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "name": "feature-tamil-writing",
-  "arch": { "type": "hexagonal-feature" },
+  "arch": {
+    "type": "hexagonal-feature"
+  },
   "$comment": "The tamil-writing feature as its own Nx project inside the app, so the e2e tests that drive it are keyed by its files alone; the app shell is not one of its dependencies",
-  "implicitDependencies": ["!mla-tamagui"],
-  "targets": {}
+  "implicitDependencies": [
+    "!mla-tamagui"
+  ],
+  "targets": {
+    "test:unit": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run --passWithNoTests features/tamil-writing/",
+        "cwd": "frontend/mla-tamagui"
+      }
+    }
+  }
 }

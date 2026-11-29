@@ -3890,3 +3890,18 @@ Tamagui 3.3.3 landed with the compiler off (`3412a445`), then the compiler was t
 On the web the Metro plugin of 3.3.3 is not usable: it flattens an element to class names and drops the CSS for them (only the Vite plugin and the zero-runtime mode write it), and it ignores `disableExtraction`. A web bundle therefore keeps the plain transformer (`tamaguiPlatformTransformer.cjs` picks by platform): the web export has no flattened element and the gallery replays 72 of 72 under both skins. Web export, all JS: 15,569,555 bytes (the 27 Nov baseline of 17,180,380 was Tamagui 2 with ten more screens, so the two are not a like-for-like pair).
 
 Decision: compiler on for iOS and Android, off for the web until the Metro plugin writes its CSS. Not measured yet: render counts and JS thread time on a simulator (Buoy), which is item P1 of the issue.
+
+## 2026-11-29 · Pre-commit time for frontend commits
+
+Where the time went, measured on the Mac that commits through the Linux container (n=1 per row unless said):
+
+| What | Before | After |
+|---|---|---|
+| Hook on a design-system change, in the container | 224 s (`workflows` 224 s, `verify` 88 s) | 58 s; 6 s on an identical repeat |
+| App unit suite, any change in the app | 24 s, 1,697 tests in one task | app shell 6 s (16 tests) |
+| LeetCode's unit tests | part of the app's task | own task, 25 s (1,211 tests) |
+| Tamil's unit tests | part of the app's task | own task, 7 s (470 tests) |
+
+Two causes. (1) The container wrapper made a new worktree for every commit, so nothing replayed from the Nx cache and `crate-pipeline:cargo-flow`, which no frontend file is an input of, ran cold each time (3 m 42 s); the wrapper now keeps one worktree (`.context/zagreb-hook/hooks/pre-commit`, a local file). (2) The two features that live inside the app had no targets of their own, so the app's `test:unit` was 99 % LeetCode and ran for a Tamil or an app-shell edit; `feature-leetcode` and `feature-tamil-writing` now have a `test:unit` each and the app's excludes them. Typecheck was not the cost: 5 to 6 s per project, seven projects in parallel for a design-system change.
+
+Decision: keep both. Not done: splitting LeetCode further (its slowest files are the Pyodide and JavaScript judges, 6 s and 3.5 s), since one feature's tests now only run for that feature or what it depends on.

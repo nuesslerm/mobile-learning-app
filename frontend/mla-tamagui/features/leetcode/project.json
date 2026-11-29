@@ -1,8 +1,23 @@
 {
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "name": "feature-leetcode",
-  "arch": { "type": "hexagonal-feature", "subFeatures": ["plan"] },
+  "arch": {
+    "type": "hexagonal-feature",
+    "subFeatures": [
+      "plan"
+    ]
+  },
   "$comment": "The leetcode feature as its own Nx project inside the app, so the e2e tests that drive it are keyed by its files alone; the app shell is not one of its dependencies",
-  "implicitDependencies": ["!mla-tamagui"],
-  "targets": {}
+  "implicitDependencies": [
+    "!mla-tamagui"
+  ],
+  "targets": {
+    "test:unit": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run --passWithNoTests features/leetcode/",
+        "cwd": "frontend/mla-tamagui"
+      }
+    }
+  }
 }
