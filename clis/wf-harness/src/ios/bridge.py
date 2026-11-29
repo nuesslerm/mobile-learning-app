@@ -366,14 +366,18 @@ async def drive(socket, udid, info=None):
                     else:
                         await client.swipe(start, end, duration=duration)
                 elif op == "text":
-                    if folder:
-                        rows = await tree()
-                        await dismiss_keyboard_intro(client, rows, info["screen_dimensions"]["height_points"])
+                    plain = args[0].isascii() and all(c.islower() or c.isdigit() or c == " " for c in args[0])
+                    height = info["screen_dimensions"]["height_points"]
+                    rows = await tree() if folder else []
+                    # Text the software keyboard has keys for is tapped on it, as a person types. XCTest types through a hardware
+                    # keyboard, which slides the software one away and back between keys, and a key sent while it moved was lost
+                    # ("return 37" arrived as "retur 37", "reurn 37", "retrn 37": runs 46304127194, 46292201705).
+                    if folder and not (plain and keys_on_screen(rows, height)):
+                        await dismiss_keyboard_intro(client, rows, height)
                         xcui.call(folder, "text", text=args[0])
-                        height = info["screen_dimensions"]["height_points"]
                         if keys_on_screen(rows, height):
                             await keyboard_back(tree, height)
-                    elif args[0].isascii() and all(c.islower() or c.isdigit() or c == " " for c in args[0]):
+                    elif plain:
                         await type_on_keyboard(client, args[0], info["screen_dimensions"], tree)
                     else:
                         rows = json.loads((await client.accessibility_info(None, False)).json)
