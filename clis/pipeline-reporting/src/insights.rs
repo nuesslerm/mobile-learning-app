@@ -42,7 +42,7 @@ pub struct LogFacts {
 fn stamp(line: &str) -> Option<(f64, &str)> {
     static STAMP: OnceLock<Regex> = OnceLock::new();
     let c = re(&STAMP, r"^\x{feff}?(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?Z ?").captures(line)?;
-    let whole = crate::ci_comment::epoch_of(&format!("{}Z", &c[1]))?;
+    let whole = crate::epoch_of(&format!("{}Z", &c[1]))?;
     let fraction = c.get(2).and_then(|f| f.as_str().parse::<f64>().ok()).unwrap_or(0.0);
     Some((whole as f64 + fraction, &line[c.get(0)?.end()..]))
 }
@@ -193,7 +193,7 @@ fn top<T: Clone>(items: &[T], n: usize, key: impl Fn(&T) -> f64) -> Vec<T> {
 /// With `so_far` the jobs still running count up to now, and the wall says it is not final.
 pub fn where_time_went(jobs: &[JobTime], facts: &[(String, LogFacts)], so_far: bool) -> String {
     let Some((wall, busy, idle)) = busy_and_idle(jobs) else { return String::new() };
-    let mut out = format!("\n{}\n\n", crate::ci_skeleton::WHERE_TIME);
+    let mut out = format!("\n{}\n\n", crate::sections::WHERE_TIME);
     let wall_word = if so_far { "wall so far" } else { "wall" };
     out.push_str(&format!("- **{} {wall_word}** = {} of jobs running + **{} waiting between them** (a stretch counts once, however many jobs ran in it)\n", span(wall), span(busy), span(idle)));
     let slow = top(&jobs.iter().filter_map(|j| Some((j.name.clone(), j.secs()?))).collect::<Vec<_>>(), 3, |(_, s)| *s as f64);
@@ -254,14 +254,14 @@ pub fn cache_section(rows: &[CacheFacts], facts: &[(String, LogFacts)]) -> Strin
     let nx = sum2(&|r| r.nx);
     let scc = sum2(&|r| r.sccache.map(|s| (s.0, s.0 + s.1)));
     let layers = sum2(&|r| r.layers);
-    let mut out = format!("\n{}\n\n", crate::ci_skeleton::CACHE);
+    let mut out = format!("\n{}\n\n", crate::sections::CACHE);
     out.push_str(&format!("**Whole run:** build cache {} · Nx tasks replayed {} · sccache {} · docker layers cached {}\n\n", pct(build.0, build.1), pct(nx.0, nx.1), pct(scc.0, scc.1), pct(layers.0, layers.1)));
     out.push_str("| Job | Nx tasks | Build cache | sccache | Layers |\n|---|---|---|---|---|\n");
     for r in rows {
         let cell = |v: Option<String>| v.unwrap_or_else(|| "-".into());
         out.push_str(&format!(
             "| {} | {} | {} | {} | {} |\n",
-            crate::ci_comment::cell(&r.name),
+            crate::cell(&r.name),
             cell(r.nx.map(|n| pct(n.0, n.1))),
             cell(r.build.map(|b| format!("{}<br><sub>get {:.0} ms · {} put</sub>", pct(b.0, b.0 + b.1), b.3, b.2))),
             cell(r.sccache.map(|s| format!("{}{}", pct(s.0, s.0 + s.1), if s.2 > 0 { format!(" ⚠️ {} write errors", s.2) } else { String::new() }))),
@@ -273,7 +273,7 @@ pub fn cache_section(rows: &[CacheFacts], facts: &[(String, LogFacts)]) -> Strin
     if !ran.is_empty() {
         out.push_str("\nTasks that ran, slowest first (each is time a cache hit would have saved):\n\n");
         for (t, ms) in ran {
-            out.push_str(&format!("- `{}` {:.1} s\n", crate::ci_comment::cell(&t), ms as f64 / 1000.0));
+            out.push_str(&format!("- `{}` {:.1} s\n", crate::cell(&t), ms as f64 / 1000.0));
         }
     }
     out
@@ -282,11 +282,11 @@ pub fn cache_section(rows: &[CacheFacts], facts: &[(String, LogFacts)]) -> Strin
 /// Every slow step per job as one collapsed table: the section "Slowest steps per job" holds it for this run and for the previous one. Empty when no job has a step of
 /// five seconds or more.
 pub fn slowest_steps(jobs: &[JobTime]) -> String {
-    let rows: Vec<String> = jobs.iter().filter(|j| !j.steps.is_empty()).map(|j| format!("| {} | {} |\n", crate::ci_comment::cell(&j.name), j.steps.iter().take(6).map(|(s, t)| format!("{} {}", crate::ci_comment::cell(s), span(*t))).collect::<Vec<_>>().join("<br>"))).collect();
+    let rows: Vec<String> = jobs.iter().filter(|j| !j.steps.is_empty()).map(|j| format!("| {} | {} |\n", crate::cell(&j.name), j.steps.iter().take(6).map(|(s, t)| format!("{} {}", crate::cell(s), span(*t))).collect::<Vec<_>>().join("<br>"))).collect();
     if rows.is_empty() {
         return String::new();
     }
-    format!("\n{}\n\n<details><summary>{} job{} with steps of five seconds or more</summary>\n\n| Job | Steps (five seconds or more) |\n|---|---|\n{}\n</details>\n", crate::ci_skeleton::SLOWEST_STEPS, rows.len(), if rows.len() == 1 { "" } else { "s" }, rows.concat())
+    format!("\n{}\n\n<details><summary>{} job{} with steps of five seconds or more</summary>\n\n| Job | Steps (five seconds or more) |\n|---|---|\n{}\n</details>\n", crate::sections::SLOWEST_STEPS, rows.len(), if rows.len() == 1 { "" } else { "s" }, rows.concat())
 }
 
 /// The collapsed blocks: the slowest tests and suites, the Nx runs and deploy phases.
@@ -295,23 +295,23 @@ pub fn detail_blocks(facts: &[(String, LogFacts)]) -> String {
     let tests: Vec<(String, String, f64)> = facts.iter().flat_map(|(_, f)| f.tests.clone()).collect();
     let tests = top(&tests, 15, |t| t.2);
     if !tests.is_empty() {
-        let body: String = tests.iter().map(|(c, t, s)| format!("| {} | `{}` | {} |\n", crate::ci_comment::cell(c), crate::ci_comment::cell(t), span(s.round() as i64))).collect();
+        let body: String = tests.iter().map(|(c, t, s)| format!("| {} | `{}` | {} |\n", crate::cell(c), crate::cell(t), span(s.round() as i64))).collect();
         out.push_str(&format!("\n<details><summary>Slowest tests ({} timed)</summary>\n\n| Crate | Test | Took |\n|---|---|---|\n{body}\n</details>\n", facts.iter().map(|(_, f)| f.tests.len()).sum::<usize>()));
     }
     let suites: Vec<(String, f64)> = facts.iter().flat_map(|(_, f)| f.suites.clone()).collect();
     let suites = top(&suites, 12, |s| s.1);
     if !suites.is_empty() {
-        let body: String = suites.iter().map(|(c, s)| format!("| {} | {} |\n", crate::ci_comment::cell(c), span(s.round() as i64))).collect();
+        let body: String = suites.iter().map(|(c, s)| format!("| {} | {} |\n", crate::cell(c), span(s.round() as i64))).collect();
         out.push_str(&format!("\n<details><summary>Test suites by time</summary>\n\n| Suite | Took |\n|---|---|\n{body}\n</details>\n"));
     }
-    let runs: Vec<String> = facts.iter().flat_map(|(job, f)| f.nx_runs.iter().map(move |r| format!("| {} | {} | {}/{} | {} | {} |\n", crate::ci_comment::cell(job), r.duration, r.hits, r.total, r.critical, r.recoverable))).collect();
+    let runs: Vec<String> = facts.iter().flat_map(|(job, f)| f.nx_runs.iter().map(move |r| format!("| {} | {} | {}/{} | {} | {} |\n", crate::cell(job), r.duration, r.hits, r.total, r.critical, r.recoverable))).collect();
     if !runs.is_empty() {
         out.push_str(&format!(
             "\n<details><summary>Nx runs (the critical path is the longest chain of tasks; the rest of the run is overhead)</summary>\n\n| Job | Duration | Cache hits | Critical path | Recoverable |\n|---|---|---|---|---|\n{}\n</details>\n",
             runs.concat()
         ));
     }
-    let phases: Vec<String> = facts.iter().filter(|(_, f)| !f.phases.is_empty()).map(|(job, f)| format!("| {} | {} |\n", crate::ci_comment::cell(job), f.phases.iter().map(|(p, s)| format!("{} {}", crate::ci_comment::cell(p), span(*s as i64))).collect::<Vec<_>>().join("<br>"))).collect();
+    let phases: Vec<String> = facts.iter().filter(|(_, f)| !f.phases.is_empty()).map(|(job, f)| format!("| {} | {} |\n", crate::cell(job), f.phases.iter().map(|(p, s)| format!("{} {}", crate::cell(p), span(*s as i64))).collect::<Vec<_>>().join("<br>"))).collect();
     if !phases.is_empty() {
         out.push_str(&format!("\n<details><summary>Deploy phases</summary>\n\n| Leg | Phases |\n|---|---|\n{}\n</details>\n", phases.concat()));
     }

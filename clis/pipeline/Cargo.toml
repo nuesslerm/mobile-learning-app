@@ -29,6 +29,7 @@ test = false
 
 [dependencies]
 pipeline-architecture = { path = "../pipeline-architecture" }
+pipeline-reporting = { path = "../pipeline-reporting" }
 wf-kit = { path = "../wf-kit" }
 wf-bucket = { path = "../wf-bucket" }
 mimic-plan-core = { path = "../mimic/plan" }

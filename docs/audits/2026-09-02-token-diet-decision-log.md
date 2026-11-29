@@ -3986,3 +3986,16 @@ The coverage check hashes the feature directories as workspace inputs. Adding an
 One local run on a fresh iOS 27.0 iPhone 18 Pro Max simulator with Expo Go 58.0.7, Appium 3.9.1 and XCUITest driver 12.22.0. Learner startup took 42.2 s including the first WebDriverAgent session. The existing LeetCode search case took 19.2 s with that session already running and verified text input and navigation to the Two Sum problem. The existing Tamil tracing and typed-answer cases passed in 111.6 s and 92.2 s against the hosted native-suite update. The same LeetCode search case took 8.6 s with idb and its XCTest helper already running on a second fresh simulator of the same model. The Appium CLI smoke verified an accessibility listing before and after tapping an element by ID. The flow test confirmed the three CLI calls reused one session.
 
 Decision. Keep idb selectable and let the hosted learner suite qualify Appium. This measurement establishes local coverage for the startup and search paths. The runs provide one timing for each driver and cover startup, search, tracing and Unicode input. Full native-suite coverage remains to be verified.
+
+## 2026-11-29 · CI report crate extraction ([#107](https://github.com/nuesslerm/mobile-learning-app/issues/107), R2)
+
+Move pure report parsing, formatting and section rendering into `pipeline-reporting`. The `pipeline` crate owns command dispatch, GitHub requests and storage. From the same development baseline, `pipeline/src` dropped from 53 Rust files and 17,343 lines to 51 files and 16,702 lines. The new crate has 4 files and 649 lines, including 8 tests moved from the old crate. Together their unit suites still pass 105 tests with the same one ignored case.
+
+| One-file change | Core and flow tasks before | Core and flow tasks after |
+|---|---:|---:|
+| Pipeline verification gate | 12 | 12 |
+| Report insights parsing | 9 | 14 |
+
+The gate edit selects neither new crate task. The report edit selects its own Clippy and unit tasks, plus the consuming pipeline checks. The planner also selects three Nx contract tasks for that indirect dependency change. The same tasks were omitted when the parser lived directly in `pipeline`. Full selection adds the two new crate tasks and retains the pipeline targets.
+
+Decision. Keep the extracted boundary for independent report checks and apply no further split in this batch. Another extraction from `pipeline` should first demonstrate that its ordinary source changes do not expand the Nx contract check set.

@@ -2,6 +2,9 @@
 //! each failed job's log), the counts, a table of the jobs with a time bar, the VM's own numbers during the run (reporting-service),
 //! then the cache, crate and e2e details; posted on the open PR and in the job summary, and, when a job failed, on the pushed commit.
 //! Each run (and runner) keeps its own comment.
+use pipeline_reporting::html;
+pub(crate) use pipeline_reporting::{cell, epoch_of};
+
 use crate::ci_skeleton::{pending, Lasts, Wait, CACHE, CACHE_HEALTH, CACHE_PROBLEMS, CHART, FIXED_COST, IDLE, JOBS, RUNNERS, SLOWEST_STEPS, TODO, VM, WHERE_TIME};
 use cli_http::{Request, Response};
 use regex::Regex;
@@ -119,34 +122,8 @@ pub(crate) fn redact(line: &str, token: &str) -> String {
     out
 }
 
-fn html(line: &str) -> String {
-    line.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
-}
-
-pub(crate) fn cell(line: &str) -> String {
-    let line = match line.split_once("${{") {
-        Some((stem, _)) => stem.trim_end(),
-        None => line,
-    };
-    html(line).replace('|', "\\|")
-}
-
 pub(crate) fn epoch(value: &Value) -> Option<i64> {
     epoch_of(value.as_str()?)
-}
-
-/// Seconds since the epoch of an ISO 8601 UTC timestamp.
-pub(crate) fn epoch_of(stamp: &str) -> Option<i64> {
-    let (date, time) = stamp.split_once('T')?;
-    let mut date = date.split('-').map(|part| part.parse::<i64>().ok());
-    let (year, month, day) = (date.next()??, date.next()??, date.next()??);
-    let mut clock = time.trim_end_matches('Z').split(':').map(|part| part.split('.').next().and_then(|whole| whole.parse::<i64>().ok()));
-    let (hours, minutes, seconds) = (clock.next()??, clock.next()??, clock.next()??);
-    let year = if month <= 2 { year - 1 } else { year };
-    let (era, day_of_year) = (year.div_euclid(400), (153 * (if month > 2 { month - 3 } else { month + 9 }) + 2) / 5 + day - 1);
-    let year_of_era = year - era * 400;
-    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    Some((era * 146_097 + day_of_era - 719_468) * 86_400 + hours * 3600 + minutes * 60 + seconds)
 }
 
 fn took(job: &Value) -> String {

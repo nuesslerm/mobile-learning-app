@@ -21,13 +21,13 @@ mod ci_live;
 mod ci_prune;
 mod ci_telemetry;
 mod ci_trend;
-mod ci_skeleton;
 mod ci_needs;
 mod ci_plan;
 mod ci_preflight;
 mod ci_tidy;
-mod ci_insights;
 mod ci_last_run;
+use pipeline_reporting::{insights as ci_insights, sections as ci_skeleton};
+
 pub use pipeline_architecture::arch_rules;
 pub use pipeline_architecture::ast_globs;
 pub use pipeline_architecture::workspace_deps;

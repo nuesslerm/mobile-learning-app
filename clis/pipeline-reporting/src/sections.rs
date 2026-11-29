@@ -2,37 +2,37 @@
 //! one placeholder line, so an update replaces a line in place and nothing below it jumps. The headings are defined once, here, for the renderers and the
 //! placeholders alike.
 
-pub(crate) const WHERE_TIME: &str = "### ⏱️ Where the time went";
-pub(crate) const JOBS: &str = "### Jobs";
-pub(crate) const FIXED_COST: &str = "### Fixed cost and the runner pool";
-pub(crate) const CHART: &str = "### Minutes per job";
-pub(crate) const TREND: &str = "### Trend";
-pub(crate) const IDLE: &str = "### Where the idle time is";
-pub(crate) const TODO: &str = "### What to do";
-pub(crate) const RUNNERS: &str = "### 🖥️ Runners during the run";
-pub(crate) const VM: &str = "### 🖥️ VM during the run";
-pub(crate) const CACHE: &str = "### 🗄️ Cache";
-pub(crate) const CACHE_HEALTH: &str = "### 🗄️ Cache health";
-pub(crate) const CACHE_PROBLEMS: &str = "### Cache problems";
-pub(crate) const SLOWEST_STEPS: &str = "### Slowest steps per job";
+pub const WHERE_TIME: &str = "### ⏱️ Where the time went";
+pub const JOBS: &str = "### Jobs";
+pub const FIXED_COST: &str = "### Fixed cost and the runner pool";
+pub const CHART: &str = "### Minutes per job";
+pub const TREND: &str = "### Trend";
+pub const IDLE: &str = "### Where the idle time is";
+pub const TODO: &str = "### What to do";
+pub const RUNNERS: &str = "### 🖥️ Runners during the run";
+pub const VM: &str = "### 🖥️ VM during the run";
+pub const CACHE: &str = "### 🗄️ Cache";
+pub const CACHE_HEALTH: &str = "### 🗄️ Cache health";
+pub const CACHE_PROBLEMS: &str = "### Cache problems";
+pub const SLOWEST_STEPS: &str = "### Slowest steps per job";
 
 /// The line for data that is not there yet: fixed text per section, so a render never changes size by saying more or less.
-pub(crate) fn loading(waits_for: &str) -> String {
+pub fn loading(waits_for: &str) -> String {
     format!("_loading: waits for {waits_for}_")
 }
 
 /// The line for a finished run that has nothing to put in the section.
-pub(crate) fn none(why: &str) -> String {
+pub fn none(why: &str) -> String {
     format!("_none: {why}_")
 }
 
 /// The placeholder line of a section: `loading` while the run goes on, `none` once it is over.
-pub(crate) fn pending(running: bool, waits_for: &str, why_none: &str) -> String {
+pub fn pending(running: bool, waits_for: &str, why_none: &str) -> String {
     if running { loading(waits_for) } else { none(why_none) }
 }
 
 /// The section as rendered when it has content, else its heading over the placeholder.
-pub(crate) fn slot(heading: &str, section: String, running: bool, waits_for: &str, why_none: &str) -> String {
+pub fn slot(heading: &str, section: String, running: bool, waits_for: &str, why_none: &str) -> String {
     if section.is_empty() {
         format!("\n{heading}\n\n{}\n", pending(running, waits_for, why_none))
     } else {
@@ -41,7 +41,7 @@ pub(crate) fn slot(heading: &str, section: String, running: bool, waits_for: &st
 }
 
 /// What the Last run half says when the database holds nothing of the previous run for the section (or there is no previous run).
-pub(crate) const NONE_RECORDED: &str = "_none recorded_";
+pub const NONE_RECORDED: &str = "_none recorded_";
 
 /// The most characters of one Last run half; a longer one is cut at a line and says so.
 const LAST_CAP: usize = 2_000;
@@ -49,7 +49,7 @@ const CUT: &str = "_shortened: the previous run's first rows are shown_";
 const SHORTENED: &str = "_shortened: the comment is near GitHub's size limit_";
 
 /// A section's text without its leading blank lines and its heading line.
-pub(crate) fn body_of(section: &str) -> String {
+pub fn body_of(section: &str) -> String {
     let text = section.trim_start_matches('\n');
     match text.split_once('\n') {
         Some((first, rest)) if first.starts_with("### ") => rest.trim().to_string(),
@@ -61,7 +61,7 @@ pub(crate) fn body_of(section: &str) -> String {
 /// The Last run halves of a comment, held back while it is assembled: the comment is first filled with each half cut to `LAST_CAP`, and when that is over the size
 /// limit every half shrinks to one line, so the doubled sections never cost the This run halves their place.
 #[derive(Default)]
-pub(crate) struct Lasts {
+pub struct Lasts {
     held: Vec<String>,
 }
 
@@ -75,12 +75,12 @@ impl Lasts {
     }
 
     /// What the held halves add to the comment at their normal size.
-    pub(crate) fn weight(&self) -> usize {
+    pub fn weight(&self) -> usize {
         self.held.iter().map(|h| shortened(h, false).len()).sum()
     }
 
     /// `out` with every held half in place: cut to `LAST_CAP` lines, or only the one `shortened` line when `minimal`.
-    pub(crate) fn fill(&self, out: &str, minimal: bool) -> String {
+    pub fn fill(&self, out: &str, minimal: bool) -> String {
         let mut result = String::with_capacity(out.len());
         let mut rest = out;
         while let Some(at) = rest.find(OPEN) {
@@ -135,7 +135,7 @@ fn split_summary(body: &str, prefix: &str) -> (String, String) {
 
 /// What a This run half says while it has no content: what it waits for while the run goes on, why it is empty once it is over.
 #[derive(Clone, Copy)]
-pub(crate) struct Wait<'a> {
+pub struct Wait<'a> {
     pub running: bool,
     pub waits_for: &'a str,
     pub why_none: &'a str,
@@ -149,7 +149,7 @@ impl Wait<'_> {
 
 /// A section as two labelled blocks, the previous run's first (`last` is its label and its section text, or `None` without a previous run), then this run's, which
 /// is `waits_for` while the run goes on. The heading and both labels are there from the first render.
-pub(crate) fn blocks(held: &mut Lasts, heading: &str, last: Option<(&str, &str)>, this: &str, wait: Wait) -> String {
+pub fn blocks(held: &mut Lasts, heading: &str, last: Option<(&str, &str)>, this: &str, wait: Wait) -> String {
     let this = Some(body_of(this)).filter(|b| !b.is_empty()).unwrap_or_else(|| wait.line());
     let (label, body) = last.map_or((last_label(None), String::new()), |(label, section)| (last_label(Some(label)), body_of(section)));
     let body = if body.is_empty() { NONE_RECORDED.to_string() } else { held.hold(body) };
@@ -158,7 +158,7 @@ pub(crate) fn blocks(held: &mut Lasts, heading: &str, last: Option<(&str, &str)>
 
 /// A section as a two-column table `Last run | This run` for its one summary line (the line of the text that starts with `prefix`), and the rest of it, when either
 /// run has any, as the two labelled blocks under the table.
-pub(crate) fn summary_table(held: &mut Lasts, heading: &str, last: Option<(&str, &str)>, this: &str, prefix: &str, wait: Wait) -> String {
+pub fn summary_table(held: &mut Lasts, heading: &str, last: Option<(&str, &str)>, this: &str, prefix: &str, wait: Wait) -> String {
     let this = Some(body_of(this)).filter(|b| !b.is_empty()).unwrap_or_else(|| wait.line());
     let (label, body) = last.map_or((last_label(None), String::new()), |(label, section)| (last_label(Some(label)), body_of(section)));
     let ((last_line, last_rest), (this_line, this_rest)) = (split_summary(&body, prefix), split_summary(&this, prefix));

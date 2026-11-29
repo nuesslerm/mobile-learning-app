@@ -2130,6 +2130,7 @@ dependencies = [
  "mimic-plan-core",
  "nix",
  "pipeline-architecture",
+ "pipeline-reporting",
  "png",
  "rca-core",
  "regex",
@@ -2156,6 +2157,14 @@ dependencies = [
  "tempfile",
  "toml",
  "wf-kit",
+]
+
+[[package]]
+name = "pipeline-reporting"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "serde_json",
 ]
 
 [[package]]
