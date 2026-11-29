@@ -105,18 +105,13 @@ jobs:
           apt-packages: build-essential musl-tools
           ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
           ts-secret: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}
-      - uses: ./.github/actions/sccache-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          mode: restore
-          stage: wf-build
       - name: This commit's wf
         timeout-minutes: 65
         uses: ./.github/actions/build-wf
         with:
           name: ${{ matrix.arch == 'arm64' && 'clis-arm' || 'clis' }}
           upload: true
+          compile-cache: true
       # a latency is compared with one measured on the same CPU model: hosted runners are of several, and a handshake pinned at 5.6 ms on
       # one measured 10.8 and 11.1 ms on another, over the limit of a baseline that was never that machine's (28 Nov, two runs of ten)
       - name: The CPU model the latency baseline belongs to
@@ -169,7 +164,7 @@ jobs:
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
         continue-on-error: true
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.RUSTC_WRAPPER == 'sccache' }}
         with:
           mode: save
           stage: wf-build

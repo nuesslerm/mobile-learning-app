@@ -64,7 +64,7 @@ No shard can skip the pnpm install. Planned with `wf ci plan tests --all`, every
 
 Shard 1 is the one writer of the metro key only while it has work: if shard 1 picks no e2e test while shard 2 does, nobody saves that metro key for the run (a cache miss on the next run, nothing worse). The sccache key names its shard, so each shard is the one writer of its own key and a shard with no compiles saves nothing (`nothing compiled`).
 
-- Core shards only restore sccache when the plan needs Rust. Their keys rotate each UTC day so changes in shard assignments can seed an updated archive. Other stages use the ISO week. A partial restore seeds the job from the newest matching stage, shard, OS and architecture snapshot. A job with zero new compiles skips saving, even on a partial hit. Read compiler hits and misses in the save summary to measure reuse. The repository shares its cache quota across layers, so growth in sccache entries can evict pnpm, Metro and Playwright archives.
+- The wf build checks its binary cache before restoring sccache for a rebuild. Core shards only restore sccache when the plan needs Rust. Their keys rotate each UTC day so changes in shard assignments can seed an updated archive. Other stages use the ISO week. A partial restore seeds the job from the newest matching stage, shard, OS and architecture snapshot. A job with zero new compiles skips saving, even on a partial hit. Read compiler hits and misses in the save summary to measure reuse. The repository shares its cache quota across layers, so growth in sccache entries can evict pnpm, Metro and Playwright archives.
 - Metro's key is per input hash, not per commit: Metro and tsc key their own entries by file content, so one entry serves every commit until an input changes, and the ISO week in the key refreshes it weekly. A per-commit key would write a near-duplicate entry for each push into the shared quota. Only the `export` scope exists: nothing in the repo writes `tsc` build info into the cache directory, so the `typecheck` scope restored 0 MB in every shard and was dropped (14 Nov).
 - Hosted Nx archive behavior before the Azure migration is recorded below.
 - Every restore writes one line to the job summary (layer, hit, partial with the matched restore key, or miss, and the restored size), through `.github/actions/cache-summary`; a save writes its size and the decision.
@@ -89,7 +89,7 @@ The hosted core, integration, CLI, browser, Android, and iOS E2E jobs opt in whe
 
 ## Local pnpm and Rust caches
 
-`pnpm run setup` installs the pinned sccache through mise and uses its local disk cache for Cargo builds during bootstrap when no Rust compiler wrapper is configured. To use the same disk cache for a manual build, run `RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0 cargo build`. Check reuse with `sccache --show-stats`.
+`pnpm run setup` installs the pinned sccache through mise and uses its local disk cache for Cargo builds during bootstrap when `RUSTC_WRAPPER` is unset. Local `wf test run --stage` and `wf check --staged` also use disk sccache when the Azure Nx bridge is active, sccache is installed and `RUSTC_WRAPPER` is unset. To use the same disk cache for a manual build, run `RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0 cargo build`. Check reuse with `sccache --show-stats`.
 
 Local setup uses the pnpm store at `pnpm store path`. Both local setup and hosted installs prefer cached packages and can fetch anything missing. Hosted CI still enforces the committed lockfile and restores the store through GitHub Actions.
 

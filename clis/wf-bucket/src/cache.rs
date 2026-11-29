@@ -132,6 +132,7 @@ pub struct Shim {
     server: Option<NxServer>,
     cache: Arc<Cache<Stores>>,
     compiles: Option<Compiles>,
+    disk_compiles: bool,
     started: Instant,
 }
 
@@ -196,7 +197,14 @@ impl Shim {
                 };
                 let cache = Arc::new(Cache::open(stores, budget.clone(), writes));
                 return match NxServer::start(cache.clone()) {
-                    Ok(server) => Some(Shim { server: Some(server), cache, compiles: None, started: Instant::now() }),
+                    Ok(server) => {
+                        let disk_compiles = layers.sccache
+                            && std::env::var_os("CI").is_none()
+                            && std::env::var_os("GITHUB_ACTIONS").is_none()
+                            && std::env::var_os("RUSTC_WRAPPER").is_none()
+                            && sccache_on_path();
+                        Some(Shim { server: Some(server), cache, compiles: None, disk_compiles, started: Instant::now() })
+                    }
                     Err(_) => disabled("the Azure Nx cache bridge could not listen"),
                 };
             }
@@ -219,10 +227,10 @@ impl Shim {
         // the compile cache shares the generation the first cache read, so a shim reads the pointer once, not once per layer
         let compiles = if layers.sccache { compiles(stores, budget, &compile_writes, cache.generation()) } else { None };
         if !layers.nx {
-            return Some(Shim { server: None, cache, compiles, started: Instant::now() });
+            return Some(Shim { server: None, cache, compiles, disk_compiles: false, started: Instant::now() });
         }
         match NxServer::start(cache.clone()) {
-            Ok(server) => Some(Shim { server: Some(server), cache, compiles, started: Instant::now() }),
+            Ok(server) => Some(Shim { server: Some(server), cache, compiles, disk_compiles: false, started: Instant::now() }),
             Err(error) => {
                 eprintln!("wf: build cache not started, {error}");
                 None
@@ -243,6 +251,8 @@ impl Shim {
                 ("SCCACHE_WEBDAV_TOKEN", compiles.server.token().to_string()),
                 ("SCCACHE_SERVER_PORT", compiles.port.to_string()),
             ]);
+        } else if self.disk_compiles {
+            env.extend([("RUSTC_WRAPPER", "sccache".to_string()), ("CARGO_INCREMENTAL", "0".to_string())]);
         }
         env
     }

@@ -2,6 +2,10 @@ name: Install wf
 description: >-
   A static (musl) `wf` built from clis/ with the deploy profile, installed once per clis/ tree into the runner tool cache
   beside the binaries it runs for `wf t3` and `wf exec`, and put on PATH. A job whose clis/ tree is already installed builds nothing.
+inputs:
+  compile-cache:
+    description: Restore sccache when the wf binaries need to be built
+    default: "false"
 runs:
   using: composite
   steps:
@@ -16,6 +20,14 @@ runs:
       with:
         path: ${{ runner.tool_cache }}/clis/${{ steps.tree.outputs.tree }}
         key: wfbin-${{ runner.arch }}-${{ steps.tree.outputs.tree }}-${{ steps.tree.outputs.pin }}
+    - uses: ./.github/actions/sccache-cache
+      if: ${{ inputs.compile-cache == 'true' && steps.bins.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      env:
+        SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
+      with:
+        mode: restore
+        stage: wf-build
     - shell: bash
       env:
         CARGO_TARGET_DIR: ${{ github.workspace }}/../../wf-cargo-target
