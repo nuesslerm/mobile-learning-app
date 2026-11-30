@@ -83,6 +83,7 @@ fn scenario(engine: &Engine) -> Vec<&'static str> {
     thread(engine, "worker");
     turn(engine, "worker", "w1", "work", "…", None);
     say(engine, "worker", Some("w1"), json!({"type":"turn.provider_event","provider":"codex","thread_id":"provider-thread","event":{"type":"turn.started"}}));
+    say(engine, "worker", Some("w1"), json!({"type":"turn.checkpoint_created","phase":"start","ref":"refs/rca/checkpoints/worker/w1","commit":"abc"}));
     ok(engine, "worker", Body::WorkflowStop { turn: "w1".into(), workflow: Some("agent-7".into()) });
     thread(engine, "failing");
     turn(engine, "failing", "f1", "try", "oops", Some("failed"));

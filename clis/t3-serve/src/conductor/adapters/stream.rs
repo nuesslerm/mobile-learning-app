@@ -1,5 +1,5 @@
 use super::state::{Track, TurnPresentation};
-use crate::conductor::domain::wire::{Opening, TurnIdentity};
+use crate::conductor::domain::wire::{NotificationOrder, TurnIdentity};
 use agent_api_agent::{SubscribeParams, THREAD_SUBSCRIBE};
 use agent_api_client::{Client, Config, Subscribe};
 use agent_api_proto::thread_topic;
@@ -41,7 +41,7 @@ fn read(
     let mut client = Client::connect(config).map_err(|e| e.to_string())?;
     let params = SubscribeParams {
         thread: track.thread.clone(),
-        // Replay one event so a reconnect between the two opening frames can reproduce their order.
+        // Replay one event so a reconnect between reordered frames can reproduce their order.
         after_seq: after.saturating_sub(1),
     };
     client
@@ -59,7 +59,7 @@ fn read(
         config: presentation.config.as_ref(),
         provider_events: presentation.provider_events,
     };
-    let mut opening = Opening::default();
+    let mut ordering = NotificationOrder::default();
     while !output.is_closed() {
         let Some(event) = client
             .next_event(Duration::from_millis(100))
@@ -70,13 +70,15 @@ fn read(
         if event.turn.as_deref() != Some(&track.rca_turn) {
             continue;
         }
-        for event in opening
-            .order(event)
+        let finishes_turn = event.kind == "turn.finished";
+        let ordered = ordering.order(event);
+        let final_sequence = ordered.iter().flatten().next_back().map(|event| event.seq);
+        for event in ordered
             .into_iter()
             .flatten()
             .filter(|event| event.seq > after)
         {
-            let finished = event.kind == "turn.finished";
+            let finished = finishes_turn && final_sequence == Some(event.seq);
             let frame = identity.project(&event)?;
             if output
                 .blocking_send(Ok(Delivery {

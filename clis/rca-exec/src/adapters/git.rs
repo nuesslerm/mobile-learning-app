@@ -348,7 +348,7 @@ impl Repo {
         Ok(LogResult { commits, truncated })
     }
 
-    pub fn compare(&self, base: &str, head: &str, limit: usize) -> ExecResult<CompareResult> {
+    pub fn compare(&self, base: &str, head: &str, limit: usize, direct: bool) -> ExecResult<CompareResult> {
         for rev in [base, head] {
             let spec = format!("{rev}^{{commit}}");
             if self.query(&["rev-parse", "--verify", "-q", &spec])?.is_none() {
@@ -360,7 +360,7 @@ impl Repo {
         let range = format!("{base}..{head}");
         let (commits, truncated) = self.commits(Some(&range), None, limit, 0)?;
         let three = format!("{base}...{head}");
-        let spec: Vec<&str> = if merge_base.is_some() { vec![three.as_str()] } else { vec![base, head] };
+        let spec: Vec<&str> = if !direct && merge_base.is_some() { vec![three.as_str()] } else { vec![base, head] };
         let mut names = vec!["diff", "--name-status", "-z", "-M", "--no-ext-diff", "--no-textconv"];
         names.extend(&spec);
         let mut nums = vec!["diff", "--numstat", "-z", "-M", "--no-ext-diff", "--no-textconv"];
@@ -894,7 +894,7 @@ impl Repo {
             GitCall::Status => to_value(&self.status()?),
             GitCall::Refs { kind, query, limit } => to_value(&self.refs(*kind, query.as_deref(), *limit)?),
             GitCall::Log { rev, path, limit, skip } => to_value(&self.log(rev.as_deref(), path.as_deref(), *limit, *skip)?),
-            GitCall::Compare { base, head, limit } => to_value(&self.compare(base, head, *limit)?),
+            GitCall::Compare { base, head, limit, direct } => to_value(&self.compare(base, head, *limit, *direct)?),
             GitCall::Upstream => to_value(&self.upstream()?),
             GitCall::Ignored { limit } => to_value(&self.ignored(*limit)?),
             GitCall::Stage { paths } => to_value(&self.stage(paths)?),

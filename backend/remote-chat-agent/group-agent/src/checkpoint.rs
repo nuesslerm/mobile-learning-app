@@ -3,6 +3,7 @@
 use crate::refusal::Refusal;
 use agent_api_agent::lifecycle as api;
 use agent_api_proto::Event;
+use exec_git::vcs::{Checkpointed, CompareResult, DiffFile};
 use exec_proto::Code;
 use rca_exec_channel::remote::ExecutorChannel;
 use rca_exec_channel::Executors;
@@ -22,13 +23,40 @@ fn aimed(executors: &dyn Executors, workspace: &str, mut args: Value) -> Option<
 
 /// Records the workspace's files before the turn's CLI runs. A workspace that is no repository, or an executor without the action, has no
 /// checkpoint and the turn runs all the same: only a rollback that restores files is the worse for it.
-pub async fn take(executors: &dyn Executors, channel: &Arc<dyn ExecutorChannel>, workspace: &str, thread: &str, turn: &str) {
+pub async fn take(executors: &dyn Executors, channel: &Arc<dyn ExecutorChannel>, workspace: &str, thread: &str, turn: &str) -> Option<Checkpointed> {
     let Some(args) = aimed(executors, workspace, json!({"thread": thread, "turn": turn})) else {
         tracing::info!(event = "agent_threads.checkpoint_skipped", thread = %thread, turn = %turn, reason = "workspace is a directory inside a repository");
-        return;
+        return None;
     };
-    if let Err(why) = channel.call(exec_git::GIT_CHECKPOINT, args).await {
-        tracing::info!(event = "agent_threads.checkpoint_skipped", thread = %thread, turn = %turn, reason = %why.message());
+    match channel.call(exec_git::GIT_CHECKPOINT, args).await {
+        Ok(answer) => match serde_json::from_value(answer.result) {
+            Ok(checkpoint) => Some(checkpoint),
+            Err(why) => {
+                tracing::warn!(event = "agent_threads.checkpoint_invalid", thread = %thread, turn = %turn, error = %why);
+                None
+            }
+        },
+        Err(why) => {
+            tracing::info!(event = "agent_threads.checkpoint_skipped", thread = %thread, turn = %turn, reason = %why.message());
+            None
+        }
+    }
+}
+
+pub async fn changes(executors: &dyn Executors, channel: &Arc<dyn ExecutorChannel>, workspace: &str, start: &Checkpointed, end: &Checkpointed) -> Option<Vec<DiffFile>> {
+    let args = aimed(executors, workspace, json!({"base":start.commit,"head":end.commit,"direct":true}))?;
+    match channel.call(exec_git::GIT_COMPARE, args).await {
+        Ok(answer) => match serde_json::from_value::<CompareResult>(answer.result) {
+            Ok(result) => Some(result.files),
+            Err(why) => {
+                tracing::warn!(event = "agent_threads.checkpoint_comparison_invalid", error = %why);
+                None
+            }
+        },
+        Err(why) => {
+            tracing::warn!(event = "agent_threads.checkpoint_comparison_failed", error = %why.message());
+            None
+        }
     }
 }
 

@@ -3,25 +3,32 @@ use agent_api_proto::Event;
 use serde_json::{json, Value};
 
 #[derive(Default)]
-pub struct Opening(Option<Event>);
+pub struct NotificationOrder(Option<Event>);
 
-impl Opening {
+impl NotificationOrder {
     pub fn order(&mut self, mut event: Event) -> [Option<Event>; 2] {
-        if event.kind == "turn.started" {
+        if event.kind == "turn.started" || checkpoint_end(&event) {
             return [self.0.replace(event), None];
         }
-        let Some(mut started) = self.0.take() else {
+        let Some(mut deferred) = self.0.take() else {
             return [Some(event), None];
         };
-        if event.kind == "message.delta"
-            && event.data.get("role").and_then(Value::as_str) == Some("user")
-        {
-            std::mem::swap(&mut started.seq, &mut event.seq);
-            [Some(event), Some(started)]
+        let user_message = event.kind == "message.delta"
+            && event.data.get("role").and_then(Value::as_str) == Some("user");
+        let swap = (deferred.kind == "turn.started" && user_message)
+            || (checkpoint_end(&deferred) && event.kind == "turn.finished");
+        if swap {
+            std::mem::swap(&mut deferred.seq, &mut event.seq);
+            [Some(event), Some(deferred)]
         } else {
-            [Some(started), Some(event)]
+            [Some(deferred), Some(event)]
         }
     }
+}
+
+fn checkpoint_end(event: &Event) -> bool {
+    event.kind == "turn.checkpoint_created"
+        && event.data.get("phase").and_then(Value::as_str) == Some("end")
 }
 
 pub struct TurnIdentity<'a> {
@@ -50,6 +57,25 @@ impl TurnIdentity<'_> {
                 }
                 _ => Ok(None),
             };
+        }
+        if event.kind == "turn.checkpoint_created" {
+            let checkpoint = LifecycleEvent::from_event(event).map_err(|e| e.to_string())?;
+            if let LifecycleEvent::CheckpointCreated {
+                phase,
+                reference,
+                commit,
+                changes,
+            } = checkpoint
+            {
+                let mut checkpoint = json!({
+                    "type":"checkpointCreated","checkpointType":phase,"refPath":reference,
+                    "checkpointId":commit,"turnId":self.turn,"eventId":id
+                });
+                if let Some(changes) = changes {
+                    checkpoint["diff"] = json!(changes);
+                }
+                return Ok(Some(self.notification(checkpoint)));
+            }
         }
         if !KINDS.contains(&event.kind.as_str()) {
             return Ok(None);

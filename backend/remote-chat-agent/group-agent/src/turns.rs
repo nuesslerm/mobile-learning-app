@@ -1,7 +1,9 @@
 //! The turns in flight: which thread runs which turn, whether it was asked to stop or to go on with another prompt, and the task that follows a CLI into the log.
+use crate::checkpoint;
 use crate::neutral::{Calls, EXECUTOR_GONE};
 use crate::runner::Runner;
-use agent_api_agent::{lifecycle::LifecycleEvent, FinishReason, ThreadEvent};
+use agent_api_agent::{lifecycle::{events::CheckpointPhase, LifecycleEvent}, FinishReason, ThreadEvent};
+use exec_git::vcs::{Checkpointed, DiffFile};
 use rca_cli_driver::domain::{Driver, ExecEvent};
 use rca_exec_channel::remote::{ExecutorChannel, RemoteError};
 use std::collections::HashMap;
@@ -113,6 +115,8 @@ pub struct TurnTask {
     pub thread: String,
     pub turn: String,
     pub driver: Driver,
+    pub workspace: String,
+    pub start_checkpoint: Option<Checkpointed>,
 }
 
 impl TurnTask {
@@ -125,22 +129,46 @@ impl TurnTask {
         }
     }
 
+    fn record_lifecycle(&self, event: LifecycleEvent) {
+        let event = serde_json::to_value(event).expect("lifecycle event serialises");
+        if let Err(error) = self.runner.engine().record_value(&self.thread, Some(&self.turn), event) {
+            tracing::warn!(event = "agent_threads.record_failed", thread = %self.thread, turn = %self.turn, error = %error.0);
+        }
+    }
+
+    fn publish_checkpoint(&self, phase: CheckpointPhase, checkpoint: &Checkpointed, changes: Option<Vec<DiffFile>>) {
+        self.record_lifecycle(LifecycleEvent::CheckpointCreated {
+            phase,
+            reference: checkpoint.name.clone(),
+            commit: checkpoint.commit.clone(),
+            changes: changes.map(|files| files.into_iter().map(|file| serde_json::to_value(file).expect("file change serialises")).collect()),
+        });
+    }
+
     /// Follows one CLI process's events into the log until it ends; false when the executor went away and the process was stopped for it.
     async fn pump(&self, events: &mut mpsc::Receiver<ExecEvent>, calls: &mut Calls, failed: &mut bool, session: &mut Option<String>) -> bool {
+        let mut start_pending = self.start_checkpoint.as_ref();
         loop {
             tokio::select! {
                 next = events.recv() => match next {
-                    None | Some(ExecEvent::Done) => return true,
+                    None | Some(ExecEvent::Done) => {
+                        if let Some(start) = start_pending.take() {
+                            self.publish_checkpoint(CheckpointPhase::Start, start, None);
+                        }
+                        return true;
+                    }
                     Some(ExecEvent::Session(id)) => {
                         // kept the moment it is announced: a restart in the middle of the turn leaves the thread able to go on with it
                         *session = Some(id);
                         self.keep_session(session.as_deref());
                     }
                     Some(ExecEvent::ProviderEvent { provider, thread_id, event }) => {
-                        let event = serde_json::to_value(LifecycleEvent::ProviderEvent { provider, thread_id, event })
-                            .expect("provider event serialises");
-                        if let Err(error) = self.runner.engine().record_value(&self.thread, Some(&self.turn), event) {
-                            tracing::warn!(event = "agent_threads.record_failed", thread = %self.thread, turn = %self.turn, error = %error.0);
+                        let item_completed = event["type"] == "item.completed";
+                        self.record_lifecycle(LifecycleEvent::ProviderEvent { provider, thread_id, event });
+                        if item_completed {
+                            if let Some(start) = start_pending.take() {
+                                self.publish_checkpoint(CheckpointPhase::Start, start, None);
+                            }
                         }
                     }
                     // The CLI ran at the executor, so its process ending in error while the channel is gone is the executor going away, however the two news race
@@ -172,6 +200,14 @@ impl TurnTask {
         let (mut failed, mut session) = (false, None);
         self.pump(&mut events, &mut calls, &mut failed, &mut session).await;
         self.keep_session(session.as_deref());
+        if let Some(start) = self.start_checkpoint.as_ref().filter(|_| !self.channel.is_closed()) {
+            let executors = self.runner.executors().as_ref();
+            let end_name = format!("{}-end", self.turn);
+            if let Some(end) = checkpoint::take(executors, &self.channel, &self.workspace, &self.thread, &end_name).await {
+                let changes = checkpoint::changes(executors, &self.channel, &self.workspace, start, &end).await;
+                self.publish_checkpoint(CheckpointPhase::End, &end, changes);
+            }
+        }
         self.finish(failed);
     }
 

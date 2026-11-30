@@ -379,6 +379,7 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
          WHERE ? OR EXISTS (SELECT 1 FROM workspaces WHERE local_id = ?)",
         json!(["c-chat","c-workspace","codex",null,null,"default","medium","default",0,"default","fixture-time","fixture-time",0,"c-workspace"])));
     assert_eq!(read!(socket)["ok"], true);
+    std::fs::write(worktrees.join("checkout/before.txt"), "already present").unwrap();
     send!(socket, query(3));
     assert_eq!(
         read!(socket),
@@ -410,7 +411,17 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
     assert_eq!(ended["type"], "item.completed");
     assert_eq!(ended["item"]["id"], "m1");
     assert_eq!(ended["item"]["text"], "First reply.");
-    let delivered: u64 = first_result["params"]["event"]["eventId"]
+    let checkpoint = notification(&read!(socket));
+    let started_checkpoint = &checkpoint["params"]["event"];
+    assert_eq!(started_checkpoint["type"], "checkpointCreated");
+    assert_eq!(started_checkpoint["checkpointType"], "start");
+    let start_ref = started_checkpoint["refPath"].as_str().unwrap();
+    assert_eq!(
+        repo.git(&["show", &format!("{start_ref}:before.txt")]),
+        "already present"
+    );
+    std::fs::write(worktrees.join("checkout/after.txt"), "added by the fixture").unwrap();
+    let delivered: u64 = started_checkpoint["eventId"]
         .as_str()
         .unwrap()
         .strip_prefix("c-turn:")
@@ -445,6 +456,18 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
         completed["params"]["event"]["rawPayload"]["event"]["type"],
         "turn.completed"
     );
+    let checkpoint = notification(&read!(socket));
+    let ended_checkpoint = &checkpoint["params"]["event"];
+    assert_eq!(ended_checkpoint["checkpointType"], "end");
+    let end_ref = ended_checkpoint["refPath"].as_str().unwrap();
+    assert_ne!(start_ref, end_ref);
+    assert_eq!(
+        repo.git(&["show", &format!("{end_ref}:after.txt")]),
+        "added by the fixture"
+    );
+    let changed = ended_checkpoint["diff"].as_array().unwrap();
+    assert_eq!(changed.len(), 1);
+    assert_eq!(changed[0]["path"], "after.txt");
     send!(socket, query(4));
     assert_eq!(
         read!(socket),

@@ -50,9 +50,25 @@ pub enum LifecycleEvent {
     Retried { retry_of: String, prompt: String },
     #[serde(rename = "turn.provider_event")]
     ProviderEvent { provider: String, thread_id: String, event: serde_json::Value },
+    #[serde(rename = "turn.checkpoint_created")]
+    CheckpointCreated {
+        phase: CheckpointPhase,
+        #[serde(rename = "ref")]
+        reference: String,
+        commit: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        changes: Option<Vec<serde_json::Value>>,
+    },
 }
 
-pub const KINDS: [&str; 13] = [
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CheckpointPhase {
+    Start,
+    End,
+}
+
+pub const KINDS: [&str; 14] = [
     "thread.archived",
     "thread.unarchived",
     "thread.deleted",
@@ -66,6 +82,7 @@ pub const KINDS: [&str; 13] = [
     "workflow.stopped",
     "turn.retried",
     "turn.provider_event",
+    "turn.checkpoint_created",
 ];
 
 impl LifecycleEvent {
@@ -98,6 +115,7 @@ mod tests {
             LifecycleEvent::WorkflowStopped { workflow: None },
             LifecycleEvent::Retried { retry_of: "u2".into(), prompt: "again".into() },
             LifecycleEvent::ProviderEvent { provider: "codex".into(), thread_id: "p1".into(), event: serde_json::json!({"type":"turn.started"}) },
+            LifecycleEvent::CheckpointCreated { phase: CheckpointPhase::End, reference: "refs/rca/checkpoints/t/u-end".into(), commit: "abc".into(), changes: Some(Vec::new()) },
         ]
     }
 

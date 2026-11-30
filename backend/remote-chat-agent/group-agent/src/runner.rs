@@ -118,8 +118,11 @@ impl Prepared {
             return Err(refusal);
         }
         runner.executors.bind(&thread, &workspace);
-        let task = TurnTask { runner: Arc::clone(&runner), channel, claim, thread: thread.clone(), turn: turn.clone(), driver };
-        crate::checkpoint::take(runner.executors.as_ref(), &task.channel, &workspace, &thread, &turn).await;
+        let checkpoint = crate::checkpoint::take(runner.executors.as_ref(), &channel, &workspace, &thread, &turn).await;
+        let task = TurnTask {
+            runner: Arc::clone(&runner), channel, claim, thread: thread.clone(), turn: turn.clone(), driver,
+            workspace: workspace.clone(), start_checkpoint: checkpoint.filter(|_| request.provider_events),
+        };
         let start = async move {
             if driver == Driver::ClaudeAgent && runner.in_flight().stopping(&task.thread) {
                 task.finish(false);

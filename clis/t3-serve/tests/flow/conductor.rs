@@ -381,7 +381,7 @@ fn loopback_gateway_forwards_native_websocket_and_shutdown() {
 #[test]
 fn reconnect_between_opening_notifications_replays_only_the_undelivered_start() {
     use agent_api_agent::{Role, ThreadEvent};
-    use t3_serve::conductor::domain::wire::Opening;
+    use t3_serve::conductor::domain::wire::NotificationOrder;
 
     let started = ThreadEvent::TurnStarted {}.into_event("thread", Some("turn"), 3);
     let message = ThreadEvent::message_delta(Role::User, "Fixture prompt".into()).into_event(
@@ -389,7 +389,7 @@ fn reconnect_between_opening_notifications_replays_only_the_undelivered_start() 
         Some("turn"),
         4,
     );
-    let mut opening = Opening::default();
+    let mut opening = NotificationOrder::default();
     assert!(opening
         .order(started.clone())
         .into_iter()
@@ -400,11 +400,54 @@ fn reconnect_between_opening_notifications_replays_only_the_undelivered_start() 
     assert_eq!((user.seq, user.kind.as_str()), (3, "message.delta"));
     assert_eq!((turn.seq, turn.kind.as_str()), (4, "turn.started"));
 
-    let mut reconnect = Opening::default();
+    let mut reconnect = NotificationOrder::default();
     let remaining: Vec<_> = [started, message]
         .into_iter()
         .flat_map(|event| reconnect.order(event).into_iter().flatten())
         .filter(|event| event.seq > user.seq)
         .collect();
     assert_eq!(remaining, [turn]);
+}
+
+#[test]
+fn reconnect_after_turn_completion_replays_the_end_checkpoint() {
+    use agent_api_agent::{
+        lifecycle::{events::CheckpointPhase, LifecycleEvent},
+        FinishReason, ThreadEvent,
+    };
+    use t3_serve::conductor::domain::wire::NotificationOrder;
+
+    let checkpoint = LifecycleEvent::CheckpointCreated {
+        phase: CheckpointPhase::End,
+        reference: "refs/rca/checkpoints/thread/turn-end".into(),
+        commit: "checkpoint-commit".into(),
+        changes: Some(Vec::new()),
+    }
+    .into_event("thread", Some("turn"), 19);
+    let finished = ThreadEvent::TurnFinished {
+        reason: FinishReason::Completed,
+        cause: None,
+    }
+    .into_event("thread", Some("turn"), 20);
+    let mut order = NotificationOrder::default();
+    assert!(order
+        .order(checkpoint.clone())
+        .into_iter()
+        .all(|event| event.is_none()));
+    let [Some(turn), Some(checkpoint_notice)] = order.order(finished.clone()) else {
+        panic!("expected the turn completion and end checkpoint");
+    };
+    assert_eq!((turn.seq, turn.kind.as_str()), (19, "turn.finished"));
+    assert_eq!(
+        (checkpoint_notice.seq, checkpoint_notice.kind.as_str()),
+        (20, "turn.checkpoint_created")
+    );
+
+    let mut reconnect = NotificationOrder::default();
+    let remaining: Vec<_> = [checkpoint, finished]
+        .into_iter()
+        .flat_map(|event| reconnect.order(event).into_iter().flatten())
+        .filter(|event| event.seq > turn.seq)
+        .collect();
+    assert_eq!(remaining, [checkpoint_notice]);
 }

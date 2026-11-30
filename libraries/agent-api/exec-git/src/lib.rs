@@ -106,8 +106,8 @@ pub const ACTIONS: &[Action] = &[
     },
     Action {
         name: GIT_COMPARE,
-        about: "How `head` differs from `base`: the merge base, commits ahead and behind, the commits of `head`, and the files it changed since the merge base.",
-        properties: &[WORKTREE, Property { name: "base", kind: "string", about: "The revision to compare against" }, Property { name: "head", kind: "string", about: "The revision compared" }, Property { name: "limit", kind: "integer", about: "At most this many commits (default 50)" }],
+        about: "How `head` differs from `base`: the merge base, commits ahead and behind, the commits of `head`, and the files it changed since the merge base (or directly between the revisions when requested).",
+        properties: &[WORKTREE, Property { name: "base", kind: "string", about: "The revision to compare against" }, Property { name: "head", kind: "string", about: "The revision compared" }, Property { name: "direct", kind: "boolean", about: "Compare file changes directly between the two revisions" }, Property { name: "limit", kind: "integer", about: "At most this many commits (default 50)" }],
         required: &["base", "head"],
     },
     Action { name: GIT_UPSTREAM, about: "The current branch's upstream and how far it is ahead and behind, the configured remotes, and the branch origin's HEAD points at.", properties: &[WORKTREE], required: &[] },

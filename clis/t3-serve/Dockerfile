@@ -18,6 +18,8 @@ COPY .cargo/config.toml /src/.cargo/config.toml
 FROM chef AS planner
 COPY clis/Cargo.toml clis/Cargo.lock ./clis/
 COPY clis/wf-kit ./clis/wf-kit
+COPY clis/http ./clis/http
+
 COPY clis/t3-serve ./clis/t3-serve
 # The wire contracts are copied one crate at a time: `wf` hashes the image from the crates its Dockerfile names, and a whole-directory COPY
 # would be dropped from the hash because that directory holds a workspace manifest. Their tests are not in the context (.dockerignore).
@@ -47,7 +49,7 @@ COPY libraries/agent-api/exec-proto ./libraries/agent-api/exec-proto
 COPY libraries/agent-api/exec-testkit/Cargo.toml ./libraries/agent-api/exec-testkit/Cargo.toml
 RUN mkdir -p libraries/agent-api/exec-testkit/src && : > libraries/agent-api/exec-testkit/src/lib.rs
 WORKDIR /src/clis
-RUN sed -i 's|^members = .*|members = ["wf-kit", "t3-serve", "t3-serve/contracts", "t3-serve/core", "t3-serve/store", "t3-serve/http"]|' Cargo.toml
+RUN sed -i 's|^members = .*|members = ["wf-kit", "http", "t3-serve", "t3-serve/contracts", "t3-serve/core", "t3-serve/store", "t3-serve/http"]|' Cargo.toml
 # --bin: the recipe keeps this binary's crates only, so a sibling's manifest does not move it.
 RUN --mount=type=cache,id=cargo-registry-t3,target=/usr/local/cargo/registry \
     cargo chef prepare --recipe-path /recipe.json --bin t3-serve

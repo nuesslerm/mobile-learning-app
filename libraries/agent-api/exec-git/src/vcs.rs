@@ -206,7 +206,7 @@ pub enum GitCall {
     Status,
     Refs { kind: Option<RefKind>, query: Option<String>, limit: usize },
     Log { rev: Option<String>, path: Option<String>, limit: usize, skip: usize },
-    Compare { base: String, head: String, limit: usize },
+    Compare { base: String, head: String, limit: usize, direct: bool },
     Upstream,
     Stage { paths: Vec<String> },
     Unstage { paths: Vec<String> },
@@ -278,7 +278,7 @@ impl GitOp {
                 let path = opt_string(a, "path")?.map(|p| tree_path(&p)).transpose()?;
                 Ok(GitCall::Log { rev: rev(a, "rev")?, path, limit: limit(a, LOG_DEFAULT, LOG_MAX)?, skip: opt_uint(a, "skip")?.unwrap_or(0) as usize })
             },
-            crate::GIT_COMPARE => |a| Ok(GitCall::Compare { base: required_rev(a, "base")?, head: required_rev(a, "head")?, limit: limit(a, LOG_DEFAULT, LOG_MAX)? }),
+            crate::GIT_COMPARE => |a| Ok(GitCall::Compare { base: required_rev(a, "base")?, head: required_rev(a, "head")?, limit: limit(a, LOG_DEFAULT, LOG_MAX)?, direct: crate::flag(a, "direct") }),
             crate::GIT_UPSTREAM => |_| Ok(GitCall::Upstream),
             crate::GIT_STAGE => |a| Ok(GitCall::Stage { paths: some_paths(a)? }),
             crate::GIT_UNSTAGE => |a| Ok(GitCall::Unstage { paths: some_paths(a)? }),
@@ -738,7 +738,14 @@ mod tests {
         for action in crate::ACTIONS.iter().filter(|a| GitOp::parse(a.name, &json!({})).is_some()) {
             let mut args = serde_json::Map::new();
             for key in action.required {
-                args.insert(key.to_string(), match *key { "op" => json!("abort"), "resolution" => json!("resolved"), "paths" => json!(["a"]), _ => json!("v") });
+                let value = match *key {
+                    "op" => json!("abort"),
+                    "resolution" => json!("resolved"),
+                    "paths" => json!(["a"]),
+                    "path" if action.name == crate::GIT_SWITCH_WORKTREE_BRANCH => json!("/fixture/checkout"),
+                    _ => json!("v"),
+                };
+                args.insert((*key).into(), value);
             }
             // When parsed, Then the op names the same action
             assert_eq!(parse(action.name, Value::Object(args)).unwrap().action(), action.name);
