@@ -88,7 +88,9 @@ The reusable CI workflows take the JSON input `cache_drivers`. They default to `
 
 ## Azure Nx task cache
 
-Azure Blob Storage serves individual Nx task results through the `wf` cache bridge. Nx checks `.nx/cache` before asking Azure. With the Azure driver configured, sign in once locally before running `wf`.
+Azure Blob Storage serves individual Nx task results through the `wf` cache bridge. Nx checks its local task cache before asking Azure. Nx 23.2 defaults to `~/.nx/<workspace-id>/cache`, shared across the repository's worktrees. Set `NX_CACHE_DIRECTORY` and `NX_WORKSPACE_DATA_DIRECTORY` to fresh temporary directories when proving Azure replay. [Nx cache location](https://nx.dev/docs/kb/change-cache-location)
+
+With the Azure driver configured, sign in once locally before running `wf`.
 
 ```sh
 az login
