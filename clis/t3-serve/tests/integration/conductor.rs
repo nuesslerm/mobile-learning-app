@@ -295,9 +295,20 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
                     continue;
                 };
                 let invoke: Value = serde_json::from_str(&text).unwrap();
-                assert_eq!(invoke["cmd"], "plugin:sql|execute");
+                let result = if invoke["cmd"] == "execute_shell_command" {
+                    let issued = invoke["args"]["command"].as_str().unwrap();
+                    assert!(issued.ends_with(invoke["args"]["resourceCommand"].as_str().unwrap()));
+                    let output = Command::new("/bin/sh")
+                        .args(["-c", issued])
+                        .output()
+                        .unwrap();
+                    json!({"code":output.status.code(),"stderr":String::from_utf8_lossy(&output.stderr)})
+                } else {
+                    assert_eq!(invoke["cmd"], "plugin:sql|execute");
+                    json!([1, 1])
+                };
                 ws.send(Message::Text(
-                    json!({"type":"response","id":invoke["id"],"ok":true,"result":[1,1]})
+                    json!({"type":"response","id":invoke["id"],"ok":true,"result":result})
                         .to_string()
                         .into(),
                 ))
@@ -378,6 +389,35 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
         "INSERT INTO workspaces (local_id, id, project_id, directory_name, workspace_name, active_session_id, branch, placeholder_branch_name, state, derived_status, initialization_parent_branch, intended_target_branch, hosting_server_url, workspace_path, archive_commit, sandbox_provider, creator_user_id, organization_id, permission_level, restricted, access_level, remote_file_sync_enabled, creator_client_id, workspace_template_id, is_computer_admin, last_activity_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))",
         json!(["c-workspace","c-workspace","c-project","checkout",null,null,"checkout",null,"initializing","inProgress",head,head,null,worktrees.join("checkout"),null,null,null,null,null,false,null,false,null,null,false,"2026-11-30T00:00:00Z"])));
     assert_eq!(read!(socket)["ok"], true);
+    let script = dirs.path().join("conductor-script-fixture.sh");
+    let invoke = |id, resource: &str| {
+        json!({"type":"invoke","id":id,"cmd":"execute_shell_command","args":{
+            "command":format!("export LANG=C; {resource}"),"resourceCommand":resource
+        }})
+    };
+    let write_script = |base: &str| {
+        format!(
+            "cat > \"{}\" << 'CONDUCTOR_EOF_fixture'
+set -e
+cd \"{}\"
+git worktree add '{}' -b 'checkout' '{}'
+CONDUCTOR_EOF_fixture",
+            script.display(),
+            repo.path().display(),
+            worktrees.join("checkout").display(),
+            base
+        )
+    };
+    let run_script = format!("/bin/sh \"{}\"", script.display());
+    send!(socket, invoke(7, &write_script(&head)));
+    assert_eq!(read!(socket)["result"]["code"], 0);
+    send!(socket, invoke(8, &run_script));
+    let setup = read!(socket);
+    assert_eq!(setup["result"]["code"], 0, "{setup}");
+    send!(socket, invoke(9, &write_script(&"f".repeat(40))));
+    assert_eq!(read!(socket)["result"]["code"], 0);
+    send!(socket, invoke(10, &run_script));
+    assert_ne!(read!(socket)["result"]["code"], 0);
     send!(socket, sql(2, "plugin:sql|execute",
         "INSERT INTO sessions (id, workspace_id, status, claude_session_id, last_user_message_at, last_message_at, agent_type, model, acp_config, permission_mode, codex_thinking_level, agent_personality, fast_mode, claude_effort_level, feed_offset, created_at, updated_at)
          SELECT ?, ?, 'idle', NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, -1, ?, ?

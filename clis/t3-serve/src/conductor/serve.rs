@@ -4,7 +4,10 @@ use super::adapters::{
     stream,
 };
 use super::application::mapper::{Mapped, Mapper};
-use super::domain::operation::{classify, Operation};
+use super::domain::{
+    operation::{classify, Operation},
+    setup::CheckoutScript,
+};
 use agent_api_client::{Client, Config};
 use axum::{
     body::Bytes,
@@ -128,6 +131,7 @@ async fn upgrade(
 
 enum Action {
     Forward,
+    ForwardSetup(Value),
     Reply(Value),
     Follow(Track),
 }
@@ -143,6 +147,17 @@ impl Gateway {
     fn invoke(&self, frame: &Value) -> Result<Action, String> {
         let operation = classify(frame)?;
         if matches!(operation, Operation::Native) {
+            if let Some(script) = CheckoutScript::parse(frame) {
+                let store = Store::open(&self.settings.database)?;
+                if store.has_checkout(
+                    &self.settings.repository,
+                    script.path,
+                    script.branch,
+                    script.head,
+                )? {
+                    return Ok(Action::ForwardSetup(script.verify_checkout(frame)));
+                }
+            }
             return Ok(Action::Forward);
         }
         let mut store = Store::open(&self.settings.database)?;
@@ -236,6 +251,7 @@ async fn relay(
                     let result = tokio::task::spawn_blocking(move || endpoint.invoke(&value)).await.map_err(error)?;
                     match result {
                         Ok(Action::Forward) => native.send(NativeMessage::Text(text.to_string().into())).await.map_err(error)?,
+                        Ok(Action::ForwardSetup(frame)) => native.send(NativeMessage::Text(frame.to_string().into())).await.map_err(error)?,
                         Ok(Action::Reply(result)) => send(&mut socket, json!({"type":"response","id":id,"ok":true,"result":result})).await?,
                         Ok(Action::Follow(track)) => {
                             send(&mut socket, json!({"type":"response","id":id,"ok":true,"result":null})).await?;

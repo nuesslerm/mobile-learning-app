@@ -104,6 +104,37 @@ impl Store {
         tx.commit().map_err(text)
     }
 
+    pub fn has_checkout(
+        &self,
+        repo: &str,
+        path: &str,
+        branch: &str,
+        head: &str,
+    ) -> Result<bool, String> {
+        let mut query = self
+            .0
+            .prepare(
+                "SELECT json_extract(result, '$.path') FROM commands
+             WHERE kind = 'workspace' AND json_extract(result, '$.repo') = ?1
+               AND json_extract(result, '$.branch') = ?2 AND json_extract(result, '$.head') = ?3",
+            )
+            .map_err(text)?;
+        let paths = query
+            .query_map(params![repo, branch, head], |row| row.get::<_, String>(0))
+            .map_err(text)?;
+        for recorded in paths {
+            let recorded = recorded.map_err(text)?;
+            if recorded == path
+                || std::fs::canonicalize(path).is_ok_and(|right| {
+                    std::fs::canonicalize(recorded).is_ok_and(|left| left == right)
+                })
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     pub fn cursor(&self, chat: &str) -> Result<u64, String> {
         self.0
             .query_row(

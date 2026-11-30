@@ -70,3 +70,34 @@ jq -e '.ok and .offscreen.offscreen and (.offscreen.windowVisible == false)' \
 ~~~
 
 The launcher reports the paint evidence under `offscreen` and saves `report.json`, `report.html`, and `run.mp4` under the output directory. The local smokes showed Conductor’s sign-in page and used CDP to tap Home in a synthetic account. Both runs painted and recorded at 1400×800 with the Electron window hidden. The native backend also started separately and answered a SQLite URI request without launching Electron. [Issue #108](https://github.com/nuesslerm/mobile-learning-app/issues/108)
+
+## Run the stock desktop against RCA
+
+Use the same Conductor 0.101.2 pin and synthetic account as the reference capture. In the private fixture, import the scratch repository as `conductor-fixture` and give it a `fixture-target` branch at the recorded commit. Start from an empty workspace list. The [scripted journey](../../clis/mimic/cli/tests/fixtures/conductor/mapper-scripted.lua) creates one workspace with its starter chat, observes the two scripted replies separately, and checks for the workspace setup error. The [reopen journey](../../clis/mimic/cli/tests/fixtures/conductor/mapper-reopened.lua) reopens that conversation after restart.
+
+1. Start a disposable RCA service and attach the real `rca-exec` on the Mac to the scratch repository. Set its `--worktree-base` to the same Conductor workspace parent directory under the fixture renderer profile. Put the scripted Codex executable first on the executor's path for this journey. Verify the executor attached before launching the renderer.
+2. Start the pinned native companion with private data, config and log directories. Set `CONDUCTOR_APP_ORIGIN` to the URL of the same loopback account stub passed to `--account-listener`. Pass the `native-server-bootstrap-v1` bearer on stdin and use its announced port. Keep both bearers in the process environment and out of reports. The mapper forwards local desktop operations to this companion, and RCA owns creation of the Git checkout. The companion verifies the existing checkout during the desktop's setup step.
+3. Point the renderer at the gateway with the commands below. Keep the RCA store, gateway SQLite state, renderer profile, native data and scratch checkout between the scripted and reopen runs. Restart the native process and gateway with the same stores. The companion exits normally when the renderer disconnects, so start it again before reconnecting.
+4. Confirm one RCA checkout at the fixture commit, one mapped chat, one provider turn, and the prompt and both replies after restart. Run the [real-agent scenario](../../clis/mimic/cli/tests/fixtures/conductor/mapper-real.lua) separately in a fresh fixture with an authorized Codex login. It asks for a fixed synthetic marker and checks that the assistant's reply appears in the renderer.
+
+~~~sh
+# native and rca are loopback host:port addresses. The gateway prints its listen address.
+wf conductor-serve serve --native "$native" --rca "$rca" \
+  --project "$project_id" --repository "$executor_workspace" --state "$mapper_state"
+~~~
+
+~~~sh
+journeys=clis/mimic/cli/tests/fixtures/conductor
+wf mimic conductor run mapper "$fixture" "$journeys/mapper-scripted.lua" \
+  --listener "$gateway" --account-listener "$account" --offscreen \
+  --prepare-js "$journeys/workspace-chat.js" --out "$out/mapper-scripted"
+
+# Restart the native companion and gateway before continuing.
+wf mimic conductor run mapper "$fixture" "$journeys/mapper-reopened.lua" \
+  --listener "$gateway" --account-listener "$account" --offscreen \
+  --prepare-js "$journeys/workspace-chat.js" --out "$out/mapper-reopened"
+~~~
+
+Run wire conformance against a fresh mapper and RCA fixture initialized to the recorded starting state. Use `wf mimic verify "$contract_set" --files` before `wf mimic proxy check "$contract_set" --addr "$gateway"`. Supply `--bind-env` for the recorded workspace path and workspace and chat IDs when the set declares fixture aliases. The qualified set checks bootstrap, workspace and chat creation, the ordered turn and populated history. It normalizes generated identities, and the integration tests verify the actual refs and retry behavior. A changed history reply should yield a difference at the reply's content.
+
+Scan report files and recordings for credentials, account details and host paths before publishing the sanitized bundle with `wf test publish`. Stop the renderer, gateway, native companion, executor and service, and remove the trial worktrees with `git worktree remove`. Verify the original repository's worktree list before deleting the fixture. The [desktop evidence in C2](https://github.com/nuesslerm/mobile-learning-app/issues/108) lists the reports, recordings, and hosted checks.
