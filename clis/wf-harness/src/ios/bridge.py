@@ -200,6 +200,8 @@ async def type_on_keyboard(client, value, dimensions, tree):
                 box = await keyboard_hit(client, width, height, wanted, x, (y, y+.045, y-.04))
             if box is not None:
                 await client.tap(box["x"] + box["width"]/2, box["y"] + box["height"]/2, duration=.07)
+                # Give controlled fields time to render before the next key.
+                await asyncio.sleep(.13)
                 keys[wanted] = box
                 if char == " ":
                     keys = None
@@ -383,10 +385,13 @@ async def drive(socket, udid, info=None):
                         rows = json.loads((await client.accessibility_info(None, False)).json)
                         await dismiss_keyboard_intro(client, rows, info["screen_dimensions"]["height_points"])
                         type_with_xctest(udid, args[0])
-                elif op == "select-all":
-                    await chord(client, 227, 4)
-                elif op == "end":
-                    await chord(client, 227, 81)
+                elif op in ("select-all", "end"):
+                    height = info["screen_dimensions"]["height_points"]
+                    keyboard_was_up = bool(keys_on_screen(await tree(), height))
+                    await chord(client, 227, 4 if op == "select-all" else 81)
+                    if keyboard_was_up:
+                        await client.set_hardware_keyboard(False)
+                        await keyboard_back(tree, height)
                 elif op == "key":
                     await client.key(args[0])
                 elif op == "stroke":

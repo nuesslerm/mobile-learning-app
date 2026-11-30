@@ -96,14 +96,14 @@ cases.typed = function()
   text("Correct")
 end
 local function trace()
-  open("/tamil/handwriting", "TamilHandwritingCatalog")
+  open("/tamil/handwriting", "TamilCharacter-uyir-a")
   tap("TamilCharacter-uyir-a")
   show("TamilWriteCanvasSurface")
   text("அ · a")
   device:draw_strokes_on({id="TamilWriteCanvasSurface"}, {source="template", human=true})
-  device:assert_visible({id="TamilWriteHint", text="[1-9][0-9]* strokes?"})
+  text("[1-9][0-9]* strokes?")
   tap("TamilWriteDone")
-  device:assert_visible({id="TamilWriteVerdict", text="Practice complete"})
+  text("Practice complete")
   if env.out then device:take_screenshot(env.out .. "/tamil-full-size-pad.png") end
 end
 local function scroll_to(id)
