@@ -220,6 +220,7 @@ jobs:
       cli_e2e_run_shards: ${{ steps.proven.outputs.cli_e2e_tests_run_shards || steps.shards.outputs.list }}
       cli_e2e_proof_keys: ${{ steps.proven.outputs.cli_e2e_tests_proof_keys || '[]' }}
       legs: ${{ steps.legs.outputs.legs || steps.nolegs.outputs.legs }}
+      image_map: ${{ steps.legs.outputs.image_map }}
       eas_update: ${{ steps.legs.outputs.eas_update || steps.nolegs.outputs.eas_update }}
       fresh: ${{ steps.tags.outputs.fresh }}
       run_flow: ${{ steps.tags.outputs.run_flow }}
@@ -399,11 +400,12 @@ jobs:
             exit 1
           fi
           echo "Image map: $IMAGE_MAP"
+          echo "image_map=$IMAGE_MAP" >> "$GITHUB_OUTPUT"
           args=(--github-output --image-map ".github/image-maps/$IMAGE_MAP.json")
           read -ra extra <<< "$FORCE_SHIP"
           args+=("${extra[@]}")
           # no deploy job reads the running commits, and the VM that answered them is gone: each probe only times out
-          [ "${{ inputs.deploy }}" = true ] || args+=(--no-lookup)
+          if [ "${{ inputs.deploy }}" != true ] || [ "$IMAGE_MAP" = azure-rca ]; then args+=(--no-lookup); fi
           wf ci plan legs "${args[@]}"
       - name: Collect the storage guard
         if: ${{ always() }}
@@ -436,7 +438,7 @@ jobs:
         run: |
           base=$BEFORE
           if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
-          if ! git diff --quiet "$base" "$GITHUB_SHA" -- infra/azure .github/workflows/pipeline.yml; then
+          if ! git diff --quiet "$base" "$GITHUB_SHA" -- infra/azure infra/azure-rca clis/deploy/azure .github/image-maps/azure-rca.json .github/workflows/pipeline.yml; then
             echo 'changed=true' >> "$GITHUB_OUTPUT"
           fi
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
@@ -446,11 +448,13 @@ jobs:
           terraform_wrapper: false
       - name: Validate Azure Terraform
         if: steps.azure_terraform.outputs.changed == 'true'
-        working-directory: infra/azure
         run: |
-          terraform fmt -check
-          terraform init -backend=false -input=false -lockfile=readonly
-          terraform validate -no-color
+          for root in infra/azure infra/azure-rca; do
+            terraform -chdir="$root" fmt -check
+            terraform -chdir="$root" init -backend=false -input=false -lockfile=readonly
+            terraform -chdir="$root" validate -no-color
+          done
+          python3 clis/deploy/azure/check_release.py
       - uses: ./.github/actions/hosted-stats
         if: ${{ always() }}
         with:
@@ -709,13 +713,57 @@ jobs:
           mode: upload
           job: core-tests-${{ matrix.shard }}
 
+  azure-rca-bundle:
+    name: Publish Azure RCA bundle
+    needs: [plan, deploy-build, integration-tests, wf-build]
+    if: ${{ !cancelled() && inputs.ship && github.ref == 'refs/heads/dev' && needs.plan.outputs.image_map == 'azure-rca' && needs.deploy-build.result == 'success' && needs.wf-build.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.integration-tests.result) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: clis-arm
+          path: ${{ runner.temp }}/azure-rca-clis
+      - name: Publish the commit-pinned ARM64 CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BWS_CI_DEPLOY_ACCESS_TOKEN: ''
+        run: |
+          tag="azure-rca-$GITHUB_SHA"
+          if release=$(gh release view "$tag" --json isDraft,assets 2>/dev/null); then
+            jq -e '(.isDraft | not) and ([.assets[].name] | sort == ["wf-linux-arm64.tar.gz","wf-linux-arm64.tar.gz.sha256"])' <<< "$release" > /dev/null
+            echo "Release already published: $tag"
+            exit 0
+          fi
+          stage="$RUNNER_TEMP/azure-rca-clis"
+          cd "$stage"
+          test -f wf
+          binaries=(wf)
+          for binary in t3-serve rca-exec wf-mimic; do
+            if [ -f "$binary" ]; then binaries+=("$binary"); fi
+          done
+          chmod 755 "${binaries[@]}"
+          file -b wf | grep -q 'ARM aarch64'
+          if grep -aEq -e '-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{30,}\.[A-Za-z0-9_-]{20,}|xox[bpas]-[A-Za-z0-9-]{20,}|sk-[A-Za-z0-9]{32,}' "${binaries[@]}"; then
+            echo "::error::a secret-shaped string is in the ARM64 binary"
+            exit 1
+          fi
+          tar -czf wf-linux-arm64.tar.gz "${binaries[@]}"
+          sha256sum wf-linux-arm64.tar.gz > wf-linux-arm64.tar.gz.sha256
+          gh release create "$tag" --prerelease --target "$GITHUB_SHA" --title "Azure RCA ${GITHUB_SHA:0:8}" \
+            --notes "ARM64 CLI for the five Azure RCA images tagged sha-${GITHUB_SHA:0:8}." \
+            wf-linux-arm64.tar.gz wf-linux-arm64.tar.gz.sha256
+
   # This commit's wf, published as the `wf-latest` release once the tests passed, then installed on the VM's `clis` volume through vm-ops-api
   # (POST /clis/install), so no runner writes that volume. Only the named binaries leave the runner, the job holds a GITHUB_TOKEN with its vault
   # token blanked, and it stops if a secret-shaped string is in them.
   clis:
     name: clis
     needs: [plan, core-tests, integration-tests, cli-e2e-tests, wf-build]
-    if: ${{ (!cancelled() && inputs.ship && inputs.deploy && needs.wf-build.result == 'success' && needs.plan.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.core-tests.result) && contains(fromJSON('["success","skipped"]'), needs.integration-tests.result) && contains(fromJSON('["success","skipped"]'), needs.cli-e2e-tests.result)) && (inputs.stages == 'all' || inputs.stages == 'cli') }}
+    if: ${{ (!cancelled() && inputs.ship && inputs.deploy && needs.plan.outputs.image_map != 'azure-rca' && needs.wf-build.result == 'success' && needs.plan.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.core-tests.result) && contains(fromJSON('["success","skipped"]'), needs.integration-tests.result) && contains(fromJSON('["success","skipped"]'), needs.cli-e2e-tests.result)) && (inputs.stages == 'all' || inputs.stages == 'cli') }}
     # the install call below needs an arm64 wf and the tailnet, which the deploy runner joins
     runs-on: ${{ fromJSON(inputs.deploy_runner) }}
     timeout-minutes: 10
@@ -772,7 +820,7 @@ jobs:
   deploy-build:
     name: build (${{ matrix.app }})
     needs: [plan, wf-build]
-    if: ${{ (!cancelled() && (inputs.ship || inputs.deploy) && needs.plan.outputs.is_head == 'true' && needs.plan.result == 'success' && needs.plan.outputs.legs != '[]' && needs.wf-build.result == 'success') && (inputs.stages == 'all' || inputs.stages == 'deploy') }}
+    if: ${{ (!cancelled() && (inputs.ship || inputs.deploy) && (needs.plan.outputs.is_head == 'true' || needs.plan.outputs.image_map == 'azure-rca') && needs.plan.result == 'success' && needs.plan.outputs.legs != '[]' && needs.wf-build.result == 'success') && (inputs.stages == 'all' || inputs.stages == 'deploy') }}
     runs-on: ${{ fromJSON(inputs.deploy_runner) }}
     timeout-minutes: 100
     permissions:
@@ -861,7 +909,7 @@ jobs:
     name: deploy (${{ matrix.app }})
     needs: [plan, core-tests, integration-tests, cli-e2e-tests, deploy-build, clis, wf-build]
     # a red test deploys nothing; a stage the plan left empty is skipped, not failed
-    if: ${{ (!cancelled() && inputs.deploy && needs.plan.outputs.is_head == 'true' && needs.plan.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.core-tests.result) && contains(fromJSON('["success","skipped"]'), needs.integration-tests.result) && contains(fromJSON('["success","skipped"]'), needs.cli-e2e-tests.result) && needs.deploy-build.result == 'success' && (needs.clis.result == 'success' || needs.wf-build.result == 'success') && needs.plan.outputs.legs != '[]') && (inputs.stages == 'all' || inputs.stages == 'deploy') }}
+    if: ${{ (!cancelled() && inputs.deploy && needs.plan.outputs.image_map != 'azure-rca' && needs.plan.outputs.is_head == 'true' && needs.plan.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.core-tests.result) && contains(fromJSON('["success","skipped"]'), needs.integration-tests.result) && contains(fromJSON('["success","skipped"]'), needs.cli-e2e-tests.result) && needs.deploy-build.result == 'success' && (needs.clis.result == 'success' || needs.wf-build.result == 'success') && needs.plan.outputs.legs != '[]') && (inputs.stages == 'all' || inputs.stages == 'deploy') }}
     runs-on: ${{ fromJSON(inputs.deploy_runner) }}
     timeout-minutes: 100
     concurrency:

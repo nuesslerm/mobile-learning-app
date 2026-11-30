@@ -4455,3 +4455,7 @@ Measured on the Mac on the bundle of `d2df2242` (n=1): the verb takes 1.3 s on a
 Why not a unit test of one file: the Metro plugin of Tamagui 3.3.3 lowers a module from a plan it computed for the whole build, so a fixture would test the plugin's internals and not our bundle. Why the counts and not the plugin's own diagnostics: the counts are what the 29 and 30 Nov entries already hold, so the series starts with history.
 
 Decision: ship as a report. To read the series: `wf ci db query "SELECT RUN_ID, NAME, VALUE FROM CI_METRICS WHERE METRIC = 'ci.compiler.output' ORDER BY TS"`. A gate with limits is the next step if a regression ever passes unseen.
+
+### 2026-11-30 — Verify and publish the Azure RCA release
+
+The local release fixture took 10.71 seconds with zero model calls. It rendered all three production Compose projects, checked the five image names and the Tailscale device, rejected a bad checksum, then exercised first boot, rollback, and an update. Run it alongside Terraform validation when Azure deployment inputs change. Publish the matching ARM64 archive only for the explicit Azure RCA image map.
