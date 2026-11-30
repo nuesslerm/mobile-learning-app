@@ -62,6 +62,7 @@ fn bytes_of(payload: &Value) -> Vec<u8> {
 /// Sorted keys, also inside a JSON body: the rules number the ids they mask in the order they meet them.
 fn sorted(step: &Step) -> Step {
     let mut payload = canonical(&step.payload);
+    conductor::canonical_observed_json(&mut payload);
     let body = payload.get("body").and_then(Value::as_str).and_then(|text| serde_json::from_str::<Value>(text).ok());
     if let (Some(body), Some(fields)) = (body, payload.as_object_mut()) {
         fields.insert("body".into(), json!(canonical(&body).to_string()));
@@ -261,4 +262,34 @@ mod tests {
         assert_eq!((first.expected, first.actual), (Some(json!("hello back")), Some(json!("something else"))));
         assert!(first.path.starts_with("steps.ws:s2c:1."), "{}", first.path);
     }
+    #[test]
+    fn given_conductor_embedded_json_when_only_keys_move_then_the_check_still_compares_every_value() {
+        let cassette = |line, content| {
+            let steps = [
+                Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+                socket_frame(Dir::C2s, json!({"type":"invoke","id":7,"cmd":"plugin:sql|select","args":{}})),
+                socket_frame(Dir::S2c, json!({"type":"response","id":7,"ok":true,"result":[
+                    {"role":"assistant","transcript_rowid":12,"content":content}
+                ]})),
+                socket_frame(Dir::S2c, json!({"type":"event","event":"rpc_from_sidecar","payload":{"line":line}})),
+            ];
+            let meta = Meta { kind: Kind::Authored, target: None, tool: ToolInfo { mimic: "0".into(), git: None }, recorded_at: None, recorded_on: None, source: None, note: None };
+            record(&steps, default_rules(), &Policy::default(), meta).expect("recorded").set
+        };
+        let original = cassette(
+            r#"{"jsonrpc":"2.0","method":"sessionEventNotification","params":{"a":1,"b":2}}"#,
+            r#"{"type":"assistant","session_id":"fixture"}"#,
+        );
+        let reordered = cassette(
+            r#"{"params":{"b":2,"a":1},"method":"sessionEventNotification","jsonrpc":"2.0"}"#,
+            r#"{"session_id":"fixture","type":"assistant"}"#,
+        );
+        assert!(checked(&original, &reordered).verdict.ok());
+        let changed = cassette(
+            r#"{"params":{"b":2,"a":3},"method":"sessionEventNotification","jsonrpc":"2.0"}"#,
+            r#"{"session_id":"fixture","type":"assistant"}"#,
+        );
+        assert!(checked(&original, &changed).first.unwrap().path.ends_with(".payload.line"));
+    }
+
 }

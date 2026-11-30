@@ -12,6 +12,40 @@ pub fn kind(value: &Value) -> Option<&str> {
     }
 }
 
+pub fn canonical_observed_json(value: &mut Value) {
+    match kind(value) {
+        Some("event") if value["event"] == "rpc_from_sidecar" => {
+            if let Some(line) = value.pointer_mut("/payload/line") {
+                canonical_json_string(line, |message| message["jsonrpc"] == "2.0"
+                    && message["method"] == "sessionEventNotification");
+            }
+        }
+        Some("response") => {
+            if let Some(rows) = value.get_mut("result").and_then(Value::as_array_mut) {
+                for row in rows {
+                    if row["role"] == "assistant" && row["transcript_rowid"].is_u64() {
+                        if let Some(content) = row.get_mut("content") {
+                            canonical_json_string(content, |message| {
+                                matches!(message["type"].as_str(), Some("system" | "assistant" | "result"))
+                                  && message["session_id"].is_string()
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn canonical_json_string(value: &mut Value, expected_shape: impl FnOnce(&Value) -> bool) {
+    if let Some(parsed) = value.as_str().and_then(|text| serde_json::from_str::<Value>(text).ok()) {
+        if expected_shape(&parsed) {
+            *value = Value::String(canonical_string(&parsed));
+        }
+    }
+}
+
 pub fn channel_id(value: &Value) -> Option<i64> {
     if kind(value) == Some("channel") {
         value["id"].as_i64()
