@@ -64,7 +64,7 @@ function ConfigRow({ item, handle }: { item: ToolbarItem; handle: ReactNode }) {
   const info = describe(item);
 
   return (
-    <View testID="ToolbarConfigRow" style={[{  }, { flexDirection: 'row', height: 56, alignItems: 'center', gap: 7, paddingHorizontal: 13, borderRadius: 9, backgroundColor: colors.bgGroup }]}>
+    <View testID="ToolbarConfigRow" style={{ flexDirection: 'row', height: 56, alignItems: 'center', gap: 7, paddingHorizontal: 13, borderRadius: 9, backgroundColor: colors.bgGroup }}>
       <IconButton
         icon="circle-minus"
         variant="ghost"
@@ -103,7 +103,7 @@ function AddCommandSection() {
       <PlacedText style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 7, paddingHorizontal: 2 }}>
         Add command
       </PlacedText>
-      <View style={[{  }, { backgroundColor: colors.bgGroup, borderRadius: 9, overflow: 'hidden' }]}>
+      <View style={{ backgroundColor: colors.bgGroup, borderRadius: 9, overflow: 'hidden' }}>
         {available.map((id, index) => {
           const def = BUILTIN_KEYS[id];
           return (

@@ -41,14 +41,12 @@ export interface KeyboardToolbarRenderContext {
   toolbarHeight: number;
 }
 
-/** The part of a screen whose fields share one toolbar on top of the keyboard. The toolbar shows while the keyboard is up and nothing covers the screen. */
+/** The part of a screen whose fields share one toolbar on top of the keyboard. The toolbar shows while the keyboard is up and no sheet is. */
 export interface KeyboardToolbarTargetProps {
   children: ReactNode;
   toolbar: (context: KeyboardToolbarRenderContext) => ReactNode;
   /** The keyboard as the screen reads it. A skin that reads the keyboard itself ignores it. */
   keyboard: { visible: boolean; height: number };
-  /** Something lies over the screen, as a sheet: the toolbar leaves. A skin that knows by itself ignores it. */
-  covered?: boolean;
   testID: string;
   /** `KeyboardToolbar` when left out. */
   toolbarTestID?: string;

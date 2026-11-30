@@ -1,4 +1,4 @@
-import type { KeyboardToolbarButtonProps, KeyboardToolbarRailProps, KeyboardToolbarScrollProps, KeyboardToolbarTargetProps } from '@lib/skin';
+import { useAnySheetOpen, type KeyboardToolbarButtonProps, type KeyboardToolbarRailProps, type KeyboardToolbarScrollProps, type KeyboardToolbarTargetProps } from '@lib/skin';
 import { createContext, useContext, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
@@ -51,12 +51,13 @@ const PINNED = (Platform.OS === 'web' ? 'fixed' : 'absolute') as ViewStyle['posi
 
 export function KeyboardToolbarTarget(props: KeyboardToolbarTargetProps) {
   const [toolbarHeight, setToolbarHeight] = useState(0);
+  const covered = useAnySheetOpen();
   const keyboardHeight = props.keyboard.visible ? props.keyboard.height : 0;
   return (
     <TargetContext.Provider value={{ keyboardHeight, toolbarHeight: props.keyboard.visible ? toolbarHeight : 0 }}>
       <View testID={props.testID} style={styles.target}>
         {props.children}
-        {props.keyboard.visible && !props.covered ? (
+        {props.keyboard.visible && !covered ? (
           <View
             testID={props.toolbarTestID ?? 'KeyboardToolbar'}
             onLayout={(event) => setToolbarHeight(Math.round(event.nativeEvent.layout.height))}

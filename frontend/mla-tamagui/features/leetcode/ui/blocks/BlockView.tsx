@@ -116,7 +116,7 @@ export function BlockView({ language, ready, editorRef }: BlocksSource) {
   const source = drag?.source;
   const draggedLabel = source?.kind === 'block' ? rows.find((row) => row.id === source.id)?.label : source?.kind === 'palette' ? paletteItem(source.item)?.label : undefined;
   return (
-    <View testID="ProblemEditorBlockView" style={[{  }, { margin: 13, borderRadius: 7, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.bgBase, overflow: 'hidden' }]}>
+    <View testID="ProblemEditorBlockView" style={{ margin: 13, borderRadius: 7, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.bgBase, overflow: 'hidden' }}>
       {model ? <BlockPalette shell={shell} /> : null}
       <View testID="BlockViewRows" style={{ height: listHeight(rows.length) }}>
         {rows.map((row) => (

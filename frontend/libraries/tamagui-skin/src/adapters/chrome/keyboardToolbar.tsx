@@ -20,7 +20,7 @@ export function KeyboardToolbarButton({ icon, systemSymbol, ...rest }: KeyboardT
 }
 
 // The design system's target reads the keyboard and the open sheets itself.
-export function KeyboardToolbarTarget({ keyboard: _keyboard, covered: _covered, ...rest }: KeyboardToolbarTargetProps) {
+export function KeyboardToolbarTarget({ keyboard: _keyboard, ...rest }: KeyboardToolbarTargetProps) {
   return <DesignTarget {...rest} />;
 }
 

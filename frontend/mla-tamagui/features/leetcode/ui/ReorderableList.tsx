@@ -239,7 +239,7 @@ function Row<T>({
 
   const handle = (
     <GestureDetector gesture={pan}>
-      <View testID="ReorderableListHandle" style={[{  }, HANDLE_STYLE]}>
+      <View testID="ReorderableListHandle" style={HANDLE_STYLE}>
         <Icon name={handleIcon} size={22} {...(handleIconColor ? { color: handleIconColor } : { tone: 'muted' as const })} systemSymbol={handleSystemSymbol} />
       </View>
     </GestureDetector>

@@ -1,6 +1,6 @@
 import { useSkinTheme } from '@lib/skin';
 import { useKeyboardFrame } from '@lib/keyboard';
-import { useNativeHeaderStore, useOpenSheetStore } from '@lib/navigation';
+import { useNativeHeaderStore } from '@lib/navigation';
 import { Row, Stack } from '@lib/skin/layout';
 import { IconButton, KeyboardToolbarScroll, KeyboardToolbarTarget, MenuScreenHeader, PlacedInput, PlacedText, Spinner, Text, useNativeHeaderHeight, useThemeMode } from '@lib/skin/ui';
 import { backOrReplace, useRouteNavigation } from './useRouteAction';
@@ -175,7 +175,6 @@ function ProblemEditorContent({
   const consolePendingRef = React.useRef(false);
   consolePendingRef.current = consolePending !== null;
   const keyboard = useKeyboardFrame();
-  const sheetOpen = useOpenSheetStore((state) => state.count > 0);
   const nativeEditorHeader = useNativeHeaderStore((state) => state.enabled) && iosCanvas;
   const measuredHeaderHeight = useNativeHeaderHeight();
   const nativeHeaderBottom = nativeEditorHeader && underlapNativeHeader && measuredHeaderHeight
@@ -634,7 +633,6 @@ function ProblemEditorContent({
       <MenuScreenHeader {...headerSpec} glass transparent={nativeHeaderBottom !== undefined} placement="navigator" />
       <KeyboardToolbarTarget
         keyboard={keyboard}
-        covered={sheetOpen}
         testID="ProblemEditorToolbarTarget"
         toolbarTestID="EditorHelperRails"
         toolbar={() => (
@@ -668,11 +666,11 @@ function ProblemEditorContent({
           {/* A tap on the page outside the editor lowers its keyboard. The editor sits beside that Pressable and not
               inside it: a view that claims the touch responder above the WebView makes Android cancel the WebView's
               own touches (a long press, a caret drag) once the finger moves. */}
-          <View style={[[{  }, { flexGrow: 1 }]]}>
+          <View style={{ flexGrow: 1 }}>
             {/* Editor (CodeMirror WebView) — fixed min-h so the ScrollView has
                 something concrete to scroll past when the keyboard shrinks the
                 visible area. */}
-            <View testID="ProblemEditorEditorZone" style={[{ flex: 1, minHeight: EDITOR_ZONE_MIN_HEIGHT, paddingHorizontal: iosCanvas ? 0 : "3", paddingVertical: iosCanvas ? 0 : "2" }]}>
+            <View testID="ProblemEditorEditorZone" style={{ flex: 1, minHeight: EDITOR_ZONE_MIN_HEIGHT, paddingHorizontal: iosCanvas ? 0 : 13, paddingVertical: iosCanvas ? 0 : 7 }}>
               <EditorInput
                 documentKey={iosCanvas ? lang : undefined}
                 ref={editorRef}
@@ -692,8 +690,8 @@ function ProblemEditorContent({
                 onHydratedChange={setEditorReady}
               />
               {iosCanvas && (!editorReady || startupBuffer !== null) && (
-                <View style={[[{ flexDirection: 'row', position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, { backgroundColor }]]}>
-                  <PlacedText accessible={false} style={[{ fontSize: fontSize, color: colors.textPrimary, width: 36, paddingRight: 6, textAlign: 'right', opacity: 0.55, fontFamily: 'mono', lineHeight: lineHeightFor(fontSize) }, { color: palette.defaultText }]}>
+                <View style={{ flexDirection: 'row', position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor }}>
+                  <PlacedText accessible={false} style={[{ fontSize: fontSize, color: colors.textPrimary, width: 36, paddingRight: 6, textAlign: 'right', opacity: 0.55, fontFamily: 'Menlo, Courier, monospace', lineHeight: lineHeightFor(fontSize) }, { color: palette.defaultText }]}>
                     {editorText.split('\n', 40).map((_, index) => index + 1).join('\n')}
                   </PlacedText>
                   <PlacedInput ref={startupInput} testID="ProblemEditorStartupInput" accessibilityLabel="Code editor" multiline

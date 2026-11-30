@@ -30,7 +30,7 @@ function Chip({ item, index, shell }: { item: PaletteItem; index: number; shell:
 export function BlockPalette({ shell }: { shell: DragShell }) {
   const { colors } = useSkinTheme();
   return (
-    <View testID="BlockPalette" style={[{  }, { flexDirection: 'row', height: PALETTE_HEIGHT, alignItems: 'center', borderBottomWidth: 1, borderColor: colors.borderSubtle }]}>
+    <View testID="BlockPalette" style={{ flexDirection: 'row', height: PALETTE_HEIGHT, alignItems: 'center', borderBottomWidth: 1, borderColor: colors.borderSubtle }}>
       {PYTHON_PALETTE.map((item, index) => (
         <Chip key={item.id} item={item} index={index} shell={shell} />
       ))}
