@@ -48,6 +48,47 @@ pub struct Script {
     pub units: Vec<Unit>,
     push_delays: HashMap<usize, (usize, u64)>,
     request_bindings: HashMap<usize, Vec<String>>,
+    workspace_preflights: Vec<WorkspacePreflight>,
+}
+
+struct WorkspacePreflight {
+    insert: usize,
+    probes: [(usize, Key); 4],
+}
+
+fn workspace_preflights(units: &[Unit], keys: &Keys) -> Vec<WorkspacePreflight> {
+    let mut boundary = 0;
+    units.iter().enumerate().filter_map(|(insert, unit)| {
+        unit.asked.as_ref()?.workspace_key.as_ref()?;
+        let Payload::Json(request) = &unit.payload else { return None };
+        let workspace = conductor::WorkspaceIdentity::from_insert(request)?;
+        let before = std::mem::replace(&mut boundary, insert + 1);
+        let mut probes: Vec<_> = (before..insert).rev().filter_map(|at| {
+            let unit = &units[at];
+            unit.asked.as_ref()?;
+            let Payload::Json(request) = &unit.payload else { return None };
+            Some((at, request, conductor::WorkspaceRefProbe::from_invoke(request)?))
+        }).take(4).collect();
+        probes.reverse();
+        let repository = probes.first()?.2.repository;
+        let mut recorded = Vec::new();
+        for (index, (at, request, probe)) in probes.into_iter().enumerate() {
+            let branch = if index < 2 { workspace.name } else { workspace.branch };
+            if probe.repository != repository || probe.branch != branch || probe.origin != (index % 2 == 1) {
+                return None;
+            }
+            let rid = units[at].rid.as_ref()?;
+            let response = units[at + 1..insert].iter().find(|unit| unit.dir == Dir::S2c && unit.rid.as_ref() == Some(rid))?;
+            let Payload::Json(response) = &response.payload else { return None };
+            if response["ok"] != true || response["result"]["code"] != 1 || response["result"]["stdout"] != "" || response["result"]["stderr"] != "" {
+                return None;
+            }
+            let mut masked = without_id(request);
+            probe.mask(&mut masked)?;
+            recorded.push((at, keys.frame(&masked)));
+        }
+        Some(WorkspacePreflight { insert, probes: recorded.try_into().ok()? })
+    }).collect()
 }
 
 fn unbound_push(unit: &Unit) -> bool {
@@ -121,7 +162,8 @@ impl Script {
                 request_bindings.entry(*unit).or_default().push(path.to_string());
             }
         }
-        Script { interaction, id: it.id.clone(), correlated, units, push_delays, request_bindings }
+        let workspace_preflights = workspace_preflights(&units, keys);
+        Script { interaction, id: it.id.clone(), correlated, units, push_delays, request_bindings, workspace_preflights }
     }
 }
 
@@ -224,12 +266,41 @@ pub struct Session {
     pushed: HashMap<usize, u64>,
     request_values: Bindings,
     workspace_requests: Bindings,
+    pending_workspaces: HashMap<(usize, usize), PendingWorkspace>,
     last_client_ms: u64,
+}
+
+#[derive(Default)]
+struct PendingWorkspace {
+    next: usize,
+    name: String,
+    branch: String,
+}
+
+impl PendingWorkspace {
+    fn expects(&self, probe: &conductor::WorkspaceRefProbe<'_>) -> bool {
+        probe.origin == (self.next % 2 == 1) && match self.next {
+            0 => !probe.branch.contains('/'),
+            1 => probe.branch == self.name,
+            2 => probe.branch.split_once('/').is_some_and(|(name, _)| name == self.name),
+            3 => probe.branch == self.branch,
+            _ => false,
+        }
+    }
+
+    fn accept(&mut self, probe: &conductor::WorkspaceRefProbe<'_>) {
+        match self.next {
+            0 => self.name = probe.branch.to_owned(),
+            2 => self.branch = probe.branch.to_owned(),
+            _ => {}
+        }
+        self.next += 1;
+    }
 }
 
 impl Session {
     pub fn new(script: usize, peers: Vec<usize>, label: String, now_ms: u64) -> Session {
-        Session { script, peers, label, matched: 0, reused: 0, cursor: 0, bindings: Vec::new(), satisfied: HashSet::new(), used: HashSet::new(), pushed: HashMap::new(), request_values: Bindings::default(), workspace_requests: Bindings::default(), last_client_ms: now_ms }
+        Session { script, peers, label, matched: 0, reused: 0, cursor: 0, bindings: Vec::new(), satisfied: HashSet::new(), used: HashSet::new(), pushed: HashMap::new(), request_values: Bindings::default(), workspace_requests: Bindings::default(), pending_workspaces: HashMap::new(), last_client_ms: now_ms }
     }
 
     fn miss(&self, what: &str, reason: &str, received: &Value, near: Option<(&Script, &Unit, &Value)>) -> Out {
@@ -285,9 +356,34 @@ impl Session {
         let workspace = conductor::WorkspaceIdentity::from_insert(envelope);
         let inserted_chat = conductor::inserted_chat(envelope);
         let cancel_target = conductor::cancel_target(envelope);
+        let probe = conductor::WorkspaceRefProbe::from_invoke(envelope);
+        let preflight_candidate = probe.as_ref().and_then(|probe| {
+            let mut masked = normalized.clone();
+            probe.mask(&mut masked)?;
+            let probe_key = keys.frame(&masked);
+            let empty = PendingWorkspace::default();
+            recorded.iter().enumerate().find_map(|(at, (s, u, _))| {
+                let preflight = scripts[*s].workspace_preflights.iter().find(|group| group.probes.iter().any(|(unit, _)| unit == u))?;
+                let pending = self.pending_workspaces.get(&(*s, preflight.insert)).unwrap_or(&empty);
+                let (expected, key) = preflight.probes.get(pending.next)?;
+                (*expected == *u && pending.expects(probe)
+                    && (key.strict == probe_key.strict || key.loose == probe_key.loose))
+                    .then_some((at, *s, preflight.insert))
+            })
+        });
         let candidates: Vec<Candidate> = recorded.iter().enumerate().filter_map(|(at, (s, u, asked))| {
             let used = self.used.contains(&(*s, *u));
             let payload = &scripts[*s].units[*u].payload;
+            if scripts[*s].workspace_preflights.iter().any(|group| group.probes.iter().any(|(at, _)| at == u)) {
+                return None;
+            }
+            if !used && scripts[*s].workspace_preflights.iter().any(|group| group.insert == *u) {
+                let pending = self.pending_workspaces.get(&(*s, *u))?;
+                let workspace = workspace.as_ref()?;
+                if pending.next != 4 || pending.name != workspace.name || pending.branch != workspace.branch {
+                    return None;
+                }
+            }
             if let Some(target) = &cancel_target {
                 let Payload::Json(request) = payload else { return None };
                 let recorded_target = conductor::cancel_target(request)?;
@@ -310,7 +406,11 @@ impl Session {
             }
             Some(Candidate { at, key: &asked.key, used })
         }).collect();
-        let chosen = pick(&candidates, &key).or_else(|| {
+        let exact = preflight_candidate.and_then(|_| candidates.iter()
+            .find(|candidate| !candidate.used && candidate.key.strict == key.strict));
+        let chosen = exact.map(|candidate| (candidate.at, false)).or_else(|| {
+            preflight_candidate.map(|(at, _, _)| (at, false))
+        }).or_else(|| pick(&candidates, &key)).or_else(|| {
             let key = workspace_key(envelope, keys)?;
             let alternatives: Vec<_> = candidates.iter().filter(|candidate| !candidate.used).filter_map(|candidate| {
                 Some(Candidate { at: candidate.at, key: recorded[candidate.at].2.workspace_key.as_ref()?, used: false })
@@ -324,6 +424,9 @@ impl Session {
                 None => self.miss(what, "the recording has no request of this method", &key.shown, None),
             });
         };
+        if let (Some((_, script, insert)), Some(probe)) = (preflight_candidate.filter(|(candidate, _, _)| *candidate == at), probe.as_ref()) {
+            self.pending_workspaces.entry((script, insert)).or_default().accept(probe);
+        }
         let (script, asked_at, asked) = recorded[at];
         let rid = scripts[script].units[asked_at].rid.clone().unwrap_or_default();
         let later = scripts[script].units.iter().enumerate().skip(asked_at + 1);
@@ -455,7 +558,7 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::interactions::interactions;
+    use crate::domain::interactions::{interactions, interactions_with_timing};
     use crate::domain::traffic::Event;
     use mimic_core::rules::{Rule, RuleSet};
 
@@ -527,6 +630,61 @@ mod tests {
         assert!(live.client(&scripts, &Payload::Json(insert(30, "thimphu", "pdni2", "fixture-target")), &keys, 120).is_empty());
         assert!(matches!(live.client(&scripts, &Payload::Json(insert(31, "wellington", "abcd1", "fixture-target")), &keys, 130).as_slice(), [Out::Miss(_)]));
         assert!(matches!(live.client(&scripts, &Payload::Json(insert(32, "minnetonka", "voum3", "fixture-target")), &keys, 140).as_slice(), [Out::Miss(_)]));
+    }
+
+    #[test]
+    fn workspace_creation_replays_the_four_preflight_probes_for_the_same_live_identity() {
+        // Given a workspace was created after checking the short and qualified refs locally and on origin.
+        let probe = |id, repo, namespace, branch| {
+            let command = format!(r#"cd "{repo}" && git -c core.quotePath=false show-ref --verify --quiet '{namespace}{branch}'"#);
+            json!({"type":"invoke","id":id,"cmd":"execute_shell_command","args":{"command":command,"resourceCommand":command,"shell":"/bin/zsh","noRcs":true}})
+        };
+        let insert = |id, name: &str, branch: &str| json!({
+            "type":"invoke","id":id,"cmd":"plugin:sql|execute","args":{
+                "query":"INSERT INTO workspaces (local_id, id, project_id, directory_name, workspace_name, active_session_id, branch, placeholder_branch_name, state, derived_status, initialization_parent_branch, intended_target_branch, hosting_server_url, workspace_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "values":["workspace","workspace","project",name,null,null,branch,branch,"creating","creating","fixture-target","fixture-target","/",format!("/fixture/workspaces/{name}")]
+            }
+        });
+        let absent = |id| json!({"type":"response","id":id,"ok":true,"result":{"code":1,"stdout":"","stderr":""}});
+        let mut steps = vec![Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 }];
+        let repo = "/fixture/repo";
+        let namespaces = ["refs/heads/", "refs/remotes/origin/", "refs/heads/", "refs/remotes/origin/"];
+        let present = |id| json!({"type":"response","id":id,"ok":true,"result":{"code":0,"stdout":"","stderr":""}});
+        steps.push(frame(Dir::C2s, probe(0, repo, namespaces[0], "release")));
+        steps.push(frame(Dir::S2c, present(0)));
+        for (i, namespace) in namespaces.into_iter().enumerate() {
+            let id = i + 1;
+            let branch = if i < 2 { "bangkok" } else { "bangkok/600u4" };
+            steps.push(frame(Dir::C2s, probe(id, repo, namespace, branch)));
+            steps.push(frame(Dir::S2c, absent(id)));
+        }
+        steps.push(frame(Dir::C2s, insert(5, "bangkok", "bangkok/600u4")));
+        steps.push(frame(Dir::S2c, json!({"type":"response","id":5,"ok":true,"result":[1,1]})));
+        let keys = Keys::new(&RuleSet::new(vec![]), &[], Default::default()).expect("rules");
+        let cassette = interactions_with_timing(&steps, &vec![0; steps.len()]).pop().expect("socket");
+        let scripts = [Script::of(0, &cassette, &keys)];
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+        let ask = |live: &mut Session, request| live.client(&scripts, &Payload::Json(request), &keys, 100);
+
+        // When the renderer generates a different name in that repository.
+        assert!(ask(&mut live, probe(7, repo, namespaces[0], "release")).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 100, 300)), [present(7)]);
+        assert!(matches!(ask(&mut live, probe(6, "/fixture/other", namespaces[0], "thimphu")).as_slice(), [Out::Miss(_)]));
+        assert!(ask(&mut live, probe(10, repo, namespaces[0], "thimphu")).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 100, 300)), [absent(10)]);
+        assert!(matches!(ask(&mut live, probe(11, repo, namespaces[1], "elsewhere")).as_slice(), [Out::Miss(_)]));
+        assert!(matches!(ask(&mut live, insert(11, "thimphu", "thimphu/pdni2")).as_slice(), [Out::Miss(_)]));
+        for (i, branch) in ["thimphu", "thimphu/pdni2", "thimphu/pdni2"].into_iter().enumerate() {
+            let id = 12 + i;
+            assert!(ask(&mut live, probe(id, repo, namespaces[i + 1], branch)).is_empty());
+            assert_eq!(sent(&live.due(&scripts, 100, 300)), [absent(id)]);
+        }
+
+        // Then the only insert accepted is the one whose refs were just checked.
+        assert!(matches!(ask(&mut live, insert(20, "thimphu", "thimphu/other")).as_slice(), [Out::Miss(_)]));
+        assert!(ask(&mut live, insert(21, "thimphu", "thimphu/pdni2")).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 100, 300)), [json!({"type":"response","id":21,"ok":true,"result":[1,1]})]);
+        assert!(matches!(ask(&mut live, probe(22, repo, namespaces[0], "elsewhere")).as_slice(), [Out::Miss(_)]));
     }
 
     #[test]

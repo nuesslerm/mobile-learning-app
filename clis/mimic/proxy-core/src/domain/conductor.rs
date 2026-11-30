@@ -283,10 +283,47 @@ pub fn normalize_shell_exports(value: &mut Value) {
 }
 
 pub(super) struct WorkspaceIdentity<'a> {
-    name: &'a str,
-    branch: &'a str,
+    pub(super) name: &'a str,
+    pub(super) branch: &'a str,
     path: &'a str,
     parent: &'a str,
+}
+
+pub(super) struct WorkspaceRefProbe<'a> {
+    pub(super) repository: &'a str,
+    pub(super) branch: &'a str,
+    pub(super) origin: bool,
+}
+
+impl<'a> WorkspaceRefProbe<'a> {
+    pub(super) fn from_invoke(invoke: &'a Value) -> Option<Self> {
+        if kind(invoke) != Some("invoke") || invoke["cmd"] != "execute_shell_command" {
+            return None;
+        }
+        let command = invoke["args"]["resourceCommand"].as_str()?.strip_prefix("cd \"")?;
+        let (repository, reference) = command.split_once("\" && git -c core.quotePath=false show-ref --verify --quiet '")?;
+        let reference = reference.strip_suffix('\'')?;
+        let (origin, branch) = match reference.strip_prefix("refs/heads/") {
+            Some(branch) => (false, branch),
+            None => (true, reference.strip_prefix("refs/remotes/origin/")?),
+        };
+        let (name, suffix) = branch.split_once('/').unwrap_or((branch, ""));
+        if name.is_empty() || !name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+            || (branch.contains('/') && (suffix.is_empty() || !suffix.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())))
+        {
+            return None;
+        }
+        Some(Self { repository, branch, origin })
+    }
+
+    pub(super) fn mask(&self, invoke: &mut Value) -> Option<()> {
+        let suffix = format!("{}'", self.branch);
+        for field in ["resourceCommand", "command"] {
+            let prefix = invoke["args"][field].as_str()?.strip_suffix(&suffix)?;
+            invoke["args"][field] = json!(format!("{prefix}<generated-ref>'"));
+        }
+        Some(())
+    }
 }
 
 impl<'a> WorkspaceIdentity<'a> {
