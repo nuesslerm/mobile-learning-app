@@ -4418,3 +4418,20 @@ Local staged samples (one per state) covered a T3 Rust source path and the devic
 ### 2026-11-30 — Resolve Playwright's cached OS packages before installing
 
 The warm backend checkpoint restored a Chromium archive with a newer `libasound2t64` and no matching `libasound2-data`. Raw dpkg unpacked the newer library before reporting the missing dependency, and all three mirror retries inherited the broken state. In a local Ubuntu 24.04 container, the old script failed in 5.30 s (one sample). The APT-based replay accepted the complete archive in 2.40 s and recovered safely through the fallback with a partial archive in 4.45 s (one sample each, including container startup). Keep the archive and let APT resolve its dependencies before unpacking. [Warm failure](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46470811816/job/142033590447)
+
+## 2026-11-30 · The finished skin refactor, frame rates ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), P2)
+
+What the equal-load pair left open. `run_benchmark_batch` saved no runs because its saved settings reload the JS between cases (`reloadBetweenCases: true`), which an embedded bundle without Metro cannot do; only its warm-up run was kept. The perf monitor's own recording works without a reload: `startRecording`, the journey by `run_flow`, `stopRecording`, `savePending`. Same two builds of `695a3834` (development bundles, compiler on and off), one Sim Farm simulator each (iPhone 17 Pro Max, iOS 27.0, 60 Hz), both awake, the journeys alternating; n=1 per cell. The Mac's load average was 384 when the builds launched (another session's burst), so every figure is a floor for both columns alike.
+
+| Journey | Compiler on: JS / UI fps, jank frames JS / UI, lowest sample JS / UI | Compiler off |
+|---|---|---|
+| Home, tap All Topics, 3 s (window 9.2 s on, 7.9 s off) | 47.0 / 55.1, 10 / 4, 34 / 38 | 44.8 / 52.3, 10 / 4, 33 / 2 |
+| Editor: console sheet opened and closed twice, 1.5 s each (11.7 s, 11.8 s) | 58.3 / 59.4, 0 / 0, 54 / 50 | 59.0 / 59.7, 0 / 0, 54 / 58 |
+
+The averages include the first half second of each recording, in which the monitor reports 0 before its first sample, and the windows differ in length, so the All Topics averages are comparable only roughly; the jank counts are not affected. Render work inside the same recordings: All Topics 253 ms in 12 commits (on) and 237 ms in 13 (off); the console sheet 165 ms and 167 ms in 18 commits each.
+
+Reading. (1) The compiler changes no frame count that can be told from noise: the same 10 JS and 4 UI jank frames opening the topic list, none at all on the console sheet. (2) The console sheet opens and closes at the display's rate on both builds (decision 18): no jank frame in two opens and two closes, the lowest JS sample 54 fps. (3) The topic list is where frames are lost, on both builds alike: that is the app's own render cascade (3,758 renders, the equal-load entry above), not styling.
+
+Not measured: JS thread time by origin, which needs `@buoy-gg/js-top` in the app (not a dependency today; JS fps and JS jank frames stand in for it), and a release bundle, which does not join Buoy. Recorded on the compiler-on build with real touches (`wf ios test`): the console sheet opened and closed twice and the Topics sheet, `.agents/tmp/issue-106/p2/console-sheet-compiler-on.mp4` on the Mac.
+
+Decision: unchanged, the compiler stays on. For the next benchmark of an embedded bundle, record by hand as above or set `reloadBetweenCases` off before a batch.
