@@ -71,6 +71,19 @@ jq -e '.ok and .offscreen.offscreen and (.offscreen.windowVisible == false)' \
 
 The launcher reports the paint evidence under `offscreen` and saves `report.json`, `report.html`, and `run.mp4` under the output directory. The local smokes showed Conductor’s sign-in page and used CDP to tap Home in a synthetic account. Both runs painted and recorded at 1400×800 with the Electron window hidden. The native backend also started separately and answered a SQLite URI request without launching Electron. [Issue #108](https://github.com/nuesslerm/mobile-learning-app/issues/108)
 
+## Verify a stock fork from a checkpoint
+
+Copy the checkpoint helpers from the same signed Conductor bundle used to prepare the disposable profile. They belong in the fixture's renderer support directory.
+
+~~~sh
+bundled=/Applications/Conductor.app/Contents/Resources/bin
+fixture_bin="$fixture/renderer/Library/Application Support/com.conductor.app/bin"
+mkdir -p "$fixture_bin"
+install -m 0700 "$bundled/checkpointer.sh" "$bundled/git-busy-check.sh" "$fixture_bin"
+~~~
+
+Send a scripted turn that changes a synthetic file. Wait for Git to confirm the turn's end ref under `refs/conductor-checkpoints/` before selecting **Fork to new workspace** in the assistant message menu. The completed text and idle composer can appear before the end ref exists. Verify the destination is ready, its worktree contains the checkpointed file, the composer contains a transcript attachment, and the source tab still shows its transcript. [Stock chat inventory](../plans/conductor-desktop-rca/chat-window-inventory.md)
+
 ## Run the stock desktop against RCA
 
 Use the same Conductor 0.101.2 pin and synthetic account as the reference capture. In the private fixture, import the scratch repository as `conductor-fixture` and give it a `fixture-target` branch at the recorded commit. Start from an empty workspace list. The [scripted journey](../../clis/mimic/cli/tests/fixtures/conductor/mapper-scripted.lua) creates one workspace with its starter chat, observes the two scripted replies separately, and checks for the workspace setup error. The [reopen journey](../../clis/mimic/cli/tests/fixtures/conductor/mapper-reopened.lua) reopens that conversation after restart.
