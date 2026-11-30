@@ -11,7 +11,7 @@ const PREPARE: Spec = Spec {
 };
 const RUN: Spec = Spec {
     positional: Positional::Exactly(3),
-    values: &["set", "listener", "out", "prepare-js", "record-set", "mask"],
+    values: &["set", "listener", "account-listener", "out", "prepare-js", "record-set", "mask"],
     flags: &["publish"],
     ..Spec::NONE
 };

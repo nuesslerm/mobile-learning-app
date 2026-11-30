@@ -4143,3 +4143,7 @@ A synthetic account loopback reference reopened the fixture chat in 1.7 s. Match
 The extended synthetic reference reopened fixture history in 1.6 s and wrote two verified exchanges. Its shell probe response contained only the protocol markers and fixture PATH. The saved tape passed the scan for the injected canary, native credential values, inherited secret values, and owner paths. Proxy core passed 41 unit tests and the three focused Mimic flows passed in 1.06 s. Preserve the shell probe's exit status while replacing its environment dump before cassette write.
 
 - 2026-11-30, editor-settings moving Done (GitHub Actions run 46330048672, #107 checkpoint). After the switch was tapped, the keyboard moved the modal and the tap guard rejected a point on the sheet header. A local probe with one rejected tap reproduced the abort. The existing close loop now reselects Done when the guard rejects an undispatched tap, and still fails on persistent obstruction or any other error. The browser journey passed in 16.6 s with the probe and 14.6 s without it.
+
+## 2026-11-30 · Conductor loopback account fixture
+
+The packaged 0.101.2 launcher showed the stock sign-in screen in 2.5 s and the synthetic account in 2.1 s with the loopback account callback. Both runs produced local reports and recordings. The launcher rejected a non-loopback address and a fixture missing its synthetic token. Three focused Mimic flows passed in 1.19 s. Keep the account listener opt-in for the signed-out and existing-login reference by default.

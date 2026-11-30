@@ -30,6 +30,11 @@ REPLACEMENTS = {
     "const home = import_node_os3.default.homedir();":
         'const home = process.env.WF_CONDUCTOR_PROFILE_ROOT;\n'
         '  if (!home || !import_node_path5.default.isAbsolute(home)) throw new Error("Missing fixture profile");',
+    "window2.loadURL(url2.toString())":
+        'if (process.env.WF_CONDUCTOR_ACCOUNT_ORIGIN) {\n'
+        '      url2.searchParams.set("wfFixtureAccount", process.env.WF_CONDUCTOR_ACCOUNT_ORIGIN);\n'
+        '    }\n'
+        '    window2.loadURL(url2.toString())',
     "function registerDeepLinkScheme() {":
         "function registerDeepLinkScheme() {\n  if (isIsolatedTestMode()) return;",
     '"conductor-native-server");\n  }\n  return process.env.CONDUCTOR_NATIVE_SERVER_PATH':
@@ -90,6 +95,18 @@ def prepare(args):
                 raise ValueError("Pinned Conductor bootstrap does not match")
             content = content.replace(original, replacement)
         entry.write_text(content)
+        renderers = list(source.rglob("main-NUpOzpAs.js"))
+        if len(renderers) != 1:
+            raise ValueError("Pinned Conductor renderer asset does not match")
+        renderer = renderers[0]
+        content = renderer.read_text()
+        original = "conductorProxyUrl:V3,"
+        if content.count(original) != 1:
+            raise ValueError("Pinned Conductor account URL does not match")
+        replacement = ('conductorProxyUrl:(/^http:\\/\\/127\\.0\\.0\\.1:\\d+$/.test('
+                       'new URLSearchParams(location.search).get("wfFixtureAccount") ?? "")'
+                       ' ? new URLSearchParams(location.search).get("wfFixtureAccount") : V3),')
+        renderer.write_text(content.replace(original, replacement))
         checked([*ASAR, "pack", source, archive], cwd=work)
     info = dest / "Info.plist"
     settings = plistlib.loads(info.read_bytes())
@@ -104,7 +121,7 @@ def prepare(args):
     checked(["codesign", "--verify", "--deep", "--strict", dest.parent])
     (root / "renderer").mkdir()
     (root / "native").mkdir()
-    (root / "fixture.json").write_text(json.dumps({"version": VERSION, "pin": PIN}))
+    (root / "fixture.json").write_text(json.dumps({"version": VERSION, "pin": PIN, "accountFixture": True}))
     return {"version": VERSION, "fixture": str(root), "sha256": PIN}
 
 
@@ -236,14 +253,24 @@ def run(args):
         raise ValueError("--record-set requires reference mode")
     if args.mask and not (args.record_set or args.mode == "replay"):
         raise ValueError("--mask requires recording or replay mode")
+    account_port = port_number(args.account_listener) if args.account_listener else None
     root = args.root.resolve(strict=True)
     masks = f"{root}=/fixture/conductor"
     if args.mask:
         masks += "," + args.mask
     if root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077:
         raise ValueError("Use a private fixture directory created by prepare")
-    if json.loads((root / "fixture.json").read_text()) != {"version": VERSION, "pin": PIN}:
+    fixture = json.loads((root / "fixture.json").read_text())
+    if not isinstance(fixture, dict) or fixture.get("version") != VERSION or fixture.get("pin") != PIN:
         raise ValueError("Run prepare for the pinned version")
+    if account_port is not None and fixture.get("accountFixture") is not True:
+        raise ValueError("Prepare the fixture with this launcher before using --account-listener")
+    if account_port is not None and args.mode != "replay":
+        secrets_path = root / "native/secrets.json"
+        settings = json.loads(secrets_path.read_text()) if secrets_path.is_file() else {}
+        token = settings.get("conductor_api_token") if isinstance(settings, dict) else None
+        if not isinstance(token, str) or not token.startswith("fx-"):
+            raise ValueError("--account-listener requires a synthetic fx- account token in the fixture")
     binary = root / BUNDLE / "MacOS/Conductor"
     checked(["codesign", "--verify", "--deep", "--strict", binary.parents[2]])
     if args.record_set and (root / BUNDLE / "Resources/wf-conductor-native").read_text() != NATIVE_BRIDGE:
@@ -260,6 +287,9 @@ def run(args):
                "WF_CONDUCTOR_PROFILE_ROOT": str(root / "renderer"), "WF_CONDUCTOR_NATIVE_ROOT": str(root / "native"),
                "WF_CONDUCTOR_SESSION": str(session), "WF_CONDUCTOR_MODE": args.mode, "TMPDIR": str(session),
                "CONDUCTOR_ISOLATED_TEST_MODE": "1", "CONDUCTOR_HONEYCOMB_LOGS_DISABLED": "true"}
+        env.pop("WF_CONDUCTOR_ACCOUNT_ORIGIN", None)
+        if account_port is not None:
+            env["WF_CONDUCTOR_ACCOUNT_ORIGIN"] = f"http://127.0.0.1:{account_port}"
         if args.publish:
             env.setdefault("WF_TEST_RUNS_DIR", str(output.with_name(output.name + "-bundles")))
             env.setdefault("WF_SITE", "conductor-fixture")
@@ -295,6 +325,8 @@ def run(args):
         result = {"mode": args.mode, "cdpEndpoint": cdp, "proxyListener": listener,
                   "nativePort": int(native.read_text()) if native.is_file() else None,
                   "report": str(output / "report.json") if valid else None, "exit": status}
+        if account_port is not None:
+            result["accountListener"] = args.account_listener
         if not valid:
             result["error"] = "Browser harness did not produce a report"
         if args.publish:
@@ -340,6 +372,7 @@ def main():
     journey.add_argument("--out", type=Path, required=True)
     journey.add_argument("--set", type=Path)
     journey.add_argument("--listener")
+    journey.add_argument("--account-listener")
     journey.add_argument("--prepare-js", type=Path)
     journey.add_argument("--record-set", type=Path)
     journey.add_argument("--mask")
