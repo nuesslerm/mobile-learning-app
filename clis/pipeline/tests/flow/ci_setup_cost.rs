@@ -72,15 +72,20 @@ fn ios_saves_the_filled_pnpm_store_before_later_job_failures_can_prevent_it() {
     let store = job.find("id: pnpm-store").expect("resolve the store for the cache driver");
     let restore = job.find("uses: actions/cache/restore@").expect("restore the store explicitly");
     let install = job.find("run: pnpm install --frozen-lockfile --prefer-offline").expect("install from the store");
+    let recheck = job.find("id: pnpm-save-check").expect("recheck the key after the install");
     let save = job.find("uses: actions/cache/save@").expect("save after the install");
     let build = job.find("name: Build Darwin wf").expect("the Darwin build");
 
     // Then a miss can seed the store after install, before compiling or running learner journeys
-    assert!(store < restore && restore < install && install < save && save < build);
+    assert!(store < restore && restore < install && install < recheck && recheck < save && save < build);
     assert!(job[store..restore].contains("fromJSON(inputs.cache_drivers).pnpm == 'github-actions'"));
     assert!(job[install..save].contains("steps.pnpm-cache.outputs.cache-hit != 'true'"));
-    assert_eq!(job.matches("key: ${{ steps.pnpm-store.outputs.key }}").count(), 2);
-    assert_eq!(job.matches("path: ${{ steps.pnpm-store.outputs.path }}").count(), 2);
+    // And a peer save can skip packaging the store without downloading it again
+    assert!(job[recheck..save].contains("lookup-only: true"));
+    assert!(job[recheck..save].contains("steps.pnpm-save-check.outcome != 'skipped'"));
+    assert!(job[recheck..save].contains("steps.pnpm-save-check.outputs.cache-hit != 'true'"));
+    assert_eq!(job.matches("key: ${{ steps.pnpm-store.outputs.key }}").count(), 3);
+    assert_eq!(job.matches("path: ${{ steps.pnpm-store.outputs.path }}").count(), 3);
 }
 
 #[test]
