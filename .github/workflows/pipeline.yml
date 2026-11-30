@@ -982,6 +982,30 @@ jobs:
         with:
           account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
           identity: ${{ vars.AZURE_SCCACHE_CACHE_IDENTITY }}
+      - name: Check the Azure compiler cache
+        if: ${{ env.INTEGRATION_SCCACHE_AZURE == 'true' && contains(github.event.head_commit.message, '[sccache-azure-checkpoint]') }}
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          test "${SCCACHE_MULTILEVEL_CHAIN:-}" = disk,azure
+          probe=$(mktemp -d "$RUNNER_TEMP/sccache-check-XXXXXX")
+          mkdir "$probe/first" "$probe/second"
+          printf 'pub fn probe() -> &\x27static str { "%s-%s" }\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$probe/probe.rs"
+          compiler=(sccache rustc --crate-name pilot_probe --crate-type lib --emit=link "$probe/probe.rs")
+          azure='first(.stats.multi_level[] | select(.name | contains("azblob")))'
+          "${compiler[@]}" --out-dir "$probe/first"
+          for _ in {1..10}; do
+            if sccache --show-stats --stats-format json | jq -ce "$azure | select(.writes > 0)" > "$probe/write.json"; then break; fi
+            sleep 1
+          done
+          test -s "$probe/write.json"
+          cat "$probe/write.json"
+          (
+            export SCCACHE_DIR="$probe/fresh-disk" SCCACHE_SERVER_PORT=4229
+            trap 'sccache --stop-server >/dev/null 2>&1 || true' EXIT
+            "${compiler[@]}" --out-dir "$probe/second"
+            sccache --show-stats --stats-format json | jq -ce "$azure | select(.hits == 1 and .writes == 0)"
+          )
       # Each built binary run as a black box (vm-ops-api's suite, the services') with every dependency a fake, through the Nx cache;
       # a task writes its suites' run records (<suite>/report.json, trace.json) to its own folder under .agents/tmp/test-output, an Nx output the cache restores
       - name: Integration tests

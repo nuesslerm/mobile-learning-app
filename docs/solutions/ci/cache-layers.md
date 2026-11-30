@@ -89,7 +89,7 @@ The reusable CI workflows take the JSON input `cache_drivers`. They default to `
 
 ## Azure sccache pilot
 
-The backend build caller sets `integration_sccache: azure` in its `cache_drivers` JSON to try Azure on Linux x64 integration shard 2. This shard uses sccache v0.20.1 with disk first and Azure Blob second. It reads `AZURE_SCCACHE_CACHE_IDENTITY` for the client and tenant IDs of a managed identity scoped to the private `sccache-integration-pilot` container. The identity trusts push runs on `dev`. Azure removes pilot blobs seven days after their last modification. Disk caching continues when Azure fails, and the shard reports compiler statistics for both cache levels.
+The backend build caller sets `integration_sccache: azure` in its `cache_drivers` JSON to try Azure on Linux x64 integration shard 2. This shard uses sccache v0.20.1 with disk first and Azure Blob second. It reads `AZURE_SCCACHE_CACHE_IDENTITY` for the client and tenant IDs of a managed identity scoped to the private `sccache-integration-pilot` container. The identity trusts push runs on `dev`. Azure removes pilot blobs seven days after their last modification. Disk caching continues when Azure fails, and the shard reports compiler statistics for both cache levels. A `[sccache-azure-checkpoint]` commit runs a small compile twice on that shard and requires an Azure write and a replay from a fresh disk cache.
 
 ## Azure Nx task cache
 

@@ -120,8 +120,10 @@ fn azure_compiler_cache_is_opt_in_for_one_trusted_integration_shard() {
         assert!(selection.contains(required), "{selection}");
     }
     let azure = job.find("uses: ./.github/actions/sccache-azure").expect("prepare Azure cache");
+    let proof = job.find("name: Check the Azure compiler cache").expect("verify Azure reads and writes");
     let compile = job.find("name: Integration tests").expect("run the integration workload");
-    assert!(azure < compile);
+    assert!(azure < proof && proof < compile);
+    assert!(job[proof..compile].contains("[sccache-azure-checkpoint]"));
 
     // Then only that shard skips its GitHub compiler archives and uses Azure
     assert!(job[..azure].contains("if: env.INTEGRATION_SCCACHE_AZURE != 'true'"));
