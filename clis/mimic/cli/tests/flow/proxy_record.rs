@@ -100,6 +100,44 @@ fn given_the_recorded_native_t3_set_when_it_is_replayed_then_it_answers_the_firs
 }
 
 #[test]
+fn given_the_recorded_native_pairing_when_a_clean_client_pairs_then_it_can_open_the_socket_offline() {
+    // Given the pinned app's pairing and first chat recording, with no upstream server.
+    let dir = tempfile::tempdir().unwrap();
+    let set = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../docs/plans/orca-mobile-interface/reference/t3/native-pair-and-open");
+    let mut replay = Tool::start(dir.path(), &["replay", &text(&set)], &[]);
+
+    // When a clean client discovers the server, exchanges a fresh grant, and gets a socket ticket.
+    let (discovery, _, _) = http(replay.addr, "GET", "/.well-known/t3/environment", &[], "");
+    let form = concat!(
+        "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange&subject_token=TESTPAIR109X",
+        "&subject_token_type=urn%3At3%3Aparams%3Aoauth%3Atoken-type%3Aenvironment-bootstrap",
+        "&requested_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aaccess_token",
+        "&client_label=T3+Code+Mobile&client_device_type=mobile&client_os=iOS",
+    );
+    let (exchange, _, token) = http(replay.addr, "POST", "/oauth/token", &[("content-type", "application/x-www-form-urlencoded")], form);
+    let token: Value = serde_json::from_str(&token).unwrap();
+    let access = token["access_token"].as_str().unwrap();
+    let auth = format!("Bearer {access}");
+    let (ticket_status, _, _) = http(replay.addr, "POST", "/api/auth/websocket-ticket/rpc", &[("authorization", &auth)], "");
+    let recorded = std::fs::read_to_string(set.join("interactions.jsonl")).unwrap();
+    let socket = recorded.lines().map(|line| serde_json::from_str::<Value>(line).unwrap()).find(|row| row["op"] == "ws").unwrap();
+    let path = socket["steps"][0]["payload"]["path"].as_str().unwrap();
+    let (route, query) = path.split_once('?').unwrap();
+    let query = query.split('&').map(|entry| {
+        if entry.starts_with("clientDevice=") { "clientDevice=second-disposable-device" } else { entry }
+    }).collect::<Vec<_>>().join("&");
+    let connection = Client::open(replay.addr, &format!("{route}?{query}")).expect("a re-paired device can connect");
+    drop(connection);
+    let ended = replay.stop();
+
+    // Then the replay answers from the fixture and never calls back to the recording server.
+    assert_eq!((discovery, exchange, ticket_status), (200, 200, 200));
+    assert!(access.starts_with("fx-"));
+    assert_eq!((ended.code, &ended.json["kind"], &ended.json["ws"]["connections"]), (0, &json!("recorded"), &json!(1)));
+    assert_eq!((&ended.json["upstream_connections"], &ended.json["mismatch_count"]), (&json!(0), &json!(0)));
+}
+
+#[test]
 fn given_a_set_that_holds_a_recording_when_another_is_recorded_into_it_then_it_is_refused() {
     // Given
     let dir = tempfile::tempdir().unwrap();

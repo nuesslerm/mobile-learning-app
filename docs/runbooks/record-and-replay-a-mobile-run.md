@@ -80,6 +80,22 @@ Open the chat again. The same messages appear and the header shows no reconnect.
 
 When the app asks for something the set does not have, the replay closes that socket with code 1011 (or answers 502), exits 1 and names the route or RPC method, the nearest recording (`interactions.jsonl:<line>`, step) and the fields that differ. Two kinds of difference are normal for an unmodified client and are settled in the set, not in the client: a key it sends only on some runs goes into `[proxy.replay] ignore_keys`, and an id or time it makes up is masked by a rule in `rules.json`.
 
+### Record and replay from an unpaired client
+
+Reinstalling T3 Code leaves its pairing in the simulator keychain. Clear the keychain only on the disposable target before each side of this journey. Stop any existing Appium session for the target first. The source simulator `rca` is read for the app bundle.
+
+```sh
+wf test prepare-ios --fresh mimic-proxy --apps-from rca \
+  --app com.t3tools.t3code --reset com.t3tools.t3code \
+  --scheme t3code=com.t3tools.t3code --clear-keychain
+```
+
+Start recording before tapping **Add environment**. Verify the app says **No environments connected**, then enter the proxy address and a fresh pairing grant from the pinned reference. Tap **Chats** and open `Mimic fixture chat`. In the accessibility tree its label can include status text after the title. Verify the seeded message `MIMIC_PAIRING_FIXTURE_MESSAGE` inside the chat.
+
+For replay, stop the reference and verify its loopback port is closed. Clear the disposable target again, listen on the same proxy address, and enter a synthetic code such as `TESTPAIR109X`. Replay answers the recorded OAuth token exchange by matching the form and replacing the grant with its fixture value. Open the same chat and verify the same message. Compare the replay report with the UI assertions and check for zero upstream connections and mismatches.
+
+A clean pairing changes T3 Code's `clientDevice` hash. The pairing cassette marks that field for redaction in its own rules so socket matching tolerates a newly paired device. The other query parameters keep their original matching rules. Keep the original grant and any unsanitized device report private.
+
 ## 5. A client that takes no server address: the explicit proxy
 
 When the app cannot be pointed at a server address, use `--allow-host` with explicit fixture hosts. Configure the disposable client to use the listener as its HTTP and HTTPS proxy.

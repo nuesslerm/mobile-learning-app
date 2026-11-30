@@ -136,7 +136,7 @@ def installed_app(udid, bundle):
     return None, ""
 
 
-def fresh(name, source, bundles, schemes=(), reset=()):
+def fresh(name, source, bundles, schemes=(), reset=(), clear_keychain=False):
     """A simulator of its own for one piece of work: the source's model and runtime, with the named apps copied from it.
     The source is only read. A device of that name is used again, and gets the apps it lacks."""
     devices = [dict(d, runtime=runtime) for runtime, rows in json.loads(sim("list", "devices", "available", "-j"))["devices"].items() for d in rows]
@@ -144,8 +144,12 @@ def fresh(name, source, bundles, schemes=(), reset=()):
     if origin is None:
         raise ValueError(f"No simulator is named {source}")
     target = next((d for d in devices if d["name"] == name), None)
+    if target and target["udid"] == origin["udid"]:
+        raise ValueError("The fresh simulator must differ from the read-only source")
     udid = target["udid"] if target else sim("create", name, origin["deviceTypeIdentifier"], origin["runtime"])
     boot(udid)
+    if clear_keychain:
+        sim("keychain", udid, "reset")
     apps = []
     for bundle in bundles:
         if bundle in reset:
@@ -168,7 +172,8 @@ def fresh(name, source, bundles, schemes=(), reset=()):
         sim("spawn", udid, "defaults", "write", "com.apple.launchservices.schemeapproval",
             f"com.apple.CoreSimulator.CoreSimulatorBridge-->{scheme}", "-string", bundle)
     print(json.dumps({"device": name, "udid": udid, "model": origin["deviceTypeIdentifier"], "runtime": origin["runtime"],
-                      "created": target is None, "appsFrom": origin["name"], "apps": apps, "schemes": list(schemes)}))
+                      "created": target is None, "appsFrom": origin["name"], "apps": apps, "schemes": list(schemes),
+                      **({"clearedKeychain": True} if clear_keychain else {})}))
 
 
 def simulator_manifest(udid):
@@ -377,12 +382,15 @@ def main():
     prepare_verb.add_argument("--app", action="append", default=[], metavar="BUNDLE")
     prepare_verb.add_argument("--scheme", action="append", default=[], metavar="SCHEME=BUNDLE")
     prepare_verb.add_argument("--reset", action="append", default=[], metavar="BUNDLE")
+    prepare_verb.add_argument("--clear-keychain", action="store_true")
     case = verbs.add_parser("case")
     case.add_argument("--platform", choices=("ios", "android"), required=True)
     case.add_argument("--device", required=True)
     case.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     if args.verb == "prepare":
+        if args.clear_keychain and not args.fresh:
+            parser.error("--clear-keychain requires a disposable --fresh simulator")
         sys.path.insert(0, str(Path(__file__).resolve().parent / "src/ios"))
         if args.orientation:
             if not args.device:
@@ -407,7 +415,7 @@ def main():
         if args.fresh:
             if not args.apps_from:
                 raise ValueError("--fresh needs --apps-from <device>: the simulator whose model, runtime and apps it takes")
-            fresh(args.fresh, args.apps_from, args.app, args.scheme, args.reset)
+            fresh(args.fresh, args.apps_from, args.app, args.scheme, args.reset, args.clear_keychain)
             return 0
         prepare(args.device)
         return 0
