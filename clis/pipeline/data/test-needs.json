@@ -85,10 +85,13 @@
   "@lib/hook-runtime": [],
   "@lib/lint-rules": [],
   "@lib/logging": [],
+  "@lib/orca-skin": [],
   "@lib/service-kit": [
    "rust"
   ],
+  "@lib/skin": [],
   "@lib/tamagui-design-system": [],
+  "@lib/tamagui-skin": [],
   "@lib/voice-edit-dsl": [],
   "@lib/webview-rpc": [],
   "@tooling/browser-harness": [],
@@ -182,6 +185,7 @@
    "opencode"
   ],
   "expo-hello-world-app-2-workspace": [],
+  "feature-leetcode": [],
   "harness-android": [
    "rust"
   ],
