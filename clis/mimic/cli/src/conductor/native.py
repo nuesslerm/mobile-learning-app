@@ -21,6 +21,12 @@ def main():
                 if message.startswith(b"NATIVE_SERVER_PORT="):
                     port = int(message.split(b"=", 1)[1])
                     (directory / "native-port").write_text(str(port))
+                    if os.environ.get("WF_CONDUCTOR_RECORD") == "1":
+                        deadline = time.monotonic() + 35
+                        proxy = directory / "record-port"
+                        while not proxy.is_file() and time.monotonic() < deadline:
+                            time.sleep(0.05)
+                        port = int(proxy.read_text())
                     print(f"NATIVE_SERVER_PORT={port}", flush=True)
                 elif message.strip() == b"NATIVE_SERVER_MIGRATING_DATABASE":
                     print("NATIVE_SERVER_MIGRATING_DATABASE", flush=True)

@@ -1,5 +1,6 @@
 //! Tells whether a live request is one the recording has. Two tiers: equal once credentials are masked, then equal once the
 //! set's rules have masked what varies between runs (ids a client makes up, timestamps).
+use super::conductor;
 use super::sanitize::without_machine_values;
 use mimic_core::json::{canonical, canonical_string};
 use mimic_core::rules::{Compiled, Normalizer, Rule, RuleSet, RulesError};
@@ -133,6 +134,11 @@ pub fn id_text(value: &Value) -> Option<String> {
 /// The id a client's envelope asks under: its own `id`, when it does not answer another request.
 pub fn request_id(envelope: &Value) -> Option<String> {
     let fields = envelope.as_object()?;
+    match envelope["type"].as_str() {
+        Some("invoke") => return envelope["id"].as_i64().map(|id| id.to_string()),
+        Some("response" | "channel" | "event") => return None,
+        _ => {}
+    }
     if fields.contains_key("requestId") {
         return None;
     }
@@ -141,21 +147,30 @@ pub fn request_id(envelope: &Value) -> Option<String> {
 
 /// The request an envelope belongs to: the `requestId` it names, else its `id`.
 pub fn reply_id(envelope: &Value) -> Option<String> {
+    match envelope["type"].as_str() {
+        Some("response") => return envelope["id"].as_i64().map(|id| id.to_string()),
+        Some("invoke" | "channel" | "event") => return None,
+        _ => {}
+    }
     let fields = envelope.as_object()?;
     fields.get("requestId").or_else(|| fields.get("id")).and_then(id_text)
 }
 
 pub fn tag(envelope: &Value) -> &str {
-    envelope["_tag"].as_str().unwrap_or_default()
+    envelope["_tag"].as_str().or_else(|| conductor::kind(envelope)).unwrap_or_default()
 }
 
-/// What a request asks for: the `tag` of an orchestration request or the `method` of a JSON-RPC one.
+/// The operation named by an orchestration, JSON-RPC or Conductor request.
 pub fn method(envelope: &Value) -> String {
+    if conductor::kind(envelope) == Some("invoke") {
+        return envelope["cmd"].as_str().unwrap_or_default().to_string();
+    }
     envelope["tag"].as_str().or_else(|| envelope["method"].as_str()).unwrap_or_default().to_string()
 }
 
 pub fn without_id(envelope: &Value) -> Value {
     let mut copy = envelope.clone();
+    conductor::canonical_channels(&mut copy);
     if let Some(fields) = copy.as_object_mut() {
         fields.remove("id");
     }

@@ -136,3 +136,52 @@ fn given_an_answer_the_proxy_cannot_read_when_the_run_ends_then_nothing_is_writt
     // and the recorder itself never asked the server to compress
     assert!(!upstream.asked_for_encoding.load(std::sync::atomic::Ordering::SeqCst));
 }
+
+
+#[test]
+fn conductor_history_records_replays_and_reports_the_changed_reply() {
+    // Given a Conductor-shaped fixture with a history subscription and a recorded response.
+    let dir = tempfile::tempdir().unwrap();
+    let reference = Upstream::start();
+    let set = dir.path().join("conductor-history");
+    let mut record = Tool::start(dir.path(), &["record", "--set", &text(&set), "--upstream", &format!("http://{}", reference.addr)], &[]);
+    let read = |addr, request, channel| {
+        let mut client = Client::open(addr, "/v1/events").unwrap();
+        client.send(&json!({
+            "type": "invoke", "id": request, "cmd": "get_history",
+            "args": {"chatId": "fixture-chat", "channel": format!("__CHANNEL__:{channel}")},
+        }));
+        let message = client.read();
+        let reply = client.read();
+        assert_eq!(message["id"], channel);
+        assert_eq!(reply["id"], request);
+        assert_eq!(reply["ok"], true);
+        client.close();
+        let _ = client.closed_with();
+        message["payload"]["messages"].clone()
+    };
+    let first = read(record.addr, 1, 20);
+    let captured = record.stop();
+    assert_eq!(captured.code, 0, "{}", captured.stdout);
+    reference.stop();
+
+    // When a second renderer uses different IDs against the recorded history.
+    let mut replay = Tool::start(dir.path(), &["replay", &text(&set)], &[]);
+    let reopened = read(replay.addr, 9, 208);
+    let ended = replay.stop();
+
+    // Then the message is visible to the same channel with zero mismatches or upstream dials.
+    assert_eq!(reopened, first);
+    assert_eq!(reopened[0]["text"], "reply to: fixture history");
+    assert_eq!((ended.code, &ended.json["mismatch_count"], &ended.json["upstream_connections"]), (0, &json!(0), &json!(0)));
+    assert_eq!(reference.reached_after_stop(), 0);
+
+    // When another candidate changes only the history text, the diff names the invoke.
+    let candidate = Upstream::start();
+    candidate.wording.lock().unwrap().0 = "changed: ".into();
+    let checked = run(&["check", &text(&set), "--addr", &candidate.addr.to_string(), "--settle-ms", "100"]);
+    assert_eq!(checked.code, 1);
+    assert_eq!(checked.json["first"]["what"], "get_history", "{}", checked.stdout);
+    assert_eq!(checked.json["first"]["expected"], "reply to: fixture history");
+    assert_eq!(checked.json["first"]["actual"], "changed: fixture history");
+}

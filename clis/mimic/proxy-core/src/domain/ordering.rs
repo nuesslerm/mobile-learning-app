@@ -1,5 +1,6 @@
 //! When a recorded reply may go out. A socket whose replies name the request they answer is replayed by request: a live request
 //! takes a recorded one and gets that one's replies, in recorded order, under the live id. Any other socket is a strict script.
+use super::conductor;
 use super::interactions::{CHANNEL_CLOSE, CHANNEL_WS};
 use super::matching::{envelopes, id_text, method, pick, reply_id, request_id, tag, without_id, Candidate, Key, Keys};
 use super::mismatch::{nearest, Mismatch};
@@ -7,7 +8,7 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use mimic_core::cassette::{Dir, Interaction, StepKind};
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 const PING: &str = "Ping";
 const PONG: &str = "Pong";
@@ -54,7 +55,18 @@ impl Script {
         let frames: Vec<_> = it.steps.iter().enumerate().filter(|(_, s)| matches!(s.channel.as_deref(), Some(CHANNEL_WS) | Some(CHANNEL_CLOSE))).collect();
         let json_of = |dir: Dir| frames.iter().filter(move |(_, s)| s.dir == dir && s.kind == StepKind::Json && s.channel.as_deref() == Some(CHANNEL_WS)).flat_map(|(_, s)| envelopes(&s.payload));
         let asked: HashSet<String> = json_of(Dir::C2s).filter_map(request_id).collect();
-        let correlated = json_of(Dir::S2c).filter_map(reply_id).any(|id| asked.contains(&id));
+        let mut channels = HashMap::new();
+        for invoke in json_of(Dir::C2s) {
+            let Some(request) = request_id(invoke) else { continue };
+            for channel in conductor::channel_ids(invoke) {
+                channels.entry(channel).and_modify(|owner| *owner = None).or_insert_with(|| Some(request.clone()));
+            }
+        }
+        let belongs = |reply: &Value| match conductor::channel_id(reply) {
+            Some(channel) => channels.get(&channel).cloned().flatten(),
+            None => reply_id(reply).filter(|id| asked.contains(id)),
+        };
+        let correlated = json_of(Dir::S2c).any(|reply| belongs(reply).is_some());
         let mut units = Vec::new();
         for (n, step) in frames {
             if step.channel.as_deref() == Some(CHANNEL_CLOSE) {
@@ -67,7 +79,7 @@ impl Script {
             match step.kind {
                 StepKind::Binary => units.push(unit(n, step.dir, Payload::Binary(STANDARD.decode(step.payload.as_str().unwrap_or_default()).unwrap_or_default()))),
                 StepKind::Json if correlated && step.dir == Dir::C2s => units.extend(envelopes(&step.payload).into_iter().filter(|e| tag(e) != PING).map(|e| asking(n, e, keys))),
-                StepKind::Json if correlated => units.extend(answering(n, &step.payload, &asked)),
+                StepKind::Json if correlated => units.extend(answering(n, &step.payload, &belongs)),
                 StepKind::Json => units.push(Unit { key: Some(keys.frame(&step.payload)), ..unit(n, step.dir, Payload::Json(step.payload.clone())) }),
                 _ => units.push(unit(n, step.dir, Payload::Text(step.payload.as_str().unwrap_or_default().to_string()))),
             }
@@ -88,9 +100,8 @@ fn asking(step: usize, envelope: &Value, keys: &Keys) -> Unit {
 }
 
 /// A server message as one unit when all of it answers one request, else one unit per envelope.
-fn answering(step: usize, message: &Value, asked: &HashSet<String>) -> Vec<Unit> {
+fn answering(step: usize, message: &Value, rid: &impl Fn(&Value) -> Option<String>) -> Vec<Unit> {
     let kept: Vec<&Value> = envelopes(message).into_iter().filter(|e| tag(e) != PONG).collect();
-    let rid = |e: &Value| reply_id(e).filter(|id| asked.contains(id));
     let Some(first) = kept.first() else { return Vec::new() };
     let whole = kept.len() == envelopes(message).len();
     if whole && kept.iter().all(|e| rid(e) == rid(first)) {
@@ -99,10 +110,16 @@ fn answering(step: usize, message: &Value, asked: &HashSet<String>) -> Vec<Unit>
     kept.iter().map(|e| Unit { rid: rid(e), tag: tag(e).to_string(), ..unit(step, Dir::S2c, Payload::Json((*e).clone())) }).collect()
 }
 
-fn rebind(payload: &Payload, recorded: &str, live: &Value) -> Payload {
+fn rebind(payload: &Payload, recorded: &str, live: &Value, channels: &[(i64, i64)]) -> Payload {
     let Payload::Json(value) = payload else { return payload.clone() };
     let mut value = value.clone();
     let fix = |envelope: &mut Value| {
+        if let Some(id) = conductor::channel_id(envelope) {
+            if let Some((_, target)) = channels.iter().find(|(recorded, _)| *recorded == id) {
+                envelope["id"] = json!(target);
+            }
+            return;
+        }
         if let Some(fields) = envelope.as_object_mut() {
             for name in ["requestId", "id"] {
                 if fields.get(name).and_then(id_text).as_deref() == Some(recorded) {
@@ -137,6 +154,7 @@ struct Binding {
     script: usize,
     rid: String,
     live: Value,
+    channels: Vec<(i64, i64)>,
     asked_at: usize,
     units: Vec<usize>,
     next: usize,
@@ -226,7 +244,11 @@ impl Session {
         }
         self.matched += 1;
         self.reused += u32::from(reused);
-        self.bindings.push(Binding { script, rid, live: envelope["id"].clone(), asked_at, units, next: 0 });
+        let channels = match &scripts[script].units[asked_at].payload {
+            Payload::Json(recorded) => conductor::channel_ids(recorded).into_iter().zip(conductor::channel_ids(envelope)).collect(),
+            _ => Vec::new(),
+        };
+        self.bindings.push(Binding { script, rid, live: envelope["id"].clone(), channels, asked_at, units, next: 0 });
         None
     }
 
@@ -271,7 +293,7 @@ impl Session {
             match binding {
                 Some(at) => {
                     let binding = &mut self.bindings[at];
-                    out.push(Out::Send(rebind(&scripts[binding.script].units[next].payload, &binding.rid, &binding.live)));
+                    out.push(Out::Send(rebind(&scripts[binding.script].units[next].payload, &binding.rid, &binding.live, &binding.channels)));
                     binding.next += 1;
                 }
                 None => {
@@ -338,6 +360,31 @@ mod tests {
 
     fn sent(out: &[Out]) -> Vec<Value> {
         out.iter().filter_map(|o| if let Out::Send(Payload::Json(v)) = o { Some(v.clone()) } else { None }).collect()
+    }
+
+    #[test]
+    fn conductor_replays_an_invoke_and_its_channel_under_live_ids() {
+        // Given Conductor's bootstrap recording with a subscription channel and a separate response.
+        let invoke = |id, channel: &str| json!({
+            "type": "invoke", "id": id, "cmd": "chat.history",
+            "args": {"chatId": "fixture-chat", "onMessage": channel},
+        });
+        let (scripts, keys) = script(vec![
+            frame(Dir::C2s, invoke(8, "__CHANNEL__:12")),
+            frame(Dir::S2c, json!({"type": "channel", "id": 12, "index": 0, "payload": {"text": "Fixture reply"}})),
+            frame(Dir::S2c, json!({"type": "response", "id": 8, "ok": true, "result": null})),
+        ]);
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+
+        // When the renderer asks for the same history with different invoke and channel IDs.
+        let out = live.client(&scripts, &Payload::Json(invoke(40, "__CHANNEL__:57")), &keys, 1);
+        assert!(out.is_empty(), "{out:?}");
+
+        // Then both frames use their respective live IDs and preserve the recorded order.
+        assert_eq!(sent(&live.due(&scripts, 1, 300)), vec![
+            json!({"type": "channel", "id": 57, "index": 0, "payload": {"text": "Fixture reply"}}),
+            json!({"type": "response", "id": 40, "ok": true, "result": null}),
+        ]);
     }
 
     fn recorded() -> (Vec<Script>, Keys) {

@@ -117,12 +117,18 @@ def interrupt(number, _frame):
 
 
 @contextmanager
-def process(args, env, stdout=subprocess.DEVNULL):
+def process(args, env, stdout=subprocess.DEVNULL, graceful=False):
     child = subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL, stdout=stdout,
                              stderr=subprocess.DEVNULL, start_new_session=True)
     try:
         yield child
     finally:
+        if graceful and child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                pass
         try:
             os.killpg(child.pid, signal.SIGTERM)
         except ProcessLookupError:
@@ -181,12 +187,8 @@ def prepare_renderer(app, daemon, cdp, expression, opener):
              True if call("eval", expression=expression).get("result") == "true" else None)
 
 
-def browser_journey(binary, root, session, script, output, publish, env, prepare_js=None):
-    port_file = root / PROFILE / "DevToolsActivePort"
-    port_file.unlink(missing_ok=True)
+def browser_journey(app, port_file, session, script, output, publish, env, prepare_js):
     with ExitStack() as stack:
-        app = stack.enter_context(process([binary, "--remote-debugging-address=127.0.0.1",
-            "--remote-debugging-port=0", "--use-mock-keychain"], env))
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         cdp = wait_for(app, "Conductor renderer", lambda: endpoint(port_file, opener))
         daemon = stack.enter_context(process([WF, "browser-daemon", "--port", "0",
@@ -205,18 +207,47 @@ def browser_journey(binary, root, session, script, output, publish, env, prepare
         return cdp, test.returncode, bundle
 
 
+def start_recorder(app, stack, env, session, record_set, masks):
+    port = wait_for(app, "Conductor native server", lambda: int((session / "native-port").read_text()))
+    ready = session / "record-ready"
+    child = stack.enter_context(process([
+        MIMIC, "mimic", "proxy", "record", "--set", record_set, "--mask", masks,
+        "--upstream", f"http://127.0.0.1:{port}", "--listen", "127.0.0.1:0", "--ready", ready
+    ], env, stdout=subprocess.PIPE))
+    listener = wait_for(child, "Mimic recorder", lambda: json.loads(ready.read_text())["listen"])
+    (session / "record-port").write_text(str(port_number(listener)))
+    return listener, child
+
+
+def proxy_result(child):
+    if child.poll() is None:
+        child.terminate()
+    stdout, _ = child.communicate(timeout=15)
+    return json.loads(stdout)
+
+
+
 def run(args):
     if (args.mode == "replay") != (args.set is not None):
         raise ValueError("--set is required for replay")
     if (args.mode == "mapper") != (args.listener is not None):
         raise ValueError("--listener is required for mapper")
+    if args.record_set and args.mode != "reference":
+        raise ValueError("--record-set requires reference mode")
+    if args.mask and not (args.record_set or args.mode == "replay"):
+        raise ValueError("--mask requires recording or replay mode")
     root = args.root.resolve(strict=True)
+    masks = f"{root}=/fixture/conductor"
+    if args.mask:
+        masks += "," + args.mask
     if root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077:
         raise ValueError("Use a private fixture directory created by prepare")
     if json.loads((root / "fixture.json").read_text()) != {"version": VERSION, "pin": PIN}:
         raise ValueError("Run prepare for the pinned version")
     binary = root / BUNDLE / "MacOS/Conductor"
     checked(["codesign", "--verify", "--deep", "--strict", binary.parents[2]])
+    if args.record_set and (root / BUNDLE / "Resources/wf-conductor-native").read_text() != NATIVE_BRIDGE:
+        raise ValueError("Prepare the fixture with this launcher before recording")
     script = args.script.resolve(strict=True)
     prepare_js = args.prepare_js.read_text() if args.prepare_js else None
     output = args.out.resolve()
@@ -239,14 +270,26 @@ def run(args):
             ready = session / "replay-ready"
             replay = stack.enter_context(process([
                 MIMIC, "mimic", "proxy", "replay", cassette, "--listen", "127.0.0.1:0",
-                "--ready", ready, "--fail-fast"
+                "--ready", ready, "--fail-fast", "--mask", masks
             ], env, stdout=subprocess.PIPE))
             listener = wait_for(replay, "Mimic replay", lambda: json.loads(ready.read_text())["listen"])
         if listener is not None:
             port = port_number(listener)
             env["WF_CONDUCTOR_PORT"] = str(port)
 
-        cdp, status, bundle = browser_journey(binary, root, session, script, output, args.publish, env, prepare_js)
+        recorder = None
+        if args.record_set:
+            env["WF_CONDUCTOR_RECORD"] = "1"
+        else:
+            env.pop("WF_CONDUCTOR_RECORD", None)
+        port_file = root / PROFILE / "DevToolsActivePort"
+        port_file.unlink(missing_ok=True)
+        with process([binary, "--remote-debugging-address=127.0.0.1",
+                      "--remote-debugging-port=0", "--use-mock-keychain"], env, graceful=True) as app:
+            if args.record_set:
+                listener, recorder = start_recorder(app, stack, env, session, args.record_set.resolve(), masks)
+            cdp, status, bundle = browser_journey(app, port_file, session, script, output,
+                                                 args.publish, env, prepare_js)
         valid = (output / "report.json").is_file()
         native = session / "native-port"
         result = {"mode": args.mode, "cdpEndpoint": cdp, "proxyListener": listener,
@@ -258,11 +301,14 @@ def run(args):
             result["bundle"] = bundle
             if bundle is None or not Path(bundle).is_file():
                 result["error"] = "Browser harness did not publish a bundle"
+        if recorder is not None:
+            summary = proxy_result(recorder)
+            result["recorded"] = {"ok": summary.get("ok", False), "interactions": summary.get("interactions", 0),
+                                  "failures": summary.get("failures", [])}
+            if recorder.returncode != 0 or not summary.get("ok"):
+                result["error"] = summary.get("error", "Mimic recording failed")
         if replay is not None:
-            if replay.poll() is None:
-                replay.terminate()
-            stdout, _ = replay.communicate(timeout=10)
-            summary = json.loads(stdout)
+            summary = proxy_result(replay)
             if "mismatch_count" not in summary:
                 result["error"] = "Mimic replay did not produce a summary"
             else:
@@ -270,6 +316,14 @@ def run(args):
                                     "upstreamConnections": summary["upstream_connections"]}
                 if replay.returncode != 0 or not summary["ok"]:
                     result["error"] = "Mimic replay reported a mismatch"
+                    mismatches = summary.get("mismatches", [])
+                    if mismatches:
+                        first = mismatches[0]
+                        diffs = (first.get("nearest") or {}).get("diff", [])
+                        result["replay"]["firstMismatch"] = {
+                            "what": first["what"], "reason": first["reason"],
+                            "paths": [diff["path"] for diff in diffs],
+                        }
         return result
 
 
@@ -287,6 +341,8 @@ def main():
     journey.add_argument("--set", type=Path)
     journey.add_argument("--listener")
     journey.add_argument("--prepare-js", type=Path)
+    journey.add_argument("--record-set", type=Path)
+    journey.add_argument("--mask")
     journey.add_argument("--publish", action="store_true")
     args = parser.parse_args(sys.argv[4:])
     os.umask(0o077)

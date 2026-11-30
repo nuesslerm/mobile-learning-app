@@ -1,7 +1,7 @@
 //! A candidate is sent what a recorded client sent, and what it answers is compared with the recording under the set's rules.
 //! The first thing that differs is named by its route or RPC method and its place in the cassette.
 use super::ports::Candidate;
-use crate::domain::bindings::Bindings;
+use crate::domain::{bindings::Bindings, conductor};
 use crate::domain::interactions::{ret, CHANNEL_CLOSE, CHANNEL_HTTP, CHANNEL_OPEN, CHANNEL_WS, OP_WS};
 use crate::domain::matching::{envelopes, method, request_id};
 use crate::domain::mismatch::location;
@@ -151,7 +151,13 @@ fn method_of(expected: &Interaction, path: &str) -> Option<String> {
     let address = path.strip_prefix("steps.")?.split('.').next()?;
     let wanted = address.rsplit(':').next()?;
     let asked = expected.steps.iter().filter(|s| s.dir == Dir::C2s).flat_map(|s| envelopes(&s.payload));
-    asked.into_iter().find(|e| request_id(e).as_deref() == Some(wanted)).map(method).filter(|m| !m.is_empty())
+    let channel = wanted.parse::<i64>().ok().filter(|id| expected.steps.iter()
+        .any(|step| step.dir == Dir::S2c && conductor::channel_id(&step.payload) == Some(*id)));
+    let mut methods = asked.filter(|envelope| request_id(envelope).as_deref() == Some(wanted)
+        || channel.is_some_and(|id| conductor::channel_ids(envelope).contains(&id)))
+        .map(method).filter(|name| !name.is_empty());
+    let first = methods.next()?;
+    methods.all(|method| method == first).then_some(first)
 }
 
 fn first(set: &CassetteSet, verdict: &Verdict) -> Option<First> {

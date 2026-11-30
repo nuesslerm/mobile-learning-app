@@ -1,8 +1,9 @@
 //! Keeps credentials off the disk. Every credential becomes a fixture value (`fx-access-token-1`), the same one wherever that
 //! credential appears, so a replay keeps the relationship between a grant, the token it bought and the request that carries it.
-use mimic_core::cassette::{Interaction, StepKind};
+use super::{conductor, interactions::CHANNEL_WS};
+use mimic_core::cassette::{Dir, Interaction, StepKind};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 pub const FIXTURE: &str = "fx-";
 /// A shorter value is only replaced where a key, header or query name says it is a credential: anywhere else it is too likely a coincidence.
@@ -542,6 +543,27 @@ pub struct Sanitised {
     pub fixtures: BTreeMap<String, usize>,
 }
 
+fn conductor_keychain_fields(interaction: &Interaction) -> Vec<(usize, &'static str)> {
+    let mut requests = HashSet::new();
+    let mut fields = Vec::new();
+    for (at, step) in interaction.steps.iter().enumerate() {
+        if step.channel.as_deref() != Some(CHANNEL_WS) {
+            continue;
+        }
+        let envelope = &step.payload;
+        let Some(id) = envelope["id"].as_i64() else { continue };
+        match (step.dir, conductor::kind(envelope), envelope["cmd"].as_str()) {
+            (Dir::C2s, Some("invoke"), Some("get_keychain_setting")) => {
+                requests.insert(id);
+            }
+            (Dir::C2s, Some("invoke"), Some("set_keychain_setting")) => fields.push((at, "/args/value")),
+            (Dir::S2c, Some("response"), _) if requests.remove(&id) => fields.push((at, "/result")),
+            _ => {}
+        }
+    }
+    fields
+}
+
 /// Rewrites the interactions in place. On `Err` they are half rewritten and must be dropped, never written.
 pub fn sanitise(interactions: &mut [Interaction], policy: &Policy) -> Result<Sanitised, Leak> {
     encoded(interactions)?;
@@ -554,8 +576,25 @@ pub fn sanitise(interactions: &mut [Interaction], policy: &Policy) -> Result<San
             learn(&step.payload, policy, &mut fx, 0);
         }
     }
+    let keychain: Vec<_> = interactions.iter().map(conductor_keychain_fields).collect();
+    for (it, fields) in interactions.iter().zip(&keychain) {
+        for (at, pointer) in fields {
+            match it.steps[*at].payload.pointer(pointer) {
+                Some(Value::String(value)) => fx.learn(value, "conductor-keychain"),
+                Some(Value::Null) | None => {}
+                _ => return Err(Leak::Shape { interaction: it.id.clone(), step: *at, shape: "unrecognised Conductor keychain value" }),
+            }
+        }
+    }
     let table = Table::of(&fx, &policy.masks);
-    for it in interactions.iter_mut() {
+    for (it, fields) in interactions.iter_mut().zip(keychain) {
+        for (at, pointer) in fields {
+            if let Some(Value::String(value)) = it.steps[at].payload.pointer_mut(pointer) {
+                if let Some(replacement) = fx.get(value) {
+                    value.clone_from(replacement);
+                }
+            }
+        }
         it.row = it.row.take().map(|row| table.swap(&row));
         table.rewrite(&mut it.input);
         for step in &mut it.steps {
@@ -574,7 +613,7 @@ mod tests {
     use super::*;
     use crate::domain::interactions::interactions;
     use crate::domain::traffic::Event;
-    use mimic_core::cassette::Dir;
+    use serde_json::json;
 
     fn headers(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
         pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
@@ -648,6 +687,30 @@ mod tests {
         let all = text(&its);
         assert!(!all.contains("eyJ") && !all.contains("abcdefgh12345678"), "{all}");
         assert!(all.contains("fx-jwt-1") && all.contains("Bearer fx-bearer-1"), "{all}");
+    }
+
+    #[test]
+    fn conductor_sanitises_the_keychain_response_by_its_invoke_id() {
+        // Given a credential returned as a bare Conductor result and an ordinary reply.
+        let frame = |direction, value: Value| Event::WsFrame {
+            connection: 1, direction, opcode: 1, data: value.to_string().into_bytes(),
+        };
+        let mut its = interactions(&[
+            Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+            frame(Dir::C2s, json!({"type": "invoke", "id": 1, "cmd": "get_keychain_setting", "args": {"key": "conductor_api_token"}})),
+            frame(Dir::C2s, json!({"type": "invoke", "id": 2, "cmd": "get_history", "args": {}})),
+            frame(Dir::S2c, json!({"type": "response", "id": 2, "ok": true, "result": "fixture reply"})),
+            frame(Dir::S2c, json!({"type": "response", "id": 1, "ok": true, "result": "unmarked-fixture-canary"})),
+        ]);
+
+        // When the recorder sanitises the exchanges before writing.
+        sanitise(&mut its, &Policy::default()).unwrap();
+
+        // Then the bare credential is replaced and the unrelated reply keeps its text.
+        let saved = text(&its);
+        assert!(!saved.contains("unmarked-fixture-canary"), "{saved}");
+        assert!(saved.contains("fx-conductor-keychain-1"), "{saved}");
+        assert!(saved.contains("fixture reply"), "{saved}");
     }
 
     #[test]
