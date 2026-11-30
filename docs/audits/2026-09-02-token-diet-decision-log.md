@@ -4346,3 +4346,13 @@ Decision: keep the build-time skin and the compiler on. Not done: a pair of runs
 The same exact GitHub Actions archive left 176 compiler misses in each of two runs. The archive was built at 09:24 UTC and held 69 MiB on disk. Both later jobs ended with 184 MiB on disk and skipped saving because the exact key already existed. [First run](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46446550665/job/141947718121) · [Second run](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46448344277/job/141953908974)
 
 The local benchmark executed the composite action's key and save steps with a fixed clock and recorded compiler counts. Four key cases and four save cases passed in 0.48 s wall time with no model calls. The 104-hit, 176-miss fallback qualified for a save at 184 MiB. The healthy fallback, oversized archive, and exact-key case skipped the save. Enable 12-hour rotation on CLI core shard 3 with a 256 MiB save limit and measure the first save and warm restore in hosted CI.
+
+## 2026-11-30 · `wf flow run --skin` and the feature baselines ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), closing rule)
+
+A build carries one skin, so a baseline of a screen is a baseline under one skin. `wf flow run --skin tamagui|orca` runs the flow tests under that skin and compares with that skin's own goldens (`tests/goldens` for Tamagui, `tests/goldens-orca` for Orca). `tests/flow/featureBaselines.flow.test.tsx` opens fifteen screens, one per feature surface, and each test's last screen is its golden in light and dark.
+
+Measured on the Mac (n=1 per skin, load average about 9): the replay of both themes takes 43 s under Tamagui and 40 s under Orca, 15 of 15 matching in each theme. The goldens are 120 PNGs, 2.5 MB in the repository.
+
+What it replaced as a plan: recording every flow test's last screen per skin. The existing set under `tests/goldens` was found stale by more than this work (dark: 44 match, 222 differ, 584 missing) and is compared nowhere, so a full set per skin would have been about 1,700 more files nobody reviews.
+
+Decision: keep the fifteen. Not in CI: the hosted flow stage runs the test under both skins but does not paint; `pnpm --filter mla-tamagui run test:baselines` is the replay.
