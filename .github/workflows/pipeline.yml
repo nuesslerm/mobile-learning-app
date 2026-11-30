@@ -10,6 +10,10 @@ name: Pipeline
 on:
   workflow_call:
     inputs:
+      image_map:
+        description: Name of the JSON map in .github/image-maps. The commit tag [images:name] overrides it.
+        type: string
+        default: default
       cache_drivers:
         description: JSON selecting cache drivers. integration_sccache can opt integration_sccache_shards into Azure, and sccache_half_day_shard can shorten a core shard's archive rotation.
         type: string
@@ -92,7 +96,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: ${{ fromJSON(inputs.deploy && '["x64","arm64"]' || '["x64"]') }}
+        arch: ${{ fromJSON((inputs.ship || inputs.deploy) && (inputs.stages == 'deploy' || inputs.stages == 'all') && '["x64","arm64"]' || '["x64"]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -385,8 +389,17 @@ jobs:
         timeout-minutes: 8
         env:
           FORCE_SHIP: ${{ steps.tags.outputs.force_ship }}
+          IMAGE_MAP: ${{ inputs.image_map }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          args=(--github-output)
+          pattern='\[images:([^]]*)\]'
+          if [[ "$COMMIT_MESSAGE" =~ $pattern ]]; then IMAGE_MAP="${BASH_REMATCH[1]}"; fi
+          if [[ ! "$IMAGE_MAP" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+            echo "::error::Image map name must contain only lowercase letters, digits and hyphens."
+            exit 1
+          fi
+          echo "Image map: $IMAGE_MAP"
+          args=(--github-output --image-map ".github/image-maps/$IMAGE_MAP.json")
           read -ra extra <<< "$FORCE_SHIP"
           args+=("${extra[@]}")
           # no deploy job reads the running commits, and the VM that answered them is gone: each probe only times out
@@ -733,9 +746,14 @@ jobs:
   deploy-build:
     name: build (${{ matrix.app }})
     needs: [plan, wf-build]
-    if: ${{ (!cancelled() && inputs.deploy && needs.plan.outputs.is_head == 'true' && needs.plan.result == 'success' && needs.plan.outputs.legs != '[]' && needs.wf-build.result == 'success') && (inputs.stages == 'all' || inputs.stages == 'deploy') }}
+    if: ${{ (!cancelled() && (inputs.ship || inputs.deploy) && needs.plan.outputs.is_head == 'true' && needs.plan.result == 'success' && needs.plan.outputs.legs != '[]' && needs.wf-build.result == 'success') && (inputs.stages == 'all' || inputs.stages == 'deploy') }}
     runs-on: ${{ fromJSON(inputs.deploy_runner) }}
     timeout-minutes: 100
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+      id-token: write
     concurrency:
       group: ${{ format('hosted-deploy-build-{0}', matrix.app) }}
       cancel-in-progress: false
@@ -755,8 +773,7 @@ jobs:
           artifact: clis-arm
           job: build-${{ matrix.app }}
           install: "false"
-          ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
-          ts-secret: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}
+          tailnet: "false"
       # What the app builds: an imageless app has none and redeploys as before.
       - name: Which images does the app build?
         id: images
@@ -768,6 +785,12 @@ jobs:
           echo "count=$count" >> "$GITHUB_OUTPUT"
           echo "tag=sha-${GITHUB_SHA::8}" >> "$GITHUB_OUTPUT"
           echo "$APP builds $count image(s)"
+      - uses: ./.github/actions/sccache-azure
+        if: ${{ (matrix.app == 't3-serve' || matrix.app == 'orca-serve') && needs.plan.outputs.fresh != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
+        with:
+          install: 'false'
+          account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
+          identity: ${{ vars.AZURE_SCCACHE_CACHE_IDENTITY }}
       - name: Build and push the images
         id: image
         if: ${{ matrix.app != 'mla-tamagui' && steps.images.outputs.count != '0' }}

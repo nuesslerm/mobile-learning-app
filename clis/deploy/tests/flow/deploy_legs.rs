@@ -291,3 +291,38 @@ fn a_named_service_deploys_whatever_changed_and_an_unknown_name_deploys_nothing(
     // and without --also the same commit plans no leg
     assert!(repo.plan_after(|_| {})["legs"].as_array().unwrap().is_empty());
 }
+
+
+#[test]
+fn given_an_image_map_when_forced_then_the_plan_keeps_disabled_images_out() {
+    // Given the default image map and a complete override that changes both deploy legs
+    let root = repo_root();
+    let map = root.join(".github/image-maps/default.json");
+    let mut config: Value = serde_json::from_str(&std::fs::read_to_string(&map).unwrap()).unwrap();
+    config["t3-serve"] = json!(false);
+    config["orca-serve"] = json!(false);
+    config["reporting-service"] = json!({ "app": "reporting-service" });
+    let override_file = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(override_file.path(), config.to_string()).unwrap();
+
+    // When both maps go through the planner even with --force
+    let planned_apps = |path: &Path| {
+        let args = ["ci", "plan", "legs", "--force", "--image-map", path.to_str().unwrap()];
+        let result = run_wf(&args, &RunOpts::default().cwd(&root));
+        assert_eq!(result.exit_code, 0, "{}\n{}", result.stdout, result.stderr);
+        serde_json::from_str::<Value>(&result.stdout).unwrap()["legs"].as_array().unwrap().iter()
+            .map(|leg| leg["app"].as_str().unwrap().to_string()).collect::<Vec<_>>()
+    };
+
+    // Then only the explicitly enabled images' apps are planned for building and deployment
+    assert_eq!(planned_apps(&map), ["t3-serve", "orca-serve"]);
+    assert_eq!(planned_apps(override_file.path()), ["reporting-service"]);
+
+    // Given an invalid deploy config, the same planner refuses to produce a matrix
+    config["watchdog"] = json!(true);
+    std::fs::write(override_file.path(), config.to_string()).unwrap();
+    let args = ["ci", "plan", "legs", "--force", "--image-map", override_file.path().to_str().unwrap()];
+    let result = run_wf(&args, &RunOpts::default().cwd(&root));
+    assert_ne!(result.exit_code, 0);
+    assert!(result.stderr.contains("image watchdog needs false or an object"), "{}", result.stderr);
+}

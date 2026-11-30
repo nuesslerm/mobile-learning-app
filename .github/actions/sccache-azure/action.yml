@@ -4,6 +4,9 @@ inputs:
   driver:
     description: azure for the pilot, or github-actions for the archive benchmark.
     default: azure
+  install:
+    description: Install sccache on the runner. Docker builds only need the identity.
+    default: 'true'
   account:
     description: Azure Storage account that hosts the pilot container.
     required: true
@@ -17,6 +20,7 @@ runs:
   using: composite
   steps:
     - name: Install the passwordless sccache release
+      if: inputs.install == 'true'
       shell: bash
       run: |
         version=v0.20.1

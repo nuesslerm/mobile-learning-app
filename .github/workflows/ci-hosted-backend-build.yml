@@ -40,7 +40,7 @@ jobs:
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           files=$(curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" | jq '.files | length')
-          if [ "$files" != 0 ] || printf '%s' "$MESSAGE" | grep -qE '\[(services|cache):'; then go=true; else go=false; fi
+          if [ "$files" != 0 ] || printf '%s' "$MESSAGE" | grep -qE '\[(services|cache|images):'; then go=true; else go=false; fi
           echo "the commit changes $files file(s): go=$go"
           echo "go=$go" >> "$GITHUB_OUTPUT"
   run:
@@ -49,6 +49,7 @@ jobs:
     if: ${{ needs.trigger.outputs.go == 'true' }}
     uses: ./.github/workflows/pipeline.yml
     with:
+      image_map: default
       cache_drivers: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions","integration_sccache":"azure","integration_sccache_shards":[1,2,3,4]}'
       runner: '"ubuntu-24.04"'
       deploy_runner: '"ubuntu-24.04-arm"'

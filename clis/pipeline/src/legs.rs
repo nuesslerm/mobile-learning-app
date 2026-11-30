@@ -3,7 +3,7 @@
 //! built from (`image_hash`) differs between the commit it runs and HEAD; the app's update when its package graph moved.
 use wf_vmops::services::{running_commit, VM_OPS_API};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -227,46 +227,69 @@ pub(crate) fn expected_revisions(packages: &[&str], sha: &str, dir: &Path) -> Ve
         .collect()
 }
 
+fn deploy_apps() -> impl Iterator<Item = &'static str> {
+    std::iter::once(VM_OPS_API).chain(DEPLOY_LEGS.iter().map(|leg| leg.app)).chain([AGENT_SHELL])
+}
+
+pub(crate) fn image_apps(input: &str) -> Result<BTreeSet<String>, String> {
+    use crate::image_hash::{images_of, IMAGES};
+
+    let parsed: Value = serde_json::from_str(input).map_err(|e| format!("invalid image map JSON: {e}"))?;
+    let map = parsed.as_object().ok_or("image map must be a JSON object")?;
+    for image in map.keys() {
+        if !IMAGES.iter().any(|spec| spec.name == image) {
+            return Err(format!("unknown image in map: {image}"));
+        }
+    }
+
+    let mut apps = BTreeSet::new();
+    for spec in IMAGES {
+        let image = spec.name;
+        let value = map.get(image).ok_or_else(|| format!("image map must explicitly list {image}"))?;
+        if value == &Value::Bool(false) {
+            continue;
+        }
+        let app = value.as_object().filter(|config| config.len() == 1)
+            .and_then(|config| config.get("app")).and_then(Value::as_str)
+            .ok_or_else(|| format!("image {image} needs false or an object with an app name"))?;
+        if !deploy_apps().any(|name| name == app) || !images_of(app).contains(&image) {
+            return Err(format!("image {image} cannot deploy as {app}"));
+        }
+        apps.insert(app.to_owned());
+    }
+    for app in &apps {
+        for image in images_of(app) {
+            if map[image]["app"].as_str() != Some(app) {
+                return Err(format!("deploying {app} also requires enabling image {image}"));
+            }
+        }
+    }
+    Ok(apps)
+}
+
 /// The legs a push deploys, each with why (`also` names services that deploy whatever changed), and whether it publishes an EAS Update; `since` stands in for every leg's running
 /// commit and for the commit of the latest update (no vm-ops-api and no bucket asked). `latest_update` reads the commit the latest
 /// EAS Update was published from and the backend hosts it dials that have moved; `no_lookup` asks no service for its running commit (each reads as unknown, so each leg lists as changed): `deploy` (its `ship_eas`) holds the pointer, which this crate cannot reach.
-pub fn plan(force: bool, also: &[String], since: Option<&str>, no_lookup: bool, github_output: bool, latest_update: impl FnOnce() -> Result<(String, Vec<String>), String>) -> Result<Option<i32>, String> {
+pub fn plan(force: bool, also: &[String], since: Option<&str>, no_lookup: bool, github_output: bool, images: Option<&BTreeSet<String>>, latest_update: impl FnOnce() -> Result<(String, Vec<String>), String>) -> Result<Option<i32>, String> {
+    let apps: Vec<_> = deploy_apps().filter(|app| images.is_none_or(|enabled| enabled.contains(*app))).collect();
     let (legs, update): (Vec<(&str, Vec<String>)>, Vec<String>) = if force {
-        (std::iter::once(VM_OPS_API).chain(DEPLOY_LEGS.iter().map(|l| l.app)).chain(std::iter::once(AGENT_SHELL)).map(|a| (a, vec!["--force".to_string()])).collect(), vec!["--force".to_string()])
+        (apps.iter().map(|&app| (app, vec!["--force".to_string()])).collect(), vec!["--force".to_string()])
     } else {
         let mut reasons = Reasons { affected: Vec::new(), dir: None };
         let asked = if since.is_some() || no_lookup {
             BTreeMap::new()
         } else {
-            let apps: Vec<&str> = DEPLOY_LEGS.iter().map(|l| l.app).chain([VM_OPS_API, AGENT_SHELL]).collect();
             running_commits(&apps, &running_commit)
         };
-        let running = |app: &str| since.map(str::to_string).or_else(|| asked.get(app).cloned().flatten());
         let mut legs = Vec::new();
-        for leg in DEPLOY_LEGS {
-            let why = image_changes(None, running(leg.app), leg.app)?;
-            if !why.is_empty() {
-                legs.push((leg.app, why));
+        for app in apps {
+            let running = since.map(str::to_string).or_else(|| asked.get(app).cloned().flatten());
+            let mut why = image_changes(None, running, app)?;
+            if why.is_empty() && also.iter().any(|name| name == app) {
+                why.push("forced".to_string());
             }
-        }
-        // first: the other legs deploy through it, so a change to how it deploys reaches them in the same run
-        let vm_ops = running(VM_OPS_API);
-        // the watchdog and the Rust port are its images; its compose project is part of the leg's hash
-        let why = image_changes(None, vm_ops, VM_OPS_API)?;
-        if !why.is_empty() {
-            legs.insert(0, (VM_OPS_API, why));
-        }
-        // last: a redeploy recreates its containers and ends the exec jobs running in them, so every other leg is done first
-        let why = image_changes(None, running(AGENT_SHELL), AGENT_SHELL)?;
-        if !why.is_empty() {
-            legs.push((AGENT_SHELL, why));
-        }
-        // `--also`: named services deploy whatever changed
-        for name in also {
-            let Some(app) = std::iter::once(VM_OPS_API).chain(DEPLOY_LEGS.iter().map(|l| l.app)).chain(std::iter::once(AGENT_SHELL)).find(|a| a == name) else { continue };
-            if !legs.iter().any(|(a, _)| *a == app) {
-                let leg = (app, vec!["forced".to_string()]);
-                if app == VM_OPS_API { legs.insert(0, leg) } else { legs.push(leg) }
+            if !why.is_empty() {
+                legs.push((app, why));
             }
         }
         // the update's base is its own latest commit, not a service's: a publish that failed leaves that behind, and the next push repairs it
@@ -369,5 +392,37 @@ mod running_commits_tests {
 
         // Then the broken one reads as unknown and the other is unaffected
         assert_eq!((known["alpha"].as_deref(), known["boom"].clone()), (Some("alpha-sha"), None));
+    }
+}
+
+#[cfg(test)]
+mod image_map_tests {
+    use super::{image_apps, Value};
+    use serde_json::json;
+
+    fn default_map() -> String {
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../.github/image-maps/default.json")).unwrap()
+    }
+
+    #[test]
+    fn given_the_checked_in_image_map_when_validated_then_only_t3_and_orca_are_enabled() {
+        let apps = image_apps(&default_map()).unwrap();
+        assert_eq!(apps.into_iter().collect::<Vec<_>>(), ["orca-serve", "t3-serve"]);
+    }
+
+    #[test]
+    fn given_a_missing_unknown_or_partial_image_when_validated_then_the_error_names_it() {
+        let default: Value = serde_json::from_str(&default_map()).unwrap();
+        let mut missing = default.clone();
+        missing.as_object_mut().unwrap().remove("watchdog");
+        assert!(image_apps(&missing.to_string()).unwrap_err().contains("explicitly list watchdog"));
+
+        let mut unknown = default.clone();
+        unknown["other"] = json!(false);
+        assert!(image_apps(&unknown.to_string()).unwrap_err().contains("unknown image in map: other"));
+
+        let mut partial = default;
+        partial["remote-chat-agent"] = json!({"app": "remote-chat-agent"});
+        assert!(image_apps(&partial.to_string()).unwrap_err().contains("remote-chat-agent-stt"));
     }
 }

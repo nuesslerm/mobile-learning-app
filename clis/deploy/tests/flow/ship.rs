@@ -1011,8 +1011,8 @@ fn every_image_that_copies_part_of_clis_copies_exactly_the_cargo_closure_of_what
     // registry dependencies), When its COPY lines are compared with the path closure of those crates, Then none lacks or adds a crate
     let root = repo_root();
     let images: [(&str, &[&str], &[&str]); 4] = [
-        ("clis/orca-serve/Dockerfile", &["clis/orca-serve"], &["clis/Cargo.toml", "clis/Cargo.lock"]),
-        ("clis/t3-serve/Dockerfile", &["clis/t3-serve"], &["clis/Cargo.toml", "clis/Cargo.lock"]),
+        ("clis/orca-serve/Dockerfile", &["clis/orca-serve"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
+        ("clis/t3-serve/Dockerfile", &["clis/t3-serve"], &["clis/Cargo.toml", "clis/Cargo.lock", "clis/deploy/docker/cargo-sccache.sh"]),
         ("clis/vnc-auth-capture/Dockerfile", &["clis/vnc-auth-capture/listener"], &[REGISTRY]),
         ("infra/oracle-cloud/logger-cli/Dockerfile", &["clis/telemetry"], &[]),
     ];

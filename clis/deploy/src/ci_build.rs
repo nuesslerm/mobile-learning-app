@@ -126,6 +126,16 @@ fn run_build(docker: &dyn Docker, b: &Build) -> Result<Value, String> {
                 "-f", spec.dockerfile, "-t", &tagged, "-t", &existing,
             ]);
             args.extend(if b.fresh { strings(&["--no-cache"]) } else { strings(&["--cache-from", &cache]) });
+            if !b.fresh && ["t3-serve", "orca-serve"].contains(&image.as_str()) {
+                if let Some(token) = std::env::var("AZURE_FEDERATED_TOKEN_FILE").ok().filter(|path| !path.is_empty()) {
+                    args.extend(strings(&[
+                        "--secret", &format!("id=sccache-oidc,src={token}"),
+                        "--secret", "id=sccache-client,env=AZURE_CLIENT_ID",
+                        "--secret", "id=sccache-tenant,env=AZURE_TENANT_ID",
+                        "--secret", "id=sccache-account,env=SCCACHE_AZURE_STORAGE_ACCOUNT",
+                    ]));
+                }
+            }
             if b.cache_push && !b.no_push {
                 args.extend(strings(&["--cache-to", &format!("{cache},mode=max")]));
             }
