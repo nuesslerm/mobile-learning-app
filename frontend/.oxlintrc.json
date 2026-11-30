@@ -119,20 +119,14 @@
       "files": [
         "mla-tamagui/app/_layout.tsx",
         "mla-tamagui/features/coding-agent/tamagui-env.d.ts",
-        "mla-tamagui/features/leetcode/plan/ui/PlanTab.tsx",
-        "mla-tamagui/features/leetcode/routes/contest.tsx",
         "mla-tamagui/features/leetcode/ui/AlternativePicker.tsx",
-        "mla-tamagui/features/leetcode/ui/AnimatedWaveform.tsx",
         "mla-tamagui/features/leetcode/ui/CodeHistorySheet.tsx",
-        "mla-tamagui/features/leetcode/ui/DiffToggle.tsx",
         "mla-tamagui/features/leetcode/ui/LanguagePicker.tsx",
-        "mla-tamagui/features/leetcode/ui/LoginScreen.tsx",
         "mla-tamagui/features/leetcode/ui/ProblemDescriptionSheet.tsx",
         "mla-tamagui/features/leetcode/ui/ProblemEditorScreen.tsx",
         "mla-tamagui/features/leetcode/ui/ProblemWorkspace.tsx",
         "mla-tamagui/features/leetcode/ui/ReorderableList.tsx",
         "mla-tamagui/features/leetcode/ui/ToolbarConfigScreen.tsx",
-        "mla-tamagui/features/leetcode/ui/VoiceRecordingToolbar.tsx",
         "mla-tamagui/features/leetcode/ui/VoiceReviewSheet.tsx",
         "mla-tamagui/features/leetcode/ui/console/CaseChips.tsx",
         "mla-tamagui/features/leetcode/ui/console/ConsoleActions.tsx",
@@ -148,7 +142,6 @@
         "mla-tamagui/features/leetcode/ui/editor/toolbarKeys.ts",
         "mla-tamagui/features/leetcode/ui/library/AlgorithmsLibraryScreen.tsx",
         "mla-tamagui/features/leetcode/ui/library/LibraryDock.tsx",
-        "mla-tamagui/features/leetcode/ui/library/ProblemDetailScreen.tsx",
         "mla-tamagui/features/leetcode/ui/library/ProblemInformationSheets.tsx",
         "mla-tamagui/features/leetcode/ui/library/SavedListSheets.tsx"
       ],
@@ -157,14 +150,11 @@
     {
       // skin-pending: files that still use a React Native control or Text. The list only shrinks, as above
       "files": [
-        "mla-tamagui/features/leetcode/plan/ui/PlanTab.tsx",
-        "mla-tamagui/features/leetcode/routes/contest.tsx",
         "mla-tamagui/features/leetcode/ui/ProblemEditorScreen.tsx",
         "mla-tamagui/features/leetcode/ui/VoiceReviewSheet.tsx",
         "mla-tamagui/features/leetcode/ui/editor/EditorTextMirror.tsx",
         "mla-tamagui/features/leetcode/ui/library/AlgorithmsLibraryScreen.tsx",
         "mla-tamagui/features/leetcode/ui/library/LibraryDock.tsx",
-        "mla-tamagui/features/leetcode/ui/library/ProblemDetailScreen.tsx",
         "mla-tamagui/features/leetcode/ui/library/ProblemInformationSheets.tsx",
         "mla-tamagui/features/leetcode/ui/library/SavedListSheets.tsx"
       ],

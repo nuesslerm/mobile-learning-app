@@ -1,9 +1,9 @@
+import { useSkinTheme } from '@lib/skin';
+import { CompactIconButton, Icon, PlacedText } from '@lib/skin/ui';
 import { backOrReplace, useRouteNavigation } from '../ui/useRouteAction';
-import { CompactIconButton, Icon, useCompactColors } from '@lib/tamagui-design-system';
-import { ChevronLeft, Hand, Share as ShareIcon } from '@lib/tamagui-design-system/icons';
 import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, Linking, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { libraryArtwork } from '../ui/library/libraryArtwork';
@@ -30,12 +30,12 @@ function ContestClock({ color }: { color: string }) {
   }, [starts]);
   const seconds = Math.max(0, Math.ceil((starts - now) / 1000));
   const time = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60].map((value) => String(value).padStart(2, '0')).join(':');
-  return <Text style={[styles.metadata, { color }]}>{seconds ? `●  Starts in ${Math.floor(seconds / 86400)}d ${time}` : 'Contest started'}</Text>;
+  return <PlacedText style={[styles.metadata, { color }]}>{seconds ? `●  Starts in ${Math.floor(seconds / 86400)}d ${time}` : 'Contest started'}</PlacedText>;
 }
 
 export default function WeeklyContestRoute() {
   const { leave, pushRoute } = useRouteNavigation();
-  const colors = useCompactColors();
+  const colors = useSkinTheme().compact;
   const { top, bottom } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   return <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -43,26 +43,26 @@ export default function WeeklyContestRoute() {
       <View style={{ backgroundColor: '#000', paddingTop: width * 0.445 }}>
         <Image source={libraryArtwork.contestDetail} style={{ position: 'absolute', top: 0, width, height: width * 0.65 }} />
         <View style={[styles.actions, { top: Math.min(top, width * 0.108) }]}>
-          <CompactIconButton label="Back to Library" icon={ChevronLeft} onPress={() => leave(() => backOrReplace('/'))} />
-          <CompactIconButton label="Share contest" icon={ShareIcon} onPress={() => { void Share.share({ url: contestUrl, message: contestUrl }); }} />
+          <CompactIconButton label="Back to Library" icon="chevron-left" onPress={() => leave(() => backOrReplace('/'))} />
+          <CompactIconButton label="Share contest" icon={'share'} onPress={() => { void Share.share({ url: contestUrl, message: contestUrl }); }} />
         </View>
-        <Text accessibilityRole="header" style={styles.title}>{'Weekly\nContest 530'}</Text>
+        <PlacedText accessibilityRole="header" style={styles.title}>{'Weekly\nContest 530'}</PlacedText>
       </View>
       <View style={styles.body}>
-        <Text style={[styles.metadata, { color: colors.muted }]}>Sun, Nov 29, 03:30 CET</Text>
+        <PlacedText style={[styles.metadata, { color: colors.muted }]}>Sun, Nov 29, 03:30 CET</PlacedText>
         <ContestClock color={colors.muted} />
         <Pressable accessibilityRole="link" onPress={() => { void Linking.openURL(contestUrl); }} style={[styles.register, { borderColor: colors.gold, backgroundColor: colors.gold + '18' }]}>
-          <Icon as={Hand} size={20} color={colors.gold} /><Text style={{ fontSize: 17, fontWeight: '600', color: colors.gold }}>Register</Text>
+          <Icon name="hand" size={20} color={colors.gold} /><PlacedText style={{ fontSize: 17, fontWeight: '600', color: colors.gold }}>Register</PlacedText>
         </Pressable>
-        <Text style={[styles.heading, { color: colors.foreground }]}>{'Welcome to the 530th LeetCode\nWeekly Contest'}</Text>
-        <Text style={[styles.paragraph, { color: colors.foreground }]}>This LeetCode contest is sponsored by LeetCode.</Text>
-        <Text style={[styles.heading, { color: colors.foreground }]}>⭐ Bonus Prizes</Text>
+        <PlacedText style={[styles.heading, { color: colors.foreground }]}>{'Welcome to the 530th LeetCode\nWeekly Contest'}</PlacedText>
+        <PlacedText style={[styles.paragraph, { color: colors.foreground }]}>This LeetCode contest is sponsored by LeetCode.</PlacedText>
+        <PlacedText style={[styles.heading, { color: colors.foreground }]}>⭐ Bonus Prizes</PlacedText>
         {prizes.map(([rank, prize]) => <View key={rank} style={styles.prize}>
-          <Text style={{ color: colors.muted }}>•</Text><Text style={{ flex: 1, fontSize: 16, color: colors.foreground }}>Contestants ranked <Text style={{ fontWeight: '600' }}>{rank}</Text> will win a {prize}</Text>
+          <PlacedText style={{ color: colors.muted }}>•</PlacedText><PlacedText style={{ flex: 1, fontSize: 16, color: colors.foreground }}>Contestants ranked <PlacedText style={{ fontWeight: '600' }}>{rank}</PlacedText> will win a {prize}</PlacedText>
         </View>)}
-        <Text style={[styles.paragraph, { color: colors.foreground }]}>Only LCUS (leetcode.com) accounts are eligible for the bonus prizes. The rankings above determine the prize awarded to each winner.</Text>
+        <PlacedText style={[styles.paragraph, { color: colors.foreground }]}>Only LCUS (leetcode.com) accounts are eligible for the bonus prizes. The rankings above determine the prize awarded to each winner.</PlacedText>
         <View accessibilityLabel="Contest prizes" style={styles.rewards}>
-          {['💼', '🧴', '📓'].map((symbol) => <View key={symbol} style={styles.reward}><Text style={{ fontSize: 32 }}>{symbol}</Text></View>)}
+          {['💼', '🧴', '📓'].map((symbol) => <View key={symbol} style={styles.reward}><PlacedText style={{ fontSize: 32 }}>{symbol}</PlacedText></View>)}
         </View>
       </View>
     </ScrollView>

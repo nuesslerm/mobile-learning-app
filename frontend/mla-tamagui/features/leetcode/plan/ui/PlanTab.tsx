@@ -1,26 +1,10 @@
-import {
-  Badge,
-  Button,
-  IconButton,
-  Text,
-  useKeyboardFrame,
-  type BadgeProps,
-} from '@lib/tamagui-design-system';
-import {
-  ChevronDown,
-  ChevronUp,
-  Merge,
-  Mic,
-  Play,
-  Plus,
-  Scissors,
-  Square,
-  Trash2,
-} from '@lib/tamagui-design-system/icons';
+import { useSkinTheme } from '@lib/skin';
+import { useKeyboardFrame } from '@lib/keyboard';
+import { Row } from '@lib/skin/layout';
+import { Badge, Button, IconButton, PlacedInput, PlacedText, Text } from '@lib/skin/ui';
 import type { PlanStep } from '@lib/voice-edit-dsl';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, ScrollView, TextInput } from 'react-native';
-import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
+import { Platform, ScrollView, View } from 'react-native';
 
 import { useLiveTranscript } from '../state/useLiveTranscript';
 import { usePlanRealize, type PlanEditor } from '../state/usePlanRealize';
@@ -32,11 +16,11 @@ export type PlanTabProps = PlanEditor & {
   canRealize?: boolean;
 };
 
-const STATUS_VARIANT: Record<PlanStep['status'], BadgeProps['variant']> = {
-  pending: 'secondary',
+const STATUS_TONE = {
+  pending: 'muted',
   realized: 'success',
   stale: 'warning',
-};
+} as const satisfies Record<PlanStep['status'], string>;
 
 function statusLabel(step: PlanStep): string {
   if (step.status === 'realized' && step.lines) {
@@ -67,6 +51,7 @@ export function PlanTab({
   applyEdit,
   canRealize = true,
 }: PlanTabProps) {
+  const { colors } = useSkinTheme();
   const steps = usePlanStore((state) => state.plans[problemId]) ?? [];
   const {
     addBlock,
@@ -122,11 +107,11 @@ export function PlanTab({
   }, [addBlock, draft, problemId]);
 
   return (
-    <YStack testID="ProblemPlanTab" flex={1} width="100%">
+    <View testID="ProblemPlanTab" style={{ flex: 1, width: '100%' }}>
       {canRealize ? null : (
-        <Text testID="ProblemPlanRealizeHint" variant="muted" px="3" pt="2">
+        <PlacedText testID="ProblemPlanRealizeHint" style={{ fontSize: 13, color: colors.textSecondary, paddingHorizontal: 13, paddingTop: 7 }}>
           Opening the editor…
-        </Text>
+        </PlacedText>
       )}
       <ScrollView
         testID="ProblemPlanSteps"
@@ -137,26 +122,15 @@ export function PlanTab({
         {steps.length === 0 ? (
           <Text variant="muted">No steps yet.</Text>
         ) : (
-          <YStack borderWidth={1} borderColor="borderColor" rounded="4">
+          <View style={{ borderWidth: 1, borderColor: colors.borderSubtle, borderRadius: 9 }}>
             {steps.map((step, i) => (
-              <YStack
-                key={step.id}
-                testID={`ProblemPlanStep-${i}`}
-                gap="1-5"
-                p="2"
-                borderBottomWidth={i === steps.length - 1 ? 0 : 1}
-                borderBottomColor="border-color"
-              >
-                <XStack items="center" gap="2">
-                  <Text
-                    variant="muted"
-                    width={20}
-                    style={{ textAlign: 'center' }}
-                  >
+              <View key={step.id} testID={`ProblemPlanStep-${i}`} style={{ gap: 6, padding: 7, borderBottomWidth: i === steps.length - 1 ? 0 : 1, borderBottomColor: colors.borderSubtle }}>
+                <Row align="center" gap="sm">
+                  <PlacedText style={[{ fontSize: 13, color: colors.textSecondary, width: 20 }, { textAlign: 'center' }]}>
                     {i + 1}
-                  </Text>
+                  </PlacedText>
                   {editingId === step.id ? (
-                    <TextInput
+                    <PlacedInput
                       testID={`ProblemPlanStep-${i}-Text`}
                       value={editDraft}
                       onChangeText={setEditDraft}
@@ -165,120 +139,100 @@ export function PlanTab({
                       style={{ ...INPUT_STYLE, flex: 1 }}
                     />
                   ) : (
-                    <Text
-                      testID={`ProblemPlanStep-${i}-Text`}
-                      flex={1}
-                      onPress={() => {
+                    <PlacedText testID={`ProblemPlanStep-${i}-Text`} onPress={() => {
                         setEditingId(step.id);
                         setEditDraft(step.text);
-                      }}
-                    >
+                      }} style={{ fontSize: 16, color: colors.textPrimary, flex: 1 }}>
                       {step.text}
-                    </Text>
+                    </PlacedText>
                   )}
-                  <Badge
-                    testID={`ProblemPlanStep-${i}-Status`}
-                    variant={STATUS_VARIANT[step.status]}
-                  >
-                    {statusLabel(step)}
-                  </Badge>
-                </XStack>
-                <XStack gap="1-5" pl={28} flexWrap="wrap">
+                  <Badge label={statusLabel(step)} testID={`ProblemPlanStep-${i}-Status`}
+                    tone={STATUS_TONE[step.status]} />
+                </Row>
+                <View style={{ flexDirection: 'row', gap: 6, paddingLeft: 28, flexWrap: 'wrap' }}>
                   <IconButton
                     testID={`ProblemPlanStep-${i}-Realize`}
-                    icon={Play}
-                    aria-label={`Realize step ${i + 1}`}
+                    icon="play"
+                    accessibilityLabel={`Realize step ${i + 1}`}
                     disabled={busyStepId !== null || !canRealize}
                     onPress={() => void realize(step.id)}
                   />
                   <IconButton
                     testID={`ProblemPlanStep-${i}-Split`}
-                    icon={Scissors}
-                    aria-label={`Split step ${i + 1}`}
+                    icon="scissors"
+                    accessibilityLabel={`Split step ${i + 1}`}
                     onPress={() => splitStep(problemId, step.id)}
                   />
                   <IconButton
                     testID={`ProblemPlanStep-${i}-Merge`}
-                    icon={Merge}
-                    aria-label={`Merge step ${i + 1} with next`}
+                    icon="merge"
+                    accessibilityLabel={`Merge step ${i + 1} with next`}
                     disabled={i === steps.length - 1}
                     onPress={() => mergeWithNext(problemId, step.id)}
                   />
                   <IconButton
                     testID={`ProblemPlanStep-${i}-Up`}
-                    icon={ChevronUp}
-                    aria-label={`Move step ${i + 1} up`}
+                    icon="chevron-up"
+                    accessibilityLabel={`Move step ${i + 1} up`}
                     disabled={i === 0}
                     onPress={() => moveStep(problemId, step.id, -1)}
                   />
                   <IconButton
                     testID={`ProblemPlanStep-${i}-Down`}
-                    icon={ChevronDown}
-                    aria-label={`Move step ${i + 1} down`}
+                    icon="chevron-down"
+                    accessibilityLabel={`Move step ${i + 1} down`}
                     disabled={i === steps.length - 1}
                     onPress={() => moveStep(problemId, step.id, 1)}
                   />
                   <IconButton
                     testID={`ProblemPlanStep-${i}-Delete`}
-                    icon={Trash2}
-                    aria-label={`Delete step ${i + 1}`}
+                    icon="trash-2"
+                    accessibilityLabel={`Delete step ${i + 1}`}
                     onPress={() => removeStep(problemId, step.id)}
                   />
-                </XStack>
-              </YStack>
+                </View>
+              </View>
             ))}
-          </YStack>
+          </View>
         )}
       </ScrollView>
 
-      <YStack
-        testID="ProblemPlanComposer"
-        gap="2"
-        px="3"
-        pt="2"
-        pb={composerInset + 12}
-        borderTopWidth={1}
-        borderTopColor="border-color"
-      >
-        <XStack items="center" gap="2">
+      <View testID="ProblemPlanComposer" style={{ gap: 7, paddingHorizontal: 13, paddingTop: 7, paddingBottom: composerInset + 12, borderTopWidth: 1, borderTopColor: colors.borderSubtle }}>
+        <Row align="center" gap="sm">
           <IconButton
             testID="ProblemPlanMicButton"
-            icon={live.listening ? Square : Mic}
-            aria-label={live.listening ? 'Stop listening' : 'Start listening'}
+            icon={live.listening ? 'square' : 'mic'}
+            accessibilityLabel={live.listening ? 'Stop listening' : 'Start listening'}
             onPress={toggleMic}
           />
           {live.listening ? (
-            <Text testID="ProblemPlanLiveText" flex={1} variant="muted">
+            <Text testID="ProblemPlanLiveText" grow variant="muted">
               {live.text}
             </Text>
           ) : null}
-        </XStack>
+        </Row>
 
-        <XStack items="center" gap="2">
-          <TextInput
+        <Row align="center" gap="sm">
+          <PlacedInput
             testID="ProblemPlanTextInput"
             value={draft}
             onChangeText={setDraft}
             placeholder="Add a step"
             style={{ ...INPUT_STYLE, flex: 1 }}
           />
-          <Button
+          <Button label="Add" size="regular"
             testID="ProblemPlanAddButton"
-            icon={Plus}
+            icon="plus"
             disabled={!draft.trim()}
-            pressLog="off"
-            onPress={handleAdd}
-          >
-            Add
-          </Button>
-        </XStack>
+            onPress={handleAdd} />
+        </Row>
 
         {error ? (
-          <Text testID="ProblemPlanError" color="red10" variant="small">
+          <Text testID="ProblemPlanError" tone="danger" variant="small">
             {error}
           </Text>
         ) : null}
-      </YStack>
-    </YStack>
+      </View>
+    </View>
   );
 }

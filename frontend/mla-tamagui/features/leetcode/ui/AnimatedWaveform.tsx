@@ -7,6 +7,8 @@
  * (deterministic per-bar offset). Active mode: heights are fixed to the
  * supplied amplitudes. Both run on the UI thread via reanimated.
  */
+
+import { useSkinTheme } from '@lib/skin';
 import * as React from 'react';
 import Animated, {
   cancelAnimation,
@@ -16,7 +18,6 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { useTheme } from '@lib/tamagui-design-system/primitives';
 
 const BAR_COUNT = 14;
 const BAR_WIDTH = 3;
@@ -44,9 +45,7 @@ export function AnimatedWaveform({
   testID = 'AnimatedWaveform',
 }: AnimatedWaveformProps) {
   const phase = useSharedValue(0);
-  // Reanimated styles cannot resolve Tamagui tokens, so the bar colour is read
-  // out of the theme here and passed down as a plain string.
-  const barColor = useTheme().blue9?.val ?? '#0091ff';
+  const barColor = useSkinTheme().colors.accentBlue;
   const latestAmps = React.useRef<number[] | undefined>(amplitudes);
   latestAmps.current = amplitudes;
 

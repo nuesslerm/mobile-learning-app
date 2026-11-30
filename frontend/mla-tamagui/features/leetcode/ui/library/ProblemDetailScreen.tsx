@@ -1,9 +1,9 @@
+import { useSkinTheme } from '@lib/skin';
+import { CompactHeader, CompactIconButton, CompactTabs, FloatingBar, Icon, PlacedText } from '@lib/skin/ui';
 import { backOrReplace, useRouteNavigation } from '../useRouteAction';
-import { CompactHeader, CompactIconButton, CompactTabs, FloatingBar, Icon, useCompactColors } from '@lib/tamagui-design-system';
-import { ChevronDown, Lightbulb, Play, Share, Star, Tag } from '@lib/tamagui-design-system/icons';
 import { Link, router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Blind75Problem } from '../../domain/models';
@@ -22,7 +22,7 @@ const tabs = [
 
 export function ProblemDetailScreen({ id }: { id: string }) {
   const { leave, pushRoute } = useRouteNavigation();
-  const colors = useCompactColors();
+  const colors = useSkinTheme().compact;
   const { top, bottom } = useSafeAreaInsets();
   const { libraryContent } = useLeetCodePorts();
   // The export holds one template page for every id: hydrate as that page, then look the problem up.
@@ -48,23 +48,23 @@ export function ProblemDetailScreen({ id }: { id: string }) {
   }, [editorRoute, hasProblem]));
 
   return <View testID="AlgorithmsProblemDetail" style={{ flex: 1, backgroundColor: colors.background, paddingTop: top }}>
-    <CompactHeader title={scrolled ? title : undefined} closeIcon={ChevronDown} closeLabel="Close problem"
+    <CompactHeader title={scrolled ? title : undefined} closeIcon="chevron-down" closeLabel="Close problem"
       onClose={() => leave(() => backOrReplace('/'))} trailing={problem && <View style={styles.headerActions}>
-        <CompactIconButton icon={Star} label={favorited ? 'Remove favorite' : 'Add favorite'} testID="ProblemFavorite"
-          color={favorited ? colors.gold : undefined} filled={favorited} onPress={() => { void actions.favorite(id); }} />
-        <CompactIconButton icon={Share} label="Share problem" testID="ProblemShare" onPress={() => { void shareProblem(id, title); }} />
+        <CompactIconButton icon="star" label={favorited ? 'Remove favorite' : 'Add favorite'} testID="ProblemFavorite"
+          tone={favorited ? 'warning' : undefined} filled={favorited} onPress={() => { void actions.favorite(id); }} />
+        <CompactIconButton icon="share" label="Share problem" testID="ProblemShare" onPress={() => { void shareProblem(id, title); }} />
       </View>} />
-    {problem && study && <CompactTabs items={tabs} value={tab} onChange={(next) => { setScrolled(false); setTab(next); }} testID="ProblemTab" />}
+    {problem && study && <CompactTabs items={tabs} value={tab} onChange={(next) => { setScrolled(false); setTab(next === 'lesson' ? 'lesson' : 'description'); }} testID="ProblemTab" />}
     {tab === 'lesson' && lesson ? <NeetCodeLesson title={problem?.title ?? title} lesson={lesson} /> : <>
       <ScrollView testID="ProblemDescriptionContent" scrollEventThrottle={32}
         onScroll={({ nativeEvent }) => setScrolled(nativeEvent.contentOffset.y > 45)}
         contentContainerStyle={[styles.content, { paddingBottom: bottom + 89 }]}>
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>{title}</Text>
+        <PlacedText accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>{title}</PlacedText>
         {problem ? <>
           {study && <Pressable accessibilityRole="button" testID="ProblemOpenLesson" onPress={() => setTab('lesson')}
             style={[styles.lessonLink, { backgroundColor: colors.surface }]}>
-            <Text style={{ color: colors.green, fontWeight: '600' }}>NeetCode 150 · {study.group}</Text>
-            <Text style={{ color: colors.foreground }}>View lesson ›</Text>
+            <PlacedText style={{ color: colors.green, fontWeight: '600' }}>NeetCode 150 · {study.group}</PlacedText>
+            <PlacedText style={{ color: colors.foreground }}>View lesson ›</PlacedText>
           </Pressable>}
           <Description problem={problem} onInformation={setInformation} />
           <View style={[styles.sources, { borderColor: colors.line }]}>
@@ -72,10 +72,10 @@ export function ProblemDetailScreen({ id }: { id: string }) {
             <Link testID="ProblemCommunitySolutions" href={`${problemUrl(id)}solutions/`} style={{ color: colors.green }}>Community solutions on LeetCode ↗</Link>
             <Link href={`${problemUrl(id)}submissions/`} style={{ color: colors.green }}>My submissions on LeetCode ↗</Link>
           </View>
-        </> : <Text style={{ color: colors.muted }}>This problem is unavailable in the local collection.</Text>}
+        </> : <PlacedText style={{ color: colors.muted }}>This problem is unavailable in the local collection.</PlacedText>}
       </ScrollView>
       {problem && <FloatingBar bottom={bottom + 7} style={{ justifyContent: 'flex-end' }}>
-        <CompactIconButton icon={Play} label="Open editor" testID="ProblemOpenEditor" emphasis filled
+        <CompactIconButton icon="play" label="Open editor" testID="ProblemOpenEditor" emphasis filled
           onPress={() => pushRoute(editorRoute)} />
       </FloatingBar>}
     </>}
@@ -84,25 +84,25 @@ export function ProblemDetailScreen({ id }: { id: string }) {
 }
 
 function Description({ problem, onInformation }: { problem: Blind75Problem; onInformation: (value: ProblemInformation) => void }) {
-  const colors = useCompactColors();
+  const colors = useSkinTheme().compact;
   const difficultyColor = problem.difficulty === 'easy' ? colors.green : problem.difficulty === 'medium' ? colors.gold : colors.red;
   const examples = problem.examples.split(/(```[\s\S]*?```)/).filter((part) => part.trim());
   return <>
     <View style={styles.chips}>
-      <Text style={[styles.chip, { color: difficultyColor, backgroundColor: `${difficultyColor}23` }]}>{problem.difficulty[0].toUpperCase() + problem.difficulty.slice(1)}</Text>
-      {([['topics', 'Topics', Tag, problem.topics], ['hints', 'Hints', Lightbulb, problem.hints]] as const).map(([kind, label, icon, entries]) => entries.length > 0 &&
+      <PlacedText style={[styles.chip, { color: difficultyColor, backgroundColor: `${difficultyColor}23` }]}>{problem.difficulty[0].toUpperCase() + problem.difficulty.slice(1)}</PlacedText>
+      {([['topics', 'Topics', 'tag', problem.topics], ['hints', 'Hints', 'lightbulb', problem.hints]] as const).map(([kind, label, icon, entries]) => entries.length > 0 &&
         <Pressable key={kind} accessibilityRole="button" testID={`ProblemInfoOpen-${kind}`} onPress={() => onInformation(kind)}
           style={[styles.chipButton, { backgroundColor: colors.surface }]}>
-          <Icon as={icon} size={12} color={colors.foreground} /><Text style={{ color: colors.foreground, fontSize: 12 }}>{label}</Text>
+          <Icon name={icon} size={12} color={colors.foreground} /><PlacedText style={{ color: colors.foreground, fontSize: 12 }}>{label}</PlacedText>
         </Pressable>)}
     </View>
-    <Text style={[styles.paragraph, { color: colors.foreground }]}>{problem.description}</Text>
+    <PlacedText style={[styles.paragraph, { color: colors.foreground }]}>{problem.description}</PlacedText>
     {examples.map((part, index) => part.startsWith('```') ?
-      <Text key={index} selectable style={[styles.code, { color: colors.foreground, borderColor: colors.raised }]}>{part.slice(3, -3).trim()}</Text> :
-      <Text key={index} style={[styles.exampleTitle, { color: colors.foreground }]}>{part.trim().replaceAll('**', '')}</Text>)}
+      <PlacedText key={index} selectable style={[styles.code, { color: colors.foreground, borderColor: colors.raised }]}>{part.slice(3, -3).trim()}</PlacedText> :
+      <PlacedText key={index} style={[styles.exampleTitle, { color: colors.foreground }]}>{part.trim().replaceAll('**', '')}</PlacedText>)}
     {!!problem.constraints && <>
-      <Text style={[styles.exampleTitle, { color: colors.foreground }]}>Constraints</Text>
-      <Text style={[styles.paragraph, { color: colors.foreground }]}>{problem.constraints.replace(/^- /gm, '•  ')}</Text>
+      <PlacedText style={[styles.exampleTitle, { color: colors.foreground }]}>Constraints</PlacedText>
+      <PlacedText style={[styles.paragraph, { color: colors.foreground }]}>{problem.constraints.replace(/^- /gm, '•  ')}</PlacedText>
     </>}
   </>;
 }
