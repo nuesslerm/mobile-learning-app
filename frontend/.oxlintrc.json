@@ -119,8 +119,7 @@
       "files": [
         "mla-tamagui/app/_layout.tsx",
         "mla-tamagui/features/coding-agent/tamagui-env.d.ts",
-        "mla-tamagui/features/leetcode/ui/ProblemEditorScreen.tsx",
-        "mla-tamagui/features/leetcode/ui/editor-settings/SymbolBarSheet.tsx"
+        "mla-tamagui/features/leetcode/ui/ProblemEditorScreen.tsx"
       ],
       "rules": { "mobile-learn/no-design-system-outside-a-skin": "off" }
     },

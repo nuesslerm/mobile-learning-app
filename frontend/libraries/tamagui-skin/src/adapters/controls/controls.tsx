@@ -74,6 +74,7 @@ export function Switch(props: SwitchProps) {
       value={props.value}
       onValueChange={props.onValueChange}
       accessibilityLabel={props.accessibilityLabel}
+      {...(props.onColor ? { trackColor: { true: props.onColor } } : {})}
       disabled={props.disabled}
       testID={props.testID ?? 'skin-switch'}
     />

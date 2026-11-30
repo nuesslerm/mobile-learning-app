@@ -54,6 +54,8 @@ export interface SwitchProps {
   onValueChange: (value: boolean) => void;
   /** Read aloud, since a switch has no text of its own. */
   accessibilityLabel: string;
+  /** The track's color while it is on, for a screen that draws a page of its own. */
+  onColor?: string;
   disabled?: boolean;
   testID?: string;
 }
