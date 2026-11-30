@@ -11,7 +11,7 @@ on:
   workflow_call:
     inputs:
       cache_drivers:
-        description: JSON selecting cache drivers. integration_sccache can opt shard 2 into Azure and sccache_half_day_shard can shorten a core shard's archive rotation.
+        description: JSON selecting cache drivers. integration_sccache can opt integration_sccache_shards into Azure, and sccache_half_day_shard can shorten a core shard's archive rotation.
         type: string
         default: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions"}'
       runner:
@@ -957,7 +957,7 @@ jobs:
         run: printf '%s' "$PLAN" > "$RUNNER_TEMP/plan.json"
       - name: Select the integration compiler cache
         env:
-          INTEGRATION_SCCACHE_AZURE: ${{ fromJSON(inputs.cache_drivers).integration_sccache == 'azure' && matrix.shard == 2 && github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' && runner.os == 'Linux' && runner.arch == 'X64' && 'true' || 'false' }}
+          INTEGRATION_SCCACHE_AZURE: ${{ fromJSON(inputs.cache_drivers).integration_sccache == 'azure' && contains(fromJSON(inputs.cache_drivers).integration_sccache_shards || fromJSON('[2]'), matrix.shard) && github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' && runner.os == 'Linux' && runner.arch == 'X64' && 'true' || 'false' }}
         run: echo "INTEGRATION_SCCACHE_AZURE=$INTEGRATION_SCCACHE_AZURE" >> "$GITHUB_ENV"
       - uses: ./.github/actions/sccache-cache
         if: env.INTEGRATION_SCCACHE_AZURE != 'true'
@@ -988,11 +988,13 @@ jobs:
         if: ${{ env.INTEGRATION_SCCACHE_AZURE == 'true' && contains(github.event.head_commit.message, '[sccache-azure-checkpoint]') }}
         timeout-minutes: 3
         shell: bash
+        env:
+          PROBE_SHARD: ${{ matrix.shard }}
         run: |
           test "${SCCACHE_MULTILEVEL_CHAIN:-}" = disk,azure
           probe=$(mktemp -d "$RUNNER_TEMP/sccache-check-XXXXXX")
           mkdir "$probe/first" "$probe/second"
-          printf 'pub fn probe() -> &\x27static str { "%s-%s" }\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$probe/probe.rs"
+          printf 'pub fn probe() -> &\x27static str { "%s-%s-%s" }\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$PROBE_SHARD" > "$probe/probe.rs"
           compiler=(sccache rustc --crate-name pilot_probe --crate-type lib --emit=link "$probe/probe.rs")
           azure='first(.stats.multi_level[] | select(.name | contains("azblob")))'
           "${compiler[@]}" --out-dir "$probe/first"

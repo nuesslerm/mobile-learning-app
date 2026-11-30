@@ -93,7 +93,7 @@ The CLI core caller sets `sccache_half_day_shard: 3` in `cache_drivers` to try s
 
 ## Azure sccache pilot
 
-The backend build caller sets `integration_sccache: azure` in its `cache_drivers` JSON to try Azure on Linux x64 integration shard 2. This shard uses sccache v0.20.1 with disk first and Azure Blob second. It reads `AZURE_SCCACHE_CACHE_IDENTITY` for the client and tenant IDs of a managed identity scoped to the private `sccache-integration-pilot` container. The identity trusts push runs on `dev`. Azure removes pilot blobs seven days after their last modification. Disk caching continues when Azure fails, and the shard reports compiler statistics for both cache levels. A `[sccache-azure-checkpoint]` commit runs a small compile twice on that shard and requires an Azure write and a replay from a fresh disk cache.
+The backend build caller sets `integration_sccache: azure` and `integration_sccache_shards: [2, 3]` in `cache_drivers`. Those Linux x64 integration shards use sccache v0.20.1 with disk first and Azure Blob second. They read `AZURE_SCCACHE_CACHE_IDENTITY` for the client and tenant IDs of a managed identity scoped to the private `sccache-integration-pilot` container. The identity trusts push runs on `dev`. Azure removes pilot blobs seven days after their last modification. Disk caching continues when Azure fails, and each shard reports compiler statistics for both cache levels. A `[sccache-azure-checkpoint]` commit runs a small compile twice on each selected Azure shard that the planner schedules and requires an Azure write and a replay from a fresh disk cache.
 
 ## Azure Nx task cache
 

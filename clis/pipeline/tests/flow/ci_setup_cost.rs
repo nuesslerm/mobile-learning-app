@@ -109,23 +109,25 @@ fn ios_renews_azure_sign_in_after_device_setup_when_journeys_need_to_run() {
 }
 
 #[test]
-fn azure_compiler_cache_is_opt_in_for_one_trusted_integration_shard() {
+fn azure_compiler_cache_is_opt_in_for_selected_trusted_integration_shards() {
     // Given the hosted integration job and its caller's cache driver input
     let workflow = read(".github/workflows/pipeline.yml");
     let job = job_block(&workflow, "integration-tests");
+    let caller = job_block(&read(".github/workflows/ci-hosted-backend-build.yml"), "run");
 
     // When the workflow opts in to using the Azure compiler cache
     let selection = job.lines().find(|line| line.contains("INTEGRATION_SCCACHE_AZURE:")).expect("select the archive driver per shard");
-    for required in ["integration_sccache == 'azure'", "matrix.shard == 2", "github.event_name == 'push'", "github.ref == 'refs/heads/dev'"] {
+    for required in ["integration_sccache == 'azure'", "integration_sccache_shards", "matrix.shard)", "github.event_name == 'push'", "github.ref == 'refs/heads/dev'", "runner.arch == 'X64'", "needs.plan.outputs.fresh != 'true'"] {
         assert!(selection.contains(required), "{selection}");
     }
+    assert!(caller.contains("\"integration_sccache_shards\":[2,3]"));
     let azure = job.find("uses: ./.github/actions/sccache-azure").expect("prepare Azure cache");
     let proof = job.find("name: Check the Azure compiler cache").expect("verify Azure reads and writes");
     let compile = job.find("name: Integration tests").expect("run the integration workload");
     assert!(azure < proof && proof < compile);
     assert!(job[proof..compile].contains("[sccache-azure-checkpoint]"));
 
-    // Then only that shard skips its GitHub compiler archives and uses Azure
+    // Then only the configured shards skip their GitHub compiler archives and use Azure
     assert!(job[..azure].contains("if: env.INTEGRATION_SCCACHE_AZURE != 'true'"));
     assert!(job[azure..compile].contains("if: env.INTEGRATION_SCCACHE_AZURE == 'true'"));
     assert!(job[compile..].contains("!cancelled() && env.INTEGRATION_SCCACHE_AZURE != 'true'"));
