@@ -77,8 +77,8 @@ function ConsoleReset({ footer, canvas, onReset }: { footer: boolean; canvas?: b
   );
 }
 
-// Tamagui 2 sized a button from a bare number this way.
-const numericSize = (height: number): ButtonLook => ({ height, paddingHorizontal: height * 0.25, radius: height * 0.2, gap: height * 0.4 });
+// Tamagui 2 sized a button from a bare number this way; no radius, so the icon button stays the circle it is.
+const numericSize = (height: number): ButtonLook => ({ height, paddingHorizontal: height * 0.25, gap: height * 0.4 });
 
 export function ConsoleActions({ variant, canvas, onOpen, onReset, onRun, onSubmit, pending, noCases, noSelectedCase }: ConsoleActionsProps) {
   const footer = variant === 'footer';

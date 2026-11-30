@@ -23,7 +23,7 @@ const runtimeText = (ms: number) => `Runtime ${Math.round(ms)} ms`;
 function Headline({ text, tone }: { text: string; tone: Tone }) {
   const { colors } = useSkinTheme();
   return (
-    <PlacedText role="status" aria-live="polite" testID="ConsoleResultVerdict" style={{ fontSize: 18, color: tone === 'success' ? colors.statusGreen : tone === 'destructive' ? colors.statusRed : colors.textPrimary, fontWeight: '600' }}>
+    <PlacedText role="status" aria-live="polite" testID="ConsoleResultVerdict" style={{ fontSize: 18, lineHeight: 28, color: tone === 'success' ? colors.statusGreen : tone === 'destructive' ? colors.statusRed : colors.textPrimary, fontWeight: '600' }}>
       {text}
     </PlacedText>
   );
