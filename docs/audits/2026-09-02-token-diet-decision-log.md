@@ -4495,3 +4495,7 @@ Decision. Write the checksum to the existing release staging directory by its re
 ### 2026-11-30 — Validate the local RCA Terraform root on dev
 
 Formatting, locked provider initialization into a fresh Terraform data directory, validation, and the mocked Docker topology test took 3.82 seconds on the Mac with zero model calls. Run those checks in the existing plan job when the local RCA root or pipeline changes.
+
+### 2026-11-30 — Load local RCA images with wf
+
+Fourteen build flow tests, including no-login local output and the existing registry path, ran in 7.19 seconds with zero model calls. The Mac then built and loaded the real Linux ARM64 T3 image through `wf ship build --load` and Terraform started that image. Keep the existing hosted build output and registry cache.

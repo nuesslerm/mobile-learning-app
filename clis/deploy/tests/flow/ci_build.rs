@@ -300,3 +300,44 @@ fn a_build_the_registry_never_answers_is_attempted_four_times_and_then_fails_wit
     assert_eq!(calls(&s).iter().filter(|c| c.starts_with("buildx build")).count(), 4);
     assert!(r.stderr.contains("504 Gateway Time-out") && r.stderr.contains("docker buildx build failed with exit code 9"), "{}", r.stderr);
 }
+
+#[test]
+fn local_build_loads_the_app_image_without_a_registry_login_or_push() {
+    // Given a Docker daemon and no registry credentials
+    let s = Ship::new();
+    fake_docker(&s);
+
+    // When the app is built for that daemon's local image store
+    let r = s.wf(&["ship", "build", "t3-serve", "--tag", "local-test", "--load"], &[]);
+
+    // Then only a local build runs, and the result names the image it loaded
+    assert_eq!(r.exit_code, 0, "{}", r.stderr);
+    let log = calls(&s);
+    assert_eq!(log.len(), 1, "{log:?}");
+    let call = &log[0];
+    assert!(call.starts_with("buildx build ") && call.contains("--platform linux/arm64"), "{call}");
+    assert!(call.contains("-t docker.io/nuesslerm/t3-serve:local-test --load "), "{call}");
+    assert!(!call.contains("--push") && !call.contains("--cache-to") && !call.contains("--cache-from"), "{call}");
+    let answer: serde_json::Value = serde_json::from_str(r.stdout.trim()).unwrap();
+    let image = &answer["images"][0];
+    assert_eq!(image["ref"], "docker.io/nuesslerm/t3-serve:local-test");
+    assert_eq!(image["loaded"], true);
+    assert_eq!(image["pushed"], false);
+}
+
+#[test]
+fn local_build_rejects_conflicting_output_options_before_calling_docker() {
+    // Given incompatible build output options
+    for other in ["--no-push", "--cache-push"] {
+        let s = Ship::new();
+        fake_docker(&s);
+
+        // When the app is built
+        let r = s.wf(&["ship", "build", "t3-serve", "--tag", "local-test", "--load", other], &[]);
+
+        // Then the command identifies the conflict before using the daemon
+        assert_ne!(r.exit_code, 0, "{other}");
+        assert!(r.stderr.contains(&format!("--load cannot be combined with {other}")), "{}", r.stderr);
+        assert!(calls(&s).is_empty());
+    }
+}

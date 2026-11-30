@@ -1,13 +1,14 @@
 # RCA on an Apple Silicon Mac
 
-This Terraform root starts RCA, OpenCode, and speech-to-text in the selected local Docker engine. It also starts T3 and Orca when their local device bearers are configured. RCA, T3, and Orca listen on IPv4 loopback. OpenCode and speech-to-text are reachable inside the Docker network. RCA and OpenCode share a local workspace volume. T3 and Orca have their own pairing state volumes.
+This Terraform root starts RCA, OpenCode, and speech-to-text in the OrbStack Docker engine. It also starts T3 and Orca when their local device bearers are configured. RCA, T3, and Orca listen on IPv4 loopback. OpenCode and speech-to-text are reachable inside the Docker network. RCA and OpenCode share a local workspace volume. T3 and Orca have their own pairing state volumes.
 
 ## Start the services
 
-From the repository root, use Terraform 1.15.8 or later and the Docker context for the Mac. Generate the local credentials once. Keep the input file and Terraform state private.
+From the repository root, use Terraform 1.15.8 or later and start OrbStack. Generate the local credentials once. Keep the input file and Terraform state private.
 
 ```sh
 umask 077
+export DOCKER_CONTEXT=orbstack
 export TF_VAR_docker_socket="$(docker context inspect --format '{{.Endpoints.docker.Host}}')"
 test -f infra/local-rca/local.auto.tfvars.json || python3 -c \
   'import json, secrets; print(json.dumps({key: secrets.token_hex(32) for key in ("rca_secret", "opencode_password")}))' \
@@ -33,6 +34,6 @@ An `attached` event confirms the workspace is available to RCA. For the phone ad
 
 ## Deploy a local image
 
-Build or load an ARM64 image into the selected Docker engine. Set `local_images.rca` (or the matching service key) to its local image name and tag. Run `terraform plan` and then `terraform apply` with that input. Terraform looks up an override during planning, so a missing image fails before replacing a running service.
+Load an ARM64 image into OrbStack with `DOCKER_CONTEXT=orbstack wf ship build t3-serve --tag mac-dev --load`, or select an image already in OrbStack. Set `local_images.rca` (or the matching service key) to its local image name and tag. Run `terraform plan` and then `terraform apply` with that input. Terraform looks up an override during planning, so a missing image fails before replacing a running service.
 
 Stop the local containers to pause the stack while keeping volumes. Terraform destroy also deletes this stack's local state volumes.
