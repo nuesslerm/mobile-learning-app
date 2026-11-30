@@ -717,7 +717,8 @@ function ProblemEditorContent({
               onPress={dismissEditorKeyboard}
               testID="ProblemEditorTapAway"
             >
-              <View style={{ minHeight: 30 }} testID="ProblemEditorDiffRow">
+              {/* the row held the language picker off iOS; iOS has none in it and was 8 points tall when empty */}
+              <View style={iosCanvas ? undefined : { minHeight: 30 }} testID="ProblemEditorDiffRow">
                 <Row align="center" distribute="between" paddingX="md" paddingTop="sm">
                   {hasEdit ? (
                     <DiffToggle
