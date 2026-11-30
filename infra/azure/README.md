@@ -23,12 +23,13 @@ done
 Run Terraform from this directory.
 
 ```sh
-terraform init
+terraform fmt -check
+terraform init -lockfile=readonly
 terraform validate
 terraform plan -out=adopt.tfplan
 ```
 
-The first adoption should show **16 to import, 0 to add, 0 to change, 0 to destroy**. Apply that saved plan to record the Azure resources in state, then run another plan to confirm there is no drift.
+The first adoption should show **17 to import, 0 to add, 0 to change, 0 to destroy**. Apply that saved plan to record the Azure resources in state, then run another plan to confirm there is no drift.
 
 ```sh
 terraform apply adopt.tfplan
@@ -36,6 +37,14 @@ terraform plan -detailed-exitcode
 ```
 
 The state and the subscription-specific inputs are local and Git-ignored. Keep the state in a private backup if you operate this root from a single machine. The import blocks and the Azure lookups above let another checkout reconstruct the state. Use a shared state backend with locking before multiple operators start making Azure changes.
+
+## Validate changes
+
+The dev pipeline checks formatting and runs `terraform init -backend=false -input=false -lockfile=readonly` and `terraform validate -no-color` for changes to this root. These checks do not need Azure credentials. Run an authenticated plan locally to detect drift.
+
+## Monthly budget
+
+The subscription budget is €20 per month. Azure accepts five actual-spend notifications per budget. The Terraform configuration uses 2.5%, 10%, 25%, 50%, and 100%, which trigger at €0.50, €2, €5, €10, and €20. The alert recipient is configured in `budget.tf`. The budget sends emails and does not enforce a spending limit.
 
 ## Azure for Students and the application stack
 

@@ -241,6 +241,29 @@ jobs:
           install: "false"
           ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
           ts-secret: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}
+      - name: Check for Azure Terraform changes
+        id: azure_terraform
+        if: ${{ github.event_name == 'push' }}
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=$BEFORE
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
+          if ! git diff --quiet "$base" "$GITHUB_SHA" -- infra/azure .github/workflows/pipeline.yml; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        if: steps.azure_terraform.outputs.changed == 'true'
+        with:
+          terraform_version: '1.15.8'
+          terraform_wrapper: false
+      - name: Validate Azure Terraform
+        if: steps.azure_terraform.outputs.changed == 'true'
+        working-directory: infra/azure
+        run: |
+          terraform fmt -check
+          terraform init -backend=false -input=false -lockfile=readonly
+          terraform validate -no-color
       - name: Check native T3 recording inputs
         id: native_t3
         if: ${{ inputs.stages == 'deploy' && github.event_name == 'push' }}

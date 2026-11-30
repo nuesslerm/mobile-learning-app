@@ -46,3 +46,8 @@ import {
   to       = azapi_resource.grant[each.key]
   id       = "${local.blob_id}/containers/${local.grants[each.key].container}/providers/Microsoft.Authorization/roleAssignments/${each.value}?api-version=2022-04-01"
 }
+
+import {
+  to = azapi_resource.budget
+  id = "${local.subscription}/providers/Microsoft.Consumption/budgets/${local.budget_name}?api-version=2024-08-01"
+}

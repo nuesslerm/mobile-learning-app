@@ -4435,3 +4435,7 @@ Reading. (1) The compiler changes no frame count that can be told from noise: th
 Not measured: JS thread time by origin, which needs `@buoy-gg/js-top` in the app (not a dependency today; JS fps and JS jank frames stand in for it), and a release bundle, which does not join Buoy. Recorded on the compiler-on build with real touches (`wf ios test`): the console sheet opened and closed twice and the Topics sheet, `.agents/tmp/issue-106/p2/console-sheet-compiler-on.mp4` on the Mac.
 
 Decision: unchanged, the compiler stays on. For the next benchmark of an embedded bundle, record by hand as above or set `reloadBetweenCases` off before a batch.
+
+### 2026-11-30 — Validate Azure Terraform on dev
+
+Formatting, locked provider initialization, and validation passed in 8.36 seconds from a clean checkout with zero model calls. Run them in the existing plan job when the Azure Terraform root or the pipeline changes. Keep Azure authentication out of the hosted check.
