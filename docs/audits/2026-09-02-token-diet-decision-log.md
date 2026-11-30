@@ -4317,3 +4317,20 @@ Decision: keep. Not measured: render work on a device (Buoy), which needs native
 The hosted CLI pins test flagged the native T3 workflow's Node 26.12.1. The pinned T3 source declares that exact version. The workflow now checks its Node runtime against the checked-out reference manifest and uses the existing reference-toolchain exemption. The repository pins check passed with zero mismatches and 15 declarations checked in 3.93 s on macOS (one run). Keep Nx on the repository's Node 22.22.0 and the reference build on its own engine.
 
 The same hosted recording run built the simulator app and then stopped before proxy readiness. In an isolated local bin directory, the same `wf mimic proxy record --help` invocation exited 1 with only the router installed and exited 0 after adding its `wf-mimic` sibling (one run per layout). Build both packages and probe the route before the app build. The focused pins flow passed in 1.82 s.
+
+## 2026-11-30 · The finished skin refactor, runtime half ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), P2)
+
+Buoy `measure_renders` on the head `c4b9407d`: yesterday's two native debug apps with a development bundle of the head swapped in (`expo export:embed --dev true`, `TAMAGUI_COMPILER=on|off`), one Sim Farm simulator per build (iPhone 17 Pro Max, iOS 27.0), the same sequence on each, n=1 per cell. The Mac had room for one simulator at a time, so the builds ran one after the other; the load average was about 25 during the compiler-on run and about 225 during the compiler-off run (other sessions' simulators), which makes the milliseconds of the two columns not comparable. Render counts do not depend on load.
+
+| Journey | Compiler on: renders / ms | Compiler off: renders / ms | P1, 29 Nov, on / off |
+|---|---|---|---|
+| Home, tap All Topics (first visit) | 3,003 / 169.8 | 2,990 / 178.8 | 3,284 / 201.8 and 3,284 / 203.6 |
+| Home, tap All Topics (second visit) | 3,762 / 187.9 | 3,762 / 195.0 | not measured |
+| Tap You, tap Appearance (after the two above) | 2,407 / 187.1 | 2,405 / 206.1 | not measured in this order |
+| Tap You, tap Appearance (fresh launch) | not measured | 1,361 / 170.1 | 1,294 / 145.1 and 1,294 / 148.8 |
+| Editor: open the console sheet | not measured | 410 / 80.5 | none |
+| Editor: close the console sheet by its handle | not measured | 100 / 11.2 | none |
+
+Reading. (1) The compiler changes no render count: on and off agree to within 13 renders, as in P1. (2) Opening the topic list takes 9 % fewer renders than on 29 Nov (3,284 to about 3,000) and, in the one pair measured under a similar load (compiler on, both days), 16 % less render time (201.8 to 169.8 ms); the screens it draws lost their Tamagui boxes to plain views and static `Row`/`Stack`. One run each: a direction, not a measurement of the gain. (3) Settings then Appearance from a fresh launch is 5 % more renders than on 29 Nov (1,294 to 1,361); its time here was taken under heavy load and says nothing. (4) The compiler-on column is 4 to 9 % faster than the compiler-off column, and that cannot be credited to the compiler, since the off run had about nine times the machine load. (5) Closing the console sheet re-renders 100 components in 11 ms, 12 of them only because the console's buttons get a new `look` object on every render.
+
+Decision: keep the build-time skin and the compiler on. Not done: a pair of runs under equal, low load (the claim in (4) needs it), frame rates (`run_benchmark_batch`), and a recording of the console sheet, which Buoy's recorder could not take on a farm simulator ("no booted simulator holds its install id").
