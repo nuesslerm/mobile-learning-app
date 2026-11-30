@@ -345,8 +345,10 @@ def run(args):
             env.pop("WF_CONDUCTOR_RECORD", None)
         port_file = root / PROFILE / "DevToolsActivePort"
         port_file.unlink(missing_ok=True)
-        with process([binary, "--remote-debugging-address=127.0.0.1",
-                      "--remote-debugging-port=0", "--use-mock-keychain"], env, graceful=True) as app:
+        launch = [binary, "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--use-mock-keychain"]
+        if args.offscreen:
+            launch.append("--disable-gpu-shader-disk-cache")
+        with process(launch, env, graceful=True) as app:
             if args.record_set:
                 listener, recorder = start_recorder(app, stack, env, session, args.record_set.resolve(), masks)
             cdp, status, bundle = browser_journey(app, port_file, session, script, output,

@@ -4479,3 +4479,9 @@ That is 18 %, 21 % and 27 % fewer renders and 58 to 64 % fewer wasted ones; rend
 Left: 2,958 renders for one list is still the screen's own 1,324 mounts plus the navigator's (`SceneView` 49 renders, `BaseNavigationContainer` 8); the next candidates are the library rows (`LibraryProblemRow` 36, `DenseActionRow` 72, `MenuPanel` 76, each mounting) and the stack's `SceneView`. Not measured: frame rates after the change.
 
 Decision: land the drawer change. The React Compiler (it memoises this kind of closure everywhere) is the broader answer and is a separate experiment.
+
+## 2026-11-30 · Conductor offscreen shader disk cache
+
+The two-turn checkpoint-restore fixture took 10.6 s with the cache enabled. The browser and Git readback passed, then Chromium's disk-cache thread faulted and launcher teardown failed. With the GPU shader disk cache disabled, the same browser journey took 11.0 s, 10.3 s and 11.0 s. The rebuilt CLI passed the same journey in 10.7 s. The launcher, cassette and Git readback passed each time. The macOS crash-report list gained no Conductor entries in those runs.
+
+Decision. Disable the GPU shader disk cache for offscreen launch. Keep the existing renderer and native profiles, including the state required to reopen chats.
