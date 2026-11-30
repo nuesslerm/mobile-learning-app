@@ -1,17 +1,17 @@
 ---
-title: Cache layers, one bucket
+title: Build cache layers and backends
 ---
 
-# Cache layers: one job each, one bucket, one `wf cache` verb each
+# Build cache layers and backends
 
-Every cache the build uses lives in the OCI bucket `mobile-learning-build-cache` and is reached through `wf cache`. Run `wf cache --help` for the live list and `wf cache status` for what each layer holds and how many requests the month has spent.
+Hosted CI stores Nx task results in Azure Blob Storage. It normally stores sccache and pnpm archives in GitHub Actions. Use `gh cache list` to inspect Actions archives and `wf ci cache-health` to check a run. `wf cache status` reports usage for the configured `blob` store.
 
-| Layer | Caches | `wf cache` verb | Prefix | Lifetime |
+| Layer | Caches | `wf cache` verb | `blob` prefix | `blob` lifetime |
 |---|---|---|---|---|
 | Nx | whether a task runs, and its declared `outputs` (Rust verdicts, lint, typecheck, the web export) | `wf cache nx` (the loopback shim `wf test run --stage` starts) | `nx/` | 14 days |
 | sccache | Rust compile output of cargo runs in the sandbox and in CI jobs (not inside the Docker builds) | `wf cache sccache` | `sccache/` | 7 days |
-| pnpm store | downloaded npm packages | `wf cache pnpm` (`restore`, `save`) | `pnpm/` | 60 days |
-| Metro and tsc state | the Metro transform cache and the `tsc` build info, one tarball | `wf cache metro` (`restore`, `save`) | `metro/` | 14 days |
+| pnpm store | downloaded npm packages | `wf cache restore pnpm`, `wf cache save pnpm` | `pnpm/` | 60 days |
+| Metro and tsc state | the Metro transform cache and the `tsc` build info, one tarball | `wf cache restore metro`, `wf cache save metro` | `metro/` | 14 days |
 
 Docker has its own: BuildKit layers on the VM and the registry cache `docker.io/<namespace>/<image>:buildcache` (`clis/deploy/src/build_image.rs`). Every Rust image compiles its dependencies in one cargo-chef layer (`t3-serve` and `orca-serve` moved to it on 15 Nov 2026, proven by `.github/workflows/image-build-probe.yml`, a hosted `docker build` of both that runs when their Dockerfiles or contract crates change, because the deploy legs are off while `vars.HOSTED_DEPLOY` is not `on`) (`cargo chef prepare` writes a `recipe.json` of the service's dependency tree, `cook` compiles only that), so a source change rebuilds the service's own crates and a dependency change rebuilds that one layer. sccache is not used there: measured on 26 Oct, a warm chef layer builds in 14 s and sccache in 99 s, and an sccache entry is machine code for one architecture (the sandbox is x86_64, the images are arm64), so the sandbox cannot seed it for the VM; Nx shares across the two because it stores verdicts, not binaries.
 
@@ -39,9 +39,9 @@ A Rust service that has its own Cargo workspace (`backend/<service>/Cargo.toml` 
 
 ## CI cache backends
 
-Nx task results use Azure. The pnpm store uses `actions/cache` and is enabled by default. `CACHE_PNPM=off` disables that store in the shared Linux setup. The other cache actions still use `CACHE_BACKENDS`:
+Nx, sccache, and pnpm use `cache_drivers`. Set `pnpm` to `disk` to skip the Actions archive. Metro and reference caches still use `CACHE_BACKENDS`:
 
-| `CACHE_BACKENDS` | The Actions-cache steps | The blob store (`wf cache`, the build-cache shim of `wf test run`) |
+| `CACHE_BACKENDS` | Actions archives for Metro and references | Blob store selection |
 |---|---|---|
 | `gha` (default) | on | off (`WF_BLOB_CACHE=off`) |
 | `blob` | skipped | on: the stores in `BUILD_CACHE_READ_STORES` and `BUILD_CACHE_WRITE_STORES` |
@@ -49,7 +49,7 @@ Nx task results use Azure. The pnpm store uses `actions/cache` and is enabled by
 
 A called workflow does not take its caller's `env`, so `e2e-tests.yml` and `ios-e2e-tests.yml` set the same two values on their job: without them the shim of `wf test run` reads the old bucket's link from the vault, every write answers 404, and `wf ci cache-health` fails the report job on `rejected-write` (28 Nov, run 46112825591).
 
-Moving to R2 or Hetzner Object Storage is the variable plus the two store lists (`clis/blob-cache/src/stores.rs`), with no workflow edit. The sccache layer is the one exception to `gha,blob`: sccache has a single backend, so while the blob shim owns `RUSTC_WRAPPER` the directory cache stays out (`sccache-cache` does nothing when `WF_BLOB_CACHE` is not `off`).
+The `blob` driver can use R2 or Hetzner Object Storage through the read and write store lists in `clis/blob-cache/src/stores.rs`. When `cache_drivers.sccache` is `blob`, the `wf` shim configures the compiler wrapper and the sccache directory action skips the GitHub archive.
 
 What each layer is worth, measured on 14 Nov (run 43558013495, `docs/benchmarks/reports/2026-11-14-ci-cache-bench/evidence/2026-11-14-ci-cache-bench.md`): sccache 96 s per use for 268 MB, metro 70 s for 17 MB, nx 38 s (identical rerun) for 1 MB, the pnpm store 13 to 17 s for 705 MB (and none in the real jobs), the rust target directory 86 s for 348 MB (sccache beats it), toolchain 4 s, cargo registry 0.5 s. Together the layers kept hold about 0.6 GB: the 10 GB quota is not the constraint, key churn is.
 
