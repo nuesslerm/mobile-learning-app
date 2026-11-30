@@ -4503,3 +4503,5 @@ Fourteen build flow tests, including no-login local output and the existing regi
 ### 2026-11-30 — Verify the isolated RCA test deploy workflow
 
 The Mac target's Terraform formatting, validation, and two mocked topology tests, plus payload syntax and actionlint, ran in 5.59 seconds with zero model calls. The same pinned release served the five RCA services over loopback SSH on OrbStack and through Azure Run Command. Keep the existing image release gate and run the test deploy jobs only for that release path.
+
+The readiness follow-up passed actionlint, shellcheck, payload syntax and both Terraform topology cases in 0.57 seconds with zero model calls. The first cold upgrade rolled back after OpenCode refused its connection. With bounded readiness checks, the Mac upgraded from `867ea73f` to the CI-published `53136db7` images and reported all five services healthy. Serialize each target's hosted deploys so one Azure job cannot deallocate a VM another job is checking.

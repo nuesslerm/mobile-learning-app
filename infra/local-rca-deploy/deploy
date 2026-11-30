@@ -55,9 +55,33 @@ apply() {
     terraform -chdir="$module" apply -auto-approve -input=false -no-color -var-file="$1"
 }
 
-health() {
-    curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:28787/health |
+rca_health() {
+    curl -fsS --max-time 3 http://127.0.0.1:28787/health |
         jq -e --arg commit "$commit" '.status == "ok" and .commit == $commit' >/dev/null
+}
+
+opencode_health() {
+    # shellcheck disable=SC2016
+    docker exec mla-rca-test-opencode sh -c 'curl -fsS --max-time 3 --user "opencode:$OPENCODE_SERVER_PASSWORD" http://127.0.0.1:4096/global/health' |
+        jq -e '.healthy == true' >/dev/null
+}
+
+wait_for_health() {
+    service="$1"
+    shift
+    attempt=1
+    while [ "$attempt" -lt 30 ]; do
+        if "$@" >/dev/null 2>&1; then
+            return 0
+        fi
+        attempt=$((attempt + 1))
+        sleep 1
+    done
+    if "$@" >/dev/null; then
+        return 0
+    fi
+    echo "$service did not become healthy" >&2
+    return 1
 }
 
 mint() {
@@ -68,17 +92,17 @@ mint() {
 }
 
 deploy() {
-    apply "$candidate" && health || return 1
+    apply "$candidate" && wait_for_health rca rca_health || return 1
     if ! jq -e '.device_bearers.t3 and .device_bearers.orca' "$candidate" >/dev/null; then
         t3=$(mint test-t3) && orca=$(mint test-orca) || return 1
         jq --arg t3 "$t3" --arg orca "$orca" '.device_bearers = {t3: $t3, orca: $orca}' "$candidate" > "$candidate.new" || return 1
         mv "$candidate.new" "$candidate" || return 1
         apply "$candidate" || return 1
     fi
-    docker exec mla-rca-test-opencode curl -sS -o /dev/null http://127.0.0.1:4096/ &&
-        docker exec mla-rca-test-stt python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8790/health', timeout=5)" &&
-        docker exec mla-rca-test-t3 t3-serve t3 serve --healthcheck &&
-        docker exec mla-rca-test-orca orca-serve serve --healthcheck
+    wait_for_health opencode opencode_health &&
+        wait_for_health stt docker exec mla-rca-test-stt python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8790/health', timeout=3)" &&
+        wait_for_health t3 docker exec mla-rca-test-t3 t3-serve t3 serve --healthcheck &&
+        wait_for_health orca docker exec mla-rca-test-orca orca-serve serve --healthcheck
 }
 
 if ! deploy; then

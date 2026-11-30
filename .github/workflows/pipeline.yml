@@ -790,6 +790,9 @@ jobs:
     name: Deploy and verify RCA on the Mac
     needs: azure-rca-bundle
     if: vars.RCA_MAC_TEST_SSH_KEY_ID != '' && vars.RCA_MAC_TEST_SSH_HOST != '' && vars.RCA_MAC_TEST_SSH_HOST_KEY != ''
+    concurrency:
+      group: rca-test-deploy-mac
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -827,6 +830,9 @@ jobs:
     name: Deploy and verify RCA on Azure
     needs: azure-rca-bundle
     if: vars.AZURE_RCA_TEST_CLIENT_ID != ''
+    concurrency:
+      group: rca-test-deploy-azure
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
