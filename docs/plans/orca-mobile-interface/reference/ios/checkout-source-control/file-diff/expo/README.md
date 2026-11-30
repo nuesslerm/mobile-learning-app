@@ -2,9 +2,9 @@
 
 The [published iOS build](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/8160c066-072d-4f90-9830-59b1fea0ad26) opened changed files from the normal checkout menu on the paired `rca` iPhone 18 Pro Max. The selected checkout was `native-fixture`, detached at `f5b0c44`.
 
-In **Changes**, opening `e2e-tests.yml` showed the first of 1,497 files with zero viewed. Expanding the 352 unchanged lines revealed the beginning of the workflow. **Viewed · next file** opened `pipeline.yml` and increased the count to one. Previous returned to `e2e-tests.yml` with its viewed state. [Branch file](branch-file.png) · [Expanded lines](expanded.png) · [Next file](viewed-next.png) · [Recording](branch.mp4)
+In **Changes**, opening `e2e-tests.yml` showed the first of 1,497 files with zero viewed. Expanding the 352 unchanged lines revealed the beginning of the workflow. **Viewed · next file** opened `pipeline.yml` and increased the count to one. Previous returned to `e2e-tests.yml` with its viewed state. [Branch file](branch-file.png) · [Expanded lines](expanded.png) · [Next file](viewed-next.png)
 
-In **Commits**, opening the first file in **Pack offline Tamil lesson audio** showed `import_tamil.py`, **1 of 8 in this commit**, and **+17 −4**. Next file opened `anki-to-curated-lessons.md`. Previous returned to the first diff. [Commit file](commit-file.png) · [Next file](commit-next.png) · [Recording](drill.mp4)
+In **Commits**, opening the first file in **Pack offline Tamil lesson audio** showed `import_tamil.py`, **1 of 8 in this commit**, and **+17 −4**. Next file opened `anki-to-curated-lessons.md`. Previous returned to the first diff. [Commit file](commit-file.png) · [Next file](commit-next.png)
 
 ## Comparison with installed Orca
 
@@ -23,4 +23,4 @@ Open the selected checkout's **Source Control** screen in Expo Go. After the fir
 
 Viewed marks are held while this Source Control screen is open. Cross-launch review state, review notes, binary previews and the overflow menu remain open.
 
-The exported web app also passed the branch and commit journeys. [Browser runbook](browser.lua) · [Browser recording](browser.mp4)
+The exported web app also passed the branch and commit journeys. [Browser runbook](browser.lua)

@@ -23,6 +23,6 @@ WF_IOS_APP_ID=host.exp.Exponent wf ios test expo-menu.lua --device "$RCA_UDID" \
 
 With the same swatch open and the menu settled, Orca's sheet starts at y=2208 and Expo's at y=2209 on a 1320 × 2868 display. The first implementation started at y=2223. Comparing RGBA values across the full width from Orca's sheet top to the bottom gives 10,221 differing pixels out of 871,200 (1.17%). Across the complete screenshot 190,385 of 3,785,760 pixels differ (5.03%). Both counts use zero tolerance and no masks.
 
-The [native reference recording](orca-menu.mp4) opens the swatch and its menu. The [Expo recording](expo-copy-share.mp4) opens the same swatch, copies it and presents the system share sheet. The [copy and share runbook](copy-share.lua) reproduces that sequence.
+In installed Orca, the swatch opens with its menu. In Expo, the same swatch can be copied and shared through the system sheet. The [copy and share runbook](copy-share.lua) reproduces that sequence.
 
-The exported web app also opened the signed image, downloaded it, displayed the save confirmation, and returned to the same chat in a plain Chromium session. [Recording](web-save.mp4) · [Runbook](web-actions.lua).
+The exported web app also opened the signed image, downloaded it, displayed the save confirmation, and returned to the same chat in a plain Chromium session. [Runbook](web-actions.lua).

@@ -5,8 +5,8 @@ The `rca` iPhone 18 Pro Max on iOS 27 ran Orca 0.0.68 and the Expo Go update in 
 | Action | Installed Orca | Expo Go |
 | --- | --- | --- |
 | Open Settings → Chat UI | [Preview](orca-settings.png) | [Preview](expo-settings.png) |
-| Copy the preview code | [Feedback](orca-copied.png) · [Recording](orca-copy.mp4) | [Feedback](expo-copied.png) · [Recording](expo-copy.mp4) |
-| Wrap a long TypeScript line in a paired chat and copy it | | [Before](chat.png) · [Wrapped](wrapped.png) · [Recording](chat.mp4) |
+| Copy the preview code | [Feedback](orca-copied.png) | [Feedback](expo-copied.png) |
+| Wrap a long TypeScript line in a paired chat and copy it | | [Before](chat.png) · [Wrapped](wrapped.png) |
 
 ## Reproduce on iOS
 
@@ -32,6 +32,6 @@ In the paired Expo chat, wrapping the fixture changed 376,826 pixels. Unwrapping
 
 ## Mobile web clipboard
 
-The dark mobile browser opened the paired chat from the exported app, wrapped the sample, copied it and disabled wrapping. Settings exposed Copy without a wrap control. Both clipboard checks matched the expected code exactly, including indentation, the blank line and the two spaces inside a string. [Chat capture](web-chat.png) · [Chat recording](web-chat.mp4) · [Settings capture](web-settings.png) · [Settings recording](web-settings.mp4)
+The dark mobile browser opened the paired chat from the exported app, wrapped the sample, copied it and disabled wrapping. Settings exposed Copy without a wrap control. Both clipboard checks matched the expected code exactly, including indentation, the blank line and the two spaces inside a string. [Chat capture](web-chat.png) · [Settings capture](web-settings.png)
 
 Use a `wf browser` device on the same loopback origin as the export. Serve [the comparison page](clipboard-check.html) on that origin. Run [the chat journey](web-chat.lua) or [the settings journey](web-settings.lua), open the comparison page with `#chat` or `#settings` respectively, then run [the clipboard check](web-clipboard.lua). The page compares the clipboard locally and displays the result.

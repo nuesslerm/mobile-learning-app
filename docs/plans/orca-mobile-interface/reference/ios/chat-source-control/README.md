@@ -12,7 +12,7 @@ The 1320 × 2868 captures put the branch glyph at the same coordinates. The butt
 
 The live gateway resolved the saved thread to the same main checkout with and without an explicit checkout ID. The request returned HTTP 404 for an unrelated checkout and HTTP 401 without a bearer. [Probe results](gateway.json)
 
-The iOS recordings show the actual button and return gesture. [Orca](orca.mp4) · [Expo round trip](expo-roundtrip.mp4) · [Recorded Expo steps](expo-roundtrip.lua)
+The [Expo runbook](expo-roundtrip.lua) exercises the button and return gesture.
 
 With either app foregrounded on the paired photo chat, run the same route using its bundle ID and an existing screenshot directory.
 
@@ -20,6 +20,6 @@ With either app foregrounded on the paired photo chat, run the same route using 
 WF_IOS_APP_ID=host.exp.Exponent wf ios test chat-source.lua --device "$RCA_UDID" --env "out=$PWD/captures" --test-output-dir "$PWD/result"
 ```
 
-In a second reference run the installed app reported branch `dev` once the checkout loaded. Selecting Pull request displayed the loading indicator and kept the commit composer and Stage all control visible. The capture ended before a PR summary or empty state appeared. [Selected tab](orca-pull-request.png) · [Recording](orca-pull-request.mp4)
+In a second reference run the installed app reported branch `dev` once the checkout loaded. Selecting Pull request displayed the loading indicator and kept the commit composer and Stage all control visible. The capture ended before a PR summary or empty state appeared. [Selected tab](orca-pull-request.png)
 
-On the exported mobile web app, the runbook inserted an unsent `/model ` draft, opened Source Control, then returned. Both light and dark runs found the draft and the same final assistant response. [Browser runbook](web.lua) · [Light return](web-light-returned.png) · [Dark return](web-dark-returned.png) · [Dark recording](web.mp4)
+On the exported mobile web app, the runbook inserted an unsent `/model ` draft, opened Source Control, then returned. Both light and dark runs found the draft and the same final assistant response. [Browser runbook](web.lua) · [Light return](web-light-returned.png) · [Dark return](web-dark-returned.png)

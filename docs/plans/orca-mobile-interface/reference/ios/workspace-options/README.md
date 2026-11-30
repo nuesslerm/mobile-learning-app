@@ -2,13 +2,13 @@
 
 In the pinned Orca mobile app, open the connected host and tap the lower-left sliders on its workspace list. The sheet identifies these settings as synced across devices. The fixture uses grouping by project, recent sort, manual project order, detailed cards and all eight properties. The five hide filters are off.
 
-| Upstream checkpoint | RCA iPhone capture | Transition into sheet |
-| --- | --- | --- |
-| Workspace options, grouping and filters | [Options](options.png) | [Open options](options.mp4) |
-| Sort by | [Sort choices](sort.png) | [Open sort](sort.mp4) |
-| Project order | [Project order](project-order.png) | [Open project order](project-order.mp4) |
-| Card layout | [Card layouts](card-layout.png) | [Open layouts](card-layout.mp4) |
-| Show properties and agent activity layout | [Property choices](properties.png) | [Open properties](properties.mp4) |
+| Upstream checkpoint | RCA iPhone capture |
+| --- | --- |
+| Workspace options, grouping and filters | [Options](options.png) |
+| Sort by | [Sort choices](sort.png) |
+| Project order | [Project order](project-order.png) |
+| Card layout | [Card layouts](card-layout.png) |
+| Show properties and agent activity layout | [Property choices](properties.png) |
 
 Run `wf ios test options.lua --device <rca-udid> --env out=<absolute-capture-directory> --test-output-dir <recording-directory>` from this directory with the connected host's workspace list open. The [journey](options.lua) uses the same iPhone 18 Pro Max viewport and light theme as the [chat reference](../paired-chat/README.md). Source implementations live in [workspace-options](../../../../../../references/orca/mobile/src/host-screen/workspace-options) and [view-settings](../../../../../../references/orca/mobile/src/host-screen/view-settings).
 
@@ -32,7 +32,7 @@ Open Workspace options using the sliders under the paired workspace list. The ph
 
 Each comparison counts all RGBA differences across the full width from the higher sheet edge to the bottom (2,801,040 pixels). On these 1320 × 2868 captures all five Orca sheets begin at y=747 and Expo at y=746. The host screen behind the sheet still differs. Expo currently shows projected chats under T3 projects. The native reference shows worktrees, their branch and activity, and the host toolbar.
 
-The [device runbook](expo-options.lua) opens the four pages and changes Detailed to Compact. After opening the published update again, run it with `restoreOnly=true` to check Compact and restore Detailed. The test takes the original and alternate layouts as inputs. From Feed, open the paired desktop before starting the runbook. Use project grouping with the filters off. [Layout change recording](expo-change-layout.mp4) · [Restore recording](expo-restore-layout.mp4).
+The [device runbook](expo-options.lua) opens the four pages and changes Detailed to Compact. After opening the published update again, run it with `restoreOnly=true` to check Compact and restore Detailed. The test takes the original and alternate layouts as inputs. From Feed, open the paired desktop before starting the runbook. Use project grouping with the filters off.
 
 ```sh
 WF_IOS_APP_ID=host.exp.Exponent wf ios test expo-options.lua --device "$RCA_UDID" \

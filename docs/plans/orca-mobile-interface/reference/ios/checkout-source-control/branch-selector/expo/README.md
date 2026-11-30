@@ -1,6 +1,6 @@
 # Switch Branch in Expo Go
 
-On the `rca` iPhone 18 Pro Max, the [published iOS update](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/01f7c4bd-5a26-4b97-8fe6-19e48fc48ecf) opened Source Control for a detached disposable worktree. The sheet listed 31 local branches. Selecting `expo-mobile-1125` changed that worktree to the chosen branch. Changes displayed the confirmed branch during the refresh. Reopening the sheet showed the checkmark and **current** subtitle. Git independently reported `expo-mobile-1125` in that worktree and `dev` in the project checkout. The [recording](switch.mp4) starts on the settled Changes screen. [Initial list](branches.png) · [Changes after selection](changes.png) · [Current branch](current.png) · [Git and API verification](verification.json)
+On the `rca` iPhone 18 Pro Max, the [published iOS update](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/01f7c4bd-5a26-4b97-8fe6-19e48fc48ecf) opened Source Control for a detached disposable worktree. The sheet listed 31 local branches. Selecting `expo-mobile-1125` changed that worktree to the chosen branch. Changes displayed the confirmed branch during the refresh. Reopening the sheet showed the checkmark and **current** subtitle. Git independently reported `expo-mobile-1125` in that worktree and `dev` in the project checkout. The run started on the settled Changes screen. [Initial list](branches.png) · [Changes after selection](changes.png) · [Current branch](current.png) · [Git and API verification](verification.json)
 
 ### Reproduce on a disposable checkout
 
@@ -23,4 +23,4 @@ Both captures use light appearance at 1320 × 2868. The [installed Orca referenc
 
 On the [iOS update](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/6a4a1f11-8c8f-46bc-8665-e9f87fe03a63), Back from Changes refreshed the pinned checkout in the open desktop. The [automatically named checkout](catalog-after-switch.png) immediately showed its new branch, `expo-mobile-1125`. Repeating the switch with the manual name [Branch review](named-after-switch.png) kept that title and updated the branch subtitle. Git confirmed both switches in the disposable checkout.
 
-Repeat steps 1 and 2 above, pin the disposable checkout so it is easy to find, then run [return-to-workspaces.lua](return-to-workspaces.lua) with the same output directory and branch-point arguments as step 3. The [recording](catalog-return.mp4) covers branch selection through returning to the pinned row.
+Repeat steps 1 and 2 above, pin the disposable checkout so it is easy to find, then run [return-to-workspaces.lua](return-to-workspaces.lua) with the same output directory and branch-point arguments as step 3.
