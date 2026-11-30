@@ -141,6 +141,9 @@ fn serve(mut client: TcpStream, setup: &Setup, stop: &AtomicBool) -> io::Result<
         return Ok(());
     };
     let (method, target) = start_line(&head.start);
+    if setup.authority.serve_enrollment(&mut client, &head, &method, &target)? {
+        return Ok(());
+    }
     if method == "CONNECT" {
         let Some((host, port)) = host_port(&target, 443) else { return client.write_all(FORBIDDEN) };
         return tunnel(client, setup, stop, &host, port);

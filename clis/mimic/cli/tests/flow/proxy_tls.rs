@@ -56,6 +56,33 @@ fn https(proxy: SocketAddr, port: u16, trusted: &Path, request: &str) -> Result<
     Ok(String::from_utf8_lossy(&answer).into_owned())
 }
 
+fn enroll(dir: &Path, mode: &str, proxy: SocketAddr, exported: &Path, trusted: &Path) -> serde_json::Value {
+    use base64::Engine;
+
+    let ready: serde_json::Value = serde_json::from_slice(&std::fs::read(dir.join(format!("ready-{mode}.json"))).unwrap()).unwrap();
+    let enrollment = &ready["enrollment"];
+    let url = enrollment["url"].as_str().expect("the proxy advertises a certificate download");
+    let path = url.strip_prefix(&format!("http://{proxy}")).expect("the download is on the proxy listener");
+    let mut denied = TcpStream::connect(proxy).unwrap();
+    write!(denied, "GET {path} HTTP/1.1\r\nHost: other.fixture.test\r\nConnection: close\r\n\r\n").unwrap();
+    assert!(head_of(&mut denied).0.starts_with("HTTP/1.1 403"));
+    let mut conn = TcpStream::connect(proxy).unwrap();
+    write!(conn, "GET {path} HTTP/1.1\r\nHost: {proxy}\r\nConnection: close\r\n\r\n").unwrap();
+    let (head, mut cert) = head_of(&mut conn);
+    conn.read_to_end(&mut cert).unwrap();
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    assert!(head.contains("application/x-x509-ca-cert") && head.contains("no-store"), "{head}");
+    assert_eq!(enrollment["fingerprint"], mimic_core::json::sha256_label(&cert));
+    let exported = CertificateDer::pem_file_iter(exported).unwrap().next().unwrap().unwrap();
+    assert_eq!(cert, exported.as_ref());
+    for key in ["install", "trust", "remove"] {
+        assert!(enrollment[key].as_str().is_some_and(|s| !s.is_empty()), "{enrollment}");
+    }
+    let pem = base64::engine::general_purpose::STANDARD.encode(cert);
+    std::fs::write(trusted, format!("-----BEGIN CERTIFICATE-----\n{pem}\n-----END CERTIFICATE-----\n")).unwrap();
+    enrollment.clone()
+}
+
 fn ingest() -> String {
     let body = r#"{"event":"fixture"}"#;
     format!("POST /v1/ingest HTTP/1.1\r\nhost: 127.0.0.1\r\nauthorization: Bearer {BEARER}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len())
@@ -128,14 +155,26 @@ fn given_a_recording_made_through_the_explicit_proxy_when_it_is_replayed_with_th
     let (set, ca, replay_ca) = (dir.path().join("set"), dir.path().join("mimic-ca.pem"), dir.path().join("replay-ca.pem"));
     let (port, host) = (upstream.port, format!("127.0.0.1:{}", upstream.port));
     let mut record = Tool::start(dir.path(), &["record", "--set", &text(&set), "--allow-host", &host, "--upstream-ca", &text(&upstream.ca), "--ca-out", &text(&ca)], &[]);
-    https(record.addr, port, &ca, &ingest()).expect("the request is answered");
-    assert_eq!(record.stop().code, 0);
+    let trusted = dir.path().join("client-trust.pem");
+    let record_enrollment = enroll(dir.path(), "record", record.addr, &ca, &trusted);
+    https(record.addr, port, &trusted, &ingest()).expect("the request is answered");
+    std::fs::write(&trusted, []).unwrap();
+    assert!(https(record.addr, port, &trusted, &ingest()).unwrap_err().contains("UnknownIssuer"));
+    let recorded = record.stop();
+    assert_eq!(recorded.code, 0, "{}", recorded.stdout);
+    assert_eq!(recorded.json["enrollment"], record_enrollment);
+    assert_eq!(recorded.json["gaps"]["intercepted"][&host], 1);
+    assert_eq!(recorded.json["gaps"]["rejected_ca"][&host], 1);
     drop(upstream);
     let other = echo();
 
     // When the set is replayed as an explicit proxy, a client repeats the request, and another asks for a host nobody approved
     let mut replay = Tool::start(dir.path(), &["replay", &text(&set), "--allow-host", &host, "--ca-out", &text(&replay_ca)], &[]);
-    let answer = https(replay.addr, port, &replay_ca, &ingest()).expect("the replay answers");
+    let replay_enrollment = enroll(dir.path(), "replay", replay.addr, &replay_ca, &trusted);
+    assert_ne!(record_enrollment["fingerprint"], replay_enrollment["fingerprint"]);
+    let answer = https(replay.addr, port, &trusted, &ingest()).expect("the replay answers");
+    std::fs::write(&trusted, []).unwrap();
+    assert!(https(replay.addr, port, &trusted, &ingest()).unwrap_err().contains("UnknownIssuer"));
     let refused = tunnel(replay.addr, &other.to_string());
     let ended = replay.stop();
 
@@ -144,6 +183,9 @@ fn given_a_recording_made_through_the_explicit_proxy_when_it_is_replayed_with_th
     // and the other host was refused, and nothing left the machine
     assert_eq!(refused.err(), Some(403));
     assert_eq!((ended.code, &ended.json["ok"], &ended.json["upstream_connections"], &ended.json["http"]["matched"]), (0, &json!(true), &json!(0), &json!(1)), "{}", ended.stdout);
+    assert_eq!(ended.json["enrollment"], replay_enrollment);
+    assert_eq!(ended.json["gaps"]["intercepted"][&host], 1);
+    assert_eq!(ended.json["gaps"]["rejected_ca"][&host], 1);
     assert_eq!(&ended.json["gaps"]["refused"][&other.to_string()], &json!(1), "{}", ended.stdout);
 }
 
@@ -199,7 +241,10 @@ fn given_a_tls_websocket_when_connected_through_the_explicit_proxy_then_it_recor
         (chunk, exit)
     };
     let mut record = Tool::start(dir.path(), &["record","--set",&text(&set),"--allow-host",&host,"--upstream-ca",&text(&upstream_ca),"--ca-out",&text(&ca)], &[]);
-    let (chunk, exit) = exchange(record.addr, &ca);
+    let trusted = dir.path().join("client-trust.pem");
+    enroll(dir.path(), "record", record.addr, &ca, &trusted);
+    let (chunk, exit) = exchange(record.addr, &trusted);
+    std::fs::remove_file(&trusted).unwrap();
     assert_eq!(chunk["values"][0]["text"], "the server's own text");
     assert_eq!(exit["exit"]["_tag"], "Success");
     upstream.join().unwrap();
@@ -207,10 +252,12 @@ fn given_a_tls_websocket_when_connected_through_the_explicit_proxy_then_it_recor
     assert_eq!((ended.code, &ended.json["ws"]), (0, &json!(1)), "{}", ended.stdout);
 
     let mut replay = Tool::start(dir.path(), &["replay",&text(&set),"--allow-host",&host,"--ca-out",&text(&replay_ca)], &[]);
-    assert_eq!(exchange(replay.addr, &replay_ca), (chunk, exit));
+    enroll(dir.path(), "replay", replay.addr, &replay_ca, &trusted);
+    assert_eq!(exchange(replay.addr, &trusted), (chunk, exit));
     let mut h2 = client_tls(replay.addr, target.port(), &replay_ca, &[b"h2"]).unwrap();
     assert!(h2.conn.complete_io(&mut h2.sock).is_err());
     drop(h2);
+    std::fs::remove_file(&trusted).unwrap();
     let ended = replay.stop();
     assert_eq!((ended.code, &ended.json["upstream_connections"]), (0, &json!(0)), "{}", ended.stdout);
     assert_eq!(ended.json["gaps"]["unsupported_alpn"][&host], 1, "{}", ended.stdout);

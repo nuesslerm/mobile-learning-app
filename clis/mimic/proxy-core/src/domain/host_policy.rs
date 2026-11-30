@@ -51,6 +51,8 @@ pub enum Seen {
 /// What a recording does not cover, said so that nobody takes its silence for coverage.
 #[derive(serde::Serialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Gaps {
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub intercepted: BTreeMap<String, u32>,
     /// Hosts that passed through unobserved, with how many connections.
     pub tunnelled: BTreeMap<String, u32>,
     pub refused: BTreeMap<String, u32>,
@@ -70,7 +72,7 @@ pub fn gaps(policy: &HostPolicy, seen: &[Seen]) -> Gaps {
         let (counts, host) = match item {
             Seen::Intercepted(host) => {
                 reached.push(host);
-                continue;
+                (&mut out.intercepted, host)
             }
             Seen::Tunnelled(host) => (&mut out.tunnelled, host),
             Seen::Refused(host) => (&mut out.refused, host),

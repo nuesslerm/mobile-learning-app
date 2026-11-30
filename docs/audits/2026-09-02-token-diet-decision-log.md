@@ -4237,3 +4237,7 @@ Against the pinned stock renderer, the scripted journey passed in 13.5 s without
 ## 2026-11-30 · TLS WebSocket over the Mimic explicit proxy
 
 A TLS fixture client connected through CONNECT, upgraded to WebSocket, and received both the reply content and the terminal frame. After the fixture server stopped, replay delivered the same frames with zero upstream connections. The HTTP/2-only control initially appeared under rejected CA. Recording and replay now report the ALPN mismatch under `unsupported_alpn` without treating the approved host as unseen. Five explicit TLS flows passed in 0.97 s, all 49 proxy-core tests passed in 0.01 s, and four CLI help flows passed in 1.65 s. Keep the report field absent when there was no ALPN failure.
+
+## 2026-11-30 · Mimic proxy CA enrollment
+
+The HTTPS flow initially failed because the ready file offered no certificate download. The explicit listener now serves the public DER certificate and reports its SHA-256 fingerprint and trust instructions. A disposable client downloaded the same certificate that the verb exported as PEM. It exercised HTTPS and a TLS WebSocket during recording and replayed both after their upstreams stopped. Removing the CA from the client's trust bundle made a new HTTPS connection fail with an unknown issuer. The five TLS flow tests passed in 1.04 s, including foreign Host rejection, blind tunnelling and offline refusal. All 49 proxy-core unit tests passed in 0.01 s and four CLI help checks passed in 1.98 s. Keep enrollment on the explicit listener and use a new CA for every invocation.

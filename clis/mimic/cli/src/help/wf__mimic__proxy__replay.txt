@@ -16,7 +16,10 @@ the verb is an explicit proxy. An approved host is answered from the cassette
 under a test CA made for this run (its certificate goes to --ca-out, its key
 is never written), and every other host is refused with a 403, so nothing
 leaves the machine. "gaps" names the refused hosts and the clients that
-rejected the test CA.
+rejected the test CA, alongside intercepted connection counts. The startup
+message and --ready JSON include enrollment.url (a DER certificate download),
+its SHA-256 fingerprint and install, trust and removal steps. The replay CA
+is new, so it must be trusted separately from the recording CA.
 
   wf mimic proxy replay /tmp/api-run --allow-host api.fixture.test --ca-out /tmp/mimic-ca.pem --listen 127.0.0.1:18700
 
@@ -62,7 +65,7 @@ Options:
   -h, --help              display help for command
 
 Output (schema mimic-proxy-replay/1):
-  {schema, ok, set, kind, listen, upstream_connections, gaps, http: {matched, reused}, ws: {connections, matched, reused},
+  {schema, ok, set, kind, listen, upstream_connections, enrollment?, gaps, http: {matched, reused}, ws: {connections, matched, reused},
   mismatch_count, mismatches: [{protocol, what, connection?, reason, received, nearest?: {interaction, cassette, step?, diff}}],
   unused, evidence: {report}, warnings, next}
 Exit 0 every request had a recording, 1 a mismatch, 2 a usage or environment error.

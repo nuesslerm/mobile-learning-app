@@ -5571,7 +5571,9 @@ A host on the list is intercepted: the client meets a certificate of a test CA
 made for this run, and the real server's certificate is validated against the
 public roots and --upstream-ca before anything is sent to it. The CA's
 certificate is written to --ca-out for the test environment to trust; its key
-exists only in the memory of the verb and is never written. Every other host
+exists only in the memory of the verb. The startup message and --ready JSON
+include enrollment.url (a DER certificate download), its SHA-256 fingerprint
+and install, trust and removal steps. Every other host
 is tunnelled unread, so the other apps of the device keep working. HTTP/1.1
 and WebSocket are read, and the proxy offers nothing else to an intercepted
 client. "gaps" says what the recording does not cover: hosts whose client
@@ -5583,8 +5585,7 @@ approved hosts no connection asked for (never_seen: a client that bypassed the
 proxy, or never used them). An exchange is written with its full address
 (row `http:GET https://host/path`).
 
-Nothing is written while the run lasts. When it ends (--duration, --max-events
-or Ctrl-C), what crossed is sanitised in memory and only then written:
+The cassette is written when the run ends. After --duration, --max-events or Ctrl-C, traffic is sanitised in memory before writing:
 
   - a credential becomes a fixture value (fx-access-token-1), the same one
     wherever that credential appears, so a replay keeps the relationship
@@ -5640,7 +5641,7 @@ Options:
 
 Output (schema mimic-proxy-record/1):
   {schema, ok, set, kind: recorded|authored, upstream, listen, interactions, http, ws, upstream_connections,
-  fixtures: {<kind>: count}, failures, gaps: {tunnelled, refused, rejected_ca, unsupported_alpn?, untrusted_upstream, never_seen}, wrote, warnings, next}
+  fixtures: {<kind>: count}, failures, enrollment?, gaps: {intercepted?, tunnelled, refused, rejected_ca, unsupported_alpn?, untrusted_upstream, never_seen}, wrote, warnings, next}
 Exit 0 written and clean, 1 a connection failed or the run could not be made
 safe (then "error" says where, never the value), 2 a usage or environment error.
 ```
@@ -5681,7 +5682,10 @@ the verb is an explicit proxy. An approved host is answered from the cassette
 under a test CA made for this run (its certificate goes to --ca-out, its key
 is never written), and every other host is refused with a 403, so nothing
 leaves the machine. "gaps" names the refused hosts and the clients that
-rejected the test CA.
+rejected the test CA, alongside intercepted connection counts. The startup
+message and --ready JSON include enrollment.url (a DER certificate download),
+its SHA-256 fingerprint and install, trust and removal steps. The replay CA
+is new, so it must be trusted separately from the recording CA.
 
   wf mimic proxy replay /tmp/api-run --allow-host api.fixture.test --ca-out /tmp/mimic-ca.pem --listen 127.0.0.1:18700
 
@@ -5727,7 +5731,7 @@ Options:
   -h, --help              display help for command
 
 Output (schema mimic-proxy-replay/1):
-  {schema, ok, set, kind, listen, upstream_connections, gaps, http: {matched, reused}, ws: {connections, matched, reused},
+  {schema, ok, set, kind, listen, upstream_connections, enrollment?, gaps, http: {matched, reused}, ws: {connections, matched, reused},
   mismatch_count, mismatches: [{protocol, what, connection?, reason, received, nearest?: {interaction, cassette, step?, diff}}],
   unused, evidence: {report}, warnings, next}
 Exit 0 every request had a recording, 1 a mismatch, 2 a usage or environment error.

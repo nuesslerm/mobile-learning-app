@@ -83,11 +83,18 @@ pub fn replay_verb(p: &Parsed) -> Done {
     };
     let server = ReplayServer::listen(listen, replayer.clone(), stop.clone(), explicit.clone()).map_err(|e| fail(format!("the replay did not listen on {listen}: {e}"), NEXT))?;
     let bound = server.addr();
+    let enrollment = explicit.as_ref().map(|e| e.authority.enrollment(bound));
     if let Some(ready) = p.val("ready") {
-        let note = json!({"listen": bound.to_string(), "set": set.dir.display().to_string()});
+        let mut note = json!({"listen": bound.to_string(), "set": set.dir.display().to_string()});
+        if let Some(enrollment) = &enrollment {
+            note["enrollment"] = enrollment.clone();
+        }
         std::fs::write(ready, format!("{note}\n")).map_err(|e| fail(format!("{ready}: {e}"), "name a writable --ready file"))?;
     }
     eprintln!("mimic proxy replay: listening on {bound}, answering from {}", set.dir.display());
+    if let Some(enrollment) = &enrollment {
+        eprintln!("mimic proxy replay: enrollment {enrollment}");
+    }
     let fail_fast = p.flag("fail-fast");
     serve_until(&stop, duration, &|| {
         if fail_fast && !replayer.lock().unwrap_or_else(|e| e.into_inner()).mismatches().is_empty() {
@@ -109,10 +116,13 @@ pub fn replay_verb(p: &Parsed) -> Done {
         Some(first) => format!("read mismatches[0] ({}): record the journey again with wf mimic proxy record, or fix the client", first["what"].as_str().unwrap_or("request")),
     };
     let uncovered = explicit.map_or_else(|| json!({}), |e| json!(gaps(&e.policy, &e.seen.lock().unwrap_or_else(|e| e.into_inner()))));
-    let out = json!({
+    let mut out = json!({
         "ok": ok, "set": set.name, "kind": content.cassette.header.provenance.kind, "listen": bound.to_string(), "upstream_connections": conn::dials(), "gaps": uncovered,
         "http": summary["http"], "ws": summary["ws"], "mismatch_count": mismatches.len(), "mismatches": mismatches.iter().take(MAX_REPORTED).collect::<Vec<_>>(),
         "unused": summary["unused"], "evidence": {"report": report.map(|r| r.display().to_string())}, "warnings": [], "next": next,
     });
+    if let Some(enrollment) = enrollment {
+        out["enrollment"] = enrollment;
+    }
     Ok((out, i32::from(!ok)))
 }

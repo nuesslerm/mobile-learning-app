@@ -139,10 +139,18 @@ fn serve(mut client: TcpStream, replayer: &Shared, stop: &AtomicBool, started: I
     let (head, rest) = read_head(&mut client)?;
     let (method, target) = start_line(&head.start);
     let Some(explicit) = explicit else { return answer(&head, rest, &mut client, &target, replayer, stop, started) };
+    if explicit.authority.serve_enrollment(&mut client, &head, &method, &target)? {
+        return Ok(());
+    }
     if method != "CONNECT" {
-        // a plain request names its host in the target: an approved one is answered as recorded, by that full address
-        let approved = absolute(&target).is_some_and(|(host, port, _)| explicit.policy.route(&host, port) == Route::Intercept);
-        return if approved { answer(&head, rest, &mut client, &target, replayer, stop, started) } else { client.write_all(FORBIDDEN) };
+        let Some((host, port, _)) = absolute(&target) else { return client.write_all(FORBIDDEN) };
+        let name = format!("{host}:{port}");
+        if explicit.policy.route(&host, port) != Route::Intercept {
+            explicit.saw(Seen::Refused(name));
+            return client.write_all(FORBIDDEN);
+        }
+        explicit.saw(Seen::Intercepted(name));
+        return answer(&head, rest, &mut client, &target, replayer, stop, started);
     }
     let Some((host, port)) = host_port(&target, 443) else { return client.write_all(FORBIDDEN) };
     let name = format!("{host}:{port}");

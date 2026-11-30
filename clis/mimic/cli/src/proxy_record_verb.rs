@@ -195,11 +195,21 @@ pub fn record_verb(p: &Parsed) -> Done {
     if let Some(trace) = &trace {
         trace.lock().unwrap_or_else(|e| e.into_inner()).header(&public, bound);
     }
+    let enrollment = match &proxy {
+        Listening::Explicit(_, setup) => Some(setup.authority.enrollment(bound)),
+        Listening::Reverse(..) => None,
+    };
     if let Some(ready) = p.val("ready") {
-        let note = json!({"listen": bound.to_string(), "upstream": public, "set": set.dir.display().to_string()});
+        let mut note = json!({"listen": bound.to_string(), "upstream": public, "set": set.dir.display().to_string()});
+        if let Some(enrollment) = &enrollment {
+            note["enrollment"] = enrollment.clone();
+        }
         std::fs::write(ready, format!("{note}\n")).map_err(|e| fail(format!("{ready}: {e}"), "name a writable --ready file"))?;
     }
     eprintln!("mimic proxy record: listening on {bound}, forwarding to {public}, recording into {}", set.dir.display());
+    if let Some(enrollment) = &enrollment {
+        eprintln!("mimic proxy record: enrollment {enrollment}");
+    }
     serve_until(&stop, duration, &|| proxy.live());
     let gaps = match &proxy {
         Listening::Explicit(_, setup) => json!(gaps(&setup.policy, &setup.seen.lock().unwrap_or_else(|e| e.into_inner()))),
@@ -236,11 +246,14 @@ pub fn record_verb(p: &Parsed) -> Done {
     let cassette = &recorded.set.cassette;
     let count = |op: &str| cassette.interactions.iter().filter(|i| i.op.as_deref() == Some(op)).count();
     let ok = recorded.failures.is_empty();
-    let out = json!({
+    let mut out = json!({
         "ok": ok, "set": set.name, "kind": cassette.header.provenance.kind, "upstream": public, "listen": bound.to_string(),
         "interactions": cassette.interactions.len(), "http": count("http"), "ws": count("ws"), "upstream_connections": conn::dials(),
         "fixtures": recorded.sanitised.fixtures, "failures": recorded.failures, "gaps": gaps, "wrote": wrote, "warnings": [],
         "next": format!("wf mimic proxy replay {}", set.dir.display()),
     });
+    if let Some(enrollment) = enrollment {
+        out["enrollment"] = enrollment;
+    }
     Ok((out, i32::from(!ok)))
 }

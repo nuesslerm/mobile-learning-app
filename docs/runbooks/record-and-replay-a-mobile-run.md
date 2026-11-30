@@ -82,21 +82,28 @@ When the app asks for something the set does not have, the replay closes that so
 
 ## 5. A client that takes no server address: the explicit proxy
 
-When the app cannot be pointed at a server address, record with `--allow-host` instead of `--upstream`, and tell the client to use the address the verb listens on as its HTTP and HTTPS proxy.
+When the app cannot be pointed at a server address, use `--allow-host` with explicit fixture hosts. Configure the disposable client to use the listener as its HTTP and HTTPS proxy.
 
 ```sh
-wf mimic proxy record --set <set-dir> --allow-host api.fixture.test --ca-out /tmp/mimic-ca.pem \
-  --listen 127.0.0.1:18700 --duration 300
-wf mimic proxy replay <set-dir> --allow-host api.fixture.test --ca-out /tmp/mimic-ca.pem --listen 127.0.0.1:18700
+scratch=$(mktemp -d)
+wf mimic proxy record --set <set-dir> --allow-host api.fixture.test --ca-out "$scratch/record.pem" \
+  --listen 127.0.0.1:18700 --ready "$scratch/record.json" --duration 300
+wf mimic proxy replay <set-dir> --allow-host api.fixture.test --ca-out "$scratch/replay.pem" \
+  --listen 127.0.0.1:18700 --ready "$scratch/replay.json"
 ```
 
-The test environment must trust `/tmp/mimic-ca.pem`, the certificate of a CA made for that run; its key is never written. Approved hosts are intercepted and their own certificates validated; every other host is tunnelled unread while recording and refused while replaying. Read `gaps` in the output before trusting a recording: `rejected_ca` is a client that pins or distrusts the CA, `never_seen` is an approved host the client reached some other way or not at all, `tunnelled` is traffic nobody read.
+1. Read `listen` and `enrollment` from the active verb's ready file or startup message. Open `enrollment.url` directly on a client that can reach the listener. The download is the public DER certificate. To verify it before installation, prefix the output of `shasum -a 256 mimic-ca.cer` with `sha256:` and compare it with `enrollment.fingerprint`. A client that takes a PEM trust bundle can use the file written to `--ca-out`.
+2. Install the certificate on the disposable client and trust it for server authentication. On iOS, use Safari to download the certificate and install it under **Settings → General → VPN & Device Management**, then enable full trust for the corresponding CA under **Settings → General → About → Certificate Trust Settings**. [Apple’s certificate trust instructions](https://support.apple.com/en-us/102390) · [mitmproxy onboarding instructions](https://github.com/mitmproxy/mitmproxy/blob/main/mitmproxy/addons/onboardingapp/templates/index.html)
+3. Exercise the fixture routes. Stop the recording, remove its CA, then stop the upstream and start the replay. Download and trust the replay's new CA. Repeat the same HTTPS and WebSocket operations and check for zero upstream connections and mismatches.
+4. Restore the client's previous proxy settings and remove the replay CA. On iOS, remove the installed certificate profile under **Settings → General → VPN & Device Management**. Verify the client no longer accepts a new connection under that CA. Remove the downloaded certificate and temporary ready files.
 
-This mode is verified against a local HTTPS server with a test client, not yet on a device: nothing sets a simulator's or an emulator's proxy and trust store for you, and nothing restores them.
+The key stays in Mimic's process. `gaps.intercepted` counts approved connections the proxy read. `tunnelled` counts connections it passed through unread during recording. `refused` counts unapproved connections blocked during replay. `rejected_ca` reports client handshake failures such as missing trust or certificate pinning. `unsupported_alpn` includes clients offering only HTTP/2. `never_seen` lists approved hosts the proxy did not observe. The proxy reads HTTP/1.1 and WebSocket over HTTP/1.1.
+
+The explicit listener is loopback-only at this checkpoint. The HTTPS and WebSocket flows use a disposable client trust store. The phone's proxy and trust settings still require a device setup and restore step.
 
 ## What this covers
 
 - Client: T3 Code 2.3.0 (iOS simulator). Journey: launch already paired, reconnect, open one chat.
 - Protocols on the device: HTTP/1.1 and WebSocket to a server address the app is configured with.
-- The explicit HTTPS proxy: record and replay of an HTTPS exchange against a local server (flow tests), with the gaps named. No device journey has run through it.
+- The explicit HTTPS proxy: record and offline replay of HTTPS and TLS WebSocket fixtures (flow tests) using the downloaded CA, including trust removal and coverage gaps. No device journey has run through it.
 - `wf mimic proxy check`: the recorded set against a replay of itself, and a candidate with one changed reply. Not yet against `rca-serve`.
