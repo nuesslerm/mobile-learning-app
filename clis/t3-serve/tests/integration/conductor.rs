@@ -149,6 +149,7 @@ fn real_rca_retains_worktree_and_chat_ids_and_starts_one_turn_across_mapper_rest
         turn: "c-turn",
         user_message: "c-message",
         config: None,
+        provider_events: false,
     };
     let mut projected = Vec::new();
     let mut events = Vec::new();
@@ -236,12 +237,25 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
     }
 
     let cli = ScriptedCli::install();
+    let item = |method: &str, id: &str, text: &str| {
+        (
+            method.to_string(),
+            json!({"threadId":"scripted-thread","turnId":"scripted-turn",
+            "item":{"type":"agentMessage","id":id,"text":text,"phase":"final_answer"}}),
+        )
+    };
+    let (m1_started, m1_open) = item("item/started", "m1", "");
+    let (m1_completed, m1_close) = item("item/completed", "m1", "First reply.");
+    let (m2_started, m2_open) = item("item/started", "m2", "");
+    let (m2_completed, m2_close) = item("item/completed", "m2", "Second reply.");
     let run = Run::new().handshake().thread_start("scripted-thread").turn_begun("scripted-thread", "scripted-turn")
-        .notify("item/started", json!({"threadId":"scripted-thread","turnId":"scripted-turn","item":{"type":"agentMessage","id":"m1","text":"","phase":"final_answer"}}))
-        .notify("item/agentMessage/delta", json!({"threadId":"scripted-thread","turnId":"scripted-turn","itemId":"m1","delta":"First reply. "}))
+        .notify(&m1_started, m1_open)
+        .notify("item/agentMessage/delta", json!({"threadId":"scripted-thread","turnId":"scripted-turn","itemId":"m1","delta":"First "}))
+        .notify("item/agentMessage/delta", json!({"threadId":"scripted-thread","turnId":"scripted-turn","itemId":"m1","delta":"reply."}))
+        .notify(&m1_completed, m1_close)
         .sleeping(2500)
-        .notify("item/agentMessage/delta", json!({"threadId":"scripted-thread","turnId":"scripted-turn","itemId":"m1","delta":"Second reply."}))
-        .notify("item/completed", json!({"threadId":"scripted-thread","turnId":"scripted-turn","item":{"type":"agentMessage","id":"m1","text":"First reply. Second reply.","phase":"final_answer"}}))
+        .notify(&m2_started, m2_open)
+        .notify(&m2_completed, m2_close)
         .turn_ended("scripted-thread", "scripted-turn", "completed");
     cli.script(
         "codex",
@@ -378,23 +392,31 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
     assert_eq!(config["thinkingLevel"], "high");
     assert_eq!(config["personality"], "pragmatic");
     assert!(config.get("executablePath").is_none());
+    let thread = notification(&read!(socket));
+    let opened = &thread["params"]["event"]["rawPayload"]["event"];
+    assert_eq!(opened["type"], "thread.started");
+    assert_eq!(opened["thread_id"], "scripted-thread");
     let started = notification(&read!(socket));
     assert_eq!(
         started["params"]["event"]["rawPayload"]["event"]["type"],
         "turn.started"
     );
-    let delivered = loop {
-        let rpc = notification(&read!(socket));
-        if rpc["params"]["event"]["rawPayload"]["event"]["item"]["text"] == "First reply. " {
-            break rpc["params"]["event"]["eventId"]
-                .as_str()
-                .unwrap()
-                .strip_prefix("c-turn:")
-                .unwrap()
-                .parse::<u64>()
-                .unwrap();
-        }
-    };
+    let first_item = notification(&read!(socket));
+    let began = &first_item["params"]["event"]["rawPayload"]["event"];
+    assert_eq!(began["type"], "item.started");
+    assert_eq!(began["item"]["id"], "m1");
+    let first_result = notification(&read!(socket));
+    let ended = &first_result["params"]["event"]["rawPayload"]["event"];
+    assert_eq!(ended["type"], "item.completed");
+    assert_eq!(ended["item"]["id"], "m1");
+    assert_eq!(ended["item"]["text"], "First reply.");
+    let delivered: u64 = first_result["params"]["event"]["eventId"]
+        .as_str()
+        .unwrap()
+        .strip_prefix("c-turn:")
+        .unwrap()
+        .parse()
+        .unwrap();
     let storage = Store::open(&state).unwrap();
     let deadline = std::time::Instant::now() + Duration::from_secs(1);
     while storage.cursor("c-chat").unwrap() < delivered {
@@ -409,19 +431,20 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
 
     let second = start();
     let mut socket = connect_gateway(&second);
-    let mut answered = false;
-    loop {
-        let rpc = notification(&read!(socket));
-        let event = &rpc["params"]["event"]["rawPayload"]["event"];
-        assert_ne!(event["item"]["text"], "First reply. ");
-        if event["item"]["text"] == "Second reply." {
-            answered = true;
-        }
-        if event["type"] == "turn.completed" {
-            break;
-        }
-    }
-    assert!(answered);
+    let second_item = notification(&read!(socket));
+    let began = &second_item["params"]["event"]["rawPayload"]["event"];
+    assert_eq!(began["type"], "item.started");
+    assert_eq!(began["item"]["id"], "m2");
+    let second_result = notification(&read!(socket));
+    let ended = &second_result["params"]["event"]["rawPayload"]["event"];
+    assert_eq!(ended["type"], "item.completed");
+    assert_eq!(ended["item"]["id"], "m2");
+    assert_eq!(ended["item"]["text"], "Second reply.");
+    let completed = notification(&read!(socket));
+    assert_eq!(
+        completed["params"]["event"]["rawPayload"]["event"]["type"],
+        "turn.completed"
+    );
     send!(socket, query(4));
     assert_eq!(
         read!(socket),
@@ -447,11 +470,15 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
     let reply: Value = serde_json::from_str(rows[1]["content"].as_str().unwrap()).unwrap();
     assert_eq!(
         reply["message"]["content"][0]["text"],
-        "First reply. Second reply."
+        "First reply.\n\nSecond reply."
     );
     let persisted = Store::open(&state).unwrap();
     assert_eq!(
-        persisted.turn_config("c-turn").unwrap().as_ref(),
+        persisted
+            .turn_presentation("c-turn")
+            .unwrap()
+            .config
+            .as_ref(),
         Some(config)
     );
     assert!(persisted.cursor("c-chat").unwrap() > delivered);

@@ -60,6 +60,7 @@ pub struct TurnRequest {
     pub prompt: String,
     pub runtime_mode: String,
     pub interaction_mode: String,
+    pub provider_events: bool,
     /// The CLI's conversation to go on with (Claude Code's `--resume`, opencode's `--session`, Codex's `thread/resume`), when the thread has one.
     pub resume: Option<String>,
     /// The tool server a live CLI is started with (a process keeps the one it started with); none for a driver that is told of it by its command.

@@ -1,6 +1,6 @@
 use crate::conductor::application::ports::{Claim, HistoryIdentity, State, Write};
 use rusqlite::{params, Connection, OptionalExtension};
-use serde_json::Value;
+use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{collections::HashMap, path::Path};
 
@@ -13,6 +13,12 @@ pub struct Track {
     pub user_message: String,
     pub thread: String,
     pub rca_turn: String,
+}
+
+#[derive(Default)]
+pub struct TurnPresentation {
+    pub config: Option<Value>,
+    pub provider_events: bool,
 }
 
 impl Store {
@@ -72,7 +78,7 @@ impl Store {
         rows.collect::<Result<Vec<_>, _>>().map_err(text)
     }
 
-    pub fn turn_config(&self, turn: &str) -> Result<Option<Value>, String> {
+    pub fn turn_presentation(&self, turn: &str) -> Result<TurnPresentation, String> {
         let config: Option<String> = self
             .0
             .query_row(
@@ -82,9 +88,21 @@ impl Store {
             )
             .optional()
             .map_err(text)?;
-        config
-            .map(|raw| serde_json::from_str(&raw).map_err(text))
-            .transpose()
+        let Some(raw) = config else {
+            return Ok(TurnPresentation::default());
+        };
+        let stored: Value = serde_json::from_str(&raw).map_err(text)?;
+        if stored["providerEvents"] == true {
+            Ok(TurnPresentation {
+                config: stored.get("config").cloned(),
+                provider_events: true,
+            })
+        } else {
+            Ok(TurnPresentation {
+                config: Some(stored),
+                provider_events: false,
+            })
+        }
     }
 
     pub fn delivered(&mut self, turn: &Track, seq: u64, finished: bool) -> Result<(), String> {
@@ -199,7 +217,10 @@ impl State for Store {
             if config.is_object() {
                 tx.execute(
                     "INSERT INTO turn_configs (turn, config) VALUES (?1, ?2)",
-                    params![id, config.to_string()],
+                    params![
+                        id,
+                        json!({"config":config,"providerEvents":true}).to_string()
+                    ],
                 )
                 .map_err(text)?;
             }

@@ -4199,3 +4199,9 @@ The loopback regression failed on the missing configuration before the fix. Pers
 ## 2026-11-30 · Conductor CLI installer and command inventory
 
 Two hosted shards exposed a missing command in the thin router's inventory and a missing binary in the hosted installer. Add the installer entry to the existing t3-serve package build. Cargo metadata confirms that the package emits both binaries. The installer shell passed its syntax check. The three wf binary unit tests passed in 0.01 s and all four surface flows passed within the full 46.22 s run. Three other local macOS flows failed in the reporting and Android harness tests.
+
+## 2026-11-30 · Preserve Codex assistant items for Conductor
+
+The pinned cassette paired `item.started` and `item.completed` by the provider item ID. RCA's neutral stream split the text into deltas and lost those boundaries. An opt-in turn now keeps the provider's thread and item events alongside the neutral stream. The two real RCA integrations passed in 9.05 s and nine focused flows passed in 0.21 s. The provider driver passed 73 unit tests, the RCA agent group 18, the engine contract three, and the agent API 33. The pinned native and disposable RCA check observed one scripted turn and matched all four assistant item frames, including IDs, phases and text. The full exchange still differs in notification IDs, checkpoints and completion metadata.
+
+The service architecture gate also caught an older outbox replay test importing the recorder's application defaults from the domain. Use the UUID ordinal rule that the test exercises. All 48 proxy-core unit tests still passed.

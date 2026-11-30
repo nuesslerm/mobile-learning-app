@@ -88,6 +88,7 @@ impl Mapper<'_> {
                     driver,
                     model,
                     prompt,
+                    provider_events: config.as_ref().map(|_| true),
                     ..Default::default()
                 };
                 let result = self.write(
@@ -143,7 +144,11 @@ impl Mapper<'_> {
         params: Value,
         context: Value,
     ) -> Result<Value, String> {
+        let mut request = params.clone();
         let request_context = if kind == Write::Turn {
+            if let Some(fields) = request.as_object_mut() {
+                fields.remove("provider_events");
+            }
             json!({"user_message": context["user_message"]})
         } else {
             context.clone()
@@ -151,7 +156,7 @@ impl Mapper<'_> {
         let claim = self.state.claim(
             kind,
             id,
-            &json!({"params":params,"context":request_context}),
+            &json!({"params":request,"context":request_context}),
         )?;
         match claim {
             Claim::Acquired => {

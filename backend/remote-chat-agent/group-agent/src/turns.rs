@@ -1,7 +1,7 @@
 //! The turns in flight: which thread runs which turn, whether it was asked to stop or to go on with another prompt, and the task that follows a CLI into the log.
 use crate::neutral::{Calls, EXECUTOR_GONE};
 use crate::runner::Runner;
-use agent_api_agent::{FinishReason, ThreadEvent};
+use agent_api_agent::{lifecycle::LifecycleEvent, FinishReason, ThreadEvent};
 use rca_cli_driver::domain::{Driver, ExecEvent};
 use rca_exec_channel::remote::{ExecutorChannel, RemoteError};
 use std::collections::HashMap;
@@ -135,6 +135,13 @@ impl TurnTask {
                         // kept the moment it is announced: a restart in the middle of the turn leaves the thread able to go on with it
                         *session = Some(id);
                         self.keep_session(session.as_deref());
+                    }
+                    Some(ExecEvent::ProviderEvent { provider, thread_id, event }) => {
+                        let event = serde_json::to_value(LifecycleEvent::ProviderEvent { provider, thread_id, event })
+                            .expect("provider event serialises");
+                        if let Err(error) = self.runner.engine().record_value(&self.thread, Some(&self.turn), event) {
+                            tracing::warn!(event = "agent_threads.record_failed", thread = %self.thread, turn = %self.turn, error = %error.0);
+                        }
                     }
                     // The CLI ran at the executor, so its process ending in error while the channel is gone is the executor going away, however the two news race
                     Some(ExecEvent::Error(_)) if self.channel.is_closed() => {

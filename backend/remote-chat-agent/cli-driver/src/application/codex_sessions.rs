@@ -31,6 +31,7 @@ struct Thread {
     tx: Option<mpsc::Sender<ExecEvent>>,
     turn: Option<String>,
     translator: Translator,
+    provider_events: bool,
     /// An interrupt was asked for before the server named the turn.
     stop_asked: bool,
     cleanup_on_stop: bool,
@@ -155,7 +156,7 @@ impl CodexSessions {
                 (id, true)
             }
         };
-        locked(&server.inner).threads.entry(codex.clone()).or_insert_with(|| Thread { rca: req.thread_id.clone(), tx: None, turn: None, translator: Translator::default(), stop_asked: false, cleanup_on_stop: false, commands: HashSet::new() });
+        locked(&server.inner).threads.entry(codex.clone()).or_insert_with(|| Thread { rca: req.thread_id.clone(), tx: None, turn: None, translator: Translator::default(), provider_events: false, stop_asked: false, cleanup_on_stop: false, commands: HashSet::new() });
         locked(&self.shared.live).insert(req.thread_id.clone(), Live { server: Arc::clone(server), codex: codex.clone() });
         Ok((codex, fresh))
     }
@@ -313,6 +314,9 @@ impl Server {
                 t.commands.extend(params["item"]["id"].as_str().map(str::to_string));
             }
             let mut events = Vec::new();
+            if t.provider_events {
+                events.extend(codex::provider_event(thread, method, params));
+            }
             let mut stop = None;
             let mut cleanup = None;
             for step in t.translator.notification(method, params) {
@@ -443,10 +447,14 @@ impl SessionDriver for CodexSessions {
             thread.cleanup_on_stop = false;
             thread.commands.clear();
             thread.translator.reset();
+            thread.provider_events = req.provider_events;
             inner.last_active = Some(Instant::now());
         }
         if fresh {
             let _ = tx.send(ExecEvent::Session(codex.clone())).await;
+            if req.provider_events {
+                let _ = tx.send(codex::provider_session(&codex)).await;
+            }
         }
         let started = server.request(|n| codex::turn_start(n, &codex, req)).await;
         // A server that ended in the meantime has told the stream so (`end`), and the turn it did start is followed to that end
@@ -556,7 +564,7 @@ mod tests {
     use crate::testing::{app_server, reply, say, started};
 
     fn request(thread: &str, prompt: &str, resume: Option<&str>) -> TurnRequest {
-        TurnRequest { thread_id: thread.into(), run_id: "r".into(), instance_id: "codex".into(), model: None, cwd: "work".into(), prompt: prompt.into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), resume: resume.map(str::to_string), tools: None }
+        TurnRequest { thread_id: thread.into(), run_id: "r".into(), instance_id: "codex".into(), model: None, cwd: "work".into(), prompt: prompt.into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, resume: resume.map(str::to_string), tools: None }
     }
 
     async fn drain(mut events: mpsc::Receiver<ExecEvent>) -> Vec<ExecEvent> {

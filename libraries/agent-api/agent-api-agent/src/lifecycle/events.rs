@@ -48,9 +48,11 @@ pub enum LifecycleEvent {
     /// The envelope's turn runs `retry_of`'s prompt again.
     #[serde(rename = "turn.retried")]
     Retried { retry_of: String, prompt: String },
+    #[serde(rename = "turn.provider_event")]
+    ProviderEvent { provider: String, thread_id: String, event: serde_json::Value },
 }
 
-pub const KINDS: [&str; 12] = [
+pub const KINDS: [&str; 13] = [
     "thread.archived",
     "thread.unarchived",
     "thread.deleted",
@@ -63,6 +65,7 @@ pub const KINDS: [&str; 12] = [
     "session.detached",
     "workflow.stopped",
     "turn.retried",
+    "turn.provider_event",
 ];
 
 impl LifecycleEvent {
@@ -94,6 +97,7 @@ mod tests {
             LifecycleEvent::Detached { session: "s1".into(), reason: Some("stale".into()) },
             LifecycleEvent::WorkflowStopped { workflow: None },
             LifecycleEvent::Retried { retry_of: "u2".into(), prompt: "again".into() },
+            LifecycleEvent::ProviderEvent { provider: "codex".into(), thread_id: "p1".into(), event: serde_json::json!({"type":"turn.started"}) },
         ]
     }
 

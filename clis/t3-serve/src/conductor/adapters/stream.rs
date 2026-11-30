@@ -1,4 +1,4 @@
-use super::state::Track;
+use super::state::{Track, TurnPresentation};
 use crate::conductor::domain::wire::{Opening, TurnIdentity};
 use agent_api_agent::{SubscribeParams, THREAD_SUBSCRIBE};
 use agent_api_client::{Client, Config, Subscribe};
@@ -18,11 +18,11 @@ pub fn follow(
     config: Config,
     track: Track,
     after: u64,
-    presentation: Option<Value>,
+    presentation: TurnPresentation,
     output: Sender<Result<Delivery, String>>,
 ) {
     tokio::task::spawn_blocking(move || {
-        if let Err(error) = read(config, track, after, presentation.as_ref(), &output) {
+        if let Err(error) = read(config, track, after, &presentation, &output) {
             let _ = output.blocking_send(Err(error));
         }
     });
@@ -32,7 +32,7 @@ fn read(
     config: Config,
     track: Track,
     after: u64,
-    presentation: Option<&Value>,
+    presentation: &TurnPresentation,
     output: &Sender<Result<Delivery, String>>,
 ) -> Result<(), String> {
     if output.is_closed() {
@@ -56,7 +56,8 @@ fn read(
         chat: &track.chat,
         turn: &track.turn,
         user_message: &track.user_message,
-        config: presentation,
+        config: presentation.config.as_ref(),
+        provider_events: presentation.provider_events,
     };
     let mut opening = Opening::default();
     while !output.is_closed() {

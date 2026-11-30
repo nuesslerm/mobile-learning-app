@@ -528,7 +528,7 @@ mod tests {
             frame(Dir::C2s, read(2, recorded)),
             frame(Dir::S2c, reply(2, recorded)),
         ];
-        let rules = crate::application::record::default_rules();
+        let rules = RuleSet::new(vec![Rule::UuidOrdinal]);
         let keys = Keys::new(&rules, &[], Default::default()).expect("rules");
         let mut cassette = interactions(&steps).pop().expect("socket");
         cassette.input["requestBindings"] = json!([{"step":1,"path":"/args/values/0"}]);

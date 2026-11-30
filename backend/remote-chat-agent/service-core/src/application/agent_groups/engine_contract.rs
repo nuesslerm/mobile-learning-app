@@ -82,6 +82,7 @@ fn scenario(engine: &Engine) -> Vec<&'static str> {
     // A thread that runs a workflow, one whose turn failed and is retried, and one that is settled, snoozed, woken, archived, brought back, deleted
     thread(engine, "worker");
     turn(engine, "worker", "w1", "work", "…", None);
+    say(engine, "worker", Some("w1"), json!({"type":"turn.provider_event","provider":"codex","thread_id":"provider-thread","event":{"type":"turn.started"}}));
     ok(engine, "worker", Body::WorkflowStop { turn: "w1".into(), workflow: Some("agent-7".into()) });
     thread(engine, "failing");
     turn(engine, "failing", "f1", "try", "oops", Some("failed"));

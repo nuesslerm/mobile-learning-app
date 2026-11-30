@@ -358,12 +358,38 @@ impl Translator {
     }
 }
 
+pub fn provider_session(thread_id: &str) -> ExecEvent {
+    provider_event_value(thread_id, json!({"type":"thread.started","thread_id":thread_id}))
+}
+
+pub fn provider_event(thread_id: &str, method: &str, params: &Value) -> Option<ExecEvent> {
+    let item = &params["item"];
+    let event = match method {
+        "turn/started" => json!({"type":"turn.started"}),
+        "item/started" | "item/completed" if item["type"] == "agentMessage" => {
+            let event_type = if method == "item/started" { "item.started" } else { "item.completed" };
+            json!({
+                "type": event_type, "item": {
+                    "type":"agentMessage", "id":item["id"].as_str()?, "text":item["text"].as_str()?,
+                    "phase":item["phase"].as_str(), "memoryCitation":item["memoryCitation"].as_str(),
+                }
+            })
+        }
+        _ => return None,
+    };
+    Some(provider_event_value(thread_id, event))
+}
+
+fn provider_event_value(thread_id: &str, event: Value) -> ExecEvent {
+    ExecEvent::ProviderEvent { provider: "codex".into(), thread_id: thread_id.into(), event }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn req() -> TurnRequest {
-        TurnRequest { thread_id: "t".into(), run_id: "r".into(), instance_id: "codex".into(), model: Some("gpt-x".into()), cwd: ".".into(), prompt: "go".into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), resume: None, tools: None }
+        TurnRequest { thread_id: "t".into(), run_id: "r".into(), instance_id: "codex".into(), model: Some("gpt-x".into()), cwd: ".".into(), prompt: "go".into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, resume: None, tools: None }
     }
 
     fn feed(translator: &mut Translator, frames: &[Value]) -> Vec<Step> {
