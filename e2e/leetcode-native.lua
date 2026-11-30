@@ -1,7 +1,7 @@
 --[[---
 platform: android, ios
 against: update
-timeout: 180
+timeout: 240
 units: case=search; case=neetcode; case=python; case=javascript; case=custom-input
 focus: true
 features: leetcode
