@@ -11,7 +11,7 @@ on:
   workflow_call:
     inputs:
       cache_drivers:
-        description: JSON selecting nx, sccache and pnpm drivers. integration_sccache can opt shard 2 into Azure.
+        description: JSON selecting cache drivers. integration_sccache can opt shard 2 into Azure and sccache_half_day_shard can shorten a core shard's archive rotation.
         type: string
         default: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions"}'
       runner:
@@ -496,6 +496,7 @@ jobs:
           mode: restore
           stage: flow-tests
           shard: ${{ matrix.shard }}
+          rotation: ${{ matrix.shard == fromJSON(inputs.cache_drivers).sccache_half_day_shard && 'half-day' || 'auto' }}
       - uses: ./.github/actions/azure-nx-cache
         continue-on-error: true
         timeout-minutes: 2
@@ -642,6 +643,7 @@ jobs:
           mode: save
           stage: flow-tests
           shard: ${{ matrix.shard }}
+          max-mb: ${{ matrix.shard == fromJSON(inputs.cache_drivers).sccache_half_day_shard && '256' || '1536' }}
       - name: Publish the flow run bundle
         if: always()
         timeout-minutes: 5

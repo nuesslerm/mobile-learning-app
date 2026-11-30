@@ -24,6 +24,9 @@ inputs:
   max-mb:
     description: A save is skipped when the directory is larger than this
     default: "1536"
+  rotation:
+    description: Use half-day for a flow shard that needs separate UTC morning and afternoon snapshots
+    default: auto
 runs:
   using: composite
   steps:
@@ -33,10 +36,14 @@ runs:
       shell: bash
       env:
         STAGE: ${{ inputs.stage }}
+        ROTATION: ${{ inputs.rotation }}
       run: |
-        format=+%G-W%V
-        if [ "$STAGE" = flow-tests ]; then format=+%F; fi
-        echo "period=$(date -u "$format")" >> "$GITHUB_OUTPUT"
+        case "$STAGE:$ROTATION" in
+          flow-tests:half-day) format=+%F-%p ;;
+          flow-tests:*) format=+%F ;;
+          *) format=+%G-W%V ;;
+        esac
+        echo "period=$(LC_ALL=C date -u "$format")" >> "$GITHUB_OUTPUT"
     - uses: ./.github/actions/install-sccache
       if: ${{ inputs.mode == 'restore' && (inputs.driver == 'github-actions' || inputs.driver == 'disk') }}
       continue-on-error: true

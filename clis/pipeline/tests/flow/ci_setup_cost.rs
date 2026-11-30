@@ -205,6 +205,39 @@ fn every_cache_key_has_one_writer_among_the_shards_that_restore_it() {
 }
 
 #[test]
+fn given_a_core_shard_with_half_day_rotation_when_utc_passes_noon_then_the_archive_key_changes() {
+    // Given the real key step and a fixed UTC clock that can cross noon
+    let source = read(".github/actions/sccache-cache/action.yml");
+    let yaml = yaml_rust2::YamlLoader::load_from_str(&source).unwrap();
+    let steps = yaml[0]["runs"]["steps"].as_vec().unwrap();
+    let key = steps.iter().find(|step| step["id"].as_str() == Some("key")).unwrap()["run"].as_str().unwrap();
+    let clock = r#"date() {
+      case "$2" in
+        '+%F') echo 2026-11-30 ;;
+        '+%F-%p') echo "2026-11-30-$SLOT" ;;
+        '+%G-W%V') echo 2026-W49 ;;
+        *) return 1 ;;
+      esac
+    }"#;
+
+    for (stage, rotation, slot, expected) in [
+        ("flow-tests", "half-day", "AM", "2026-11-30-AM"),
+        ("flow-tests", "half-day", "PM", "2026-11-30-PM"),
+        ("flow-tests", "auto", "PM", "2026-11-30"),
+        ("integration-tests", "auto", "PM", "2026-W49"),
+    ] {
+        // When the key step runs for the selected rotation
+        let output = tempfile::NamedTempFile::new().unwrap();
+        let result = std::process::Command::new("bash").args(["-e", "-c", &format!("{clock}\n{key}")])
+            .env("STAGE", stage).env("ROTATION", rotation).env("SLOT", slot).env("GITHUB_OUTPUT", output.path()).output().unwrap();
+
+        // Then it writes the expected archive period
+        assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+        assert_eq!(std::fs::read_to_string(output.path()).unwrap(), format!("period={expected}\n"));
+    }
+}
+
+#[test]
 fn the_production_update_is_published_beside_the_tests_and_its_pointer_moves_only_after_them() {
     // Given the pipeline's eas-update and eas-promote jobs
     let text = read(".github/workflows/pipeline.yml");

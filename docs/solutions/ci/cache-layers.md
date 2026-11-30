@@ -87,6 +87,10 @@ Nx supports `local`, `azure`, and `blob`. An explicit file defaults to `local` f
 The reusable CI workflows take the JSON input `cache_drivers`. They default to `{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions"}`. Set `nx.driver` to `local` for the runner's Nx disk cache, `sccache` to `disk` for a runner-local compiler cache, or `pnpm` to `disk` to install using the runner store without restoring or saving an archive. The compiler driver `off` skips automatic wrapper setup. The `blob` drivers require configured blob stores. CI writes its effective Nx and sccache choices to the same config path as the local CLI.
 
 
+## GitHub Actions sccache pilot
+
+The CLI core caller sets `sccache_half_day_shard: 3` in `cache_drivers` to try separate morning and afternoon UTC archives for shard 3. It can save a snapshot up to 256 MiB. It still skips a save when a fallback for the same lockfiles hits at least 90% of cacheable compiler requests.
+
 ## Azure sccache pilot
 
 The backend build caller sets `integration_sccache: azure` in its `cache_drivers` JSON to try Azure on Linux x64 integration shard 2. This shard uses sccache v0.20.1 with disk first and Azure Blob second. It reads `AZURE_SCCACHE_CACHE_IDENTITY` for the client and tenant IDs of a managed identity scoped to the private `sccache-integration-pilot` container. The identity trusts push runs on `dev`. Azure removes pilot blobs seven days after their last modification. Disk caching continues when Azure fails, and the shard reports compiler statistics for both cache levels. A `[sccache-azure-checkpoint]` commit runs a small compile twice on that shard and requires an Azure write and a replay from a fresh disk cache.
@@ -99,10 +103,12 @@ With the Azure driver configured, sign in once locally before running `wf`.
 
 ```sh
 az login
-wf cache nx -- pnpm exec nx run mla-tamagui:typecheck
+mise exec -- wf cache nx -- ./node_modules/.bin/nx run crate-pipeline-reporting:cargo-unit
 ```
 
 The bridge obtains a short-lived Storage access token from Azure CLI on the first remote request. Fully local replays make no Azure requests. Entries use `nx-cache/v1/<os>-<architecture>/nx/g0/<task-hash>` so different operating systems and CPU architectures keep their own task results. Local readers need `Storage Blob Data Reader` at the container scope. The local macOS writer's Azure role allows creating entries under `v1/macos-*/nx/*`; `wf` also checks the Git tree and toolchain pins before writing. Two matching Linux environments can share CI results. The Azure lifecycle rule deletes task blobs after 14 days.
+
+For an Azure replay check, run the same task twice with a fresh pair of Nx directories each time. The first run on a clean `dev` checkout can seed a missing result. On the second run, look for `kind=nx hits=1` in `cache.run`. A local replay shows `requests=0` instead.
 
 The hosted core, integration, CLI, browser, Android, and iOS E2E jobs on `dev` authenticate the Azure driver by OIDC using `AZURE_NX_CACHE_ACCOUNT` and `AZURE_NX_CACHE_IDENTITY`. The identity variable holds the public `clientId` and `tenantId` from the Azure managed identity. The iOS job signs in again after simulator setup when its early cache probe finds journeys to run. The workflow configures the `hosted` namespace. CI writes are scoped to `v1/linux-*/nx/*` and `v1/ci-macos-*/nx/*`. Azure Nx writes are conditional even after a miss, so a duplicate write preserves the first result. If Azure denies the write without identifying an overwrite, the bridge checks for the existing blob before reporting a credential failure. If Azure login fails, Nx uses the runner’s local cache and runs any misses. `wf: build cache` reports task hits, writes, and storage failures.
 
@@ -123,6 +129,8 @@ The 20 GB Object Storage cap is the tenancy's, not the bucket's: build-cache, ve
 - The guard runs the wf that agent-shell keeps (`/workspace/home/wf-bin/wf`): until that copy has `cache guard`, the runner's line is `action: skipped` with a `skipCode` and the reason (cleaned of key blocks and passphrases). `oci` is installed in the agent-shell image at a pinned version (`infra/oracle-cloud/agent-shell/Dockerfile`). `skipped` on several runs in a row means the guard does not work (no `oci`, no vault access to the `OCI_*` secrets, an old wf there): fix it, it is the silent failure the guard exists to end.
 
 ## Observability
+
+The CI report shows Nx task replays, sccache compiler hits, and pnpm archive restores in separate columns. pnpm records exact hits, fallback restores, misses, and failures.
 
 Every cache operation is one logfmt event (source `ci-cache`) and a few gauges on the Better Stack source that `BETTERSTACK_METRICS_HOST`/`_TOKEN` name (`wf cache --help` lists both). The store's failure reaches the event as a class and an HTTP status only (`unreachable`, `credential`, `rejected`, `quota-exceeded`), never its words. A dirty tree and a dropped put are `warn` events with the paths and counts. Gauges are best effort and bounded to two seconds. A `Reading` has two labels, so `ci.cache.requests{kind,result}` is `scope=kind, name=result`, and a one-label metric carries `all` in `name`.
 
