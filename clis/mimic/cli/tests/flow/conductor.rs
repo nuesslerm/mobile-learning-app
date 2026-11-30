@@ -52,6 +52,57 @@ fn conductor_replay_and_mapper_report_the_candidate_port_without_starting_native
     }
 }
 
+#[test]
+fn conductor_offscreen_launch_disables_the_gpu_shader_disk_cache() {
+    // Given a prepared profile and a fake Electron process that records its launch arguments.
+    let fixture = tempfile::tempdir().unwrap();
+    let launcher = fixture.path().join("launcher.py");
+    std::fs::write(&launcher, include_str!("../../src/conductor/launcher.py")).unwrap();
+    let result = Command::new("python3")
+        .args(["-c", r#"
+import argparse
+import json
+import runpy
+import sys
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+root = Path(sys.argv[1])
+root.chmod(0o700)
+launcher = sys.argv[2]
+sys.argv = [launcher, "wf", "wf-mimic", ""]
+run = runpy.run_path(launcher)["run"]
+config = run.__globals__
+(root / "fixture.json").write_text(json.dumps({
+    "version": config["VERSION"], "pin": config["PIN"], "offscreenFixture": True,
+}))
+script = root / "journey.lua"
+script.touch()
+for offscreen in (True, False):
+    args = argparse.Namespace(mode="reference", root=root, script=script,
+        out=root / "report", offscreen=offscreen, set=None, listener=None,
+        record_set=None, reply_path=None, mask=None, account_listener=None,
+        prepare_js=None, publish=False)
+    process = Mock(side_effect=RuntimeError("captured launch"))
+    with patch.dict(config, {"checked": lambda _: None, "process": process}):
+        try:
+            run(args)
+        except RuntimeError as error:
+            assert str(error) == "captured launch", error
+        launch, env = process.call_args.args
+        assert ("--disable-gpu-shader-disk-cache" in launch) == offscreen, launch
+        assert ("WF_CONDUCTOR_OFFSCREEN_PROOF" in env) == offscreen
+"#])
+        .arg(fixture.path())
+        .arg(launcher)
+        .output()
+        .unwrap();
+
+    // When the launcher prepares the offscreen and visible invocations, then only the
+    // offscreen invocation disables Chromium's shader cache before starting Electron.
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
 fn bridge(directory: &std::path::Path) -> std::path::PathBuf {
     let script = directory.join("wf-conductor-native");
     std::fs::write(&script, include_str!("../../src/conductor/native.py")).unwrap();

@@ -438,4 +438,5 @@ def main():
     return exit_code if exit_code >= 0 else 1
 
 
-sys.exit(main())
+if __name__ == "__main__":
+    sys.exit(main())
