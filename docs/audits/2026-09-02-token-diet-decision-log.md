@@ -4363,6 +4363,10 @@ The artifact benchmark passed all four jobs. Azure seeded 215 results and both w
 
 The local planning benchmark took 1.43 s wall time with zero model calls. Forcing the attachments, agent and proto packages produced three nonempty integration shards out of four. The 20 CI setup flow checks passed, including the selector check for shards 2 and 3 and the existing trust and cold-run guards.
 
+### 2026-11-30 — Fetch compiler benchmark dependencies before timing
+
+The first measured compile in each warm pair downloaded 159 Cargo packages and updated two registry indexes. The second compile downloaded none. Fetch the locked host dependencies before starting each runner's measurement and run both timed commands offline. The local shell fixture covered both seed paths, both warm orders, and the mismatched-pair rejection in 0.59 s with zero model calls. [Disk first](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46459122517/job/141991465940) · [Azure first](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46459122517/job/141991465996)
+
 ## 2026-11-30 · `wf flow run --skin` and the feature baselines ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), closing rule)
 
 A build carries one skin, so a baseline of a screen is a baseline under one skin. `wf flow run --skin tamagui|orca` runs the flow tests under that skin and compares with that skin's own goldens (`tests/goldens` for Tamagui, `tests/goldens-orca` for Orca). `tests/flow/featureBaselines.flow.test.tsx` opens fifteen screens, one per feature surface, and each test's last screen is its golden in light and dark.

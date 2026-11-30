@@ -150,7 +150,10 @@ fn the_azure_sccache_benchmark_compares_both_warm_drivers_on_each_runner_in_both
     assert!(warm.contains("uses: ./.github/workflows/sccache-azure-benchmark.yml"));
 
     // Then both drivers compile the same integration target from an empty Cargo target
-    assert!(compile.contains("cargo test --locked --manifest-path clis/Cargo.toml -p t3-serve --test integration --no-run"));
+    let fetch = compile.find("cargo fetch --locked --manifest-path clis/Cargo.toml").expect("fetch dependencies outside the measurement");
+    let timed = compile.find("mark compile").expect("time the compile after fetching dependencies");
+    assert!(fetch < timed);
+    assert!(compile.contains("cargo test --locked --offline --manifest-path clis/Cargo.toml -p t3-serve --test integration --no-run"));
     assert!(compile.contains("test ! -e \"$CARGO_TARGET_DIR\""));
     assert!(compile.contains("if: inputs.warm"));
     assert!(compile.contains("drivers=(disk azure)") && compile.contains("drivers=(azure disk)"));

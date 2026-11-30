@@ -62,7 +62,7 @@ A job that fails before its `BENCH` line has no result; read its log. The jobs a
 
 ## Compare Azure and GitHub Actions for sccache
 
-Push a commit to `dev` whose message starts with `[sccache-azure-bench]` to run four Ubuntu x64 jobs. A seed job for each driver compiles the T3 integration test target with sccache v0.20.1. Each warm runner tests both backends with an empty Cargo target at the same path. The two runners test the backends in opposite orders. The disk sample restores a one-day workflow artifact. The Azure sample starts with an empty L0 disk cache and uses the seed's run-specific Blob prefix.
+Push a commit to `dev` whose message starts with `[sccache-azure-bench]` to run four Ubuntu x64 jobs. A seed job for each driver compiles the T3 integration test target with sccache v0.20.1. Each warm runner tests both backends with an empty Cargo target at the same path. The two runners test the backends in opposite orders. Every runner fetches locked dependencies before timing and compiles offline. The disk sample restores a one-day workflow artifact. The Azure sample starts with an empty L0 disk cache and uses the seed's run-specific Blob prefix.
 
 Each sample prints an `SCCACHE_AZURE_BENCH` record with compiler and runner details, compile time, artifact transfer and unpack time, and compiler cache statistics. Each warm pair requires equal hit counts and zero misses, with hits from Azure in the Azure sample. Compare `compile_s` within each pair. `artifact_restore_s` measures the artifact path, and the seed log records the tar size. Azure payload bytes and request counts come from storage logs filtered to the benchmark Blob prefix. A single sccache operation can result in several Azure requests.
 
