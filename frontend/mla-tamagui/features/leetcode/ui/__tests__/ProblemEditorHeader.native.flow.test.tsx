@@ -2,6 +2,7 @@ import {
   act,
   createFakeAudioRecorder,
   createFakeVoiceEditTransport,
+  flowSkin,
   routerHarness,
   screen,
   setLiquidGlass,
@@ -92,7 +93,8 @@ async function openEditor(platform: 'ios' | 'web', runner?: CodeRunnerPort, loca
   return session;
 }
 
-describe('the problem editor header on the native twin', () => {
+// The platform's glass bar is the design system's: only the Tamagui skin hands the header to it.
+describe.runIf(flowSkin === 'tamagui')('the problem editor header on the native twin', () => {
   it('given iOS with Liquid Glass and the setting on, when the editor opens, then the bar reads back the round back, the capsule, the settings piece alone and Info with More grouped', async () => {
     const problem = ProblemCatalog.getByIdOrThrow('two-sum');
 

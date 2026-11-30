@@ -34,6 +34,7 @@ import type {
   MarkdownProps,
   StatTileProps,
 } from './Surfaces';
+import type { MenuPanelProps, ScreenHeaderSpec } from './Menu';
 import type { KeyboardToolbarButtonProps, KeyboardToolbarRailProps } from './KeyboardToolbar';
 import type { AlertDialogProps, ContentDialogProps, PageSheetProps, PromptDialogProps, SheetHeaderProps, SheetPagerProps, SheetProps, SheetScrollProps } from './Overlays';
 import type {
@@ -393,6 +394,9 @@ export interface Skin {
   FloatingBar: ComponentType<FloatingBarProps>;
   FloatingSurface: ComponentType<FloatingSurfaceProps>;
   MarqueeLabel: ComponentType<MarqueeLabelProps>;
+  MenuPanel: ComponentType<MenuPanelProps>;
+  /** A top bar with menus, from one description. */
+  MenuScreenHeader: ComponentType<ScreenHeaderSpec>;
   SearchPill: ComponentType<SearchPillProps>;
   BarChart: ComponentType<BarChartProps>;
   LineChart: ComponentType<LineChartProps>;

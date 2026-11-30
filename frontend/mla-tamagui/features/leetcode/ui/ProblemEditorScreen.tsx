@@ -8,7 +8,6 @@ import {
   IconButton,
   KeyboardToolbarAwareScrollView,
   KeyboardToolbarTarget,
-  ScreenHeader,
   Spinner,
   Text,
   useKeyboardFrame,
@@ -17,6 +16,7 @@ import {
   usePresetThemeStore,
   View,
 } from '@lib/tamagui-design-system';
+import { MenuScreenHeader } from '@lib/skin/ui';
 import type { EditAlternative } from '@lib/voice-edit-dsl';
 import { router, useFocusEffect } from 'expo-router';
 import { Mic, Pencil } from '@lib/tamagui-design-system/icons';
@@ -656,7 +656,7 @@ function ProblemEditorContent({
       testID="ProblemEditorScreen"
       onLayout={(event: LayoutChangeEvent) => setRootHeight(Math.round(event.nativeEvent.layout.height))}
     >
-      <ScreenHeader {...headerSpec} glass transparent={nativeHeaderBottom !== undefined} placement="navigator" />
+      <MenuScreenHeader {...headerSpec} glass transparent={nativeHeaderBottom !== undefined} placement="navigator" />
       <KeyboardToolbarTarget
         testID="ProblemEditorToolbarTarget"
         toolbarTestID="EditorHelperRails"

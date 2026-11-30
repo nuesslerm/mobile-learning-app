@@ -1,4 +1,4 @@
-import type { MenuActionNode } from '@lib/tamagui-design-system';
+import type { MenuActionNode } from '@lib/skin';
 import { describe, expect, it, vi } from 'vitest';
 
 import { editorSettingsMenu } from '../../editor-settings/editorSettingsMenu';

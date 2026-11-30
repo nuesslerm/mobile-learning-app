@@ -34,6 +34,7 @@ import { CompactHeader, CompactIconButton, CompactTabs, DenseActionRow, Floating
 import { AppearanceSettings } from './adapters/chrome/appearanceSettings';
 import { KeyboardToolbarButton, KeyboardToolbarRail } from './adapters/chrome/keyboardToolbar';
 import { MarqueeLabel } from './adapters/chrome/marqueeLabel';
+import { MenuPanel, MenuScreenHeader } from './adapters/chrome/menu';
 import { AlertDialog, ContentDialog, PageSheet, PromptDialog, Sheet, SheetHeader, SheetPager, SheetScroll } from './adapters/overlays/overlays';
 import { Admonition, Card, CardContent, CardHeader, CodeBlock, DiffView, InsetGroup, ListItem, Markdown, StatTile } from './adapters/surfaces/surfaces';
 import { Icon } from './adapters/controls/icon';
@@ -136,6 +137,8 @@ export const tamaguiSkin: Skin = {
   FloatingBar,
   FloatingSurface,
   MarqueeLabel,
+  MenuPanel,
+  MenuScreenHeader,
   SearchPill,
   BarChart,
   LineChart,

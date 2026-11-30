@@ -123,11 +123,7 @@
         "mla-tamagui/features/leetcode/ui/ProblemWorkspace.tsx",
         "mla-tamagui/features/leetcode/ui/console/CaseChips.tsx",
         "mla-tamagui/features/leetcode/ui/console/ConsoleActions.tsx",
-        "mla-tamagui/features/leetcode/ui/editor-header/editorHeaderSpec.ts",
-        "mla-tamagui/features/leetcode/ui/editor-header/editorLanguageMenu.ts",
         "mla-tamagui/features/leetcode/ui/editor-settings/SymbolBarSheet.tsx",
-        "mla-tamagui/features/leetcode/ui/editor-settings/editorSettingsMenu.ts",
-        "mla-tamagui/features/leetcode/ui/editor-settings/railStyleMenu.ts",
         "mla-tamagui/features/leetcode/ui/library/AlgorithmsLibraryScreen.tsx"
       ],
       "rules": { "mobile-learn/no-design-system-outside-a-skin": "off" }

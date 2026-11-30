@@ -45,6 +45,7 @@ export type { SourceControlProps, SourceCommit, SourceFile, SourceCodeLine, Sour
 
 export type { SkinTheme, SkinColors, SkinCompactColors, SkinSyntaxColors, SkinTabColors } from './ports/SkinTheme';
 export { SkinThemeProvider, useSkinTheme } from './core/SkinThemeContext';
+export { isActionNode, validateMenuTree } from './core/menuTree';
 export { SheetPresenceProvider, useAnnounceSheet, type SheetPresence } from './core/sheetPresence';
 export type { AppearancePreference, AppearancePreferenceValue } from './core/appearance';
 export { AppearancePreferenceContextProvider, useAppearancePreference } from './core/appearance';
@@ -104,6 +105,19 @@ export type {
   MarkdownProps,
   StatTileProps,
 } from './ports/Surfaces';
+export type {
+  HeaderActionSpec,
+  HeaderGroupItem,
+  HeaderMenuSpec,
+  HeaderStatusSpec,
+  MenuActionNode,
+  MenuConfirmNode,
+  MenuNode,
+  MenuPanelProps,
+  MenuSectionNode,
+  MenuSubmenuNode,
+  ScreenHeaderSpec,
+} from './ports/Menu';
 export type { KeyboardToolbarButtonProps, KeyboardToolbarRailProps } from './ports/KeyboardToolbar';
 export type { AlertDialogProps, ContentDialogProps, PageSheetProps, PromptDialogProps, SheetAppearance, SheetHeaderProps, SheetPagerProps, SheetProps, SheetScrollProps } from './ports/Overlays';
 export type {

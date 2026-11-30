@@ -1,5 +1,4 @@
-import type { HeaderMenuSpec } from '@lib/tamagui-design-system';
-import { Code } from '@lib/tamagui-design-system/icons';
+import type { HeaderMenuSpec } from '@lib/skin';
 
 import { languageLabel, type EditorLanguage } from '../LanguagePicker';
 
@@ -34,7 +33,7 @@ export function editorLanguageMenu(
   return {
     testID: 'ProblemEditorLanguageMenu',
     accessibilityLabel: 'Language',
-    icon: Code,
+    icon: 'code',
     label: languages.find(({ language }) => language === selected)?.label,
     items: languages.map(({ label, language }) => {
       const enabled = language !== undefined && available.includes(language);
