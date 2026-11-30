@@ -1582,6 +1582,7 @@ jobs:
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
     with:
+      driver: appium
       update_branch: ${{ needs.plan.outputs.native_samples == '[1,2,3]' && format('e2e-ios-{0}', github.sha) || 'e2e-ios' }}
       plan: ${{ needs.plan.outputs.plan }}
       sample: ${{ matrix.sample }}
