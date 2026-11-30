@@ -2006,6 +2006,9 @@ Commands:
   cache-health [options]
                        Fail the run when a cache layer degraded, lost or
                        refused a write.
+  compiler-output <export-dir|bundle.js>
+                       What Tamagui's compiler left in an iOS bundle: a report
+                       for the run comment and the CI database.
   db <merge|record|query>
                        The sealed CI database on the state ref.
   comment [options]    Comment on the pushed commit what failed in this CI run,
@@ -2663,6 +2666,51 @@ Options:
   --send      send the gauges ci.nx.miss_tasks{stage,reason}, ci.nx.miss_s{stage,reason}
               and ci.nx.exact_replay_ratio{stage}
   -h, --help  display help for command
+```
+
+</details>
+
+### `wf ci compiler-output`
+
+What Tamagui's compiler left in an iOS bundle exported without bytecode: a report, never a gate.
+
+Usage: `wf ci compiler-output <export-dir|bundle.js> [--skin <name>]`
+
+Examples:
+
+```sh
+pnpm exec expo export --platform ios --no-bytecode --output-dir "$RUNNER_TEMP/compiler-export"
+wf ci compiler-output "$RUNNER_TEMP/compiler-export"
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf ci compiler-output <export-dir|bundle.js> [--skin <name>]
+
+What Tamagui's compiler left in an iOS bundle exported without bytecode
+(`expo export --platform ios --no-bytecode`): a report, never a gate.
+
+Counted as call sites in the JavaScript:
+  runtimeXStack, runtimeYStack   stacks the compiler could not flatten, which
+                                 Tamagui still resolves on every render
+  hoistedStyles                  styles of flattened elements, built once
+  stableStyleViews               flattened views bound to the theme
+  bundleBytes                    the size of the bundle
+
+<export-dir> is searched for its largest .js file. --skin (default tamagui)
+labels the build the bundle came from (EXPO_PUBLIC_SKIN).
+
+The counts also go to the job's log as one line (`compiler.output`), which the
+run comment shows under the job, and to CI_METRICS as ci.compiler.output{skin,
+measure} (the job-local database, merged by `wf ci db merge`).
+
+Output: one JSON line {ok, skin, bundle, runtimeXStack, runtimeYStack,
+hoistedStyles, stableStyleViews, bundleBytes}; exit 1 with {ok:false, error,
+next} when the path holds no bundle.
+
+Example:
+  wf ci compiler-output dist-compiler
 ```
 
 </details>
