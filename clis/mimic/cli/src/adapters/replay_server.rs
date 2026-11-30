@@ -10,7 +10,7 @@ use mimic_proxy_core::domain::mismatch::Mismatch;
 use mimic_proxy_core::domain::ordering::{Out, Payload};
 use serde_json::json;
 use std::io::{self, Read, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -43,6 +43,7 @@ type Shared = Arc<Mutex<Replayer>>;
 
 /// A replay as an explicit proxy: approved hosts are answered from the cassette under a test CA, every other host is refused.
 pub struct Explicit {
+    pub client_ip: Option<IpAddr>,
     pub policy: HostPolicy,
     pub authority: Authority,
     pub seen: Mutex<Vec<Seen>>,
@@ -77,6 +78,7 @@ fn with<T>(replayer: &Shared, call: impl FnOnce(&mut Replayer) -> T) -> T {
 
 impl ReplayServer {
     pub fn listen(addr: SocketAddr, replayer: Shared, stop: Arc<AtomicBool>, explicit: Option<Arc<Explicit>>) -> io::Result<ReplayServer> {
+        let client_ip = explicit.as_ref().and_then(|config| config.client_ip);
         let listener = TcpListener::bind(addr)?;
         listener.set_nonblocking(true)?;
         let bound = listener.local_addr()?;
@@ -86,6 +88,7 @@ impl ReplayServer {
             std::thread::spawn(move || {
                 while !stop.load(Ordering::SeqCst) {
                     match listener.accept() {
+                        Ok((_, peer)) if client_ip.is_some_and(|ip| ip != peer.ip()) => continue,
                         Ok((client, _)) => {
                             let (replayer, stop, explicit) = (replayer.clone(), stop.clone(), explicit.clone());
                             live.fetch_add(1, Ordering::SeqCst);

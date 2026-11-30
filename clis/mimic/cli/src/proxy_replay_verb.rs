@@ -2,7 +2,7 @@
 //! its own, and a request the recording lacks fails the run.
 use super::proxy_record_verb::masks;
 use super::proxy_session_verb::DeviceSession;
-use super::proxy_verb::{listen_addr, serve_until};
+use super::proxy_verb::{capture_listen, serve_until};
 use super::{fail, load_config, set_ref, Done};
 use crate::adapters::conn;
 use crate::adapters::replay_server::{Explicit, ReplayServer};
@@ -46,7 +46,7 @@ pub fn replay_verb(p: &Parsed) -> Done {
     DeviceSession::validate(p)?;
     let set = set_ref(&p.positional[0]);
     let content = set.read()?;
-    let listen = listen_addr(p.val("listen").unwrap_or("127.0.0.1:0"))?;
+    let (listen, client_ip) = capture_listen(p)?;
     let number = |name: &str| p.val(name).map(|v| v.parse::<u64>().map_err(|_| fail(format!("--{name} is not a number"), "wf mimic proxy replay --help"))).transpose();
     let (duration, settle) = (number("duration")?.filter(|d| *d > 0), number("settle-ms")?.unwrap_or(SETTLE_MS));
     let policy = policy_for(&content.rules, Policy::default());
@@ -86,8 +86,8 @@ pub fn replay_verb(p: &Parsed) -> Done {
             };
             let authority = Authority::new().map_err(|e| fail(format!("the test CA could not be made: {e}"), NEXT))?;
             std::fs::write(ca_out, authority.certificate_pem()).map_err(|e| fail(format!("{ca_out}: {e}"), "name a writable --ca-out file"))?;
-            let policy = HostPolicy { approved: hosts.split(',').filter(|h| !h.is_empty()).map(String::from).collect(), offline: true };
-            Some(Arc::new(Explicit { policy, authority, seen: Mutex::default() }))
+            let policy = HostPolicy { approved: hosts.split(',').filter(|h| !h.is_empty()).map(String::from).collect(), refuse_unapproved: true };
+            Some(Arc::new(Explicit { client_ip, policy, authority, seen: Mutex::default() }))
         }
     };
     let server = ReplayServer::listen(listen, replayer.clone(), stop.clone(), explicit.clone()).map_err(|e| fail(format!("the replay did not listen on {listen}: {e}"), NEXT))?;

@@ -1,5 +1,5 @@
 //! Which hosts an explicit proxy may look into. An approved fixture host is intercepted; every other host passes through
-//! untouched while a recording runs, and is refused while a replay runs, when nothing may leave the machine.
+//! untouched in a default recording and is refused in a restricted recording or replay.
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -13,8 +13,8 @@ pub enum Route {
 pub struct HostPolicy {
     /// `host` or `host:port`, in any case.
     pub approved: Vec<String>,
-    /// Nothing but the approved hosts is answered: what a replay with outbound access blocked needs.
-    pub offline: bool,
+    /// Connections to hosts outside the fixture allowlist are refused.
+    pub refuse_unapproved: bool,
 }
 
 impl HostPolicy {
@@ -26,7 +26,7 @@ impl HostPolicy {
     }
 
     pub fn route(&self, host: &str, port: u16) -> Route {
-        match (self.approves(host, port), self.offline) {
+        match (self.approves(host, port), self.refuse_unapproved) {
             (true, _) => Route::Intercept,
             (false, false) => Route::Tunnel,
             (false, true) => Route::Refuse,
@@ -100,8 +100,8 @@ mod tests {
     #[test]
     fn given_approved_hosts_when_a_connection_is_routed_then_only_they_are_intercepted_and_a_replay_refuses_the_rest() {
         // Given
-        let recording = HostPolicy { approved: vec!["api.fixture.test".into(), "127.0.0.1:8443".into()], offline: false };
-        let replaying = HostPolicy { offline: true, ..recording.clone() };
+        let recording = HostPolicy { approved: vec!["api.fixture.test".into(), "127.0.0.1:8443".into()], refuse_unapproved: false };
+        let replaying = HostPolicy { refuse_unapproved: true, ..recording.clone() };
 
         // When / Then
         assert_eq!(recording.route("API.fixture.test", 443), Route::Intercept);
@@ -112,7 +112,7 @@ mod tests {
     #[test]
     fn given_what_a_proxy_saw_when_the_gaps_are_named_then_bypassed_rejected_and_unobserved_hosts_are_each_said() {
         // Given
-        let policy = HostPolicy { approved: vec!["api.fixture.test".into(), "pinned.fixture.test".into(), "unused.fixture.test".into()], offline: false };
+        let policy = HostPolicy { approved: vec!["api.fixture.test".into(), "pinned.fixture.test".into(), "unused.fixture.test".into()], refuse_unapproved: false };
         let seen = vec![
             Seen::Intercepted("api.fixture.test:443".into()),
             Seen::RejectedCa("pinned.fixture.test:443".into()),

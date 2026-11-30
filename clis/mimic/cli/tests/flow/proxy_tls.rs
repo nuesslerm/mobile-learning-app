@@ -190,6 +190,62 @@ fn given_a_recording_made_through_the_explicit_proxy_when_it_is_replayed_with_th
 }
 
 #[test]
+fn peer_scoped_proxy_restricts_ca_downloads_and_recording_to_the_selected_device() {
+    // Given a fixture server and a listener restricted to its test device.
+    let dir = tempfile::tempdir().unwrap();
+    let upstream = MockHttps::start();
+    upstream.reply(&json!({"accepted": true}).to_string());
+    let set = dir.path().join("set");
+    let ca = dir.path().join("ca.pem");
+    let trust = dir.path().join("trust.pem");
+    let host = format!("127.0.0.1:{}", upstream.port);
+    let mut record = Tool::start(dir.path(), &["record", "--set", &text(&set), "--allow-host", &host,
+        "--upstream-ca", &text(&upstream.ca), "--ca-out", &text(&ca), "--client-ip", "127.0.0.1"], &[]);
+
+    // When an approved client enrolls, records the fixture, and requests a different host.
+    enroll(dir.path(), "record", record.addr, &ca, &trust);
+    assert!(https(record.addr, upstream.port, &trust, &ingest()).unwrap().starts_with("HTTP/1.1 200"));
+    assert_eq!(tunnel(record.addr, "other.fixture.test:443").err(), Some(403));
+    let recorded = record.stop();
+
+    // Then only the approved upstream was reached.
+    assert_eq!(recorded.code, 0, "{}", recorded.stdout);
+    assert_eq!(recorded.json["upstream_connections"], 1);
+    assert_eq!(recorded.json["gaps"]["refused"]["other.fixture.test:443"], 1);
+    assert_eq!(recorded.json["gaps"]["tunnelled"], json!({}));
+    drop(upstream);
+
+    // And a replay exposed to another device closes this client's connection before reading any request.
+    let mut replay = Tool::start(dir.path(), &["replay", &text(&set), "--allow-host", &host,
+        "--ca-out", &text(&ca), "--client-ip", "127.0.0.2"], &[]);
+    let mut blocked = TcpStream::connect(replay.addr).unwrap();
+    blocked.set_read_timeout(Some(std::time::Duration::from_secs(2))).unwrap();
+    assert_eq!(blocked.read(&mut [0u8]).unwrap(), 0);
+    let replayed = replay.stop();
+    assert_eq!(replayed.code, 0, "{}", replayed.stdout);
+    assert_eq!(replayed.json["upstream_connections"], 0);
+    assert_eq!(replayed.json["mismatch_count"], 0);
+}
+
+#[test]
+fn a_peer_scoped_listener_requires_a_specific_private_address_and_fixture_hosts() {
+    let dir = tempfile::tempdir().unwrap();
+    let set = dir.path().join("set");
+    let ca = dir.path().join("ca.pem");
+    for (listen, peer) in [("0.0.0.0:0", "192.168.2.3"), ("192.168.2.2:0", "8.8.8.8")] {
+        let result = run(&["record", "--set", &text(&set), "--allow-host", "fixture.test",
+            "--ca-out", &text(&ca), "--listen", listen, "--client-ip", peer]);
+        assert_eq!(result.code, 2, "{}", result.stdout);
+        assert!(result.json["error"].as_str().unwrap().contains("private or link-local"));
+        assert!(!ca.exists());
+    }
+    let reverse = run(&["record", "--set", &text(&set), "--upstream", "http://127.0.0.1:8123",
+        "--listen", "192.168.2.2:0", "--client-ip", "192.168.2.3"]);
+    assert_eq!(reverse.code, 2, "{}", reverse.stdout);
+    assert!(reverse.json["error"].as_str().unwrap().contains("explicit fixture hosts"));
+}
+
+#[test]
 fn given_a_server_whose_certificate_does_not_validate_when_a_client_asks_for_it_then_nothing_is_sent_to_it_and_the_gap_is_named() {
     // Given an HTTPS server under a CA the recording was not told to trust
     let dir = tempfile::tempdir().unwrap();

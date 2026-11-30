@@ -9,7 +9,7 @@ use mimic_core::cassette::Dir;
 use mimic_proxy_core::domain::host_policy::{HostPolicy, Route, Seen};
 use mimic_proxy_core::domain::traffic::{Event, Failure};
 use std::io::{self, ErrorKind, Read, Write};
-use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
+use std::net::{IpAddr, Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -23,6 +23,7 @@ pub(super) const ESTABLISHED: &[u8] = b"HTTP/1.1 200 Connection Established\r\n\
 
 /// What an explicit proxy is made of.
 pub struct Setup {
+    pub client_ip: Option<IpAddr>,
     pub policy: HostPolicy,
     pub authority: Authority,
     pub upstream: Arc<rustls::ClientConfig>,
@@ -65,6 +66,7 @@ impl Forward {
             std::thread::spawn(move || {
                 while !stop.load(Ordering::SeqCst) {
                     match listener.accept() {
+                        Ok((_, peer)) if setup.client_ip.is_some_and(|ip| ip != peer.ip()) => continue,
                         Ok((client, _)) => {
                             let (setup, stop) = (setup.clone(), stop.clone());
                             live.fetch_add(1, Ordering::SeqCst);

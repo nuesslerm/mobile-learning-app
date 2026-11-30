@@ -4263,3 +4263,7 @@ The integration minted a new bearer on a disposable RCA stack with a real execut
 ## 2026-11-30 · Publish the native T3 simulator run
 
 Published local bundles for the existing native capture and offline replay with `wf test publish`. The 10.4 s record assertion produced `run-127f1e0aa58e80e2` (274,147 bytes). The 10.3 s offline replay assertion produced `run-f35dc4702c2f0235` (292,579 bytes). Both bundles passed report and video readback. The copies mask the machine name in the chat header, omit audio, and use relative report paths. The fixture chat title and seeded message remain visible. Keep the native videos distinct from the hosted protocol comparison reports.
+
+## 2026-11-30 · Restrict a phone proxy to one client
+
+Peer-scoped recording allowed the selected loopback client to enroll and record HTTPS, rejected an unrelated destination, and dropped an unexpected source connection before dialing upstream. CLI checks refused wildcard and public listener addresses and reverse mode with a client IP. All 37 proxy flows passed in 3.03 s, 52 proxy-core unit tests in 0.01 s, and four CLI help checks in 1.77 s. The Mac could bind its private interface, but connections through that address from the same Mac timed out with both Mimic and a plain TCP echo listener. Keep the loopback default and verify enrollment from the physical phone during the trial.

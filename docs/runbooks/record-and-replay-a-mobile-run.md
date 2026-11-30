@@ -146,11 +146,25 @@ wf mimic proxy restore --device <UDID> --proxy-service <Mac-service> --allow-hos
 
 Check `restored` and verify that `wf ios proxy get` returns the same result as before. `wf ios trust get --device <UDID> --fingerprint <sha256:fingerprint>` reports whether the session root is still installed. If restoration fails, the journal stays on disk for another attempt. A journal is bound to one target and a running session holds its lock.
 
-This listener is loopback-only. The disposable HTTPS and WebSocket client covers enrollment and replay. The managed session flow covers signal handling and crash recovery against a device double. The simulator CA command was also exercised on a fresh iOS simulator. Physical-iPhone proxy setup is a separate checkpoint.
+The managed simulator listener is loopback-only. The disposable HTTPS and WebSocket client covers enrollment and replay. The managed session flow covers signal handling and crash recovery against a device double. The simulator CA command was also exercised on a fresh iOS simulator. Physical-iPhone proxy setup is a separate checkpoint.
+
+### Expose an explicit listener to one test iPhone
+
+Use a specific private or link-local IPv4 address on the Mac and the current iPhone IPv4 address on that network. Keep the session brief and name only the fixture destinations you intend to capture. The listener drops connections from other source addresses. It also refuses destinations outside the allowlist in both record and replay.
+
+```sh
+wf mimic proxy record --set "$fixture_set" --allow-host "$fixture_hosts" \
+  --listen "$mac_ip:18700" --client-ip "$iphone_ip" --duration 300 \
+  --ca-out "$scratch/phone.pem" --ready "$scratch/phone.json"
+```
+
+Save the current iPhone Wi-Fi proxy settings. Open the advertised enrollment URL directly in Safari and follow the CA installation and trust steps above. In the active Wi-Fi network's settings, set **Configure Proxy** to **Manual** with the advertised address and port. Restore the original Wi-Fi proxy settings and remove the CA profile after the trial. Confirm the listener has stopped and the phone no longer trusts the session CA. This setup uses manual device settings. The simulator journal and `wf mimic proxy restore` operate on the simulator and its Mac service.
+
+For Conductor's local-workspace remote control, keep the Mac open and pair the same account with the disposable fixture. Conductor documents end-to-end encryption between the phone and the Mac through its relay. Treat observed relay envelopes as transport evidence. Compare workspace and chat behavior against the authorized desktop fixture trace for operations inside the encrypted payload. [Conductor Remote Control](https://www.conductor.build/docs/reference/remote-control)
 
 ## What this covers
 
 - Client: T3 Code 2.3.0 (iOS simulator). Journey: launch already paired, reconnect, open one chat.
 - Protocols on the device: HTTP/1.1 and WebSocket to a server address the app is configured with.
-- The explicit HTTPS proxy: record and offline replay of HTTPS and TLS WebSocket fixtures (flow tests) using the downloaded CA, including trust removal and coverage gaps. No device journey has run through it.
-- `wf mimic proxy check`: the recorded set against a replay of itself, and a candidate with one changed reply. Not yet against `rca-serve`.
+- The explicit HTTPS proxy: record and offline replay of HTTPS and TLS WebSocket fixtures using the downloaded CA, including trust removal and coverage gaps. Loopback flow tests verified CA download and destination restrictions for the peer-restricted listener. The physical device still needs signed WebDriverAgent and a capture run.
+- `wf mimic proxy check`: the recorded set against a replay of itself and against a disposable RCA stack, with a changed-reply negative control.
