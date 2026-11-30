@@ -169,3 +169,4 @@ export const orcaSkin: Skin = {
 };
 
 export { OrcaThemeProvider } from './adapters/OrcaThemeProvider';
+export { OrcaRootProvider } from './adapters/OrcaRootProvider';

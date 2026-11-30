@@ -1,6 +1,7 @@
 import { tamaguiSkin as skin } from '../index';
 
 export { TamaguiThemeProvider as ThemeProvider } from './theme/TamaguiThemeProvider';
+export { TamaguiRootProvider as RootProvider } from './theme/TamaguiRootProvider';
 export { skin };
 export { debugStores, useScreenHeaderOptions, useThemeMode } from './chrome/shell';
 export { useReducedMotion, useNativeStackHeaderHeight as useNativeHeaderHeight } from '@lib/tamagui-design-system';

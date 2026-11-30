@@ -6,9 +6,9 @@ const orcaEntries: Record<string, unknown> = { ...orca.orcaSkin };
 const tamaguiEntries: Record<string, unknown> = { ...tamagui.tamaguiSkin };
 
 describe('The two skins', () => {
-  it('Given a skin package, when it is imported, then it exposes its skin and its theme provider and nothing else', () => {
-    expect(Object.keys(orca).sort()).toEqual(['OrcaThemeProvider', 'orcaSkin']);
-    expect(Object.keys(tamagui).sort()).toEqual(['TamaguiThemeProvider', 'tamaguiSkin']);
+  it('Given a skin package, when it is imported, then it exposes its skin, its root provider and its theme provider and nothing else', () => {
+    expect(Object.keys(orca).sort()).toEqual(['OrcaRootProvider', 'OrcaThemeProvider', 'orcaSkin']);
+    expect(Object.keys(tamagui).sort()).toEqual(['TamaguiRootProvider', 'TamaguiThemeProvider', 'tamaguiSkin']);
   });
 
   it('Given both skins, when their entries are listed, then each implements every entry of the contract', () => {

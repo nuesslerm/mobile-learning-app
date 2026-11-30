@@ -19,6 +19,8 @@ export declare function useNativeHeaderHeight(): number | undefined;
 export declare function useReducedMotion(): boolean;
 /** The skin's own stores a debugging tool may show, by name. */
 export declare const debugStores: Record<string, unknown>;
+/** What the build's skin needs around the whole app, outside every screen. */
+export declare const RootProvider: ComponentType<{ children: ReactNode }>;
 /** The build's theme provider, which the root hands to `ActiveSkinThemeProvider`. */
 export declare const ThemeProvider: ComponentType<{ children: ReactNode }>;
 

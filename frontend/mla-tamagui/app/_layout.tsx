@@ -7,22 +7,17 @@ import '../lib/logger';
 import '../app-shell/crashHandlerBoot';
 
 import { appConfig } from '@lib/app-config';
-import {
-  resolveActiveThemeName,
-  useHeaderHeightStore,
-  usePresetThemeStore,
-} from '@lib/tamagui-design-system';
-import { tamaguiConfig } from '@lib/tamagui-design-system/theme';
+import { useHeaderHeightStore } from '@lib/navigation';
+import { RootProvider } from '@lib/skin/ui';
 import { Stack, ThemeProvider, useGlobalSearchParams, usePathname, useRootNavigationState, useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { Platform, useColorScheme } from 'react-native';
+import { Platform } from 'react-native';
 import { FadeIn, FadeOut } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Toaster } from 'sonner-native';
 import { FullWindowOverlay } from 'react-native-screens';
 import { buoyEnabled } from '../app-shell/buoyEnabled';
 import { SkinRoot } from '../app-shell/skin/SkinRoot';
-import { TamaguiProvider, Theme } from '@lib/tamagui-design-system/primitives';
 
 import { DeviceRunnerRoot, editorPageSource, PreparedEditorPages } from '@/features/leetcode';
 
@@ -99,22 +94,11 @@ function HeaderClearToaster() {
 
 export default function RootLayout() {
   const navigationTheme = useNavigationTheme();
-  const scheme = useColorScheme();
-  const activeThemeId = usePresetThemeStore((s) => s.activeThemeId);
-  const themeMode = usePresetThemeStore((s) => s.themeMode);
-  const themeName = resolveActiveThemeName(
-    activeThemeId,
-    themeMode,
-    scheme === 'dark' ? 'dark' : 'light'
-  );
 
   return (
     <SafeAreaProvider>
       <NavigationTouchBoundary>
-        {/* defaultTheme is required, not cosmetic: without it Tamagui throws
-            "Can't find Tamagui configuration" when a theme resolves late. */}
-        <TamaguiProvider config={tamaguiConfig} defaultTheme={themeName}>
-          <Theme name={themeName}>
+        <RootProvider>
             {/* Headers are ON here. The leetcode routes set their own titles
                 and header buttons via Stack.Screen -- the editor's Info button
                 is the only way into the problem description. Only the drawer
@@ -171,8 +155,7 @@ export default function RootLayout() {
             <HeaderClearToaster />
             {BuoyRouterStore && <BuoyRouterStore />}
             {PreviewTools && <BuoyDevTools />}
-          </Theme>
-        </TamaguiProvider>
+        </RootProvider>
       </NavigationTouchBoundary>
     </SafeAreaProvider>
   );

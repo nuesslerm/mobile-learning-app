@@ -1,4 +1,5 @@
 import { usePresetThemeStore } from '@lib/tamagui-design-system';
+import { flowSkin } from '@lib/flow-test-harness';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { appWithRoot } from './appWithRoot';
@@ -6,7 +7,8 @@ import { appWithRoot } from './appWithRoot';
 const themeClass = (name: string): HTMLElement | null =>
   document.querySelector(`.t_${name}`);
 
-describe('RootLayout theme flow (preset theme store)', () => {
+// The preset theme at the root is Tamagui's: only the Tamagui skin's root provider mounts it.
+describe.runIf(flowSkin === 'tamagui')('RootLayout theme flow (preset theme store)', () => {
   beforeEach(() => {
     usePresetThemeStore.setState({ themeMode: 'system', activeThemeId: null });
   });

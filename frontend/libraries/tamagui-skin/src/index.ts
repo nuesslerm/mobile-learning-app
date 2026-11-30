@@ -155,3 +155,4 @@ export const tamaguiSkin: Skin = {
 };
 
 export { TamaguiThemeProvider } from './adapters/theme/TamaguiThemeProvider';
+export { TamaguiRootProvider } from './adapters/theme/TamaguiRootProvider';

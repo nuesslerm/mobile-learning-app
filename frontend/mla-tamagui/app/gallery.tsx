@@ -15,9 +15,11 @@ function GallerySkin({ name, children }: { name?: string; children: ReactNode })
   const lab = LAB_SKINS && (name === 'tamagui' || name === 'orca') ? LAB_SKINS[name] : null;
   if (!lab) return children;
   return (
-    <ActiveSkinThemeProvider value={lab.Theme}>
-      <SkinProvider value={lab.skin}>{children}</SkinProvider>
-    </ActiveSkinThemeProvider>
+    <lab.Root>
+      <ActiveSkinThemeProvider value={lab.Theme}>
+        <SkinProvider value={lab.skin}>{children}</SkinProvider>
+      </ActiveSkinThemeProvider>
+    </lab.Root>
   );
 }
 

@@ -115,20 +115,6 @@
       "rules": { "mobile-learn/no-design-system-outside-a-skin": "off", "mobile-learn/no-react-native-controls": "off" }
     },
     {
-      // skin-pending: files that still import a design system. The list only shrinks: move a screen behind @lib/skin, then delete its line (lint-rules/tests/skin-pending.test.ts fails on a line that no longer applies)
-      "files": [
-        "mla-tamagui/app/_layout.tsx",
-        "mla-tamagui/features/coding-agent/tamagui-env.d.ts"
-      ],
-      "rules": { "mobile-learn/no-design-system-outside-a-skin": "off" }
-    },
-    {
-      // skin-pending: files that still use a React Native control or Text. The list only shrinks, as above
-      "files": [
-      ],
-      "rules": { "mobile-learn/no-react-native-controls": "off" }
-    },
-    {
       // the design system's native-header composite builds the header options, and tests plant them
       "files": ["**/composites/native-header/**", "**/*.test.{ts,tsx}", "**/__tests__/**", "**/tests/**"],
       "rules": { "mobile-learn/no-direct-screen-header": "off" }
