@@ -4269,3 +4269,7 @@ Published local bundles for the existing native capture and offline replay with 
 ## 2026-11-30 · Restrict a phone proxy to one client
 
 Peer-scoped recording allowed the selected loopback client to enroll and record HTTPS, rejected an unrelated destination, and dropped an unexpected source connection before dialing upstream. CLI checks refused wildcard and public listener addresses and reverse mode with a client IP. All 37 proxy flows passed in 3.03 s, 52 proxy-core unit tests in 0.01 s, and four CLI help checks in 1.77 s. The Mac could bind its private interface, but connections through that address from the same Mac timed out with both Mimic and a plain TCP echo listener. Keep the loopback default and verify enrollment from the physical phone during the trial.
+
+## 2026-11-30 · Read back report-only integration bundles
+
+The hosted native reconnect artifacts contained both JSON reports and traces, but their bundle manifests reported zero checked files because the publisher expected a recording. The publisher now reads back the report and any trace for integration runs. Republishing both downloaded bundles locally took 0.24 s and checked two files per bundle. Three publication flows passed in 1.57 s, including native simulator evidence with its recording. Keep the recording requirement for device runs.
