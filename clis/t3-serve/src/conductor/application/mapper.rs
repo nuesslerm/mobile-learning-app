@@ -1,4 +1,4 @@
-use super::ports::{Agent, Claim, State, Write};
+use super::ports::{Agent, Claim, HistoryIdentity, State, Write};
 use crate::conductor::domain::operation::Operation;
 use agent_api_agent::{
     CreateParams, Role, StartParams, TranscriptItem, TranscriptParams, TranscriptResult,
@@ -7,6 +7,7 @@ use agent_api_agent::{
 use agent_api_proto::Method;
 use agent_api_workspace::worktrees::WORKTREE_CREATE;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 
 #[derive(Debug, PartialEq)]
 pub enum Mapped {
@@ -111,10 +112,11 @@ impl Mapper<'_> {
                     .call(THREAD_TRANSCRIPT, TranscriptParams { thread }.to_value())?;
                 let history: TranscriptResult = serde_json::from_value(result)
                     .map_err(|e| format!("Invalid RCA transcript: {e}"))?;
+                let identities = self.state.history_identities(chat)?;
                 let rows: Vec<_> = history
                     .items
                     .iter()
-                    .filter_map(|item| history_row(chat, &history.thread, item))
+                    .filter_map(|item| history_row(chat, &history.thread, item, &identities))
                     .skip(offset)
                     .take(limit)
                     .collect();
@@ -172,7 +174,12 @@ fn id_at(result: &Value, path: &str) -> Result<String, String> {
         .ok_or_else(|| format!("RCA response omitted {path}"))
 }
 
-fn history_row(chat: &str, thread: &str, item: &TranscriptItem) -> Option<Value> {
+fn history_row(
+    chat: &str,
+    thread: &str,
+    item: &TranscriptItem,
+    identities: &HashMap<String, HistoryIdentity>,
+) -> Option<Value> {
     let TranscriptItem::Message {
         seq,
         turn,
@@ -190,8 +197,16 @@ fn history_row(chat: &str, thread: &str, item: &TranscriptItem) -> Option<Value>
         })
         .to_string(),
     };
+    let identity = turn.as_ref().and_then(|id| identities.get(id));
+    let message_id = match (role, identity) {
+        (Role::User, Some(identity)) => identity.user_message.clone(),
+        _ => format!("{chat}:{seq}"),
+    };
+    let turn = identity
+        .map(|identity| identity.turn.as_str())
+        .or(turn.as_deref());
     Some(json!({
-        "id":format!("{chat}:{seq}"),"session_id":chat,"role":role,"content":content,
+        "id":message_id,"session_id":chat,"role":role,"content":content,
         "turn_id":turn,"transcript_rowid":seq,
         "sdk_message_id":null,"last_assistant_message_id":null,"created_at":null,"sent_at":null,
         "full_message":null,"cancelled_at":null,"model":null,"is_resumable_message":null,"queue_order":null,

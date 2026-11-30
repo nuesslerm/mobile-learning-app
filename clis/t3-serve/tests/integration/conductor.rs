@@ -425,6 +425,10 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
     assert_eq!(history["ok"], true);
     let rows = history["result"].as_array().unwrap();
     assert_eq!(rows[0]["content"], "Fixture prompt");
+    assert_eq!(rows[0]["id"], "c-message");
+    assert_eq!(rows[0]["turn_id"], "c-turn");
+    assert_eq!(rows[1]["turn_id"], "c-turn");
+    assert_eq!(rows[1]["session_id"], "c-chat");
     let reply: Value = serde_json::from_str(rows[1]["content"].as_str().unwrap()).unwrap();
     assert_eq!(
         reply["message"]["content"][0]["text"],

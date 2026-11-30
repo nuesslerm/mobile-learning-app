@@ -4,7 +4,7 @@ mod mapping {
     use std::collections::HashMap;
     use t3_serve::conductor::application::{
         mapper::{Mapped, Mapper},
-        ports::{Agent, Claim, State, Write},
+        ports::{Agent, Claim, HistoryIdentity, State, Write},
     };
     use t3_serve::conductor::domain::operation::Operation;
 
@@ -63,6 +63,10 @@ mod mapping {
                 .0
                 .get(&(kind, id.into()))
                 .and_then(|(_, result)| result.clone()))
+        }
+
+        fn history_identities(&self, _: &str) -> Result<HashMap<String, HistoryIdentity>, String> {
+            Ok(HashMap::new())
         }
     }
 

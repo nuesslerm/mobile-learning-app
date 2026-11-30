@@ -4183,3 +4183,7 @@ The two local integration tests against the disposable RCA service and real exec
 ## 2026-11-30 · Conductor guarded chat creation
 
 The pinned workspace cassette exposed a guarded session insert that reached native SQLite without an RCA thread. The matching flow reproduced the missing mapping before the fix. Afterwards eight focused flows passed in 0.47 s and two real RCA integration tests passed in 7.28 s. A derived cassette with the native URI bootstrap, workspace insert, and starter chat insert passed one socket exchange with zero drift and no allowlist against the pinned native companion, disposable RCA service and real executor. It verified one native row per insert, one RCA thread, and the checkout at the pinned commit. Disable the native binary manager in this disposable trial so it does not download a provider or inject progress notifications unrelated to the cassette.
+
+## 2026-11-30 · Conductor history identities after restart
+
+The gateway integration reproduced a reopened transcript that returned the synthesized `c-chat:3` for the user message sent as `c-message`. Read the original message and turn IDs from the mapper's persisted RCA turn association. After the fix, the reopened history used the same chat, user-message and turn IDs as live delivery. Both real RCA integration tests passed in 7.53 s and eight focused flows passed in 0.22 s. The captured provider history and stream still require wire conformance.

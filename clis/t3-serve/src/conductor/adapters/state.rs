@@ -1,8 +1,8 @@
-use crate::conductor::application::ports::{Claim, State, Write};
+use crate::conductor::application::ports::{Claim, HistoryIdentity, State, Write};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use std::path::Path;
+use std::{collections::HashMap, path::Path};
 
 pub struct Store(Connection);
 
@@ -195,6 +195,25 @@ impl State for Store {
             .flatten()
             .map(|raw| serde_json::from_str(&raw).map_err(text))
             .transpose()
+    }
+
+    fn history_identities(&self, chat: &str) -> Result<HashMap<String, HistoryIdentity>, String> {
+        let mut query = self
+            .0
+            .prepare("SELECT rca_turn, turn, user_message FROM tracks WHERE chat = ?1")
+            .map_err(text)?;
+        let rows = query
+            .query_map([chat], |row| {
+                Ok((
+                    row.get(0)?,
+                    HistoryIdentity {
+                        turn: row.get(1)?,
+                        user_message: row.get(2)?,
+                    },
+                ))
+            })
+            .map_err(text)?;
+        rows.collect::<Result<_, _>>().map_err(text)
     }
 }
 
