@@ -4157,3 +4157,7 @@ Restoring the two fixture roots in socket replies let the stock offline desktop 
 ## 2026-11-30 · Offscreen Electron fixture
 
 The pinned Conductor launcher's offscreen sign-in and synthetic Home journeys both passed in 2.4 s. Electron reported a hidden window and a 1400×800 offscreen paint in each case. The browser harness recorded the frames and dispatched one Home tap. Four CLI help flows passed in 2.69 s. Keep offscreen mode opt-in and reuse the CDP harness for visual evidence.
+
+## 2026-11-30 · Conductor offscreen history parity
+
+The pinned reference reopened the synthetic chat in 13.2 s and recorded two exchanges with a clean shutdown. Restoring the same renderer snapshot and two workspace paths let the offline renderer show the same prompt and reply in 13.7 s with zero mismatches, zero upstream dials, and no native process. The renderer was hidden in both runs. Normalizing the observed shell exports and generated cancellable IDs accounted for all four remaining request differences while retaining the wrapper body and resource command. Proxy core passed 44 tests and the three focused Conductor flows passed in 1.30 s.

@@ -175,7 +175,7 @@ pub fn without_id(envelope: &Value) -> Value {
     conductor::normalize_shell_environment_id(&mut copy);
     conductor::normalize_cached_user_write(&mut copy);
     conductor::normalize_sidecar_request_id(&mut copy);
-    conductor::normalize_git_environment(&mut copy);
+    conductor::normalize_shell_exports(&mut copy);
     if let Some(fields) = copy.as_object_mut() {
         fields.remove("id");
     }
@@ -209,6 +209,24 @@ mod tests {
         assert_ne!(key(&reference), key(&request("", "cd '/fixture/workspace' && git branch")));
         assert_ne!(key(&reference), key(&request("export GIT_CONFIG='/fixture/gitconfig' && ", resource)));
         assert_ne!(key(&reference), key(&request("echo unexpected && ", resource)));
+    }
+
+    #[test]
+    fn conductor_keeps_the_wrapped_resource_body_and_matches_the_runtime_shell_id() {
+        // Given identical resource commands wrapped in another shell command.
+        let request = |id: &str, preamble: &str, wrapped: &str| json!({
+            "type":"invoke", "id":1, "cmd":"execute_shell_command_cancellable",
+            "args": {"id":id, "command":format!("{preamble}{wrapped}"), "resourceCommand":"test -f fixture.txt", "shell":"zsh"}
+        });
+        let wrapped = "/bin/zsh -c 'test -f fixture.txt'";
+        let reference = request("1796000000000-2", "export PATH='/fixture/tools' && export HOME='/fixture/home' && ", wrapped);
+        let replay = request("1796000000300-5", "export PATH='/usr/bin:/bin' && ", wrapped);
+
+        // When the requests are keyed, a changed wrapper and caller-specified ID still differ.
+        let key = |frame: &Value| keys().frame(&without_id(frame));
+        assert_eq!(key(&reference), key(&replay));
+        assert_ne!(key(&reference), key(&request("1796000000300-5", "", "/bin/zsh -c 'test -d fixture.txt'")));
+        assert_ne!(key(&reference), key(&request("named-shell", "", wrapped)));
     }
 
     #[test]

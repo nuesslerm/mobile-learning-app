@@ -83,17 +83,16 @@ pub fn normalize_shell_environment_id(value: &mut Value) {
         return;
     }
     let Some(Value::String(id)) = value.pointer_mut("/args/id") else { return };
-    let Some((timestamp, ordinal)) = id
-        .strip_prefix("user-shell-env-")
-        .and_then(|suffix| suffix.split_once('-'))
-    else {
-        return;
-    };
-    if timestamp.len() == 13 && timestamp.bytes().all(|byte| byte.is_ascii_digit())
-        && !ordinal.is_empty() && ordinal.bytes().all(|byte| byte.is_ascii_digit())
-    {
+    if id.strip_prefix("user-shell-env-").is_some_and(timestamp_ordinal) {
         *id = "user-shell-env".into();
     }
+}
+
+fn timestamp_ordinal(value: &str) -> bool {
+    value.split_once('-').is_some_and(|(timestamp, ordinal)| {
+        timestamp.len() == 13 && timestamp.bytes().all(|byte| byte.is_ascii_digit())
+            && !ordinal.is_empty() && ordinal.bytes().all(|byte| byte.is_ascii_digit())
+    })
 }
 
 pub fn normalize_cached_user_write(value: &mut Value) {
@@ -183,28 +182,32 @@ pub fn omit_shell_environment(value: &mut Value) {
     }
 }
 
-pub fn normalize_git_environment(value: &mut Value) {
-    if kind(value) != Some("invoke") || value["cmd"] != "execute_shell_command" {
+pub fn normalize_shell_exports(value: &mut Value) {
+    if kind(value) != Some("invoke")
+        || !matches!(value["cmd"].as_str(), Some("execute_shell_command" | "execute_shell_command_cancellable"))
+        || !value["args"]["resourceCommand"].as_str().is_some_and(|resource| !resource.is_empty())
+    {
         return;
     }
-    let args = &value["args"];
-    let (Some(command), Some(resource)) = (args["command"].as_str(), args["resourceCommand"].as_str()) else { return };
-    if !resource.starts_with("cd ") || !resource.contains(" && git ") {
-        return;
-    }
-    let Some(mut prefix) = command.strip_suffix(resource) else { return };
-    while let Some(export) = prefix.strip_prefix("export ") {
-        let Some((name, quoted)) = export.split_once("='") else { return };
+    let Some(command) = value["args"]["command"].as_str() else { return };
+    let mut body = command;
+    while let Some(export) = body.strip_prefix("export ") {
+        let Some((name, quoted)) = export.split_once("='") else { break };
         if !matches!(name, "PATH" | "HOME" | "LANG" | "LC_ALL" | "LC_CTYPE") {
-            return;
+            break;
         }
-        let Some((literal, rest)) = quoted.split_once("' && ") else { return };
+        let Some((literal, rest)) = quoted.split_once("' && ") else { break };
         if literal.contains('\'') {
-            return;
+            break;
         }
-        prefix = rest;
+        body = rest;
     }
-    if prefix.is_empty() {
-        value["args"]["command"] = json!(resource);
+    if body != command && !body.is_empty() {
+        value["args"]["command"] = json!(body);
+    }
+    if value["cmd"] == "execute_shell_command_cancellable"
+        && value["args"]["id"].as_str().is_some_and(timestamp_ordinal)
+    {
+        value["args"]["id"] = json!("shell-resource");
     }
 }
