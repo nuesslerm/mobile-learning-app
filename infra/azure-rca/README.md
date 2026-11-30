@@ -60,3 +60,17 @@ From the repository root, set `RCA_VM_ID` and `RCA_VM_LOCATION` to the VM's Azur
 Use `az vm run-command show --resource-group "$RCA_RESOURCE_GROUP" --vm-name "$RCA_VM_NAME" --name "$RCA_RUN_COMMAND" --expand instanceView` to check for `Succeeded` and exit code 0. Updates use the same command with new release inputs. On a failed health check, the script tries to restore the previous healthy Compose configuration and CLI link. On an unsuccessful first boot it stops the projects and keeps the volumes available for retry. A real prompt through each client is the runtime acceptance check.
 
 The Run Command uses protected parameters for credentials and maintains a root-only copy of the active Compose environment on the VM. [Managed Run Command](https://learn.microsoft.com/azure/virtual-machines/linux/run-command-managed)
+
+## Hosted test deployment
+
+The Azure test VM can accept the same pinned ARM64 RCA release as the OrbStack test target. Applying this root provisions a GitHub OIDC identity whose role is assigned just to the test VM. It can start the VM, invoke Run Command and deallocate it.
+
+Publish the non-secret settings from the root as GitHub repository variables.
+
+```sh
+terraform output -json github_rca_test_variables |
+  jq -r 'to_entries[] | "\(.key)=\(.value)"' |
+  gh variable set --repo nuesslerm/mobile-learning-app --env-file -
+```
+
+The test job runs after the explicit RCA image release, verifies the reported commit and service health, and deallocates the VM after the run. The ordinary RCA stack on the Mac and this test VM have separate state.

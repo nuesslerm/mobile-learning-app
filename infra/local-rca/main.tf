@@ -27,7 +27,7 @@ data "docker_image" "local" {
 }
 
 resource "docker_image" "service" {
-  for_each = local.services
+  for_each = { for key, image in local.services : key => image if !contains(keys(var.local_images), key) }
 
   name         = "docker.io/nuesslerm/${each.value}:${lookup(var.image_tags, each.value, "latest")}"
   platform     = "linux/arm64"

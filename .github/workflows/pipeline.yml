@@ -463,7 +463,7 @@ jobs:
         run: |
           base=$BEFORE
           if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
-          if ! git diff --quiet "$base" "$GITHUB_SHA" -- infra/local-rca .github/workflows/pipeline.yml; then
+          if ! git diff --quiet "$base" "$GITHUB_SHA" -- infra/local-rca infra/local-rca-deploy clis/deploy/azure/test_payload.py .github/workflows/pipeline.yml; then
             echo 'changed=true' >> "$GITHUB_OUTPUT"
           fi
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
@@ -478,6 +478,11 @@ jobs:
           terraform -chdir=infra/local-rca init -backend=false -input=false -lockfile=readonly
           terraform -chdir=infra/local-rca validate -no-color
           terraform -chdir=infra/local-rca test -no-color
+          terraform -chdir=infra/local-rca-deploy fmt -check
+          terraform -chdir=infra/local-rca-deploy init -backend=false -input=false -lockfile=readonly
+          terraform -chdir=infra/local-rca-deploy validate -no-color
+          terraform -chdir=infra/local-rca-deploy test -no-color
+          python3 clis/deploy/azure/test_payload.py "$GITHUB_SHA" | sh -n
       - uses: ./.github/actions/hosted-stats
         if: ${{ always() }}
         with:
@@ -780,6 +785,82 @@ jobs:
           gh release create "$tag" --prerelease --target "$GITHUB_SHA" --title "Azure RCA ${GITHUB_SHA:0:8}" \
             --notes "ARM64 CLI for the five Azure RCA images tagged sha-${GITHUB_SHA:0:8}." \
             wf-linux-arm64.tar.gz wf-linux-arm64.tar.gz.sha256
+
+  mac-rca-test:
+    name: Deploy and verify RCA on the Mac
+    needs: azure-rca-bundle
+    if: vars.RCA_MAC_TEST_SSH_KEY_ID != '' && vars.RCA_MAC_TEST_SSH_HOST != '' && vars.RCA_MAC_TEST_SSH_HOST_KEY != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Join the private deploy network
+        uses: tailscale/github-action@99a8333667fff04fdd6cffb46dfd409f8329a7bf # v4.3.0
+        with:
+          oauth-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}
+          tags: tag:ci-gh-hosted
+      - name: Read the Mac test deploy key
+        uses: bitwarden/sm-action@f1de238fc00c738c56140796018be9084c2b5d21 # v2
+        with:
+          access_token: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
+          base_url: https://vault.bitwarden.eu
+          api_url: https://vault.bitwarden.eu/api
+          identity_url: https://vault.bitwarden.eu/identity
+          secrets: |
+            ${{ vars.RCA_MAC_TEST_SSH_KEY_ID }} > RCA_MAC_TEST_SSH_KEY
+      - name: Deploy and verify the pinned ARM64 commit
+        env:
+          RCA_TEST_HOST: ${{ vars.RCA_MAC_TEST_SSH_HOST }}
+          RCA_TEST_HOST_KEY: ${{ vars.RCA_MAC_TEST_SSH_HOST_KEY }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/rca-test-key"
+          hosts="$RUNNER_TEMP/rca-test-hosts"
+          printf '%s\n' "$RCA_MAC_TEST_SSH_KEY" > "$key"
+          printf '[%s]:2222 %s\n' "$RCA_TEST_HOST" "$RCA_TEST_HOST_KEY" > "$hosts"
+          ssh -F /dev/null -p 2222 -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" \
+            "root@$RCA_TEST_HOST" "deploy $GITHUB_SHA" | tee "$RUNNER_TEMP/rca-deploy.log"
+          grep '^{"ok":true' "$RUNNER_TEMP/rca-deploy.log" | jq -e --arg commit "$GITHUB_SHA" 'select(.commit == $commit)' >> "$GITHUB_STEP_SUMMARY"
+
+  azure-rca-test:
+    name: Deploy and verify RCA on Azure
+    needs: azure-rca-bundle
+    if: vars.AZURE_RCA_TEST_CLIENT_ID != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_TEST_CLIENT: ${{ vars.AZURE_RCA_TEST_CLIENT_ID }}
+      AZURE_TEST_TENANT: ${{ vars.AZURE_RCA_TEST_TENANT_ID }}
+      AZURE_TEST_SUBSCRIPTION: ${{ vars.AZURE_RCA_TEST_SUBSCRIPTION_ID }}
+      AZURE_TEST_GROUP: ${{ vars.AZURE_RCA_TEST_RESOURCE_GROUP }}
+      AZURE_TEST_VM: ${{ vars.AZURE_RCA_TEST_VM_NAME }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Sign in with the Azure test VM deployment identity
+        run: |
+          token=$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api%3A%2F%2FAzureADTokenExchange" | jq -er .value)
+          az login --service-principal --username "$AZURE_TEST_CLIENT" --tenant "$AZURE_TEST_TENANT" --federated-token "$token" --allow-no-subscriptions --output none
+      - name: Start the Azure test VM
+        id: start
+        run: |
+          az vm start --subscription "$AZURE_TEST_SUBSCRIPTION" --resource-group "$AZURE_TEST_GROUP" --name "$AZURE_TEST_VM" --output none
+      - name: Deploy and verify the pinned ARM64 commit
+        run: |
+          payload="$RUNNER_TEMP/rca-test-release.sh"
+          python3 clis/deploy/azure/test_payload.py "$GITHUB_SHA" > "$payload"
+          az vm run-command invoke --subscription "$AZURE_TEST_SUBSCRIPTION" --resource-group "$AZURE_TEST_GROUP" --name "$AZURE_TEST_VM" \
+            --command-id RunShellScript --scripts "@$payload" --query 'value[].message' --output tsv > "$RUNNER_TEMP/rca-deploy.log"
+          cat "$RUNNER_TEMP/rca-deploy.log"
+          grep '^{"ok":true' "$RUNNER_TEMP/rca-deploy.log" | jq -e --arg commit "$GITHUB_SHA" 'select(.commit == $commit)' >> "$GITHUB_STEP_SUMMARY"
+      - name: Deallocate the Azure test VM
+        if: always() && steps.start.outcome != 'skipped'
+        run: |
+          az vm deallocate --subscription "$AZURE_TEST_SUBSCRIPTION" --resource-group "$AZURE_TEST_GROUP" --name "$AZURE_TEST_VM" --output none
 
   # This commit's wf, published as the `wf-latest` release once the tests passed, then installed on the VM's `clis` volume through vm-ops-api
   # (POST /clis/install), so no runner writes that volume. Only the named binaries leave the runner, the job holds a GITHUB_TOKEN with its vault

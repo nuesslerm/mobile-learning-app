@@ -4499,3 +4499,7 @@ Formatting, locked provider initialization into a fresh Terraform data directory
 ### 2026-11-30 — Load local RCA images with wf
 
 Fourteen build flow tests, including no-login local output and the existing registry path, ran in 7.19 seconds with zero model calls. The Mac then built and loaded the real Linux ARM64 T3 image through `wf ship build --load` and Terraform started that image. Keep the existing hosted build output and registry cache.
+
+### 2026-11-30 — Verify the isolated RCA test deploy workflow
+
+The Mac target's Terraform formatting, validation, and two mocked topology tests, plus payload syntax and actionlint, ran in 5.59 seconds with zero model calls. The same pinned release served the five RCA services over loopback SSH on OrbStack and through Azure Run Command. Keep the existing image release gate and run the test deploy jobs only for that release path.

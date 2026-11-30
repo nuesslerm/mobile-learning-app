@@ -24,6 +24,12 @@
 			"ip":  ["*"],
 		},
 
+		{
+			"src": ["tag:ci-gh-hosted"],
+			"dst": ["tag:rca-mac-test"],
+			"ip":  ["tcp:2222"],
+		},
+
 		// A GitHub-hosted runner (`tag:ci-gh-hosted`) reaches the VM services only on the ports a CI job calls: vm-ops-api's CI port and its
 		// smoke twin, the health ports of the apps a deploy leg verifies and reporting-service. Not 8080
 		// (vm-ops-api admin: the generic exec-script), not 22 (agent-shell), nothing else. Anything not granted is denied.
@@ -105,6 +111,7 @@
 	"tagOwners": {
 		"tag:vnc-spike":       ["owner@example.com"],
 		"tag:mobile-learning": ["owner@example.com", "tag:mobile-learning"],
+		"tag:rca-mac-test":   ["owner@example.com"],
 		"tag:ci-gh-hosted":   ["owner@example.com", "tag:mobile-learning"],
 	},
 
@@ -112,8 +119,8 @@
 	"tests": [
 		{
 			"src":    "tag:ci-gh-hosted",
-			"accept": ["tag:mobile-learning:8081"],
-			"deny":   ["tag:mobile-learning:8080", "tag:mobile-learning:22", "tag:mobile-learning:5555"],
+			"accept": ["tag:mobile-learning:8081", "tag:rca-mac-test:2222"],
+			"deny":   ["tag:mobile-learning:8080", "tag:mobile-learning:22", "tag:mobile-learning:5555", "tag:rca-mac-test:22", "tag:rca-mac-test:8080"],
 		},
 		{
 			"src":    "tag:mobile-learning",

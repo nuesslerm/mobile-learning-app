@@ -1,0 +1,92 @@
+#!/bin/sh
+set -eu
+umask 077
+
+request="${SSH_ORIGINAL_COMMAND:-}"
+commit="${1:-${request#deploy }}"
+if [ "${#commit}" -ne 40 ]; then
+    echo "Expected a full lowercase commit SHA" >&2
+    exit 2
+fi
+case "$commit" in
+    *[!0-9a-f]*) echo "Expected a full lowercase commit SHA" >&2; exit 2 ;;
+esac
+
+state="${RCA_TEST_STATE_DIR:-/var/lib/rca-test}"
+source="${RCA_TEST_CONFIG_DIR:-/opt/rca-terraform}"
+module="$state/module"
+active="$state/active.tfvars.json"
+candidate="$state/candidate.tfvars.json"
+mkdir -p "$module"
+exec 9>"$state/deploy.lock"
+flock -w 30 9
+
+tag="sha-$(printf '%.8s' "$commit")"
+for image in remote-chat-agent opencode-server remote-chat-agent-stt t3-serve orca-serve; do
+    docker pull --platform linux/arm64 "docker.io/nuesslerm/$image:$tag"
+done
+
+for name in main.tf variables.tf versions.tf .terraform.lock.hcl; do
+    cp "$source/$name" "$module/$name"
+done
+terraform -chdir="$module" init -input=false -lockfile=readonly
+
+if [ ! -f "$active" ]; then
+    jq -n --arg seed "$(openssl rand -hex 32)" --arg password "$(openssl rand -hex 32)" '{
+      name: "mla-rca-test",
+      docker_socket: "unix:///var/run/docker.sock",
+      rca_secret: $seed,
+      opencode_password: $password
+    }' > "$candidate"
+else
+    cp "$active" "$candidate"
+fi
+
+jq --arg tag "$tag" '.local_images = {
+    rca: ("docker.io/nuesslerm/remote-chat-agent:" + $tag),
+    opencode: ("docker.io/nuesslerm/opencode-server:" + $tag),
+    stt: ("docker.io/nuesslerm/remote-chat-agent-stt:" + $tag),
+    t3: ("docker.io/nuesslerm/t3-serve:" + $tag),
+    orca: ("docker.io/nuesslerm/orca-serve:" + $tag)
+}' "$candidate" > "$candidate.new"
+mv "$candidate.new" "$candidate"
+
+apply() {
+    terraform -chdir="$module" apply -auto-approve -input=false -no-color -var-file="$1"
+}
+
+health() {
+    curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:28787/health |
+        jq -e --arg commit "$commit" '.status == "ok" and .commit == $commit' >/dev/null
+}
+
+mint() {
+    seed=$(jq -er .rca_secret "$candidate")
+    curl -fsS -X POST -H "X-Bot-Secret: $seed" -H "Content-Type: application/json" \
+        --data "$(jq -cn --arg label "$1" '{label:$label}')" http://127.0.0.1:28787/agent/v1/bearers |
+        jq -er .token
+}
+
+deploy() {
+    apply "$candidate" && health || return 1
+    if ! jq -e '.device_bearers.t3 and .device_bearers.orca' "$candidate" >/dev/null; then
+        t3=$(mint test-t3) && orca=$(mint test-orca) || return 1
+        jq --arg t3 "$t3" --arg orca "$orca" '.device_bearers = {t3: $t3, orca: $orca}' "$candidate" > "$candidate.new" || return 1
+        mv "$candidate.new" "$candidate" || return 1
+        apply "$candidate" || return 1
+    fi
+    docker exec mla-rca-test-opencode curl -sS -o /dev/null http://127.0.0.1:4096/ &&
+        docker exec mla-rca-test-stt python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8790/health', timeout=5)" &&
+        docker exec mla-rca-test-t3 t3-serve t3 serve --healthcheck &&
+        docker exec mla-rca-test-orca orca-serve serve --healthcheck
+}
+
+if ! deploy; then
+    if [ -f "$active" ]; then
+        apply "$active"
+    fi
+    exit 1
+fi
+
+mv "$candidate" "$active"
+jq -cn --arg commit "$commit" --arg tag "$tag" '{ok:true, commit:$commit, tag:$tag, services:["rca","opencode","stt","t3","orca"]}'
