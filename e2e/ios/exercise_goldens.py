@@ -70,7 +70,7 @@ class ExerciseRun:
         self.idb("terminate", "host.exp.Exponent")
         containers = self.simulator / "data/Containers/Data/Application"
         folders = list(containers.glob(
-            "*/Documents/ExponentExperienceData/@anonymous/mla-tamagui-*/tamil-progress"
+            "*/Documents/ExponentExperienceData/*/mla-tamagui*/tamil-progress"
         ))
         if len(folders) > 1:
             raise ValueError("Use a dedicated simulator with one MLA project")
