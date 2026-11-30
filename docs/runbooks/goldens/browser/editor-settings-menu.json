@@ -4,27 +4,24 @@
   "last_action": "tap_on{id='EditorSettingsButton'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:41809/mla-tamagui/leetcode/two-sum",
+    "url": "http://127.0.0.1:8897/mla-tamagui/leetcode/two-sum",
     "title": "",
     "testids": [
       "ProblemEditorHeader",
       "ProblemEditorHeaderBack",
-      "ProblemEditorHeaderTitle",
-      "ProblemEditorHeaderSubtitle",
-      "ProblemEditorHeaderGroup0",
-      "EditorSettingsButton",
-      "ProblemEditorHeaderGroup1",
-      "ProblemEditorInfoButton",
       "ProblemEditorMenuButton",
+      "ProblemEditorHeaderGroup0",
+      "ProblemEditorLanguagePicker-Trigger",
+      "EditorSettingsButton",
       "ProblemEditorScreen",
       "ProblemEditorToolbarTarget",
       "ProblemEditorScroll",
       "ProblemEditorEditorZone",
       "ProblemEditorInput",
       "CodeEditorInput",
+      "CodeEditorText",
       "ProblemEditorTapAway",
       "ProblemEditorDiffRow",
-      "ProblemEditorLanguagePicker-Trigger",
       "ConsoleDock",
       "ConsoleBar",
       "ConsoleBarOpen",
@@ -32,8 +29,6 @@
       "ConsoleBarRun",
       "ConsoleBarSubmit",
       "PyodideHostWebView",
-      "DebugFabWrap",
-      "DebugFab",
       "EditorSettingsButtonBackdrop",
       "EditorSettingsButtonContent",
       "EditorSettingsViewSection",
@@ -46,15 +41,15 @@
       "EditorSettingsSymbolBar",
       "EditorSettingsFormat"
     ],
-    "text": "Two Sum\nArray & Hashing · Easy\nPython\nConsole\nSubmit\nFont size: 14px\nShow Whitespace\nLine wrap\nTabs: 4\nSymbol Bar\nFormat Code"
+    "text": "Saved\nPython3\nclass Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n        \nConsole\nSubmit\nFont size: 14px\nShow Whitespace\nLine wrap\nTabs: 4\nSymbol Bar\nFormat Code"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 7712,
-    "capture_ms": 430
+    "since_start_ms": 6207,
+    "capture_ms": 160
   },
   "tolerance": {
     "threshold": 0.1,

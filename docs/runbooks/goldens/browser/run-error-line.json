@@ -4,46 +4,41 @@
   "last_action": "tap_on{id='ConsoleResultLine'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:46101/mla-tamagui/leetcode/two-sum?seed64=Y2xhc3MgU29sdXRpb246CiAgICBkZWYgdHdvU3VtKHNlbGYsIG51bXM6IExpc3RbaW50XSwgdGFyZ2V0OiBpbnQpIC0-IExpc3RbaW50XToKICAgICAgICAjIG5vdGUgMQogICAgICAgICMgbm90ZSAyCiAgICAgICAgIyBub3RlIDMKICAgICAgICAjIG5vdGUgNAogICAgICAgICMgbm90ZSA1CiAgICAgICAgIyBub3RlIDYKICAgICAgICAjIG5vdGUgNwogICAgICAgICMgbm90ZSA4CiAgICAgICAgIyBub3RlIDkKICAgICAgICAjIG5vdGUgMTAKICAgICAgICAjIG5vdGUgMTEKICAgICAgICAjIG5vdGUgMTIKICAgICAgICAjIG5vdGUgMTMKICAgICAgICAjIG5vdGUgMTQKICAgICAgICAjIG5vdGUgMTUKICAgICAgICAjIG5vdGUgMTYKICAgICAgICAjIG5vdGUgMTcKICAgICAgICAjIG5vdGUgMTgKICAgICAgICAjIG5vdGUgMTkKICAgICAgICAjIG5vdGUgMjAKICAgICAgICAjIG5vdGUgMjEKICAgICAgICAjIG5vdGUgMjIKICAgICAgICAjIG5vdGUgMjMKICAgICAgICAjIG5vdGUgMjQKICAgICAgICAjIG5vdGUgMjUKICAgICAgICAjIG5vdGUgMjYKICAgICAgICAjIG5vdGUgMjcKICAgICAgICAjIG5vdGUgMjgKICAgICAgICAjIG5vdGUgMjkKICAgICAgICAjIG5vdGUgMzAKICAgICAgICAjIG5vdGUgMzEKICAgICAgICAjIG5vdGUgMzIKICAgICAgICAjIG5vdGUgMzMKICAgICAgICAjIG5vdGUgMzQKICAgICAgICAjIG5vdGUgMzUKICAgICAgICAjIG5vdGUgMzYKICAgICAgICAjIG5vdGUgMzcKICAgICAgICAjIG5vdGUgMzgKICAgICAgICAjIG5vdGUgMzkKICAgICAgICAjIG5vdGUgNDAKICAgICAgICBpZiBudW1zID09IFszLCAyLCA0XToKICAgICAgICAgICAgcmFpc2UgSW5kZXhFcnJvcignYm9vbScpCiAgICAgICAgc2VlbiA9IHt9CiAgICAgICAgZm9yIGksIG4gaW4gZW51bWVyYXRlKG51bXMpOgogICAgICAgICAgICBpZiB0YXJnZXQgLSBuIGluIHNlZW46CiAgICAgICAgICAgICAgICByZXR1cm4gW3NlZW5bdGFyZ2V0IC0gbl0sIGldCiAgICAgICAgICAgIHNlZW5bbl0gPSBpCiAgICAgICAgcmV0dXJuIFtdCg",
+    "url": "http://127.0.0.1:8897/mla-tamagui/leetcode/two-sum?seed64=Y2xhc3MgU29sdXRpb246CiAgICBkZWYgdHdvU3VtKHNlbGYsIG51bXM6IExpc3RbaW50XSwgdGFyZ2V0OiBpbnQpIC0-IExpc3RbaW50XToKICAgICAgICAjIG5vdGUgMQogICAgICAgICMgbm90ZSAyCiAgICAgICAgIyBub3RlIDMKICAgICAgICAjIG5vdGUgNAogICAgICAgICMgbm90ZSA1CiAgICAgICAgIyBub3RlIDYKICAgICAgICAjIG5vdGUgNwogICAgICAgICMgbm90ZSA4CiAgICAgICAgIyBub3RlIDkKICAgICAgICAjIG5vdGUgMTAKICAgICAgICAjIG5vdGUgMTEKICAgICAgICAjIG5vdGUgMTIKICAgICAgICAjIG5vdGUgMTMKICAgICAgICAjIG5vdGUgMTQKICAgICAgICAjIG5vdGUgMTUKICAgICAgICAjIG5vdGUgMTYKICAgICAgICAjIG5vdGUgMTcKICAgICAgICAjIG5vdGUgMTgKICAgICAgICAjIG5vdGUgMTkKICAgICAgICAjIG5vdGUgMjAKICAgICAgICAjIG5vdGUgMjEKICAgICAgICAjIG5vdGUgMjIKICAgICAgICAjIG5vdGUgMjMKICAgICAgICAjIG5vdGUgMjQKICAgICAgICAjIG5vdGUgMjUKICAgICAgICAjIG5vdGUgMjYKICAgICAgICAjIG5vdGUgMjcKICAgICAgICAjIG5vdGUgMjgKICAgICAgICAjIG5vdGUgMjkKICAgICAgICAjIG5vdGUgMzAKICAgICAgICAjIG5vdGUgMzEKICAgICAgICAjIG5vdGUgMzIKICAgICAgICAjIG5vdGUgMzMKICAgICAgICAjIG5vdGUgMzQKICAgICAgICAjIG5vdGUgMzUKICAgICAgICAjIG5vdGUgMzYKICAgICAgICAjIG5vdGUgMzcKICAgICAgICAjIG5vdGUgMzgKICAgICAgICAjIG5vdGUgMzkKICAgICAgICAjIG5vdGUgNDAKICAgICAgICBpZiBudW1zID09IFszLCAyLCA0XToKICAgICAgICAgICAgcmFpc2UgSW5kZXhFcnJvcignYm9vbScpCiAgICAgICAgc2VlbiA9IHt9CiAgICAgICAgZm9yIGksIG4gaW4gZW51bWVyYXRlKG51bXMpOgogICAgICAgICAgICBpZiB0YXJnZXQgLSBuIGluIHNlZW46CiAgICAgICAgICAgICAgICByZXR1cm4gW3NlZW5bdGFyZ2V0IC0gbl0sIGldCiAgICAgICAgICAgIHNlZW5bbl0gPSBpCiAgICAgICAgcmV0dXJuIFtdCg",
     "title": "",
     "testids": [
       "ProblemEditorHeader",
       "ProblemEditorHeaderBack",
-      "ProblemEditorHeaderTitle",
-      "ProblemEditorHeaderSubtitle",
-      "ProblemEditorHeaderGroup0",
-      "EditorSettingsButton",
-      "ProblemEditorHeaderGroup1",
-      "ProblemEditorInfoButton",
       "ProblemEditorMenuButton",
+      "ProblemEditorHeaderGroup0",
+      "ProblemEditorLanguagePicker-Trigger",
+      "EditorSettingsButton",
       "ProblemEditorScreen",
       "ProblemEditorToolbarTarget",
       "ProblemEditorScroll",
       "ProblemEditorEditorZone",
       "ProblemEditorInput",
       "CodeEditorInput",
+      "CodeEditorText",
       "ProblemEditorTapAway",
       "ProblemEditorDiffRow",
-      "ProblemEditorLanguagePicker-Trigger",
       "ConsoleDock",
       "ConsoleBar",
       "ConsoleBarOpen",
       "ConsoleBarReset",
       "ConsoleBarRun",
       "ConsoleBarSubmit",
-      "PyodideHostWebView",
-      "DebugFabWrap",
-      "DebugFab"
+      "PyodideHostWebView"
     ],
-    "text": "Two Sum\nArray & Hashing · Easy\nPython\nConsole\nSubmit"
+    "text": "Unsaved\nPython3\nclass Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n        # note 1\n        # note 2\n        # note 3\n        # note 4\n        # note 5\n        # note 6\n        # note 7\n        # note 8\n        # note 9\n        # note 10\n        # note 11\n        # note 12\n        # note 13\n        # note 14\n        # note 15\n        # note 16\n        # note 17\n      "
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 8735,
-    "capture_ms": 386
+    "since_start_ms": 7905,
+    "capture_ms": 351
   },
   "tolerance": {
     "threshold": 0.1,

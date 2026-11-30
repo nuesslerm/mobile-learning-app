@@ -91,6 +91,7 @@ export function MenuPanel(props: MenuPanelProps) {
 function HeaderBar(spec: ScreenHeaderSpec) {
   const colors = useChatPalette();
   const insets = useSafeAreaInsets();
+  const status = spec.leadingStatus;
   const groups: HeaderGroupItem[][] = spec.groups ?? [[...(spec.actions ?? []), ...(spec.menu ? [spec.menu] : [])]];
   return (
     <View testID={spec.testID} style={[styles.bar, { paddingTop: insets.top, backgroundColor: colors.bgBase, borderBottomColor: colors.borderSubtle }]}>
@@ -99,7 +100,14 @@ function HeaderBar(spec: ScreenHeaderSpec) {
           <Icon name="chevron-left" size={22} />
         </Pressable>
       ) : null}
+      {status?.menu ? (
+        <MenuPanel {...status.menu} icon={status.icon} testID={status.testID} size={32}
+          trigger={<View style={styles.group}><Icon name={status.icon} size={18} /><Text style={{ color: colors.textSecondary }}>{status.label}</Text></View>} />
+      ) : status ? (
+        <Text testID={status.testID} style={{ color: colors.textSecondary }}>{status.label}</Text>
+      ) : null}
       <View style={styles.rowText}>
+        {spec.nativeTitle !== 'hidden' ? <>
         <Text accessibilityRole="header" numberOfLines={1} testID={`${spec.testID}Title`} style={[styles.title, { color: colors.textPrimary }]}>
           {spec.title}
         </Text>
@@ -108,13 +116,14 @@ function HeaderBar(spec: ScreenHeaderSpec) {
             {spec.subtitle}
           </Text>
         ) : null}
+        </> : null}
       </View>
       {spec.busy ? <ActivityIndicator accessibilityLabel="Working" testID={`${spec.testID}-Busy`} /> : null}
       {groups.map((group, index) => (
         <View key={index} testID={`${spec.testID}Group${index}`} style={styles.group}>
           {group.map((item) =>
             'items' in item ? (
-              <MenuPanel key={item.testID} testID={item.testID} accessibilityLabel={item.accessibilityLabel} icon={item.icon} items={item.items} size={32} />
+              <MenuPanel key={item.testID} testID={item.testID} accessibilityLabel={item.accessibilityLabel} icon={item.icon} items={item.items} size={32} trigger={item.label ? <Text style={{ color: colors.textPrimary }}>{item.label}</Text> : undefined} />
             ) : (
               <Pressable key={item.testID} testID={item.testID} accessibilityRole="button" accessibilityLabel={item.accessibilityLabel} onPress={item.onPress} hitSlop={8} style={styles.trigger}>
                 <Icon name={item.icon} size={20} />

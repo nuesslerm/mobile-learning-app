@@ -49,6 +49,7 @@ const gateway: LeetCodeGatewayPort = {
 
 // reset before the screen mounts: a store write while a screen is still mounted is an update outside act
 beforeEach(() => {
+  setStackHeadersRendered(true);
   useRunnerSettingStore.setState({ runner: 'backend' });
   useToolbarConfigStore.getState().resetToDefault();
   useEditorPreferencesStore.setState(DEFAULT_EDITOR_PREFERENCES);
@@ -86,14 +87,14 @@ async function raiseKeyboard(): Promise<void> {
 }
 
 describe('the editor settings menu on the editor route', () => {
-  it('given the editor route, when it opens, then the settings pill, Info and More show with the same ids and More has no Format row', async () => {
+  it('given the editor route, when it opens, then the header shows settings and the problem actions menu includes description', async () => {
     await openEditor();
 
     expect(screen.getByTestId('ProblemEditorHeaderGroup0')).toBeTruthy();
     expect(screen.getByTestId('EditorSettingsButton')).toBeTruthy();
-    expect(screen.getByTestId('ProblemEditorInfoButton')).toBeTruthy();
     await press('ProblemEditorMenuButton');
     await waitFor(() => expect(screen.getByTestId('ProblemEditorMenuButtonContent')).toBeTruthy());
+    expect(screen.getByTestId('ProblemEditorInfoButton')).toBeTruthy();
     expect(screen.queryByTestId('ProblemEditorMenuFormat')).toBeNull();
     expect(screen.getByTestId('ProblemEditorMenuHistory')).toBeTruthy();
   });

@@ -88,6 +88,7 @@ function GroupPill({ group, testID }: { group: HeaderGroup; testID: string }) {
             items={member.items}
             testID={member.testID}
             size={ACTION_SIZE}
+            trigger={member.label ? <Text variant="muted" numberOfLines={1}>{member.label}</Text> : undefined}
           />
         ) : (
           <XStack
@@ -138,6 +139,8 @@ export function ClassicScreenHeader({
   const pillIds = groups.map((_, index) =>
     spec.groups === undefined ? `${testID}Actions` : `${testID}Group${index}`
   );
+  const compact = spec.nativeTitle === 'hidden';
+  const status = spec.leadingStatus;
   const widths = groups.map((group) => pillWidth(group.length));
   if (busy) widths.unshift(ACTION_SIZE);
   const flank = flankWidth(widths);
@@ -165,7 +168,7 @@ export function ClassicScreenHeader({
       borderBottomWidth={1}
       borderColor="border-color"
     >
-      <XStack width={flank} items="center">
+      <XStack width={compact ? undefined : flank} flex={compact ? 1 : undefined} items="center" gap={GROUP_GAP}>
         {onBack ? (
           <CircleButton
             icon={ChevronLeft}
@@ -174,9 +177,20 @@ export function ClassicScreenHeader({
             testID={`${testID}Back`}
           />
         ) : null}
+        {status?.menu ? (
+          <MenuPanel
+            {...status.menu}
+            icon={status.icon}
+            testID={status.testID}
+            size={CONTROL_SIZE}
+            trigger={<XStack items="center" gap="1-5"><Icon as={status.icon} size={19} /><Text variant="muted">{status.label}</Text></XStack>}
+          />
+        ) : status ? (
+          <Text variant="muted" testID={status.testID}>{status.label}</Text>
+        ) : null}
       </XStack>
 
-      <YStack flex={1} items="center" gap="0-5">
+      {!compact ? <YStack flex={1} items="center" gap="0-5">
         <Text variant="large" numberOfLines={1} testID={`${testID}Title`}>
           {title}
         </Text>
@@ -185,9 +199,9 @@ export function ClassicScreenHeader({
             {subtitle}
           </Text>
         ) : null}
-      </YStack>
+      </YStack> : null}
 
-      <XStack width={flank} items="center" justify="flex-end" gap={GROUP_GAP}>
+      <XStack width={compact ? undefined : flank} items="center" justify="flex-end" gap={GROUP_GAP}>
         {busy ? (
           <XStack
             width={ACTION_SIZE}

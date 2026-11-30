@@ -6,6 +6,7 @@ import {
   waitFor,
   type FlowCodeEditor,
   type FlowSession,
+  setStackHeadersRendered,
 } from '@lib/flow-test-harness';
 
 import { app } from '../../../../tests/flow/app';
@@ -45,6 +46,7 @@ const gateway: LeetCodeGatewayPort = {
 
 // reset before the screen mounts: a store write while a screen is still mounted is an update outside act
 beforeEach(() => {
+  setStackHeadersRendered(true);
   useRunnerSettingStore.setState({ runner: 'backend' });
   useSymbolBarStore.setState({ railStyle: 'classic' });
   useToolbarConfigStore.getState().resetToDefault();

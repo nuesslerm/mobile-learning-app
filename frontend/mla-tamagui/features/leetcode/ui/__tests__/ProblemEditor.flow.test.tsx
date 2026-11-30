@@ -65,6 +65,7 @@ function fakeGateway(): { gateway: LeetCodeGatewayPort } {
 
 // none of these tests is about suggestions and each presses the classic character keys: both are set before the screen mounts
 beforeEach(() => {
+  setStackHeadersRendered(true);
   useAutocompleteSettingStore.setState({ autocomplete: false });
   useSymbolBarStore.setState({ railStyle: 'classic' });
 });
@@ -131,13 +132,14 @@ describe('ProblemEditorScreen flow (language toggle)', () => {
   });
 
   async function switchTo(label: 'JavaScript' | 'Python') {
+  setStackHeadersRendered(true);
     await userEvent.click(screen.getByTestId('ProblemEditorLanguagePicker-Trigger'));
     await waitFor(() => {
       expect(screen.getByTestId(`ProblemEditorLanguagePicker-${label}`)).toBeTruthy();
     });
     await userEvent.click(screen.getByTestId(`ProblemEditorLanguagePicker-${label}`));
     await waitFor(() => {
-      expect(screen.getByTestId('ProblemEditorLanguagePicker-Trigger').textContent).toBe(label);
+      expect(screen.getByTestId('ProblemEditorLanguagePicker-Trigger').textContent).toBe(label === 'Python' ? 'Python3' : label);
     });
   }
 
@@ -242,7 +244,7 @@ describe('ProblemEditorScreen flow (languages a problem offers)', () => {
     return app.render('/leetcode/meeting-rooms', { overrides: { leetcode: ports } });
   }
 
-  it('given a problem with only a Python starter, when the editor opens, then the language trigger is disabled and says Python', async () => {
+  it('given a problem with only a Python starter, when the editor opens, then JavaScript is disabled in the language menu', async () => {
     // Given the editor of a problem that has only a Python starter
     const problem = ProblemCatalog.getByIdOrThrow('meeting-rooms');
     const allStarters = problem.starterCode;
@@ -254,14 +256,16 @@ describe('ProblemEditorScreen flow (languages a problem offers)', () => {
       // Then the starter is Python and there is no other language to switch to
       expect(editor.text()).toContain('def ');
       const trigger = screen.getByTestId('ProblemEditorLanguagePicker-Trigger');
-      expect(trigger.textContent).toBe('Python');
-      expect((trigger as HTMLButtonElement).disabled || trigger.getAttribute('aria-disabled') === 'true').toBe(true);
+      expect(trigger.textContent).toBe('Python3');
+      await userEvent.click(trigger);
+      const option = await screen.findByTestId('ProblemEditorLanguagePicker-JavaScript');
+      expect(option.getAttribute('aria-disabled')).toBe('true');
     } finally {
       problem.starterCode = allStarters;
     }
   });
 
-  it('given a problem with starters in two languages, when the language sheet opens, then both are offered', async () => {
+  it('given a problem with starters in two languages, when the language menu opens, then both are offered', async () => {
     const { gateway } = fakeGateway();
     const session = await renderEditor(gateway);
     await session.editor();

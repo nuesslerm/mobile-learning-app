@@ -40,17 +40,10 @@ import { useResetCodeRequestStore } from '../state/resetCodeRequestStore';
 
 import { AlternativePicker } from './AlternativePicker';
 import { DiffToggle } from './DiffToggle';
-import {
-  EDITOR_LANGUAGES,
-  LanguagePicker,
-  LanguageSheet,
-  languageLabel,
-  type EditorLanguage,
-} from './LanguagePicker';
 import { VoiceRecordingToolbar } from './VoiceRecordingToolbar';
 import { VoiceReviewSheet } from './VoiceReviewSheet';
 import { useEditorAppearance } from './editor/useEditorAppearance';
-import { editorLanguageMenu } from './editor-header/editorLanguageMenu';
+import { EDITOR_LANGUAGES, editorLanguageMenu, type EditorLanguage } from './editor-header/editorLanguageMenu';
 import { editorHeaderSpec } from './editor-header/editorHeaderSpec';
 import { editorSettingsMenu } from './editor-settings/editorSettingsMenu';
 import { SymbolBarSheet } from './editor-settings/SymbolBarSheet';
@@ -277,7 +270,6 @@ function ProblemEditorContent({
     saveDraft?.(language, code === pickStarterCode(problem?.starterCode, language) ? null : code);
   }, [lang, problem?.starterCode, saveDraft]);
   const requestUnsavedChanges = useUnsavedChangesRequestStore((s) => s.request);
-  const [languageSheetOpen, setLanguageSheetOpen] = React.useState(false);
 
   // Only a language the problem has a starter for: without one the buffer would be another language's code under this one's name
   const availableLanguages = React.useMemo(
@@ -607,14 +599,14 @@ function ProblemEditorContent({
     isLoggedIn,
     username,
     busy: consolePending !== null,
-    nativeWorkspace: nativeEditorHeader ? {
+    workspace: {
       saveStatus: draftStatus ?? (isDirty ? 'unsaved' : 'saved'),
       backgroundColor: canvasBackground,
       railStyle: railStyleMenu(railStyle, setRailStyle),
       language: editorLanguageMenu(lang, availableLanguages, handleLanguageChange, (label) => {
         toast(`${label} is unavailable in this editor`);
       }),
-    } : undefined,
+    },
     settings: editorSettingsMenu(
           { fontSize, tabSize, wrap, whitespace },
           {
@@ -627,8 +619,7 @@ function ProblemEditorContent({
               Logger.info('editor_v2.format.tap', { problemId: problem?.id, from: 'settings_menu' });
               void handleFormat();
             },
-          },
-          nativeEditorHeader ? undefined : languageLabel(lang)
+          }
         ),
     onBack: handleBack,
     onInfo: handleInfo,
@@ -728,30 +719,18 @@ function ProblemEditorContent({
               onPress={dismissEditorKeyboard}
               testID="ProblemEditorTapAway"
             >
-            <Row
-                align="center"
-                distribute="between"
-                paddingX="md"
-                paddingTop="sm"
-                testID="ProblemEditorDiffRow"
-              >
-              {!nativeEditorHeader ? <LanguagePicker
-                value={lang}
-                onOpen={() => setLanguageSheetOpen(true)}
-                // exactly one: the page the web export prerenders has no problem yet (no languages), and a trigger disabled there
-                // would not match the enabled one a problem with two languages hydrates into
-                disabled={availableLanguages.length === 1}
-                testID="ProblemEditorLanguagePicker"
-              /> : null}
-              {hasEdit ? (
-                <DiffToggle
-                  enabled={diffMode}
-                  onToggle={handleDiffToggle}
-                  testID="ProblemEditorDiffToggle"
-                />
-              ) : null}
-              {aiEdit ? <Row gap="sm">{editButtons}</Row> : null}
-            </Row>
+              <View style={{ minHeight: 30 }} testID="ProblemEditorDiffRow">
+                <Row align="center" distribute="between" paddingX="md" paddingTop="sm">
+                  {hasEdit ? (
+                    <DiffToggle
+                      enabled={diffMode}
+                      onToggle={handleDiffToggle}
+                      testID="ProblemEditorDiffToggle"
+                    />
+                  ) : null}
+                  {aiEdit ? <Row gap="sm">{editButtons}</Row> : null}
+                </Row>
+              </View>
 
             </Pressable>
           </View>
@@ -773,19 +752,11 @@ function ProblemEditorContent({
           nativeHeaderBottom={nativeHeaderBottom}
         />
       ) : null}
-      <LanguageSheet
-        open={languageSheetOpen}
-        onOpenChange={setLanguageSheetOpen}
-        value={lang}
-        onChange={handleLanguageChange}
-        languages={availableLanguages}
-        testID="ProblemEditorLanguagePicker"
-      />
       <SymbolBarSheet
         open={symbolBarOpen}
         onOpenChange={handleSymbolBarOpenChange}
         onDismiss={restoreAfterSymbolBar}
-        showRailStyle={!nativeEditorHeader}
+        showRailStyle={false}
       />
       {consolePending ? <PendingOverlay /> : null}
       {voiceEdit.state.phase === 'planning' ? (

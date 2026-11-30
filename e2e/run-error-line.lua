@@ -131,6 +131,10 @@ local ok, failure = pcall(function()
     device:extended_wait_until{condition=function() return logged('editor_v2.run_error.shown') end, timeout=10000, interval=250, label='the run logged the jump'}
     -- the toast that announces the result comes and goes by itself: the shot is of the settled screen, after it has gone
     device:extended_wait_until{not_visible={text='Tests failed'}, timeout=15000, label='the toast is gone'}
+    device:assert_visible({id='ProblemEditorMenuButton'})
+    device:assert_visible({id='ProblemEditorLanguagePicker-Trigger'})
+    device:assert_visible({id='EditorSettingsButton'})
+    device:assert_not_visible({id='ProblemEditorHeaderTitle'})
     device:assert_screenshot("run-error-line")
     assert_clean_log()
   end)

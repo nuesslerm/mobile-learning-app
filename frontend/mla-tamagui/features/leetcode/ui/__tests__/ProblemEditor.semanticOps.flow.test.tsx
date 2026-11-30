@@ -5,6 +5,7 @@ import {
   userEvent,
   waitFor,
   type FlowCodeEditor,
+  setStackHeadersRendered,
 } from '@lib/flow-test-harness';
 import type { Range, Step } from '@lib/code-editor-api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,6 +36,7 @@ afterEach(() => useRunnerSettingStore.setState({ runner: DEFAULT_RUNNER }));
 const eventually = (check: () => void | Promise<void>, timeout = 8_000) => waitFor(check, { timeout });
 
 async function editorHolding(code: string, language: 'python' | 'javascript' = 'python'): Promise<FlowCodeEditor> {
+  setStackHeadersRendered(true);
   const ports: LeetCodePortOverrides = { gateway, voice: createFakeVoiceEditTransport() as unknown as VoiceEditTransportPort, audio: createFakeAudioRecorder() };
   const session = await app.render('/leetcode/two-sum', { overrides: { leetcode: ports } });
   const editor = await session.editor();

@@ -24,7 +24,7 @@ export type EditorHeaderInput = {
   busy: boolean;
   /** The editor settings menu, its own piece of glass. */
   settings: HeaderMenuSpec;
-  nativeWorkspace?: { language: HeaderMenuSpec; saveStatus: DraftStatus; backgroundColor?: string; railStyle?: MenuNode };
+  workspace: { language: HeaderMenuSpec; saveStatus: DraftStatus; backgroundColor?: string; railStyle?: MenuNode };
   onBack: () => void;
   onInfo: () => void;
   onUndo?: () => void;
@@ -82,25 +82,23 @@ export function editorHeaderSpec(input: EditorHeaderInput): ScreenHeaderSpec {
     testID: EDITOR_HEADER_IDS.undo,
     onPress: input.onUndo,
   }]] : [];
-  const native = input.nativeWorkspace;
+  const { backgroundColor, language, railStyle, saveStatus } = input.workspace;
   const more = moreMenu(input);
   return {
     ...base,
     busy: input.busy,
-    ...(native ? {
-      nativeTitle: 'hidden' as const,
-      nativeBackgroundColor: native.backgroundColor,
-      leadingStatus: {
-        label: SAVE_LABELS[native.saveStatus],
-        icon: 'cloud',
-        sfSymbol: 'cloud',
-        testID: 'ProblemEditorSaveStatus',
-        menu: {
-          accessibilityLabel: 'Problem actions',
-          items: [{ ...info, label: 'Problem description' }, ...more.items, ...(native.railStyle ? [native.railStyle] : [])],
-        },
+    nativeTitle: 'hidden',
+    nativeBackgroundColor: backgroundColor,
+    leadingStatus: {
+      label: SAVE_LABELS[saveStatus],
+      icon: 'cloud',
+      sfSymbol: 'cloud',
+      testID: EDITOR_HEADER_IDS.menu,
+      menu: {
+        accessibilityLabel: 'Problem actions',
+        items: [{ ...info, label: 'Problem description' }, ...more.items, ...(railStyle ? [railStyle] : [])],
       },
-    } : {}),
-    groups: [...workspaceActions, ...(native ? [[native.language, input.settings]] : [[input.settings], [info, more]])],
+    },
+    groups: [...workspaceActions, [language, input.settings]],
   };
 }

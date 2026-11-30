@@ -72,9 +72,7 @@ cases.javascript = function()
     device:tap_on({text="JavaScript"})
   else
     tap("ProblemEditorLanguagePicker-Trigger")
-    visible("WheelItemContainer-0")
-    local wheel = assert(device:get_element({id="WheelItemContainer-0"})).bounds
-    device:swipe(("%d,%d"):format(wheel.cx, wheel.cy), ("%d,%d"):format(wheel.cx, wheel.top-14), {duration=350})
+    tap("ProblemEditorLanguagePicker-JavaScript")
     device:assert_visible({id="ProblemEditorLanguagePicker-Trigger", text="JavaScript"})
   end
   input.type_in_starter("return 37", 8)
