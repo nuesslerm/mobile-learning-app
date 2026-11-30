@@ -1,11 +1,10 @@
+import { useSkinTheme } from '@lib/skin';
+import { useKeyboardFrame } from '@lib/keyboard';
+import { CompactHeader, CompactIconButton, DenseActionRow, FloatingSurface, Icon, MenuPanel, PlacedText, SearchPill } from '@lib/skin/ui';
 import { useRouteNavigation } from '../useRouteAction';
-import {
-  CompactHeader, CompactIconButton, DenseActionRow, FloatingSurface, Icon, MenuPanel, SearchPill, useCompactColors, useKeyboardFrame,
-} from '@lib/tamagui-design-system';
-import { BookOpen, ChevronLeft, MoreHorizontal, Network, Play, Share, Star, User } from '@lib/tamagui-design-system/icons';
 import { router, useNavigation, type Href } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { FlatList, Image, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, Keyboard, Pressable, StyleSheet, View, type TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { filterLibrary, type LibraryRow } from '../../domain/library/library';
@@ -27,7 +26,7 @@ const collectionArtwork = new Map([
 
 export function AlgorithmsLibraryScreen({ collection, focusSearch = false }: { collection: string; focusSearch?: boolean }) {
   const { leave, pushRoute } = useRouteNavigation();
-  const colors = useCompactColors();
+  const colors = useSkinTheme().compact;
   const navigation = useNavigation();
   const { top, bottom } = useSafeAreaInsets();
   const { libraryContent } = useLeetCodePorts();
@@ -67,13 +66,13 @@ export function AlgorithmsLibraryScreen({ collection, focusSearch = false }: { c
 
   return (
     <View testID="AlgorithmsLibrary" style={[styles.screen, { backgroundColor: colors.background, paddingTop: artwork ? Math.max(0, top - 12) : top }]}>
-      {!searching && <CompactHeader onClose={back} closeIcon={ChevronLeft} trailing={
+      {!searching && <CompactHeader onClose={back} closeIcon="chevron-left" trailing={
         <View style={styles.headerActions}>
-        {isTopic && <CompactIconButton label={saved ? 'Unsave collection' : 'Save collection'} icon={Star} filled={saved} onPress={() => { void actions.toggleCollection(collection); }} />}
-        <MenuPanel icon={MoreHorizontal} size={42} glassTrigger accessibilityLabel="Library actions" testID="AlgorithmsLibraryMenu"
+        {isTopic && <CompactIconButton label={saved ? 'Unsave collection' : 'Save collection'} icon="star" filled={saved} onPress={() => { void actions.toggleCollection(collection); }} />}
+        <MenuPanel icon="ellipsis" size={42} glassTrigger accessibilityLabel="Library actions" testID="AlgorithmsLibraryMenu"
           panelWidth={220} items={[
-            { label: 'Blind 75', icon: BookOpen, testID: 'AlgorithmsBlind75', onPress: () => pushRoute('/blind75' as Href) },
-            { label: 'Settings', icon: User, testID: 'AlgorithmsSettings', onPress: () => pushRoute('/settings') },
+            { label: 'Blind 75', icon: 'book-open', testID: 'AlgorithmsBlind75', onPress: () => pushRoute('/blind75' as Href) },
+            { label: 'Settings', icon: 'user', testID: 'AlgorithmsSettings', onPress: () => pushRoute('/settings') },
           ]} />
         </View>
       } />}
@@ -84,20 +83,20 @@ export function AlgorithmsLibraryScreen({ collection, focusSearch = false }: { c
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingBottom: 148 + bottom }]}
         renderItem={({ item }) => <LibraryProblemRow row={item} topic={collection === 'NeetCode 150' ? libraryContent.studyPlan.find((entry) => entry.id === item.id)?.group : undefined} onOpen={() => openProblem(item.id)} onSave={() => { dismissKeyboard(); setSaving(item); }} />}
-        ListEmptyComponent={<Text style={[styles.empty, { color: colors.muted }]}>No problems match your search.</Text>}
+        ListEmptyComponent={<PlacedText style={[styles.empty, { color: colors.muted }]}>No problems match your search.</PlacedText>}
         ListHeaderComponent={
         <View style={[styles.hero, searching && styles.searchHero]}>
           <View style={[styles.artwork, { backgroundColor: colors.surface }]}>
-            {artwork ? <Image source={artwork} style={{ width: 80, height: 80, borderRadius: 10 }} /> : <Icon as={Network} color={accent} size={43} />}
+            {artwork ? <Image source={artwork} style={{ width: 80, height: 80, borderRadius: 10 }} /> : <Icon name="network" color={accent} size={43} />}
           </View>
-          <Text style={[styles.title, { color: colors.foreground }]}>{collection}</Text>
-          <Text style={[styles.heroMeta, { color: colors.muted }]}>{collection === 'NeetCode 150' ? 'NeetCode' : 'LeetCode'}</Text>
-          <Text style={[styles.heroMeta, { color: colors.muted }]}>{rows.length} {rows.length === 1 ? 'problem' : 'problems'}</Text>
-          {!!query.trim() && <Text style={[styles.searchCount, { color: colors.muted }]}>{filtered.length} {filtered.length === 1 ? 'match' : 'matches'}</Text>}
+          <PlacedText style={[styles.title, { color: colors.foreground }]}>{collection}</PlacedText>
+          <PlacedText style={[styles.heroMeta, { color: colors.muted }]}>{collection === 'NeetCode 150' ? 'NeetCode' : 'LeetCode'}</PlacedText>
+          <PlacedText style={[styles.heroMeta, { color: colors.muted }]}>{rows.length} {rows.length === 1 ? 'problem' : 'problems'}</PlacedText>
+          {!!query.trim() && <PlacedText style={[styles.searchCount, { color: colors.muted }]}>{filtered.length} {filtered.length === 1 ? 'match' : 'matches'}</PlacedText>}
           <Pressable accessibilityRole="button" testID="AlgorithmsPractice" disabled={!filtered.length} onPress={() => openProblem(filtered[0].id)}>
             <FloatingSurface style={styles.practice}>
-              <Icon as={Play} size={16} color={colors.green} filled />
-              <Text style={{ color: colors.green, fontSize: 16, fontWeight: '700' }}>Practice</Text>
+              <Icon name="play" size={16} color={colors.green} filled />
+              <PlacedText style={{ color: colors.green, fontSize: 16, fontWeight: '700' }}>Practice</PlacedText>
             </FloatingSurface>
           </Pressable>
         </View>
@@ -109,22 +108,22 @@ export function AlgorithmsLibraryScreen({ collection, focusSearch = false }: { c
 }
 
 function LibraryProblemRow({ row, topic, onOpen, onSave }: { row: LibraryRow; topic?: string; onOpen: () => void; onSave: () => void }) {
-  const colors = useCompactColors();
+  const colors = useSkinTheme().compact;
   const tint = row.difficulty === 'easy' ? colors.green : row.difficulty === 'medium' ? colors.gold : colors.red;
   return (
     <DenseActionRow density="comfortable" label={`${row.number}. ${row.title}`} testID={`AlgorithmsProblem-${row.id}`} onPress={onOpen}
       trailing={
-        <MenuPanel icon={MoreHorizontal} size={34} accessibilityLabel={`Actions for ${row.title}`} testID={`AlgorithmsActions-${row.id}`}
+        <MenuPanel icon="ellipsis" size={34} accessibilityLabel={`Actions for ${row.title}`} testID={`AlgorithmsActions-${row.id}`}
           glass placement="overlap" panelWidth={246} panelRadius={30} items={[
-            { label: 'Share', icon: Share, testID: 'AlgorithmsShareProblem', afterDismiss: true, onPress: () => { void shareProblem(row.id, row.title); } },
-            { label: 'Add to List', icon: Star, testID: 'AlgorithmsAddProblemToList', onPress: onSave },
+            { label: 'Share', icon: 'share', testID: 'AlgorithmsShareProblem', afterDismiss: true, onPress: () => { void shareProblem(row.id, row.title); } },
+            { label: 'Add to List', icon: 'star', testID: 'AlgorithmsAddProblemToList', onPress: onSave },
           ]} />
       }>
       <View style={styles.rowLine}>
-        <Text style={[styles.difficulty, { color: tint, backgroundColor: `${tint}23` }]}>{difficultyText[row.difficulty]}</Text>
-        <Text numberOfLines={1} style={[styles.rowTitle, { color: colors.foreground }]}>{row.number}. {row.title}</Text>
+        <PlacedText style={[styles.difficulty, { color: tint, backgroundColor: `${tint}23` }]}>{difficultyText[row.difficulty]}</PlacedText>
+        <PlacedText numberOfLines={1} style={[styles.rowTitle, { color: colors.foreground }]}>{row.number}. {row.title}</PlacedText>
       </View>
-      {topic && <Text style={[styles.metadata, { color: colors.muted }]}>{topic}</Text>}
+      {topic && <PlacedText style={[styles.metadata, { color: colors.muted }]}>{topic}</PlacedText>}
     </DenseActionRow>
   );
 }

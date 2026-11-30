@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
+import type { ElementRef, ReactNode, Ref } from 'react';
+import type { StyleProp, TextInput, TextStyle, ViewStyle } from 'react-native';
 
 import type { IconName, IconProps } from './Icon';
 import type { Space } from './Layout';
@@ -128,6 +128,8 @@ export interface SearchPillProps {
   /** Shows a cancel button beside the field (`testID` and `Cancel`). */
   onCancel?: () => void;
   onFocus?: () => void;
+  /** The field, to focus it or put it away from outside. */
+  inputRef?: Ref<ElementRef<typeof TextInput>>;
   placeholder?: string;
   testID: string;
 }

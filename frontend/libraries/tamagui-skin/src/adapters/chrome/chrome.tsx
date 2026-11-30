@@ -116,6 +116,7 @@ export function SearchPill(props: SearchPillProps) {
       onSubmit={props.onSubmit}
       onCancel={props.onCancel}
       onFocus={props.onFocus}
+      inputRef={props.inputRef}
       placeholder={props.placeholder}
       testID={props.testID}
     />

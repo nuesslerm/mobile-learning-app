@@ -187,6 +187,7 @@ export function SearchPill(props: SearchPillProps) {
       <View style={[styles.search, { backgroundColor: colors.translucentFill }]}>
         <Icon name="search" size={15} tone="muted" />
         <TextInput
+          ref={props.inputRef}
           accessibilityLabel={placeholder}
           value={props.value}
           placeholder={placeholder}
