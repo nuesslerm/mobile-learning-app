@@ -3,7 +3,7 @@ description: >-
   Rust compiles served from a local sccache directory kept in the GitHub Actions cache. Restore (before the first cargo run of a job) installs
   sccache, restores the directory and puts RUSTC_WRAPPER, SCCACHE_DIR and CARGO_INCREMENTAL=0 into the job's environment; save (after the last one)
   stores the directory after a miss with new compiles. Core keys rotate daily so a snapshot can grow when the shard's work changes.
-  Other stages rotate weekly. A core shard keeps a fallback snapshot that already hits at least 90% of cacheable compiler requests.
+  Other stages rotate weekly. A fallback with the same lockfiles is kept when at least 90% of cacheable compiler requests hit.
   The disk driver configures sccache without restoring or saving an archive. The blob driver is set up by wf.
 inputs:
   driver:
@@ -99,7 +99,8 @@ runs:
           mb=$(du -sm "$HOME/.cache/sccache" 2>/dev/null | cut -f1 || true); mb=${mb:-0}
           if [ "$HIT" = true ]; then why="exact key hit"
           elif [ "${compilations:-0}" -eq 0 ] || [ "$mb" -le 0 ]; then why="nothing compiled"
-          elif [ "$STAGE" = flow-tests ] && [ -n "${MATCHED_KEY:-}" ] && (( ${hits:-0} > 0 && ${hits:-0} >= 9 * ${misses:-0} )); then why="fallback compiler hit rate at least 90%"
+          elif [ -n "${MATCHED_KEY:-}" ] && [ "${MATCHED_KEY##*-}" = "${KEY##*-}" ] &&
+            (( ${hits:-0} > 0 && ${hits:-0} >= 9 * ${misses:-0} )); then why="same-lock fallback compiler hit rate at least 90%"
           elif [ "$mb" -gt "$MAX_MB" ]; then why="over the size limit"; echo "::warning::sccache directory is $mb MB, over $MAX_MB MB: not saved"
           else save=true; fi
         fi
