@@ -177,6 +177,32 @@ Mint a fresh pairing offer at the fixture's address, or give the pairing command
 
 The loopback observer saw two HTTP 101 upgrades and 784 WebSocket text frames, 392 in each direction. Appium opened the fixture desktop and saw its workspace picker. The observer found zero named RPC methods in the captured frames. Orca's paired WebSocket carries encrypted application messages. The managed explicit-proxy run collects intercepted, tunnelled, and refused connection counts separately from this direct loopback trace.
 
+### Prepare Appium for a physical iPhone
+
+1. Connect the iPhone to the Mac over USB and confirm it appears in Xcode's **Devices and Simulators** window. The owner approves the trust prompt and enables Developer Mode if required. Record the hardware UDID from Xcode for the test session. [Appium device preparation](https://appium.github.io/appium-xcuitest-driver/latest/getting-started/device-setup/)
+2. In Xcode, select a development team you can use for this phone. Provision the Appium driver's `WebDriverAgentRunner` target with an Apple Development certificate and a bundle ID available to that team. Build for testing against this device. A revoked certificate or missing provisioning profile must be resolved before starting the Appium session. [Appium real-device provisioning](https://appium.github.io/appium-xcuitest-driver/latest/getting-started/provisioning-profile/)
+3. Pass that team and bundle ID as default capabilities on a loopback Appium server with the XCUITest driver installed. Set `apple_team`, `wda_bundle` and `iphone_udid` locally. The app under test is the copy of Conductor already installed from the App Store.
+
+```sh
+caps=$(jq -cn --arg team "$apple_team" --arg bundle "$wda_bundle" '{
+  "appium:xcodeOrgId": $team,
+  "appium:xcodeSigningId": "Apple Development",
+  "appium:updatedWDABundleId": $bundle,
+  "appium:wdaLocalPort": 8137
+}')
+appium --address 127.0.0.1 --port 4737 --default-capabilities "$caps"
+```
+
+In a second terminal, select the real phone by UDID and inspect the app's elements through the harness.
+
+```sh
+export WF_IOS_DRIVER=appium WF_IOS_APPIUM_URL=http://127.0.0.1:4737
+export WF_IOS_APP_ID=build.conductor.mobile.prod
+wf ios hierarchy --device "$iphone_udid"
+```
+
+Confirm the hierarchy contains visible controls from Conductor before scheduling the capture. A successful Appium status request only checks the server. A completed hierarchy call checks the signed runner on the selected device. Close the Appium session with `wf test prepare-ios --stop-automation "$iphone_udid"`, then stop the Appium server. [Appium signing capabilities](https://appium.github.io/appium-xcuitest-driver/latest/reference/capabilities/#webdriveragent)
+
 ### Expose an explicit listener to one test iPhone
 
 Use a specific private or link-local IPv4 address on the Mac and the current iPhone IPv4 address on that network. Keep the session brief and name only the fixture destinations you intend to capture. The listener drops connections from other source addresses. It also refuses destinations outside the allowlist in both record and replay.
