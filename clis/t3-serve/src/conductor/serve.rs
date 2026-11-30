@@ -203,7 +203,14 @@ fn start(
 ) -> Result<(), String> {
     let cursor = store.cursor(&track.chat)?;
     if active.insert((track.chat.clone(), track.turn.clone())) {
-        stream::follow(gateway.settings.rca.clone(), track, cursor, tx.clone());
+        let presentation = store.turn_config(&track.turn)?;
+        stream::follow(
+            gateway.settings.rca.clone(),
+            track,
+            cursor,
+            presentation,
+            tx.clone(),
+        );
     }
     Ok(())
 }

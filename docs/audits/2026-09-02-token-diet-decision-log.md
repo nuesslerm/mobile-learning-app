@@ -4191,3 +4191,7 @@ The gateway integration reproduced a reopened transcript that returned the synth
 ## 2026-11-30 · Conductor stream opening order
 
 The real RCA loopback test first reproduced an agent turn-start notification ahead of the user message. Buffer the RCA start until the user message arrives and reuse the two source sequence positions in Conductor order. Read one event before the saved cursor on reconnect so the opening can be reconstructed when only its first frame was delivered. Both real RCA integrations passed in 8.32 s and nine focused flows passed in 0.19 s. The derived pinned stream check now receives the user message first and starts one scripted provider turn. It still reports a breaking exchange because the opening payload and later provider event shapes differ.
+
+## 2026-11-30 · Conductor Codex user-message configuration
+
+The loopback regression failed on the missing configuration before the fix. Persist the renderer-facing subset of Codex turn options alongside the turn mapping. After the fix, the two real RCA integrations passed in 7.95 s and nine focused flows passed in 0.21 s. The derived pinned stream check parsed the opening notification and matched all 15 configuration fields, with one scripted provider turn. Its full socket exchange still differs in the outer notification and later provider events.

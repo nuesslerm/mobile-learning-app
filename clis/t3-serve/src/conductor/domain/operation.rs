@@ -1,4 +1,4 @@
-use serde_json::Value;
+use serde_json::{json, Value};
 
 #[derive(Debug, PartialEq)]
 pub enum Operation<'a> {
@@ -29,6 +29,7 @@ pub enum Operation<'a> {
         driver: String,
         prompt: String,
         model: Option<String>,
+        config: Option<Value>,
     },
     Native,
 }
@@ -127,6 +128,29 @@ fn sidecar(args: &Value) -> Result<Operation<'static>, &'static str> {
         driver: required(&params["agentType"])?.to_owned(),
         prompt: required(&params["prompt"])?.to_owned(),
         model: options["model"].as_str().map(str::to_owned),
+        config: (params["agentType"] == "codex").then(|| codex_config(options)),
+    })
+}
+
+fn codex_config(options: &Value) -> Value {
+    let agent = &options["agentParams"];
+    let flag = |name: &str, default| options[name].as_bool().unwrap_or(default);
+    json!({
+        "collaborationMode": options["collaborationMode"].as_str().unwrap_or("default"),
+        "model": options["model"].as_str(),
+        "thinkingLevel": agent["modelReasoningEffort"].as_str(),
+        "personality": agent["personality"].as_str(),
+        "fastMode": agent["fastMode"].as_bool().unwrap_or(false),
+        "ultrafast": agent["ultrafast"].as_bool().unwrap_or(false),
+        "requiresToolApprovals": flag("requiresToolApprovals", false),
+        "autoPermissionModeEnabled": flag("autoPermissionModeEnabled", false),
+        "additionalDirectories": options["additionalDirectories"].as_array().map(Vec::as_slice).unwrap_or_default(),
+        "chromeEnabled": flag("chromeEnabled", false),
+        "localExecutionMcpEnabled": flag("localExecutionMcpEnabled", false),
+        "getDiffCommentsEnabled": flag("getDiffCommentsEnabled", true),
+        "localControlToolsEnabled": flag("localControlToolsEnabled", true),
+        "localArtifactsEnabled": flag("localArtifactsEnabled", true),
+        "previewSurfaceToolsEnabled": flag("previewSurfaceToolsEnabled", false)
     })
 }
 

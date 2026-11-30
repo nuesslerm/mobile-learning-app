@@ -78,6 +78,7 @@ impl Mapper<'_> {
                 driver,
                 prompt,
                 model,
+                config,
             } => {
                 let thread = self.mapped_id(Write::Chat, &chat, "/thread/id")?;
                 let workspace = self.mapped_id(Write::Workspace, &workspace, "/workspace")?;
@@ -94,7 +95,7 @@ impl Mapper<'_> {
                     &turn,
                     TURN_START,
                     params.to_value(),
-                    json!({"chat":chat,"user_message":user_message}),
+                    json!({"chat":chat,"user_message":user_message,"config":config}),
                 )?;
                 Ok(Mapped::Turn {
                     thread: id_at(&result, "/thread")?,

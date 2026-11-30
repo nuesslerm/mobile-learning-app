@@ -28,6 +28,7 @@ pub struct TurnIdentity<'a> {
     pub chat: &'a str,
     pub turn: &'a str,
     pub user_message: &'a str,
+    pub config: Option<&'a Value>,
 }
 
 impl TurnIdentity<'_> {
@@ -44,10 +45,14 @@ impl TurnIdentity<'_> {
                 text,
                 ..
             } => {
-                return Ok(Some(self.notification(json!({
+                let mut event = json!({
                     "type":"userMessage","id":self.user_message,"message":text,
                     "state":"sent","turnId":self.turn,"senderId":"local","eventId":id
-                }))));
+                });
+                if let Some(config) = self.config {
+                    event["config"] = config.clone();
+                }
+                return Ok(Some(self.notification(event)));
             }
             ThreadEvent::MessageDelta {
                 role: Role::Assistant,

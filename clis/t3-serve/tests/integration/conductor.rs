@@ -56,6 +56,7 @@ fn real_rca_retains_worktree_and_chat_ids_and_starts_one_turn_across_mapper_rest
         driver: "codex".into(),
         prompt: "Fixture prompt".into(),
         model: None,
+        config: None,
     };
 
     let first = {
@@ -147,6 +148,7 @@ fn real_rca_retains_worktree_and_chat_ids_and_starts_one_turn_across_mapper_rest
         chat: "c-chat",
         turn: "c-turn",
         user_message: "c-message",
+        config: None,
     };
     let mut projected = Vec::new();
     let mut events = Vec::new();
@@ -342,7 +344,7 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
     let query = |id| {
         json!({"type":"invoke","id":id,"cmd":"rpc_to_sidecar","args":{"line":json!({
         "jsonrpc":"2.0","method":"query","params":{"type":"query","id":"c-chat","agentType":"codex","prompt":"Fixture prompt",
-            "options":{"workspaceId":"c-workspace","turnId":"c-turn","userMessageId":"c-message"}}
+            "options":{"workspaceId":"c-workspace","turnId":"c-turn","userMessageId":"c-message","localControlToolsEnabled":true,"agentParams":{"modelReasoningEffort":"high","personality":"pragmatic","executablePath":"/fixture/agent"}}}
     }).to_string()}})
     };
     let notification = |frame: &Value| {
@@ -371,6 +373,11 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
     let first_event = notification(&read!(socket));
     assert_eq!(first_event["params"]["event"]["type"], "userMessage");
     assert_eq!(first_event["params"]["event"]["id"], "c-message");
+    let config = &first_event["params"]["event"]["config"];
+    assert_eq!(config["localControlToolsEnabled"], true);
+    assert_eq!(config["thinkingLevel"], "high");
+    assert_eq!(config["personality"], "pragmatic");
+    assert!(config.get("executablePath").is_none());
     let started = notification(&read!(socket));
     assert_eq!(
         started["params"]["event"]["rawPayload"]["event"]["type"],
@@ -443,6 +450,10 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
         "First reply. Second reply."
     );
     let persisted = Store::open(&state).unwrap();
+    assert_eq!(
+        persisted.turn_config("c-turn").unwrap().as_ref(),
+        Some(config)
+    );
     assert!(persisted.cursor("c-chat").unwrap() > delivered);
     assert!(persisted.tracks().unwrap().is_empty());
     assert_eq!(

@@ -30,6 +30,9 @@ impl Store {
                 chat TEXT NOT NULL, turn TEXT NOT NULL, user_message TEXT NOT NULL,
                 thread TEXT NOT NULL, rca_turn TEXT NOT NULL, finished INTEGER NOT NULL DEFAULT 0,
                 PRIMARY KEY (chat, turn)
+            );
+            CREATE TABLE IF NOT EXISTS turn_configs (
+                turn TEXT PRIMARY KEY, config TEXT NOT NULL
             );",
         )
         .map_err(text)?;
@@ -67,6 +70,21 @@ impl Store {
             })
             .map_err(text)?;
         rows.collect::<Result<Vec<_>, _>>().map_err(text)
+    }
+
+    pub fn turn_config(&self, turn: &str) -> Result<Option<Value>, String> {
+        let config: Option<String> = self
+            .0
+            .query_row(
+                "SELECT config FROM turn_configs WHERE turn = ?1",
+                [turn],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(text)?;
+        config
+            .map(|raw| serde_json::from_str(&raw).map_err(text))
+            .transpose()
     }
 
     pub fn delivered(&mut self, turn: &Track, seq: u64, finished: bool) -> Result<(), String> {
@@ -177,6 +195,14 @@ impl State for Store {
                 "INSERT INTO tracks (chat, turn, user_message, thread, rca_turn) VALUES (?1, ?2, ?3, ?4, ?5)",
                 params![chat, id, user_message, thread, rca_turn],
             ).map_err(text)?;
+            let config = &context["config"];
+            if config.is_object() {
+                tx.execute(
+                    "INSERT INTO turn_configs (turn, config) VALUES (?1, ?2)",
+                    params![id, config.to_string()],
+                )
+                .map_err(text)?;
+            }
         }
         tx.commit().map_err(text)
     }

@@ -102,6 +102,7 @@ mod mapping {
             driver: "codex".into(),
             prompt: prompt.into(),
             model: None,
+            config: None,
         }
     }
 
@@ -281,6 +282,13 @@ mod captured_requests {
                 driver: "codex".into(),
                 prompt: "Hello".into(),
                 model: Some("gpt-5.6-sol".into()),
+                config: Some(json!({
+                    "collaborationMode":"default","model":"gpt-5.6-sol","thinkingLevel":null,
+                    "personality":null,"fastMode":false,"ultrafast":false,"requiresToolApprovals":false,
+                    "autoPermissionModeEnabled":false,"additionalDirectories":[],"chromeEnabled":false,
+                    "localExecutionMcpEnabled":false,"getDiffCommentsEnabled":true,
+                    "localControlToolsEnabled":true,"localArtifactsEnabled":true,"previewSurfaceToolsEnabled":false
+                })),
             })
         );
         let mut malformed = query;

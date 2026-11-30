@@ -14,9 +14,15 @@ pub struct Delivery {
     pub frame: Option<Value>,
 }
 
-pub fn follow(config: Config, track: Track, after: u64, output: Sender<Result<Delivery, String>>) {
+pub fn follow(
+    config: Config,
+    track: Track,
+    after: u64,
+    presentation: Option<Value>,
+    output: Sender<Result<Delivery, String>>,
+) {
     tokio::task::spawn_blocking(move || {
-        if let Err(error) = read(config, track, after, &output) {
+        if let Err(error) = read(config, track, after, presentation.as_ref(), &output) {
             let _ = output.blocking_send(Err(error));
         }
     });
@@ -26,6 +32,7 @@ fn read(
     config: Config,
     track: Track,
     after: u64,
+    presentation: Option<&Value>,
     output: &Sender<Result<Delivery, String>>,
 ) -> Result<(), String> {
     if output.is_closed() {
@@ -49,6 +56,7 @@ fn read(
         chat: &track.chat,
         turn: &track.turn,
         user_message: &track.user_message,
+        config: presentation,
     };
     let mut opening = Opening::default();
     while !output.is_closed() {
