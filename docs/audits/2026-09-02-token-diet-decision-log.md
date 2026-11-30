@@ -4151,3 +4151,7 @@ The packaged 0.101.2 launcher showed the stock sign-in screen in 2.5 s and the s
 ## 2026-11-30 · Restoring Conductor workspace paths for replay
 
 Restoring the two fixture roots in socket replies let the stock offline desktop show the two history messages in 13.3 s with zero upstream dials. That diagnostic reported seven Git requests whose resource commands matched and whose shell environment exports differed. The next paired run captured a reference in 13.8 s with the sealed cassette unchanged by path restoration. Its replay still had nine differences starting with a sidecar request. Keep path restoration explicit, match the full Git resource command, and preserve changes outside the fixture environment exports. Local proxy core passed 43 tests. Three focused Conductor flows passed in 1.16 s and four help flows passed in 2.76 s after syncing the CLI reference.
+
+## 2026-11-30 · Offscreen Electron fixture
+
+The pinned Conductor launcher's offscreen sign-in and synthetic Home journeys both passed in 2.4 s. Electron reported a hidden window and a 1400×800 offscreen paint in each case. The browser harness recorded the frames and dispatched one Home tap. Four CLI help flows passed in 2.69 s. Keep offscreen mode opt-in and reuse the CDP harness for visual evidence.

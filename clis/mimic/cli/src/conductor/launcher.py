@@ -30,6 +30,27 @@ REPLACEMENTS = {
     "const home = import_node_os3.default.homedir();":
         'const home = process.env.WF_CONDUCTOR_PROFILE_ROOT;\n'
         '  if (!home || !import_node_path5.default.isAbsolute(home)) throw new Error("Missing fixture profile");',
+    "      ...restored === void 0 ? {} : { center: false },":
+        '      ...restored === void 0 ? {} : { center: false },\n'
+        '      ...process.env.WF_CONDUCTOR_OFFSCREEN_PROOF ? { show: false } : {},',
+    "        preload: withPreload ? this.options.preloadPath : void 0,":
+        '        preload: withPreload ? this.options.preloadPath : void 0,\n'
+        '        ...process.env.WF_CONDUCTOR_OFFSCREEN_PROOF ? { offscreen: true, backgroundThrottling: false } : {},',
+    '    window2.once("ready-to-show", () => window2.show());':
+        '    const offscreenProof = process.env.WF_CONDUCTOR_OFFSCREEN_PROOF;\n'
+        '    if (offscreenProof) {\n'
+        '      window2.webContents.once("paint", (_event, _dirty, image) => {\n'
+        '        require("node:fs").writeFileSync(offscreenProof, JSON.stringify({\n'
+        '          windowVisible: window2.isVisible(), bitmap: image.getSize(), offscreen: window2.webContents.isOffscreen()\n'
+        '        }));\n'
+        '      });\n'
+        '    } else {\n'
+        '      window2.once("ready-to-show", () => window2.show());\n'
+        '    }',
+    "    if (restored?.maximized === true) {":
+        "    if (!process.env.WF_CONDUCTOR_OFFSCREEN_PROOF && restored?.maximized === true) {",
+    "    if (restored?.fullscreen === true) {":
+        "    if (!process.env.WF_CONDUCTOR_OFFSCREEN_PROOF && restored?.fullscreen === true) {",
     "window2.loadURL(url2.toString())":
         'if (process.env.WF_CONDUCTOR_ACCOUNT_ORIGIN) {\n'
         '      url2.searchParams.set("wfFixtureAccount", process.env.WF_CONDUCTOR_ACCOUNT_ORIGIN);\n'
@@ -121,7 +142,8 @@ def prepare(args):
     checked(["codesign", "--verify", "--deep", "--strict", dest.parent])
     (root / "renderer").mkdir()
     (root / "native").mkdir()
-    (root / "fixture.json").write_text(json.dumps({"version": VERSION, "pin": PIN, "accountFixture": True}))
+    (root / "fixture.json").write_text(json.dumps({"version": VERSION, "pin": PIN,
+                                                   "accountFixture": True, "offscreenFixture": True}))
     return {"version": VERSION, "fixture": str(root), "sha256": PIN}
 
 
@@ -265,6 +287,8 @@ def run(args):
     fixture = json.loads((root / "fixture.json").read_text())
     if not isinstance(fixture, dict) or fixture.get("version") != VERSION or fixture.get("pin") != PIN:
         raise ValueError("Run prepare for the pinned version")
+    if args.offscreen and fixture.get("offscreenFixture") is not True:
+        raise ValueError("Prepare the fixture with this launcher before using --offscreen")
     if account_port is not None and fixture.get("accountFixture") is not True:
         raise ValueError("Prepare the fixture with this launcher before using --account-listener")
     if account_port is not None and args.mode != "replay":
@@ -289,6 +313,10 @@ def run(args):
                "WF_CONDUCTOR_PROFILE_ROOT": str(root / "renderer"), "WF_CONDUCTOR_NATIVE_ROOT": str(root / "native"),
                "WF_CONDUCTOR_SESSION": str(session), "WF_CONDUCTOR_MODE": args.mode, "TMPDIR": str(session),
                "CONDUCTOR_ISOLATED_TEST_MODE": "1", "CONDUCTOR_HONEYCOMB_LOGS_DISABLED": "true"}
+        offscreen_proof = session / "offscreen.json"
+        env.pop("WF_CONDUCTOR_OFFSCREEN_PROOF", None)
+        if args.offscreen:
+            env["WF_CONDUCTOR_OFFSCREEN_PROOF"] = str(offscreen_proof)
         env.pop("WF_CONDUCTOR_ACCOUNT_ORIGIN", None)
         if account_port is not None:
             env["WF_CONDUCTOR_ACCOUNT_ORIGIN"] = f"http://127.0.0.1:{account_port}"
@@ -332,6 +360,11 @@ def run(args):
             result["accountListener"] = args.account_listener
         if not valid:
             result["error"] = "Browser harness did not produce a report"
+        if args.offscreen:
+            proof = json.loads(offscreen_proof.read_text()) if offscreen_proof.is_file() else {}
+            result["offscreen"] = proof
+            if proof.get("windowVisible") is not False or proof.get("offscreen") is not True:
+                result["error"] = "The hidden Conductor renderer did not report an offscreen frame"
         if args.publish:
             result["bundle"] = bundle
             if bundle is None or not Path(bundle).is_file():
@@ -381,6 +414,7 @@ def main():
     journey.add_argument("--mask")
     journey.add_argument("--reply-path")
     journey.add_argument("--publish", action="store_true")
+    journey.add_argument("--offscreen", action="store_true")
     args = parser.parse_args(sys.argv[4:])
     os.umask(0o077)
     signal.signal(signal.SIGTERM, interrupt)
