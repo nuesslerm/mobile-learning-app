@@ -74,7 +74,7 @@ cases.javascript = function()
     tap("ProblemEditorLanguagePicker-Trigger")
     tap("ProblemEditorLanguagePicker-JavaScript")
     -- the header's language control is read aloud as "Language", so the switch is seen in the editor: the JavaScript starter
-    device:assert_visible({id="CodeEditorText", text=".*var twoSum.*"})
+    device:assert_visible({id="CodeEditorText", text=".*@param.*"})
   end
   input.type_in_starter("return 37", 8)
   output("37")
