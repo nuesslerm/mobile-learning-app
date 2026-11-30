@@ -56,15 +56,24 @@ impl Script {
         let json_of = |dir: Dir| frames.iter().filter(move |(_, s)| s.dir == dir && s.kind == StepKind::Json && s.channel.as_deref() == Some(CHANNEL_WS)).flat_map(|(_, s)| envelopes(&s.payload));
         let asked: HashSet<String> = json_of(Dir::C2s).filter_map(request_id).collect();
         let mut channels = HashMap::new();
+        let mut sidecars = HashMap::new();
         for invoke in json_of(Dir::C2s) {
             let Some(request) = request_id(invoke) else { continue };
             for channel in conductor::channel_ids(invoke) {
                 channels.entry(channel).and_modify(|owner| *owner = None).or_insert_with(|| Some(request.clone()));
             }
+            if let Some(sidecar) = conductor::sidecar_request_id(invoke) {
+                sidecars.entry(sidecar).and_modify(|owner| *owner = None).or_insert(Some(request));
+            }
         }
-        let belongs = |reply: &Value| match conductor::channel_id(reply) {
-            Some(channel) => channels.get(&channel).cloned().flatten(),
-            None => reply_id(reply).filter(|id| asked.contains(id)),
+        let belongs = |reply: &Value| {
+            if let Some(channel) = conductor::channel_id(reply) {
+                return channels.get(&channel).cloned().flatten();
+            }
+            if let Some(sidecar) = conductor::sidecar_reply_id(reply) {
+                return sidecars.get(&sidecar).cloned().flatten();
+            }
+            reply_id(reply).filter(|id| asked.contains(id))
         };
         let correlated = json_of(Dir::S2c).any(|reply| belongs(reply).is_some());
         let mut units = Vec::new();
@@ -110,7 +119,7 @@ fn answering(step: usize, message: &Value, rid: &impl Fn(&Value) -> Option<Strin
     kept.iter().map(|e| Unit { rid: rid(e), tag: tag(e).to_string(), ..unit(step, Dir::S2c, Payload::Json((*e).clone())) }).collect()
 }
 
-fn rebind(payload: &Payload, recorded: &str, live: &Value, channels: &[(i64, i64)]) -> Payload {
+fn rebind(payload: &Payload, recorded: &str, live: &Value, channels: &[(i64, i64)], sidecar: Option<(i64, i64)>) -> Payload {
     let Payload::Json(value) = payload else { return payload.clone() };
     let mut value = value.clone();
     let fix = |envelope: &mut Value| {
@@ -119,6 +128,9 @@ fn rebind(payload: &Payload, recorded: &str, live: &Value, channels: &[(i64, i64
                 envelope["id"] = json!(target);
             }
             return;
+        }
+        if let Some((recorded, live)) = sidecar {
+            conductor::rebind_sidecar_reply(envelope, recorded, live);
         }
         if let Some(fields) = envelope.as_object_mut() {
             for name in ["requestId", "id"] {
@@ -155,6 +167,7 @@ struct Binding {
     rid: String,
     live: Value,
     channels: Vec<(i64, i64)>,
+    sidecar: Option<(i64, i64)>,
     asked_at: usize,
     units: Vec<usize>,
     next: usize,
@@ -244,11 +257,14 @@ impl Session {
         }
         self.matched += 1;
         self.reused += u32::from(reused);
-        let channels = match &scripts[script].units[asked_at].payload {
-            Payload::Json(recorded) => conductor::channel_ids(recorded).into_iter().zip(conductor::channel_ids(envelope)).collect(),
-            _ => Vec::new(),
+        let (channels, sidecar) = match &scripts[script].units[asked_at].payload {
+            Payload::Json(recorded) => (
+                conductor::channel_ids(recorded).into_iter().zip(conductor::channel_ids(envelope)).collect(),
+                conductor::sidecar_request_id(recorded).zip(conductor::sidecar_request_id(envelope)),
+            ),
+            _ => (Vec::new(), None),
         };
-        self.bindings.push(Binding { script, rid, live: envelope["id"].clone(), channels, asked_at, units, next: 0 });
+        self.bindings.push(Binding { script, rid, live: envelope["id"].clone(), channels, sidecar, asked_at, units, next: 0 });
         None
     }
 
@@ -293,7 +309,7 @@ impl Session {
             match binding {
                 Some(at) => {
                     let binding = &mut self.bindings[at];
-                    out.push(Out::Send(rebind(&scripts[binding.script].units[next].payload, &binding.rid, &binding.live, &binding.channels)));
+                    out.push(Out::Send(rebind(&scripts[binding.script].units[next].payload, &binding.rid, &binding.live, &binding.channels, binding.sidecar)));
                     binding.next += 1;
                 }
                 None => {
@@ -385,6 +401,33 @@ mod tests {
             json!({"type": "channel", "id": 57, "index": 0, "payload": {"text": "Fixture reply"}}),
             json!({"type": "response", "id": 40, "ok": true, "result": null}),
         ]);
+    }
+
+    #[test]
+    fn conductor_replays_a_sidecar_reply_with_the_live_inner_id() {
+        // Given a native invoke acknowledgement, a sidecar reply, and an unsolicited event.
+        let request = |outer, inner| json!({
+            "type": "invoke", "id": outer, "cmd": "rpc_to_sidecar",
+            "args": {"line": json!({"jsonrpc":"2.0", "id":inner, "method":"remoteControlStop", "params":{}}).to_string()},
+        });
+        let ack = |outer| json!({"type":"response", "id":outer, "ok":true, "result":null});
+        let event = |message: Value| json!({"type":"event", "event":"rpc_from_sidecar", "payload":{"line":message.to_string()}});
+        let reply = |inner| event(json!({"jsonrpc":"2.0", "id":inner, "result":{"stopped":true}}));
+        let unsolicited = event(json!({"jsonrpc":"2.0", "method":"notice", "params":{}}));
+        let (scripts, keys) = script(vec![
+            frame(Dir::C2s, request(2, 10)),
+            frame(Dir::S2c, ack(2)),
+            frame(Dir::S2c, reply(10)),
+            frame(Dir::S2c, unsolicited.clone()),
+        ]);
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+
+        // When replay receives the request under independent invoke and sidecar IDs.
+        let out = live.client(&scripts, &Payload::Json(request(40, 57)), &keys, 1);
+        assert!(out.is_empty(), "{out:?}");
+
+        // Then only the corresponding acknowledgement and response IDs change.
+        assert_eq!(sent(&live.due(&scripts, 1, 300)), [ack(40), reply(57), unsolicited]);
     }
 
     fn recorded() -> (Vec<Script>, Keys) {

@@ -4133,3 +4133,7 @@ The synthetic history flow recorded and replayed a channel and its numeric invok
 ## 2026-11-30 · Conductor desktop cassette privacy
 
 The signed-in reference opened the synthetic chat in 1.5 s and verified two recorded exchanges with no failures. A scan of the saved cassette and fixture files found no native credential values, email addresses, owner paths, or unmasked bearer tokens. Proxy core passed 37 tests. Keep the desktop log command envelope for replay and drop its runtime contents before serialization. Scan Conductor socket string values for account addresses.
+
+## 2026-11-30 · Conductor desktop replay IDs
+
+A synthetic account loopback reference reopened the fixture chat in 1.7 s. Matching the redacted account cache write and the shell probe's generated ID reduced the following replay from ten mismatches to seven. Proxy core passed 40 tests, including independent invoke and sidecar response IDs. The three focused Mimic flows passed in 1.09 s. Match the original SQL, shell command and sidecar parameters while rebinding protocol IDs.

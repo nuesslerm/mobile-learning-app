@@ -1,4 +1,5 @@
-use serde_json::Value;
+use mimic_core::json::canonical_string;
+use serde_json::{json, Value};
 
 const CHANNEL_ARG: &str = "__CHANNEL__:";
 
@@ -73,5 +74,85 @@ pub fn omit_diagnostics(value: &mut Value) {
             value["args"] = serde_json::json!({});
         }
         _ => {}
+    }
+}
+
+pub fn normalize_shell_environment_id(value: &mut Value) {
+    if kind(value) != Some("invoke") || value["cmd"] != "execute_shell_command_cancellable" {
+        return;
+    }
+    let Some(Value::String(id)) = value.pointer_mut("/args/id") else { return };
+    let Some((timestamp, ordinal)) = id
+        .strip_prefix("user-shell-env-")
+        .and_then(|suffix| suffix.split_once('-'))
+    else {
+        return;
+    };
+    if timestamp.len() == 13 && timestamp.bytes().all(|byte| byte.is_ascii_digit())
+        && !ordinal.is_empty() && ordinal.bytes().all(|byte| byte.is_ascii_digit())
+    {
+        *id = "user-shell-env".into();
+    }
+}
+
+pub fn normalize_cached_user_write(value: &mut Value) {
+    if kind(value) != Some("invoke") || value["cmd"] != "set_keychain_setting"
+        || value["args"]["key"] != "cached_user_data"
+    {
+        return;
+    }
+    let Some(Value::String(data)) = value.pointer_mut("/args/value") else { return };
+    let fixture = data.starts_with("fx-conductor-keychain-");
+    let cache = serde_json::from_str::<Value>(data).is_ok_and(|account| {
+        account["apiToken"].is_string() && account["userData"].is_object()
+    });
+    if fixture || cache {
+        *data = "cached-user-fixture".into();
+    }
+}
+
+fn sidecar_message(value: &Value, pointer: &str) -> Option<Value> {
+    let line = value.pointer(pointer)?.as_str()?;
+    let message: Value = serde_json::from_str(line).ok()?;
+    (message["jsonrpc"] == "2.0" && message["id"].is_i64()).then_some(message)
+}
+
+fn sidecar_request(value: &Value) -> Option<Value> {
+    if kind(value) != Some("invoke") || value["cmd"] != "rpc_to_sidecar" {
+        return None;
+    }
+    let message = sidecar_message(value, "/args/line")?;
+    message["method"].is_string().then_some(message)
+}
+
+fn sidecar_response(value: &Value) -> Option<Value> {
+    if kind(value) != Some("event") || value["event"] != "rpc_from_sidecar" {
+        return None;
+    }
+    let message = sidecar_message(value, "/payload/line")?;
+    (message.get("result").is_some() || message.get("error").is_some()).then_some(message)
+}
+
+pub fn sidecar_request_id(value: &Value) -> Option<i64> {
+    sidecar_request(value)?["id"].as_i64()
+}
+
+pub fn sidecar_reply_id(value: &Value) -> Option<i64> {
+    sidecar_response(value)?["id"].as_i64()
+}
+
+pub fn normalize_sidecar_request_id(value: &mut Value) {
+    if let Some(mut message) = sidecar_request(value) {
+        message["id"] = json!(0);
+        value["args"]["line"] = json!(canonical_string(&message));
+    }
+}
+
+pub fn rebind_sidecar_reply(value: &mut Value, recorded: i64, live: i64) {
+    if let Some(mut message) = sidecar_response(value).filter(|message| message["id"] == recorded) {
+        if recorded != live {
+            message["id"] = json!(live);
+            value["payload"]["line"] = json!(message.to_string());
+        }
     }
 }

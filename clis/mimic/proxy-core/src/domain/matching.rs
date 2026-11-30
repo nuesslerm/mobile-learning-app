@@ -172,6 +172,9 @@ pub fn without_id(envelope: &Value) -> Value {
     let mut copy = envelope.clone();
     conductor::canonical_channels(&mut copy);
     conductor::omit_diagnostics(&mut copy);
+    conductor::normalize_shell_environment_id(&mut copy);
+    conductor::normalize_cached_user_write(&mut copy);
+    conductor::normalize_sidecar_request_id(&mut copy);
     if let Some(fields) = copy.as_object_mut() {
         fields.remove("id");
     }
@@ -186,6 +189,40 @@ mod tests {
     fn keys() -> Keys {
         let secret: Vec<String> = SECRET_KEYS.iter().map(|s| s.to_string()).collect();
         Keys::new(&RuleSet::new(vec![Rule::UuidOrdinal]), &secret, Tolerance::default()).expect("rules compile")
+    }
+
+    #[test]
+    fn conductor_matches_a_cache_write_to_its_redacted_recording() {
+        // Given the recorder replaced the whole private cache with a fixture value.
+        let write = |key: &str, value: &str| json!({
+            "type": "invoke", "id": 1, "cmd": "set_keychain_setting",
+            "args": {"key": key, "value": value}
+        });
+        let recorded = write("cached_user_data", "fx-conductor-keychain-2");
+        let live = write("cached_user_data", r#"{"apiToken":"fx-local","userData":{"id":"fixture"}}"#);
+
+        // When the client writes its cache, key and valid cache shape still matter.
+        let key = |frame: &Value| keys().frame(&without_id(frame));
+        assert_eq!(key(&recorded), key(&live));
+        assert_ne!(key(&recorded), key(&write("cached_user_data", "wrong shape")));
+        assert_ne!(key(&recorded), key(&write("conductor_api_token", "fx-conductor-keychain-2")));
+    }
+
+    #[test]
+    fn conductor_shell_environment_matches_across_runs() {
+        // Given the same shell probe runs with a new timestamp and ordinal.
+        let request = |id: &str, command: &str| json!({
+            "type": "invoke", "id": 1, "cmd": "execute_shell_command_cancellable",
+            "args": {"id": id, "command": command, "shell": "/bin/zsh"}
+        });
+        let first = request("user-shell-env-1796000000000-0", "printenv");
+        let second = request("user-shell-env-1796000000010-2", "printenv");
+
+        // When the probes are keyed, only their run-specific arguments are ignored.
+        let key = |frame: &Value| keys().frame(&without_id(frame));
+        assert_eq!(key(&first), key(&second));
+        assert_ne!(key(&first), key(&request("user-shell-env-1796000000010-2", "uname")));
+        assert_ne!(key(&first), key(&request("caller-owned-id", "printenv")));
     }
 
     #[test]
