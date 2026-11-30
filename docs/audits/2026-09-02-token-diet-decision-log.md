@@ -4305,3 +4305,9 @@ In the source, outside the skin packages: 0 `XStack` or `YStack`, 186 static `Ro
 Reading: the hoisted count fell (408 to 365) because the LeetCode and Tamil screens' bespoke boxes are no longer Tamagui elements at all. A box with a border, a fixed size or a press handler became a React Native view with its style in the screen, so there is nothing for the compiler to flatten and nothing for Tamagui to resolve at run time either. The 70 + 70 stacks left to the runtime are inside the design system's own components and the Tamagui skin's adapters, not in screens. An Orca build lost 1,269,082 bytes (7.6 %) against 29 Nov, since no screen imports the design system any more.
 
 Decision: keep. Not measured: render work on a device (Buoy), which needs native debug builds and a machine that is not shared with other simulator work at the time; a plain view with an inline style allocates that style on every render, and whether that shows is for the runtime half to say.
+
+## 2026-11-30 · Keep the pinned T3 reference on its Node version
+
+The hosted CLI pins test flagged the native T3 workflow's Node 26.12.1. The pinned T3 source declares that exact version. The workflow now checks its Node runtime against the checked-out reference manifest and uses the existing reference-toolchain exemption. The repository pins check passed with zero mismatches and 15 declarations checked in 3.93 s on macOS (one run). Keep Nx on the repository's Node 22.22.0 and the reference build on its own engine.
+
+The same hosted recording run built the simulator app and then stopped before proxy readiness. In an isolated local bin directory, the same `wf mimic proxy record --help` invocation exited 1 with only the router installed and exited 0 after adding its `wf-mimic` sibling (one run per layout). Build both packages and probe the route before the app build. The focused pins flow passed in 1.82 s.

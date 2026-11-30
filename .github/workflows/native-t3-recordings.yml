@@ -21,10 +21,11 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '26.12.1'
-      - name: Build wf
+          node-version: '26.12.1' # pins-exempt: the pinned T3 reference app toolchain, no Nx task runs on it
+      - name: Build wf and Mimic
         run: |
-          cargo build --locked --manifest-path clis/Cargo.toml --profile deploy -p wf
+          cargo build --locked --manifest-path clis/Cargo.toml --profile deploy -p wf -p wf-mimic
+          "$PWD/clis/target/deploy/wf" mimic proxy record --help >/dev/null
           echo "$PWD/clis/target/deploy" >> "$GITHUB_PATH"
       - name: Build the pinned T3 simulator app
         env:
@@ -35,6 +36,7 @@ jobs:
           git submodule update --init references/t3code
           pin=$(jq -er .commit tooling/t3-conformance/t3-pin.json)
           test "$(git -C references/t3code rev-parse HEAD)" = "$pin"
+          test "$(node --version)" = "v$(jq -er .engines.node references/t3code/package.json)"
           npm install --prefix "$RUNNER_TEMP/native-t3-tools" pnpm@12.14.0
           export PATH="$RUNNER_TEMP/native-t3-tools/node_modules/.bin:$PATH"
           cd references/t3code
