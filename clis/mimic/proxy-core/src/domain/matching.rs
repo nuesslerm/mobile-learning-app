@@ -171,6 +171,7 @@ pub fn method(envelope: &Value) -> String {
 pub fn without_id(envelope: &Value) -> Value {
     let mut copy = envelope.clone();
     conductor::canonical_channels(&mut copy);
+    conductor::omit_diagnostics(&mut copy);
     if let Some(fields) = copy.as_object_mut() {
         fields.remove("id");
     }
@@ -185,6 +186,18 @@ mod tests {
     fn keys() -> Keys {
         let secret: Vec<String> = SECRET_KEYS.iter().map(|s| s.to_string()).collect();
         Keys::new(&RuleSet::new(vec![Rule::UuidOrdinal]), &secret, Tolerance::default()).expect("rules compile")
+    }
+
+    #[test]
+    fn conductor_log_batches_match_without_their_runtime_records() {
+        // Given log submissions whose contents and invoke IDs changed.
+        let first = json!({"type":"invoke","id":1,"cmd":"submit_app_logs","args":{"records":["first"],"session":"fixture"}});
+        let second = json!({"type":"invoke","id":2,"cmd":"submit_app_logs","args":{"records":["second"],"session":"fixture"}});
+
+        // When they are keyed for replay, only the records and invoke ID are dynamic.
+        assert_eq!(keys().frame(&without_id(&first)), keys().frame(&without_id(&second)));
+        let other = json!({"type":"invoke","id":2,"cmd":"submit_app_logs","args":{"records":["second"],"session":"other"}});
+        assert_ne!(keys().frame(&without_id(&first)), keys().frame(&without_id(&other)));
     }
 
     #[test]

@@ -543,6 +543,17 @@ pub struct Sanitised {
     pub fixtures: BTreeMap<String, usize>,
 }
 
+fn email_addresses(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|c: char| !c.is_ascii_alphanumeric() && !"._%+-@".contains(c))
+        .map(|word| word.trim_end_matches('.'))
+        .filter(|word| {
+            let Some((local, domain)) = word.split_once('@') else { return false };
+            let Some((host, suffix)) = domain.rsplit_once('.') else { return false };
+            !local.is_empty() && !host.is_empty() && !host.contains('@')
+                && suffix.len() >= 2 && suffix.bytes().all(|c| c.is_ascii_alphabetic())
+        })
+}
+
 fn conductor_keychain_fields(interaction: &Interaction) -> Vec<(usize, &'static str)> {
     let mut requests = HashSet::new();
     let mut fields = Vec::new();
@@ -567,13 +578,26 @@ fn conductor_keychain_fields(interaction: &Interaction) -> Vec<(usize, &'static 
 /// Rewrites the interactions in place. On `Err` they are half rewritten and must be dropped, never written.
 pub fn sanitise(interactions: &mut [Interaction], policy: &Policy) -> Result<Sanitised, Leak> {
     encoded(interactions)?;
+    for interaction in interactions.iter_mut() {
+        for step in &mut interaction.steps {
+            conductor::omit_diagnostics(&mut step.payload);
+        }
+    }
     let mut fx = Fixtures::default();
     for (_, value) in &policy.declared {
         fx.learn(value, "declared");
     }
     for it in interactions.iter() {
+        let is_conductor = it.steps.iter().any(|step| conductor::kind(&step.payload) == Some("invoke"));
         for step in &it.steps {
             learn(&step.payload, policy, &mut fx, 0);
+            if is_conductor {
+                let mut visible = String::new();
+                leaves(&step.payload, &mut visible);
+                for address in email_addresses(&visible) {
+                    fx.learn(address, "conductor-email");
+                }
+            }
         }
     }
     let keychain: Vec<_> = interactions.iter().map(conductor_keychain_fields).collect();
@@ -687,6 +711,40 @@ mod tests {
         let all = text(&its);
         assert!(!all.contains("eyJ") && !all.contains("abcdefgh12345678"), "{all}");
         assert!(all.contains("fx-jwt-1") && all.contains("Bearer fx-bearer-1"), "{all}");
+    }
+
+    #[test]
+    fn conductor_replaces_an_address_inside_shell_output() {
+        // Given a shell response that contains an address in otherwise ordinary text.
+        let frame = |direction, value: Value| Event::WsFrame {
+            connection: 1, direction, opcode: 1, data: value.to_string().into_bytes(),
+        };
+        let mut its = interactions(&[
+            Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+            frame(Dir::C2s, json!({"type":"invoke","id":1,"cmd":"execute_shell_command_cancellable","args":{}})),
+            frame(Dir::S2c, json!({"type":"response","id":1,"ok":true,"result":{"stdout":"Account: fixture@example.com.\n"}})),
+        ]);
+        // When it is sanitised, the text remains usable and the address is replaced.
+        sanitise(&mut its, &Policy::default()).unwrap();
+        assert!(!text(&its).contains("fixture@example.com"));
+        assert_eq!(its[0].steps[2].payload["result"]["stdout"], "Account: fx-conductor-email-1.\n");
+    }
+
+    #[test]
+    fn conductor_never_writes_application_log_payloads_into_a_cassette() {
+        // Given a log submission that contains data unrelated to fixture replay.
+        let mut its = interactions(&[
+            Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+            Event::WsFrame { connection: 1, direction: Dir::C2s, opcode: 1,
+                data: json!({"type":"invoke","id":1,"cmd":"submit_app_logs","args":{"records":["private log canary"]}})
+                    .to_string().into_bytes() },
+        ]);
+        // When the recording is sanitised, the command remains with an empty batch.
+        sanitise(&mut its, &Policy::default()).unwrap();
+        let saved = &its[0].steps[1].payload;
+        assert_eq!(saved["cmd"], "submit_app_logs");
+        assert_eq!(saved["args"]["records"], json!([]));
+        assert!(!text(&its).contains("private log canary"));
     }
 
     #[test]

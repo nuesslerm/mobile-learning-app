@@ -4127,3 +4127,7 @@ The fixture created a worktree from the pinned branch and opened a second chat i
 ## 2026-11-30 · Conductor native desktop recording
 
 The synthetic history flow recorded and replayed a channel and its numeric invoke in 1.32 s across three focused flows. Closing the stock renderer by signalling Electron before its native child yielded one 230-step startup socket and one shutdown exchange, with no failed exchanges. The offline startup reached sign-in in 1.6 s with zero upstream dials and ten mismatches. Preserve SQL and sidecar request semantics while qualifying the fixture's startup sequence.
+
+## 2026-11-30 · Conductor desktop cassette privacy
+
+The signed-in reference opened the synthetic chat in 1.5 s and verified two recorded exchanges with no failures. A scan of the saved cassette and fixture files found no native credential values, email addresses, owner paths, or unmasked bearer tokens. Proxy core passed 37 tests. Keep the desktop log command envelope for replay and drop its runtime contents before serialization. Scan Conductor socket string values for account addresses.

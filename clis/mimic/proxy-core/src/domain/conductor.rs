@@ -58,3 +58,20 @@ pub fn canonical_channels(invoke: &mut Value) -> Vec<i64> {
 pub fn channel_ids(invoke: &Value) -> Vec<i64> {
     canonical_channels(&mut invoke.clone())
 }
+
+pub fn omit_diagnostics(value: &mut Value) {
+    if kind(value) != Some("invoke") {
+        return;
+    }
+    match value["cmd"].as_str() {
+        Some("submit_app_logs") => {
+            if let Some(records) = value.pointer_mut("/args/records") {
+                *records = Value::Array(Vec::new());
+            }
+        }
+        Some("set_sentry_user_context") => {
+            value["args"] = serde_json::json!({});
+        }
+        _ => {}
+    }
+}
