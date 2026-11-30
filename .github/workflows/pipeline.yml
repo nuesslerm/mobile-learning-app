@@ -1731,6 +1731,7 @@ jobs:
       - name: Cache health
         timeout-minutes: 5
         env:
+          WF_CI_LEDGERS: ${{ runner.temp }}/ci-db
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_RUN_ID: ${{ github.run_id }}

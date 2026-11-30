@@ -1485,6 +1485,39 @@ fn the_cache_health_verb_does_not_fail_a_run_it_could_not_read() {
     assert!(out["reason"].is_string(), "{out}");
 }
 
+#[test]
+fn the_cache_health_verb_uses_published_cache_events_when_github_is_unavailable() {
+    // Given one job's uploaded ledger with an Azure credential failure and a failed pnpm restore
+    let ledger = tempfile::tempdir().unwrap();
+    let job = ledger.path().join("ci-db-core-tests-4");
+    std::fs::create_dir(&job).unwrap();
+    let db = wf_bucket::ci_db::open_ledger(&job.join("rows.sqlite")).unwrap();
+    db.execute_batch(
+        "INSERT INTO CI_METRICS (RUN_ID, TS, METRIC, SCOPE, NAME, VALUE) VALUES
+           ('77', 1, 'ci.cache.degraded', 'nx', 'credential', 1),
+           ('77', 2, 'ci.nx.tasks', 'flow-tests', 'hit', 3),
+           ('77', 3, 'ci.nx.tasks', 'flow-tests', 'ran', 1),
+           ('76', 4, 'ci.cache.degraded', 'metro', 'unreachable', 1);
+         INSERT INTO CI_CACHE_EVENTS (RUN_ID, TS, JOB, STAGE, SHARD, LAYER, PHASE, MATCH_KIND, OUTCOME, REASON)
+         VALUES ('77', 5, 'core-tests', 'core-tests', '4/6', 'pnpm', 'restore', 'none', 'error', 'HTTP 503');",
+    ).unwrap();
+    drop(db);
+
+    // When GitHub cannot list the jobs of run 77
+    let github = Github::start();
+    let r = health_wf_with(&github, "push", &[("GITHUB_API_URL", "http://127.0.0.1:1"), ("GITHUB_RUN_ATTEMPT", "1"), ("WF_CI_LEDGERS", ledger.path().to_str().unwrap())]);
+
+    // Then the published evidence still fails the health gate and explains the limited coverage
+    let out = last_json(&r);
+    assert_eq!((r.exit_code, out["ok"].clone(), out["source"].clone()), (1, json!(false), json!("job-ledgers")), "{r:?}");
+    let findings = out["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 2, "{out}");
+    assert!(findings.iter().any(|f| f["detail"].as_str().unwrap().contains("nx went cold (credential)")));
+    assert!(findings.iter().any(|f| f["detail"].as_str().unwrap().contains("pnpm restore failed (HTTP 503)")));
+    assert_eq!(out["stages"][0], json!({ "job": "core-tests-4", "stage": "flow-tests", "replayed": 3, "tasks": 4 }));
+    assert!(out["notes"][0].as_str().unwrap().contains("partial"));
+}
+
 const RESTORE_FAILED_LOG: &str = "2026-10-23T10:00:08.0000000Z ts=1793000000 level=warn source=ci-cache msg=\"cache.event\" layer=nx phase=restore outcome=error match_kind=none key=nx-integration-tests-3of4-Linux-X64-Pipeline-77-1 matched_key=\"\" stage=integration-tests shard=3of4 entries=\"\" db_rows=\"\" size_bytes=\"\" duration_ms=2100 reason=\"Failed to restore: HTTP 503\"
 2026-10-23T10:00:09.0000000Z ts=1793000001 level=warn source=ci-cache msg=\"cache.event\" layer=nx phase=save outcome=skipped match_kind=none key=nx-core-tests-1of3-Linux-X64-Pipeline-77-1 matched_key=\"\" stage=core-tests shard=1of3 entries=809 reason=\"no new task results (809 restored, 809 now); 3 task(s) ran and passed, and their results are not saved\" tasks_ran=3
 ";

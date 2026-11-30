@@ -12,6 +12,10 @@ runs `wf ci cache-health`, which reads the same events from the job logs and exi
 is the second line behind a red report job: it catches the runs the report job never saw (a cancelled run, a drift audit, the
 local pre-push gate) and the silence of a cache that stopped reporting. Cause and cure of each problem: `docs/solutions/ci/cache-layers.md`.
 
+If GitHub job logs are unavailable, `wf ci cache-health` uses the job ledgers already downloaded by the report job.
+It reports the available replay counts and still fails on recorded cache errors. A partial verdict without findings
+has `ok: null` and identifies the ledgers as its source.
+
 ## The gauges
 
 All gauges have two labels, `scope` and `name`; a metric with one label carries `all` in `name`.

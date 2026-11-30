@@ -202,6 +202,77 @@ pub(crate) fn assess_events(events: &[wf_bucket::ci_db::CacheEvent], replay: &[(
     }
 }
 
+fn ledger_metrics(db: &wf_bucket::ci_db::Connection, run: &str, job: &str, health: &mut Health) -> Result<(), String> {
+    let mut metrics = db.prepare(
+        "SELECT METRIC, SCOPE, NAME, CASE WHEN METRIC = 'ci.cache.step_seconds' THEN MAX(VALUE) ELSE SUM(VALUE) END
+           FROM CI_METRICS WHERE RUN_ID = ?1 AND (
+             METRIC IN ('ci.cache.degraded', 'ci.cache.seeded', 'ci.nx.tasks')
+             OR (METRIC = 'ci.cache.requests' AND NAME = 'dropped-put')
+             OR (METRIC = 'ci.cache.step_seconds' AND SCOPE = 'pnpm' AND NAME = 'save'))
+           GROUP BY METRIC, SCOPE, NAME",
+    ).map_err(|error| error.to_string())?;
+    let rows = metrics.query_map([run], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?, row.get::<_, f64>(3)?)))
+        .map_err(|error| error.to_string())?;
+    let mut stages: BTreeMap<String, (u64, u64)> = BTreeMap::new();
+    let mut seeded: BTreeMap<String, (f64, f64)> = BTreeMap::new();
+    let mut flag = |kind, detail| health.findings.push(Finding { kind, job: job.to_string(), detail });
+    for row in rows {
+        let (metric, scope, name, value) = row.map_err(|error| error.to_string())?;
+        health.events += 1;
+        match (metric.as_str(), name.as_str()) {
+            ("ci.cache.degraded", reason) if value > 0.0 => flag("degraded", format!("{scope} went cold ({reason})")),
+            ("ci.cache.requests", "dropped-put") if value > 0.0 => flag("rejected-write", format!("{value} {scope} write(s) wanted and not stored")),
+            ("ci.cache.step_seconds", "save") if value > SLOW_PNPM_SAVE_SECONDS => flag("pnpm-save-slow", format!("the pnpm save took {value:.0} s (limit {SLOW_PNPM_SAVE_SECONDS:.0} s)")),
+            ("ci.cache.seeded", "checked") => seeded.entry(scope).or_default().0 = value,
+            ("ci.cache.seeded", "present") => seeded.entry(scope).or_default().1 = value,
+            ("ci.nx.tasks", "ran") => stages.entry(scope).or_default().0 = value as u64,
+            ("ci.nx.tasks", "hit") => stages.entry(scope).or_default().1 = value as u64,
+            _ => {}
+        }
+    }
+    for (layer, (checked, present)) in seeded {
+        if present < checked {
+            flag("seeded-lost", format!("{layer} seeded {present} of {checked}: the store acknowledged writes it does not hold"));
+        }
+    }
+    health.stages.extend(stages.into_iter().map(|(stage, (ran, hit))| (job.to_string(), stage, hit, ran + hit)));
+    Ok(())
+}
+
+fn from_ledgers(reason: &str) -> Option<Health> {
+    let run = var("GITHUB_RUN_ID")?;
+    let attempt = var("GITHUB_RUN_ATTEMPT").unwrap_or_else(|| "1".to_string());
+    let mut health = Health::default();
+    health.notes.push(format!("GitHub job logs were unavailable ({reason}). This partial verdict uses published job ledgers."));
+    for (job, file) in crate::ci_telemetry::ledger_files() {
+        let read = || {
+            let db = wf_bucket::ci_db::open_ledger(&file)?;
+            let mut events = wf_bucket::ci_db::cache_events_in(&db, Some(&run))?;
+            events.retain(|event| event.attempt == attempt || (attempt == "1" && event.attempt.is_empty()));
+            let mut job_health = assess_events(&events, &[]);
+            // Older metric rows identify the run but cannot distinguish rerun attempts.
+            if attempt == "1" {
+                ledger_metrics(&db, &run, &job, &mut job_health)?;
+            }
+            Ok::<_, String>(job_health)
+        };
+        match read() {
+            Ok(job_health) => {
+                health.events += job_health.events;
+                health.findings.extend(job_health.findings);
+                health.stages.extend(job_health.stages);
+            }
+            Err(error) => {
+                health.unreadable += 1;
+                health.notes.push(format!("Could not read the published ledger of {job}: {error}"));
+            }
+        }
+    }
+    health.findings.sort();
+    health.findings.dedup();
+    (health.events > 0).then_some(health)
+}
+
 /// A detail with its numbers masked, so findings that differ only in a count are one kind of problem.
 fn masked(detail: &str) -> String {
     let mut out = String::new();
@@ -298,11 +369,23 @@ pub fn run(args: &[String]) -> Option<i32> {
         }
         Ok(health)
     });
+    let ledger_health = match &verdict {
+        Err(reason) => from_ledgers(reason),
+        Ok(health) if health.events == 0 && health.unreadable > 0 => from_ledgers("no cache events in the available job logs"),
+        _ => None,
+    };
+    let partial = ledger_health.is_some();
+    let verdict = ledger_health.map(Ok).unwrap_or(verdict);
     match verdict {
         Ok(health) => {
             let findings: Vec<Value> = health.findings.iter().map(|f| json!({ "kind": f.kind, "job": f.job, "detail": f.detail })).collect();
             let stages: Vec<Value> = health.stages.iter().map(|(job, stage, replayed, total)| json!({ "job": job, "stage": stage, "replayed": replayed, "tasks": total })).collect();
-            println!("{}", json!({ "ok": health.findings.is_empty(), "events": health.events, "unreadable": health.unreadable, "findings": findings, "notes": health.notes, "stages": stages }));
+            let ok = if partial && findings.is_empty() { Value::Null } else { json!(findings.is_empty()) };
+            let mut report = json!({ "ok": ok, "events": health.events, "unreadable": health.unreadable, "findings": findings, "notes": health.notes, "stages": stages });
+            if partial {
+                report["source"] = json!("job-ledgers");
+            }
+            println!("{report}");
             for f in &health.findings {
                 wf_kit::wf_err!("wf ci cache-health: {} in {}: {}", f.kind, f.job, f.detail);
             }
