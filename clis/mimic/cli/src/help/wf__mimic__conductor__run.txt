@@ -1,10 +1,13 @@
 Usage: wf mimic conductor run <reference|replay|mapper> <fixture-dir> <script.lua>
-       --out <new-dir> [--publish] [--set <cassette-dir>] [--listener 127.0.0.1:<port>]
+       --out <new-dir> [--publish] [--prepare-js <file>]
+       [--set <cassette-dir>] [--listener 127.0.0.1:<port>]
 
 Run one browser harness script against the fixture renderer. Reference starts the
 vendor native server. Replay starts Mimic from the required --set. Mapper sends
 the renderer to the required --listener for a running local adapter. --publish
 publishes the browser report and recording for the synthetic fixture.
+--prepare-js evaluates the fixture script in the renderer before recording.
+The expression returns true when ready and false while the fixture loads.
 
 Output (schema mimic-conductor/1): {ok, mode, cdpEndpoint, proxyListener,
   nativePort, report, exit, bundle?, replay?, error?}. The private fixture persists.

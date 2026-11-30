@@ -4109,3 +4109,7 @@ A local smoke run on the pinned Conductor 0.101.2 app reached the blank fixture'
 T3 Code 2.3.0 on a newly provisioned iOS 27.0 simulator gave idb one zero-sized placeholder. The Appium read found 91 elements. A selector tap on Add environment took 2.39 s and the next read found 83 elements, including Address and Code. The recorded selector journey passed in 16.0 s. Keep both drivers and report the empty idb hierarchy explicitly.
 
 - 2026-11-30, explicit iOS CI driver (#108 A2). Before the change, the reusable workflow default selected Appium in 1 of 1 iOS jobs. An explicit caller input still selects Appium in 1 of 1 jobs, with the same pinned dependencies and no extra runners, probe, or setup step. The reusable idb option remains available for comparisons.
+
+## 2026-11-30 · Conductor Desktop workspace and chat journey
+
+The fixture created a worktree from the pinned branch and opened a second chat in 7.3 s of browser harness time. The 6.92 s recording masked the account menu. The same steps through the launcher with the fixture's renderer preparation passed in 4.1 s and produced a 4.24 s recording. Start recording after the fixture is visible and wait until the new chat control can receive a pointer event.

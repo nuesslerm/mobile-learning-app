@@ -165,7 +165,23 @@ def endpoint(port_file, opener):
     return None
 
 
-def browser_journey(binary, root, session, script, output, publish, env):
+def prepare_renderer(app, daemon, cdp, expression, opener):
+    def call(method, **args):
+        body = json.dumps({"method": method, "args": {"name": "conductor-prepare", **args}}).encode()
+        request = urllib.request.Request(f"{daemon}/call", data=body,
+                                         headers={"Content-Type": "application/json"})
+        with opener.open(request, timeout=5) as response:
+            reply = json.load(response)
+        if not reply.get("ok"):
+            raise ValueError(f"Renderer preparation failed during {method}")
+        return reply["result"]
+
+    call("open", cdpEndpoint=cdp, requireLoopback=True)
+    wait_for(app, "Renderer preparation", lambda:
+             True if call("eval", expression=expression).get("result") == "true" else None)
+
+
+def browser_journey(binary, root, session, script, output, publish, env, prepare_js=None):
     port_file = root / PROFILE / "DevToolsActivePort"
     port_file.unlink(missing_ok=True)
     with ExitStack() as stack:
@@ -175,8 +191,10 @@ def browser_journey(binary, root, session, script, output, publish, env):
         cdp = wait_for(app, "Conductor renderer", lambda: endpoint(port_file, opener))
         daemon = stack.enter_context(process([WF, "browser-daemon", "--port", "0",
                                                "--screenshot-dir", session / "shots"], env))
-        wait_for(daemon, "Browser harness", lambda:
+        url = wait_for(daemon, "Browser harness", lambda:
                  json.loads((session / "registry.json").read_text())["slots"]["conductor-fixture"]["browserMcp"]["url"])
+        if prepare_js is not None:
+            prepare_renderer(app, url, cdp, prepare_js, opener)
         command = [WF, "browser", "test", script, "--cdp-endpoint", cdp, "--test-output-dir", output]
         if publish:
             command.append("--publish")
@@ -200,6 +218,7 @@ def run(args):
     binary = root / BUNDLE / "MacOS/Conductor"
     checked(["codesign", "--verify", "--deep", "--strict", binary.parents[2]])
     script = args.script.resolve(strict=True)
+    prepare_js = args.prepare_js.read_text() if args.prepare_js else None
     output = args.out.resolve()
     if output.exists():
         raise ValueError("Use a new --out directory for each run")
@@ -227,7 +246,7 @@ def run(args):
             port = port_number(listener)
             env["WF_CONDUCTOR_PORT"] = str(port)
 
-        cdp, status, bundle = browser_journey(binary, root, session, script, output, args.publish, env)
+        cdp, status, bundle = browser_journey(binary, root, session, script, output, args.publish, env, prepare_js)
         valid = (output / "report.json").is_file()
         native = session / "native-port"
         result = {"mode": args.mode, "cdpEndpoint": cdp, "proxyListener": listener,
@@ -267,6 +286,7 @@ def main():
     journey.add_argument("--out", type=Path, required=True)
     journey.add_argument("--set", type=Path)
     journey.add_argument("--listener")
+    journey.add_argument("--prepare-js", type=Path)
     journey.add_argument("--publish", action="store_true")
     args = parser.parse_args(sys.argv[4:])
     os.umask(0o077)
