@@ -2,6 +2,16 @@
 
 Electron can paint a `BrowserWindow` into a bitmap while the window is hidden. A harness connected to Chromium DevTools Protocol (CDP) can inspect that renderer, send browser input, and capture screenshots or video. This works with the renderer inside a running Electron app. The Conductor trial ran in a logged-in macOS session. Native file pickers, system menus, and Keychain prompts sit outside the renderer and need their own test setup. [Electron offscreen rendering](https://www.electronjs.org/docs/latest/tutorial/offscreen-rendering)
 
+## Decide what to reproduce
+
+| Goal | What to verify on the target app |
+| --- | --- |
+| Make a disposable copy for UI testing | A supported test build or an authorized copy can launch with its own profile. CDP exposes the target window, and the harness can list controls, act on one, and observe the changed state. |
+| Replay a journey offline | Identify what the renderer calls through preload and IPC, what the main process does locally, and what goes to a companion process or an API. Choose a boundary you can configure and capture with synthetic data. Replay the journey with that upstream stopped and verify both the visible result and the absence of unmatched requests or upstream connections. |
+| Build an independent implementation | Pick the workflows to reproduce. Specify their inputs, visible outcomes, and side effects from the reference run. Implement those workflows with your own UI and assets, and check the behavior against the same scenarios. |
+
+The offscreen window setup is reusable across Electron apps that expose the target `BrowserWindow`. The launcher patch, isolated storage paths, and backend fixtures depend on the app and version. A renderer may depend on preload APIs, native helpers, or remote session state to do more than show its first screen. Discover those dependencies with one representative action before investing in a larger test suite. [Electron process model](https://www.electronjs.org/docs/latest/tutorial/process-model)
+
 ## Prepare a reusable test copy
 
 1. Pin the app version and hash the source bundle components that matter, including its ASAR and any native companion you depend on. If you maintain the app, put the offscreen option in a test build from source. For an installed app you can test, copy the entire bundle into a disposable directory and give it a separate profile and native data directory. Use a synthetic account and a scratch repository for journeys that write data.
