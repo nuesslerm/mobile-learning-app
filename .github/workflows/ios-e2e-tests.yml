@@ -56,8 +56,39 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22.22.0'
-          cache: ${{ fromJSON(inputs.cache_drivers).pnpm == 'github-actions' && 'pnpm' || '' }}
+      - name: Locate the pnpm store
+        id: pnpm-store
+        if: ${{ fromJSON(inputs.cache_drivers).pnpm == 'github-actions' }}
+        continue-on-error: true
+        env:
+          LOCK_HASH: ${{ hashFiles('pnpm-lock.yaml') }}
+        run: |
+          path=$(pnpm store path --silent)
+          arch=$(node -p process.arch)
+          # Keep the archive key that setup-node used.
+          prefix="node-cache-$RUNNER_OS-$arch-pnpm-"
+          test -n "$path"
+          test -n "$LOCK_HASH"
+          printf 'path=%s\nprefix=%s\nkey=%s%s\n' "$path" "$prefix" "$prefix" "$LOCK_HASH" >> "$GITHUB_OUTPUT"
+      - name: Restore the pnpm store
+        id: pnpm-cache
+        if: steps.pnpm-store.outputs.key != ''
+        timeout-minutes: 5
+        continue-on-error: true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: ${{ steps.pnpm-store.outputs.key }}
+          restore-keys: ${{ steps.pnpm-store.outputs.prefix }}
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - name: Save the pnpm store
+        if: ${{ inputs.sample == 1 && steps.pnpm-store.outputs.key != '' && steps.pnpm-cache.outputs.cache-hit != 'true' }}
+        timeout-minutes: 5
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: ${{ steps.pnpm-store.outputs.key }}
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
         continue-on-error: true

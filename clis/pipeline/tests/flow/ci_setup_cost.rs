@@ -64,6 +64,26 @@ fn job_block(text: &str, job: &str) -> String {
 }
 
 #[test]
+fn ios_saves_the_filled_pnpm_store_before_later_job_failures_can_prevent_it() {
+    // Given the iOS simulator job with the GitHub Actions pnpm driver
+    let job = job_block(&read(".github/workflows/ios-e2e-tests.yml"), "simulator");
+
+    // When pnpm setup, restore, install, and save are scheduled
+    let store = job.find("id: pnpm-store").expect("resolve the store for the cache driver");
+    let restore = job.find("uses: actions/cache/restore@").expect("restore the store explicitly");
+    let install = job.find("run: pnpm install --frozen-lockfile --prefer-offline").expect("install from the store");
+    let save = job.find("uses: actions/cache/save@").expect("save after the install");
+    let build = job.find("name: Build Darwin wf").expect("the Darwin build");
+
+    // Then a miss can seed the store after install, before compiling or running learner journeys
+    assert!(store < restore && restore < install && install < save && save < build);
+    assert!(job[store..restore].contains("fromJSON(inputs.cache_drivers).pnpm == 'github-actions'"));
+    assert!(job[install..save].contains("steps.pnpm-cache.outputs.cache-hit != 'true'"));
+    assert_eq!(job.matches("key: ${{ steps.pnpm-store.outputs.key }}").count(), 2);
+    assert_eq!(job.matches("path: ${{ steps.pnpm-store.outputs.path }}").count(), 2);
+}
+
+#[test]
 fn the_browser_job_installs_chromium_beside_the_web_export_and_joins_it_before_its_tests() {
     // Given the e2e workflow
     let text = read(".github/workflows/e2e-tests.yml");
