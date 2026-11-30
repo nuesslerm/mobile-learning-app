@@ -4273,3 +4273,7 @@ Peer-scoped recording allowed the selected loopback client to enroll and record 
 ## 2026-11-30 · Read back report-only integration bundles
 
 The hosted native reconnect artifacts contained both JSON reports and traces, but their bundle manifests reported zero checked files because the publisher expected a recording. The publisher now reads back the report and any trace for integration runs. Republishing both downloaded bundles locally took 0.24 s and checked two files per bundle. Three publication flows passed in 1.57 s, including native simulator evidence with its recording. Keep the recording requirement for device runs.
+
+## 2026-11-30 · Record and replay native T3 on the hosted macOS lane
+
+The source-built T3 Code 2.3.0 client used a new synthetic project and chat seeded through the pinned 0.1.9 server CLI. On two fresh local simulators, the recorded chat assertion took 11.5 s and offline replay took 11.8 s. The script stopped the reference and checked that its port was closed before replay, then required zero upstream connections and mismatches. Both published reports and videos passed bundle readback. Widened the video mask after frame inspection caught the bottom of the navigation label. The grouped capture runs on dev pushes that change its workflow, fixture, or reference pin.
