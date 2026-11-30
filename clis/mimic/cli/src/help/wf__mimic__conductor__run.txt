@@ -3,6 +3,7 @@ Usage: wf mimic conductor run <reference|replay|mapper> <fixture-dir> <script.lu
        [--set <cassette-dir>] [--listener 127.0.0.1:<port>]
        [--account-listener 127.0.0.1:<port>]
        [--record-set <cassette-dir>] [--mask <value=stand-in,...>]
+       [--reply-path <fixture-path=local-path,...>]
 
 Run one browser harness script against the fixture renderer. Reference starts the
 vendor native server. Replay starts Mimic from the required --set. Mapper sends
@@ -14,7 +15,9 @@ Reference mode with --record-set routes native traffic through Mimic. The
 profile path and additional --mask values are replaced in the cassette and
 normalised the same way during replay. A newly prepared fixture can send its
 account API calls to --account-listener. Use this option with an account stub and
-synthetic account values in the disposable profile.
+synthetic account values in the disposable profile. During replay, --reply-path restores
+selected workspace paths in socket replies for local file reads. Use --mask for
+matching those local paths in requests. The saved cassette keeps the fixture paths.
 
 Output (schema mimic-conductor/1): {ok, mode, cdpEndpoint, proxyListener,
   nativePort, accountListener?, report, exit, bundle?, replay?, recorded?, error?}. The private fixture persists.

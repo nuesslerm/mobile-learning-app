@@ -12,7 +12,7 @@ use mimic_proxy_core::application::replay::Replayer;
 use mimic_proxy_core::domain::matching::Tolerance;
 use mimic_proxy_core::domain::sanitize::Policy;
 use serde_json::{json, Value};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use wf_kit::args::Parsed;
@@ -51,7 +51,18 @@ pub fn replay_verb(p: &Parsed) -> Done {
     let toml = set.dir.join("mimic.toml");
     let ignore_keys = if toml.is_file() { load_config(&toml)?.replay_ignore_keys } else { Vec::new() };
     let tolerance = Tolerance { ignore_keys, machine: masks(p)? };
-    let replayer = Replayer::new(&content, &policy.secret_keys, tolerance, settle).map_err(|e| fail(e, format!("fix {}", set.dir.join("rules.json").display())))?;
+    let mut replayer = Replayer::new(&content, &policy.secret_keys, tolerance, settle).map_err(|e| fail(e, format!("fix {}", set.dir.join("rules.json").display())))?;
+    if let Some(raw) = p.val("reply-path") {
+        let invalid = || fail("--reply-path expects absolute fixture-path=local-path pairs", "wf mimic proxy replay --help");
+        let paths = raw.split(',').map(|pair| {
+            let (fixture, local) = pair.split_once('=').ok_or_else(invalid)?;
+            if !fixture.starts_with("/fixture/") || !Path::new(local).is_absolute() || local == "/" {
+                return Err(invalid());
+            }
+            Ok((fixture.to_owned(), local.to_owned()))
+        }).collect::<Result<Vec<_>, _>>()?;
+        replayer.bind_reply_paths(paths);
+    }
     let replayer = Arc::new(Mutex::new(replayer));
     let stop = Arc::new(AtomicBool::new(false));
     for signal in [signal_hook::consts::SIGINT, signal_hook::consts::SIGTERM] {

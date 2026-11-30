@@ -56,6 +56,7 @@ Options:
   --allow-host <host[:port]>,...  be an explicit proxy for these hosts, and refuse every other
   --ca-out <file>         with --allow-host: where the test CA's certificate is written
   --mask <value>=<stand-in>,...  more values of this machine, as given to the record
+  --reply-path <fixture-path>=<local-path>,...  restore selected paths in WebSocket JSON replies
   --suite <name>          write $WF_TEST_OUTPUT_DIR/<name>/report.json
   --ready <file>          write the listening address here once the replay is up
   -h, --help              display help for command

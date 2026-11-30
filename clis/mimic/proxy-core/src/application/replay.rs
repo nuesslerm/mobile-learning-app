@@ -1,5 +1,6 @@
 //! A cassette answers a client: a request comes in, the recorded reply or a mismatch goes out. Nothing here can reach a server,
 //! so a request the recording does not have is never forwarded.
+use crate::domain::bindings::Bindings;
 use crate::domain::interactions::{route, CHANNEL_HTTP, CHANNEL_OPEN, OP_HTTP, OP_WS};
 use crate::domain::matching::{pick, Candidate, Key, Keys, Tolerance};
 use crate::domain::mismatch::{nearest, Mismatch};
@@ -53,6 +54,7 @@ struct Socket {
 
 pub struct Replayer {
     keys: Keys,
+    reply_paths: Option<Bindings>,
     exchanges: Vec<Exchange>,
     scripts: Vec<Script>,
     sockets: Vec<Socket>,
@@ -127,7 +129,12 @@ impl Replayer {
                 _ => {}
             }
         }
-        Ok(Replayer { keys, exchanges, scripts, sockets, sessions: BTreeMap::new(), opened: 0, settle_ms, mismatches: Vec::new(), http: Counts::default(), ws: Counts::default() })
+        Ok(Replayer { keys, reply_paths: None, exchanges, scripts, sockets, sessions: BTreeMap::new(), opened: 0, settle_ms, mismatches: Vec::new(), http: Counts::default(), ws: Counts::default() })
+    }
+
+    pub fn bind_reply_paths(&mut self, mut paths: Vec<(String, String)>) {
+        paths.sort_by_key(|(recorded, _)| std::cmp::Reverse(recorded.len()));
+        self.reply_paths = Some(Bindings::new(paths));
     }
 
     fn missed(&mut self, mismatch: Mismatch) -> Mismatch {
@@ -183,9 +190,17 @@ impl Replayer {
         Upgrade::Miss(self.missed(mismatch))
     }
 
-    fn collect(&mut self, out: Vec<Out>) -> Vec<Out> {
-        for mismatch in out.iter().filter_map(|o| if let Out::Miss(m) = o { Some(m) } else { None }) {
-            self.mismatches.push(mismatch.clone());
+    fn collect(&mut self, mut out: Vec<Out>) -> Vec<Out> {
+        for action in &mut out {
+            match action {
+                Out::Miss(mismatch) => self.mismatches.push(mismatch.clone()),
+                Out::Send(Payload::Json(value)) => {
+                    if let Some(paths) = &self.reply_paths {
+                        *value = paths.value(value);
+                    }
+                }
+                _ => {}
+            }
         }
         out
     }
@@ -265,6 +280,28 @@ mod tests {
         let recorded = record(&events, default_rules(), &Policy::default(), meta).expect("recorded");
         let secret: Vec<String> = SECRET_KEYS.iter().map(|s| s.to_string()).collect();
         Replayer::new(&recorded.set, &secret, Tolerance::default(), 300).expect("a replayer")
+    }
+
+    #[test]
+    fn an_explicit_reply_path_is_restored_only_on_the_wire() {
+        // Given a cassette with a portable workspace path.
+        let events = vec![
+            Event::WsOpen { connection: 1, target: "/ws".into(), status: 101 },
+            frame(Dir::C2s, json!({"type":"invoke", "id":1, "cmd":"workspace"})),
+            frame(Dir::S2c, json!({"type":"response", "id":1, "ok":true, "result":{"path":"/fixture/workspaces/chat"}})),
+        ];
+        let meta = Meta { kind: Kind::Authored, target: None, tool: ToolInfo { mimic: "0".into(), git: None }, recorded_at: None, recorded_on: None, source: None, note: None };
+        let recording = record(&events, default_rules(), &Policy::default(), meta).expect("recorded");
+        let mut live = Replayer::new(&recording.set, &[], Tolerance::default(), 300).expect("replayer");
+        live.bind_reply_paths(vec![("/fixture/workspaces".into(), "/example/local/workspaces".into())]);
+
+        // When the client opens the workspace, it reads the local path and its live invocation ID.
+        let Upgrade::Accept(session) = live.upgrade("/ws", 0) else { panic!("expected a socket") };
+        let out = live.frame(session, &Payload::Json(json!({"type":"invoke", "id":42, "cmd":"workspace"})), 1);
+
+        // Then the response is usable on the machine and the saved payload remains portable.
+        assert_eq!(out, [Out::Send(Payload::Json(json!({"type":"response", "id":42, "ok":true, "result":{"path":"/example/local/workspaces/chat"}})))]);
+        assert!(recording.set.cassette.jsonl().contains("/fixture/workspaces/chat"));
     }
 
     #[test]

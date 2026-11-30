@@ -182,3 +182,29 @@ pub fn omit_shell_environment(value: &mut Value) {
         *stderr = json!("");
     }
 }
+
+pub fn normalize_git_environment(value: &mut Value) {
+    if kind(value) != Some("invoke") || value["cmd"] != "execute_shell_command" {
+        return;
+    }
+    let args = &value["args"];
+    let (Some(command), Some(resource)) = (args["command"].as_str(), args["resourceCommand"].as_str()) else { return };
+    if !resource.starts_with("cd ") || !resource.contains(" && git ") {
+        return;
+    }
+    let Some(mut prefix) = command.strip_suffix(resource) else { return };
+    while let Some(export) = prefix.strip_prefix("export ") {
+        let Some((name, quoted)) = export.split_once("='") else { return };
+        if !matches!(name, "PATH" | "HOME" | "LANG" | "LC_ALL" | "LC_CTYPE") {
+            return;
+        }
+        let Some((literal, rest)) = quoted.split_once("' && ") else { return };
+        if literal.contains('\'') {
+            return;
+        }
+        prefix = rest;
+    }
+    if prefix.is_empty() {
+        value["args"]["command"] = json!(resource);
+    }
+}

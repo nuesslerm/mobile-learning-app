@@ -251,6 +251,8 @@ def run(args):
         raise ValueError("--listener is required for mapper")
     if args.record_set and args.mode != "reference":
         raise ValueError("--record-set requires reference mode")
+    if args.reply_path and args.mode != "replay":
+        raise ValueError("--reply-path requires replay mode")
     if args.mask and not (args.record_set or args.mode == "replay"):
         raise ValueError("--mask requires recording or replay mode")
     account_port = port_number(args.account_listener) if args.account_listener else None
@@ -298,10 +300,11 @@ def run(args):
         if args.mode == "replay":
             cassette = args.set.resolve(strict=True)
             ready = session / "replay-ready"
-            replay = stack.enter_context(process([
-                MIMIC, "mimic", "proxy", "replay", cassette, "--listen", "127.0.0.1:0",
-                "--ready", ready, "--fail-fast", "--mask", masks
-            ], env, stdout=subprocess.PIPE))
+            command = [MIMIC, "mimic", "proxy", "replay", cassette, "--listen", "127.0.0.1:0",
+                       "--ready", ready, "--fail-fast", "--mask", masks]
+            if args.reply_path:
+                command.extend(["--reply-path", args.reply_path])
+            replay = stack.enter_context(process(command, env, stdout=subprocess.PIPE))
             listener = wait_for(replay, "Mimic replay", lambda: json.loads(ready.read_text())["listen"])
         if listener is not None:
             port = port_number(listener)
@@ -376,6 +379,7 @@ def main():
     journey.add_argument("--prepare-js", type=Path)
     journey.add_argument("--record-set", type=Path)
     journey.add_argument("--mask")
+    journey.add_argument("--reply-path")
     journey.add_argument("--publish", action="store_true")
     args = parser.parse_args(sys.argv[4:])
     os.umask(0o077)

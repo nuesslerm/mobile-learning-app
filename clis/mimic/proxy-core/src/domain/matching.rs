@@ -175,6 +175,7 @@ pub fn without_id(envelope: &Value) -> Value {
     conductor::normalize_shell_environment_id(&mut copy);
     conductor::normalize_cached_user_write(&mut copy);
     conductor::normalize_sidecar_request_id(&mut copy);
+    conductor::normalize_git_environment(&mut copy);
     if let Some(fields) = copy.as_object_mut() {
         fields.remove("id");
     }
@@ -189,6 +190,25 @@ mod tests {
     fn keys() -> Keys {
         let secret: Vec<String> = SECRET_KEYS.iter().map(|s| s.to_string()).collect();
         Keys::new(&RuleSet::new(vec![Rule::UuidOrdinal]), &secret, Tolerance::default()).expect("rules compile")
+    }
+
+    #[test]
+    fn conductor_matches_the_same_git_command_with_fixture_shell_exports() {
+        // Given the renderer wraps a Git operation in its recorded and replay environments.
+        let request = |prefix: &str, resource: &str| json!({
+            "type": "invoke", "id": 1, "cmd": "execute_shell_command",
+            "args": {"command": format!("{prefix}{resource}"), "resourceCommand": resource, "shell": "/bin/zsh", "noRcs": true}
+        });
+        let resource = "cd '/fixture/workspace' && git worktree list";
+        let reference = request("export PATH='/home/tools' && export LANG='en_US.UTF-8' && ", resource);
+        let replay = request("export PATH='/usr/bin:/bin' && ", resource);
+
+        // When Mimic matches the two requests, Git arguments and other shell prefixes remain meaningful.
+        let key = |frame: &Value| keys().frame(&without_id(frame));
+        assert_eq!(key(&reference), key(&replay));
+        assert_ne!(key(&reference), key(&request("", "cd '/fixture/workspace' && git branch")));
+        assert_ne!(key(&reference), key(&request("export GIT_CONFIG='/fixture/gitconfig' && ", resource)));
+        assert_ne!(key(&reference), key(&request("echo unexpected && ", resource)));
     }
 
     #[test]

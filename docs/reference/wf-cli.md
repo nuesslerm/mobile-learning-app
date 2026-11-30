@@ -5408,7 +5408,9 @@ Output (schema mimic-conductor/1): {ok, version, fixture, sha256} or {ok, error}
 Usage: wf mimic conductor run <reference|replay|mapper> <fixture-dir> <script.lua>
        --out <new-dir> [--publish] [--prepare-js <file>]
        [--set <cassette-dir>] [--listener 127.0.0.1:<port>]
+       [--account-listener 127.0.0.1:<port>]
        [--record-set <cassette-dir>] [--mask <value=stand-in,...>]
+       [--reply-path <fixture-path=local-path,...>]
 
 Run one browser harness script against the fixture renderer. Reference starts the
 vendor native server. Replay starts Mimic from the required --set. Mapper sends
@@ -5418,10 +5420,14 @@ publishes the browser report and recording for the synthetic fixture.
 The expression returns true when ready and false while the fixture loads.
 Reference mode with --record-set routes native traffic through Mimic. The
 profile path and additional --mask values are replaced in the cassette and
-normalised the same way during replay.
+normalised the same way during replay. A newly prepared fixture can send its
+account API calls to --account-listener. Use this option with an account stub and
+synthetic account values in the disposable profile. During replay, --reply-path restores
+selected workspace paths in socket replies for local file reads. Use --mask for
+matching those local paths in requests. The saved cassette keeps the fixture paths.
 
 Output (schema mimic-conductor/1): {ok, mode, cdpEndpoint, proxyListener,
-  nativePort, report, exit, bundle?, replay?, recorded?, error?}. The private fixture persists.
+  nativePort, accountListener?, report, exit, bundle?, replay?, recorded?, error?}. The private fixture persists.
 ```
 
 ### `wf mimic proxy`
@@ -5711,6 +5717,7 @@ Options:
   --allow-host <host[:port]>,...  be an explicit proxy for these hosts, and refuse every other
   --ca-out <file>         with --allow-host: where the test CA's certificate is written
   --mask <value>=<stand-in>,...  more values of this machine, as given to the record
+  --reply-path <fixture-path>=<local-path>,...  restore selected paths in WebSocket JSON replies
   --suite <name>          write $WF_TEST_OUTPUT_DIR/<name>/report.json
   --ready <file>          write the listening address here once the replay is up
   -h, --help              display help for command
