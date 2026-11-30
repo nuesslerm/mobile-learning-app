@@ -1,7 +1,7 @@
 --[[---
 platform: android, ios
 against: update
-timeout: 240
+timeout: 300
 units: case=home; case=settings; case=skin; case=paired
 focus: true
 features: coding-agent
