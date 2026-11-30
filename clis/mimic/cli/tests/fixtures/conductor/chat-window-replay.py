@@ -1,0 +1,260 @@
+"""Record and replay the pinned chat-window journey from a synthetic seed."""
+
+import argparse
+import contextlib
+import json
+from pathlib import Path
+import re
+import shutil
+import sqlite3
+import subprocess
+import tempfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Lock, Thread
+from urllib.parse import urlsplit
+
+
+HERE = Path(__file__).resolve().parent
+ACCOUNT = {
+    "id": "fx-user-id-1",
+    "name": "Fixture User",
+    "email": "fx-fixture-email",
+    "avatar_url": None,
+    "created_at": "2026-01-01T00:00:00Z",
+    "github_installations": [],
+    "github_username": "fixture-user",
+    "requires_tool_approvals": False,
+}
+WORKTREE_NAME = re.compile(r"[a-z][a-z0-9-]{1,63}")
+INSERT = "INSERT INTO workspaces (local_id, id, project_id,"
+RULES = {
+    "schema": "mimic-rules/1",
+    "rules": [
+        {"kind": "uuid-ordinal"},
+        {"kind": "timestamp", "keys": [], "placeholder": "<ts>"},
+        {"kind": "volatile-string", "keys": {"spanId": "<trace>", "traceId": "<trace>"}},
+        {"kind": "drop-header", "names": [
+            "date", "host", "connection", "keep-alive", "content-length", "transfer-encoding",
+            "user-agent", "accept-encoding", "sec-websocket-key", "sec-websocket-accept",
+        ]},
+        *[
+            {"kind": "token", "pattern": pattern, "placeholder": placeholder}
+            for pattern, placeholder in [
+                (r"/fixture/tmp/conductor-script-[0-9]{13}-[a-z0-9]+[.]sh", "/fixture/tmp/conductor-script.sh"),
+                (r"/fixture/tmp/conductor-[0-9]{13}-[a-z0-9]+[.]log", "/fixture/tmp/conductor-script.log"),
+                (r"CONDUCTOR_EOF_[a-z0-9]+", "CONDUCTOR_EOF"),
+            ]
+        ],
+    ],
+}
+
+
+def git(repository, *args):
+    return subprocess.check_output(["git", "-C", repository, *args], text=True).strip()
+
+
+def recorded_workspace_name(cassette):
+    names = []
+    for line in (cassette / "interactions.jsonl").read_text().splitlines():
+        interaction = json.loads(line)
+        for index in interaction["input"].get("workspaceInserts", []):
+            request = interaction["steps"][index]["payload"]
+            if not request["args"]["query"].startswith(INSERT):
+                raise ValueError("The cassette did not record a workspace insert")
+            names.append(request["args"]["values"][3])
+    if len(names) != 1 or not WORKTREE_NAME.fullmatch(names[0]):
+        raise ValueError("The chat window cassette must create one generated worktree")
+    return names[0]
+
+
+class FixtureRequests(BaseHTTPRequestHandler):
+    def log_message(self, *_args):
+        return
+
+    def send_fixture(self, status, body=None):
+        self.send_response(status)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Accept, Conductor-Token, Content-Type, Authorization")
+        self.send_header("Access-Control-Allow-Methods", "OPTIONS, GET, POST")
+        if body is not None:
+            self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        if body is not None:
+            self.wfile.write(json.dumps(body).encode())
+
+    def do_OPTIONS(self):
+        self.send_fixture(204)
+
+    def do_GET(self):
+        token = self.headers.get("Conductor-Token", "")
+        if urlsplit(self.path).path != "/v1/me" or not token.startswith("Bearer fx-"):
+            self.send_fixture(404)
+            return
+        self.send_fixture(200, ACCOUNT)
+
+    def do_POST(self):
+        if urlsplit(self.path).path != "/fixture/worktree" or self.server.recorded_name is None:
+            self.send_fixture(404)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 200:
+                raise ValueError()
+            name, branch = json.loads(self.rfile.read(length))
+            if not WORKTREE_NAME.fullmatch(name) or not re.fullmatch(re.escape(name) + r"/[a-z0-9]{4,16}", branch):
+                raise ValueError()
+        except (TypeError, ValueError):
+            self.send_fixture(400)
+            return
+
+        with self.server.worktree_lock:
+            try:
+                self.materialize_worktree(name, branch)
+            except (OSError, ValueError, subprocess.CalledProcessError):
+                self.send_fixture(409)
+                return
+        self.send_fixture(204)
+
+    def materialize_worktree(self, name, branch):
+        server = self.server
+        destination = server.worktrees / name
+        if server.checkout is None:
+            staging = server.worktrees / server.recorded_name
+            git(server.repository, "worktree", "add", "--quiet", "-b", branch, str(staging), server.commit)
+            if staging != destination:
+                git(server.repository, "worktree", "move", str(staging), str(destination))
+            server.checkout = (destination, branch)
+        if server.checkout != (destination, branch):
+            raise ValueError("The fixture recorded a single workspace")
+        git_dir = git(destination, "rev-parse", "--absolute-git-dir")
+        if Path(git_dir).name != server.recorded_name:
+            raise ValueError("The Git metadata directory must match the recorded basename")
+
+
+def replay_prepare(url, workspace_prepare):
+    return f"""(() => {{
+      if (!({workspace_prepare})) return false;
+      const bridge = window.__CONDUCTOR_DESKTOP_INTERNALS__;
+      const invoke = bridge.invoke;
+      const withWorktree = async function(command, args, options) {{
+        const result = await invoke.call(this, command, args, options);
+        if (command === "plugin:sql|execute" && args?.query?.startsWith({json.dumps(INSERT)})) {{
+          const response = await fetch("{url}/fixture/worktree", {{
+            method: "POST",
+            credentials: "omit",
+            body: JSON.stringify([args.values[3], args.values[6]]),
+          }});
+          if (response.status !== 204) throw new Error("The disposable Git worktree could not be materialized");
+        }}
+        return result;
+      }};
+      bridge.invoke = withWorktree;
+      return bridge.invoke === withWorktree;
+    }})()
+    """
+
+
+def seed_profile(fixture, repository, source):
+    database = (fixture / "native/conductor.db").resolve(strict=True)
+    if not database.is_relative_to(fixture.resolve()):
+        raise ValueError("The trial database lies outside the disposable profile")
+    with contextlib.closing(sqlite3.connect(database)) as db, db:
+        if db.execute("SELECT name FROM repos").fetchall() != [("conductor-fixture",)]:
+            raise ValueError("The seed profile must contain only the synthetic repository")
+        for table in ("session_messages", "sessions", "identity_associations", "workspaces"):
+            db.execute(f"DELETE FROM {table}")
+        db.execute("UPDATE repos SET root_path=?, remote_url=?", (str(repository), str(source)))
+        db.execute(
+            """INSERT OR REPLACE INTO settings (key,value,created_at,value_changed_at,updated_at)
+               VALUES ('local_control_plane_enabled', 'false', datetime('now'), datetime('now'), datetime('now'))"""
+        )
+
+
+def run(mode, args, cassette):
+    with tempfile.TemporaryDirectory(prefix="c3-chat-") as temporary, contextlib.ExitStack() as stack:
+        trial = Path(temporary)
+        fixture = trial / "fixture"
+        repository = trial / "conductor-fixture"
+        subprocess.run(["cp", "-cR", args.seed, fixture], check=True)
+        subprocess.run(["git", "clone", "--shared", "--quiet", "-b", "fixture-target", args.repository, repository], check=True)
+        pinned_commit = git(repository, "rev-parse", "refs/remotes/origin/fixture-target")
+        worktrees = fixture / "renderer/conductor/workspaces/conductor-fixture"
+        if not worktrees.resolve().is_relative_to(fixture.resolve()):
+            raise ValueError("The checkout directory lies outside the disposable profile")
+        if worktrees.exists():
+            shutil.rmtree(worktrees)
+        worktrees.mkdir(parents=True)
+
+        def cleanup():
+            for row in git(repository, "worktree", "list", "--porcelain").splitlines():
+                if not row.startswith("worktree "):
+                    continue
+                path = Path(row.removeprefix("worktree ")).resolve()
+                if path != repository.resolve():
+                    if not path.is_relative_to(worktrees.resolve()):
+                        raise ValueError("Trial worktree lies outside the disposable profile")
+                    git(repository, "worktree", "remove", "--force", str(path))
+
+        stack.callback(cleanup)
+        seed_profile(fixture, repository, args.repository)
+        server = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), FixtureRequests))
+        server.recorded_name = recorded_workspace_name(cassette) if mode == "replay" else None
+        server.worktree_lock = Lock()
+        server.checkout = None
+        server.repository, server.worktrees, server.commit = repository, worktrees, pinned_commit
+        Thread(target=server.serve_forever, daemon=True).start()
+        stack.callback(server.shutdown)
+
+        address = f"127.0.0.1:{server.server_port}"
+        workspace_prepare = (HERE / "workspace-chat.js").read_text()
+        if mode == "reference":
+            bootstrap = (HERE / "chat-window-bootstrap.js").read_text()
+            expression = f"({bootstrap}) && ({workspace_prepare})"
+            cassette.mkdir(mode=0o700)
+            (cassette / "rules.json").write_text(json.dumps(RULES, indent=2) + "\n")
+            mode_options = ["--record-set", cassette]
+        else:
+            expression = replay_prepare(f"http://{address}", workspace_prepare)
+            mode_options = [
+                "--set", cassette, "--reply-path",
+                f"/fixture/trial={trial},/fixture/conductor={fixture},/fixture/reference={args.repository.parent}",
+            ]
+        prepare = trial / "prepare.js"
+        prepare.write_text(expression)
+        command = [
+            "wf", "mimic", "conductor", "run", mode, fixture, HERE / "chat-window.lua",
+            "--account-listener", address, "--offscreen", "--prepare-js", prepare, "--out", args.out / mode,
+            "--mask", f"{trial}=/fixture/trial,{args.repository.parent}=/fixture/reference",
+            *mode_options,
+        ]
+        with (args.out / f"{mode}.json").open("w") as report:
+            subprocess.run(command, check=True, stdout=report, timeout=150)
+        if mode == "replay" and server.checkout is None:
+            raise RuntimeError("Replay did not create its linked worktree")
+        return json.loads((args.out / f"{mode}.json").read_text())
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("seed", type=Path, help="private pinned seed with a synthetic account")
+    parser.add_argument("repository", type=Path, help="synthetic Git repository with a fixture-target branch")
+    parser.add_argument("out", type=Path, help="new directory for the reference, replay and cassette")
+    args = parser.parse_args()
+    args.seed = args.seed.resolve(strict=True)
+    args.repository = args.repository.resolve(strict=True)
+    secrets = json.loads((args.seed / "native/secrets.json").read_text())
+    if not secrets.get("conductor_api_token", "").startswith("fx-"):
+        raise ValueError("The seed profile must use the synthetic fixture account")
+    args.out.mkdir(mode=0o700)
+    args.out = args.out.resolve()
+    cassette = args.out / "cassette"
+    run("reference", args, cassette)
+    subprocess.run(["wf", "mimic", "verify", cassette, "--files"], check=True)
+    replay = run("replay", args, cassette)
+    if not replay["ok"] or replay["nativePort"] is not None or any(replay["replay"].values()):
+        raise RuntimeError("The chat window replay did not qualify")
+    print(json.dumps({"ok": True, "replay": replay["replay"]}))
+
+
+if __name__ == "__main__":
+    main()

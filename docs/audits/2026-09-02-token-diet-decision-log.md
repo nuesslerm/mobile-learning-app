@@ -4294,6 +4294,10 @@ The source-built T3 Code 2.3.0 client used a new synthetic project and chat seed
 
 Built both Cargo packages and the `wf` router on macOS. One warm help call for each routed command took 0.17 s for Conductor and 0.19 s for T3. The first calls on the fresh debug build took 16.40 s and 1.54 s during concurrent builds. The local CI plan selected independent Conductor flow, integration, and Clippy targets. Keep the shared RCA client and build each mapper by its own package name.
 
+## 2026-11-30 · Reproduce the Conductor chat-window replay
+
+One local run of the versioned fixture on macOS took 54.33 s end to end. The stock browser journey took 13.2 s and the offline browser journey took 12.9 s. Cassette file verification passed. Replay had zero mismatches and zero upstream connections. Keep the single fixture command for the stock capture and offline replay so both use independently copied profiles with the same starting repository.
+
 ## 2026-11-30 · The finished skin refactor, static half ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), P2)
 
 Every screen now imports its skin statically and the lists of excused files are gone (`c34240b0`); measured on `05acf4d1` with `expo export --platform ios --no-bytecode`, one export per value of `EXPO_PUBLIC_SKIN`, n=1 each, the counts taken with the script of the 29 Nov entry (call sites in the bundle).

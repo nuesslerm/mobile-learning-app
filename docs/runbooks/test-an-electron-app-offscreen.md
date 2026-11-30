@@ -71,6 +71,19 @@ jq -e '.ok and .offscreen.offscreen and (.offscreen.windowVisible == false)' \
 
 The launcher reports the paint evidence under `offscreen` and saves `report.json`, `report.html`, and `run.mp4` under the output directory. The local smokes showed Conductor’s sign-in page and used CDP to tap Home in a synthetic account. Both runs painted and recorded at 1400×800 with the Electron window hidden. The native backend also started separately and answered a SQLite URI request without launching Electron. [Issue #108](https://github.com/nuesslerm/mobile-learning-app/issues/108)
 
+## Replay the fresh-workspace chat controls
+
+From the repository root on the Mac, pass a prepared private Conductor fixture with a synthetic account and the imported `conductor-fixture` repository. The supplied repository needs the `fixture-target` branch. Use a new output directory.
+
+~~~sh
+python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-replay.py \
+  "$seed" "$synthetic_repo" "$out/chat-window"
+~~~
+
+The fixture copies the seed separately for reference and replay, records the stock chat-window controls, verifies the cassette, and replays it with the native companion absent. On replay, the fixture creates one linked worktree at the live path after Mimic accepts the workspace insert. It retains the recorded Git metadata basename so the renderer's local Git watcher sees the expected directory. The fixture removes its worktrees when each run ends.
+
+The command writes both launcher results, the cassette, and the harness reports and recordings. Success requires all renderer assertions, zero proxy mismatches, and zero upstream connections. [Stock chat inventory](../plans/conductor-desktop-rca/chat-window-inventory.md)
+
 ## Verify a stock fork from a checkpoint
 
 Copy the checkpoint helpers from the same signed Conductor bundle used to prepare the disposable profile. They belong in the fixture's renderer support directory.
