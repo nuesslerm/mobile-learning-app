@@ -11,3 +11,6 @@ mod worker;
 
 #[path = "flow/login.rs"]
 mod login;
+
+#[path = "flow/mcp.rs"]
+mod mcp;

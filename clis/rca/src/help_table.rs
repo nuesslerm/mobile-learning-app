@@ -11,6 +11,7 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("rca bearers mint", false, include_str!("help/wf__rca__bearers__mint.txt")),
     ("rca bearers list", false, include_str!("help/wf__rca__bearers__list.txt")),
     ("rca bearers revoke", false, include_str!("help/wf__rca__bearers__revoke.txt")),
+    ("rca mcp", false, include_str!("help/wf__rca__mcp.txt")),
     ("rca login", true, include_str!("help/wf__rca__login.txt")),
     ("rca login start", false, include_str!("help/wf__rca__login__start.txt")),
     ("rca login respond", false, include_str!("help/wf__rca__login__respond.txt")),
