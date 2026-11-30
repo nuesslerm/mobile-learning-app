@@ -4187,3 +4187,7 @@ The pinned workspace cassette exposed a guarded session insert that reached nati
 ## 2026-11-30 · Conductor history identities after restart
 
 The gateway integration reproduced a reopened transcript that returned the synthesized `c-chat:3` for the user message sent as `c-message`. Read the original message and turn IDs from the mapper's persisted RCA turn association. After the fix, the reopened history used the same chat, user-message and turn IDs as live delivery. Both real RCA integration tests passed in 7.53 s and eight focused flows passed in 0.22 s. The captured provider history and stream still require wire conformance.
+
+## 2026-11-30 · Conductor stream opening order
+
+The real RCA loopback test first reproduced an agent turn-start notification ahead of the user message. Buffer the RCA start until the user message arrives and reuse the two source sequence positions in Conductor order. Read one event before the saved cursor on reconnect so the opening can be reconstructed when only its first frame was delivered. Both real RCA integrations passed in 8.32 s and nine focused flows passed in 0.19 s. The derived pinned stream check now receives the user message first and starts one scripted provider turn. It still reports a breaking exchange because the opening payload and later provider event shapes differ.

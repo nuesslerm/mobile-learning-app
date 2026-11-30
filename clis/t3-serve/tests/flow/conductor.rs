@@ -369,3 +369,34 @@ fn loopback_gateway_forwards_native_websocket_and_shutdown() {
     assert_eq!(reply.text(), r#"{"closed":true}"#);
     upstream.join().unwrap();
 }
+
+#[test]
+fn reconnect_between_opening_notifications_replays_only_the_undelivered_start() {
+    use agent_api_agent::{Role, ThreadEvent};
+    use t3_serve::conductor::domain::wire::Opening;
+
+    let started = ThreadEvent::TurnStarted {}.into_event("thread", Some("turn"), 3);
+    let message = ThreadEvent::message_delta(Role::User, "Fixture prompt".into()).into_event(
+        "thread",
+        Some("turn"),
+        4,
+    );
+    let mut opening = Opening::default();
+    assert!(opening
+        .order(started.clone())
+        .into_iter()
+        .all(|event| event.is_none()));
+    let [Some(user), Some(turn)] = opening.order(message.clone()) else {
+        panic!("expected the user message and the turn start");
+    };
+    assert_eq!((user.seq, user.kind.as_str()), (3, "message.delta"));
+    assert_eq!((turn.seq, turn.kind.as_str()), (4, "turn.started"));
+
+    let mut reconnect = Opening::default();
+    let remaining: Vec<_> = [started, message]
+        .into_iter()
+        .flat_map(|event| reconnect.order(event).into_iter().flatten())
+        .filter(|event| event.seq > user.seq)
+        .collect();
+    assert_eq!(remaining, [turn]);
+}

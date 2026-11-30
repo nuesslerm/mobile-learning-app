@@ -1,5 +1,5 @@
 use super::state::Track;
-use crate::conductor::domain::wire::TurnIdentity;
+use crate::conductor::domain::wire::{Opening, TurnIdentity};
 use agent_api_agent::{SubscribeParams, THREAD_SUBSCRIBE};
 use agent_api_client::{Client, Config, Subscribe};
 use agent_api_proto::thread_topic;
@@ -34,7 +34,8 @@ fn read(
     let mut client = Client::connect(config).map_err(|e| e.to_string())?;
     let params = SubscribeParams {
         thread: track.thread.clone(),
-        after_seq: after,
+        // Replay one event so a reconnect between the two opening frames can reproduce their order.
+        after_seq: after.saturating_sub(1),
     };
     client
         .subscribe(Subscribe::new(
@@ -49,6 +50,7 @@ fn read(
         turn: &track.turn,
         user_message: &track.user_message,
     };
+    let mut opening = Opening::default();
     while !output.is_closed() {
         let Some(event) = client
             .next_event(Duration::from_millis(100))
@@ -59,19 +61,26 @@ fn read(
         if event.turn.as_deref() != Some(&track.rca_turn) {
             continue;
         }
-        let finished = event.kind == "turn.finished";
-        let frame = identity.project(&event)?;
-        if output
-            .blocking_send(Ok(Delivery {
-                track: track.clone(),
-                seq: event.seq,
-                finished,
-                frame,
-            }))
-            .is_err()
-            || finished
+        for event in opening
+            .order(event)
+            .into_iter()
+            .flatten()
+            .filter(|event| event.seq > after)
         {
-            break;
+            let finished = event.kind == "turn.finished";
+            let frame = identity.project(&event)?;
+            if output
+                .blocking_send(Ok(Delivery {
+                    track: track.clone(),
+                    seq: event.seq,
+                    finished,
+                    frame,
+                }))
+                .is_err()
+                || finished
+            {
+                return Ok(());
+            }
         }
     }
     Ok(())

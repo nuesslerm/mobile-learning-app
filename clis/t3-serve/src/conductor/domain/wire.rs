@@ -2,6 +2,28 @@ use agent_api_agent::{FinishReason, Role, ThreadEvent};
 use agent_api_proto::Event;
 use serde_json::{json, Value};
 
+#[derive(Default)]
+pub struct Opening(Option<Event>);
+
+impl Opening {
+    pub fn order(&mut self, mut event: Event) -> [Option<Event>; 2] {
+        if event.kind == "turn.started" {
+            return [self.0.replace(event), None];
+        }
+        let Some(mut started) = self.0.take() else {
+            return [Some(event), None];
+        };
+        if event.kind == "message.delta"
+            && event.data.get("role").and_then(Value::as_str) == Some("user")
+        {
+            std::mem::swap(&mut started.seq, &mut event.seq);
+            [Some(event), Some(started)]
+        } else {
+            [Some(started), Some(event)]
+        }
+    }
+}
+
 pub struct TurnIdentity<'a> {
     pub chat: &'a str,
     pub turn: &'a str,

@@ -368,6 +368,14 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
         read!(socket),
         json!({"type":"response","id":3,"ok":true,"result":null})
     );
+    let first_event = notification(&read!(socket));
+    assert_eq!(first_event["params"]["event"]["type"], "userMessage");
+    assert_eq!(first_event["params"]["event"]["id"], "c-message");
+    let started = notification(&read!(socket));
+    assert_eq!(
+        started["params"]["event"]["rawPayload"]["event"]["type"],
+        "turn.started"
+    );
     let delivered = loop {
         let rpc = notification(&read!(socket));
         if rpc["params"]["event"]["rawPayload"]["event"]["item"]["text"] == "First reply. " {
