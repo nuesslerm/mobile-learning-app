@@ -51,6 +51,12 @@ If a replayed reply contains a path the app must open locally, use `--reply-path
 
 Conductor 0.101.2 passed this record-and-replay pattern for workspace creation, chat creation, a streamed turn, and reopening history. All four used the real Electron renderer with the native companion stopped on replay. The streaming scenario showed two items separately after Send, and workspace creation checked the checkout against its pinned Git commit. See the B3 evidence in [issue #108](https://github.com/nuesslerm/mobile-learning-app/issues/108).
 
+## Test artifact sharing locally
+
+The pinned artifact sharing UI reads its API origin from the `roundhouse_client_url_override` setting. Seed that setting in the disposable profile with the loopback fixture URL before starting the renderer. The launcher’s `--account-listener` configures the separate sign-in origin.
+
+Use locally published synthetic artifact versions and a loopback service that handles the synthetic token exchange and the share endpoints. Verify the selected version’s HTML in each upload, the returned link at the clipboard and opener bridges, and deletion of that same share on Unpublish. Keep clipboard and opener capture inside the fixture. The C3 artifact-sharing evidence is in [issue #108](https://github.com/nuesslerm/mobile-learning-app/issues/108).
+
 ## Run the pinned Conductor smoke
 
 The [Conductor launcher](../../clis/mimic/cli/src/conductor/launcher.py) checks the installed 0.101.2 bundle, copies it, applies the version-specific changes to `main.cjs`, repacks the archive, and verifies the signature on the copy. A fixture prepared by an earlier launcher needs to be prepared again for `--offscreen`.
