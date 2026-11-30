@@ -1,11 +1,13 @@
 //! The disposable certificate authority of an explicit proxy. Its key exists only in this process: what is written is the CA's
 //! certificate, for the test environment to trust, never a key. A leaf is made per approved host; the real server's certificate
 //! is validated against the public roots, and against one more CA when the caller names it.
+use mimic_proxy_core::domain::host_policy::Seen;
 use rcgen::{BasicConstraints, CertificateParams, DnType, ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair, KeyUsagePurpose};
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName};
 use rustls::{ClientConfig, ClientConnection, RootCertStore, ServerConfig, ServerConnection, StreamOwned};
 use std::collections::HashMap;
+use std::io;
 use std::net::TcpStream;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -68,6 +70,15 @@ impl Authority {
             }
         };
         Ok(StreamOwned::new(ServerConnection::new(config).map_err(said)?, client))
+    }
+}
+
+pub fn client_handshake_gap(host: String, error: &io::Error) -> Seen {
+    let tls = error.get_ref().and_then(|cause| cause.downcast_ref::<rustls::Error>());
+    if matches!(tls, Some(rustls::Error::NoApplicationProtocol)) {
+        Seen::UnsupportedAlpn(host)
+    } else {
+        Seen::RejectedCa(host)
     }
 }
 

@@ -5575,7 +5575,9 @@ exists only in the memory of the verb and is never written. Every other host
 is tunnelled unread, so the other apps of the device keep working. HTTP/1.1
 and WebSocket are read, and the proxy offers nothing else to an intercepted
 client. "gaps" says what the recording does not cover: hosts whose client
-rejected the test CA (rejected_ca), hosts whose certificate did not validate
+rejected the test CA (rejected_ca), connections without a shared ALPN protocol
+(unsupported_alpn, for example clients that offer only HTTP/2), hosts whose
+certificate did not validate
 (untrusted_upstream), hosts that passed through unread (tunnelled), and
 approved hosts no connection asked for (never_seen: a client that bypassed the
 proxy, or never used them). An exchange is written with its full address
@@ -5638,7 +5640,7 @@ Options:
 
 Output (schema mimic-proxy-record/1):
   {schema, ok, set, kind: recorded|authored, upstream, listen, interactions, http, ws, upstream_connections,
-  fixtures: {<kind>: count}, failures, gaps: {tunnelled, refused, rejected_ca, untrusted_upstream, never_seen}, wrote, warnings, next}
+  fixtures: {<kind>: count}, failures, gaps: {tunnelled, refused, rejected_ca, unsupported_alpn?, untrusted_upstream, never_seen}, wrote, warnings, next}
 Exit 0 written and clean, 1 a connection failed or the run could not be made
 safe (then "error" says where, never the value), 2 a usage or environment error.
 ```

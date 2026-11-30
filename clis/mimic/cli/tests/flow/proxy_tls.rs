@@ -1,8 +1,9 @@
 //! `wf mimic proxy record --allow-host`: the explicit proxy. A client asks for an HTTPS host by name; an approved host is
 //! intercepted under a disposable CA and recorded, anything else passes through unread, and what was not covered is said.
+use crate::proxy::{head_of, socket, Client};
 use crate::proxy_support::*;
 use rustls::pki_types::pem::PemObject;
-use rustls::pki_types::{CertificateDer, ServerName};
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName};
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::Path;
@@ -30,16 +31,21 @@ fn tunnel(proxy: SocketAddr, target: &str) -> Result<TcpStream, u16> {
 }
 
 /// One HTTPS request through the proxy by a client that trusts only the CA in `trusted`: the answer, or why TLS failed.
-fn https(proxy: SocketAddr, port: u16, trusted: &Path, request: &str) -> Result<String, String> {
+fn client_tls(proxy: SocketAddr, port: u16, trusted: &Path, alpn: &[&[u8]]) -> Result<rustls::StreamOwned<rustls::ClientConnection, TcpStream>, String> {
     let stream = tunnel(proxy, &format!("127.0.0.1:{port}")).map_err(|status| format!("the proxy answered {status}"))?;
     let mut roots = rustls::RootCertStore::empty();
     for certificate in CertificateDer::pem_file_iter(trusted).map_err(|e| e.to_string())? {
         roots.add(certificate.map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     }
     let provider = Arc::new(rustls::crypto::ring::default_provider());
-    let config = rustls::ClientConfig::builder_with_provider(provider).with_safe_default_protocol_versions().map_err(|e| e.to_string())?.with_root_certificates(roots).with_no_client_auth();
+    let mut config = rustls::ClientConfig::builder_with_provider(provider).with_safe_default_protocol_versions().map_err(|e| e.to_string())?.with_root_certificates(roots).with_no_client_auth();
     let name = ServerName::try_from("127.0.0.1").map_err(|e| e.to_string())?;
-    let mut tls = rustls::StreamOwned::new(rustls::ClientConnection::new(Arc::new(config), name).map_err(|e| e.to_string())?, stream);
+    config.alpn_protocols = alpn.iter().map(|name| name.to_vec()).collect();
+    Ok(rustls::StreamOwned::new(rustls::ClientConnection::new(Arc::new(config), name).map_err(|e| e.to_string())?, stream))
+}
+
+fn https(proxy: SocketAddr, port: u16, trusted: &Path, request: &str) -> Result<String, String> {
+    let mut tls = client_tls(proxy, port, trusted, &[])?;
     tls.write_all(request.as_bytes()).map_err(|e| e.to_string())?;
     let mut answer = Vec::new();
     match tls.read_to_end(&mut answer) {
@@ -158,4 +164,72 @@ fn given_a_server_whose_certificate_does_not_validate_when_a_client_asks_for_it_
     assert!(answer.starts_with("HTTP/1.1 502"), "{answer}");
     assert!(upstream.requests().is_empty());
     assert_eq!(&ended.json["gaps"]["untrusted_upstream"][&host], &json!(1), "{}", ended.stdout);
+}
+
+#[test]
+fn given_a_tls_websocket_when_connected_through_the_explicit_proxy_then_it_records_and_replays_offline() {
+    let dir = tempfile::tempdir().unwrap();
+    let (set, ca, replay_ca, upstream_ca) = (dir.path().join("set"), dir.path().join("proxy.pem"), dir.path().join("replay.pem"), dir.path().join("upstream.pem"));
+    let pki = wf_testkit::pki::ca_and_localhost_leaf();
+    std::fs::write(&upstream_ca, pki.ca_pem).unwrap();
+    let cert = CertificateDer::from_pem_slice(pki.cert_pem.as_bytes()).unwrap();
+    let key = PrivateKeyDer::from_pem_slice(pki.key_pem.as_bytes()).unwrap();
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let config = Arc::new(rustls::ServerConfig::builder_with_provider(provider).with_safe_default_protocol_versions().unwrap().with_no_client_auth().with_single_cert(vec![cert], key).unwrap());
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let target = listener.local_addr().unwrap();
+    let host = target.to_string();
+    let upstream = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        stream.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+        let mut tls = rustls::StreamOwned::new(rustls::ServerConnection::new(config).unwrap(), stream);
+        let (head, rest) = head_of(&mut tls);
+        assert!(head.starts_with("GET /v1/socket HTTP/1.1"), "{head}");
+        tls.write_all(b"HTTP/1.1 101 Switching Protocols\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n").unwrap();
+        socket(tls, rest);
+    });
+
+    let exchange = |proxy, trust: &Path| {
+        let tls = client_tls(proxy, target.port(), trust, &[b"http/1.1"]).unwrap();
+        let mut ws = Client::upgrade(tls, "/v1/socket");
+        ws.send(&json!({"_tag":"Request","id":"fixture-1","tag":"thread.list","payload":{}}));
+        let chunk = ws.read();
+        let exit = ws.read();
+        ws.close();
+        (chunk, exit)
+    };
+    let mut record = Tool::start(dir.path(), &["record","--set",&text(&set),"--allow-host",&host,"--upstream-ca",&text(&upstream_ca),"--ca-out",&text(&ca)], &[]);
+    let (chunk, exit) = exchange(record.addr, &ca);
+    assert_eq!(chunk["values"][0]["text"], "the server's own text");
+    assert_eq!(exit["exit"]["_tag"], "Success");
+    upstream.join().unwrap();
+    let ended = record.stop();
+    assert_eq!((ended.code, &ended.json["ws"]), (0, &json!(1)), "{}", ended.stdout);
+
+    let mut replay = Tool::start(dir.path(), &["replay",&text(&set),"--allow-host",&host,"--ca-out",&text(&replay_ca)], &[]);
+    assert_eq!(exchange(replay.addr, &replay_ca), (chunk, exit));
+    let mut h2 = client_tls(replay.addr, target.port(), &replay_ca, &[b"h2"]).unwrap();
+    assert!(h2.conn.complete_io(&mut h2.sock).is_err());
+    drop(h2);
+    let ended = replay.stop();
+    assert_eq!((ended.code, &ended.json["upstream_connections"]), (0, &json!(0)), "{}", ended.stdout);
+    assert_eq!(ended.json["gaps"]["unsupported_alpn"][&host], 1, "{}", ended.stdout);
+}
+
+#[test]
+fn given_a_tls_client_that_only_offers_http2_when_intercepted_then_the_report_names_the_protocol_gap() {
+    let dir = tempfile::tempdir().unwrap();
+    let upstream = MockHttps::start();
+    let host = format!("127.0.0.1:{}", upstream.port);
+    let (set, ca) = (dir.path().join("set"), dir.path().join("proxy.pem"));
+    let mut record = Tool::start(dir.path(), &["record","--set",&text(&set),"--allow-host",&host,"--upstream-ca",&text(&upstream.ca),"--ca-out",&text(&ca)], &[]);
+    let mut tls = client_tls(record.addr, upstream.port, &ca, &[b"h2"]).unwrap();
+    assert!(tls.conn.complete_io(&mut tls.sock).is_err());
+    drop(tls);
+    let ended = record.stop();
+    let gaps = &ended.json["gaps"];
+    assert!(upstream.requests().is_empty());
+    assert_eq!(gaps["unsupported_alpn"][&host], 1, "{gaps}");
+    assert!(gaps["rejected_ca"].get(&host).is_none(), "{gaps}");
+    assert_eq!(gaps["never_seen"], json!([]));
 }

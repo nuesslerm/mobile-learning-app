@@ -152,9 +152,12 @@ fn serve(mut client: TcpStream, replayer: &Shared, stop: &AtomicBool, started: I
     }
     client.write_all(ESTABLISHED)?;
     let mut inner = explicit.authority.accept(&host, client).map_err(io::Error::other)?;
-    let Ok((head, rest)) = read_head(&mut inner) else {
-        explicit.saw(Seen::RejectedCa(name));
-        return Ok(());
+    let (head, rest) = match read_head(&mut inner) {
+        Ok(request) => request,
+        Err(error) => {
+            explicit.saw(super::tls::client_handshake_gap(name, &error));
+            return Ok(());
+        }
     };
     explicit.saw(Seen::Intercepted(name.clone()));
     let (_, path) = start_line(&head.start);

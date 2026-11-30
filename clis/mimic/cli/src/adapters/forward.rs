@@ -179,9 +179,12 @@ fn tunnel(mut client: TcpStream, setup: &Setup, stop: &AtomicBool, host: &str, p
             client.write_all(ESTABLISHED)?;
             let mut inner = setup.authority.accept(host, client).map_err(io::Error::other)?;
             // the handshake runs with the first read: a client that will not trust the test CA ends it here
-            let Ok((head, rest)) = read_head(&mut inner) else {
-                setup.saw(Seen::RejectedCa(name));
-                return Ok(());
+            let (head, rest) = match read_head(&mut inner) {
+                Ok(request) => request,
+                Err(error) => {
+                    setup.saw(super::tls::client_handshake_gap(name, &error));
+                    return Ok(());
+                }
             };
             setup.saw(Seen::Intercepted(name.clone()));
             let (_, path) = start_line(&head.start);

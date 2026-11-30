@@ -42,6 +42,8 @@ pub enum Seen {
     Refused(String),
     /// The client ended the TLS handshake: it does not trust the test CA (or pins its own).
     RejectedCa(String),
+    /// The client and proxy did not offer a common ALPN protocol.
+    UnsupportedAlpn(String),
     /// The server's certificate did not validate, so nothing was forwarded.
     UntrustedUpstream(String),
 }
@@ -54,6 +56,8 @@ pub struct Gaps {
     pub refused: BTreeMap<String, u32>,
     /// Approved hosts whose client would not trust the test CA.
     pub rejected_ca: BTreeMap<String, u32>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub unsupported_alpn: BTreeMap<String, u32>,
     pub untrusted_upstream: BTreeMap<String, u32>,
     /// Approved hosts no connection asked for: the client bypassed the proxy, or never used them.
     pub never_seen: Vec<String>,
@@ -73,6 +77,10 @@ pub fn gaps(policy: &HostPolicy, seen: &[Seen]) -> Gaps {
             Seen::RejectedCa(host) => {
                 reached.push(host);
                 (&mut out.rejected_ca, host)
+            }
+            Seen::UnsupportedAlpn(host) => {
+                reached.push(host);
+                (&mut out.unsupported_alpn, host)
             }
             Seen::UntrustedUpstream(host) => (&mut out.untrusted_upstream, host),
         };
