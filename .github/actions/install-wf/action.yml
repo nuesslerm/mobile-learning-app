@@ -42,8 +42,8 @@ runs:
         rm -f node_modules/.bin/wf
         root=$RUNNER_TOOL_CACHE/clis; sudo=$([ "$(id -u)" = 0 ] || echo sudo)
         dir=$root/$tree
-        # wf runs `t3`, `rca-serve`, `exec` and `mimic` as the binaries beside it (clis/wf/src/external.rs); each is also its package's name
-        bins="t3-serve rca-serve rca-exec wf-mimic wf"
+        # External commands use the binaries beside wf. The t3-serve package builds both server binaries.
+        bins="t3-serve conductor-serve rca-serve rca-exec wf-mimic wf"
         complete=true; for bin in $bins; do [ -x "$dir/$bin" ] || complete=false; done
         if [ "$complete" = false ]; then
           target=$(uname -m)-unknown-linux-musl
@@ -58,7 +58,7 @@ runs:
           rustup target add "$target" >/dev/null
           # the clis/ tree, not the commit, so a commit that leaves clis/ alone neither rebuilds nor reinstalls
           export WF_BUILD_SHA=$tree "CC_${target//-/_}=musl-gcc"
-          packages=(); for bin in $bins; do packages+=(-p "$bin"); done
+          packages=(); for bin in $bins; do [ "$bin" = conductor-serve ] || packages+=(-p "$bin"); done
           (cd clis && cargo build --profile deploy "${packages[@]}" --target "$target")
           mkdir -p "$root" && tmp=$(mktemp -d "$root/.new-XXXXXX")
           for bin in $bins; do cp "$CARGO_TARGET_DIR/$target/deploy/$bin" "$tmp/$bin" && chmod 755 "$tmp/$bin"; done

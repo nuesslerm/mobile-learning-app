@@ -4195,3 +4195,7 @@ The real RCA loopback test first reproduced an agent turn-start notification ahe
 ## 2026-11-30 · Conductor Codex user-message configuration
 
 The loopback regression failed on the missing configuration before the fix. Persist the renderer-facing subset of Codex turn options alongside the turn mapping. After the fix, the two real RCA integrations passed in 7.95 s and nine focused flows passed in 0.21 s. The derived pinned stream check parsed the opening notification and matched all 15 configuration fields, with one scripted provider turn. Its full socket exchange still differs in the outer notification and later provider events.
+
+## 2026-11-30 · Conductor CLI installer and command inventory
+
+Two hosted shards exposed a missing command in the thin router's inventory and a missing binary in the hosted installer. Add the installer entry to the existing t3-serve package build. Cargo metadata confirms that the package emits both binaries. The installer shell passed its syntax check. The three wf binary unit tests passed in 0.01 s and all four surface flows passed within the full 46.22 s run. Three other local macOS flows failed in the reporting and Android harness tests.
