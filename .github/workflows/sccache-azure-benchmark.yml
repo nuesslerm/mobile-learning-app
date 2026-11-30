@@ -4,13 +4,17 @@ on:
   workflow_call:
     inputs:
       driver:
-        description: Azure or the GitHub Actions archive.
+        description: Azure or GitHub Actions for seeding, or paired for warm comparisons.
         type: string
         required: true
       warm:
         description: Restore a cache seeded by a previous runner.
         type: boolean
         required: true
+      azure-first:
+        description: Run Azure before GitHub Actions in a warm pair.
+        type: boolean
+        default: false
 
 jobs:
   compile:
@@ -21,11 +25,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: ./.github/actions/bench-setup
         with:
-          node: ${{ inputs.driver == 'azure' && 'true' || 'false' }}
+          node: ${{ inputs.driver != 'github-actions' && 'true' || 'false' }}
           rust: 'true'
       - uses: ./.github/actions/sccache-azure
         with:
-          driver: ${{ inputs.driver }}
+          driver: ${{ inputs.driver == 'github-actions' && 'github-actions' || 'azure' }}
           account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
           identity: ${{ vars.AZURE_SCCACHE_CACHE_IDENTITY }}
           prefix: bench/${{ github.run_id }}/${{ github.run_attempt }}/
@@ -36,7 +40,7 @@ jobs:
           . "$BENCH_LIB"
           mark restore
       - name: Restore the GitHub Actions compiler archive
-        if: inputs.warm && inputs.driver == 'github-actions'
+        if: inputs.warm
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/sccache-azure-disk
@@ -45,39 +49,65 @@ jobs:
       - name: Build and record the cache results
         shell: bash
         env:
-          DRIVER: ${{ inputs.driver }}
+          BENCH_DRIVER: ${{ inputs.driver }}
           PHASE: ${{ inputs.warm && 'warm' || 'seed' }}
+          AZURE_FIRST: ${{ inputs.azure-first }}
         run: |
           # shellcheck source=/dev/null
           . "$BENCH_LIB"
-          restore=0
-          if [[ "$DRIVER" == github-actions && "$PHASE" == warm ]]; then restore=$(since restore); fi
-          if [[ "$DRIVER" == azure ]]; then test "${SCCACHE_MULTILEVEL_CHAIN:-}" = disk,azure; fi
+          archive_restore=0
+          drivers=("$BENCH_DRIVER")
+          if [[ "$PHASE" == warm ]]; then
+            archive_restore=$(since restore)
+            drivers=(github-actions azure)
+            if [[ "$AZURE_FIRST" == true ]]; then drivers=(azure github-actions); fi
+          fi
           export CARGO_TARGET_DIR="$RUNNER_TEMP/sccache-bench-target"
-          test ! -e "$CARGO_TARGET_DIR"
-          started=$(date -u '+%Y-%m-%dT%H:%M:%S.%NZ')
-          mark compile
-          cargo test --locked --manifest-path clis/Cargo.toml -p t3-serve --test integration --no-run
-          compile=$(since compile)
-          sccache --show-stats --stats-format json > "$RUNNER_TEMP/sccache-bench-stats.json"
-          finished=$(date -u '+%Y-%m-%dT%H:%M:%S.%NZ')
           cpu=$(awk '/^model name/{sub(/^.*: /, ""); print; exit}' /proc/cpuinfo 2>/dev/null || uname -m)
-          result=$(jq -c --arg driver "$DRIVER" --arg phase "$PHASE" --arg cpu "$cpu" \
-            --arg started "$started" --arg finished "$finished" --arg toolchain "$(rustc --version)" \
-            --argjson compile "$compile" --argjson restore "$restore" '
-            {driver: $driver, phase: $phase, cpu: $cpu, toolchain: $toolchain, sccache: .version,
-             started: $started, finished: $finished, compile_s: $compile, restore_s: $restore,
-             total_s: ($compile + $restore), compiler_requests: .stats.compile_requests,
-             hits: ([.stats.cache_hits.counts[]] | add // 0), misses: ([.stats.cache_misses.counts[]] | add // 0),
-             azure: (first(.stats.multi_level[]? | select(.name | contains("azblob"))) // null)}
-          ' "$RUNNER_TEMP/sccache-bench-stats.json")
-          printf 'SCCACHE_AZURE_BENCH %s\n' "$result" | tee -a "$GITHUB_STEP_SUMMARY"
-          if [[ "$DRIVER" == azure && "$PHASE" == seed ]]; then
-            jq -e '.azure.writes > 0 and .azure.write_failures == 0' <<< "$result" >/dev/null
-          elif [[ "$DRIVER" == azure ]]; then
-            jq -e '.azure.hits > 0 and .azure.write_failures == 0' <<< "$result" >/dev/null
-          elif [[ "$PHASE" == warm ]]; then
-            jq -e '.hits > 0' <<< "$result" >/dev/null
+          results="$RUNNER_TEMP/sccache-bench-results.jsonl"
+          : > "$results"
+          measure() (
+            driver=$1 restore=0
+            if [[ "$driver" == azure ]]; then
+              test "${SCCACHE_MULTILEVEL_CHAIN:-}" = disk,azure
+              export SCCACHE_DIR="$RUNNER_TEMP/sccache-bench-azure"
+              export SCCACHE_SERVER_PORT=4229
+            else
+              unset SCCACHE_MULTILEVEL_CHAIN SCCACHE_AZURE_STORAGE_ACCOUNT SCCACHE_AZURE_BLOB_CONTAINER SCCACHE_AZURE_KEY_PREFIX
+              restore=$archive_restore
+            fi
+            trap 'sccache --stop-server >/dev/null 2>&1 || true' EXIT
+            test ! -e "$CARGO_TARGET_DIR"
+            test "$driver" != azure || test ! -e "$SCCACHE_DIR"
+            started=$(date -u '+%Y-%m-%dT%H:%M:%S.%NZ')
+            mark compile
+            cargo test --locked --manifest-path clis/Cargo.toml -p t3-serve --test integration --no-run
+            compile=$(since compile)
+            sccache --show-stats --stats-format json > "$RUNNER_TEMP/sccache-bench-stats.json"
+            finished=$(date -u '+%Y-%m-%dT%H:%M:%S.%NZ')
+            result=$(jq -c --arg driver "$driver" --arg phase "$PHASE" --arg cpu "$cpu" \
+              --arg started "$started" --arg finished "$finished" --arg toolchain "$(rustc --version)" \
+              --argjson compile "$compile" --argjson restore "$restore" '
+              {driver: $driver, phase: $phase, cpu: $cpu, toolchain: $toolchain, sccache: .version,
+               started: $started, finished: $finished, compile_s: $compile, restore_s: $restore,
+               total_s: ($compile + $restore), compiler_requests: .stats.compile_requests,
+               hits: ([.stats.cache_hits.counts[]] | add // 0), misses: ([.stats.cache_misses.counts[]] | add // 0),
+               azure: (first(.stats.multi_level[]? | select(.name | contains("azblob"))) // null)}
+            ' "$RUNNER_TEMP/sccache-bench-stats.json")
+            printf 'SCCACHE_AZURE_BENCH %s\n' "$result" | tee -a "$GITHUB_STEP_SUMMARY"
+            printf '%s\n' "$result" >> "$results"
+            if [[ "$driver" == azure && "$PHASE" == seed ]]; then
+              jq -e '.azure.writes > 0 and .azure.write_failures == 0' <<< "$result" >/dev/null
+            elif [[ "$driver" == azure ]]; then
+              jq -e '.azure.hits > 0 and .azure.write_failures == 0' <<< "$result" >/dev/null
+            elif [[ "$PHASE" == warm ]]; then
+              jq -e '.hits > 0 and .azure == null' <<< "$result" >/dev/null
+            fi
+            mv "$CARGO_TARGET_DIR" "$CARGO_TARGET_DIR-$driver"
+          )
+          for driver in "${drivers[@]}"; do measure "$driver"; done
+          if [[ "$PHASE" == warm ]]; then
+            jq -es 'length == 2 and .[0].hits == .[1].hits and .[0].misses == .[1].misses and .[0].misses == 0' "$results" >/dev/null
           fi
       - name: Save the GitHub Actions compiler archive
         if: ${{ !inputs.warm && inputs.driver == 'github-actions' }}

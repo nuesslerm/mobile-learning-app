@@ -132,7 +132,7 @@ fn azure_compiler_cache_is_opt_in_for_one_trusted_integration_shard() {
 }
 
 #[test]
-fn the_azure_sccache_benchmark_compares_the_same_compile_on_fresh_seed_and_warm_runners() {
+fn the_azure_sccache_benchmark_compares_both_warm_drivers_on_each_runner_in_both_orders() {
     // Given the cache benchmark workflow and the reusable compile job
     let workflow = read(".github/workflows/cache-bench.yml");
     let seed = job_block(&workflow, "sccache-azure-seed");
@@ -141,7 +141,8 @@ fn the_azure_sccache_benchmark_compares_the_same_compile_on_fresh_seed_and_warm_
 
     // When a tagged benchmark runs
     assert!(seed.contains("[sccache-azure-bench]"));
-    assert!(seed.contains("driver: [github-actions, azure]") && warm.contains("driver: [github-actions, azure]"));
+    assert!(seed.contains("driver: [github-actions, azure]"));
+    assert!(warm.contains("azure-first: [false, true]") && warm.contains("driver: paired"));
     assert!(warm.contains("needs: sccache-azure-seed"));
     assert!(seed.contains("uses: ./.github/workflows/sccache-azure-benchmark.yml"));
     assert!(warm.contains("uses: ./.github/workflows/sccache-azure-benchmark.yml"));
@@ -149,7 +150,10 @@ fn the_azure_sccache_benchmark_compares_the_same_compile_on_fresh_seed_and_warm_
     // Then both drivers compile the same integration target from an empty Cargo target
     assert!(compile.contains("cargo test --locked --manifest-path clis/Cargo.toml -p t3-serve --test integration --no-run"));
     assert!(compile.contains("test ! -e \"$CARGO_TARGET_DIR\""));
-    assert!(compile.contains("inputs.warm && inputs.driver == 'github-actions'"));
+    assert!(compile.contains("if: inputs.warm"));
+    assert!(compile.contains("drivers=(github-actions azure)") && compile.contains("drivers=(azure github-actions)"));
+    assert!(compile.contains("SCCACHE_DIR=\"$RUNNER_TEMP/sccache-bench-azure\""));
+    assert!(compile.contains(".[0].hits == .[1].hits") && compile.contains(".[0].misses == .[1].misses"));
     assert!(compile.contains("prefix: bench/"));
 }
 

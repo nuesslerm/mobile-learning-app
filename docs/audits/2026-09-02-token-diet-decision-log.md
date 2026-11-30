@@ -4349,6 +4349,12 @@ The local benchmark executed the composite action's key and save steps with a fi
 
 Hosted CLI shard 3 saved a 187,784,128-byte afternoon archive after restoring the daily fallback. The before-and-after inventory showed no sccache archive removals. A later runner restored the afternoon key exactly. Nx replayed the full shard, so the test step took 9 seconds versus 103 seconds in the seed run and made zero compiler requests. Keep measuring until a run with that archive also compiles, which will show how many compiler misses the fuller snapshot prevents. [Seed](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46451108884/job/141964552340) · [Warm restore](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46451739006/job/141965507665)
 
+### 2026-11-30 — Same-runner compiler cache comparison
+
+The first hosted comparison used different CPUs for the two warm compiles. The warm benchmark now tests both backends within each runner and reverses their order on the second runner. Each compile starts with an empty target at the same path. The Azure sample starts with an empty disk cache and the GitHub sample uses the restored archive. Each pair must have equal hit counts and zero misses. [First comparison](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46400090797)
+
+The local mock executed both seed paths, both warm orders, and rejection of a mismatched pair. All five cases passed in 0.49 seconds wall time with no model calls. The prior GitHub benchmark archive was 132,470,242 bytes. At 10,648,695,595 bytes of live archives, wait for cache space before seeding another archive.
+
 ## 2026-11-30 · `wf flow run --skin` and the feature baselines ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), closing rule)
 
 A build carries one skin, so a baseline of a screen is a baseline under one skin. `wf flow run --skin tamagui|orca` runs the flow tests under that skin and compares with that skin's own goldens (`tests/goldens` for Tamagui, `tests/goldens-orca` for Orca). `tests/flow/featureBaselines.flow.test.tsx` opens fifteen screens, one per feature surface, and each test's last screen is its golden in light and dark.

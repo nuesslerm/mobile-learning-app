@@ -59,15 +59,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        driver: [github-actions, azure]
+        azure-first: [false, true]
     permissions:
       actions: read
       contents: read
       id-token: write
     uses: ./.github/workflows/sccache-azure-benchmark.yml
     with:
-      driver: ${{ matrix.driver }}
+      driver: paired
       warm: true
+      azure-first: ${{ matrix.azure-first }}
 
   sccache-azure-cleanup:
     needs: [sccache-azure-seed, sccache-azure-warm]
