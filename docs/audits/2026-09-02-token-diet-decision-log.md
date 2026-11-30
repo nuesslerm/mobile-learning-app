@@ -4255,3 +4255,7 @@ Reinstalling the T3 Code 2.3.0 app left its pairing in the simulator keychain. A
 ## 2026-11-30 · Replay absolute session expiry
 
 An old-cassette regression first failed because the proxy rejected the new `rebase_time` option. The replay now shifts only the named absolute JSON timestamps by the time between recording and replay. The HTTP test kept a two-minute window from a cassette dated 2000 and made zero upstream connections. The socket unit verified RFC 3339 text, Unix seconds and milliseconds inside nested fields. It also verified that request matching, creation time, relative expiry and the saved cassette stayed intact. All 52 proxy-core unit tests passed in 0.01 s, 35 proxy flows in 2.72 s, and four help flows in 1.76 s. Use the existing locked `time` dependency for RFC 3339 and opt in to the two named absolute expiry fields on the pinned T3 sets.
+
+## 2026-11-30 · Native reconnect comparison against RCA
+
+The integration minted a new bearer on a disposable RCA stack with a real executor and seeded the native capture's project, thread, and message. The native reconnect check reported the first gap at line 1 of the recording. The gateway advertises attachment uploads as false and the pinned server advertised true. A temporary copy changed an expected reply to `orchestration.subscribeThread`. The socket comparison reported the new marker. The integration passed in 123.0 s. Each check took 57.9 s while the checker waited for reference replies the gateway did not emit. Keep the original cassette and the derived negative control separate.

@@ -98,6 +98,12 @@ For replay, stop the reference and verify its loopback port is closed. Clear the
 
 A clean pairing changes T3 Code's `clientDevice` hash. The pairing cassette marks that field for redaction in its own rules so socket matching tolerates a newly paired device. The other query parameters keep their original matching rules. Keep the original grant and any unsanitized device report private.
 
+### Compare the reconnect recording with RCA
+
+Run the `native_reconnect_check_names_rca_differences_and_the_changed_reply` integration case in `t3-serve`. It starts a disposable RCA service and executor, starts the T3 gateway against that service, seeds the fixture project, thread and message, and mints a session. Mimic binds the reconnect cassette's bearer to the session in the checker process. The credential stays out of the report.
+
+The full reconnect comparison reports the first differing route and its cassette location. Against the seeded RCA stack, `GET /.well-known/t3/environment` returned `capabilities.attachmentUploads: false`. The native reference returned `true` on line 1. The negative control changes the expected `orchestration.subscribeThread` reply in a temporary cassette and verifies that the socket comparison flags it. Both checks emit a report and trace under `WF_TEST_OUTPUT_DIR` when set.
+
 ## 5. A client that takes no server address: the explicit proxy
 
 When the app cannot be pointed at a server address, use `--allow-host` with explicit fixture hosts. Configure the disposable client to use the listener as its HTTP and HTTPS proxy.
