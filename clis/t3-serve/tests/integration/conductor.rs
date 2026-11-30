@@ -358,8 +358,10 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
         json!(["c-workspace","c-workspace","c-project","checkout",null,null,"checkout",null,"initializing","inProgress",head,head,null,worktrees.join("checkout"),null,null,null,null,null,false,null,false,null,null,false,"2026-11-30T00:00:00Z"])));
     assert_eq!(read!(socket)["ok"], true);
     send!(socket, sql(2, "plugin:sql|execute",
-        "INSERT INTO sessions (id, workspace_id, status, claude_session_id, last_user_message_at, last_message_at, agent_type, model, acp_config, permission_mode, codex_thinking_level, agent_personality, fast_mode, claude_effort_level, feed_offset, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?,0), ?, ?, ?, ?, ?, NULL, datetime('now'), datetime('now'))",
-        json!(["c-chat","c-workspace","idle","runtime",null,"2026-11-30T00:00:00Z","codex",null,0,"default",null,null,0,null])));
+        "INSERT INTO sessions (id, workspace_id, status, claude_session_id, last_user_message_at, last_message_at, agent_type, model, acp_config, permission_mode, codex_thinking_level, agent_personality, fast_mode, claude_effort_level, feed_offset, created_at, updated_at)
+         SELECT ?, ?, 'idle', NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, -1, ?, ?
+         WHERE ? OR EXISTS (SELECT 1 FROM workspaces WHERE local_id = ?)",
+        json!(["c-chat","c-workspace","codex",null,null,"default","medium","default",0,"default","fixture-time","fixture-time",0,"c-workspace"])));
     assert_eq!(read!(socket)["ok"], true);
     send!(socket, query(3));
     assert_eq!(

@@ -34,7 +34,8 @@ pub enum Operation<'a> {
 }
 
 const WORKSPACE_INSERT: &str = "INSERT INTO workspaces (local_id, id, project_id, directory_name, workspace_name, active_session_id, branch, placeholder_branch_name, state, derived_status, initialization_parent_branch, intended_target_branch, hosting_server_url, workspace_path, archive_commit, sandbox_provider, creator_user_id, organization_id, permission_level, restricted, access_level, remote_file_sync_enabled, creator_client_id, workspace_template_id, is_computer_admin, last_activity_at, created_at, updated_at) VALUES (";
-const CHAT_INSERT: &str = "INSERT INTO sessions (id, workspace_id, status, claude_session_id, last_user_message_at, last_message_at, agent_type, model, acp_config, permission_mode, codex_thinking_level, agent_personality, fast_mode, claude_effort_level, feed_offset, created_at, updated_at) VALUES (";
+const CHAT_INSERT: &str = "INSERT INTO sessions (id, workspace_id, status, claude_session_id, last_user_message_at, last_message_at, agent_type, model, acp_config, permission_mode, codex_thinking_level, agent_personality, fast_mode, claude_effort_level, feed_offset, created_at, updated_at)";
+const CHAT_SELECT: &str = " SELECT ?, ?, 'idle', NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, -1, ?, ? WHERE ? OR EXISTS (SELECT 1 FROM workspaces WHERE local_id = ?)";
 const HISTORY_SELECT: &str = "SELECT id, sdk_message_id, last_assistant_message_id, session_id, role, content, created_at, turn_id, sent_at, full_message, cancelled_at, model, is_resumable_message, queue_order, sender_id, sender_session_id, sender_api_key_name, sender_source, rowid AS transcript_rowid FROM session_messages WHERE session_id = ? AND sent_at IS NOT NULL ORDER BY sent_at, rowid LIMIT ? OFFSET ?";
 
 pub fn classify(invoke: &Value) -> Result<Operation<'_>, &'static str> {
@@ -59,13 +60,17 @@ pub fn classify(invoke: &Value) -> Result<Operation<'_>, &'static str> {
                         path: required(&values[13])?,
                     })
                 }
-                Some("plugin:sql|execute") if query.starts_with(CHAT_INSERT) => {
-                    Ok(Operation::Chat {
-                        id: required(&values[0])?,
-                        workspace: required(&values[1])?,
-                        driver: required(&values[6])?,
-                        model: values[7].as_str(),
-                    })
+                Some("plugin:sql|execute")
+                    if query.strip_prefix(CHAT_INSERT) == Some(CHAT_SELECT) =>
+                {
+                    chat(values, 2)
+                }
+                Some("plugin:sql|execute")
+                    if query
+                        .strip_prefix(CHAT_INSERT)
+                        .is_some_and(|tail| tail.starts_with(" VALUES (")) =>
+                {
+                    chat(values, 6)
                 }
                 Some("plugin:sql|select") if query == HISTORY_SELECT => Ok(Operation::History {
                     chat: required(&values[0])?,
@@ -81,6 +86,15 @@ pub fn classify(invoke: &Value) -> Result<Operation<'_>, &'static str> {
         Some(_) => Ok(Operation::Native),
         None => Err("Expected a Conductor command"),
     }
+}
+
+fn chat(values: &Value, driver_index: usize) -> Result<Operation<'_>, &'static str> {
+    Ok(Operation::Chat {
+        id: required(&values[0])?,
+        workspace: required(&values[1])?,
+        driver: required(&values[driver_index])?,
+        model: values[driver_index + 1].as_str(),
+    })
 }
 
 fn unsupported_lifecycle(query: &str) -> bool {

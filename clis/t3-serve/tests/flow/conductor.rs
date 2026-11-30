@@ -200,6 +200,26 @@ mod captured_requests {
     }
 
     #[test]
+    fn guarded_starter_chat_uses_the_captured_driver_and_model_positions() {
+        let request = sql(
+            "plugin:sql|execute",
+            "INSERT INTO sessions (id, workspace_id, status, claude_session_id, last_user_message_at, last_message_at, agent_type, model, acp_config, permission_mode, codex_thinking_level, agent_personality, fast_mode, claude_effort_level, feed_offset, created_at, updated_at)
+             SELECT ?, ?, 'idle', NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, -1, ?, ?
+             WHERE ? OR EXISTS (SELECT 1 FROM workspaces WHERE local_id = ?)",
+            json!(["starter","workspace","codex","fixture-model",null,"default","medium","default",0,"default","fixture-time","fixture-time",0,"workspace"]),
+        );
+        assert_eq!(
+            classify(&request),
+            Ok(Operation::Chat {
+                id: "starter",
+                workspace: "workspace",
+                driver: "codex",
+                model: Some("fixture-model"),
+            })
+        );
+    }
+
+    #[test]
     fn chat_and_transcript_page_preserve_the_renderer_ids_and_pagination() {
         let chat = sql("plugin:sql|execute",
             "INSERT INTO sessions (id, workspace_id, status, claude_session_id, last_user_message_at, last_message_at, agent_type, model, acp_config, permission_mode, codex_thinking_level, agent_personality, fast_mode, claude_effort_level, feed_offset, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?,0), ?, ?, ?, ?, ?, NULL, datetime('now'), datetime('now'))",

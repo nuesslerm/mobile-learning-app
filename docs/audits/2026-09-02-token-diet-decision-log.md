@@ -4179,3 +4179,7 @@ The local integration took 4.59 s against the disposable RCA service and real ex
 ## 2026-11-30 · Conductor loopback transport
 
 The two local integration tests against the disposable RCA service and real executor took 7.33 s together. The WebSocket test restarted the mapper after the first reply delta, resumed at the next delta without resubmitting the turn, reopened the finished history over the same socket, and observed one provider invocation after retrying the request. All 325 mapper flows passed in 89.90 s, including a real socket and shutdown forwarded to a native test fixture. Store turn tracking in the same transaction as the completed command and advance its cursor after delivery. Keep the cassette check as a separate wire conformance gate.
+
+## 2026-11-30 · Conductor guarded chat creation
+
+The pinned workspace cassette exposed a guarded session insert that reached native SQLite without an RCA thread. The matching flow reproduced the missing mapping before the fix. Afterwards eight focused flows passed in 0.47 s and two real RCA integration tests passed in 7.28 s. A derived cassette with the native URI bootstrap, workspace insert, and starter chat insert passed one socket exchange with zero drift and no allowlist against the pinned native companion, disposable RCA service and real executor. It verified one native row per insert, one RCA thread, and the checkout at the pinned commit. Disable the native binary manager in this disposable trial so it does not download a provider or inject progress notifications unrelated to the cassette.
