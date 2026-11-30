@@ -11,17 +11,25 @@ struct AzureBlob {
     root: PathBuf,
     base: String,
     write: bool,
-    store: OnceLock<Option<HttpStore>>,
+    store: OnceLock<Result<HttpStore, &'static str>>,
 }
 
 impl AzureBlob {
     fn authenticated(&self) -> Result<&HttpStore, StoreError> {
         self.store.get_or_init(|| {
             let args = ["account", "get-access-token", "--resource", "https://storage.azure.com/", "--query", "accessToken", "-o", "tsv", "--only-show-errors"];
-            let result = wf_kit::proc::capture("az", &args.map(str::to_owned), Some(&self.root), Some(Duration::from_secs(10)));
+            let result = wf_kit::proc::capture("az", &args.map(str::to_owned), Some(&self.root), Some(Duration::from_secs(25)));
             let token = result.stdout.trim();
-            (result.code == 0 && !token.is_empty()).then(|| HttpStore::azure_blob(&self.base, token.to_owned(), self.write))
-        }).as_ref().ok_or_else(|| StoreError::Credential("Azure CLI could not obtain a Storage access token".into()))
+            if result.timed_out {
+                Err("Azure CLI timed out obtaining a Storage access token")
+            } else if result.code == 0 && !token.is_empty() {
+                Ok(HttpStore::azure_blob(&self.base, token.to_owned(), self.write))
+            } else if result.stderr.contains("AADSTS700024") {
+                Err("Azure CLI OIDC assertion is outside its validity window (AADSTS700024)")
+            } else {
+                Err("Azure CLI could not obtain a Storage access token")
+            }
+        }).as_ref().map_err(|reason| StoreError::Credential((*reason).into()))
     }
 }
 

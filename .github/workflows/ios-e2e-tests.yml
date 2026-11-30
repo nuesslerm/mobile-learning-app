@@ -221,6 +221,17 @@ jobs:
           if [[ -f "$RUNNER_TEMP/ios-preflight/report.json" ]]; then
             wf test publish "$RUNNER_TEMP/ios-preflight"
           fi
+      - name: Renew Azure cache sign-in
+        if: ${{ steps.pick.outputs.run != '0' && !inputs.fresh && fromJSON(inputs.cache_drivers).nx.driver == 'azure' && github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
+        uses: ./.github/actions/azure-nx-cache
+        continue-on-error: true
+        timeout-minutes: 4
+        with:
+          driver: azure
+          sccache-driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
+          azure-enabled: 'true'
+          account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
+          identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
       - name: Run learner journeys
         env:
           FRESH: ${{ inputs.fresh }}

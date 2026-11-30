@@ -83,7 +83,9 @@ fn main() {
     let cargo = std::env::var("WF_LAZY_CARGO").unwrap_or_else(|_| "cargo".to_string());
     let build = ["build", "--locked", "-p", package, "--bin", bin, "--manifest-path", &manifest.display().to_string()];
     let mut command = Command::new("flock");
-    command.arg(target.join(".wf-lazy.lock"))
+    // A running compiler daemon can still hold the previous lock.
+    command.arg("--close")
+        .arg(target.join(".wf-lazy-build.lock"))
         .arg(&cargo)
         .args(build)
         .env("CARGO_INCREMENTAL", "0")

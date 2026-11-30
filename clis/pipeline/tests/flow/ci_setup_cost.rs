@@ -89,6 +89,26 @@ fn ios_saves_the_filled_pnpm_store_before_later_job_failures_can_prevent_it() {
 }
 
 #[test]
+fn ios_renews_azure_sign_in_after_device_setup_when_journeys_need_to_run() {
+    // Given the iOS simulator job, which probes the remote cache before starting the simulator
+    let job = job_block(&read(".github/workflows/ios-e2e-tests.yml"), "simulator");
+
+    // When the initial cache probe, device setup, and learner journeys are scheduled
+    let probe = job.find("name: Check for cached journeys").expect("probe the cache");
+    let setup = job.find("name: Open the update on the ready simulator").expect("open the app on the simulator");
+    let renew = job.find("name: Renew Azure cache sign-in").expect("renew the cache sign-in after device setup");
+    let run = job.find("name: Run learner journeys").expect("run the journeys");
+
+    // Then trusted Azure runs renew their credentials after setup and cache replays avoid that extra sign-in
+    assert!(probe < setup && setup < renew && renew < run);
+    let step = &job[renew..run];
+    assert!(step.contains("uses: ./.github/actions/azure-nx-cache"));
+    assert!(step.contains("steps.pick.outputs.run != '0'") && step.contains("!inputs.fresh"));
+    assert!(step.contains("github.event_name == 'push'") && step.contains("github.ref == 'refs/heads/dev'"));
+    assert!(step.contains("fromJSON(inputs.cache_drivers).nx.driver == 'azure'"));
+}
+
+#[test]
 fn the_browser_job_installs_chromium_beside_the_web_export_and_joins_it_before_its_tests() {
     // Given the e2e workflow
     let text = read(".github/workflows/e2e-tests.yml");

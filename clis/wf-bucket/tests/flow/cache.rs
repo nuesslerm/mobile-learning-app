@@ -396,8 +396,8 @@ fn the_azure_driver_authenticates_only_when_nx_uses_the_remote_cache() {
     std::fs::create_dir_all(config.parent().unwrap()).unwrap();
     std::fs::write(&config, r#"{"nx":{"driver":"azure","account":"fixturecache"},"sccache":"off"}"#).unwrap();
     let calls = home.path().join("az-calls");
-    create_stub(&home.path().join("az"), "echo called >> \"$HOME/az-calls\"; exit 1");
-    let opts = RunOpts::default().clean_env().bin_dir(home.path()).env("HOME", home.path().to_str().unwrap());
+    create_stub(&home.path().join("az"), r#"echo called >> "$HOME/az-calls"; echo 'AADSTS700024: fixture-secret-assertion' >&2; exit 1"#);
+    let opts = RunOpts::default().clean_env().bin_dir(home.path()).cwd(home.path()).env("HOME", home.path().to_str().unwrap());
 
     // When the wrapped command has no remote requests
     let local = run_wf(&["cache", "nx", "--", "true"], &opts);
@@ -417,6 +417,7 @@ fn the_azure_driver_authenticates_only_when_nx_uses_the_remote_cache() {
     assert_eq!((remote.exit_code, remote.stdout.trim()), (0, "404\n404"), "{remote:?}");
     assert_eq!(std::fs::read_to_string(calls).unwrap(), "called\n");
     assert!(remote.stderr.contains("\"degraded\":\"credential\""), "{remote:?}");
+    assert!(remote.stderr.contains("OIDC assertion is outside its validity window") && !remote.stderr.contains("fixture-secret-assertion"), "{remote:?}");
 }
 
 #[test]

@@ -46,6 +46,32 @@ fn stdout(o: &Output) -> String {
 }
 
 #[test]
+fn a_compiler_daemon_cannot_hold_the_build_lock_after_cargo_exits() {
+    // Given a cargo that starts a compiler daemon which outlives its build
+    use std::io::Write;
+    let bench = Bench::new(0);
+    let home = bench.dir.path();
+    let mut cargo = std::fs::OpenOptions::new().append(true).open(home.join("cargo")).unwrap();
+    writeln!(cargo, r#"sleep 45 </dev/null >/dev/null 2>&1 &
+echo "$!" > "$CARGO_TARGET_DIR/compiler.pid""#).unwrap();
+    drop(cargo);
+
+    // When the launcher has built and run the requested command, and the next caller takes the lock
+    let out = bench.run(&["cache", "--help"]);
+    assert!(out.status.success(), "{out:?}");
+    let target = home.join("target");
+    let daemon = std::fs::read_to_string(target.join("compiler.pid")).unwrap();
+    let lock = std::fs::read_dir(&target).unwrap().flatten().map(|entry| entry.path())
+        .find(|path| path.extension().is_some_and(|extension| extension == "lock")).unwrap();
+    let next = Command::new("flock").arg("--nonblock").arg(lock).arg("true").status();
+    let stopped = Command::new("kill").arg("-TERM").arg(daemon.trim()).status().unwrap();
+
+    // Then the build lock is available while the compiler daemon is still alive
+    assert!(stopped.success(), "the fixture daemon was alive");
+    assert!(next.unwrap().success(), "a compiler daemon inherited the build lock");
+}
+
+#[test]
 fn the_launcher_uses_the_configured_disk_compiler_cache_and_keeps_an_explicit_wrapper() {
     // Given a local cache config and an executable sccache available to the launcher
     let bench = Bench::new(0);
