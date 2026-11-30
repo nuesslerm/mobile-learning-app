@@ -4,8 +4,11 @@ description: >-
   beside the binaries it runs for `wf t3` and `wf exec`, and put on PATH. A job whose clis/ tree is already installed builds nothing.
 inputs:
   compile-cache:
-    description: Restore sccache when the wf binaries need to be built
+    description: Set up sccache when the wf binaries need to be built
     default: "false"
+  sccache-driver:
+    description: github-actions, disk, blob, or off
+    default: github-actions
 runs:
   using: composite
   steps:
@@ -26,6 +29,7 @@ runs:
       env:
         SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
       with:
+        driver: ${{ inputs.sccache-driver }}
         mode: restore
         stage: wf-build
     - shell: bash

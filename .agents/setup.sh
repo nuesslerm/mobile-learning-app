@@ -166,7 +166,9 @@ step_agent_config() {
 
 if [ "${DOCKER_BUILD:-}" != true ]; then
   step_apt; step_mise
-  if [ -z "${RUSTC_WRAPPER+x}" ] && command -v sccache >/dev/null 2>&1; then
+  cache_config="$HOME/.config/wf/cache.json"
+  if [ -z "${RUSTC_WRAPPER+x}" ] && command -v sccache >/dev/null 2>&1 &&
+    { [ ! -e "$cache_config" ] || node -e 'process.exit(Number((require(process.argv[1]).sccache ?? "disk") !== "disk"))' "$cache_config"; }; then
     export RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0
   fi
   step_wf; step_rtk; step_opencode

@@ -71,27 +71,39 @@ Shard 1 is the one writer of the metro key only while it has work: if shard 1 pi
 - Not cached, and why: the toolchain and the cargo registry (seconds, hundreds of MB), the rust target directory (sccache wins) and the bench's Playwright control (it skipped `--with-deps`, so its 20 s is an upper bound). The pipeline itself caches Playwright's browser and the system packages' .deb files (the `playwright-cache` action and its `install.sh`, used by `install-test-deps` and by the browser e2e job; key: Playwright version, runner `ImageVersion`, arch; saved only when .debs and the browser were fetched, and by one shard per run; no key without `ImageVersion`), and a hit installs by dpkg with no apt mirror. A hit that fell back to the mirror is not saved again: an exact key is immutable once written, so the refreshed .deb files wait for the next Playwright version or image. The reference trees' git objects are cached by their pinned commits (the shallow clone is 56 s per job); the bench's first save of that layer raced a git auto gc, so the layer is measured on the pipeline itself (the `references` line of the job summary and the step's seconds) until the next bench run confirms it.
 - Limits: the repository shares 10 GB across all caches, evicted least recently used first, and an entry unused for 7 days expires. Caches saved on `dev` are readable by runs on `dev`; `dev` is not the default branch, so `main` and pull requests do not see them and a run on `main` cannot seed `dev`.
 
+## Cache driver configuration
+
+Local `wf cache nx`, `wf cache sccache`, `wf test run --stage`, and `wf check --staged` read `~/.config/wf/cache.json`. The following config uses the existing Azure account and the local sccache directory.
+
+```json
+{
+  "nx": { "driver": "azure", "account": "mybuildcache2026" },
+  "sccache": "disk"
+}
+```
+
+Nx supports `local`, `azure`, and `blob`. An explicit file defaults to `local` for Nx and `disk` for sccache. With no file, `wf` accepts the earlier `WF_NX_AZURE_ACCOUNT` or the legacy blob store settings. `--fresh` bypasses the bridge in `wf test run`.
+
+The reusable CI workflows take the JSON input `cache_drivers`. They default to `{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions"}`. Set `nx.driver` to `local` for the runner's Nx disk cache, `sccache` to `disk` for a runner-local compiler cache, or `pnpm` to `disk` to install using the runner store without restoring or saving an archive. The compiler driver `off` skips automatic wrapper setup. The `blob` drivers require configured blob stores. CI writes its effective Nx and sccache choices to the same config path as the local CLI.
+
 ## Azure Nx task cache
 
-Azure Blob Storage serves individual Nx task results through the `wf` cache bridge. Nx checks the runner’s local cache before asking Azure. Hosted test workflows start without a GitHub Actions Nx archive. The Azure bridge applies to `wf cache nx`, `wf test run --stage`, and `wf check --staged` when `WF_NX_AZURE_ACCOUNT` is set. `--fresh` bypasses it in `wf test run`.
-
-For the provisioned private container, sign in once locally and use the account name when running `wf`.
+Azure Blob Storage serves individual Nx task results through the `wf` cache bridge. Nx checks `.nx/cache` before asking Azure. With the Azure driver configured, sign in once locally before running `wf`.
 
 ```sh
 az login
-export WF_NX_AZURE_ACCOUNT=mybuildcache2026
 wf cache nx -- pnpm exec nx run mla-tamagui:typecheck
 ```
 
 The bridge obtains a short-lived Storage access token from Azure CLI. Entries use `nx-cache/v1/<os>-<architecture>/nx/g0/<task-hash>` so different operating systems and CPU architectures keep their own task results. Local readers need `Storage Blob Data Reader` at the container scope. The local macOS writer's Azure role allows creating entries under `v1/macos-*/nx/*`; `wf` also checks the Git tree and toolchain pins before writing. Two matching Linux environments can share CI results. The Azure lifecycle rule deletes task blobs after 14 days.
 
-The hosted core, integration, CLI, browser, Android, and iOS E2E jobs opt in when both `AZURE_NX_CACHE_ACCOUNT` and `AZURE_NX_CACHE_IDENTITY` are set as repository variables. The identity variable holds the public `clientId` and `tenantId` from the Azure managed identity. GitHub uses OIDC on pushes to `dev`, and the Azure role can read or create entries only where authorized. CI writes are scoped to `v1/linux-*/nx/*` and `v1/ci-macos-*/nx/*`. Hosted Macs use a separate namespace from local Macs. Azure Nx writes are conditional even after a miss, so a duplicate write preserves the first result. If Azure denies the write without identifying an overwrite, the bridge checks for the existing blob before reporting a credential failure. If Azure login fails, Nx uses the runner’s local cache and runs any misses. Remove the account variable to turn off Azure in CI, or unset `WF_NX_AZURE_ACCOUNT` locally. `wf: build cache` reports task hits, writes, and storage failures.
+The hosted core, integration, CLI, browser, Android, and iOS E2E jobs on `dev` authenticate the Azure driver by OIDC using `AZURE_NX_CACHE_ACCOUNT` and `AZURE_NX_CACHE_IDENTITY`. The identity variable holds the public `clientId` and `tenantId` from the Azure managed identity. The workflow configures the `hosted` namespace. CI writes are scoped to `v1/linux-*/nx/*` and `v1/ci-macos-*/nx/*`. Azure Nx writes are conditional even after a miss, so a duplicate write preserves the first result. If Azure denies the write without identifying an overwrite, the bridge checks for the existing blob before reporting a credential failure. If Azure login fails, Nx uses the runner’s local cache and runs any misses. `wf: build cache` reports task hits, writes, and storage failures.
 
 ## Local pnpm and Rust caches
 
-`pnpm run setup` installs the pinned sccache through mise and uses its local disk cache for Cargo builds during bootstrap when `RUSTC_WRAPPER` is unset. Local `wf test run --stage` and `wf check --staged` also use disk sccache when the Azure Nx bridge is active, sccache is installed and `RUSTC_WRAPPER` is unset. To use the same disk cache for a manual build, run `RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0 cargo build`. Check reuse with `sccache --show-stats`.
+`pnpm run setup` installs the pinned sccache through mise. Cargo builds during bootstrap and pnpm postinstall use the disk cache when sccache is installed and `RUSTC_WRAPPER` is unset, unless the file selects a different compiler driver. `wf test run --stage` and `wf check --staged` use disk sccache when the config selects it, including when Nx is set to `local`. The default macOS directory is `~/Library/Caches/Mozilla.sccache`. Check reuse with `sccache --show-stats`.
 
-The local pnpm postinstall uses sccache for its Cargo build under the same conditions. Local setup uses the pnpm store at `pnpm store path`. Both local setup and hosted installs prefer cached packages and can fetch anything missing. Hosted CI still enforces the committed lockfile and restores the store through GitHub Actions.
+Local pnpm uses the disk store at `pnpm store path`. Both local setup and hosted installs prefer cached packages and can fetch anything missing. Hosted CI enforces the committed lockfile and its `github-actions` driver restores the store before install.
 
 ## The tenancy cap and the storage guard
 

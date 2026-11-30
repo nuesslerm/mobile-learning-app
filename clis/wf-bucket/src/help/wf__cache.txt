@@ -1,9 +1,12 @@
 Usage: wf cache [options] [command]
 
-The build cache: one blob store (or several, chosen in config; see Stores below)
-holds every cache layer, and the sandbox and CI share it. Nothing is cached on the VM, so a recreated VM finds it
-all. A store that is unreachable, over budget or refused makes a run cold, never
-red.
+The build cache uses independently selected drivers for Nx and sccache. Configure
+wf in ~/.config/wf/cache.json. For example:
+  {"nx":{"driver":"azure","account":"mybuildcache2026"},"sccache":"disk"}
+Nx supports local, azure (after az login), and blob (see Stores below). sccache
+supports disk, blob, github-actions (managed by CI), and off. An unavailable
+remote falls back to the local Nx cache. The Actions workflow input cache_drivers
+selects the hosted drivers, including the pnpm store archive.
 
 Layers (one prefix, one expiry and one verb each; `docs/solutions/ci/cache-layers.md`):
   nx        Nx task results and declared outputs   nx/        14 days   wf cache nx

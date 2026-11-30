@@ -3,6 +3,7 @@
 //! is done. Whether a run may write is `write_allowed`, the one decision for the sandbox, the pre-commit gate and CI.
 mod admin;
 mod azure;
+mod drivers;
 mod guard;
 mod metro;
 mod pnpm;
@@ -130,7 +131,7 @@ pub(crate) fn store_events(kind: &str, stats: &Stats) {
 /// The shim of one `wf` run: a loopback server answering Nx from the bucket. It stops with the value and prints the run's stats.
 pub struct Shim {
     server: Option<NxServer>,
-    cache: Arc<Cache<Stores>>,
+    cache: Option<Arc<Cache<Stores>>>,
     compiles: Option<Compiles>,
     disk_compiles: bool,
     started: Instant,
@@ -180,61 +181,55 @@ pub(crate) fn disabled<T>(why: &str) -> Option<T> {
 }
 
 impl Shim {
-    /// `None` is a run on Nx's local cache alone: the kill switch is off, or a PAR link does not resolve (the environment, then
-    /// the vault), or the server cannot listen.
+    /// Starts the configured Nx and sccache drivers for this run.
     pub fn start(root: &Path, scope: Scope) -> Option<Shim> {
         Shim::start_with(root, scope, Layers { nx: true, sccache: true })
     }
 
     /// `start` for the layers a caller names: `wf cache nx -- <cmd>` serves Nx only, `wf cache sccache -- <cmd>` compiles only.
     pub fn start_with(root: &Path, scope: Scope, layers: Layers) -> Option<Shim> {
-        let budget = Budget::committed();
-        if budget.enabled && layers.nx {
-            if let Ok(account) = std::env::var("WF_NX_AZURE_ACCOUNT") {
-                let (stores, writes) = match azure::open(root, scope, &account) {
-                    Ok(pair) => pair,
-                    Err(why) => return disabled(why),
-                };
-                let cache = Arc::new(Cache::open(stores, budget.clone(), writes));
-                return match NxServer::start(cache.clone()) {
-                    Ok(server) => {
-                        let disk_compiles = layers.sccache
-                            && std::env::var_os("CI").is_none()
-                            && std::env::var_os("GITHUB_ACTIONS").is_none()
-                            && std::env::var_os("RUSTC_WRAPPER").is_none()
-                            && sccache_on_path();
-                        Some(Shim { server: Some(server), cache, compiles: None, disk_compiles, started: Instant::now() })
-                    }
-                    Err(_) => disabled("the Azure Nx cache bridge could not listen"),
-                };
-            }
-        }
-        if let Some(why) = switched_off(budget) {
-            return disabled(why);
-        }
-        let mut writes = writes_for(root, scope, "shim");
-        if let (Writes::Allowed, Some(why)) = (&writes, secrets::write_urls_refused()) {
-            writes = Writes::ReadOnly(why);
-        }
-        let stores = match open_stores(matches!(writes, Writes::Allowed)) {
-            Ok(Some(stores)) => stores,
-            Ok(None) => return disabled("no store declared"),
-            Err(ConfigError::Missing(_)) => return disabled("no link"),
-            Err(error) => return disabled(&format!("the store config is invalid: {error}")),
+        let drivers::Drivers { nx, sccache } = match drivers::Drivers::load() {
+            Ok(drivers) => drivers,
+            Err(why) => return disabled(&why),
         };
-        let compile_writes = writes.clone();
-        let cache = Arc::new(Cache::open(stores.clone(), budget.clone(), writes));
-        // the compile cache shares the generation the first cache read, so a shim reads the pointer once, not once per layer
-        let compiles = if layers.sccache { compiles(stores, budget, &compile_writes, cache.generation()) } else { None };
-        if !layers.nx {
-            return Some(Shim { server: None, cache, compiles, disk_compiles: false, started: Instant::now() });
-        }
-        match NxServer::start(cache.clone()) {
-            Ok(server) => Some(Shim { server: Some(server), cache, compiles, disk_compiles: false, started: Instant::now() }),
-            Err(error) => {
-                eprintln!("wf: build cache not started, {error}");
-                None
+        let budget = Budget::committed();
+        let disk_compiles = layers.sccache && sccache == drivers::Sccache::Disk
+            && std::env::var_os("RUSTC_WRAPPER").is_none() && sccache_on_path();
+        let blob_nx = layers.nx && matches!(nx, drivers::Nx::Blob);
+        let blob_compiles = layers.sccache && sccache == drivers::Sccache::Blob;
+        let mut shim = Shim { server: None, cache: None, compiles: None, disk_compiles, started: Instant::now() };
+        if blob_nx || blob_compiles {
+            if let Some((stores, writes)) = blob_store(root, scope, budget) {
+                let cache = Arc::new(Cache::open(stores.clone(), budget.clone(), writes.clone()));
+                if blob_compiles {
+                    shim.compiles = compiles(stores, budget, &writes, cache.generation());
+                }
+                if blob_nx {
+                    shim.serve_nx(cache.clone());
+                }
+                shim.cache = Some(cache);
             }
+        }
+        if let (true, drivers::Nx::Azure { account, hosted }) = (layers.nx && budget.enabled, nx) {
+            match azure::open(root, scope, &account, hosted) {
+                Ok((stores, writes)) => {
+                    let cache = Arc::new(Cache::open(stores, budget.clone(), writes));
+                    shim.serve_nx(cache.clone());
+                    shim.cache = Some(cache);
+                }
+                Err(why) => {
+                    eprintln!("wf: Azure Nx cache unavailable, {why}; using the local Nx cache");
+                    ci_metrics::event("warn", "cache.shim.disabled", &[("reason", why.to_string())]);
+                }
+            }
+        }
+        (shim.server.is_some() || shim.compiles.is_some() || shim.disk_compiles).then_some(shim)
+    }
+
+    fn serve_nx(&mut self, cache: Arc<Cache<Stores>>) {
+        match NxServer::start(cache) {
+            Ok(server) => self.server = Some(server),
+            Err(error) => eprintln!("wf: build cache not started, {error}"),
         }
     }
 
@@ -258,19 +253,37 @@ impl Shim {
     }
 }
 
+fn blob_store(root: &Path, scope: Scope, budget: &Budget) -> Option<(Stores, Writes)> {
+    if let Some(why) = switched_off(budget) {
+        return disabled(why);
+    }
+    let mut writes = writes_for(root, scope, "shim");
+    if let (Writes::Allowed, Some(why)) = (&writes, secrets::write_urls_refused()) {
+        writes = Writes::ReadOnly(why);
+    }
+    match open_stores(matches!(writes, Writes::Allowed)) {
+        Ok(Some(stores)) => Some((stores, writes)),
+        Ok(None) => disabled("no store declared"),
+        Err(ConfigError::Missing(_)) => disabled("no link"),
+        Err(error) => disabled(&format!("the store config is invalid: {error}")),
+    }
+}
+
 impl Drop for Shim {
     fn drop(&mut self) {
         let nx = self.server.take().map(NxServer::stop).is_some();
         let seconds = self.started.elapsed().as_secs_f64();
-        self.cache.verify_written();
-        let stats = self.cache.stats();
-        let json = stats.to_json();
-        eprintln!("wf: build cache {json}");
-        crate::cache_runs::record(&json);
         let mut gauges = Gauges::new();
-        if nx {
-            store_events("nx", &stats);
-            gauges.store("nx", &stats).set("ci.cache.step_seconds", "nx", "run", seconds);
+        if let Some(cache) = &self.cache {
+            cache.verify_written();
+            let stats = cache.stats();
+            let json = stats.to_json();
+            eprintln!("wf: build cache {json}");
+            crate::cache_runs::record(&json);
+            if nx {
+                store_events("nx", &stats);
+                gauges.store("nx", &stats).set("ci.cache.step_seconds", "nx", "run", seconds);
+            }
         }
         if let Some(compiles) = self.compiles.take() {
             let counts = stop_sccache(&compiles);

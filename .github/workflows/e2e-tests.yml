@@ -16,6 +16,9 @@ on:
   # pipeline.yml calls this as its last jobs, so a push to dev runs dev's own copy (a workflow_run trigger would run main's).
   workflow_call:
     inputs:
+      cache_drivers:
+        type: string
+        default: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions"}'
       benchmark_drivers:
         type: boolean
         default: false
@@ -70,6 +73,10 @@ on:
         required: false
   workflow_dispatch:
     inputs:
+      cache_drivers:
+        description: JSON object selecting nx, sccache and pnpm drivers
+        type: string
+        default: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions"}'
       platform:
         description: The harness whose tests run
         type: choice
@@ -108,10 +115,9 @@ jobs:
       cancel-in-progress: false
     env:
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
-      # a called workflow does not take the caller's env: unset, the build-cache shim writes to the Oracle bucket that is gone (pipeline.yml has the switch)
+      # CACHE_BACKENDS retains the switch for Metro and model downloads.
       CACHE_BACKENDS: ${{ vars.CACHE_BACKENDS || 'gha' }}
-      CACHE_PNPM: ${{ vars.CACHE_PNPM || 'on' }}
-      WF_BLOB_CACHE: ${{ contains(vars.CACHE_BACKENDS || 'gha', 'blob') && 'on' || 'off' }}
+      WF_BLOB_CACHE: ${{ (fromJSON(inputs.cache_drivers).nx.driver == 'blob' || fromJSON(inputs.cache_drivers).sccache == 'blob' || contains(vars.CACHE_BACKENDS || 'gha', 'blob')) && 'on' || 'off' }}
       PLATFORM: ${{ inputs.platform }}
       WF_NATIVE_SAMPLE: ${{ inputs.sample }}
       WF_E2E_SHA: ${{ inputs.sha || github.sha }}
@@ -143,6 +149,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-job
         with:
+          pnpm-cache-driver: ${{ fromJSON(inputs.cache_drivers).pnpm }}
           job: ${{ inputs.platform }}-e2e-tests-${{ inputs.shard }}${{ inputs.sample > 1 && format('-sample-{0}', inputs.sample) || '' }}
           keep-android: ${{ inputs.platform == 'android' }}
           apt-packages: ${{ inputs.platform == 'android' && 'ffmpeg libpulse0 libnss3 libxkbcommon0 libgl1' || 'ffmpeg' }}
@@ -161,10 +168,12 @@ jobs:
         if: ${{ steps.eas_pointer.outcome == 'success' }}
         run: echo "WF_EAS_POINTER_DIR=$RUNNER_TEMP/eas-pointer" >> "$GITHUB_ENV"
       - uses: ./.github/actions/azure-nx-cache
-        if: ${{ vars.AZURE_NX_CACHE_ACCOUNT != '' && vars.AZURE_NX_CACHE_IDENTITY != '' && github.event_name == 'push' && github.ref == 'refs/heads/dev' && !inputs.fresh && !inputs.flags }}
         continue-on-error: true
         timeout-minutes: 4
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).nx.driver }}
+          sccache-driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
+          azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && !inputs.fresh && !inputs.flags }}
           account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
           identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
       - name: Which e2e tests
@@ -195,6 +204,7 @@ jobs:
       - uses: ./.github/actions/sccache-cache
         if: steps.pick.outputs.any == 'true'
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
           mode: restore
           stage: ${{ inputs.platform }}-e2e-tests
           shard: ${{ inputs.shard }}
@@ -390,6 +400,7 @@ jobs:
       - uses: ./.github/actions/sccache-cache
         if: ${{ !cancelled() && steps.pick.outputs.any == 'true' }}
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
           mode: save
           stage: ${{ inputs.platform }}-e2e-tests
           shard: ${{ inputs.shard }}

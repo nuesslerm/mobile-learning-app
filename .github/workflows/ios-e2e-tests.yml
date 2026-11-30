@@ -2,6 +2,9 @@ name: iOS simulator learner suites
 on:
   workflow_call:
     inputs:
+      cache_drivers:
+        type: string
+        default: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions"}'
       update_branch:
         type: string
         default: e2e-ios
@@ -22,6 +25,7 @@ on:
         required: false
 
 permissions:
+  actions: read
   contents: read
   id-token: write
 
@@ -43,9 +47,7 @@ jobs:
       E2E_LEETCODE_BEARER: e2e-loopback-bearer
       WF_SITE: ci
       NX_DAEMON: 'false'
-      # a called workflow does not take the caller's env (pipeline.yml has the switch)
-      CACHE_BACKENDS: ${{ vars.CACHE_BACKENDS || 'gha' }}
-      WF_BLOB_CACHE: ${{ contains(vars.CACHE_BACKENDS || 'gha', 'blob') && 'on' || 'off' }}
+      WF_BLOB_CACHE: ${{ (fromJSON(inputs.cache_drivers).nx.driver == 'blob' || fromJSON(inputs.cache_drivers).sccache == 'blob' || contains(vars.CACHE_BACKENDS || 'gha', 'blob')) && 'on' || 'off' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -54,12 +56,27 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22.22.0'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+          cache: ${{ fromJSON(inputs.cache_drivers).pnpm == 'github-actions' && 'pnpm' || '' }}
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
+          mode: restore
+          stage: ios-e2e-tests
       - name: Build Darwin wf
         run: |
           cargo build --locked --manifest-path clis/Cargo.toml --profile deploy -p wf
           echo "$PWD/clis/target/deploy" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        if: ${{ !cancelled() && inputs.sample == 1 && env.RUSTC_WRAPPER == 'sccache' }}
+        with:
+          driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
+          mode: save
+          stage: ios-e2e-tests
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ios-pointer
@@ -71,10 +88,12 @@ jobs:
           printf '%s\n' "$PLAN" > "$RUNNER_TEMP/plan.json"
           echo "WF_EAS_POINTER_DIR=$RUNNER_TEMP/ios-pointer" >> "$GITHUB_ENV"
       - uses: ./.github/actions/azure-nx-cache
-        if: ${{ vars.AZURE_NX_CACHE_ACCOUNT != '' && vars.AZURE_NX_CACHE_IDENTITY != '' && github.event_name == 'push' && github.ref == 'refs/heads/dev' && !inputs.fresh }}
         continue-on-error: true
         timeout-minutes: 4
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).nx.driver }}
+          sccache-driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
+          azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && !inputs.fresh }}
           account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
           identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
       - name: Check for cached journeys

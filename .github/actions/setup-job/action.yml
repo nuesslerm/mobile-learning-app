@@ -13,8 +13,11 @@ inputs:
     description: The job's name (the runner sampler's file name)
     required: true
   install:
-    description: Restore the pnpm store from GitHub Actions cache and run pnpm install
+    description: Run pnpm install
     default: "true"
+  pnpm-cache-driver:
+    description: github-actions archives the pnpm store, disk keeps it on the runner
+    default: github-actions
   save-pnpm:
     description: Save the pnpm store to the GitHub Actions cache after the install when the exact key missed
     default: "false"
@@ -57,6 +60,7 @@ runs:
         ts-client-id: ${{ inputs.ts-client-id }}
         ts-secret: ${{ inputs.ts-secret }}
         install: ${{ inputs.install }}
+        pnpm-cache-driver: ${{ inputs.pnpm-cache-driver }}
         save-pnpm: ${{ inputs.save-pnpm }}
         clis-artifact: ${{ inputs.artifact }}
         keep-android: ${{ inputs.keep-android }}

@@ -10,6 +10,10 @@ name: Pipeline
 on:
   workflow_call:
     inputs:
+      cache_drivers:
+        description: JSON object selecting nx, sccache and pnpm drivers
+        type: string
+        default: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions"}'
       runner:
         description: The runs-on of every job but deploy, as JSON
         type: string
@@ -74,12 +78,9 @@ env:
   npm_config_manage_package_manager_versions: "false"
   WF_VM_CI_PORT: "8081"
   BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
-  # Where the cache layers live. gha (default) is the GitHub Actions cache; blob is a store declared in BUILD_CACHE_READ_STORES and BUILD_CACHE_WRITE_STORES
-  # (the Oracle bucket is gone since 13 Nov, so none is declared); `gha,blob` uses both. The repository variable CACHE_BACKENDS sets it, no workflow edit.
-  # WF_BLOB_CACHE=off keeps the build-cache shim away from a store that does not exist. Layers on gha: sccache (wf-build and the three test stages), metro and the reference trees' git objects.
+  # CACHE_BACKENDS retains the switch for Metro and reference caches. Nx, sccache, and pnpm use cache_drivers.
   CACHE_BACKENDS: ${{ vars.CACHE_BACKENDS || 'gha' }}
-  CACHE_PNPM: ${{ vars.CACHE_PNPM || 'on' }}
-  WF_BLOB_CACHE: ${{ contains(vars.CACHE_BACKENDS || 'gha', 'blob') && 'on' || 'off' }}
+  WF_BLOB_CACHE: ${{ (fromJSON(inputs.cache_drivers).nx.driver == 'blob' || fromJSON(inputs.cache_drivers).sccache == 'blob' || contains(vars.CACHE_BACKENDS || 'gha', 'blob')) && 'on' || 'off' }}
 
 jobs:
   # This commit's wf, built once for each kind of machine that runs it: x64 for the jobs, arm64 for the deploy legs (the images the VM runs are arm64).
@@ -111,7 +112,8 @@ jobs:
         with:
           name: ${{ matrix.arch == 'arm64' && 'clis-arm' || 'clis' }}
           upload: true
-          compile-cache: true
+          compile-cache: ${{ contains(fromJSON('["github-actions","disk"]'), fromJSON(inputs.cache_drivers).sccache) }}
+          sccache-driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
       # a latency is compared with one measured on the same CPU model: hosted runners are of several, and a handshake pinned at 5.6 ms on
       # one measured 10.8 and 11.1 ms on another, over the limit of a baseline that was never that machine's (28 Nov, two runs of ten)
       - name: The CPU model the latency baseline belongs to
@@ -166,6 +168,7 @@ jobs:
         continue-on-error: true
         if: ${{ !cancelled() && env.RUSTC_WRAPPER == 'sccache' }}
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
           mode: save
           stage: wf-build
       - name: Start the comment on the pull request
@@ -433,6 +436,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-job
         with:
+          pnpm-cache-driver: ${{ fromJSON(inputs.cache_drivers).pnpm }}
           wf-source: artifact
           job: core-tests-${{ matrix.shard }}
           save-pnpm: ${{ matrix.shard == fromJSON(needs.plan.outputs.core_run_shards)[0] }}
@@ -473,14 +477,17 @@ jobs:
         continue-on-error: true
         if: ${{ steps.needs.outputs.rust == 'true' }}
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
           mode: restore
           stage: flow-tests
           shard: ${{ matrix.shard }}
       - uses: ./.github/actions/azure-nx-cache
-        if: ${{ vars.AZURE_NX_CACHE_ACCOUNT != '' && vars.AZURE_NX_CACHE_IDENTITY != '' && github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' }}
         continue-on-error: true
         timeout-minutes: 2
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).nx.driver }}
+          sccache-driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
+          azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' }}
           account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
           identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
       # A push that changes a crate every service builds runs everything cold (10 to 15 minutes, the slowest seen 14.8); a pass is cached, so the next push replays it. A cold run past the 20 minute step limit now fails
@@ -616,6 +623,7 @@ jobs:
         continue-on-error: true
         if: ${{ !cancelled() && steps.needs.outputs.rust == 'true' }}
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
           mode: save
           stage: flow-tests
           shard: ${{ matrix.shard }}
@@ -916,6 +924,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-job
         with:
+          pnpm-cache-driver: ${{ fromJSON(inputs.cache_drivers).pnpm }}
           wf-source: artifact
           job: integration-tests-${{ matrix.shard }}
           ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
@@ -933,14 +942,17 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
           mode: restore
           stage: integration-tests
           shard: ${{ matrix.shard }}
       - uses: ./.github/actions/azure-nx-cache
-        if: ${{ vars.AZURE_NX_CACHE_ACCOUNT != '' && vars.AZURE_NX_CACHE_IDENTITY != '' && github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' }}
         continue-on-error: true
         timeout-minutes: 2
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).nx.driver }}
+          sccache-driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
+          azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' }}
           account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
           identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
       # Each built binary run as a black box (vm-ops-api's suite, the services') with every dependency a fake, through the Nx cache;
@@ -956,6 +968,7 @@ jobs:
         continue-on-error: true
         if: ${{ !cancelled() }}
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
           mode: save
           stage: integration-tests
           shard: ${{ matrix.shard }}
@@ -1036,6 +1049,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-job
         with:
+          pnpm-cache-driver: ${{ fromJSON(inputs.cache_drivers).pnpm }}
           wf-source: artifact
           job: cli-e2e-tests-${{ matrix.shard }}
           tailnet: 'false'
@@ -1054,14 +1068,17 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
           mode: restore
           stage: cli-e2e-tests
           shard: ${{ matrix.shard }}
       - uses: ./.github/actions/azure-nx-cache
-        if: ${{ vars.AZURE_NX_CACHE_ACCOUNT != '' && vars.AZURE_NX_CACHE_IDENTITY != '' && github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' }}
         continue-on-error: true
         timeout-minutes: 2
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).nx.driver }}
+          sccache-driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
+          azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' }}
           account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
           identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
       # A real Chromium and ffmpeg driven through each CLI binary, network peers on loopback, with the freshly built CLIs
@@ -1075,6 +1092,7 @@ jobs:
         continue-on-error: true
         if: ${{ !cancelled() }}
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
           mode: save
           stage: cli-e2e-tests
           shard: ${{ matrix.shard }}
@@ -1110,6 +1128,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-job
         with:
+          pnpm-cache-driver: ${{ fromJSON(inputs.cache_drivers).pnpm }}
           wf-source: artifact
           job: deployment-verification-tests
           ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
@@ -1244,6 +1263,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-job
         with:
+          pnpm-cache-driver: ${{ fromJSON(inputs.cache_drivers).pnpm }}
           wf-source: artifact
           job: eas-update
           ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
@@ -1412,6 +1432,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-job
         with:
+          pnpm-cache-driver: ${{ fromJSON(inputs.cache_drivers).pnpm }}
           wf-source: artifact
           job: eas-update-e2e
           ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
@@ -1496,6 +1517,7 @@ jobs:
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
     with:
+      cache_drivers: ${{ inputs.cache_drivers }}
       runner: ${{ inputs.runner }}
       platform: browser
       shard: ${{ matrix.shard }}
@@ -1523,6 +1545,7 @@ jobs:
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
     with:
+      cache_drivers: ${{ inputs.cache_drivers }}
       runner: ${{ inputs.runner }}
       platform: android
       update_branch: ${{ needs.plan.outputs.native_samples == '[1,2,3]' && format('e2e-{0}', github.sha) || 'e2e' }}
@@ -1547,6 +1570,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-job
         with:
+          pnpm-cache-driver: ${{ fromJSON(inputs.cache_drivers).pnpm }}
           wf-source: artifact
           job: eas-update-ios
           ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
@@ -1576,6 +1600,7 @@ jobs:
       matrix:
         sample: ${{ fromJSON(needs.plan.outputs.native_samples) }}
     permissions:
+      actions: read
       contents: read
       id-token: write
     uses: ./.github/workflows/ios-e2e-tests.yml
@@ -1583,6 +1608,7 @@ jobs:
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
     with:
       driver: appium
+      cache_drivers: ${{ inputs.cache_drivers }}
       update_branch: ${{ needs.plan.outputs.native_samples == '[1,2,3]' && format('e2e-ios-{0}', github.sha) || 'e2e-ios' }}
       plan: ${{ needs.plan.outputs.plan }}
       sample: ${{ matrix.sample }}

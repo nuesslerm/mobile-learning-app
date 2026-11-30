@@ -16,8 +16,11 @@ inputs:
     description: The job's name (the runner sampler's file name)
     required: true
   install:
-    description: Fill the pnpm store from the bucket and run pnpm install
+    description: Run pnpm install
     default: "true"
+  pnpm-cache-driver:
+    description: github-actions archives the pnpm store, disk keeps it on the runner
+    default: github-actions
   save-pnpm:
     description: Save the pnpm store to the GitHub Actions cache after the install when the restore did not hit the exact key (one job of the run does)
     default: "false"
@@ -82,12 +85,12 @@ runs:
       run: PATH="$RUNNER_TEMP/clis-bin:$PATH" wf ci live >/dev/null 2>&1 || true
     - name: Where the pnpm store is
       id: pnpm-store
-      if: ${{ inputs.install == 'true' && env.CACHE_PNPM != 'off' }}
+      if: ${{ inputs.install == 'true' && inputs.pnpm-cache-driver == 'github-actions' }}
       shell: bash
       run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
     - name: Restore the pnpm store
       id: pnpm-cache
-      if: ${{ inputs.install == 'true' && env.CACHE_PNPM != 'off' }}
+      if: ${{ inputs.install == 'true' && inputs.pnpm-cache-driver == 'github-actions' }}
       continue-on-error: true
       uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
@@ -96,7 +99,7 @@ runs:
         restore-keys: |
           pnpm-${{ runner.os }}-${{ runner.arch }}-
     - uses: ./.github/actions/cache-summary
-      if: ${{ inputs.install == 'true' && env.CACHE_PNPM != 'off' }}
+      if: ${{ inputs.install == 'true' && inputs.pnpm-cache-driver == 'github-actions' }}
       with:
         layer: pnpm
         outcome: ${{ steps.pnpm-cache.outcome }}
@@ -109,7 +112,7 @@ runs:
       shell: bash
       run: pnpm install --frozen-lockfile --prefer-offline
     - name: Save the pnpm store
-      if: ${{ inputs.install == 'true' && env.CACHE_PNPM != 'off' && inputs.save-pnpm == 'true' && steps.pnpm-cache.outputs.cache-hit != 'true' }}
+      if: ${{ inputs.install == 'true' && inputs.pnpm-cache-driver == 'github-actions' && inputs.save-pnpm == 'true' && steps.pnpm-cache.outputs.cache-hit != 'true' }}
       continue-on-error: true
       uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
