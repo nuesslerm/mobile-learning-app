@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { StyleProp, ViewStyle } from 'react-native';
+import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
 
 import type { IconName, IconProps } from './Icon';
 import type { Space } from './Layout';
@@ -69,6 +69,14 @@ export interface CompactIconButtonProps {
   emphasis?: boolean;
   disabled?: boolean;
   testID?: string;
+}
+
+/** One line that scrolls sideways when it is wider than its place, and stands still when the person asked for less motion. */
+export interface MarqueeLabelProps {
+  label: string;
+  textStyle?: TextStyle;
+  /** How long it rests before each pass. */
+  pauseMs?: number;
 }
 
 /** Tabs as a strip of pills that scrolls sideways. Each tab's testID is the strip's, a dash and its id. */

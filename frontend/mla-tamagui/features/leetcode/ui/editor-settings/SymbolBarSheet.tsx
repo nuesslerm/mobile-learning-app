@@ -1,6 +1,5 @@
 import { Logger } from '@lib/logging';
 import { Button, Input, PageSheet, Switch, Text } from '@lib/tamagui-design-system';
-import { Menu } from '@lib/tamagui-design-system/icons';
 import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
 import { Sheet, SheetHeader } from '@lib/tamagui-design-system/ui/sheet';
 import { useCallback, type ReactNode } from 'react';
@@ -201,7 +200,7 @@ export function SymbolBarSheet({ open, onOpenChange, onDismiss, showRailStyle = 
                 keyExtractor={keyOf}
                 rowHeight={ROW_HEIGHT}
                 activation="immediate"
-                handleIcon={Menu}
+                handleIcon="menu"
                 handleIconColor={colors?.handle}
                 handleSystemSymbol={colors ? 'line.3.horizontal' : undefined}
                 liftedRowStyle={colors && LIFTED_ROW[scheme === 'dark' ? 'dark' : 'light']}

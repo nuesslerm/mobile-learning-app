@@ -114,6 +114,7 @@ export declare const CompactTabs: Skin['CompactTabs'];
 export declare const DenseActionRow: Skin['DenseActionRow'];
 export declare const FloatingBar: Skin['FloatingBar'];
 export declare const FloatingSurface: Skin['FloatingSurface'];
+export declare const MarqueeLabel: Skin['MarqueeLabel'];
 export declare const SearchPill: Skin['SearchPill'];
 export declare const BarChart: Skin['BarChart'];
 export declare const LineChart: Skin['LineChart'];

@@ -33,6 +33,7 @@ import { BarChart, LineChart, PieChart, StackedBarChart, TimeSeriesChart } from 
 import { CompactHeader, CompactIconButton, CompactTabs, DenseActionRow, FloatingBar, FloatingSurface, ScreenHeader, ScreenScroll, SearchPill, CollapsingHeader, GlassFill } from './adapters/chrome/chrome';
 import { AppearanceSettings } from './adapters/chrome/appearanceSettings';
 import { KeyboardToolbarButton, KeyboardToolbarRail } from './adapters/chrome/keyboardToolbar';
+import { MarqueeLabel } from './adapters/chrome/marqueeLabel';
 import { AlertDialog, ContentDialog, PageSheet, PromptDialog, Sheet, SheetHeader, SheetPager, SheetScroll } from './adapters/overlays/overlays';
 import { Admonition, Card, CardContent, CardHeader, CodeBlock, DiffView, InsetGroup, ListItem, Markdown, StatTile } from './adapters/surfaces/surfaces';
 import { Icon } from './adapters/controls/icon';
@@ -134,6 +135,7 @@ export const tamaguiSkin: Skin = {
   DenseActionRow,
   FloatingBar,
   FloatingSurface,
+  MarqueeLabel,
   SearchPill,
   BarChart,
   LineChart,

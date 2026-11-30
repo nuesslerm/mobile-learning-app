@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import type { IconName, IconProps } from '@lib/skin';
 import { Icon as DesignIcon } from '@lib/tamagui-design-system';
 import {
@@ -234,6 +235,8 @@ export const INK = {
 export const glyph = (name: IconName) => ICONS[name];
 
 /** An icon by what it shows, in the app's icon set and the theme's colors. */
-export function Icon({ name, size, tone = 'default', color, filled, testID }: IconProps) {
-  return <DesignIcon as={ICONS[name]} size={size} color={color ?? INK[tone]} filled={filled} testID={testID} />;
+export function Icon({ name, size, tone = 'default', color, filled, systemSymbol, testID }: IconProps) {
+  // the contract names a platform symbol as text; the design system checks the name itself
+  const symbol = systemSymbol as ComponentProps<typeof DesignIcon>['systemSymbol'];
+  return <DesignIcon as={ICONS[name]} size={size} color={color ?? INK[tone]} filled={filled} systemSymbol={symbol} testID={testID} />;
 }

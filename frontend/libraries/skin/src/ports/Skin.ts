@@ -43,6 +43,7 @@ import type {
   DenseActionRowProps,
   FloatingBarProps,
   FloatingSurfaceProps,
+  MarqueeLabelProps,
   AppearanceSettingsProps,
   ScreenHeaderProps,
   ScreenScrollProps,
@@ -391,6 +392,7 @@ export interface Skin {
   DenseActionRow: ComponentType<DenseActionRowProps>;
   FloatingBar: ComponentType<FloatingBarProps>;
   FloatingSurface: ComponentType<FloatingSurfaceProps>;
+  MarqueeLabel: ComponentType<MarqueeLabelProps>;
   SearchPill: ComponentType<SearchPillProps>;
   BarChart: ComponentType<BarChartProps>;
   LineChart: ComponentType<LineChartProps>;

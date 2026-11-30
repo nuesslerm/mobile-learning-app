@@ -101,6 +101,7 @@ export const CompactTabs = skin.CompactTabs;
 export const DenseActionRow = skin.DenseActionRow;
 export const FloatingBar = skin.FloatingBar;
 export const FloatingSurface = skin.FloatingSurface;
+export const MarqueeLabel = skin.MarqueeLabel;
 export const SearchPill = skin.SearchPill;
 export const BarChart = skin.BarChart;
 export const LineChart = skin.LineChart;

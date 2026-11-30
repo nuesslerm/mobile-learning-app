@@ -107,6 +107,7 @@ export const GALLERY_ENTRIES = {
   DenseActionRow: 'chrome',
   FloatingBar: 'chrome',
   FloatingSurface: 'chrome',
+  MarqueeLabel: 'chrome',
   SearchPill: 'chrome',
   KeyboardToolbarRail: 'chrome',
   KeyboardToolbarButton: 'chrome',

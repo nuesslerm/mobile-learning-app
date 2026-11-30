@@ -121,7 +121,6 @@
         "mla-tamagui/features/coding-agent/tamagui-env.d.ts",
         "mla-tamagui/features/leetcode/ui/ProblemEditorScreen.tsx",
         "mla-tamagui/features/leetcode/ui/ProblemWorkspace.tsx",
-        "mla-tamagui/features/leetcode/ui/ReorderableList.tsx",
         "mla-tamagui/features/leetcode/ui/console/CaseChips.tsx",
         "mla-tamagui/features/leetcode/ui/console/ConsoleActions.tsx",
         "mla-tamagui/features/leetcode/ui/editor-header/editorHeaderSpec.ts",
@@ -129,8 +128,7 @@
         "mla-tamagui/features/leetcode/ui/editor-settings/SymbolBarSheet.tsx",
         "mla-tamagui/features/leetcode/ui/editor-settings/editorSettingsMenu.ts",
         "mla-tamagui/features/leetcode/ui/editor-settings/railStyleMenu.ts",
-        "mla-tamagui/features/leetcode/ui/library/AlgorithmsLibraryScreen.tsx",
-        "mla-tamagui/features/leetcode/ui/library/LibraryDock.tsx"
+        "mla-tamagui/features/leetcode/ui/library/AlgorithmsLibraryScreen.tsx"
       ],
       "rules": { "mobile-learn/no-design-system-outside-a-skin": "off" }
     },
@@ -138,8 +136,7 @@
       // skin-pending: files that still use a React Native control or Text. The list only shrinks, as above
       "files": [
         "mla-tamagui/features/leetcode/ui/ProblemEditorScreen.tsx",
-        "mla-tamagui/features/leetcode/ui/library/AlgorithmsLibraryScreen.tsx",
-        "mla-tamagui/features/leetcode/ui/library/LibraryDock.tsx"
+        "mla-tamagui/features/leetcode/ui/library/AlgorithmsLibraryScreen.tsx"
       ],
       "rules": { "mobile-learn/no-react-native-controls": "off" }
     },

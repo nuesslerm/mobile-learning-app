@@ -1,10 +1,9 @@
+import { Icon } from '@lib/skin/ui';
 import { Logger } from '@lib/logging';
-import { Icon, View } from '@lib/tamagui-design-system';
-import { GripVertical } from '@lib/tamagui-design-system/icons';
-import type { LucideIcon } from 'lucide-react-native';
+import type { IconName } from '@lib/skin';
 import * as React from 'react';
-import { useEffect, type ComponentProps, type ReactNode } from 'react';
-import { useWindowDimensions, type ViewStyle } from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import { View, type ViewStyle, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -52,9 +51,9 @@ type ReorderableListProps<T> = {
   /** 'long-press' (the default) picks a row up after 250 ms on the handle; 'immediate' at the first movement, for a list that does not scroll under the finger. */
   activation?: ReorderActivation;
   /** The glyph on the handle (the grip by default). */
-  handleIcon?: LucideIcon;
-  handleIconColor?: ComponentProps<typeof Icon>['color'];
-  handleSystemSymbol?: ComponentProps<typeof Icon>['systemSymbol'];
+  handleIcon?: IconName;
+  handleIconColor?: string;
+  handleSystemSymbol?: string;
   liftedRowStyle?: LiftedRowStyle;
 };
 
@@ -141,9 +140,9 @@ function Row<T>({
   scrollOffset: SharedValue<number>;
   scrollToY: ((y: number) => void) | undefined;
   activation: ReorderActivation;
-  handleIcon: LucideIcon;
-  handleIconColor?: ComponentProps<typeof Icon>['color'];
-  handleSystemSymbol?: ComponentProps<typeof Icon>['systemSymbol'];
+  handleIcon: IconName;
+  handleIconColor?: string;
+  handleSystemSymbol?: string;
   liftedRowStyle?: LiftedRowStyle;
   onCommit: () => void;
   renderItem: (item: T, handle: ReactNode) => ReactNode;
@@ -240,8 +239,8 @@ function Row<T>({
 
   const handle = (
     <GestureDetector gesture={pan}>
-      <View style={HANDLE_STYLE} testID="ReorderableListHandle">
-        <Icon as={handleIcon} size={22} color={handleIconColor ?? "color11"} systemSymbol={handleSystemSymbol} />
+      <View testID="ReorderableListHandle" style={[{  }, HANDLE_STYLE]}>
+        <Icon name={handleIcon} size={22} {...(handleIconColor ? { color: handleIconColor } : { tone: 'muted' as const })} systemSymbol={handleSystemSymbol} />
       </View>
     </GestureDetector>
   );
@@ -262,7 +261,7 @@ export function ReorderableList<T>({
   scrollOffset,
   scrollToY,
   activation = 'long-press',
-  handleIcon = GripVertical,
+  handleIcon = 'grip-vertical',
   handleIconColor,
   handleSystemSymbol,
   liftedRowStyle,
@@ -295,7 +294,7 @@ export function ReorderableList<T>({
   };
 
   return (
-    <View height={data.length * rowHeight} testID="ReorderableList">
+    <View testID="ReorderableList" style={{ height: data.length * rowHeight }}>
       {data.map((item) => {
         const id = keyExtractor(item);
         return (

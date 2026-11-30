@@ -119,5 +119,7 @@ export interface IconProps {
   /** A color the screen read from the theme, for a look no tone names; it wins over the tone. */
   color?: string;
   filled?: boolean;
+  /** The platform's own symbol in place of the glyph, where the skin draws those. */
+  systemSymbol?: string;
   testID?: string;
 }
