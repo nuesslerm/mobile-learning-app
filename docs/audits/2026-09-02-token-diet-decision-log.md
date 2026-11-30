@@ -4459,3 +4459,23 @@ Decision: ship as a report. To read the series: `wf ci db query "SELECT RUN_ID, 
 ### 2026-11-30 — Verify and publish the Azure RCA release
 
 The local release fixture took 10.71 seconds with zero model calls. It rendered all three production Compose projects, checked the five image names and the Tailscale device, rejected a bad checksum, then exercised first boot, rollback, and an update. Run it alongside Terraform validation when Azure deployment inputs change. Publish the matching ARM64 archive only for the explicit Azure RCA image map.
+
+## 2026-11-30 · The cascades: the drawer's content ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106))
+
+Asked for by the owner after the compiler entry: where are the wasted renders and can they be cut. Buoy's top wasted entry on opening All Topics was a navigator `ForwardRef` re-rendered 117 times by `AppLayout`, whose `drawerContent`, `screenOptions` and `children` are built inline. Method: dev bundles of the working tree with the compiler on, one Sim Farm simulator (iPhone 17 Pro Max, iOS 27.0), the three journeys of the equal-load pair in the same order, `measure_renders` n=1; render counts do not depend on the load (it was 300 at the start of the last run), the milliseconds do.
+
+**Try 1, a wrong theory.** Stabilising the three props (`useMemo`, a module-level `drawerContent`) and moving the path read that sets the drawer's edge swipe into a leaf component, so that `AppLayout` no longer re-renders on a navigation: All Topics 3,750 renders (3,758 before), second visit 4,514 (4,526), Appearance 1,355 (1,363). No change: the navigator is also re-rendered by its own library on a navigation, and the entry only changed which parent it names. Reverted, not landed.
+
+**Try 2.** The same table named the real cost one level down: the drawer's content, `AppDrawerContent`, reads `usePathname()` and so renders again on every navigation, and with it six rows, the footer and their SVG icons (`Icon` 226, `Path` 315, `Circle` 174, `Svg` 138, `G` 138, about 1,100 of 4,514 renders), because a row's `onPress` was a new closure each time. Rows and footer are now `memo` with handlers that read the latest path and navigation through a ref (`app-shell/AppDrawerContent.tsx`):
+
+| Journey | Before: renders / wasted / ms | After: renders / wasted / ms |
+|---|---|---|
+| Tap You, tap Appearance (fresh launch) | 1,363 / 331 / 138.4 | 1,115 / 147 / 137.0 |
+| Home, tap All Topics (first visit) | 3,758 / 1,037 / 205.4 | 2,958 / 445 / 170.4 |
+| Home, tap All Topics (second visit) | 4,526 / 1,387 / 237.3 | 3,326 / 499 / 188.9 |
+
+That is 18 %, 21 % and 27 % fewer renders and 58 to 64 % fewer wasted ones; render work fell 1 % to 20 % (the milliseconds of the two columns ran under different load: about 50 before, over 300 after, so the time column is not a pair). Behaviour: the drawer opens from the menu button and its rows navigate (Settings, Tamil, on the device), the app drawer flow tests pass under both skins (Tamagui 18, Orca 6 of the 6 that run there), and the feature baselines (the open drawer is one) replay 15 of 15 under each skin.
+
+Left: 2,958 renders for one list is still the screen's own 1,324 mounts plus the navigator's (`SceneView` 49 renders, `BaseNavigationContainer` 8); the next candidates are the library rows (`LibraryProblemRow` 36, `DenseActionRow` 72, `MenuPanel` 76, each mounting) and the stack's `SceneView`. Not measured: frame rates after the change.
+
+Decision: land the drawer change. The React Compiler (it memoises this kind of closure everywhere) is the broader answer and is a separate experiment.

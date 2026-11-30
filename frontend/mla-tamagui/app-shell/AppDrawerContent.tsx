@@ -8,7 +8,7 @@ import {
   type DrawerContentComponentProps,
 } from 'expo-router/drawer';
 import { router, usePathname } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { memo, useCallback, useEffect, useRef } from 'react';
 import { AccessibilityInfo, findNodeHandle, Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -82,10 +82,21 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
     return () => cancelAnimationFrame(frame);
   }, [open, viewingSettings]);
 
-  const openCodingAgent = () => {
-    props.navigation.closeDrawer();
-    if (pathname !== '/coding-agent') router.push('/coding-agent');
-  };
+  // The rows and the footer are memoised, and each navigation renders this component again: what a handler reads from the
+  // latest render goes through a ref, so the handler is the same function and the rows that did not change are not drawn again.
+  const latest = useRef({ pathname, navigation: props.navigation });
+  useEffect(() => {
+    latest.current = { pathname, navigation: props.navigation };
+  });
+  const goTo = useCallback((href: string) => {
+    latest.current.navigation.closeDrawer();
+    if (latest.current.pathname !== href) router.push(href);
+  }, []);
+  const openCodingAgent = useCallback(() => goTo('/coding-agent'), [goTo]);
+  const openAccount = useCallback(() => {
+    returningFromSettings.current = true;
+    router.push('/settings');
+  }, []);
 
   return (
     <SkinThemeBoundary>
@@ -106,15 +117,13 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
             {DESTINATIONS.map(({ href, icon, label, testID }) => (
               <DrawerRow
                 key={href}
+                href={href}
                 icon={icon}
                 label={label}
                 testID={testID}
                 open={open}
                 selected={pathname === href || (href !== '/' && pathname.startsWith(`${href}/`))}
-                onPress={() => {
-                  props.navigation.closeDrawer();
-                  if (pathname !== href) router.push(href);
-                }}
+                onSelect={goTo}
               />
             ))}
           </Stack>
@@ -123,10 +132,7 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
           dark={dark}
           open={open}
           accountButton={accountButton}
-          onAccount={() => {
-            returningFromSettings.current = true;
-            router.push('/settings');
-          }}
+          onAccount={openAccount}
           onCodingAgent={openCodingAgent}
         />
       </View>
@@ -134,7 +140,7 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
   );
 }
 
-function DrawerRow({ icon, label, testID, open, selected, onPress }: { icon: IconName; label: string; testID: string; open: boolean; selected: boolean; onPress: () => void }) {
+const DrawerRow = memo(function DrawerRow({ href, icon, label, testID, open, selected, onSelect }: { href: string; icon: IconName; label: string; testID: string; open: boolean; selected: boolean; onSelect: (href: string) => void }) {
   const { colors } = useSkinTheme();
   const selection = Platform.OS === 'web' ? { 'aria-current': selected ? ('page' as const) : undefined } : { 'aria-selected': selected };
   return (
@@ -143,7 +149,7 @@ function DrawerRow({ icon, label, testID, open, selected, onPress }: { icon: Ico
       role="button"
       tabIndex={open ? 0 : -1}
       testID={testID}
-      onPress={onPress}
+      onPress={() => onSelect(href)}
       style={(state) => {
         const hovered = 'hovered' in state && state.hovered === true;
         return [styles.row, { backgroundColor: state.pressed ? colors.translucentFill : selected || hovered ? colors.bgRaised : 'transparent' }];
@@ -153,9 +159,9 @@ function DrawerRow({ icon, label, testID, open, selected, onPress }: { icon: Ico
       <Text testID={`${testID}Label`}>{label}</Text>
     </Pressable>
   );
-}
+});
 
-function DrawerFooter({
+const DrawerFooter = memo(function DrawerFooter({
   dark,
   open,
   accountButton,
@@ -201,7 +207,7 @@ function DrawerFooter({
       </Pressable>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
