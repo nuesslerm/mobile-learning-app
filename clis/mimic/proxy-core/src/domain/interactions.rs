@@ -139,7 +139,7 @@ pub fn interactions_with_timing(events: &[Event], elapsed_ms: &[u64]) -> Vec<Int
         let interaction = &mut out[at].1;
         interaction.steps = raw_steps(&seen);
         if let Some(times) = socket_times.get(&connection) {
-            mark_conductor_turn_replay(interaction, times);
+            mark_conductor_replay(interaction, times);
         }
     }
     out.sort_by_key(|(seq, _)| *seq);
@@ -158,7 +158,7 @@ pub fn interactions_with_timing(events: &[Event], elapsed_ms: &[u64]) -> Vec<Int
         .collect()
 }
 
-fn mark_conductor_turn_replay(interaction: &mut Interaction, elapsed_ms: &[u64]) {
+fn mark_conductor_replay(interaction: &mut Interaction, elapsed_ms: &[u64]) {
     if interaction.row.as_deref() != Some("ws:/v1/events") || interaction.steps.len() != elapsed_ms.len() {
         return;
     }
@@ -166,8 +166,13 @@ fn mark_conductor_turn_replay(interaction: &mut Interaction, elapsed_ms: &[u64])
     let mut previous = BTreeMap::new();
     let mut delays = Vec::new();
     let mut request_bindings = Vec::new();
+    let mut workspace_inserts = Vec::new();
     for (step, (frame, ms)) in interaction.steps.iter().zip(elapsed_ms.iter().copied()).enumerate() {
         let payload = &frame.payload;
+        if frame.dir == Dir::C2s && super::conductor::WorkspaceIdentity::from_insert(payload).is_some() {
+            workspace_inserts.push(step);
+            request_bindings.push(json!({"step": step, "path": "/args/values"}));
+        }
         if frame.dir == Dir::C2s && payload["cmd"] == "plugin:sql|execute"
             && payload["args"]["query"].as_str()
                 .and_then(|sql| sql.trim_start().strip_prefix("INSERT OR IGNORE INTO session_messages_outbox ("))
@@ -218,6 +223,9 @@ fn mark_conductor_turn_replay(interaction: &mut Interaction, elapsed_ms: &[u64])
     }
     if !request_bindings.is_empty() {
         interaction.input["requestBindings"] = json!(request_bindings);
+    }
+    if !workspace_inserts.is_empty() {
+        interaction.input["workspaceInserts"] = json!(workspace_inserts);
     }
 }
 

@@ -211,3 +211,46 @@ pub fn normalize_shell_exports(value: &mut Value) {
         value["args"]["id"] = json!("shell-resource");
     }
 }
+
+pub(super) struct WorkspaceIdentity<'a> {
+    name: &'a str,
+    branch: &'a str,
+    path: &'a str,
+    parent: &'a str,
+}
+
+impl<'a> WorkspaceIdentity<'a> {
+    pub(super) fn from_insert(invoke: &'a Value) -> Option<Self> {
+        const COLUMNS: &str = "INSERT INTO workspaces (local_id, id, project_id, directory_name, workspace_name, active_session_id, branch, placeholder_branch_name, state, derived_status, initialization_parent_branch, intended_target_branch, hosting_server_url, workspace_path";
+        let remaining = invoke["args"]["query"].as_str()?.strip_prefix(COLUMNS)?;
+        if invoke["cmd"] != "plugin:sql|execute" || !remaining.trim_start().starts_with([',', ')']) {
+            return None;
+        }
+        let values = &invoke["args"]["values"];
+        let (name, branch, path) = (values[3].as_str()?, values[6].as_str()?, values[13].as_str()?);
+        let (prefix, suffix) = branch.split_once('/')?;
+        let (parent, directory) = path.rsplit_once('/')?;
+        let name_ok = !name.is_empty() && name.as_bytes().iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-');
+        let suffix_ok = !suffix.is_empty() && suffix.as_bytes().iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
+        (name_ok && suffix_ok && name == prefix && name == directory && values[7] == branch)
+            .then_some(Self { name, branch, path, parent })
+    }
+
+    pub(super) fn mask(&self, invoke: &mut Value) {
+        let values = &mut invoke["args"]["values"];
+        values[3] = json!("<workspace-name>");
+        values[6] = json!("<workspace-branch>");
+        values[7] = json!("<workspace-branch>");
+        values[13] = json!(format!("{}/<workspace-name>", self.parent));
+    }
+
+    pub(super) fn agrees_with(&self, other: &Self, bindings: &super::bindings::Bindings) -> bool {
+        bindings.text(self.name) == other.name && bindings.text(self.branch) == other.branch
+    }
+
+    pub(super) fn bind(&self, other: &Self, bindings: &mut super::bindings::Bindings) {
+        bindings.bind_whole(self.name, other.name);
+        bindings.bind(self.branch, other.branch);
+        bindings.bind(self.path, other.path);
+    }
+}

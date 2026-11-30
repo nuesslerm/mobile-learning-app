@@ -25,6 +25,7 @@ pub enum Payload {
 pub struct Asked {
     pub method: String,
     pub key: Key,
+    workspace_key: Option<Key>,
 }
 
 /// One recorded message, or the part of one that belongs to a single request.
@@ -83,6 +84,7 @@ impl Script {
             reply_id(reply).filter(|id| asked.contains(id))
         };
         let correlated = json_of(Dir::S2c).any(|reply| belongs(reply).is_some());
+        let workspace_inserts: HashSet<_> = it.input["workspaceInserts"].as_array().into_iter().flatten().filter_map(Value::as_u64).collect();
         let mut units = Vec::new();
         for (n, step) in frames {
             if step.channel.as_deref() == Some(CHANNEL_CLOSE) {
@@ -94,7 +96,7 @@ impl Script {
             }
             match step.kind {
                 StepKind::Binary => units.push(unit(n, step.dir, Payload::Binary(STANDARD.decode(step.payload.as_str().unwrap_or_default()).unwrap_or_default()))),
-                StepKind::Json if correlated && step.dir == Dir::C2s => units.extend(envelopes(&step.payload).into_iter().filter(|e| tag(e) != PING).map(|e| asking(n, e, keys))),
+                StepKind::Json if correlated && step.dir == Dir::C2s => units.extend(envelopes(&step.payload).into_iter().filter(|e| tag(e) != PING).map(|e| asking(n, e, keys, workspace_inserts.contains(&(n as u64))))),
                 StepKind::Json if correlated => units.extend(answering(n, &step.payload, &belongs)),
                 StepKind::Json => units.push(Unit { key: Some(keys.frame(&step.payload)), ..unit(n, step.dir, Payload::Json(step.payload.clone())) }),
                 _ => units.push(unit(n, step.dir, Payload::Text(step.payload.as_str().unwrap_or_default().to_string()))),
@@ -123,10 +125,18 @@ impl Script {
     }
 }
 
-fn asking(step: usize, envelope: &Value, keys: &Keys) -> Unit {
+fn workspace_key(envelope: &Value, keys: &Keys) -> Option<Key> {
+    let workspace = conductor::WorkspaceIdentity::from_insert(envelope)?;
+    let mut normalized = without_id(envelope);
+    workspace.mask(&mut normalized);
+    Some(keys.frame(&normalized))
+}
+
+fn asking(step: usize, envelope: &Value, keys: &Keys, allow_workspace_identity: bool) -> Unit {
     let base = Unit { tag: tag(envelope).to_string(), ..unit(step, Dir::C2s, Payload::Json(envelope.clone())) };
     if let Some(id) = request_id(envelope) {
-        return Unit { rid: Some(id), asked: Some(Asked { method: method(envelope), key: keys.frame(&without_id(envelope)) }), ..base };
+        let workspace_key = allow_workspace_identity.then(|| workspace_key(envelope, keys)).flatten();
+        return Unit { rid: Some(id), asked: Some(Asked { method: method(envelope), key: keys.frame(&without_id(envelope)), workspace_key }), ..base };
     }
     match reply_id(envelope) {
         Some(id) => Unit { rid: Some(id), ..base },
@@ -213,12 +223,13 @@ pub struct Session {
     used: HashSet<(usize, usize)>,
     pushed: HashMap<usize, u64>,
     request_values: Bindings,
+    workspace_requests: Bindings,
     last_client_ms: u64,
 }
 
 impl Session {
     pub fn new(script: usize, peers: Vec<usize>, label: String, now_ms: u64) -> Session {
-        Session { script, peers, label, matched: 0, reused: 0, cursor: 0, bindings: Vec::new(), satisfied: HashSet::new(), used: HashSet::new(), pushed: HashMap::new(), request_values: Bindings::default(), last_client_ms: now_ms }
+        Session { script, peers, label, matched: 0, reused: 0, cursor: 0, bindings: Vec::new(), satisfied: HashSet::new(), used: HashSet::new(), pushed: HashMap::new(), request_values: Bindings::default(), workspace_requests: Bindings::default(), last_client_ms: now_ms }
     }
 
     fn miss(&self, what: &str, reason: &str, received: &Value, near: Option<(&Script, &Unit, &Value)>) -> Out {
@@ -259,22 +270,45 @@ impl Session {
     }
 
     fn ask(&mut self, scripts: &[Script], envelope: &Value, keys: &Keys) -> Option<Out> {
-        let (wanted, key) = (method(envelope), keys.frame(&without_id(envelope)));
+        let wanted = method(envelope);
+        let mut normalized = without_id(envelope);
+        if !self.workspace_requests.is_empty() {
+            normalized = self.workspace_requests.value(&normalized);
+        }
+        let key = keys.frame(&normalized);
         let order: Vec<usize> = std::iter::once(self.script).chain(self.peers.iter().copied()).collect();
         let recorded: Vec<(usize, usize, &Asked)> = order
             .iter()
             .flat_map(|s| scripts[*s].units.iter().enumerate().filter_map(move |(u, unit)| unit.asked.as_ref().map(|a| (*s, u, a))))
             .filter(|(_, _, a)| a.method == wanted)
             .collect();
-        let candidates: Vec<Candidate> = recorded.iter().enumerate().map(|(at, (s, u, a))| Candidate { at, key: &a.key, used: self.used.contains(&(*s, *u)) }).collect();
-        let Some((at, reused)) = pick(&candidates, &key) else {
+        let workspace = conductor::WorkspaceIdentity::from_insert(envelope);
+        let candidates: Vec<Candidate> = recorded.iter().enumerate().filter_map(|(at, (s, u, asked))| {
+            let used = self.used.contains(&(*s, *u));
+            if used && asked.workspace_key.is_some() {
+                let Payload::Json(request) = &scripts[*s].units[*u].payload else { return None };
+                let recorded = conductor::WorkspaceIdentity::from_insert(request)?;
+                if !recorded.agrees_with(workspace.as_ref()?, &self.request_values) {
+                    return None;
+                }
+            }
+            Some(Candidate { at, key: &asked.key, used })
+        }).collect();
+        let chosen = pick(&candidates, &key).or_else(|| {
+            let key = workspace_key(envelope, keys)?;
+            let alternatives: Vec<_> = candidates.iter().filter(|candidate| !candidate.used).filter_map(|candidate| {
+                Some(Candidate { at: candidate.at, key: recorded[candidate.at].2.workspace_key.as_ref()?, used: false })
+            }).collect();
+            pick(&alternatives, &key)
+        });
+        let Some((at, reused)) = chosen else {
             let what = if wanted.is_empty() { "<no method>" } else { wanted.as_str() };
             return Some(match recorded.first() {
                 Some((s, u, a)) => self.miss(what, "no recorded request of this method has this payload", &key.shown, Some((&scripts[*s], &scripts[*s].units[*u], &a.key.shown))),
                 None => self.miss(what, "the recording has no request of this method", &key.shown, None),
             });
         };
-        let (script, asked_at, _) = recorded[at];
+        let (script, asked_at, asked) = recorded[at];
         let rid = scripts[script].units[asked_at].rid.clone().unwrap_or_default();
         let later = scripts[script].units.iter().enumerate().skip(asked_at + 1);
         let units = later.take_while(|(_, u)| !(u.asked.is_some() && u.rid.as_deref() == Some(rid.as_str()))).filter(|(_, u)| u.dir == Dir::S2c && u.rid.as_deref() == Some(rid.as_str())).map(|(i, _)| i).collect();
@@ -286,6 +320,12 @@ impl Session {
         self.reused += u32::from(reused);
         let (channels, sidecar) = match &scripts[script].units[asked_at].payload {
             Payload::Json(recorded) => {
+                if asked.workspace_key.is_some() {
+                    if let (Some(from), Some(to)) = (conductor::WorkspaceIdentity::from_insert(recorded), workspace) {
+                        from.bind(&to, &mut self.request_values);
+                        to.bind(&from, &mut self.workspace_requests);
+                    }
+                }
                 for path in scripts[script].request_bindings.get(&asked_at).into_iter().flatten() {
                     if let (Some(from), Some(to)) = (recorded.pointer(path), envelope.pointer(path)) {
                         self.request_values.learn(from, to);
@@ -426,6 +466,48 @@ mod tests {
 
     fn sent(out: &[Out]) -> Vec<Value> {
         out.iter().filter_map(|o| if let Out::Send(Payload::Json(v)) = o { Some(v.clone()) } else { None }).collect()
+    }
+
+    #[test]
+    fn workspace_creation_keeps_base_branch_and_replays_the_live_identity() {
+        // Given a workspace insert and a subsequent read with a generated directory, ref and path.
+        let insert = |id, name: &str, suffix, base| json!({
+            "type":"invoke","id":id,"cmd":"plugin:sql|execute","args":{
+                "query":"INSERT INTO workspaces (local_id, id, project_id, directory_name, workspace_name, active_session_id, branch, placeholder_branch_name, state, derived_status, initialization_parent_branch, intended_target_branch, hosting_server_url, workspace_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "values":["workspace","workspace","project",name,null,null,format!("{name}/{suffix}"),format!("{name}/{suffix}"),"creating","creating",base,base,"/",format!("/fixture/workspaces/{name}")]
+            }
+        });
+        let read = |id, path| json!({"type":"invoke","id":id,"cmd":"plugin:sql|select","args":{"query":"SELECT * FROM workspaces WHERE workspace_path = ?","values":[path]}});
+        let reply = |id, value| json!({"type":"response","id":id,"ok":true,"result":value});
+        let steps = [
+            Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+            frame(Dir::C2s, insert(1, "minnetonka", "voum3", "fixture-target")),
+            frame(Dir::S2c, reply(1, json!([1,1]))),
+            frame(Dir::C2s, read(2, "/fixture/workspaces/minnetonka")),
+            frame(Dir::S2c, reply(2, json!([{"directory_name":"minnetonka","branch":"minnetonka/voum3","workspace_path":"/fixture/workspaces/minnetonka","initialization_parent_branch":"fixture-target"}]))),
+        ];
+        let keys = Keys::new(&RuleSet::new(vec![]), &[], Default::default()).expect("rules");
+        let mut cassette = interactions(&steps).pop().expect("socket");
+        cassette.input["workspaceInserts"] = json!([1]);
+        let scripts = [Script::of(0, &cassette, &keys)];
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+
+        // When the client supplies a different generated name and ref in the right repository.
+        let mut inconsistent = insert(10, "thimphu", "pdni2", "fixture-target");
+        inconsistent["args"]["values"][7] = json!("elsewhere/pdni2");
+        assert!(matches!(live.client(&scripts, &Payload::Json(inconsistent), &keys, 90).as_slice(), [Out::Miss(_)]));
+        assert!(matches!(live.client(&scripts, &Payload::Json(insert(10, "thimphu", "pdni2", "other-target")), &keys, 90).as_slice(), [Out::Miss(_)]));
+        assert!(live.client(&scripts, &Payload::Json(insert(10, "thimphu", "pdni2", "fixture-target")), &keys, 100).is_empty());
+        live.due(&scripts, 100, 300);
+        assert!(live.client(&scripts, &Payload::Json(read(20, "/fixture/workspaces/thimphu")), &keys, 110).is_empty());
+
+        // Then the follow-up read uses the live identity and retains the pinned base.
+        assert_eq!(sent(&live.due(&scripts, 110, 300)), [reply(20, json!([{
+            "directory_name":"thimphu","branch":"thimphu/pdni2","workspace_path":"/fixture/workspaces/thimphu","initialization_parent_branch":"fixture-target"
+        }]))]);
+        assert!(live.client(&scripts, &Payload::Json(insert(30, "thimphu", "pdni2", "fixture-target")), &keys, 120).is_empty());
+        assert!(matches!(live.client(&scripts, &Payload::Json(insert(31, "wellington", "abcd1", "fixture-target")), &keys, 130).as_slice(), [Out::Miss(_)]));
+        assert!(matches!(live.client(&scripts, &Payload::Json(insert(32, "minnetonka", "voum3", "fixture-target")), &keys, 140).as_slice(), [Out::Miss(_)]));
     }
 
     #[test]
