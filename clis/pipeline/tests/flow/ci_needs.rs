@@ -101,6 +101,23 @@ fn a_machine_needs_the_union_of_its_flow_shard_and_the_mirrored_typecheck_shard_
 }
 
 #[test]
+fn a_core_shard_for_tamil_writing_needs_no_extra_tools() {
+    // Given the Tamil Writing unit shard
+    let tamil = json!({
+        "kind": "unit",
+        "package": "feature-tamil-writing",
+        "dir": "frontend/mla-tamagui/features/tamil-writing",
+        "script": "test:unit",
+        "why": ["all"]
+    });
+    // When the workflow asks for the shard's tools
+    let n = needs(&[], &[tamil], 1, 1);
+    // Then it requests no extra tools and disables compiler-cache setup
+    assert_eq!((n.exit, on(&n)), (0, vec![]), "{}", n.json);
+    assert!(n.output.contains("rust=false\n"), "{}", n.output);
+}
+
+#[test]
 fn a_plan_that_cannot_be_read_is_refused_so_the_workflow_can_fall_back_to_every_tool() {
     // Given a plan path that is not a file
     // When the verb is asked
