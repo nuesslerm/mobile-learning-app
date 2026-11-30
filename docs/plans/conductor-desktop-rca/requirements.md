@@ -39,6 +39,8 @@ Start with one synthetic Git repository, one base branch, and one agent choice. 
 
 Publish a desktop runbook beside the mobile runbooks with the pin, fixture setup, launcher modes, harness commands, record/replay/check steps, teardown, and links to reports. Record the exact coverage supported by the verified cassette. The first review milestone is the existing-chat replay. The delivery milestone is the complete create-and-send journey through RCA.
 
+The expanded [chat window inventory](chat-window-inventory.md) tracks the remaining desktop parity actions and their reference evidence.
+
 ## References
 
 - [Conductor workspace guide](https://www.conductor.build/docs/first-workspace) and [keyboard shortcuts](https://www.conductor.build/docs/reference/keyboard-shortcuts)
