@@ -1,12 +1,18 @@
 name: Azure compiler cache
 description: Configure a disk-first sccache using workload identity for the Azure pilot.
 inputs:
+  driver:
+    description: azure for the pilot, or github-actions for the archive benchmark.
+    default: azure
   account:
     description: Azure Storage account that hosts the pilot container.
     required: true
   identity:
     description: JSON with clientId and tenantId for the pilot identity.
     required: true
+  prefix:
+    description: Run-specific Azure object prefix for the controlled benchmark.
+    default: ''
 runs:
   using: composite
   steps:
@@ -31,11 +37,13 @@ runs:
           echo "SCCACHE_SERVER_PORT=4228"
         } >> "$GITHUB_ENV"
     - name: Configure Azure workload identity
+      if: inputs.driver == 'azure'
       continue-on-error: true
       shell: bash
       env:
         STORAGE_ACCOUNT: ${{ inputs.account }}
         STORAGE_IDENTITY: ${{ inputs.identity }}
+        STORAGE_PREFIX: ${{ inputs.prefix }}
       run: |
         node --input-type=module <<'JS'
         import {appendFile, writeFile} from 'node:fs/promises';
@@ -46,6 +54,10 @@ runs:
           const id = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
           if (!id.test(clientId) || !id.test(tenantId) || !/^[a-z0-9]{3,24}$/.test(env.STORAGE_ACCOUNT)) {
             throw new Error('Invalid storage configuration');
+          }
+          const prefix = env.STORAGE_PREFIX || '';
+          if (prefix && !/^bench\/[0-9]+\/[0-9]+\/$/.test(prefix)) {
+            throw new Error('Invalid benchmark storage prefix');
           }
           const url = new URL(env.ACTIONS_ID_TOKEN_REQUEST_URL);
           url.searchParams.set('audience', 'api://AzureADTokenExchange');
@@ -64,6 +76,7 @@ runs:
             `AZURE_FEDERATED_TOKEN_FILE=${tokenFile}`,
             `SCCACHE_AZURE_STORAGE_ACCOUNT=${env.STORAGE_ACCOUNT}`,
             'SCCACHE_AZURE_BLOB_CONTAINER=sccache-integration-pilot',
+            `SCCACHE_AZURE_KEY_PREFIX=${prefix}`,
             'SCCACHE_MULTILEVEL_CHAIN=disk,azure',
             'SCCACHE_MULTILEVEL_WRITE_ERROR_POLICY=l0',
             '',

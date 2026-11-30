@@ -1,0 +1,87 @@
+name: Integration compiler cache benchmark
+
+on:
+  workflow_call:
+    inputs:
+      driver:
+        description: Azure or the GitHub Actions archive.
+        type: string
+        required: true
+      warm:
+        description: Restore a cache seeded by a previous runner.
+        type: boolean
+        required: true
+
+jobs:
+  compile:
+    name: Compile T3 integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/bench-setup
+        with:
+          node: ${{ inputs.driver == 'azure' && 'true' || 'false' }}
+          rust: 'true'
+      - uses: ./.github/actions/sccache-azure
+        with:
+          driver: ${{ inputs.driver }}
+          account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
+          identity: ${{ vars.AZURE_SCCACHE_CACHE_IDENTITY }}
+          prefix: bench/${{ github.run_id }}/${{ github.run_attempt }}/
+      - name: Begin the comparison
+        shell: bash
+        run: |
+          # shellcheck source=/dev/null
+          . "$BENCH_LIB"
+          mark restore
+      - name: Restore the GitHub Actions compiler archive
+        if: inputs.warm && inputs.driver == 'github-actions'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/sccache-azure-disk
+          key: bench-${{ github.run_id }}-sccache-archive-${{ github.run_attempt }}
+          fail-on-cache-miss: true
+      - name: Build and record the cache results
+        shell: bash
+        env:
+          DRIVER: ${{ inputs.driver }}
+          PHASE: ${{ inputs.warm && 'warm' || 'seed' }}
+        run: |
+          # shellcheck source=/dev/null
+          . "$BENCH_LIB"
+          restore=0
+          if [[ "$DRIVER" == github-actions && "$PHASE" == warm ]]; then restore=$(since restore); fi
+          if [[ "$DRIVER" == azure ]]; then test "${SCCACHE_MULTILEVEL_CHAIN:-}" = disk,azure; fi
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/sccache-bench-target"
+          test ! -e "$CARGO_TARGET_DIR"
+          started=$(date -u '+%Y-%m-%dT%H:%M:%S.%NZ')
+          mark compile
+          cargo test --locked --manifest-path clis/Cargo.toml -p t3-serve --test integration --no-run
+          compile=$(since compile)
+          sccache --show-stats --stats-format json > "$RUNNER_TEMP/sccache-bench-stats.json"
+          finished=$(date -u '+%Y-%m-%dT%H:%M:%S.%NZ')
+          cpu=$(awk '/^model name/{sub(/^.*: /, ""); print; exit}' /proc/cpuinfo 2>/dev/null || uname -m)
+          result=$(jq -c --arg driver "$DRIVER" --arg phase "$PHASE" --arg cpu "$cpu" \
+            --arg started "$started" --arg finished "$finished" --arg toolchain "$(rustc --version)" \
+            --argjson compile "$compile" --argjson restore "$restore" '
+            {driver: $driver, phase: $phase, cpu: $cpu, toolchain: $toolchain, sccache: .version,
+             started: $started, finished: $finished, compile_s: $compile, restore_s: $restore,
+             total_s: ($compile + $restore), compiler_requests: .stats.compile_requests,
+             hits: ([.stats.cache_hits.counts[]] | add // 0), misses: ([.stats.cache_misses.counts[]] | add // 0),
+             azure: (first(.stats.multi_level[]? | select(.name | contains("azblob"))) // null)}
+          ' "$RUNNER_TEMP/sccache-bench-stats.json")
+          printf 'SCCACHE_AZURE_BENCH %s\n' "$result" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "$DRIVER" == azure && "$PHASE" == seed ]]; then
+            jq -e '.azure.writes > 0 and .azure.write_failures == 0' <<< "$result" >/dev/null
+          elif [[ "$DRIVER" == azure ]]; then
+            jq -e '.azure.hits > 0 and .azure.write_failures == 0' <<< "$result" >/dev/null
+          elif [[ "$PHASE" == warm ]]; then
+            jq -e '.hits > 0' <<< "$result" >/dev/null
+          fi
+      - name: Save the GitHub Actions compiler archive
+        if: ${{ !inputs.warm && inputs.driver == 'github-actions' }}
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/sccache-azure-disk
+          key: bench-${{ github.run_id }}-sccache-archive-${{ github.run_attempt }}

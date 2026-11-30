@@ -59,6 +59,13 @@ BENCH {"layer":"pnpm","variant":"store","cold_s":41.2,"restore_s":9.8,"warm_s":1
 
 A job that fails before its `BENCH` line has no result; read its log. The jobs are independent, each has a 25 minute timeout, and the compile jobs finish in about 15.
 
+
+## Compare Azure and GitHub Actions for sccache
+
+An empty push to `dev` whose message starts with `[sccache-azure-bench]` runs four Ubuntu x64 jobs. A seed job for each driver compiles the T3 integration test target with sccache v0.20.1. Each warm job starts on a different runner with the same empty Cargo target path. The GitHub Actions job restores the seed archive. The Azure job starts with an empty L0 disk cache and uses the seed's run-specific Blob prefix.
+
+Each job prints an `SCCACHE_AZURE_BENCH` record with compiler and runner details, restore and compile time, and compiler cache statistics. The Azure warm job requires an L1 hit. The archive cleanup job records the compressed GitHub Actions bytes it frees. Azure payload bytes and request counts come from temporary storage logs filtered to the benchmark Blob prefix. Successful read and write counts in sccache describe cache operations, and a single operation can result in several Azure requests.
+
 ## Re-run it when a blob store returns
 
 `pipeline.yml` runs with `WF_BLOB_CACHE: "off"` because the Oracle bucket is unreachable (`docs/solutions/ci/cache-layers.md`). When a store is back, run the bench again and compare the backends: the `restore_s` of a blob restore (`wf cache restore|save pnpm|metro`, the Nx and sccache shim) against the `restore_s` here, with the same `cold_s`. A blob store can also supplement the Actions cache: layers whose compressed size is large for what they save belong in the blob store, small layers with a high `net_s` stay in `actions/cache`. To measure a blob backend, add a second variant to each job next to the `actions/cache` steps (save, wipe, restore, warm) and keep the `emit` call and its field names; the table needs no change.

@@ -132,6 +132,28 @@ fn azure_compiler_cache_is_opt_in_for_one_trusted_integration_shard() {
 }
 
 #[test]
+fn the_azure_sccache_benchmark_compares_the_same_compile_on_fresh_seed_and_warm_runners() {
+    // Given the cache benchmark workflow and the reusable compile job
+    let workflow = read(".github/workflows/cache-bench.yml");
+    let seed = job_block(&workflow, "sccache-azure-seed");
+    let warm = job_block(&workflow, "sccache-azure-warm");
+    let compile = read(".github/workflows/sccache-azure-benchmark.yml");
+
+    // When a tagged benchmark runs
+    assert!(seed.contains("[sccache-azure-bench]"));
+    assert!(seed.contains("driver: [github-actions, azure]") && warm.contains("driver: [github-actions, azure]"));
+    assert!(warm.contains("needs: sccache-azure-seed"));
+    assert!(seed.contains("uses: ./.github/workflows/sccache-azure-benchmark.yml"));
+    assert!(warm.contains("uses: ./.github/workflows/sccache-azure-benchmark.yml"));
+
+    // Then both drivers compile the same integration target from an empty Cargo target
+    assert!(compile.contains("cargo test --locked --manifest-path clis/Cargo.toml -p t3-serve --test integration --no-run"));
+    assert!(compile.contains("test ! -e \"$CARGO_TARGET_DIR\""));
+    assert!(compile.contains("inputs.warm && inputs.driver == 'github-actions'"));
+    assert!(compile.contains("prefix: bench/"));
+}
+
+#[test]
 fn the_browser_job_installs_chromium_beside_the_web_export_and_joins_it_before_its_tests() {
     // Given the e2e workflow
     let text = read(".github/workflows/e2e-tests.yml");
