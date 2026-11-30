@@ -60,6 +60,7 @@ knowledge                    docs/solutions knowledge index (rank, index, stale)
   stale                      List learnings not touched in --days
 rca                          Work on the cheap-model ladder: ask, stats, plan, worker, ladder
   ask                        Run one prompt on the cheap-model ladder (rca): an argument, --prompt, --prompt-
+  mcp                        Expose RCA turns to an MCP client over stdio
   plan                       Run docs/plans/<slug>/units.jsonl on git-leased worktrees (the git-state worker)
   stats                      The run-log summary of the cheap-model ladder
   ladder                     The cheap-model ladder's administration
@@ -3898,6 +3899,7 @@ Commands:
                            sync-pricing
   sessions                 The sessions the rca service keeps: rm
   bearers                  The rca service's device bearers: mint, list, revoke
+  mcp                      Expose RCA turns to an MCP client over stdio
   login                    The agent CLIs' logins at the workspace host: start,
                            respond, complete, cancel, status, logout
 ```
@@ -4198,6 +4200,39 @@ no such bearer or cannot be reached ({ok: false, error, status, next}).
 
 Options:
   -h, --help  display help for command
+```
+
+</details>
+
+### `wf rca mcp`
+
+Start a stdio MCP server for one RCA service. Configure the MCP client to supply an environment variable containing a device bearer for that service.
+
+Usage: `wf rca mcp --url <ws://host:port> --secret-env <name>`
+
+Examples:
+
+```sh
+wf rca mcp --url ws://127.0.0.1:28787 --secret-env RCA_DEVICE_BEARER
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf rca mcp --url <ws://host:port> --secret-env <name>
+
+Start a stdio MCP server for one RCA service. Pass the name of an environment
+variable containing one device bearer minted for that service. The endpoint must be on loopback or a private network.
+
+Tools start a turn in an attached workspace, follow ordered text and tool output,
+and interrupt a named turn. A client that supplies a progress token receives
+live progress. Follow resumes its RCA subscription after a disconnected socket
+and returns the completed assistant text and last event sequence.
+
+Options:
+  --url <address>    RCA service origin (ws://host:port)
+  --secret-env <name>  Name of the environment variable holding the device bearer
+  -h, --help          Display help
 ```
 
 </details>

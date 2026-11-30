@@ -6,6 +6,7 @@ use std::thread;
 use tungstenite::handshake::server::{Request, Response};
 use tungstenite::{accept_hdr, Message, WebSocket};
 
+#[allow(clippy::result_large_err)] // tungstenite fixes the callback's error type
 fn connection(listener: &TcpListener) -> WebSocket<TcpStream> {
     let (stream, _) = listener.accept().unwrap();
     stream
