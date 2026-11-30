@@ -18,7 +18,7 @@ whether the VM stopped sampling), read from reporting-service over the tailnet
 (WF_VM_STATS_URL, default http://reporting-service:8791; a line says why when it
 cannot be read), then per job CPU, I/O wait and memory, and the containers that
 used the VM, biggest disk writers first; a Cache section (build cache, Nx replays,
-sccache and docker layers per job and for the run, and the tasks that ran for lack
+sccache, pnpm store restores and docker layers per job and for the run, and the tasks that ran for lack
 of a hit, slowest first); the e2e units of the commit (from the file WF_CI_RESULTS
 names, written by `wf test results --json`); and collapsed blocks with the slowest
 steps per job, slowest tests, test suites, Nx runs (critical path, recoverable

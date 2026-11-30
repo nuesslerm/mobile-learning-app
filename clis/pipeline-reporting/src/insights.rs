@@ -34,6 +34,7 @@ pub struct LogFacts {
     pub phases: Vec<(String, u64)>,
     /// sccache's own hits, misses and write errors.
     pub sccache: Option<(u64, u64, u64)>,
+    pub pnpm: Option<PnpmRestore>,
     /// What each Nx stage cost this process tree: target, CPU seconds, bytes written, wall seconds.
     pub nx_cost: Vec<(String, f64, u64, f64)>,
 }
@@ -56,6 +57,13 @@ fn tagged(line: &str) -> (&str, &str) {
     }
 }
 
+fn sccache_snapshot(line: &str) -> Option<(u64, u64, u64)> {
+    let value: Value = serde_json::from_str(line).ok()?;
+    let stats = value.get("stats")?;
+    let count = |key: &str| Some(stats[key]["counts"].as_object()?.values().filter_map(Value::as_u64).sum());
+    Some((count("cache_hits")?, count("cache_misses")?, stats["cache_write_errors"].as_u64().unwrap_or(0)))
+}
+
 pub fn facts(log: &str) -> LogFacts {
     static COLOUR: OnceLock<Regex> = OnceLock::new();
     static TASK: OnceLock<Regex> = OnceLock::new();
@@ -72,6 +80,7 @@ pub fn facts(log: &str) -> LogFacts {
         re(&CACHE, r"^(\d+)/(\d+) hit"),
     );
     let mut out = LogFacts::default();
+    let mut sccache_job = None;
     let (mut in_timings, mut last_tag) = (false, String::new());
     let mut pending: BTreeMap<String, (String, f64)> = BTreeMap::new();
     let (mut duration, mut hits, mut critical) = (None::<String>, None::<(u64, u64)>, None::<String>);
@@ -127,8 +136,26 @@ pub fn facts(log: &str) -> LogFacts {
                 let sum = out.sccache.unwrap_or((0, 0, 0));
                 out.sccache = Some((sum.0 + n("hits"), sum.1 + n("misses"), sum.2 + n("writeErrors")));
             }
+        } else if let Some((_, result)) = bare.strip_prefix("- **pnpm** (").and_then(|line| line.split_once("): ")) {
+            out.pnpm = match result.split_once(", restored ").map(|(result, _)| result) {
+                Some("hit") => Some(PnpmRestore::Exact),
+                Some("miss") => Some(PnpmRestore::Miss),
+                Some("FAILED (error)" | "FAILED (timeout)") => Some(PnpmRestore::Failed),
+                Some(result) if result.starts_with("partial (matched restore key ") => Some(PnpmRestore::Fallback),
+                _ => out.pnpm,
+            };
+        } else if let Some((_, stats)) = bare.strip_prefix("- **sccache-").and_then(|line| line.split_once(" before save: ")) {
+            if let Some((_, stats)) = stats.split_once(" MB, ") {
+                let fields = || stats.split(';').map(str::trim);
+                let hits = fields().find_map(|field| field.strip_prefix("Cache hits ")?.parse::<u64>().ok());
+                let misses = fields().find_map(|field| field.strip_prefix("Cache misses ")?.parse::<u64>().ok());
+                sccache_job = hits.zip(misses).map(|(hits, misses)| (hits, misses, 0));
+            }
+        } else if bare.starts_with(r#"{"stats":{"compile_requests":"#) {
+            sccache_job = sccache_snapshot(bare).or(sccache_job);
         }
     }
+    out.sccache = out.sccache.or(sccache_job);
     out
 }
 
@@ -228,6 +255,27 @@ pub fn where_time_went(jobs: &[JobTime], facts: &[(String, LogFacts)], so_far: b
     out
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PnpmRestore {
+    Exact,
+    Fallback,
+    Miss,
+    Failed,
+}
+
+impl PnpmRestore {
+    const ALL: [Self; 4] = [Self::Exact, Self::Fallback, Self::Miss, Self::Failed];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Exact => "exact",
+            Self::Fallback => "fallback",
+            Self::Miss => "miss",
+            Self::Failed => "failed",
+        }
+    }
+}
+
 /// One job's cache figures.
 #[derive(Debug, Default, Clone)]
 pub struct CacheFacts {
@@ -237,6 +285,7 @@ pub struct CacheFacts {
     /// Nx tasks replayed of those run.
     pub nx: Option<(u64, u64)>,
     pub sccache: Option<(u64, u64, u64)>,
+    pub pnpm: Option<PnpmRestore>,
     pub layers: Option<(u64, u64)>,
 }
 
@@ -246,7 +295,7 @@ fn pct(part: u64, whole: u64) -> String {
 
 /// Every cache layer per job with the totals over the run, then the work that ran for lack of a hit, slowest first.
 pub fn cache_section(rows: &[CacheFacts], facts: &[(String, LogFacts)]) -> String {
-    if rows.iter().all(|r| r.build.is_none() && r.nx.is_none() && r.sccache.is_none() && r.layers.is_none()) {
+    if rows.iter().all(|r| r.build.is_none() && r.nx.is_none() && r.sccache.is_none() && r.pnpm.is_none() && r.layers.is_none()) {
         return String::new();
     }
     let sum2 = |pick: &dyn Fn(&CacheFacts) -> Option<(u64, u64)>| rows.iter().filter_map(pick).fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
@@ -254,17 +303,23 @@ pub fn cache_section(rows: &[CacheFacts], facts: &[(String, LogFacts)]) -> Strin
     let nx = sum2(&|r| r.nx);
     let scc = sum2(&|r| r.sccache.map(|s| (s.0, s.0 + s.1)));
     let layers = sum2(&|r| r.layers);
+    let pnpm = if rows.iter().any(|r| r.pnpm.is_some()) {
+        PnpmRestore::ALL.iter().map(|outcome| format!("{} {}", rows.iter().filter(|r| r.pnpm == Some(*outcome)).count(), outcome.label())).collect::<Vec<_>>().join(", ")
+    } else {
+        "-".into()
+    };
     let mut out = format!("\n{}\n\n", crate::sections::CACHE);
-    out.push_str(&format!("**Whole run:** build cache {} · Nx tasks replayed {} · sccache {} · docker layers cached {}\n\n", pct(build.0, build.1), pct(nx.0, nx.1), pct(scc.0, scc.1), pct(layers.0, layers.1)));
-    out.push_str("| Job | Nx tasks | Build cache | sccache | Layers |\n|---|---|---|---|---|\n");
+    out.push_str(&format!("**Whole run:** build cache {} · Nx tasks replayed {} · sccache {} · pnpm store {pnpm} · docker layers cached {}\n\n", pct(build.0, build.1), pct(nx.0, nx.1), pct(scc.0, scc.1), pct(layers.0, layers.1)));
+    out.push_str("| Job | Nx tasks | Build cache | sccache | pnpm store | Layers |\n|---|---|---|---|---|---|\n");
     for r in rows {
         let cell = |v: Option<String>| v.unwrap_or_else(|| "-".into());
         out.push_str(&format!(
-            "| {} | {} | {} | {} | {} |\n",
+            "| {} | {} | {} | {} | {} | {} |\n",
             crate::cell(&r.name),
             cell(r.nx.map(|n| pct(n.0, n.1))),
             cell(r.build.map(|b| format!("{}<br><sub>get {:.0} ms · {} put</sub>", pct(b.0, b.0 + b.1), b.3, b.2))),
             cell(r.sccache.map(|s| format!("{}{}", pct(s.0, s.0 + s.1), if s.2 > 0 { format!(" ⚠️ {} write errors", s.2) } else { String::new() }))),
+            r.pnpm.map_or("-", PnpmRestore::label),
             cell(r.layers.map(|l| pct(l.0, l.1)))
         ));
     }
@@ -353,6 +408,12 @@ mod tests {
         assert_eq!(f.sccache, Some((4, 6, 0)));
     }
 
+    #[test]
+    fn given_an_azure_sccache_snapshot_when_read_then_compile_counts_include_each_language_once() {
+        let log = r#"2026-11-30T11:30:44.6579157Z {"stats":{"compile_requests":1700,"cache_hits":{"counts":{"Rust":1036,"C/C++":242,"Assembler":210},"adv_counts":{"rust":1036}},"cache_misses":{"counts":{"Rust":5}},"cache_write_errors":0},"cache_location":"Multi-level (2 levels)"}"#;
+        assert_eq!(facts(log).sccache, Some((1488, 5, 0)));
+    }
+
     fn job(name: &str, started: i64, ended: i64, queued: i64) -> JobTime {
         JobTime { name: name.into(), started: Some(started), ended: Some(ended), queued: Some(queued), steps: vec![("Flow tests".into(), ended - started - 5)] }
     }
@@ -369,7 +430,7 @@ mod tests {
 
     #[test]
     fn given_cache_figures_when_laid_out_then_the_whole_run_and_each_job_show_their_hit_rates_and_the_slowest_tasks_that_ran() {
-        let rows = [CacheFacts { name: "flow".into(), build: Some((9, 1, 1, 63.0)), nx: Some((1, 3)), sccache: Some((4, 6, 2)), layers: Some((3, 33)) }];
+        let rows = [CacheFacts { name: "flow".into(), build: Some((9, 1, 1, 63.0)), nx: Some((1, 3)), sccache: Some((4, 6, 2)), layers: Some((3, 33)), ..CacheFacts::default() }];
         let text = cache_section(&rows, &[("flow".to_string(), facts(LOG))]);
         assert!(text.contains("build cache 90% (9/10)") && text.contains("Nx tasks replayed 33% (1/3)") && text.contains("sccache 40% (4/10)"), "{text}");
         assert!(text.contains("2 write errors") && text.contains("`crate-a:cargo-flow (flow)` 152.0 s"), "{text}");

@@ -434,9 +434,19 @@ fn stats(log: &str) -> Stats {
     let eas = re(&EAS, r#""(exportS|uploadS|servedS)"\s*:\s*([0-9.]+)"#);
     let mut out = Stats { cache: cache_of(&lines), ..Stats::default() };
     let (mut nx, mut layers, mut times) = ((0u64, 0u64, false), (0u64, 0u64), Vec::<(String, String)>::new());
+    let mut nx_stages: Option<(u64, u64)> = None;
     for line in &lines {
         if let Some(c) = replayed.captures(line) {
             nx = (nx.0 + c[1].parse::<u64>().unwrap_or(0), nx.1 + c[2].parse::<u64>().unwrap_or(0), true);
+        }
+        if line.contains("source=ci-cache msg=\"nx.stage.summary\"") {
+            let fields = crate::ci_cache_health::fields(line);
+            let count = |key| crate::ci_cache_health::get(&fields, key).parse::<u64>();
+            if let (Ok(ran), Ok(replayed)) = (count("ran"), count("replayed")) {
+                let totals = nx_stages.get_or_insert((0, 0));
+                totals.0 += replayed;
+                totals.1 += ran + replayed;
+            }
         }
         if let Some(c) = krate.captures(line) {
             let (name, hit) = (c[1].to_string(), c.get(2).is_some_and(|m| m.as_str().contains("cache")));
@@ -454,7 +464,7 @@ fn stats(log: &str) -> Stats {
             times.push((c[1].to_string(), c[2].to_string()));
         }
     }
-    out.nx = nx.2.then_some((nx.0, nx.1));
+    out.nx = nx_stages.or_else(|| nx.2.then_some((nx.0, nx.1)));
     out.layers = (layers.1 > 0).then_some(layers);
     let find = |key: &str| times.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone());
     out.eas = (!times.is_empty()).then(|| format!("EAS export {} s, upload {} s, served {} s", find("exportS").unwrap_or("-".into()), find("uploadS").unwrap_or("-".into()), find("servedS").unwrap_or("-".into())));
@@ -1167,12 +1177,13 @@ fn cache_rows(shown: &[(&Value, Stats)], facts: &[(String, crate::ci_insights::L
         .iter()
         .map(|(j, s)| {
             let name = text(j, "name");
-            let sccache = facts.iter().find(|(n, _)| *n == name).and_then(|(_, f)| f.sccache);
+            let facts = facts.iter().find(|(n, _)| *n == name).map(|(_, facts)| facts);
             crate::ci_insights::CacheFacts {
                 build: s.cache.map(|c| (c.hits, c.misses, c.puts, if c.gets == 0 { 0.0 } else { c.get_ms / c.gets as f64 })),
                 nx: s.nx,
                 layers: s.layers,
-                sccache,
+                sccache: facts.and_then(|f| f.sccache),
+                pnpm: facts.and_then(|f| f.pnpm),
                 name,
             }
         })

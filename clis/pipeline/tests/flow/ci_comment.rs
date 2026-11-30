@@ -553,6 +553,7 @@ fn a_failure_a_task_prints_behind_nxs_project_label_is_the_cause_and_the_stage_s
 }
 
 const TIMED_LOG: &str = "2026-10-23T10:00:00.0000000Z crate-slow: test ci::very_slow ... 
+2026-10-23T10:00:00.0000000Z - **pnpm** (core-tests): partial (matched restore key `pnpm-Linux-X64-previous`), restored 2095 MB
 2026-10-23T10:03:20.0000000Z crate-slow: ok
 2026-10-23T10:03:21.0000000Z crate-slow: test result: ok. 1 passed; 0 failed; finished in 200.00s
 2026-10-23T10:03:30.0000000Z Task Execution Timings:
@@ -563,7 +564,10 @@ const TIMED_LOG: &str = "2026-10-23T10:00:00.0000000Z crate-slow: test ci::very_
 2026-10-23T10:03:30.0000000Z   Cache:             0/1 hit (0%)
 2026-10-23T10:03:30.0000000Z   Critical path:     3m 20s (1 task)
 2026-10-23T10:03:30.0000000Z   Recoverable time:  10.0s (5% of the run)
-2026-10-23T10:03:31.0000000Z wf: sccache {\"hits\":\"3\",\"misses\":\"7\",\"writeErrors\":\"0\"}
+2026-10-23T10:03:30.0000000Z verify: nx lint over 2 projects: 1 of 2 tasks replayed from the cache
+2026-10-23T10:03:30.0000000Z ts=1792749810 level=info source=ci-cache msg=\"nx.stage.summary\" stage=typecheck-lint-unit-tests target=lint ran=1 replayed=1 replay_ratio=0.50
+2026-10-23T10:03:30.0000000Z ts=1792749810 level=info source=ci-cache msg=\"nx.stage.summary\" stage=flow-tests target=cargo-flow ran=1 replayed=2 replay_ratio=0.67
+2026-10-23T10:03:31.0000000Z - **sccache-flow-tests** (core-tests) before save: 214 MB, Compile requests 10;Cache hits 3;Cache misses 7;Cache misses (Rust) 7;, not saving, exact key hit
 2026-10-23T10:03:31.0000000Z wf: nx cost {\"target\":\"cargo-flow\",\"cpuSeconds\":120.0,\"writtenBytes\":2000000000,\"seconds\":100.0}
 ";
 
@@ -600,6 +604,9 @@ fn the_report_says_where_the_time_went_what_waited_who_wrote_the_disk_and_what_t
     assert!(body.contains("ci::very_slow") && body.contains("crate-slow:cargo-flow"), "{body}");
     assert!(body.contains("agent-shell") && body.contains("2.5 GB"), "the container that wrote 2.5 GB: {body}");
     assert!(body.contains("sccache 30% (3/10)") && body.contains("Nx runs"), "{body}");
+    assert!(body.contains("| flow-tests | 60% (3/5) |") && body.contains("Nx tasks replayed 57% (4/7)"), "{body}");
+    assert!(body.contains("pnpm store 0 exact, 1 fallback, 0 miss, 0 failed"), "{body}");
+    assert!(body.lines().any(|line| line.starts_with("| flow-tests |") && line.contains("| fallback |")), "{body}");
     assert!(body.contains("| flow-tests | cargo-flow | 120 s | 60% | 2.0 GB | 100 s |"), "the stage's CPU seconds, share of both cores and bytes written: {body}");
     assert!(body.contains("the host was busy 1.80 = containers 0.80 + the hypervisor 0.20 + not in any container 0.80 (44% of the busy time)"), "the two-core split of the busy time: {body}");
 }
