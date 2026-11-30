@@ -55,6 +55,9 @@ Conductor 0.101.2 passed this record-and-replay pattern for workspace creation, 
 
 The [Conductor launcher](../../clis/mimic/cli/src/conductor/launcher.py) checks the installed 0.101.2 bundle, copies it, applies the version-specific changes to `main.cjs`, repacks the archive, and verifies the signature on the copy. A fixture prepared by an earlier launcher needs to be prepared again for `--offscreen`.
 
+
+The launcher is embedded in the separate `wf-mimic` executable. If a local release build predates the offscreen cache fix, rebuild it from current `dev` with `cargo build --manifest-path clis/Cargo.toml --locked --release -p wf-mimic --bin wf-mimic`. The current launcher disables Chromium’s GPU shader disk cache for offscreen sessions. If macOS reports a crash, check the executable path in the report to identify the disposable fixture, and compare the crash report list before and after the same journey on the rebuilt CLI.
+
 ~~~sh
 scratch=$(mktemp -d /tmp/wf-conductor-offscreen.XXXXXX)
 cat > "$scratch/sign-in.lua" <<'LUA'
