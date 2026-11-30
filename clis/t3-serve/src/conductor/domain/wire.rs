@@ -121,7 +121,7 @@ impl TurnIdentity<'_> {
                 {
                     if let Some(provider_thread) = completion["thread_id"].as_str() {
                         return Ok(Some(self.agent_notification(
-                            self.completed(completion),
+                            codex_completion(self.config, completion),
                             provider_thread,
                             &id,
                         )));
@@ -137,26 +137,6 @@ impl TurnIdentity<'_> {
         Ok(Some(self.agent_notification(raw, thread, &id)))
     }
 
-    fn completed(&self, completion: &Value) -> Value {
-        let config = self.config.unwrap_or(&Value::Null);
-        let settings = &completion["settings"];
-        json!({
-            "type": "turn.completed",
-            "conductor_sdk_metadata": {
-                "requestedModel": config["model"],
-                "requestedReasoningEffort": config["thinkingLevel"],
-                "requestedServiceTier": null,
-                "requestedFastMode": config["fastMode"].as_bool().unwrap_or(false),
-                "requestedThinkingLevel": config["thinkingLevel"],
-                "model": settings["model"],
-                "modelProvider": settings["modelProvider"],
-                "reasoningEffort": settings["reasoningEffort"],
-                "serviceTier": settings["serviceTier"],
-            },
-            "usage": completion["usage"],
-        })
-    }
-
     fn agent_notification(&self, raw: Value, thread: &str, id: &str) -> Value {
         self.notification(json!({
             "type":"agent","rawPayload":{"event":raw,"thread_id":thread},
@@ -170,4 +150,24 @@ impl TurnIdentity<'_> {
         }});
         json!({"type":"event","event":"rpc_from_sidecar","payload":{"line":line.to_string()}})
     }
+}
+
+pub fn codex_completion(config: Option<&Value>, completion: &Value) -> Value {
+    let config = config.unwrap_or(&Value::Null);
+    let settings = &completion["settings"];
+    json!({
+        "type": "turn.completed",
+        "conductor_sdk_metadata": {
+            "requestedModel": config["model"],
+            "requestedReasoningEffort": config["thinkingLevel"],
+            "requestedServiceTier": null,
+            "requestedFastMode": config["fastMode"].as_bool().unwrap_or(false),
+            "requestedThinkingLevel": config["thinkingLevel"],
+            "model": settings["model"],
+            "modelProvider": settings["modelProvider"],
+            "reasoningEffort": settings["reasoningEffort"],
+            "serviceTier": settings["serviceTier"],
+        },
+        "usage": completion["usage"],
+    })
 }

@@ -114,7 +114,7 @@ impl AgentLifecycleGroup {
 
     fn item(&self, params: &Value) -> Answer {
         let p = ItemGetParams::parse(params)?;
-        let page = self.runner.engine().history(&p.thread, 0, usize::MAX)?.ok_or_else(|| Refusal::not_found(&p.thread))?;
+        let page = self.runner.engine().history(&p.thread, 0, usize::MAX, false)?.ok_or_else(|| Refusal::not_found(&p.thread))?;
         let item = TranscriptResult::fold(&p.thread, &page.events).items.into_iter().find(|item| seq_of_item(item) == p.seq);
         match item {
             Some(item) => to_value(&ItemGetResult { thread: p.thread, item }),
@@ -143,7 +143,7 @@ impl AgentLifecycleGroup {
         let state = self.state(&p.thread)?;
         let mut restored = false;
         if p.restores_files() && state.thread.status != Status::Running {
-            let events = self.runner.engine().history(&p.thread, 0, usize::MAX)?.map(|page| page.events).unwrap_or_default();
+            let events = self.runner.engine().history(&p.thread, 0, usize::MAX, false)?.map(|page| page.events).unwrap_or_default();
             let live = live_turns(&events);
             let first_dropped = live.iter().position(|t| *t == p.turn).and_then(|at| live.get(at + 1));
             if let Some(first) = first_dropped {

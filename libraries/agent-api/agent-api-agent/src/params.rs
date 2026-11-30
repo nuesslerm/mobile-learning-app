@@ -129,6 +129,8 @@ pub struct HistoryParams {
     pub after_seq: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub include_created_at: Option<bool>,
 }
 
 impl HistoryParams {
@@ -305,7 +307,7 @@ mod tests {
         // Given a start with every field, a start with only the required ones, and a history with no limit
         let all = StartParams { thread: "t1".into(), workspace: "w1".into(), driver: "claudeAgent".into(), model: Some("opus".into()), prompt: "fix it".into(), attachments: Some(vec!["a1".into()]), runtime_mode: Some("auto-accept-edits".into()), interaction_mode: Some("plan".into()), provider_events: Some(true), reasoning_effort: Some("high".into()) };
         let minimal = StartParams { thread: "t1".into(), workspace: "w1".into(), driver: "codex".into(), prompt: "p".into(), ..StartParams::default() };
-        let history = HistoryParams { thread: "t1".into(), after_seq: 4, limit: None };
+        let history = HistoryParams { thread: "t1".into(), after_seq: 4, limit: None, include_created_at: None };
         // When each is encoded and read back
         // Then they round-trip, and a field that is none is absent from the frame
         assert_eq!(StartParams::parse(&all.to_value()), Ok(all));

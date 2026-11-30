@@ -24,6 +24,7 @@ pub enum Claim {
 pub struct HistoryIdentity {
     pub turn: String,
     pub user_message: String,
+    pub codex_config: Option<Value>,
 }
 
 pub trait State {

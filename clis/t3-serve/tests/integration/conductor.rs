@@ -177,6 +177,7 @@ fn real_rca_retains_worktree_and_chat_ids_and_starts_one_turn_across_mapper_rest
         thread: thread.clone(),
         after_seq: first_event.seq,
         limit: None,
+        include_created_at: None,
     };
     let result = resumed.call(THREAD_HISTORY, params.to_value()).unwrap();
     let history: HistoryResult = serde_json::from_value(result).unwrap();
@@ -513,13 +514,57 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
     assert_eq!(rows[0]["content"], "Fixture prompt");
     assert_eq!(rows[0]["id"], "c-message");
     assert_eq!(rows[0]["turn_id"], "c-turn");
-    assert_eq!(rows[1]["turn_id"], "c-turn");
-    assert_eq!(rows[1]["session_id"], "c-chat");
-    let reply: Value = serde_json::from_str(rows[1]["content"].as_str().unwrap()).unwrap();
+    // The pinned desktop stores system, item and result rows for the provider turn.
+    assert_eq!(rows.len(), 5);
+    assert!(rows.iter().all(|row| row["turn_id"] == "c-turn"
+        && row["session_id"] == "c-chat"
+        && row["created_at"].as_str().is_some()
+        && row["created_at"] == row["sent_at"]));
+    let assistant: Vec<Value> = rows[1..]
+        .iter()
+        .map(|row| {
+            assert_eq!(row["role"], "assistant");
+            assert_eq!(row["is_resumable_message"], 0);
+            serde_json::from_str(row["content"].as_str().unwrap()).unwrap()
+        })
+        .collect();
     assert_eq!(
-        reply["message"]["content"][0]["text"],
-        "First reply.\n\nSecond reply."
+        assistant
+            .iter()
+            .map(|row| row["type"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["system", "assistant", "assistant", "result"]
     );
+    assert!(assistant
+        .iter()
+        .all(|row| row["session_id"] == "scripted-thread"));
+    assert_eq!(
+        assistant[1]["message"]["content"][0]["text"],
+        "First reply."
+    );
+    assert_eq!(
+        assistant[2]["message"]["content"][0]["text"],
+        "Second reply."
+    );
+    assert_eq!(
+        assistant[3]["usage"],
+        json!({"input_tokens":21,"output_tokens":13,"cache_read_input_tokens":4})
+    );
+    assert_eq!(
+        assistant[3]["conductor_sdk_metadata"],
+        completion["event"]["conductor_sdk_metadata"]
+    );
+    send!(
+        socket,
+        sql(
+            6,
+            "plugin:sql|select",
+            "SELECT id, sdk_message_id, last_assistant_message_id, session_id, role, content, created_at, turn_id, sent_at, full_message, cancelled_at, model, is_resumable_message, queue_order, sender_id, sender_session_id, sender_api_key_name, sender_source, rowid AS transcript_rowid FROM session_messages WHERE session_id = ? AND sent_at IS NOT NULL ORDER BY sent_at, rowid LIMIT ? OFFSET ?",
+            json!(["c-chat", 2, 2]),
+        )
+    );
+    let page = read!(socket);
+    assert_eq!(page["result"].as_array().unwrap(), &rows[2..4]);
     let persisted = Store::open(&state).unwrap();
     assert_eq!(
         persisted

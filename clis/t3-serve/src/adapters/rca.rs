@@ -1168,7 +1168,7 @@ impl AgentApi for RcaAgent {
     }
 
     fn history(&self, thread_id: &str, after_seq: u64, limit: u32) -> Result<History, AgentError> {
-        let params = HistoryParams { thread: thread_id.to_string(), after_seq, limit: Some(limit) }.to_value();
+        let params = HistoryParams { thread: thread_id.to_string(), after_seq, limit: Some(limit), include_created_at: None }.to_value();
         // Take the idle connection before doing I/O so simultaneous readers never wait on each other.
         let cached = self.idle_history.lock().unwrap_or_else(|e| e.into_inner()).take();
         let mut client = match cached {

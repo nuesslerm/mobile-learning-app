@@ -1,13 +1,13 @@
-use super::ports::{Agent, Claim, HistoryIdentity, State, Write};
+use super::history::{event_rows, transcript_rows};
+use super::ports::{Agent, Claim, State, Write};
 use crate::conductor::domain::operation::Operation;
 use agent_api_agent::{
-    CreateParams, Role, StartParams, TranscriptItem, TranscriptParams, TranscriptResult,
-    THREAD_CREATE, THREAD_TRANSCRIPT, TURN_START,
+    CreateParams, HistoryParams, HistoryResult, StartParams, TranscriptParams, TranscriptResult,
+    THREAD_CREATE, THREAD_HISTORY, THREAD_TRANSCRIPT, TURN_START,
 };
-use agent_api_proto::Method;
+use agent_api_proto::{Event, Method};
 use agent_api_workspace::worktrees::WORKTREE_CREATE;
 use serde_json::{json, Value};
-use std::collections::HashMap;
 
 #[derive(Debug, PartialEq)]
 pub enum Mapped {
@@ -114,22 +114,55 @@ impl Mapper<'_> {
                 offset,
             } => {
                 let thread = self.mapped_id(Write::Chat, chat, "/thread/id")?;
-                let result = self
-                    .agent
-                    .call(THREAD_TRANSCRIPT, TranscriptParams { thread }.to_value())?;
-                let history: TranscriptResult = serde_json::from_value(result)
-                    .map_err(|e| format!("Invalid RCA transcript: {e}"))?;
                 let identities = self.state.history_identities(chat)?;
-                let rows: Vec<_> = history
-                    .items
-                    .iter()
-                    .filter_map(|item| history_row(chat, &history.thread, item, &identities))
-                    .skip(offset)
-                    .take(limit)
-                    .collect();
-                Ok(Mapped::Reply(json!(rows)))
+                let rows = if identities
+                    .values()
+                    .any(|identity| identity.codex_config.is_some())
+                {
+                    let events = self.history_events(&thread)?;
+                    event_rows(chat, &thread, &identities, &events)?
+                } else {
+                    let result = self
+                        .agent
+                        .call(THREAD_TRANSCRIPT, TranscriptParams { thread }.to_value())?;
+                    let transcript: TranscriptResult = serde_json::from_value(result)
+                        .map_err(|e| format!("Invalid RCA transcript: {e}"))?;
+                    transcript_rows(chat, &transcript, &identities)
+                };
+                Ok(Mapped::Reply(Value::Array(
+                    rows.into_iter().skip(offset).take(limit).collect(),
+                )))
             }
             Operation::Native => Ok(Mapped::Forward),
+        }
+    }
+
+    fn history_events(&mut self, thread: &str) -> Result<Vec<Event>, String> {
+        let mut params = HistoryParams {
+            thread: thread.into(),
+            limit: Some(200),
+            include_created_at: Some(true),
+            ..Default::default()
+        };
+        let mut events = Vec::new();
+        let mut snapshot_end = None;
+        loop {
+            let result = self.agent.call(THREAD_HISTORY, params.to_value())?;
+            let page: HistoryResult =
+                serde_json::from_value(result).map_err(|e| format!("Invalid RCA history: {e}"))?;
+            let end = *snapshot_end.get_or_insert(page.last_seq);
+            let page_events = page.events().map_err(|e| e.to_string())?;
+            let last = page_events
+                .last()
+                .map_or(params.after_seq, |event| event.seq);
+            events.extend(page_events.into_iter().take_while(|event| event.seq <= end));
+            if !page.more || last >= end {
+                return Ok(events);
+            }
+            if last <= params.after_seq {
+                return Err("RCA history page did not advance".into());
+            }
+            params.after_seq = last;
         }
     }
 
@@ -184,44 +217,4 @@ fn id_at(result: &Value, path: &str) -> Result<String, String> {
         .filter(|s| !s.is_empty())
         .map(str::to_owned)
         .ok_or_else(|| format!("RCA response omitted {path}"))
-}
-
-fn history_row(
-    chat: &str,
-    thread: &str,
-    item: &TranscriptItem,
-    identities: &HashMap<String, HistoryIdentity>,
-) -> Option<Value> {
-    let TranscriptItem::Message {
-        seq,
-        turn,
-        role,
-        text,
-    } = item
-    else {
-        return None;
-    };
-    let content = match role {
-        Role::User => text.clone(),
-        Role::Assistant => json!({
-            "type":"assistant","session_id":thread,
-            "message":{"role":"assistant","content":[{"type":"text","text":text}]}
-        })
-        .to_string(),
-    };
-    let identity = turn.as_ref().and_then(|id| identities.get(id));
-    let message_id = match (role, identity) {
-        (Role::User, Some(identity)) => identity.user_message.clone(),
-        _ => format!("{chat}:{seq}"),
-    };
-    let turn = identity
-        .map(|identity| identity.turn.as_str())
-        .or(turn.as_deref());
-    Some(json!({
-        "id":message_id,"session_id":chat,"role":role,"content":content,
-        "turn_id":turn,"transcript_rowid":seq,
-        "sdk_message_id":null,"last_assistant_message_id":null,"created_at":null,"sent_at":null,
-        "full_message":null,"cancelled_at":null,"model":null,"is_resumable_message":null,"queue_order":null,
-        "sender_id":null,"sender_session_id":null,"sender_api_key_name":null,"sender_source":null,
-    }))
 }

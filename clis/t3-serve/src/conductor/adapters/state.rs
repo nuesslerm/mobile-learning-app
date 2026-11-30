@@ -88,21 +88,7 @@ impl Store {
             )
             .optional()
             .map_err(text)?;
-        let Some(raw) = config else {
-            return Ok(TurnPresentation::default());
-        };
-        let stored: Value = serde_json::from_str(&raw).map_err(text)?;
-        if stored["providerEvents"] == true {
-            Ok(TurnPresentation {
-                config: stored.get("config").cloned(),
-                provider_events: true,
-            })
-        } else {
-            Ok(TurnPresentation {
-                config: Some(stored),
-                provider_events: false,
-            })
-        }
+        turn_presentation(config.as_deref())
     }
 
     pub fn delivered(&mut self, turn: &Track, seq: u64, finished: bool) -> Result<(), String> {
@@ -132,6 +118,24 @@ impl Store {
 
     pub fn acknowledge(&mut self, chat: &str, seq: u64) -> Result<(), String> {
         advance_cursor(&self.0, chat, seq)
+    }
+}
+
+fn turn_presentation(raw: Option<&str>) -> Result<TurnPresentation, String> {
+    let Some(raw) = raw else {
+        return Ok(TurnPresentation::default());
+    };
+    let stored: Value = serde_json::from_str(raw).map_err(text)?;
+    if stored["providerEvents"] == true {
+        Ok(TurnPresentation {
+            config: stored.get("config").cloned(),
+            provider_events: true,
+        })
+    } else {
+        Ok(TurnPresentation {
+            config: Some(stored),
+            provider_events: false,
+        })
     }
 }
 
@@ -247,20 +251,33 @@ impl State for Store {
     fn history_identities(&self, chat: &str) -> Result<HashMap<String, HistoryIdentity>, String> {
         let mut query = self
             .0
-            .prepare("SELECT rca_turn, turn, user_message FROM tracks WHERE chat = ?1")
+            .prepare("SELECT tracks.rca_turn, tracks.turn, tracks.user_message, turn_configs.config
+                      FROM tracks LEFT JOIN turn_configs ON tracks.turn = turn_configs.turn WHERE tracks.chat = ?1")
             .map_err(text)?;
         let rows = query
             .query_map([chat], |row| {
                 Ok((
                     row.get(0)?,
-                    HistoryIdentity {
-                        turn: row.get(1)?,
-                        user_message: row.get(2)?,
-                    },
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get::<_, Option<String>>(3)?,
                 ))
             })
             .map_err(text)?;
-        rows.collect::<Result<_, _>>().map_err(text)
+        rows.map(|row| {
+            let (rca_turn, turn, user_message, raw) = row.map_err(text)?;
+            let presentation = turn_presentation(raw.as_deref())?;
+            let codex_config = presentation.config.filter(|_| presentation.provider_events);
+            Ok((
+                rca_turn,
+                HistoryIdentity {
+                    turn,
+                    user_message,
+                    codex_config,
+                },
+            ))
+        })
+        .collect()
     }
 }
 

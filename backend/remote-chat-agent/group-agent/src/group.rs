@@ -76,13 +76,13 @@ impl AgentThreadsGroup {
 
     fn history(&self, params: &Value) -> Answer {
         let p = HistoryParams::parse(params)?;
-        let page = self.engine().history(&p.thread, p.after_seq, p.page() as usize)?.ok_or_else(|| Refusal::not_found(&p.thread))?;
+        let page = self.engine().history(&p.thread, p.after_seq, p.page() as usize, p.include_created_at.unwrap_or(false))?.ok_or_else(|| Refusal::not_found(&p.thread))?;
         to_value(&HistoryResult::new(&page.events, page.last_seq, page.more))
     }
 
     fn transcript(&self, params: &Value) -> Answer {
         let p = TranscriptParams::parse(params)?;
-        let page = self.engine().history(&p.thread, 0, usize::MAX)?.ok_or_else(|| Refusal::not_found(&p.thread))?;
+        let page = self.engine().history(&p.thread, 0, usize::MAX, false)?.ok_or_else(|| Refusal::not_found(&p.thread))?;
         to_value(&TranscriptResult::fold(&p.thread, &page.events))
     }
 

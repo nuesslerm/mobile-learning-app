@@ -123,7 +123,7 @@ impl Rig {
     }
 
     fn events(&self, thread: &str) -> Vec<Event> {
-        self.engine.history(thread, 0, usize::MAX).unwrap().unwrap().events
+        self.engine.history(thread, 0, usize::MAX, false).unwrap().unwrap().events
     }
 
     fn kinds(&self, thread: &str) -> Vec<String> {

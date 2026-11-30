@@ -94,7 +94,7 @@ impl ThreadEngine for MemoryThreads {
         Ok(rows.into_iter().map(Row::view).collect())
     }
 
-    fn history(&self, thread: &str, after_seq: u64, limit: usize) -> Result<Option<Page>, EngineError> {
+    fn history(&self, thread: &str, after_seq: u64, limit: usize, _include_created_at: bool) -> Result<Option<Page>, EngineError> {
         let inner = self.held()?;
         Ok(inner.threads.iter().find(|row| row.new.id == thread).map(|row| {
             let after: Vec<Event> = row.events.iter().filter(|e| e.seq > after_seq).cloned().collect();
