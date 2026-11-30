@@ -155,10 +155,19 @@ local function con_custom(code)
   device:extended_wait_until{visible={id='ConsoleField-nums'}, timeout=10000, label='the custom case field'}
 end
 
+-- a focused case field brings the keyboard up and the sheet follows it: the footer is tapped once it rests above the keyboard
+local function footer_above_keyboard()
+  device:extended_wait_until{condition=function()
+    local kb, run = device:get_device_state('keyboard'), device:get_element({id='ConsoleFooterRun'})
+    return kb.visible and kb.bounds ~= nil and run ~= nil and run.bounds.bottom <= kb.bounds.top + 2
+  end, timeout=5000, interval=100, optional=true}
+end
+
 -- the first tap blurs a focused field and the keyboard's leaving moves the footer under it: a tap is repeated until the run starts
 local function footer_run()
   local before = 0
   for _, l in ipairs(device:get_logs{level='info'}) do if l:find('editor_v2.console.run_start', 1, true) then before = before + 1 end end
+  footer_above_keyboard()
   for _ = 1, 5 do
     device:tap_on({id='ConsoleFooterRun'})
     local started = device:extended_wait_until{condition=function()

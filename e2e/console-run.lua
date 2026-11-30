@@ -59,6 +59,14 @@ local function bounds(id) local e = device:get_element({id=id}); return e and e.
 local function text(id) local e = device:get_element({id=id}); return e and e.text or nil end
 local function screen() return device:get_device_state('screen') end
 
+-- a focused case field brings the keyboard up and the sheet follows it: the footer is tapped once it rests above the keyboard
+local function footer_above_keyboard()
+  device:extended_wait_until{condition=function()
+    local kb, run = device:get_device_state('keyboard'), device:get_element({id='ConsoleFooterRun'})
+    return kb.visible and kb.bounds ~= nil and run ~= nil and run.bounds.bottom <= kb.bounds.top + 2
+  end, timeout=5000, interval=100, optional=true}
+end
+
 local function hydrated()
   if android then return end
   device:extended_wait_until{condition=function() return logged('route.change') end, timeout=60000, interval=250, label='the page hydrated'}
@@ -239,6 +247,7 @@ local ok, failure = pcall(function()
     device:extended_wait_until{visible={id='ConsoleField-s'}, timeout=10000, label='the custom case field'}
     local starts, before = count_logged('editor_v2.console.run_start'), count_logged('editor_v2.console.run_end')
     -- the first tap blurs the focused field and the keyboard's leaving moves the footer under it: a tap is repeated until the run starts
+    footer_above_keyboard()
     for _ = 1, 5 do
       device:tap_on({id='ConsoleFooterRun'})
       if device:extended_wait_until{condition=function() return count_logged('editor_v2.console.run_start') > starts end, timeout=2500, interval=250, optional=true} then break end
