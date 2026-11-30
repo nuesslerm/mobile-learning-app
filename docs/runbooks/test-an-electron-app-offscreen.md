@@ -73,11 +73,12 @@ The launcher reports the paint evidence under `offscreen` and saves `report.json
 
 ## Replay the fresh-workspace chat controls
 
-From the repository root on the Mac, pass a prepared private Conductor fixture with a synthetic account and the imported `conductor-fixture` repository. The supplied repository needs the `fixture-target` branch. Use a new output directory.
+From the repository root on the Mac, prepare a synthetic account and repository from the pinned app. The seed command verifies the sign-in entry point before adding a local Git repository and a synthetic account token. Both commands need new output directories.
 
 ~~~sh
+python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-seed.py "$out/seed"
 python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-replay.py \
-  "$seed" "$synthetic_repo" "$out/chat-window"
+  "$out/seed/profile" "$out/seed/conductor-fixture" "$out/chat-window"
 ~~~
 
 The fixture copies the seed separately for reference and replay, records the stock chat-window controls, verifies the cassette, and replays it with the native companion absent. Both disposable launches omit the host SSH socket so recorded local shell commands can match their replay requests. Reference setup includes the observed read-only Xcode license check. On replay, the fixture creates one linked worktree at the live path after Mimic accepts the workspace insert. It retains the recorded Git metadata basename so the renderer's local Git watcher sees the expected directory. The fixture removes its worktrees when each run ends.

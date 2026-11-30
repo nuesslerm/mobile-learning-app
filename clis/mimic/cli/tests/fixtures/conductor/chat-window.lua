@@ -64,6 +64,21 @@ run_flow("Given the context control, when opening it, then context and usage are
   device:tap_on({point = "50%,42%"}, {label = "Dismiss context and usage"})
 end)
 
+run_flow("Given an idle chat, when submitting /clear, then a fresh composer replaces it", function()
+  local reset = {text = "Close this tab and start a fresh chat"}
+  local active = {css = tabs .. " button[role='tab'][aria-selected='true']"}
+  device:assert_visible(active)
+  device:tap_on(composer)
+  device:input_text("/clear")
+  device:assert_visible(reset)
+  device:tap_on(reset)
+  device:assert_visible({id = composer.id, text = "/clear"})
+  device:tap_on({id = "composer-send-button"})
+  device:assert_visible(composer)
+  device:assert_not_visible({id = composer.id, text = "/clear"})
+  device:assert_visible(active)
+end)
+
 run_flow("Given an empty composer, when typing /goal, then the slash menu filters to Goal", function()
   local goalHelp = {text = "Set the objective Codex should keep working toward"}
   local clearHelp = {text = "Close this tab and start a fresh chat"}

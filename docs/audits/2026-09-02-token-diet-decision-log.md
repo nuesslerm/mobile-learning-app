@@ -4296,6 +4296,8 @@ Built both Cargo packages and the `wf` router on macOS. One warm help call for e
 
 ## 2026-11-30 · Reproduce the Conductor chat-window replay
 
+On macOS, the seed command took 17.16 s (n=1) to prepare the pinned app, verify offscreen sign-in, and create the synthetic repository. The combined journey from that seed, including `/clear`, took 59.26 s end to end (n=1). Its stock run took 15.4 s and its offline run took 15.0 s. Replay reported zero mismatches and zero upstream connections. Keep the seed generator beside the journey so replay can start after scratch-directory cleanup.
+
 One local run of the versioned fixture on macOS took 54.33 s end to end. The stock browser journey took 13.2 s and the offline browser journey took 12.9 s. Cassette file verification passed. Replay had zero mismatches and zero upstream connections. Keep the single fixture command for the stock capture and offline replay so both use independently copied profiles with the same starting repository.
 
 A local diagnostic run with the host SSH socket omitted from both launches took 120.20 s end to end (n=1, child stderr enabled). The stock browser journey took 18.5 s and the offline journey took 17.8 s. Cassette verification passed. Offline replay had zero mismatches and zero upstream connections. The first non-diagnostic trial took 108.72 s and timed out before the offline renderer became ready. Keep the socket isolation in the disposable fixture so matching for host-dependent shell commands stays exact.
