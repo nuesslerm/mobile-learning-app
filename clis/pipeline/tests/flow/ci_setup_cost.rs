@@ -40,9 +40,10 @@ fn chromium_and_its_system_packages_come_from_a_cache_keyed_by_version_and_image
     assert!(key < restore && restore < save);
     assert!(action.contains("playwright-$version-$ImageVersion-"));
     assert!(action.contains("[ -n \"${ImageVersion:-}\" ] || exit 0"));
-    // And the script installs the .deb files with dpkg before any apt call, with the bounded mirror path behind them
-    assert!(script.contains("dpkg -i \"$debs\"/*.deb"));
-    assert!(script.find("dpkg -i \"$debs\"").unwrap() < script.find("install --with-deps chromium").unwrap());
+    // And APT resolves the local archive before the bounded mirror path is needed.
+    let offline = "apt-get -y --no-install-recommends --no-remove install";
+    assert!(script.find(offline).unwrap() < script.find("install --with-deps chromium").unwrap());
+    assert!(!script.contains("dpkg -i"));
     assert!(script.contains("timeout -k 10 150") && script.contains("Keep-Downloaded-Packages"));
     // And a save happens only after a miss that left the packages and the browser, and the saved tree carries no marker
     assert!(action.contains("[ \"$HIT\" != true ] || exit 0"));
@@ -359,11 +360,12 @@ impl Install {
         if with_marker {
             std::fs::write(home.join(".cache/ms-playwright/.installed-_ersion_1.2.3"), "").unwrap();
         }
-        // authored doubles of the tools the script calls: each logs its call, and pnpm/dpkg fail on request; none touches the machine's apt or sources
+        // authored doubles of the tools the script calls: each logs its call, and pnpm and apt-get fail on request; none touches the machine's apt or sources
         let log = "echo \"$(basename \"$0\") $*\" >> \"$HOME/calls\"\n".to_string();
         let stubs_text = [
             ("pnpm", format!("{log}case \"$*\" in *--version*) echo 'Version 1.2.3';; *--with-deps*) n=$(cat \"$HOME/n\" 2>/dev/null || echo 0); echo $((n+1)) > \"$HOME/n\"; [ \"$n\" -ge \"${{FAIL_WITH_DEPS:-0}}\" ];; esac\n")),
-            ("dpkg", format!("{log}[ \"${{DPKG_FAILS:-0}}\" != 1 ] || [ \"$1\" != -i ]\n")),
+            ("apt-get", format!("{log}[ \"${{APT_FAILS:-0}}\" != 1 ]\n")),
+            ("dpkg", log.clone()),
             ("timeout", "shift 3; exec \"$@\"\n".to_string()),
             ("sudo", "exec \"$@\"\n".to_string()),
             ("tee", format!("{log}cat > /dev/null\n")),
@@ -381,10 +383,12 @@ impl Install {
     fn run(&self, env: &[(&str, &str)]) -> (bool, Vec<String>, bool) {
         let script = repo_root().join(".github/actions/playwright-cache/install.sh");
         let path = format!("{}:/usr/bin:/bin", self.stubs.display());
-        let ok = std::process::Command::new("/bin/bash").arg(script).env_clear().env("PATH", path).env("HOME", &self.home).envs(env.iter().copied())
-            .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().expect("bash runs").success();
-        let calls = std::fs::read_to_string(self.home.join("calls")).unwrap_or_default().lines().map(str::to_string).collect();
-        (ok, calls, self.home.join(".cache/ms-playwright/.installed-_ersion_1.2.3").exists())
+        let output = std::process::Command::new("/bin/bash").arg(script).env_clear().env("PATH", path).env("HOME", &self.home).envs(env.iter().copied())
+            .output().expect("bash runs");
+        let tool_calls = std::fs::read_to_string(self.home.join("calls")).unwrap_or_default();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let calls = tool_calls.lines().chain(stdout.lines()).map(str::to_string).collect();
+        (output.status.success(), calls, self.home.join(".cache/ms-playwright/.installed-_ersion_1.2.3").exists())
     }
 }
 
@@ -393,31 +397,31 @@ fn count(calls: &[String], needle: &str) -> usize {
 }
 
 #[test]
-fn an_installed_chromium_is_left_alone_and_a_restored_cache_installs_by_dpkg_without_the_mirror() {
+fn an_installed_chromium_is_left_alone_and_a_restored_cache_installs_through_apt_without_the_full_install() {
     // Given a machine whose marker says the install is done
     let done = Install::new(true, true);
     // When the script runs
     let (ok, calls, _) = done.run(&[]);
     // Then it does nothing but ask the Playwright version
-    assert!(ok && count(&calls, "dpkg") == 0 && count(&calls, "--with-deps") == 0, "{calls:?}");
+    assert!(ok && count(&calls, "apt-get") == 0 && count(&calls, "--with-deps") == 0, "{calls:?}");
 
     // Given a restored cache with .deb files and no marker
     let hit = Install::new(true, false);
     // When the script runs
     let (ok, calls, marker) = hit.run(&[]);
-    // Then dpkg installs the files, only the browser is fetched (no --with-deps, no apt configuration), and the marker is written
+    // Then APT installs the files, only the browser is fetched (no --with-deps, no apt configuration), and the marker is written
     assert!(ok && marker, "{calls:?}");
-    assert_eq!(count(&calls, "dpkg -i"), 1);
+    assert_eq!(count(&calls, "apt-get -y"), 1);
     assert_eq!(count(&calls, "--with-deps"), 0);
     assert_eq!(count(&calls, "tee"), 0);
 }
 
 #[test]
 fn a_cached_install_that_fails_falls_back_to_the_mirror_and_a_stalled_mirror_is_retried_on_another_one_up_to_three_times() {
-    // Given cached .deb files that dpkg refuses
+    // Given an incomplete .deb archive that APT refuses
     let broken = Install::new(true, false);
     // When the script runs
-    let (ok, calls, marker) = broken.run(&[("DPKG_FAILS", "1")]);
+    let (ok, calls, marker) = broken.run(&[("APT_FAILS", "1")]);
     // Then the mirror path installs once, keeps the downloads (the apt configuration is written) and writes the marker
     assert!(ok && marker, "{calls:?}");
     assert_eq!(count(&calls, "--with-deps"), 1);
@@ -431,7 +435,7 @@ fn a_cached_install_that_fails_falls_back_to_the_mirror_and_a_stalled_mirror_is_
     assert!(ok && marker, "{calls:?}");
     assert_eq!(count(&calls, "--with-deps"), 3);
     assert_eq!(count(&calls, "pkill"), 4, "each failure kills the stuck apt and dpkg");
-    assert!(count(&calls, "sed") > 0, "the sources were switched to another mirror");
+    assert_eq!(count(&calls, "playwright: switching the apt sources"), 2);
 
     // Given a cold machine whose mirror never answers
     let dead = Install::new(false, false);
