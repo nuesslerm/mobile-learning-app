@@ -10,6 +10,7 @@ local draft = "Reference draft in the second chat."
 run_flow("Given two chats, when switching tabs, then the draft stays with its chat", function()
   device:tap_on(composer)
   device:input_text(draft)
+  device:assert_visible({id = composer.id, text = draft})
   device:tap_on(first)
   device:assert_not_visible({id = composer.id, text = draft})
   device:tap_on(second)
@@ -28,7 +29,7 @@ end
 run_flow("Given the second chat is active, when closing it, then the first composer remains", close_second_chat)
 
 run_flow("Given a closed chat, when reopening it from history, then its tab returns", function()
-  local recent = {text = "just now"}
+  local recent = {text = "^(just now|[0-9]+[mhd] ago)$"}
   device:tap_on({point = "71%,7.5%"}, {label = "Open closed chat history"})
   device:assert_visible(recent)
   device:tap_on(recent)

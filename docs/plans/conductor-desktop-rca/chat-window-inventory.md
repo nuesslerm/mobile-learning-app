@@ -19,6 +19,10 @@ Use the [offscreen fixture runbook](../../runbooks/test-an-electron-app-offscree
 
 The combined reference case passed in 14.1 seconds (one run, `run-c0c5c5097876122f`). Its cassette passed pin, rules and corpus checks. The first combined offline run stopped before opening the second tab (eight mismatches, zero upstream connections, `run-9ea6cc084eb1cbe2`). Its first mismatch was the native shell command in `args.command` and `args.resourceCommand`. Normalize the observed fixture variation and require a clean replay before using this set for mapper conformance.
 
+An existing-workspace trial used a disposable profile with one empty Codex session and a checkout whose local branch, tracked remote branch and workspace record shared the same ref in record and replay. Every renderer assertion passed in the stock run (`run-840d22aa4b45ee90`) and offline renderer (`run-2360d1b0d9724e46`). The draft check waits for the text before switching tabs. History accepts both “just now” and an elapsed age. The revised fresh-workspace stock case also passed (`run-45a578c21c7c6fed`).
+
+The offline proxy reported two mismatches and zero upstream connections. Its first mismatch was a sidecar `cancel` notification. The two recorded cancellation payloads matched the replay payload except for the nested `params.id` and `params.traceparent`. Check how the cancellation target is associated with its session before changing equality. This trial leaves the generated fresh-workspace ref mismatch and mapper parity open.
+
 ## Pending reference cases
 
 | Test area | Actions and states to inventory | Fixture |
