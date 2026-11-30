@@ -98,6 +98,17 @@ For replay, stop the reference and verify its loopback port is closed. Clear the
 
 A clean pairing changes T3 Code's `clientDevice` hash. The pairing cassette marks that field for redaction in its own rules so socket matching tolerates a newly paired device. The other query parameters keep their original matching rules. Keep the original grant and any unsanitized device report private.
 
+### Publish the native run evidence
+
+Use the simulator recording and report for each side of the journey. Inspect the video before publishing. Mask the local host label in the chat header and remove any private path or device identifier in the report. Keep the raw captures private. Publish from the sanitized copies.
+
+```sh
+wf test publish "$record_evidence" --ran-on disposable-ios-simulator
+wf test publish "$replay_evidence" --ran-on disposable-ios-simulator
+```
+
+Check each bundle's `readBack.ok` and verify it contains the video and passing report. The native pairing fixture's record and offline replay assertions took 10.4 s and 10.3 s. The recordings show the seeded message after the chat opens. The reference fixture carries an expected provider-authentication error because its scripted provider has no login. The videos start after pairing and show the app opening the existing message. The hosted RCA integration emits its own comparison reports and traces.
+
 ### Compare the reconnect recording with RCA
 
 Run the `native_reconnect_check_names_rca_differences_and_the_changed_reply` integration case in `t3-serve`. It starts a disposable RCA service and executor, starts the T3 gateway against that service, seeds the fixture project, thread and message, and mints a session. Mimic binds the reconnect cassette's bearer to the session in the checker process. The credential stays out of the report.

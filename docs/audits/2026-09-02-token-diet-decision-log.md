@@ -4259,3 +4259,7 @@ An old-cassette regression first failed because the proxy rejected the new `reba
 ## 2026-11-30 · Native reconnect comparison against RCA
 
 The integration minted a new bearer on a disposable RCA stack with a real executor and seeded the native capture's project, thread, and message. The native reconnect check reported the first gap at line 1 of the recording. The gateway advertises attachment uploads as false and the pinned server advertised true. A temporary copy changed an expected reply to `orchestration.subscribeThread`. The socket comparison reported the new marker. The integration passed in 123.0 s. Each check took 57.9 s while the checker waited for reference replies the gateway did not emit. Keep the original cassette and the derived negative control separate.
+
+## 2026-11-30 · Publish the native T3 simulator run
+
+Published local bundles for the existing native capture and offline replay with `wf test publish`. The 10.4 s record assertion produced `run-127f1e0aa58e80e2` (274,147 bytes). The 10.3 s offline replay assertion produced `run-f35dc4702c2f0235` (292,579 bytes). Both bundles passed report and video readback. The copies mask the machine name in the chat header, omit audio, and use relative report paths. The fixture chat title and seeded message remain visible. Keep the native videos distinct from the hosted protocol comparison reports.
