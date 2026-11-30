@@ -32,11 +32,11 @@
       "{workspaceRoot}/pnpm-workspace.yaml",
       "{workspaceRoot}/tsconfig.json",
       "{workspaceRoot}/.oxlintrc.json",
-      "{workspaceRoot}/frontend/.oxlintrc.json",
       "{workspaceRoot}/mise.toml",
       "toolchain"
     ],
     "archRules": [
+      "{workspaceRoot}/frontend/.oxlintrc.json",
       "{workspaceRoot}/frontend/feature-kit/**",
       "{workspaceRoot}/.oxlintrc.arch.json",
       "{workspaceRoot}/.ls-lint.yml",
