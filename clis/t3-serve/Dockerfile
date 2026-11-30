@@ -87,6 +87,7 @@ RUN --mount=type=cache,id=cargo-registry-t3,target=/usr/local/cargo/registry \
 FROM debian:bookworm-slim AS runtime
 COPY --from=aptcerts /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=builder /t3-serve /usr/local/bin/t3-serve
+RUN test -x /usr/local/bin/t3-serve
 ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
     T3_BIND=0.0.0.0 \
     T3_PORT=8797 \

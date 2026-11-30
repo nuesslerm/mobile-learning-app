@@ -4406,3 +4406,5 @@ Decision: keep the compiler on and the build-time skin; the compiler's case rest
 ### 2026-11-30 — Select CI images from the commit's image map
 
 One local planner flow using the normal entry point took 1.15 s for the forced default, a different complete override, and an invalid config. The two inventory unit tests also passed. An ARM64 BuildKit fixture ran the image compiler wrapper with two separate Cargo outputs. The cold compile took 0.16 s and missed sccache. The second took 0.02 s and hit sccache. Keep the exhaustive map at deploy planning and keep the compiler cache inside BuildKit.
+
+The first selected hosted build wrote both image tags and measured 41 Azure sccache hits for T3 and 29 for Orca while cooking dependencies, with zero Azure write failures. The next commit had unchanged image inputs, and both build jobs re-tagged their registry images. Retain the executable check in the selected Docker build so a separate probe cannot build an image the map excludes. [First build](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46467318650) · [Unchanged build](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46468348712)

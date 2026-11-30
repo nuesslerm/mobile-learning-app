@@ -236,7 +236,6 @@ All six per-push workflows are thin callers of the reusable `.github/workflows/p
 | `real-backends.yml` | Real backends | n/a | `turn (claude)`, `turn (opencode)`, `turn (codex)`, aggregate `three backends` | 3 legs, sequential | push to dev that changes `backend/remote-chat-agent/**`, `clis/rca-exec/**`, `libraries/agent-api/**`, `tooling/real-backends/**` |
 | `mimic-record.yml` | Mimic record | n/a | `plan`, `capture` (one set at a time, 240 min), `codex-login-writeback` | 1 | empty dev commit tagged `[record <set>]` or `[replay <set>]`, routed by `scheduled-triggers.yml` |
 | `track-contracts.yml` | Track contracts | n/a | `plan`, `capture`, `drop-checkpoints`, `report` | 1 | daily 02:23 UTC, or manual |
-| `image-build-probe.yml` | Image build probe | n/a | docker build of the t3-serve and orca-serve images | 1 | push to dev touching either Dockerfile, `libraries/agent-api/**`, `clis/wf-kit/**` or `clis/Cargo.lock` |
 | `github-projects-record.yml` | GitHub projects record | n/a | `record` of the `hosted_project_*` executor actions | 1 | push to dev touching itself or `clis/mimic/cli/src/projects_verb.rs` |
 | `ci-audit.yml` | CI audit | n/a | `audit` of the last 24 h of the six callers | 1 | daily 02:23 UTC, Sundays 03:37 UTC, or `[ci-audit]` empty commit. Never gates a push. |
 
@@ -296,13 +295,13 @@ The local gate, `wf check --staged` in lefthook pre-commit, runs affected typech
 
 | Change to | First CI job that would catch it | Then |
 | --- | --- | --- |
-| `clis/t3-serve` (any crate) | `core-tests` in `ci-hosted-cli-core.yml`: t3-serve flow, t3-core and t3-contracts unit, clippy | `integration-tests` in `ci-hosted-backend-build.yml` (chain and `replay-t3-core-*` tasks); `image-build-probe.yml` if the Dockerfile changed |
+| `clis/t3-serve` (any crate) | `core-tests` in `ci-hosted-cli-core.yml`: t3-serve flow, t3-core and t3-contracts unit, clippy | `integration-tests` in `ci-hosted-backend-build.yml` (chain and `replay-t3-core-*` tasks); the selected build in `ci-hosted-backend-build.yml` |
 | `clis/orca-serve` or an `orca-map-*` crate | `core-tests` in `ci-hosted-cli-core.yml`: that mapper's flow tests, orca-serve flow | `integration-tests` (chain and `replay-orca_*` tasks); `deployment-verification-tests` only with a deploy |
 | an rca-service group (`rca-group-*`) | `core-tests` in `ci-hosted-backend-core.yml`: package `test:unit` (the crate's own tests) and `test:flow` | `integration-tests` for t3-serve and orca-serve if their `uses` reach it (see the hole in 6.4); `real-backends.yml` (path match) |
 | `rca-service` itself (`rs/`) | `core-tests` in `ci-hosted-backend-core.yml`: `test:flow` | `real-backends.yml`; `integration-tests` (voice-edit replay and the mapper chains) |
 | `clis/rca-exec` | `core-tests` in `ci-hosted-cli-core.yml`: rca-exec flow and unit | the service flow modules that start the real binary; mapper chains in `integration-tests`; `real-backends.yml` |
 | `clis/rca` or `libraries/rca-core` | `core-tests` (cli-core for `clis/rca`, backend-core for `rca-core`): rca flow, rca-core and rca-ladder flow | `cli-e2e-tests` in `ci-hosted-cli-build.yml` (rca groups) |
-| an agent-api or exec contract (`libraries/agent-api/*`) | `core-tests` in `ci-hosted-backend-core.yml`: the crate's unit tests, clippy, and the flow of every crate that depends on it (agent-api-client, exec-testkit, and through cargo dependencies the service and mappers) | `integration-tests`; `real-backends.yml` and `image-build-probe.yml` (path match) |
+| an agent-api or exec contract (`libraries/agent-api/*`) | `core-tests` in `ci-hosted-backend-core.yml`: the crate's unit tests, clippy, and the flow of every crate that depends on it (agent-api-client, exec-testkit, and through cargo dependencies the service and mappers) | `integration-tests`; `real-backends.yml` and the selected builds in `ci-hosted-backend-build.yml` |
 | `libraries/agent-api/agent-api-proto` or `-attachments` | `integration-tests` for the crate's own replay, after `core-tests` | |
 | a cassette set | no push workflow tests cassette content as a replay. The staged gate runs `wf mimic verify --all` for a staged cassette file. The replays run in `integration-tests` when a mapper is reached. | `mimic-record.yml` with `[replay <set>]` replays a set on demand; `track-contracts.yml` re-records on drift |
 | `clis/mimic` or a `mimic-*` crate | `core-tests` in `ci-hosted-cli-core.yml`: `wf-mimic` flow (191) | `integration-tests` because the replay driver is used there |

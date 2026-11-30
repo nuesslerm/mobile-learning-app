@@ -84,6 +84,7 @@ RUN --mount=type=cache,id=cargo-registry-orca-serve,target=/usr/local/cargo/regi
 FROM debian:bookworm-slim AS runtime
 COPY --from=aptcerts /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=builder /orca-serve /usr/local/bin/orca-serve
+RUN test -x /usr/local/bin/orca-serve
 ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
     ORCA_BIND=0.0.0.0 \
     ORCA_PORT=6768 \
