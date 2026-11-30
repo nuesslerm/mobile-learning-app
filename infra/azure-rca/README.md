@@ -63,7 +63,7 @@ The Run Command uses protected parameters for credentials and maintains a root-o
 
 ## Hosted test deployment
 
-The Azure test VM can accept the same pinned ARM64 RCA release as the OrbStack test target. Applying this root provisions a GitHub OIDC identity whose role is assigned just to the test VM. It can start the VM, invoke Run Command and deallocate it.
+The Azure test VM can accept the same pinned ARM64 RCA release as the OrbStack test target. Applying this root provisions a GitHub OIDC identity whose role is assigned just to the test VM. It can start the VM, invoke Run Command and deallocate it. The federation subject uses GitHub's immutable owner and repository IDs and accepts only `dev`.
 
 Publish the non-secret settings from the root as GitHub repository variables.
 

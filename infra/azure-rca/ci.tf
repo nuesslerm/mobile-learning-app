@@ -23,7 +23,7 @@ resource "azapi_resource" "ci_github" {
     properties = {
       audiences = ["api://AzureADTokenExchange"]
       issuer    = "https://token.actions.githubusercontent.com"
-      subject   = "repo:nuesslerm/mobile-learning-app:ref:refs/heads/dev"
+      subject   = "repo:nuesslerm@39435131/mobile-learning-app@1453265769:ref:refs/heads/dev"
     }
   }
 }
