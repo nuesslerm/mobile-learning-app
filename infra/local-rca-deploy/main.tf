@@ -39,11 +39,18 @@ resource "docker_image" "target" {
   name         = "mla-local-rca-deploy:local"
   keep_locally = true
   build {
-    context = path.module
+    context    = "${path.module}/.."
+    dockerfile = "local-rca-deploy/Dockerfile"
   }
 
   triggers = {
-    configuration = sha256(join("", [for file in ["Dockerfile", "sshd_config", "start", "deploy"] : filesha256("${path.module}/${file}")]))
+    configuration = sha256(join("", [
+      for file in [
+        ".dockerignore",
+        "local-rca-deploy/Dockerfile", "local-rca-deploy/sshd_config", "local-rca-deploy/start", "local-rca-deploy/deploy",
+        "local-rca/main.tf", "local-rca/variables.tf", "local-rca/versions.tf", "local-rca/.terraform.lock.hcl",
+      ] : filesha256("${path.module}/../${file}")
+    ]))
   }
 }
 
@@ -87,15 +94,6 @@ resource "docker_container" "target" {
   volumes {
     volume_name    = docker_volume.data["docker"].name
     container_path = "/var/lib/docker"
-  }
-
-  dynamic "volumes" {
-    for_each = toset(["main.tf", "variables.tf", "versions.tf", ".terraform.lock.hcl"])
-    content {
-      host_path      = abspath("${path.module}/../local-rca/${volumes.value}")
-      container_path = "/opt/rca-terraform/${volumes.value}"
-      read_only      = true
-    }
   }
 
   volumes {

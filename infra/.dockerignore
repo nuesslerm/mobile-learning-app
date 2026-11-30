@@ -1,0 +1,13 @@
+*
+!local-rca-deploy/
+local-rca-deploy/*
+!local-rca-deploy/Dockerfile
+!local-rca-deploy/sshd_config
+!local-rca-deploy/start
+!local-rca-deploy/deploy
+!local-rca/
+local-rca/*
+!local-rca/main.tf
+!local-rca/variables.tf
+!local-rca/versions.tf
+!local-rca/.terraform.lock.hcl
