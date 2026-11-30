@@ -35,6 +35,9 @@ export interface SwitchProps {
 }
 
 export interface TextFieldProps {
+  /** A caption over the field. */
+  label?: string;
+  maxLength?: number;
   value: string;
   onChangeText: (value: string) => void;
   placeholder?: string;

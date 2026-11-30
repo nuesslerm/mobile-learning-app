@@ -108,6 +108,8 @@ export const GALLERY_ENTRIES = {
   FloatingBar: 'chrome',
   FloatingSurface: 'chrome',
   SearchPill: 'chrome',
+  KeyboardToolbarRail: 'chrome',
+  KeyboardToolbarButton: 'chrome',
   BarChart: 'charts',
   LineChart: 'charts',
   PieChart: 'charts',

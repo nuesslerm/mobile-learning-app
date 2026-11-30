@@ -104,6 +104,7 @@ export type {
   MarkdownProps,
   StatTileProps,
 } from './ports/Surfaces';
+export type { KeyboardToolbarButtonProps, KeyboardToolbarRailProps } from './ports/KeyboardToolbar';
 export type { AlertDialogProps, ContentDialogProps, PageSheetProps, PromptDialogProps, SheetAppearance, SheetHeaderProps, SheetPagerProps, SheetProps, SheetScrollProps } from './ports/Overlays';
 export type {
   CompactHeaderProps,

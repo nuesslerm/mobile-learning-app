@@ -1,16 +1,6 @@
+import { KeyboardToolbarButton, KeyboardToolbarRail } from '@lib/skin/ui';
 import { Logger } from '@lib/logging';
-import {
-  KeyboardToolbarButton,
-  KeyboardToolbarRail,
-} from '@lib/tamagui-design-system';
 import * as Clipboard from 'expo-clipboard';
-import {
-  Check,
-  ClipboardPaste,
-  Copy,
-  RotateCcw,
-  RotateCw,
-} from '@lib/tamagui-design-system/icons';
 import React, { useCallback } from 'react';
 import { Keyboard } from 'react-native';
 
@@ -91,7 +81,7 @@ export function ActionToolbar({
         testID="EditorAction-Undo"
         accessibilityLabel="Undo"
         label="Undo"
-        icon={RotateCcw}
+        icon="rotate-ccw"
         onPress={() => {
           Logger.info('toolbar.undo_press', { action: 'undo' });
           editorRef.current?.undo();
@@ -102,7 +92,7 @@ export function ActionToolbar({
         testID="EditorAction-Redo"
         accessibilityLabel="Redo"
         label="Redo"
-        icon={RotateCw}
+        icon="rotate-cw"
         onPress={() => {
           Logger.info('toolbar.redo_press', { action: 'redo' });
           editorRef.current?.redo();
@@ -113,7 +103,7 @@ export function ActionToolbar({
         testID="EditorAction-Copy"
         accessibilityLabel="Copy selected code"
         label="Copy"
-        icon={Copy}
+        icon="copy"
         disabled={!hasSelection}
         onPress={() => {
           Logger.info('toolbar.copy_tap', { hasSelection });
@@ -124,7 +114,7 @@ export function ActionToolbar({
         testID="EditorAction-Paste"
         accessibilityLabel="Paste code"
         label="Paste"
-        icon={ClipboardPaste}
+        icon="clipboard-paste"
         tone="success"
         onPress={() => {
           Logger.info('toolbar.paste_tap', { sourceLength: source.length });
@@ -135,7 +125,7 @@ export function ActionToolbar({
         testID="EditorAction-Done"
         accessibilityLabel="Done editing"
         label="Done"
-        icon={Check}
+        icon="check"
         tone="accent"
         onPress={() => {
           Logger.info('toolbar.done_press', { sourceLength: source.length });

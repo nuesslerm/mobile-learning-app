@@ -7,6 +7,7 @@ import {
   Separator as DesignSeparator,
   Spinner as DesignSpinner,
   Switch as DesignSwitch,
+  Text as DesignText,
   Textarea as DesignTextarea,
   TextField as DesignTextField,
 } from '@lib/tamagui-design-system';
@@ -19,9 +20,11 @@ const ICON_BUTTON_VARIANTS = { primary: 'default', secondary: 'secondary', outli
 const BADGE_VARIANTS = { neutral: 'default', accent: 'primary', muted: 'secondary', success: 'success', warning: 'warning', danger: 'destructive', outline: 'outline' } as const;
 
 export function Button(props: ButtonProps) {
+  // a plain action that discards keeps its plain look: only its words are red
+  const plainDanger = props.emphasis === 'plain' && props.tone === 'danger';
   return (
     <DesignButton
-      variant={props.tone === 'danger' ? 'destructive' : props.emphasis === 'primary' || props.selected ? 'default' : props.emphasis === 'plain' ? 'link' : 'outline'}
+      variant={plainDanger ? 'ghost' : props.tone === 'danger' ? 'destructive' : props.emphasis === 'primary' || props.selected ? 'default' : props.emphasis === 'plain' ? 'link' : 'outline'}
       {...(props.selected === undefined ? {} : { role: 'radio' as const, 'aria-checked': props.selected })}
       {...(props.icon ? { icon: glyph(props.icon) } : {})}
       {...(props.size === 'regular' ? {} : { size: props.emphasis === 'plain' ? '2' : '3' })}
@@ -30,7 +33,7 @@ export function Button(props: ButtonProps) {
       onPress={props.onPress}
       testID={props.testID}
     >
-      {props.label}
+      {plainDanger ? <DesignText color="red10">{props.label}</DesignText> : props.label}
     </DesignButton>
   );
 }
@@ -54,6 +57,8 @@ export function Switch(props: SwitchProps) {
 export function TextField(props: TextFieldProps) {
   return (
     <DesignTextField
+      label={props.label}
+      maxLength={props.maxLength}
       value={props.value}
       onChangeText={props.onChangeText}
       placeholder={props.placeholder}

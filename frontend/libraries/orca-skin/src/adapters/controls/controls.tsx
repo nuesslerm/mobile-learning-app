@@ -70,8 +70,9 @@ export function Switch(props: SwitchProps) {
 
 export function TextField(props: TextFieldProps) {
   const colors = homePalettes[useOrcaScheme()];
-  return (
+  const field = (
     <TextInput
+      maxLength={props.maxLength}
       value={props.value}
       onChangeText={props.onChangeText}
       placeholder={props.placeholder}
@@ -86,6 +87,13 @@ export function TextField(props: TextFieldProps) {
       testID={props.testID}
       style={[styles.field, { color: colors.textPrimary, backgroundColor: colors.bgRaised, borderColor: colors.borderSubtle }]}
     />
+  );
+  if (!props.label) return field;
+  return (
+    <View style={styles.labelled}>
+      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>{props.label}</Text>
+      {field}
+    </View>
   );
 }
 
@@ -184,6 +192,8 @@ export function Textarea(props: TextareaProps) {
 }
 
 const styles = StyleSheet.create({
+  labelled: { gap: 6 },
+  fieldLabel: { fontSize: 13 },
   choice: { minHeight: 36, paddingHorizontal: 12, borderWidth: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   iconAction: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, minHeight: 44 },
   iconActionLabel: { fontSize: 17 },

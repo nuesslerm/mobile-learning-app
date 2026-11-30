@@ -34,6 +34,7 @@ import type {
   MarkdownProps,
   StatTileProps,
 } from './Surfaces';
+import type { KeyboardToolbarButtonProps, KeyboardToolbarRailProps } from './KeyboardToolbar';
 import type { AlertDialogProps, ContentDialogProps, PageSheetProps, PromptDialogProps, SheetHeaderProps, SheetPagerProps, SheetProps, SheetScrollProps } from './Overlays';
 import type {
   CompactHeaderProps,
@@ -372,6 +373,8 @@ export interface Skin {
   Sheet: ComponentType<SheetProps>;
   SheetScroll: ComponentType<SheetScrollProps>;
   SheetHeader: ComponentType<SheetHeaderProps>;
+  KeyboardToolbarRail: ComponentType<KeyboardToolbarRailProps>;
+  KeyboardToolbarButton: ComponentType<KeyboardToolbarButtonProps>;
   PageSheet: ComponentType<PageSheetProps>;
   SheetPager: ComponentType<SheetPagerProps>;
   AlertDialog: ComponentType<AlertDialogProps>;
