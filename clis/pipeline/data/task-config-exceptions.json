@@ -8,5 +8,5 @@
   "@lib/service-kit": "This manifest wraps the Cargo flow suites. Dedicated lint is deferred for the wrapped Rust library.",
   "@lib/tamagui-skin": "The skin has a typecheck target. Lint coverage for this skin is tracked as an exception.",
   "feature-dashboards": "This tag-only feature uses the app-level lint target.",
-  "feature-kit": "The Node feature tooling is covered by the root lint target and its own unit tests."
+  "feature-kit": "The feature tooling has a unit target. Dedicated lint is deferred because frontend files are outside the root lint target."
 }
