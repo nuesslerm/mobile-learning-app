@@ -102,9 +102,12 @@ run_flow("Symbol Bar opens its sheet and Done closes it", function()
   device:tap_on({id='EditorSettingsSymbolBar'})
   device:assert_visible({id='SymbolBarSheetHeader'}, {timeout=10000})
   device:tap_on({css='[data-testid="SymbolBarSwitch"] input[role="switch"]'})
-  -- the sheet is still sliding up when its header first shows, and a tap at where Done was then misses it (run 46042356198): repeated until the sheet leaves
-  for _ = 1, 5 do
-    device:tap_on({id='SymbolBarDone'})
+  -- The keyboard can move the sheet between finding Done and dispatching the tap.
+  for attempt = 1, 5 do
+    local tapped, failure = pcall(function() device:tap_on({id='SymbolBarDone'}) end)
+    if not tapped and (attempt == 5 or not tostring(failure):find("cannot receive the tap", 1, true)) then
+      error(failure)
+    end
     if device:extended_wait_until{not_visible={id='SymbolBarSheetHeader'}, timeout=3000, optional=true} then break end
   end
   device:extended_wait_until{not_visible={id='SymbolBarSheetHeader'}, timeout=10000, label='the sheet is gone'}
