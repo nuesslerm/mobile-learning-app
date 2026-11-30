@@ -213,6 +213,29 @@ mod tests {
     }
 
     #[test]
+    fn conductor_local_worktree_probe_matches_without_a_launchd_ssh_socket() {
+        // Given the recorded renderer exports a per-login socket before its local Git probe.
+        let request = |prefix: &str, resource: &str| json!({
+            "type": "invoke", "id": 1, "cmd": "execute_shell_command",
+            "args": {"command": format!("{prefix}{resource}"), "resourceCommand": resource, "shell": "/bin/zsh", "noRcs": true}
+        });
+        let socket = "export SSH_AUTH_SOCK='/var/run/com.apple.launchd.fixture/Listeners' && ";
+        let local = "cd \"/fixture/repo\" && git worktree list --porcelain";
+        let key = |frame: &Value| keys().frame(&without_id(frame));
+
+        // When the offline renderer runs without the login socket, it matches the same probe.
+        assert_eq!(key(&request(socket, local)), key(&request("", local)));
+
+        // Then the socket still matters for a fetch or a command that differs from the probe.
+        let fetch = "cd \"/fixture/repo\" && git fetch origin";
+        assert_ne!(key(&request(socket, fetch)), key(&request("", fetch)));
+        let wrapper = request(socket, local);
+        let mut modified = wrapper.clone();
+        modified["args"]["command"] = json!(format!("{socket}{local} && git fetch origin"));
+        assert_ne!(key(&modified), key(&wrapper));
+    }
+
+    #[test]
     fn conductor_keeps_the_wrapped_resource_body_and_matches_the_runtime_shell_id() {
         // Given identical resource commands wrapped in another shell command.
         let request = |id: &str, preamble: &str, wrapped: &str| json!({

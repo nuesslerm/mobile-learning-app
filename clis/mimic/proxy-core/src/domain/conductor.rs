@@ -255,19 +255,28 @@ pub fn omit_shell_environment(value: &mut Value) {
 pub fn normalize_shell_exports(value: &mut Value) {
     if kind(value) != Some("invoke")
         || !matches!(value["cmd"].as_str(), Some("execute_shell_command" | "execute_shell_command_cancellable"))
-        || !value["args"]["resourceCommand"].as_str().is_some_and(|resource| !resource.is_empty())
     {
         return;
     }
+    let Some(resource) = value["args"]["resourceCommand"].as_str().filter(|resource| !resource.is_empty()) else { return };
+    let worktree_list = resource.strip_prefix("cd \"")
+        .and_then(|command| command.strip_suffix("\" && git worktree list --porcelain"))
+        .is_some_and(|path| !path.is_empty() && !path.contains('"'));
     let Some(command) = value["args"]["command"].as_str() else { return };
     let mut body = command;
     while let Some(export) = body.strip_prefix("export ") {
         let Some((name, quoted)) = export.split_once("='") else { break };
-        if !matches!(name, "PATH" | "HOME" | "LANG" | "LC_ALL" | "LC_CTYPE") {
-            break;
-        }
         let Some((literal, rest)) = quoted.split_once("' && ") else { break };
         if literal.contains('\'') {
+            break;
+        }
+        let standard = matches!(name, "PATH" | "HOME" | "LANG" | "LC_ALL" | "LC_CTYPE");
+        let local_socket = name == "SSH_AUTH_SOCK" && worktree_list && rest == resource
+            && literal.strip_prefix("/private").unwrap_or(literal)
+                .strip_prefix("/var/run/com.apple.launchd.")
+                .and_then(|socket| socket.strip_suffix("/Listeners"))
+                .is_some_and(|login| !login.is_empty() && login.bytes().all(|byte| byte.is_ascii_alphanumeric()));
+        if !standard && !local_socket {
             break;
         }
         body = rest;
