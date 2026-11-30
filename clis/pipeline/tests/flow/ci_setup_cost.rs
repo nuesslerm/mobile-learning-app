@@ -120,7 +120,7 @@ fn azure_compiler_cache_is_opt_in_for_selected_trusted_integration_shards() {
     for required in ["integration_sccache == 'azure'", "integration_sccache_shards", "matrix.shard)", "github.event_name == 'push'", "github.ref == 'refs/heads/dev'", "runner.arch == 'X64'", "needs.plan.outputs.fresh != 'true'"] {
         assert!(selection.contains(required), "{selection}");
     }
-    assert!(caller.contains("\"integration_sccache_shards\":[2,3]"));
+    assert!(caller.contains("\"integration_sccache_shards\":[1,2,3]"));
     let azure = job.find("uses: ./.github/actions/sccache-azure").expect("prepare Azure cache");
     let proof = job.find("name: Check the Azure compiler cache").expect("verify Azure reads and writes");
     let compile = job.find("name: Integration tests").expect("run the integration workload");

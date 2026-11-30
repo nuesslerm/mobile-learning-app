@@ -49,7 +49,7 @@ jobs:
     if: ${{ needs.trigger.outputs.go == 'true' }}
     uses: ./.github/workflows/pipeline.yml
     with:
-      cache_drivers: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions","integration_sccache":"azure","integration_sccache_shards":[2,3]}'
+      cache_drivers: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions","integration_sccache":"azure","integration_sccache_shards":[1,2,3]}'
       runner: '"ubuntu-24.04"'
       deploy_runner: '"ubuntu-24.04-arm"'
       shards: 4

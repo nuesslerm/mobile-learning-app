@@ -4367,6 +4367,12 @@ The local planning benchmark took 1.43 s wall time with zero model calls. Forcin
 
 The first measured compile in each warm pair downloaded 159 Cargo packages and updated two registry indexes. The second compile downloaded none. Fetch the locked host dependencies before starting each runner's measurement and run both timed commands offline. The local shell fixture covered both seed paths, both warm orders, and the mismatched-pair rejection in 0.59 s with zero model calls. [Disk first](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46459122517/job/141991465940) · [Azure first](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46459122517/job/141991465996)
 
+The corrected hosted pairs each hit all 215 compiler results with zero misses. On the AMD runner, disk compiled in 13.4 s after a 9.0 s artifact restore and Azure compiled in 18.2 s. On the Intel runner, Azure compiled in 24.0 s, then disk compiled in 7.5 s after a 1.8 s artifact restore. Incremental Azure saves GitHub storage, and the samples show a warm compile penalty when the compiler is needed. [Offline benchmark](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46461710632)
+
+### 2026-11-30 — Use incremental sccache on backend integration shard 1
+
+Shard 3 passed the Azure checkpoint, wrote one compiler result, and replayed it from a fresh disk cache with zero repeat writes. Its integration task replayed through Nx. Shard 1 repeatedly restored its 812,063,010-byte GitHub archive without issuing a compiler request. Move shard 1 to Azure so Nx replays skip that archive transfer. The checkpoint plan took 1.45 s locally with zero model calls and scheduled integration shards 1 and 2. [Shard 3 checkpoint](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46460881047/job/141998654256) · [Shard 1 baseline](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46460881047/job/141998654276)
+
 ## 2026-11-30 · `wf flow run --skin` and the feature baselines ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), closing rule)
 
 A build carries one skin, so a baseline of a screen is a baseline under one skin. `wf flow run --skin tamagui|orca` runs the flow tests under that skin and compares with that skin's own goldens (`tests/goldens` for Tamagui, `tests/goldens-orca` for Orca). `tests/flow/featureBaselines.flow.test.tsx` opens fifteen screens, one per feature surface, and each test's last screen is its golden in light and dark.
