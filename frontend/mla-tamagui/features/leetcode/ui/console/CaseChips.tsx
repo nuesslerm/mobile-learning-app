@@ -1,6 +1,5 @@
-import { IconButton, Text } from '@lib/tamagui-design-system';
-import { Check, Pencil, Plus } from '@lib/tamagui-design-system/icons';
-import { XStack } from '@lib/tamagui-design-system/primitives';
+import { useSkinTheme } from '@lib/skin';
+import { IconButton, PlacedText } from '@lib/skin/ui';
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 
@@ -22,8 +21,9 @@ type Props = {
 
 const FLOATING_TRAILING_GUTTER = 16;
 const EDIT_TRAILING_GUTTER = 28;
-const DARK_GLASS_ACTION = { bg: '#252427' } as const;
-const FLOATING_CHIP_TEXT = { fontSize: 14.5, lineHeight: 18, fontWeight: '600', y: 1 } as const;
+const DARK_GLASS_ACTION = '#252427';
+const CHIP_TEXT = { fontSize: 13, fontWeight: '500' } as const;
+const FLOATING_CHIP_TEXT = { fontSize: 14.5, lineHeight: 18, fontWeight: '600', transform: [{ translateY: 1 }] } as const;
 
 /** One chip per case in a plain horizontal scroller (the sheet's one registered scrollable is its body), with + and the pencil pinned at the right. */
 export function CaseChips({ cases, selectedId, atCap, neutral = false, darkGlass = false, editing = false, onSelect, onAdd, onEdit, onRemove }: Props) {
@@ -31,8 +31,9 @@ export function CaseChips({ cases, selectedId, atCap, neutral = false, darkGlass
   const viewport = React.useRef(0);
   const scrollX = React.useRef(0);
   const positions = React.useRef(new Map<string, { x: number; width: number }>());
-  const activeColor = darkGlass ? '#262428' : neutral ? 'color6' : 'color9';
-  const inactiveColor = darkGlass ? '#1a1b1d' : 'color4';
+  const { colors } = useSkinTheme();
+  const activeColor = darkGlass ? '#262428' : neutral ? colors.fillStrong : colors.inkFaint;
+  const inactiveColor = darkGlass ? '#1a1b1d' : colors.translucentFill;
   const trailingGutter = editing ? EDIT_TRAILING_GUTTER : neutral ? FLOATING_TRAILING_GUTTER : undefined;
 
   const reveal = React.useCallback((chip: { x: number; width: number }) => {
@@ -48,7 +49,7 @@ export function CaseChips({ cases, selectedId, atCap, neutral = false, darkGlass
   React.useEffect(revealSelected, [cases.length, revealSelected]);
 
   return (
-    <XStack items="center" gap={neutral ? "1" : "2"} testID="ConsoleChips">
+    <View testID="ConsoleChips" style={{ flexDirection: 'row', alignItems: 'center', gap: neutral ? 2 : 7 }}>
       <ScrollView
         ref={scrollRef}
         horizontal
@@ -85,16 +86,11 @@ export function CaseChips({ cases, selectedId, atCap, neutral = false, darkGlass
                 testID={`ConsoleChip-${index + 1}`}
                 onPress={() => onSelect(entry.id)}
               >
-                <XStack
-                  px={neutral ? 13 : '3'}
-                  py={neutral ? 8 : '2'}
-                  rounded="10"
-                  bg={selected ? activeColor : inactiveColor}
-                >
-                  <Text variant="small" color={selected && !neutral ? 'color1' : 'color'} opacity={darkGlass && !selected ? 0.5 : undefined} {...(neutral ? FLOATING_CHIP_TEXT : {})}>
+                <View style={{ flexDirection: 'row', paddingHorizontal: 13, paddingVertical: neutral ? 8 : 7, borderRadius: 34, backgroundColor: selected ? activeColor : inactiveColor }}>
+                  <PlacedText style={[neutral ? FLOATING_CHIP_TEXT : CHIP_TEXT, { color: selected && !neutral ? colors.inkOnFill : colors.textPrimary, opacity: darkGlass && !selected ? 0.5 : 1 }]}>
                     {entry.label}
-                  </Text>
-                </XStack>
+                  </PlacedText>
+                </View>
               </Pressable>
               {onRemove ? (
                 <Pressable
@@ -112,9 +108,9 @@ export function CaseChips({ cases, selectedId, atCap, neutral = false, darkGlass
           );
         })}
       </ScrollView>
-      <IconButton testID="ConsoleChipAdd" icon={Plus} iconSize={neutral ? 15 : undefined} iconSystemSymbol={neutral ? 'plus' : undefined} variant="secondary" {...(darkGlass ? DARK_GLASS_ACTION : {})} y={neutral ? 1 : undefined} size="3" pressLog="off" disabled={atCap} accessibilityLabel="Add a case" onPress={onAdd} />
-      <IconButton testID="ConsoleChipEdit" icon={editing ? Check : Pencil} iconSize={neutral ? 15 : undefined} iconSystemSymbol={neutral ? (editing ? 'checkmark' : 'pencil') : undefined} variant="secondary" {...(darkGlass ? DARK_GLASS_ACTION : {})} y={neutral ? 1 : undefined} size="3" pressLog="off" accessibilityLabel={editing ? "Done editing test cases" : "Edit this case"} onPress={onEdit} />
-    </XStack>
+      <IconButton testID="ConsoleChipAdd" icon="plus" iconSize={neutral ? 15 : undefined} systemSymbol={neutral ? 'plus' : undefined} variant="secondary" surfaceColor={darkGlass ? DARK_GLASS_ACTION : undefined} size="sm" disabled={atCap} accessibilityLabel="Add a case" onPress={onAdd} />
+      <IconButton testID="ConsoleChipEdit" icon={editing ? 'check' : 'pencil'} iconSize={neutral ? 15 : undefined} systemSymbol={neutral ? (editing ? 'checkmark' : 'pencil') : undefined} variant="secondary" surfaceColor={darkGlass ? DARK_GLASS_ACTION : undefined} size="sm" accessibilityLabel={editing ? 'Done editing test cases' : 'Edit this case'} onPress={onEdit} />
+    </View>
   );
 }
 

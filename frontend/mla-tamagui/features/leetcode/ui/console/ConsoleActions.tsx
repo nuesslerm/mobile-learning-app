@@ -1,6 +1,6 @@
-import { Button, Icon, IconButton, MenuPanel, Text } from '@lib/tamagui-design-system';
-import { Play, RotateCcw, SquareTerminal, Terminal } from '@lib/tamagui-design-system/icons';
-import { XStack, YStack, useTheme } from '@lib/tamagui-design-system/primitives';
+import { useSkinTheme, type ButtonLook } from '@lib/skin';
+import { Row, Stack } from '@lib/skin/layout';
+import { Button, Icon, IconButton, MenuPanel, PlacedText, Text } from '@lib/skin/ui';
 import { Platform } from 'react-native';
 
 export type ConsoleActionsProps = {
@@ -42,7 +42,7 @@ const FOOTER_SUBMIT = {
 const CANVAS_CONTROL = { height: 42, fontSize: 17, color: '#f5f5f7' } as const;
 
 function ConsoleReset({ footer, canvas, onReset }: { footer: boolean; canvas?: boolean; onReset: () => void }) {
-  const theme = useTheme();
+  const { colors } = useSkinTheme();
   const testID = footer ? 'ConsoleFooterReset' : 'ConsoleBarReset';
   if (ios) {
     return (
@@ -50,9 +50,9 @@ function ConsoleReset({ footer, canvas, onReset }: { footer: boolean; canvas?: b
         testID={testID}
         accessibilityLabel="Reset testcases"
         size={canvas ? 42 : 36}
-        icon={RotateCcw}
-        trigger={footer ? <Text variant="small" px="2" fontSize={canvas ? 16 : undefined}>Reset</Text> : <Icon as={RotateCcw} size={canvas ? 19 : 14} color={canvas ? "#f5f5f7" : undefined} systemSymbol={canvas ? 'arrow.counterclockwise' : undefined} />}
-        triggerStyle={canvas ? (footer ? { ...FOOTER_PILL, ...FOOTER_SHADOW, minWidth: 76 } : CANVAS_PILL) : { backgroundColor: theme.color4?.val }}
+        icon="rotate-ccw"
+        trigger={footer ? <PlacedText style={{ fontSize: canvas ? 16 : 13, fontWeight: '500', paddingHorizontal: 7, color: colors.textPrimary }}>Reset</PlacedText> : <Icon name="rotate-ccw" size={canvas ? 19 : 14} color={canvas ? '#f5f5f7' : undefined} systemSymbol={canvas ? 'arrow.counterclockwise' : undefined} />}
+        triggerStyle={canvas ? (footer ? { ...FOOTER_PILL, ...FOOTER_SHADOW, minWidth: 76 } : CANVAS_PILL) : { backgroundColor: colors.translucentFill }}
         glassTrigger={canvas && !footer}
         placement={canvas && footer ? "beside" : "above"}
         glass={canvas}
@@ -71,16 +71,14 @@ function ConsoleReset({ footer, canvas, onReset }: { footer: boolean; canvas?: b
     );
   }
   return footer ? (
-    <Button testID={testID} variant="secondary" size="3" rounded="10" pressLog="off" accessibilityLabel="Reset testcases" onPress={onReset}>
-      Reset
-    </Button>
+    <Button label="Reset" testID={testID} emphasis="secondary" shape="pill" accessibilityLabel="Reset testcases" onPress={onReset} />
   ) : (
-    <IconButton testID={testID} icon={RotateCcw} variant="secondary" size="3" pressLog="off" accessibilityLabel="Reset testcases" onPress={onReset} />
+    <IconButton testID={testID} icon="rotate-ccw" variant="secondary" size="sm" accessibilityLabel="Reset testcases" onPress={onReset} />
   );
 }
 
 // Tamagui 2 sized a button from a bare number this way.
-const numericSize = (height: number) => ({ height, px: height * 0.25, rounded: height * 0.2, gap: height * 0.4 });
+const numericSize = (height: number): ButtonLook => ({ height, paddingHorizontal: height * 0.25, radius: height * 0.2, gap: height * 0.4 });
 
 export function ConsoleActions({ variant, canvas, onOpen, onReset, onRun, onSubmit, pending, noCases, noSelectedCase }: ConsoleActionsProps) {
   const footer = variant === 'footer';
@@ -89,36 +87,34 @@ export function ConsoleActions({ variant, canvas, onOpen, onReset, onRun, onSubm
   const run = (
     <IconButton
       testID={`${prefix}Run`}
-      icon={Play}
-      iconSize={canvas ? 16 : iosIconSize}
-      iconFilled={canvas}
-      iconSystemSymbol={canvas ? 'play.fill' : undefined}
+      icon="play"
       variant="secondary"
-      glass={canvas && !footer}
-      size={canvas ? undefined : "3"}
-      {...(canvas ? numericSize(footer ? 40 : 42) : {})}
-      hitSlop={canvas && footer ? 2 : undefined}
-      pressLog="off"
+      size={canvas ? undefined : 'sm'}
+      look={{
+        iconSize: canvas ? 16 : iosIconSize,
+        iconFilled: canvas,
+        systemSymbol: canvas ? 'play.fill' : undefined,
+        glass: !!canvas && !footer,
+        ...(canvas ? numericSize(footer ? 40 : 42) : {}),
+        hitSlop: canvas && footer ? 2 : undefined,
+        style: canvas ? (footer ? { ...FOOTER_PILL, ...FOOTER_SHADOW } : CANVAS_PILL) : undefined,
+      }}
       disabled={off || noSelectedCase}
       accessibilityLabel="Run"
       onPress={onRun}
-      style={canvas ? (footer ? { ...FOOTER_PILL, ...FOOTER_SHADOW } : CANVAS_PILL) : undefined}
     />
   );
   const submit = (
     <Button
+      label="Submit"
       testID={`${prefix}Submit`}
-      variant="success"
-      size="3"
-      rounded="10"
-      pressLog="off"
+      emphasis="success"
+      shape="pill"
       disabled={off}
       accessibilityLabel="Submit"
       onPress={onSubmit}
-      {...(canvas ? { ...CANVAS_CONTROL, ...(footer ? { height: 40, minW: 84, px: 11, hitSlop: 2 } : { minW: 86 }), fontWeight: "600", style: footer ? FOOTER_SUBMIT : { backgroundColor: '#1ec843', ...SUBMIT_RIM } } : {})}
-    >
-      Submit
-    </Button>
+      look={canvas ? { ...CANVAS_CONTROL, ...(footer ? { height: 40, minWidth: 84, paddingHorizontal: 11, hitSlop: 2 } : { minWidth: 86 }), fontWeight: '600', style: footer ? FOOTER_SUBMIT : { backgroundColor: '#1ec843', ...SUBMIT_RIM } } : undefined}
+    />
   );
   const hint = noCases ? (
     <Text variant="muted" testID="ConsoleSubmitHint">
@@ -127,41 +123,40 @@ export function ConsoleActions({ variant, canvas, onOpen, onReset, onRun, onSubm
   ) : null;
   if (footer) {
     return (
-      <YStack gap="1-5" testID="ConsoleFooter">
-        <XStack items="center" justify="space-between" gap="2">
+      <Stack gap={6} testID="ConsoleFooter">
+        <Row align="center" distribute="between" gap="sm">
           <ConsoleReset footer canvas={canvas} onReset={onReset} />
-          <XStack items="center" gap="2">
+          <Row align="center" gap="sm">
             {run}
             {submit}
-          </XStack>
-        </XStack>
+          </Row>
+        </Row>
         {hint}
-      </YStack>
+      </Stack>
     );
   }
   return (
-    <XStack items="center" justify="space-between" gap="2" testID="ConsoleBar">
+    <Row align="center" distribute="between" gap="sm" testID="ConsoleBar">
       <Button
+        label="Console"
         testID="ConsoleBarOpen"
-        variant="secondary"
-        glass={canvas}
-        size="3"
-        rounded="10"
-        icon={canvas ? SquareTerminal : Terminal}
-        iconSize={canvas ? 16 : iosIconSize}
-        iconSystemSymbol={canvas ? { name: 'terminal', weight: 'medium' } : undefined}
-        pressLog="off"
+        emphasis="secondary"
+        shape="pill"
+        icon={canvas ? 'square-terminal' : 'terminal'}
         accessibilityLabel="Open console"
-        onPress={onOpen}
-        {...(canvas ? { ...CANVAS_CONTROL, height: 44, fontSize: 17.5, minW: 128, style: CANVAS_PILL } : {})}
-      >
-        Console
-      </Button>
-      <XStack items="center" gap="2">
+        onPress={() => onOpen?.()}
+        look={{
+          glass: !!canvas,
+          iconSize: canvas ? 16 : iosIconSize,
+          systemSymbol: canvas ? { name: 'terminal', weight: 'medium' } : undefined,
+          ...(canvas ? { ...CANVAS_CONTROL, height: 44, fontSize: 17.5, minWidth: 128, style: CANVAS_PILL } : {}),
+        }}
+      />
+      <Row align="center" gap="sm">
         <ConsoleReset footer={false} canvas={canvas} onReset={onReset} />
         {run}
         {submit}
-      </XStack>
-    </XStack>
+      </Row>
+    </Row>
   );
 }

@@ -76,6 +76,7 @@ export { ICON_NAMES } from './ports/Icon';
 export type { IconName, IconProps } from './ports/Icon';
 export type {
   BadgeProps,
+  ButtonLook,
   ButtonProps,
   ChipProps,
   Choice,

@@ -137,9 +137,10 @@ export function IconButton(props: IconButtonProps) {
         variant === 'primary' && { backgroundColor: colors.accentBlue },
         variant === 'secondary' && { backgroundColor: colors.bgRaised },
         variant === 'outline' && styles.outlined,
+        props.surfaceColor ? { backgroundColor: props.surfaceColor } : null,
       ]}
     >
-      <Icon name={props.icon} size={small ? 18 : 20} tone={ink} />
+      <Icon name={props.icon} size={props.iconSize ?? (small ? 18 : 20)} tone={ink} />
     </Pressable>
   );
 }

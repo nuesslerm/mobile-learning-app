@@ -1,4 +1,5 @@
-import type { BadgeProps, ButtonProps, IconButtonProps, NoticeProps, SeparatorProps, SpinnerProps, SwitchProps, TextareaProps, TextFieldProps } from '@lib/skin';
+import type { ComponentProps } from 'react';
+import type { BadgeProps, ButtonLook, ButtonProps, IconButtonProps, NoticeProps, SeparatorProps, SpinnerProps, SwitchProps, TextareaProps, TextFieldProps } from '@lib/skin';
 import {
   Admonition,
   Badge as DesignBadge,
@@ -19,16 +20,41 @@ import { glyph } from './icon';
 const ICON_BUTTON_VARIANTS = { primary: 'default', secondary: 'secondary', outline: 'outline', ghost: 'ghost' } as const;
 const BADGE_VARIANTS = { neutral: 'default', accent: 'primary', muted: 'secondary', success: 'success', warning: 'warning', danger: 'destructive', outline: 'outline' } as const;
 
+// Only what the screen named is handed on: an undefined prop would replace the design system's own default.
+function buttonLook(look: ButtonLook | undefined) {
+  if (!look) return {};
+  const named = {
+    height: look.height,
+    minW: look.minWidth,
+    px: look.paddingHorizontal,
+    rounded: look.radius,
+    gap: look.gap,
+    fontSize: look.fontSize,
+    fontWeight: look.fontWeight,
+    color: look.color,
+    iconSize: look.iconSize,
+    iconFilled: look.iconFilled,
+    iconSystemSymbol: look.systemSymbol,
+    glass: look.glass,
+    hitSlop: look.hitSlop,
+    style: look.style,
+  };
+  // the contract names a platform symbol and a color as text; the design system checks both itself
+  return Object.fromEntries(Object.entries(named).filter(([, value]) => value !== undefined)) as Partial<ComponentProps<typeof DesignButton>>;
+}
+
 export function Button(props: ButtonProps) {
   // a plain action that discards keeps its plain look: only its words are red
   const plainDanger = props.emphasis === 'plain' && props.tone === 'danger';
   return (
     <DesignButton
-      variant={plainDanger ? 'ghost' : props.tone === 'danger' ? 'destructive' : props.emphasis === 'primary' || props.selected ? 'default' : props.emphasis === 'plain' ? 'link' : 'outline'}
+      variant={plainDanger ? 'ghost' : props.tone === 'danger' ? 'destructive' : props.emphasis === 'primary' || props.selected ? 'default' : props.emphasis === 'plain' ? 'link' : props.emphasis === 'secondary' ? 'secondary' : props.emphasis === 'success' ? 'success' : 'outline'}
       {...(props.selected === undefined ? {} : { role: 'radio' as const, 'aria-checked': props.selected })}
       {...(props.icon ? { icon: glyph(props.icon) } : {})}
       {...(props.size === 'regular' ? {} : { size: props.emphasis === 'plain' ? '2' : '3' })}
       {...(props.accessibilityLabel ? { accessibilityLabel: props.accessibilityLabel } : {})}
+      {...(props.shape === 'pill' ? { rounded: '10' as const } : {})}
+      {...buttonLook(props.look)}
       disabled={props.disabled}
       onPress={props.onPress}
       testID={props.testID}
@@ -96,6 +122,10 @@ export function IconButton(props: IconButtonProps) {
       variant={ICON_BUTTON_VARIANTS[props.variant ?? 'ghost']}
       {...(props.size === 'sm' ? { size: '3' } : {})}
       {...(props.tone === 'danger' ? { iconColor: 'red10' } : {})}
+      {...(props.iconSize ? { iconSize: props.iconSize } : {})}
+      {...(props.systemSymbol ? { iconSystemSymbol: props.systemSymbol as ComponentProps<typeof DesignIconButton>['iconSystemSymbol'] } : {})}
+      {...(props.surfaceColor ? { bg: props.surfaceColor as ComponentProps<typeof DesignIconButton>['bg'] } : {})}
+      {...buttonLook(props.look)}
       accessibilityLabel={props.accessibilityLabel}
       disabled={props.disabled}
       onPress={props.onPress}

@@ -2,6 +2,27 @@ import type { ViewStyle } from 'react-native';
 import type { IconName } from './Icon';
 import type { Space } from './Layout';
 
+/** A look a screen asks of one button beyond the skin's own, as on a glass it draws itself. A skin honours what its button can draw and ignores the rest. */
+export interface ButtonLook {
+  height?: number;
+  minWidth?: number;
+  paddingHorizontal?: number;
+  radius?: number;
+  gap?: number;
+  fontSize?: number;
+  fontWeight?: '500' | '600' | '700';
+  /** The label's and the glyph's color. */
+  color?: string;
+  iconSize?: number;
+  iconFilled?: boolean;
+  /** The platform's own symbol in place of the glyph, where the skin draws those. */
+  systemSymbol?: string | { name: string; weight?: string };
+  /** False keeps a skin with glass buttons from drawing this one in glass. */
+  glass?: boolean;
+  hitSlop?: number;
+  style?: ViewStyle;
+}
+
 export interface ButtonProps {
   label: string;
   /** Leads the label. */
@@ -9,8 +30,11 @@ export interface ButtonProps {
   onPress: () => void;
   /** `danger` marks an action that discards or deletes. */
   tone?: 'default' | 'danger';
-  /** `primary` is a screen's main action; `plain` has no surface, as a link in a line. A skin with one look for a button ignores it. */
-  emphasis?: 'outline' | 'primary' | 'plain';
+  /** `primary` is a screen's main action; `secondary` sits on a quiet fill; `success` is the action that completes the work; `plain` has no surface, as a link in a line. A skin with one look for a button ignores it. */
+  emphasis?: 'outline' | 'primary' | 'plain' | 'secondary' | 'success';
+  /** `pill` rounds the ends fully. */
+  shape?: 'pill';
+  look?: ButtonLook;
   /** The button is one choice of a set: given, it is read aloud as a radio that is or is not picked, and the picked one stands out. */
   selected?: boolean;
   /** `regular` is the full-height action of a screen; `compact` (the default) sits in a row. A skin with one height ignores it. */
@@ -69,6 +93,13 @@ export interface IconButtonProps {
   variant?: 'primary' | 'secondary' | 'outline' | 'ghost';
   size?: 'sm' | 'md';
   tone?: 'default' | 'danger';
+  /** Points, for a glyph smaller or larger than the button's own. */
+  iconSize?: number;
+  /** The platform's own symbol in place of the glyph, where the skin draws those. */
+  systemSymbol?: string;
+  /** A surface of the screen's own, as on a glass it draws itself. */
+  surfaceColor?: string;
+  look?: ButtonLook;
   disabled?: boolean;
   testID?: string;
 }
