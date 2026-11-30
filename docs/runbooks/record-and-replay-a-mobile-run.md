@@ -98,6 +98,27 @@ For replay, stop the reference and verify its loopback port is closed. Clear the
 
 A clean pairing changes T3 Code's `clientDevice` hash. The pairing cassette marks that field for redaction in its own rules so socket matching tolerates a newly paired device. The other query parameters keep their original matching rules. Keep the original grant and any unsanitized device report private.
 
+### Build T3 Code for a clean macOS runner
+
+Build the production variant of T3 Code 2.3.0 from upstream commit `24e77473ecf41bc1f7142529c7911c1c1aae1d76` with Node 26.12.1, pnpm 12.14.0 and Xcode 27. Use a disposable copy of the source. The commands below run from the checkout root.
+
+```sh
+pnpm install --frozen-lockfile --filter=@t3tools/mobile...
+cd -P apps/mobile
+export APP_VARIANT=production EXPO_NO_GIT_STATUS=1 T3CODE_MOBILE_UPDATES_ENABLED=0
+pnpm exec expo prebuild --platform ios --no-install
+mobile_root=$(pwd -P)
+cd ios
+pod install
+xcodebuild -workspace T3Code.xcworkspace -scheme T3Code -configuration Release \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath "$build_dir" \
+  ARCHS=arm64 ONLY_ACTIVE_ARCH=NO PROJECT_ROOT="$mobile_root" build
+```
+
+Set `build_dir` to a writable temporary directory. `PROJECT_ROOT` needs the canonical path because the ExpoWidgets build uses it to generate absolute Metro imports. Verify `Build/Products/Release-iphonesimulator/T3Code.app` identifies itself as `com.t3tools.t3code` version 2.3.0 for `iPhoneSimulator`. Give the local Appium server the path as an `appium:app` default capability. Target a fresh simulator with the `t3code` scheme approved.
+
+Record a new fixture for this build. Its `subscribeServerConfig` request omits `providerCatalogDigests` and `providerStatusDeltas`, which appear in the recording from the previously installed build. Use a disposable home and configuration directory for the reference server, with synthetic state and the provider stubs. The clean source-built app paired against the pinned T3 0.1.9 server and opened the seeded message. Emptying its keychain and replaying the new recording with the reference stopped matched six HTTP requests and 22 WebSocket requests with zero mismatches and upstream connections.
+
 ### Publish the native run evidence
 
 Use the simulator recording and report for each side of the journey. Inspect the video before publishing. Mask the local host label in the chat header and remove any private path or device identifier in the report. Keep the raw captures private. Publish from the sanitized copies.
