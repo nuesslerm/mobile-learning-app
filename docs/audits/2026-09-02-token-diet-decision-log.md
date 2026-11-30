@@ -4287,3 +4287,21 @@ The source-built T3 Code 2.3.0 client used a new synthetic project and chat seed
 ## 2026-11-30 · Build the Conductor and T3 mappers separately
 
 Built both Cargo packages and the `wf` router on macOS. One warm help call for each routed command took 0.17 s for Conductor and 0.19 s for T3. The first calls on the fresh debug build took 16.40 s and 1.54 s during concurrent builds. The local CI plan selected independent Conductor flow, integration, and Clippy targets. Keep the shared RCA client and build each mapper by its own package name.
+
+## 2026-11-30 · The finished skin refactor, static half ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), P2)
+
+Every screen now imports its skin statically and the lists of excused files are gone (`c34240b0`); measured on `05acf4d1` with `expo export --platform ios --no-bytecode`, one export per value of `EXPO_PUBLIC_SKIN`, n=1 each, the counts taken with the script of the 29 Nov entry (call sites in the bundle).
+
+| Measure | Tamagui build, 29 Nov (`a01edc5b`) | Tamagui build now | Orca build, 29 Nov | Orca build now |
+|---|---|---|---|---|
+| iOS JavaScript, bytes | 13,768,994 | 13,729,698 | 16,597,799 | 15,328,717 |
+| `XStack` / `YStack` call sites left to the runtime | not counted then | 70 / 70 | not counted then | 0 / 0 |
+| Styles built once and hoisted | 408 | 365 | 241 | 185 |
+| `_withStableStyle(` | 88 | 59 | 57 | 27 |
+| Design-system component code in the bundle | all of it | all of it | all of it | none (95 KB of Tamagui's core in 83 modules remain, pulled in by another dependency) |
+
+In the source, outside the skin packages: 0 `XStack` or `YStack`, 186 static `Row` and `Stack` sites (the compiler sees each), 93 plain views or pressables with a style written in the screen, and 2 callers of `useSkin()` (the gallery, which draws every entry of a skin it is handed).
+
+Reading: the hoisted count fell (408 to 365) because the LeetCode and Tamil screens' bespoke boxes are no longer Tamagui elements at all. A box with a border, a fixed size or a press handler became a React Native view with its style in the screen, so there is nothing for the compiler to flatten and nothing for Tamagui to resolve at run time either. The 70 + 70 stacks left to the runtime are inside the design system's own components and the Tamagui skin's adapters, not in screens. An Orca build lost 1,269,082 bytes (7.6 %) against 29 Nov, since no screen imports the design system any more.
+
+Decision: keep. Not measured: render work on a device (Buoy), which needs native debug builds and a machine that is not shared with other simulator work at the time; a plain view with an inline style allocates that style on every render, and whether that shows is for the runtime half to say.
