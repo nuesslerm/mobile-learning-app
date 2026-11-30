@@ -127,6 +127,8 @@ export interface TabsProps {
   value: string;
   onValueChange: (value: string) => void;
   testID?: string;
+  /** Each tab's testID is this, a dash and its value; the bar's own testID when left out. */
+  itemTestID?: string;
 }
 
 /** A hairline between two parts of a screen. */

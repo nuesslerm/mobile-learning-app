@@ -120,7 +120,6 @@
         "mla-tamagui/app/_layout.tsx",
         "mla-tamagui/features/coding-agent/tamagui-env.d.ts",
         "mla-tamagui/features/leetcode/ui/ProblemEditorScreen.tsx",
-        "mla-tamagui/features/leetcode/ui/ProblemWorkspace.tsx",
         "mla-tamagui/features/leetcode/ui/console/CaseChips.tsx",
         "mla-tamagui/features/leetcode/ui/console/ConsoleActions.tsx",
         "mla-tamagui/features/leetcode/ui/editor-settings/SymbolBarSheet.tsx"

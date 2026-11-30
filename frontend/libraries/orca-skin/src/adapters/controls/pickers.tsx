@@ -17,6 +17,8 @@ type TrackProps = {
   chosen: { backgroundColor: string; color: string };
   track: ViewStyle;
   itemHeight: number;
+  /** Names each item in place of the track's testID. */
+  itemTestID?: string;
   /** Items share the track's width; otherwise each is as wide as its label. */
   stretch?: boolean;
 };
@@ -37,7 +39,7 @@ function Track(props: TrackProps) {
             onPress={() => {
               if (!selected) props.onPick(choice.value);
             }}
-            testID={props.testID ? `${props.testID}-${choice.value}` : undefined}
+            testID={props.itemTestID ?? props.testID ? `${props.itemTestID ?? props.testID}-${choice.value}` : undefined}
             style={[styles.item, { minHeight: props.itemHeight }, props.stretch && styles.stretch, selected && { backgroundColor: props.chosen.backgroundColor }]}
           >
             <Text numberOfLines={1} style={[styles.label, { color: selected ? props.chosen.color : colors.textSecondary }]}>
@@ -96,6 +98,7 @@ export function Tabs(props: TabsProps) {
       onPick={props.onValueChange}
       role="tab"
       testID={props.testID}
+      itemTestID={props.itemTestID}
       chosen={{ backgroundColor: colors.bgBase, color: colors.textPrimary }}
       track={{ backgroundColor: colors.bgRaised, borderRadius: homeRadii.control }}
       itemHeight={32}

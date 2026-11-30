@@ -67,7 +67,7 @@ export function Tabs(props: TabsProps) {
     <DesignTabs value={props.value} onValueChange={props.onValueChange} testID={props.testID}>
       <TabsList>
         {props.tabs.map((tab) => (
-          <TabsTrigger key={tab.value} value={tab.value} testID={item(props.testID, tab.value)}>
+          <TabsTrigger key={tab.value} value={tab.value} testID={item(props.itemTestID ?? props.testID, tab.value)}>
             {tab.label}
           </TabsTrigger>
         ))}
