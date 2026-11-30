@@ -44,9 +44,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        driver: [github-actions, azure]
+        driver: [disk, azure]
     permissions:
-      actions: write
       contents: read
       id-token: write
     uses: ./.github/workflows/sccache-azure-benchmark.yml
@@ -69,25 +68,6 @@ jobs:
       driver: paired
       warm: true
       azure-first: ${{ matrix.azure-first }}
-
-  sccache-azure-cleanup:
-    needs: [sccache-azure-seed, sccache-azure-warm]
-    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/dev' && startsWith(github.event.head_commit.message, '[sccache-azure-bench]') }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 3
-    permissions:
-      actions: write
-    steps:
-      - name: Record and remove the benchmark archive
-        shell: bash
-        run: |
-          key="bench-$GITHUB_RUN_ID-sccache-archive-$GITHUB_RUN_ATTEMPT"
-          gh api "repos/$GITHUB_REPOSITORY/actions/caches?ref=refs%2Fheads%2Fdev&key=$key" \
-            --jq ".actions_caches | map(select(.key == \"$key\")) | .[] | [.id,.size_in_bytes] | @tsv" > "$RUNNER_TEMP/sccache-archive.tsv"
-          while IFS=$'\t' read -r id bytes; do
-            gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id"
-            printf 'SCCACHE_ARCHIVE_REMOVED %s bytes\n' "$bytes" | tee -a "$GITHUB_STEP_SUMMARY"
-          done < "$RUNNER_TEMP/sccache-archive.tsv"
 
   # the jobs that run wf (the compile variants and nx) take this commit's wf from here, as the pipeline's jobs do
   wf-build:

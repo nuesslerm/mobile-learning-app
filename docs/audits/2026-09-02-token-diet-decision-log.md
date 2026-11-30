@@ -4355,6 +4355,8 @@ The first hosted comparison used different CPUs for the two warm compiles. The w
 
 The local mock executed both seed paths, both warm orders, and rejection of a mismatched pair. All five cases passed in 0.49 seconds wall time with no model calls. The prior GitHub benchmark archive was 132,470,242 bytes. At 10,648,695,595 bytes of live archives, wait for cache space before seeding another archive.
 
+The paired benchmark now passes the seeded disk cache as a one-day workflow artifact. This keeps the seed outside the shared dependency cache. The five local shell cases passed in 1.05 seconds with no model calls. A separate round trip packed an actual sccache 0.20.1 directory, unpacked it into a fresh directory, and got one Rust cache hit and zero misses. Compare compile time within each pair and report artifact transfer and unpack time separately.
+
 ## 2026-11-30 · `wf flow run --skin` and the feature baselines ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), closing rule)
 
 A build carries one skin, so a baseline of a screen is a baseline under one skin. `wf flow run --skin tamagui|orca` runs the flow tests under that skin and compares with that skin's own goldens (`tests/goldens` for Tamagui, `tests/goldens-orca` for Orca). `tests/flow/featureBaselines.flow.test.tsx` opens fifteen screens, one per feature surface, and each test's last screen is its golden in light and dark.

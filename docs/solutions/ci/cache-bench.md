@@ -62,9 +62,9 @@ A job that fails before its `BENCH` line has no result; read its log. The jobs a
 
 ## Compare Azure and GitHub Actions for sccache
 
-An empty push to `dev` whose message starts with `[sccache-azure-bench]` runs four Ubuntu x64 jobs. A seed job for each driver compiles the T3 integration test target with sccache v0.20.1. Each warm job starts on a different runner with the same empty Cargo target path. The GitHub Actions job restores the seed archive. The Azure job starts with an empty L0 disk cache and uses the seed's run-specific Blob prefix.
+Push a commit to `dev` whose message starts with `[sccache-azure-bench]` to run four Ubuntu x64 jobs. A seed job for each driver compiles the T3 integration test target with sccache v0.20.1. Each warm runner tests both backends with an empty Cargo target at the same path. The two runners test the backends in opposite orders. The disk sample restores a one-day workflow artifact. The Azure sample starts with an empty L0 disk cache and uses the seed's run-specific Blob prefix.
 
-Each job prints an `SCCACHE_AZURE_BENCH` record with compiler and runner details, restore and compile time, and compiler cache statistics. The Azure warm job requires an L1 hit. The archive cleanup job records the compressed GitHub Actions bytes it frees. Azure payload bytes and request counts come from temporary storage logs filtered to the benchmark Blob prefix. Successful read and write counts in sccache describe cache operations, and a single operation can result in several Azure requests.
+Each sample prints an `SCCACHE_AZURE_BENCH` record with compiler and runner details, compile time, artifact transfer and unpack time, and compiler cache statistics. Each warm pair requires equal hit counts and zero misses, with hits from Azure in the Azure sample. Compare `compile_s` within each pair. `artifact_restore_s` measures the artifact path, and the seed log records the tar size. Azure payload bytes and request counts come from storage logs filtered to the benchmark Blob prefix. A single sccache operation can result in several Azure requests.
 
 ## Re-run it when a blob store returns
 
