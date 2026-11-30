@@ -4373,6 +4373,10 @@ The corrected hosted pairs each hit all 215 compiler results with zero misses. O
 
 Shard 3 passed the Azure checkpoint, wrote one compiler result, and replayed it from a fresh disk cache with zero repeat writes. Its integration task replayed through Nx. Shard 1 repeatedly restored its 812,063,010-byte GitHub archive without issuing a compiler request. Move shard 1 to Azure so Nx replays skip that archive transfer. The checkpoint plan took 1.45 s locally with zero model calls and scheduled integration shards 1 and 2. [Shard 3 checkpoint](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46460881047/job/141998654256) · [Shard 1 baseline](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46460881047/job/141998654276)
 
+### 2026-11-30 — Move the remaining backend integration compiler shard to Azure
+
+The last three shard 4 jobs each restored the 679,618,114-byte GitHub Actions archive, replayed all nine tasks through Nx and made zero compiler requests. An earlier shard 4 run recorded 1,399 compiler hits and 20 misses, so preserve incremental sccache for jobs that actually compile. Configure Azure for all four backend integration shards. The local checkpoint plan took 1.60 s with zero model calls and scheduled all four. [Latest warm shard 4](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46410620459/job/141821511780) · [Shard 4 with compiler work](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46407761178/job/141811967819)
+
 ## 2026-11-30 · `wf flow run --skin` and the feature baselines ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), closing rule)
 
 A build carries one skin, so a baseline of a screen is a baseline under one skin. `wf flow run --skin tamagui|orca` runs the flow tests under that skin and compares with that skin's own goldens (`tests/goldens` for Tamagui, `tests/goldens-orca` for Orca). `tests/flow/featureBaselines.flow.test.tsx` opens fifteen screens, one per feature surface, and each test's last screen is its golden in light and dark.
