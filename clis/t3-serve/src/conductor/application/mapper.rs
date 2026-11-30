@@ -93,7 +93,7 @@ impl Mapper<'_> {
                     &turn,
                     TURN_START,
                     params.to_value(),
-                    json!({"user_message":user_message}),
+                    json!({"chat":chat,"user_message":user_message}),
                 )?;
                 Ok(Mapped::Turn {
                     thread: id_at(&result, "/thread")?,
@@ -140,13 +140,20 @@ impl Mapper<'_> {
         params: Value,
         context: Value,
     ) -> Result<Value, String> {
-        let claim = self
-            .state
-            .claim(kind, id, &json!({"params":params,"context":context}))?;
+        let request_context = if kind == Write::Turn {
+            json!({"user_message": context["user_message"]})
+        } else {
+            context.clone()
+        };
+        let claim = self.state.claim(
+            kind,
+            id,
+            &json!({"params":params,"context":request_context}),
+        )?;
         match claim {
             Claim::Acquired => {
                 let result = self.agent.call(method, params)?;
-                self.state.complete(kind, id, &result)?;
+                self.state.complete(kind, id, &result, &context)?;
                 Ok(result)
             }
             Claim::Completed(result) => Ok(result),

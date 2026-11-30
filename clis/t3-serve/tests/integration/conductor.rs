@@ -211,3 +211,245 @@ fn real_rca_retains_worktree_and_chat_ids_and_starts_one_turn_across_mapper_rest
         1
     );
 }
+
+#[test]
+fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
+    use serde_json::json;
+    use std::{
+        io::{BufRead, BufReader},
+        net::TcpListener,
+        process::{Child, Command, Stdio},
+    };
+    use tungstenite::{accept, connect, Message};
+
+    struct Gateway {
+        child: Child,
+        address: String,
+    }
+    impl Drop for Gateway {
+        fn drop(&mut self) {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
+    }
+
+    let cli = ScriptedCli::install();
+    let run = Run::new().handshake().thread_start("scripted-thread").turn_begun("scripted-thread", "scripted-turn")
+        .notify("item/started", json!({"threadId":"scripted-thread","turnId":"scripted-turn","item":{"type":"agentMessage","id":"m1","text":"","phase":"final_answer"}}))
+        .notify("item/agentMessage/delta", json!({"threadId":"scripted-thread","turnId":"scripted-turn","itemId":"m1","delta":"First reply. "}))
+        .sleeping(2500)
+        .notify("item/agentMessage/delta", json!({"threadId":"scripted-thread","turnId":"scripted-turn","itemId":"m1","delta":"Second reply."}))
+        .notify("item/completed", json!({"threadId":"scripted-thread","turnId":"scripted-turn","item":{"type":"agentMessage","id":"m1","text":"First reply. Second reply.","phase":"final_answer"}}))
+        .turn_ended("scripted-thread", "scripted-turn", "completed");
+    cli.script(
+        "codex",
+        &Script::default()
+            .printing_version("codex-cli 0.157.0")
+            .playing_app_server(vec![run.0]),
+    );
+    let repo = TempRepo::new();
+    let head = repo.head();
+    let dirs = tempfile::tempdir().unwrap();
+    let worktrees = dirs.path().join("worktrees");
+    std::fs::create_dir(&worktrees).unwrap();
+    let secret = "conductor-fixture-only";
+    let service = RcaService::start(secret, &cli.path());
+    let _executor = RcaExec::serve_on(
+        &service.url(),
+        "fixture-repo",
+        &repo,
+        secret,
+        &["--worktree-base", worktrees.to_str().unwrap()],
+        &cli.path(),
+    );
+    let bearer = service.mint("Conductor loopback fixture");
+    let native = TcpListener::bind("127.0.0.1:0").unwrap();
+    let native_addr = native.local_addr().unwrap();
+    let fixture = std::thread::spawn(move || {
+        for _ in 0..2 {
+            let (connection, _) = native.accept().unwrap();
+            let mut ws = accept(connection).unwrap();
+            while let Ok(message) = ws.read() {
+                let Message::Text(text) = message else {
+                    continue;
+                };
+                let invoke: Value = serde_json::from_str(&text).unwrap();
+                assert_eq!(invoke["cmd"], "plugin:sql|execute");
+                ws.send(Message::Text(
+                    json!({"type":"response","id":invoke["id"],"ok":true,"result":[1,1]})
+                        .to_string()
+                        .into(),
+                ))
+                .unwrap();
+            }
+        }
+    });
+    let state = dirs.path().join("mapper.sqlite");
+    let start = || {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_conductor-serve"))
+            .args([
+                "serve",
+                "--native",
+                &native_addr.to_string(),
+                "--rca",
+                &service.addr().to_string(),
+                "--project",
+                "c-project",
+                "--repository",
+                "fixture-repo",
+                "--state",
+            ])
+            .arg(&state)
+            .env("CONDUCTOR_RCA_BEARER", &bearer)
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut ready = String::new();
+        BufReader::new(child.stdout.take().unwrap())
+            .read_line(&mut ready)
+            .unwrap();
+        let json: Value = serde_json::from_str(&ready).unwrap();
+        Gateway {
+            child,
+            address: json["listen"].as_str().unwrap().into(),
+        }
+    };
+    let connect_gateway = |gateway: &Gateway| {
+        let (mut ws, _) = connect(format!("ws://{}/v1/events", gateway.address)).unwrap();
+        if let tungstenite::stream::MaybeTlsStream::Plain(stream) = ws.get_mut() {
+            stream
+                .set_read_timeout(Some(Duration::from_secs(8)))
+                .unwrap();
+        }
+        ws
+    };
+    macro_rules! read {
+        ($socket:ident) => {{
+            serde_json::from_str::<Value>(&$socket.read().unwrap().into_text().unwrap()).unwrap()
+        }};
+    }
+    macro_rules! send {
+        ($socket:ident, $value:expr) => {{
+            $socket
+                .send(Message::Text($value.to_string().into()))
+                .unwrap()
+        }};
+    }
+    let sql = |id, cmd, query, values| {
+        json!({"type":"invoke","id":id,"cmd":cmd,
+        "args":{"db":"sqlite:conductor.db","query":query,"values":values}})
+    };
+    let query = |id| {
+        json!({"type":"invoke","id":id,"cmd":"rpc_to_sidecar","args":{"line":json!({
+        "jsonrpc":"2.0","method":"query","params":{"type":"query","id":"c-chat","agentType":"codex","prompt":"Fixture prompt",
+            "options":{"workspaceId":"c-workspace","turnId":"c-turn","userMessageId":"c-message"}}
+    }).to_string()}})
+    };
+    let notification = |frame: &Value| {
+        frame["payload"]["line"]
+            .as_str()
+            .map(|line| serde_json::from_str::<Value>(line).unwrap())
+            .unwrap_or(Value::Null)
+    };
+    let first = start();
+    let mut socket = connect_gateway(&first);
+    send!(socket, sql(1, "plugin:sql|execute",
+        "INSERT INTO workspaces (local_id, id, project_id, directory_name, workspace_name, active_session_id, branch, placeholder_branch_name, state, derived_status, initialization_parent_branch, intended_target_branch, hosting_server_url, workspace_path, archive_commit, sandbox_provider, creator_user_id, organization_id, permission_level, restricted, access_level, remote_file_sync_enabled, creator_client_id, workspace_template_id, is_computer_admin, last_activity_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))",
+        json!(["c-workspace","c-workspace","c-project","checkout",null,null,"checkout",null,"initializing","inProgress",head,head,null,worktrees.join("checkout"),null,null,null,null,null,false,null,false,null,null,false,"2026-11-30T00:00:00Z"])));
+    assert_eq!(read!(socket)["ok"], true);
+    send!(socket, sql(2, "plugin:sql|execute",
+        "INSERT INTO sessions (id, workspace_id, status, claude_session_id, last_user_message_at, last_message_at, agent_type, model, acp_config, permission_mode, codex_thinking_level, agent_personality, fast_mode, claude_effort_level, feed_offset, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?,0), ?, ?, ?, ?, ?, NULL, datetime('now'), datetime('now'))",
+        json!(["c-chat","c-workspace","idle","runtime",null,"2026-11-30T00:00:00Z","codex",null,0,"default",null,null,0,null])));
+    assert_eq!(read!(socket)["ok"], true);
+    send!(socket, query(3));
+    assert_eq!(
+        read!(socket),
+        json!({"type":"response","id":3,"ok":true,"result":null})
+    );
+    let delivered = loop {
+        let rpc = notification(&read!(socket));
+        if rpc["params"]["event"]["rawPayload"]["event"]["item"]["text"] == "First reply. " {
+            break rpc["params"]["event"]["eventId"]
+                .as_str()
+                .unwrap()
+                .strip_prefix("c-turn:")
+                .unwrap()
+                .parse::<u64>()
+                .unwrap();
+        }
+    };
+    let storage = Store::open(&state).unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(1);
+    while storage.cursor("c-chat").unwrap() < delivered {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "gateway did not persist its delivery cursor"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    drop(socket);
+    drop(first);
+
+    let second = start();
+    let mut socket = connect_gateway(&second);
+    let mut answered = false;
+    loop {
+        let rpc = notification(&read!(socket));
+        let event = &rpc["params"]["event"]["rawPayload"]["event"];
+        assert_ne!(event["item"]["text"], "First reply. ");
+        if event["item"]["text"] == "Second reply." {
+            answered = true;
+        }
+        if event["type"] == "turn.completed" {
+            break;
+        }
+    }
+    assert!(answered);
+    send!(socket, query(4));
+    assert_eq!(
+        read!(socket),
+        json!({"type":"response","id":4,"ok":true,"result":null})
+    );
+    send!(
+        socket,
+        sql(
+            5,
+            "plugin:sql|select",
+            "SELECT id, sdk_message_id, last_assistant_message_id, session_id, role, content, created_at, turn_id, sent_at, full_message, cancelled_at, model, is_resumable_message, queue_order, sender_id, sender_session_id, sender_api_key_name, sender_source, rowid AS transcript_rowid FROM session_messages WHERE session_id = ? AND sent_at IS NOT NULL ORDER BY sent_at, rowid LIMIT ? OFFSET ?",
+            json!(["c-chat", 50, 0]),
+        )
+    );
+    let history = read!(socket);
+    assert_eq!(history["ok"], true);
+    let rows = history["result"].as_array().unwrap();
+    assert_eq!(rows[0]["content"], "Fixture prompt");
+    let reply: Value = serde_json::from_str(rows[1]["content"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        reply["message"]["content"][0]["text"],
+        "First reply. Second reply."
+    );
+    let persisted = Store::open(&state).unwrap();
+    assert!(persisted.cursor("c-chat").unwrap() > delivered);
+    assert!(persisted.tracks().unwrap().is_empty());
+    assert_eq!(
+        persisted
+            .result(Write::Workspace, "c-workspace")
+            .unwrap()
+            .unwrap()["head"],
+        head
+    );
+    assert_eq!(
+        persisted.result(Write::Chat, "c-chat").unwrap().unwrap()["thread"]["id"],
+        "c-chat"
+    );
+    assert_eq!(
+        cli.app_server_log("codex")
+            .iter()
+            .filter(|entry| entry.message["method"] == "turn/start")
+            .count(),
+        1
+    );
+    drop(socket);
+    drop(second);
+    fixture.join().unwrap();
+}

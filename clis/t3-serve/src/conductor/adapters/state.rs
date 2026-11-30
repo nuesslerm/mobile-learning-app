@@ -6,6 +6,15 @@ use std::path::Path;
 
 pub struct Store(Connection);
 
+#[derive(Clone, Debug)]
+pub struct Track {
+    pub chat: String,
+    pub turn: String,
+    pub user_message: String,
+    pub thread: String,
+    pub rca_turn: String,
+}
+
 impl Store {
     pub fn open(path: &Path) -> Result<Store, String> {
         let db = Connection::open(path).map_err(text)?;
@@ -16,10 +25,61 @@ impl Store {
             );
             CREATE TABLE IF NOT EXISTS cursors (
                 chat TEXT PRIMARY KEY, delivered INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS tracks (
+                chat TEXT NOT NULL, turn TEXT NOT NULL, user_message TEXT NOT NULL,
+                thread TEXT NOT NULL, rca_turn TEXT NOT NULL, finished INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (chat, turn)
             );",
         )
         .map_err(text)?;
         Ok(Store(db))
+    }
+
+    pub fn track(&self, turn: &Track) -> Result<bool, String> {
+        self.0.execute("INSERT INTO tracks (chat, turn, user_message, thread, rca_turn) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT DO NOTHING",
+            params![turn.chat, turn.turn, turn.user_message, turn.thread, turn.rca_turn]).map_err(text)?;
+        self.0
+            .query_row(
+                "SELECT finished = 0 FROM tracks WHERE chat = ?1 AND turn = ?2",
+                params![turn.chat, turn.turn],
+                |row| row.get(0),
+            )
+            .map_err(text)
+    }
+
+    pub fn tracks(&self) -> Result<Vec<Track>, String> {
+        let mut statement = self
+            .0
+            .prepare(
+                "SELECT chat, turn, user_message, thread, rca_turn FROM tracks WHERE finished = 0",
+            )
+            .map_err(text)?;
+        let rows = statement
+            .query_map([], |row| {
+                Ok(Track {
+                    chat: row.get(0)?,
+                    turn: row.get(1)?,
+                    user_message: row.get(2)?,
+                    thread: row.get(3)?,
+                    rca_turn: row.get(4)?,
+                })
+            })
+            .map_err(text)?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(text)
+    }
+
+    pub fn delivered(&mut self, turn: &Track, seq: u64, finished: bool) -> Result<(), String> {
+        let tx = self.0.transaction().map_err(text)?;
+        advance_cursor(&tx, &turn.chat, seq)?;
+        if finished {
+            tx.execute(
+                "UPDATE tracks SET finished = 1 WHERE chat = ?1 AND turn = ?2",
+                params![turn.chat, turn.turn],
+            )
+            .map_err(text)?;
+        }
+        tx.commit().map_err(text)
     }
 
     pub fn cursor(&self, chat: &str) -> Result<u64, String> {
@@ -35,15 +95,18 @@ impl Store {
     }
 
     pub fn acknowledge(&mut self, chat: &str, seq: u64) -> Result<(), String> {
-        self.0
-            .execute(
-                "INSERT INTO cursors (chat, delivered) VALUES (?1, ?2)
-             ON CONFLICT(chat) DO UPDATE SET delivered = MAX(delivered, excluded.delivered)",
-                params![chat, seq],
-            )
-            .map(|_| ())
-            .map_err(text)
+        advance_cursor(&self.0, chat, seq)
     }
+}
+
+fn advance_cursor(db: &Connection, chat: &str, seq: u64) -> Result<(), String> {
+    db.execute(
+        "INSERT INTO cursors (chat, delivered) VALUES (?1, ?2)
+         ON CONFLICT(chat) DO UPDATE SET delivered = MAX(delivered, excluded.delivered)",
+        params![chat, seq],
+    )
+    .map(|_| ())
+    .map_err(text)
 }
 
 fn name(kind: Write) -> &'static str {
@@ -88,19 +151,34 @@ impl State for Store {
         }
     }
 
-    fn complete(&mut self, kind: Write, id: &str, result: &Value) -> Result<(), String> {
-        let changed = self
-            .0
+    fn complete(
+        &mut self,
+        kind: Write,
+        id: &str,
+        result: &Value,
+        context: &Value,
+    ) -> Result<(), String> {
+        let tx = self.0.transaction().map_err(text)?;
+        let changed = tx
             .execute(
                 "UPDATE commands SET result = ?3 WHERE kind = ?1 AND id = ?2 AND result IS NULL",
                 params![name(kind), id, result.to_string()],
             )
             .map_err(text)?;
-        if changed == 1 {
-            Ok(())
-        } else {
-            Err("Conductor command is not pending".into())
+        if changed != 1 {
+            return Err("Conductor command is not pending".into());
         }
+        if kind == Write::Turn {
+            let chat = field(context, "chat")?;
+            let user_message = field(context, "user_message")?;
+            let thread = field(result, "thread")?;
+            let rca_turn = field(result, "turn")?;
+            tx.execute(
+                "INSERT INTO tracks (chat, turn, user_message, thread, rca_turn) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![chat, id, user_message, thread, rca_turn],
+            ).map_err(text)?;
+        }
+        tx.commit().map_err(text)
     }
 
     fn result(&self, kind: Write, id: &str) -> Result<Option<Value>, String> {
@@ -118,4 +196,11 @@ impl State for Store {
             .map(|raw| serde_json::from_str(&raw).map_err(text))
             .transpose()
     }
+}
+
+fn field<'a>(object: &'a Value, key: &str) -> Result<&'a str, String> {
+    object[key]
+        .as_str()
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| format!("Missing Conductor turn field {key}"))
 }

@@ -23,6 +23,12 @@ pub enum Claim {
 pub trait State {
     /// Atomically stores the request on first delivery and compares it on every repeat.
     fn claim(&mut self, kind: Write, id: &str, request: &Value) -> Result<Claim, String>;
-    fn complete(&mut self, kind: Write, id: &str, result: &Value) -> Result<(), String>;
+    fn complete(
+        &mut self,
+        kind: Write,
+        id: &str,
+        result: &Value,
+        context: &Value,
+    ) -> Result<(), String>;
     fn result(&self, kind: Write, id: &str) -> Result<Option<Value>, String>;
 }

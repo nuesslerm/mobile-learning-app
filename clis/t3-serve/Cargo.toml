@@ -3,6 +3,7 @@ name = "t3-serve"
 version = "0.1.0"
 edition = "2021"
 publish = false
+default-run = "t3-serve"
 description = "`wf t3`: the T3-compatible server (serve) and its pairing codes (pair); the composition root of the t3-* crates"
 
 # The tests are one flow binary (tests/flow.rs) driving the thin binary below and the real router over loopback.
@@ -37,6 +38,12 @@ inputs = ["cassettes/**", "../../tooling/t3-conformance/t3-pin.json", "../../doc
 testing = ["t3-core/testing"]
 
 [dependencies]
+axum = { version = "0.8", features = ["ws"] }
+cli-http = { path = "../http" }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "sync", "time"] }
+tokio-tungstenite = "0.29"
+tracing = "0.1"
 rusqlite = { version = "0.37", features = ["bundled"] }
 sha2 = "0.10"
 base64 = "0.22"
@@ -66,7 +73,6 @@ getrandom = "0.3"
 
 [dev-dependencies]
 telemetry = { version = "0.1", registry = "mla", features = ["service"] }
-tracing = "0.1"
 toml = { version = "0.8", default-features = false, features = ["parse"] }
 t3-serve = { path = ".", features = ["testing"] }
 agent-api-accounts = { path = "../../libraries/agent-api/agent-api-accounts", features = ["testing"] }

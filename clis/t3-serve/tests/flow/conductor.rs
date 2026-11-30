@@ -47,7 +47,13 @@ mod mapping {
             })
         }
 
-        fn complete(&mut self, kind: Write, id: &str, result: &Value) -> Result<(), String> {
+        fn complete(
+            &mut self,
+            kind: Write,
+            id: &str,
+            result: &Value,
+            _context: &Value,
+        ) -> Result<(), String> {
             self.0.get_mut(&(kind, id.into())).expect("claimed").1 = Some(result.clone());
             Ok(())
         }
@@ -257,4 +263,85 @@ mod captured_requests {
         malformed["params"]["options"]["userMessageId"] = Value::Null;
         assert!(classify(&request(malformed)).is_err());
     }
+}
+
+#[test]
+fn loopback_gateway_forwards_native_websocket_and_shutdown() {
+    use serde_json::Value;
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::net::TcpListener;
+    use std::process::{Command, Stdio};
+    use std::time::Duration;
+    use tungstenite::{accept, connect, Message};
+
+    let native = TcpListener::bind("127.0.0.1:0").unwrap();
+    let native_addr = native.local_addr().unwrap();
+    let upstream = std::thread::spawn(move || {
+        let mut socket = accept(native.accept().unwrap().0).unwrap();
+        let received = socket.read().unwrap();
+        assert_eq!(
+            received.into_text().unwrap(),
+            r#"{"type":"invoke","id":1,"cmd":"get_db_uri","args":{}}"#
+        );
+        socket
+            .send(Message::Text(
+                r#"{"type":"response","id":1,"ok":true,"result":"sqlite:conductor.db"}"#.into(),
+            ))
+            .unwrap();
+        let (mut stream, _) = native.accept().unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        let mut request = [0; 2048];
+        let read = stream.read(&mut request).unwrap();
+        assert!(request[..read].starts_with(b"POST /v1/shutdown HTTP/1.1\r\n"));
+        stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 15\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"closed\":true}").unwrap();
+    });
+    let dirs = tempfile::tempdir().unwrap();
+    let child = Command::new(env!("CARGO_BIN_EXE_conductor-serve"))
+        .args([
+            "serve",
+            "--native",
+            &native_addr.to_string(),
+            "--rca",
+            "127.0.0.1:1",
+            "--project",
+            "fixture-project",
+            "--repository",
+            "fixture-repo",
+            "--state",
+        ])
+        .arg(dirs.path().join("state.sqlite"))
+        .env("CONDUCTOR_RCA_BEARER", "fixture-only")
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    struct Stop(std::process::Child);
+    impl Drop for Stop {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+    let mut ready = String::new();
+    let mut child = Stop(child);
+    BufReader::new(child.0.stdout.take().unwrap())
+        .read_line(&mut ready)
+        .unwrap();
+    let status: Value = serde_json::from_str(&ready).unwrap();
+    let addr = status["listen"].as_str().unwrap();
+    let (mut client, _) = connect(format!("ws://{addr}/v1/events")).unwrap();
+    client
+        .send(Message::Text(
+            r#"{"type":"invoke","id":1,"cmd":"get_db_uri","args":{}}"#.into(),
+        ))
+        .unwrap();
+    let reply: Value = serde_json::from_str(&client.read().unwrap().into_text().unwrap()).unwrap();
+    assert_eq!(reply["result"], "sqlite:conductor.db");
+    let reply = cli_http::Request::post(&format!("http://{addr}/v1/shutdown"))
+        .send()
+        .unwrap();
+    assert_eq!(reply.status, 200);
+    assert_eq!(reply.text(), r#"{"closed":true}"#);
+    upstream.join().unwrap();
 }
