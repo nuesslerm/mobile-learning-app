@@ -175,6 +175,7 @@ pub fn without_id(envelope: &Value) -> Value {
     conductor::normalize_shell_environment_id(&mut copy);
     conductor::normalize_cached_user_write(&mut copy);
     conductor::normalize_sidecar_request_id(&mut copy);
+    conductor::normalize_cancel_trace(&mut copy);
     conductor::normalize_shell_exports(&mut copy);
     if let Some(fields) = copy.as_object_mut() {
         fields.remove("id");

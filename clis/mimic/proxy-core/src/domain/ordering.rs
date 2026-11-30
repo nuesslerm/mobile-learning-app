@@ -283,10 +283,26 @@ impl Session {
             .filter(|(_, _, a)| a.method == wanted)
             .collect();
         let workspace = conductor::WorkspaceIdentity::from_insert(envelope);
+        let inserted_chat = conductor::inserted_chat(envelope);
+        let cancel_target = conductor::cancel_target(envelope);
         let candidates: Vec<Candidate> = recorded.iter().enumerate().filter_map(|(at, (s, u, asked))| {
             let used = self.used.contains(&(*s, *u));
+            let payload = &scripts[*s].units[*u].payload;
+            if let Some(target) = &cancel_target {
+                let Payload::Json(request) = payload else { return None };
+                let recorded_target = conductor::cancel_target(request)?;
+                if self.request_values.text(&recorded_target) != *target {
+                    return None;
+                }
+            }
+            if let Some(chat) = inserted_chat.filter(|_| used) {
+                let Payload::Json(request) = payload else { return None };
+                if self.request_values.text(conductor::inserted_chat(request)?) != chat {
+                    return None;
+                }
+            }
             if used && asked.workspace_key.is_some() {
-                let Payload::Json(request) = &scripts[*s].units[*u].payload else { return None };
+                let Payload::Json(request) = payload else { return None };
                 let recorded = conductor::WorkspaceIdentity::from_insert(request)?;
                 if !recorded.agrees_with(workspace.as_ref()?, &self.request_values) {
                     return None;
@@ -320,6 +336,9 @@ impl Session {
         self.reused += u32::from(reused);
         let (channels, sidecar) = match &scripts[script].units[asked_at].payload {
             Payload::Json(recorded) => {
+                if let (Some(from), Some(to)) = (conductor::inserted_chat(recorded), inserted_chat) {
+                    self.request_values.bind(from, to);
+                }
                 if asked.workspace_key.is_some() {
                     if let (Some(from), Some(to)) = (conductor::WorkspaceIdentity::from_insert(recorded), workspace) {
                         from.bind(&to, &mut self.request_values);
@@ -542,6 +561,44 @@ mod tests {
 
         // Then the response identifies the live message, as a real database would.
         assert_eq!(sent(&live.due(&scripts, 110, 300)), [reply(20, live_id)]);
+    }
+
+    #[test]
+    fn cancels_the_chat_created_by_this_replay() {
+        // Given a recording that inserts a new chat and cancels it.
+        let recorded_id = "24b71d45-3f93-4c97-9435-c76d41472a52";
+        let live_id = "cdbe0010-9f21-4634-ae7a-d38af363a4b2";
+        let other_id = "ee42100c-1995-45a5-be3b-be06ce338b77";
+        let insert = |id, chat| json!({
+            "type": "invoke", "id": id, "cmd": "plugin:sql|execute",
+            "args": {"query": "INSERT INTO sessions (id, workspace_id, status, agent_type) VALUES (?, ?, 'idle', 'codex')", "values": [chat, "workspace"]}
+        });
+        let cancel = |id, chat, traceparent| {
+            let line = json!({"jsonrpc":"2.0", "method":"cancel", "params":{
+                "type":"cancel", "id":chat, "agentType":"codex", "cwd":"/fixture/workspace",
+                "traceparent":traceparent, "expectsTerminalResponse":false, "compressLogsAfterStop":true
+            }}).to_string();
+            json!({"type":"invoke", "id":id, "cmd":"rpc_to_sidecar", "args":{"agent":"codex","line":line}})
+        };
+        let reply = |id| json!({"type":"response", "id":id, "ok":true});
+        let (scripts, keys) = script(vec![
+            frame(Dir::C2s, insert(1, recorded_id)), frame(Dir::S2c, reply(1)),
+            frame(Dir::C2s, cancel(2, recorded_id, "00-15151515151515151515151515151515-4242424242424242-01")),
+            frame(Dir::S2c, reply(2)),
+        ]);
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+        let trace = "00-34343434343434343434343434343434-5656565656565656-01";
+
+        // When the renderer inserts and cancels its generated chat under a new trace.
+        assert!(matches!(live.client(&scripts, &Payload::Json(cancel(8, live_id, trace)), &keys, 90).as_slice(), [Out::Miss(_)]));
+        assert!(live.client(&scripts, &Payload::Json(insert(10, live_id)), &keys, 100).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 100, 300)), [reply(10)]);
+        assert!(live.client(&scripts, &Payload::Json(cancel(20, live_id, trace)), &keys, 110).is_empty());
+
+        // Then only the corresponding chat receives the recorded cancellation response.
+        assert_eq!(sent(&live.due(&scripts, 110, 300)), [reply(20)]);
+        assert!(matches!(live.client(&scripts, &Payload::Json(cancel(30, other_id, trace)), &keys, 120).as_slice(), [Out::Miss(_)]));
+        assert!(matches!(live.client(&scripts, &Payload::Json(cancel(31, recorded_id, trace)), &keys, 130).as_slice(), [Out::Miss(_)]));
     }
 
     #[test]

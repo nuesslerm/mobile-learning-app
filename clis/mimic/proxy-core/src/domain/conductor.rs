@@ -182,6 +182,42 @@ pub fn normalize_sidecar_request_id(value: &mut Value) {
     }
 }
 
+fn sidecar_cancel(value: &Value) -> Option<Value> {
+    if kind(value) != Some("invoke") || value["cmd"] != "rpc_to_sidecar" {
+        return None;
+    }
+    let message: Value = serde_json::from_str(value["args"]["line"].as_str()?).ok()?;
+    (message["jsonrpc"] == "2.0" && message["method"] == "cancel"
+        && message["params"]["type"] == "cancel" && message["params"]["id"].is_string())
+        .then_some(message)
+}
+
+pub(super) fn cancel_target(value: &Value) -> Option<String> {
+    Some(sidecar_cancel(value)?["params"]["id"].as_str()?.to_owned())
+}
+
+pub(super) fn normalize_cancel_trace(value: &mut Value) {
+    let Some(mut message) = sidecar_cancel(value) else { return };
+    let Some(trace) = message["params"]["traceparent"].as_str() else { return };
+    let parts: Vec<_> = trace.split('-').collect();
+    if let ["00", trace_id, span_id, flags] = parts.as_slice() {
+        let hex = |part: &str, length| part.len() == length && part.bytes().all(|byte| byte.is_ascii_hexdigit());
+        if hex(trace_id, 32) && hex(span_id, 16) && hex(flags, 2) {
+            message["params"]["traceparent"] = json!(format!("00-<trace>-<span>-{flags}"));
+        }
+    }
+    value["args"]["line"] = json!(canonical_string(&message));
+}
+
+pub(super) fn inserted_chat(value: &Value) -> Option<&str> {
+    if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|execute"
+        || !value["args"]["query"].as_str()?.starts_with("INSERT INTO sessions (id, workspace_id, status,")
+    {
+        return None;
+    }
+    value["args"]["values"][0].as_str().filter(|id| super::bindings::is_uuid(id))
+}
+
 pub fn rebind_sidecar_reply(value: &mut Value, recorded: i64, live: i64) {
     if let Some(mut message) = sidecar_response(value).filter(|message| message["id"] == recorded) {
         if recorded != live {
