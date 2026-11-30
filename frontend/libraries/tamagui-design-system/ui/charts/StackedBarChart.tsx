@@ -125,7 +125,6 @@ function StackedBarChart({
         height={height}
         items="center"
         justify="center"
-        py="6"
         rounded="xl"
         testID={`${testID}-Empty`}
       >
@@ -172,7 +171,8 @@ function StackedBarChart({
     tokenValue(theme, resolveTokenName(color));
 
   return (
-    <View overflow="hidden" rounded="xl" testID={testID}>
+    <View testID={testID}>
+      {/* not clipped to rounded corners: the chart has no surface of its own, and the clip cut a bar's foot and the legend's first dot */}
       <View height={height} testID={`${testID}-Canvas`}>
         <Suspense fallback={null}>
           <VictoryCanvas

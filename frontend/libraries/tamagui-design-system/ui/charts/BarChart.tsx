@@ -81,7 +81,6 @@ function BarChart({
         height={height}
         items="center"
         justify="center"
-        py="6"
         rounded="xl"
         onLayout={handleLayout}
         testID={`${testID}-Empty`}

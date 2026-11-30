@@ -96,7 +96,6 @@ function PieChart({
         height={radius * 2}
         items="center"
         justify="center"
-        py="6"
         rounded="xl"
         testID={`${testID}-Empty`}
       >
