@@ -37,6 +37,8 @@ inputs = ["cassettes/**", "../../tooling/t3-conformance/t3-pin.json", "../../doc
 testing = ["t3-core/testing"]
 
 [dependencies]
+rusqlite = { version = "0.37", features = ["bundled"] }
+sha2 = "0.10"
 base64 = "0.22"
 wf-kit = { path = "../wf-kit" }
 t3-contracts = { path = "contracts" }

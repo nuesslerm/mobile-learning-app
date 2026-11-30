@@ -1,0 +1,193 @@
+use super::ports::{Agent, Claim, State, Write};
+use crate::conductor::domain::operation::Operation;
+use agent_api_agent::{
+    CreateParams, Role, StartParams, TranscriptItem, TranscriptParams, TranscriptResult,
+    THREAD_CREATE, THREAD_TRANSCRIPT, TURN_START,
+};
+use agent_api_proto::Method;
+use agent_api_workspace::worktrees::WORKTREE_CREATE;
+use serde_json::{json, Value};
+
+#[derive(Debug, PartialEq)]
+pub enum Mapped {
+    Forward,
+    Reply(Value),
+    Turn { thread: String, rca_turn: String },
+}
+
+pub struct Mapper<'a> {
+    pub agent: &'a mut dyn Agent,
+    pub state: &'a mut dyn State,
+    pub project: &'a str,
+    pub repository: &'a str,
+}
+
+impl Mapper<'_> {
+    pub fn handle(&mut self, operation: Operation<'_>) -> Result<Mapped, String> {
+        match operation {
+            Operation::Workspace {
+                id,
+                project,
+                name,
+                branch,
+                base,
+                path,
+            } => {
+                if self.project != project {
+                    return Err("Conductor project has no configured RCA repository".into());
+                }
+                let params = json!({"workspace":self.repository,"worktree":name,"branch":branch,"base":base});
+                self.write(
+                    Write::Workspace,
+                    id,
+                    WORKTREE_CREATE,
+                    params,
+                    json!({"path":path}),
+                )?;
+                Ok(Mapped::Forward)
+            }
+            Operation::Chat {
+                id,
+                workspace,
+                driver,
+                model,
+            } => {
+                let remote = self.mapped_id(Write::Workspace, workspace, "/workspace")?;
+                let params = CreateParams {
+                    thread: Some(id.into()),
+                    workspace: Some(remote),
+                    driver: Some(driver.into()),
+                    model: model.map(str::to_owned),
+                    title: None,
+                };
+                self.write(
+                    Write::Chat,
+                    id,
+                    THREAD_CREATE,
+                    params.to_value(),
+                    Value::Null,
+                )?;
+                Ok(Mapped::Forward)
+            }
+            Operation::Turn {
+                chat,
+                workspace,
+                turn,
+                user_message,
+                driver,
+                prompt,
+                model,
+            } => {
+                let thread = self.mapped_id(Write::Chat, &chat, "/thread/id")?;
+                let workspace = self.mapped_id(Write::Workspace, &workspace, "/workspace")?;
+                let params = StartParams {
+                    thread,
+                    workspace,
+                    driver,
+                    model,
+                    prompt,
+                    ..Default::default()
+                };
+                let result = self.write(
+                    Write::Turn,
+                    &turn,
+                    TURN_START,
+                    params.to_value(),
+                    json!({"user_message":user_message}),
+                )?;
+                Ok(Mapped::Turn {
+                    thread: id_at(&result, "/thread")?,
+                    rca_turn: id_at(&result, "/turn")?,
+                })
+            }
+            Operation::History {
+                chat,
+                limit,
+                offset,
+            } => {
+                let thread = self.mapped_id(Write::Chat, chat, "/thread/id")?;
+                let result = self
+                    .agent
+                    .call(THREAD_TRANSCRIPT, TranscriptParams { thread }.to_value())?;
+                let history: TranscriptResult = serde_json::from_value(result)
+                    .map_err(|e| format!("Invalid RCA transcript: {e}"))?;
+                let rows: Vec<_> = history
+                    .items
+                    .iter()
+                    .filter_map(|item| history_row(chat, &history.thread, item))
+                    .skip(offset)
+                    .take(limit)
+                    .collect();
+                Ok(Mapped::Reply(json!(rows)))
+            }
+            Operation::Native => Ok(Mapped::Forward),
+        }
+    }
+
+    fn mapped_id(&self, kind: Write, id: &str, pointer: &str) -> Result<String, String> {
+        let result = self
+            .state
+            .result(kind, id)?
+            .ok_or_else(|| format!("Conductor {kind:?} has no RCA mapping"))?;
+        id_at(&result, pointer)
+    }
+
+    fn write(
+        &mut self,
+        kind: Write,
+        id: &str,
+        method: Method,
+        params: Value,
+        context: Value,
+    ) -> Result<Value, String> {
+        let claim = self
+            .state
+            .claim(kind, id, &json!({"params":params,"context":context}))?;
+        match claim {
+            Claim::Acquired => {
+                let result = self.agent.call(method, params)?;
+                self.state.complete(kind, id, &result)?;
+                Ok(result)
+            }
+            Claim::Completed(result) => Ok(result),
+            Claim::Conflict => Err(format!("Conflicting duplicate Conductor {kind:?}")),
+            Claim::Pending => Err(format!("Conductor {kind:?} is awaiting its RCA outcome")),
+        }
+    }
+}
+
+fn id_at(result: &Value, path: &str) -> Result<String, String> {
+    result
+        .pointer(path)
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .ok_or_else(|| format!("RCA response omitted {path}"))
+}
+
+fn history_row(chat: &str, thread: &str, item: &TranscriptItem) -> Option<Value> {
+    let TranscriptItem::Message {
+        seq,
+        turn,
+        role,
+        text,
+    } = item
+    else {
+        return None;
+    };
+    let content = match role {
+        Role::User => text.clone(),
+        Role::Assistant => json!({
+            "type":"assistant","session_id":thread,
+            "message":{"role":"assistant","content":[{"type":"text","text":text}]}
+        })
+        .to_string(),
+    };
+    Some(json!({
+        "id":format!("{chat}:{seq}"),"session_id":chat,"role":role,"content":content,
+        "turn_id":turn,"transcript_rowid":seq,
+        "sdk_message_id":null,"last_assistant_message_id":null,"created_at":null,"sent_at":null,
+        "full_message":null,"cancelled_at":null,"model":null,"is_resumable_message":null,"queue_order":null,
+        "sender_id":null,"sender_session_id":null,"sender_api_key_name":null,"sender_source":null,
+    }))
+}

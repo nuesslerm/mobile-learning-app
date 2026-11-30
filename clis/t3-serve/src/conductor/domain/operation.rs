@@ -1,0 +1,131 @@
+use serde_json::Value;
+
+#[derive(Debug, PartialEq)]
+pub enum Operation<'a> {
+    Workspace {
+        id: &'a str,
+        project: &'a str,
+        name: &'a str,
+        branch: &'a str,
+        base: &'a str,
+        path: &'a str,
+    },
+    Chat {
+        id: &'a str,
+        workspace: &'a str,
+        driver: &'a str,
+        model: Option<&'a str>,
+    },
+    History {
+        chat: &'a str,
+        limit: usize,
+        offset: usize,
+    },
+    Turn {
+        chat: String,
+        workspace: String,
+        turn: String,
+        user_message: String,
+        driver: String,
+        prompt: String,
+        model: Option<String>,
+    },
+    Native,
+}
+
+const WORKSPACE_INSERT: &str = "INSERT INTO workspaces (local_id, id, project_id, directory_name, workspace_name, active_session_id, branch, placeholder_branch_name, state, derived_status, initialization_parent_branch, intended_target_branch, hosting_server_url, workspace_path, archive_commit, sandbox_provider, creator_user_id, organization_id, permission_level, restricted, access_level, remote_file_sync_enabled, creator_client_id, workspace_template_id, is_computer_admin, last_activity_at, created_at, updated_at) VALUES (";
+const CHAT_INSERT: &str = "INSERT INTO sessions (id, workspace_id, status, claude_session_id, last_user_message_at, last_message_at, agent_type, model, acp_config, permission_mode, codex_thinking_level, agent_personality, fast_mode, claude_effort_level, feed_offset, created_at, updated_at) VALUES (";
+const HISTORY_SELECT: &str = "SELECT id, sdk_message_id, last_assistant_message_id, session_id, role, content, created_at, turn_id, sent_at, full_message, cancelled_at, model, is_resumable_message, queue_order, sender_id, sender_session_id, sender_api_key_name, sender_source, rowid AS transcript_rowid FROM session_messages WHERE session_id = ? AND sent_at IS NOT NULL ORDER BY sent_at, rowid LIMIT ? OFFSET ?";
+
+pub fn classify(invoke: &Value) -> Result<Operation<'_>, &'static str> {
+    if invoke["type"] != "invoke" || !invoke["id"].is_i64() {
+        return Err("Expected a Conductor invoke envelope");
+    }
+    let args = &invoke["args"];
+    match invoke["cmd"].as_str() {
+        Some("rpc_to_sidecar") => sidecar(args),
+        Some("plugin:sql|execute" | "plugin:sql|select") if args["db"] == "sqlite:conductor.db" => {
+            let query = required(&args["query"])?;
+            let query = query.split_whitespace().collect::<Vec<_>>().join(" ");
+            let values = &args["values"];
+            match invoke["cmd"].as_str() {
+                Some("plugin:sql|execute") if query.starts_with(WORKSPACE_INSERT) => {
+                    Ok(Operation::Workspace {
+                        id: required(&values[0])?,
+                        project: required(&values[2])?,
+                        name: required(&values[3])?,
+                        branch: required(&values[6])?,
+                        base: required(&values[11])?,
+                        path: required(&values[13])?,
+                    })
+                }
+                Some("plugin:sql|execute") if query.starts_with(CHAT_INSERT) => {
+                    Ok(Operation::Chat {
+                        id: required(&values[0])?,
+                        workspace: required(&values[1])?,
+                        driver: required(&values[6])?,
+                        model: values[7].as_str(),
+                    })
+                }
+                Some("plugin:sql|select") if query == HISTORY_SELECT => Ok(Operation::History {
+                    chat: required(&values[0])?,
+                    limit: index(&values[1])?,
+                    offset: index(&values[2])?,
+                }),
+                _ if unsupported_lifecycle(&query) => {
+                    Err("Unsupported Conductor workspace or chat lifecycle operation")
+                }
+                _ => Ok(Operation::Native),
+            }
+        }
+        Some(_) => Ok(Operation::Native),
+        None => Err("Expected a Conductor command"),
+    }
+}
+
+fn unsupported_lifecycle(query: &str) -> bool {
+    let words = query
+        .split_whitespace()
+        .take(4)
+        .map(str::to_ascii_lowercase)
+        .collect::<Vec<_>>();
+    matches!(words.as_slice(), [verb, from, table, ..] if verb == "delete" && from == "from" && matches!(table.as_str(), "workspaces" | "sessions"))
+        || matches!(words.as_slice(), [verb, table, set, column] if verb == "update" && set == "set"
+            && matches!(table.as_str(), "sessions" | "workspaces") && matches!(column.trim_end_matches('='), "archived_at" | "archived" | "deleted_at"))
+}
+
+fn sidecar(args: &Value) -> Result<Operation<'static>, &'static str> {
+    let line = required(&args["line"])?;
+    let rpc: Value = serde_json::from_str(line).map_err(|_| "Invalid Conductor sidecar JSON")?;
+    if rpc["method"] != "query" {
+        return Ok(Operation::Native);
+    }
+    let params = &rpc["params"];
+    if rpc["jsonrpc"] != "2.0" || params["type"] != "query" {
+        return Err("Invalid Conductor turn query");
+    }
+    let options = &params["options"];
+    Ok(Operation::Turn {
+        chat: required(&params["id"])?.to_owned(),
+        workspace: required(&options["workspaceId"])?.to_owned(),
+        turn: required(&options["turnId"])?.to_owned(),
+        user_message: required(&options["userMessageId"])?.to_owned(),
+        driver: required(&params["agentType"])?.to_owned(),
+        prompt: required(&params["prompt"])?.to_owned(),
+        model: options["model"].as_str().map(str::to_owned),
+    })
+}
+
+fn required(value: &Value) -> Result<&str, &'static str> {
+    value
+        .as_str()
+        .filter(|s| !s.trim().is_empty())
+        .ok_or("Missing required Conductor field")
+}
+
+fn index(value: &Value) -> Result<usize, &'static str> {
+    value
+        .as_u64()
+        .and_then(|n| usize::try_from(n).ok())
+        .ok_or("Invalid Conductor history pagination")
+}

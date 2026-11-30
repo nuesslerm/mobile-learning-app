@@ -1,0 +1,59 @@
+use agent_api_agent::{FinishReason, Role, ThreadEvent};
+use agent_api_proto::Event;
+use serde_json::{json, Value};
+
+pub struct TurnIdentity<'a> {
+    pub chat: &'a str,
+    pub turn: &'a str,
+    pub user_message: &'a str,
+}
+
+impl TurnIdentity<'_> {
+    pub fn project(&self, event: &Event) -> Result<Option<Value>, String> {
+        let Some(thread) = event.thread.as_deref() else {
+            return Ok(None);
+        };
+        let kind = ThreadEvent::from_event(event).map_err(|e| e.to_string())?;
+        let id = format!("{}:{}", self.turn, event.seq);
+        let raw = match kind {
+            ThreadEvent::TurnStarted {} => json!({"type":"turn.started"}),
+            ThreadEvent::MessageDelta {
+                role: Role::User,
+                text,
+                ..
+            } => {
+                return Ok(Some(self.notification(json!({
+                    "type":"userMessage","id":self.user_message,"message":text,
+                    "state":"sent","turnId":self.turn,"senderId":"local","eventId":id
+                }))));
+            }
+            ThreadEvent::MessageDelta {
+                role: Role::Assistant,
+                text,
+                ..
+            } => json!({
+                "type":"item.completed","item":{"type":"agentMessage","id":id,
+                    "text":text,"phase":"final_answer","memoryCitation":null}
+            }),
+            ThreadEvent::TurnFinished {
+                reason: FinishReason::Completed,
+                ..
+            } => json!({"type":"turn.completed"}),
+            ThreadEvent::TurnFinished { reason, .. } => json!({
+                "type":"turn.failed","error":{"message":format!("RCA turn ended: {reason:?}")}
+            }),
+            _ => return Ok(None),
+        };
+        Ok(Some(self.notification(json!({
+            "type":"agent","rawPayload":{"event":raw,"thread_id":thread},
+            "userMessageId":self.user_message,"turnId":self.turn,"eventId":id
+        }))))
+    }
+
+    fn notification(&self, event: Value) -> Value {
+        let line = json!({"jsonrpc":"2.0","method":"sessionEventNotification","params":{
+            "type":"session_event_notification","id": self.chat,"event":event,"runnerEvent":event
+        }});
+        json!({"type":"event","event":"rpc_from_sidecar","payload":{"line":line.to_string()}})
+    }
+}
