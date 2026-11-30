@@ -61,6 +61,9 @@ Options:
                      that each package is listed, sits the way its type says
                      and imports only what its type allows. It says nothing
                      about behaviour, naming inside a ring or test coverage.
+  --task-config      Check the resolved Nx graph for lint coverage and valid
+                     cache configuration. Runs no package tasks or remote cache calls.
+                     The staged gate runs it when task configuration changes.
   --cargo-inputs     JSON list of the packages whose test:flow or test:integration
                      only runs cargo; fails on one whose Nx inputs lack
                      { "externalDependencies": [] } (the npm layout differs by

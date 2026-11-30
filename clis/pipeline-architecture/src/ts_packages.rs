@@ -29,9 +29,14 @@ fn walk(root: &Path, dir: &Path, out: &mut BTreeSet<String>) {
     }
 }
 
-fn packages(root: &Path) -> BTreeSet<String> {
+pub(crate) fn manifest_dirs(root: &Path) -> BTreeSet<String> {
     let mut found = BTreeSet::new();
     walk(root, root, &mut found);
+    found
+}
+
+fn packages(root: &Path) -> BTreeSet<String> {
+    let mut found = manifest_dirs(root);
     found.retain(|dir| dir != "." && dir != "frontend" && !dir.starts_with("frontend/") && !dir.contains("/tests/fixtures/"));
     found
 }

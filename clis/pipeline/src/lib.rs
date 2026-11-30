@@ -57,6 +57,7 @@ mod nx_ledger;
 mod nx_drift;
 mod test_plan;
 mod check_projects;
+mod task_config;
 pub mod test_metrics;
 pub mod test_publish;
 pub mod verify;
@@ -111,7 +112,7 @@ fn check(rest: &[String]) -> Option<i32> {
         pushed::run(rest)
     } else if modes.flag("staged") {
         verify::staged(rest, |root| dead_refs::gate(root).or_else(|| arch_rules::gate(root)))
-    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("cargo-inputs") {
+    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("cargo-inputs") || modes.flag("task-config") {
         verify::budget(rest)
     } else {
         None

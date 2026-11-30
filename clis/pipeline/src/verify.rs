@@ -287,7 +287,12 @@ pub fn workspace_packages(root: &Path) -> Result<Vec<Package>, String> {
     let mut packages = Vec::new();
     for p in &listed {
         let (Some(name), Some(path)) = (p["name"].as_str(), p["path"].as_str()) else { continue };
-        let Ok(rel) = Path::new(path).strip_prefix(root) else { continue };
+        let rel = Path::new(path).strip_prefix(root).ok().map(Path::to_path_buf).or_else(|| {
+            let canonical_root = std::fs::canonicalize(root).ok()?;
+            let canonical_path = std::fs::canonicalize(path).ok()?;
+            canonical_path.strip_prefix(canonical_root).ok().map(Path::to_path_buf)
+        });
+        let Some(rel) = rel else { continue };
         if rel.as_os_str().is_empty() {
             continue;
         }
@@ -356,16 +361,6 @@ fn run_nx(nx: &Path, root: &Path, targets: &str, projects: &[String], env: &[(&s
     ran.code
 }
 
-/// Typecheck and unit tests of every package a staged code file reaches (the file's package and what depends on it). The flow suites run in CI: the owner cut them from the pre-commit gate (23 Nov 2026), which took 6 to 25 minutes a commit.
-fn run_gate(nx: &Path, root: &Path, files: &[String], packages: &[Package], env: &[(&str, String)]) -> i32 {
-    let affected = affected(files, packages);
-    if affected.is_empty() {
-        println!("verify: no workspace package affected");
-        return 0;
-    }
-    run_nx(nx, root, "typecheck,test:unit", &affected, env)
-}
-
 /// The projects that own a staged file: a file's lint is its own project's, not its dependents'. A file no package owns belongs
 /// to the workspace root's project.
 fn lint_projects(root: &Path, files: &[String], packages: &[Package]) -> Vec<String> {
@@ -419,6 +414,7 @@ fn run_package_lint(gate: &NxGate, root: &Path, files: &[String]) -> i32 {
 struct NxGate {
     nx: PathBuf,
     packages: Vec<Package>,
+    reached: Vec<String>,
     shim: Option<wf_bucket::cache::Shim>,
 }
 
@@ -428,9 +424,17 @@ impl NxGate {
     }
 }
 
-fn nx_gate(root: &Path) -> Result<NxGate, String> {
-    let (nx, packages) = (crate::nx::bin(root)?, workspace_packages(root)?);
-    Ok(NxGate { nx, packages, shim: wf_bucket::cache::Shim::start(root, wf_bucket::cache::Scope::Staged) })
+fn nx_gate(root: &Path, code_files: &[String], other_checks: bool) -> Result<Option<NxGate>, String> {
+    let packages = workspace_packages(root)?;
+    let reached = affected(code_files, &packages);
+    if reached.is_empty() && !code_files.is_empty() {
+        println!("verify: no workspace package affected");
+    }
+    if reached.is_empty() && !other_checks {
+        return Ok(None);
+    }
+    let nx = crate::nx::bin(root)?;
+    Ok(Some(NxGate { nx, packages, reached, shim: wf_bucket::cache::Shim::start(root, wf_bucket::cache::Scope::Staged) }))
 }
 
 fn staged_names(root: &Path) -> Result<Vec<String>, String> {
@@ -577,6 +581,12 @@ pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
             return Some(1);
         }
     };
+    if root.join("nx.json").is_file() && files.iter().any(|file| crate::task_config::relevant(file)) {
+        let code = crate::task_config::run(&root);
+        if code != 0 {
+            return Some(code);
+        }
+    }
     let Some(budgets) = measure(&root) else {
         wf_kit::wf_err!("wf: {}", unreadable_input(&root));
         return Some(1);
@@ -590,11 +600,12 @@ pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     };
     let lintable: Vec<String> = files.iter().filter(|f| is_lintable(f)).cloned().collect();
     let code_files: Vec<String> = files.iter().filter(|f| is_code(f)).cloned().collect();
-    let gate = if lintable.is_empty() && code_files.is_empty() && !crate::check_projects::touches_layers(&files, &projects) {
+    let other_checks = !lintable.is_empty() || crate::check_projects::touches_layers(&files, &projects);
+    let gate = if code_files.is_empty() && !other_checks {
         None
     } else {
-        match nx_gate(&root) {
-            Ok(g) => Some(g),
+        match nx_gate(&root, &code_files, other_checks) {
+            Ok(gate) => gate,
             Err(message) => {
                 wf_kit::wf_err!("wf: {message}");
                 return Some(1);
@@ -633,7 +644,7 @@ pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     }
     let tested = match &gate {
         Some(g) => {
-            let code = if code_files.is_empty() { 0 } else { run_gate(&g.nx, &root, &code_files, &g.packages, &g.env()) };
+            let code = if g.reached.is_empty() { 0 } else { run_nx(&g.nx, &root, "typecheck,test:unit", &g.reached, &g.env()) };
             if code != 0 { return Some(if lint_code != 0 { lint_code } else { code }); }
             run_project_checks(g, &root, &checks, &["typecheck", "test:unit"])
         }
@@ -680,7 +691,7 @@ pub fn apps_for_paths(paths: &[String]) -> Vec<&'static str> {
     apps
 }
 
-pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "cargo-inputs"], positional: Positional::None, ..Spec::NONE };
+pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "cargo-inputs", "task-config"], positional: Positional::None, ..Spec::NONE };
 
 /// `check --budget [--strict]`.
 pub fn budget(args: &[String]) -> Option<i32> {
@@ -710,6 +721,9 @@ pub fn budget(args: &[String]) -> Option<i32> {
             wf_kit::wf_err!("wf: ts package rule broken ({found})");
         }
         return Some(i32::from(!report.findings.is_empty()));
+    }
+    if p.flag("task-config") {
+        return Some(crate::task_config::run(&root));
     }
     if p.flag("cargo-inputs") {
         let report = crate::cargo_inputs::check(&root);

@@ -100,6 +100,15 @@ fn packages_reached_through_crates(root: &Path, scope: &Scope, packages: &[Packa
     out
 }
 
+pub(crate) fn cargo_lint_projects(root: &Path, packages: &[Package]) -> Result<Vec<String>, String> {
+    let package_dirs: Vec<&str> = packages.iter().map(|package| package.dir.as_str()).collect();
+    let opted_in: HashSet<&str> = package_dirs.iter().copied().filter(|dir| opts_in_to_crate_projects(root, dir)).collect();
+    Ok(rust_crates(root)?.into_iter().filter_map(|krate| {
+        let owner = crate::verify::owning_dir(&format!("{}/Cargo.toml", krate.dir), &package_dirs);
+        (owner.is_empty() || opted_in.contains(owner)).then(|| format!("crate-{}", krate.name))
+    }).collect())
+}
+
 fn package_tests(root: &Path, scope: &Scope, packages: &[Package]) -> Result<Vec<(String, Value)>, String> {
     if matches!(scope, Scope::Named(_)) {
         return Ok(Vec::new());
@@ -318,7 +327,7 @@ fn outside_the_contract(file: &str) -> bool {
         return true;
     }
     if file.contains("/src/") {
-        return !(matches!(name, "nx.rs" | "e2e_tests.rs" | "test_plan.rs" | "verify.rs" | "lib.rs" | "main.rs") || file.contains("/src/bin/"));
+        return !(matches!(name, "nx.rs" | "e2e_tests.rs" | "task_config.rs" | "test_plan.rs" | "verify.rs" | "lib.rs" | "main.rs") || file.contains("/src/bin/"));
     }
     if file.contains("/tests/flow/") {
         return !(matches!(name, "nx_cache.rs" | "nx_crates.rs" | "cache_contract.rs") || file.contains("/tests/flow/support/"));

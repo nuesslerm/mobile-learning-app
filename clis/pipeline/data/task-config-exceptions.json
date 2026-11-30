@@ -1,0 +1,12 @@
+{
+  "@app/leetcode-auth-cookie-capture": "This manifest wraps deployment and Cargo test commands. Dedicated lint is deferred for the wrapped Rust service.",
+  "@backend/reporting-service": "This manifest wraps deployment and Cargo test commands. Dedicated lint is deferred for the wrapped Rust service.",
+  "@backend/vm-ops-api": "This manifest wraps Cargo test commands. Dedicated lint is deferred for the wrapped Rust service.",
+  "@cli/vnc-auth-capture": "This manifest wraps device setup. Dedicated lint is deferred for the wrapped Rust listener.",
+  "@infra/watchdog": "This manifest wraps Cargo test commands. Dedicated lint is deferred for the wrapped Rust service.",
+  "@lib/orca-skin": "The skin has a typecheck target. Lint coverage for this skin is tracked as an exception.",
+  "@lib/service-kit": "This manifest wraps the Cargo flow suites. Dedicated lint is deferred for the wrapped Rust library.",
+  "@lib/tamagui-skin": "The skin has a typecheck target. Lint coverage for this skin is tracked as an exception.",
+  "feature-dashboards": "This tag-only feature uses the app-level lint target.",
+  "feature-kit": "The Node feature tooling is covered by the root lint target and its own unit tests."
+}

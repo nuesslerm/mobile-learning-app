@@ -51,11 +51,12 @@ serde_json = { version = "1", features = ["preserve_order"] }
 yaml-rust2 = { version = "0.10", default-features = false }
 toml = { version = "0.8", default-features = false, features = ["parse"] }
 
+tempfile = "3"
+
 [dev-dependencies]
 wf-testkit = { path = "../wf-testkit" }
 # The tests of `wf test run --stage` double vm-ops-api with the fake this crate ships.
 wf-vmops = { path = "../wf-vmops", features = ["testing"] }
-tempfile = "3"
 # The telemetry flow tests seed a job's local database (NX_TASKS rows) the way a job leaves it.
 rusqlite = { version = "0.37", features = ["bundled"] }
 

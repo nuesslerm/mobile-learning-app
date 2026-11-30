@@ -470,6 +470,9 @@ jobs:
           save-pnpm: ${{ matrix.shard == fromJSON(needs.plan.outputs.core_run_shards)[0] }}
           # flow, typecheck, lint and unit tests reach nothing deployed; a kernel-mode tailnet join can cut a hosted runner off from GitHub (no log, no timeout)
           tailnet: 'false'
+      - name: Check package lint and cache configuration
+        if: ${{ (inputs.area == 'mobile' || inputs.area == 'all') && matrix.shard == fromJSON(needs.plan.outputs.core_run_shards)[0] }}
+        run: wf check --task-config
       - name: The test plan
         env:
           PLAN: ${{ needs.plan.outputs.plan }}
