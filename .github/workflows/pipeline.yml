@@ -745,7 +745,7 @@ jobs:
   azure-rca-bundle:
     name: Publish Azure RCA bundle
     needs: [plan, deploy-build, integration-tests, wf-build]
-    if: ${{ !cancelled() && inputs.ship && github.ref == 'refs/heads/dev' && needs.plan.outputs.image_map == 'azure-rca' && needs.deploy-build.result == 'success' && needs.wf-build.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.integration-tests.result) }}
+    if: ${{ !cancelled() && inputs.ship && github.ref == 'refs/heads/dev' && needs.plan.outputs.image_map == 'azure-rca' && !contains(github.event.head_commit.message, '[deploy:rca-test]') && needs.deploy-build.result == 'success' && needs.wf-build.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.integration-tests.result) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -788,8 +788,8 @@ jobs:
 
   mac-rca-test:
     name: Deploy and verify RCA on the Mac
-    needs: azure-rca-bundle
-    if: vars.RCA_MAC_TEST_SSH_KEY_ID != '' && vars.RCA_MAC_TEST_SSH_HOST != '' && vars.RCA_MAC_TEST_SSH_HOST_KEY != ''
+    needs: [plan, deploy-build, integration-tests]
+    if: ${{ !cancelled() && inputs.ship && github.ref == 'refs/heads/dev' && needs.plan.outputs.image_map == 'azure-rca' && contains(github.event.head_commit.message, '[deploy:rca-test]') && needs.deploy-build.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.integration-tests.result) && vars.RCA_MAC_TEST_SSH_KEY_ID != '' && vars.RCA_MAC_TEST_SSH_HOST != '' && vars.RCA_MAC_TEST_SSH_HOST_KEY != '' }}
     concurrency:
       group: rca-test-deploy-mac
       cancel-in-progress: false
@@ -828,8 +828,8 @@ jobs:
 
   azure-rca-test:
     name: Deploy and verify RCA on Azure
-    needs: azure-rca-bundle
-    if: vars.AZURE_RCA_TEST_CLIENT_ID != ''
+    needs: [plan, deploy-build, integration-tests]
+    if: ${{ !cancelled() && inputs.ship && github.ref == 'refs/heads/dev' && needs.plan.outputs.image_map == 'azure-rca' && contains(github.event.head_commit.message, '[deploy:rca-test]') && needs.deploy-build.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.integration-tests.result) && vars.AZURE_RCA_TEST_CLIENT_ID != '' }}
     concurrency:
       group: rca-test-deploy-azure
       cancel-in-progress: false
