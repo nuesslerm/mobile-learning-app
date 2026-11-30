@@ -33,7 +33,8 @@ jobs:
       - uses: ./.github/actions/sccache-azure
         with:
           driver: ${{ inputs.driver == 'disk' && 'github-actions' || 'azure' }}
-          account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
+          account: ${{ vars.AZURE_SCCACHE_CACHE_ACCOUNT }}
+          container: ${{ vars.AZURE_SCCACHE_CACHE_CONTAINER }}
           identity: ${{ vars.AZURE_SCCACHE_CACHE_IDENTITY }}
           prefix: bench/${{ github.run_id }}/${{ github.run_attempt }}/
       - name: Begin the comparison

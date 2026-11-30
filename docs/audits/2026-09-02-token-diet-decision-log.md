@@ -4439,3 +4439,9 @@ Decision: unchanged, the compiler stays on. For the next benchmark of an embedde
 ### 2026-11-30 — Validate Azure Terraform on dev
 
 Formatting, locked provider initialization, and validation passed in 8.36 seconds from a clean checkout with zero model calls. Run them in the existing plan job when the Azure Terraform root or the pipeline changes. Keep Azure authentication out of the hosted check.
+
+### 2026-11-30 — Inject the compiler cache settings from Terraform
+
+The local OIDC fixture exported an alternate storage container and a private token file in 0.13 seconds with zero model calls. The invalid-container sample exported no Azure settings. Use the same Terraform output for integration, the benchmark and Docker builds.
+
+The first hosted Terraform validation could install the signed AzAPI archive, but the platform-specific installed package checksum was missing. The Linux amd64 fixture reproduced the failure. Keep the provider version and include the signed checksums for Linux amd64 and arm64 alongside the Mac checksum.

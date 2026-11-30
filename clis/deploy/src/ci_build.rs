@@ -133,6 +133,7 @@ fn run_build(docker: &dyn Docker, b: &Build) -> Result<Value, String> {
                         "--secret", "id=sccache-client,env=AZURE_CLIENT_ID",
                         "--secret", "id=sccache-tenant,env=AZURE_TENANT_ID",
                         "--secret", "id=sccache-account,env=SCCACHE_AZURE_STORAGE_ACCOUNT",
+                        "--secret", "id=sccache-container,env=SCCACHE_AZURE_BLOB_CONTAINER",
                     ]));
                 }
             }

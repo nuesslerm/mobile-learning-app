@@ -68,6 +68,7 @@ RUN --mount=type=cache,id=cargo-registry-orca-serve,target=/usr/local/cargo/regi
     --mount=type=secret,id=sccache-client,env=AZURE_CLIENT_ID \
     --mount=type=secret,id=sccache-tenant,env=AZURE_TENANT_ID \
     --mount=type=secret,id=sccache-account,env=SCCACHE_AZURE_STORAGE_ACCOUNT \
+    --mount=type=secret,id=sccache-container,env=SCCACHE_AZURE_BLOB_CONTAINER \
     cargo-sccache chef cook --release --recipe-path /recipe.json -p orca-serve
 COPY --from=planner /src /src
 # Every source must be newer than the stub the cook layer compiled, or cargo keeps the stub.
@@ -77,6 +78,7 @@ RUN --mount=type=cache,id=cargo-registry-orca-serve,target=/usr/local/cargo/regi
     --mount=type=secret,id=sccache-client,env=AZURE_CLIENT_ID \
     --mount=type=secret,id=sccache-tenant,env=AZURE_TENANT_ID \
     --mount=type=secret,id=sccache-account,env=SCCACHE_AZURE_STORAGE_ACCOUNT \
+    --mount=type=secret,id=sccache-container,env=SCCACHE_AZURE_BLOB_CONTAINER \
     find /src/clis /src/libraries -not -path '/src/clis/target*' -name '*.rs' -exec touch {} + \
     && cargo-sccache build --release --locked -p orca-serve --bin orca-serve \
     && cp target/release/orca-serve /orca-serve

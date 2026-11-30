@@ -1,17 +1,20 @@
 name: Azure compiler cache
-description: Configure a disk-first sccache using workload identity for the Azure pilot.
+description: Configure a disk-first sccache using workload identity for Azure.
 inputs:
   driver:
-    description: azure for the pilot, or github-actions for the archive benchmark.
+    description: azure for Azure Blob Storage, or github-actions for the archive benchmark.
     default: azure
   install:
     description: Install sccache on the runner. Docker builds only need the identity.
     default: 'true'
   account:
-    description: Azure Storage account that hosts the pilot container.
+    description: Azure Storage account for the compiler cache.
+    required: true
+  container:
+    description: Azure Blob container for compiler results.
     required: true
   identity:
-    description: JSON with clientId and tenantId for the pilot identity.
+    description: JSON with clientId and tenantId for the workload identity.
     required: true
   prefix:
     description: Run-specific Azure object prefix for the controlled benchmark.
@@ -46,6 +49,7 @@ runs:
       shell: bash
       env:
         STORAGE_ACCOUNT: ${{ inputs.account }}
+        STORAGE_CONTAINER: ${{ inputs.container }}
         STORAGE_IDENTITY: ${{ inputs.identity }}
         STORAGE_PREFIX: ${{ inputs.prefix }}
       run: |
@@ -58,6 +62,9 @@ runs:
           const id = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
           if (!id.test(clientId) || !id.test(tenantId) || !/^[a-z0-9]{3,24}$/.test(env.STORAGE_ACCOUNT)) {
             throw new Error('Invalid storage configuration');
+          }
+          if (!/^[a-z0-9](?:[a-z0-9]|-(?!-)){1,61}[a-z0-9]$/.test(env.STORAGE_CONTAINER)) {
+            throw new Error('Invalid storage container');
           }
           const prefix = env.STORAGE_PREFIX || '';
           if (prefix && !/^bench\/[0-9]+\/[0-9]+\/$/.test(prefix)) {
@@ -79,7 +86,7 @@ runs:
             `AZURE_TENANT_ID=${tenantId}`,
             `AZURE_FEDERATED_TOKEN_FILE=${tokenFile}`,
             `SCCACHE_AZURE_STORAGE_ACCOUNT=${env.STORAGE_ACCOUNT}`,
-            'SCCACHE_AZURE_BLOB_CONTAINER=sccache-integration-pilot',
+            `SCCACHE_AZURE_BLOB_CONTAINER=${env.STORAGE_CONTAINER}`,
             `SCCACHE_AZURE_KEY_PREFIX=${prefix}`,
             'SCCACHE_MULTILEVEL_CHAIN=disk,azure',
             'SCCACHE_MULTILEVEL_WRITE_ERROR_POLICY=l0',
