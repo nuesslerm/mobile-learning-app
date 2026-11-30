@@ -101,7 +101,7 @@ run_flow("Symbol Bar opens its sheet and Done closes it", function()
   open_menu()
   device:tap_on({id='EditorSettingsSymbolBar'})
   device:assert_visible({id='SymbolBarSheetHeader'}, {timeout=10000})
-  device:tap_on({id='SymbolBarSwitch'})
+  device:tap_on({css='[data-testid="SymbolBarSwitch"] input[role="switch"]'})
   -- the sheet is still sliding up when its header first shows, and a tap at where Done was then misses it (run 46042356198): repeated until the sheet leaves
   for _ = 1, 5 do
     device:tap_on({id='SymbolBarDone'})
