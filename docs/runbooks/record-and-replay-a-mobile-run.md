@@ -148,6 +148,14 @@ Check `restored` and verify that `wf ios proxy get` returns the same result as b
 
 The managed simulator listener is loopback-only. The disposable HTTPS and WebSocket client covers enrollment and replay. The managed session flow covers signal handling and crash recovery against a device double. The simulator CA command was also exercised on a fresh iOS simulator. Physical-iPhone proxy setup is a separate checkpoint.
 
+### Observe an Orca simulator pairing
+
+Use Orca Mobile 0.0.68 on the disposable simulator and approve its deep-link scheme with `wf test prepare-ios --fresh mimic-proxy --apps-from rca --app com.stably.orca.mobile --scheme orca=com.stably.orca.mobile`. Start a fixture RCA service and executor, then start `orca-serve` with `--mobile-web-dir` pointing at the full mobile web bundle from the installed Orca desktop app. On the Mac trial, Orca Desktop 1.4.255 provided that bundle at `/Applications/Orca.app/Contents/Resources/app.asar.unpacked/out/mobile-web`. A manifest alone let the phone pair but left the app on “The latest app could not be downloaded from this host.”
+
+Mint a fresh pairing offer at the fixture's address, or give the pairing command the address of a loopback `wf mimic proxy --upstream` observer in front of that fixture. Open the link with the Appium driver, tap **Pair**, complete the first-run preferences, then open the fixture desktop and check its workspace list. Keep the pairing link out of the saved evidence.
+
+The loopback observer saw two HTTP 101 upgrades and 784 WebSocket text frames, 392 in each direction. Appium opened the fixture desktop and saw its workspace picker. The observer found zero named RPC methods in the captured frames. Orca's paired WebSocket carries encrypted application messages. The managed explicit-proxy run collects intercepted, tunnelled, and refused connection counts separately from this direct loopback trace.
+
 ### Expose an explicit listener to one test iPhone
 
 Use a specific private or link-local IPv4 address on the Mac and the current iPhone IPv4 address on that network. Keep the session brief and name only the fixture destinations you intend to capture. The listener drops connections from other source addresses. It also refuses destinations outside the allowlist in both record and replay.
