@@ -21,10 +21,11 @@ const BADGE_VARIANTS = { neutral: 'default', accent: 'primary', muted: 'secondar
 export function Button(props: ButtonProps) {
   return (
     <DesignButton
-      variant={props.tone === 'danger' ? 'destructive' : props.emphasis === 'primary' || props.selected ? 'default' : 'outline'}
+      variant={props.tone === 'danger' ? 'destructive' : props.emphasis === 'primary' || props.selected ? 'default' : props.emphasis === 'plain' ? 'link' : 'outline'}
       {...(props.selected === undefined ? {} : { role: 'radio' as const, 'aria-checked': props.selected })}
       {...(props.icon ? { icon: glyph(props.icon) } : {})}
-      {...(props.size === 'regular' ? {} : { size: '3' })}
+      {...(props.size === 'regular' ? {} : { size: props.emphasis === 'plain' ? '2' : '3' })}
+      {...(props.accessibilityLabel ? { accessibilityLabel: props.accessibilityLabel } : {})}
       disabled={props.disabled}
       onPress={props.onPress}
       testID={props.testID}

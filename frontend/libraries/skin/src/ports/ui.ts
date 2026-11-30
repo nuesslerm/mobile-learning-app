@@ -13,6 +13,8 @@ export declare const skin: Skin;
 export declare function useScreenHeaderOptions(props: ScreenHeaderProps): Record<string, unknown>;
 /** Light, dark or the device's, as the person chose it in this skin; the shell follows it outside any theme provider. */
 export declare function useThemeMode(): 'light' | 'dark' | 'system';
+/** Whether the person asked the device for less motion; false until it has answered. */
+export declare function useReducedMotion(): boolean;
 /** The skin's own stores a debugging tool may show, by name. */
 export declare const debugStores: Record<string, unknown>;
 /** The build's theme provider, which the root hands to `ActiveSkinThemeProvider`. */

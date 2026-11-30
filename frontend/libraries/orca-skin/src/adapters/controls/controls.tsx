@@ -15,6 +15,7 @@ export function Button(props: ButtonProps) {
     return (
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={props.accessibilityLabel}
         accessibilityState={{ disabled: !!props.disabled }}
         disabled={props.disabled}
         onPress={props.onPress}
@@ -29,6 +30,7 @@ export function Button(props: ButtonProps) {
     return (
       <Pressable
         role="radio"
+        accessibilityLabel={props.accessibilityLabel}
         aria-checked={props.selected}
         disabled={props.disabled}
         onPress={props.onPress}
@@ -41,6 +43,7 @@ export function Button(props: ButtonProps) {
   return (
     <NativeButton
       title={props.label}
+      accessibilityLabel={props.accessibilityLabel}
       onPress={props.onPress}
       disabled={props.disabled}
       testID={props.testID}

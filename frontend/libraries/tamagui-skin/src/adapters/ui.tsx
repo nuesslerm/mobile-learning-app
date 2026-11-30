@@ -3,6 +3,7 @@ import { tamaguiSkin as skin } from '../index';
 export { TamaguiThemeProvider as ThemeProvider } from './theme/TamaguiThemeProvider';
 export { skin };
 export { debugStores, useScreenHeaderOptions, useThemeMode } from './chrome/shell';
+export { useReducedMotion } from '@lib/tamagui-design-system';
 export const skinName = 'tamagui';
 
 // Every entry but the two boxes (see layout/boxes.tsx), under the name a screen imports it by.

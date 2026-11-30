@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import type { TextInputProps as NativeTextInputProps, TextProps as NativeTextProps } from 'react-native';
+import type { ElementRef, ReactNode, Ref } from 'react';
+import type { TextInput as NativeTextInput, TextInputProps as NativeTextInputProps, TextProps as NativeTextProps } from 'react-native';
 
 /** A step of the skin's spacing scale, or points when a screen computes the distance (a safe-area inset). */
 export type Space = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number;
@@ -52,8 +52,8 @@ export interface TextProps {
 /** Text a screen places and sizes itself, as a glyph to trace or a figure of a bespoke layout: React Native's own text props, in the skin's typeface unless the style names one. */
 export type PlacedTextProps = NativeTextProps;
 
-/** A field a screen places and styles itself, as the answer box of an exercise: React Native's own input props. */
-export type PlacedInputProps = NativeTextInputProps;
+/** A field a screen places and styles itself, as the answer box of an exercise: React Native's own input props, and a ref to focus it by. */
+export type PlacedInputProps = NativeTextInputProps & { ref?: Ref<ElementRef<typeof NativeTextInput>> };
 
 /** How far along something is, as a filled track. Its parts are the testID and `Fill` or `Track`. */
 export interface ProgressBarProps {

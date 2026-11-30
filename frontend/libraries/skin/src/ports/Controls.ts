@@ -8,13 +8,15 @@ export interface ButtonProps {
   onPress: () => void;
   /** `danger` marks an action that discards or deletes. */
   tone?: 'default' | 'danger';
-  /** `primary` is a screen's main action. A skin with one look for a button ignores it. */
-  emphasis?: 'outline' | 'primary';
+  /** `primary` is a screen's main action; `plain` has no surface, as a link in a line. A skin with one look for a button ignores it. */
+  emphasis?: 'outline' | 'primary' | 'plain';
   /** The button is one choice of a set: given, it is read aloud as a radio that is or is not picked, and the picked one stands out. */
   selected?: boolean;
   /** `regular` is the full-height action of a screen; `compact` (the default) sits in a row. A skin with one height ignores it. */
   size?: 'compact' | 'regular';
   disabled?: boolean;
+  /** Read aloud in place of the label, when the label alone does not say what it does. */
+  accessibilityLabel?: string;
   testID?: string;
 }
 

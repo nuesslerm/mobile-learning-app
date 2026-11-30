@@ -1,9 +1,11 @@
 import { orcaSkin as skin } from '../index';
+import { useReducedMotionEnabled } from './useReducedMotion';
 
 export { OrcaThemeProvider as ThemeProvider } from './OrcaThemeProvider';
 export { skin };
 export { debugStores, useScreenHeaderOptions, useThemeMode } from './chrome/shell';
 export const skinName = 'orca';
+export const useReducedMotion = (): boolean => useReducedMotionEnabled() === true;
 
 // Every entry but the two boxes (see layout/boxes.tsx), under the name a screen imports it by.
 export const PairedDesktops = skin.PairedDesktops;
