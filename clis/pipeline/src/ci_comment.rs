@@ -388,6 +388,7 @@ struct Stats {
     crates: Vec<(String, bool)>,
     layers: Option<(u64, u64)>,
     eas: Option<String>,
+    compiler: Option<String>,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -447,6 +448,14 @@ fn stats(log: &str) -> Stats {
                 totals.0 += replayed;
                 totals.1 += ran + replayed;
             }
+        }
+        if line.contains("source=ci-cache msg=\"compiler.output\"") {
+            let fields = crate::ci_cache_health::fields(line);
+            let get = |key| crate::ci_cache_health::get(&fields, key).to_string();
+            out.compiler = Some(format!(
+                "Tamagui compiler ({}): {} + {} stacks left to the runtime, {} hoisted styles, {} theme-bound views, {} bytes of iOS JS",
+                get("skin"), get("runtime_xstack"), get("runtime_ystack"), get("hoisted_styles"), get("stable_style_views"), get("bundle_bytes")
+            ));
         }
         if let Some(c) = krate.captures(line) {
             let (name, hit) = (c[1].to_string(), c.get(2).is_some_and(|m| m.as_str().contains("cache")));
@@ -525,6 +534,7 @@ fn notes(job: &Value, s: &Stats) -> String {
     notes.extend(s.nx.map(|(r, t)| format!("Nx replayed {r} of {t}")));
     notes.extend(s.layers.map(|(c, t)| format!("docker layers cached {c} of {t}")));
     notes.extend(s.eas.clone());
+    notes.extend(s.compiler.clone());
     notes.extend(slowest_step(job));
     notes.join("; ")
 }
@@ -1396,6 +1406,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         "cache-health" => return crate::ci_cache_health::run(rest),
         "cache-misses" => return crate::ci_cache_misses::run(rest),
         "prune" => return crate::ci_prune::run(rest),
+        "compiler-output" => return crate::ci_compiler::run(rest),
         "db" => return crate::ci_db_verb::run(rest),
         "preflight" => return crate::ci_preflight::run(rest),
         "live" => return crate::ci_live::run(rest),

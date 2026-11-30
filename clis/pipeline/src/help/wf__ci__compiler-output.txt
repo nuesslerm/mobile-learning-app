@@ -1,0 +1,25 @@
+Usage: wf ci compiler-output <export-dir|bundle.js> [--skin <name>]
+
+What Tamagui's compiler left in an iOS bundle exported without bytecode
+(`expo export --platform ios --no-bytecode`): a report, never a gate.
+
+Counted as call sites in the JavaScript:
+  runtimeXStack, runtimeYStack   stacks the compiler could not flatten, which
+                                 Tamagui still resolves on every render
+  hoistedStyles                  styles of flattened elements, built once
+  stableStyleViews               flattened views bound to the theme
+  bundleBytes                    the size of the bundle
+
+<export-dir> is searched for its largest .js file. --skin (default tamagui)
+labels the build the bundle came from (EXPO_PUBLIC_SKIN).
+
+The counts also go to the job's log as one line (`compiler.output`), which the
+run comment shows under the job, and to CI_METRICS as ci.compiler.output{skin,
+measure} (the job-local database, merged by `wf ci db merge`).
+
+Output: one JSON line {ok, skin, bundle, runtimeXStack, runtimeYStack,
+hoistedStyles, stableStyleViews, bundleBytes}; exit 1 with {ok:false, error,
+next} when the path holds no bundle.
+
+Example:
+  wf ci compiler-output dist-compiler

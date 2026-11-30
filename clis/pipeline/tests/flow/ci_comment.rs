@@ -28,6 +28,7 @@ const PASS_LOG: &str = "2026-10-23T10:00:05.0000000Z > nx run crate-wf-report:ca
 2026-10-23T10:00:09.0000000Z #4 CACHED
 2026-10-23T10:00:10.0000000Z #5 DONE 3.1s
 2026-10-23T10:00:11.0000000Z {\"exportS\": 219.5, \"uploadS\": 39.3, \"servedS\": 0.2}
+2026-10-23T10:00:12.0000000Z ts=1792749612 level=info source=ci-cache msg=\"compiler.output\" skin=tamagui runtime_xstack=70 runtime_ystack=70 hoisted_styles=365 stable_style_views=59 bundle_bytes=13729697
 ";
 
 const FLOW_LOG: &str = "2026-10-23T10:00:01.1234567Z ##[group]Run wf test run --stage flow-tests
@@ -236,13 +237,14 @@ fn a_red_run_gets_one_commit_comment_with_a_table_of_what_failed_and_no_secret_i
     assert_eq!(after_marker(shown["body"].as_str().unwrap()), after_marker(&body), "the preview is the body that is posted");
 
     // And a reader finds the verdict, the commit and the run, and the report: each job's cache hit rate, the Nx replays, the docker
-    // layers, the EAS seconds, and for each crate whether its tests ran or were replayed
+    // layers, the EAS seconds, what the compiler left in the bundle, and for each crate whether its tests ran or were replayed
     assert!(body.starts_with("<!-- ci-comment run:77 runner:github-actions-1 -->\n"), "{body}");
     assert!(body.lines().nth(1).is_some_and(|title| title.contains("failed") && title.contains("0123456")), "{body}");
     for link in ["https://github.com/o/r/commit/0123456789abcdef0123456789abcdef01234567", "https://github.com/o/r/actions/runs/77"] {
         assert!(body.contains(link), "{link} missing: {body}");
     }
-    for fact in ["90% hit", "Nx replayed 1 of 2", "docker layers cached 1 of 2", "EAS export 219.5 s, upload 39.3 s, served 0.2 s"] {
+    let compiler = "Tamagui compiler (tamagui): 70 + 70 stacks left to the runtime, 365 hoisted styles, 59 theme-bound views, 13729697 bytes of iOS JS";
+    for fact in ["90% hit", "Nx replayed 1 of 2", "docker layers cached 1 of 2", "EAS export 219.5 s, upload 39.3 s, served 0.2 s", compiler] {
         assert!(body.contains(fact), "{fact} missing: {body}");
     }
     let line_of = |needle: &str| body.lines().find(|l| l.contains(needle)).unwrap_or_else(|| panic!("{needle} missing: {body}")).to_string();

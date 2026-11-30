@@ -15,6 +15,7 @@ mod ci_concurrency;
 mod ci_proven;
 mod ci_resources;
 mod shard_weights;
+mod ci_compiler;
 mod ci_db_verb;
 mod ci_ledger;
 mod ci_live;

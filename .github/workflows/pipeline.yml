@@ -1471,6 +1471,23 @@ jobs:
           EXPO_PUBLIC_DEVICE_LAB: "1"
           NX_DAEMON: "false"
         run: pnpm exec nx run mla-tamagui:export:eas --skip-nx-cache
+      # a report, never a gate: the iOS bundle once more without bytecode, where the compiler's call sites can be counted;
+      # the counts go to the run comment (the line this step logs) and to CI_METRICS as ci.compiler.output
+      - name: Report what the Tamagui compiler left in the iOS bundle
+        if: ${{ success() }}
+        continue-on-error: true
+        timeout-minutes: 10
+        working-directory: frontend/mla-tamagui
+        env:
+          EXPO_PUBLIC_DEVICE_LAB: "1"
+        run: |
+          pnpm exec expo export --platform ios --no-bytecode --output-dir "$RUNNER_TEMP/compiler-export" > "$RUNNER_TEMP/compiler-export.log" 2>&1 || { tail -20 "$RUNNER_TEMP/compiler-export.log"; exit 1; }
+          out=$(wf ci compiler-output "$RUNNER_TEMP/compiler-export")
+          echo "$out"
+          {
+            echo "### Tamagui compiler"
+            echo "$(jq -r '"\(.runtimeXStack) + \(.runtimeYStack) stacks left to the runtime, \(.hoistedStyles) hoisted styles, \(.stableStyleViews) theme-bound views, \(.bundleBytes) bytes of iOS JS (\(.skin) skin)"' <<<"$out")"
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: ./.github/actions/metro-cache
         if: ${{ inputs.ship && success() }}
         with:

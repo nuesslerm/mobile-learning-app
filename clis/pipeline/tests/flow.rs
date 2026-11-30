@@ -31,6 +31,8 @@ mod ci_units;
 mod shard_weights;
 #[path = "flow/ci_parallelism.rs"]
 mod ci_parallelism;
+#[path = "flow/ci_compiler.rs"]
+mod ci_compiler;
 #[path = "flow/ci_db.rs"]
 mod ci_db;
 #[path = "flow/ci_eas_wait.rs"]

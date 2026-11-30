@@ -21,6 +21,7 @@ pub const CATALOG: &[Metric] = &[
     m("ci.cache.events", "count", "layer", "phase-outcome", "wf cache event"),
     m("ci.cache.problems", "count", "layer", "restore-error|restore-timeout|restore-empty|save-error|save-timeout|save-skipped-tasks-ran", "wf cache event"),
     m("ci.drift.tasks_drifted", "count", "all", "all", "wf test drift"),
+    m("ci.compiler.output", "count", "skin", "runtime_xstack|runtime_ystack|hoisted_styles|stable_style_views|bundle_bytes", "wf ci compiler-output"),
     m("ci.gate.seeded", "flag", "stage", "all", "wf test run"),
     m("ci.job.cpu_avg", "ratio", "job", "workflow", "wf ci resources"),
     m("ci.job.cpu_p95", "ratio", "job", "workflow", "wf ci resources"),
