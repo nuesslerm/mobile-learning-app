@@ -4358,3 +4358,17 @@ Measured on the Mac (n=1 per skin, load average about 9): the replay of both the
 What it replaced as a plan: recording every flow test's last screen per skin. The existing set under `tests/goldens` was found stale by more than this work (dark: 44 match, 222 differ, 584 missing) and is compared nowhere, so a full set per skin would have been about 1,700 more files nobody reviews.
 
 Decision: keep the fifteen. Not in CI: the hosted flow stage runs the test under both skins but does not paint; `pnpm --filter mla-tamagui run test:baselines` is the replay.
+
+## 2026-11-30 · The finished skin refactor, the equal-load pair ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), P2)
+
+The pair the runtime half left open. Two development bundles of the head `695a3834` (`expo export:embed --dev true`, `TAMAGUI_COMPILER=on|off`) in the same native debug shell, one Sim Farm simulator each (iPhone 17 Pro Max, iOS 27.0), both awake at once, Buoy `measure_renders` alternating between them so each cell of a row ran within a minute of its pair. Load average about 50 and falling (other sessions' simulators), n=1 per cell.
+
+| Journey | Compiler on: renders / ms | Compiler off: renders / ms | ms, on against off |
+|---|---|---|---|
+| Tap You, tap Appearance (fresh launch) | 1,363 / 138.4 | 1,361 / 148.4 | 6.7 % less |
+| Home, tap All Topics (first visit) | 3,758 / 205.4 | 3,758 / 211.9 | 3.1 % less |
+| Home, tap All Topics (second visit) | 4,526 / 237.3 | 4,526 / 237.1 | equal |
+
+Reading. (1) Render counts are the same with and without the compiler, to within 2 renders: the compiler flattens styled elements, it does not change what React renders. (2) Render time with the compiler on is 0 to 7 % less in a development bundle; with one run per cell the middle of that range is inside the noise, so the honest claim is "not slower, a few per cent faster at best". (3) The counts of All Topics here (3,758, then 4,526) are higher than in the runtime half (3,003, then 3,762) because the order differed: here the Settings journey ran first and its screens stayed mounted. Each return to Home by `navigate` with `replace` also leaves one more screen in the stack, which is why a second visit costs about 770 more renders in both builds; that is the measuring method, not a leak seen by a user.
+
+Decision: keep the compiler on and the build-time skin; the compiler's case rests on the static half (bundle size and flattened elements), not on render time. Not done: frame rates (`run_benchmark_batch`) and a release-mode pair, which a non-development bundle cannot give because it does not join Buoy.
