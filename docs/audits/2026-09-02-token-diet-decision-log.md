@@ -4137,3 +4137,7 @@ The signed-in reference opened the synthetic chat in 1.5 s and verified two reco
 ## 2026-11-30 · Conductor desktop replay IDs
 
 A synthetic account loopback reference reopened the fixture chat in 1.7 s. Matching the redacted account cache write and the shell probe's generated ID reduced the following replay from ten mismatches to seven. Proxy core passed 40 tests, including independent invoke and sidecar response IDs. The three focused Mimic flows passed in 1.09 s. Match the original SQL, shell command and sidecar parameters while rebinding protocol IDs.
+
+## 2026-11-30 · Conductor shell probe recording
+
+The extended synthetic reference reopened fixture history in 1.6 s and wrote two verified exchanges. Its shell probe response contained only the protocol markers and fixture PATH. The saved tape passed the scan for the injected canary, native credential values, inherited secret values, and owner paths. Proxy core passed 41 unit tests and the three focused Mimic flows passed in 1.06 s. Preserve the shell probe's exit status while replacing its environment dump before cassette write.

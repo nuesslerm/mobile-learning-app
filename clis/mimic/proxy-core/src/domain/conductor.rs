@@ -2,6 +2,7 @@ use mimic_core::json::canonical_string;
 use serde_json::{json, Value};
 
 const CHANNEL_ARG: &str = "__CHANNEL__:";
+const SHELL_ENV_DELIMITER: &str = "_CONDUCTOR_SHELL_ENV_DELIMITER_";
 
 pub fn kind(value: &Value) -> Option<&str> {
     match value["type"].as_str()? {
@@ -154,5 +155,30 @@ pub fn rebind_sidecar_reply(value: &mut Value, recorded: i64, live: i64) {
             message["id"] = json!(live);
             value["payload"]["line"] = json!(message.to_string());
         }
+    }
+}
+
+
+pub fn shell_environment_request_id(value: &Value) -> Option<i64> {
+    if kind(value) == Some("invoke") && value["cmd"] == "execute_shell_command_cancellable"
+        && value["args"]["command"].as_str()?.contains(SHELL_ENV_DELIMITER)
+    {
+        value["id"].as_i64()
+    } else {
+        None
+    }
+}
+
+pub fn omit_shell_environment(value: &mut Value) {
+    if let Some(stdout) = value.pointer_mut("/result/stdout") {
+        let has_markers = stdout.as_str().is_some_and(|text| text.matches(SHELL_ENV_DELIMITER).count() >= 2);
+        *stdout = if has_markers {
+            json!(format!("{SHELL_ENV_DELIMITER}\nPATH=/usr/bin:/bin\n{SHELL_ENV_DELIMITER}\n"))
+        } else {
+            json!("")
+        };
+    }
+    if let Some(stderr) = value.pointer_mut("/result/stderr") {
+        *stderr = json!("");
     }
 }

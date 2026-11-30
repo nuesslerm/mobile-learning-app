@@ -579,8 +579,18 @@ fn conductor_keychain_fields(interaction: &Interaction) -> Vec<(usize, &'static 
 pub fn sanitise(interactions: &mut [Interaction], policy: &Policy) -> Result<Sanitised, Leak> {
     encoded(interactions)?;
     for interaction in interactions.iter_mut() {
-        for step in &mut interaction.steps {
-            conductor::omit_diagnostics(&mut step.payload);
+        let mut shell_requests = HashSet::new();
+        for step in interaction.steps.iter_mut().filter(|step| step.channel.as_deref() == Some(CHANNEL_WS)) {
+            if step.dir == Dir::C2s {
+                conductor::omit_diagnostics(&mut step.payload);
+                if let Some(id) = conductor::shell_environment_request_id(&step.payload) {
+                    shell_requests.insert(id);
+                }
+            } else if conductor::kind(&step.payload) == Some("response")
+                && shell_requests.remove(&step.payload["id"].as_i64().expect("numeric response ID"))
+            {
+                conductor::omit_shell_environment(&mut step.payload);
+            }
         }
     }
     let mut fx = Fixtures::default();
@@ -711,6 +721,28 @@ mod tests {
         let all = text(&its);
         assert!(!all.contains("eyJ") && !all.contains("abcdefgh12345678"), "{all}");
         assert!(all.contains("fx-jwt-1") && all.contains("Bearer fx-bearer-1"), "{all}");
+    }
+
+    #[test]
+    fn conductor_shell_environment_keeps_the_probe_shape_without_the_host_environment() {
+        // Given the shell probe prints unrelated environment values between the expected markers.
+        let frame = |direction, value: Value| Event::WsFrame {
+            connection: 1, direction, opcode: 1, data: value.to_string().into_bytes(),
+        };
+        let mut its = interactions(&[
+            Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+            frame(Dir::C2s, json!({"type":"invoke","id":1,"cmd":"execute_shell_command_cancellable",
+                "args":{"command":"printf _CONDUCTOR_SHELL_ENV_DELIMITER_; env; printf _CONDUCTOR_SHELL_ENV_DELIMITER_"}})),
+            frame(Dir::S2c, json!({"type":"response","id":1,"ok":true,"result":{
+                "stdout":"_CONDUCTOR_SHELL_ENV_DELIMITER_\nANY_CUSTOM_VARIABLE=absent-canary\n_CONDUCTOR_SHELL_ENV_DELIMITER_",
+                "stderr":"diagnostic contains absent-canary","code":0}})),
+        ]);
+        // When written as a fixture, unknown variables and shell diagnostics are absent.
+        sanitise(&mut its, &Policy::default()).unwrap();
+        assert!(!text(&its).contains("absent-canary"));
+        let result = &its[0].steps[2].payload["result"];
+        assert_eq!(result["code"], 0);
+        assert_eq!(result["stdout"], "_CONDUCTOR_SHELL_ENV_DELIMITER_\nPATH=/usr/bin:/bin\n_CONDUCTOR_SHELL_ENV_DELIMITER_\n");
     }
 
     #[test]
