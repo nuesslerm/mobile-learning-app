@@ -16,18 +16,19 @@ related_components: [tooling]
 
 # rca: one service, executors at the workspace, mappers for the phone apps
 
-Four kinds of process, each in one place:
+Each client connects to its own mapper.
 
 ```
-phone (T3 app)   ──▶ t3-serve   ──┐
-phone (Orca app) ──▶ orca-serve ──┴──▶ rca-service ◀── rca-exec (at the project) ──▶ claude / codex / opencode
-                     (server side)      (server side)      (workspace host)            (workspace host, native tools)
+T3 Mobile         ──▶ t3-serve        ──┐
+Orca Mobile       ──▶ orca-serve      ──┼──▶ rca-service ◀── rca-exec ──▶ claude / codex / opencode
+Conductor Desktop ──▶ conductor-serve ──┘                    (workspace host)
 ```
 
 | Process | Runs | Owns | Never |
 | --- | --- | --- | --- |
 | `t3-serve` (`clis/t3-serve`) | server side, beside the service | T3's phone protocol (pairing, its RPCs and events), mapped to `/agent/v1`; our stand-in for the real `t3 serve` | files, CLIs, credentials |
 | `orca-serve` (`clis/orca-serve`) | server side | Orca's E2EE WebSocket RPC, mapped to `/agent/v1` | files, CLIs, credentials |
+| `conductor-serve` (`clis/conductor-serve`) | loopback, beside Conductor Desktop | Conductor's desktop protocol, durable chat identity mapping and event projection over `/agent/v1` | agent execution |
 | `rca-service` (`backend/remote-chat-agent`) | server side (the VM) | the agent API `/agent/v1`: threads, turns, queue, history, approvals and questions, git, terminals, catalog; the executor registry | a project's files; it never runs a turn's CLI |
 | `rca-exec` (`clis/rca-exec`) | the machine that holds the project | the executor contract: files, git, commands, ptys, `cli_detect`, the CLIs' own logins, updates and account reads (`login_*`, `cli_update`, `codex_app_server_request`, `claude_account_request`; the token stays at the executor), starting the turn's CLI in the project folder, and keeping Codex's server process open (`session_open`, `session_send`) | thread state |
 
@@ -45,12 +46,13 @@ Why the CLI runs at the host (owner decision, 18 Nov; `docs/plans/rca-client/arc
 
 - **Workspace**: a name for one project root, not a machine. One `rca-exec serve --workspace <id> --root <dir>` process serves one workspace; one machine can run several, and several machines can attach to one service. The executor id defaults to the workspace id (`--executor` sets another).
 - **Driver**: `claudeAgent`, `codex` or `opencode`; `thread.create` and `turn.start` name it, with an optional `model`. `agents.detect` lists a driver's CLI only as the executor's `cli_detect` reports it, and omits a driver whose CLI is absent.
-- **Mapper**: a phone-protocol server over the agent API. A new phone app is a new mapper; nothing in `/agent/v1` is shaped to one app.
+- **Mapper**: an adapter for one client protocol over the agent API. Each mapper owns its protocol and package; nothing in `/agent/v1` is shaped to one app.
 
 ## Running it
 
 - On the project machine: install and sign in the agent CLIs, then `rca-exec serve --rca-url <service> --workspace <id> --root <dir>` with the service's bearer in the environment (`--secret-env`). Binaries are the `wf-latest` release.
 - On the server: `rca-service`, `t3-serve`, `orca-serve` (the compose services of the rca project). The phone pairs with a mapper in its app.
+- On the Conductor fixture Mac, `wf conductor-serve serve` connects the stock desktop harness to the native companion and RCA. See the [desktop runbook](../../runbooks/test-an-electron-app-offscreen.md#run-the-stock-desktop-against-rca).
 
 ## Where it is proved
 

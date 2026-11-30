@@ -2,7 +2,6 @@
 //! `t3-*` crates: `adapters` are the system implementations of the core's ports, `wiring` builds the graph, `verbs` is the
 //! command line. Plan `docs/plans/t3-parity/plan.md`, wire `docs/plans/t3-parity/protocol.md`.
 pub mod adapters;
-pub mod conductor;
 mod help_table;
 mod verbs;
 pub mod wiring;

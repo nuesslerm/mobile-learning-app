@@ -24,7 +24,7 @@ use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
 use std::{collections::HashSet, net::SocketAddr, path::PathBuf, sync::Arc, time::Duration};
 use tokio::{
-    net::{TcpListener, TcpStream},
+    net::TcpStream,
     sync::{mpsc, Semaphore},
 };
 use tokio_tungstenite::{
@@ -47,17 +47,17 @@ struct Gateway {
     session: Arc<Semaphore>,
 }
 
-pub async fn run(listener: TcpListener, settings: Settings) -> std::io::Result<()> {
+pub fn router(settings: Settings) -> Result<Router, String> {
+    Store::open(&settings.database)?;
     let shared = Arc::new(Gateway {
         settings,
         session: Arc::new(Semaphore::new(1)),
     });
-    let router = Router::new()
+    Ok(Router::new()
         .route("/v1/health", get(native_http))
         .route("/v1/shutdown", post(native_http))
         .route("/v1/events", get(upgrade))
-        .with_state(shared);
-    axum::serve(listener, router).await
+        .with_state(shared))
 }
 
 async fn native_http(

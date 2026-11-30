@@ -13,11 +13,11 @@ testing = ["orca-core/testing"]
 
 [dependencies]
 orca-core = { path = "../core" }
-agent-api-proto = { path = "../../../libraries/agent-api/agent-api-proto" }
-agent-api-workspace = { path = "../../../libraries/agent-api/agent-api-workspace" }
+agent-api-proto = { workspace = true }
+agent-api-workspace = { workspace = true }
 agent-api-git = { path = "../../../libraries/agent-api/agent-api-git" }
 agent-api-state = { path = "../../../libraries/agent-api/agent-api-state" }
-agent-api-agent = { path = "../../../libraries/agent-api/agent-api-agent" }
+agent-api-agent = { workspace = true }
 agent-api-service = { path = "../../../libraries/agent-api/agent-api-service" }
 agent-api-terminal = { path = "../../../libraries/agent-api/agent-api-terminal" }
 serde_json = { version = "1", features = ["preserve_order"] }

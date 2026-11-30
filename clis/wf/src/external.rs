@@ -40,8 +40,7 @@ pub fn help(rest: &[String]) -> Option<i32> {
 /// `<binary> <word> <rest>...` for the binary serving `command`; `None` when none does. Returns only when it cannot run.
 fn run(command: &str, word: &str, rest: &[String]) -> Option<i32> {
     let binary = EXTERNAL.iter().find(|(c, _)| *c == command)?.1;
-    let build_target = if binary == "conductor-serve" { "-p t3-serve --bin conductor-serve".to_string() } else { format!("-p {binary}") };
-    let next = format!("build it beside wf: cd clis && cargo build --release {build_target}, or put {binary} on PATH");
+    let next = format!("build it beside wf: cd clis && cargo build --release -p {binary}, or put {binary} on PATH");
     let Some(path) = locate(binary) else {
         let wf = std::env::current_exe().map_or_else(|_| "wf".to_string(), |p| p.display().to_string());
         return Some(refuse(&format!("wf {command} runs the separate binary {binary}, which is neither beside {wf} nor on PATH"), binary, &next));

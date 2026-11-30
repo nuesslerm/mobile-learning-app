@@ -1,5 +1,5 @@
 use super::ports::HistoryIdentity;
-use crate::conductor::domain::wire::codex_completion;
+use crate::domain::wire::codex_completion;
 use agent_api_agent::{lifecycle::LifecycleEvent, Role, TranscriptItem, TranscriptResult};
 use agent_api_proto::Event;
 use serde_json::{json, Value};

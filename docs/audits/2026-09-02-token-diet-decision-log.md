@@ -4283,3 +4283,7 @@ The hosted native reconnect artifacts contained both JSON reports and traces, bu
 ## 2026-11-30 · Record and replay native T3 on the hosted macOS lane
 
 The source-built T3 Code 2.3.0 client used a new synthetic project and chat seeded through the pinned 0.1.9 server CLI. On two fresh local simulators, the recorded chat assertion took 11.5 s and offline replay took 11.8 s. The script stopped the reference and checked that its port was closed before replay, then required zero upstream connections and mismatches. Both published reports and videos passed bundle readback. Widened the video mask after frame inspection caught the bottom of the navigation label. The grouped capture runs on dev pushes that change its workflow, fixture, or reference pin.
+
+## 2026-11-30 · Build the Conductor and T3 mappers separately
+
+Built both Cargo packages and the `wf` router on macOS. One warm help call for each routed command took 0.17 s for Conductor and 0.19 s for T3. The first calls on the fresh debug build took 16.40 s and 1.54 s during concurrent builds. The local CI plan selected independent Conductor flow, integration, and Clippy targets. Keep the shared RCA client and build each mapper by its own package name.

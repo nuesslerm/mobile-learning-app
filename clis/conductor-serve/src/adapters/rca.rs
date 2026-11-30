@@ -1,4 +1,4 @@
-use crate::conductor::application::ports::Agent;
+use crate::application::ports::Agent;
 use agent_api_client::Client;
 use agent_api_proto::Method;
 use serde_json::Value;

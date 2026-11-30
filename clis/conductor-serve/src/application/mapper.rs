@@ -1,6 +1,6 @@
 use super::history::{event_rows, transcript_rows};
 use super::ports::{Agent, Claim, State, Write};
-use crate::conductor::domain::operation::Operation;
+use crate::domain::operation::Operation;
 use agent_api_agent::{
     CreateParams, HistoryParams, HistoryResult, StartParams, TranscriptParams, TranscriptResult,
     THREAD_CREATE, THREAD_HISTORY, THREAD_TRANSCRIPT, TURN_START,

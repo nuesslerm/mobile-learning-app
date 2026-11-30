@@ -2,11 +2,11 @@ mod mapping {
     use agent_api_proto::Method;
     use serde_json::{json, Value};
     use std::collections::HashMap;
-    use t3_serve::conductor::application::{
+    use conductor_serve::application::{
         mapper::{Mapped, Mapper},
         ports::{Agent, Claim, HistoryIdentity, State, Write},
     };
-    use t3_serve::conductor::domain::operation::Operation;
+    use conductor_serve::domain::operation::Operation;
 
     #[derive(Default)]
     struct FakeAgent {
@@ -180,7 +180,7 @@ mod mapping {
 
 mod captured_requests {
     use serde_json::{json, Value};
-    use t3_serve::conductor::domain::operation::{classify, Operation};
+    use conductor_serve::domain::operation::{classify, Operation};
 
     fn sql(cmd: &str, query: &str, values: Value) -> Value {
         json!({"type":"invoke","id":17,"cmd":cmd,"args":{"db":"sqlite:conductor.db","query":query,"values":values}})
@@ -381,7 +381,7 @@ fn loopback_gateway_forwards_native_websocket_and_shutdown() {
 #[test]
 fn reconnect_between_opening_notifications_replays_only_the_undelivered_start() {
     use agent_api_agent::{Role, ThreadEvent};
-    use t3_serve::conductor::domain::wire::NotificationOrder;
+    use conductor_serve::domain::wire::NotificationOrder;
 
     let started = ThreadEvent::TurnStarted {}.into_event("thread", Some("turn"), 3);
     let message = ThreadEvent::message_delta(Role::User, "Fixture prompt".into()).into_event(
@@ -415,7 +415,7 @@ fn reconnect_after_turn_completion_replays_the_end_checkpoint() {
         lifecycle::{events::CheckpointPhase, LifecycleEvent},
         FinishReason, ThreadEvent,
     };
-    use t3_serve::conductor::domain::wire::NotificationOrder;
+    use conductor_serve::domain::wire::NotificationOrder;
 
     let checkpoint = LifecycleEvent::CheckpointCreated {
         phase: CheckpointPhase::End,

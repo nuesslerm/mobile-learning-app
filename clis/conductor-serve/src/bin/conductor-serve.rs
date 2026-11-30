@@ -2,7 +2,7 @@ use agent_api_client::Config;
 use axum::http::HeaderValue;
 use serde_json::json;
 use std::{net::SocketAddr, path::PathBuf};
-use t3_serve::conductor::serve::{self, Settings};
+use conductor_serve::serve::{self, Settings};
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const USAGE: &str = "wf conductor-serve serve --native <loopback:port> --rca <loopback:port> --project <id> --repository <workspace> --state <file> [--listen <loopback:port>]";
@@ -72,7 +72,7 @@ async fn start(args: &[String]) -> Result<(), String> {
         project: required("project")?.into(),
         repository: required("repository")?.into(),
     };
-    t3_serve::conductor::adapters::state::Store::open(&settings.database)?;
+    let router = serve::router(settings)?;
     let listener = tokio::net::TcpListener::bind(address(
         parsed.val("listen").unwrap_or("127.0.0.1:0"),
         true,
@@ -81,7 +81,7 @@ async fn start(args: &[String]) -> Result<(), String> {
     .map_err(|e| e.to_string())?;
     let listen = listener.local_addr().map_err(|e| e.to_string())?;
     println!("{}", json!({"ok":true,"listen":listen.to_string()}));
-    serve::run(listener, settings)
+    axum::serve(listener, router)
         .await
         .map_err(|e| e.to_string())
 }

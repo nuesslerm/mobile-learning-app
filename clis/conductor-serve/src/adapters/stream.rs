@@ -1,5 +1,5 @@
 use super::state::{Track, TurnPresentation};
-use crate::conductor::domain::wire::{NotificationOrder, TurnIdentity};
+use crate::domain::wire::{NotificationOrder, TurnIdentity};
 use agent_api_agent::{SubscribeParams, THREAD_SUBSCRIBE};
 use agent_api_client::{Client, Config, Subscribe};
 use agent_api_proto::thread_topic;

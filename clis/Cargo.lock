@@ -563,6 +563,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "conductor-serve"
+version = "0.1.0"
+dependencies = [
+ "agent-api-agent",
+ "agent-api-client",
+ "agent-api-proto",
+ "agent-api-workspace",
+ "axum",
+ "cli-http",
+ "exec-testkit",
+ "futures-util",
+ "rusqlite",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tokio-tungstenite",
+ "tracing",
+ "tungstenite 0.30.0",
+ "wf-kit",
+]
+
+[[package]]
 name = "const-oid"
 version = "0.9.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3066,7 +3089,6 @@ dependencies = [
  "agent-api-workspace",
  "axum",
  "base64 0.22.1",
- "cli-http",
  "exec-fs",
  "exec-git",
  "exec-testkit",
@@ -3075,9 +3097,7 @@ dependencies = [
  "mimic-core",
  "mimic-script-core",
  "mimic-script-host",
- "rusqlite",
  "serde_json",
- "sha2",
  "t3-contracts",
  "t3-core",
  "t3-http",
@@ -3086,7 +3106,6 @@ dependencies = [
  "telemetry",
  "tempfile",
  "tokio",
- "tokio-tungstenite",
  "toml",
  "tracing",
  "tungstenite 0.30.0",

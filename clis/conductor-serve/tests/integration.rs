@@ -6,12 +6,12 @@ use agent_api_proto::thread_topic;
 use exec_testkit::{RcaExec, RcaService, Run, Script, ScriptedCli, TempRepo};
 use serde_json::Value;
 use std::time::Duration;
-use t3_serve::conductor::adapters::{rca::Rca, state::Store};
-use t3_serve::conductor::application::{
+use conductor_serve::adapters::{rca::Rca, state::Store};
+use conductor_serve::application::{
     mapper::{Mapped, Mapper},
     ports::{State, Write},
 };
-use t3_serve::conductor::domain::{operation::Operation, wire::TurnIdentity};
+use conductor_serve::domain::{operation::Operation, wire::TurnIdentity};
 
 #[test]
 fn real_rca_retains_worktree_and_chat_ids_and_starts_one_turn_across_mapper_restart() {

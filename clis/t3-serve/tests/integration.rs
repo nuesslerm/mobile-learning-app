@@ -38,6 +38,3 @@ mod voice;
 mod performance;
 #[path = "integration/catalog.rs"]
 mod catalog;
-
-#[path = "integration/conductor.rs"]
-mod conductor;
