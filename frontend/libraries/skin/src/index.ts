@@ -45,6 +45,7 @@ export type { SourceControlProps, SourceCommit, SourceFile, SourceCodeLine, Sour
 
 export type { SkinTheme, SkinColors, SkinCompactColors, SkinSyntaxColors, SkinTabColors } from './ports/SkinTheme';
 export { SkinThemeProvider, useSkinTheme } from './core/SkinThemeContext';
+export { SheetPresenceProvider, useAnnounceSheet, type SheetPresence } from './core/sheetPresence';
 export type { AppearancePreference, AppearancePreferenceValue } from './core/appearance';
 export { AppearancePreferenceContextProvider, useAppearancePreference } from './core/appearance';
 export { ChatTextContext, useChatText } from './core/chatText';

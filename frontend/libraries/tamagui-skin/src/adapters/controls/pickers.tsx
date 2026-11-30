@@ -36,6 +36,8 @@ export function SegmentedControl(props: SegmentedControlProps) {
       variant={props.variant}
       tone={props.tone}
       density={props.density}
+      trackStyle={props.trackStyle}
+      thumbStyle={props.thumbStyle}
       testID={props.testID}
     />
   );

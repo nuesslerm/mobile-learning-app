@@ -33,6 +33,7 @@ function Track(props: TrackProps) {
             key={choice.value}
             accessibilityRole={props.role}
             accessibilityState={props.role === 'tab' ? { selected } : { checked: selected }}
+            {...(props.role === 'tab' ? { 'aria-selected': selected } : { 'aria-checked': selected })}
             onPress={() => {
               if (!selected) props.onPick(choice.value);
             }}

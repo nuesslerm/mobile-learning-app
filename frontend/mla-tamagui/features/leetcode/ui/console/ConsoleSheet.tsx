@@ -1,7 +1,4 @@
-import { Button, SegmentedControl, Text } from '@lib/tamagui-design-system';
-import { Sheet } from '@lib/tamagui-design-system/ui/sheet';
-import { Trash2 } from '@lib/tamagui-design-system/icons';
-import { YStack } from '@lib/tamagui-design-system/primitives';
+import { Button, SegmentedControl, Sheet, SheetScroll, Text } from '@lib/skin/ui';
 import React from 'react';
 import { Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -72,35 +69,22 @@ export function ConsoleSheet({ problem, console: state, colorScheme, fieldError,
       open={state.open}
       onOpenChange={(open) => !open && onSheetClosed()}
       snapPoints={floating ? FLOATING_SNAP_POINTS : SNAP_POINTS}
-      backdrop={floating ? 'dim' : 'none'}
-      // Nothing behind the floating console is dimmed: over the dark editor a dim only showed on the header, which turned grey
-      // the moment the sheet rose. The clear backdrop still closes the sheet on a tap.
-      backdropOpacity={0}
-      floating={floating}
-      floatingHorizontalInset={8}
-      floatingBottomInset={8}
-      cornerRadius={floating ? 38 : undefined}
-      bottomCornerRadius={floating ? 46 : undefined}
-      glassColorScheme={floating ? colorScheme : undefined}
-      glassTintColor={darkGlass ? 'rgba(10, 10, 10, 0.17)' : undefined}
-      glassOverlayColor={darkGlass ? 'rgba(0,0,0,0.40)' : undefined}
-      handleIndicatorStyle={floating ? CONSOLE_HANDLE : undefined}
-      contentStyle={floating ? (editing ? FLOATING_EDIT_CONTENT : FLOATING_CONTENT) : undefined}
       handleLabel="Close console"
       testID="ConsoleSheet"
+      // Nothing behind the floating console is dimmed: over the dark editor a dim only showed on the header, which turned grey
+      // the moment the sheet rose. The clear backdrop still closes the sheet on a tap.
+      appearance={{ backdrop: floating ? 'dim' : 'none', backdropOpacity: 0, cornerRadius: floating ? 38 : undefined, bottomCornerRadius: floating ? 46 : undefined, handleStyle: floating ? CONSOLE_HANDLE : undefined, surfaceStyle: floating ? (editing ? FLOATING_EDIT_CONTENT : FLOATING_CONTENT) : undefined, floating: floating ? { horizontalInset: 8, bottomInset: 8 } : undefined, glass: { scheme: floating ? colorScheme : undefined, tint: darkGlass ? 'rgba(10, 10, 10, 0.17)' : undefined, overlay: darkGlass ? 'rgba(0,0,0,0.40)' : undefined } }}
     >
       <SegmentedControl variant="thumb" tone={floating ? "neutral" : "accent"} density={floating ? "compact" : "default"} trackStyle={darkGlass ? CONSOLE_TAB_TRACK : undefined} thumbStyle={darkGlass ? CONSOLE_TAB_THUMB : undefined} testID="ConsoleTabs" options={TABS} value={state.tab} onChange={(tab) => state.setTab(tab as ConsoleTab)} />
-      <Sheet.ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingBottom: 12 }} testID="ConsoleBody">
+      <SheetScroll tapsReachControls contentContainerStyle={{ gap: 12, paddingBottom: 12 }} testID="ConsoleBody">
         {state.tab === 'testcase' ? (
-          <YStack gap={floating ? (editing ? '2' : 10) : '3'} role="tabpanel" testID="ConsolePanel-testcase">
+          <View role="tabpanel" testID="ConsolePanel-testcase" style={{ gap: floating ? (editing ? 7 : 10) : 13 }}>
             <CaseChips neutral={floating} darkGlass={darkGlass} editing={editing} cases={state.cases} selectedId={selected?.id ?? null} atCap={state.atCap} onSelect={state.select} onAdd={add} onEdit={edit} onRemove={floating && editing ? state.removeCase : undefined} />
             {selected ? (
               <>
                 <CaseFields inset={floating} surfaceColor={darkGlass ? CASE_CARD : undefined} entry={selected} captions={captions} focusToken={focusToken} fieldError={fieldError} onEdit={(name, text) => state.editField(selected.id, name, text)} />
                 {selected.kind === 'custom' && !floating ? (
-                  <Button testID="ConsoleDeleteCase" variant="outline" size="3" icon={Trash2} pressLog="off" onPress={() => state.removeCase(selected.id)}>
-                    Delete case
-                  </Button>
+                  <Button label="Delete case" testID="ConsoleDeleteCase" icon="trash-2" onPress={() => state.removeCase(selected.id)} />
                 ) : null}
               </>
             ) : (
@@ -108,13 +92,13 @@ export function ConsoleSheet({ problem, console: state, colorScheme, fieldError,
                 {state.hasBundled ? 'Add a case or reset to the samples.' : 'This problem has no bundled cases.'}
               </Text>
             )}
-          </YStack>
+          </View>
         ) : (
-          <YStack role="tabpanel" testID="ConsolePanel-result">
+          <View role="tabpanel" testID="ConsolePanel-result">
             {result}
-          </YStack>
+          </View>
         )}
-      </Sheet.ScrollView>
+      </SheetScroll>
       {footer}
     </Sheet>
   );

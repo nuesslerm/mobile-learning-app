@@ -1,3 +1,4 @@
+import type { ViewStyle } from 'react-native';
 import type { IconName } from './Icon';
 import type { Space } from './Layout';
 
@@ -102,6 +103,9 @@ export interface SegmentedControlProps {
   variant?: 'filled' | 'thumb';
   tone?: 'accent' | 'neutral';
   density?: 'default' | 'compact';
+  /** A screen's own track and thumb, as on a glass it draws itself; a skin whose control has neither ignores them. */
+  trackStyle?: ViewStyle;
+  thumbStyle?: ViewStyle;
   testID?: string;
 }
 

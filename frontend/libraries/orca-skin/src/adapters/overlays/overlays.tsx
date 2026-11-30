@@ -1,4 +1,4 @@
-import type { AlertDialogProps, ContentDialogProps, PageSheetProps, PromptDialogProps, SheetHeaderProps, SheetPagerProps, SheetProps, SheetScrollProps } from '@lib/skin';
+import { useAnnounceSheet, type AlertDialogProps, type ContentDialogProps, type PageSheetProps, type PromptDialogProps, type SheetHeaderProps, type SheetPagerProps, type SheetProps, type SheetScrollProps } from '@lib/skin';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
@@ -13,16 +13,21 @@ export function Sheet(props: SheetProps) {
   // a sheet that is open from the first render waits for the client: its window is a portal, which a static render cannot draw
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  useAnnounceSheet(props.open);
   if (!props.open || !mounted) return null;
   return (
     <BottomSheet
-      label={props.handleLabel}
       avoidKeyboard
       onClose={() => props.onOpenChange(false)}
       style={[styles.sheet, { height: window.height * share, backgroundColor: colors.sheetSurface }, props.appearance?.surfaceStyle]}
     >
-      {() => (
+      {(dismiss) => (
         <View testID={props.testID} accessible={props.accessible} style={styles.fill}>
+          {props.handleLabel ? (
+            <Pressable testID={`${props.testID}Handle`} accessibilityRole="button" accessibilityLabel={props.handleLabel} onPress={() => dismiss()} style={styles.handle}>
+              <View style={[styles.handleBar, { backgroundColor: colors.borderSubtle }]} />
+            </Pressable>
+          ) : null}
           {props.children}
         </View>
       )}
@@ -207,6 +212,8 @@ export function PromptDialog(props: PromptDialogProps) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  handle: { alignItems: 'center', paddingBottom: homeSpacing.sm },
+  handleBar: { width: 36, height: 4, borderRadius: 2 },
   header: { flexDirection: 'row', alignItems: 'center', gap: homeSpacing.md, paddingHorizontal: homeSpacing.lg, paddingBottom: homeSpacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   headerBody: { flex: 1, minWidth: 0 },
   page: { flex: 1, paddingTop: homeSpacing.md, paddingHorizontal: homeSpacing.lg },
