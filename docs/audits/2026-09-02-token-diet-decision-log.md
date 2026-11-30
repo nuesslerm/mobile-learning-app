@@ -4491,3 +4491,7 @@ Decision. Disable the GPU shader disk cache for offscreen launch. Keep the exist
 The workflow write-path guard reproduced the hosted checksum-path failure in 0.22 s. With the destination written explicitly under the staging directory, the focused flow passed in 0.02 s on the warm build. One shell probe wrote the expected checksum for a synthetic archive and kept the release asset name in the checksum record.
 
 Decision. Write the checksum to the existing release staging directory by its resolved path.
+
+### 2026-11-30 — Validate the local RCA Terraform root on dev
+
+Formatting, locked provider initialization into a fresh Terraform data directory, validation, and the mocked Docker topology test took 3.82 seconds on the Mac with zero model calls. Run those checks in the existing plan job when the local RCA root or pipeline changes.

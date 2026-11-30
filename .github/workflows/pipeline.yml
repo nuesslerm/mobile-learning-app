@@ -370,7 +370,7 @@ jobs:
           COUNT: ${{ steps.shards.outputs.count }}
           FRESH: ${{ steps.tags.outputs.fresh }}
         run: |
-          fresh=(); [ "$FRESH" != true ] || fresh=(--fresh)
+          fresh=(); [ "${FRESH:-}" != true ] || fresh=(--fresh)
           for stage in integration-tests cli-e2e-tests; do
             wf ci proven --stage "$stage" --count "$COUNT" --plan "$RUNNER_TEMP/plan.json" --github-output "${fresh[@]}"
           done
@@ -455,6 +455,29 @@ jobs:
             terraform -chdir="$root" validate -no-color
           done
           python3 clis/deploy/azure/check_release.py
+      - name: Check for local RCA Terraform changes
+        id: local_rca_terraform
+        if: ${{ github.event_name == 'push' }}
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=$BEFORE
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
+          if ! git diff --quiet "$base" "$GITHUB_SHA" -- infra/local-rca .github/workflows/pipeline.yml; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        if: steps.local_rca_terraform.outputs.changed == 'true' && steps.azure_terraform.outputs.changed != 'true'
+        with:
+          terraform_version: '1.15.8'
+          terraform_wrapper: false
+      - name: Validate local RCA Terraform
+        if: steps.local_rca_terraform.outputs.changed == 'true'
+        run: |
+          terraform -chdir=infra/local-rca fmt -check
+          terraform -chdir=infra/local-rca init -backend=false -input=false -lockfile=readonly
+          terraform -chdir=infra/local-rca validate -no-color
+          terraform -chdir=infra/local-rca test -no-color
       - uses: ./.github/actions/hosted-stats
         if: ${{ always() }}
         with:
@@ -571,7 +594,7 @@ jobs:
         # two tasks at a time per stage, two stages: four tasks on the 4 vCPUs
         run: |
           fresh=()
-          [ "$FRESH" != true ] || fresh=(--fresh)
+          [ "${FRESH:-}" != true ] || fresh=(--fresh)
           logs="$RUNNER_TEMP/stages"; mkdir -p "$logs"
           pids=(); names=(); tails=(); snaps=()
           cgroot="${CGROUP_ROOT:-/sys/fs/cgroup}"
@@ -606,6 +629,7 @@ jobs:
             : > "$logs/$name.log"
             tail -n +1 -f -s 0.2 "$logs/$name.log" 2>/dev/null &
             tails+=("$!")
+            # shellcheck disable=SC2016
             setsid timeout -k "$STAGE_KILL_S" "$STAGE_LIMIT_S" bash -c 'if [ -n "$STAGE_CGROUP" ]; then echo $$ | $SUDO_FOR_CGROUP tee "$STAGE_CGROUP/cgroup.procs" > /dev/null 2>&1 || true; fi; exec "$@"' stage "$@" > "$logs/$name.log" 2>&1 &
             pid=$!; pids+=("$pid"); names+=("$name")
             d=$((STAGE_LIMIT_S / 2 < 10 ? STAGE_LIMIT_S / 2 : 10))
@@ -1534,7 +1558,7 @@ jobs:
           echo "$out"
           {
             echo "### Tamagui compiler"
-            echo "$(jq -r '"\(.runtimeXStack) + \(.runtimeYStack) stacks left to the runtime, \(.hoistedStyles) hoisted styles, \(.stableStyleViews) theme-bound views, \(.bundleBytes) bytes of iOS JS (\(.skin) skin)"' <<<"$out")"
+            jq -r '"\(.runtimeXStack) + \(.runtimeYStack) stacks left to the runtime, \(.hoistedStyles) hoisted styles, \(.stableStyleViews) theme-bound views, \(.bundleBytes) bytes of iOS JS (\(.skin) skin)"' <<<"$out"
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: ./.github/actions/metro-cache
         if: ${{ inputs.ship && success() }}
