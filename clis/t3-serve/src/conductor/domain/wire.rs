@@ -112,14 +112,49 @@ impl TurnIdentity<'_> {
             }),
             ThreadEvent::TurnFinished {
                 reason: FinishReason::Completed,
+                provider_completion,
                 ..
-            } => json!({"type":"turn.completed"}),
+            } => {
+                if let Some(completion) = provider_completion
+                    .as_ref()
+                    .filter(|_| self.provider_events)
+                {
+                    if let Some(provider_thread) = completion["thread_id"].as_str() {
+                        return Ok(Some(self.agent_notification(
+                            self.completed(completion),
+                            provider_thread,
+                            &id,
+                        )));
+                    }
+                }
+                json!({"type":"turn.completed"})
+            }
             ThreadEvent::TurnFinished { reason, .. } => json!({
                 "type":"turn.failed","error":{"message":format!("RCA turn ended: {reason:?}")}
             }),
             _ => return Ok(None),
         };
         Ok(Some(self.agent_notification(raw, thread, &id)))
+    }
+
+    fn completed(&self, completion: &Value) -> Value {
+        let config = self.config.unwrap_or(&Value::Null);
+        let settings = &completion["settings"];
+        json!({
+            "type": "turn.completed",
+            "conductor_sdk_metadata": {
+                "requestedModel": config["model"],
+                "requestedReasoningEffort": config["thinkingLevel"],
+                "requestedServiceTier": null,
+                "requestedFastMode": config["fastMode"].as_bool().unwrap_or(false),
+                "requestedThinkingLevel": config["thinkingLevel"],
+                "model": settings["model"],
+                "modelProvider": settings["modelProvider"],
+                "reasoningEffort": settings["reasoningEffort"],
+                "serviceTier": settings["serviceTier"],
+            },
+            "usage": completion["usage"],
+        })
     }
 
     fn agent_notification(&self, raw: Value, thread: &str, id: &str) -> Value {

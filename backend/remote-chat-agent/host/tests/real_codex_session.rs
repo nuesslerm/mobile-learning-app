@@ -33,6 +33,7 @@ fn kind(event: &ExecEvent) -> &'static str {
         ExecEvent::ToolStarted { .. } | ExecEvent::ToolFinished { .. } => "tool",
         ExecEvent::Approval { .. } => "approval",
         ExecEvent::Input { .. } => "input",
+        ExecEvent::ProviderEvent { .. } | ExecEvent::ProviderCompletion(_) => "provider",
         ExecEvent::Done => "done",
         ExecEvent::Error(_) => "error",
     }
@@ -48,6 +49,8 @@ fn request(prompt: &str, resume: Option<&str>, cwd: &Path) -> TurnRequest {
         prompt: prompt.into(),
         runtime_mode: "approval-required".into(),
         interaction_mode: "default".into(),
+        provider_events: false,
+        reasoning_effort: None,
         resume: resume.map(str::to_string),
         tools: None,
     }

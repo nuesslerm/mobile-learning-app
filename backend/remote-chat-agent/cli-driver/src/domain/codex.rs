@@ -79,6 +79,9 @@ pub fn turn_start(id: u64, thread: &str, req: &TurnRequest) -> String {
     if let Some(model) = &req.model {
         params["model"] = json!(model);
     }
+    if let Some(effort) = &req.reasoning_effort {
+        params["effort"] = json!(effort);
+    }
     line(json!({"id": id, "method": "turn/start", "params": params}))
 }
 
@@ -358,6 +361,96 @@ impl Translator {
     }
 }
 
+const TOKEN_FIELDS: [(&str, &str); 5] = [
+    ("inputTokens", "input_tokens"),
+    ("cachedInputTokens", "cached_input_tokens"),
+    ("cacheWriteInputTokens", "cache_write_input_tokens"),
+    ("outputTokens", "output_tokens"),
+    ("reasoningOutputTokens", "reasoning_output_tokens"),
+];
+
+#[derive(Clone, Copy, Default)]
+struct TokenCounts([u64; TOKEN_FIELDS.len()]);
+
+impl TokenCounts {
+    fn read(value: &Value) -> Self {
+        Self(TOKEN_FIELDS.map(|(name, _)| value[name].as_u64().unwrap_or_default()))
+    }
+}
+
+pub struct Completion {
+    defaults: Value,
+    total: Option<TokenCounts>,
+    usage: TokenCounts,
+    model: Option<String>,
+    effort: Option<String>,
+}
+
+impl Completion {
+    pub fn new(profile: &Value, fresh: bool) -> Self {
+        Self {
+            defaults: json!({
+                "model": profile["model"].as_str(),
+                "modelProvider": profile["modelProvider"].as_str().or_else(|| profile["thread"]["modelProvider"].as_str()),
+                "reasoningEffort": profile["reasoningEffort"].as_str(),
+                "serviceTier": profile["serviceTier"].as_str(),
+            }),
+            total: fresh.then(TokenCounts::default),
+            usage: TokenCounts::default(),
+            model: None,
+            effort: None,
+        }
+    }
+
+    pub fn start(&mut self, request: &TurnRequest) {
+        self.model.clone_from(&request.model);
+        self.effort.clone_from(&request.reasoning_effort);
+        self.usage = TokenCounts::default();
+    }
+
+    pub fn observe(&mut self, method: &str, params: &Value) {
+        match method {
+            "thread/tokenUsage/updated" => {
+                let usage = &params["tokenUsage"];
+                let mut delta = TokenCounts::read(&usage["last"]);
+                if usage["total"].is_object() {
+                    let total = TokenCounts::read(&usage["total"]);
+                    // On resume the first total may already include earlier turns.
+                    if let Some(previous) = self.total.replace(total) {
+                        for (index, (&after, before)) in total.0.iter().zip(previous.0).enumerate() {
+                            delta.0[index] = after.checked_sub(before).unwrap_or(delta.0[index]);
+                        }
+                    }
+                }
+                for (count, delta) in self.usage.0.iter_mut().zip(delta.0) {
+                    *count = count.saturating_add(delta);
+                }
+            }
+            "model/rerouted" => {
+                if let Some(model) = params["toModel"].as_str() {
+                    self.model = Some(model.to_owned());
+                }
+            }
+            _ => {}
+        }
+    }
+
+    pub fn finish(&mut self, thread_id: &str) -> ExecEvent {
+        if let Some(model) = self.model.take() {
+            self.defaults["model"] = json!(model);
+        }
+        if let Some(effort) = self.effort.take() {
+            self.defaults["reasoningEffort"] = json!(effort);
+        }
+        let usage: serde_json::Map<String, Value> = TOKEN_FIELDS.iter().zip(self.usage.0)
+            .map(|((_, name), count)| ((*name).to_owned(), json!(count)))
+            .collect();
+        ExecEvent::ProviderCompletion(json!({
+            "thread_id": thread_id, "settings": self.defaults, "usage": usage
+        }))
+    }
+}
+
 pub fn provider_session(thread_id: &str) -> ExecEvent {
     provider_event_value(thread_id, json!({"type":"thread.started","thread_id":thread_id}))
 }
@@ -388,8 +481,33 @@ fn provider_event_value(thread_id: &str, event: Value) -> ExecEvent {
 mod tests {
     use super::*;
 
+    #[test]
+    fn given_a_resumed_thread_when_usage_updates_repeat_then_completion_counts_only_this_turn() {
+        let mut completion = Completion::new(&json!({"model":"default"}), false);
+        let request = req();
+        completion.start(&request);
+        let first = json!({"tokenUsage":{"total":{"inputTokens":110},"last":{"inputTokens":10}}});
+        completion.observe("thread/tokenUsage/updated", &first);
+        completion.observe("thread/tokenUsage/updated", &first);
+        completion.observe("thread/tokenUsage/updated", &json!({
+            "tokenUsage":{"total":{"inputTokens":117},"last":{"inputTokens":7}}
+        }));
+        completion.observe("model/rerouted", &json!({"toModel":"fallback"}));
+        let ExecEvent::ProviderCompletion(first) = completion.finish("thread") else { panic!("expected completion") };
+        assert_eq!(first["usage"]["input_tokens"], 17);
+        assert_eq!(first["settings"]["model"], "fallback");
+
+        completion.start(&request);
+        completion.observe("thread/tokenUsage/updated", &json!({
+            "tokenUsage":{"total":{"inputTokens":121},"last":{"inputTokens":4}}
+        }));
+        let ExecEvent::ProviderCompletion(second) = completion.finish("thread") else { panic!("expected completion") };
+        assert_eq!(second["usage"]["input_tokens"], 4);
+        assert_eq!(second["settings"]["model"], "gpt-x");
+    }
+
     fn req() -> TurnRequest {
-        TurnRequest { thread_id: "t".into(), run_id: "r".into(), instance_id: "codex".into(), model: Some("gpt-x".into()), cwd: ".".into(), prompt: "go".into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, resume: None, tools: None }
+        TurnRequest { thread_id: "t".into(), run_id: "r".into(), instance_id: "codex".into(), model: Some("gpt-x".into()), cwd: ".".into(), prompt: "go".into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, reasoning_effort: None, resume: None, tools: None }
     }
 
     fn feed(translator: &mut Translator, frames: &[Value]) -> Vec<Step> {

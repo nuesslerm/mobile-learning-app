@@ -36,6 +36,7 @@ pub struct TurnInput {
     pub runtime_mode: Option<String>,
     pub interaction_mode: Option<String>,
     pub provider_events: bool,
+    pub reasoning_effort: Option<String>,
 }
 
 /// What a turn needs to know of its thread before it exists as far as the engine goes: the model it defaults to, and whether it already runs one.
@@ -121,7 +122,7 @@ impl Prepared {
         let checkpoint = crate::checkpoint::take(runner.executors.as_ref(), &channel, &workspace, &thread, &turn).await;
         let task = TurnTask {
             runner: Arc::clone(&runner), channel, claim, thread: thread.clone(), turn: turn.clone(), driver,
-            workspace: workspace.clone(), start_checkpoint: checkpoint.filter(|_| request.provider_events),
+            workspace: workspace.clone(), start_checkpoint: checkpoint.filter(|_| request.provider_events), provider_completion: None,
         };
         let start = async move {
             if driver == Driver::ClaudeAgent && runner.in_flight().stopping(&task.thread) {
@@ -317,6 +318,7 @@ impl Runner {
             runtime_mode: input.runtime_mode.clone().unwrap_or_else(|| "full-access".into()),
             interaction_mode: input.interaction_mode.clone().unwrap_or_else(|| "default".into()),
             provider_events: input.provider_events,
+            reasoning_effort: input.reasoning_effort,
             resume: self.engine.provider_session(thread, driver.id()).unwrap_or(None),
             // a live CLI is told of the tool server when its process starts
             tools: (driver == Driver::ClaudeAgent).then(|| ToolServer { url: self.mcp_url(thread), token: self.mcp_token(thread) }),
@@ -372,7 +374,7 @@ impl Runner {
         let stopped = events.first().and_then(|e| e.turn.clone());
         if self.interrupt(thread, stopped.as_deref()).is_none() {
             self.executors.unbind(thread);
-            self.engine.record(thread, stopped.as_deref(), ThreadEvent::TurnFinished { reason: FinishReason::Interrupted, cause: None })?;
+            self.engine.record(thread, stopped.as_deref(), ThreadEvent::TurnFinished { reason: FinishReason::Interrupted, cause: None, provider_completion: None })?;
             self.release_requests(thread);
         }
         Ok(events)
@@ -497,7 +499,7 @@ impl Runner {
         let view = self.thread(thread).map_err(|_| Started::Nothing)?;
         let workspace = item.workspace.clone().or_else(|| view.workspace.clone()).unwrap_or_default();
         let driver = item.driver.clone().or_else(|| view.driver.clone()).unwrap_or_default();
-        let input = TurnInput { workspace, driver, model: item.model.clone(), prompt: item.prompt.clone(), runtime_mode: item.runtime_mode.clone(), interaction_mode: item.interaction_mode.clone(), provider_events: false };
+        let input = TurnInput { workspace, driver, model: item.model.clone(), prompt: item.prompt.clone(), runtime_mode: item.runtime_mode.clone(), interaction_mode: item.interaction_mode.clone(), provider_events: false, reasoning_effort: None };
         let prepared = match self.prepare(thread, &Known::of(&view), Some(item.item.clone()), input) {
             Ok(prepared) => prepared,
             Err(refusal) if refusal.code == code::TURN_RUNNING => return Err(Started::Nothing),
@@ -524,7 +526,7 @@ impl Runner {
             ThreadEvent::TurnStarted {},
             ThreadEvent::message_delta(Role::User, item.prompt.clone()),
             ThreadEvent::Error { code: why.code.clone(), message: why.message.clone() },
-            ThreadEvent::TurnFinished { reason: FinishReason::Failed, cause: None },
+            ThreadEvent::TurnFinished { reason: FinishReason::Failed, cause: None, provider_completion: None },
         ] {
             self.engine.record(thread, turn, event)?;
         }

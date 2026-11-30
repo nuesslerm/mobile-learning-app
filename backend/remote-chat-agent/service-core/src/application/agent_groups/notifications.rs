@@ -237,9 +237,9 @@ mod tests {
         for event in [
             ThreadEvent::TurnStarted {},
             ThreadEvent::message_delta(agent_api_agent::Role::Assistant, "hi".into()),
-            ThreadEvent::TurnFinished { reason: FinishReason::Completed, cause: None },
-            ThreadEvent::TurnFinished { reason: FinishReason::Failed, cause: None },
-            ThreadEvent::TurnFinished { reason: FinishReason::Interrupted, cause: None },
+            ThreadEvent::TurnFinished { reason: FinishReason::Completed, cause: None, provider_completion: None },
+            ThreadEvent::TurnFinished { reason: FinishReason::Failed, cause: None, provider_completion: None },
+            ThreadEvent::TurnFinished { reason: FinishReason::Interrupted, cause: None, provider_completion: None },
             ThreadEvent::InputRequested { request: "r".into(), prompt: "x".repeat(300), options: vec![] },
             ThreadEvent::ApprovalRequested { approval: "p".into(), tool: "bash".into(), args: serde_json::json!({}) },
         ] {
@@ -251,7 +251,7 @@ mod tests {
         assert!(kept.iter().all(|n| n.title == "Fix the build" && n.thread_id.as_deref() == Some("t1") && n.workspace.as_deref() == Some("w1")));
         assert_eq!((kept[2].body.chars().count(), kept[3].body.as_str()), (BODY_MAX, "Waiting for approval to run bash"));
         // And a thread the engine does not have is still news, with a title of the journal's own
-        j.hear(&engine, "ghost", &ThreadEvent::TurnFinished { reason: FinishReason::Completed, cause: None });
+        j.hear(&engine, "ghost", &ThreadEvent::TurnFinished { reason: FinishReason::Completed, cause: None, provider_completion: None });
         assert_eq!(j.since(4, None).entries[0].title, "Agent");
     }
 }

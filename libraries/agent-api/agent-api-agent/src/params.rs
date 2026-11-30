@@ -195,6 +195,8 @@ pub struct StartParams {
     pub interaction_mode: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider_events: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning_effort: Option<String>,
 }
 
 impl StartParams {
@@ -203,7 +205,7 @@ impl StartParams {
         for (name, value) in [("thread", &parsed.thread), ("workspace", &parsed.workspace), ("driver", &parsed.driver), ("prompt", &parsed.prompt)] {
             required(name, value)?;
         }
-        for (name, value) in [("model", &parsed.model), ("runtime_mode", &parsed.runtime_mode), ("interaction_mode", &parsed.interaction_mode)] {
+        for (name, value) in [("model", &parsed.model), ("runtime_mode", &parsed.runtime_mode), ("interaction_mode", &parsed.interaction_mode), ("reasoning_effort", &parsed.reasoning_effort)] {
             not_empty(name, value)?;
         }
         Ok(parsed)
@@ -301,7 +303,7 @@ mod tests {
     #[test]
     fn given_params_a_mapper_builds_when_encoded_and_read_back_then_they_are_the_same_and_left_out_fields_stay_out() {
         // Given a start with every field, a start with only the required ones, and a history with no limit
-        let all = StartParams { thread: "t1".into(), workspace: "w1".into(), driver: "claudeAgent".into(), model: Some("opus".into()), prompt: "fix it".into(), attachments: Some(vec!["a1".into()]), runtime_mode: Some("auto-accept-edits".into()), interaction_mode: Some("plan".into()), provider_events: Some(true) };
+        let all = StartParams { thread: "t1".into(), workspace: "w1".into(), driver: "claudeAgent".into(), model: Some("opus".into()), prompt: "fix it".into(), attachments: Some(vec!["a1".into()]), runtime_mode: Some("auto-accept-edits".into()), interaction_mode: Some("plan".into()), provider_events: Some(true), reasoning_effort: Some("high".into()) };
         let minimal = StartParams { thread: "t1".into(), workspace: "w1".into(), driver: "codex".into(), prompt: "p".into(), ..StartParams::default() };
         let history = HistoryParams { thread: "t1".into(), after_seq: 4, limit: None };
         // When each is encoded and read back

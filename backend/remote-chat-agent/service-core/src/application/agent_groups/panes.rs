@@ -252,7 +252,7 @@ mod tests {
     }
 
     fn finish(reason: FinishReason) -> ThreadEvent {
-        ThreadEvent::TurnFinished { reason, cause: None }
+        ThreadEvent::TurnFinished { reason, cause: None, provider_completion: None }
     }
 
     fn only(panes: &Panes, workspace: &str) -> PaneView {

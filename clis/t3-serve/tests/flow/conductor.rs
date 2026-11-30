@@ -427,6 +427,7 @@ fn reconnect_after_turn_completion_replays_the_end_checkpoint() {
     let finished = ThreadEvent::TurnFinished {
         reason: FinishReason::Completed,
         cause: None,
+        provider_completion: None,
     }
     .into_event("thread", Some("turn"), 20);
     let mut order = NotificationOrder::default();

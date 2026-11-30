@@ -45,7 +45,7 @@ impl EngineThreads {
         };
         for stale in self.engine.start()? {
             let Some(latest) = self.engine.neutral_thread(&stale.thread_id)?.and_then(|view| view.thread.latest_turn) else { continue };
-            self.record(&stale.thread_id, Some(&latest.turn_id), ThreadEvent::TurnFinished { reason: agent_api_agent::FinishReason::Interrupted, cause: Some(agent_api_agent::FinishCause::Restart) }).map_err(|e| e.0)?;
+            self.record(&stale.thread_id, Some(&latest.turn_id), ThreadEvent::TurnFinished { reason: agent_api_agent::FinishReason::Interrupted, cause: Some(agent_api_agent::FinishCause::Restart), provider_completion: None }).map_err(|e| e.0)?;
             settled += 1;
             if let Some(hook) = &hook {
                 hook(&stale.thread_id);
@@ -265,7 +265,7 @@ mod tests {
         let mut subscription = threads.follow("a", 0).unwrap().expect("a is a thread");
         let second = say(&threads, "a", "u1", "two");
         say(&threads, "b", "u2", "more of the other");
-        let third = threads.record("a", Some("u1"), ThreadEvent::TurnFinished { reason: FinishReason::Completed, cause: None }).unwrap();
+        let third = threads.record("a", Some("u1"), ThreadEvent::TurnFinished { reason: FinishReason::Completed, cause: None, provider_completion: None }).unwrap();
         // Then the replay is a's two events and the live ones are a's later two, all with the numbers the engine gave them and none of b's
         assert_eq!(subscription.replay.iter().map(|e| e.seq).collect::<Vec<_>>(), [started, first]);
         assert_eq!(subscription.last_seq, first);
@@ -308,7 +308,7 @@ mod tests {
         // When a turn starts and then ends
         let started = threads.record("a", Some("u1"), ThreadEvent::TurnStarted {}).unwrap();
         let running = threads.get("a").unwrap().unwrap();
-        let finished = threads.record("a", Some("u1"), ThreadEvent::TurnFinished { reason: FinishReason::Failed, cause: None }).unwrap();
+        let finished = threads.record("a", Some("u1"), ThreadEvent::TurnFinished { reason: FinishReason::Failed, cause: None, provider_completion: None }).unwrap();
         let idle = threads.get("a").unwrap().unwrap();
         // Then the view runs it with the start's seq as newest, and is idle again with the finish's
         assert_eq!((running.status, running.turn.as_deref(), running.last_seq), (Status::Running, Some("u1"), started));

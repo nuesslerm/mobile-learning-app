@@ -248,14 +248,18 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
     let (m1_completed, m1_close) = item("item/completed", "m1", "First reply.");
     let (m2_started, m2_open) = item("item/started", "m2", "");
     let (m2_completed, m2_close) = item("item/completed", "m2", "Second reply.");
-    let run = Run::new().handshake().thread_start("scripted-thread").turn_begun("scripted-thread", "scripted-turn")
+    let run = Run::new().handshake().expect("thread/start").ok(json!({
+        "thread":{"id":"scripted-thread","modelProvider":"openai"}, "model":"fixture-default"
+    })).turn_begun("scripted-thread", "scripted-turn")
         .notify(&m1_started, m1_open)
         .notify("item/agentMessage/delta", json!({"threadId":"scripted-thread","turnId":"scripted-turn","itemId":"m1","delta":"First "}))
         .notify("item/agentMessage/delta", json!({"threadId":"scripted-thread","turnId":"scripted-turn","itemId":"m1","delta":"reply."}))
         .notify(&m1_completed, m1_close)
+        .notify("thread/tokenUsage/updated", json!({"threadId":"scripted-thread","turnId":"scripted-turn","tokenUsage":{"total":{"inputTokens":10,"cachedInputTokens":2,"cacheWriteInputTokens":1,"outputTokens":6,"reasoningOutputTokens":3},"last":{"inputTokens":10,"cachedInputTokens":2,"cacheWriteInputTokens":1,"outputTokens":6,"reasoningOutputTokens":3}}}))
         .sleeping(2500)
         .notify(&m2_started, m2_open)
         .notify(&m2_completed, m2_close)
+        .notify("thread/tokenUsage/updated", json!({"threadId":"scripted-thread","turnId":"scripted-turn","tokenUsage":{"total":{"inputTokens":21,"cachedInputTokens":4,"cacheWriteInputTokens":1,"outputTokens":13,"reasoningOutputTokens":5},"last":{"inputTokens":11,"cachedInputTokens":2,"cacheWriteInputTokens":0,"outputTokens":7,"reasoningOutputTokens":2}}}))
         .turn_ended("scripted-thread", "scripted-turn", "completed");
     cli.script(
         "codex",
@@ -456,6 +460,27 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
         completed["params"]["event"]["rawPayload"]["event"]["type"],
         "turn.completed"
     );
+    let completion = &completed["params"]["event"]["rawPayload"];
+    assert_eq!(completion["thread_id"], "scripted-thread");
+    assert_eq!(
+        completion["event"]["usage"],
+        json!({
+            "input_tokens":21, "cached_input_tokens":4, "cache_write_input_tokens":1,
+            "output_tokens":13, "reasoning_output_tokens":5,
+        })
+    );
+    assert_eq!(
+        completion["event"]["conductor_sdk_metadata"]["modelProvider"],
+        "openai"
+    );
+    assert_eq!(
+        completion["event"]["conductor_sdk_metadata"]["reasoningEffort"],
+        "high"
+    );
+    assert_eq!(
+        completion["event"]["conductor_sdk_metadata"]["model"],
+        "fixture-default"
+    );
     let checkpoint = notification(&read!(socket));
     let ended_checkpoint = &checkpoint["params"]["event"];
     assert_eq!(ended_checkpoint["checkpointType"], "end");
@@ -517,6 +542,12 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
         persisted.result(Write::Chat, "c-chat").unwrap().unwrap()["thread"]["id"],
         "c-chat"
     );
+    let call_log = cli.app_server_log("codex");
+    let started = call_log
+        .iter()
+        .find(|entry| entry.message["method"] == "turn/start")
+        .unwrap();
+    assert_eq!(started.message["params"]["effort"], "high");
     assert_eq!(
         cli.app_server_log("codex")
             .iter()

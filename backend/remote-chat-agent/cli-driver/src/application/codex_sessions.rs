@@ -32,6 +32,7 @@ struct Thread {
     turn: Option<String>,
     translator: Translator,
     provider_events: bool,
+    completion: codex::Completion,
     /// An interrupt was asked for before the server named the turn.
     stop_asked: bool,
     cleanup_on_stop: bool,
@@ -138,7 +139,7 @@ impl CodexSessions {
                 return Ok((codex, false));
             }
         }
-        let (codex, fresh) = match &req.resume {
+        let (codex, fresh, profile) = match &req.resume {
             Some(id) => {
                 let resumed = match server.request(|n| codex::thread_resume(n, id)).await {
                     Err(why) if why.contains("archived") || why.contains("unarchive") => {
@@ -147,16 +148,16 @@ impl CodexSessions {
                     }
                     other => other,
                 };
-                resumed.map_err(|why| format!("codex could not resume thread {id}: {why}"))?;
-                (id.clone(), false)
+                let profile = resumed.map_err(|why| format!("codex could not resume thread {id}: {why}"))?;
+                (id.clone(), false, profile)
             }
             None => {
                 let started = server.request(|n| codex::thread_start(n, req.model.as_deref())).await.map_err(|why| format!("codex could not start a thread: {why}"))?;
                 let id = started["thread"]["id"].as_str().filter(|id| !id.is_empty()).ok_or("codex started a thread and named none")?.to_string();
-                (id, true)
+                (id, true, started)
             }
         };
-        locked(&server.inner).threads.entry(codex.clone()).or_insert_with(|| Thread { rca: req.thread_id.clone(), tx: None, turn: None, translator: Translator::default(), provider_events: false, stop_asked: false, cleanup_on_stop: false, commands: HashSet::new() });
+        locked(&server.inner).threads.entry(codex.clone()).or_insert_with(|| Thread { rca: req.thread_id.clone(), tx: None, turn: None, translator: Translator::default(), provider_events: false, completion: codex::Completion::new(&profile, fresh), stop_asked: false, cleanup_on_stop: false, commands: HashSet::new() });
         locked(&self.shared.live).insert(req.thread_id.clone(), Live { server: Arc::clone(server), codex: codex.clone() });
         Ok((codex, fresh))
     }
@@ -314,6 +315,7 @@ impl Server {
                 t.commands.extend(params["item"]["id"].as_str().map(str::to_string));
             }
             let mut events = Vec::new();
+            t.completion.observe(method, params);
             if t.provider_events {
                 events.extend(codex::provider_event(thread, method, params));
             }
@@ -332,6 +334,10 @@ impl Server {
                         let commands = std::mem::take(&mut t.commands);
                         if status == "interrupted" && t.cleanup_on_stop && !commands.is_empty() {
                             cleanup = Some(commands);
+                        }
+                        let completion = t.completion.finish(thread);
+                        if t.provider_events && status == "completed" {
+                            events.push(completion);
                         }
                         events.push(ExecEvent::Done);
                         t.tx = None;
@@ -448,6 +454,7 @@ impl SessionDriver for CodexSessions {
             thread.commands.clear();
             thread.translator.reset();
             thread.provider_events = req.provider_events;
+            thread.completion.start(req);
             inner.last_active = Some(Instant::now());
         }
         if fresh {
@@ -564,7 +571,7 @@ mod tests {
     use crate::testing::{app_server, reply, say, started};
 
     fn request(thread: &str, prompt: &str, resume: Option<&str>) -> TurnRequest {
-        TurnRequest { thread_id: thread.into(), run_id: "r".into(), instance_id: "codex".into(), model: None, cwd: "work".into(), prompt: prompt.into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, resume: resume.map(str::to_string), tools: None }
+        TurnRequest { thread_id: thread.into(), run_id: "r".into(), instance_id: "codex".into(), model: None, cwd: "work".into(), prompt: prompt.into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, reasoning_effort: None, resume: resume.map(str::to_string), tools: None }
     }
 
     async fn drain(mut events: mpsc::Receiver<ExecEvent>) -> Vec<ExecEvent> {

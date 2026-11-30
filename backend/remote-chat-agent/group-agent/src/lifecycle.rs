@@ -56,7 +56,7 @@ impl AgentLifecycleGroup {
         if self.runner.engine().get(&thread)?.is_some() {
             return Err(Refusal::new(api::code::THREAD_EXISTS, api::message::thread_exists(&thread)));
         }
-        let input = TurnInput { workspace: p.workspace.clone(), driver: p.driver.clone(), model: p.model.clone(), prompt: p.prompt.clone(), runtime_mode: p.runtime_mode.clone(), interaction_mode: p.interaction_mode.clone(), provider_events: false };
+        let input = TurnInput { workspace: p.workspace.clone(), driver: p.driver.clone(), model: p.model.clone(), prompt: p.prompt.clone(), runtime_mode: p.runtime_mode.clone(), interaction_mode: p.interaction_mode.clone(), provider_events: false, reasoning_effort: None };
         let prepared = self.runner.prepare(&thread, &Known::default(), None, input)?;
         let title = p.title.clone().unwrap_or_else(|| "New thread".into());
         let view = self.runner.engine().create(NewThread { id: thread.clone(), title, workspace: Some(p.workspace), driver: Some(p.driver), model: p.model })?;
@@ -174,7 +174,7 @@ impl AgentLifecycleGroup {
             return Err(Refusal::new(queue::code::NO_DEFAULTS, queue::message::no_defaults(&p.thread)));
         };
         let turn = format!("turn-{}", self.runner.engine().new_id());
-        let input = TurnInput { workspace, driver, model: None, prompt: String::new(), runtime_mode: None, interaction_mode: None, provider_events: false };
+        let input = TurnInput { workspace, driver, model: None, prompt: String::new(), runtime_mode: None, interaction_mode: None, provider_events: false, reasoning_effort: None };
         let mut prepared = self.runner.prepare(&p.thread, &Known::of(&view), Some(turn.clone()), input)?;
         let events = self.runner.decide(&p.thread, Command::Retry { turn: p.turn.clone(), new_turn: turn.clone() })?;
         let prompt = events.first().and_then(|e| e.data.get("prompt")).and_then(Value::as_str).unwrap_or_default().to_string();

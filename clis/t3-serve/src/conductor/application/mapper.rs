@@ -89,6 +89,11 @@ impl Mapper<'_> {
                     model,
                     prompt,
                     provider_events: config.as_ref().map(|_| true),
+                    reasoning_effort: config
+                        .as_ref()
+                        .and_then(|config| config["thinkingLevel"].as_str())
+                        .filter(|value| !value.is_empty())
+                        .map(str::to_owned),
                     ..Default::default()
                 };
                 let result = self.write(
@@ -148,6 +153,7 @@ impl Mapper<'_> {
         let request_context = if kind == Write::Turn {
             if let Some(fields) = request.as_object_mut() {
                 fields.remove("provider_events");
+                fields.remove("reasoning_effort");
             }
             json!({"user_message": context["user_message"]})
         } else {

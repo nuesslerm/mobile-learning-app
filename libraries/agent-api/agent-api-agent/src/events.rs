@@ -108,6 +108,8 @@ pub enum ThreadEvent {
         reason: FinishReason,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         cause: Option<FinishCause>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        provider_completion: Option<Value>,
     },
 }
 
@@ -196,7 +198,7 @@ mod tests {
             ThreadEvent::PlanUpdated { plan: "1. look".into() },
             ThreadEvent::Usage(Usage { input_tokens: 10, output_tokens: 4, cache_read_tokens: None }),
             ThreadEvent::Error { code: "RATE_LIMITED".into(), message: "slow down".into() },
-            ThreadEvent::TurnFinished { reason: FinishReason::Failed, cause: None },
+            ThreadEvent::TurnFinished { reason: FinishReason::Failed, cause: None, provider_completion: None },
         ]
     }
 
@@ -255,14 +257,14 @@ mod tests {
         data.insert("cost_usd".into(), json!(0.01));
         let event = Event { seq: 9, thread: Some("t".into()), turn: Some("u".into()), kind: "turn.finished".into(), data };
         // When read, Then it is the finished turn
-        assert_eq!(ThreadEvent::from_event(&event), Ok(ThreadEvent::TurnFinished { reason: FinishReason::Completed, cause: None }));
+        assert_eq!(ThreadEvent::from_event(&event), Ok(ThreadEvent::TurnFinished { reason: FinishReason::Completed, cause: None, provider_completion: None }));
     }
 
     #[test]
     fn given_a_turn_the_service_cut_when_written_and_read_back_then_the_cause_sits_beside_the_reason_and_a_user_stop_writes_none() {
         // Given a turn finished interrupted by a restart, and one a user stopped
-        let cut = ThreadEvent::TurnFinished { reason: FinishReason::Interrupted, cause: Some(FinishCause::Restart) };
-        let stopped = ThreadEvent::TurnFinished { reason: FinishReason::Interrupted, cause: None };
+        let cut = ThreadEvent::TurnFinished { reason: FinishReason::Interrupted, cause: Some(FinishCause::Restart), provider_completion: None };
+        let stopped = ThreadEvent::TurnFinished { reason: FinishReason::Interrupted, cause: None, provider_completion: None };
         // When written, Then the cut one names its cause and the other leaves the field out
         assert_eq!(cut.into_event("t1", Some("u1"), 5).encode(), r#"{"event":{"seq":5,"thread":"t1","turn":"u1","type":"turn.finished","reason":"interrupted","cause":"restart"}}"#);
         assert_eq!(stopped.into_event("t1", Some("u1"), 6).encode(), r#"{"event":{"seq":6,"thread":"t1","turn":"u1","type":"turn.finished","reason":"interrupted"}}"#);
