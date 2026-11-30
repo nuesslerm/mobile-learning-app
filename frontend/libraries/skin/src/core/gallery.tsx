@@ -90,6 +90,7 @@ export const GALLERY_ENTRIES = {
   DiffView: 'text-surfaces',
   Sheet: 'overlay-sheet',
   SheetScroll: 'overlay-sheet',
+  SheetHeader: 'overlay-sheet',
   SheetPager: 'overlay-sheet',
   PageSheet: 'overlay-page',
   AlertDialog: 'overlay-alert',

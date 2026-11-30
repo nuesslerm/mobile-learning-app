@@ -1,9 +1,8 @@
+import { useSkinTheme } from '@lib/skin';
+import { CompactHeader, CompactIconButton, DenseActionRow, PlacedInput, PlacedText, SearchPill, Sheet, SheetScroll, Switch } from '@lib/skin/ui';
 import { Logger } from '@lib/logging';
-import { CompactHeader, CompactIconButton, DenseActionRow, SearchPill, useCompactColors } from '@lib/tamagui-design-system';
-import { Camera, Check, X } from '@lib/tamagui-design-system/icons';
-import { Sheet } from '@lib/tamagui-design-system/ui/sheet';
 import { useState } from 'react';
-import { Image, Keyboard, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Image, Keyboard, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { SavedProblemList } from '../../domain/library/library';
@@ -15,21 +14,20 @@ export function SavedListSheets({ problemId, onClose }: { problemId: string; onC
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
-  const colors = useCompactColors();
+  const colors = useSkinTheme().compact;
   const { bottom } = useSafeAreaInsets();
   return (
     <>
-      <Sheet open onOpenChange={(open) => { if (!open && !creating) onClose(); }} snapPoints={[95, 47]} cornerRadius={30}
-        backdropOpacity={0.42} accessible={false} contentStyle={{ backgroundColor: colors.surface }} testID="AlgorithmsAddToList">
-        <CompactHeader title="Add to List" closeIcon={X} closeLabel="Close Add to List" onClose={onClose} />
-        <Sheet.ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.listContent}>
+      <Sheet open onOpenChange={(open) => { if (!open && !creating) onClose(); }} snapPoints={[95, 47]} accessible={false} testID="AlgorithmsAddToList" appearance={{ cornerRadius: 30, backdropOpacity: 0.42, surfaceStyle: { backgroundColor: colors.surface } }}>
+        <CompactHeader title="Add to List" closeIcon="x" closeLabel="Close Add to List" onClose={onClose} />
+        <SheetScroll tapsReachControls contentContainerStyle={styles.listContent}>
           <DenseActionRow label="New List" testID="AlgorithmsNewList" onPress={() => setCreating(true)}>
             <View style={styles.listLabel}>
-              <View style={[styles.cover, { backgroundColor: colors.raised }]}><Text style={{ color: colors.foreground, fontSize: 28 }}>+</Text></View>
-              <Text style={{ color: colors.foreground, fontSize: 16 }}>New List</Text>
+              <View style={[styles.cover, { backgroundColor: colors.raised }]}><PlacedText style={{ color: colors.foreground, fontSize: 28 }}>+</PlacedText></View>
+              <PlacedText style={{ color: colors.foreground, fontSize: 16 }}>New List</PlacedText>
             </View>
           </DenseActionRow>
-          <Text style={[styles.section, { color: colors.foreground }]}>My Lists</Text>
+          <PlacedText style={[styles.section, { color: colors.foreground }]}>My Lists</PlacedText>
           {lists.filter((list) => list.name.toLowerCase().includes(query.trim().toLowerCase())).map((list) => {
             const member = list.problemIds.includes(problemId);
             return (
@@ -37,18 +35,18 @@ export function SavedListSheets({ problemId, onClose }: { problemId: string; onC
                 onPress={() => { if (!member) void actions.save(list.id, problemId).then((saved) => { if (saved) onClose(); else setSaveFailed(true); }); }}>
                 <View style={styles.listLabel}>
                   {list.coverUri ? <Image source={{ uri: list.coverUri }} style={styles.cover} /> :
-                    <View style={[styles.cover, { backgroundColor: '#f2f2f7' }]}><Text style={{ fontSize: 23 }}>{list.id === 'favorite' ? '⭐' : '🗒️'}</Text></View>}
+                    <View style={[styles.cover, { backgroundColor: '#f2f2f7' }]}><PlacedText style={{ fontSize: 23 }}>{list.id === 'favorite' ? '⭐' : '🗒️'}</PlacedText></View>}
                   <View style={{ flex: 1, gap: 3 }}>
-                    <Text numberOfLines={1} style={{ color: colors.foreground, fontSize: 16 }}>{list.name}</Text>
-                    {member && <Text style={{ color: colors.muted, fontSize: 13 }}>Already in the list</Text>}
+                    <PlacedText numberOfLines={1} style={{ color: colors.foreground, fontSize: 16 }}>{list.name}</PlacedText>
+                    {member && <PlacedText style={{ color: colors.muted, fontSize: 13 }}>Already in the list</PlacedText>}
                   </View>
                 </View>
               </DenseActionRow>
             );
           })}
-        </Sheet.ScrollView>
+        </SheetScroll>
         <View style={{ paddingHorizontal: 16, paddingBottom: Math.max(bottom, 12) }}>
-          {saveFailed && <Text style={{ color: colors.red }}>Couldn’t add the problem. Try again.</Text>}
+          {saveFailed && <PlacedText style={{ color: colors.red }}>Couldn’t add the problem. Try again.</PlacedText>}
           <SearchPill value={query} onChangeText={setQuery} onSubmit={Keyboard.dismiss} testID="AlgorithmsSavedListSearch" />
         </View>
       </Sheet>
@@ -59,7 +57,7 @@ export function SavedListSheets({ problemId, onClose }: { problemId: string; onC
 
 function NewListSheet({ onClose, create }: { onClose: () => void; create: (values: Omit<SavedProblemList, 'id' | 'problemIds'>) => Promise<boolean> }) {
   const { libraryCover } = useLeetCodePorts();
-  const colors = useCompactColors();
+  const colors = useSkinTheme().compact;
   const formSurface = colors.background === '#000' ? '#111113' : colors.surface;
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -88,26 +86,25 @@ function NewListSheet({ onClose, create }: { onClose: () => void; create: (value
     });
   };
   return (
-    <Sheet open onOpenChange={(open) => { if (!open) onClose(); }} snapPoints={[95]} cornerRadius={30} handleIndicatorStyle={{ opacity: 0 }}
-      backdropOpacity={0.5} accessible={false} glassOverlayColor={formSurface} contentStyle={{ backgroundColor: formSurface }} testID="AlgorithmsCreateList">
-      <CompactHeader title="New List" closeIcon={X} closeLabel="Close New List" onClose={onClose}
-        trailing={<CompactIconButton icon={Check} label="Create list" testID="AlgorithmsConfirmNewList" onPress={submit} disabled={!name.trim() || saving} />} />
-      <Sheet.ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+    <Sheet open onOpenChange={(open) => { if (!open) onClose(); }} snapPoints={[95]} accessible={false} testID="AlgorithmsCreateList" appearance={{ cornerRadius: 30, handleStyle: { opacity: 0 }, backdropOpacity: 0.5, surfaceStyle: { backgroundColor: formSurface }, glass: { overlay: formSurface } }}>
+      <CompactHeader title="New List" closeIcon="x" closeLabel="Close New List" onClose={onClose}
+        trailing={<CompactIconButton icon="check" label="Create list" testID="AlgorithmsConfirmNewList" onPress={submit} disabled={!name.trim() || saving} />} />
+      <SheetScroll contentContainerStyle={styles.form} tapsReachControls>
         <View style={[styles.largeCover, { backgroundColor: colors.background === '#000' ? '#303034' : colors.raised }]}>
           {coverUri && <Image source={{ uri: coverUri }} style={StyleSheet.absoluteFill} />}
-          <CompactIconButton icon={Camera} label="Choose list cover" emphasis onPress={() => { void chooseCover(); }} />
+          <CompactIconButton icon="camera" label="Choose list cover" emphasis onPress={() => { void chooseCover(); }} />
         </View>
-        {saveError && <Text style={{ color: colors.red }}>Couldn’t create the list. Try again.</Text>}
-        {coverError && <Text style={{ color: colors.red }}>Couldn’t open the image picker.</Text>}
-        <TextInput accessibilityLabel="List name" placeholder="Enter a list name" placeholderTextColor={colors.muted}
+        {saveError && <PlacedText style={{ color: colors.red }}>Couldn’t create the list. Try again.</PlacedText>}
+        {coverError && <PlacedText style={{ color: colors.red }}>Couldn’t open the image picker.</PlacedText>}
+        <PlacedInput accessibilityLabel="List name" placeholder="Enter a list name" placeholderTextColor={colors.muted}
           testID="AlgorithmsListName" value={name} onChangeText={setName} style={[styles.input, { textAlign: 'center', color: colors.foreground, borderColor: colors.line }]} />
-        <TextInput accessibilityLabel="List description" placeholder="Describe your list" placeholderTextColor={colors.muted}
+        <PlacedInput accessibilityLabel="List description" placeholder="Describe your list" placeholderTextColor={colors.muted}
           value={description} onChangeText={setDescription} style={[styles.input, { color: colors.foreground, borderColor: colors.line }]} />
         <View style={styles.privacy}>
-          <Text style={{ color: colors.foreground, fontSize: 15 }}>Set as Private</Text>
+          <PlacedText style={{ color: colors.foreground, fontSize: 15 }}>Set as Private</PlacedText>
           <Switch accessibilityLabel="Set as Private" value={isPrivate} onValueChange={setPrivate} />
         </View>
-      </Sheet.ScrollView>
+      </SheetScroll>
     </Sheet>
   );
 }

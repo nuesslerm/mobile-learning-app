@@ -1,4 +1,4 @@
-import type { AlertDialogProps, ContentDialogProps, PageSheetProps, PromptDialogProps, SheetPagerProps, SheetProps, SheetScrollProps } from '@lib/skin';
+import type { AlertDialogProps, ContentDialogProps, PageSheetProps, PromptDialogProps, SheetHeaderProps, SheetPagerProps, SheetProps, SheetScrollProps } from '@lib/skin';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
@@ -17,8 +17,9 @@ export function Sheet(props: SheetProps) {
   return (
     <BottomSheet
       label={props.handleLabel}
+      avoidKeyboard
       onClose={() => props.onOpenChange(false)}
-      style={[styles.sheet, { height: window.height * share, backgroundColor: colors.sheetSurface }]}
+      style={[styles.sheet, { height: window.height * share, backgroundColor: colors.sheetSurface }, props.appearance?.surfaceStyle]}
     >
       {() => (
         <View testID={props.testID} accessible={props.accessible} style={styles.fill}>
@@ -31,9 +32,25 @@ export function Sheet(props: SheetProps) {
 
 export function SheetScroll(props: SheetScrollProps) {
   return (
-    <ScrollView testID={props.testID} keyboardShouldPersistTaps={props.tapsReachControls ? 'handled' : 'never'}>
+    <ScrollView testID={props.testID} contentContainerStyle={props.contentContainerStyle} keyboardShouldPersistTaps={props.tapsReachControls ? 'handled' : 'never'}>
       {props.children}
     </ScrollView>
+  );
+}
+
+export function SheetHeader(props: SheetHeaderProps) {
+  const colors = useChatPalette();
+  return (
+    <View testID={props.testID} style={[styles.header, { borderBottomColor: colors.borderSubtle }, props.style]}>
+      {props.leading}
+      <View style={styles.headerBody}>{props.children}</View>
+      {props.trailing}
+      {props.onClose ? (
+        <Pressable testID={`${props.testID}Close`} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12} onPress={props.onClose} style={styles.action}>
+          <Text style={{ color: colors.accentBlue, fontSize: 15 }}>Close</Text>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -41,7 +58,7 @@ export function PageSheet(props: PageSheetProps) {
   const colors = useChatPalette();
   return (
     <Modal visible={props.open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => props.onOpenChange(false)} onDismiss={props.onDismiss}>
-      <View testID={props.testID} style={[styles.page, { backgroundColor: colors.sheetSurface }]}>
+      <View testID={props.testID} style={[styles.page, { backgroundColor: colors.sheetSurface }, props.contentStyle]}>
         {props.children}
       </View>
     </Modal>
@@ -190,6 +207,8 @@ export function PromptDialog(props: PromptDialogProps) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: homeSpacing.md, paddingHorizontal: homeSpacing.lg, paddingBottom: homeSpacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
+  headerBody: { flex: 1, minWidth: 0 },
   page: { flex: 1, paddingTop: homeSpacing.md, paddingHorizontal: homeSpacing.lg },
   sheet: { borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingTop: homeSpacing.md },
   dots: { flexDirection: 'row', gap: 10, justifyContent: 'center', alignItems: 'center', paddingBottom: 22 },

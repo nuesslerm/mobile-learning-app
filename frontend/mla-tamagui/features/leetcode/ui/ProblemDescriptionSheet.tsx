@@ -1,8 +1,9 @@
+import { useSkinTheme, type SkinColors } from '@lib/skin';
+import { Stack } from '@lib/skin/layout';
+import { PlacedText, Sheet, SheetHeader, SheetScroll, Text } from '@lib/skin/ui';
+import { View } from 'react-native';
 import type { Blind75Problem } from '../domain';
-import { Text } from '@lib/tamagui-design-system';
-import { Sheet, SheetHeader } from '@lib/tamagui-design-system/ui/sheet';
 import type { ReactNode } from 'react';
-import { YStack } from '@lib/tamagui-design-system/primitives';
 
 import { MermaidDiagram } from './MermaidDiagram';
 
@@ -21,22 +22,16 @@ type Props = {
  * blocks, `**bold**` sub-headings and plain lines. A markdown library would be
  * a dependency for three cases that are already enumerated here.
  */
-function renderExamples(markdown: string): ReactNode[] {
+function renderExamples(markdown: string, colors: SkinColors): ReactNode[] {
   const nodes: ReactNode[] = [];
   let key = 0;
   for (const part of markdown.split(/(```[\s\S]*?```)/g)) {
     if (part.startsWith('```')) {
       const code = part.replace(/^```\n?/, '').replace(/\n?```$/, '');
       nodes.push(
-        <YStack
-          key={key++}
-          bg="color3"
-          rounded="3"
-          p="2-5"
-          testID="ProblemDescriptionCode"
-        >
+        <View key={key++} testID="ProblemDescriptionCode" style={{ backgroundColor: colors.bgRaised, borderRadius: 7, padding: 10 }}>
           <Text variant="code">{code}</Text>
-        </YStack>
+        </View>
       );
       continue;
     }
@@ -76,24 +71,21 @@ function Section({
   children: ReactNode;
   testID: string;
 }) {
+  const { colors } = useSkinTheme();
   return (
-    <YStack gap="2" mt="2" testID={testID}>
-      <Text variant="h4">{title}</Text>
+    <Stack gap="sm" marginTop="sm" testID={testID}>
+      <PlacedText style={{ fontSize: 20, color: colors.textPrimary, fontWeight: '600' }}>{title}</PlacedText>
       {children}
-    </YStack>
+    </Stack>
   );
 }
 
 export function ProblemDescriptionSheet({ problem, onClose }: Props) {
+  const { colors } = useSkinTheme();
   return (
-    <Sheet
-      open
-      onOpenChange={(next) => {
+    <Sheet open onOpenChange={(next) => {
         if (!next) onClose();
-      }}
-      snapPoints={[90, 60]}
-      testID="ProblemDescriptionSheet"
-    >
+      }} snapPoints={[90, 60]} testID="ProblemDescriptionSheet">
       {/* This sheet had no header, and therefore no close control. On a real
           device that left it covering the whole screen with no way out: the
           backdrop tap did nothing and drag-to-dismiss is invisible. */}
@@ -106,8 +98,8 @@ export function ProblemDescriptionSheet({ problem, onClose }: Props) {
         </Text>
       </SheetHeader>
 
-      <Sheet.ScrollView testID="ProblemDescriptionScroll">
-        <YStack gap="3" pb="10">
+      <SheetScroll testID="ProblemDescriptionScroll">
+        <View style={{ gap: 13, paddingBottom: 60 }}>
           {/* The difficulty/category badge moved into the sheet header, which
               now carries it next to the title. Two copies a scroll apart was
               one too many. */}
@@ -115,7 +107,7 @@ export function ProblemDescriptionSheet({ problem, onClose }: Props) {
 
           {problem.examples ? (
             <Section title="Examples" testID="ProblemDescriptionExamples">
-              {renderExamples(problem.examples)}
+              {renderExamples(problem.examples, colors)}
             </Section>
           ) : null}
 
@@ -138,8 +130,8 @@ export function ProblemDescriptionSheet({ problem, onClose }: Props) {
               ))}
             </Section>
           ) : null}
-        </YStack>
-      </Sheet.ScrollView>
+        </View>
+      </SheetScroll>
     </Sheet>
   );
 }

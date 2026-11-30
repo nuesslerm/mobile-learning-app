@@ -95,6 +95,7 @@ export declare const Markdown: Skin['Markdown'];
 export declare const DiffView: Skin['DiffView'];
 export declare const Sheet: Skin['Sheet'];
 export declare const SheetScroll: Skin['SheetScroll'];
+export declare const SheetHeader: Skin['SheetHeader'];
 export declare const PageSheet: Skin['PageSheet'];
 export declare const SheetPager: Skin['SheetPager'];
 export declare const AlertDialog: Skin['AlertDialog'];

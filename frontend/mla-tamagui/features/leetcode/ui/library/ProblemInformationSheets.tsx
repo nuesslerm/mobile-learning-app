@@ -1,7 +1,7 @@
-import { SheetPager, useCompactColors } from '@lib/tamagui-design-system';
-import { Sheet } from '@lib/tamagui-design-system/ui/sheet';
+import { useSkinTheme } from '@lib/skin';
+import { PlacedText, Sheet, SheetPager, SheetScroll } from '@lib/skin/ui';
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 export type ProblemInformation = 'topics' | 'hints';
 
@@ -11,23 +11,21 @@ export function ProblemInformationSheet({ kind, topics, hints, onClose }: {
   hints: readonly string[];
   onClose: () => void;
 }) {
-  const colors = useCompactColors();
+  const colors = useSkinTheme().compact;
   const [page, setPage] = useState(0);
   const title = kind === 'topics' ? 'Topics' : `Hint ${page + 1}`;
   return (
-    <Sheet open onOpenChange={(open) => { if (!open) onClose(); }} snapPoints={[53]}
-      backdropOpacity={0.52} floating floatingHorizontalInset={7} floatingBottomInset={8} cornerRadius={30} bottomCornerRadius={30} accessible={false} handleLabel={`Dismiss ${title}`}
-      disableContentPanningGesture={kind === 'hints'} contentStyle={{ backgroundColor: colors.surface }} testID={`ProblemInfo-${kind}`}>
-      <Text accessibilityRole="header" testID="ProblemInfoTitle" style={[styles.title, { color: colors.foreground }]}>{title}</Text>
+    <Sheet open onOpenChange={(open) => { if (!open) onClose(); }} snapPoints={[53]} accessible={false} handleLabel={`Dismiss ${title}`} dragsFromContent={!(kind === 'hints')} testID={`ProblemInfo-${kind}`} appearance={{ backdropOpacity: 0.52, cornerRadius: 30, bottomCornerRadius: 30, surfaceStyle: { backgroundColor: colors.surface }, floating: { horizontalInset: 7, bottomInset: 8 } }}>
+      <PlacedText accessibilityRole="header" testID="ProblemInfoTitle" style={[styles.title, { color: colors.foreground }]}>{title}</PlacedText>
       {kind === 'hints' ? (
         <SheetPager page={page} onPageChange={setPage} pages={hints.map((hint, index) => ({
           id: String(index), label: `Hint ${index + 1}`,
-          content: <Text testID={`ProblemHint-${index + 1}`} style={[styles.hint, { color: colors.foreground }]}>{hint}</Text>,
+          content: <PlacedText testID={`ProblemHint-${index + 1}`} style={[styles.hint, { color: colors.foreground }]}>{hint}</PlacedText>,
         }))} />
       ) : (
-        <Sheet.ScrollView contentContainerStyle={styles.rows}>
-          {topics.map((topic) => <Text key={topic} style={[styles.topic, { color: colors.foreground }]}>{topic}</Text>)}
-        </Sheet.ScrollView>
+        <SheetScroll contentContainerStyle={styles.rows}>
+          {topics.map((topic) => <PlacedText key={topic} style={[styles.topic, { color: colors.foreground }]}>{topic}</PlacedText>)}
+        </SheetScroll>
       )}
     </Sheet>
   );

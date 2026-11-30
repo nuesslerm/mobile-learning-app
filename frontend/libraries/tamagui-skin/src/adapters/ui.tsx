@@ -82,6 +82,7 @@ export const Markdown = skin.Markdown;
 export const DiffView = skin.DiffView;
 export const Sheet = skin.Sheet;
 export const SheetScroll = skin.SheetScroll;
+export const SheetHeader = skin.SheetHeader;
 export const PageSheet = skin.PageSheet;
 export const SheetPager = skin.SheetPager;
 export const AlertDialog = skin.AlertDialog;

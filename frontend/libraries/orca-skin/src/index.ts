@@ -45,7 +45,7 @@ import { Badge, Button, IconButton, Notice, Separator, Spinner, Switch, Textarea
 import { Chip, SegmentedControl, Tabs, ToggleGroup } from './adapters/controls/pickers';
 import { BarChart, LineChart, PieChart, StackedBarChart, TimeSeriesChart } from './adapters/charts/charts';
 import { CompactHeader, CompactIconButton, CompactTabs, DenseActionRow, FloatingBar, FloatingSurface, AppearanceSettings, ScreenHeader, ScreenScroll, SearchPill, CollapsingHeader, GlassFill } from './adapters/chrome/chrome';
-import { AlertDialog, ContentDialog, PageSheet, PromptDialog, Sheet, SheetPager, SheetScroll } from './adapters/overlays/overlays';
+import { AlertDialog, ContentDialog, PageSheet, PromptDialog, Sheet, SheetHeader, SheetPager, SheetScroll } from './adapters/overlays/overlays';
 import { Admonition, Card, CardContent, CardHeader, CodeBlock, DiffView, InsetGroup, ListItem, Markdown, StatTile } from './adapters/surfaces/surfaces';
 import { Icon } from './adapters/controls/Icon';
 import { ChatTextPreview, HomeSettingsSectionTitle, HomeSettingsSpacer, OptionSheet } from './adapters/settingsExtras';
@@ -128,6 +128,7 @@ export const orcaSkin: Skin = {
   DiffView,
   Sheet,
   SheetScroll,
+  SheetHeader,
   PageSheet,
   SheetPager,
   AlertDialog,

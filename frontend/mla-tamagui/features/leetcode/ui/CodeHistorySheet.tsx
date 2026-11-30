@@ -1,8 +1,9 @@
+import { useSkinTheme } from '@lib/skin';
+import { Row, Stack } from '@lib/skin/layout';
+import { Badge, Button, Sheet, SheetHeader, SheetScroll, Text } from '@lib/skin/ui';
+import { View } from 'react-native';
 import { Logger } from '@lib/logging';
 import { useMemo } from 'react';
-import { Badge, Button, Text } from '@lib/tamagui-design-system';
-import { Sheet, SheetHeader } from '@lib/tamagui-design-system/ui/sheet';
-import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
 
 import {
   useCodeHistoryStore,
@@ -53,43 +54,32 @@ function SnapshotRow({
   now: number;
   onRestore: (snapshot: CodeSnapshot) => void;
 }) {
+  const { colors } = useSkinTheme();
   return (
-    <YStack
-      testID="CodeHistoryRow"
-      gap="1-5"
-      py="3"
-      borderBottomWidth={1}
-      borderColor="border-color"
-    >
-      <XStack items="center" justify="space-between" gap="2">
-        <XStack items="center" gap="2" flex={1}>
+    <View testID="CodeHistoryRow" style={{ gap: 6, paddingVertical: 13, borderBottomWidth: 1, borderColor: colors.borderSubtle }}>
+      <Row align="center" distribute="between" gap="sm">
+        <Row align="center" gap="sm" fill>
           <Text testID="CodeHistoryRowReason" numberOfLines={1}>
             {REASON_LABEL[snapshot.reason]}
           </Text>
-          <Badge>{snapshot.language}</Badge>
-        </XStack>
+          <Badge label={snapshot.language} />
+        </Row>
         <Text variant="muted" testID="CodeHistoryRowAge">
           {relativeTime(snapshot.createdAt, now)}
         </Text>
-      </XStack>
+      </Row>
 
       <Text variant="muted" numberOfLines={1} testID="CodeHistoryRowPreview">
         {firstMeaningfulLine(snapshot.code)}
       </Text>
 
-      <XStack items="center" justify="space-between" gap="2">
+      <Row align="center" distribute="between" gap="sm">
         <Text variant="muted">{snapshot.code.length} chars</Text>
-        <Button
-          variant="secondary"
-          size="2"
+        <Button label="Restore"
           testID="CodeHistoryRestore"
-          pressLog="off"
-          onPress={() => onRestore(snapshot)}
-        >
-          Restore
-        </Button>
-      </XStack>
-    </YStack>
+          onPress={() => onRestore(snapshot)} />
+      </Row>
+    </View>
   );
 }
 
@@ -116,13 +106,9 @@ export function CodeHistorySheet({ problemId, onRestore, onClose }: Props) {
   const now = Date.now();
 
   return (
-    <Sheet
-      open
-      onOpenChange={(next) => {
+    <Sheet open onOpenChange={(next) => {
         if (!next) onClose();
-      }}
-      testID="CodeHistorySheet"
-    >
+      }} testID="CodeHistorySheet">
       <SheetHeader testID="CodeHistorySheetHeader" onClose={onClose}>
         <Text variant="large">Version history</Text>
         <Text variant="muted">
@@ -133,14 +119,14 @@ export function CodeHistorySheet({ problemId, onRestore, onClose }: Props) {
       </SheetHeader>
 
       {ordered.length === 0 ? (
-        <YStack py="6" items="center" gap="2" testID="CodeHistoryEmpty">
+        <Stack paddingY={32} align="center" gap="sm" testID="CodeHistoryEmpty">
           <Text variant="muted">
             Versions are saved automatically before Format, Reset, a
           </Text>
           <Text variant="muted">language switch, or a voice edit.</Text>
-        </YStack>
+        </Stack>
       ) : (
-        <Sheet.ScrollView testID="CodeHistoryScroll">
+        <SheetScroll testID="CodeHistoryScroll">
           {ordered.map((snapshot) => (
             <SnapshotRow
               key={snapshot.id}
@@ -158,7 +144,7 @@ export function CodeHistorySheet({ problemId, onRestore, onClose }: Props) {
               }}
             />
           ))}
-        </Sheet.ScrollView>
+        </SheetScroll>
       )}
     </Sheet>
   );

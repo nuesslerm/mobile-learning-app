@@ -1,10 +1,9 @@
+import { useSkinTheme } from '@lib/skin';
+import { Button, PlacedText, Sheet, SheetHeader } from '@lib/skin/ui';
 import { Logger } from '@lib/logging';
 import { useMemo } from 'react';
-import { Button, Text } from '@lib/tamagui-design-system';
-import { Sheet, SheetHeader } from '@lib/tamagui-design-system/ui/sheet';
 import WheelPicker from '@quidone/react-native-wheel-picker';
 import { StyleSheet, View } from 'react-native';
-import { useTheme } from '@lib/tamagui-design-system/primitives';
 
 import { wheelItemContainer } from './WheelItemContainer';
 
@@ -38,19 +37,13 @@ export function LanguagePicker({
   testID = 'LanguagePicker',
 }: LanguagePickerProps) {
   return (
-    <Button
+    <Button label={LANGUAGE_LABELS[value]}
       testID={`${testID}-Trigger`}
-      variant="outline"
-      size="2"
       disabled={disabled}
-      pressLog="off"
       onPress={() => {
         Logger.info('editor.language_picker.open', { lang: value });
         onOpen();
-      }}
-    >
-      {LANGUAGE_LABELS[value]}
-    </Button>
+      }} />
   );
 }
 
@@ -88,6 +81,7 @@ export function LanguageSheet({
   languages = EDITOR_LANGUAGES,
   testID = 'LanguagePicker',
 }: LanguageSheetProps) {
+  const { colors } = useSkinTheme();
   const items = useMemo(() => itemsOf(languages), [languages]);
   // The wheel ships no colours of its own, so its rows fall back to React
   // Native's default black text -- invisible on the dark theme, which is
@@ -96,8 +90,7 @@ export function LanguageSheet({
   // rendered with the DS Text rather than RN's, so they take `color` the same
   // way every other label in the app does instead of a literal that is only
   // right on one theme.
-  const theme = useTheme();
-  const selectionColor = theme.color4?.val ?? 'rgba(128,128,128,0.22)';
+  const selectionColor = colors.translucentFill;
 
   return (
     <Sheet
@@ -109,11 +102,11 @@ export function LanguageSheet({
       snapPoints={[32]}
       // The wheel brings its own ScrollView, which is not one of gorhom's --
       // leave the sheet's own pan on and the wheel cannot be spun.
-      disableContentPanningGesture
+      dragsFromContent={false}
       testID={`${testID}Sheet`}
     >
       <SheetHeader onClose={() => onOpenChange(false)} testID={`${testID}Header`}>
-        <Text variant="h4">Language</Text>
+        <PlacedText style={{ fontSize: 20, color: colors.textPrimary, fontWeight: '600' }}>Language</PlacedText>
       </SheetHeader>
       <View style={styles.wheel}>
         <WheelPicker
@@ -136,12 +129,9 @@ export function LanguageSheet({
             marginHorizontal: 16,
           }}
           renderItem={({ item, itemTextStyle }) => (
-            <Text
-              testID={`${testID}-${item.label}`}
-              style={[styles.item, StyleSheet.flatten(itemTextStyle)]}
-            >
+            <PlacedText testID={`${testID}-${item.label}`} style={[{ fontSize: 16, color: colors.textPrimary }, [styles.item, StyleSheet.flatten(itemTextStyle)]]}>
               {item.label}
-            </Text>
+            </PlacedText>
           )}
           onValueChanged={({ item }) => {
             if (item.value === value) return;

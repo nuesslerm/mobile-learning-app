@@ -1,4 +1,20 @@
 import type { ReactNode } from 'react';
+import type { ColorValue, StyleProp, ViewStyle } from 'react-native';
+
+/** A look a screen asks of one sheet beyond the skin's own. A skin honours what its sheet can draw and ignores the rest. */
+export interface SheetAppearance {
+  cornerRadius?: number;
+  bottomCornerRadius?: number;
+  /** Lifted off the screen's edges by these insets. */
+  floating?: { horizontalInset?: number; bottomInset?: number };
+  /** `none` leaves what is behind undimmed; a tap there still closes the sheet. */
+  backdrop?: 'dim' | 'none';
+  backdropOpacity?: number;
+  surfaceStyle?: StyleProp<ViewStyle>;
+  handleStyle?: StyleProp<ViewStyle>;
+  /** The glass a skin with a glass sheet draws it in. */
+  glass?: { scheme?: 'auto' | 'light' | 'dark'; tint?: ColorValue; overlay?: ColorValue };
+}
 
 /** A panel that rises from the bottom edge over what it is mounted in. */
 export interface SheetProps {
@@ -11,6 +27,21 @@ export interface SheetProps {
   handleLabel?: string;
   /** False lets assistive technology reach the controls inside one by one. */
   accessible?: boolean;
+  /** False leaves a drag on the content to what is inside it, as a wheel or a pager. */
+  dragsFromContent?: boolean;
+  appearance?: SheetAppearance;
+  testID: string;
+}
+
+/** A row pinned over a sheet's scrolling body: a title, and a close control when `onClose` is given (its testID is the header's and `Close`). */
+export interface SheetHeaderProps {
+  children: ReactNode;
+  onClose?: () => void;
+  /** Beside the title on the left. */
+  leading?: ReactNode;
+  /** Beside the title on the right, before the close control. */
+  trailing?: ReactNode;
+  style?: StyleProp<ViewStyle>;
   testID: string;
 }
 
@@ -19,6 +50,7 @@ export interface SheetScrollProps {
   children: ReactNode;
   /** A tap on a control lands while the keyboard is up, instead of only putting it away. */
   tapsReachControls?: boolean;
+  contentContainerStyle?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
@@ -29,6 +61,7 @@ export interface PageSheetProps {
   /** The sheet has left the screen. */
   onDismiss?: () => void;
   children: ReactNode;
+  contentStyle?: ViewStyle;
   testID: string;
 }
 

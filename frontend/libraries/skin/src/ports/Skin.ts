@@ -34,7 +34,7 @@ import type {
   MarkdownProps,
   StatTileProps,
 } from './Surfaces';
-import type { AlertDialogProps, ContentDialogProps, PageSheetProps, PromptDialogProps, SheetPagerProps, SheetProps, SheetScrollProps } from './Overlays';
+import type { AlertDialogProps, ContentDialogProps, PageSheetProps, PromptDialogProps, SheetHeaderProps, SheetPagerProps, SheetProps, SheetScrollProps } from './Overlays';
 import type {
   CompactHeaderProps,
   CompactIconButtonProps,
@@ -371,6 +371,7 @@ export interface Skin {
   DiffView: ComponentType<DiffViewProps>;
   Sheet: ComponentType<SheetProps>;
   SheetScroll: ComponentType<SheetScrollProps>;
+  SheetHeader: ComponentType<SheetHeaderProps>;
   PageSheet: ComponentType<PageSheetProps>;
   SheetPager: ComponentType<SheetPagerProps>;
   AlertDialog: ComponentType<AlertDialogProps>;
