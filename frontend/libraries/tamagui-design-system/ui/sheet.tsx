@@ -319,16 +319,22 @@ export function Sheet({
 
   const mounted = useMountedAfterFirstFrame();
   const indicatorColor = theme.color8?.val ?? '#999';
+  // A press on the handle is the person's own way down, as a swipe is: the library takes the sheet down and the caller
+  // hears of it as that starts (handleAnimate). Cutting it away at once showed on a device as the sheet vanishing in one frame.
+  const closeByHandle = useCallback(() => {
+    if (ref.current) ref.current.close();
+    else dismiss();
+  }, [dismiss]);
   const renderHandle = useCallback(
     () => (
       <LabeledHandle
         label={handleLabel ?? ''}
         testID={testID}
         indicatorStyle={[{ backgroundColor: indicatorColor }, handleIndicatorStyle]}
-        onDismiss={dismiss}
+        onDismiss={closeByHandle}
       />
     ),
-    [handleLabel, testID, indicatorColor, handleIndicatorStyle, dismiss]
+    [handleLabel, testID, indicatorColor, handleIndicatorStyle, closeByHandle]
   );
   const bottomCorners = useMemo(() => bottomCornerRadius === undefined ? undefined : {
     borderBottomLeftRadius: bottomCornerRadius,
