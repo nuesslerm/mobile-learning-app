@@ -1,0 +1,177 @@
+"""Scoped proxy and trust changes for a disposable iOS Simulator."""
+import argparse
+import fcntl
+import hashlib
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+import ssl
+import subprocess
+import sys
+import tempfile
+import uuid
+from contextlib import closing
+
+# The simulator operations are shared with wf test prepare-ios.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from ios_simulator import boot, sim
+
+FINGERPRINT = re.compile(r"sha256:([0-9a-f]{64})")
+PROXY_KEYS = {
+    "HTTPEnable", "HTTPProxy", "HTTPPort", "HTTPSEnable", "HTTPSProxy", "HTTPSPort",
+}
+
+
+def simulator(udid):
+    rows = json.loads(sim("list", "devices", "available", "-j"))["devices"]
+    matches = [item for runtime, items in rows.items() if "SimRuntime.iOS-" in runtime
+               for item in items if item["udid"].upper() == udid.upper()]
+    if len(matches) != 1:
+        raise ValueError("Select an available iOS simulator by UDID")
+    return matches[0]
+
+
+def trust_store(device):
+    root = Path(device["dataPath"]) / "private/var/protected/trustd/private"
+    return root / "TrustStore.sqlite3"
+
+
+def certificate_data(file):
+    data = sys.stdin.buffer.read() if file == "-" else Path(file).read_bytes()
+    if data.startswith(b"-----BEGIN CERTIFICATE-----"):
+        data = ssl.PEM_cert_to_DER_cert(data.decode("ascii"))
+    if not data or len(data) > 1024 * 1024:
+        raise ValueError("Expected a public PEM or DER certificate")
+    return data
+
+
+def certificate_present(store, digest):
+    if not store.exists():
+        return False
+    with closing(sqlite3.connect(store.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        return bool(db.execute("SELECT 1 FROM tsettings WHERE sha256 = ?", (digest,)).fetchone())
+
+
+def trust(args, device):
+    store = trust_store(device)
+    udid = device["udid"]
+    if args.action == "add":
+        cert = certificate_data(args.certificate)
+        digest = hashlib.sha256(cert).digest()
+        if not certificate_present(store, digest):
+            if device["state"] != "Booted":
+                raise ValueError("Boot the selected simulator before installing its CA")
+            with tempfile.NamedTemporaryFile(suffix=".cer") as file:
+                file.write(cert)
+                file.flush()
+                sim("keychain", udid, "add-root-cert", file.name)
+        if not certificate_present(store, digest):
+            raise ValueError("The simulator did not report the installed CA in its trust store")
+    else:
+        match = FINGERPRINT.fullmatch(args.fingerprint)
+        if match is None:
+            raise ValueError("Use a SHA-256 fingerprint in sha256:<64 lowercase hexadecimal digits> form")
+        digest = bytes.fromhex(match[1])
+        if args.action == "remove" and certificate_present(store, digest):
+            was_booted = device["state"] == "Booted"
+            # Remove exactly this root with trustd offline. simctl's reset would also remove unrelated keychain entries.
+            if was_booted:
+                sim("shutdown", udid)
+            try:
+                with closing(sqlite3.connect(store.resolve().as_uri() + "?mode=rw", uri=True)) as db, db:
+                    db.execute("DELETE FROM tsettings WHERE sha256 = ?", (digest,))
+            finally:
+                if was_booted:
+                    boot(udid)
+    installed = certificate_present(store, digest)
+    if args.action == "remove" and installed:
+        raise ValueError("The simulator still reports the session CA after removal")
+    return {"fingerprint": "sha256:" + digest.hex(), "trusted": installed}
+
+
+def proxy_snapshot(file):
+    text = sys.stdin.read() if file == "-" else Path(file).read_text()
+    value = json.loads(text)
+    if not isinstance(value, dict) or value.keys() - PROXY_KEYS:
+        raise ValueError("Expected the result object from wf ios proxy get")
+    for key, entry in value.items():
+        if key.endswith("Proxy"):
+            if not isinstance(entry, str):
+                raise ValueError(f"Invalid value for {key}")
+        elif key.endswith("Enable"):
+            if type(entry) not in (int, bool) or entry not in (0, 1):
+                raise ValueError(f"Invalid value for {key}")
+        elif type(entry) is not int or not 0 <= entry <= 65535:
+            raise ValueError(f"Invalid value for {key}")
+    return value
+
+
+def proxy(args):
+    settings = None
+    if args.action != "get":
+        if not args.allow_host_proxy and os.getenv("GITHUB_ACTIONS") != "true":
+            raise ValueError("Changing the Mac proxy requires --allow-host-proxy")
+        if args.action == "restore":
+            settings = proxy_snapshot(args.snapshot)
+        else:
+            host, _, port = args.address.rpartition(":")
+            host = ipaddress.ip_address(host.strip("[]"))
+            port = int(port)
+            if not host.is_loopback or not 0 < port <= 65535:
+                raise ValueError("The Mac proxy address must be a loopback address with a port")
+            settings = {prefix + key: value for prefix in ("HTTP", "HTTPS")
+                        for key, value in (("Enable", 1), ("Proxy", str(host)), ("Port", port))}
+    source = Path(__file__).with_name("network_proxy.swift")
+    command = ["/usr/bin/swift", str(source), args.service]
+    if settings is not None and os.geteuid() != 0:
+        command = ["/usr/bin/sudo", "-n", "--", *command]
+    result = subprocess.run(command, input="" if settings is None else json.dumps(settings),
+                            text=True, capture_output=True, timeout=60)
+    if result.returncode:
+        error = result.stderr.strip() or "macOS did not apply the proxy settings"
+        if result.stderr.startswith("sudo:"):
+            error += ". Authorize the Mac proxy change with sudo -v and retry"
+        raise ValueError(error)
+    return json.loads(result.stdout)
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="wf ios")
+    commands = parser.add_subparsers(dest="command", required=True)
+    for command, actions in (("trust", ("get", "add", "remove")), ("proxy", ("get", "set", "restore"))):
+        sub = commands.add_parser(command).add_subparsers(dest="action", required=True)
+        for action in actions:
+            child = sub.add_parser(action)
+            child.add_argument("--device", required=True)
+            if command == "proxy":
+                child.add_argument("--service", required=True)
+                child.add_argument("--allow-host-proxy", action="store_true")
+            if command == "trust":
+                child.add_argument("--certificate" if action == "add" else "--fingerprint", required=True)
+            if action in ("set", "restore"):
+                child.add_argument("--address" if action == "set" else "--snapshot", required=True)
+    args = parser.parse_args()
+    result = {"platform": "ios", "command": args.command, "action": args.action, "device": args.device}
+    try:
+        if sys.platform != "darwin":
+            raise ValueError("Device network controls require macOS")
+        device_id = str(uuid.UUID(args.device)).upper()
+        state_home = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state")
+        locks = state_home / "wf/ios-device-network"
+        locks.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with (locks / (device_id + ".lock")).open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            device = simulator(device_id)
+            result.update(ok=True, result=trust(args, device) if args.command == "trust" else proxy(args))
+    except (OSError, ValueError, sqlite3.Error, subprocess.SubprocessError) as error:
+        print(json.dumps(dict(result, ok=False, error=str(error))))
+        return 1
+    print(json.dumps(result))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

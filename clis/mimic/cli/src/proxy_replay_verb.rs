@@ -1,6 +1,7 @@
 //! `wf mimic proxy replay`: a cassette set answers an unmodified client on a loopback address. The verb opens no connection of
 //! its own, and a request the recording lacks fails the run.
 use super::proxy_record_verb::masks;
+use super::proxy_session_verb::DeviceSession;
 use super::proxy_verb::{listen_addr, serve_until};
 use super::{fail, load_config, set_ref, Done};
 use crate::adapters::conn;
@@ -42,6 +43,7 @@ fn write_report(suite: &str, set: &str, summary: &Value, mismatches: &[Value], s
 }
 
 pub fn replay_verb(p: &Parsed) -> Done {
+    DeviceSession::validate(p)?;
     let set = set_ref(&p.positional[0]);
     let content = set.read()?;
     let listen = listen_addr(p.val("listen").unwrap_or("127.0.0.1:0"))?;
@@ -83,11 +85,18 @@ pub fn replay_verb(p: &Parsed) -> Done {
     };
     let server = ReplayServer::listen(listen, replayer.clone(), stop.clone(), explicit.clone()).map_err(|e| fail(format!("the replay did not listen on {listen}: {e}"), NEXT))?;
     let bound = server.addr();
+    let mut session = match &explicit {
+        Some(config) => DeviceSession::start(p, bound, &config.authority)?,
+        None => None,
+    };
     let enrollment = explicit.as_ref().map(|e| e.authority.enrollment(bound));
     if let Some(ready) = p.val("ready") {
         let mut note = json!({"listen": bound.to_string(), "set": set.dir.display().to_string()});
         if let Some(enrollment) = &enrollment {
             note["enrollment"] = enrollment.clone();
+        }
+        if let Some(session) = &session {
+            note["device_session"] = session.evidence();
         }
         std::fs::write(ready, format!("{note}\n")).map_err(|e| fail(format!("{ready}: {e}"), "name a writable --ready file"))?;
     }
@@ -102,6 +111,9 @@ pub fn replay_verb(p: &Parsed) -> Done {
         }
         server.live()
     });
+    if let Some(session) = &mut session {
+        session.finish()?;
+    }
     drop(server);
     let replayer = replayer.lock().unwrap_or_else(|e| e.into_inner());
     let summary = replayer.summary();
@@ -123,6 +135,10 @@ pub fn replay_verb(p: &Parsed) -> Done {
     });
     if let Some(enrollment) = enrollment {
         out["enrollment"] = enrollment;
+    }
+    if let Some(session) = session {
+        out["device_session"] = session.evidence();
+        out["device_session"]["restored"] = json!(true);
     }
     Ok((out, i32::from(!ok)))
 }

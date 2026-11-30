@@ -47,10 +47,14 @@ impl Authority {
         self.certificate.pem()
     }
 
+    pub fn certificate_der(&self) -> &[u8] {
+        self.certificate.der()
+    }
+
     pub fn enrollment(&self, listen: SocketAddr) -> Value {
         json!({
             "url": format!("http://{listen}{ENROLLMENT_PATH}"),
-            "fingerprint": sha256_label(self.certificate.der()),
+            "fingerprint": sha256_label(self.certificate_der()),
             "install": "Download the CA certificate on the disposable client and install it. On iOS use Settings > General > VPN & Device Management.",
             "trust": "Trust the downloaded CA for server authentication. On iOS enable full trust under Settings > General > About > Certificate Trust Settings.",
             "remove": "Remove the CA from the client trust store at the end. On iOS remove its profile under Settings > General > VPN & Device Management.",
@@ -73,7 +77,7 @@ impl Authority {
             ("Content-Disposition".into(), "attachment; filename=mimic-ca.cer".into()),
             ("Cache-Control".into(), "no-store".into()),
         ];
-        write_answer(client, 200, &headers, self.certificate.der(), method)?;
+        write_answer(client, 200, &headers, self.certificate_der(), method)?;
         Ok(true)
     }
 

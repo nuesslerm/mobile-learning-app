@@ -87,5 +87,6 @@ Commands:
   proxy [options] --upstream <url> --out <file>  Observe the native T3 mobile app against its own server
   proxy record [options] --set <dir> --upstream <url>  Record a client against its server as a replayable cassette set
   proxy replay [options] <set>  Answer an unmodified client from a cassette set, with no server
+  proxy restore [options]  Recover device settings after an interrupted Mimic run
   proxy check [options] <set> --addr <host:port>  Check a server against what a recorded client and its reference said
   help [command]              display help for command

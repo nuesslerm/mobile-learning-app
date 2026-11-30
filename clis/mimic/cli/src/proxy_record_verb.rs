@@ -1,5 +1,6 @@
 //! `wf mimic proxy record`: the loopback proxy as a recorder. It forwards what a client sends to the one upstream and, when the
 //! run ends, writes what crossed as a replayable cassette set. Nothing is written before the sanitiser has seen all of it.
+use super::proxy_session_verb::DeviceSession;
 use super::proxy_verb::{listen_addr, serve_until, upstream_addr, upstream_public, Recorder};
 use super::{fail, load_config, read_json, set_ref, tool, Done, Fail};
 use crate::adapters::forward::{Forward, Setup};
@@ -145,6 +146,7 @@ fn explicit(p: &Parsed, hosts: &str, listen: SocketAddr, sink: Sink, stop: Arc<A
 }
 
 pub fn record_verb(p: &Parsed) -> Done {
+    DeviceSession::validate(p)?;
     let Some(set_arg) = p.val("set") else { return Err(fail("--set <dir> is required", NEXT)) };
     let set = set_ref(set_arg);
     if set.dir.join("cassette.json").exists() {
@@ -195,6 +197,10 @@ pub fn record_verb(p: &Parsed) -> Done {
     if let Some(trace) = &trace {
         trace.lock().unwrap_or_else(|e| e.into_inner()).header(&public, bound);
     }
+    let mut session = match &proxy {
+        Listening::Explicit(_, setup) => DeviceSession::start(p, bound, &setup.authority)?,
+        Listening::Reverse(..) => None,
+    };
     let enrollment = match &proxy {
         Listening::Explicit(_, setup) => Some(setup.authority.enrollment(bound)),
         Listening::Reverse(..) => None,
@@ -203,6 +209,9 @@ pub fn record_verb(p: &Parsed) -> Done {
         let mut note = json!({"listen": bound.to_string(), "upstream": public, "set": set.dir.display().to_string()});
         if let Some(enrollment) = &enrollment {
             note["enrollment"] = enrollment.clone();
+        }
+        if let Some(session) = &session {
+            note["device_session"] = session.evidence();
         }
         std::fs::write(ready, format!("{note}\n")).map_err(|e| fail(format!("{ready}: {e}"), "name a writable --ready file"))?;
     }
@@ -215,6 +224,9 @@ pub fn record_verb(p: &Parsed) -> Done {
         Listening::Explicit(_, setup) => json!(gaps(&setup.policy, &setup.seen.lock().unwrap_or_else(|e| e.into_inner()))),
         Listening::Reverse(..) => json!({}),
     };
+    if let Some(session) = &mut session {
+        session.finish()?;
+    }
     drop(proxy);
     if let Some(trace) = &trace {
         trace.lock().unwrap_or_else(|e| e.into_inner()).footer();
@@ -254,6 +266,10 @@ pub fn record_verb(p: &Parsed) -> Done {
     });
     if let Some(enrollment) = enrollment {
         out["enrollment"] = enrollment;
+    }
+    if let Some(session) = session {
+        out["device_session"] = session.evidence();
+        out["device_session"]["restored"] = json!(true);
     }
     Ok((out, i32::from(!ok)))
 }

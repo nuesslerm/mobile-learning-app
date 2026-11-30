@@ -51,12 +51,20 @@ exits 1, and "mismatches" names the route or method, why, the request as
 received (credentials masked) and the nearest recording with its place in the
 cassette (interactions.jsonl:<line>, step <n>) and the fields that differ.
 
+The managed simulator session journals its previous proxy and trust before
+changing them. The proxy restores that state on exit or SIGTERM. If the
+process is killed, use `wf mimic proxy restore` with the same device and
+proxy service.
+
 Options:
   --listen <addr>         where to listen (default 127.0.0.1:0)
   --duration <seconds>    stop after this long
   --settle-ms <ms>        how long a client is quiet before held replies go out (default 300)
   --fail-fast             stop at the first mismatch
   --allow-host <host[:port]>,...  be an explicit proxy for these hosts, and refuse every other
+  --device <UDID>        manage trust and proxy for this disposable simulator
+  --proxy-service <name> with --device: Mac network service to change and restore
+  --allow-host-proxy     allow the Mac proxy change on a developer Mac
   --ca-out <file>         with --allow-host: where the test CA's certificate is written
   --mask <value>=<stand-in>,...  more values of this machine, as given to the record
   --reply-path <fixture-path>=<local-path>,...  restore selected paths in WebSocket JSON replies
@@ -65,7 +73,7 @@ Options:
   -h, --help              display help for command
 
 Output (schema mimic-proxy-replay/1):
-  {schema, ok, set, kind, listen, upstream_connections, enrollment?, gaps, http: {matched, reused}, ws: {connections, matched, reused},
+  {schema, ok, set, kind, listen, upstream_connections, enrollment?, device_session?, gaps, http: {matched, reused}, ws: {connections, matched, reused},
   mismatch_count, mismatches: [{protocol, what, connection?, reason, received, nearest?: {interaction, cassette, step?, diff}}],
   unused, evidence: {report}, warnings, next}
 Exit 0 every request had a recording, 1 a mismatch, 2 a usage or environment error.

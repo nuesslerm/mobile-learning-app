@@ -39,6 +39,8 @@ mod proxy;
 mod proxy_canary;
 #[path = "flow/proxy_check.rs"]
 mod proxy_check;
+#[path = "flow/proxy_device.rs"]
+mod proxy_device;
 #[path = "flow/proxy_record.rs"]
 mod proxy_record;
 #[path = "flow/proxy_shape.rs"]

@@ -231,8 +231,13 @@ impl Tool {
     }
 
     pub fn stop(&mut self) -> Ended {
-        let child = self.child.take().expect("the verb runs");
+        let child = self.child.as_ref().expect("the verb runs");
         let _ = Command::new("kill").arg("-TERM").arg(child.id().to_string()).status();
+        self.wait()
+    }
+
+    pub fn wait(&mut self) -> Ended {
+        let child = self.child.take().expect("the verb runs");
         ended(child.wait_with_output().expect("the verb ends"))
     }
 }

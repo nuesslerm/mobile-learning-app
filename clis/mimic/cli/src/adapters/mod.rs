@@ -14,6 +14,8 @@ pub mod script_driver;
 mod stdio;
 mod tap;
 pub mod tcp_candidate;
+pub mod device_network;
+pub mod session_journal;
 pub mod tls;
 
 pub use command_crawler::CommandCrawler;

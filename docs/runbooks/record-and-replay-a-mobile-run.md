@@ -99,7 +99,19 @@ wf mimic proxy replay <set-dir> --allow-host api.fixture.test --ca-out "$scratch
 
 The key stays in Mimic's process. `gaps.intercepted` counts approved connections the proxy read. `tunnelled` counts connections it passed through unread during recording. `refused` counts unapproved connections blocked during replay. `rejected_ca` reports client handshake failures such as missing trust or certificate pinning. `unsupported_alpn` includes clients offering only HTTP/2. `never_seen` lists approved hosts the proxy did not observe. The proxy reads HTTP/1.1 and WebSocket over HTTP/1.1.
 
-The explicit listener is loopback-only at this checkpoint. The HTTPS and WebSocket flows use a disposable client trust store. The phone's proxy and trust settings still require a device setup and restore step.
+### Manage a simulator session with Mimic
+
+On a disposable simulator, pass `--device <UDID> --proxy-service <Mac service> --allow-host-proxy` to explicit record or replay. Choose the Mac service the simulator uses. If the Mac requires administrator authorization for that service, authenticate with `sudo -v` before starting the session. Mimic saves the HTTP and HTTPS proxy settings and whether its session CA was already trusted before making changes. The ready file is written after setup. The journal stays under `$XDG_STATE_HOME/wf/mimic-proxy` (default `~/.local/state/wf/mimic-proxy`).
+
+A normal exit, SIGINT or SIGTERM restores the proxy and removes the newly installed CA. Removing the root restarts a booted simulator so the trust daemon reloads the store. Following a hard kill, run the following with the same state directory, simulator and network service.
+
+```sh
+wf mimic proxy restore --device <UDID> --proxy-service <Mac-service> --allow-host-proxy
+```
+
+Check `restored` and verify that `wf ios proxy get` returns the same result as before. `wf ios trust get --device <UDID> --fingerprint <sha256:fingerprint>` reports whether the session root is still installed. If restoration fails, the journal stays on disk for another attempt. A journal is bound to one target and a running session holds its lock.
+
+This listener is loopback-only. The disposable HTTPS and WebSocket client covers enrollment and replay. The managed session flow covers signal handling and crash recovery against a device double. The simulator CA command was also exercised on a fresh iOS simulator. Physical-iPhone proxy setup is a separate checkpoint.
 
 ## What this covers
 

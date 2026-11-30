@@ -1,0 +1,9 @@
+Usage: wf ios trust get|remove --device <UDID> --fingerprint sha256:<hex>
+       wf ios trust add --device <UDID> --certificate <PEM-or-DER-file|->
+
+Read, add or remove one test CA on an explicitly selected iOS simulator.
+The add command accepts the public certificate on stdin with --certificate -.
+Removing an installed root restarts a booted simulator so trustd reloads
+the trust store. Other root certificates and app keychain entries remain.
+
+Output: {ok, platform, command, action, device, result: {fingerprint, trusted}}

@@ -1,0 +1,11 @@
+Usage: wf ios proxy get --device <UDID> --service <name>
+       wf ios proxy set --device <UDID> --service <name> --address <loopback:port> --allow-host-proxy
+       wf ios proxy restore --device <UDID> --service <name> --snapshot <file|-> --allow-host-proxy
+
+Read or update HTTP and HTTPS proxy settings for the Mac network service
+the selected simulator uses. Save the result object of get for restore.
+Use --snapshot - to pass that object on stdin. Changing the host network
+requires the flag on a developer Mac and macOS administrator privileges.
+Use sudo -v before running a managed session when sudo needs authorization.
+
+Output: {ok, platform, command, action, device, result}

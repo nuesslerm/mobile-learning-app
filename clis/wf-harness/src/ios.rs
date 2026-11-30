@@ -493,6 +493,17 @@ fn hierarchy(target: &Ios, rest: &[String]) -> i32 {
 
 pub fn run(args: &[String]) -> Option<i32> {
     let (verb, rest) = args.split_first()?;
+    if matches!(verb.as_str(), "trust" | "proxy") {
+        let script = wf_kit::root::repo_root().join("clis/wf-harness/src/ios/device_network.py");
+        let status = Command::new("python3").arg(script).arg(verb).args(rest).status();
+        return Some(match status {
+            Ok(status) => status.code().unwrap_or(1),
+            Err(error) => {
+                println!("{}", json!({"ok": false, "platform": "ios", "command": verb, "error": error.to_string()}));
+                1
+            }
+        });
+    }
     let (driver, rest) = match split_driver(rest) {
         Ok(parsed) => parsed,
         Err(error) => return Some(usage_error(&error)),

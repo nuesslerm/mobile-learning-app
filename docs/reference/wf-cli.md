@@ -3175,27 +3175,67 @@ Output: {"ok","scheme","report","counts":{match,updated,mismatch,missing,errors}
 
 ### `wf ios`
 
-The iOS harness: one booted iOS simulator, driven through idb and an XCTest session.
-
-Usage: `wf ios <command> [options]`
+The iOS simulator harness with Appium and idb drivers.
 
 <details><summary>Full help</summary>
 
 ```text
 Usage: wf ios <command> [options]
 
-The iOS harness: one booted iOS simulator, driven through idb and an XCTest session. Every verb needs the simulator
-named with --device <UDID>; `wf test prepare-ios` provisions or verifies one (`--fresh NAME --apps-from DEVICE` copies
-a simulator of its own for one piece of work). Every verb prints one JSON line: {ok, command, platform, device, ms,
-result} with exit 0; a failure {ok:false, ..., error, next} with exit 1; a usage error {ok:false, error, usage} with
-exit 2. `wf ios <command> --help` prints one in full.
+Select a simulator with --device <UDID> and --driver appium|idb (idb by default). Use wf test prepare-ios
+to provision a simulator. Each command returns one JSON line. Use --help on a verb
+for its arguments and result.
+
+Simulator:
+  hierarchy --device <UDID> --driver appium  list the current accessibility tree as JSON.
+  tap-on --id <testID> --device <UDID> --driver appium  tap an element from the tree.
+  WF_IOS_DRIVER selects a default for a run, and WF_IOS_APPIUM_URL selects the local Appium server.
+  Appium defaults to http://127.0.0.1:4723 and WF_IOS_APP_ID defaults to host.exp.Exponent.
+
+Network:
+  trust get|add|remove   read, install or remove one CA on the simulator
+  proxy get|set|restore read or change the named Mac network service
 
 Tests:
-  test <file.lua> --device <UDID> [options]
-                         runs a Lua test on the simulator (`wf ios test --api` lists the script API)
+  test <file.lua> --device <UDID> [--driver appium|idb] [options]
+                         runs a Lua test (wf ios test --api lists the script API)
 ```
 
 </details>
+
+### `wf ios trust`
+
+Manage a session CA on a disposable iOS simulator.
+
+```text
+Usage: wf ios trust get|remove --device <UDID> --fingerprint sha256:<hex>
+       wf ios trust add --device <UDID> --certificate <PEM-or-DER-file|->
+
+Read, add or remove one test CA on an explicitly selected iOS simulator.
+The add command accepts the public certificate on stdin with --certificate -.
+Removing an installed root restarts a booted simulator so trustd reloads
+the trust store. Other root certificates and app keychain entries remain.
+
+Output: {ok, platform, command, action, device, result: {fingerprint, trusted}}
+```
+
+### `wf ios proxy`
+
+Read or restore the Mac proxy used by a disposable iOS simulator.
+
+```text
+Usage: wf ios proxy get --device <UDID> --service <name>
+       wf ios proxy set --device <UDID> --service <name> --address <loopback:port> --allow-host-proxy
+       wf ios proxy restore --device <UDID> --service <name> --snapshot <file|-> --allow-host-proxy
+
+Read or update HTTP and HTTPS proxy settings for the Mac network service
+the selected simulator uses. Save the result object of get for restore.
+Use --snapshot - to pass that object on stdin. Changing the host network
+requires the flag on a developer Mac and macOS administrator privileges.
+Use sudo -v before running a managed session when sudo needs authorization.
+
+Output: {ok, platform, command, action, device, result}
+```
 
 ## log
 
@@ -4492,6 +4532,7 @@ Commands:
   proxy [options] --upstream <url> --out <file>  Observe the native T3 mobile app against its own server
   proxy record [options] --set <dir> --upstream <url>  Record a client against its server as a replayable cassette set
   proxy replay [options] <set>  Answer an unmodified client from a cassette set, with no server
+  proxy restore [options]  Recover device settings after an interrupted Mimic run
   proxy check [options] <set> --addr <host:port>  Check a server against what a recorded client and its reference said
   help [command]              display help for command
 ```
@@ -5619,10 +5660,18 @@ A new set recorded with --preset t3 gets [proxy.replay] ignore_keys =
 ["httpSnapshotFallback", "afterSequence"] in its mimic.toml (see
 `wf mimic proxy replay`).
 
+The managed simulator session journals its previous proxy and trust before
+changing them. The proxy restores that state on exit or SIGTERM. If the
+process is killed, use `wf mimic proxy restore` with the same device and
+proxy service.
+
 Options:
   --set <dir>             the cassette set to write
   --upstream <url>        the server to record (http://127.0.0.1:<port>)
   --allow-host <host[:port]>,...  be an explicit proxy, and read these hosts only
+  --device <UDID>        manage trust and proxy for this disposable simulator
+  --proxy-service <name> with --device: Mac network service to change and restore
+  --allow-host-proxy     allow the Mac proxy change on a developer Mac
   --ca-out <file>         with --allow-host: where the test CA's certificate is written
   --upstream-ca <pem>     with --allow-host: one more CA a real server's certificate may chain to
   --listen <addr>         where to listen (default 127.0.0.1:0)
@@ -5641,7 +5690,7 @@ Options:
 
 Output (schema mimic-proxy-record/1):
   {schema, ok, set, kind: recorded|authored, upstream, listen, interactions, http, ws, upstream_connections,
-  fixtures: {<kind>: count}, failures, enrollment?, gaps: {intercepted?, tunnelled, refused, rejected_ca, unsupported_alpn?, untrusted_upstream, never_seen}, wrote, warnings, next}
+  fixtures: {<kind>: count}, failures, enrollment?, device_session?, gaps: {intercepted?, tunnelled, refused, rejected_ca, unsupported_alpn?, untrusted_upstream, never_seen}, wrote, warnings, next}
 Exit 0 written and clean, 1 a connection failed or the run could not be made
 safe (then "error" says where, never the value), 2 a usage or environment error.
 ```
@@ -5717,12 +5766,20 @@ exits 1, and "mismatches" names the route or method, why, the request as
 received (credentials masked) and the nearest recording with its place in the
 cassette (interactions.jsonl:<line>, step <n>) and the fields that differ.
 
+The managed simulator session journals its previous proxy and trust before
+changing them. The proxy restores that state on exit or SIGTERM. If the
+process is killed, use `wf mimic proxy restore` with the same device and
+proxy service.
+
 Options:
   --listen <addr>         where to listen (default 127.0.0.1:0)
   --duration <seconds>    stop after this long
   --settle-ms <ms>        how long a client is quiet before held replies go out (default 300)
   --fail-fast             stop at the first mismatch
   --allow-host <host[:port]>,...  be an explicit proxy for these hosts, and refuse every other
+  --device <UDID>        manage trust and proxy for this disposable simulator
+  --proxy-service <name> with --device: Mac network service to change and restore
+  --allow-host-proxy     allow the Mac proxy change on a developer Mac
   --ca-out <file>         with --allow-host: where the test CA's certificate is written
   --mask <value>=<stand-in>,...  more values of this machine, as given to the record
   --reply-path <fixture-path>=<local-path>,...  restore selected paths in WebSocket JSON replies
@@ -5731,13 +5788,30 @@ Options:
   -h, --help              display help for command
 
 Output (schema mimic-proxy-replay/1):
-  {schema, ok, set, kind, listen, upstream_connections, enrollment?, gaps, http: {matched, reused}, ws: {connections, matched, reused},
+  {schema, ok, set, kind, listen, upstream_connections, enrollment?, device_session?, gaps, http: {matched, reused}, ws: {connections, matched, reused},
   mismatch_count, mismatches: [{protocol, what, connection?, reason, received, nearest?: {interaction, cassette, step?, diff}}],
   unused, evidence: {report}, warnings, next}
 Exit 0 every request had a recording, 1 a mismatch, 2 a usage or environment error.
 ```
 
 </details>
+
+### `wf mimic proxy restore`
+
+Recover device settings after an interrupted Mimic run.
+
+```text
+Usage: wf mimic proxy restore --device <UDID> --proxy-service <name> [--allow-host-proxy]
+
+Restore the HTTP and HTTPS proxy settings and CA trust from an interrupted
+managed simulator recording or replay. Use the same simulator, network
+service and XDG_STATE_HOME as the original run. On a developer Mac, specify
+--allow-host-proxy. An active run holds the journal lock.
+
+Output (schema mimic-proxy-restore/1):
+  {schema, ok, restored, device_session: {device, proxy_service}}
+Exit 0 restored or already clean, 2 the journal or device could not be restored.
+```
 
 ### `wf mimic proxy check`
 
