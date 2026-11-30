@@ -389,6 +389,37 @@ fn cache_drivers_are_selected_independently_by_the_config_file() {
 }
 
 #[test]
+fn the_azure_driver_authenticates_only_when_nx_uses_the_remote_cache() {
+    // Given Azure selected and a CLI double that records any attempt to sign in
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join(".config/wf/cache.json");
+    std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+    std::fs::write(&config, r#"{"nx":{"driver":"azure","account":"fixturecache"},"sccache":"off"}"#).unwrap();
+    let calls = home.path().join("az-calls");
+    create_stub(&home.path().join("az"), "echo called >> \"$HOME/az-calls\"; exit 1");
+    let opts = RunOpts::default().clean_env().bin_dir(home.path()).env("HOME", home.path().to_str().unwrap());
+
+    // When the wrapped command has no remote requests
+    let local = run_wf(&["cache", "nx", "--", "true"], &opts);
+
+    // Then it succeeds without asking Azure for a token
+    assert_eq!(local.exit_code, 0, "{local:?}");
+    assert!(!calls.exists(), "{local:?}");
+    assert!(local.stderr.contains("\"requests\":0"), "{local:?}");
+
+    // When Nx requests two results and Azure cannot authenticate
+    let script = r#"for hash in first second; do
+        curl -sS -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN" "$NX_SELF_HOSTED_REMOTE_CACHE_SERVER/v1/cache/$hash" || exit 1
+    done"#;
+    let remote = run_wf(&["cache", "nx", "--", "sh", "-c", script], &opts);
+
+    // Then both requests fall back to running the task, and the report records the authentication failure once
+    assert_eq!((remote.exit_code, remote.stdout.trim()), (0, "404\n404"), "{remote:?}");
+    assert_eq!(std::fs::read_to_string(calls).unwrap(), "called\n");
+    assert!(remote.stderr.contains("\"degraded\":\"credential\""), "{remote:?}");
+}
+
+#[test]
 fn a_job_other_than_the_one_that_saves_the_pnpm_store_skips_the_pack() {
     // Given a CI run whose flow-tests job is the one that saves the pnpm store, and another job of the same run
     let started = std::time::Instant::now();

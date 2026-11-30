@@ -213,7 +213,8 @@ impl Shim {
         if let (true, drivers::Nx::Azure { account, hosted }) = (layers.nx && budget.enabled, nx) {
             match azure::open(root, scope, &account, hosted) {
                 Ok((stores, writes)) => {
-                    let cache = Arc::new(Cache::open(stores, budget.clone(), writes));
+                    // The Azure namespace has no mutable generation pointer.
+                    let cache = Arc::new(Cache::with_generation(stores, budget.clone(), writes, Generation::default()));
                     shim.serve_nx(cache.clone());
                     shim.cache = Some(cache);
                 }

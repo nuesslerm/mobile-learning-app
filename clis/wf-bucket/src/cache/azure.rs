@@ -1,17 +1,55 @@
 use super::{Scope, writes_for};
 use blob_cache::adapters::HttpStore;
+use blob_cache::domain::Key;
+use blob_cache::ports::{BlobStore, PutOutcome, StoreError};
 use blob_cache::{Stores, Writes};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::time::Duration;
+
+struct AzureBlob {
+    root: PathBuf,
+    base: String,
+    write: bool,
+    store: OnceLock<Option<HttpStore>>,
+}
+
+impl AzureBlob {
+    fn authenticated(&self) -> Result<&HttpStore, StoreError> {
+        self.store.get_or_init(|| {
+            let args = ["account", "get-access-token", "--resource", "https://storage.azure.com/", "--query", "accessToken", "-o", "tsv", "--only-show-errors"];
+            let result = wf_kit::proc::capture("az", &args.map(str::to_owned), Some(&self.root), Some(Duration::from_secs(10)));
+            let token = result.stdout.trim();
+            (result.code == 0 && !token.is_empty()).then(|| HttpStore::azure_blob(&self.base, token.to_owned(), self.write))
+        }).as_ref().ok_or_else(|| StoreError::Credential("Azure CLI could not obtain a Storage access token".into()))
+    }
+}
+
+impl BlobStore for AzureBlob {
+    fn get(&self, key: &Key) -> Result<Option<Vec<u8>>, StoreError> {
+        self.authenticated()?.get(key)
+    }
+
+    fn put(&self, key: &Key, body: &[u8], if_absent: bool) -> Result<PutOutcome, StoreError> {
+        self.authenticated()?.put(key, body, if_absent)
+    }
+
+    fn exists(&self, key: &Key) -> Result<bool, StoreError> {
+        self.authenticated()?.exists(key)
+    }
+
+    fn get_file(&self, key: &Key, dest: &Path) -> Result<bool, StoreError> {
+        self.authenticated()?.get_file(key, dest)
+    }
+
+    fn put_file(&self, key: &Key, source: &Path, if_absent: bool) -> Result<PutOutcome, StoreError> {
+        self.authenticated()?.put_file(key, source, if_absent)
+    }
+}
 
 pub(super) fn open(root: &Path, scope: Scope, account: &str, hosted: bool) -> Result<(Stores, Writes), &'static str> {
     if !(3..=24).contains(&account.len()) || !account.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()) {
         return Err("nx.account is not an Azure storage account name");
-    }
-    let args = ["account", "get-access-token", "--resource", "https://storage.azure.com/", "--query", "accessToken", "-o", "tsv", "--only-show-errors"];
-    let token = wf_kit::proc::capture("az", &args.map(str::to_owned), Some(root), Some(Duration::from_secs(10)));
-    if token.code != 0 || token.stdout.trim().is_empty() {
-        return Err("Azure CLI could not obtain a Storage access token");
     }
     let dev_ci = std::env::var("GITHUB_EVENT_NAME").as_deref() == Ok("push") && std::env::var("GITHUB_REF").as_deref() == Ok("refs/heads/dev");
     let local_macos = cfg!(target_os = "macos") && std::env::var_os("CI").is_none() && std::env::var_os("GITHUB_ACTIONS").is_none();
@@ -24,6 +62,6 @@ pub(super) fn open(root: &Path, scope: Scope, account: &str, hosted: bool) -> Re
     let arch = std::env::consts::ARCH;
     let namespace = if hosted && platform == "macos" { "ci-" } else { "" };
     let base = format!("https://{account}.blob.core.windows.net/nx-cache/v1/{namespace}{platform}-{arch}/");
-    let store = HttpStore::azure_blob(&base, token.stdout.trim().to_owned(), matches!(writes, Writes::Allowed));
+    let store = AzureBlob { root: root.to_path_buf(), base, write: matches!(writes, Writes::Allowed), store: OnceLock::new() };
     Ok((Stores::single("Azure Nx cache", store), writes))
 }
