@@ -1,5 +1,5 @@
 //! A run a proxy saw becomes a cassette set that is fit for a file: sanitised first, sealed after.
-use crate::domain::interactions::interactions;
+use crate::domain::interactions::interactions_with_timing;
 use crate::domain::sanitize::{sanitise, Leak, Policy, Sanitised};
 use crate::domain::traffic::Event;
 use mimic_core::cassette::{Cassette, DriverInfo, Header, Kind, Provenance, RefHash, Target, ToolInfo, SCHEMA};
@@ -51,7 +51,11 @@ pub fn policy_for(rules: &RuleSet, mut policy: Policy) -> Policy {
 }
 
 pub fn record(events: &[Event], rules: RuleSet, policy: &Policy, meta: Meta) -> Result<Recorded, Leak> {
-    let mut its = interactions(events);
+    record_with_timing(events, &[], rules, policy, meta)
+}
+
+pub fn record_with_timing(events: &[Event], elapsed_ms: &[u64], rules: RuleSet, policy: &Policy, meta: Meta) -> Result<Recorded, Leak> {
+    let mut its = interactions_with_timing(events, elapsed_ms);
     let sanitised = sanitise(&mut its, policy)?;
     let failures = events.iter().filter_map(|e| if let Event::Failed { failure } = e { Some(failure.label()) } else { None }).collect();
     let rules_hash = rules.hash();

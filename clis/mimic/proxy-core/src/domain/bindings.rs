@@ -27,6 +27,10 @@ impl Bindings {
         Bindings { pairs: known }
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.pairs.is_empty()
+    }
+
     fn bind(&mut self, recorded: &str, live: &str) {
         if recorded != live && !self.pairs.iter().any(|(have, _)| have == recorded) {
             self.pairs.push((recorded.to_string(), live.to_string()));

@@ -1,5 +1,6 @@
 //! When a recorded reply may go out. A socket whose replies name the request they answer is replayed by request: a live request
 //! takes a recorded one and gets that one's replies, in recorded order, under the live id. Any other socket is a strict script.
+use super::bindings::Bindings;
 use super::conductor;
 use super::interactions::{CHANNEL_CLOSE, CHANNEL_WS};
 use super::matching::{envelopes, id_text, method, pick, reply_id, request_id, tag, without_id, Candidate, Key, Keys};
@@ -44,6 +45,12 @@ pub struct Script {
     pub id: String,
     pub correlated: bool,
     pub units: Vec<Unit>,
+    push_delays: HashMap<usize, (usize, u64)>,
+    request_bindings: HashMap<usize, Vec<String>>,
+}
+
+fn unbound_push(unit: &Unit) -> bool {
+    unit.dir == Dir::S2c && unit.rid.is_none() && unit.close.is_none()
 }
 
 fn unit(step: usize, dir: Dir, payload: Payload) -> Unit {
@@ -93,7 +100,26 @@ impl Script {
                 _ => units.push(unit(n, step.dir, Payload::Text(step.payload.as_str().unwrap_or_default().to_string()))),
             }
         }
-        Script { interaction, id: it.id.clone(), correlated, units }
+        let unit_at_step: HashMap<_, _> = units.iter().enumerate()
+            .filter(|(_, unit)| unit.asked.is_some() || unbound_push(unit))
+            .map(|(index, unit)| (unit.step as u64, index)).collect();
+        let push_delays = it.input["pushDelays"].as_array().into_iter().flatten().filter_map(|delay| {
+            let step = delay["step"].as_u64()?;
+            let after = delay["afterStep"].as_u64()?;
+            let ms = delay["ms"].as_u64()?;
+            let target = *unit_at_step.get(&step)?;
+            let source = *unit_at_step.get(&after)?;
+            if after >= step || !unbound_push(&units[target]) || (ms > 0) != unbound_push(&units[source]) { return None; }
+            Some((target, (source, ms)))
+        }).collect();
+        let mut request_bindings: HashMap<usize, Vec<String>> = HashMap::new();
+        for binding in it.input["requestBindings"].as_array().into_iter().flatten() {
+            let (Some(step), Some(path)) = (binding["step"].as_u64(), binding["path"].as_str()) else { continue };
+            if let Some(unit) = unit_at_step.get(&step).filter(|unit| units[**unit].asked.is_some()) {
+                request_bindings.entry(*unit).or_default().push(path.to_string());
+            }
+        }
+        Script { interaction, id: it.id.clone(), correlated, units, push_delays, request_bindings }
     }
 }
 
@@ -185,13 +211,14 @@ pub struct Session {
     bindings: Vec<Binding>,
     satisfied: HashSet<usize>,
     used: HashSet<(usize, usize)>,
-    pushed: HashSet<usize>,
+    pushed: HashMap<usize, u64>,
+    request_values: Bindings,
     last_client_ms: u64,
 }
 
 impl Session {
     pub fn new(script: usize, peers: Vec<usize>, label: String, now_ms: u64) -> Session {
-        Session { script, peers, label, matched: 0, reused: 0, cursor: 0, bindings: Vec::new(), satisfied: HashSet::new(), used: HashSet::new(), pushed: HashSet::new(), last_client_ms: now_ms }
+        Session { script, peers, label, matched: 0, reused: 0, cursor: 0, bindings: Vec::new(), satisfied: HashSet::new(), used: HashSet::new(), pushed: HashMap::new(), request_values: Bindings::default(), last_client_ms: now_ms }
     }
 
     fn miss(&self, what: &str, reason: &str, received: &Value, near: Option<(&Script, &Unit, &Value)>) -> Out {
@@ -258,10 +285,17 @@ impl Session {
         self.matched += 1;
         self.reused += u32::from(reused);
         let (channels, sidecar) = match &scripts[script].units[asked_at].payload {
-            Payload::Json(recorded) => (
-                conductor::channel_ids(recorded).into_iter().zip(conductor::channel_ids(envelope)).collect(),
-                conductor::sidecar_request_id(recorded).zip(conductor::sidecar_request_id(envelope)),
-            ),
+            Payload::Json(recorded) => {
+                for path in scripts[script].request_bindings.get(&asked_at).into_iter().flatten() {
+                    if let (Some(from), Some(to)) = (recorded.pointer(path), envelope.pointer(path)) {
+                        self.request_values.learn(from, to);
+                    }
+                }
+                (
+                    conductor::channel_ids(recorded).into_iter().zip(conductor::channel_ids(envelope)).collect(),
+                    conductor::sidecar_request_id(recorded).zip(conductor::sidecar_request_id(envelope)),
+                )
+            },
             _ => (Vec::new(), None),
         };
         self.bindings.push(Binding { script, rid, live: envelope["id"].clone(), channels, sidecar, asked_at, units, next: 0 });
@@ -302,23 +336,39 @@ impl Session {
                 let foreign = binding.script != self.script;
                 (foreign || self.open(own, Some(binding.asked_at), unit, quiet)).then_some(Next { foreign, unit, binding: Some(at) })
             });
-            let unasked = own.units.iter().enumerate().find(|(i, u)| u.dir == Dir::S2c && u.rid.is_none() && u.close.is_none() && !self.pushed.contains(i));
-            let pushed = unasked.filter(|(unit, _)| self.open(own, None, *unit, quiet)).map(|(unit, _)| Next { foreign: false, unit, binding: None });
+            let unasked = own.units.iter().enumerate().find(|(i, u)| unbound_push(u) && !self.pushed.contains_key(i));
+            let pushed = unasked.filter(|(unit, _)| {
+                self.open(own, None, *unit, quiet) && own.push_delays.get(unit).is_none_or(|(after, delay)| {
+                    if *delay == 0 {
+                        self.satisfied.contains(after)
+                    } else {
+                        self.pushed.get(after).is_some_and(|sent| now_ms.saturating_sub(*sent) >= *delay)
+                    }
+                })
+            }).map(|(unit, _)| Next { foreign: false, unit, binding: None });
             // two bindings of one recording tie on the unit: the one that asked first has the lower index and goes first
             let Some(Next { unit: next, binding, .. }) = answers.chain(pushed).min() else { break };
             match binding {
                 Some(at) => {
                     let binding = &mut self.bindings[at];
-                    out.push(Out::Send(rebind(&scripts[binding.script].units[next].payload, &binding.rid, &binding.live, &binding.channels, binding.sidecar)));
+                    let payload = rebind(&scripts[binding.script].units[next].payload, &binding.rid, &binding.live, &binding.channels, binding.sidecar);
                     binding.next += 1;
+                    out.push(Out::Send(self.project(payload)));
                 }
                 None => {
-                    self.pushed.insert(next);
-                    out.push(Out::Send(own.units[next].payload.clone()));
+                    self.pushed.insert(next, now_ms);
+                    out.push(Out::Send(self.project(own.units[next].payload.clone())));
                 }
             }
         }
         out
+    }
+
+    fn project(&self, payload: Payload) -> Payload {
+        match payload {
+            Payload::Json(value) if !self.request_values.is_empty() => Payload::Json(self.request_values.value(&value)),
+            other => other,
+        }
     }
 
     fn scripted(&mut self, own: &Script, message: &Payload, keys: &Keys) -> Vec<Out> {
@@ -376,6 +426,74 @@ mod tests {
 
     fn sent(out: &[Out]) -> Vec<Value> {
         out.iter().filter_map(|o| if let Out::Send(Payload::Json(v)) = o { Some(v.clone()) } else { None }).collect()
+    }
+
+    #[test]
+    fn replays_the_inserted_message_under_the_live_id() {
+        // Given an outbox insert followed by a read of the message it inserted.
+        let recorded = "24b71d45-3f93-4c97-9435-c76d41472a52";
+        let live_id = "cdbe0010-9f21-4634-ae7a-d38af363a4b2";
+        let ask = |id, cmd, query, message_id| {
+            json!({"type":"invoke","id":id,"cmd":cmd,"args":{"query":query,"values":[message_id]}})
+        };
+        let insert = |id, message_id| ask(id, "plugin:sql|execute", "INSERT OR IGNORE INTO session_messages_outbox", message_id);
+        let read = |id, message_id| ask(id, "plugin:sql|select", "SELECT * FROM session_messages_outbox WHERE message_id = ?", message_id);
+        let reply = |id, message_id| json!({"type":"response","id":id,"ok":true,"result":[{"message_id":message_id}]});
+        let steps = [
+            Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+            frame(Dir::C2s, insert(1, recorded)),
+            frame(Dir::S2c, json!({"type":"response","id":1,"ok":true,"result":[1,1]})),
+            frame(Dir::C2s, read(2, recorded)),
+            frame(Dir::S2c, reply(2, recorded)),
+        ];
+        let rules = crate::application::record::default_rules();
+        let keys = Keys::new(&rules, &[], Default::default()).expect("rules");
+        let mut cassette = interactions(&steps).pop().expect("socket");
+        cassette.input["requestBindings"] = json!([{"step":1,"path":"/args/values/0"}]);
+        let scripts = [Script::of(0, &cassette, &keys)];
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+
+        // When a new client sends the same message with its own id and reads it back.
+        assert!(live.client(&scripts, &Payload::Json(insert(10, live_id)), &keys, 100).is_empty());
+        live.due(&scripts, 100, 300);
+        assert!(live.client(&scripts, &Payload::Json(read(20, live_id)), &keys, 110).is_empty());
+
+        // Then the response identifies the live message, as a real database would.
+        assert_eq!(sent(&live.due(&scripts, 110, 300)), [reply(20, live_id)]);
+    }
+
+    #[test]
+    fn waits_between_recorded_turn_items_without_blocking_requested_replies() {
+        // Given two pushes separated by 2.5 seconds in the recording.
+        let first = json!({"type":"event","event":"rpc_from_sidecar","payload":{"line":"first item"}});
+        let second = json!({"type":"event","event":"rpc_from_sidecar","payload":{"line":"second item"}});
+        let response = |id| json!({"type":"response","id":id,"ok":true});
+        let invoke = |id, command| json!({"type":"invoke","id":id,"cmd":command,"args":{}});
+        let steps = [
+            Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+            frame(Dir::C2s, invoke(1, "start")), frame(Dir::S2c, response(1)),
+            frame(Dir::S2c, first.clone()), frame(Dir::S2c, second.clone()),
+            frame(Dir::C2s, invoke(2, "status")), frame(Dir::S2c, response(2)),
+        ];
+        let keys = Keys::new(&RuleSet::new(vec![]), &[], Default::default()).expect("rules");
+        let mut cassette = interactions(&steps).pop().expect("socket");
+        cassette.input["pushDelays"] = json!([
+            {"step":3,"afterStep":1,"ms":0},
+            {"step":4,"afterStep":3,"ms":2500},
+        ]);
+        let scripts = [Script::of(0, &cassette, &keys)];
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+
+        // When the renderer stays idle, neither push can precede its request.
+        assert!(live.due(&scripts, 3000, 300).is_empty());
+        live.client(&scripts, &Payload::Json(invoke(10, "start")), &keys, 3100);
+        assert_eq!(sent(&live.due(&scripts, 3100, 300)), [response(10), first]);
+        live.client(&scripts, &Payload::Json(invoke(20, "status")), &keys, 3105);
+        assert_eq!(sent(&live.due(&scripts, 3105, 300)), [response(20)]);
+
+        // Then the second push is only released at its recorded interval.
+        assert!(live.due(&scripts, 5599, 300).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 5600, 300)), [second]);
     }
 
     #[test]

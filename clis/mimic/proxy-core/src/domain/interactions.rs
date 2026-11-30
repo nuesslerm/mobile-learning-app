@@ -71,11 +71,25 @@ fn exchange(seq: u64, input: Value, method: &str, target: &str, first: Step) -> 
 
 /// The interactions of a run, in the order their first event was seen. Ids are `h0001…` for exchanges and `c01…` for sockets.
 pub fn interactions(events: &[Event]) -> Vec<Interaction> {
+    interactions_with_timing(events, &[])
+}
+
+pub fn interactions_with_timing(events: &[Event], elapsed_ms: &[u64]) -> Vec<Interaction> {
     let mut out: Vec<(u64, Interaction)> = Vec::new();
     let mut exchanges: BTreeMap<u32, usize> = BTreeMap::new();
     let mut sockets: BTreeMap<u32, (usize, Vec<WireEvent>)> = BTreeMap::new();
+    let mut socket_times: BTreeMap<u32, Vec<u64>> = BTreeMap::new();
     for (i, event) in events.iter().enumerate() {
         let seq = i as u64 + 1;
+        let timestamp = elapsed_ms.get(i).copied();
+        if let Some(ms) = timestamp {
+            match event {
+                Event::WsOpen { connection, .. } | Event::WsFrame { connection, .. } | Event::WsClose { connection, .. } => {
+                    socket_times.entry(*connection).or_default().push(ms);
+                }
+                _ => {}
+            }
+        }
         match event {
             Event::HttpRequest { exchange: e, method, target, headers, body } => {
                 exchanges.insert(*e, out.len());
@@ -121,8 +135,12 @@ pub fn interactions(events: &[Event]) -> Vec<Interaction> {
             Event::Failed { .. } => {}
         }
     }
-    for (at, seen) in sockets.into_values() {
-        out[at].1.steps = raw_steps(&seen);
+    for (connection, (at, seen)) in sockets {
+        let interaction = &mut out[at].1;
+        interaction.steps = raw_steps(&seen);
+        if let Some(times) = socket_times.get(&connection) {
+            mark_conductor_turn_replay(interaction, times);
+        }
     }
     out.sort_by_key(|(seq, _)| *seq);
     let (mut http, mut ws) = (0, 0);
@@ -140,12 +158,118 @@ pub fn interactions(events: &[Event]) -> Vec<Interaction> {
         .collect()
 }
 
+fn mark_conductor_turn_replay(interaction: &mut Interaction, elapsed_ms: &[u64]) {
+    if interaction.row.as_deref() != Some("ws:/v1/events") || interaction.steps.len() != elapsed_ms.len() {
+        return;
+    }
+    let mut queries = BTreeMap::new();
+    let mut previous = BTreeMap::new();
+    let mut delays = Vec::new();
+    let mut request_bindings = Vec::new();
+    for (step, (frame, ms)) in interaction.steps.iter().zip(elapsed_ms.iter().copied()).enumerate() {
+        let payload = &frame.payload;
+        if frame.dir == Dir::C2s && payload["cmd"] == "plugin:sql|execute"
+            && payload["args"]["query"].as_str()
+                .and_then(|sql| sql.trim_start().strip_prefix("INSERT OR IGNORE INTO session_messages_outbox ("))
+                .is_some_and(|columns| columns.trim_start().starts_with("message_id,"))
+        {
+            request_bindings.push(json!({"step": step, "path": "/args/values/0"}));
+        }
+        let line = match frame.dir {
+            Dir::C2s if payload["cmd"] == "rpc_to_sidecar" => &payload["args"]["line"],
+            Dir::S2c if payload["event"] == "rpc_from_sidecar" => &payload["payload"]["line"],
+            _ => continue,
+        };
+        let Some(line) = line.as_str() else { continue };
+        let Ok(envelope) = serde_json::from_str::<Value>(line) else { continue };
+        let params = &envelope["params"];
+        let Some(chat) = params["id"].as_str() else { continue };
+        if frame.dir == Dir::C2s && envelope["method"] == "query" {
+            if let Some(turn) = params["options"]["turnId"].as_str() {
+                queries.insert(chat.to_owned(), (turn.to_owned(), step));
+                request_bindings.push(json!({"step": step, "path": "/args/line"}));
+            }
+            continue;
+        }
+        let event = &params["event"];
+        let turn = event["turnId"].as_str();
+        let related = match envelope["method"].as_str() {
+            Some("sessionStateNotification" | "sessionStatusNotification") => queries.contains_key(chat),
+            Some("sessionEventNotification") => queries.get(chat).is_some_and(|(expected, _)| Some(expected.as_str()) == turn),
+            _ => false,
+        };
+        if related {
+            let (_, after) = queries.remove(chat).expect("related to a query");
+            delays.push(json!({"step": step, "afterStep": after, "ms": 0}));
+        }
+        if envelope["method"] != "sessionEventNotification" || event["rawPayload"]["event"]["type"] != "item.completed" {
+            continue;
+        }
+        let Some(turn) = turn else { continue };
+        if let Some((after, earlier)) = previous.insert((chat.to_owned(), turn.to_owned()), (step, ms)) {
+            let delay = ms.saturating_sub(earlier);
+            if delay > 0 {
+                delays.push(json!({"step": step, "afterStep": after, "ms": delay}));
+            }
+        }
+    }
+    if !delays.is_empty() {
+        interaction.input["pushDelays"] = json!(delays);
+    }
+    if !request_bindings.is_empty() {
+        interaction.input["requestBindings"] = json!(request_bindings);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn headers(pairs: &[(&str, &str)]) -> Headers {
         pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    }
+
+    #[test]
+    fn records_the_gap_between_conductor_items_in_the_same_turn() {
+        let notice = |method: &str, params: Value| {
+            let line = json!({"method":method,"params":params}).to_string();
+            let data = json!({"type":"event","event":"rpc_from_sidecar","payload":{"line":line}}).to_string().into_bytes();
+            Event::WsFrame { connection: 1, direction: Dir::S2c, opcode: 1, data }
+        };
+        let item = |turn| notice("sessionEventNotification", json!({"id":"chat","event":{
+            "turnId":turn,"rawPayload":{"event":{"type":"item.completed"}}
+        }}));
+        // Given two turns on the same socket with their item completions interleaved.
+        let query = json!({"method":"query","params":{"id":"chat","options":{"turnId":"first"}}}).to_string();
+        let invoke = json!({"type":"invoke","id":1,"cmd":"rpc_to_sidecar","args":{"line":query}});
+        let insert = json!({"type":"invoke","id":2,"cmd":"plugin:sql|execute","args":{
+            "query":"INSERT OR IGNORE INTO session_messages_outbox ( message_id, session_id ) VALUES (?, ?)",
+            "values":["24b71d45-3f93-4c97-9435-c76d41472a52","chat"]
+        }});
+        let request = |value: Value| Event::WsFrame { connection: 1, direction: Dir::C2s, opcode: 1, data: value.to_string().into_bytes() };
+        let events = [
+            Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+            request(insert),
+            request(invoke),
+            notice("sessionStateNotification", json!({"id":"chat"})),
+            item("first"),
+            item("other"),
+            item("first"),
+        ];
+
+        // When the capture's monotonic times are recorded.
+        let got = interactions_with_timing(&events, &[0, 20, 50, 90, 100, 150, 2600]);
+
+        // Then the turn depends on its query and its second item depends on its own first item.
+        assert_eq!(got[0].input["pushDelays"], json!([
+            {"step":3,"afterStep":2,"ms":0},
+            {"step":6,"afterStep":4,"ms":2500},
+        ]));
+        assert_eq!(got[0].input["requestBindings"], json!([
+            {"step":1,"path":"/args/values/0"},
+            {"step":2,"path":"/args/line"},
+        ]));
+        assert!(interactions(&events)[0].input.get("pushDelays").is_none());
     }
 
     #[test]

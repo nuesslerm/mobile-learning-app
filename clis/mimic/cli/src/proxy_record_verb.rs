@@ -9,7 +9,7 @@ use crate::adapters::{conn, FsStore};
 use mimic_core::cassette::Kind;
 use mimic_core::ports::Store;
 use mimic_core::rules::RuleSet;
-use mimic_proxy_core::application::record::{default_rules, policy_for, record, Meta, RULES_FILE};
+use mimic_proxy_core::application::record::{default_rules, policy_for, record_with_timing, Meta, RULES_FILE};
 use mimic_proxy_core::domain::host_policy::{gaps, HostPolicy};
 use mimic_proxy_core::domain::sanitize::Policy;
 use mimic_proxy_core::domain::traffic::Event;
@@ -20,6 +20,7 @@ use std::path::Path;
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 use wf_kit::args::Parsed;
 
 const NEXT: &str = "wf mimic proxy record --set <dir> --upstream http://127.0.0.1:<port>";
@@ -166,7 +167,8 @@ pub fn record_verb(p: &Parsed) -> Done {
             Some(Arc::new(Mutex::new(Recorder::new(file, 0, stop.clone()))))
         }
     };
-    let events: Arc<Mutex<Vec<Event>>> = Arc::default();
+    let events: Arc<Mutex<Vec<(Event, u64)>>> = Arc::default();
+    let started = Instant::now();
     let sink: Sink = {
         let (events, trace, stop) = (events.clone(), trace.clone(), stop.clone());
         Arc::new(move |event: Event| {
@@ -174,7 +176,7 @@ pub fn record_verb(p: &Parsed) -> Done {
                 trace.lock().unwrap_or_else(|e| e.into_inner()).record(event.clone());
             }
             let mut events = events.lock().unwrap_or_else(|e| e.into_inner());
-            events.push(event);
+            events.push((event, started.elapsed().as_millis() as u64));
             if max_events > 0 && events.len() as u64 >= max_events {
                 stop.store(true, Ordering::SeqCst);
             }
@@ -208,7 +210,8 @@ pub fn record_verb(p: &Parsed) -> Done {
         trace.lock().unwrap_or_else(|e| e.into_inner()).footer();
     }
     let events = std::mem::take(&mut *events.lock().unwrap_or_else(|e| e.into_inner()));
-    let recorded = match record(&events, rules, &policy, meta) {
+    let (events, elapsed_ms): (Vec<_>, Vec<_>) = events.into_iter().unzip();
+    let recorded = match record_with_timing(&events, &elapsed_ms, rules, &policy, meta) {
         Ok(recorded) => recorded,
         Err(leak) => {
             let out = json!({
