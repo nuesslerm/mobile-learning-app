@@ -46,6 +46,11 @@ async function setKeyboard(visible: boolean): Promise<void> {
 const tap = (id: string) => userEvent.click(screen.getByTestId(id));
 const text = (id: string) => screen.getByTestId(id).textContent;
 const selected = (id: string) => screen.getByTestId(id).getAttribute('aria-selected');
+const onScreenWithoutTheSheet = () => {
+  const ids = Array.from(document.querySelectorAll('[data-testid]')).map((node) => node.getAttribute('data-testid') ?? '');
+  const focused = document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.tagName;
+  return `no ConsoleSheet; console parts: ${ids.filter((id) => /^Console/.test(id)).join(', ') || 'none'}; open modals: ${document.querySelectorAll('[aria-modal="true"]').length}; focus on: ${focused}`;
+};
 const chipCount = () => screen.getAllByTestId(/^ConsoleChip-\d+$/).length;
 
 function resetStores() {
@@ -152,7 +157,8 @@ describe('the Testcase tab', () => {
   it('given two custom cases, when the footer Reset is tapped, then only the bundled chips remain and Case 1 is selected', async () => {
     await openEditor();
     await tap('ConsoleBarOpen');
-    await waitFor(() => expect(screen.getByTestId('ConsoleSheet')).toBeTruthy());
+    // this wait has timed out under the Orca skin without a cause found: what is on screen then goes into the failure
+    await waitFor(() => expect(screen.queryByTestId('ConsoleSheet'), onScreenWithoutTheSheet()).not.toBeNull());
     const bundled = chipCount();
     await tap('ConsoleChipAdd');
     await tap('ConsoleChipAdd');
