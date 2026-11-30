@@ -5,5 +5,6 @@ pub mod interactions;
 pub mod matching;
 pub mod mismatch;
 pub mod ordering;
+pub mod rebase_time;
 pub mod sanitize;
 pub mod traffic;

@@ -223,3 +223,39 @@ fn conductor_history_records_replays_and_reports_the_changed_reply() {
     assert_eq!(checked.json["first"]["expected"], "reply to: fixture history");
     assert_eq!(checked.json["first"]["actual"], "changed: fixture history");
 }
+
+#[test]
+fn replay_serves_a_fresh_expiry_from_an_old_cassette() {
+    // Given a cassette recorded in 2000 with an expiry two minutes after its recording.
+    let dir = tempfile::tempdir().unwrap();
+    let upstream = Upstream::start();
+    let set = dir.path().join("expiry");
+    let recorded_expiry = 946_684_920_000_i64;
+    *upstream.extra.lock().unwrap() = (String::new(), json!({
+        "session": {"expiresAt": recorded_expiry},
+        "createdAt": 946_684_800_000_i64,
+    }).to_string().into_bytes());
+    let mut record = Tool::start(dir.path(), &["record", "--set", &text(&set), "--upstream", &format!("http://{}", upstream.addr)], &[]);
+    assert_eq!(http(record.addr, "GET", "/api/extra", &[], "").0, 200);
+    assert_eq!(record.stop().code, 0);
+    upstream.stop();
+    let header_path = set.join("cassette.json");
+    let mut header: Value = serde_json::from_slice(&std::fs::read(&header_path).unwrap()).unwrap();
+    header["provenance"]["recorded_at"] = json!("2000-01-01T00:00:00Z");
+    std::fs::write(header_path, header.to_string()).unwrap();
+    std::fs::write(set.join("mimic.toml"), "rules = \"rules.json\"\n[proxy.replay]\nrebase_time = [\"expiresAt\"]\n").unwrap();
+
+    // When a client replays the response today, with the original server stopped.
+    let before = wf_kit::time::now_ms();
+    let mut replay = Tool::start(dir.path(), &["replay", &text(&set)], &[]);
+    let (status, _, body) = http(replay.addr, "GET", "/api/extra", &[], "");
+    let after = wf_kit::time::now_ms();
+    let session: Value = serde_json::from_str(&body).unwrap();
+    let done = replay.stop();
+
+    // Then only the configured expiry is shifted and the replay uses no upstream connection.
+    assert_eq!(status, 200);
+    assert!((before + 120_000..=after + 120_000).contains(&session["session"]["expiresAt"].as_i64().unwrap()), "{session}");
+    assert_eq!(session["createdAt"], 946_684_800_000_i64);
+    assert_eq!((done.code, &done.json["mismatch_count"], &done.json["upstream_connections"]), (0, &json!(0), &json!(0)));
+}

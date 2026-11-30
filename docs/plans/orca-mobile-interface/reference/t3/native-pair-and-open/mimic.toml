@@ -10,3 +10,4 @@ commit_pointer = "/commit"
 
 [proxy.replay]
 ignore_keys = ["httpSnapshotFallback", "afterSequence"]
+rebase_time = ["expiresAt", "nextExpiresAt"]

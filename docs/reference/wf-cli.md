@@ -5752,6 +5752,13 @@ a value of this machine the client still holds from the run that was recorded
 (the home and temp directory, the host and user name, a tailnet name, and what
 --mask adds) is compared as the fixture value the recording has in its place.
 
+The set may also list rebase_time = ["expiresAt"] under [proxy.replay].
+Named absolute timestamps in JSON HTTP and WebSocket replies are shifted by
+the difference between replay start and the cassette's recorded_at. The
+proxy accepts RFC 3339 text and integer Unix timestamps in seconds or
+milliseconds. For integers it chooses the unit closest to recorded_at.
+Relative durations such as expires_in should stay out of rebase_time.
+
 A socket whose replies name the request they answer (the T3 orchestration
 socket, JSON-RPC) is replayed by request: a request takes the recorded request
 of the same method and payload, and gets that one's recorded replies, in

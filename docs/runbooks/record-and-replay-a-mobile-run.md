@@ -80,6 +80,8 @@ Open the chat again. The same messages appear and the header shows no reconnect.
 
 When the app asks for something the set does not have, the replay closes that socket with code 1011 (or answers 502), exits 1 and names the route or RPC method, the nearest recording (`interactions.jsonl:<line>`, step) and the fields that differ. Two kinds of difference are normal for an unmodified client and are settled in the set, not in the client: a key it sends only on some runs goes into `[proxy.replay] ignore_keys`, and an id or time it makes up is masked by a rule in `rules.json`.
 
+The pinned T3 sets opt in to rebasing `expiresAt` and `nextExpiresAt` in JSON replies. The replay shifts those absolute times by the age of the recording. This preserves how much time remained at capture. The OAuth `expires_in` duration keeps its original value.
+
 ### Record and replay from an unpaired client
 
 Reinstalling T3 Code leaves its pairing in the simulator keychain. Clear the keychain only on the disposable target before each side of this journey. Stop any existing Appium session for the target first. The source simulator `rca` is read for the app bundle.

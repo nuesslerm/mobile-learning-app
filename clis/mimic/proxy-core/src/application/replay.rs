@@ -5,6 +5,7 @@ use crate::domain::interactions::{route, CHANNEL_HTTP, CHANNEL_OPEN, OP_HTTP, OP
 use crate::domain::matching::{pick, Candidate, Key, Keys, Tolerance};
 use crate::domain::mismatch::{nearest, Mismatch};
 use crate::domain::ordering::{Out, Payload, Script, Session};
+use crate::domain::rebase_time::RebaseTime;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use mimic_core::cassette::{Dir, Interaction};
@@ -55,6 +56,7 @@ struct Socket {
 pub struct Replayer {
     keys: Keys,
     reply_paths: Option<Bindings>,
+    reply_time: Option<RebaseTime>,
     exchanges: Vec<Exchange>,
     scripts: Vec<Script>,
     sockets: Vec<Socket>,
@@ -129,7 +131,17 @@ impl Replayer {
                 _ => {}
             }
         }
-        Ok(Replayer { keys, reply_paths: None, exchanges, scripts, sockets, sessions: BTreeMap::new(), opened: 0, settle_ms, mismatches: Vec::new(), http: Counts::default(), ws: Counts::default() })
+        Ok(Replayer { keys, reply_paths: None, reply_time: None, exchanges, scripts, sockets, sessions: BTreeMap::new(), opened: 0, settle_ms, mismatches: Vec::new(), http: Counts::default(), ws: Counts::default() })
+    }
+
+    pub fn rebase_reply_time(&mut self, keys: Vec<String>, recorded_at: Option<&str>, replay_ms: i64) -> Result<(), String> {
+        self.reply_time = if keys.is_empty() {
+            None
+        } else {
+            let recorded = recorded_at.ok_or("rebase_time requires a recorded_at timestamp in the cassette provenance")?;
+            Some(RebaseTime::new(keys, recorded, replay_ms)?)
+        };
+        Ok(())
     }
 
     pub fn bind_reply_paths(&mut self, mut paths: Vec<(String, String)>) {
@@ -149,7 +161,15 @@ impl Replayer {
         self.exchanges[at].used += 1;
         self.http.matched += 1;
         self.http.reused += u32::from(reused);
-        Some(self.exchanges[at].reply.clone())
+        let mut reply = self.exchanges[at].reply.clone();
+        if let Some(time) = &self.reply_time {
+            if let Ok(mut value) = serde_json::from_slice(&reply.body) {
+                if time.apply(&mut value) {
+                    reply.body = serde_json::to_vec(&value).expect("a JSON value serializes");
+                }
+            }
+        }
+        Some(reply)
     }
 
     pub fn http(&mut self, method: &str, target: &str, headers: &[(String, String)], body: &[u8]) -> Answer {
@@ -197,6 +217,9 @@ impl Replayer {
                 Out::Send(Payload::Json(value)) => {
                     if let Some(paths) = &self.reply_paths {
                         *value = paths.value(value);
+                    }
+                    if let Some(time) = &self.reply_time {
+                        time.apply(value);
                     }
                 }
                 _ => {}
@@ -302,6 +325,42 @@ mod tests {
         // Then the response is usable on the machine and the saved payload remains portable.
         assert_eq!(out, [Out::Send(Payload::Json(json!({"type":"response", "id":42, "ok":true, "result":{"path":"/example/local/workspaces/chat"}})))]);
         assert!(recording.set.cassette.jsonl().contains("/fixture/workspaces/chat"));
+    }
+
+    #[test]
+    fn given_an_old_recording_when_it_replays_then_only_named_reply_expiries_shift() {
+        // Given an old socket recording with expiry fields in both directions.
+        const POINT: &str = "2000-01-01T00:00:00Z";
+        const OLD_MS: i64 = 946_684_800_000;
+        let events = vec![
+            Event::WsOpen { connection: 1, target: "/ws".into(), status: 101 },
+            frame(Dir::C2s, json!({"type":"invoke", "id":1, "cmd":"session", "args":{"expiresAt":OLD_MS}})),
+            frame(Dir::S2c, json!({"type":"response", "id":1, "ok":true, "result":{
+                "expiresAt": "2000-01-01T00:02:00Z",
+                "createdAt": POINT,
+                "expires_in": 120,
+                "items": [{"expiresAt": OLD_MS + 120_000}, {"expiresAt": OLD_MS / 1000 + 120}, {"expiresAt": null}],
+            }})),
+        ];
+        let meta = Meta { kind: Kind::Authored, target: None, tool: ToolInfo { mimic: "0".into(), git: None }, recorded_at: Some(POINT.into()), recorded_on: None, source: None, note: None };
+        let recording = record(&events, default_rules(), &Policy::default(), meta).expect("recorded");
+        let mut replay = Replayer::new(&recording.set, &[], Tolerance::default(), 300).expect("replay");
+        let now = OLD_MS + 86_400_000;
+        replay.rebase_reply_time(vec!["expiresAt".into()], recording.set.cassette.header.provenance.recorded_at.as_deref(), now).unwrap();
+
+        // When the exact recorded request arrives after a day.
+        let Upgrade::Accept(session) = replay.upgrade("/ws", 0) else { panic!("expected a socket") };
+        let request = Payload::Json(json!({"type":"invoke", "id":42, "cmd":"session", "args":{"expiresAt":OLD_MS}}));
+        let out = replay.frame(session, &request, 1);
+
+        // Then only configured reply fields shift, keeping both units and unrelated timestamps.
+        assert_eq!(out, [Out::Send(Payload::Json(json!({"type":"response", "id":42, "ok":true, "result":{
+            "expiresAt": "2000-01-02T00:02:00Z",
+            "createdAt": POINT,
+            "expires_in": 120,
+            "items": [{"expiresAt": now + 120_000}, {"expiresAt": now / 1000 + 120}, {"expiresAt": null}],
+        }})))]);
+        assert!(!recording.set.cassette.jsonl().contains("2000-01-02"));
     }
 
     #[test]

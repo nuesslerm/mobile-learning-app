@@ -51,9 +51,17 @@ pub fn replay_verb(p: &Parsed) -> Done {
     let (duration, settle) = (number("duration")?.filter(|d| *d > 0), number("settle-ms")?.unwrap_or(SETTLE_MS));
     let policy = policy_for(&content.rules, Policy::default());
     let toml = set.dir.join("mimic.toml");
-    let ignore_keys = if toml.is_file() { load_config(&toml)?.replay_ignore_keys } else { Vec::new() };
+    let (ignore_keys, rebase_time) = if toml.is_file() {
+        let config = load_config(&toml)?;
+        (config.replay_ignore_keys, config.replay_rebase_time)
+    } else {
+        (Vec::new(), Vec::new())
+    };
     let tolerance = Tolerance { ignore_keys, machine: masks(p)? };
     let mut replayer = Replayer::new(&content, &policy.secret_keys, tolerance, settle).map_err(|e| fail(e, format!("fix {}", set.dir.join("rules.json").display())))?;
+    let started = wf_kit::time::now_ms();
+    replayer.rebase_reply_time(rebase_time, content.cassette.header.provenance.recorded_at.as_deref(), started)
+        .map_err(|e| fail(e, "check the cassette provenance before setting [proxy.replay] rebase_time"))?;
     if let Some(raw) = p.val("reply-path") {
         let invalid = || fail("--reply-path expects absolute fixture-path=local-path pairs", "wf mimic proxy replay --help");
         let paths = raw.split(',').map(|pair| {
@@ -70,7 +78,6 @@ pub fn replay_verb(p: &Parsed) -> Done {
     for signal in [signal_hook::consts::SIGINT, signal_hook::consts::SIGTERM] {
         let _ = signal_hook::flag::register(signal, stop.clone());
     }
-    let started = wf_kit::time::now_ms();
     let explicit = match p.val("allow-host") {
         None => None,
         Some(hosts) => {
