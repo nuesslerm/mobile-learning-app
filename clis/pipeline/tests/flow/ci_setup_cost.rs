@@ -109,6 +109,27 @@ fn ios_renews_azure_sign_in_after_device_setup_when_journeys_need_to_run() {
 }
 
 #[test]
+fn azure_compiler_cache_is_opt_in_for_one_trusted_integration_shard() {
+    // Given the hosted integration job and its caller's cache driver input
+    let workflow = read(".github/workflows/pipeline.yml");
+    let job = job_block(&workflow, "integration-tests");
+
+    // When the workflow opts in to using the Azure compiler cache
+    let selection = job.lines().find(|line| line.contains("INTEGRATION_SCCACHE_AZURE:")).expect("select the archive driver per shard");
+    for required in ["integration_sccache == 'azure'", "matrix.shard == 2", "github.event_name == 'push'", "github.ref == 'refs/heads/dev'"] {
+        assert!(selection.contains(required), "{selection}");
+    }
+    let azure = job.find("uses: ./.github/actions/sccache-azure").expect("prepare Azure cache");
+    let compile = job.find("name: Integration tests").expect("run the integration workload");
+    assert!(azure < compile);
+
+    // Then only that shard skips its GitHub compiler archives and uses Azure
+    assert!(job[..azure].contains("if: env.INTEGRATION_SCCACHE_AZURE != 'true'"));
+    assert!(job[azure..compile].contains("if: env.INTEGRATION_SCCACHE_AZURE == 'true'"));
+    assert!(job[compile..].contains("!cancelled() && env.INTEGRATION_SCCACHE_AZURE != 'true'"));
+}
+
+#[test]
 fn the_browser_job_installs_chromium_beside_the_web_export_and_joins_it_before_its_tests() {
     // Given the e2e workflow
     let text = read(".github/workflows/e2e-tests.yml");

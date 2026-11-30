@@ -86,6 +86,11 @@ Nx supports `local`, `azure`, and `blob`. An explicit file defaults to `local` f
 
 The reusable CI workflows take the JSON input `cache_drivers`. They default to `{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions"}`. Set `nx.driver` to `local` for the runner's Nx disk cache, `sccache` to `disk` for a runner-local compiler cache, or `pnpm` to `disk` to install using the runner store without restoring or saving an archive. The compiler driver `off` skips automatic wrapper setup. The `blob` drivers require configured blob stores. CI writes its effective Nx and sccache choices to the same config path as the local CLI.
 
+
+## Azure sccache pilot
+
+The backend build caller sets `integration_sccache: azure` in its `cache_drivers` JSON to try Azure on Linux x64 integration shard 2. This shard uses sccache v0.20.1 with disk first and Azure Blob second. It reads `AZURE_SCCACHE_CACHE_IDENTITY` for the client and tenant IDs of a managed identity scoped to the private `sccache-integration-pilot` container. The identity trusts push runs on `dev`. Azure removes pilot blobs seven days after their last modification. Disk caching continues when Azure fails, and the shard reports compiler statistics for both cache levels.
+
 ## Azure Nx task cache
 
 Azure Blob Storage serves individual Nx task results through the `wf` cache bridge. Nx checks its local task cache before asking Azure. Nx 23.2 defaults to `~/.nx/<workspace-id>/cache`, shared across the repository's worktrees. Set `NX_CACHE_DIRECTORY` and `NX_WORKSPACE_DATA_DIRECTORY` to fresh temporary directories when proving Azure replay. [Nx cache location](https://nx.dev/docs/kb/change-cache-location)

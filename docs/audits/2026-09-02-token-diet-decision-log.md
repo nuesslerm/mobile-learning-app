@@ -4093,6 +4093,9 @@ The [hosted iOS sample](https://github.com/nuesslerm/mobile-learning-app/actions
 
 The same local batch exposed an inherited sccache lock. The staged gate finished, but the layout gate waited 330 seconds until its blocked lock attempt was stopped. The running sccache server still had the old lock open. In a one-daemon fixture, the next nonblocking lock attempt returned 1 before the launcher passed `flock --close` and 0 after it. Keep the lock for the Cargo command’s lifetime and use a new lock filename so existing daemons can finish with their old descriptors.
 
+
+[Issue #111](https://github.com/nuesslerm/mobile-learning-app/issues/111) pilots Azure for one Linux integration shard. Three GitHub integration sccache archives occupied 2.84 GiB, including 1.45 GiB for shard 2. A local one-crate check ran sccache v0.20.1 in `disk,azure` mode against a loopback endpoint that refused Blob requests. It took 1.20 seconds for two builds with separate output directories. The first compiled and wrote one disk entry despite the Azure write refusal. The second hit disk. A GitHub OIDC fixture also verified the Azure audience and private token file. Keep the pilot scoped to shard 2 while measuring hosted hits and transfer.
+
 Quota check. In the first [CLI cache refresh](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46318606935), shard 1 saved 837 MiB after 266 hits and 14 misses (95.0%) and shard 2 saved 66 MiB after 0 hits and 142 misses. The dev branch held 7.13 GiB of sccache archives against the repository’s 10 GiB shared cache. Keep a core fallback at 90% or higher cacheable compiler hits so sparse archives can still improve without reuploading ones that already serve most compiles. Nine local save-decision cases covered cold, exact and partial restores, the 90% boundary, zero compiles and the size cap.
 
 ## 2026-11-29 · Browser device command isolation ([#109](https://github.com/nuesslerm/mobile-learning-app/issues/109))

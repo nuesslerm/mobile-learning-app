@@ -11,7 +11,7 @@ on:
   workflow_call:
     inputs:
       cache_drivers:
-        description: JSON object selecting nx, sccache and pnpm drivers
+        description: JSON selecting nx, sccache and pnpm drivers. integration_sccache can opt shard 2 into Azure.
         type: string
         default: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions"}'
       runner:
@@ -953,7 +953,12 @@ jobs:
         env:
           PLAN: ${{ needs.plan.outputs.plan }}
         run: printf '%s' "$PLAN" > "$RUNNER_TEMP/plan.json"
+      - name: Select the integration compiler cache
+        env:
+          INTEGRATION_SCCACHE_AZURE: ${{ fromJSON(inputs.cache_drivers).integration_sccache == 'azure' && matrix.shard == 2 && github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' && runner.os == 'Linux' && runner.arch == 'X64' && 'true' || 'false' }}
+        run: echo "INTEGRATION_SCCACHE_AZURE=$INTEGRATION_SCCACHE_AZURE" >> "$GITHUB_ENV"
       - uses: ./.github/actions/sccache-cache
+        if: env.INTEGRATION_SCCACHE_AZURE != 'true'
         timeout-minutes: 5
         continue-on-error: true
         with:
@@ -970,6 +975,13 @@ jobs:
           azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' }}
           account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
           identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
+      - uses: ./.github/actions/sccache-azure
+        if: env.INTEGRATION_SCCACHE_AZURE == 'true'
+        continue-on-error: true
+        timeout-minutes: 3
+        with:
+          account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
+          identity: ${{ vars.AZURE_SCCACHE_CACHE_IDENTITY }}
       # Each built binary run as a black box (vm-ops-api's suite, the services') with every dependency a fake, through the Nx cache;
       # a task writes its suites' run records (<suite>/report.json, trace.json) to its own folder under .agents/tmp/test-output, an Nx output the cache restores
       - name: Integration tests
@@ -978,10 +990,16 @@ jobs:
           WF_TEST_OUTPUT_DIR: ${{ runner.temp }}/test-output
           WF_PERFORMANCE_DB: ${{ runner.temp }}/test-runs/integration-spans.sqlite
         run: wf --performance test run --stage integration-tests --plan "$RUNNER_TEMP/plan.json" --shard "${{ matrix.shard }}/${{ needs.plan.outputs.shard_count }}" ${{ needs.plan.outputs.fresh == 'true' && '--fresh' || '' }}
+      - name: Report Azure compiler cache
+        if: ${{ !cancelled() && env.INTEGRATION_SCCACHE_AZURE == 'true' }}
+        continue-on-error: true
+        run: |
+          sccache --show-stats --stats-format json | jq -c .
+          sccache --show-stats >> "$GITHUB_STEP_SUMMARY"
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
         continue-on-error: true
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.INTEGRATION_SCCACHE_AZURE != 'true' }}
         with:
           driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
           mode: save
