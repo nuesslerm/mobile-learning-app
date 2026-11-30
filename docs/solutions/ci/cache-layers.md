@@ -101,7 +101,7 @@ The hosted core, integration, CLI, browser, Android, and iOS E2E jobs on `dev` a
 
 ## Local pnpm and Rust caches
 
-`pnpm run setup` installs the pinned sccache through mise. Cargo builds during bootstrap and pnpm postinstall use the disk cache when sccache is installed and `RUSTC_WRAPPER` is unset, unless the file selects a different compiler driver. `wf test run --stage` and `wf check --staged` use disk sccache when the config selects it, including when Nx is set to `local`. The default macOS directory is `~/Library/Caches/Mozilla.sccache`. Check reuse with `sccache --show-stats`.
+`pnpm run setup` installs the pinned sccache through mise. Cargo builds during bootstrap and pnpm postinstall use the disk cache when sccache is installed and `RUSTC_WRAPPER` is unset, unless the file selects a different compiler driver. The local `wf-lazy` launcher also uses disk sccache to build its commands when the config selects it. The same setting applies to Cargo tasks in `wf test run --stage` and `wf check --staged`, including when Nx is set to `local`. The default macOS directory is `~/Library/Caches/Mozilla.sccache`. Check reuse with `sccache --show-stats`.
 
 Local pnpm uses the disk store at `pnpm store path`. Both local setup and hosted installs prefer cached packages and can fetch anything missing. Hosted CI enforces the committed lockfile and its `github-actions` driver restores the store before install.
 

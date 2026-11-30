@@ -2,7 +2,7 @@
 //! cargo's own freshness check (about 0.3 s when current), under a lock so two first calls build once.
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
-use std::process::{exit, Command};
+use std::process::{exit, Command, Stdio};
 
 /// verb, package, binary: the verbs whose crate ships a thin binary that serves them like the router does.
 pub const TABLE: &[(&str, &str, &str)] = &[
@@ -57,6 +57,23 @@ fn repo_root() -> PathBuf {
     out.map_or_else(|| PathBuf::from("."), |o| PathBuf::from(String::from_utf8_lossy(&o.stdout).trim()))
 }
 
+fn disk_sccache() -> bool {
+    if std::env::var_os("RUSTC_WRAPPER").is_some() {
+        return false;
+    }
+    let Some(home) = std::env::var_os("HOME") else { return false; };
+    let config = PathBuf::from(home).join(".config/wf/cache.json");
+    let use_disk = r#"
+        const config = JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8'));
+        const driver = config?.sccache;
+        const object = config && typeof config === 'object' && !Array.isArray(config);
+        process.exit(object && (driver === undefined || driver === 'disk') ? 0 : 1);
+    "#;
+    config.is_file()
+        && Command::new("sccache").arg("--version").stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|status| status.success())
+        && Command::new("node").args(["-e", use_disk]).arg(config).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|status| status.success())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (package, bin) = target_of(&args);
@@ -65,13 +82,16 @@ fn main() {
     let target = std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("clis/target"), PathBuf::from);
     let cargo = std::env::var("WF_LAZY_CARGO").unwrap_or_else(|_| "cargo".to_string());
     let build = ["build", "--locked", "-p", package, "--bin", bin, "--manifest-path", &manifest.display().to_string()];
-    let status = Command::new("flock")
-        .arg(target.join(".wf-lazy.lock"))
+    let mut command = Command::new("flock");
+    command.arg(target.join(".wf-lazy.lock"))
         .arg(&cargo)
         .args(build)
         .env("CARGO_INCREMENTAL", "0")
-        .env("CARGO_TARGET_DIR", &target)
-        .status();
+        .env("CARGO_TARGET_DIR", &target);
+    if disk_sccache() {
+        command.env("RUSTC_WRAPPER", "sccache");
+    }
+    let status = command.status();
     match status {
         Ok(s) if s.success() => {}
         Ok(s) => {

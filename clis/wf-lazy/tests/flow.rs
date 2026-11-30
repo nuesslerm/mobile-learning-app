@@ -12,7 +12,7 @@ impl Bench {
         let p = dir.path();
         std::fs::create_dir_all(p.join("target/debug")).unwrap();
         let script = format!(
-            "#!/bin/bash\necho \"$*\" >> \"{log}\"\nif [ {exit} -ne 0 ]; then exit {exit}; fi\nbin=\"\"\nwhile [ $# -gt 0 ]; do if [ \"$1\" = --bin ]; then bin=$2; fi; shift; done\nprintf '#!/bin/sh\\necho ran:%s \"$*\"\\n' \"$bin\" > \"{target}/debug/$bin\"\nchmod +x \"{target}/debug/$bin\"\n",
+            "#!/bin/bash\necho \"$*\" >> \"{log}\"\nprintf '%s' \"${{RUSTC_WRAPPER-}}\" > \"{log}.wrapper\"\nif [ {exit} -ne 0 ]; then exit {exit}; fi\nbin=\"\"\nwhile [ $# -gt 0 ]; do if [ \"$1\" = --bin ]; then bin=$2; fi; shift; done\nprintf '#!/bin/sh\\necho ran:%s \"$*\"\\n' \"$bin\" > \"{target}/debug/$bin\"\nchmod +x \"{target}/debug/$bin\"\n",
             log = p.join("cargo.log").display(),
             exit = cargo_exit,
             target = p.join("target").display(),
@@ -22,14 +22,18 @@ impl Bench {
         Bench { dir }
     }
 
-    fn run(&self, args: &[&str]) -> Output {
+    fn command(&self, args: &[&str]) -> Command {
         let p: &Path = self.dir.path();
-        Command::new(env!("CARGO_BIN_EXE_wf-lazy"))
-            .args(args)
+        let mut command = Command::new(env!("CARGO_BIN_EXE_wf-lazy"));
+        command.args(args)
+            .env("HOME", p)
             .env("WF_LAZY_CARGO", p.join("cargo"))
-            .env("CARGO_TARGET_DIR", p.join("target"))
-            .output()
-            .unwrap()
+            .env("CARGO_TARGET_DIR", p.join("target"));
+        command
+    }
+
+    fn run(&self, args: &[&str]) -> Output {
+        self.command(args).output().unwrap()
     }
 
     fn builds(&self) -> Vec<String> {
@@ -39,6 +43,35 @@ impl Bench {
 
 fn stdout(o: &Output) -> String {
     String::from_utf8_lossy(&o.stdout).trim().to_string()
+}
+
+#[test]
+fn the_launcher_uses_the_configured_disk_compiler_cache_and_keeps_an_explicit_wrapper() {
+    // Given a local cache config and an executable sccache available to the launcher
+    let bench = Bench::new(0);
+    let home = bench.dir.path();
+    let config = home.join(".config/wf/cache.json");
+    std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+    let sccache = home.join("sccache");
+    std::fs::write(&sccache, "#!/bin/sh\nexit 0\n").unwrap();
+    assert!(Command::new("chmod").arg("+x").arg(&sccache).status().unwrap().success());
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let path = std::env::join_paths(std::iter::once(home.to_path_buf()).chain(std::env::split_paths(&path))).unwrap();
+
+    for (driver, wrapper, expected) in [("disk", None, "sccache"), ("off", None, ""), ("disk", Some("explicit"), "explicit"), ("disk", Some(""), "")] {
+        // When wf-lazy builds the selected command
+        std::fs::write(&config, format!(r#"{{"sccache":"{driver}"}}"#)).unwrap();
+        let mut command = bench.command(&["cache", "--help"]);
+        command.env("PATH", &path).env_remove("RUSTC_WRAPPER");
+        if let Some(wrapper) = wrapper {
+            command.env("RUSTC_WRAPPER", wrapper);
+        }
+        let output = command.output().unwrap();
+
+        // Then cargo sees the configured wrapper and any choice the caller made explicitly
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(std::fs::read_to_string(home.join("cargo.log.wrapper")).unwrap(), expected, "{driver}");
+    }
 }
 
 #[test]
