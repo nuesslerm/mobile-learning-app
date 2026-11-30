@@ -752,7 +752,7 @@ jobs:
             exit 1
           fi
           tar -czf wf-linux-arm64.tar.gz "${binaries[@]}"
-          sha256sum wf-linux-arm64.tar.gz > wf-linux-arm64.tar.gz.sha256
+          sha256sum wf-linux-arm64.tar.gz > "$stage/wf-linux-arm64.tar.gz.sha256"
           gh release create "$tag" --prerelease --target "$GITHUB_SHA" --title "Azure RCA ${GITHUB_SHA:0:8}" \
             --notes "ARM64 CLI for the five Azure RCA images tagged sha-${GITHUB_SHA:0:8}." \
             wf-linux-arm64.tar.gz wf-linux-arm64.tar.gz.sha256

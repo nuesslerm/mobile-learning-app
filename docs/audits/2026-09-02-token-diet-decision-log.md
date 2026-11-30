@@ -4485,3 +4485,9 @@ Decision: land the drawer change. The React Compiler (it memoises this kind of c
 The two-turn checkpoint-restore fixture took 10.6 s with the cache enabled. The browser and Git readback passed, then Chromium's disk-cache thread faulted and launcher teardown failed. With the GPU shader disk cache disabled, the same browser journey took 11.0 s, 10.3 s and 11.0 s. The rebuilt CLI passed the same journey in 10.7 s. The launcher, cassette and Git readback passed each time. The macOS crash-report list gained no Conductor entries in those runs.
 
 Decision. Disable the GPU shader disk cache for offscreen launch. Keep the existing renderer and native profiles, including the state required to reopen chats.
+
+## 2026-11-30 · Azure RCA release checksum write
+
+The workflow write-path guard reproduced the hosted checksum-path failure in 0.22 s. With the destination written explicitly under the staging directory, the focused flow passed in 0.02 s on the warm build. One shell probe wrote the expected checksum for a synthetic archive and kept the release asset name in the checksum record.
+
+Decision. Write the checksum to the existing release staging directory by its resolved path.
