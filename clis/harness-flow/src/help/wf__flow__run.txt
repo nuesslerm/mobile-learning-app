@@ -1,5 +1,5 @@
 Usage: wf flow run [<test file>] [--file <test file>] [--app mla-tamagui] [--goldens | --update-goldens]
-                   [--theme light|dark|both] [--publish] [--json]
+                   [--theme light|dark|both] [--skin tamagui|orca] [--publish] [--json]
 
 Runs the flow tests of frontend/<app> (vitest, vitest.flow.config.ts, --configLoader runner), all of them or one file,
 with FLOW_DEBUG_OUT pointed at .flow-report/debug.jsonl so the tests' logAt/breakAt stops are recorded. Flow tests are
@@ -14,3 +14,6 @@ compares every screenshot with tests/goldens/<suite>/<name>.<theme>.png and exit
 --update-goldens writes them. --theme light|dark|both (default: light, or both with a goldens flag). With one test file
 only that file's goldens are touched; a full --update-goldens run also removes goldens no test produces any more. Each
 theme ends with "goldens (<theme>): <.flow-goldens/<theme>/report.html>".
+
+--skin tamagui|orca (default: tamagui) runs the tests under that skin (FLOW_SKIN), as a build carries one. Orca's goldens are
+tests/goldens-orca/<suite>/<name>.<theme>.png, so each skin's look is compared with its own.

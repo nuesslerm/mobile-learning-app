@@ -6,14 +6,14 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const SPEC: Spec = Spec { values: &["file", "app", "theme"], flags: &["publish", "json", "goldens", "update-goldens"], positional: Positional::AtMost(1), ..Spec::NONE };
+const SPEC: Spec = Spec { values: &["file", "app", "theme", "skin"], flags: &["publish", "json", "goldens", "update-goldens"], positional: Positional::AtMost(1), ..Spec::NONE };
 
 fn app_dir(app: &str) -> PathBuf {
     wf_kit::root::repo_root().join("frontend").join(app)
 }
 
 /// `wf flow run [<test file>] [--file <test file>] [--app mla-tamagui] [--goldens | --update-goldens] [--theme light|dark|both]
-/// [--publish]`: exit code is vitest's, or 1 when a golden differs; stdout ends with `report: <path>` and, with `--publish`,
+/// [--skin tamagui|orca] [--publish]`: exit code is vitest's, or 1 when a golden differs; stdout ends with `report: <path>` and, with `--publish`,
 /// `bundle: <url>`.
 pub fn run(args: &[String]) -> Option<i32> {
     let (verb, rest) = args.split_first()?;
@@ -33,6 +33,13 @@ pub fn run(args: &[String]) -> Option<i32> {
     // every run paints its screenshots; a plain run in the light theme only, a golden run in both unless --theme says
     let theme = p.val("theme").unwrap_or(if goldens { "both" } else { "light" });
     let themes: Vec<&str> = if theme == "both" { vec!["light", "dark"] } else { vec![theme] };
+    // a build carries one skin and so does a run; each skin has goldens of its own, so one skin's look never passes for the other's
+    let skin = p.val("skin").unwrap_or("tamagui");
+    if skin != "tamagui" && skin != "orca" {
+        println!("{}", json!({ "error": format!("--skin {skin}: not a skin"), "next": "--skin tamagui or --skin orca" }));
+        return Some(2);
+    }
+    let goldens_dir = if skin == "orca" { "tests/goldens-orca" } else { "tests/goldens" };
     harness_core::run_stop::arm();
     let mut code = 0;
     for theme in themes {
@@ -45,7 +52,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         // each test freezes its screenshots as HTML; jsdom cannot paint, so Chromium renders the frozen pages after
         let snapshots = dir.join(".flow-goldens").join(theme).join("snapshots");
         let _ = std::fs::remove_dir_all(dir.join(".flow-goldens").join(theme));
-        cmd.env("FLOW_THEME", theme).env("FLOW_GOLDENS_OUT", &snapshots);
+        cmd.env("FLOW_THEME", theme).env("FLOW_GOLDENS_OUT", &snapshots).env("FLOW_SKIN", skin);
         if goldens {
             cmd.env("FLOW_GOLDENS", "1");
         }
@@ -63,7 +70,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         code = code.max(status.code().unwrap_or(1));
         let mode = if p.flag("update-goldens") { "update" } else if goldens { "compare" } else { "save" };
         let paint = wf_kit::performance::HarnessSpan::begin("flow", "goldens");
-        let paint_status = check_goldens(&dir, theme, &snapshots, mode, file.is_some());
+        let paint_status = check_goldens(&dir, theme, &snapshots, goldens_dir, mode, file.is_some());
         paint.finish(if paint_status == 0 { "ok" } else { "error" });
         code = code.max(paint_status);
     }
@@ -83,12 +90,12 @@ pub fn run(args: &[String]) -> Option<i32> {
     Some(code)
 }
 
-/// `wf flow goldens` over one theme's frozen pages: paints them (`save`), compares with `tests/goldens`, or rewrites them.
-fn check_goldens(dir: &Path, theme: &str, snapshots: &Path, mode: &str, one_file: bool) -> i32 {
+/// `wf flow goldens` over one theme's frozen pages: paints them (`save`), compares with the skin's goldens, or rewrites them.
+fn check_goldens(dir: &Path, theme: &str, snapshots: &Path, goldens_dir: &str, mode: &str, one_file: bool) -> i32 {
     let Ok(exe) = harness_core::device::self_exe() else { return 1 };
     let report = dir.join(".flow-goldens").join(theme).join("report.html");
     let mut cmd = Command::new(exe);
-    cmd.current_dir(dir).args(["flow", "goldens", "--snapshots"]).arg(snapshots).args(["--goldens", "tests/goldens", "--color-scheme", theme, "--threshold", "0.0001", "--report"]).arg(&report);
+    cmd.current_dir(dir).args(["flow", "goldens", "--snapshots"]).arg(snapshots).args(["--goldens", goldens_dir, "--color-scheme", theme, "--threshold", "0.0001", "--report"]).arg(&report);
     match mode {
         "update" => {
             cmd.arg("--update");
