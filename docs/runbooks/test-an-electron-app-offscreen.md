@@ -80,7 +80,7 @@ python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-replay.py \
   "$seed" "$synthetic_repo" "$out/chat-window"
 ~~~
 
-The fixture copies the seed separately for reference and replay, records the stock chat-window controls, verifies the cassette, and replays it with the native companion absent. On replay, the fixture creates one linked worktree at the live path after Mimic accepts the workspace insert. It retains the recorded Git metadata basename so the renderer's local Git watcher sees the expected directory. The fixture removes its worktrees when each run ends.
+The fixture copies the seed separately for reference and replay, records the stock chat-window controls, verifies the cassette, and replays it with the native companion absent. Both disposable launches omit the host SSH socket so recorded local shell commands can match their replay requests. Reference setup includes the observed read-only Xcode license check. On replay, the fixture creates one linked worktree at the live path after Mimic accepts the workspace insert. It retains the recorded Git metadata basename so the renderer's local Git watcher sees the expected directory. The fixture removes its worktrees when each run ends.
 
 The command writes both launcher results, the cassette, and the harness reports and recordings. Success requires all renderer assertions, zero proxy mismatches, and zero upstream connections. [Stock chat inventory](../plans/conductor-desktop-rca/chat-window-inventory.md)
 

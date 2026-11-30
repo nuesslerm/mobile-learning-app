@@ -4298,6 +4298,8 @@ Built both Cargo packages and the `wf` router on macOS. One warm help call for e
 
 One local run of the versioned fixture on macOS took 54.33 s end to end. The stock browser journey took 13.2 s and the offline browser journey took 12.9 s. Cassette file verification passed. Replay had zero mismatches and zero upstream connections. Keep the single fixture command for the stock capture and offline replay so both use independently copied profiles with the same starting repository.
 
+A local diagnostic run with the host SSH socket omitted from both launches took 120.20 s end to end (n=1, child stderr enabled). The stock browser journey took 18.5 s and the offline journey took 17.8 s. Cassette verification passed. Offline replay had zero mismatches and zero upstream connections. The first non-diagnostic trial took 108.72 s and timed out before the offline renderer became ready. Keep the socket isolation in the disposable fixture so matching for host-dependent shell commands stays exact.
+
 ## 2026-11-30 · The finished skin refactor, static half ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), P2)
 
 Every screen now imports its skin statically and the lists of excused files are gone (`c34240b0`); measured on `05acf4d1` with `expo export --platform ios --no-bytecode`, one export per value of `EXPO_PUBLIC_SKIN`, n=1 each, the counts taken with the script of the 29 Nov entry (call sites in the bundle).

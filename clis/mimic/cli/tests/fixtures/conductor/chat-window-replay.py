@@ -3,6 +3,7 @@
 import argparse
 import contextlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -227,8 +228,10 @@ def run(mode, args, cassette):
             "--mask", f"{trial}=/fixture/trial,{args.repository.parent}=/fixture/reference",
             *mode_options,
         ]
+        environment = os.environ.copy()
+        environment.pop("SSH_AUTH_SOCK", None)
         with (args.out / f"{mode}.json").open("w") as report:
-            subprocess.run(command, check=True, stdout=report, timeout=150)
+            subprocess.run(command, check=True, stdout=report, timeout=150, env=environment)
         if mode == "replay" and server.checkout is None:
             raise RuntimeError("Replay did not create its linked worktree")
         return json.loads((args.out / f"{mode}.json").read_text())

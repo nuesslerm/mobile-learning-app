@@ -15,6 +15,8 @@
       values: ["internal_settings_enabled", "internal_settings_use_defaults", "internal_stall_trace_export"],
     });
     await bridge.invoke("read_availability_records", {});
+    const command = "xcodebuild -license check 2>&1";
+    await bridge.invoke("execute_shell_command", {command, resourceCommand: command, shell: "/bin/zsh", noRcs: true});
     window.__wfConductorBootstrapProbe.done = true;
   })().catch(error => {
     window.__wfConductorBootstrapProbe.error = String(error);
