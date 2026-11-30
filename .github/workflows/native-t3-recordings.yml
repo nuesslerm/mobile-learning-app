@@ -63,8 +63,8 @@ jobs:
           curl -fsSL --retry 2 -o "$reference/t3.tar.gz" \
             'https://github.com/pingdotgg/t3code/releases/download/v0.1.9/t3-0.1.9-darwin-arm64.tar.gz'
           printf '%s  %s\n' 7d2eb8c0687b70ca03a9d35498381852d3792983589e82d1fb1831c08f0b2301 "$reference/t3.tar.gz" | shasum -a 256 -c -
-          tar -xzf "$reference/t3.tar.gz" -C "$reference"
-          test -x "$reference/t3"
+          tar -xzf "$reference/t3.tar.gz" -C "$reference" --strip-components=1
+          test "$("$reference/t3" --version)" = "t3 v$version"
           echo "NATIVE_T3_REFERENCE=$reference/t3" >> "$GITHUB_ENV"
           appium_dir="$RUNNER_TEMP/native-t3-appium"
           export APPIUM_HOME="$appium_dir/extensions"
