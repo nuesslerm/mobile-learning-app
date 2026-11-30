@@ -106,7 +106,7 @@ export function LoginScreen(): React.ReactElement {
           distribute="center"
           testID="LoginScreenSpinner"
         >
-          <Spinner />
+          <Spinner size="large" />
         </Stack>
       ) : null}
     </Stack>

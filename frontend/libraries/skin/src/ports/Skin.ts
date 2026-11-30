@@ -35,7 +35,7 @@ import type {
   StatTileProps,
 } from './Surfaces';
 import type { MenuPanelProps, ScreenHeaderSpec } from './Menu';
-import type { KeyboardToolbarButtonProps, KeyboardToolbarRailProps } from './KeyboardToolbar';
+import type { KeyboardToolbarButtonProps, KeyboardToolbarRailProps, KeyboardToolbarScrollProps, KeyboardToolbarTargetProps } from './KeyboardToolbar';
 import type { AlertDialogProps, ContentDialogProps, PageSheetProps, PromptDialogProps, SheetHeaderProps, SheetPagerProps, SheetProps, SheetScrollProps } from './Overlays';
 import type {
   CompactHeaderProps,
@@ -377,6 +377,8 @@ export interface Skin {
   SheetHeader: ComponentType<SheetHeaderProps>;
   KeyboardToolbarRail: ComponentType<KeyboardToolbarRailProps>;
   KeyboardToolbarButton: ComponentType<KeyboardToolbarButtonProps>;
+  KeyboardToolbarTarget: ComponentType<KeyboardToolbarTargetProps>;
+  KeyboardToolbarScroll: ComponentType<KeyboardToolbarScrollProps>;
   PageSheet: ComponentType<PageSheetProps>;
   SheetPager: ComponentType<SheetPagerProps>;
   AlertDialog: ComponentType<AlertDialogProps>;

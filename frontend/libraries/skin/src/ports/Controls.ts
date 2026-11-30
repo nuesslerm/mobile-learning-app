@@ -47,6 +47,8 @@ export interface ButtonProps {
 
 export interface SpinnerProps {
   accessibilityLabel?: string;
+  size?: 'small' | 'large';
+  testID?: string;
 }
 
 export interface SwitchProps {

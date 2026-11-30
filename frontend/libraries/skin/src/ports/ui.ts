@@ -13,6 +13,8 @@ export declare const skin: Skin;
 export declare function useScreenHeaderOptions(props: ScreenHeaderProps): Record<string, unknown>;
 /** Light, dark or the device's, as the person chose it in this skin; the shell follows it outside any theme provider. */
 export declare function useThemeMode(): 'light' | 'dark' | 'system';
+/** The height of the platform's own bar over the screen, where the skin hands the header to it and it is measured. */
+export declare function useNativeHeaderHeight(): number | undefined;
 /** Whether the person asked the device for less motion; false until it has answered. */
 export declare function useReducedMotion(): boolean;
 /** The skin's own stores a debugging tool may show, by name. */
@@ -98,6 +100,8 @@ export declare const SheetScroll: Skin['SheetScroll'];
 export declare const SheetHeader: Skin['SheetHeader'];
 export declare const KeyboardToolbarRail: Skin['KeyboardToolbarRail'];
 export declare const KeyboardToolbarButton: Skin['KeyboardToolbarButton'];
+export declare const KeyboardToolbarTarget: Skin['KeyboardToolbarTarget'];
+export declare const KeyboardToolbarScroll: Skin['KeyboardToolbarScroll'];
 export declare const PageSheet: Skin['PageSheet'];
 export declare const SheetPager: Skin['SheetPager'];
 export declare const AlertDialog: Skin['AlertDialog'];

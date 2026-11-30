@@ -119,7 +119,7 @@ export type {
   MenuSubmenuNode,
   ScreenHeaderSpec,
 } from './ports/Menu';
-export type { KeyboardToolbarButtonProps, KeyboardToolbarRailProps } from './ports/KeyboardToolbar';
+export type { KeyboardToolbarButtonProps, KeyboardToolbarRailProps, KeyboardToolbarRenderContext, KeyboardToolbarScrollProps, KeyboardToolbarTargetProps } from './ports/KeyboardToolbar';
 export type { AlertDialogProps, ContentDialogProps, PageSheetProps, PromptDialogProps, SheetAppearance, SheetHeaderProps, SheetPagerProps, SheetProps, SheetScrollProps } from './ports/Overlays';
 export type {
   CompactHeaderProps,

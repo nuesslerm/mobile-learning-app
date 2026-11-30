@@ -45,7 +45,7 @@ import { Badge, Button, IconButton, Notice, Separator, Spinner, Switch, Textarea
 import { Chip, SegmentedControl, Tabs, ToggleGroup } from './adapters/controls/pickers';
 import { BarChart, LineChart, PieChart, StackedBarChart, TimeSeriesChart } from './adapters/charts/charts';
 import { CompactHeader, CompactIconButton, CompactTabs, DenseActionRow, FloatingBar, FloatingSurface, AppearanceSettings, ScreenHeader, ScreenScroll, SearchPill, CollapsingHeader, GlassFill } from './adapters/chrome/chrome';
-import { KeyboardToolbarButton, KeyboardToolbarRail } from './adapters/chrome/keyboardToolbar';
+import { KeyboardToolbarButton, KeyboardToolbarRail, KeyboardToolbarScroll, KeyboardToolbarTarget } from './adapters/chrome/keyboardToolbar';
 import { MarqueeLabel } from './adapters/chrome/marqueeLabel';
 import { MenuPanel, MenuScreenHeader } from './adapters/chrome/menu';
 import { AlertDialog, ContentDialog, PageSheet, PromptDialog, Sheet, SheetHeader, SheetPager, SheetScroll } from './adapters/overlays/overlays';
@@ -134,6 +134,8 @@ export const orcaSkin: Skin = {
   SheetHeader,
   KeyboardToolbarRail,
   KeyboardToolbarButton,
+  KeyboardToolbarTarget,
+  KeyboardToolbarScroll,
   PageSheet,
   SheetPager,
   AlertDialog,

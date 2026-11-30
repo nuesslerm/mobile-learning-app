@@ -65,7 +65,7 @@ export function Button(props: ButtonProps) {
 }
 
 export function Spinner(props: SpinnerProps) {
-  return <DesignSpinner accessibilityLabel={props.accessibilityLabel} />;
+  return <DesignSpinner accessibilityLabel={props.accessibilityLabel} {...(props.size ? { size: props.size } : {})} testID={props.testID} />;
 }
 
 export function Switch(props: SwitchProps) {

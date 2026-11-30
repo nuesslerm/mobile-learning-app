@@ -113,6 +113,8 @@ export const GALLERY_ENTRIES = {
   SearchPill: 'chrome',
   KeyboardToolbarRail: 'chrome',
   KeyboardToolbarButton: 'chrome',
+  KeyboardToolbarTarget: 'chrome',
+  KeyboardToolbarScroll: 'chrome',
   BarChart: 'charts',
   LineChart: 'charts',
   PieChart: 'charts',

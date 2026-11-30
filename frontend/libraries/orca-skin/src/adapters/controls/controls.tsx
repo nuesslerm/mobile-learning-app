@@ -53,7 +53,7 @@ export function Button(props: ButtonProps) {
 }
 
 export function Spinner(props: SpinnerProps) {
-  return <ActivityIndicator accessibilityLabel={props.accessibilityLabel} />;
+  return <ActivityIndicator accessibilityLabel={props.accessibilityLabel} size={props.size} testID={props.testID} />;
 }
 
 export function Switch(props: SwitchProps) {

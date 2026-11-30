@@ -1,28 +1,18 @@
+import { useSkinTheme } from '@lib/skin';
+import { useKeyboardFrame } from '@lib/keyboard';
+import { useNativeHeaderStore, useOpenSheetStore } from '@lib/navigation';
+import { Row, Stack } from '@lib/skin/layout';
+import { IconButton, KeyboardToolbarScroll, KeyboardToolbarTarget, MenuScreenHeader, PlacedInput, PlacedText, Spinner, Text, useNativeHeaderHeight, useThemeMode } from '@lib/skin/ui';
 import { backOrReplace, useRouteNavigation } from './useRouteAction';
 // The problem editor screen: the code editor, its keyboard rails and the console (action bar, dock, Testcase and Run Result sheet).
 import { Logger } from '@lib/logging';
 import { toast } from 'sonner-native';
 
 import { useUnsavedChangesRequestStore } from '../state/unsavedChangesRequestStore';
-import {
-  IconButton,
-  KeyboardToolbarAwareScrollView,
-  KeyboardToolbarTarget,
-  Spinner,
-  Text,
-  useKeyboardFrame,
-  useNativeStackHeaderHeight,
-  useNativeHeaderStore,
-  usePresetThemeStore,
-  View,
-} from '@lib/tamagui-design-system';
-import { MenuScreenHeader } from '@lib/skin/ui';
 import type { EditAlternative } from '@lib/voice-edit-dsl';
 import { router, useFocusEffect } from 'expo-router';
-import { Mic, Pencil } from '@lib/tamagui-design-system/icons';
 import React from 'react';
-import { BackHandler, Platform, Pressable, TextInput, useColorScheme, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
-import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
+import { BackHandler, Platform, Pressable, View, type LayoutChangeEvent, type ScrollViewInstance, useColorScheme, type TextInput } from 'react-native';
 
 import { useLeetCodePorts } from '../state/ports';
 import { useLeetCodeFlag } from '../state/useLeetCodeFlag';
@@ -108,7 +98,7 @@ export function ProblemEditorScreen(props: EditorScreenProps) {
   const draftProblemId = Platform.OS !== 'web' && props.seed === undefined ? props.id : undefined;
   const { session, loading } = useCodeDrafts(draftProblemId, EDITOR_LANGUAGES);
   if (loading) {
-    return <YStack flex={1} items="center" justify="center" bg="background"><Spinner /></YStack>;
+    return <Stack fill align="center" distribute="center" surface="base"><Spinner /></Stack>;
   }
   return <ProblemEditorContent {...props} drafts={session} />;
 }
@@ -124,6 +114,7 @@ function ProblemEditorContent({
   onBlocksSource,
   drafts,
 }: EditorScreenProps & { drafts?: CodeDraftSession }) {
+  const { colors } = useSkinTheme();
   const { leave, pushRoute } = useRouteNavigation();
   const { gateway, runner, libraryContent } = useLeetCodePorts();
   const problem = React.useMemo(() => id ? libraryContent.problem(id) : undefined, [id, libraryContent]);
@@ -191,8 +182,9 @@ function ProblemEditorContent({
   const consolePendingRef = React.useRef(false);
   consolePendingRef.current = consolePending !== null;
   const keyboard = useKeyboardFrame();
+  const sheetOpen = useOpenSheetStore((state) => state.count > 0);
   const nativeEditorHeader = useNativeHeaderStore((state) => state.enabled) && iosCanvas;
-  const measuredHeaderHeight = useNativeStackHeaderHeight();
+  const measuredHeaderHeight = useNativeHeaderHeight();
   const nativeHeaderBottom = nativeEditorHeader && underlapNativeHeader && measuredHeaderHeight
     ? measuredHeaderHeight
     : undefined;
@@ -573,10 +565,9 @@ function ProblemEditorContent({
     <>
         <IconButton
           testID="ProblemEditorTextEditStartButton"
-          icon={Pencil}
-          variant="default"
-          aria-label="Type an edit instruction"
-          pressLog="off"
+          icon="pencil"
+          variant="primary"
+          accessibilityLabel="Type an edit instruction"
           onPress={() => {
             Logger.info('editor_v2.text_edit_button.tap', {
               problemId: problem?.id,
@@ -587,10 +578,9 @@ function ProblemEditorContent({
         />
         <IconButton
           testID="ProblemEditorVoiceStartButton"
-          icon={Mic}
-          variant="default"
-          aria-label="Start voice edit"
-          pressLog="off"
+          icon="mic"
+          variant="primary"
+          accessibilityLabel="Start voice edit"
           onPress={() => {
             Logger.info('editor_v2.voice_start_button.tap', {
               problemId: problem?.id,
@@ -605,7 +595,7 @@ function ProblemEditorContent({
   const { backgroundColor, palette } = useEditorAppearance(iosCanvas);
   // Keep the middle of the first editable line below the native bar's touch region.
   const underlap = Math.min(MAX_EDITOR_HEADER_UNDERLAP, Math.floor((lineHeightFor(fontSize) - 1) / 2));
-  const appThemeMode = usePresetThemeStore((state) => state.themeMode);
+  const appThemeMode = useThemeMode();
   const systemScheme = useColorScheme();
   const appScheme = appThemeMode === 'system' ? systemScheme ?? 'light' : appThemeMode;
   const canvasBackground = iosCanvas && appScheme === palette.appearance ? backgroundColor : undefined;
@@ -649,15 +639,11 @@ function ProblemEditorContent({
   });
 
   return (
-    <View
-      flex={1}
-      bg="background"
-      style={{ backgroundColor: canvasBackground }}
-      testID="ProblemEditorScreen"
-      onLayout={(event: LayoutChangeEvent) => setRootHeight(Math.round(event.nativeEvent.layout.height))}
-    >
+    <View testID="ProblemEditorScreen" onLayout={(event: LayoutChangeEvent) => setRootHeight(Math.round(event.nativeEvent.layout.height))} style={[{ flex: 1, backgroundColor: colors.bgBase }, { backgroundColor: canvasBackground }]}>
       <MenuScreenHeader {...headerSpec} glass transparent={nativeHeaderBottom !== undefined} placement="navigator" />
       <KeyboardToolbarTarget
+        keyboard={keyboard}
+        covered={sheetOpen}
         testID="ProblemEditorToolbarTarget"
         toolbarTestID="EditorHelperRails"
         toolbar={() => (
@@ -679,7 +665,7 @@ function ProblemEditorContent({
           />
         )}
       >
-        <KeyboardToolbarAwareScrollView
+        <KeyboardToolbarScroll
           ref={scrollRef}
           testID="ProblemEditorScroll"
           keyboardShouldPersistTaps="handled"
@@ -691,17 +677,11 @@ function ProblemEditorContent({
           {/* A tap on the page outside the editor lowers its keyboard. The editor sits beside that Pressable and not
               inside it: a view that claims the touch responder above the WebView makes Android cancel the WebView's
               own touches (a long press, a caret drag) once the finger moves. */}
-          <YStack style={{ flexGrow: 1 }}>
+          <View style={[[{  }, { flexGrow: 1 }]]}>
             {/* Editor (CodeMirror WebView) — fixed min-h so the ScrollView has
                 something concrete to scroll past when the keyboard shrinks the
                 visible area. */}
-            <YStack
-              flex={1}
-              minH={EDITOR_ZONE_MIN_HEIGHT}
-              px={iosCanvas ? 0 : "3"}
-              py={iosCanvas ? 0 : "2"}
-              testID="ProblemEditorEditorZone"
-            >
+            <View testID="ProblemEditorEditorZone" style={[{ flex: 1, minHeight: EDITOR_ZONE_MIN_HEIGHT, paddingHorizontal: iosCanvas ? 0 : "3", paddingVertical: iosCanvas ? 0 : "2" }]}>
               <EditorInput
                 documentKey={iosCanvas ? lang : undefined}
                 ref={editorRef}
@@ -721,12 +701,11 @@ function ProblemEditorContent({
                 onHydratedChange={setEditorReady}
               />
               {iosCanvas && (!editorReady || startupBuffer !== null) && (
-                <XStack position="absolute" t={0} l={0} r={0} b={0} style={{ backgroundColor }}>
-                  <Text accessible={false} width={36} pr={6} text="right" style={{ color: palette.defaultText }}
-                    opacity={0.55} fontFamily="mono" fontSize={fontSize} lineHeight={lineHeightFor(fontSize)}>
+                <View style={[[{ flexDirection: 'row', position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, { backgroundColor }]]}>
+                  <PlacedText accessible={false} style={[{ fontSize: fontSize, color: colors.textPrimary, width: 36, paddingRight: 6, textAlign: 'right', opacity: 0.55, fontFamily: 'mono', lineHeight: lineHeightFor(fontSize) }, { color: palette.defaultText }]}>
                     {editorText.split('\n', 40).map((_, index) => index + 1).join('\n')}
-                  </Text>
-                  <TextInput ref={startupInput} testID="ProblemEditorStartupInput" accessibilityLabel="Code editor" multiline
+                  </PlacedText>
+                  <PlacedInput ref={startupInput} testID="ProblemEditorStartupInput" accessibilityLabel="Code editor" multiline
                     autoCapitalize="none" autoCorrect={false} spellCheck={false} value={editorText}
                     onFocus={() => { startupLanguage.current = lang; setStartupBuffer(editorText); }}
                     onEndEditing={({ nativeEvent }) => {
@@ -740,20 +719,20 @@ function ProblemEditorContent({
                     onSelectionChange={({ nativeEvent }) => { startupSelection.current = nativeEvent.selection; }}
                     style={{ flex: 1, padding: 0, paddingHorizontal: 6, fontFamily: 'Menlo', fontSize, lineHeight: lineHeightFor(fontSize),
                       color: palette.defaultText, textAlignVertical: 'top' }} />
-                </XStack>
+                </View>
               )}
-            </YStack>
+            </View>
 
             <Pressable
               accessible={false}
               onPress={dismissEditorKeyboard}
               testID="ProblemEditorTapAway"
             >
-            <XStack
-                items="center"
-                justify="space-between"
-                px="3"
-                pt="2"
+            <Row
+                align="center"
+                distribute="between"
+                paddingX="md"
+                paddingTop="sm"
                 testID="ProblemEditorDiffRow"
               >
               {!nativeEditorHeader ? <LanguagePicker
@@ -771,12 +750,12 @@ function ProblemEditorContent({
                   testID="ProblemEditorDiffToggle"
                 />
               ) : null}
-              {aiEdit ? <XStack gap="2">{editButtons}</XStack> : null}
-            </XStack>
+              {aiEdit ? <Row gap="sm">{editButtons}</Row> : null}
+            </Row>
 
             </Pressable>
-          </YStack>
-        </KeyboardToolbarAwareScrollView>
+          </View>
+        </KeyboardToolbarScroll>
         {!keyboard.visible ? (
           <ConsoleDock {...consoleActions} canvas={darkCanvas} backgroundColor={canvasBackground} covered={consoleOpen} />
         ) : null}
@@ -810,25 +789,12 @@ function ProblemEditorContent({
       />
       {consolePending ? <PendingOverlay /> : null}
       {voiceEdit.state.phase === 'planning' ? (
-        <XStack
-          position="absolute"
-          b={80}
-          l="4"
-          r="4"
-          p="3"
-          gap="2"
-          rounded="3"
-          borderWidth={1}
-          borderColor="border-color"
-          bg="background"
-          items="center"
-          testID="ProblemEditorVoiceProcessing"
-        >
+        <View testID="ProblemEditorVoiceProcessing" style={[{ flexDirection: 'row', position: 'absolute', bottom: 80, left: 18, right: 18, padding: 13, gap: 7, borderRadius: 7, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.bgBase, alignItems: 'center' }]}>
           <Spinner size="small" testID="ProblemEditorVoiceProcessingSpinner" />
           <Text variant="small" testID="ProblemEditorVoiceProcessingText">
             Thinking…
           </Text>
-        </XStack>
+        </View>
       ) : null}
       {voiceEdit.state.phase === 'transcribing' ||
       voiceEdit.state.phase === 'reviewing' ? (
@@ -853,25 +819,10 @@ function ProblemEditorContent({
         />
       ) : null}
       {voiceEdit.state.phase === 'error' ? (
-        <YStack
-          position="absolute"
-          b={80}
-          l="4"
-          r="4"
-          p="3"
-          rounded="3"
-          borderWidth={1}
-          borderColor="red9"
-          bg="red2"
-          opacity="press:0.7"
-          onPress={handleVoiceDismiss}
-          role="button"
-          aria-label="Dismiss voice edit error"
-          testID="ProblemEditorVoiceErrorBanner"
-        >
+        <Pressable onPress={handleVoiceDismiss} role="button" accessibilityLabel="Dismiss voice edit error" testID="ProblemEditorVoiceErrorBanner" style={({ pressed }) => ({ position: 'absolute', bottom: 80, left: 18, right: 18, padding: 13, borderRadius: 7, borderWidth: 1, borderColor: colors.statusRed, backgroundColor: colors.dangerSurface, opacity: pressed ? 0.7 : 1 })}>
           <Text
             variant="small"
-            color="red10"
+            tone="danger"
             testID="ProblemEditorVoiceErrorText"
           >
             {compactVoiceError(voiceEdit.state.error)}
@@ -879,22 +830,10 @@ function ProblemEditorContent({
           <Text variant="muted" testID="ProblemEditorVoiceErrorHint">
             Tap to dismiss
           </Text>
-        </YStack>
+        </Pressable>
       ) : null}
       {voiceEdit.state.phase === 'recording' ? (
-        <YStack
-          position="absolute"
-          b={0}
-          l={0}
-          r={0}
-          px="3"
-          pt="2"
-          pb="4"
-          borderTopWidth={1}
-          borderColor="border-color"
-          bg="background"
-          testID="ProblemEditorVoiceOverlay"
-        >
+        <View testID="ProblemEditorVoiceOverlay" style={[{ position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 13, paddingTop: 7, paddingBottom: 18, borderTopWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.bgBase }]}>
           <VoiceRecordingToolbar
             isRecording
             durationMs={voiceEdit.durationMs}
@@ -903,7 +842,7 @@ function ProblemEditorContent({
             onSend={handleVoiceStop}
             testID="ProblemEditorVoiceToolbar"
           />
-        </YStack>
+        </View>
       ) : null}
     </View>
   );

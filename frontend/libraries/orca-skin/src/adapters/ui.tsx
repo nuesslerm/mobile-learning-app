@@ -6,6 +6,8 @@ export { skin };
 export { debugStores, useScreenHeaderOptions, useThemeMode } from './chrome/shell';
 export const skinName = 'orca';
 export const useReducedMotion = (): boolean => useReducedMotionEnabled() === true;
+// Orca draws its bars in the screen: there is no platform bar to measure.
+export const useNativeHeaderHeight = (): number | undefined => undefined;
 
 // Every entry but the two boxes (see layout/boxes.tsx), under the name a screen imports it by.
 export const PairedDesktops = skin.PairedDesktops;
@@ -86,6 +88,8 @@ export const SheetScroll = skin.SheetScroll;
 export const SheetHeader = skin.SheetHeader;
 export const KeyboardToolbarRail = skin.KeyboardToolbarRail;
 export const KeyboardToolbarButton = skin.KeyboardToolbarButton;
+export const KeyboardToolbarTarget = skin.KeyboardToolbarTarget;
+export const KeyboardToolbarScroll = skin.KeyboardToolbarScroll;
 export const PageSheet = skin.PageSheet;
 export const SheetPager = skin.SheetPager;
 export const AlertDialog = skin.AlertDialog;

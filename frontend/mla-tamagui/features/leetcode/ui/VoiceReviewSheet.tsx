@@ -122,7 +122,7 @@ export function VoiceReviewSheet({
             paddingY="lg"
             testID={`${testID}-Transcribing`}
           >
-            <Spinner />
+            <Spinner size="small" />
             <Text variant="muted">Transcribing…</Text>
           </Row>
         ) : (

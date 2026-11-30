@@ -1,5 +1,6 @@
-import type { KeyboardToolbarButtonProps, KeyboardToolbarRailProps } from '@lib/skin';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { KeyboardToolbarButtonProps, KeyboardToolbarRailProps, KeyboardToolbarScrollProps, KeyboardToolbarTargetProps } from '@lib/skin';
+import { createContext, useContext, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { useChatPalette } from '../chatPalette';
 import { Icon } from '../controls/Icon';
@@ -44,7 +45,50 @@ export function KeyboardToolbarButton(props: KeyboardToolbarButtonProps) {
   );
 }
 
+const TargetContext = createContext<{ keyboardHeight: number; toolbarHeight: number } | null>(null);
+// React Native's types leave out the web's `fixed`, which keeps the toolbar on the keyboard while the page scrolls.
+const PINNED = (Platform.OS === 'web' ? 'fixed' : 'absolute') as ViewStyle['position'];
+
+export function KeyboardToolbarTarget(props: KeyboardToolbarTargetProps) {
+  const [toolbarHeight, setToolbarHeight] = useState(0);
+  const keyboardHeight = props.keyboard.visible ? props.keyboard.height : 0;
+  return (
+    <TargetContext.Provider value={{ keyboardHeight, toolbarHeight: props.keyboard.visible ? toolbarHeight : 0 }}>
+      <View testID={props.testID} style={styles.target}>
+        {props.children}
+        {props.keyboard.visible && !props.covered ? (
+          <View
+            testID={props.toolbarTestID ?? 'KeyboardToolbar'}
+            onLayout={(event) => setToolbarHeight(Math.round(event.nativeEvent.layout.height))}
+            style={[styles.pinned, { position: PINNED, bottom: props.keyboard.height }]}
+          >
+            {props.toolbar({ activeId: null, keyboardHeight: props.keyboard.height, toolbarHeight })}
+          </View>
+        ) : null}
+      </View>
+    </TargetContext.Provider>
+  );
+}
+
+export function KeyboardToolbarScroll({ bottomInset = 24, growContentContainer = true, contentContainerStyle, style, ...rest }: KeyboardToolbarScrollProps) {
+  const target = useContext(TargetContext);
+  const lifted = target && target.keyboardHeight > 0 ? target.keyboardHeight + target.toolbarHeight : bottomInset;
+  return (
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="none"
+      showsVerticalScrollIndicator={false}
+      style={[styles.scroll, style]}
+      {...rest}
+      contentContainerStyle={[growContentContainer ? styles.grow : null, contentContainerStyle, { paddingBottom: lifted }]}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
+  target: { flex: 1 },
+  pinned: { left: 0, right: 0, zIndex: 2000 },
+  grow: { flexGrow: 1 },
   rail: { flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth },
   scroll: { flex: 1 },
   content: { paddingHorizontal: 8, paddingVertical: 6, gap: 6 },

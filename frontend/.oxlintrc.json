@@ -118,15 +118,13 @@
       // skin-pending: files that still import a design system. The list only shrinks: move a screen behind @lib/skin, then delete its line (lint-rules/tests/skin-pending.test.ts fails on a line that no longer applies)
       "files": [
         "mla-tamagui/app/_layout.tsx",
-        "mla-tamagui/features/coding-agent/tamagui-env.d.ts",
-        "mla-tamagui/features/leetcode/ui/ProblemEditorScreen.tsx"
+        "mla-tamagui/features/coding-agent/tamagui-env.d.ts"
       ],
       "rules": { "mobile-learn/no-design-system-outside-a-skin": "off" }
     },
     {
       // skin-pending: files that still use a React Native control or Text. The list only shrinks, as above
       "files": [
-        "mla-tamagui/features/leetcode/ui/ProblemEditorScreen.tsx"
       ],
       "rules": { "mobile-learn/no-react-native-controls": "off" }
     },
