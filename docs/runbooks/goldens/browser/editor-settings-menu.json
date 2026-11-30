@@ -4,7 +4,7 @@
   "last_action": "tap_on{id='EditorSettingsButton'}",
   "warnings": [],
   "summary": {
-    "url": "http://127.0.0.1:8897/mla-tamagui/leetcode/two-sum",
+    "url": "http://127.0.0.1:43915/mla-tamagui/leetcode/two-sum",
     "title": "",
     "testids": [
       "ProblemEditorHeader",
@@ -48,8 +48,8 @@
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 6207,
-    "capture_ms": 160
+    "since_start_ms": 5682,
+    "capture_ms": 327
   },
   "tolerance": {
     "threshold": 0.1,
