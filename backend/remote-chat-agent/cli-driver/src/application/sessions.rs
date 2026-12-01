@@ -36,6 +36,10 @@ impl Sessions {
 }
 
 impl Sessions {
+    pub fn can_allow_edits(&self, thread: &str, approval: &str) -> bool {
+        self.claude.can_allow_edits(thread, approval)
+    }
+
     pub fn form_len(&self, thread: &str, request: &str) -> Option<usize> {
         self.codex.form_len(thread, request)
     }

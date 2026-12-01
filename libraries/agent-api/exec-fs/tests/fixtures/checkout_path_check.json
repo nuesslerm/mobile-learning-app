@@ -1,0 +1,17 @@
+{
+  "action": "checkout_path_check",
+  "exchanges": [
+    {
+      "name": "a new file is inside the selected checkout",
+      "setup": {"files": {"checkout/seed.txt": "fixture"}},
+      "request": {"id": "p1", "tool": "checkout_path_check", "args": {"checkout": "checkout", "path": "$REPO_ROOT/checkout/new.txt"}},
+      "response": {"id": "p1", "ok": true, "result": {"within": true}}
+    },
+    {
+      "name": "a sibling checkout is outside the selected checkout",
+      "setup": {"files": {"checkout/seed.txt": "fixture", "sibling/seed.txt": "fixture"}},
+      "request": {"id": "p2", "tool": "checkout_path_check", "args": {"checkout": "checkout", "path": "$REPO_ROOT/sibling/seed.txt"}},
+      "response": {"id": "p2", "ok": true, "result": {"within": false}}
+    }
+  ]
+}

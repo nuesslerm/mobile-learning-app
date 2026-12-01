@@ -86,13 +86,20 @@ fn read(
         {
             let finished = finishes_turn && final_sequence == Some(event.seq);
             let request = match event.kind.as_str() {
-                "approval.requested" if presentation.provider_events
-                    && presentation.config.as_ref().is_some_and(|config| config["provider"].is_null())
-                    && event.data["tool"] == "command" => {
+                "approval.requested" if presentation.provider_events => {
                     event.data["approval"].as_str().and_then(|approval| {
-                        command_approval(&track.chat, approval, &event.data["args"]).map(|request| {
-                            RequestUpdate::Opened { key: approval.into(), method: "toolApproval", params: request }
-                        })
+                        let args = &event.data["args"];
+                        let tool = event.data["tool"].as_str()?;
+                        let params = if presentation.config.as_ref().is_some_and(|config| config["provider"] == "claude") {
+                            serde_json::json!({
+                                "sessionId":track.chat,"toolUseId":approval,"toolName":tool,"toolInput":args
+                            })
+                        } else if tool == "command" {
+                            command_approval(&track.chat, approval, args)?
+                        } else {
+                            return None;
+                        };
+                        Some(RequestUpdate::Opened { key: approval.into(), method: "toolApproval", params })
                     })
                 }
                 "input.requested" if presentation.provider_events => {

@@ -281,6 +281,7 @@ pub fn agent_event(event: &Event) -> Result<AgentEvent, AgentError> {
                 let decision = match decision {
                     Decision::Accept => "accept",
                     Decision::AcceptForSession => "acceptForSession",
+                    Decision::AcceptEditsForSession => "acceptEditsForSession",
                     Decision::Decline => "decline",
                     Decision::Cancel => "cancel",
                 };

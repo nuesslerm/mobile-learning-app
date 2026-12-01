@@ -128,6 +128,9 @@ impl Mapper<'_> {
                     prompt,
                     workspace_attachment_paths: attachment_paths,
                     linked_directories,
+                    runtime_mode: config.as_ref()
+                        .filter(|value| value["provider"] == "claude" && value["requiresToolApprovals"] == true)
+                        .map(|_| "approval-required".to_owned()),
                     provider_events: config.as_ref().map(|_| true),
                     checkpoint_alias_prefix: config.as_ref().map(|_| {
                         format!("refs/conductor-checkpoints/session-{chat}-turn-{turn}")

@@ -2,7 +2,7 @@
 //! thread's turn first needs it, kept between turns, closed when no turn has run in it for the idle time, and replaced when it dies; a thread whose process is gone
 //! is resumed by its conversation id (`--resume`) on its next turn. A steer is a message with priority `now`, an interrupt a control request, and a permission the CLI
 //! asks for is handed out as an event and answered on the same process. A change of the thread's mode or model is a control request, not a restart.
-use super::ports::{Linker, SessionDriver};
+use super::ports::{CheckoutPathCheck, Linker, SessionDriver};
 use crate::domain::claude::{self, Inbound, Outcome, Question, Step, TaskFrame, TaskId, TaskStdout, ToolAsk, Translator};
 use crate::domain::{Driver, ExecEvent, TurnRequest, Verdict};
 use async_trait::async_trait;
@@ -63,6 +63,7 @@ struct Inner {
     failure: Option<String>,
     conversation: String,
     mode: String,
+    edits_allowed: bool,
     /// The process was launched in full access: the CLI enters that mode only then, so a thread that asks for it later needs a process started in it.
     bypass: bool,
     model: Option<String>,
@@ -77,6 +78,7 @@ struct Proc {
     fast: bool,
     effort: Option<String>,
     send: Arc<dyn Fn(String) -> bool + Send + Sync>,
+    checkout_path_check: Option<CheckoutPathCheck>,
     kill: Arc<dyn Fn() + Send + Sync>,
     next: AtomicU64,
     inner: Mutex<Inner>,
@@ -140,6 +142,14 @@ impl ClaudeSessions {
         self.shared.interrupt_grace_ms.store(grace.as_millis() as u64, Ordering::SeqCst);
     }
 
+    pub fn can_allow_edits(&self, thread: &str, approval: &str) -> bool {
+        let Some(proc) = self.live(thread) else { return false };
+        let inner = proc.inner();
+        inner.mode == "default" && inner.asks.get(approval).is_some_and(|waiting| {
+            waiting.questions.is_none() && claude::edit_tool(&waiting.ask.tool)
+        })
+    }
+
     fn live(&self, thread: &str) -> Option<Arc<Proc>> {
         locked(&self.shared.procs).get(thread).cloned()
     }
@@ -168,7 +178,7 @@ impl ClaudeSessions {
         let args = claude::session_args(req, resume, &conversation);
         let link = linker.open(Driver::ClaudeAgent, Path::new(&req.cwd), &args).await.map_err(|e| format!("claude could not start: {e}"))?;
         let inner = Inner { last_active: Some(Instant::now()), conversation: conversation.clone(), mode: claude::permission_mode(req).to_string(), bypass: claude::permission_mode(req) == "bypassPermissions", model: req.model.clone(), ..Inner::default() };
-        let proc = Arc::new(Proc { thread: req.thread_id.clone(), workspace: workspace.to_string(), cwd: req.cwd.clone(), fast: req.fast_mode == Some(true), effort: req.reasoning_effort.clone(), send: link.send, kill: link.running.kill, next: AtomicU64::new(0), inner: Mutex::new(inner), shared: Arc::clone(&self.shared) });
+        let proc = Arc::new(Proc { thread: req.thread_id.clone(), workspace: workspace.to_string(), cwd: req.cwd.clone(), fast: req.fast_mode == Some(true), effort: req.reasoning_effort.clone(), send: link.send, checkout_path_check: link.checkout_path_check, kill: link.running.kill, next: AtomicU64::new(0), inner: Mutex::new(inner), shared: Arc::clone(&self.shared) });
         tokio::spawn(Arc::clone(&proc).read(link.running.lines, link.running.finish));
         if let Err(why) = proc.request(claude::initialize).await {
             (proc.kill)();
@@ -446,11 +456,25 @@ impl Proc {
         }
     }
 
+    fn edit_grant_turn(&self) -> Option<u64> {
+        let inner = self.inner();
+        inner.turn.as_ref().filter(|turn| inner.edits_allowed && inner.mode == "default" && !turn.stop_asked).map(|turn| turn.seq)
+    }
+
     async fn on_request(&self, id: &str, body: &Value) {
         let Some(ask) = claude::tool_ask(id, body) else {
             (self.send)(claude::refuse(id, body["subtype"].as_str().unwrap_or_default()));
             return;
         };
+        if let (Some(check), Some(path)) = (&self.checkout_path_check, ask.input["file_path"].as_str()) {
+            let turn = self.edit_grant_turn();
+            if let Some(seq) = turn.filter(|_| claude::edit_tool(&ask.tool)) {
+                if check(path.to_owned()).await && self.edit_grant_turn() == Some(seq) {
+                    (self.send)(claude::answer_tool(&ask, Verdict::Accept));
+                    return;
+                }
+            }
+        }
         let asked = {
             let mut inner = self.inner();
             match inner.turn.as_ref().map(|t| t.tx.clone()) {
@@ -620,15 +644,19 @@ impl SessionDriver for ClaudeSessions {
 
     fn answer(&self, thread: &str, approval: &str, verdict: Verdict) -> bool {
         let Some(proc) = self.live(thread) else { return false };
-        let waiting = {
-            let mut inner = proc.inner();
-            match inner.asks.get(approval) {
-                Some(w) if w.questions.is_none() => inner.asks.remove(approval),
-                _ => None,
-            }
-        };
-        let Some(waiting) = waiting else { return false };
-        (proc.send)(claude::answer_tool(&waiting.ask, verdict))
+        let mut inner = proc.inner();
+        let Some(waiting) = inner.asks.get(approval).filter(|waiting| waiting.questions.is_none())
+            else { return false };
+        let grants_edits = verdict == Verdict::AcceptEditsForSession;
+        if grants_edits && (inner.mode != "default" || !claude::edit_tool(&waiting.ask.tool)) {
+            return false;
+        }
+        let sent = (proc.send)(claude::answer_tool(&waiting.ask, verdict));
+        if sent {
+            inner.asks.remove(approval);
+            inner.edits_allowed |= grants_edits;
+        }
+        sent
     }
 
     fn answer_input(&self, thread: &str, request: &str, answer: Option<String>) -> bool {

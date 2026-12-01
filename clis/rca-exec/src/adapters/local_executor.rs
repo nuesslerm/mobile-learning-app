@@ -538,6 +538,21 @@ impl ToolExecutor for LocalExecutor {
         Ok(out)
     }
 
+    fn checkout_path_check(&self, args: &exec_fs::CheckoutPathCheck) -> bool {
+        if !Path::new(&args.path).is_absolute() {
+            return false;
+        }
+        let (Ok(root), Ok(target)) = (self.resolve(&args.checkout), self.resolve(&args.path)) else { return false };
+        if !root.is_dir() || target == root || !target.starts_with(&root) {
+            return false;
+        }
+        match fs::symlink_metadata(&target) {
+            Ok(meta) => meta.is_file(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => target.parent().is_some_and(Path::is_dir),
+            Err(_) => false,
+        }
+    }
+
     fn stat(&self, args: &Stat) -> ExecResult<StatResult> {
         let meta = fs::metadata(self.resolve(&args.path)?).map_err(|e| io_at(&args.path, e))?;
         let modified_ms = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64);

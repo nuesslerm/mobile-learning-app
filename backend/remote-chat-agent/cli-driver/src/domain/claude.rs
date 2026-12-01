@@ -140,6 +140,10 @@ pub fn tool_ask(request_id: &str, body: &Value) -> Option<ToolAsk> {
     Some(ToolAsk { request: request_id.to_string(), tool, input: body["input"].clone(), tool_use, suggestions: body.get("permission_suggestions").filter(|s| s.as_array().is_some_and(|a| !a.is_empty())).cloned() })
 }
 
+pub fn edit_tool(tool: &str) -> bool {
+    matches!(tool, "Write" | "Edit" | "MultiEdit")
+}
+
 /// The answer to a `can_use_tool` request for the person's `verdict`: the call runs as asked, runs and stays allowed for the rest of the session, is declined
 /// (the model reads why), or is declined and ends the turn.
 pub fn answer_tool(ask: &ToolAsk, verdict: Verdict) -> String {
@@ -157,7 +161,12 @@ pub fn answer_tool(ask: &ToolAsk, verdict: Verdict) -> String {
             };
             json!({"behavior": "allow", "updatedInput": ask.input, "updatedPermissions": permissions, "toolUseID": id, "decisionClassification": "user_permanent"})
         }
-        Verdict::Decline => json!({"behavior": "deny", "message": "User declined tool execution.", "toolUseID": id, "decisionClassification": "user_reject"}),
+        Verdict::AcceptEditsForSession if edit_tool(&ask.tool) => json!({
+            "behavior":"allow","updatedInput":ask.input,
+            "updatedPermissions":[{"type":"setMode","mode":"acceptEdits","destination":"session"}],
+            "toolUseID":id,"decisionClassification":"user_permanent"
+        }),
+        Verdict::Decline | Verdict::AcceptEditsForSession => json!({"behavior": "deny", "message": "User declined tool execution.", "toolUseID": id, "decisionClassification": "user_reject"}),
         Verdict::Cancel => json!({"behavior": "deny", "message": "User declined tool execution and ended the turn.", "interrupt": true, "toolUseID": id, "decisionClassification": "user_reject"}),
     };
     success(&ask.request, body)
@@ -428,6 +437,19 @@ mod tests {
         assert_eq!(parse(r#"{"type":"control_cancel_request","request_id":"c1"}"#), Inbound::Withdrawn { id: "c1".into() });
         assert!(matches!(parse(r#"{"type":"assistant"}"#), Inbound::Frame(_)));
         assert_eq!((parse(r#"{"type":"keep_alive"}"#), parse("not json")), (Inbound::Other, Inbound::Other));
+    }
+
+    #[test]
+    fn given_a_session_edit_grant_when_answering_then_only_edit_mode_is_granted() {
+        let body = |tool| json!({"subtype":"can_use_tool","tool_name":tool,"input":{"file_path":"a"},
+            "permission_suggestions":[{"type":"setMode","mode":"bypassPermissions","destination":"userSettings"}]});
+        let reply = |tool| serde_json::from_str::<Value>(&answer_tool(
+            &tool_ask("fixture", &body(tool)).unwrap(), Verdict::AcceptEditsForSession,
+        )).unwrap();
+        assert_eq!(reply("Write")["response"]["response"]["updatedPermissions"], json!([
+            {"type":"setMode","mode":"acceptEdits","destination":"session"}
+        ]));
+        assert_eq!(reply("Bash")["response"]["response"]["behavior"], "deny");
     }
 
     #[test]

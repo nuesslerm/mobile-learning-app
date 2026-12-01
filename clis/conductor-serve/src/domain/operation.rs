@@ -169,6 +169,7 @@ fn sidecar(args: &Value, invoke_id: i64) -> Result<Operation<'static>, &'static 
         let decision = match result["decision"].as_str() {
             Some("allow") => Decision::Accept,
             Some("deny") => Decision::Decline,
+            Some("allow_edits_for_session") => Decision::AcceptEditsForSession,
             _ => return Err("Unsupported Conductor approval decision"),
         };
         return Ok(Operation::ApprovalReply { id, decision });
@@ -265,6 +266,7 @@ fn claude_config(options: &Value) -> Value {
     let agent = &options["agentParams"];
     json!({
         "provider": "claude",
+        "requiresToolApprovals": options["requiresToolApprovals"].as_bool().unwrap_or(false),
         "collaborationMode": options["permissionMode"].as_str().unwrap_or("default"),
         "model": options["model"].as_str(),
         "thinkingLevel": agent["effortLevel"].as_str(),

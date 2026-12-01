@@ -10,6 +10,7 @@ use std::collections::HashSet;
 pub enum Verdict {
     Accept,
     AcceptForSession,
+    AcceptEditsForSession,
     Decline,
     Cancel,
 }
@@ -19,7 +20,7 @@ impl Verdict {
         match self {
             Verdict::Accept => "accept",
             Verdict::AcceptForSession => "acceptForSession",
-            Verdict::Decline => "decline",
+            Verdict::Decline | Verdict::AcceptEditsForSession => "decline",
             Verdict::Cancel => "cancel",
         }
     }
@@ -178,7 +179,7 @@ pub fn answer(id: &Value, kind: &AskKind, verdict: Verdict) -> String {
         AskKind::Permissions(asked) => match verdict {
             Verdict::Accept => json!({"permissions": asked, "scope": "turn"}),
             Verdict::AcceptForSession => json!({"permissions": asked, "scope": "session"}),
-            Verdict::Decline | Verdict::Cancel => json!({"permissions": {}, "scope": "turn"}),
+            Verdict::Decline | Verdict::Cancel | Verdict::AcceptEditsForSession => json!({"permissions": {}, "scope": "turn"}),
         },
     };
     line(json!({"id": id, "result": result}))

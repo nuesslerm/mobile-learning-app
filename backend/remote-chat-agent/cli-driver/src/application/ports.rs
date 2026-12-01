@@ -16,12 +16,15 @@ pub struct Running {
     pub kill: Arc<dyn Fn() + Send + Sync>,
 }
 
+pub type CheckoutPathCheck = Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = bool> + Send>> + Send + Sync>;
+
 /// A CLI's server process that stays open: what `Running` has, and a way to write a line to its input (for opencode, a line is a request for its server
 /// through the executor's bridge, and its output lines are the bridge's).
 pub struct Link {
     pub running: Running,
     /// Queues one line for the process's input; false when the process is gone.
     pub send: Arc<dyn Fn(String) -> bool + Send + Sync>,
+    pub checkout_path_check: Option<CheckoutPathCheck>,
 }
 
 /// Where a CLI that lives is started: the driver's own live mode with `args` (the flags of one conversation) after it, in a directory, killed with

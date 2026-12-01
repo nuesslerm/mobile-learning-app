@@ -106,6 +106,7 @@ fn verdict_of(decision: Decision) -> Verdict {
     match decision {
         Decision::Accept => Verdict::Accept,
         Decision::AcceptForSession => Verdict::AcceptForSession,
+        Decision::AcceptEditsForSession => Verdict::AcceptEditsForSession,
         Decision::Decline => Verdict::Decline,
         Decision::Cancel => Verdict::Cancel,
     }
@@ -188,6 +189,11 @@ impl AgentRequestsGroup {
 
     fn approval_answer(&self, params: &Value) -> Answer {
         let p = ApprovalAnswerParams::parse(params)?;
+        if p.decision == Decision::AcceptEditsForSession
+            && !self.runner.sessions().can_allow_edits(&p.thread, &p.approval)
+        {
+            return Err(Refusal::new("INVALID_PARAMS", "Only the pending Claude edit can grant session edits"));
+        }
         let events = self.runner.decide(&p.thread, Command::ApprovalAnswer { approval: p.approval.clone(), decision: p.decision })?;
         // The ask is a tool call of the service's tool server that waits, or a request of a live session that waits on the CLI
         if !self.runner.waiting().resolve(&p.thread, &p.approval, Reply::Approval(p.decision)) {
