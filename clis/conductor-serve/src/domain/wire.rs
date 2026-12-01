@@ -40,6 +40,38 @@ pub struct TurnIdentity<'a> {
 }
 
 impl TurnIdentity<'_> {
+    pub fn interruption(&self, event: &Event) -> Result<Option<[Value; 3]>, String> {
+        if event.kind != "turn.finished" {
+            return Ok(None);
+        }
+        let finished = ThreadEvent::from_event(event).map_err(|error| error.to_string())?;
+        if !matches!(finished, ThreadEvent::TurnFinished {
+            reason: FinishReason::Interrupted, cause: None, ..
+        }) {
+            return Ok(None);
+        }
+
+        let agent = self
+            .config
+            .and_then(|config| config["provider"].as_str())
+            .unwrap_or("codex");
+        let error = "aborted by user";
+        let state = json!({
+            "status":"idle","error":error,"backgroundTasks":[],"waitingSince":null,"pendingSteerMessageIds":[]
+        });
+        let live_state = self.sidecar_notification("sessionStateNotification", json!({
+            "type":"session_state_notification","id":self.chat,"updatedLiveState":state
+        }));
+        let query_error = self.sidecar_notification("queryError", json!({
+            "type":"error","id":self.chat,"agentType":agent,"error":error
+        }));
+        let status = self.sidecar_notification("sessionStatusNotification", json!({
+            "type":"session_status_notification","id":self.chat,"agentType":agent,"status":"idle",
+            "backgroundTasks":[],"waitingSince":null,"pendingSteerMessageIds":[]
+        }));
+        Ok(Some([live_state, query_error, status]))
+    }
+
     pub fn project(&self, event: &Event) -> Result<Option<Value>, String> {
         let Some(thread) = event.thread.as_deref() else {
             return Ok(None);
@@ -160,10 +192,14 @@ impl TurnIdentity<'_> {
     }
 
     fn notification(&self, event: Value) -> Value {
-        let line = json!({"jsonrpc":"2.0","method":"sessionEventNotification","params":{
-            "type":"session_event_notification","id": self.chat,"event":event,"runnerEvent":event
-        }});
-        json!({"type":"event","event":"rpc_from_sidecar","payload":{"line":line.to_string()}})
+        self.sidecar_notification("sessionEventNotification", json!({
+            "type":"session_event_notification","id":self.chat,"event":event,"runnerEvent":event
+        }))
+    }
+
+    fn sidecar_notification(&self, method: &str, params: Value) -> Value {
+        let line = json!({"jsonrpc":"2.0","method":method,"params":params}).to_string();
+        json!({"type":"event","event":"rpc_from_sidecar","payload":{"line":line}})
     }
 }
 

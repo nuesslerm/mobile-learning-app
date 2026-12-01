@@ -12,6 +12,7 @@ pub enum Write {
     Chat,
     Turn,
     Rollback,
+    Cancel,
 }
 
 #[derive(Debug, PartialEq)]

@@ -248,6 +248,7 @@ With the same isolated launcher environment, the combined fresh-workspace journe
 | `transcript-open-copied-link` | Launching the offscreen fixture with the copied URL activates the same RCA-backed conversation and restores its prompt and reply, whether its tab was open behind a sibling or closed. The native session IDs and RCA thread IDs stay the same, and reopening sends no provider turn. | `run-a64f6c99b10d14b1`, `run-3654a6e04919c9c5` |
 | `transcript-open-local-file`, `transcript-open-missing-local-file` | Clicking a workspace HTML link in reopened mapper history opens the file tab and renders the fixture heading. The missing link opens a file tab with Failed to load file. Both use the internal preview. | `run-a8e124e35184e4b0`, `run-9fb3ec0e9cc24b53` |
 | `transcript-versioned-artifact-open`, `transcript-missing-artifact-embed` | Reopened history displays the v2 embed and an unavailable label for the missing resource. Opening the available embed full screen and selecting v1 changes the rendered heading to the other version. | `run-a03eef151e0a4bf4` |
+| `follow-up-stop-resume-queue` | Stop the active RCA-backed Codex turn with a follow-up queued. The three interruption notifications match the stock payloads and order after normalizing the chat ID. Resume sends the original queued text once on the same thread. A renderer and gateway restart restores the transcript without another turn. | `run-49f475953d174944`, `run-2b421dcc507b32fc` |
 
 ## Pending reference cases
 

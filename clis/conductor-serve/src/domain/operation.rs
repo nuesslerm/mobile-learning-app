@@ -20,6 +20,10 @@ pub enum Operation<'a> {
         chat: &'a str,
         title: &'a str,
     },
+    Cancel {
+        chat: String,
+        turn: Option<String>,
+    },
     Rollback {
         chat: String,
         session: String,
@@ -134,6 +138,20 @@ fn unsupported_lifecycle(query: &str) -> bool {
 fn sidecar(args: &Value, invoke_id: i64) -> Result<Operation<'static>, &'static str> {
     let line = required(&args["line"])?;
     let rpc: Value = serde_json::from_str(line).map_err(|_| "Invalid Conductor sidecar JSON")?;
+    if rpc["method"] == "cancel" {
+        let params = &rpc["params"];
+        if rpc["jsonrpc"] != "2.0" || params["type"] != "cancel" {
+            return Err("Invalid Conductor cancel");
+        }
+        let turn = match &params["turnId"] {
+            Value::Null => None,
+            id => Some(required(id)?.into()),
+        };
+        return Ok(Operation::Cancel {
+            chat: required(&params["id"])?.into(),
+            turn,
+        });
+    }
     if rpc["method"] == "codexRollback" {
         let params = &rpc["params"];
         if rpc["jsonrpc"] != "2.0" || params["type"] != "codex_rollback" || params["agentType"] != "codex" {

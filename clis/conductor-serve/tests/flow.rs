@@ -17,12 +17,15 @@ mod mapping {
 
     impl Agent for FakeAgent {
         fn call(&mut self, method: Method, params: Value) -> Result<Value, String> {
+            let sibling = params["thread"] == "sibling";
             self.calls.push((method.name().into(), params));
             match method.name() {
                 "worktree.create" => Ok(json!({"workspace":"rca-workspace","path":"/fixture/checkout"})),
                 "thread.history" => Ok(self.history.clone()),
+                "thread.create" if sibling => Ok(json!({"thread":{"id":"rca-sibling"}})),
                 "thread.create" => Ok(json!({"thread":{"id":"rca-chat"}})),
                 "thread.rollback" => Ok(json!({"dropped":["drop"]})),
+                "turn.interrupt" => Ok(json!({"thread":"rca-chat","turn":"rca-turn"})),
                 "turn.start" if self.lost_turn_reply => Err("socket dropped after write".into()),
                 "turn.start" => Ok(json!({"thread":"rca-chat","turn":"rca-turn"})),
                 other => panic!("unexpected method {other}"),
@@ -115,6 +118,36 @@ mod mapping {
             model: None,
             config: None,
         }
+    }
+
+    #[test]
+    fn given_a_mapped_turn_when_stopping_twice_then_rca_interrupts_only_that_turn_once() {
+        let mut agent = FakeAgent::default();
+        let mut state = Memory::default();
+        let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
+        create(&mut mapper);
+        assert!(matches!(mapper.handle(turn("wait")), Ok(Mapped::Turn { .. })));
+        let cancel = |mapper: &mut Mapper<'_>, chat: &str, turn: &str| {
+            let line = json!({"jsonrpc":"2.0","method":"cancel","params":{
+                "type":"cancel","id":chat,"agentType":"codex","turnId":turn,"expectsTerminalResponse":true
+            }});
+            let frame = json!({
+                "type":"invoke","id":12,"cmd":"rpc_to_sidecar","args":{"line":line.to_string()}
+            });
+            mapper.handle(conductor_serve::domain::operation::classify(&frame).unwrap())
+        };
+        assert_eq!(cancel(&mut mapper, "native-chat", "native-turn"), Ok(Mapped::Forward));
+        assert!(cancel(&mut mapper, "chat", "another-turn").is_err());
+        assert_eq!(mapper.handle(Operation::Chat {
+            id: "sibling", workspace: "workspace", driver: "codex", model: None,
+        }), Ok(Mapped::Forward));
+        assert!(cancel(&mut mapper, "sibling", "turn").is_err());
+        for _ in 0..2 {
+            assert_eq!(cancel(&mut mapper, "chat", "turn"), Ok(Mapped::Reply(Value::Null)));
+        }
+        let stops: Vec<_> = agent.calls.iter().filter(|(method, _)| method == "turn.interrupt").collect();
+        assert_eq!(stops.len(), 1);
+        assert_eq!(stops[0].1, json!({"thread":"rca-chat","turn":"rca-turn"}));
     }
 
     #[test]

@@ -2,9 +2,9 @@ use super::history::{event_rows, transcript_rows};
 use super::ports::{Agent, Claim, State, Write};
 use crate::domain::operation::Operation;
 use agent_api_agent::{
-    CreateParams, HistoryParams, HistoryResult, RenameParams, StartParams, TranscriptParams,
-    TranscriptResult,
-    THREAD_CREATE, THREAD_HISTORY, THREAD_RENAME, THREAD_TRANSCRIPT, TURN_START,
+    CreateParams, HistoryParams, HistoryResult, InterruptParams, RenameParams, StartParams,
+    TranscriptParams, TranscriptResult,
+    THREAD_CREATE, THREAD_HISTORY, THREAD_RENAME, THREAD_TRANSCRIPT, TURN_INTERRUPT, TURN_START,
 };
 use agent_api_agent::lifecycle::{live_events, THREAD_ROLLBACK};
 use agent_api_proto::{Event, Method};
@@ -153,6 +153,23 @@ impl Mapper<'_> {
                     thread: id_at(&result, "/thread")?,
                     rca_turn: id_at(&result, "/turn")?,
                 })
+            }
+            Operation::Cancel { chat, turn } => {
+                let Some(mapped) = self.state.result(Write::Chat, &chat)? else {
+                    return Ok(Mapped::Forward);
+                };
+                let thread = id_at(&mapped, "/thread/id")?;
+                let turn = turn.ok_or("Conductor cancel did not identify a turn")?;
+                let started = self.mapping(Write::Turn, &turn)?;
+                if started["thread"].as_str() != Some(&thread) {
+                    return Err("Conductor cancel names a turn from a different chat".into());
+                }
+                let params = InterruptParams {
+                    thread,
+                    turn: Some(id_at(&started, "/turn")?),
+                };
+                self.write(Write::Cancel, &turn, TURN_INTERRUPT, params.to_value(), Value::Null)?;
+                Ok(Mapped::Reply(Value::Null))
             }
             Operation::Rollback { chat, session, count, rpc_id, invoke_id } => {
                 let Some(mapped) = self.state.result(Write::Chat, &chat)? else {

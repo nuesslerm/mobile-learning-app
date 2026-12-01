@@ -11,7 +11,7 @@ pub struct Delivery {
     pub track: Track,
     pub seq: u64,
     pub finished: bool,
-    pub frame: Option<Value>,
+    pub frames: Vec<Value>,
 }
 
 pub fn follow(
@@ -79,13 +79,16 @@ fn read(
             .filter(|event| event.seq > after)
         {
             let finished = finishes_turn && final_sequence == Some(event.seq);
-            let frame = identity.project(&event)?;
+            let frames = match identity.interruption(&event)? {
+                Some(frames) => Vec::from(frames),
+                None => identity.project(&event)?.into_iter().collect(),
+            };
             if output
                 .blocking_send(Ok(Delivery {
                     track: track.clone(),
                     seq: event.seq,
                     finished,
-                    frame,
+                    frames,
                 }))
                 .is_err()
                 || finished

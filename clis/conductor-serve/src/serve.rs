@@ -164,7 +164,12 @@ impl Gateway {
             return Ok(Action::Forward);
         }
         let mut store = Store::open(&self.settings.database)?;
-        if let Operation::RenameChat { chat, .. } = &operation {
+        let native_fallback = match &operation {
+            Operation::RenameChat { chat, .. } => Some(*chat),
+            Operation::Cancel { chat, .. } => Some(chat.as_str()),
+            _ => None,
+        };
+        if let Some(chat) = native_fallback {
             if store.result(Write::Chat, chat)?.is_none() {
                 return Ok(Action::Forward);
             }
@@ -289,7 +294,7 @@ async fn relay(
             Some(delivery) = rx.recv() => {
                 let delivery = delivery?;
                 if delivery.seq > store.cursor(&delivery.track.chat)? {
-                    if let Some(frame) = delivery.frame { send(&mut socket, frame).await?; }
+                    for frame in delivery.frames { send(&mut socket, frame).await?; }
                     store.delivered(&delivery.track, delivery.seq, delivery.finished)?;
                 }
                 if delivery.finished {
