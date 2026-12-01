@@ -58,7 +58,7 @@ pub enum Command {
     QueueResume { item: Option<String> },
     /// The queue's first item leaves it to run as the turn of the same id.
     QueueStart { item: String },
-    Steer { turn: Option<String>, prompt: Option<String>, item: Option<String> },
+    Steer { turn: Option<String>, prompt: Option<String>, item: Option<String>, client_message_id: Option<String> },
     Rename { title: String },
     Archive { archived: bool },
     Delete { only_if_unused: bool },

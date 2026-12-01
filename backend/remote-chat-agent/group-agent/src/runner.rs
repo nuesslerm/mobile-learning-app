@@ -373,13 +373,15 @@ impl Runner {
 
     /// The running turn goes on with `prompt`, which its live session takes as it is. The engine decides first, so a refusal changes nothing; a turn the group
     /// does not run is refused for want of one. A session that does not take the steer leaves an error in the turn's log and refuses the call.
-    pub async fn steer(&self, thread: &str, turn: Option<String>, prompt: Option<String>, item: Option<String>) -> Result<(String, Vec<Event>), Refusal> {
+    pub async fn steer(&self, input: &agent_api_agent::queue::SteerParams) -> Result<(String, Vec<Event>), Refusal> {
+        let agent_api_agent::queue::SteerParams { thread, turn, prompt, item, client_message_id } = input;
+        let thread = thread.as_str();
         let events = {
             let edits = self.edit_holds();
             if item.as_deref().is_some_and(|item| edits.holds(thread, item)) {
                 return Err(Refusal::new(agent_api_agent::queue::code::ITEM_EDITING, "This queued message is being edited."));
             }
-            self.decide(thread, Command::Steer { turn: turn.clone(), prompt, item })?
+            self.decide(thread, Command::Steer { turn: turn.clone(), prompt: prompt.clone(), item: item.clone(), client_message_id: client_message_id.clone() })?
         };
         let said = events.first().and_then(|e| e.data.get("prompt")).and_then(|p| p.as_str()).unwrap_or_default().to_string();
         let running = self.in_flight.steer(thread, turn.as_deref()).ok_or_else(|| Refusal::new(code::NO_TURN, message::no_turn(thread, turn.as_deref())))?;

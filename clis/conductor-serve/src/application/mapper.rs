@@ -7,6 +7,7 @@ use agent_api_agent::{
     THREAD_CREATE, THREAD_HISTORY, THREAD_RENAME, THREAD_TRANSCRIPT, TURN_INTERRUPT, TURN_START,
 };
 use agent_api_agent::lifecycle::{live_events, THREAD_ROLLBACK};
+use agent_api_agent::queue::{SteerParams, TURN_STEER};
 use agent_api_proto::{Event, Method};
 use agent_api_workspace::worktrees::WORKTREE_CREATE;
 use serde_json::{json, Value};
@@ -153,6 +154,27 @@ impl Mapper<'_> {
                     thread: id_at(&result, "/thread")?,
                     rca_turn: id_at(&result, "/turn")?,
                 })
+            }
+            Operation::Steer { chat, user_message, prompt } => {
+                let Some(mapped) = self.state.result(Write::Chat, &chat)? else {
+                    return Ok(Mapped::Forward);
+                };
+                let thread = id_at(&mapped, "/thread/id")?;
+                let key = json!([chat, user_message]).to_string();
+                let turn = match self.state.result(Write::Steer, &key)? {
+                    Some(receipt) => id_at(&receipt, "/turn")?,
+                    None => self.state.active_turn(&chat, &thread)?
+                        .ok_or("Conductor chat has no active RCA turn to steer")?,
+                };
+                let params = SteerParams {
+                    thread,
+                    turn: Some(turn),
+                    prompt: Some(prompt),
+                    client_message_id: Some(user_message),
+                    ..Default::default()
+                };
+                self.write(Write::Steer, &key, TURN_STEER, params.to_value(), Value::Null)?;
+                Ok(Mapped::Reply(Value::Null))
             }
             Operation::Cancel { chat, turn } => {
                 let Some(mapped) = self.state.result(Write::Chat, &chat)? else {

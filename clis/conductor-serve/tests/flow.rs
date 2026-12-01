@@ -26,6 +26,7 @@ mod mapping {
                 "thread.create" => Ok(json!({"thread":{"id":"rca-chat"}})),
                 "thread.rollback" => Ok(json!({"dropped":["drop"]})),
                 "turn.interrupt" => Ok(json!({"thread":"rca-chat","turn":"rca-turn"})),
+                "turn.steer" => Ok(json!({"thread":"rca-chat","turn":"rca-turn","seq":5})),
                 "turn.start" if self.lost_turn_reply => Err("socket dropped after write".into()),
                 "turn.start" => Ok(json!({"thread":"rca-chat","turn":"rca-turn"})),
                 other => panic!("unexpected method {other}"),
@@ -72,6 +73,10 @@ mod mapping {
                 .writes
                 .get(&(kind, id.into()))
                 .and_then(|(_, result)| result.clone()))
+        }
+
+        fn active_turn(&self, chat: &str, thread: &str) -> Result<Option<String>, String> {
+            Ok((chat == "chat" && thread == "rca-chat").then(|| "rca-turn".into()))
         }
 
         fn history_identities(&self, _: &str) -> Result<HashMap<String, HistoryIdentity>, String> {
@@ -148,6 +153,27 @@ mod mapping {
         let stops: Vec<_> = agent.calls.iter().filter(|(method, _)| method == "turn.interrupt").collect();
         assert_eq!(stops.len(), 1);
         assert_eq!(stops[0].1, json!({"thread":"rca-chat","turn":"rca-turn"}));
+    }
+
+    #[test]
+    fn given_a_running_chat_when_sending_the_same_steer_twice_then_rca_receives_one_follow_up() {
+        let mut agent = FakeAgent::default();
+        let mut state = Memory::default();
+        let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
+        create(&mut mapper);
+        assert!(matches!(mapper.handle(turn("wait")), Ok(Mapped::Turn { .. })));
+        let line = json!({"jsonrpc":"2.0","method":"steer","params":{
+            "type":"query","id":"chat","agentType":"codex","prompt":"Go left","message":"Go left",
+            "options":{"turnId":"unused-new-turn","userMessageId":"follow-up","workspaceId":"workspace"}
+        }});
+        let frame = json!({"type":"invoke","id":13,"cmd":"rpc_to_sidecar","args":{"line":line.to_string()}});
+        for _ in 0..2 {
+            let operation = conductor_serve::domain::operation::classify(&frame).unwrap();
+            assert_eq!(mapper.handle(operation), Ok(Mapped::Reply(Value::Null)));
+        }
+        let steers: Vec<_> = agent.calls.iter().filter(|(method, _)| method == "turn.steer").collect();
+        assert_eq!(steers.len(), 1);
+        assert_eq!(steers[0].1, json!({"thread":"rca-chat","turn":"rca-turn","prompt":"Go left","client_message_id":"follow-up"}));
     }
 
     #[test]

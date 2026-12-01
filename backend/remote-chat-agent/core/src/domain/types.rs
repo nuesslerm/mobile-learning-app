@@ -294,7 +294,7 @@ pub enum Body {
     QueueResume { item: Option<String> },
     /// The queue's first item leaves it to run as the turn of the same id.
     QueueStart { item: String },
-    Steer { turn: Option<String>, prompt: Option<String>, item: Option<String> },
+    Steer { turn: Option<String>, prompt: Option<String>, item: Option<String>, client_message_id: Option<String> },
     LifecycleArchive { archive: bool },
     LifecycleDelete { only_if_unused: bool },
     SettleSet { to: SettleTo, until_ms: Option<u64>, at_ms: Option<u64> },

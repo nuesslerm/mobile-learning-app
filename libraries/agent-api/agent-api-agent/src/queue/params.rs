@@ -210,6 +210,8 @@ pub struct SteerParams {
     pub prompt: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub item: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_message_id: Option<String>,
 }
 
 impl SteerParams {
@@ -219,6 +221,7 @@ impl SteerParams {
         for (name, value) in [("turn", &parsed.turn), ("prompt", &parsed.prompt), ("item", &parsed.item)] {
             not_empty(name, value)?;
         }
+        not_empty("client_message_id", &parsed.client_message_id)?;
         if parsed.prompt.is_some() == parsed.item.is_some() {
             return Err(ParamError("name exactly one of prompt and item".into()));
         }

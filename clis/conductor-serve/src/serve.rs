@@ -166,7 +166,7 @@ impl Gateway {
         let mut store = Store::open(&self.settings.database)?;
         let native_fallback = match &operation {
             Operation::RenameChat { chat, .. } => Some(*chat),
-            Operation::Cancel { chat, .. } => Some(chat.as_str()),
+            Operation::Cancel { chat, .. } | Operation::Steer { chat, .. } => Some(chat.as_str()),
             _ => None,
         };
         if let Some(chat) = native_fallback {

@@ -249,6 +249,7 @@ With the same isolated launcher environment, the combined fresh-workspace journe
 | `transcript-open-local-file`, `transcript-open-missing-local-file` | Clicking a workspace HTML link in reopened mapper history opens the file tab and renders the fixture heading. The missing link opens a file tab with Failed to load file. Both use the internal preview. | `run-a8e124e35184e4b0`, `run-9fb3ec0e9cc24b53` |
 | `transcript-versioned-artifact-open`, `transcript-missing-artifact-embed` | Reopened history displays the v2 embed and an unavailable label for the missing resource. Opening the available embed full screen and selecting v1 changes the rendered heading to the other version. | `run-a03eef151e0a4bf4` |
 | `follow-up-stop-resume-queue` | Stop the active RCA-backed Codex turn with a follow-up queued. The three interruption notifications match the stock payloads and order after normalizing the chat ID. Resume sends the original queued text once on the same thread. A renderer and gateway restart restores the transcript without another turn. | `run-49f475953d174944`, `run-2b421dcc507b32fc` |
+| `follow-up-steer` | Send a follow-up during a held RCA-backed Codex turn. The provider receives the exact follow-up through one steer of the original turn. The live notification retains the follow-up message ID and original turn ID, and the reply and prompt survive restart without another provider call. The stock notification also includes a provider resume field. | `run-10162122dab7ae31`, `run-9363c58c0bd3d34d` |
 
 ## Pending reference cases
 

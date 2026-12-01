@@ -13,6 +13,7 @@ pub enum Write {
     Turn,
     Rollback,
     Cancel,
+    Steer,
 }
 
 #[derive(Debug, PartialEq)]
@@ -40,5 +41,6 @@ pub trait State {
         context: &Value,
     ) -> Result<(), String>;
     fn result(&self, kind: Write, id: &str) -> Result<Option<Value>, String>;
+    fn active_turn(&self, chat: &str, thread: &str) -> Result<Option<String>, String>;
     fn history_identities(&self, chat: &str) -> Result<HashMap<String, HistoryIdentity>, String>;
 }

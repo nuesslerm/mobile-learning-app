@@ -1,5 +1,5 @@
 use super::ports::HistoryIdentity;
-use crate::domain::wire::{claude_payload, codex_completion};
+use crate::domain::wire::{claude_payload, codex_completion, steered_message};
 use agent_api_agent::{lifecycle::{live_events, LifecycleEvent}, Role, ThreadEvent, TranscriptItem, TranscriptResult};
 use agent_api_proto::Event;
 use serde_json::{json, Value};
@@ -40,6 +40,15 @@ pub fn event_rows(
         let Some(identity) = identities.get(turn) else {
             continue;
         };
+        if let Some((message, text)) = steered_message(event) {
+            let mut row = row(chat, event.seq, &Role::User, Some(&identity.turn), Some(message), text.into());
+            row["sender_id"] = json!("local");
+            if let Some(config) = &identity.provider_config {
+                row["model"] = config["model"].clone();
+            }
+            provider_rows.push((event.seq, row));
+            continue;
+        }
         let Some(config) = &identity.provider_config else {
             continue;
         };

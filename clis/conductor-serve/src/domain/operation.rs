@@ -20,6 +20,11 @@ pub enum Operation<'a> {
         chat: &'a str,
         title: &'a str,
     },
+    Steer {
+        chat: String,
+        user_message: String,
+        prompt: String,
+    },
     Cancel {
         chat: String,
         turn: Option<String>,
@@ -138,6 +143,17 @@ fn unsupported_lifecycle(query: &str) -> bool {
 fn sidecar(args: &Value, invoke_id: i64) -> Result<Operation<'static>, &'static str> {
     let line = required(&args["line"])?;
     let rpc: Value = serde_json::from_str(line).map_err(|_| "Invalid Conductor sidecar JSON")?;
+    if rpc["method"] == "steer" {
+        let params = &rpc["params"];
+        if rpc["jsonrpc"] != "2.0" || params["type"] != "query" {
+            return Err("Invalid Conductor steer");
+        }
+        return Ok(Operation::Steer {
+            chat: required(&params["id"])?.into(),
+            user_message: required(&params["options"]["userMessageId"])?.into(),
+            prompt: required(&params["prompt"])?.into(),
+        });
+    }
     if rpc["method"] == "cancel" {
         let params = &rpc["params"];
         if rpc["jsonrpc"] != "2.0" || params["type"] != "cancel" {

@@ -31,6 +31,16 @@ fn checkpoint_end(event: &Event) -> bool {
         && event.data.get("phase").and_then(Value::as_str) == Some("end")
 }
 
+pub fn steered_message(event: &Event) -> Option<(&str, &str)> {
+    if event.kind != "turn.steered" {
+        return None;
+    }
+    Some((
+        event.data.get("client_message_id")?.as_str()?,
+        event.data.get("prompt")?.as_str()?,
+    ))
+}
+
 pub struct TurnIdentity<'a> {
     pub chat: &'a str,
     pub turn: &'a str,
@@ -77,6 +87,9 @@ impl TurnIdentity<'_> {
             return Ok(None);
         };
         let id = format!("{}:{}", self.turn, event.seq);
+        if let Some((message, text)) = steered_message(event) {
+            return Ok(Some(self.user_message(message, text, &id)));
+        }
         let claude = self.config.filter(|config| config["provider"] == "claude");
         if event.kind == "turn.provider_event" {
             let LifecycleEvent::ProviderEvent {
@@ -133,14 +146,7 @@ impl TurnIdentity<'_> {
                 text,
                 ..
             } => {
-                let mut event = json!({
-                    "type":"userMessage","id":self.user_message,"message":text,
-                    "state":"sent","turnId":self.turn,"senderId":"local","eventId":id
-                });
-                if let Some(config) = self.config {
-                    event["config"] = config.clone();
-                }
-                return Ok(Some(self.notification(event)));
+                return Ok(Some(self.user_message(self.user_message, &text, &id)));
             }
             ThreadEvent::MessageDelta {
                 role: Role::Assistant,
@@ -178,6 +184,17 @@ impl TurnIdentity<'_> {
             _ => return Ok(None),
         };
         Ok(Some(self.agent_notification(raw, thread, &id)))
+    }
+
+    fn user_message(&self, message: &str, text: &str, event_id: &str) -> Value {
+        let mut event = json!({
+            "type":"userMessage","id":message,"message":text,
+            "state":"sent","turnId":self.turn,"senderId":"local","eventId":event_id
+        });
+        if let Some(config) = self.config {
+            event["config"] = config.clone();
+        }
+        self.notification(event)
     }
 
     fn agent_notification(&self, raw: Value, thread: &str, id: &str) -> Value {

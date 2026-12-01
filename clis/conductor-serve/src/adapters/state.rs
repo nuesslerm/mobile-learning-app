@@ -187,6 +187,7 @@ fn name(kind: Write) -> &'static str {
         Write::Turn => "turn",
         Write::Rollback => "rollback",
         Write::Cancel => "cancel",
+        Write::Steer => "steer",
     }
 }
 
@@ -279,6 +280,14 @@ impl State for Store {
             .flatten()
             .map(|raw| serde_json::from_str(&raw).map_err(text))
             .transpose()
+    }
+
+    fn active_turn(&self, chat: &str, thread: &str) -> Result<Option<String>, String> {
+        self.0.query_row(
+            "SELECT rca_turn FROM tracks WHERE chat = ?1 AND thread = ?2 AND finished = 0",
+            params![chat, thread],
+            |row| row.get(0),
+        ).optional().map_err(text)
     }
 
     fn history_identities(&self, chat: &str) -> Result<HashMap<String, HistoryIdentity>, String> {
