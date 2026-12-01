@@ -54,6 +54,10 @@ pub fn thread_resume(id: u64, thread: &str) -> String {
     line(json!({"id": id, "method": "thread/resume", "params": {"threadId": thread}}))
 }
 
+pub fn thread_rollback(id: u64, thread: &str, count: usize) -> String {
+    line(json!({"id":id,"method":"thread/rollback","params":{"threadId":thread,"numTurns":count}}))
+}
+
 pub fn thread_unarchive(id: u64, thread: &str) -> String {
     line(json!({"id": id, "method": "thread/unarchive", "params": {"threadId": thread}}))
 }

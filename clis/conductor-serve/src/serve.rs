@@ -134,6 +134,7 @@ enum Action {
     Forward,
     ForwardSetup(Value),
     Reply(Value),
+    SidecarReply(i64),
     Follow(Track),
 }
 
@@ -197,6 +198,7 @@ impl Gateway {
         match mapper.handle(operation)? {
             Mapped::Forward => Ok(Action::Forward),
             Mapped::Reply(result) => Ok(Action::Reply(result)),
+            Mapped::SidecarReply(id) => Ok(Action::SidecarReply(id)),
             Mapped::Turn { thread, rca_turn } => {
                 let (chat, turn, user_message) = turn.ok_or("Missing Conductor turn identity")?;
                 let track = Track {
@@ -260,6 +262,11 @@ async fn relay(
                         Ok(Action::Forward) => native.send(NativeMessage::Text(text.to_string().into())).await.map_err(error)?,
                         Ok(Action::ForwardSetup(frame)) => native.send(NativeMessage::Text(frame.to_string().into())).await.map_err(error)?,
                         Ok(Action::Reply(result)) => send(&mut socket, json!({"type":"response","id":id,"ok":true,"result":result})).await?,
+                        Ok(Action::SidecarReply(rpc_id)) => {
+                            send(&mut socket, json!({"type":"response","id":id,"ok":true,"result":null})).await?;
+                            let line = json!({"jsonrpc":"2.0","id":rpc_id,"result":null}).to_string();
+                            send(&mut socket, json!({"type":"event","event":"rpc_from_sidecar","payload":{"line":line}})).await?;
+                        }
                         Ok(Action::Follow(track)) => {
                             send(&mut socket, json!({"type":"response","id":id,"ok":true,"result":null})).await?;
                             start(&gateway, &store, track, &mut active, &tx)?;

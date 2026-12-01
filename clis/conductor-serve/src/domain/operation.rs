@@ -20,6 +20,13 @@ pub enum Operation<'a> {
         chat: &'a str,
         title: &'a str,
     },
+    Rollback {
+        chat: String,
+        session: String,
+        count: usize,
+        rpc_id: i64,
+        invoke_id: i64,
+    },
     History {
         chat: &'a str,
         limit: usize,
@@ -50,7 +57,7 @@ pub fn classify(invoke: &Value) -> Result<Operation<'_>, &'static str> {
     }
     let args = &invoke["args"];
     match invoke["cmd"].as_str() {
-        Some("rpc_to_sidecar") => sidecar(args),
+        Some("rpc_to_sidecar") => sidecar(args, invoke["id"].as_i64().ok_or("Missing invoke id")?),
         Some("plugin:sql|execute" | "plugin:sql|select") if args["db"] == "sqlite:conductor.db" => {
             let query = required(&args["query"])?;
             let query = query.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -124,9 +131,24 @@ fn unsupported_lifecycle(query: &str) -> bool {
             && matches!(table.as_str(), "sessions" | "workspaces") && matches!(column.trim_end_matches('='), "archived_at" | "archived" | "deleted_at"))
 }
 
-fn sidecar(args: &Value) -> Result<Operation<'static>, &'static str> {
+fn sidecar(args: &Value, invoke_id: i64) -> Result<Operation<'static>, &'static str> {
     let line = required(&args["line"])?;
     let rpc: Value = serde_json::from_str(line).map_err(|_| "Invalid Conductor sidecar JSON")?;
+    if rpc["method"] == "codexRollback" {
+        let params = &rpc["params"];
+        if rpc["jsonrpc"] != "2.0" || params["type"] != "codex_rollback" || params["agentType"] != "codex" {
+            return Err("Invalid Conductor Codex rollback");
+        }
+        let count = index(&params["numTurns"]).ok().filter(|count| *count > 0)
+            .ok_or("Invalid Conductor rollback turn count")?;
+        return Ok(Operation::Rollback {
+            chat: required(&params["id"])?.into(),
+            session: required(&params["threadId"])?.into(),
+            rpc_id: rpc["id"].as_i64().ok_or("Missing Conductor rollback RPC id")?,
+            count,
+            invoke_id,
+        });
+    }
     if rpc["method"] != "query" {
         return Ok(Operation::Native);
     }

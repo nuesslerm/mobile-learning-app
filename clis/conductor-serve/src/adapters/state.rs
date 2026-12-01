@@ -185,6 +185,7 @@ fn name(kind: Write) -> &'static str {
         Write::Workspace => "workspace",
         Write::Chat => "chat",
         Write::Turn => "turn",
+        Write::Rollback => "rollback",
     }
 }
 

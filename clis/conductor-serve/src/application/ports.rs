@@ -11,6 +11,7 @@ pub enum Write {
     Workspace,
     Chat,
     Turn,
+    Rollback,
 }
 
 #[derive(Debug, PartialEq)]

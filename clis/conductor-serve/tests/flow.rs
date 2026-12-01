@@ -22,6 +22,7 @@ mod mapping {
                 "worktree.create" => Ok(json!({"workspace":"rca-workspace"})),
                 "thread.history" => Ok(self.history.clone()),
                 "thread.create" => Ok(json!({"thread":{"id":"rca-chat"}})),
+                "thread.rollback" => Ok(json!({"dropped":["drop"]})),
                 "turn.start" if self.lost_turn_reply => Err("socket dropped after write".into()),
                 "turn.start" => Ok(json!({"thread":"rca-chat","turn":"rca-turn"})),
                 other => panic!("unexpected method {other}"),
@@ -265,6 +266,40 @@ mod mapping {
     }
 
     #[test]
+    fn codex_reset_keeps_the_selected_turn_and_replays_its_receipt() {
+        use agent_api_agent::{HistoryResult, ThreadEvent};
+        let events = [
+            ThreadEvent::TurnStarted {}.into_event("rca-chat", Some("keep"), 1),
+            ThreadEvent::TurnStarted {}.into_event("rca-chat", Some("drop"), 2),
+        ];
+        let mut agent = FakeAgent {
+            history: serde_json::to_value(HistoryResult::new(&events, 2, false)).unwrap(),
+            ..Default::default()
+        };
+        let mut state = Memory::default();
+        let mut mapper = Mapper {
+            agent: &mut agent,
+            state: &mut state,
+            project: "project",
+            repository: "fixture-repo",
+        };
+        create(&mut mapper);
+        let reset = || Operation::Rollback {
+            chat: "chat".into(), session: "provider".into(),
+            count: 1, rpc_id: 9, invoke_id: 746,
+        };
+        assert_eq!(mapper.handle(reset()), Ok(Mapped::SidecarReply(9)));
+        assert_eq!(mapper.handle(reset()), Ok(Mapped::SidecarReply(9)));
+        assert_eq!(
+            agent.calls.iter().filter(|(method, _)| method == "thread.rollback").collect::<Vec<_>>(),
+            [&("thread.rollback".into(), json!({
+                "thread":"rca-chat","turn":"keep","restore_files":false,
+                "codex":{"session":"provider","expected_tip":"drop"}
+            }))]
+        );
+    }
+
+    #[test]
     fn repeated_turn_reuses_the_rca_ids_across_mapper_instances() {
         let mut agent = FakeAgent::default();
         let mut state = Memory::default();
@@ -424,6 +459,17 @@ mod captured_requests {
                 Err("Unsupported Conductor workspace or chat lifecycle operation")
             );
         }
+    }
+
+    #[test]
+    fn pinned_codex_reset_is_classified_as_a_mapped_operation() {
+        let request = |num_turns| json!({"type":"invoke","id":746,"cmd":"rpc_to_sidecar","args":{"line":
+            json!({"jsonrpc":"2.0","id":9,"method":"codexRollback","params":{
+                "type":"codex_rollback","id":"chat","agentType":"codex","numTurns":num_turns,"threadId":"provider-session"
+            }}).to_string()
+        }});
+        assert!(!matches!(classify(&request(1)).unwrap(), Operation::Native));
+        assert!(classify(&request(0)).is_err());
     }
 
     #[test]

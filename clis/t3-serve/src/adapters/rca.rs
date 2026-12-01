@@ -954,7 +954,7 @@ fn request(op: &Op) -> Result<(Method, Value), AgentError> {
         Op::ItemGet { thread, seq } => (lifecycle::ITEM_GET, lifecycle::ItemGetParams { thread: same(thread), seq: *seq }.to_value()),
         Op::WorkflowStop { thread, turn, workflow } => (lifecycle::WORKFLOW_STOP, lifecycle::WorkflowStopParams { thread: same(thread), turn: same(turn), workflow: workflow.clone() }.to_value()),
         Op::ThreadMergeBack { thread, into, turn } => (lifecycle::THREAD_MERGE_BACK, lifecycle::MergeBackParams { thread: same(thread), into: same(into), turn: turn.clone() }.to_value()),
-        Op::ThreadRollback { thread, turn, restore_files } => (lifecycle::THREAD_ROLLBACK, lifecycle::RollbackParams { thread: same(thread), turn: same(turn), restore_files: Some(*restore_files) }.to_value()),
+        Op::ThreadRollback { thread, turn, restore_files } => (lifecycle::THREAD_ROLLBACK, lifecycle::RollbackParams { thread: same(thread), turn: same(turn), restore_files: Some(*restore_files), ..Default::default() }.to_value()),
         Op::ThreadDetach { thread, session } => (lifecycle::THREAD_DETACH, lifecycle::DetachParams { thread: same(thread), session: same(session), reason: None }.to_value()),
         Op::TurnRetry { thread, turn } => (lifecycle::TURN_RETRY, lifecycle::RetryParams { thread: same(thread), turn: same(turn) }.to_value()),
         Op::ThreadShelf { shelf, before, limit } => {

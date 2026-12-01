@@ -6,6 +6,7 @@ use agent_api_agent::{
     TranscriptResult,
     THREAD_CREATE, THREAD_HISTORY, THREAD_RENAME, THREAD_TRANSCRIPT, TURN_START,
 };
+use agent_api_agent::lifecycle::{live_events, THREAD_ROLLBACK};
 use agent_api_proto::{Event, Method};
 use agent_api_workspace::worktrees::WORKTREE_CREATE;
 use serde_json::{json, Value};
@@ -14,6 +15,7 @@ use serde_json::{json, Value};
 pub enum Mapped {
     Forward,
     Reply(Value),
+    SidecarReply(i64),
     Turn { thread: String, rca_turn: String },
 }
 
@@ -128,6 +130,41 @@ impl Mapper<'_> {
                     thread: id_at(&result, "/thread")?,
                     rca_turn: id_at(&result, "/turn")?,
                 })
+            }
+            Operation::Rollback { chat, session, count, rpc_id, invoke_id } => {
+                let Some(mapped) = self.state.result(Write::Chat, &chat)? else {
+                    return Ok(Mapped::Forward);
+                };
+                let thread = id_at(&mapped, "/thread/id")?;
+                let key = json!([chat, session, invoke_id, rpc_id]).to_string();
+                if let Some(receipt) = self.state.result(Write::Rollback, &key)? {
+                    if receipt["count"] != count {
+                        return Err("Conductor rollback was repeated with a different turn count".into());
+                    }
+                    return Ok(Mapped::SidecarReply(rpc_id));
+                }
+                let events = self.history_events(&thread)?;
+                let turns: Vec<_> = live_events(&events)
+                    .filter(|event| event.kind == "turn.started")
+                    .filter_map(|event| event.turn.as_deref())
+                    .collect();
+                let retained = count.checked_add(1).and_then(|offset| turns.len().checked_sub(offset))
+                    .and_then(|index| turns.get(index))
+                    .ok_or("Conductor rollback has no target in RCA history")?;
+                let tip = turns.last().ok_or("Conductor rollback has no RCA turns")?;
+                let params = json!({"thread":thread,"turn":retained,"restore_files":false,
+                                    "codex":{"session":session,"expected_tip":tip}});
+                let request = json!({"params":params,"count":count});
+                match self.state.claim(Write::Rollback, &key, &request)? {
+                    Claim::Acquired => {
+                        self.agent.call(THREAD_ROLLBACK, params)?;
+                        self.state.complete(Write::Rollback, &key, &json!({"count":count}), &Value::Null)?;
+                    }
+                    Claim::Completed(_) => {}
+                    Claim::Pending => return Err("Conductor rollback is awaiting its RCA outcome".into()),
+                    Claim::Conflict => return Err("Conflicting duplicate Conductor rollback".into()),
+                }
+                Ok(Mapped::SidecarReply(rpc_id))
             }
             Operation::History {
                 chat,

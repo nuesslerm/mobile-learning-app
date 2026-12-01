@@ -10,7 +10,7 @@ pub mod params;
 pub mod results;
 
 pub use events::{live_events, LifecycleEvent};
-pub use params::{ArchiveParams, Cursor, DeleteParams, DetachParams, FamilyParams, ForceStopParams, ForkParams, ItemGetParams, LaunchParams, MergeBackParams, RetryParams, RollbackParams, SearchParams, SettleParams, SettleState, Shelf, ShelfParams, WorkflowStopParams};
+pub use params::{ArchiveParams, CodexRollback, Cursor, DeleteParams, DetachParams, FamilyParams, ForceStopParams, ForkParams, ItemGetParams, LaunchParams, MergeBackParams, RetryParams, RollbackParams, SearchParams, SettleParams, SettleState, Shelf, ShelfParams, WorkflowStopParams};
 pub use results::{ArchiveResult, DeleteResult, DetachResult, FamilyResult, ForceStopOutcome, ForceStopResult, ForkResult, HitSource, ItemGetResult, LaunchResult, Lineage, MergeBackResult, Resting, RetryResult, RollbackResult, SearchHit, SearchResult, Settle, SettleResult, ShelfResult, ThreadState, WorkflowStopResult};
 
 pub const GROUP: GroupName = GroupName::new("agent.lifecycle");

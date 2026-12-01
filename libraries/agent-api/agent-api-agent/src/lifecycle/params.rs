@@ -305,6 +305,9 @@ pub struct RollbackParams {
     pub turn: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub restore_files: Option<bool>,
+    /// The provider conversation and RCA tip the caller observed before requesting the rewind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub codex: Option<CodexRollback>,
 }
 
 impl RollbackParams {
@@ -312,12 +315,26 @@ impl RollbackParams {
         let parsed: RollbackParams = read(params)?;
         required("thread", &parsed.thread)?;
         required("turn", &parsed.turn)?;
+        if let Some(codex) = &parsed.codex {
+            required("codex.session", &codex.session)?;
+            required("codex.expected_tip", &codex.expected_tip)?;
+            if parsed.restores_files() {
+                return Err(ParamError("Codex rewind requires restore_files to be false".into()));
+            }
+        }
         Ok(parsed)
     }
 
     pub fn restores_files(&self) -> bool {
         self.restore_files.unwrap_or(true)
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CodexRollback {
+    pub session: String,
+    pub expected_tip: String,
 }
 
 /// `thread.detach`: forget the CLI session `session` of the thread, so its next turn starts a fresh one. It must be the thread's own session.

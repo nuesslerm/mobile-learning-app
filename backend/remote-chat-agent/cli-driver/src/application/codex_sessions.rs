@@ -132,6 +132,16 @@ impl CodexSessions {
         Ok(server)
     }
 
+    pub async fn rollback(&self, workspace: &str, linker: &dyn Linker, cwd: &Path,
+        thread: &str, session: &str, count: usize) -> Result<(), String> {
+        let server = self.server(workspace, linker, cwd).await?;
+        if !self.live(thread).is_some_and(|(active, id)| Arc::ptr_eq(&active, &server) && id == session) {
+            server.request(|id| codex::thread_resume(id, session)).await?;
+        }
+        server.request(|id| codex::thread_rollback(id, session, count)).await?;
+        Ok(())
+    }
+
     /// The thread of the session the request's thread runs in, and whether it is a new conversation (its id is to be announced).
     async fn thread_of(&self, server: &Arc<Server>, req: &TurnRequest) -> Result<(String, bool), String> {
         if let Some((on, codex)) = self.live(&req.thread_id) {
