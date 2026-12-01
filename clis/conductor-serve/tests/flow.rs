@@ -881,7 +881,7 @@ fn given_a_pending_tool_approval_when_reopening_the_gateway_then_the_request_kee
 
     let mut store = Store::open(&path).unwrap();
     assert_eq!(store.cursor("chat").unwrap(), 3);
-    assert_eq!(store.pending_requests().unwrap(), [frame.clone()]);
+    assert_eq!(store.pending_requests().unwrap(), std::slice::from_ref(&frame));
     let rpc: Value = serde_json::from_str(frame["payload"]["line"].as_str().unwrap()).unwrap();
     let id = rpc["id"].as_i64().unwrap();
     assert!(id < 0);
