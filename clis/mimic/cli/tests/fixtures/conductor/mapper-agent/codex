@@ -88,6 +88,7 @@ def main():
         "account/rateLimits/read": {"rateLimits": limits},
     }
     transcript = (HOME / "closed-transcript").exists()
+    message_menus = (HOME / "message-menus").exists()
     checkouts = {}
     for line in sys.stdin:
         request = json.loads(line)
@@ -101,9 +102,11 @@ def main():
         elif method in ("thread/start", "thread/resume", "thread/read"):
             result = json.loads((HOME / "thread.json").read_text())
             result["cwd"] = result["thread"]["cwd"] = params.get("cwd", str(HOME))
+            thread_id = THREAD_ID
             if transcript:
                 thread_id = str(uuid4()) if method == "thread/start" else params.get("threadId", THREAD_ID)
                 result["thread"].update(id=thread_id, sessionId=thread_id)
+            if transcript or message_menus:
                 checkout = Path(params.get("cwd") or Path.cwd()).resolve()
                 workspace_root = (HOME.parent / "fixture/renderer/conductor/workspaces").resolve()
                 if checkout.is_relative_to(workspace_root) and (checkout / ".git").is_file():
@@ -113,6 +116,17 @@ def main():
             thread_id = params["threadId"]
             if transcript:
                 segments = [transcript_reply(params, checkouts)]
+            elif message_menus:
+                assert thread_id == THREAD_ID
+                prior_turns = HOME / "turns.log"
+                number = len(prior_turns.read_text().splitlines()) + 1 if prior_turns.exists() else 1
+                assert number in (1, 2)
+                assert f"Set state {'one' if number == 1 else 'two'}." in [
+                    line for item in params["input"] if item["type"] == "text"
+                    for line in item["text"].splitlines()
+                ]
+                (checkouts[thread_id] / "checkpoint-fixture.txt").write_text(f"Synthetic checkpoint state {number}\n")
+                segments = [f"Fixture checkpoint state {number} recorded."]
             else:
                 assert thread_id == THREAD_ID
                 assert "Send the two synthetic stream segments." in [
@@ -135,14 +149,14 @@ def main():
             items = []
             for index, text in enumerate(segments):
                 reply = {
-                    "type": "agentMessage", "id": f"{turn_id}-message-{index}" if transcript else f"fixture-message-{index}", "text": text,
+                    "type": "agentMessage", "id": f"{turn_id}-message-{index}" if transcript or message_menus else f"fixture-message-{index}", "text": text,
                     "phase": "final_answer", "memoryCitation": None,
                 }
                 event("item/started", threadId=thread_id, turnId=turn_id, item={**reply, "text": ""})
                 event("item/agentMessage/delta", threadId=thread_id, turnId=turn_id, itemId=reply["id"], delta=text)
                 event("item/completed", threadId=thread_id, turnId=turn_id, item=reply)
                 items.append(reply)
-                if index == 0 and not transcript:
+                if index == 0 and len(segments) > 1:
                     time.sleep(2.5)
             event("turn/completed", threadId=thread_id, turn=turn(turn_id, "completed", items))
         else:

@@ -4626,3 +4626,9 @@ Decision. Test slash filtering on the established composer. Keep the fresh compo
 One local sample per scenario used the shared mapper runner with no live model calls. The attachment removal took 33.7 seconds and preserved an empty destination with one provider turn. Sending took 41.8 seconds and preserved the reply and both closed tabs, with two distinct provider threads and one verified checkout-relative transcript. The existing quota baseline took 42.2 seconds. All six mapper recordings passed readback.
 
 Decision. Reuse the pinned profile, RCA executor and artifact publication. Wait for the source tab to become idle before closing it. Verify the same active and closed tab IDs across both restart cases.
+
+## 2026-12-01 · Verify completed-message menus on reopened RCA history
+
+One local pinned mapper trial took 34.2 seconds with two scripted turns and no live model calls. The earlier reply offered both forks and Reset chat. The latest reply offered the two forks. Both user toolbars offered only Copy message. All four controls matched stock after restarting the renderer and gateway. The two recordings passed readback.
+
+Decision. Reuse the pinned fixture and publish the completed-message scenario through the existing hosted RCA job.

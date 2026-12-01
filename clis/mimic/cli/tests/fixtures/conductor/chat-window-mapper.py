@@ -128,7 +128,9 @@ def main():
     parser.add_argument("service", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--quota-unavailable", action="store_true")
-    parser.add_argument("--closed-transcript", choices=("send", "remove"))
+    scenarios = parser.add_mutually_exclusive_group()
+    scenarios.add_argument("--closed-transcript", choices=("send", "remove"))
+    scenarios.add_argument("--message-menus", action="store_true")
     args = parser.parse_args()
     root, binaries, rca_service, output = (path.resolve() for path in (args.seed, args.binaries, args.service, args.out))
     os.umask(0o077)
@@ -169,6 +171,8 @@ def main():
         shutil.copy2(HERE / "mapper-agent/codex", agent)
         if args.closed_transcript:
             (agent / "closed-transcript").touch()
+        if args.message_menus:
+            (agent / "message-menus").touch()
         if args.quota_unavailable:
             (agent / "quota-unavailable").touch()
         quota = "unavailable" if args.quota_unavailable else "available"
@@ -256,9 +260,12 @@ def main():
 
         workflow = "mapper-closed-transcript" if args.closed_transcript else "mapper"
         prepare = HERE / "mapper-composer-ready.js"
-        if args.closed_transcript:
+        if args.message_menus:
+            workflow = "mapper-message-menus"
+        if args.closed_transcript or args.message_menus:
             prepare = folder / "prepare.js"
-            prep = [(HERE / name).read_text().strip() for name in ("workspace-chat.js", "mapper-composer-ready.js", "mapper-closed-transcript.js")]
+            scripts = ("workspace-chat.js", "mapper-composer-ready.js", f"{workflow}.js")
+            prep = [(HERE / name).read_text().strip() for name in scripts]
             prepare.write_text(" && ".join(f"({expression})" for expression in prep))
         scripted_tabs = None
         for label in ("scripted", "reopened"):
@@ -303,16 +310,29 @@ def main():
         with contextlib.closing(sqlite3.connect(state)) as persisted:
             writes = {kind:json.loads(result) for kind,result in persisted.execute("SELECT kind,result FROM commands")}
             counts = dict(persisted.execute("SELECT kind, count(*) FROM commands GROUP BY kind"))
+            turns = {json.loads(result)["thread"] for result, in persisted.execute(
+                "SELECT result FROM commands WHERE kind = 'turn'")}
         with contextlib.closing(sqlite3.connect(native_db)) as native_state:
             workspace_rows = native_state.execute("SELECT workspace_path FROM workspaces").fetchall()
             chat_ids = native_state.execute("SELECT id FROM sessions").fetchall()
-        assert counts == {"workspace":1,"chat":1,"turn":1}
-        assert len(workspace_rows) == len(chat_ids) == 1
-        assert chat_ids[0][0] == writes["chat"]["thread"]["id"] == writes["turn"]["thread"]
+        if args.message_menus:
+            assert counts == {"workspace": 1, "chat": 2, "turn": 2}
+            assert len(workspace_rows) == 1 and len(chat_ids) == 2
+            assert turns < {chat for chat, in chat_ids} and len(turns) == 1
+            assert (Path(workspace_rows[0][0]) / "checkpoint-fixture.txt").read_text() == "Synthetic checkpoint state 2\n"
+        else:
+            assert counts == {"workspace": 1, "chat": 1, "turn": 1}
+            assert len(workspace_rows) == len(chat_ids) == 1
+            assert chat_ids[0][0] == writes["chat"]["thread"]["id"] == writes["turn"]["thread"]
         expected = subprocess.check_output(["git","-C",str(repo),"rev-parse","fixture-target"],text=True).strip()
         actual = subprocess.check_output(["git","-C",workspace_rows[0][0],"rev-parse","HEAD"],text=True).strip()
         assert expected == actual == writes["workspace"]["head"]
         provider_turns = len((agent / "turns.log").read_text().splitlines())
+        if args.message_menus:
+            assert provider_turns == 2
+            print(json.dumps({"ok": True, "messageMenus": True, "chats": 2,
+                              "providerTurns": provider_turns, "reopenedAfterGatewayRestart": True}), flush=True)
+            return
         assert provider_turns == 1
         print(json.dumps({"ok":True,"worktrees":1,"chats":1,"providerTurns":provider_turns,"checkout":actual,
                           "reopenedAfterGatewayRestart":True,"quota":quota}),flush=True)

@@ -108,19 +108,30 @@ jobs:
               test -s "$destination/$phase/run.mp4"
             done
           done
+          destination="$root/mapper-message-menus"
+          python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-mapper.py \
+            "$root/seed" "$PWD/clis/target/deploy" "$RUNNER_TEMP/conductor-rca-build/deploy/rca-service" \
+            "$destination" --message-menus > "$destination.json"
+          jq -e 'select(.ok and .messageMenus and .reopenedAfterGatewayRestart and .chats == 2 and
+            .providerTurns == 2)' "$destination.json" >> "$GITHUB_STEP_SUMMARY"
+          for phase in scripted reopened; do
+            jq -e '.ok and .offscreen.offscreen and (.offscreen.windowVisible == false) and (.nativePort == null)' \
+              "$destination/$phase.json"
+            jq -e '.ok' "$destination/$phase/report.json"
+            test -s "$destination/$phase/run.mp4"
+          done
       - name: Publish scoped reports and recordings
         if: ${{ always() && !cancelled() }}
         run: |
           root="$RUNNER_TEMP/native-conductor"
           for phase in startup reference replay queue-resume mapper-scripted mapper-reopened mapper-no-quota-scripted mapper-no-quota-reopened \
             mapper-transcript-remove-scripted mapper-transcript-remove-reopened \
-            mapper-transcript-send-scripted mapper-transcript-send-reopened; do
+            mapper-transcript-send-scripted mapper-transcript-send-reopened \
+            mapper-message-menus-scripted mapper-message-menus-reopened; do
             case "$phase" in
               startup) source="$root/seed/startup"; outcome="$root/seed/startup.json" ;;
               queue-resume) source="$root/queue/reference"; outcome="$root/queue/reference.json" ;;
-              mapper-no-quota-*) source="$root/mapper-no-quota/${phase#mapper-no-quota-}"; outcome="$source.json" ;;
-              mapper-transcript-*) source="$root/${phase%-*}/${phase##*-}"; outcome="$source.json" ;;
-              mapper-*) source="$root/mapper/${phase#mapper-}"; outcome="$source.json" ;;
+              mapper-*) source="$root/${phase%-*}/${phase##*-}"; outcome="$source.json" ;;
               *) source="$root/chat/$phase"; outcome="$root/chat/$phase.json" ;;
             esac
             if test -s "$outcome"; then
