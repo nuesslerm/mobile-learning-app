@@ -174,16 +174,21 @@ fn sidecar(args: &Value, invoke_id: i64) -> Result<Operation<'static>, &'static 
             .collect::<Result<Vec<_>, _>>()?,
         _ => return Err("Expected workspace attachment paths"),
     };
+    let agent = required(&params["agentType"])?;
+    let driver = match agent {
+        "claude" => "claudeAgent",
+        other => other,
+    };
     Ok(Operation::Turn {
         chat: required(&params["id"])?.to_owned(),
         workspace: required(&options["workspaceId"])?.to_owned(),
         turn: required(&options["turnId"])?.to_owned(),
         user_message: required(&options["userMessageId"])?.to_owned(),
-        driver: required(&params["agentType"])?.to_owned(),
+        driver: driver.to_owned(),
         prompt: required(&params["prompt"])?.to_owned(),
         attachment_paths,
         model: options["model"].as_str().map(str::to_owned),
-        config: (params["agentType"] == "codex").then(|| codex_config(options)),
+        config: (agent == "codex").then(|| codex_config(options)),
     })
 }
 

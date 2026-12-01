@@ -509,6 +509,14 @@ mod captured_requests {
             dropped.pointer_mut(pointer).unwrap()["attachmentPaths"] = json!([path]);
             assert!(classify(&request(dropped.clone())).is_err());
         }
+        // Given a pinned Claude query, the selected model goes to RCA's Claude driver.
+        let mut claude = query.clone();
+        claude["params"]["agentType"] = json!("claude");
+        claude["params"]["options"]["model"] = json!("sonnet-4-6");
+        assert!(matches!(classify(&request(claude)), Ok(Operation::Turn {
+            driver, model, config: None, ..
+        }) if driver == "claudeAgent" && model.as_deref() == Some("sonnet-4-6")));
+
         let mut malformed = query;
         malformed["params"]["options"]["userMessageId"] = Value::Null;
         assert!(classify(&request(malformed)).is_err());
