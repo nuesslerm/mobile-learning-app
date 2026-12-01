@@ -4,6 +4,7 @@ use super::adapters::{
     stream,
 };
 use super::application::mapper::{Mapped, Mapper};
+use super::application::ports::{State as MapperState, Write};
 use super::domain::{
     operation::{classify, Operation},
     setup::CheckoutScript,
@@ -161,6 +162,11 @@ impl Gateway {
             return Ok(Action::Forward);
         }
         let mut store = Store::open(&self.settings.database)?;
+        if let Operation::RenameChat { chat, .. } = &operation {
+            if store.result(Write::Chat, chat)?.is_none() {
+                return Ok(Action::Forward);
+            }
+        }
         let turn = if let Operation::Turn {
             chat,
             turn,

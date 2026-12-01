@@ -96,6 +96,29 @@ impl GetParams {
     }
 }
 
+/// `thread.rename`: sets the title on the existing thread.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RenameParams {
+    #[serde(default)]
+    pub thread: String,
+    #[serde(default)]
+    pub title: String,
+}
+
+impl RenameParams {
+    pub fn parse(params: &Value) -> Result<Self, ParamError> {
+        let parsed: Self = read(params)?;
+        required("thread", &parsed.thread)?;
+        required("title", &parsed.title)?;
+        Ok(parsed)
+    }
+
+    pub fn to_value(&self) -> Value {
+        to_value(self)
+    }
+}
+
 /// `thread.subscribe`: follow a thread's events from the one after `after_seq` (0 for all of them): the service sends what happened since,
 /// in order, then each new event as it happens.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

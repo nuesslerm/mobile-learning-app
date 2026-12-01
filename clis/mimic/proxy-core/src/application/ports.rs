@@ -1,7 +1,7 @@
 //! What the core needs from outside, in its own words.
 use super::device_session::RestorePoint;
 use crate::domain::ordering::Payload;
-use std::net::SocketAddr;
+use core::net::SocketAddr;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct HttpAnswer {

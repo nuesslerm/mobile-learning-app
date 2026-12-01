@@ -252,7 +252,7 @@ mod tests {
     }
 
     #[test]
-    fn given_the_eight_agent_threads_rows_when_compared_with_the_contract_then_they_are_its_methods_and_only_the_turn_methods_use_a_cli() {
+    fn given_the_agent_threads_rows_when_compared_with_the_contract_then_they_are_its_methods_and_only_the_turn_methods_use_a_cli() {
         // Given the group's rows and the contract's methods
         let declared = rca_group_agent::SERVED;
         // Then there is one row for each method of agent_api_agent::METHODS and no other, in the contract's order
@@ -260,7 +260,7 @@ mod tests {
         // And the thread methods use the service, turn.start and turn.interrupt the CLI, and only turn.start calls an executor action itself (the checkpoint)
         let uses: Vec<(&str, Uses)> = declared.iter().map(|s| (s.method.name(), s.uses)).collect();
         assert_eq!(uses.iter().filter(|(_, u)| *u == Uses::Cli).map(|(m, _)| *m).collect::<Vec<_>>(), ["turn.start", "turn.interrupt"]);
-        assert_eq!(uses.iter().filter(|(_, u)| *u == Uses::Service).count(), 6);
+        assert_eq!(uses.iter().filter(|(_, u)| *u == Uses::Service).count(), 7);
         assert_eq!(declared.iter().filter(|s| !s.actions.is_empty()).map(|s| (s.method.name(), s.actions.to_vec())).collect::<Vec<_>>(), [("turn.start", vec!["cli_detect", exec_git::GIT_CHECKPOINT])]);
     }
 

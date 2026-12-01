@@ -1,11 +1,11 @@
-//! The `agent.threads` group (`agent-api-agent`): the eight methods over the thread engine. `thread.*` read and write the engine's log through
+//! The `agent.threads` group (`agent-api-agent`): the methods over the thread engine. `thread.*` read and write the engine's log through
 //! its port, `thread.subscribe` follows it, and `turn.start` runs an agent CLI whose file and shell tools are off and whose only tool server
 //! runs at the thread's workspace host, recording what the CLI does as the thread's events.
-use crate::port::{NewThread, ThreadEngine};
+use crate::port::{Command, NewThread, ThreadEngine};
 use crate::staging::AttachmentStaging;
 use crate::refusal::{respond, to_value, Answer, Refusal};
 use crate::runner::{Known, McpEndpoint, Runner, TurnInput};
-use agent_api_agent::{self as threads, message, CreateParams, GetParams, HistoryParams, HistoryResult, InterruptParams, InterruptResult, ListParams, ListResult, StartParams, StartResult, SubscribeParams, SubscribeResult, ThreadView, TranscriptParams, TranscriptResult};
+use agent_api_agent::{self as threads, message, CreateParams, GetParams, HistoryParams, HistoryResult, InterruptParams, InterruptResult, ListParams, ListResult, RenameParams, StartParams, StartResult, SubscribeParams, SubscribeResult, ThreadView, TranscriptParams, TranscriptResult};
 use agent_api_proto::{thread_topic, GroupName, Response};
 use async_trait::async_trait;
 use rca_agent_core::{Call, Group, Served};
@@ -14,10 +14,11 @@ use rca_exec_channel::Executors;
 use serde_json::Value;
 use std::sync::Arc;
 
-pub const SERVED: [Served; 8] = [
+pub const SERVED: [Served; 9] = [
     Served::service(threads::THREAD_CREATE, &[]),
     Served::service(threads::THREAD_LIST, &[]),
     Served::service(threads::THREAD_GET, &[]),
+    Served::service(threads::THREAD_RENAME, &[]),
     Served::service(threads::THREAD_SUBSCRIBE, &[]),
     Served::service(threads::THREAD_HISTORY, &[]),
     Served::service(threads::THREAD_TRANSCRIPT, &[]),
@@ -67,6 +68,12 @@ impl AgentThreadsGroup {
 
     fn get(&self, params: &Value) -> Answer {
         Ok(self.thread(&GetParams::parse(params)?.thread)?.to_result())
+    }
+
+    fn rename(&self, params: &Value) -> Answer {
+        let p = RenameParams::parse(params)?;
+        self.runner.decide(&p.thread, Command::Rename { title: p.title })?;
+        Ok(self.thread(&p.thread)?.to_result())
     }
 
     fn list(&self, params: &Value) -> Answer {
@@ -151,6 +158,7 @@ impl Group for AgentThreadsGroup {
             "thread.create" => self.create(params),
             "thread.list" => self.list(params),
             "thread.get" => self.get(params),
+            "thread.rename" => self.rename(params),
             "thread.subscribe" => self.subscribe(params, connection),
             "thread.history" => self.history(params),
             "thread.transcript" => self.transcript(params),

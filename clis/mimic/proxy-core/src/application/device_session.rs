@@ -1,6 +1,6 @@
 use super::ports::{DeviceNetwork, SessionJournal};
+use core::net::SocketAddr;
 use serde::{Deserialize, Serialize};
-use std::net::SocketAddr;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RestorePoint<Proxy> {

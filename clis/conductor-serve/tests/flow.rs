@@ -308,6 +308,11 @@ fn loopback_gateway_forwards_native_websocket_and_shutdown() {
 
     let native = TcpListener::bind("127.0.0.1:0").unwrap();
     let native_addr = native.local_addr().unwrap();
+    let native_rename = serde_json::json!({"type":"invoke","id":2,"cmd":"plugin:sql|execute","args":{
+        "db":"sqlite:conductor.db","query":"UPDATE sessions SET title = ? WHERE id = ?",
+        "values":["Renamed locally","native-only-chat"]
+    }});
+    let upstream_rename = native_rename.clone();
     let upstream = std::thread::spawn(move || {
         let mut socket = accept(native.accept().unwrap().0).unwrap();
         let received = socket.read().unwrap();
@@ -320,6 +325,11 @@ fn loopback_gateway_forwards_native_websocket_and_shutdown() {
                 r#"{"type":"response","id":1,"ok":true,"result":"sqlite:conductor.db"}"#.into(),
             ))
             .unwrap();
+        let received: Value = serde_json::from_str(&socket.read().unwrap().into_text().unwrap()).unwrap();
+        assert_eq!(received, upstream_rename);
+        socket.send(Message::Text(
+            r#"{"type":"response","id":2,"ok":true,"result":[1,1]}"#.into(),
+        )).unwrap();
         let (mut stream, _) = native.accept().unwrap();
         stream
             .set_read_timeout(Some(Duration::from_secs(3)))
@@ -370,6 +380,10 @@ fn loopback_gateway_forwards_native_websocket_and_shutdown() {
         .unwrap();
     let reply: Value = serde_json::from_str(&client.read().unwrap().into_text().unwrap()).unwrap();
     assert_eq!(reply["result"], "sqlite:conductor.db");
+    // When a native-only chat is renamed, the gateway forwards it even with no RCA server.
+    client.send(Message::Text(native_rename.to_string().into())).unwrap();
+    let reply: Value = serde_json::from_str(&client.read().unwrap().into_text().unwrap()).unwrap();
+    assert_eq!(reply["result"], serde_json::json!([1, 1]));
     let reply = cli_http::Request::post(&format!("http://{addr}/v1/shutdown"))
         .send()
         .unwrap();

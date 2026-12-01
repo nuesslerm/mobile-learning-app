@@ -36,6 +36,7 @@ pub(super) fn body(command: Command) -> Body {
         Command::QueueResume { item } => Body::QueueResume { item },
         Command::QueueStart { item } => Body::QueueStart { item },
         Command::Steer { turn, prompt, item } => Body::Steer { turn, prompt, item },
+        Command::Rename { title } => Body::NeutralRename { title },
         Command::Archive { archived } => Body::LifecycleArchive { archive: archived },
         Command::Delete { only_if_unused } => Body::LifecycleDelete { only_if_unused },
         Command::Settle { state, until_ms, at_ms } => {

@@ -59,6 +59,7 @@ pub enum Command {
     /// The queue's first item leaves it to run as the turn of the same id.
     QueueStart { item: String },
     Steer { turn: Option<String>, prompt: Option<String>, item: Option<String> },
+    Rename { title: String },
     Archive { archived: bool },
     Delete { only_if_unused: bool },
     Settle { state: lifecycle::SettleState, until_ms: Option<u64>, at_ms: Option<u64> },

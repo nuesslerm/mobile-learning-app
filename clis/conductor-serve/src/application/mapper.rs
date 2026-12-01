@@ -2,8 +2,9 @@ use super::history::{event_rows, transcript_rows};
 use super::ports::{Agent, Claim, State, Write};
 use crate::domain::operation::Operation;
 use agent_api_agent::{
-    CreateParams, HistoryParams, HistoryResult, StartParams, TranscriptParams, TranscriptResult,
-    THREAD_CREATE, THREAD_HISTORY, THREAD_TRANSCRIPT, TURN_START,
+    CreateParams, HistoryParams, HistoryResult, RenameParams, StartParams, TranscriptParams,
+    TranscriptResult,
+    THREAD_CREATE, THREAD_HISTORY, THREAD_RENAME, THREAD_TRANSCRIPT, TURN_START,
 };
 use agent_api_proto::{Event, Method};
 use agent_api_workspace::worktrees::WORKTREE_CREATE;
@@ -68,6 +69,16 @@ impl Mapper<'_> {
                     params.to_value(),
                     Value::Null,
                 )?;
+                Ok(Mapped::Forward)
+            }
+            Operation::RenameChat { chat, title } => {
+                if let Some(mapped) = self.state.result(Write::Chat, chat)? {
+                    let params = RenameParams {
+                        thread: id_at(&mapped, "/thread/id")?,
+                        title: title.into(),
+                    };
+                    self.agent.call(THREAD_RENAME, params.to_value())?;
+                }
                 Ok(Mapped::Forward)
             }
             Operation::Turn {

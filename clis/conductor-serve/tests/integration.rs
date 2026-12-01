@@ -448,6 +448,32 @@ CONDUCTOR_EOF_fixture",
          WHERE ? OR EXISTS (SELECT 1 FROM workspaces WHERE local_id = ?)",
         json!(["c-chat","c-workspace","codex",null,null,"default","medium","default",0,"default","fixture-time","fixture-time",0,"c-workspace"])));
     assert_eq!(read!(socket)["ok"], true);
+    // When the renderer renames the new chat using the captured SQL write.
+    let mut rca = Client::connect(Config::new(
+        service.url().replacen("http:", "ws:", 1),
+        bearer.clone(),
+    )).unwrap();
+    let rename = |id| sql(
+        id,
+        "plugin:sql|execute",
+        "UPDATE sessions SET title = ? WHERE id = ?",
+        json!(["Fixture renamed chat", "c-chat"]),
+    );
+    let get = |client: &mut Client| {
+        client.call(agent_api_agent::THREAD_GET, json!({"thread":"c-chat"})).unwrap()["thread"].clone()
+    };
+    let original = get(&mut rca);
+    send!(socket, rename(11));
+    assert_eq!(read!(socket), json!({"type":"response","id":11,"ok":true,"result":[1,1]}));
+    let renamed = get(&mut rca);
+    assert_eq!(renamed["id"], original["id"]);
+    assert_eq!(renamed["workspace"], original["workspace"]);
+    assert_eq!(renamed["title"], "Fixture renamed chat");
+
+    // Then retrying the native write returns the same title without another RCA event.
+    send!(socket, rename(12));
+    assert_eq!(read!(socket)["ok"], true);
+    assert_eq!(get(&mut rca), renamed);
     std::fs::write(worktrees.join("checkout/before.txt"), "already present").unwrap();
     send!(socket, query(3));
     assert_eq!(
@@ -640,6 +666,7 @@ CONDUCTOR_EOF_fixture",
     );
     assert!(persisted.cursor("c-chat").unwrap() > delivered);
     assert!(persisted.tracks().unwrap().is_empty());
+    assert_eq!(get(&mut rca)["title"], "Fixture renamed chat");
     assert_eq!(
         persisted
             .result(Write::Workspace, "c-workspace")

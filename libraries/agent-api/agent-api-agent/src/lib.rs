@@ -24,7 +24,7 @@ pub mod testing;
 mod wire;
 
 pub use events::{FileOp, FinishCause, FinishReason, MessageAttachment, OutputStream, Role, ThreadEvent, Usage};
-pub use params::{CreateParams, GetParams, HistoryParams, InterruptParams, ListParams, StartParams, SubscribeParams, TranscriptParams};
+pub use params::{CreateParams, GetParams, HistoryParams, InterruptParams, ListParams, RenameParams, StartParams, SubscribeParams, TranscriptParams};
 pub use results::{HistoryResult, InterruptResult, ListResult, StartResult, Status, SubscribeResult, ThreadView, TranscriptItem, TranscriptResult};
 
 pub const GROUP: GroupName = GroupName::new("agent.threads");
@@ -32,6 +32,7 @@ pub const GROUP: GroupName = GroupName::new("agent.threads");
 pub const THREAD_CREATE: Method = Method::new(GROUP, "thread.create");
 pub const THREAD_LIST: Method = Method::new(GROUP, "thread.list");
 pub const THREAD_GET: Method = Method::new(GROUP, "thread.get");
+pub const THREAD_RENAME: Method = Method::new(GROUP, "thread.rename");
 pub const THREAD_SUBSCRIBE: Method = Method::new(GROUP, "thread.subscribe");
 pub const THREAD_HISTORY: Method = Method::new(GROUP, "thread.history");
 pub const THREAD_TRANSCRIPT: Method = Method::new(GROUP, "thread.transcript");
@@ -39,7 +40,7 @@ pub const TURN_START: Method = Method::new(GROUP, "turn.start");
 pub const TURN_INTERRUPT: Method = Method::new(GROUP, "turn.interrupt");
 
 /// Every method of the group, the thread methods first. `turn.start` and `turn.interrupt` are the ones that drive a CLI.
-pub const METHODS: &[Method] = &[THREAD_CREATE, THREAD_LIST, THREAD_GET, THREAD_SUBSCRIBE, THREAD_HISTORY, THREAD_TRANSCRIPT, TURN_START, TURN_INTERRUPT];
+pub const METHODS: &[Method] = &[THREAD_CREATE, THREAD_LIST, THREAD_GET, THREAD_RENAME, THREAD_SUBSCRIBE, THREAD_HISTORY, THREAD_TRANSCRIPT, TURN_START, TURN_INTERRUPT];
 
 /// The error codes of the group. A malformed param is `INVALID_PARAMS` and a workspace with no executor is `NO_EXECUTOR`, both shared.
 pub mod code {
@@ -100,6 +101,7 @@ mod tests {
             "thread.create" => CreateParams::parse(params).map(drop),
             "thread.list" => ListParams::parse(params).map(drop),
             "thread.get" => GetParams::parse(params).map(drop),
+            "thread.rename" => RenameParams::parse(params).map(drop),
             "thread.subscribe" => SubscribeParams::parse(params).map(drop),
             "thread.history" => HistoryParams::parse(params).map(drop),
             "thread.transcript" => TranscriptParams::parse(params).map(drop),
@@ -112,7 +114,7 @@ mod tests {
     fn parse_result(method: &str, result: &Value) -> Result<(), String> {
         let read = |r: Result<(), serde_json::Error>| r.map_err(|e| e.to_string());
         match method {
-            "thread.create" | "thread.get" => ThreadView::from_result(result).map(drop).map_err(|e| e.0),
+            "thread.create" | "thread.get" | "thread.rename" => ThreadView::from_result(result).map(drop).map_err(|e| e.0),
             "thread.list" => read(serde_json::from_value::<ListResult>(result.clone()).map(drop)),
             "thread.subscribe" => read(serde_json::from_value::<SubscribeResult>(result.clone()).map(drop)),
             "thread.history" => serde_json::from_value::<HistoryResult>(result.clone()).map_err(|e| e.to_string()).and_then(|r| r.events().map(drop).map_err(|e| e.0)),
@@ -202,11 +204,11 @@ mod tests {
     }
 
     #[test]
-    fn given_the_methods_of_the_group_when_listed_then_there_are_eight_of_this_group_with_the_owners_names() {
+    fn given_the_methods_of_the_group_when_listed_then_they_have_the_owners_names() {
         // Given the group's methods
-        // Then they are the owner's eight names, each of this group and none twice
+        // Then they are the owner's names, each of this group and none twice
         let names: Vec<&str> = METHODS.iter().map(|m| m.name()).collect();
-        assert_eq!(names, ["thread.create", "thread.list", "thread.get", "thread.subscribe", "thread.history", "thread.transcript", "turn.start", "turn.interrupt"]);
+        assert_eq!(names, ["thread.create", "thread.list", "thread.get", "thread.rename", "thread.subscribe", "thread.history", "thread.transcript", "turn.start", "turn.interrupt"]);
         assert!(METHODS.iter().all(|m| m.group() == GROUP) && GROUP.as_str() == "agent.threads");
         let mut sorted = names.clone();
         sorted.sort_unstable();

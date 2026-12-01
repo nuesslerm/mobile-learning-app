@@ -16,6 +16,10 @@ pub enum Operation<'a> {
         driver: &'a str,
         model: Option<&'a str>,
     },
+    RenameChat {
+        chat: &'a str,
+        title: &'a str,
+    },
     History {
         chat: &'a str,
         limit: usize,
@@ -72,6 +76,12 @@ pub fn classify(invoke: &Value) -> Result<Operation<'_>, &'static str> {
                         .is_some_and(|tail| tail.starts_with(" VALUES (")) =>
                 {
                     chat(values, 6)
+                }
+                Some("plugin:sql|execute") if query == "UPDATE sessions SET title = ? WHERE id = ?" => {
+                    Ok(Operation::RenameChat {
+                        chat: required(&values[1])?,
+                        title: required(&values[0])?,
+                    })
                 }
                 Some("plugin:sql|select") if query == HISTORY_SELECT => Ok(Operation::History {
                     chat: required(&values[0])?,
