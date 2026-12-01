@@ -113,6 +113,10 @@ jobs:
           run_mapper "$destination" --tab-drafts
           jq -e 'select(.ok and .tabDrafts and .reopenedAfterGatewayRestart and .chats == 2 and
             .providerTurns == 0)' "$destination.json" >> "$GITHUB_STEP_SUMMARY"
+          destination="$root/mapper-assistant-fork"
+          run_mapper "$destination" --assistant-fork
+          jq -e 'select(.ok and .assistantFork and .reopenedAfterGatewayRestart and .chats == 2 and
+            .providerTurns == 2)' "$destination.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Publish scoped reports and recordings
         if: ${{ always() && !cancelled() }}
         run: |
@@ -121,7 +125,8 @@ jobs:
             mapper-transcript-remove-scripted mapper-transcript-remove-reopened \
             mapper-transcript-send-scripted mapper-transcript-send-reopened \
             mapper-message-menus-scripted mapper-message-menus-reopened \
-            mapper-tab-drafts-scripted mapper-tab-drafts-reopened; do
+            mapper-tab-drafts-scripted mapper-tab-drafts-reopened \
+            mapper-assistant-fork-scripted mapper-assistant-fork-reopened; do
             case "$phase" in
               startup) source="$root/seed/startup"; outcome="$root/seed/startup.json" ;;
               queue-resume) source="$root/queue/reference"; outcome="$root/queue/reference.json" ;;

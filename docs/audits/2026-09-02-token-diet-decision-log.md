@@ -4638,3 +4638,9 @@ Decision. Reuse the pinned fixture and publish the completed-message scenario th
 One stock reference journey took 9.1 seconds. The matching mapper trial took 32.3 seconds through restart with zero provider turns. Both modes kept the draft in the second tab. The mapper also retained the same two RCA IDs and active tab. The three recordings passed readback.
 
 Decision. Use the same tab interactions in the stock and mapped journeys and publish both mapped phases through the hosted RCA job.
+
+## 2026-12-01 · Verify transcript delivery from the assistant-menu fork
+
+One pinned mapper trial took 44.3 seconds through restart with two scripted turns and no live model calls. The destination provider read the exact source transcript from the checkout-relative attachment and used a separate provider thread. Both original RCA tabs and their separate replies survived restart. Both recordings passed readback.
+
+Decision. Reuse the transcript provider and open-tab state checks for the assistant-menu variant and publish both phases through the hosted RCA job.

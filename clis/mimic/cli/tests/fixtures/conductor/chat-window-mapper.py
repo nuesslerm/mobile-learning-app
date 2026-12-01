@@ -101,14 +101,18 @@ def tab_state(database):
         return active, closed_tabs
 
 
-def draft_tab_state(database, state):
+def open_tab_state(database, state, provider_turns):
     with contextlib.closing(sqlite3.connect(database)) as db:
         active, = (value for value, in db.execute("SELECT active_session_id FROM workspaces"))
         chats = {chat for chat, in db.execute("SELECT id FROM sessions WHERE NOT is_hidden AND closed_at IS NULL")}
         assert db.execute("SELECT count(*) FROM sessions").fetchone() == (2,)
-        assert db.execute("SELECT count(*) FROM session_messages").fetchone() == (0,)
+        if provider_turns == 0:
+            assert db.execute("SELECT count(*) FROM session_messages").fetchone() == (0,)
     with contextlib.closing(sqlite3.connect(state)) as db:
-        assert dict(db.execute("SELECT kind, count(*) FROM commands GROUP BY kind")) == {"workspace": 1, "chat": 2}
+        expected = {"workspace": 1, "chat": 2}
+        if provider_turns:
+            expected["turn"] = provider_turns
+        assert dict(db.execute("SELECT kind, count(*) FROM commands GROUP BY kind")) == expected
         mapped = {json.loads(result)["thread"]["id"] for result, in db.execute(
             "SELECT result FROM commands WHERE kind = 'chat'")}
     assert len(chats) == 2 and chats == mapped and active in chats
@@ -146,6 +150,7 @@ def main():
     scenarios.add_argument("--closed-transcript", choices=("send", "remove"))
     scenarios.add_argument("--message-menus", action="store_true")
     scenarios.add_argument("--tab-drafts", action="store_true")
+    scenarios.add_argument("--assistant-fork", action="store_true")
     args = parser.parse_args()
     root, binaries, rca_service, output = (path.resolve() for path in (args.seed, args.binaries, args.service, args.out))
     os.umask(0o077)
@@ -184,7 +189,7 @@ def main():
         agent.mkdir()
         shutil.copy2(HERE / "queue-resume-agent/thread.json", agent)
         shutil.copy2(HERE / "mapper-agent/codex", agent)
-        if args.closed_transcript:
+        if args.closed_transcript or args.assistant_fork:
             (agent / "closed-transcript").touch()
         if args.message_menus:
             (agent / "message-menus").touch()
@@ -279,10 +284,12 @@ def main():
             workflow = "mapper-message-menus"
         if args.tab_drafts:
             workflow = "mapper-tab-drafts"
+        if args.assistant_fork:
+            workflow = "mapper-assistant-fork"
         if workflow != "mapper":
             prepare = folder / "prepare.js"
             scripts = ["workspace-chat.js", "mapper-composer-ready.js"]
-            if not args.tab_drafts:
+            if args.closed_transcript or args.message_menus:
                 scripts.append(f"{workflow}.js")
             prep = [(HERE / name).read_text().strip() for name in scripts]
             prepare.write_text(" && ".join(f"({expression})" for expression in prep))
@@ -319,12 +326,24 @@ def main():
                     scripted_tabs = tab_state(native_db)
                 else:
                     assert tab_state(native_db) == scripted_tabs
-            if args.tab_drafts:
+            if args.tab_drafts or args.assistant_fork:
+                tabs = open_tab_state(native_db, state, 2 if args.assistant_fork else 0)
                 if label == "scripted":
-                    scripted_tabs = draft_tab_state(native_db, state)
+                    scripted_tabs = tabs
                 else:
-                    assert draft_tab_state(native_db, state) == scripted_tabs
+                    assert tabs == scripted_tabs
 
+        if args.assistant_fork:
+            active, chats = scripted_tabs
+            with contextlib.closing(sqlite3.connect(state)) as db:
+                turns = [json.loads(result)["thread"] for result, in db.execute(
+                    "SELECT result FROM commands WHERE kind = 'turn' ORDER BY rowid")]
+            assert len(turns) == 2 and set(turns) == chats and active == turns[0]
+            threads = (agent / "transcript-threads.log").read_text().splitlines()
+            assert len(threads) == len(set(threads)) == 2
+            print(json.dumps({"ok": True, "assistantFork": True, "chats": 2,
+                              "providerTurns": 2, "reopenedAfterGatewayRestart": True}), flush=True)
+            return
         if args.tab_drafts:
             assert not (agent / "turns.log").exists()
             print(json.dumps({"ok": True, "tabDrafts": True, "chats": 2,
