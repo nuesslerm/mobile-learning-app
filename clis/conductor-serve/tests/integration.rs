@@ -14,7 +14,7 @@ use conductor_serve::application::{
 use conductor_serve::domain::{operation::Operation, wire::TurnIdentity};
 
 #[test]
-fn real_rca_retains_worktree_and_chat_ids_and_starts_one_turn_across_mapper_restart() {
+fn real_rca_keeps_chat_transcripts_separate_across_mapper_restart() {
     let cli = ScriptedCli::install();
     let agent = Run::new()
         .handshake()
@@ -90,6 +90,19 @@ fn real_rca_retains_worktree_and_chat_ids_and_starts_one_turn_across_mapper_rest
                 .unwrap(),
             Mapped::Forward
         );
+        // Given a sibling chat in the same workspace.
+        assert_eq!(
+            mapper
+                .handle(Operation::Chat {
+                    id: "c-sibling",
+                    workspace: "c-workspace",
+                    driver: "codex",
+                    model: None,
+                })
+                .unwrap(),
+            Mapped::Forward
+        );
+        // When the user sends a prompt in the original chat.
         mapper.handle(turn()).unwrap()
     };
     let Mapped::Turn { thread, .. } = &first else {
@@ -204,6 +217,17 @@ fn real_rca_retains_worktree_and_chat_ids_and_starts_one_turn_across_mapper_rest
     else {
         panic!("expected Conductor transcript rows")
     };
+    // Then reopening the original chat retains its history and the sibling stays empty.
+    assert_eq!(
+        mapper
+            .handle(Operation::History {
+                chat: "c-sibling",
+                limit: 10,
+                offset: 0,
+            })
+            .unwrap(),
+        Mapped::Reply(Value::Array(Vec::new()))
+    );
     assert_eq!(rows[0]["content"], "Fixture prompt");
     let answer: Value = serde_json::from_str(rows[1]["content"].as_str().unwrap()).unwrap();
     assert_eq!(answer["message"]["content"][0]["text"], "Fixture answer");
