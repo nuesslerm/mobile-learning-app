@@ -119,6 +119,13 @@ def open_tab_state(database, state, provider_turns):
     return active, chats
 
 
+def workspace_fork_state(database):
+    with contextlib.closing(sqlite3.connect(database)) as db:
+        workspaces = db.execute("SELECT id, workspace_path FROM workspaces ORDER BY id").fetchall()
+        chats = db.execute("SELECT id, workspace_id FROM sessions ORDER BY id").fetchall()
+    return workspaces, chats
+
+
 def verify_transcript(database, state, agent, variant, tabs):
     active, closed = tabs
     expected_turns = 2 if variant == "send" else 1
@@ -151,6 +158,7 @@ def main():
     scenarios.add_argument("--message-menus", action="store_true")
     scenarios.add_argument("--tab-drafts", action="store_true")
     scenarios.add_argument("--assistant-fork", action="store_true")
+    scenarios.add_argument("--workspace-fork", action="store_true")
     args = parser.parse_args()
     root, binaries, rca_service, output = (path.resolve() for path in (args.seed, args.binaries, args.service, args.out))
     os.umask(0o077)
@@ -189,8 +197,14 @@ def main():
         agent.mkdir()
         shutil.copy2(HERE / "queue-resume-agent/thread.json", agent)
         shutil.copy2(HERE / "mapper-agent/codex", agent)
-        if args.closed_transcript or args.assistant_fork:
+        if args.closed_transcript or args.assistant_fork or args.workspace_fork:
             (agent / "closed-transcript").touch()
+        if args.workspace_fork:
+            (agent / "workspace-fork").touch()
+            support = fixture / "renderer/Library/Application Support/com.conductor.app/bin"
+            support.mkdir(parents=True, exist_ok=True)
+            for name in ("checkpointer.sh", "git-busy-check.sh"):
+                shutil.copy2(resources / "bin" / name, support / name)
         if args.message_menus:
             (agent / "message-menus").touch()
         if args.quota_unavailable:
@@ -286,14 +300,17 @@ def main():
             workflow = "mapper-tab-drafts"
         if args.assistant_fork:
             workflow = "mapper-assistant-fork"
+        if args.workspace_fork:
+            workflow = "mapper-workspace-fork"
         if workflow != "mapper":
             prepare = folder / "prepare.js"
             scripts = ["workspace-chat.js", "mapper-composer-ready.js"]
-            if args.closed_transcript or args.message_menus:
+            if args.closed_transcript or args.message_menus or args.workspace_fork:
                 scripts.append(f"{workflow}.js")
             prep = [(HERE / name).read_text().strip() for name in scripts]
             prepare.write_text(" && ".join(f"({expression})" for expression in prep))
         scripted_tabs = None
+        scripted_workspaces = None
         for label in ("scripted", "reopened"):
             native, native_port = start_native("native-" + label)
             gateway, listener = gateway_at("gateway-" + label, native_port)
@@ -303,6 +320,8 @@ def main():
                        "--listener", listener, "--account-listener", account_addr, "--offscreen",
                        "--prepare-js", str(prepare), "--out", str(output / label)]
             environment = {**os.environ, "WF_CONDUCTOR_FIXTURE_QUOTA": quota}
+            if args.workspace_fork:
+                environment["WF_CONDUCTOR_FIXTURE_CHECKOUT"] = str(repo)
             if args.closed_transcript:
                 environment["WF_CONDUCTOR_FIXTURE_TRANSCRIPT"] = args.closed_transcript
             with (output / f"{label}.json").open("w") as report:
@@ -337,6 +356,12 @@ def main():
                     scripted_tabs = tab_state(native_db)
                 else:
                     assert tab_state(native_db) == scripted_tabs
+            if args.workspace_fork:
+                workspaces = workspace_fork_state(native_db)
+                if label == "scripted":
+                    scripted_workspaces = workspaces
+                else:
+                    assert workspaces == scripted_workspaces
             if args.tab_drafts or args.assistant_fork:
                 tabs = open_tab_state(native_db, state, 2 if args.assistant_fork else 0)
                 if label == "scripted":
@@ -344,6 +369,32 @@ def main():
                 else:
                     assert tabs == scripted_tabs
 
+        if args.workspace_fork:
+            workspaces, chats = scripted_workspaces
+            worktree_paths = {Path(value).resolve() for _, value in workspaces}
+            native_chats = dict(chats)
+            with contextlib.closing(sqlite3.connect(state)) as db:
+                counts = dict(db.execute("SELECT kind, count(*) FROM commands GROUP BY kind"))
+                mapped_chats = {json.loads(result)["thread"]["id"] for result, in db.execute(
+                    "SELECT result FROM commands WHERE kind = 'chat'")}
+                turn_threads = {json.loads(result)["thread"] for result, in db.execute(
+                    "SELECT result FROM commands WHERE kind = 'turn'")}
+                source_chat, source_turn = db.execute("SELECT chat, turn FROM tracks ORDER BY rowid LIMIT 1").fetchone()
+            assert counts == {"workspace": 2, "chat": 3, "turn": 2}
+            assert len(worktree_paths) == 2 and all(path.is_relative_to(worktrees.resolve()) for path in worktree_paths)
+            assert len(native_chats) == 3 and native_chats.keys() == mapped_chats
+            assert len(turn_threads) == 2 and turn_threads < mapped_chats
+            assert len({native_chats[thread] for thread in turn_threads}) == 2
+            checkpoint_text = "Synthetic checkout state from the source turn.\n"
+            assert all((path / "checkpoint-fixture.txt").read_text() == checkpoint_text for path in worktree_paths)
+            ref = f"refs/conductor-checkpoints/session-{source_chat}-turn-{source_turn}-end"
+            saved = subprocess.check_output(["git", "-C", repo, "show", f"{ref}:checkpoint-fixture.txt"], text=True)
+            assert saved == checkpoint_text
+            threads = (agent / "transcript-threads.log").read_text().splitlines()
+            assert len(threads) == len(set(threads)) == 2
+            print(json.dumps({"ok": True, "workspaceFork": True, "worktrees": 2, "providerTurns": 2,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
         if args.assistant_fork:
             active, chats = scripted_tabs
             with contextlib.closing(sqlite3.connect(state)) as db:

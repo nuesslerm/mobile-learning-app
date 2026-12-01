@@ -4656,3 +4656,9 @@ Decision. Add search to the two existing quota restart cases so hosted CI can ve
 The hosted transcript-send recording showed the new workspace open with a legendary-city notification while the generic dialog check timed out. A local transcript-send trial with a persistent unrelated dialog passed both phases in 49.6 seconds with two scripted turns and zero live model calls. The recordings passed readback (`run-8f3ac63970f1008c`, `run-45bc6b79206da702`).
 
 Decision. Use the same Create control to submit and confirm dismissal. Wait for the new-chat button to receive a hit before clicking it.
+
+## 2026-12-01 · Verify workspace forks with the source end checkpoint
+
+One local pinned mapper trial took 36.1 seconds across two launches with two scripted turns and zero live model calls. The destination provider read the source file from its restored checkout and the original prompt and reply from a checkout-relative attachment. The local recordings passed readback (`run-0127150f3cb4db1b`, `run-8963a50f0c1d91db`).
+
+Decision. Wait for the Conductor end ref created by RCA, let the bundled checkpointer restore it, and verify exact content and thread identities in the hosted mapper job.

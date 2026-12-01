@@ -14,6 +14,7 @@ SOURCE_PROMPT = "Populate older closed chat fixture."
 SOURCE_REPLY = "Fixture warm-up complete."
 DESTINATION_PROMPT = "Read attached transcript."
 DESTINATION_REPLY = "Fixture read the closed transcript."
+CHECKPOINT_TEXT = "Synthetic checkout state from the source turn.\n"
 
 
 def send(**message):
@@ -33,13 +34,18 @@ def transcript_reply(params, checkouts):
     text = unquote("\n".join(item["text"] for item in params["input"] if item["type"] == "text"))
     with (HOME / "transcript-threads.log").open("a") as log:
         log.write(f"{thread_id}\n")
+    workspace_fork = (HOME / "workspace-fork").exists()
     if SOURCE_PROMPT in text and DESTINATION_PROMPT not in text:
+        if workspace_fork:
+            (checkouts[thread_id] / "checkpoint-fixture.txt").write_text(CHECKPOINT_TEXT)
         return SOURCE_REPLY
 
     assert DESTINATION_PROMPT in text
     assert SOURCE_PROMPT not in text and SOURCE_REPLY not in text
     assert [item["type"] for item in params["input"]] == ["text"]
     checkout = checkouts[thread_id]
+    if workspace_fork:
+        assert (checkout / "checkpoint-fixture.txt").read_text() == CHECKPOINT_TEXT
     attachments = [
         file for file in (checkout / ".context/attachments").rglob("*.md")
         if file.resolve().is_relative_to(checkout) and file.is_file()
