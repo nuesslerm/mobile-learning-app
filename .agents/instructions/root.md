@@ -58,7 +58,7 @@ Say which type ran (runbook, browser/Android e2e, deployment verification, integ
 
 ## Deploy targets
 
-The Mac (OrbStack, over Tailscale) and Azure are the RCA test targets; OCI is retired, and so are `agent-shell` and `vm-ops-api`. Never destroy vault secrets or tfstate history. Details: `docs/solutions/` and `infra/local-rca-deploy/README.md`.
+The Mac (OrbStack, over Tailscale) and Azure are the RCA test targets; OCI is retired, and so are `agent-shell` and `vm-ops-api`. Never destroy vault secrets or tfstate history. Details: `docs/solutions/` and `infra/local-rca/README.md`.
 
 ## Secrets
 

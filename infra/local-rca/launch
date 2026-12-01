@@ -1,0 +1,23 @@
+#!/bin/sh
+# The SSH forced command of the CI deploy key on this host: `deploy <40-char sha>` runs that commit's own infra/local-rca/deploy and nothing else.
+set -eu
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+# The regular local stack owns the default ports on this Mac.
+if [ -z "${RCA_TEST_PORTS:-}" ]; then
+    RCA_TEST_PORTS='{"rca":28887,"t3":28897,"orca":26868}'
+fi
+export RCA_TEST_PORTS
+repo="${RCA_TEST_REPO:-$HOME/conductor/repos/mobile-learning-app}"
+commit="${SSH_ORIGINAL_COMMAND:-}"
+commit="${commit#deploy }"
+if [ "${#commit}" -ne 40 ]; then
+    echo "Expected: deploy <full commit sha>" >&2
+    exit 2
+fi
+case "$commit" in
+    *[!0-9a-f]*) echo "Expected a full lowercase commit SHA" >&2; exit 2 ;;
+esac
+
+git -C "$repo" fetch -q origin "$commit"
+git -C "$repo" show "$commit:infra/local-rca/deploy" | sh -s "$commit"

@@ -167,3 +167,60 @@ resource "docker_container" "orca" {
     container_path = local.state.orca
   }
 }
+
+resource "docker_image" "tailnet" {
+  count        = var.tailnet == null ? 0 : 1
+  name         = "tailscale/tailscale:v1.102.2"
+  keep_locally = true
+}
+
+resource "docker_volume" "tailnet" {
+  count = var.tailnet == null ? 0 : 1
+  name  = coalesce(var.tailnet.state_volume, "${var.name}-tailnet")
+}
+
+# The tagged tailnet node CI reaches this host through: its SSH port forwards to the host's own sshd, whose key runs only the deploy launcher.
+resource "docker_container" "tailnet" {
+  count      = var.tailnet == null ? 0 : 1
+  name       = "${var.name}-tailnet"
+  image      = docker_image.tailnet[0].image_id
+  restart    = "unless-stopped"
+  log_driver = "json-file"
+  log_opts   = local.log_opts
+
+  entrypoint = [
+    "/bin/sh", "-ec",
+    "if [ -s /run/rca-tailnet-key ]; then export TS_AUTHKEY=\"$(cat /run/rca-tailnet-key)\"; fi; exec /usr/local/bin/containerboot",
+  ]
+  env = [
+    "TS_HOSTNAME=${var.tailnet.hostname}",
+    "TS_STATE_DIR=/var/lib/tailscale",
+    "TS_AUTH_ONCE=true",
+    "TS_USERSPACE=true",
+    "TS_EXTRA_ARGS=--advertise-tags=${var.tailnet.tag}",
+    "TS_SERVE_CONFIG=/etc/rca-tailscale/serve.json",
+  ]
+
+  networks_advanced {
+    name = docker_network.rca.name
+  }
+
+  upload {
+    file    = "/etc/rca-tailscale/serve.json"
+    content = jsonencode({ TCP = { "${var.tailnet.ssh_port}" = { TCPForward = "host.docker.internal:22" } } })
+  }
+
+  dynamic "volumes" {
+    for_each = var.tailnet.auth_key_path == null ? [] : [var.tailnet.auth_key_path]
+    content {
+      host_path      = volumes.value
+      container_path = "/run/rca-tailnet-key"
+      read_only      = true
+    }
+  }
+
+  volumes {
+    volume_name    = docker_volume.tailnet[0].name
+    container_path = "/var/lib/tailscale"
+  }
+}

@@ -28,3 +28,30 @@ run "rca_services_publish_only_loopback_endpoints" {
     error_message = "All local service images must target Apple Silicon through Linux ARM64 containers."
   }
 }
+
+run "no_tailnet_node_is_created_unless_asked_for" {
+  command = plan
+
+  assert {
+    condition     = length(docker_container.tailnet) == 0
+    error_message = "The tailnet node exists only when the tailnet variable is set."
+  }
+}
+
+run "the_tailnet_node_forwards_its_ssh_port_to_the_host_and_publishes_nothing" {
+  command = plan
+
+  variables {
+    tailnet = { state_volume = "existing-node-identity" }
+  }
+
+  assert {
+    condition     = length(one(docker_container.tailnet).ports) == 0 && one(docker_volume.tailnet).name == "existing-node-identity"
+    error_message = "The tailnet node publishes no host port and keeps a named node identity."
+  }
+
+  assert {
+    condition     = strcontains(one(one(docker_container.tailnet).upload).content, "host.docker.internal:22")
+    error_message = "Its SSH port must forward to the host's sshd."
+  }
+}

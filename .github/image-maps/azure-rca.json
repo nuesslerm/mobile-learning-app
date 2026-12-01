@@ -1,6 +1,6 @@
 {
   "remote-chat-agent": {"app": "remote-chat-agent"},
-  "remote-chat-agent-stt": false,
+  "remote-chat-agent-stt": {"app": "remote-chat-agent"},
   "opencode-server": {"app": "remote-chat-agent"},
   "leetcode-backend": false,
   "leetcode-auth-cookie-capture": false,

@@ -1,6 +1,9 @@
 #!/bin/sh
+# Deploys one pinned commit of the RCA test stack on this host: pulls its images by SHA, applies infra/local-rca at that commit and waits for
+# every service to be healthy. Run by CI over SSH as a forced command (`deploy <40-char sha>`); a failed deploy re-applies the last good one.
 set -eu
 umask 077
+export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/share/mise/shims:$PATH"
 
 request="${SSH_ORIGINAL_COMMAND:-}"
 commit="${1:-${request#deploy }}"
@@ -12,8 +15,8 @@ case "$commit" in
     *[!0-9a-f]*) echo "Expected a full lowercase commit SHA" >&2; exit 2 ;;
 esac
 
-state="${RCA_TEST_STATE_DIR:-/var/lib/rca-test}"
-source="${RCA_TEST_CONFIG_DIR:-/opt/rca-terraform}"
+state="${RCA_TEST_STATE_DIR:-$HOME/.rca-test}"
+repo="${RCA_TEST_REPO:-$HOME/conductor/repos/mobile-learning-app}"
 module="$state/module"
 active="$state/active.tfvars.json"
 candidate="$state/candidate.tfvars.json"
@@ -26,15 +29,23 @@ for image in remote-chat-agent opencode-server t3-serve orca-serve; do
     docker pull --platform linux/arm64 "docker.io/nuesslerm/$image:$tag"
 done
 
-for name in main.tf variables.tf versions.tf .terraform.lock.hcl; do
-    cp "$source/$name" "$module/$name"
-done
+if [ -n "${RCA_TEST_CONFIG_DIR:-}" ]; then
+    for name in main.tf variables.tf versions.tf .terraform.lock.hcl; do
+        cp "$RCA_TEST_CONFIG_DIR/$name" "$module/$name"
+    done
+else
+    git -C "$repo" fetch -q origin "$commit"
+    for name in main.tf variables.tf versions.tf .terraform.lock.hcl; do
+        git -C "$repo" show "$commit:infra/local-rca/$name" > "$module/$name"
+    done
+fi
 terraform -chdir="$module" init -input=false -lockfile=readonly
 
+socket=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
 if [ ! -f "$active" ]; then
-    jq -n --arg seed "$(openssl rand -hex 32)" --arg password "$(openssl rand -hex 32)" '{
+    jq -n --arg seed "$(openssl rand -hex 32)" --arg password "$(openssl rand -hex 32)" --arg socket "$socket" '{
       name: "mla-rca-test",
-      docker_socket: "unix:///var/run/docker.sock",
+      docker_socket: $socket,
       rca_secret: $seed,
       opencode_password: $password
     }' > "$candidate"
@@ -42,7 +53,7 @@ else
     cp "$active" "$candidate"
 fi
 
-jq --arg tag "$tag" '.local_images = {
+jq --arg tag "$tag" --arg ports "${RCA_TEST_PORTS:-}" '(if $ports == "" then . else .ports = ($ports | fromjson) end) | .local_images = {
     rca: ("docker.io/nuesslerm/remote-chat-agent:" + $tag),
     opencode: ("docker.io/nuesslerm/opencode-server:" + $tag),
     t3: ("docker.io/nuesslerm/t3-serve:" + $tag),
@@ -50,12 +61,14 @@ jq --arg tag "$tag" '.local_images = {
 }' "$candidate" > "$candidate.new"
 mv "$candidate.new" "$candidate"
 
+rca_port=$(jq -r '.ports.rca // 28787' "$candidate")
+
 apply() {
     terraform -chdir="$module" apply -auto-approve -input=false -no-color -var-file="$1"
 }
 
 rca_health() {
-    curl -fsS --max-time 3 http://127.0.0.1:28787/health |
+    curl -fsS --max-time 3 "http://127.0.0.1:$rca_port/health" |
         jq -e --arg commit "$commit" '.status == "ok" and .commit == $commit' >/dev/null
 }
 
@@ -86,7 +99,7 @@ wait_for_health() {
 mint() {
     seed=$(jq -er .rca_secret "$candidate")
     curl -fsS -X POST -H "X-Bot-Secret: $seed" -H "Content-Type: application/json" \
-        --data "$(jq -cn --arg label "$1" '{label:$label}')" http://127.0.0.1:28787/agent/v1/bearers |
+        --data "$(jq -cn --arg label "$1" '{label:$label}')" "http://127.0.0.1:$rca_port/agent/v1/bearers" |
         jq -er .token
 }
 
