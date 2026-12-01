@@ -91,6 +91,7 @@ resource "azapi_resource" "grant" {
       }, each.key == "nx_ci" ? {
       condition = join(" OR ", [
         "(!(ActionMatches{'Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action'}))",
+        "(@Resource[Microsoft.Storage/storageAccounts/blobServices/containers/blobs:path] StringLike 'v1/shared/nx/*')",
         "(@Resource[Microsoft.Storage/storageAccounts/blobServices/containers/blobs:path] StringLike 'v1/linux-*/nx/*')",
         "(@Resource[Microsoft.Storage/storageAccounts/blobServices/containers/blobs:path] StringLike 'v1/ci-macos-*/nx/*')",
       ])

@@ -98,6 +98,13 @@ fn the_launcher_uses_the_configured_disk_compiler_cache_and_keeps_an_explicit_wr
         assert!(output.status.success(), "{output:?}");
         assert_eq!(std::fs::read_to_string(home.join("cargo.log.wrapper")).unwrap(), expected, "{driver}");
     }
+
+    // When there is no config at all, Then the disk compiler cache is the default
+    std::fs::remove_file(&config).unwrap();
+    let mut command = bench.command(&["cache", "--help"]);
+    command.env("PATH", &path).env_remove("RUSTC_WRAPPER");
+    assert!(command.output().unwrap().status.success());
+    assert_eq!(std::fs::read_to_string(home.join("cargo.log.wrapper")).unwrap(), "sccache");
 }
 
 #[test]

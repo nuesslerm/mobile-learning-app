@@ -2,6 +2,9 @@ use serde_json::Value;
 use std::io::ErrorKind;
 use std::path::PathBuf;
 
+/// The storage account of the shared Nx task cache (public, not a secret).
+const DEFAULT_AZURE_ACCOUNT: &str = "mybuildcache2026";
+
 pub(super) enum Nx {
     Local,
     Azure { account: String, hosted: bool },
@@ -22,11 +25,11 @@ pub(super) struct Drivers {
 
 impl Drivers {
     pub fn load() -> Result<Self, String> {
-        let Some(home) = std::env::var_os("HOME") else { return Ok(Self::legacy()); };
+        let Some(home) = std::env::var_os("HOME") else { return Ok(Self::default_drivers()); };
         let path = PathBuf::from(home).join(".config/wf/cache.json");
         let text = match std::fs::read_to_string(&path) {
             Ok(text) => text,
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Self::legacy()),
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Self::default_drivers()),
             Err(error) => return Err(format!("cannot read {}: {error}", path.display())),
         };
         Self::parse(&text).map_err(|reason| format!("invalid {}: {reason}", path.display()))
@@ -67,13 +70,16 @@ impl Drivers {
         Ok(Self { nx, sccache })
     }
 
-    fn legacy() -> Self {
-        match std::env::var("WF_NX_AZURE_ACCOUNT") {
-            Ok(account) => Self {
-                nx: Nx::Azure { account, hosted: false },
-                sccache: Sccache::Disk,
-            },
-            Err(_) => Self { nx: Nx::Blob, sccache: Sccache::Blob },
+    /// With no config file a local run uses the shared Azure Nx cache and the disk compiler cache; `WF_NX_AZURE_ACCOUNT` names another account.
+    /// `WF_CACHE_DEFAULT=local` keeps Nx on disk and `WF_CACHE_DEFAULT=blob` selects the blob stores (the flow tests set it, so a fixture never
+    /// reaches Azure). pnpm installs from its own disk store.
+    fn default_drivers() -> Self {
+        match std::env::var("WF_CACHE_DEFAULT").as_deref() {
+            Ok("local") => return Self { nx: Nx::Local, sccache: Sccache::Disk },
+            Ok("blob") => return Self { nx: Nx::Blob, sccache: Sccache::Blob },
+            _ => {}
         }
+        let account = std::env::var("WF_NX_AZURE_ACCOUNT").ok().filter(|a| !a.is_empty()).unwrap_or_else(|| DEFAULT_AZURE_ACCOUNT.to_string());
+        Self { nx: Nx::Azure { account, hosted: false }, sccache: Sccache::Disk }
     }
 }

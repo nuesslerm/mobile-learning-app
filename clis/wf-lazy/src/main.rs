@@ -69,9 +69,8 @@ fn disk_sccache() -> bool {
         const object = config && typeof config === 'object' && !Array.isArray(config);
         process.exit(object && (driver === undefined || driver === 'disk') ? 0 : 1);
     "#;
-    config.is_file()
-        && Command::new("sccache").arg("--version").stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|status| status.success())
-        && Command::new("node").args(["-e", use_disk]).arg(config).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|status| status.success())
+    Command::new("sccache").arg("--version").stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|status| status.success())
+        && (!config.is_file() || Command::new("node").args(["-e", use_disk]).arg(config).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|status| status.success()))
 }
 
 fn main() {

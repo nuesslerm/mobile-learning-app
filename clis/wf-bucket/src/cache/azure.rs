@@ -7,6 +7,9 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Duration;
 
+/// One namespace for every operating system and CPU: a task whose result depends on the platform carries it in its hash (`platform` in nx.json).
+const NAMESPACE: &str = "shared";
+
 struct AzureBlob {
     root: PathBuf,
     base: String,
@@ -55,6 +58,10 @@ impl BlobStore for AzureBlob {
     }
 }
 
+fn base_url(account: &str) -> String {
+    format!("https://{account}.blob.core.windows.net/nx-cache/v1/{NAMESPACE}/")
+}
+
 pub(super) fn open(root: &Path, scope: Scope, account: &str, hosted: bool) -> Result<(Stores, Writes), &'static str> {
     if !(3..=24).contains(&account.len()) || !account.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()) {
         return Err("nx.account is not an Azure storage account name");
@@ -66,10 +73,20 @@ pub(super) fn open(root: &Path, scope: Scope, account: &str, hosted: bool) -> Re
     } else {
         Writes::ReadOnly("Azure Nx cache writes are restricted to dev CI and authorized local macOS runs".into())
     };
-    let platform = std::env::consts::OS;
-    let arch = std::env::consts::ARCH;
-    let namespace = if hosted && platform == "macos" { "ci-" } else { "" };
-    let base = format!("https://{account}.blob.core.windows.net/nx-cache/v1/{namespace}{platform}-{arch}/");
+    let base = base_url(account);
     let store = AzureBlob { root: root.to_path_buf(), base, write: matches!(writes, Writes::Allowed), store: OnceLock::new() };
     Ok((Stores::single("Azure Nx cache", store), writes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::base_url;
+
+    #[test]
+    fn given_any_account_when_the_base_url_is_built_then_it_names_no_operating_system_or_cpu() {
+        let url = base_url("mybuildcache2026");
+
+        assert_eq!(url, "https://mybuildcache2026.blob.core.windows.net/nx-cache/v1/shared/");
+        assert!(!url.contains(std::env::consts::OS) && !url.contains(std::env::consts::ARCH));
+    }
 }

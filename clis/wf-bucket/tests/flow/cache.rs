@@ -389,6 +389,31 @@ fn cache_drivers_are_selected_independently_by_the_config_file() {
 }
 
 #[test]
+fn with_no_config_file_a_local_run_asks_azure_for_nx_and_the_default_can_be_kept_local() {
+    // Given a developer home with no cache config and a CLI double that records any attempt to sign in
+    let home = tempfile::tempdir().unwrap();
+    let calls = home.path().join("az-calls");
+    create_stub(&home.path().join("az"), r#"echo called >> "$HOME/az-calls"; exit 1"#);
+    let opts = RunOpts::default().clean_env().bin_dir(home.path()).cwd(home.path()).env("HOME", home.path().to_str().unwrap()).env("WF_CACHE_DEFAULT", "");
+    let script = r#"curl -sS -o /dev/null -H "Authorization: Bearer $NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN" "$NX_SELF_HOSTED_REMOTE_CACHE_SERVER/v1/cache/first""#;
+
+    // When Nx requests a result
+    let remote = run_wf(&["cache", "nx", "--", "sh", "-c", script], &opts);
+
+    // Then the Azure driver was asked for a token, and no config file was needed
+    assert_eq!(remote.exit_code, 0, "{remote:?}");
+    assert_eq!(std::fs::read_to_string(&calls).unwrap(), "called\n");
+
+    // When the default is set to local
+    std::fs::remove_file(&calls).unwrap();
+    let local = run_wf(&["cache", "nx", "--", "sh", "-c", "echo ${NX_SELF_HOSTED_REMOTE_CACHE_SERVER:-local}"], &opts.clone().env("WF_CACHE_DEFAULT", "local"));
+
+    // Then Nx stays on disk and Azure is not asked
+    assert_eq!((local.exit_code, local.stdout.trim()), (0, "local"), "{local:?}");
+    assert!(!calls.exists(), "{local:?}");
+}
+
+#[test]
 fn the_azure_driver_authenticates_only_when_nx_uses_the_remote_cache() {
     // Given Azure selected and a CLI double that records any attempt to sign in
     let home = tempfile::tempdir().unwrap();

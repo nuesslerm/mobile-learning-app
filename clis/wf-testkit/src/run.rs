@@ -128,6 +128,7 @@ fn isolate(command: &mut Command) {
     for key in ["WF_BLOB_CACHE", "WF_NX_AZURE_ACCOUNT"] {
         command.env_remove(key);
     }
+    command.env("WF_CACHE_DEFAULT", "blob");
     // inside a hosted job a fixture's `wf` would write its usage rows into that job's real CI database
     command.env("WF_CI_DB", "off");
     command.env("WF_TAILNET_SOCKS", "127.0.0.1:1").env("SECRETS_BACKEND", "macos").env("SECRETS_LOG_BETTERSTACK", "false");
