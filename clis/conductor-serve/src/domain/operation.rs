@@ -162,10 +162,11 @@ fn sidecar(args: &Value, invoke_id: i64) -> Result<Operation<'static>, &'static 
         Value::Array(paths) => paths.iter()
             .map(|path| {
                 let path = required(path)?;
-                let suffix = path.strip_prefix(".context/attachments/")
-                    .ok_or("Expected a workspace attachment path")?;
-                if !suffix.contains('/') || path.contains('\\') || path.chars().any(char::is_control)
-                    || suffix.split('/').any(|part| matches!(part, "" | "." | ".."))
+                let relative = path.strip_prefix('/').or_else(|| {
+                    path.strip_prefix(".context/attachments/").filter(|suffix| suffix.contains('/'))
+                }).ok_or("Expected a workspace attachment path")?;
+                if path.contains('\\') || path.chars().any(char::is_control)
+                    || relative.split('/').any(|part| matches!(part, "" | "." | ".."))
                 {
                     return Err("Invalid workspace attachment path");
                 }

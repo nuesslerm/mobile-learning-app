@@ -19,7 +19,7 @@ mod mapping {
         fn call(&mut self, method: Method, params: Value) -> Result<Value, String> {
             self.calls.push((method.name().into(), params));
             match method.name() {
-                "worktree.create" => Ok(json!({"workspace":"rca-workspace"})),
+                "worktree.create" => Ok(json!({"workspace":"rca-workspace","path":"/fixture/checkout"})),
                 "thread.history" => Ok(self.history.clone()),
                 "thread.create" => Ok(json!({"thread":{"id":"rca-chat"}})),
                 "thread.rollback" => Ok(json!({"dropped":["drop"]})),
@@ -115,6 +115,30 @@ mod mapping {
             model: None,
             config: None,
         }
+    }
+
+    #[test]
+    fn inline_file_mentions_are_scoped_to_the_mapped_checkout() {
+        let mut agent = FakeAgent::default();
+        let mut state = Memory::default();
+        let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
+        create(&mut mapper);
+        let mention = "@⟦README.md⟧(%2Ffixture%2Fcheckout%2FREADME.md)  Read the file.";
+        let send = |attachment: &str| {
+            let mut query = turn(mention);
+            let Operation::Turn { attachment_paths, .. } = &mut query else { unreachable!() };
+            attachment_paths.push(attachment.into());
+            query
+        };
+
+        for path in ["/fixture/another-workspace/README.md", "/fixture/checkout-prefix/README.md", "/fixture/checkout"] {
+            assert!(mapper.handle(send(path)).is_err());
+        }
+        assert!(matches!(mapper.handle(send("/fixture/checkout/README.md")), Ok(Mapped::Turn { .. })));
+        let sends: Vec<_> = agent.calls.iter().filter(|(method, _)| method == "turn.start").collect();
+        assert_eq!(sends.len(), 1);
+        assert_eq!(sends[0].1["prompt"], mention);
+        assert_eq!(sends[0].1["workspace_attachment_paths"], json!(["README.md"]));
     }
 
     #[test]
@@ -505,7 +529,12 @@ mod captured_requests {
         assert!(matches!(classify(&request(dropped.clone())), Ok(Operation::Turn {
             attachment_paths, ..
         }) if attachment_paths == [".context/attachments/fixture/test note.txt"]));
-        for path in ["/tmp/outside.txt", ".context/attachments/../outside.txt"] {
+        dropped.pointer_mut(pointer).unwrap()["attachmentPaths"] =
+            json!(["/fixture/checkout/README.md"]);
+        assert!(matches!(classify(&request(dropped.clone())), Ok(Operation::Turn {
+            attachment_paths, ..
+        }) if attachment_paths == ["/fixture/checkout/README.md"]));
+        for path in ["README.md", ".context/attachments/../outside.txt", "/fixture/checkout/../outside.txt"] {
             dropped.pointer_mut(pointer).unwrap()["attachmentPaths"] = json!([path]);
             assert!(classify(&request(dropped.clone())).is_err());
         }

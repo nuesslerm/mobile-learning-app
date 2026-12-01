@@ -10,6 +10,7 @@ use agent_api_agent::lifecycle::{live_events, THREAD_ROLLBACK};
 use agent_api_proto::{Event, Method};
 use agent_api_workspace::worktrees::WORKTREE_CREATE;
 use serde_json::{json, Value};
+use std::path::Path;
 
 #[derive(Debug, PartialEq)]
 pub enum Mapped {
@@ -90,12 +91,26 @@ impl Mapper<'_> {
                 user_message,
                 driver,
                 prompt,
-                attachment_paths,
+                mut attachment_paths,
                 model,
                 config,
             } => {
                 let thread = self.mapped_id(Write::Chat, &chat, "/thread/id")?;
-                let workspace = self.mapped_id(Write::Workspace, &workspace, "/workspace")?;
+                let mapped = self.mapping(Write::Workspace, &workspace)?;
+                let workspace = id_at(&mapped, "/workspace")?;
+                for path in attachment_paths.iter_mut().filter(|path| path.starts_with('/')) {
+                    let checkout = mapped["path"]
+                        .as_str()
+                        .filter(|root| root.starts_with('/') && *root != "/")
+                        .ok_or("Mapped RCA workspace has no checkout path")?;
+                    let relative = Path::new(&*path)
+                        .strip_prefix(checkout)
+                        .ok()
+                        .and_then(Path::to_str)
+                        .filter(|path| !path.is_empty())
+                        .ok_or("Conductor file reference is outside the mapped RCA checkout")?;
+                    *path = relative.into();
+                }
                 let params = StartParams {
                     thread,
                     workspace,
@@ -225,11 +240,12 @@ impl Mapper<'_> {
     }
 
     fn mapped_id(&self, kind: Write, id: &str, pointer: &str) -> Result<String, String> {
-        let result = self
-            .state
-            .result(kind, id)?
-            .ok_or_else(|| format!("Conductor {kind:?} has no RCA mapping"))?;
-        id_at(&result, pointer)
+        id_at(&self.mapping(kind, id)?, pointer)
+    }
+
+    fn mapping(&self, kind: Write, id: &str) -> Result<Value, String> {
+        self.state.result(kind, id)?
+            .ok_or_else(|| format!("Conductor {kind:?} has no RCA mapping"))
     }
 
     fn write(
