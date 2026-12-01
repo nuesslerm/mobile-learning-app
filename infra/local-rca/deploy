@@ -4,7 +4,7 @@
 set -eu
 umask 077
 HOME="${HOME:-/root}"
-export HOME PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/share/mise/shims:$PATH"
+export HOME PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/share/mise/installs/terraform/latest:$PATH"
 
 request="${SSH_ORIGINAL_COMMAND:-}"
 commit="${1:-${request#deploy }}"
