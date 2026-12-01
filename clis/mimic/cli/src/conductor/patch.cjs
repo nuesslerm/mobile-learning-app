@@ -55,6 +55,11 @@ const edits = [
   if (isIsolatedTestMode()) return;`],
   ['"conductor-native-server");\n  }\n  return process.env.CONDUCTOR_NATIVE_SERVER_PATH',
    '"wf-conductor-native");\n  }\n  return process.env.CONDUCTOR_NATIVE_SERVER_PATH'],
+  ["      if (!response.ok && isRunning(child)) {",
+   `      if (response.ok && process.env.WF_CONDUCTOR_MODE !== "reference" && isRunning(child)) {
+        child.kill("SIGTERM");
+      }
+      if (!response.ok && isRunning(child)) {`],
   [`CONDUCTOR_APP_DATA_DIR: paths.appData,
     CONDUCTOR_APP_CONFIG_DIR: paths.appConfig,
     CONDUCTOR_APP_LOG_DIR: paths.appLog,`,

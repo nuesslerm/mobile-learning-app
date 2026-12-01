@@ -4608,3 +4608,9 @@ Decision. Let browser preparation finish attaching before evaluating the page. S
 One local pinned Conductor preparation and offscreen sign-in smoke took 22.2 seconds with zero model calls. The renderer painted a 1400 × 800 bitmap while hidden. A launch against a closed loopback port exited in 3.4 seconds with status 2 and a sanitized `ECONNREFUSED` receipt.
 
 Decision. Reuse staging, signing and process cleanup across Electron profiles. Keep vendor-specific patches in JavaScript and read the startup receipt after Electron teardown so loss of CDP cannot hide the original error.
+
+## 2026-12-01 · Stop the Conductor fixture bridge after the backend acknowledges shutdown
+
+One local pinned Conductor trial used two scripted turns and no live model calls. Allowing the unmodified mapper fixture to finish quitting took 10.05 seconds per launch, longer than the launcher's eight-second process-group grace period. With the bridge stopped after the backend acknowledged shutdown, Electron exited normally in 0.07 seconds after the scripted journey and 0.05 seconds after the reopen journey. The destination chat and transcript remained selected and the two old tabs stayed closed.
+
+Decision. Stop the replay and mapper port bridge on acknowledgement so Electron can finish its normal shutdown before the launcher signals its process group.
