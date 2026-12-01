@@ -4562,3 +4562,9 @@ A local reference took 14.9 seconds. Its offline replay took 14.6 seconds with t
 One local run of the workflow fixture used the pinned Conductor 0.101.2 seed and zero model calls. The create and stream journey took 19.4 seconds. Reopening after a renderer and gateway restart took 1.3 seconds. The fixture verified one workspace, one chat and one provider turn. The workflow publisher read back both recordings.
 
 Decision. Reuse the existing macOS job, synthetic seed and bundle publisher for mapper verification. Changes to the Conductor mapper also trigger the job.
+
+## 2026-12-01 · Compare the entire CLI push before skipping CI
+
+The idle-status fix push ended in a history-only merge. GitHub's commit endpoint reported zero files for the tip. The compare endpoint reported four files for the push. One local sample of the workflow shell against the captured response enabled CI in 0.204 seconds, with zero model calls. The mock cases kept an unchanged push skipped (0.043 seconds), honored a cache tag (0.045 seconds), and fell back to the commit endpoint when creating a branch (0.037 seconds).
+
+Decision. Use the push range for the CLI trigger. Changes to that trigger also qualify for the hosted Conductor recording job.
