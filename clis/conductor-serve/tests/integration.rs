@@ -615,6 +615,16 @@ CONDUCTOR_EOF_fixture",
     let changed = ended_checkpoint["diff"].as_array().unwrap();
     assert_eq!(changed.len(), 1);
     assert_eq!(changed[0]["path"], "after.txt");
+    let idle_state = notification(&read!(socket));
+    assert_eq!(idle_state, json!({
+        "jsonrpc":"2.0","method":"sessionStateNotification",
+        "params":{"type":"session_state_notification","id":"c-chat","updatedLiveState":{"status":"idle"}}
+    }));
+    let idle_status = notification(&read!(socket));
+    assert_eq!(idle_status, json!({
+        "jsonrpc":"2.0","method":"sessionStatusNotification",
+        "params":{"type":"session_status_notification","id":"c-chat","agentType":"codex","status":"idle"}
+    }));
     send!(socket, query(4));
     assert_eq!(
         read!(socket),

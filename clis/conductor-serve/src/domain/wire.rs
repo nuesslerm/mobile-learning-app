@@ -112,6 +112,27 @@ impl TurnIdentity<'_> {
         Ok(Some([live_state, query_error, status]))
     }
 
+    pub fn completed_status(&self, event: &Event) -> Result<Option<[Value; 2]>, String> {
+        let provider = self.config.and_then(|config| config["provider"].as_str());
+        if event.kind != "turn.finished" || !self.provider_events || !matches!(provider, None | Some("codex")) {
+            return Ok(None);
+        }
+        let finished = ThreadEvent::from_event(event).map_err(|error| error.to_string())?;
+        if !matches!(finished, ThreadEvent::TurnFinished {
+            reason: FinishReason::Completed, provider_completion: Some(_), ..
+        }) {
+            return Ok(None);
+        }
+        Ok(Some([
+            self.sidecar_notification("sessionStateNotification", json!({
+                "type":"session_state_notification","id":self.chat,"updatedLiveState":{"status":"idle"}
+            })),
+            self.sidecar_notification("sessionStatusNotification", json!({
+                "type":"session_status_notification","id":self.chat,"agentType":"codex","status":"idle"
+            })),
+        ]))
+    }
+
     pub fn project(&self, event: &Event) -> Result<Option<Value>, String> {
         let Some(thread) = event.thread.as_deref() else {
             return Ok(None);

@@ -77,6 +77,7 @@ fn read(
             continue;
         }
         let finishes_turn = event.kind == "turn.finished";
+        let mut completed_status = identity.completed_status(&event)?;
         let ordered = ordering.order(event);
         let final_sequence = ordered.iter().flatten().next_back().map(|event| event.seq);
         for event in ordered
@@ -115,10 +116,13 @@ fn read(
                     .map(|key| RequestUpdate::Answered(key.into())),
                 _ => None,
             };
-            let frames = match identity.interruption(&event)? {
+            let mut frames = match identity.interruption(&event)? {
                 Some(frames) => Vec::from(frames),
                 None => identity.project(&event)?.into_iter().collect(),
             };
+            if finished {
+                frames.extend(completed_status.take().into_iter().flatten());
+            }
             if output
                 .blocking_send(Ok(Delivery {
                     track: track.clone(),
