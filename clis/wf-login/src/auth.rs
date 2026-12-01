@@ -50,7 +50,7 @@ fn connect() -> Result<Listener, i32> {
             owner: owner.clone(),
         }),
         _ => {
-            eprintln!("VNC_AUTH_TRIGGER_SECRET and VNC_AUTH_OWNER_CHAT_ID must be set in this container's env (wf secret sync-env --for agent-shell) -- cannot reach the VNC listener without them.");
+            eprintln!("VNC_AUTH_TRIGGER_SECRET and VNC_AUTH_OWNER_CHAT_ID must be set in this container's env (wf secret sync-env --for remote-chat-agent) -- cannot reach the VNC listener without them.");
             Err(1)
         }
     }
