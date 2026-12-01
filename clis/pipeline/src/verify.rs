@@ -575,7 +575,18 @@ fn budget_relevant(file: &str) -> bool {
 }
 
 /// `check --staged [--files ...]`: lint, the budget, `dead_refs`, the editor bundle, the Pyodide bundle, the JavaScript runner's page and the tests of what is staged (or named).
+/// Seconds the pre-commit gate is meant to finish in; `staged` reports its own wall clock against it.
+const STAGED_BUDGET_SECS: u64 = 60;
+
 pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
+    let started = std::time::Instant::now();
+    let code = staged_gate(args, dead_refs);
+    let secs = started.elapsed().as_secs();
+    println!("verify: staged gate took {secs} s of the {STAGED_BUDGET_SECS} s budget{}", if secs > STAGED_BUDGET_SECS { " (over)" } else { "" });
+    code
+}
+
+fn staged_gate(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     let p = parse_spec(args, &STAGED)?;
     let files_arg: Option<Vec<String>> = p.flag("files").then(|| p.values("files").into_iter().map(str::to_string).collect());
     let root = repo_root();

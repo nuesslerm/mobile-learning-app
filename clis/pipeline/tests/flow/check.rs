@@ -273,6 +273,9 @@ fn the_staged_gate_runs_through_nx() {
     assert_eq!(r.exit_code, 0);
     assert!(w.calls().is_empty() && r.stdout.contains("msg=\"known-gaps-lines\""), "{}", r.stdout);
 
+    // And the gate says how long it took against its budget
+    assert!(r.stdout.contains("verify: staged gate took ") && r.stdout.contains(" s of the 60 s budget"), "{}", r.stdout);
+
     // Given a changed file in a leaf package, Then Nx lints that package, then typechecks and tests every dependent in one call
     w.put("libraries/a/x.ts", "export const x = 1;\n");
     let r = w.staged(&["--files", "libraries/a/x.ts"], json!([]), &[]);
