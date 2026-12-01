@@ -4556,3 +4556,9 @@ The hosted offscreen renderer displayed Sign up 24.7 s after the assertion began
 ### 2026-12-01 — Use the scripted Codex seed for the stock Conductor replay
 
 A local reference took 14.9 seconds. Its offline replay took 14.6 seconds with the native companion absent, zero mismatches, and zero upstream connections. Both used one fixture and zero model calls. The previous local replay timed out reopening history while a recorded Codex download was still in progress. Both existing cases now use the same local executable, including the native queue resume case. Keep the existing history and slash menu assertions.
+
+## 2026-12-01 · Hosted Conductor renderer through RCA
+
+One local run of the workflow fixture used the pinned Conductor 0.101.2 seed and zero model calls. The create and stream journey took 19.4 seconds. Reopening after a renderer and gateway restart took 1.3 seconds. The fixture verified one workspace, one chat and one provider turn. The workflow publisher read back both recordings.
+
+Decision. Reuse the existing macOS job, synthetic seed and bundle publisher for mapper verification. Changes to the Conductor mapper also trigger the job.

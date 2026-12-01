@@ -63,14 +63,32 @@ jobs:
           jq -e '.ok and .recorded.ok and .offscreen.offscreen and (.offscreen.windowVisible == false)' "$root/queue/reference.json"
           jq -e '.ok' "$root/queue/reference/report.json"
           test -s "$root/queue/reference/run.mp4"
+      - name: Verify the pinned renderer through RCA
+        run: |
+          root="$RUNNER_TEMP/native-conductor"
+          cargo build --locked --manifest-path clis/Cargo.toml --profile deploy -p conductor-serve -p rca-exec
+          cargo build --locked --manifest-path backend/remote-chat-agent/Cargo.toml --profile deploy -p rca-service \
+            --target-dir "$RUNNER_TEMP/conductor-rca-build"
+          python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-mapper.py \
+            "$root/seed" "$PWD/clis/target/deploy" "$RUNNER_TEMP/conductor-rca-build/deploy/rca-service" \
+            "$root/mapper" > "$root/mapper.json"
+          jq -e 'select(.ok and .reopenedAfterGatewayRestart and .worktrees == 1 and .chats == 1 and .providerTurns == 1)' \
+            "$root/mapper.json" >> "$GITHUB_STEP_SUMMARY"
+          for phase in scripted reopened; do
+            jq -e '.ok and .offscreen.offscreen and (.offscreen.windowVisible == false) and (.nativePort == null)' \
+              "$root/mapper/$phase.json"
+            jq -e '.ok' "$root/mapper/$phase/report.json"
+            test -s "$root/mapper/$phase/run.mp4"
+          done
       - name: Publish scoped reports and recordings
         if: ${{ always() && !cancelled() }}
         run: |
           root="$RUNNER_TEMP/native-conductor"
-          for phase in startup reference replay queue-resume; do
+          for phase in startup reference replay queue-resume mapper-scripted mapper-reopened; do
             case "$phase" in
               startup) source="$root/seed/startup"; outcome="$root/seed/startup.json" ;;
               queue-resume) source="$root/queue/reference"; outcome="$root/queue/reference.json" ;;
+              mapper-*) source="$root/mapper/${phase#mapper-}"; outcome="$source.json" ;;
               *) source="$root/chat/$phase"; outcome="$root/chat/$phase.json" ;;
             esac
             if test -s "$outcome"; then
