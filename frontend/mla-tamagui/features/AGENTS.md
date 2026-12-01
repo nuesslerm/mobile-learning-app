@@ -12,7 +12,7 @@ Every feature sits in `frontend/mla-tamagui/features/<name>`, in one of two form
   `leetcode` and `tamil-writing`.
 - **Package**: a workspace package with its own `package.json` whose `exports` name its entry points: the barrel
   (`src/index.ts[x]`) and, where it has them, `./routes/*` for the `app/` re-exports and `./testing` for its doubles in
-  `src/testing/` (e.g. `coding-agent`'s e2e fake servers in `src/testing/node/`). `@feature/coding-agent`, `@feature/service-report` and `@feature/settings`.
+  `src/testing/` (e.g. `coding-agent`'s e2e fake servers in `src/testing/node/`). `@feature/coding-agent` and `@feature/settings`.
 
 Rings, the layer rules each form follows today, the target and the checks:
 `docs/solutions/architecture/hexagonal-architecture-by-package-type.md`.

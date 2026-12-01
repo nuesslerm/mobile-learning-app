@@ -4,7 +4,6 @@ area: architecture
 paths:
   - "frontend/mla-tamagui/features/tamil-writing/**"
   - "frontend/mla-tamagui/features/coding-agent/src/**"
-  - "frontend/mla-tamagui/features/service-report/src/**"
   - "frontend/mla-tamagui/features/dashboards/**"
 opened: 2026-10-04
 last_verified: 2026-10-21

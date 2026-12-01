@@ -6,7 +6,6 @@ packages:
   - frontend/feature-kit
   - frontend/mla-tamagui
   - frontend/mla-tamagui/features/coding-agent
-  - frontend/mla-tamagui/features/service-report
   - frontend/mla-tamagui/features/settings
   - frontend/libraries/app-config
   - frontend/libraries/skin

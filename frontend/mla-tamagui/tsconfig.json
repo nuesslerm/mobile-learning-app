@@ -64,7 +64,6 @@
     "dist-ios",
     // feature packages nested here check themselves with their own tsconfig
     "features/coding-agent",
-    "features/service-report",
     "features/settings"
   ]
 }

@@ -3,7 +3,7 @@ import type { Href } from 'expo-router';
 import { z } from 'zod';
 import rawConfig from '../dev-runtime-config.json';
 import { LaunchArguments } from './nativeLaunchArgs';
-export const ALLOWED_ROUTES = ['/', '/service-report', '/leetcode/login', '/leetcode/toolbar', '/leetcode/two-sum', '/leetcode/contains-duplicate', '/leetcode/group-anagrams'] as const satisfies readonly Href[];
+export const ALLOWED_ROUTES = ['/', '/leetcode/login', '/leetcode/toolbar', '/leetcode/two-sum', '/leetcode/contains-duplicate', '/leetcode/group-anagrams'] as const satisfies readonly Href[];
 
 const devRuntimeConfigSchema = z.object({
   initial_route: z.string().nullable().default(null).refine(v => v == null ||

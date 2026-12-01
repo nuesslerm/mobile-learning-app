@@ -19,7 +19,6 @@ const ROUTES = [
   '/coding-agent/fx-thread-fx-basic',
   '/coding-agent/runs/fx-run-finished',
   '/settings/appearance',
-  '/service-report',
 ];
 
 describe('feature routes mount under their providers', () => {

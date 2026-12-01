@@ -48,7 +48,6 @@ Composition roots read `useDependencyOverrides(key)`; the overrides win over liv
 |---|---|---|---|
 | `leetcode` | `Partial<LeetCodePorts>` | `LeetCodeLiveContainer` (audio hook still always called) | `@lib/flow-test-harness` doubles + a fake gateway in the test |
 | `coding-agent` | `{ gateway: Gateway }` | read in three places: `integration/useGateway.ts` (transport param and prop removed; default = ws gateway), `ui/ThreadListScreen.tsx:102` and `ui/DispatchRunScreen.tsx:56` | `@feature/coding-agent/testing` → `createFixtureGateway` |
-| `service-report` | `{ fetchHealthReportHistory }` | `state/useHealthReportHistory.ts` | `@feature/service-report/testing` → fixture from `ui/mockReports.ts` |
 | `dashboards` | `{ reportingGateway: ReportingGateway }` | `AgentsDashboardScreen` / `InfraDashboardScreen` effect | `createFixtureReportingGateway` from `features/dashboards/data/reportingGateway.ts` |
 
 settings and tamil-writing have no injected dependencies: their tests use `createFlowApp` without overrides.

@@ -1,7 +1,6 @@
 import { useResolvedScheme } from '@/app-shell/NativeChromeBridge';
 import { SkinThemeBoundary } from '@lib/skin';
-import { useScreenHeaderOptions } from '@lib/skin/ui';
-import { router, Stack } from 'expo-router';
+import { Stack } from 'expo-router';
 import { useDrawerProgress } from 'expo-router/drawer';
 import { Platform, StyleSheet } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -32,18 +31,12 @@ export default function ContentLayout() {
   const edgeStyle = useAnimatedStyle(() => ({
     opacity: 0.39 * drawerProgress.value,
   }));
-  const serviceReportHeader = useScreenHeaderOptions({
-    glass: true,
-    testID: 'ServiceReportHeader',
-    title: 'Service Report',
-    onBack: () => router.back(),
-  });
   return (
     <Animated.View style={[styles.frame, ios && shadowStyle]}>
       <Animated.View style={[styles.page, pageStyle]}>
         {/* the screens of this group that sit in no feature layout (the library, the problem list) read the skin's theme too */}
         <SkinThemeBoundary>
-          <ContentStack serviceReportHeader={serviceReportHeader} />
+          <ContentStack />
         </SkinThemeBoundary>
         <Animated.View
           pointerEvents="none"
@@ -57,11 +50,7 @@ export default function ContentLayout() {
   );
 }
 
-function ContentStack({
-  serviceReportHeader,
-}: {
-  serviceReportHeader: ReturnType<typeof useScreenHeaderOptions>;
-}) {
+function ContentStack() {
   return (
     <Stack>
       <Stack.Screen name="index" options={{ headerShown: false }} />
@@ -71,10 +60,6 @@ function ContentStack({
       {/* The Tamil screens carry their own headers; the tamil/ layout mounts the feature's container and owns the nested Stack. */}
       <Stack.Screen name="tamil" options={{ headerShown: false }} />
       <Stack.Screen name="dashboards" options={{ headerShown: false }} />
-      <Stack.Screen
-        name="service-report"
-        options={serviceReportHeader}
-      />
     </Stack>
   );
 }

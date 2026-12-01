@@ -19,7 +19,6 @@ describe(`the features' screens under the ${flowSkin} skin`, () => {
     ['Appearance', '/settings/appearance', 'AppearanceSettingsScreen-DesignName'],
     ['the dashboards', '/dashboards', 'DashboardsRow-Infrastructure'],
     ['the infrastructure dashboard', '/dashboards/infra', 'InfraWindowSelectorControl'],
-    ['the service report', '/service-report', 'ServiceReportScreen-RefreshButton'],
   ])('Given a build made for the skin, When %s opens, Then its screen is the baseline', async (_name, route, ready) => {
     await app.render(route);
 

@@ -21,7 +21,6 @@ describe('the native intent (wf ship eas --initial-route)', () => {
   it('Given a baked route, When a deep link or a later link arrives, Then the link wins', () => {
     bake('/leetcode/two-sum');
 
-    expect(redirectSystemPath({ path: '/service-report', initial: true })).toBe('/service-report');
     expect(redirectSystemPath({ path: '/', initial: false })).toBe('/');
   });
 

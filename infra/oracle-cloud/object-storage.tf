@@ -7,7 +7,7 @@
 # the latest capture) but are far too large to embed in the JSON already
 # published to the health_reports Autonomous DB (see that table's own doc
 # comment in autonomous-db.tf and testCaseResultSchema's doc comment in
-# frontend/mla-tamagui/features/service-report/src/contracts/healthReport.ts) -- a few hundred KB
+# the removed service-report feature) -- a few hundred KB
 # per screenshot, times ~10 screenshots, times every historical run, would
 # make every future health-report row carry that weight forever. Object
 # Storage is the right tier for this: cheap, durable blob storage that a

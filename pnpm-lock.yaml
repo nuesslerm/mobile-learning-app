@@ -885,9 +885,6 @@ importers:
       '@feature/coding-agent':
         specifier: workspace:*
         version: link:features/coding-agent
-      '@feature/service-report':
-        specifier: workspace:*
-        version: link:features/service-report
       '@feature/settings':
         specifier: workspace:*
         version: link:features/settings
@@ -1304,79 +1301,6 @@ importers:
       ws:
         specifier: ^8.21.3
         version: 8.21.3(bufferutil@4.1.0)(utf-8-validate@5.0.10)
-
-  frontend/mla-tamagui/features/service-report:
-    dependencies:
-      '@lib/app-di':
-        specifier: workspace:*
-        version: link:../../../libraries/app-di
-      '@lib/logging':
-        specifier: workspace:*
-        version: link:../../../libraries/logging
-      '@lib/skin':
-        specifier: workspace:*
-        version: link:../../../libraries/skin
-      '@lib/tamagui-design-system':
-        specifier: workspace:*
-        version: link:../../../libraries/tamagui-design-system
-      '@types/react':
-        specifier: 'catalog:'
-        version: 19.2.17
-      '@types/react-dom':
-        specifier: 'catalog:'
-        version: 19.2.7(@types/react@19.2.17)
-      prettier:
-        specifier: 'catalog:'
-        version: 3.8.3
-      prettier-plugin-tailwindcss:
-        specifier: 'catalog:'
-        version: 0.5.14(prettier@3.8.3)
-      react:
-        specifier: 19.3.0
-        version: 19.3.0
-      react-dom:
-        specifier: 'catalog:'
-        version: 19.3.0(react@19.3.0)
-      react-native:
-        specifier: 'catalog:'
-        version: 0.88.1(@babel/core@7.29.7)(@react-native/metro-config@0.88.1(@babel/core@7.29.7)(bufferutil@4.1.0)(utf-8-validate@5.0.10))(@types/react@19.2.17)(bufferutil@4.1.0)(react@19.3.0)(utf-8-validate@5.0.10)
-      react-native-css-interop:
-        specifier: 'catalog:'
-        version: 0.2.5(patch_hash=0a96a2c1ec090bb7ae9bf642b870d14946b7950bfa6e0942102178d2449cb15b)(4621ed2ef07c17eb6795499481f2f300)
-      tailwindcss:
-        specifier: 'catalog:'
-        version: 3.4.19(tsx@4.22.4)(yaml@2.9.0)
-      typescript:
-        specifier: 'catalog:'
-        version: '@typescript/typescript6@6.0.2'
-      vitest:
-        specifier: 'catalog:'
-        version: 3.2.6(@types/debug@4.1.13)(@types/node@24.13.1)(jiti@2.7.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(lightningcss@1.32.0)(terser@5.48.0)(tsx@4.22.4)(yaml@2.9.0)
-      zod:
-        specifier: ^4.4.3
-        version: 4.4.3
-    devDependencies:
-      '@lib/flow-test-harness':
-        specifier: workspace:*
-        version: link:../../../libraries/flow-test-harness
-      '@lib/lint-rules':
-        specifier: workspace:*
-        version: link:../../../libraries/lint-rules
-      '@lib/orca-skin':
-        specifier: workspace:*
-        version: link:../../../libraries/orca-skin
-      '@lib/tamagui-skin':
-        specifier: workspace:*
-        version: link:../../../libraries/tamagui-skin
-      '@typescript/native':
-        specifier: 'catalog:'
-        version: typescript@7.0.2
-      dependency-cruiser:
-        specifier: ^17.4.3
-        version: 17.4.3
-      oxlint:
-        specifier: 'catalog:'
-        version: 1.87.0(oxlint-tsgolint@7.0.2003)
 
   frontend/mla-tamagui/features/settings:
     dependencies:

@@ -67,7 +67,6 @@
   "@tooling/device-frame-ui": [],
   "@cli/harness-use-cases": [],
   "@feature/coding-agent": [],
-  "@feature/service-report": [],
   "@feature/settings": [],
   "@lib/app-config": [],
   "@lib/app-di": [],

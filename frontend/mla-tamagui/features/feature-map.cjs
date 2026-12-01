@@ -6,7 +6,7 @@ const FEATURES = {
   leetcode: { type: 'hexagonal-feature', subFeatures: ['plan'] },
   'tamil-writing': { type: 'hexagonal-feature' },
 };
-const PACKAGES = ['coding-agent', 'service-report', 'settings'];
+const PACKAGES = ['coding-agent', 'settings'];
 // END generated:feature-map
 
 const cruisePaths = Object.keys(FEATURES).map((name) => `features/${name}`);

@@ -27,7 +27,6 @@ afterEach(() => {
 const layouts = [
   ['/leetcode/login', 'LeetCodeLoginHeader', 'Sign in'],
   ['/leetcode/toolbar', 'ToolbarConfigHeader', 'Toolbar'],
-  ['/service-report', 'ServiceReportHeader', 'Service Report'],
 ] as const;
 
 // the ids are the design system header's; Orca's header has its own
