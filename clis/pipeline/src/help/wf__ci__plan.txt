@@ -49,8 +49,7 @@ its jobs read to $GITHUB_OUTPUT.
                          the changed packages cannot be listed; a rotated backend token is not
                          seen, publish it with --force (--force: all legs and the update; --also <a,b>: those services too, changed or not;
                          --since <sha>: compare with that commit instead of what
-                         each service runs and the pointer names, asking vm-ops-api and the
-                         state ref nothing, so no tailnet name is checked either; --github-output:
+                         the pointer names, asking the state ref nothing, so no tailnet name is checked either; --github-output:
                          append legs= and eas_update= to $GITHUB_OUTPUT).
                          --image-map accepts a complete JSON map of image names to deploy configs
                          ({"app":"<app>"}) or false. Forced legs still respect this map.

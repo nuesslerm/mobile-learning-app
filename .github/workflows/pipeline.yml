@@ -413,8 +413,6 @@ jobs:
           args=(--github-output --image-map ".github/image-maps/$IMAGE_MAP.json")
           read -ra extra <<< "$FORCE_SHIP"
           args+=("${extra[@]}")
-          # no deploy job reads the running commits, and the VM that answered them is gone: each probe only times out
-          if [ "${{ inputs.deploy }}" != true ] || [ "$IMAGE_MAP" = azure-rca ]; then args+=(--no-lookup); fi
           wf ci plan legs "${args[@]}"
       # Failing here fails the plan job, and every job needs it. continue-on-error keeps what the standalone preflight job had (the report shows which
       # checks a hosted runner cannot answer); drop that line to make a red preflight stop the run.
