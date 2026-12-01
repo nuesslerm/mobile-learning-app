@@ -266,6 +266,20 @@ Test types are those of `docs/solutions/testing/verification-ladder.md`.
 | composition root and driving adapters | flow | ports only, plus native modules the harness stubs | a route through `createFlowApp` with `overrides`; a service's `api::app` driven with `oneshot` over core fakes |
 | the whole system | deployment verification, browser or Android e2e, runbook | nothing | `test:verify:deployed`; `e2e/editor-typing.lua` |
 
+### The smallest set per ring, and when it runs
+
+A ring needs only the tests that fail when its own behavior breaks; a rule already covered by an inner ring's test is not tested again outside it.
+
+| Ring | Smallest set | Runs at pre-commit when | Runs at pre-push and in CI |
+| --- | --- | --- | --- |
+| domain | one unit test per rule and edge case | a `domain/` file changed | always for the package |
+| state (application) | one hook or use-case test per behavior, over port fakes | a `state/` file changed | when `state/` or `domain/` changed |
+| data (driven adapter) | one contract test per port, run against the fake and the real adapter | a `data/` file changed | when `data/` or `domain/` changed |
+| ui | one flow per route, never one per component | a `ui/` file changed | when `ui/`, `state/` or `domain/` changed |
+| di and routes | one wiring smoke: the composition root boots with the real adapters | a `di/` or `routes/` file changed | when any ring below changed |
+
+At pre-commit a change runs lint and unit tests of the layer it touched only. The layers that import it run at pre-push and in CI, so a domain edit does not rerun every consumer on each commit. The typecheck stays package-wide, so a type break in a consumer still fails the commit.
+
 - A unit test never mounts a route, starts a server or binary, or spawns a process.
 - A flow test boots the real composition root; its only injection is at ports. Frontend: `overrides: { '<key>': Partial<Ports> }` read by the composition root. Rust: the assembly function `main` calls, with core fakes and config passed as a struct. wf: each crate's flow tests spawn its thin binary through argv (the crate-split decision D1; the in-process `run(argv, world, io)` of the older spec is dropped), with the outside world doubled by `wf-testkit` and by the doubles of the crate that owns the port. Target for small tools: the entry function with fake adapter parameters.
 - Doubles live with the port's owner, never in a production ring and never as an env switch in production code.
