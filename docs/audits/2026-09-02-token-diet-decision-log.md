@@ -4552,3 +4552,7 @@ The attached-browser mock failed in 1.22 s when it looked up the default slot an
 ### 2026-12-01 — Give the hosted Conductor sign-in assertion more time
 
 The hosted offscreen renderer displayed Sign up 24.7 s after the assertion began, beyond its 20 s limit. The limit is now 35 s. A fresh local fixture passed the same assertion in a 2.0 s startup run and wrote one recording with successful bundle readback. Each sample used one fixture and zero model calls. Keep the successful sign-in assertion as the startup gate.
+
+### 2026-12-01 — Use the scripted Codex seed for the stock Conductor replay
+
+A local reference took 14.9 seconds. Its offline replay took 14.6 seconds with the native companion absent, zero mismatches, and zero upstream connections. Both used one fixture and zero model calls. The previous local replay timed out reopening history while a recorded Codex download was still in progress. Both existing cases now use the same local executable, including the native queue resume case. Keep the existing history and slash menu assertions.

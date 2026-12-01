@@ -159,12 +159,14 @@ def seed_profile(fixture, repository, source, queue_resume):
     database = (fixture / "native/conductor.db").resolve(strict=True)
     if not database.is_relative_to(fixture.resolve()):
         raise ValueError("The trial database lies outside the disposable profile")
-    settings = {"local_control_plane_enabled": "false"}
+    agent = fixture / "native/fixture-agent"
+    shutil.copytree(HERE / "queue-resume-agent", agent)
+    settings = {
+        "local_control_plane_enabled": "false",
+        "codex_executable_path": str(agent / "codex"),
+    }
     if queue_resume:
-        agent = fixture / "native/fixture-agent"
-        shutil.copytree(HERE / "queue-resume-agent", agent)
         settings.update({
-            "codex_executable_path": str(agent / "codex"),
             "default_message_send_mode": "queued",
             "feature_flag_override:queue-messages-disabled": "false",
         })
