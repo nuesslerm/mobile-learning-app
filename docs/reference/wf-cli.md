@@ -6753,7 +6753,8 @@ Usage: `wf secret sync-env [options] [keys...]`
 
 | Option | Meaning |
 |---|---|
-| `--for <app>` | named key group, e.g. leetcode-backend, remote-chat-agent, leetcode-auth-cookie-capture, vm-gateway, vnc-auth-session, vm-ops-api, agent-shell, vm-jobs, reporting-service, oracle-terraform |
+| `--for <app>` | named key group, e.g. leetcode-backend, remote-chat-agent, leetcode-auth-cookie-capture, vm-gateway, vnc-auth-session,
+                    vm-jobs, reporting-service, oracle-terraform |
 | `--backend <name>` | macos &#124; bitwarden |
 | `--out <file>` | write to this file instead of stdout |
 | `--base <file>` | non-secret base to merge under the resolved secrets (default: .env.defaults in cwd if present) |
@@ -6949,8 +6950,7 @@ Usage: wf ship build [options] <app>
 Build the images of an app, and the sidecar images its compose pulls on the same
 tag, with the docker CLI against whatever DOCKER_HOST names, and push them to
 docker.io/nuesslerm. In CI that is the local daemon of the hosted runner (the
-build-image action). It never touches the VM
-or vm-ops-api. An image whose input hash (nx-<hash>) is already in the registry is
+build-image action). It touches no deployed service. An image whose input hash (nx-<hash>) is already in the registry is
 re-tagged for the commit, never rebuilt. Prints one JSON line:
 {"app","tag","commit","images":[{"image","ref","reused","pushed"}]}.
 DOCKERHUB_TOKEN (and DOCKERHUB_USERNAME, default nuesslerm) are read from the
@@ -6996,9 +6996,7 @@ Usage: wf ship promote [options] <app>
 Point `latest` of every image of an app (the same list `wf ship build` pushes) at
 --tag, registry to registry: `docker buildx imagetools create -t
 docker.io/nuesslerm/<image>:latest docker.io/nuesslerm/<image>:<tag>`, against
-whatever DOCKER_HOST names. It never touches the VM or vm-ops-api, so it runs from
-a CI job on the CI port. CI calls it after a deploy leg served the commit, for
-vm-ops-api (vm-ops-api-rs and watchdog), whose `latest` a recreated VM pulls.
+whatever DOCKER_HOST names. It touches no deployed service, so it runs from a CI job.
 Prints one JSON line: {"app","tag","images":[{"image","latest","from"}]}.
 DOCKERHUB_TOKEN (and DOCKERHUB_USERNAME, default nuesslerm) are read from the
 environment and given to `docker login` on stdin; they are never printed.
