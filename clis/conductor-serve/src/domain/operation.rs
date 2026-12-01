@@ -1,3 +1,4 @@
+use agent_api_agent::requests::Decision;
 use serde_json::{json, Value};
 
 #[derive(Debug, PartialEq)]
@@ -24,6 +25,10 @@ pub enum Operation<'a> {
         chat: String,
         user_message: String,
         prompt: String,
+    },
+    ApprovalReply {
+        id: i64,
+        decision: Decision,
     },
     Cancel {
         chat: String,
@@ -143,6 +148,17 @@ fn unsupported_lifecycle(query: &str) -> bool {
 fn sidecar(args: &Value, invoke_id: i64) -> Result<Operation<'static>, &'static str> {
     let line = required(&args["line"])?;
     let rpc: Value = serde_json::from_str(line).map_err(|_| "Invalid Conductor sidecar JSON")?;
+    if let Some(id) = rpc["id"].as_i64().filter(|id| *id < 0 && rpc.get("method").is_none()) {
+        if rpc["jsonrpc"] != "2.0" {
+            return Err("Invalid Conductor approval reply");
+        }
+        let decision = match rpc["result"]["decision"].as_str() {
+            Some("allow") => Decision::Accept,
+            Some("deny") => Decision::Decline,
+            _ => return Err("Unsupported Conductor approval decision"),
+        };
+        return Ok(Operation::ApprovalReply { id, decision });
+    }
     if rpc["method"] == "steer" {
         let params = &rpc["params"];
         if rpc["jsonrpc"] != "2.0" || params["type"] != "query" {

@@ -255,6 +255,9 @@ async fn relay(
     for track in store.tracks()? {
         start(&gateway, &store, track, &mut active, &tx)?;
     }
+    for approval in store.pending_approvals()? {
+        send(&mut socket, approval).await?;
+    }
     loop {
         tokio::select! {
             incoming = socket.recv() => match incoming {
@@ -294,6 +297,17 @@ async fn relay(
             Some(delivery) = rx.recv() => {
                 let delivery = delivery?;
                 if delivery.seq > store.cursor(&delivery.track.chat)? {
+                    match delivery.approval {
+                        Some(stream::ApprovalUpdate::Requested { approval, request }) => {
+                            if let Some(frame) = store.open_approval(&delivery.track, delivery.seq, &approval, &request)? {
+                                send(&mut socket, frame).await?;
+                            }
+                        }
+                        Some(stream::ApprovalUpdate::Answered(approval)) => {
+                            store.close_approval(&delivery.track, &approval)?;
+                        }
+                        None => {}
+                    }
                     for frame in delivery.frames { send(&mut socket, frame).await?; }
                     store.delivered(&delivery.track, delivery.seq, delivery.finished)?;
                 }

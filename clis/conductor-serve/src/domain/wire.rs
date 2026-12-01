@@ -31,6 +31,23 @@ fn checkpoint_end(event: &Event) -> bool {
         && event.data.get("phase").and_then(Value::as_str) == Some("end")
 }
 
+pub fn command_approval(chat: &str, approval: &str, args: &Value) -> Option<Value> {
+    let command = args["command"].as_str()?;
+    let mut input = json!({"command":command});
+    if let Some(cwd) = args["cwd"].as_str() {
+        input["cwd"] = json!(cwd);
+    }
+    Some(json!({
+        "sessionId":chat,"toolUseId":approval,"toolName":"Bash","toolInput":input,
+        "decisionReason":args["reason"].as_str()
+    }))
+}
+
+pub fn approval_request(id: i64, params: Value) -> Value {
+    let line = json!({"jsonrpc":"2.0","id":id,"method":"toolApproval","params":params}).to_string();
+    json!({"type":"event","event":"rpc_from_sidecar","payload":{"line":line}})
+}
+
 pub fn steered_message(event: &Event) -> Option<(&str, &str)> {
     if event.kind != "turn.steered" {
         return None;

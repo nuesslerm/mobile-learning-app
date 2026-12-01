@@ -8,6 +8,7 @@ use agent_api_agent::{
 };
 use agent_api_agent::lifecycle::{live_events, THREAD_ROLLBACK};
 use agent_api_agent::queue::{SteerParams, TURN_STEER};
+use agent_api_agent::requests::{ApprovalAnswerParams, APPROVAL_ANSWER};
 use agent_api_proto::{Event, Method};
 use agent_api_workspace::worktrees::WORKTREE_CREATE;
 use serde_json::{json, Value};
@@ -174,6 +175,21 @@ impl Mapper<'_> {
                     ..Default::default()
                 };
                 self.write(Write::Steer, &key, TURN_STEER, params.to_value(), Value::Null)?;
+                Ok(Mapped::Reply(Value::Null))
+            }
+            Operation::ApprovalReply { id, decision } => {
+                let key = id.to_string();
+                let target = self.state.approval_target(id)?
+                    .ok_or("Unknown Conductor approval")?;
+                if !target.pending && self.state.result(Write::ApprovalReply, &key)?.is_none() {
+                    return Err("Conductor approval is no longer pending".into());
+                }
+                let params = ApprovalAnswerParams {
+                    thread: target.thread,
+                    approval: target.approval,
+                    decision,
+                };
+                self.write(Write::ApprovalReply, &key, APPROVAL_ANSWER, params.to_value(), Value::Null)?;
                 Ok(Mapped::Reply(Value::Null))
             }
             Operation::Cancel { chat, turn } => {

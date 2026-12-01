@@ -1,4 +1,5 @@
-use crate::application::ports::{Claim, HistoryIdentity, State, Write};
+use crate::application::ports::{ApprovalTarget, Claim, HistoryIdentity, State, Write};
+use crate::domain::wire::approval_request;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -39,6 +40,10 @@ impl Store {
             );
             CREATE TABLE IF NOT EXISTS turn_configs (
                 turn TEXT PRIMARY KEY, config TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS approvals (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT NOT NULL, turn TEXT NOT NULL,
+                approval TEXT NOT NULL, params TEXT, UNIQUE(chat, turn, approval)
             );",
         )
         .map_err(text)?;
@@ -100,8 +105,48 @@ impl Store {
                 params![turn.chat, turn.turn],
             )
             .map_err(text)?;
+            tx.execute("UPDATE approvals SET params = NULL WHERE chat = ?1 AND turn = ?2",
+                params![turn.chat, turn.turn]).map_err(text)?;
         }
         tx.commit().map_err(text)
+    }
+
+    pub fn open_approval(
+        &mut self, track: &Track, seq: u64, approval: &str, request: &Value,
+    ) -> Result<Option<Value>, String> {
+        let tx = self.0.transaction().map_err(text)?;
+        tx.execute(
+            "INSERT INTO approvals (chat,turn,approval,params) VALUES (?1,?2,?3,?4)
+             ON CONFLICT(chat,turn,approval) DO NOTHING",
+            params![track.chat, track.turn, approval, request.to_string()],
+        ).map_err(text)?;
+        let (id, params): (i64, Option<String>) = tx.query_row(
+            "SELECT id,params FROM approvals WHERE chat = ?1 AND turn = ?2 AND approval = ?3",
+            params![track.chat, track.turn, approval], |row| Ok((row.get(0)?, row.get(1)?)),
+        ).map_err(text)?;
+        advance_cursor(&tx, &track.chat, seq)?;
+        tx.commit().map_err(text)?;
+        params.map(|raw| serde_json::from_str(&raw).map(|params| approval_request(-id, params)).map_err(text)).transpose()
+    }
+
+    pub fn pending_approvals(&self) -> Result<Vec<Value>, String> {
+        let mut query = self.0.prepare(
+            "SELECT id,params FROM approvals WHERE params IS NOT NULL ORDER BY id",
+        ).map_err(text)?;
+        let rows = query.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))).map_err(text)?;
+        rows.map(|row| {
+            let (id, raw) = row.map_err(text)?;
+            let params = serde_json::from_str(&raw).map_err(text)?;
+            Ok(approval_request(-id, params))
+        }).collect()
+    }
+
+    pub fn close_approval(&self, track: &Track, approval: &str) -> Result<(), String> {
+        self.0.execute(
+            "UPDATE approvals SET params = NULL WHERE chat = ?1 AND turn = ?2 AND approval = ?3",
+            params![track.chat, track.turn, approval],
+        ).map_err(text)?;
+        Ok(())
     }
 
     pub fn checkout_head(
@@ -188,6 +233,7 @@ fn name(kind: Write) -> &'static str {
         Write::Rollback => "rollback",
         Write::Cancel => "cancel",
         Write::Steer => "steer",
+        Write::ApprovalReply => "approval-reply",
     }
 }
 
@@ -263,6 +309,10 @@ impl State for Store {
                 .map_err(text)?;
             }
         }
+        if kind == Write::ApprovalReply {
+            let id = id.parse::<i64>().map_err(text)?;
+            tx.execute("UPDATE approvals SET params = NULL WHERE id = -?1", [id]).map_err(text)?;
+        }
         tx.commit().map_err(text)
     }
 
@@ -280,6 +330,16 @@ impl State for Store {
             .flatten()
             .map(|raw| serde_json::from_str(&raw).map_err(text))
             .transpose()
+    }
+
+    fn approval_target(&self, id: i64) -> Result<Option<ApprovalTarget>, String> {
+        self.0.query_row(
+            "SELECT tracks.thread, approvals.approval, approvals.params IS NOT NULL AND tracks.finished = 0
+             FROM approvals JOIN tracks ON tracks.chat = approvals.chat AND tracks.turn = approvals.turn
+             WHERE approvals.id = -?1", [id], |row| Ok(ApprovalTarget {
+                thread: row.get(0)?, approval: row.get(1)?, pending: row.get(2)?,
+            }),
+        ).optional().map_err(text)
     }
 
     fn active_turn(&self, chat: &str, thread: &str) -> Result<Option<String>, String> {

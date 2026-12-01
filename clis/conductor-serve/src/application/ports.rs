@@ -14,6 +14,7 @@ pub enum Write {
     Rollback,
     Cancel,
     Steer,
+    ApprovalReply,
 }
 
 #[derive(Debug, PartialEq)]
@@ -30,6 +31,12 @@ pub struct HistoryIdentity {
     pub provider_config: Option<Value>,
 }
 
+pub struct ApprovalTarget {
+    pub thread: String,
+    pub approval: String,
+    pub pending: bool,
+}
+
 pub trait State {
     /// Atomically stores the request on first delivery and compares it on every repeat.
     fn claim(&mut self, kind: Write, id: &str, request: &Value) -> Result<Claim, String>;
@@ -41,6 +48,7 @@ pub trait State {
         context: &Value,
     ) -> Result<(), String>;
     fn result(&self, kind: Write, id: &str) -> Result<Option<Value>, String>;
+    fn approval_target(&self, id: i64) -> Result<Option<ApprovalTarget>, String>;
     fn active_turn(&self, chat: &str, thread: &str) -> Result<Option<String>, String>;
     fn history_identities(&self, chat: &str) -> Result<HashMap<String, HistoryIdentity>, String>;
 }
