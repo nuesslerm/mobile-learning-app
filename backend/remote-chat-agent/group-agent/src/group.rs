@@ -23,7 +23,9 @@ pub const SERVED: [Served; 9] = [
     Served::service(threads::THREAD_HISTORY, &[]),
     Served::service(threads::THREAD_TRANSCRIPT, &[]),
     // Every row that starts a turn takes the checkpoint (`checkpoint::take`); the recorded exchange of this one is the contract's evidence
-    Served::cli(threads::TURN_START, &[rca_exec_channel::CLI_DETECT, exec_git::GIT_CHECKPOINT]),
+    Served::cli(threads::TURN_START, &[
+        rca_exec_channel::CLI_DETECT, exec_git::GIT_CHECKPOINT, rca_exec_channel::CHECKOUT_PATH_CHECK,
+    ]),
     Served::cli(threads::TURN_INTERRUPT, &[]),
 ];
 

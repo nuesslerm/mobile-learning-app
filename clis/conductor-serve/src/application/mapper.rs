@@ -126,6 +126,9 @@ impl Mapper<'_> {
                 } else {
                     None
                 };
+                if matches!(goal_objective.as_deref(), Some("pause" | "resume" | "clear")) {
+                    return Err("Conductor goal panel commands are not mapped yet".into());
+                }
                 let params = StartParams {
                     thread,
                     workspace,

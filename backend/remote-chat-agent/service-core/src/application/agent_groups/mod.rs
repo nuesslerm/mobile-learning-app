@@ -257,11 +257,11 @@ mod tests {
         let declared = rca_group_agent::SERVED;
         // Then there is one row for each method of agent_api_agent::METHODS and no other, in the contract's order
         assert_eq!(declared.iter().map(|s| s.method).collect::<Vec<_>>(), threads_api::METHODS);
-        // And the thread methods use the service, turn.start and turn.interrupt the CLI, and only turn.start calls an executor action itself (the checkpoint)
+        // And the thread methods use the service, turn.start and turn.interrupt the CLI, and only turn.start calls executor actions itself
         let uses: Vec<(&str, Uses)> = declared.iter().map(|s| (s.method.name(), s.uses)).collect();
         assert_eq!(uses.iter().filter(|(_, u)| *u == Uses::Cli).map(|(m, _)| *m).collect::<Vec<_>>(), ["turn.start", "turn.interrupt"]);
         assert_eq!(uses.iter().filter(|(_, u)| *u == Uses::Service).count(), 7);
-        assert_eq!(declared.iter().filter(|s| !s.actions.is_empty()).map(|s| (s.method.name(), s.actions.to_vec())).collect::<Vec<_>>(), [("turn.start", vec!["cli_detect", exec_git::GIT_CHECKPOINT])]);
+        assert_eq!(declared.iter().filter(|s| !s.actions.is_empty()).map(|s| (s.method.name(), s.actions.to_vec())).collect::<Vec<_>>(), [("turn.start", vec!["cli_detect", exec_git::GIT_CHECKPOINT, "checkout_path_check"])]);
     }
 
     #[test]

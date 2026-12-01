@@ -472,6 +472,18 @@ mod mapping {
     }
 
     #[test]
+    fn given_a_goal_panel_command_when_mapping_then_it_cannot_start_a_replacement_goal() {
+        let mut agent = FakeAgent::default();
+        let mut state = Memory::default();
+        let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
+        create(&mut mapper);
+        for prompt in ["/goal pause", "/goal resume", "/goal clear"] {
+            assert!(mapper.handle(turn(prompt)).is_err(), "{prompt}");
+        }
+        assert!(!agent.calls.iter().any(|(method, _)| method == "turn.start"));
+    }
+
+    #[test]
     fn repeated_turn_reuses_the_rca_ids_across_mapper_instances() {
         let mut agent = FakeAgent::default();
         let mut state = Memory::default();
