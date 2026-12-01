@@ -4662,3 +4662,9 @@ Decision. Use the same Create control to submit and confirm dismissal. Wait for 
 One local pinned mapper trial took 36.1 seconds across two launches with two scripted turns and zero live model calls. The destination provider read the source file from its restored checkout and the original prompt and reply from a checkout-relative attachment. The local recordings passed readback (`run-0127150f3cb4db1b`, `run-8963a50f0c1d91db`).
 
 Decision. Wait for the Conductor end ref created by RCA, let the bundled checkpointer restore it, and verify exact content and thread identities in the hosted mapper job.
+
+## 2026-12-01 · Verify Claude model switching and usage on reopened chats
+
+One local mapper run took 50.0 seconds across two launches with one Codex turn, one Claude turn, and zero live model calls. Selecting Sonnet in an empty tab kept the tab. Selecting it in a populated chat opened a separate tab and preserved both transcripts. The Claude usage panel showed 36.0k, 18%, and No usage limits reported before and after restart. The stock and both mapped recordings passed readback.
+
+Decision. Keep the fixture root under a short `/tmp` path. The earlier capture found the native sidecar refused its Unix socket path because it exceeded `SUN_LEN`, which made the renderer show Couldn't load usage. Reuse the shared mapper runner in hosted CI.

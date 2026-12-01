@@ -32,6 +32,13 @@ ACCOUNT = {
 }
 
 
+CLAUDE_ORGANIZATION = {
+    "id": "fx-org-loadout", "slug": "fixture-loadout", "name": "Fixture Loadouts",
+    "kind": "personal", "supportsLocal": True, "onboardingComplete": True,
+    "newMemberOnboardingComplete": True, "plan": "free", "entitlements": [],
+}
+
+
 class Account(BaseHTTPRequestHandler):
     def log_message(self, *_args):
         pass
@@ -56,8 +63,43 @@ class Account(BaseHTTPRequestHandler):
         fixture=self.headers.get('Conductor-Token','').startswith('Bearer fx-')
         if known and fixture:
             self.reply(200, ACCOUNT)
+        elif self.server.claude_usage and fixture and path.rstrip("/").endswith("/organizations"):
+            self.reply(200, {"organizations": [CLAUDE_ORGANIZATION]})
+        elif self.server.claude_usage and fixture and path.endswith(f"/organizations/{CLAUDE_ORGANIZATION['id']}/members"):
+            self.reply(200, {"members": [{
+                "id": ACCOUNT["id"], "name": ACCOUNT["name"], "email": "fixture@example.test",
+                "createdAt": ACCOUNT["created_at"],
+            }]})
         else:
             self.reply(404)
+
+
+def configure_claude_fixture(native_home, database, agent, account_origin):
+    secrets_file = native_home / "secrets.json"
+    values = json.loads(secrets_file.read_text())
+    token = values["conductor_api_token"]
+    assert token.startswith("fx-")
+    values["cached_organizations_2"] = json.dumps({
+        "apiToken": token, "roundhouseBaseUrl": account_origin, "organizations": [CLAUDE_ORGANIZATION],
+    })
+    secrets_file.write_text(json.dumps(values))
+    with contextlib.closing(sqlite3.connect(database)) as db, db:
+        db.executemany(
+            "INSERT OR REPLACE INTO settings (key,value,created_at,value_changed_at,updated_at) "
+            "VALUES (?, ?, datetime('now'), datetime('now'), datetime('now'))",
+            [("claude_executable_path", str(agent / "claude")), ("default_model", "gpt-5.6-sol"),
+             ("roundhouse_client_url_override", account_origin)],
+        )
+        for position, (provider, model) in enumerate((("codex", "gpt-5.6-sol"), ("claude", "sonnet-4-6"))):
+            configuration = json.dumps({
+                "type": "built-in", "agent": provider, "model": model, "thinkingLevel": "medium", "fastMode": False,
+            })
+            db.execute(
+                "INSERT INTO favorite_models (organization_id,user_id,id,position,configuration,created_at) "
+                "VALUES (?,?,?,?,?,datetime('now'))",
+                (CLAUDE_ORGANIZATION["id"], ACCOUNT["id"], f"00000000-0000-4000-8000-00000000020{position}",
+                 position, configuration),
+            )
 
 
 def free_port():
@@ -119,7 +161,7 @@ def open_tab_state(database, state, provider_turns):
     return active, chats
 
 
-def workspace_fork_state(database):
+def workspace_chat_state(database):
     with contextlib.closing(sqlite3.connect(database)) as db:
         workspaces = db.execute("SELECT id, workspace_path FROM workspaces ORDER BY id").fetchall()
         chats = db.execute("SELECT id, workspace_id FROM sessions ORDER BY id").fetchall()
@@ -159,6 +201,7 @@ def main():
     scenarios.add_argument("--tab-drafts", action="store_true")
     scenarios.add_argument("--assistant-fork", action="store_true")
     scenarios.add_argument("--workspace-fork", action="store_true")
+    scenarios.add_argument("--claude-usage", action="store_true")
     args = parser.parse_args()
     root, binaries, rca_service, output = (path.resolve() for path in (args.seed, args.binaries, args.service, args.out))
     os.umask(0o077)
@@ -170,7 +213,8 @@ def main():
     if hashlib.sha256(native_binary.read_bytes()).hexdigest() != NATIVE_SHA256:
         raise ValueError("The native server does not match the pinned fixture")
     output.mkdir()
-    with tempfile.TemporaryDirectory(prefix="conductor-mapper-") as tmp, contextlib.ExitStack() as stack:
+    # The native sidecar has to fit its socket path within macOS's SUN_LEN.
+    with tempfile.TemporaryDirectory(prefix="wfm-", dir="/tmp") as tmp, contextlib.ExitStack() as stack:
         folder = Path(tmp)
         repo = folder / "conductor-fixture"
         fixture = folder / "fixture"
@@ -197,6 +241,8 @@ def main():
         agent.mkdir()
         shutil.copy2(HERE / "queue-resume-agent/thread.json", agent)
         shutil.copy2(HERE / "mapper-agent/codex", agent)
+        if args.claude_usage:
+            shutil.copy2(HERE / "mapper-agent/claude", agent)
         if args.closed_transcript or args.assistant_fork or args.workspace_fork:
             (agent / "closed-transcript").touch()
         if args.workspace_fork:
@@ -266,10 +312,13 @@ def main():
         ], {"C1_FIXTURE_EXEC_SECRET": shared_secret, "GIT_CONFIG_NOSYSTEM": "1", "PATH": os.pathsep.join((str(agent), env["PATH"]))})
         ready(executor, "executor", rb'"event"\s*:\s*"(attached)"')
         account_fixture = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Account))
+        account_fixture.claude_usage = args.claude_usage
         account_thread = Thread(target=account_fixture.serve_forever, daemon=True)
         account_thread.start()
         stack.callback(account_fixture.shutdown)
         account_addr = f"127.0.0.1:{account_fixture.server_port}"
+        if args.claude_usage:
+            configure_claude_fixture(homes["native"], native_db, agent, f"http://{account_addr}")
 
         native_token = secrets.token_hex(32)
         native_settings = {f"CONDUCTOR_APP_{kind}_DIR": str(homes["native"]) for kind in ("DATA", "CONFIG", "LOG")}
@@ -302,6 +351,8 @@ def main():
             workflow = "mapper-assistant-fork"
         if args.workspace_fork:
             workflow = "mapper-workspace-fork"
+        if args.claude_usage:
+            workflow = "mapper-claude-usage"
         if workflow != "mapper":
             prepare = folder / "prepare.js"
             scripts = ["workspace-chat.js", "mapper-composer-ready.js"]
@@ -356,8 +407,8 @@ def main():
                     scripted_tabs = tab_state(native_db)
                 else:
                     assert tab_state(native_db) == scripted_tabs
-            if args.workspace_fork:
-                workspaces = workspace_fork_state(native_db)
+            if args.workspace_fork or args.claude_usage:
+                workspaces = workspace_chat_state(native_db)
                 if label == "scripted":
                     scripted_workspaces = workspaces
                 else:
@@ -369,6 +420,22 @@ def main():
                 else:
                     assert tabs == scripted_tabs
 
+        if args.claude_usage:
+            workspaces, chats = scripted_workspaces
+            with contextlib.closing(sqlite3.connect(state)) as db:
+                counts = dict(db.execute("SELECT kind, count(*) FROM commands GROUP BY kind"))
+                mapped_chats = {json.loads(result)["thread"]["id"] for result, in db.execute(
+                    "SELECT result FROM commands WHERE kind = 'chat'")}
+                turns = {json.loads(result)["thread"] for result, in db.execute(
+                    "SELECT result FROM commands WHERE kind = 'turn'")}
+            assert counts == {"workspace": 1, "chat": 3, "turn": 2}
+            assert len(workspaces) == 1 and len(chats) == 3 and set(dict(chats)) == mapped_chats
+            assert len(turns) == 2 and turns < mapped_chats
+            assert (agent / "turns.log").read_text().splitlines() == ["turn/start"]
+            assert (agent / "claude-user.log").read_text().splitlines() == ["sonnet-4-6"]
+            print(json.dumps({"ok": True, "claudeUsage": True, "chats": 3, "codexTurns": 1, "claudeTurns": 1,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
         if args.workspace_fork:
             workspaces, chats = scripted_workspaces
             worktree_paths = {Path(value).resolve() for _, value in workspaces}

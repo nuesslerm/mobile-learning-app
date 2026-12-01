@@ -125,6 +125,10 @@ jobs:
           run_mapper "$destination" --workspace-fork
           jq -e 'select(.ok and .workspaceFork and .reopenedAfterGatewayRestart and .worktrees == 2 and
             .providerTurns == 2)' "$destination.json" >> "$GITHUB_STEP_SUMMARY"
+          destination="$root/mapper-claude-usage"
+          run_mapper "$destination" --claude-usage
+          jq -e 'select(.ok and .claudeUsage and .reopenedAfterGatewayRestart and .chats == 3 and
+            .codexTurns == 1 and .claudeTurns == 1)' "$destination.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Publish scoped reports and recordings
         if: ${{ always() && !cancelled() }}
         run: |
@@ -135,7 +139,8 @@ jobs:
             mapper-message-menus-scripted mapper-message-menus-reopened \
             mapper-tab-drafts-scripted mapper-tab-drafts-reopened \
             mapper-assistant-fork-scripted mapper-assistant-fork-reopened \
-            mapper-workspace-fork-scripted mapper-workspace-fork-reopened; do
+            mapper-workspace-fork-scripted mapper-workspace-fork-reopened \
+            mapper-claude-usage-scripted mapper-claude-usage-reopened; do
             case "$phase" in
               startup) source="$root/seed/startup"; outcome="$root/seed/startup.json" ;;
               queue-resume) source="$root/queue/reference"; outcome="$root/queue/reference.json" ;;
