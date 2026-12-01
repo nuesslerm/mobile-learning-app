@@ -11,13 +11,21 @@ const FIXTURE_DIRS: [&str; 5] = ["fixtures", "goldens", "golden", "vectors", "ca
 const OWN: [&str; 2] = ["clis/mimic/", "tooling/mimic-drivers/"];
 const ALLOWLIST: &str = "clis/mimic/recorder-allowlist.json";
 
-fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+fn walk(root: &Path, out: &mut Vec<PathBuf>) {
+    if let Some(files) = pipeline_architecture::git_files(root, &["."]) {
+        out.extend(files.into_iter().filter(|f| f.strip_prefix(root).is_ok_and(|rel| rel.components().all(|c| !SKIP.contains(&c.as_os_str().to_string_lossy().as_ref())))));
+        return;
+    }
+    walk_disk(root, out);
+}
+
+fn walk_disk(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
             if !SKIP.contains(&entry.file_name().to_string_lossy().as_ref()) {
-                walk(&path, out);
+                walk_disk(&path, out);
             }
         } else {
             out.push(path);

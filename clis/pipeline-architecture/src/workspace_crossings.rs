@@ -50,14 +50,26 @@ pub(crate) fn workspace_of(dir: &Path, roots: &BTreeSet<PathBuf>) -> PathBuf {
     dir.ancestors().find(|a| roots.contains(*a)).unwrap_or(dir).to_path_buf()
 }
 
-pub(crate) fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+/// Every Cargo.toml under `root`, outside dot-directories, `target`, `node_modules` and `references`.
+pub(crate) fn walk(root: &Path, out: &mut Vec<PathBuf>) {
+    const SKIP: [&str; 3] = ["target", "node_modules", "references"];
+    if let Some(files) = crate::git_files(root, &["Cargo.toml", "**/Cargo.toml"]) {
+        out.extend(files.into_iter().filter(|f| {
+            f.strip_prefix(root).is_ok_and(|rel| rel.components().all(|c| { let n = c.as_os_str().to_string_lossy(); !n.starts_with('.') && !SKIP.contains(&n.as_ref()) }))
+        }));
+        return;
+    }
+    walk_disk(root, out);
+}
+
+fn walk_disk(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
         let path = entry.path();
         if path.is_dir() {
             if !name.starts_with('.') && !["target", "node_modules", "references"].contains(&name.as_str()) {
-                walk(&path, out);
+                walk_disk(&path, out);
             }
         } else if name == "Cargo.toml" {
             out.push(path);

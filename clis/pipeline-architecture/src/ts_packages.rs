@@ -31,6 +31,17 @@ fn walk(root: &Path, dir: &Path, out: &mut BTreeSet<String>) {
 
 pub(crate) fn manifest_dirs(root: &Path) -> BTreeSet<String> {
     let mut found = BTreeSet::new();
+    if let Some(files) = crate::git_files(root, &["package.json", "**/package.json"]) {
+        for file in files {
+            let Some(dir) = file.parent().and_then(|p| p.strip_prefix(root).ok()) else { continue };
+            if dir.components().any(|c| SKIP.contains(&c.as_os_str().to_string_lossy().as_ref())) || dir.starts_with(".claude/worktrees") || dir.starts_with(".context") {
+                continue;
+            }
+            let rel = dir.to_string_lossy().to_string();
+            found.insert(if rel.is_empty() { ".".to_string() } else { rel });
+        }
+        return found;
+    }
     walk(root, root, &mut found);
     found
 }
