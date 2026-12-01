@@ -17,3 +17,5 @@ Apply the deployment grant in the tailnet policy and join this target with a key
 Store the dedicated SSH private key in the CI deployment scope in Bitwarden (secret `RCA_MAC_TEST_SSH_KEY` in the `ci-deploy` project). Register its secret ID and set it as the `RCA_MAC_TEST_SSH_KEY_ID` repository variable. Set `RCA_MAC_TEST_SSH_HOST` to the target's private DNS name and `RCA_MAC_TEST_SSH_HOST_KEY` to the pinned host public key, with the type and key separated by a space.
 
 Push a commit to `dev` with `[deploy:rca-test] [images:azure-rca] [services:remote-chat-agent,t3-serve,orca-serve]` in the commit message. After the ARM64 images and integration checks succeed, the hosted pipeline deploys that commit to both configured test targets.
+
+The deploy runs without `agent-shell` or `vm-ops-api`: both are removed (issue 114), and `wf ship` only builds, promotes and publishes.
