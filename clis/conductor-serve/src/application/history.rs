@@ -1,6 +1,6 @@
 use super::ports::HistoryIdentity;
 use crate::domain::wire::codex_completion;
-use agent_api_agent::{lifecycle::LifecycleEvent, Role, ThreadEvent, TranscriptItem, TranscriptResult};
+use agent_api_agent::{lifecycle::{live_events, LifecycleEvent}, Role, ThreadEvent, TranscriptItem, TranscriptResult};
 use agent_api_proto::Event;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -33,7 +33,7 @@ pub fn event_rows(
         .iter()
         .filter_map(|event| Some((event.seq, event.data.get("created_at")?)))
         .collect();
-    for event in events {
+    for event in live_events(events) {
         let Some(turn) = event.turn.as_deref() else {
             continue;
         };

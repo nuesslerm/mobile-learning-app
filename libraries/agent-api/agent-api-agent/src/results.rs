@@ -108,7 +108,7 @@ impl TranscriptResult {
     /// end are one row, a later plan replaces its turn's earlier one. Waiting requests, usage and the turn's own start and end are not rows.
     pub fn fold(thread: &str, events: &[Event]) -> TranscriptResult {
         let mut items: Vec<TranscriptItem> = Vec::new();
-        for event in events {
+        for event in crate::lifecycle::live_events(events) {
             let Ok(kind) = ThreadEvent::from_event(event) else { continue };
             let (seq, turn) = (event.seq, event.turn.clone());
             match kind {

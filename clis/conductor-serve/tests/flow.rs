@@ -30,12 +30,15 @@ mod mapping {
     }
 
     #[derive(Default)]
-    struct Memory(HashMap<(Write, String), (Value, Option<Value>)>);
+    struct Memory {
+        writes: HashMap<(Write, String), (Value, Option<Value>)>,
+        turns: Vec<&'static str>,
+    }
 
     impl State for Memory {
         fn claim(&mut self, kind: Write, id: &str, request: &Value) -> Result<Claim, String> {
             use std::collections::hash_map::Entry;
-            Ok(match self.0.entry((kind, id.into())) {
+            Ok(match self.writes.entry((kind, id.into())) {
                 Entry::Vacant(entry) => {
                     entry.insert((request.clone(), None));
                     Claim::Acquired
@@ -56,19 +59,23 @@ mod mapping {
             result: &Value,
             _context: &Value,
         ) -> Result<(), String> {
-            self.0.get_mut(&(kind, id.into())).expect("claimed").1 = Some(result.clone());
+            self.writes.get_mut(&(kind, id.into())).expect("claimed").1 = Some(result.clone());
             Ok(())
         }
 
         fn result(&self, kind: Write, id: &str) -> Result<Option<Value>, String> {
             Ok(self
-                .0
+                .writes
                 .get(&(kind, id.into()))
                 .and_then(|(_, result)| result.clone()))
         }
 
         fn history_identities(&self, _: &str) -> Result<HashMap<String, HistoryIdentity>, String> {
-            Ok(HashMap::new())
+            Ok(self.turns.iter().map(|&turn| (turn.into(), HistoryIdentity {
+                turn: turn.into(),
+                user_message: format!("{turn}-prompt"),
+                codex_config: Some(json!({})),
+            })).collect())
         }
     }
 
@@ -203,6 +210,58 @@ mod mapping {
                 ]}
             })
         );
+    }
+
+    #[test]
+    fn reopened_history_omits_replies_and_tools_from_a_rolled_back_turn() {
+        use agent_api_agent::{lifecycle::LifecycleEvent, Role, ThreadEvent};
+
+
+        let reply = |turn, text, seq| LifecycleEvent::ProviderEvent {
+            provider: "codex".into(),
+            thread_id: "provider".into(),
+            event: json!({"type":"item.completed","item":{"type":"agentMessage","text":text}}),
+        }.into_event("rca-chat", Some(turn), seq);
+        let message = |turn, text: &str, seq| ThreadEvent::MessageDelta {
+            role: Role::User,
+            text: text.into(),
+            attachments: vec![],
+        }.into_event("rca-chat", Some(turn), seq);
+        let events = [
+            message("kept", "Keep this prompt.", 1),
+            reply("kept", "Keep this reply.", 2),
+            message("dropped", "Discard this prompt.", 3),
+            reply("dropped", "Discard this reply.", 4),
+            ThreadEvent::ToolStarted {
+                call: "call".into(),
+                tool: "command".into(),
+                args: json!({"command":"printf dropped"}),
+            }.into_event("rca-chat", Some("dropped"), 5),
+            LifecycleEvent::RolledBack {
+                to_turn: "kept".into(),
+                dropped: vec!["dropped".into()],
+                restored_files: false,
+            }.into_event("rca-chat", Some("kept"), 6),
+            message("later", "Later prompt.", 7),
+            reply("later", "Later reply.", 8),
+        ];
+        let mut state = Memory { turns: vec!["kept", "dropped", "later"], ..Default::default() };
+        let mut agent = FakeAgent {
+            history: serde_json::to_value(agent_api_agent::HistoryResult::new(&events, 8, false)).unwrap(),
+            ..Default::default()
+        };
+        let mut mapper = Mapper {
+            agent: &mut agent,
+            state: &mut state,
+            project: "project",
+            repository: "fixture-repo",
+        };
+        create(&mut mapper);
+        let Mapped::Reply(Value::Array(rows)) = mapper
+            .handle(Operation::History { chat: "chat", limit: 10, offset: 0 })
+            .unwrap() else { panic!("expected persisted transcript rows") };
+        let returned: Vec<_> = rows.iter().map(|row| row["transcript_rowid"].as_u64().unwrap()).collect();
+        assert_eq!(returned, [1, 2, 7, 8]);
     }
 
     #[test]

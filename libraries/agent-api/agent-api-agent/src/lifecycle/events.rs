@@ -5,6 +5,23 @@ use super::results::Settle;
 use crate::wire;
 use agent_api_proto::{Event, ParseError};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+/// Transcript readers skip events from a turn that a later rollback dropped.
+pub fn live_events(events: &[Event]) -> impl Iterator<Item = &Event> {
+    let mut cutoffs = HashMap::new();
+    for event in events.iter().filter(|event| event.kind == "thread.rolled_back") {
+        if let Some(dropped) = event.data.get("dropped").and_then(serde_json::Value::as_array) {
+            for turn in dropped.iter().filter_map(serde_json::Value::as_str) {
+                cutoffs.insert(turn, event.seq);
+            }
+        }
+    }
+    events.iter().filter(move |event| {
+        event.turn.as_deref().and_then(|turn| cutoffs.get(turn)).is_none_or(|seq| event.seq > *seq)
+    })
+}
+
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
