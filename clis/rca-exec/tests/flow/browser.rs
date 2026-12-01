@@ -170,9 +170,14 @@ fn software_keyboard_follows_the_focused_frame() {
     eval(&rig.ex, "t1", r#"new Promise(resolve => {
         const frame = document.createElement('iframe');
         frame.sandbox = 'allow-scripts';
-        frame.srcdoc = '<main contenteditable style="height:100px">Note</main>';
+        frame.srcdoc = '<main contenteditable style="height:100px">Note</main><script>requestAnimationFrame(() => requestAnimationFrame(() => parent.postMessage("editor-painted", "*")));</script>';
         frame.style = 'position:fixed;left:250px;top:0';
-        frame.onload = () => resolve(true);
+        const painted = event => {
+            if (event.source !== frame.contentWindow || event.data !== 'editor-painted') return;
+            window.removeEventListener('message', painted);
+            resolve(true);
+        };
+        window.addEventListener('message', painted);
         document.body.append(frame);
     })"#);
     let input = |mut args: Value| -> Inputted {

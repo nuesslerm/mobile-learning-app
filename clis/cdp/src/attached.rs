@@ -1677,20 +1677,53 @@ impl Attached {
 
     /// Whether the focused control requests a software keyboard, including editors in child frames.
     pub fn software_keyboard_focus(&mut self) -> Result<bool, String> {
+        self.software_keyboard_focus_in(&self.session, None)
+    }
+
+    fn software_keyboard_focus_in(&self, session: &str, context: Option<i64>) -> Result<bool, String> {
         const CHECK: &str = r#"(() => {
             let el = document.activeElement;
             while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
             if (!document.hasFocus() || !el || el.inputMode === 'none') return false;
+            if (el.tagName === 'IFRAME' || el.tagName === 'FRAME') return el;
             if (el.isContentEditable) return true;
             return !el.disabled && !el.readOnly && (el.tagName === 'TEXTAREA' ||
                 (el.tagName === 'INPUT' && ['text','email','number','password','search','tel','url'].includes(el.type)));
         })()"#;
-        for frame in self.frames()? {
-            if self.eval_in_frame(&frame.id, CHECK).ok().and_then(|v| v.as_bool()) == Some(true) {
-                return Ok(true);
-            }
+        let mut params = json!({ "expression": CHECK });
+        if let Some(context) = context {
+            params["contextId"] = json!(context);
         }
-        Ok(false)
+        let reply = self.cdp.call_on("Runtime.evaluate", params, Some(session))?;
+        let result = &reply["result"];
+        let Some(owner) = result["objectId"].as_str() else {
+            return Ok(result["value"].as_bool().unwrap_or(false));
+        };
+        let node = self.cdp.call_on("DOM.describeNode", json!({ "objectId": owner }), Some(session));
+        let _ = self.cdp.call_on("Runtime.releaseObject", json!({ "objectId": owner }), Some(session));
+        let node = node?;
+        let Some(frame) = node["node"]["frameId"].as_str() else {
+            return Ok(false);
+        };
+        let world = self.cdp.call_on("Page.createIsolatedWorld", json!({ "frameId": frame, "worldName": "wf-keyboard-focus" }), Some(session));
+        if let Some(context) = world.ok().and_then(|world| world["executionContextId"].as_i64()) {
+            return self.software_keyboard_focus_in(session, Some(context));
+        }
+        // Out-of-process frames have their own target and are absent from this session’s frame tree.
+        let targets = self.cdp.call("Target.getTargets", json!({ "filter": [{ "type": "iframe" }] }))?;
+        if !targets["targetInfos"].as_array().into_iter().flatten().any(|target| target["targetId"] == frame) {
+            return Ok(false);
+        }
+        let child = self.cdp.call("Target.attachToTarget", json!({ "targetId": frame, "flatten": true }));
+        let Ok(child) = child else {
+            return Ok(false);
+        };
+        let Some(child_session) = child["sessionId"].as_str() else {
+            return Err("Target.attachToTarget returned no sessionId".to_string());
+        };
+        let focused = self.software_keyboard_focus_in(child_session, None);
+        let _ = self.cdp.call("Target.detachFromTarget", json!({ "sessionId": child_session }));
+        focused
     }
 
     /// One key press (down and up) to the focused element; `Control+End` holds Ctrl, as the page's key handlers expect.
