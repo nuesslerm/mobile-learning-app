@@ -4538,3 +4538,9 @@ Decision. Reuse the stock chat fixture on the CLI pipeline's macOS runner. Run i
 One local run of the versioned native queue fixture took 13.5 seconds and used zero model calls. The provider observed one interrupt and one queued dispatch on the original thread. The idle stock reference and offline replay each took 15.2 seconds. Replay had zero mismatches and upstream connections. All three recordings and reports passed readback.
 
 Decision. Run the scripted queue resume case in the existing native Conductor job and reuse the disposable fixture and bundle publisher.
+
+## 2026-12-01 · Hosted Conductor startup diagnostics
+
+One replay of the publication step used a real failed browser report without its recording and a passing queue fixture with a recording. It took 0.33 seconds and used zero model calls. The failed run emitted the launcher verdict and assertion diagnostic and published its report. The passing run retained video readback.
+
+Decision. Preserve the report and structured startup outcome when a fixture fails before video publication. A successful native job still requires all of its recordings.

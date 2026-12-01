@@ -69,24 +69,36 @@ jobs:
           root="$RUNNER_TEMP/native-conductor"
           for phase in startup reference replay queue-resume; do
             case "$phase" in
-              startup) source="$root/seed/startup" ;;
-              queue-resume) source="$root/queue/reference" ;;
-              *) source="$root/chat/$phase" ;;
+              startup) source="$root/seed/startup"; outcome="$root/seed/startup.json" ;;
+              queue-resume) source="$root/queue/reference"; outcome="$root/queue/reference.json" ;;
+              *) source="$root/chat/$phase"; outcome="$root/chat/$phase.json" ;;
             esac
-            test -s "$source/report.json" && test -s "$source/run.mp4" || continue
+            if test -s "$outcome"; then
+              jq -c --arg phase "$phase" '{
+                phase: $phase, ok, exit, error, offscreen, reportProduced: (.report != null), replay
+              }' "$outcome"
+            fi
+            test -s "$source/report.json" || continue
             clean="$root/reports/$phase"
             mkdir -p "$clean"
-            jq --arg phase "$phase" '{
+            recordings='[]'
+            if test -s "$source/run.mp4"; then
+              ffmpeg -nostdin -v error -i "$source/run.mp4" -map 0:v:0 -map_metadata -1 -c:v copy "$clean/run.mp4"
+              recordings='[{"path":"run.mp4","href":"run.mp4"}]'
+            fi
+            jq --arg phase "$phase" --argjson recordings "$recordings" '{
               schema, ok, verdict, exitCode, platform, started, finished, startedMs, finishedMs, durationS, sha,
               script: ("conductor-chat-" + $phase), device: "Conductor Desktop 0.101.2 offscreen fixture",
-              recordDir: ".", steps: [.steps[] | {kind, ms, n}], screenshots: [],
-              recordings: [{path: "run.mp4", href: "run.mp4"}]
+              recordDir: ".", steps: [.steps[] | {kind, ms, n}], screenshots: [], recordings: $recordings,
+              message: (.message | if type == "string" then split(" -- broken:")[0] | split("; screenshot:")[0] else null end)
             }' "$source/report.json" > "$clean/report.json"
-            ffmpeg -nostdin -v error -i "$source/run.mp4" -map 0:v:0 -map_metadata -1 -c:v copy "$clean/run.mp4"
+            jq -c '{script, ok, durationS, message, recordings: (.recordings | length)}' "$clean/report.json"
             result="$root/reports/$phase-publish.json"
             wf test publish "$clean" --no-record --out "$root/bundles" > "$result"
             bundle=$(jq -er .bundle "$result")
-            jq -e '.readBack.ok' "$bundle"
+            if test "$recordings" != '[]'; then
+              jq -e '.readBack.ok' "$bundle"
+            fi
             cmp "$clean/report.json" "$(dirname "$bundle")/report.json"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
