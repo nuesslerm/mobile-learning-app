@@ -513,11 +513,13 @@ mod captured_requests {
         let mut claude = query.clone();
         claude["params"]["agentType"] = json!("claude");
         claude["params"]["options"]["model"] = json!("sonnet-4-6");
+        claude["params"]["options"]["permissionMode"] = json!("plan");
         assert!(matches!(classify(&request(claude)), Ok(Operation::Turn {
             driver, model, config: Some(config), ..
         }) if driver == "claudeAgent"
             && model.as_deref() == Some("sonnet-4-6")
-            && config["provider"] == "claude"));
+            && config["provider"] == "claude"
+            && config["collaborationMode"] == "plan"));
 
         let mut malformed = query;
         malformed["params"]["options"]["userMessageId"] = Value::Null;

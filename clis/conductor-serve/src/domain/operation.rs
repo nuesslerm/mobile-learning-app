@@ -200,6 +200,7 @@ fn claude_config(options: &Value) -> Value {
     let agent = &options["agentParams"];
     json!({
         "provider": "claude",
+        "collaborationMode": options["permissionMode"].as_str().unwrap_or("default"),
         "model": options["model"].as_str(),
         "thinkingLevel": agent["effortLevel"].as_str(),
         "fastMode": options["fastMode"].as_bool().or_else(|| agent["fastMode"].as_bool()).unwrap_or(false)
