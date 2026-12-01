@@ -4602,3 +4602,9 @@ Decision. Wait for workspace initialization and click the composer center that p
 The pinned stock reference passed in 20.3 seconds and offline replay passed in 20.4 seconds with zero mismatches, upstream connections or model calls. A separate offscreen fixture timed out at 22 seconds, reported interruption and left zero fixture processes. The slow-attach regression reproduced the original client timeout with a simulated delayed browser daemon.
 
 Decision. Let browser preparation finish attaching before evaluating the page. Send the fixture launcher a termination signal on timeout and wait for it before deleting the disposable profile.
+
+## 2026-12-01 · Load Electron fixture patches from JavaScript source files
+
+One local pinned Conductor preparation and offscreen sign-in smoke took 22.2 seconds with zero model calls. The renderer painted a 1400 × 800 bitmap while hidden. A launch against a closed loopback port exited in 3.4 seconds with status 2 and a sanitized `ECONNREFUSED` receipt.
+
+Decision. Reuse staging, signing and process cleanup across Electron profiles. Keep vendor-specific patches in JavaScript and read the startup receipt after Electron teardown so loss of CDP cannot hide the original error.

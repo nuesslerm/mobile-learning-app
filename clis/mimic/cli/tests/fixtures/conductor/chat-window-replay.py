@@ -251,7 +251,7 @@ def run(mode, args, cassette):
         prepare.write_text(expression)
         script = HERE / ("queue-resume.lua" if args.queue_resume else "chat-window.lua")
         command = [
-            "wf", "mimic", "conductor", "run", mode, fixture, script,
+            "wf", "mimic", "electron", "conductor", "run", mode, fixture, script,
             "--account-listener", address, "--offscreen", "--prepare-js", prepare, "--out", args.out / mode,
             "--mask", f"{trial}=/fixture/trial,{args.repository.parent}=/fixture/reference",
             *mode_options,

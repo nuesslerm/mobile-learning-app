@@ -1,4 +1,4 @@
-Usage: wf mimic conductor prepare <fixture-dir> [--app <Conductor.app>]
+Usage: wf mimic electron conductor prepare <fixture-dir> [--app <Conductor.app>]
 
 Verify the vendor signatures and SHA-256 pin for Conductor 0.101.2 on macOS.
 Prepare a private, locally signed copy with separate renderer and native data

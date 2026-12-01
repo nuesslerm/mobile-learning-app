@@ -20,8 +20,8 @@ mod scan_verb;
 mod exec_verb;
 #[path = "projects_verb.rs"]
 mod projects_verb;
-#[path = "conductor/verb.rs"]
-mod conductor;
+#[path = "electron/verb.rs"]
+mod electron;
 #[path = "proxy_verb.rs"]
 mod proxy_verb;
 #[path = "proxy_record_verb.rs"]
@@ -117,7 +117,11 @@ pub fn run(args: &[String]) -> Option<i32> {
         "record-projects" => finish("mimic-record-projects/1", projects_verb::record_projects(&parse_spec(rest, &RECORD_PROJECTS)?)),
         "scan" => finish("mimic-scan/1", scan_verb::scan_verb(&parse_spec(rest, &SCAN)?)),
         "exec" => finish("mimic-exec/1", exec_verb::exec_verb(&parse_spec(rest, &EXEC)?)),
-        "conductor" => conductor::run(rest),
+        "conductor" => electron::run("conductor", rest),
+        "electron" => {
+            let (profile, args) = rest.split_first()?;
+            electron::run(profile, args)
+        }
         "proxy" => match rest.split_first() {
             Some((sub, more)) if sub == "record" => finish("mimic-proxy-record/1", proxy_record_verb::record_verb(&parse_spec(more, &PROXY_RECORD)?)),
             Some((sub, more)) if sub == "replay" => finish("mimic-proxy-replay/1", proxy_replay_verb::replay_verb(&parse_spec(more, &PROXY_REPLAY)?)),

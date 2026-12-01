@@ -1,4 +1,4 @@
-Usage: wf mimic conductor run <reference|replay|mapper> <fixture-dir> <script.lua>
+Usage: wf mimic electron conductor run <reference|replay|mapper> <fixture-dir> <script.lua>
        --out <new-dir> [--publish] [--offscreen] [--prepare-js <file>]
        [--set <cassette-dir>] [--listener 127.0.0.1:<port>]
        [--account-listener 127.0.0.1:<port>]

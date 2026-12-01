@@ -33,14 +33,14 @@ For the pinned Conductor harness, set `fixture` to a prepared private fixture di
 ~~~sh
 mkdir -p "$out"
 
-wf mimic conductor run reference "$fixture" "$journey" \
+wf mimic electron conductor run reference "$fixture" "$journey" \
   --offscreen --record-set "$out/cassette" --out "$out/reference" \
   > "$out/reference.json"
 jq -e '.ok and .recorded.ok and (.recorded.failures == [])' "$out/reference.json"
 wf mimic verify "$out/cassette"
 
 # Restore the fixture snapshot here before running replay.
-wf mimic conductor run replay "$fixture" "$journey" \
+wf mimic electron conductor run replay "$fixture" "$journey" \
   --offscreen --set "$out/cassette" --out "$out/replay" \
   > "$out/replay.json"
 jq -e '.ok and (.nativePort == null) and
@@ -59,8 +59,9 @@ Use locally published synthetic artifact versions and a loopback service that ha
 
 ## Run the pinned Conductor smoke
 
-The [Conductor launcher](../../clis/mimic/cli/src/conductor/launcher.py) checks the installed 0.101.2 bundle, copies it, applies the version-specific changes to `main.cjs`, repacks the archive, and verifies the signature on the copy. A fixture prepared by an earlier launcher needs to be prepared again for `--offscreen`.
+The [Mimic Electron launcher](../../clis/mimic/cli/src/electron/launcher.py) verifies the pinned bundle, stages and signs the disposable copy, and runs its browser journey. The [Conductor profile](../../clis/mimic/cli/src/conductor/profile.py) defines the 0.101.2 pin and its isolated state. Node loads the [profile patch](../../clis/mimic/cli/src/conductor/patch.cjs) and its helper from source files before the launcher repacks the archive. Existing `wf mimic conductor` commands still work. A fixture prepared by an earlier launcher needs to be prepared again for `--offscreen`.
 
+The offscreen fixture reports main-process startup failures and exhausted native-server recovery in the CLI JSON and exits. A visible fixture uses Conductor’s normal dialogs. Give each proxy launch its own readiness file so a later run can only read the current listener.
 
 The launcher is embedded in the separate `wf-mimic` executable. If a local release build predates the offscreen cache fix, rebuild it from current `dev` with `cargo build --manifest-path clis/Cargo.toml --locked --release -p wf-mimic --bin wf-mimic`. The current launcher disables Chromium’s GPU shader disk cache for offscreen sessions. The fixture launcher fails the run if Electron exits unexpectedly, even after the browser assertions pass. If macOS displays a crash alert, check the executable path and timestamp in Diagnostic Reports. Stop fixture runs when a new report appears. Leave the installed Conductor process running and use the rebuilt CLI with a prepared fixture after investigating the report.
 
@@ -70,8 +71,8 @@ cat > "$scratch/sign-in.lua" <<'LUA'
 device:assert_visible({text = "Sign up"}, {timeout = 20000})
 LUA
 
-wf mimic conductor prepare "$scratch/app"
-wf mimic conductor run reference "$scratch/app" "$scratch/sign-in.lua" \
+wf mimic electron conductor prepare "$scratch/app"
+wf mimic electron conductor run reference "$scratch/app" "$scratch/sign-in.lua" \
   --offscreen --out "$scratch/run" > "$scratch/result.json"
 
 jq -e '.ok and .offscreen.offscreen and (.offscreen.windowVisible == false)' \
@@ -130,12 +131,12 @@ wf conductor-serve serve --native "$native" --rca "$rca" \
 
 ~~~sh
 journeys=clis/mimic/cli/tests/fixtures/conductor
-wf mimic conductor run mapper "$fixture" "$journeys/mapper-scripted.lua" \
+wf mimic electron conductor run mapper "$fixture" "$journeys/mapper-scripted.lua" \
   --listener "$gateway" --account-listener "$account" --offscreen \
   --prepare-js "$journeys/workspace-chat.js" --out "$out/mapper-scripted"
 
 # Restart the native companion and gateway before continuing.
-wf mimic conductor run mapper "$fixture" "$journeys/mapper-reopened.lua" \
+wf mimic electron conductor run mapper "$fixture" "$journeys/mapper-reopened.lua" \
   --listener "$gateway" --account-listener "$account" --offscreen \
   --prepare-js "$journeys/workspace-chat.js" --out "$out/mapper-reopened"
 ~~~

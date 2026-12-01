@@ -24,11 +24,11 @@ def main():
     profile = root / "profile"
     repository = root / "conductor-fixture"
     with (root / "prepare.json").open("w") as report:
-        subprocess.run(["wf", "mimic", "conductor", "prepare", profile, "--app", args.app],
+        subprocess.run(["wf", "mimic", "electron", "conductor", "prepare", profile, "--app", args.app],
                        check=True, stdout=report)
     with (root / "startup.json").open("w") as report:
         subprocess.run(
-            ["wf", "mimic", "conductor", "run", "reference", profile, HERE / "desktop-startup.lua",
+            ["wf", "mimic", "electron", "conductor", "run", "reference", profile, HERE / "desktop-startup.lua",
              "--offscreen", "--out", root / "startup"],
             check=True, stdout=report,
         )

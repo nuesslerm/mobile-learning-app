@@ -16,7 +16,16 @@ const RUN: Spec = Spec {
     ..Spec::NONE
 };
 
-pub(super) fn run(args: &[String]) -> Option<i32> {
+pub(super) fn run(profile: &str, args: &[String]) -> Option<i32> {
+    let (profile, patch, offscreen_errors, bridge) = match profile {
+        "conductor" => (
+            include_str!("../conductor/profile.py"),
+            include_str!("../conductor/patch.cjs"),
+            include_str!("../conductor/offscreen-errors.cjs"),
+            include_str!("../conductor/native.py"),
+        ),
+        _ => return None,
+    };
     let (verb, rest) = args.split_first()?;
     let spec = match verb.as_str() {
         "prepare" => &PREPARE,
@@ -31,7 +40,7 @@ pub(super) fn run(args: &[String]) -> Option<i32> {
         .args(["-c", include_str!("launcher.py")])
         .arg(wf)
         .arg(executable)
-        .arg(include_str!("native.py"))
+        .args([profile, patch, offscreen_errors, bridge])
         .args(args)
         .exec();
     finish("mimic-conductor/1", Err(fail(error.to_string(), "install Python 3.11 or later")))

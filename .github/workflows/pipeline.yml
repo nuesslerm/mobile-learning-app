@@ -266,7 +266,7 @@ jobs:
           base=$BEFORE
           if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
           if git diff --quiet "$base" "$GITHUB_SHA" -- .github/workflows/ci-hosted-cli-core.yml .github/workflows/native-conductor-recordings.yml \
-            clis/mimic/cli/src/conductor clis/mimic/cli/tests/fixtures/conductor clis/conductor-serve \
+            clis/mimic/cli/src/conductor clis/mimic/cli/src/electron clis/mimic/cli/tests/fixtures/conductor clis/conductor-serve \
             backend/remote-chat-agent/cli-driver; then
             echo 'run=false' >> "$GITHUB_OUTPUT"
           else

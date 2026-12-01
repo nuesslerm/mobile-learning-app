@@ -57,27 +57,42 @@ fn conductor_offscreen_launch_disables_the_gpu_shader_disk_cache() {
     // Given a prepared profile and a fake Electron process that records its launch arguments.
     let fixture = tempfile::tempdir().unwrap();
     let launcher = fixture.path().join("launcher.py");
-    std::fs::write(&launcher, include_str!("../../src/conductor/launcher.py")).unwrap();
+    std::fs::write(&launcher, include_str!("../../src/electron/launcher.py")).unwrap();
     let result = Command::new("python3")
         .args(["-c", r#"
 import argparse
 import json
 import runpy
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import Mock, patch
 
 root = Path(sys.argv[1])
 root.chmod(0o700)
 launcher = sys.argv[2]
-sys.argv = [launcher, "wf", "wf-mimic", ""]
+sys.argv = [launcher, "wf", "wf-mimic", sys.argv[3], "", "", ""]
 run = runpy.run_path(launcher)["run"]
 config = run.__globals__
 (root / "fixture.json").write_text(json.dumps({
-    "version": config["VERSION"], "pin": config["PIN"], "offscreenFixture": True,
+    "version": config["profile"].VERSION, "pin": config["profile"].PIN, "offscreenFixture": True,
+    "offscreenFatalExit": True,
 }))
 script = root / "journey.lua"
 script.touch()
+manifest = root / "fixture.json"
+current = manifest.read_text()
+legacy = json.loads(current)
+del legacy["offscreenFatalExit"]
+manifest.write_text(json.dumps(legacy))
+try:
+    run(argparse.Namespace(mode="reference", root=root, set=None, listener=None, record_set=None,
+        reply_path=None, mask=None, account_listener=None, offscreen=True))
+except ValueError as error:
+    assert str(error) == "Reprepare the fixture to enable non-interactive offscreen error handling"
+else:
+    raise AssertionError("A legacy offscreen fixture could display a native dialog")
+manifest.write_text(current)
 for offscreen in (True, False):
     args = argparse.Namespace(mode="reference", root=root, script=script,
         out=root / "report", offscreen=offscreen, set=None, listener=None,
@@ -92,9 +107,28 @@ for offscreen in (True, False):
         launch, env = process.call_args.args
         assert ("--disable-gpu-shader-disk-cache" in launch) == offscreen, launch
         assert ("WF_CONDUCTOR_OFFSCREEN_PROOF" in env) == offscreen
+        assert ("WF_CONDUCTOR_OFFSCREEN_ERROR" in env) == offscreen
+
+@contextmanager
+def process(_launch, env, graceful):
+    assert graceful
+    yield Mock()
+    Path(env["WF_CONDUCTOR_OFFSCREEN_ERROR"]).write_text("Fixture startup failed (ECONNREFUSED)")
+
+# A browser process can return before Electron completes teardown.
+args.offscreen = True
+with patch.dict(config, {"checked": lambda _: None, "process": process,
+                         "browser_journey": lambda *args: ("", 1, None)}):
+    try:
+        run(args)
+    except ValueError as error:
+        assert str(error) == "Fixture startup failed (ECONNREFUSED)"
+    else:
+        raise AssertionError("The launcher's CDP error masked Electron's failure receipt")
 "#])
         .arg(fixture.path())
         .arg(launcher)
+        .arg(include_str!("../../src/conductor/profile.py"))
         .output()
         .unwrap();
 
@@ -115,7 +149,7 @@ import sys
 from unittest.mock import Mock, patch
 
 launcher = sys.argv[1]
-sys.argv = ["launcher.py", "wf", "wf-mimic", ""]
+sys.argv = ["launcher.py", "wf", "wf-mimic", sys.argv[2], "", "", ""]
 module = {"__name__": "conductor_launcher_test"}
 exec(launcher, module)
 process = module["process"]
@@ -141,7 +175,8 @@ for before_shutdown, after_shutdown, clean in cases:
         else:
             assert clean, f"Reported success for Electron exit {after_shutdown}"
 "#])
-        .arg(include_str!("../../src/conductor/launcher.py"))
+        .arg(include_str!("../../src/electron/launcher.py"))
+        .arg(include_str!("../../src/conductor/profile.py"))
         .output()
         .unwrap();
 
@@ -159,7 +194,7 @@ import sys
 from unittest.mock import Mock
 
 launcher = sys.argv[1]
-sys.argv = ["launcher.py", "wf", "wf-mimic", ""]
+sys.argv = ["launcher.py", "wf", "wf-mimic", sys.argv[2], "", "", ""]
 module = {"__name__": "conductor_launcher_test"}
 exec(launcher, module)
 
@@ -180,7 +215,8 @@ opener = FixtureOpener()
 module["prepare_renderer"](app, "http://127.0.0.1:8000", "http://127.0.0.1:8001", "true", opener)
 assert opener.methods == ["open", "eval"], opener.methods
 "#])
-        .arg(include_str!("../../src/conductor/launcher.py"))
+        .arg(include_str!("../../src/electron/launcher.py"))
+        .arg(include_str!("../../src/conductor/profile.py"))
         .output()
         .unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
