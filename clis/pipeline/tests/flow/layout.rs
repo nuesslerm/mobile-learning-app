@@ -632,3 +632,33 @@ fn the_shape_table_lists_every_type_of_the_manifest_and_follows_an_edit_of_it() 
     run(root, &["--write"]);
     assert!(read(root, doc).contains("`planted_dir`"));
 }
+
+#[test]
+fn a_layer_scoped_feature_with_a_ring_that_has_no_lint_target_is_reported() {
+    // Given a layer-scoped in-app feature whose ui ring has a lint target and whose domain ring has none
+    let dir = repo();
+    let root = dir.path();
+    let base = "frontend/app/features/scoped";
+    put(root, &format!("{base}/project.json"), &serde_json::json!({
+        "name": "feature-scoped",
+        "arch": { "type": "hexagonal-feature" },
+        "metadata": { "layerChecks": { "sharedInputs": "unitShared" } },
+        "targets": { "lint:ui": { "inputs": ["{projectRoot}/ui/**/*"] } }
+    }).to_string());
+    put(root, &format!("{base}/index.ts"), "");
+    for ring in RINGS {
+        put(root, &format!("{base}/{ring}/index.ts"), "");
+    }
+    for ring in ["state", "di", "routes"] {
+        let path = format!("{base}/project.json");
+        let mut project: Value = serde_json::from_str(&std::fs::read_to_string(root.join(&path)).unwrap()).unwrap();
+        project["targets"][format!("lint:{ring}")] = serde_json::json!({ "inputs": [format!("{{projectRoot}}/{ring}/**/*")] });
+        put(root, &path, &project.to_string());
+    }
+
+    // When the layout check runs
+    let found = report(&run(root, &[]));
+
+    // Then only the ring without a lint target reading its own directory is reported
+    assert_eq!(messages(&found, "layers"), [format!("{base}: ring domain has no lint:domain target reading {{projectRoot}}/domain/**/*")]);
+}

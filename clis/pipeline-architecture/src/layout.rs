@@ -169,6 +169,25 @@ fn placement(root: &Path, p: &Package, ty: &str, spec: &Json, out: &mut Vec<Find
     }
 }
 
+/// A feature that opts into layer-scoped checks (`metadata.layerChecks` in its project.json) has a `lint:<ring>` target for every ring directory it holds,
+/// reading exactly that ring: the staged gate lints a touched ring through it, so a ring without one would be skipped silently.
+fn layer_targets(root: &Path, p: &Package, spec: &Json, out: &mut Vec<Finding>) {
+    let base = root.join(&p.dir);
+    let Some(project) = read_json(&base.join("project.json")).filter(|j| j["metadata"]["layerChecks"].is_object()) else { return };
+    let names: Vec<String> = spec["rings"].as_object().into_iter().flat_map(|r| r.keys().cloned()).collect();
+    let mut rings = names.clone();
+    for sub in strings(&p.options["subFeatures"]) {
+        rings.extend(names.iter().map(|name| format!("{sub}/{name}")));
+    }
+    for ring in rings.into_iter().filter(|ring| base.join(ring).is_dir()) {
+        let target = format!("lint:{}", ring.replace('/', "-"));
+        let reads = strings(&project["targets"][&target]["inputs"]).contains(&format!("{{projectRoot}}/{ring}/**/*"));
+        if !reads {
+            out.push(Finding { pass: "layers", dir: p.dir.clone(), message: format!("ring {ring} has no {target} target reading {{projectRoot}}/{ring}/**/*") });
+        }
+    }
+}
+
 fn edges(packages: &[Package], types: &Json, out: &mut Vec<Finding>) {
     let by_name: BTreeMap<&str, &Package> = packages.iter().map(|p| (p.name.as_str(), p)).collect();
     for from in packages {
@@ -477,7 +496,10 @@ pub fn check_with(root: &Path, write: bool, write_known: bool) -> Report {
         match p.ty.as_deref() {
             None => found.push(Finding { pass: "membership", dir: p.dir.clone(), message: "declares no type (add [package.metadata.arch] type, or an arch key)".into() }),
             Some(t) if types.get(t).is_none() => found.push(Finding { pass: "membership", dir: p.dir.clone(), message: format!("type {t} is not in {MANIFEST}") }),
-            Some(t) => placement(root, p, t, &types[t], &mut found),
+            Some(t) => {
+                placement(root, p, t, &types[t], &mut found);
+                layer_targets(root, p, &types[t], &mut found);
+            }
         }
     }
     edges(&packages, types, &mut found);
