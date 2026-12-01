@@ -37,6 +37,7 @@ pub struct TurnInput {
     pub interaction_mode: Option<String>,
     pub provider_events: bool,
     pub reasoning_effort: Option<String>,
+    pub fast_mode: Option<bool>,
 }
 
 /// What a turn needs to know of its thread before it exists as far as the engine goes: the model it defaults to, and whether it already runs one.
@@ -319,6 +320,7 @@ impl Runner {
             interaction_mode: input.interaction_mode.clone().unwrap_or_else(|| "default".into()),
             provider_events: input.provider_events,
             reasoning_effort: input.reasoning_effort,
+            fast_mode: input.fast_mode,
             resume: self.engine.provider_session(thread, driver.id()).unwrap_or(None),
             // a live CLI is told of the tool server when its process starts
             tools: (driver == Driver::ClaudeAgent).then(|| ToolServer { url: self.mcp_url(thread), token: self.mcp_token(thread) }),
@@ -499,7 +501,7 @@ impl Runner {
         let view = self.thread(thread).map_err(|_| Started::Nothing)?;
         let workspace = item.workspace.clone().or_else(|| view.workspace.clone()).unwrap_or_default();
         let driver = item.driver.clone().or_else(|| view.driver.clone()).unwrap_or_default();
-        let input = TurnInput { workspace, driver, model: item.model.clone(), prompt: item.prompt.clone(), runtime_mode: item.runtime_mode.clone(), interaction_mode: item.interaction_mode.clone(), provider_events: false, reasoning_effort: None };
+        let input = TurnInput { workspace, driver, model: item.model.clone(), prompt: item.prompt.clone(), runtime_mode: item.runtime_mode.clone(), interaction_mode: item.interaction_mode.clone(), provider_events: false, reasoning_effort: None, fast_mode: None };
         let prepared = match self.prepare(thread, &Known::of(&view), Some(item.item.clone()), input) {
             Ok(prepared) => prepared,
             Err(refusal) if refusal.code == code::TURN_RUNNING => return Err(Started::Nothing),

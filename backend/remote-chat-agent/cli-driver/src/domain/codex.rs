@@ -78,9 +78,22 @@ pub fn turn_start(id: u64, thread: &str, req: &TurnRequest) -> String {
     let mut params = json!({"threadId": thread, "input": text_input(&req.prompt), "approvalPolicy": approval, "approvalsReviewer": "user", "sandboxPolicy": sandbox, "summary": "detailed"});
     if let Some(model) = &req.model {
         params["model"] = json!(model);
+        if req.provider_events || req.interaction_mode == "plan" {
+            params["collaborationMode"] = json!({
+                "mode": if req.interaction_mode == "plan" { "plan" } else { "default" },
+                "settings": {
+                    "model": model,
+                    "reasoning_effort": req.reasoning_effort,
+                    "developer_instructions": null
+                }
+            });
+        }
     }
     if let Some(effort) = &req.reasoning_effort {
         params["effort"] = json!(effort);
+    }
+    if let Some(fast) = req.fast_mode {
+        params["serviceTier"] = json!(fast.then_some("fast"));
     }
     line(json!({"id": id, "method": "turn/start", "params": params}))
 }
@@ -405,6 +418,9 @@ impl Completion {
     pub fn start(&mut self, request: &TurnRequest) {
         self.model.clone_from(&request.model);
         self.effort.clone_from(&request.reasoning_effort);
+        if let Some(fast) = request.fast_mode {
+            self.defaults["serviceTier"] = json!(fast.then_some("fast"));
+        }
         self.usage = TokenCounts::default();
     }
 
@@ -507,7 +523,7 @@ mod tests {
     }
 
     fn req() -> TurnRequest {
-        TurnRequest { thread_id: "t".into(), run_id: "r".into(), instance_id: "codex".into(), model: Some("gpt-x".into()), cwd: ".".into(), prompt: "go".into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, reasoning_effort: None, resume: None, tools: None }
+        TurnRequest { thread_id: "t".into(), run_id: "r".into(), instance_id: "codex".into(), model: Some("gpt-x".into()), cwd: ".".into(), prompt: "go".into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, reasoning_effort: None, fast_mode: None, resume: None, tools: None }
     }
 
     fn feed(translator: &mut Translator, frames: &[Value]) -> Vec<Step> {

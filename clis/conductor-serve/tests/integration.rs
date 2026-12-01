@@ -398,7 +398,7 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
     let query = |id| {
         json!({"type":"invoke","id":id,"cmd":"rpc_to_sidecar","args":{"line":json!({
         "jsonrpc":"2.0","method":"query","params":{"type":"query","id":"c-chat","agentType":"codex","prompt":"Fixture prompt",
-            "options":{"workspaceId":"c-workspace","turnId":"c-turn","userMessageId":"c-message","localControlToolsEnabled":true,"agentParams":{"modelReasoningEffort":"high","personality":"pragmatic","executablePath":"/fixture/agent"}}}
+            "options":{"workspaceId":"c-workspace","turnId":"c-turn","userMessageId":"c-message","localControlToolsEnabled":true,"model":"gpt-5.6-sol","permissionMode":"plan","fastMode":true,"agentParams":{"modelReasoningEffort":"high","personality":"pragmatic","executablePath":"/fixture/agent"}}}
     }).to_string()}})
     };
     let notification = |frame: &Value| {
@@ -570,7 +570,7 @@ CONDUCTOR_EOF_fixture",
     );
     assert_eq!(
         completion["event"]["conductor_sdk_metadata"]["model"],
-        "fixture-default"
+        "gpt-5.6-sol"
     );
     let checkpoint = notification(&read!(socket));
     let ended_checkpoint = &checkpoint["params"]["event"];
@@ -683,7 +683,14 @@ CONDUCTOR_EOF_fixture",
         .iter()
         .find(|entry| entry.message["method"] == "turn/start")
         .unwrap();
-    assert_eq!(started.message["params"]["effort"], "high");
+    let params = &started.message["params"];
+    assert_eq!(params["effort"], "high");
+    assert_eq!(params["collaborationMode"], json!({
+        "mode": "plan",
+        "settings": {"model":"gpt-5.6-sol","reasoning_effort":"high","developer_instructions":null}
+    }));
+    assert_eq!(params["sandboxPolicy"]["type"], "readOnly");
+    assert_eq!(params["serviceTier"], "fast");
     assert_eq!(
         cli.app_server_log("codex")
             .iter()

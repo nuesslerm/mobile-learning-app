@@ -100,6 +100,11 @@ impl Mapper<'_> {
                     model,
                     prompt,
                     provider_events: config.as_ref().map(|_| true),
+                    interaction_mode: config
+                        .as_ref()
+                        .and_then(|config| config["collaborationMode"].as_str())
+                        .map(str::to_owned),
+                    fast_mode: config.as_ref().and_then(|config| config["fastMode"].as_bool()),
                     reasoning_effort: config
                         .as_ref()
                         .and_then(|config| config["thinkingLevel"].as_str())
@@ -198,6 +203,8 @@ impl Mapper<'_> {
             if let Some(fields) = request.as_object_mut() {
                 fields.remove("provider_events");
                 fields.remove("reasoning_effort");
+                fields.remove("interaction_mode");
+                fields.remove("fast_mode");
             }
             json!({"user_message": context["user_message"]})
         } else {

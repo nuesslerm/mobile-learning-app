@@ -146,11 +146,11 @@ fn codex_config(options: &Value) -> Value {
     let agent = &options["agentParams"];
     let flag = |name: &str, default| options[name].as_bool().unwrap_or(default);
     json!({
-        "collaborationMode": options["collaborationMode"].as_str().unwrap_or("default"),
+        "collaborationMode": options["permissionMode"].as_str().or_else(|| options["collaborationMode"].as_str()).unwrap_or("default"),
         "model": options["model"].as_str(),
         "thinkingLevel": agent["modelReasoningEffort"].as_str(),
         "personality": agent["personality"].as_str(),
-        "fastMode": agent["fastMode"].as_bool().unwrap_or(false),
+        "fastMode": options["fastMode"].as_bool().or_else(|| agent["fastMode"].as_bool()).unwrap_or(false),
         "ultrafast": agent["ultrafast"].as_bool().unwrap_or(false),
         "requiresToolApprovals": flag("requiresToolApprovals", false),
         "autoPermissionModeEnabled": flag("autoPermissionModeEnabled", false),
