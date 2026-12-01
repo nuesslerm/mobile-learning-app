@@ -8,7 +8,6 @@ files:
   - "**/leetcode-backend/rs/src/api/**/*.rs"
   - "**/remote-chat-agent/rs/src/api/**/*.rs"
   - "**/reporting-service/rs/src/api/**/*.rs"
-  - "**/vm-ops-api/rs/src/api/**/*.rs"
   # END generated:ast-grep-files
 rule:
   matches: names-infrastructure

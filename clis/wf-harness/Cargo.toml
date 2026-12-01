@@ -36,7 +36,6 @@ serde_json = { version = "1", features = ["preserve_order"] }
 [dev-dependencies]
 wf-bucket = { path = "../wf-bucket" }
 wf-testkit = { path = "../wf-testkit" }
-wf-vmops = { path = "../wf-vmops", features = ["testing"] }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
 # This crate's own flow tests use the doubles it ships.
 wf-harness = { path = ".", features = ["testing"] }

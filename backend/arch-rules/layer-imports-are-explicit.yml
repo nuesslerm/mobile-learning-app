@@ -30,14 +30,6 @@ files:
   - "**/reporting-service/core/src/domain/**/*.rs"
   - "**/reporting-service/rs/src/api/**/*.rs"
   - "**/reporting-service/rs/src/infrastructure/**/*.rs"
-  - "**/vm-ops-api/core/src/application/**/*.rs"
-  - "**/vm-ops-api/core/src/domain/**/*.rs"
-  - "**/vm-ops-api/core/src/testing/**/*.rs"
-  - "**/vm-ops-api/rs/src/api/**/*.rs"
-  - "**/vm-ops-api/rs/src/infrastructure/**/*.rs"
-  - "**/watchdog/core/src/application/**/*.rs"
-  - "**/watchdog/core/src/domain/**/*.rs"
-  - "**/watchdog/rs/src/infrastructure/**/*.rs"
   # END generated:ast-grep-files
 rule:
   any:

@@ -6,7 +6,7 @@ paths:
   - "clis/cdp/src/attached.rs"
   - "clis/wf-login/src/vnc/engine.rs"
   - "clis/wf-login/src/auth.rs"
-  - "clis/wf-login/src/vnc/relay.rs"
+  - "`relay.rs` (removed)"
   - "clis/wf-login/src/vnc/listener.rs"
 opened: 2026-10-04
 last_verified: 2026-10-20
@@ -34,7 +34,7 @@ setting `captured`, and `Engine::start` hands back any `awaiting-login` session 
 its login command again. Unless a later client for the same tool posts `/auth/done` for the reused session, it
 stays in flight until the listener restarts. A second `remote_login` gets that session's id back from `/auth/start`
 and posts it once it finds the credential, which can still arrive when the human finishes after the first client
-was killed: the original login command keeps running, and `relay::watch_and_relay` (`clis/wf-login/src/vnc/relay.rs`)
+was killed: the original login command keeps running, and `relay::watch_and_relay` (`relay.rs` (removed))
 keeps watching for the link's 12-hour TTL. Once the login command has exited without producing the credential, no
 `remote_login` ends the session; only a `/auth/done` posted with its id some other way, such as
 `wf secret login done <id>`, does.
@@ -86,7 +86,7 @@ whatever the navigation did (`clis/wf-login/src/vnc/listener.rs:147-148`) and `w
 session id (`auth.rs:154-158`, `169-175`); `in_flight` is only ever inserted (`clis/wf-login/src/vnc/engine.rs:115`),
 `mark_complete` only sets `captured` (`engine.rs:134-137`), `Engine::start` hands back an awaiting-login session,
 re-minting its token only once that has expired and never running its login command again (`engine.rs:85-99`), and the
-relay keeps watching for 12 hours (`clis/wf-login/src/vnc/relay.rs:34`).
+relay keeps watching for 12 hours (`relay.rs` (removed)).
 The tests pin today's behavior instead: `clis/cdp/tests/flow.rs:96` expects the attach on `T1`, the fake browser's only
 non-devtools page (`clis/cdp/tests/flow/fake_browser.rs:143-146`), and `clis/wf-login/tests/flow/auth.rs:563` asserts that a
 second `/auth/start` for codex gets the first session's id and token back. `check_launch_invariants`

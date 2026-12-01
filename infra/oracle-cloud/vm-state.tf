@@ -25,10 +25,10 @@
 
 locals {
   # Sum of the caps: agent-workspace 1 GB + leetcode-backend-data 50 MB + vnc-auth-credentials 200 MB + orca-state 50 MB = 1.3 GB. The
-  # workspace's kept part measured 0.25 GB on the live VM, so each cap is a multiple of what is there. 4 x for the bucket: 5.2 GB beside the
+  # workspace's kept part measured 0.25 GB on the live VM, so each cap is a multiple of what is there. 4 x for the bucket: 1.2 GB beside the
   # cache's 8 GB leaves 6.8 GB of the 20 GB tenancy cap for the evidence bucket.
-  vm_state_budget_bytes     = 5200000000
-  vm_state_repository_bytes = 2600000000
+  vm_state_budget_bytes     = 1200000000
+  vm_state_repository_bytes = 600000000
 }
 
 # The VM's own identity: every instance of the compartment (the recreated VM has a new id, so matching on one would race the restore).

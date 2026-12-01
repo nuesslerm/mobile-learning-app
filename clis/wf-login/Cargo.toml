@@ -37,8 +37,6 @@ regex = { version = "1", default-features = false, features = ["std", "perf", "u
 
 [dev-dependencies]
 wf-testkit = { path = "../wf-testkit" }
-# The tests double vm-ops-api with the fake wf-vmops ships.
-wf-vmops = { path = "../wf-vmops", features = ["testing"] }
 tempfile = "3"
 ureq = { version = "3", default-features = false }
 

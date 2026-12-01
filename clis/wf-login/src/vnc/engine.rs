@@ -3,7 +3,6 @@
 //! every outstanding link, and no bearer secret is ever persisted.
 use super::descriptor::Descriptor;
 use super::desktop::Launcher;
-use super::relay;
 use base64::Engine as _;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -123,7 +122,6 @@ impl Engine {
             std::thread::spawn(move || launcher.navigate(&url));
             self.schedule(AUTOFILL_DELAY, |launcher| launcher.prefill_login(AUTOFILL_EMAIL));
         }
-        relay::watch_and_relay(descriptor, self.launcher.user());
         session
     }
 

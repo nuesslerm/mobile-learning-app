@@ -284,20 +284,6 @@ services:
       # forwarding for this service has been silently console-only.
       BETTERSTACK_OTLP_TOKEN: ${BETTERSTACK_OTLP_TOKEN:-}
       BETTERSTACK_OTLP_HOST: ${BETTERSTACK_OTLP_HOST:-}
-      # Lets a coding session running in a worktree here redeploy the VM's
-      # services, through vm-ops-api's HTTP API over the tailnet (see
-      # `redeploy-app` in this image) and never a docker socket. Exactly the
-      # capability, and exactly the scoping, agent-shell already has: it can
-      # only select an ALREADY-PUBLISHED image tag, never push novel code.
-      #
-      # Optional in the vault group, so an absent value degrades to
-      # `redeploy-app` refusing with a clear message rather than this service
-      # failing to boot.
-      VM_GATEWAY_AUTH_SEED: ${VM_GATEWAY_AUTH_SEED:-}
-      # redeploy-app resolves vm-ops-api's MagicDNS name from this. Written into
-      # every app's .env by cloud-init and by vm-ops-api's own redeploy step,
-      # so it is always present on a real VM.
-      HOST_LABEL: ${HOST_LABEL:-main}
       # Bitwarden bootstrap credentials, so service_kit::secrets (through wf) can
       # resolve ANY registered secret at runtime instead of each one needing its
       # own passthrough line here. Same pair agent-shell already forwards.

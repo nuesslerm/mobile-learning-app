@@ -13,7 +13,7 @@ symptoms:
 root_cause: config_error
 resolution_type: code_fix
 related_components:
-  - infra/oracle-cloud/vm-ops-api
+  - a removed directory
   - backend/remote-chat-agent
   - backend/leetcode-backend
   - backend/leetcode-auth-cookie-capture
@@ -74,7 +74,7 @@ output for automation:
 
 `sync-env` was the one outlier: a `grep -rn "sync-env"` across every `deploy.sh`,
 `cloud-init.sh.tftpl`, and the vm-ops-api first-time-provisioning script
-(today built in `backend/vm-ops-api/core/src/application/scripts/redeploy.rs`)
+(today built in `redeploy.rs` (removed))
 showed every single real call site
 already used either `--out <file>` or shell redirection (`>> .env`) — nothing reads
 its bare stdout programmatically. That made the fix safe: redacting the no-`--out`
@@ -122,13 +122,13 @@ Then migrated every real call site from the old `: > .env; sync-env ... >> .env`
 shell-redirection pattern to the equivalent, safer `sync-env ... --out .env`
 (`writeFileSync` overwrites in one step, same effect as truncate-then-append, but
 the value now never touches the parent shell's stdout stream at all):
-`infra/oracle-cloud/vm-ops-api/deploy.sh`, the `remote-chat-agent` and
+`deploy.sh` (removed), the `remote-chat-agent` and
 `opencode-telegram-bot` deploy scripts (both since removed: `remote-chat-agent`
 was rewritten in Rust and the Telegram bot was deleted),
 `backend/leetcode-auth-cookie-capture/scripts/deploy.sh`,
 `backend/leetcode-backend/scripts/deploy.sh`, and the sibling-container
 first-time-provisioning script (today built by `app_redeploy_sibling_args` in
-`backend/vm-ops-api/core/src/application/scripts/redeploy.rs`).
+`redeploy.rs` (removed)).
 
 ## Why This Works
 

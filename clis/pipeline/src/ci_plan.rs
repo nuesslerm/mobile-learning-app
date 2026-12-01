@@ -13,7 +13,7 @@ use wf_kit::args::{parse_spec, Positional, Spec};
 
 const WORDS: &str = "tags | tests | shard-keys | needs | shard-weights | legs | mimic";
 const TAGS: Spec = Spec { values: &["sha", "services"], flags: &["fresh", "github-output"], positional: Positional::None, ..Spec::NONE };
-const LEGS: Spec = Spec { values: &["since", "also", "image-map"], flags: &["force", "github-output", "no-lookup"], positional: Positional::None, ..Spec::NONE };
+const LEGS: Spec = Spec { values: &["since", "also", "image-map"], flags: &["force", "github-output"], positional: Positional::None, ..Spec::NONE };
 const MIMIC: Spec = Spec { values: &["message", "file", "sha", "root"], flags: &["github-output"], positional: Positional::None, ..Spec::NONE };
 
 fn say(value: &Value, code: i32) -> Option<i32> {
@@ -168,7 +168,7 @@ fn legs(args: &[String]) -> Option<i32> {
             let input = std::fs::read_to_string(path).map_err(|e| format!("cannot read image map {path}: {e}"))?;
             crate::legs::image_apps(&input).map_err(|e| format!("{path}: {e}"))
         }).transpose()?;
-        crate::legs::plan(p.flag("force"), &also, p.val("since"), p.flag("no-lookup"), p.flag("github-output"), images.as_ref(), latest_update)
+        crate::legs::plan(p.flag("force"), &also, p.val("since"), p.flag("github-output"), images.as_ref(), latest_update)
     })();
     match result {
         Ok(code) => code,

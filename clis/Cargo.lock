@@ -3772,7 +3772,6 @@ dependencies = [
  "wf-harness",
  "wf-kit",
  "wf-testkit",
- "wf-vmops",
 ]
 
 [[package]]
@@ -3890,21 +3889,14 @@ dependencies = [
 name = "wf-vmops"
 version = "0.1.0"
 dependencies = [
- "base64 0.22.1",
  "cli-http",
- "ed25519-dalek",
- "hex",
- "hmac",
- "nix",
  "rca-core",
  "regex",
  "secrets",
  "serde_json",
- "sha2",
  "tempfile",
  "wf-kit",
  "wf-testkit",
- "wf-vmops",
 ]
 
 [[package]]

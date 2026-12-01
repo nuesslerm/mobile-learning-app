@@ -1,9 +1,8 @@
 //! The deploy legs and the planning step CI runs behind `wf ci plan legs`: which services a push deploys and whether it publishes
 //! an EAS Update, and the commit a service's deployment verification test should find. A service ships when the hash of what its images are
 //! built from (`image_hash`) differs between the commit it runs and HEAD; the app's update when its package graph moved.
-use wf_vmops::services::{running_commit, VM_OPS_API};
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -38,10 +37,6 @@ const DEPLOY_LEGS: &[Leg] = &[
 ];
 
 /// The mobile app's pnpm package: what the EAS planner counts changes against (no service runs it).
-/// The agent workspace: no package of its own, planned from the hash of its image inputs like vm-ops-api, and deployed last so a redeploy that restarts it
-/// (which ends the exec jobs running in it) comes after every other leg.
-const AGENT_SHELL: &str = "agent-shell";
-
 pub const APP_PACKAGE: &str = "mla-tamagui";
 
 /* ---------- plan ---------- */
@@ -205,30 +200,20 @@ fn expected_commit(dir: &Path, app: &str, running: Option<String>, sha: &str) ->
     }
 }
 
-/// What each of `apps` runs, asked all at once: a service that answers slowly or not at all costs one request's own deadline (`running_commit` names it on
-/// stderr), not the sum of nine, so the planning step stays far under the step bound however many services are silent.
-fn running_commits(apps: &[&str], ask: &(dyn Fn(&str) -> Option<String> + Sync)) -> BTreeMap<String, Option<String>> {
-    std::thread::scope(|scope| {
-        let asked: Vec<_> = apps.iter().map(|app| (*app, scope.spawn(move || ask(app)))).collect();
-        asked.into_iter().map(|(app, answer)| (app.to_string(), answer.join().ok().flatten())).collect()
-    })
-}
-
 /// `{app, commit, why}` for each deploy leg among the packages: what `wf test run --stage deployment-verification-tests` hands the tests as
 /// `WF_EXPECTED_REVISIONS`, since a push that leaves a service's image inputs alone ships no leg and the service keeps the commit it was built from.
 pub(crate) fn expected_revisions(packages: &[&str], sha: &str, dir: &Path) -> Vec<Value> {
     let legs: Vec<&Leg> = packages.iter().filter_map(|p| DEPLOY_LEGS.iter().find(|l| l.package == *p)).collect();
-    let running = running_commits(&legs.iter().map(|l| l.app).collect::<Vec<_>>(), &running_commit);
     legs.iter()
         .map(|leg| {
-            let (commit, why) = expected_commit(dir, leg.app, running[leg.app].clone(), sha);
+            let (commit, why) = expected_commit(dir, leg.app, None, sha);
             json!({ "app": leg.app, "commit": commit, "why": why })
         })
         .collect()
 }
 
 fn deploy_apps() -> impl Iterator<Item = &'static str> {
-    std::iter::once(VM_OPS_API).chain(DEPLOY_LEGS.iter().map(|leg| leg.app)).chain([AGENT_SHELL])
+    DEPLOY_LEGS.iter().map(|leg| leg.app)
 }
 
 pub(crate) fn image_apps(input: &str) -> Result<BTreeSet<String>, String> {
@@ -270,20 +255,15 @@ pub(crate) fn image_apps(input: &str) -> Result<BTreeSet<String>, String> {
 /// The legs a push deploys, each with why (`also` names services that deploy whatever changed), and whether it publishes an EAS Update; `since` stands in for every leg's running
 /// commit and for the commit of the latest update (no vm-ops-api and no bucket asked). `latest_update` reads the commit the latest
 /// EAS Update was published from and the backend hosts it dials that have moved; `no_lookup` asks no service for its running commit (each reads as unknown, so each leg lists as changed): `deploy` (its `ship_eas`) holds the pointer, which this crate cannot reach.
-pub fn plan(force: bool, also: &[String], since: Option<&str>, no_lookup: bool, github_output: bool, images: Option<&BTreeSet<String>>, latest_update: impl FnOnce() -> Result<(String, Vec<String>), String>) -> Result<Option<i32>, String> {
+pub fn plan(force: bool, also: &[String], since: Option<&str>, github_output: bool, images: Option<&BTreeSet<String>>, latest_update: impl FnOnce() -> Result<(String, Vec<String>), String>) -> Result<Option<i32>, String> {
     let apps: Vec<_> = deploy_apps().filter(|app| images.is_none_or(|enabled| enabled.contains(*app))).collect();
     let (legs, update): (Vec<(&str, Vec<String>)>, Vec<String>) = if force {
         (apps.iter().map(|&app| (app, vec!["--force".to_string()])).collect(), vec!["--force".to_string()])
     } else {
         let mut reasons = Reasons { affected: Vec::new(), dir: None };
-        let asked = if since.is_some() || no_lookup {
-            BTreeMap::new()
-        } else {
-            running_commits(&apps, &running_commit)
-        };
         let mut legs = Vec::new();
         for app in apps {
-            let running = since.map(str::to_string).or_else(|| asked.get(app).cloned().flatten());
+            let running = since.map(str::to_string);
             let mut why = image_changes(None, running, app)?;
             if why.is_empty() && also.iter().any(|name| name == app) {
                 why.push("forced".to_string());
@@ -346,56 +326,6 @@ mod changed_images_tests {
 }
 
 #[cfg(test)]
-mod running_commits_tests {
-    use super::running_commits;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::time::{Duration, Instant};
-
-    #[test]
-    fn given_services_that_answer_only_once_every_one_has_been_asked_when_their_commits_are_read_then_all_are_asked_at_once_and_a_silent_one_reads_unknown() {
-        // Given a probe that answers only after all three services have been asked, and one service that never answers
-        let asked = AtomicUsize::new(0);
-        let ask = |app: &str| {
-            asked.fetch_add(1, Ordering::SeqCst);
-            // an asker that went one by one would wait here for services it has not asked yet: the guard makes that a failing answer, never a hang
-            let waiting = Instant::now();
-            while asked.load(Ordering::SeqCst) < 3 {
-                if waiting.elapsed() > Duration::from_secs(30) {
-                    return None;
-                }
-                std::thread::sleep(Duration::from_millis(1));
-            }
-            (app != "silent").then(|| format!("{app}-sha"))
-        };
-
-        // When their commits are read
-        let known = running_commits(&["alpha", "beta", "silent"], &ask);
-
-        // Then the two that answer have their commits and the silent one reads as unknown
-        assert_eq!(known["alpha"].as_deref(), Some("alpha-sha"));
-        assert_eq!(known["beta"].as_deref(), Some("beta-sha"));
-        assert_eq!(known["silent"], None);
-    }
-
-    #[test]
-    fn given_a_probe_that_panics_when_commits_are_read_then_that_service_reads_unknown_and_the_others_keep_their_answers() {
-        // Given a probe that panics for one service
-        let ask = |app: &str| {
-            if app == "boom" {
-                panic!("the probe broke");
-            }
-            Some(format!("{app}-sha"))
-        };
-
-        // When their commits are read
-        let known = running_commits(&["alpha", "boom"], &ask);
-
-        // Then the broken one reads as unknown and the other is unaffected
-        assert_eq!((known["alpha"].as_deref(), known["boom"].clone()), (Some("alpha-sha"), None));
-    }
-}
-
-#[cfg(test)]
 mod image_map_tests {
     use super::{image_apps, Value};
     use serde_json::json;
@@ -414,8 +344,8 @@ mod image_map_tests {
     fn given_a_missing_unknown_or_partial_image_when_validated_then_the_error_names_it() {
         let default: Value = serde_json::from_str(&default_map()).unwrap();
         let mut missing = default.clone();
-        missing.as_object_mut().unwrap().remove("watchdog");
-        assert!(image_apps(&missing.to_string()).unwrap_err().contains("explicitly list watchdog"));
+        missing.as_object_mut().unwrap().remove("logger-cli");
+        assert!(image_apps(&missing.to_string()).unwrap_err().contains("explicitly list logger-cli"));
 
         let mut unknown = default.clone();
         unknown["other"] = json!(false);

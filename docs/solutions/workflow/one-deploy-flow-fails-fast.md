@@ -4,7 +4,7 @@ date: 2026-10-25
 category: workflow
 tags: [deploy, ci, deploy, vm-ops-api, smoke-test, fail-fast, docker-hub]
 problem_type: workflow_issue
-module: clis/deploy, clis/wf-vmops, backend/vm-ops-api
+module: clis/deploy, clis/wf-vmops, a removed directory
 ---
 
 ## Context
@@ -35,7 +35,7 @@ A deploy then has four phases, and `wf ship` prints the seconds of each (`phase 
    ACL grants every port), and removes it, whatever the answer was (`phase smoke test`, `phase tailnet probe`). vm-ops-api
    deliberately does not compare `GIT_COMMIT`: an image whose inputs are unchanged is re-tagged, not rebuilt, and keeps the commit it was
    built at. A failure ends the leg with that container's log or the probe's error, and nothing was swapped. Every managed app is evaluated the same way: it has a
-   `smoke()` entry in `backend/vm-ops-api/core/src/domain/apps.rs` or a written entry in `SMOKE_EXEMPT` (a unit test enforces one or the other),
+   `smoke()` entry in `apps.rs` (removed) or a written entry in `SMOKE_EXEMPT` (a unit test enforces one or the other),
    and the gate ends with one verdict line, `smoke: {"app":...,"inside":...,"tailnet":...}`. The capture app and vnc-auth-session have no
    `/health` route, so theirs is an HTTP answer from the listener inside the container; vnc-auth-session's copy starts in smoke mode
    (`VNC_AUTH_SMOKE=1`, its own gate port) so it never repoints the live tailnet route. agent-shell is the one exemption.

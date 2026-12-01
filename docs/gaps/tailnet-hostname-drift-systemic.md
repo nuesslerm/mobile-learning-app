@@ -4,8 +4,8 @@ area: tailnet
 paths:
   - "backend/*/docker-compose.prod.yml"
   - "infra/oracle-cloud/**/docker-compose*.yml"
-  - "infra/oracle-cloud/agent-shell/entrypoint.sh"
-  - "infra/oracle-cloud/agent-shell/redeploy-app.sh"
+  - "`entrypoint.sh` (removed)"
+  - "`redeploy-app.sh` (removed)"
   - "clis/deploy/src/tailscale.rs"
   - "clis/harness-browser/src/browser_tunnel.rs"
 opened: 2026-08-20

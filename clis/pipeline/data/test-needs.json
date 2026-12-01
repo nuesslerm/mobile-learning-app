@@ -61,9 +61,6 @@
   "@backend/reporting-service": [
    "rust"
   ],
-  "@backend/vm-ops-api": [
-   "rust"
-  ],
   "@cli/harness-contracts": [],
   "@cli/harness-data": [],
   "@cli/harness-di": [],
@@ -72,9 +69,6 @@
   "@feature/coding-agent": [],
   "@feature/service-report": [],
   "@feature/settings": [],
-  "@infra/watchdog": [
-   "rust"
-  ],
   "@lib/app-config": [],
   "@lib/app-di": [],
   "@lib/browser-client": [],
@@ -309,9 +303,6 @@
    "rust"
   ],
   "telemetry": [
-   "rust"
-  ],
-  "watchdog-core": [
    "rust"
   ],
   "wf": [

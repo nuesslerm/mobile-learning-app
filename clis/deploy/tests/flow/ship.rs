@@ -1,16 +1,14 @@
 //! `wf ship`: planning what changed since each service's running commit, the status of every service, the promotion of `latest` (its `sh` script is compared byte for byte with `fixtures/deploy-scripts`), a
-//! redeploy of a tag, and an EAS Update. vm-ops-api is a fake behind a fake tailnet; `git` and `pnpm` are argv-recording stubs.
+//! redeploy of a tag, and an EAS Update. `git` and `pnpm` are argv-recording stubs.
 use crate::support::{create_stub, repo_root, run_wf, with_stubs, RunOpts, RunResult};
-use wf_vmops::testing::{answers, FakeVm};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::Path;
 use pipeline::copy_closure::{copy_problems, copy_sources};
 use std::time::Duration;
 
-const ALL_APPS: [&str; 9] = ["vm-ops-api", "remote-chat-agent", "leetcode-backend", "leetcode-auth-cookie-capture", "reporting-service", "t3-serve", "orca-serve", "vnc-auth-session", "agent-shell"];
+const ALL_APPS: [&str; 7] = ["remote-chat-agent", "leetcode-backend", "leetcode-auth-cookie-capture", "reporting-service", "t3-serve", "orca-serve", "vnc-auth-session"];
 pub(crate) struct Ship {
-    pub(crate) vm: FakeVm,
     pub(crate) dir: tempfile::TempDir,
     /// The pointer dir the plan reads the branch's latest-update pointer from (`WF_EAS_POINTER_DIR`): no pointer until `latest_update` writes one.
     pointers: std::path::PathBuf,
@@ -49,25 +47,11 @@ impl Ship {
         );
         let pointers = dir.path().join("pointers");
         std::fs::create_dir(&pointers).unwrap();
-        Self { vm: FakeVm::start(), dir, pointers }
-    }
-
-    /// The pointer `wf ship eas --pointer` stored: the update of branch dev published from `commit`.
-    fn latest_update(&self, commit: &str) {
-        self.latest_pointer(Some(&json!({ "branch": "dev", "commit": commit, "group": "g-1" }).to_string()));
-    }
-
-    /// The branch pointer file holding `body`, or none at all.
-    fn latest_pointer(&self, body: Option<&str>) {
-        let file = self.pointers.join("latest-dev.json");
-        match body {
-            Some(text) => std::fs::write(file, text).unwrap(),
-            None => drop(std::fs::remove_file(file)),
-        }
+        Self { dir, pointers }
     }
 
     fn opts(&self, env: &[(&str, &str)]) -> RunOpts {
-        let mut opts = self.vm.opts().bin_dir(&self.dir.path().join("bin")).cwd(self.dir.path()).timeout(Duration::from_secs(120)).env("STUB_DIR", &self.dir.path().display().to_string()).env("REAL_REPO", &repo_root().display().to_string()).env("WF_DEPLOY_POLL_MS", "10").env("WF_DEPLOY_RETRY_MS", "10").env("WF_EAS_POINTER_DIR", &self.pointers.display().to_string());
+        let mut opts = RunOpts::default().clean_env().env("SECRETS_BACKEND", "macos").env("SECRETS_LOG_BETTERSTACK", "false").env("WF_PREFLIGHT", "off").env("WF_TAILNET_SOCKS", "127.0.0.1:1").bin_dir(&self.dir.path().join("bin")).cwd(self.dir.path()).timeout(Duration::from_secs(120)).env("STUB_DIR", &self.dir.path().display().to_string()).env("REAL_REPO", &repo_root().display().to_string()).env("WF_DEPLOY_POLL_MS", "10").env("WF_DEPLOY_RETRY_MS", "10").env("WF_EAS_POINTER_DIR", &self.pointers.display().to_string());
         for (key, value) in env {
             opts = opts.env(key, value);
         }
@@ -94,225 +78,6 @@ impl Ship {
 
 
 
-}
-
-fn ps(app: &str, image: &str) -> String {
-    answers::reply(200, &answers::running(app, image))
-}
-
-fn health(commit: &str) -> String {
-    answers::reply(200, &answers::health(commit))
-}
-
-/// The services in the order the plan asks about them, each with the image its leg builds.
-const PLANNED: [(&str, &str); 7] = [("remote-chat-agent", "remote-chat-agent"), ("leetcode-backend", "leetcode-backend"), ("leetcode-auth-cookie-capture", "leetcode-auth-cookie-capture"), ("reporting-service", "reporting-service"), ("t3-serve", "t3-serve"), ("orca-serve", "orca-serve"), ("vnc-auth-session", "vnc-auth-capture")];
-
-fn running(vm_ops_commit: &str) -> Vec<String> {
-    let mut replies: Vec<String> = PLANNED.iter().map(|(app, image)| ps(app, &format!("reg/{image}:sha-abc123"))).collect();
-    replies.push(health(vm_ops_commit));
-    // the plan asks about agent-shell last
-    replies.push(ps("agent-shell", "reg/agent-shell:sha-abc123"));
-    replies
-}
-
-/// The calls `running` answers, in its order: the plan asks every service at once, so an answer belongs to its path, never to its place in the arrival order.
-fn running_paths() -> Vec<String> {
-    let mut paths: Vec<String> = PLANNED.iter().map(|(app, _)| format!("GET /services/{app}/ps")).collect();
-    paths.push("GET /health".to_string());
-    paths.push("GET /services/agent-shell/ps".to_string());
-    paths
-}
-
-/// Makes the fake answer `replies` (laid out as `running` lays them out) by path.
-fn answer(s: &Ship, replies: &[String]) {
-    let table: Vec<(String, String)> = running_paths().into_iter().zip(replies.iter().cloned()).collect();
-    s.vm.replies_by_path(&table);
-}
-
-/// The planned legs: each app with why it ships.
-fn legs(stdout: &str) -> Vec<(String, Vec<String>)> {
-    let plan: Value = serde_json::from_str(stdout).unwrap_or_else(|e| panic!("{e}: {stdout}"));
-    plan["legs"].as_array().unwrap().iter().map(|l| (l["app"].as_str().unwrap().to_string(), l["why"].as_array().unwrap().iter().map(|w| w.as_str().unwrap().to_string()).collect())).collect()
-}
-
-fn apps(stdout: &str) -> Vec<String> {
-    legs(stdout).into_iter().map(|(app, _)| app).collect()
-}
-
-fn why(stdout: &str, app: &str) -> Vec<String> {
-    legs(stdout).into_iter().find(|(a, _)| a == app).unwrap_or_else(|| panic!("{app} not planned: {stdout}")).1
-}
-
-#[test]
-fn the_ship_plan_deploys_the_services_whose_image_inputs_changed_since_each_one_s_running_commit() {
-    let s = Ship::new();
-
-    // Given --force, When the plan is made, Then every service is planned (no Metro server) without asking anything
-    let r = s.wf(&["ci", "plan", "legs", "--force"], &[]);
-    assert_eq!((r.exit_code, apps(&r.stdout)), (0, ALL_APPS.map(String::from).to_vec()));
-    assert_eq!(why(&r.stdout, "vnc-auth-session"), ["--force"]);
-    assert!(s.vm.requests().is_empty());
-    // and with --github-output the legs and the update's publish flag are appended to the workflow's output file
-    let gh_output = s.dir.path().join("gh-output");
-    let r = s.wf(&["ci", "plan", "legs", "--force", "--github-output"], &[("GITHUB_OUTPUT", &gh_output.display().to_string())]);
-    let plan: Value = serde_json::from_str(&r.stdout).unwrap();
-    assert_eq!(std::fs::read_to_string(&gh_output).unwrap(), format!("legs={}\neas_update=true\n", plan["legs"]));
-    assert_eq!(plan["easUpdate"], json!({ "publish": true, "why": ["--force"] }));
-
-    // Given every service and vm-ops-api run commits whose image inputs hash the same as HEAD's (the stub reads each as HEAD), When the plan is made
-    let mut replies: Vec<String> = PLANNED.iter().zip(["abc123", "abc123", "def456", "abc123", "abc123", "abc123", "abc123", "fed789"]).map(|((app, image), sha)| ps(app, &format!("reg/{image}:sha-{sha}"))).collect();
-    replies.push(health("aaaaaaa"));
-    replies.push(ps("agent-shell", "reg/agent-shell:sha-abc123"));
-    answer(&s, &replies);
-    s.latest_update("abc123");
-    let r = s.wf(&["ci", "plan", "legs"], &[("PNPM_OUT", "[{\"name\":\"@app/unrelated\"}]")]);
-    // Then nothing is scheduled and no update is published, only the latest update's commit is asked of pnpm, and the dev Metro's bridge is not asked
-    assert_eq!((r.exit_code, r.stdout.as_str()), (0, "{\"legs\":[],\"easUpdate\":{\"publish\":false,\"why\":[]}}\n"));
-    assert_eq!(s.log("pnpm.log"), ["--filter ...[abc123] --changed-files-ignore-pattern=**/__tests__/** --changed-files-ignore-pattern=**/*.test.* --changed-files-ignore-pattern=**/*.md list --depth -1 --json"]);
-    let mut asked: Vec<String> = s.vm.requests().iter().map(|q| q.url.clone()).collect();
-    asked.sort();
-    let mut wanted: Vec<String> = running_paths().iter().map(|key| key.trim_start_matches("GET ").to_string()).collect();
-    wanted.sort();
-    assert_eq!(asked, wanted, "the plan asks every service once and vm-ops-api's health");
-    assert!(s.vm.requests().iter().all(|q| !q.url.contains("dev-bridge") && !q.url.contains("metro-runner")), "{:?}", s.vm.requests().iter().map(|q| q.url.clone()).collect::<Vec<_>>());
-    let signed = &s.vm.requests()[0];
-    s.vm.assert_signed(signed, "GET", &signed.url, "");
-
-    // Given an unreachable service and a running commit the checkout cannot hash (the empty tree has no Dockerfile)
-    let mut replies = running("abc123");
-    replies[2] = answers::reply(502, &answers::engine_down());
-    answer(&s, &replies);
-    let r = s.wf(&["ci", "plan", "legs"], &[("PNPM_OUT", "[]"), ("GIT_AS", "4b825dc642cb6eb9a060e54bf8d69288fbee4904")]);
-    // Then each is planned with why, the unreachable one with a warning
-    assert_eq!(apps(&r.stdout), ALL_APPS.map(String::from).to_vec());
-    assert!(why(&r.stdout, "leetcode-backend")[0].starts_with("its image inputs at abc123 cannot be hashed:"), "{}", r.stdout);
-    assert_eq!(why(&r.stdout, "leetcode-auth-cookie-capture"), ["its running commit is unknown"]);
-    assert!(r.stderr.contains("wf: leetcode-auth-cookie-capture status unavailable, planning it as changed:"), "{}", r.stderr);
-    // and the desktop image copies exactly the cargo closure of its listener and the registry the secrets crate embeds, not the rest of wf
-    let root = repo_root();
-    assert_eq!(copy_problems(&root, "clis/vnc-auth-capture/Dockerfile", &["clis/vnc-auth-capture/listener"], &["clis/secrets/src/data/registry.json"]).unwrap(), Vec::<String>::new());
-
-    // Given running commits the checkout does not know, Then every service is planned as changed without hashing or asking pnpm
-    answer(&s, &running("abc123"));
-    let r = s.wf(&["ci", "plan", "legs"], &[("GIT_KNOWN", "1"), ("PNPM_OUT", "[]")]);
-    assert_eq!(apps(&r.stdout), ALL_APPS.map(String::from).to_vec());
-    assert_eq!(why(&r.stdout, "leetcode-backend"), ["its running commit abc123 is not in this checkout"]);
-    assert!(s.log("pnpm.log").is_empty() && !s.log("git.log").iter().any(|l| l.starts_with("ls-tree")), "{:?}", s.log("git.log"));
-
-    // Given the pnpm lockfile moved only a package nobody bundles, Then nothing ships and no update is published
-    let show = |rev: &str, path: &str, text: &str| {
-        let file = s.dir.path().join("show").join(rev).join(path);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, text).unwrap();
-    };
-    let pnpm_lock = |sonner: &str, vitest: &str| {
-        format!(
-            "lockfileVersion: '9.0'\nimporters:\n  frontend/mla-tamagui:\n    dependencies:\n      sonner-native:\n        specifier: ^0.21\n        version: 0.21.0(patch_hash={sonner})\n  clis/wf:\n    devDependencies:\n      vitest:\n        specifier: ^3\n        version: {vitest}\nsnapshots:\n  sonner-native@0.21.0(patch_hash={sonner}): {{}}\n  vitest@{vitest}: {{}}\n"
-        )
-    };
-    show("HEAD", "pnpm-lock.yaml", &pnpm_lock("aaa", "3.1.0"));
-    show("aaaaaaa", "pnpm-lock.yaml", &pnpm_lock("aaa", "3.0.0"));
-    s.latest_update("aaaaaaa");
-    answer(&s, &running("aaaaaaa"));
-    let r = s.wf(&["ci", "plan", "legs"], &[("PNPM_OUT", "[]"), ("GIT_CHANGED", "pnpm-lock.yaml")]);
-    let plan: Value = serde_json::from_str(&r.stdout).unwrap();
-    assert_eq!((r.exit_code, plan["legs"].clone(), plan["easUpdate"].clone()), (0, json!([]), json!({ "publish": false, "why": [] })), "{}{}", r.stdout, r.stderr);
-
-    // Given it re-patched a package the app bundles, Then the update is published with the dependency that moved
-    show("aaaaaaa", "pnpm-lock.yaml", &pnpm_lock("bbb", "3.1.0"));
-    answer(&s, &running("aaaaaaa"));
-    let r = s.wf(&["ci", "plan", "legs"], &[("PNPM_OUT", "[]"), ("GIT_CHANGED", "pnpm-lock.yaml")]);
-    let plan: Value = serde_json::from_str(&r.stdout).unwrap();
-    assert_eq!(plan["easUpdate"], json!({ "publish": true, "why": ["1 of its locked dependencies moved: sonner-native"] }), "{plan}");
-
-    // Given --since, When the plan is made, Then that commit stands in for every running one and vm-ops-api is not asked
-    s.vm.replies::<&str>(&[]);
-    let r = s.wf(&["ci", "plan", "legs", "--since", "abc123"], &[("PNPM_OUT", "[]")]);
-    assert_eq!((r.exit_code, apps(&r.stdout)), (0, Vec::<String>::new()), "{}", r.stderr);
-    assert_eq!(s.log("pnpm.log"), ["--filter ...[abc123] --changed-files-ignore-pattern=**/__tests__/** --changed-files-ignore-pattern=**/*.test.* --changed-files-ignore-pattern=**/*.md list --depth -1 --json"]);
-    assert!(s.vm.requests().is_empty(), "{:?}", s.vm.requests().iter().map(|r| r.url.clone()).collect::<Vec<_>>());
-}
-
-#[test]
-fn a_service_with_no_running_container_is_planned_whatever_changed() {
-    let s = Ship::new();
-    s.latest_update("abc123");
-
-    // Given every service at the current commit, but remote-chat-agent's containers only created (a redeploy died half-way)
-    let created = [("remote-chat-agent", "created", "Created", "reg/remote-chat-agent:sha-abc123"), ("remote-chat-agent-tailscale", "created", "Created", "tailscale/tailscale:v1.102.2")];
-    let mut replies = running("abc123");
-    replies[0] = answers::reply(200, &answers::ps("remote-chat-agent", &created));
-    answer(&s, &replies);
-    // When the plan is made with nothing changed
-    let r = s.wf(&["ci", "plan", "legs"], &[("PNPM_OUT", "[]")]);
-    // Then only that service ships, because its tag names an image nothing runs
-    assert_eq!((r.exit_code, apps(&r.stdout)), (0, vec!["remote-chat-agent".to_string()]), "{}{}", r.stdout, r.stderr);
-    assert_eq!(why(&r.stdout, "remote-chat-agent"), ["its running commit is unknown"]);
-    assert!(r.stderr.contains("wf: remote-chat-agent has no running container, planning it as changed"), "{}", r.stderr);
-
-    // and once its own container runs again at that commit, nothing ships
-    replies[0] = ps("remote-chat-agent", "reg/remote-chat-agent:sha-abc123");
-    answer(&s, &replies);
-    let r = s.wf(&["ci", "plan", "legs"], &[("PNPM_OUT", "[]")]);
-    assert_eq!((r.exit_code, apps(&r.stdout)), (0, Vec::<String>::new()), "{}{}", r.stdout, r.stderr);
-}
-
-#[test]
-fn the_update_is_published_whenever_the_app_moved_since_the_pointer_whatever_the_services_run() {
-    let s = Ship::new();
-    let plan = |s: &Ship, env: &[(&str, &str)]| -> (RunResult, Value) {
-        answer(s, &running("aaaaaaa"));
-        let r = s.wf(&["ci", "plan", "legs"], env);
-        let v = serde_json::from_str(r.stdout.trim()).unwrap_or(Value::Null);
-        (r, v)
-    };
-    let behind = "[{\"name\":\"mla-tamagui\"}]";
-    let publish = |v: &Value| (v["legs"].clone(), v["easUpdate"]["publish"].clone());
-
-    // Given every service current, and a pointer at a commit the app changed since (a publish that failed on an earlier push)
-    s.latest_update("bad1234");
-    let (r, v) = plan(&s, &[("PNPM_OUT", "[]"), ("PNPM_OUT_bad1234", behind)]);
-    // Then the update is published for the pointer's commit and no leg ships: what the services run does not decide it
-    assert_eq!((r.exit_code, publish(&v)), (0, (json!([]), json!(true))), "{}{}", r.stdout, r.stderr);
-    assert_eq!(v["easUpdate"]["why"], json!(["mla-tamagui changed since bad1234"]));
-    assert!(s.log("pnpm.log").iter().any(|l| l.starts_with("--filter ...[bad1234] ")), "{:?}", s.log("pnpm.log"));
-    // and a pointer at a commit the app did not change since is current, whatever the app changed since the commit vm-ops-api runs: nothing ships
-    let (_, v) = plan(&s, &[("PNPM_OUT", "[]"), ("PNPM_OUT_aaaaaaa", behind)]);
-    assert_eq!((apps(&v.to_string()), v["easUpdate"]["publish"].clone()), (Vec::<String>::new(), json!(false)), "{v}");
-
-    // Given a pointer the plan cannot read: none yet, not JSON, and one that names no commit
-    for (what, body) in [("no pointer yet", None), ("a body that is no JSON", Some("<html>")), ("a pointer with no commit", Some("{\"group\":\"g-1\"}"))] {
-        s.latest_pointer(body);
-        let (r, v) = plan(&s, &[("PNPM_OUT", "[]")]);
-        // Then the update is published (the tests refuse to guess too, and nothing else would ever repair it), and the plan goes on
-        assert_eq!((r.exit_code, publish(&v)), (0, (json!([]), json!(true))), "{what}: {}{}", r.stdout, r.stderr);
-        assert!(v["easUpdate"]["why"][0].as_str().unwrap().starts_with("the commit of the latest update is unknown:"), "{what}: {v}");
-    }
-
-    // Given pnpm cannot list what changed since the pointer's commit (it prints an error object and exits 1)
-    s.latest_update("bad1234");
-    let (r, v) = plan(&s, &[("PNPM_OUT", "[]"), ("PNPM_FAIL_ON", "bad1234"), ("PNPM_FAIL_OUT", "{\"error\":{\"code\":\"ERR_PNPM_FILTER_CHANGED\"}}")]);
-    // Then that is no "nothing changed": the update is published, saying pnpm could not tell, and the legs are still planned
-    assert_eq!((r.exit_code, publish(&v)), (0, (json!([]), json!(true))), "{}{}", r.stdout, r.stderr);
-    let why = v["easUpdate"]["why"][0].as_str().unwrap();
-    assert!(why.starts_with("cannot tell whether the app changed since the latest update (bad1234): pnpm exited 1 listing the packages changed since bad1234: {\"error\":{\"code\":\"ERR_PNPM_FILTER_CHANGED\"") , "{why}");
-
-    // Given a pointer whose update baked in tailnet names, and a tailnet that answers another name for one
-    let baked = |hosts: Value| json!({ "branch": "dev", "commit": "abc123", "group": "g-1", "hosts": hosts }).to_string();
-    s.latest_pointer(Some(&baked(json!(["leetcode-backend-prod-1", "remote-chat-agent-prod", "u.expo.dev"]))));
-    let (r, v) = plan(&s, &[("PNPM_OUT", "[]"), ("WF_TEST_TAILNET_NAMES", "leetcode-backend-prod,remote-chat-agent-prod")]);
-    // Then the update is published for that, naming both names, though nothing in the app changed
-    assert_eq!((r.exit_code, publish(&v), v["easUpdate"]["why"].clone()), (0, (json!([]), json!(true)), json!(["the tailnet name leetcode-backend-prod-1 the update baked in is now leetcode-backend-prod"])), "{}{}", r.stdout, r.stderr);
-    // and where the tailnet answers the baked names, or answers nothing, it is current
-    for names in ["leetcode-backend-prod-1,remote-chat-agent-prod", ""] {
-        let (_, v) = plan(&s, &[("PNPM_OUT", "[]"), ("WF_TEST_TAILNET_NAMES", names)]);
-        assert_eq!(v["easUpdate"], json!({ "publish": false, "why": [] }), "{names:?}");
-    }
-    // and --since stands in for the pointer: with no pointer stored and a tailnet name that moved, nothing is published
-    s.latest_pointer(None);
-    s.vm.replies::<&str>(&[]);
-    let r = s.wf(&["ci", "plan", "legs", "--since", "abc123"], &[("PNPM_OUT", "[]"), ("WF_TEST_TAILNET_NAMES", "leetcode-backend-prod")]);
-    assert_eq!((r.exit_code, serde_json::from_str::<Value>(&r.stdout).unwrap()["easUpdate"]["publish"].clone()), (0, json!(false)), "{}{}", r.stdout, r.stderr);
 }
 
 const PNPM_PUBLISHES: &str = "#!/bin/sh\necho \"$*\" >> \"$0.log\"\nd=frontend/mla-tamagui/dist\nmkdir -p $d/_expo/static/js/ios\n\
@@ -528,7 +293,6 @@ fn latest_prints_the_update_the_branch_pointer_names_and_publishes_nothing() {
     let line = json!({ "branch": "dev", "commit": "abc1234", "group": "g-ci", "platforms": ["ios", "android"], "link": link });
     assert_eq!((by_default.exit_code, last_json(&by_default)), (0, line.clone()), "{}{}", by_default.stdout, by_default.stderr);
     assert_eq!((by_name.exit_code, last_json(&by_name)), (0, line), "{}{}", by_name.stdout, by_name.stderr);
-    assert!(s.vm.requests().is_empty());
 
     // When a publishing option rides along, Then it is a usage error that read nothing
     let mixed = s.wf(&["ship", "eas", "--latest", "--pointer"], &env);
@@ -779,37 +543,13 @@ fn a_change_to_one_compose_project_moves_the_deploy_hash_of_that_app_alone() {
     let hashes = |rev: &str| -> Vec<(String, String)> { ALL_APPS.iter().map(|app| (app.to_string(), pipeline::image_hash::leg_hash(Some(clone.path()), rev, app).unwrap())).collect() };
     let before = hashes("HEAD");
 
-    // When only the compose file of agent-shell changes
-    let changed = commit_touching(clone.path(), "infra/oracle-cloud/agent-shell/docker-compose.prod.yml");
+    // When only the compose file of remote-chat-agent changes
+    let changed = commit_touching(clone.path(), "backend/remote-chat-agent/docker-compose.prod.yml");
     let after = hashes(&changed);
 
-    // Then agent-shell's deploy hash moves and no other app's does
+    // Then remote-chat-agent's deploy hash moves and no other app's does
     let moved: Vec<&str> = before.iter().zip(&after).filter(|(b, a)| b.1 != a.1).map(|(b, _)| b.0.as_str()).collect();
-    assert_eq!(moved, ["agent-shell"]);
-}
-
-#[test]
-fn a_change_to_the_tools_layer_of_agent_shell_moves_its_image_hash_and_leaves_its_sessions_and_dind_images_alone() {
-    // Given a throwaway clone of this repository at its HEAD (no checkout)
-    let clone = tempfile::tempdir().unwrap();
-    let status = std::process::Command::new("git").args(["clone", "-q", "--shared", "--no-checkout"]).arg(repo_root()).arg(clone.path()).status().unwrap();
-    assert!(status.success());
-    let images = ["agent-shell", "agent-shell-sessions", "agent-shell-dind"];
-    let hashes = |rev: &str| -> Vec<String> { images.iter().map(|image| pipeline::image_hash::hash(Some(clone.path()), rev, image).unwrap()).collect() };
-    let moved = |before: &[String], after: &[String]| -> Vec<&'static str> { images.iter().copied().zip(before.iter().zip(after)).filter(|(_, (b, a))| b != a).map(|(image, _)| image).collect() };
-    let before = hashes("HEAD");
-
-    // When only the tools Dockerfile changes, Then only the tools image moves
-    let tools = commit_touching(clone.path(), "infra/oracle-cloud/agent-shell/Dockerfile");
-    assert_eq!(moved(&before, &hashes(&tools)), ["agent-shell"]);
-
-    // When the entrypoint the three roles share changes, Then all three move
-    let entrypoint = commit_touching(clone.path(), "infra/oracle-cloud/agent-shell/entrypoint.sh");
-    assert_eq!(moved(&before, &hashes(&entrypoint)), images);
-
-    // When only the sessions Dockerfile changes (its pinned tools tag, say), Then only the sessions image moves
-    let sessions = commit_touching(clone.path(), "infra/oracle-cloud/agent-shell/Dockerfile.sessions");
-    assert_eq!(moved(&before, &hashes(&sessions)), ["agent-shell-sessions"]);
+    assert_eq!(moved, ["remote-chat-agent"]);
 }
 
 #[test]

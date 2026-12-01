@@ -221,8 +221,6 @@ importers:
 
   backend/service-kit: {}
 
-  backend/vm-ops-api: {}
-
   clis/harness-browser/plugins/device-frame-ui:
     dependencies:
       '@cli/harness-contracts':
@@ -1446,8 +1444,6 @@ importers:
       oxlint:
         specifier: 'catalog:'
         version: 1.87.0(oxlint-tsgolint@7.0.2003)
-
-  infra/oracle-cloud/watchdog: {}
 
   libraries/browser-client:
     dependencies:

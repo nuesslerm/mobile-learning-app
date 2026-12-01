@@ -7,11 +7,6 @@
   "reporting-service": false,
   "t3-serve": {"app": "t3-serve"},
   "orca-serve": {"app": "orca-serve"},
-  "vm-ops-api-rs": false,
-  "watchdog": false,
-  "agent-shell": false,
-  "agent-shell-sessions": false,
-  "agent-shell-dind": false,
   "logger-cli": false,
   "vnc-auth-capture": false
 }

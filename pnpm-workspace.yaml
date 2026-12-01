@@ -8,7 +8,6 @@ packages:
   - frontend/mla-tamagui/features/coding-agent
   - frontend/mla-tamagui/features/service-report
   - frontend/mla-tamagui/features/settings
-  - infra/oracle-cloud/watchdog
   - frontend/libraries/app-config
   - frontend/libraries/skin
   - frontend/libraries/orca-skin

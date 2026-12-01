@@ -19,14 +19,9 @@ files:
   - "**/remote-chat-agent/service-core/src/domain/**/*.rs"
   - "**/reporting-service/core/src/application/**/*.rs"
   - "**/reporting-service/core/src/domain/**/*.rs"
-  - "**/vm-ops-api/core/src/application/**/*.rs"
-  - "**/vm-ops-api/core/src/domain/**/*.rs"
-  - "**/watchdog/core/src/application/**/*.rs"
-  - "**/watchdog/core/src/domain/**/*.rs"
   # END generated:ast-grep-files
 ignores:
   # A snapshot reader of the tests; the module is only compiled for them.
-  - "**/vm-ops-api/core/src/application/scripts/golden.rs"
 rule:
   matches: does-io
   not:

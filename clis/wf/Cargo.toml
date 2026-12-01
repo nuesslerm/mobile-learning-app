@@ -36,7 +36,6 @@ telemetry = { version = "0.1", registry = "mla", features = ["cli"] }
 
 [dev-dependencies]
 wf-testkit = { path = "../wf-testkit", features = ["tls"] }
-wf-vmops = { path = "../wf-vmops", features = ["testing"] }
 wf-harness = { path = "../wf-harness", features = ["testing"] }
 base64 = "0.22"
 tempfile = "3"

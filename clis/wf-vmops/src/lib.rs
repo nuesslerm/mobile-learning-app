@@ -1,12 +1,9 @@
-//! The tailnet as every other `wf` crate reaches it (the SOCKS route, the name resolver), BetterStack reads, and what the services are. A
-//! change reruns every crate that talks to it.
+//! The tailnet as every other `wf` crate reaches it (the SOCKS route, the name resolver) and BetterStack reads. A change reruns every
+//! crate that talks to it.
 pub mod betterstack;
 mod help_table;
-pub mod services;
+pub mod tailnet;
 pub mod tailnet_resolve;
-#[cfg(feature = "testing")]
-pub mod testing;
-pub mod vmops;
 
 pub use help_table::HELP;
 

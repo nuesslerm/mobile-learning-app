@@ -15,9 +15,6 @@ files:
   - "**/remote-chat-agent/service-core/src/domain/**/*.rs"
   - "**/reporting-service/core/src/domain/**/*.rs"
   - "**/reporting-service/rs/src/api/**/*.rs"
-  - "**/vm-ops-api/core/src/domain/**/*.rs"
-  - "**/vm-ops-api/rs/src/api/**/*.rs"
-  - "**/watchdog/core/src/domain/**/*.rs"
   # END generated:ast-grep-files
 rule:
   kind: trait_item

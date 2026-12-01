@@ -135,7 +135,7 @@ reconstruction path (vault secrets, tfstate history).
 (`b9781a83-92dc-4d99-94f3-b4930106ba6d`) is the source of truth;
 `DOCKERHUB_USERNAME`/`_TOKEN`, `VM_HOST`, and `VM_GATEWAY_AUTH_SEED` live there
 (CI derives the day's rotating gateway token from `VM_GATEWAY_AUTH_SEED`
-itself, `HMAC-SHA256(seed, today's UTC date)` as `clis/wf-vmops/src/vmops.rs` does,
+itself, `HMAC-SHA256(seed, today's UTC date)` as `vmops.rs` (removed) does,
 rather than holding a raw static credential). The step
 looks like this (note the explicit EU URLs — the action defaults
 to the US cloud, which rejects an EU token with a bare `invalid_client`):

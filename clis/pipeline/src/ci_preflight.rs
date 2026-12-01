@@ -135,14 +135,14 @@ fn health_targets() -> Vec<(String, String, bool)> {
         return list.split(',').filter_map(|p| p.split_once('=')).map(|(n, u)| (n.to_string(), u.to_string(), true)).collect();
     }
     vec![
-        ("remote-chat-agent".into(), wf_vmops::services::health_url("remote-chat-agent").unwrap_or_default().to_string(), false),
+        ("remote-chat-agent".into(), "http://remote-chat-agent-prod:8787/health".to_string(), false),
     ]
 }
 
 fn services() -> Vec<Check> {
     let mut out = Vec::new();
     for (name, url, required) in health_targets() {
-        let check = match cli_http::Request::get(&url).via(wf_vmops::vmops::tailnet_via()).timeout(HEALTH_TIMEOUT).send() {
+        let check = match cli_http::Request::get(&url).via(wf_vmops::tailnet::via()).timeout(HEALTH_TIMEOUT).send() {
             Ok(r) if r.ok() => pass(name.clone(), "answers /health"),
             Ok(r) => fail(name.clone(), format!("answered HTTP {}", r.status), format!("wf vm logs {name}")),
             Err(why) => fail(name.clone(), crate::ci_comment::cut(&why, 200), "the service or the tailnet is down"),

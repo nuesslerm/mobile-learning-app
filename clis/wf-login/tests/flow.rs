@@ -4,6 +4,7 @@
 #[path = "flow/support/mod.rs"]
 mod support;
 
+#[allow(dead_code)]
 #[path = "rig/mod.rs"]
 mod rig;
 

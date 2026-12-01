@@ -109,7 +109,6 @@ fn a_package_integration_script_that_sets_its_records_folder_declares_that_folde
         }
     }
     assert!(wrong.is_empty(), "{wrong:?}");
-    for package in ["@backend/vm-ops-api", "@app/remote-chat-agent"] {
-        assert!(setting.iter().any(|n| n == package), "{package} must keep its integration records in the cache: {setting:?}");
-    }
+    let package = "@app/remote-chat-agent";
+    assert!(setting.iter().any(|n| n == package), "{package} must keep its integration records in the cache: {setting:?}");
 }

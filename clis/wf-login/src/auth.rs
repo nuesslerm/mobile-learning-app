@@ -61,7 +61,7 @@ impl Listener {
     fn post(&self, path: &str, body: &Value, sep: &str) -> Result<String, String> {
         let name = path.trim_start_matches('/');
         let response = cli_http::Request::post(&format!("{}{path}", self.base))
-            .via(wf_vmops::vmops::tailnet_via())
+            .via(wf_vmops::tailnet::via())
             .header("x-auth-trigger-secret", &self.secret)
             .header("x-auth-owner-id", &self.owner)
             .json(body)

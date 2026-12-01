@@ -28,7 +28,7 @@ pub fn send(method: &str, path: &str, body: Option<&Value>, timeout: Duration) -
     let secret = secrets::load_values(&[SECRET_KEY]).get(SECRET_KEY).cloned().flatten().ok_or(format!("{SECRET_KEY} could not be resolved (`wf secret get {SECRET_KEY}`)"))?;
     let host = std::env::var("RCA_HOST").ok().filter(|h| !h.is_empty()).unwrap_or_else(|| DEFAULT_HOST.into());
     let port = std::env::var("RCA_PORT").ok().filter(|p| !p.is_empty()).unwrap_or_else(|| DEFAULT_PORT.into());
-    let mut request = Request::new(method, &format!("http://{host}:{port}{path}")).via(wf_vmops::vmops::tailnet_via()).header("x-bot-secret", &secret).timeout(timeout);
+    let mut request = Request::new(method, &format!("http://{host}:{port}{path}")).via(wf_vmops::tailnet::via()).header("x-bot-secret", &secret).timeout(timeout);
     if let Some(body) = body {
         request = request.json(body);
     }

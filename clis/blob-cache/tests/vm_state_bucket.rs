@@ -56,7 +56,7 @@ fn given_the_volumes_vm_apps_declares_when_their_caps_are_summed_then_the_reposi
     // Given the maxBytes of every state volume, read from the file the backup reads
     let apps: serde_json::Value = serde_json::from_str(&text("vm-apps.json")).unwrap();
     let caps: Vec<u64> = apps.as_array().unwrap().iter().flat_map(|a| a["stateVolumes"].as_array().into_iter().flatten()).map(|v| v["maxBytes"].as_u64().expect("every state volume declares its maxBytes")).collect();
-    assert!(caps.len() >= 4, "{caps:?}");
+    assert!(caps.len() >= 3, "{caps:?}");
     let sum: u64 = caps.iter().sum();
 
     // When the budgets terraform and the guard hold are compared with the sum
