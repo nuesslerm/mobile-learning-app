@@ -5,7 +5,7 @@ device:tap_on({css = "button[aria-label='Target branch']"})
 device:tap_on({css = "[role='option'][data-value='fixture-target']"})
 device:tap_on({css = "[role='dialog'] button[aria-label='Create']"})
 device:assert_visible({id = "composer-input"}, {timeout = 30000})
-device:assert_not_visible({css = "[role='dialog']"})
+device:assert_not_visible({css = "[role='dialog'] button[aria-label='Create']"})
 device:assert_not_visible({text = "Fixture stream: first segment."})
 device:tap_on({id = "composer-input"})
 device:input_text("Send the two synthetic stream segments.")
@@ -15,3 +15,16 @@ device:assert_not_visible({text = "Fixture stream: second segment."})
 device:assert_visible({text = "Fixture stream: second segment."}, {timeout = 30000})
 device:assert_not_visible({text = "View logs"})
 device:assert_not_visible({text = "Something failed while creating your workspace"})
+
+local disconnected_issue_picker = dofile("clis/mimic/cli/tests/fixtures/conductor/disconnected-issue-picker.lua")
+local draft = "Keep this fixture draft."
+device:tap_on({id = "composer-input"})
+device:input_text(draft)
+disconnected_issue_picker(draft)
+device:tap_on({text = "Home"})
+local workspace = "a[data-testid='left-sidebar-workspace-item']"
+if not device:get_element({css = workspace}) then
+  device:tap_on({text = "conductor-fixture"})
+end
+device:tap_on({css = workspace})
+device:assert_visible({id = "composer-input", text = draft})

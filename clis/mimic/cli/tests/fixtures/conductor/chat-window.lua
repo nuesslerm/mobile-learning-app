@@ -26,6 +26,9 @@ local function close_second_chat()
   device:assert_visible(composer)
 end
 
+local disconnected_issue_picker = dofile("clis/mimic/cli/tests/fixtures/conductor/disconnected-issue-picker.lua")
+disconnected_issue_picker(draft)
+
 run_flow("Given the second chat is active, when closing it, then the first composer remains", close_second_chat)
 
 run_flow("Given a closed chat, when reopening it from history, then its tab returns", function()

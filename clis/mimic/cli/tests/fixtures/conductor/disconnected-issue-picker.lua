@@ -1,0 +1,17 @@
+return function(draft)
+  run_flow("Given a draft without an issue provider, when searching for an issue, then dismissing the picker leaves the draft unchanged", function()
+    local search = {css = "input[placeholder='Search issues...']"}
+    device:tap_on({css = "button[aria-label='Add']"})
+    device:tap_on({text = "^Link issue$"})
+    device:assert_visible(search)
+    device:assert_visible({text = "^Connect Linear$"})
+    device:assert_visible({text = '^Run "gh auth login" to connect GitHub$'})
+    device:tap_on(search)
+    device:input_text("fixture-missing-issue")
+    device:assert_visible({text = "^No issues found$"})
+    device:assert_not_visible({text = "^Connect Linear$"})
+    device:tap_on({point = "50%,75%"}, {label = "Dismiss issue picker"})
+    device:assert_not_visible(search)
+    device:assert_visible({id = "composer-input", text = draft})
+  end)
+end

@@ -4573,3 +4573,8 @@ Decision. Use the push range for the CLI trigger. Changes to that trigger also q
 One local synthetic reference and replay pair used zero model calls. The old timestamp click passed the 21.8-second reference and failed the 31.2-second replay at the reopen assertion. The title click waited for a hit test inside the history row and passed the reference in 17.0 seconds and the replay in 14.9 seconds. Both validated the second tab returning. The successful replay recorded zero mismatches and zero upstream connections.
 
 Decision. Leave the timestamp as evidence that history is visible and click the ready history title.
+## 2026-12-01 · Share the disconnected issue-picker assertions across Conductor modes
+
+One sample on the pinned synthetic fixture used zero model calls. The stock journey took 26.4 seconds, offline replay took 27.1 seconds with zero mismatches and upstream connections, and the RCA-backed scripted and reopened phases took 31.4 seconds and 1.8 seconds. The common assertions verified setup guidance, no matches and the unchanged draft in all three modes. The RCA restart retained the draft and the existing transcript with one scripted provider turn in total. All four report and recording bundles passed readback.
+
+Decision. Reuse the existing native Conductor workflow and one Lua case across the three modes. Scope the mapper startup check to the create-workspace dialog so an unrelated city notification does not block the case.
