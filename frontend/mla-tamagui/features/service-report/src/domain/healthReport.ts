@@ -1,6 +1,6 @@
 /**
  * `HealthReport` domain models — the shape produced by `wf check --health
- * --json` (`clis/deploy/src/report_health.rs`) and published
+ * --json` (removed with the Oracle VM; issue 114) and published
  * to the health-reports ORDS auto-REST endpoint as
  * `{ report_json: JSON.stringify(HealthReport) }`.
  *

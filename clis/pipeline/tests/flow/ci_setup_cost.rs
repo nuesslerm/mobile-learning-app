@@ -275,7 +275,7 @@ fn the_production_update_is_published_beside_the_tests_and_its_pointer_moves_onl
     for t in ["core-tests", "integration-tests", "cli-e2e-tests"] {
         assert!(p_cond.contains(&format!("contains(fromJSON('[\"success\",\"skipped\"]'), needs.{t}.result)")), "{p_cond}");
     }
-    assert!(text.contains("deployment-verification-tests, codex-session-proof, eas-update, eas-promote, eas-update-e2e"));
+    assert!(text.contains("codex-session-proof, eas-update, eas-promote, eas-update-e2e"));
 }
 
 #[test]
@@ -284,7 +284,7 @@ fn a_job_that_only_serves_the_head_of_dev_is_skipped_for_a_superseded_commit() {
     let text = read(".github/workflows/pipeline.yml");
 
     // When the conditions of the head-only jobs are read
-    for job in ["deploy-build", "deploy", "eas-update", "eas-promote", "eas-update-e2e", "deployment-verification-tests", "android-e2e-tests"] {
+    for job in ["deploy-build", "eas-update", "eas-promote", "eas-update-e2e", "android-e2e-tests"] {
         let cond = job_block(&text, job).lines().find(|l| l.starts_with("    if:")).unwrap_or_else(|| panic!("no if for {job}")).to_string();
         // Then each asks the plan whether this commit is the head
         assert!(cond.contains("needs.plan.outputs.is_head == 'true'"), "{job}: {cond}");

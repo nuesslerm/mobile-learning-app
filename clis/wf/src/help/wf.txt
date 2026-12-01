@@ -11,11 +11,10 @@ Options:
   -h, --help                  display help for command
 
 Commands:
-  check [options] [sha]       Verify a change: --staged, --budget, --deployed
-                              <sha>, --health, --visual, --drift
-  ship [options] [service...] Build, push and redeploy a service on the VM;
-                              --status; `ship eas`, `ship retire`,
-                              `ship build`
+  check [options]             Verify a change: --staged, --budget, --visual,
+                              --drift
+  ship <command>              Build and push images (`ship build`), promote a
+                              tag, publish an EAS Update (`ship eas`)
   rca                         Work on the cheap-model ladder: ask, stats, plan,
                               worker, ladder
   flow run [<test file>]      The flow harness: vitest over *.flow.test.tsx,

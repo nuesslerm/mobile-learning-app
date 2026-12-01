@@ -5,7 +5,6 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("ship eas", false, include_str!("help/wf__ship__eas.txt")),
     ("ship build", false, include_str!("help/wf__ship__build.txt")),
     ("ship promote", false, include_str!("help/wf__ship__promote.txt")),
-    ("ship retire", false, include_str!("help/wf__ship__retire.txt")),
     ("vm", true, include_str!("help/wf__vm.txt")),
     ("vm logs", false, include_str!("help/wf__vm__logs.txt")),
     ("vm net", true, include_str!("help/wf__vm__net.txt")),

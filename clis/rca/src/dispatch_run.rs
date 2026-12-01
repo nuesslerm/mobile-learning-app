@@ -61,7 +61,6 @@ struct Options {
     /// The ladder shape (`runbook`) and the models to try, when the caller resolved them.
     shape: Option<String>,
     pins: Option<Vec<String>>,
-    live: bool,
     /// Files the prompt reads, sent along with the run (relative to the repository root), which has no checkout to read.
     files: Vec<String>,
     /// The `-f` files: sent like `--files`, and carried by the message as file parts, as `opencode run -f` attaches them.
@@ -84,7 +83,7 @@ struct Options {
 pub(crate) const SPEC: Spec = Spec {
     values: &["prompt", "prompt-file", "agent", "output-file", "caller", "cwd", "start-model", "idle-timeout-ms", "timeout-ms", "shape", "model", "file", "files", "session", "variant", "dir", "format", "command"],
     // `--no-auto` is not opencode's: refused with the way to a read-only run. `--fork` is opencode's, refused until the service forks.
-    flags: &["auto", "no-auto", "continue", "fork", "no-heartbeat", "live", "json"],
+    flags: &["auto", "no-auto", "continue", "fork", "no-heartbeat", "json"],
     // `--summary [mode]` and `--title [text]` take the next word unless it is an option.
     optional: &["summary", "title"],
     // opencode's own short forms: -m, -f, -s, -c.
@@ -119,7 +118,6 @@ fn parse_options(args: &[String]) -> Option<Options> {
         start_model: text("start-model"),
         shape: text("shape"),
         pins: Some(p.values("model").into_iter().map(str::to_string).collect::<Vec<_>>()).filter(|m| !m.is_empty()),
-        live: p.flag("live"),
         files: text("files").iter().flat_map(|f| f.split(',')).filter(|s| !s.is_empty()).map(str::to_string).chain(p.values("file").into_iter().map(str::to_string)).collect(),
         command: text("command"),
         attach: p.values("file").into_iter().map(str::to_string).collect(),
@@ -294,22 +292,6 @@ struct Attempted {
     timed_out: bool,
 }
 
-/// The tee to the live opencode-log dashboard on the VM; never fails or slows the dispatch beyond a 3 s call.
-#[derive(Clone)]
-struct Live {
-    run_id: String,
-}
-
-impl Live {
-    fn post(&self, what: &str, body: Value) {
-        let path = format!("/opencode-log/{}/{what}", wf_vmops::vmops::encode_uri_component(&self.run_id));
-        let opts = wf_vmops::vmops::Opts { post: true, body: Some(body.to_string()), timeout_sec: 3, ok_statuses: &[200] };
-        if let Err(e) = wf_vmops::vmops::request_raw(&path, &opts) {
-            wf_kit::logfmt::info("opencode.dispatch.live", "log tee failed (non-fatal)", &[("err", format!("WfError: {e}"))]);
-        }
-    }
-}
-
 struct Limits {
     idle: Duration,
     absolute: Option<Duration>,
@@ -325,17 +307,7 @@ fn spawn_error_text(e: &std::io::Error) -> String {
     format!("Error: spawn opencode {code}")
 }
 
-/// Streams the child's output: the idle timer resets on every byte and fires only on silence, the absolute one is a
-/// ceiling; either kills the child and marks the result timed out (exit code 124).
-fn jsn(n: f64) -> Value {
-    if n.is_finite() && n.fract() == 0.0 && n.abs() < 9e15 {
-        serde_json::json!(n as i64)
-    } else {
-        serde_json::json!(n)
-    }
-}
-
-fn run_opencode(args: &[String], cwd: &str, env: &[(String, String)], model: &str, limits: &Limits, live: Option<&Live>) -> Attempted {
+fn run_opencode(args: &[String], cwd: &str, env: &[(String, String)], model: &str, limits: &Limits) -> Attempted {
     let spawned = Command::new("opencode")
         .args(args)
         .current_dir(cwd)
@@ -371,22 +343,8 @@ fn run_opencode(args: &[String], cwd: &str, env: &[(String, String)], model: &st
     let mut next_heartbeat = limits.heartbeat.map(|h| started + h);
     let (mut line_count, mut last_line) = (0usize, String::new());
     let mut timed_out = false;
-    let mut sent_lines = 0usize;
-    let mut next_flush = Instant::now() + Duration::from_secs(1);
-    let flush = |out: &[u8], sent: &mut usize| {
-        let Some(live) = live else { return };
-        let parsed = parse_opencode_json_stream(&String::from_utf8_lossy(out));
-        let lines = tool_lines_from_events(&parsed.tool_events);
-        if lines.len() > *sent {
-            live.post("line", serde_json::json!({ "lines": lines[*sent..].to_vec() }));
-            *sent = lines.len();
-        }
-    };
     loop {
         let mut deadline = last_activity + limits.idle;
-        if live.is_some() {
-            deadline = deadline.min(next_flush);
-        }
         if let Some(abs) = limits.absolute {
             deadline = deadline.min(started + abs);
         }
@@ -403,17 +361,9 @@ fn run_opencode(args: &[String], cwd: &str, env: &[(String, String)], model: &st
                     last_line = (*l).to_string();
                 }
                 if is_err { err.extend(data) } else { out.extend(data) }
-                if live.is_some() && Instant::now() >= next_flush {
-                    flush(&out, &mut sent_lines);
-                    next_flush = Instant::now() + Duration::from_secs(1);
-                }
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 let now = Instant::now();
-                if live.is_some() && now >= next_flush {
-                    flush(&out, &mut sent_lines);
-                    next_flush = now + Duration::from_secs(1);
-                }
                 if now >= last_activity + limits.idle || limits.absolute.is_some_and(|a| now >= started + a) {
                     timed_out = true;
                     let _ = child.kill();
@@ -439,7 +389,6 @@ fn run_opencode(args: &[String], cwd: &str, env: &[(String, String)], model: &st
         }
     }
     let status = child.wait().ok();
-    flush(&out, &mut sent_lines);
     let exit_code = if timed_out { 124 } else { status.and_then(|s| s.code()).unwrap_or(1) };
     Attempted { exit_code, stdout: String::from_utf8_lossy(&out).into_owned(), stderr: String::from_utf8_lossy(&err).into_owned(), timed_out }
 }
@@ -488,7 +437,6 @@ struct Host {
     run_log_path: String,
     details: HashMap<usize, Detail>,
     last_diff: Option<String>,
-    live: Option<Live>,
 }
 
 impl Host {
@@ -545,7 +493,7 @@ impl RunHost for Host {
             return failed("model-missing", String::new());
         }
         let args = build_opencode_args(self.auto, true, None, self.agent.as_deref(), &self.cwd, model, &self.prompt);
-        let result = run_opencode(&args, &self.cwd, &self.env, model, &self.limits, self.live.as_ref());
+        let result = run_opencode(&args, &self.cwd, &self.env, model, &self.limits);
         let combined = format!("{}\n{}", result.stdout, result.stderr);
         if result.exit_code == 0 {
             let parsed = parse_opencode_json_stream(&result.stdout);
@@ -842,25 +790,6 @@ fn dispatch_local(o: &Options, prompt: String) -> Option<(Dispatched, String)> {
     });
     let caller = o.caller.clone().unwrap_or_else(|| "dispatch".into());
     let session = std::env::var("CLAUDE_CODE_SESSION_ID").ok().filter(|s| !s.is_empty()).or_else(|| std::env::var("CLAUDE_SESSION_ID").ok().filter(|s| !s.is_empty()));
-    let live = o.live.then(|| Live { run_id: run_id.clone() });
-    if let Some(l) = &live {
-        let vm_host = secrets::load_values(&["VM_HOST"]).get("VM_HOST").cloned().flatten();
-        match vm_host {
-            Some(h) => eprintln!("[live: https://{h}.sslip.io/opencode-log/{run_id}]"),
-            None => eprintln!("[live: runId {run_id} -- could not resolve VM_HOST to print the dashboard URL]"),
-        }
-        let mut start = serde_json::Map::new();
-        start.insert("runId".into(), serde_json::json!(run_id));
-        start.insert("prompt".into(), serde_json::json!(prompt));
-        start.insert("caller".into(), serde_json::json!(caller));
-        if let Some(s) = &session {
-            start.insert("claudeSessionId".into(), serde_json::json!(s));
-        }
-        if let Some(m) = &o.start_model {
-            start.insert("model".into(), serde_json::json!(m));
-        }
-        l.post("start", Value::Object(start));
-    }
     let under_test = std::env::var("VITEST").as_deref() == Ok("true");
     let ladders = model_ladders();
 
@@ -894,7 +823,6 @@ fn dispatch_local(o: &Options, prompt: String) -> Option<(Dispatched, String)> {
         run_log_path: run_log_path.clone(),
         details: HashMap::new(),
         last_diff: None,
-        live: live.clone(),
     };
 
     let cold = cold_pools(&host.store, now_ms());
@@ -930,21 +858,6 @@ fn dispatch_local(o: &Options, prompt: String) -> Option<(Dispatched, String)> {
     let outcome = run_once(&mut host, &input, &ladders);
     let duration = (now_ms() - started_at).max(0) as u64;
     let result = build_result(&outcome, &host, o, Finish { ladder_len: ladder.len(), output_file: output_file.as_deref(), caller: &caller, session: session.as_deref(), duration_ms: duration });
-    if let Some(l) = &live {
-        let mut fin = serde_json::Map::new();
-        fin.insert("ok".into(), serde_json::json!(result.ok));
-        if let Some(m) = &result.model {
-            fin.insert("model".into(), serde_json::json!(m));
-        }
-        if let Some(t) = &result.summary.tokens {
-            fin.insert("tokens".into(), serde_json::json!({ "total": jsn(t.total), "input": jsn(t.input), "output": jsn(t.output) }));
-        }
-        if let Some(c) = result.summary.cost {
-            fin.insert("cost".into(), serde_json::json!(c));
-        }
-        fin.insert("durationMs".into(), serde_json::json!(duration));
-        l.post("finish", Value::Object(fin));
-    }
     if result.ok {
         let mut fields = vec![("model", result.model.clone().unwrap_or_default()), ("runId", run_id.clone())];
         if let Some(t) = &result.summary.tokens {
@@ -1041,7 +954,6 @@ pub(crate) fn dispatch_runbook(prompt: String) -> Option<Result<String, String>>
         start_model: None,
         shape: Some("runbook".into()),
         pins: Some(rungs),
-        live: false,
         files: Vec::new(),
         session: None,
         cont: false,
@@ -1093,7 +1005,6 @@ pub fn dispatch_read_only(prompt: String, idle_ms: u64, caller: &str) -> Option<
         start_model: None,
         shape: None,
         pins: None,
-        live: false,
         files: Vec::new(),
         session: None,
         cont: false,
@@ -1137,7 +1048,6 @@ pub(crate) fn dispatch_for_batch(prompt: String, cwd: &str, file: &str, output_f
         start_model,
         shape: Some("implementer:unit".into()),
         pins: None,
-        live: false,
         files: vec![file.to_string()],
         session: None,
         cont: false,

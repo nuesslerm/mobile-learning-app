@@ -19,10 +19,6 @@ pub(crate) fn token() -> Option<String> {
     secrets::ambient("EXPO_TOKEN").filter(|t| !t.is_empty()).or_else(|| secrets::load_values(&["EXPO_TOKEN"]).get("EXPO_TOKEN").cloned().flatten())
 }
 
-pub(crate) fn publish(root: &Path, frontend: &str, branch: &str, route: &str, message: &str) -> Published {
-    publish_for(root, frontend, branch, route, message, None)
-}
-
 /// `platform` reaches the script only when given, so it keeps its own default (iOS) otherwise.
 fn publish_for(root: &Path, frontend: &str, branch: &str, route: &str, message: &str, platform: Option<&str>) -> Published {
     let mut args = ["--filter", frontend, "run", "publish:eas", "--", "--initial-route", route, "--branch", branch, "--message", message].map(str::to_string).to_vec();

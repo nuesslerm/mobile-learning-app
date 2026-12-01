@@ -918,11 +918,6 @@ jobs:
           [ -n "$(ls "$out")" ] || { echo "nothing to publish"; exit 1; }
           gh release view wf-latest >/dev/null 2>&1 || gh release create wf-latest --prerelease --target dev --title "wf, newest dev build" --notes "Built by CI from dev: wf, t3-serve, rca-exec, wf-mimic for linux x64 and arm64, with sha256. Installed on the VM through vm-ops-api and in cloud sessions by .agents/setup.sh."
           gh release upload wf-latest "$out"/* --clobber
-      # vm-ops-api installs what was just published, if it is the build named by the sha256.
-      - name: Install the build on the VM
-        run: |
-          sha=$(cut -d' ' -f1 "$RUNNER_TEMP/out/wf-linux-arm64.tar.gz.sha256")
-          wf vm ops install-clis --sha256 "$sha"
 
   # The images are built and pushed under the commit's tag with the first wave: nothing serves them yet, so a red test later just leaves them unused.
   deploy-build:
@@ -992,11 +987,7 @@ jobs:
           STEP: ${{ steps.image.outcome == 'failure' && 'building the images on the runner' || 'an earlier step (see the run)' }}
         run: |
           log="$RUNNER_TEMP/deploy.log"
-          jobid=$(grep -o 'jobId: [0-9a-f-]*' "$log" 2>/dev/null | head -1 | cut -d' ' -f2 || true)
           detail=""
-          if [ -n "$jobid" ]; then
-            detail=$(wf vm exec --status "$jobid" 2>&1 | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let o="";try{o=JSON.parse(s.slice(s.indexOf("{"))).output||""}catch{o=s}console.log(o.split("\n").filter(l=>/^#[0-9]+ ERROR|ERR_|error:|did not complete|exit code|ERROR:/i.test(l)).slice(-12).join("\n"))})' || true)
-          fi
           [ -n "$detail" ] || detail=$(grep -E '^wf:|^error|returned HTTP' "$log" 2>/dev/null | tail -6 | cut -c1-300 || true)
           [ -n "$detail" ] || detail="no error line captured; see the run"
           api="https://api.github.com/repos/${{ github.repository }}"
@@ -1010,117 +1001,6 @@ jobs:
         with:
           mode: upload
           job: build-${{ matrix.app }}
-
-  # The redeploy is the step that cannot be undone: it waits for every check and test, and for the images.
-  # Overlapping runs: it deploys only a commit that is still the head of dev (the plan job's is_head), or older code would go over newer.
-  deploy:
-    name: deploy (${{ matrix.app }})
-    needs: [plan, core-tests, integration-tests, cli-e2e-tests, deploy-build, clis, wf-build]
-    # a red test deploys nothing; a stage the plan left empty is skipped, not failed
-    if: ${{ (!cancelled() && inputs.deploy && needs.plan.outputs.image_map != 'azure-rca' && needs.plan.outputs.is_head == 'true' && needs.plan.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.core-tests.result) && contains(fromJSON('["success","skipped"]'), needs.integration-tests.result) && contains(fromJSON('["success","skipped"]'), needs.cli-e2e-tests.result) && needs.deploy-build.result == 'success' && (needs.clis.result == 'success' || needs.wf-build.result == 'success') && needs.plan.outputs.legs != '[]') && (inputs.stages == 'all' || inputs.stages == 'deploy') }}
-    runs-on: ${{ fromJSON(inputs.deploy_runner) }}
-    timeout-minutes: 100
-    concurrency:
-      group: ${{ format('hosted-deploy-{0}', matrix.app) }}
-      cancel-in-progress: false
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.legs) }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          clean: false
-          fetch-depth: 0
-      - uses: ./.github/actions/setup-job
-        with:
-          wf-source: artifact
-          artifact: clis-arm
-          job: deploy-${{ matrix.app }}
-          install: "false"
-          ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
-          ts-secret: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}
-      # What the app builds: an imageless app has none and redeploys as before.
-      - name: Which images does the app build?
-        id: images
-        if: ${{ matrix.app != 'mla-tamagui' }}
-        env:
-          APP: ${{ matrix.app }}
-        run: |
-          count=$(wf ship build "$APP" --images | jq '.images | length')
-          echo "count=$count" >> "$GITHUB_OUTPUT"
-          echo "tag=sha-${GITHUB_SHA::8}" >> "$GITHUB_OUTPUT"
-          echo "$APP builds $count image(s)"
-      # vm-ops-api is the first leg because the others redeploy through it, and its swap drops their in-flight requests: they build in parallel and
-      # wait here, just before the redeploy. On the VM it has already finished (one leg at a time); an app that is no leg of this run is no wait.
-      - name: Wait for the vm-ops-api leg to finish
-        if: ${{ matrix.app != 'vm-ops-api' && matrix.app != 'mla-tamagui' }}
-        timeout-minutes: 40
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          for _ in $(seq 1 240); do
-            state=$(curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" | jq -r '[.jobs[] | select(.name | endswith("deploy (vm-ops-api)")) | .status] | first // "absent"')
-            case "$state" in completed|absent) echo "vm-ops-api leg: $state"; break ;; esac
-            sleep 10
-          done
-      - name: Redeploy the pushed tag and wait until it serves the commit
-        id: redeploy
-        if: ${{ matrix.app != 'mla-tamagui' && steps.images.outputs.count != '0' }}
-        timeout-minutes: 30
-        env:
-          APP: ${{ matrix.app }}
-        run: |
-          set -o pipefail
-          wf ship --redeploy-only --smoke "$APP" --ref "$GITHUB_SHA" --tag "sha-${GITHUB_SHA::8}" --wait-serving 2>&1 | tee "$RUNNER_TEMP/deploy.log"
-      # The plan can run the previous push's wf, which can still list the retired mla-tamagui leg: it has no service to ship.
-      - name: Redeploy an app with no image and wait until it serves the commit
-        id: imageless
-        if: ${{ matrix.app != 'mla-tamagui' && steps.images.outputs.count == '0' }}
-        timeout-minutes: 30
-        env:
-          APP: ${{ matrix.app }}
-        run: |
-          set -o pipefail
-          wf ship "$APP" --ref "$GITHUB_SHA" --wait-serving 2>&1 | tee "$RUNNER_TEMP/deploy.log"
-      # CI pushes only the commit's tag; `latest`, which a recreated VM pulls, moves here once the leg serves, on the trunk only.
-      - name: Promote the verified images to latest
-        id: promote
-        if: ${{ inputs.ship && matrix.app == 'vm-ops-api' && github.ref == 'refs/heads/dev' && steps.redeploy.outcome == 'success' }}
-        timeout-minutes: 5
-        run: |
-          set -o pipefail
-          DOCKERHUB_TOKEN=$(wf secret get DOCKERHUB_TOKEN)
-          export DOCKERHUB_TOKEN
-          wf ship promote vm-ops-api --tag "sha-${GITHUB_SHA::8}" 2>&1 | tee -a "$RUNNER_TEMP/deploy.log"
-      - name: Report the failure on the PR
-        if: ${{ failure() }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          APP: ${{ matrix.app }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          STEP: ${{ steps.imageless.outcome == 'failure' && 'redeploying an app with no image' || steps.redeploy.outcome == 'failure' && 'redeploying the pushed tag' || steps.promote.outcome == 'failure' && 'promoting the images to latest' || 'an earlier step (see the run)' }}
-        run: |
-          log="$RUNNER_TEMP/deploy.log"
-          jobid=$(grep -o 'jobId: [0-9a-f-]*' "$log" 2>/dev/null | head -1 | cut -d' ' -f2 || true)
-          detail=""
-          if [ -n "$jobid" ]; then
-            detail=$(wf vm exec --status "$jobid" 2>&1 | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let o="";try{o=JSON.parse(s.slice(s.indexOf("{"))).output||""}catch{o=s}console.log(o.split("\n").filter(l=>/^#[0-9]+ ERROR|ERR_|error:|did not complete|exit code|ERROR:/i.test(l)).slice(-12).join("\n"))})' || true)
-          fi
-          [ -n "$detail" ] || detail=$(grep -E '^wf:|^error|returned HTTP' "$log" 2>/dev/null | tail -6 | cut -c1-300 || true)
-          [ -n "$detail" ] || detail="no error line captured; see the run"
-          api="https://api.github.com/repos/${{ github.repository }}"
-          pr=$(curl -s -H "Authorization: Bearer $GH_TOKEN" "$api/pulls?head=${{ github.repository_owner }}:${GITHUB_REF_NAME}&state=open" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s);console.log(a[0]?a[0].number:"")})')
-          [ -n "$pr" ] || exit 0
-          # shellcheck disable=SC2016
-          body=$(APP="$APP" STEP="$STEP" RUN_URL="$RUN_URL" SHA="$GITHUB_SHA" DETAIL="$detail" node -e 'console.log(JSON.stringify({body:`deploy (${process.env.APP}) failed in ${process.env.STEP} at ${process.env.SHA.slice(0,8)}: ${process.env.RUN_URL}\n\n\`\`\`\n${process.env.DETAIL}\n\`\`\``}))')
-          curl -s -o /dev/null -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$api/issues/$pr/comments" -d "$body"
-      - uses: ./.github/actions/hosted-stats
-        if: ${{ always() }}
-        with:
-          mode: upload
-          job: deploy-${{ matrix.app }}
 
   integration-tests:
     name: integration-tests${{ needs.plan.outputs.shard_count > 1 && format(' ({0}/{1})', matrix.shard, needs.plan.outputs.shard_count) || '' }}
@@ -1381,46 +1261,6 @@ jobs:
         with:
           mode: upload
           job: cli-e2e-tests-${{ matrix.shard }}
-
-  deployment-verification-tests:
-    name: deployment-verification-tests
-    needs: [plan, core-tests, clis, deploy, cli-e2e-tests, eas-update]
-    # the one e2e job that dials a deployed service: with legs it needs a successful deploy (which already means the tests passed), a leg that was planned but did not run leaves a service at an older commit
-    if: ${{ (!cancelled() && needs.plan.outputs.is_head == 'true' && needs.plan.result == 'success' && (needs.deploy.result == 'success' || needs.plan.outputs.legs == '[]') && (needs.clis.result == 'success' || !inputs.ship) && (needs.plan.outputs.deployment_verification_tests != '0' || needs.plan.outputs.legs != '[]') && needs.plan.outputs.run_service == 'true' && (inputs.deploy || needs.plan.outputs.legs == '[]')) && (inputs.stages == 'all' || inputs.stages == 'deploy') }}
-    runs-on: ${{ fromJSON(inputs.runner) }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          clean: false
-          fetch-depth: 0
-      - uses: ./.github/actions/setup-job
-        with:
-          pnpm-cache-driver: ${{ fromJSON(inputs.cache_drivers).pnpm }}
-          wf-source: artifact
-          job: deployment-verification-tests
-          ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
-          ts-secret: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}
-      - uses: ./.github/actions/install-test-deps
-        with:
-          rust: "true"
-      - name: The test plan
-        env:
-          PLAN: ${{ needs.plan.outputs.plan }}
-        run: printf '%s' "$PLAN" > "$RUNNER_TEMP/plan.json"
-      # The port this job's deploys went through is the narrow one: /health answers with the CI seed, and a route only the admin port serves is a 404.
-      - name: vm-ops-api's CI port answers health and refuses an admin route
-        timeout-minutes: 2
-        run: wf vm ops ci-port
-      # Each backend's test:verify:deployed runs against the deployed service over its real interface.
-      - name: Deployment verification tests
-        timeout-minutes: 15
-        run: wf test run --stage deployment-verification-tests --plan "$RUNNER_TEMP/plan.json" ${{ needs.plan.outputs.fresh == 'true' && '--fresh' || '' }}
-      - uses: ./.github/actions/hosted-stats
-        if: ${{ always() }}
-        with:
-          mode: upload
-          job: deployment-verification-tests
 
   # G4 of #83: the live Codex session (CodexSessions over the service's own process adapter) against the real `codex app-server`, two cheap turns with a close and a resume between them.
   # It holds the one secret that rotates on use, the second Codex login, so: a push to dev of the owner's repository only (never a pull request, a dispatch or a fork), one job at a time across every
@@ -1917,7 +1757,7 @@ jobs:
   # the pushed commit. A failure to report never turns the run's result into the report's; a cache that degraded, lost or refused a write does.
   report:
     name: report
-    needs: [wf-build, plan, core-tests, clis, deploy-build, deploy, integration-tests, cli-e2e-tests, deployment-verification-tests, codex-session-proof, eas-update, eas-promote, eas-update-e2e, browser-e2e-tests, android-e2e-tests, eas-update-ios, ios-e2e-tests, native-t3-recordings, native-conductor-recordings]
+    needs: [wf-build, plan, core-tests, clis, deploy-build, integration-tests, cli-e2e-tests, codex-session-proof, eas-update, eas-promote, eas-update-e2e, browser-e2e-tests, android-e2e-tests, eas-update-ios, ios-e2e-tests, native-t3-recordings, native-conductor-recordings]
     if: ${{ always() }}
     runs-on: ${{ fromJSON(inputs.runner) }}
     timeout-minutes: 15

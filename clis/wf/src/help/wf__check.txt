@@ -1,10 +1,7 @@
-Usage: wf check [options] [sha]
+Usage: wf check [options]
 
 Verify a change or the repository. One mode per run; the rest of the line goes to
 that mode.
-
-Arguments:
-  sha                dev SHA to run tier 3 against (same as --deployed <sha>)
 
 Options:
   --staged           the lefthook pre-commit gate: lint, simplicity budget, dead
@@ -68,12 +65,6 @@ Options:
                      only runs cargo; fails on one whose Nx inputs lack
                      { "externalDependencies": [] } (the npm layout differs by
                      CPU, so the gate's hash would never match CI's)
-  --deployed <sha>   tier 3: wait for /health to report <sha>, then probe
-                     (--base, --publish, --no-publish-eas, --dry-run, ...)
-  --health           repo-wide snapshot: container status, BetterStack
-                     liveness and error counts; --run-tests runs every tier,
-                     --run-expensive-e2e adds the ones that spend real
-                     resources, --list-unit-targets lists them
   --visual           visual gate over changed routes: screenshots vs baselines,
                      console errors, vision judges
   --drift            fail when the generated agent config or the editor bundle

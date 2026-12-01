@@ -4,14 +4,10 @@
 #[path = "flow/support/mod.rs"]
 mod support;
 
-#[path = "flow/check.rs"]
-mod check;
 #[path = "flow/ci_build.rs"]
 mod ci_build;
 #[path = "flow/deploy_legs.rs"]
 mod deploy_legs;
-#[path = "flow/report.rs"]
-mod report;
 #[path = "flow/ship.rs"]
 mod ship;
 #[path = "flow/tailnet.rs"]

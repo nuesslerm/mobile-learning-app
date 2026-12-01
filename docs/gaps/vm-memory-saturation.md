@@ -45,7 +45,7 @@ The gap still holds structurally, but its trigger has narrowed. The VM is still 
 Out of date above:
 
 - The path `.github/workflows/device-tests.yml` no longer exists. The device job is the `android-e2e-tests` job of `pipeline.yml`, which calls `.github/workflows/e2e-tests.yml`. The 2000 MB check is at e2e-tests.yml:145-149.
-- "the next push's builds can start while the test step runs" has been false since 5c8b963e8 (17 Oct). the CI concurrency (`concurrency: group ci-<ref>, cancel-in-progress: false`) keeps the next run waiting until this run's android-e2e-tests ends. The remaining overlap is the same run's un-awaited registry cache-export buildx job (clis/deploy/src/deploy_run.rs:240-258).
+- "the next push's builds can start while the test step runs" has been false since 5c8b963e8 (17 Oct). the CI concurrency (`concurrency: group ci-<ref>, cancel-in-progress: false`) keeps the next run waiting until this run's android-e2e-tests ends. The remaining overlap is the same run's un-awaited registry cache-export buildx job (the deploy leg (removed with the Oracle VM):240-258).
 - The 14 Oct figures (46 to 923 MB available with two devices, 281 to 503 MB during a deploy build) describe the old two-device setup. Across 94 CI Android units since 19 Oct, the VM never dropped below 2549 MB available (min memAvailableMinMb in the run reports).
 
 ## Re-checked 2026-10-23

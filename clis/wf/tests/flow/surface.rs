@@ -309,12 +309,12 @@ fn a_caller_with_a_retired_or_malformed_command_line_is_refused_with_the_reason(
     assert!(no_value.stderr.contains("error: a value is required for '--files <files>' but none was supplied"), "{}", no_value.stderr);
     assert!(missing.stderr.contains("error: the following required arguments were not provided:") && missing.stderr.contains("--message <message>"), "{}", missing.stderr);
     assert!(flag_value.stderr.contains("error: unexpected value '1' for '--budget' found; no more were expected"), "{}", flag_value.stderr);
-    for (argv, flag) in [(vec!["rca", "ask", "--stats=1"], "--stats"), (vec!["check", "--health", "--list-unit-targets=1"], "--list-unit-targets")] {
+    for (argv, flag) in [(vec!["rca", "ask", "--stats=1"], "--stats"), (vec!["check", "--workspace-crossings=1"], "--workspace-crossings")] {
         let r = wf(&argv);
         assert_eq!(r.exit_code, 2, "{flag}");
         assert!(r.stderr.contains(&format!("error: unexpected value '1' for '{flag}' found; no more were expected")), "{flag}: {}", r.stderr);
     }
-    for argv in [vec!["rca", "ask", "--stats", "--bogus"], vec!["check", "--budget", "--bogus"], vec!["check", "--health", "--list-unit-targets", "--bogus"]] {
+    for argv in [vec!["rca", "ask", "--stats", "--bogus"], vec!["check", "--budget", "--bogus"]] {
         let r = wf(&argv);
         assert_eq!(r.exit_code, 2, "{argv:?}");
         assert!(r.stderr.contains("error: unexpected argument '--bogus' found"), "{argv:?}: {}", r.stderr);
@@ -400,7 +400,7 @@ fn the_program_options_mean_the_same_wherever_the_caller_puts_them() {
         assert_eq!(r.exit_code, 0, "{args:?}: {}", r.stderr);
         assert!(!r.stderr.contains("unknown command"), "{args:?}");
     }
-    for command in [vec!["android", "adb", "devices"], vec!["ci", "plan", "tests"], vec!["check", "--health", "--list-unit-targets"]] {
+    for command in [vec!["android", "adb", "devices"], vec!["ci", "plan", "tests"], vec!["check", "--workspace-crossings"]] {
         let expected = wf_in(s, &command);
         for args in [
             [vec!["--frontend", "mla-tamagui"], command.clone()].concat(),
@@ -415,8 +415,8 @@ fn the_program_options_mean_the_same_wherever_the_caller_puts_them() {
         }
     }
     // and inside a command's own options it is read and dropped
-    let own = wf_in(s, &["check", "--health", "--frontend", "other", "--list-unit-targets"]);
-    assert_eq!((own.exit_code, untimed(&own.stdout)), (0, untimed(&wf_in(s, &["check", "--health", "--list-unit-targets"]).stdout)), "{}", own.stderr);
+    let own = wf_in(s, &["check", "--workspace-crossings", "--frontend", "other"]);
+    assert_eq!((own.exit_code, untimed(&own.stdout)), (0, untimed(&wf_in(s, &["check", "--workspace-crossings"]).stdout)), "{}", own.stderr);
     for args in [vec!["--frontend", "mla-tamagui", "rca", "plan", "--check", "no-such-slug"], vec!["rca", "plan", "--frontend", "mla-tamagui", "--check", "no-such-slug"], vec!["rca", "plan", "--check", "no-such-slug", "--frontend=mla-tamagui"]] {
         let r = run_wf(&args, &RunOpts::default().cwd(&repo_root()));
         assert_eq!(r.exit_code, 2, "{args:?}");

@@ -535,7 +535,7 @@ fn a_red_test_stage_does_not_hide_the_e2e_jobs_but_still_blocks_the_deploy_but_n
     let text = std::fs::read_to_string(crate::support::repo_root().join(".github/workflows/pipeline.yml")).unwrap();
     let tests = ["core-tests", "integration-tests", "cli-e2e-tests"];
     // When the jobs that ship are read
-    for job in ["deploy", "clis"] {
+    for job in ["clis"] {
         let block = pipeline_job(&text, job);
         let cond = pipeline_line(&block, "if");
         let needs = pipeline_line(&block, "needs");
@@ -547,7 +547,7 @@ fn a_red_test_stage_does_not_hide_the_e2e_jobs_but_still_blocks_the_deploy_but_n
         assert!(!cond.contains("parity") && !needs.contains("parity"), "{job}");
     }
     // When the jobs that report e2e evidence are read
-    for job in ["eas-update", "browser-e2e-tests", "android-e2e-tests", "deployment-verification-tests"] {
+    for job in ["eas-update", "browser-e2e-tests", "android-e2e-tests"] {
         let cond = pipeline_line(&pipeline_job(&text, job), "if");
         // Then a red test stage no longer skips them
         for t in tests {
@@ -562,9 +562,6 @@ fn a_red_test_stage_does_not_hide_the_e2e_jobs_but_still_blocks_the_deploy_but_n
     for t in tests {
         assert!(!step_if.contains(&format!("needs.{t}.result")), "{step_if}");
     }
-    // And the one job that dials a deployed service still needs a successful deploy unless no leg was planned
-    let dvt = pipeline_line(&pipeline_job(&text, "deployment-verification-tests"), "if");
-    assert!(dvt.contains("needs.deploy.result == 'success' || needs.plan.outputs.legs == '[]'"), "{dvt}");
 }
 
 #[test]
