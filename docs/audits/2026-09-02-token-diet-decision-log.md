@@ -4614,3 +4614,9 @@ Decision. Reuse staging, signing and process cleanup across Electron profiles. K
 One local pinned Conductor trial used two scripted turns and no live model calls. Allowing the unmodified mapper fixture to finish quitting took 10.05 seconds per launch, longer than the launcher's eight-second process-group grace period. With the bridge stopped after the backend acknowledged shutdown, Electron exited normally in 0.07 seconds after the scripted journey and 0.05 seconds after the reopen journey. The destination chat and transcript remained selected and the two old tabs stayed closed.
 
 Decision. Stop the replay and mapper port bridge on acknowledgement so Electron can finish its normal shutdown before the launcher signals its process group.
+
+## 2026-12-01 · Check slash filtering before replacing the chat with /clear
+
+The hosted offline replay lost the leading slash after /clear replaced the composer. Typing /goal as the first entry in that fresh composer still lost the beginning locally, with zero proxy mismatches and upstream connections. One local stock and replay pair tested /goal and its expanding menu on the established composer, then submitted /clear to verify the fresh composer. The pair took 19.4 and 20.3 seconds with zero model calls, zero proxy mismatches and zero upstream connections. Both recordings passed readback.
+
+Decision. Test slash filtering on the established composer. Keep the fresh composer assertion in the separate /clear flow.
