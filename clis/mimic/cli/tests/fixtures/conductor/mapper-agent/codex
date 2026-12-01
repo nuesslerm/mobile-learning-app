@@ -5,10 +5,15 @@ import json
 from pathlib import Path
 import sys
 import time
+from urllib.parse import unquote
 from uuid import uuid4
 
 HOME = Path(__file__).resolve().parent
 THREAD_ID = "00000000-0000-4000-8000-000000000101"
+SOURCE_PROMPT = "Populate older closed chat fixture."
+SOURCE_REPLY = "Fixture warm-up complete."
+DESTINATION_PROMPT = "Read attached transcript."
+DESTINATION_REPLY = "Fixture read the closed transcript."
 
 
 def send(**message):
@@ -21,6 +26,30 @@ def event(method, **params):
 
 def turn(id, status, items=()):
     return {"id": id, "status": status, "items": list(items), "itemsView": "notLoaded", "error": None}
+
+
+def transcript_reply(params, checkouts):
+    thread_id = params["threadId"]
+    text = unquote("\n".join(item["text"] for item in params["input"] if item["type"] == "text"))
+    with (HOME / "transcript-threads.log").open("a") as log:
+        log.write(f"{thread_id}\n")
+    if SOURCE_PROMPT in text and DESTINATION_PROMPT not in text:
+        return SOURCE_REPLY
+
+    assert DESTINATION_PROMPT in text
+    assert SOURCE_PROMPT not in text and SOURCE_REPLY not in text
+    assert [item["type"] for item in params["input"]] == ["text"]
+    checkout = checkouts[thread_id]
+    attachments = [
+        file for file in (checkout / ".context/attachments").rglob("*.md")
+        if file.resolve().is_relative_to(checkout) and file.is_file()
+        and file.relative_to(checkout).as_posix() in text
+    ]
+    attachment, = attachments
+    transcript = attachment.read_text()
+    assert transcript.count(SOURCE_PROMPT) == transcript.count(SOURCE_REPLY) == 1
+    assert transcript.index(SOURCE_PROMPT) < transcript.index(SOURCE_REPLY)
+    return DESTINATION_REPLY
 
 
 def main():
@@ -58,6 +87,8 @@ def main():
         "skills/list": {"data": []},
         "account/rateLimits/read": {"rateLimits": limits},
     }
+    transcript = (HOME / "closed-transcript").exists()
+    checkouts = {}
     for line in sys.stdin:
         request = json.loads(line)
         if "id" not in request:
@@ -70,37 +101,50 @@ def main():
         elif method in ("thread/start", "thread/resume", "thread/read"):
             result = json.loads((HOME / "thread.json").read_text())
             result["cwd"] = result["thread"]["cwd"] = params.get("cwd", str(HOME))
+            if transcript:
+                thread_id = str(uuid4()) if method == "thread/start" else params.get("threadId", THREAD_ID)
+                result["thread"].update(id=thread_id, sessionId=thread_id)
+                checkout = Path(params.get("cwd") or Path.cwd()).resolve()
+                workspace_root = (HOME.parent / "fixture/renderer/conductor/workspaces").resolve()
+                if checkout.is_relative_to(workspace_root) and (checkout / ".git").is_file():
+                    checkouts[thread_id] = checkout
             send(id=request_id, result=result)
         elif method == "turn/start":
-            assert params["threadId"] == THREAD_ID
-            lines = [line for item in params["input"] if item["type"] == "text" for line in item["text"].splitlines()]
-            assert "Send the two synthetic stream segments." in lines
+            thread_id = params["threadId"]
+            if transcript:
+                segments = [transcript_reply(params, checkouts)]
+            else:
+                assert thread_id == THREAD_ID
+                assert "Send the two synthetic stream segments." in [
+                    line for item in params["input"] if item["type"] == "text"
+                    for line in item["text"].splitlines()
+                ]
+                segments = ["Fixture stream: first segment.", "Fixture stream: second segment."]
             with (HOME / "turns.log").open("a") as log:
                 log.write("turn/start\n")
             turn_id = str(uuid4())
             started = turn(turn_id, "inProgress")
             send(id=request_id, result={"turn": started})
-            event("turn/started", threadId=THREAD_ID, turn=started)
+            event("turn/started", threadId=thread_id, turn=started)
             usage = {"inputTokens": 1234, "cachedInputTokens": 0, "outputTokens": 56,
                      "reasoningOutputTokens": 0, "totalTokens": 1290}
-            event("thread/tokenUsage/updated", threadId=THREAD_ID, turnId=turn_id,
+            event("thread/tokenUsage/updated", threadId=thread_id, turnId=turn_id,
                   tokenUsage={"total": usage, "last": usage, "modelContextWindow": 10000})
             if limits is not None:
                 event("account/rateLimits/updated", rateLimits=limits)
             items = []
-            for index, suffix in enumerate(("first", "second")):
-                text = f"Fixture stream: {suffix} segment."
+            for index, text in enumerate(segments):
                 reply = {
-                    "type": "agentMessage", "id": f"fixture-message-{index}", "text": text,
+                    "type": "agentMessage", "id": f"{turn_id}-message-{index}" if transcript else f"fixture-message-{index}", "text": text,
                     "phase": "final_answer", "memoryCitation": None,
                 }
-                event("item/started", threadId=THREAD_ID, turnId=turn_id, item={**reply, "text": ""})
-                event("item/agentMessage/delta", threadId=THREAD_ID, turnId=turn_id, itemId=reply["id"], delta=text)
-                event("item/completed", threadId=THREAD_ID, turnId=turn_id, item=reply)
+                event("item/started", threadId=thread_id, turnId=turn_id, item={**reply, "text": ""})
+                event("item/agentMessage/delta", threadId=thread_id, turnId=turn_id, itemId=reply["id"], delta=text)
+                event("item/completed", threadId=thread_id, turnId=turn_id, item=reply)
                 items.append(reply)
-                if index == 0:
+                if index == 0 and not transcript:
                     time.sleep(2.5)
-            event("turn/completed", threadId=THREAD_ID, turn=turn(turn_id, "completed", items))
+            event("turn/completed", threadId=thread_id, turn=turn(turn_id, "completed", items))
         else:
             send(id=request_id, error={"code": -32601, "message": "Unsupported fixture command"})
 

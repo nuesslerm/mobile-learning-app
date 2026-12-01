@@ -4620,3 +4620,9 @@ Decision. Stop the replay and mapper port bridge on acknowledgement so Electron 
 The hosted offline replay lost the leading slash after /clear replaced the composer. Typing /goal as the first entry in that fresh composer still lost the beginning locally, with zero proxy mismatches and upstream connections. One local stock and replay pair tested /goal and its expanding menu on the established composer, then submitted /clear to verify the fresh composer. The pair took 19.4 and 20.3 seconds with zero model calls, zero proxy mismatches and zero upstream connections. Both recordings passed readback.
 
 Decision. Test slash filtering on the established composer. Keep the fresh composer assertion in the separate /clear flow.
+
+## 2026-12-01 · Run both closed-transcript restart cases in the hosted Conductor fixture
+
+One local sample per scenario used the shared mapper runner with no live model calls. The attachment removal took 33.7 seconds and preserved an empty destination with one provider turn. Sending took 41.8 seconds and preserved the reply and both closed tabs, with two distinct provider threads and one verified checkout-relative transcript. The existing quota baseline took 42.2 seconds. All six mapper recordings passed readback.
+
+Decision. Reuse the pinned profile, RCA executor and artifact publication. Wait for the source tab to become idle before closing it. Verify the same active and closed tab IDs across both restart cases.

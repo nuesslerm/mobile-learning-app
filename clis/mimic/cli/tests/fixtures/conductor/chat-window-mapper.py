@@ -91,6 +91,36 @@ def ready(child, label, pattern):
     raise RuntimeError(f"{label} readiness failed (exit status {child.poll()})")
 
 
+def tab_state(database):
+    with contextlib.closing(sqlite3.connect(database)) as db:
+        active, = (value for value, in db.execute("SELECT active_session_id FROM workspaces"))
+        rows = db.execute("SELECT id, is_hidden, closed_at IS NOT NULL FROM sessions").fetchall()
+        assert all(bool(hidden) == bool(closed) for _, hidden, closed in rows)
+        closed_tabs = {chat for chat, hidden, _ in rows if hidden}
+        assert active not in closed_tabs and len(closed_tabs) == 2
+        return active, closed_tabs
+
+
+def verify_transcript(database, state, agent, variant, tabs):
+    active, closed = tabs
+    expected_turns = 2 if variant == "send" else 1
+    with contextlib.closing(sqlite3.connect(state)) as db:
+        chats = {json.loads(result)["thread"]["id"] for result, in db.execute(
+            "SELECT result FROM commands WHERE kind = 'chat'")}
+        turns = [json.loads(result)["thread"] for result, in db.execute(
+            "SELECT result FROM commands WHERE kind = 'turn' ORDER BY rowid")]
+    assert len(chats) == 3 and chats == closed | {active}
+    assert len(turns) == expected_turns and turns[0] in closed
+    if variant == "send":
+        assert turns[1] == active
+    else:
+        with contextlib.closing(sqlite3.connect(database)) as db:
+            assert db.execute("SELECT count(*) FROM session_messages WHERE session_id=?", (active,)).fetchone() == (0,)
+    threads = (agent / "transcript-threads.log").read_text().splitlines()
+    assert len(threads) == len(set(threads)) == expected_turns
+    return expected_turns
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("seed", type=Path)
@@ -98,6 +128,7 @@ def main():
     parser.add_argument("service", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--quota-unavailable", action="store_true")
+    parser.add_argument("--closed-transcript", choices=("send", "remove"))
     args = parser.parse_args()
     root, binaries, rca_service, output = (path.resolve() for path in (args.seed, args.binaries, args.service, args.out))
     os.umask(0o077)
@@ -136,6 +167,8 @@ def main():
         agent.mkdir()
         shutil.copy2(HERE / "queue-resume-agent/thread.json", agent)
         shutil.copy2(HERE / "mapper-agent/codex", agent)
+        if args.closed_transcript:
+            (agent / "closed-transcript").touch()
         if args.quota_unavailable:
             (agent / "quota-unavailable").touch()
         quota = "unavailable" if args.quota_unavailable else "available"
@@ -221,16 +254,31 @@ def main():
             listener = ready(gateway, label, rb'"listen"\s*:\s*"([^"]+)"')
             return gateway, listener
 
+        workflow = "mapper-closed-transcript" if args.closed_transcript else "mapper"
+        prepare = HERE / "mapper-composer-ready.js"
+        if args.closed_transcript:
+            prepare = folder / "prepare.js"
+            prep = [(HERE / name).read_text().strip() for name in ("workspace-chat.js", "mapper-composer-ready.js", "mapper-closed-transcript.js")]
+            prepare.write_text(" && ".join(f"({expression})" for expression in prep))
+        scripted_tabs = None
         for label in ("scripted", "reopened"):
             native, native_port = start_native("native-" + label)
             gateway, listener = gateway_at("gateway-" + label, native_port)
-            command = [str(binaries / "wf"), "mimic", "conductor", "run", "mapper", str(fixture), str(HERE / f"mapper-{label}.lua"),
+            command = [str(binaries / "wf"), "mimic", "conductor", "run", "mapper", str(fixture), str(HERE / f"{workflow}-{label}.lua"),
                        "--listener", listener, "--account-listener", account_addr, "--offscreen",
-                       "--prepare-js", str(HERE / "mapper-composer-ready.js"), "--out", str(output / label)]
+                       "--prepare-js", str(prepare), "--out", str(output / label)]
+            environment = {**os.environ, "WF_CONDUCTOR_FIXTURE_QUOTA": quota}
+            if args.closed_transcript:
+                environment["WF_CONDUCTOR_FIXTURE_TRANSCRIPT"] = args.closed_transcript
             with (output / f"{label}.json").open("w") as report:
-                status = run_fixture(command, stdout=report, timeout=150,
-                                     env={**os.environ, "WF_CONDUCTOR_FIXTURE_QUOTA": quota})
+                status = run_fixture(command, stdout=report, timeout=150, env=environment)
             if status.returncode:
+                if args.closed_transcript:
+                    with contextlib.closing(sqlite3.connect(native_db)) as db:
+                        statuses = [value for value, in db.execute("SELECT status FROM sessions")]
+                    with contextlib.closing(sqlite3.connect(state)) as db:
+                        completed = [bool(value) for value, in db.execute("SELECT finished FROM tracks")]
+                    print(json.dumps({"sessionStatuses": statuses, "completedTracks": completed}), file=sys.stderr)
                 error = agent / "fixture-error.log"
                 if error.is_file():
                     print(error.read_text(), file=sys.stderr, end="")
@@ -240,6 +288,17 @@ def main():
             result = json.loads((output / f"{label}.json").read_text())
             assert result["ok"] and result["nativePort"] is None
             assert result["offscreen"]["offscreen"] and not result["offscreen"]["windowVisible"]
+            if args.closed_transcript:
+                if label == "scripted":
+                    scripted_tabs = tab_state(native_db)
+                else:
+                    assert tab_state(native_db) == scripted_tabs
+
+        if args.closed_transcript:
+            provider_turns = verify_transcript(native_db, state, agent, args.closed_transcript, scripted_tabs)
+            print(json.dumps({"ok": True, "closedTranscript": args.closed_transcript, "closedChats": 2,
+                              "providerTurns": provider_turns, "reopenedAfterGatewayRestart": True}), flush=True)
+            return
 
         with contextlib.closing(sqlite3.connect(state)) as persisted:
             writes = {kind:json.loads(result) for kind,result in persisted.execute("SELECT kind,result FROM commands")}
