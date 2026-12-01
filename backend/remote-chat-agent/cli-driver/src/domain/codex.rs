@@ -261,6 +261,7 @@ pub struct Translator {
     failed: bool,
     /// The tool calls of an item still open.
     open: HashSet<String>,
+    plan_revision: u64,
 }
 
 fn text(v: &Value) -> String {
@@ -326,6 +327,24 @@ impl Translator {
     /// A new turn begins on the thread.
     pub fn reset(&mut self) {
         *self = Translator::default();
+    }
+
+    pub fn provider_plan_events(&mut self, thread: &str, params: &Value) -> Option<[ExecEvent; 2]> {
+        let turn = params["turnId"].as_str()?;
+        let items: Vec<_> = params["plan"].as_array()?.iter().map(|step| {
+            let completed = match step["status"].as_str()? {
+                "completed" => true,
+                "pending" | "inProgress" => false,
+                _ => return None,
+            };
+            Some(json!({"text":step["step"].as_str()?,"completed":completed}))
+        }).collect::<Option<_>>()?;
+        self.plan_revision += 1;
+        let item = json!({"type":"todo_list","id":format!("{turn}:plan:{}", self.plan_revision),"items":items});
+        Some([
+            provider_event_value(thread, json!({"type":"item.started","item":item})),
+            provider_event_value(thread, json!({"type":"item.completed","item":item})),
+        ])
     }
 
     /// The steps one notification of the thread stands for.
@@ -576,6 +595,30 @@ fn provider_event_value(thread_id: &str, event: Value) -> ExecEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn given_ordered_codex_plan_updates_when_forwarded_then_each_snapshot_has_its_own_item_id() {
+        let mut translator = Translator::default();
+        let first = json!({"turnId":"turn","plan":[
+            {"step":"Read fixture","status":"completed"},
+            {"step":"Check output","status":"inProgress"}
+        ]});
+        let invalid = json!({"turnId":"turn","plan":[{"step":"Bad step","status":"unknown"}]});
+        let mut final_plan = first.clone();
+        final_plan["plan"][1]["status"] = json!("completed");
+        let first_events = translator.provider_plan_events("thread", &first).unwrap();
+        assert!(translator.provider_plan_events("thread", &invalid).is_none());
+        let final_events = translator.provider_plan_events("thread", &final_plan).unwrap();
+        for (events, revision, completed) in [(first_events, 1, false), (final_events, 2, true)] {
+            let item = json!({"type":"todo_list","id":format!("turn:plan:{revision}"),"items":[
+                {"text":"Read fixture","completed":true},{"text":"Check output","completed":completed}
+            ]});
+            assert_eq!(events, [
+                provider_event_value("thread", json!({"type":"item.started","item":item})),
+                provider_event_value("thread", json!({"type":"item.completed","item":item})),
+            ]);
+        }
+    }
 
     #[test]
     fn given_codex_usage_updates_when_forwarded_then_the_context_window_and_quota_windows_survive() {

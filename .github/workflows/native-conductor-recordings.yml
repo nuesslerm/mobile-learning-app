@@ -10,7 +10,7 @@ jobs:
   capture:
     name: native Conductor chat recordings
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 55
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
       WF_USAGE: 'off'
@@ -67,6 +67,7 @@ jobs:
           test -s "$root/queue/reference/run.mp4"
       - name: Verify the pinned renderer through RCA
         if: ${{ !cancelled() && steps.fixture.conclusion == 'success' }}
+        timeout-minutes: 35
         run: |
           root="$RUNNER_TEMP/native-conductor"
           cargo build --locked --manifest-path clis/Cargo.toml --profile deploy -p conductor-serve -p rca-exec
@@ -113,6 +114,7 @@ jobs:
           check_mapper mapper-approval-settings '.approvalSettings and .providerSetupRoutes and .chats == 2 and .providerTurns == 0' --approval-settings
           check_mapper mapper-terminal-attachment '.terminalAttachment and .providerTurns == 1' --terminal-attachment
           check_mapper mapper-file-tree '.fileTree and .treeDrag and .providerTurns == 3' --file-tree
+          check_mapper mapper-task-list '.taskList and .providerTurns == 1' --task-list
           if (( ${#failures[@]} )); then
             printf 'Failed mapper cases: %s\n' "${failures[*]}" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 1
@@ -131,7 +133,8 @@ jobs:
             mapper-claude-usage-scripted mapper-claude-usage-reopened \
             mapper-approval-settings-scripted mapper-approval-settings-reopened \
             mapper-terminal-attachment-scripted mapper-terminal-attachment-reopened \
-            mapper-file-tree-scripted mapper-file-tree-reopened; do
+            mapper-file-tree-scripted mapper-file-tree-reopened \
+            mapper-task-list-scripted mapper-task-list-reopened; do
             case "$phase" in
               startup) source="$root/seed/startup"; outcome="$root/seed/startup.json" ;;
               queue-resume) source="$root/queue/reference"; outcome="$root/queue/reference.json" ;;

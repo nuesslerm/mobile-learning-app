@@ -362,7 +362,11 @@ impl Server {
             let mut events = Vec::new();
             t.completion.observe(method, params);
             if t.provider_events {
-                events.extend(codex::provider_event(thread, method, params));
+                if method == "turn/plan/updated" {
+                    events.extend(t.translator.provider_plan_events(thread, params).into_iter().flatten());
+                } else {
+                    events.extend(codex::provider_event(thread, method, params));
+                }
             }
             let mut stop = None;
             let mut cleanup = None;

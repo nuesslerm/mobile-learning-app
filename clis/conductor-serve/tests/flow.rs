@@ -275,6 +275,57 @@ mod mapping {
     }
 
     #[test]
+    fn given_two_plan_snapshots_when_reopening_then_ordered_task_results_keep_their_own_calls() {
+        use agent_api_agent::{lifecycle::LifecycleEvent, HistoryResult};
+
+        let mut events = Vec::new();
+        for (call, completed) in [("plan-first", false), ("plan-final", true)] {
+            let item = json!({"type":"todo_list","id":call,"items":[
+                {"text":"Read fixture","completed":true},{"text":"Verify output","completed":completed}
+            ]});
+            for kind in ["item.started", "item.completed"] {
+                let event = LifecycleEvent::ProviderEvent {
+                    provider: "codex".into(), thread_id: "provider".into(),
+                    event: json!({"type":kind,"item":item}),
+                };
+                events.push(event.into_event("rca-chat", Some("rca-turn"), events.len() as u64 + 1));
+            }
+        }
+        let mut agent = FakeAgent {
+            history: serde_json::to_value(HistoryResult::new(&events, 4, false)).unwrap(),
+            ..Default::default()
+        };
+        let temp = tempfile::tempdir().unwrap();
+        let mut state = conductor_serve::adapters::state::Store::open(&temp.path().join("mapper.sqlite")).unwrap();
+        let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "fixture-repo" };
+        create(&mut mapper);
+        let mut started = turn("Show tasks.");
+        let Operation::Turn { config, .. } = &mut started else { unreachable!() };
+        *config = Some(json!({}));
+        mapper.handle(started).unwrap();
+        let Mapped::Reply(Value::Array(rows)) = mapper.handle(Operation::History {
+            chat: "chat", limit: 10, offset: 0,
+        }).unwrap() else { panic!("expected persisted transcript rows") };
+        let messages: Vec<Value> = rows.iter().filter_map(|row| {
+            serde_json::from_str(row["content"].as_str()?).ok()
+        }).collect();
+        assert_eq!(messages.len(), 4);
+        for (pair, call, status) in [
+            (&messages[0..2], "plan-first", "pending"),
+            (&messages[2..4], "plan-final", "completed"),
+        ] {
+            assert_eq!(pair[0]["message"]["content"][0],
+                json!({"type":"tool_use","id":call,"name":"TaskList","input":{}}));
+            let result = &pair[1]["message"]["content"][0];
+            assert_eq!(result["tool_use_id"], call);
+            assert_eq!(serde_json::from_str::<Value>(result["content"].as_str().unwrap()).unwrap(), json!([
+                {"id":"1","subject":"Read fixture","status":"completed"},
+                {"id":"2","subject":"Verify output","status":status}
+            ]));
+        }
+    }
+
+    #[test]
     fn reopened_codex_transcript_contains_the_command_and_its_ordered_result() {
         use agent_api_agent::{
             lifecycle::LifecycleEvent, HistoryResult, OutputStream, ThreadEvent,

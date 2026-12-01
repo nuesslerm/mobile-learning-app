@@ -205,6 +205,7 @@ def main():
     scenarios.add_argument("--approval-settings", action="store_true")
     scenarios.add_argument("--terminal-attachment", action="store_true")
     scenarios.add_argument("--file-tree", action="store_true")
+    scenarios.add_argument("--task-list", action="store_true")
     args = parser.parse_args()
     root, binaries, rca_service, output = (path.resolve() for path in (args.seed, args.binaries, args.service, args.out))
     os.umask(0o077)
@@ -262,6 +263,8 @@ def main():
             (agent / "terminal-attachment").touch()
         if args.file_tree:
             (agent / "file-tree").touch()
+        if args.task_list:
+            (agent / "task-list").touch()
         if args.quota_unavailable:
             (agent / "quota-unavailable").touch()
         quota = "unavailable" if args.quota_unavailable else "available"
@@ -370,10 +373,12 @@ def main():
             workflow = "mapper-terminal-attachment"
         if args.file_tree:
             workflow = "mapper-file-tree"
+        if args.task_list:
+            workflow = "mapper-task-list"
         if workflow != "mapper":
             prepare = folder / "prepare.js"
             scripts = ["workspace-chat.js", "mapper-composer-ready.js"]
-            if args.closed_transcript or args.message_menus or args.workspace_fork:
+            if args.closed_transcript or args.message_menus or args.workspace_fork or args.task_list:
                 scripts.append(f"{workflow}.js")
             prep = [(HERE / name).read_text().strip() for name in scripts]
             prepare.write_text(" && ".join(f"({expression})" for expression in prep))
@@ -435,8 +440,8 @@ def main():
                     scripted_workspaces = workspaces
                 else:
                     assert workspaces == scripted_workspaces
-            if args.tab_drafts or args.assistant_fork or args.approval_settings or args.terminal_attachment or args.file_tree:
-                turns = 3 if args.file_tree else 2 if args.assistant_fork else int(args.terminal_attachment)
+            if args.tab_drafts or args.assistant_fork or args.approval_settings or args.terminal_attachment or args.file_tree or args.task_list:
+                turns = 3 if args.file_tree else 2 if args.assistant_fork else int(args.terminal_attachment or args.task_list)
                 tabs = open_tab_state(native_db, state, turns)
                 if label == "scripted":
                     scripted_tabs = tabs
@@ -451,6 +456,16 @@ def main():
                     ))
                 assert preferences == {"codex_tool_approval_policy": "default", "tool_approvals_enabled": "true"}
 
+        if args.task_list:
+            active, _ = scripted_tabs
+            with contextlib.closing(sqlite3.connect(state)) as db:
+                turn, = (json.loads(value) for value, in db.execute(
+                    "SELECT result FROM commands WHERE kind = 'turn'"))
+            assert turn["thread"] == active
+            assert (agent / "turns.log").read_text().splitlines() == ["turn/start"]
+            print(json.dumps({"ok": True, "taskList": True, "providerTurns": 1,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
         if args.file_tree:
             _, chats = scripted_tabs
             with contextlib.closing(sqlite3.connect(state)) as db:

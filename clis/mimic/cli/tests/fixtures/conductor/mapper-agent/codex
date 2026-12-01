@@ -137,6 +137,7 @@ def main():
     message_menus = (HOME / "message-menus").exists()
     terminal_attachment = (HOME / "terminal-attachment").exists()
     file_tree = (HOME / "file-tree").exists()
+    task_list = (HOME / "task-list").exists()
     checkouts = {}
     for line in sys.stdin:
         request = json.loads(line)
@@ -181,7 +182,8 @@ def main():
                 segments = [f"Fixture checkpoint state {number} recorded."]
             else:
                 assert thread_id == THREAD_ID
-                assert "Send the two synthetic stream segments." in [
+                expected_prompt = "Show the fixture tasks." if task_list else "Send the two synthetic stream segments."
+                assert expected_prompt in [
                     line for item in params["input"] if item["type"] == "text"
                     for line in item["text"].splitlines()
                 ]
@@ -200,6 +202,10 @@ def main():
                 event("account/rateLimits/updated", rateLimits=limits)
             items = []
             for index, text in enumerate(segments):
+                if task_list:
+                    event("turn/plan/updated", threadId=thread_id, turnId=turn_id, explanation=None,
+                          plan=[{"step": "Inspect fixture input", "status": "completed"},
+                                {"step": "Verify fixture output", "status": "pending" if index == 0 else "completed"}])
                 reply = {
                     "type": "agentMessage", "id": f"{turn_id}-message-{index}" if transcript or message_menus or file_tree else f"fixture-message-{index}", "text": text,
                     "phase": "final_answer", "memoryCitation": None,
