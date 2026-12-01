@@ -1,9 +1,9 @@
 //! The `agent.requests` group: a turn asks through the MCP tools `approval_prompt` and `ask_user`, which the service answers itself after recording the request.
 //! `approval.answer`, `input.answer` and `input.dismiss` close it in the log and give the waiting call its answer, which the CLI reads as the tool's result.
 use crate::port::Command;
-use crate::refusal::{respond, to_value, Answer};
+use crate::refusal::{respond, to_value, Answer, Refusal};
 use crate::runner::Runner;
-use agent_api_agent::requests::{self as api, ApprovalAnswerParams, ApprovalAnswerResult, AnswerResult, Decision, InputAnswerParams, InputDismissParams};
+use agent_api_agent::requests::{self as api, ApprovalAnswerParams, ApprovalAnswerResult, AnswerResult, Decision, InputAnswer, InputAnswerParams, InputDismissParams};
 use agent_api_agent::ThreadEvent;
 use agent_api_proto::{GroupName, Response};
 use async_trait::async_trait;
@@ -150,7 +150,7 @@ impl Runner {
         let options: Vec<String> = args["options"].as_array().map(|all| all.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
         let request = format!("input-{}", self.engine().new_id());
         let answer = self.waiting().wait(thread, &request);
-        if let Err(e) = self.engine().record(thread, self.asking_turn(thread).as_deref(), ThreadEvent::InputRequested { request: request.clone(), prompt, options }) {
+        if let Err(e) = self.engine().record(thread, self.asking_turn(thread).as_deref(), ThreadEvent::InputRequested { request: request.clone(), prompt, options, questions: Vec::new() }) {
             self.waiting().forget(&request);
             return content(format!("The service could not ask the person: {}", e.0), true);
         }
@@ -201,10 +201,23 @@ impl AgentRequestsGroup {
 
     fn input_answer(&self, params: &Value) -> Answer {
         let p = InputAnswerParams::parse(params)?;
-        let events = self.runner.decide(&p.thread, Command::InputAnswer { request: p.request.clone(), answer: p.answer.clone() })?;
-        // The question is a tool call of the service's tool server that waits, or one a live session asked
-        if !self.runner.waiting().resolve(&p.thread, &p.request, Reply::Input(p.answer.clone())) {
-            self.runner.answer_input_session(&p.thread, &p.request, Some(p.answer));
+        let form_len = self.runner.sessions().form_len(&p.thread, &p.request);
+        let recorded = match (&p.answer, form_len) {
+            (InputAnswer::Text(answer), None) => answer.clone(),
+            (InputAnswer::Text(_), Some(1)) => String::new(),
+            (InputAnswer::Form(answers), Some(count)) if answers.len() == count => String::new(),
+            _ => return Err(Refusal::new("INVALID_PARAMS", "Answers do not match a pending Codex question")),
+        };
+        let events = self.runner.decide(&p.thread, Command::InputAnswer { request: p.request.clone(), answer: recorded })?;
+        match p.answer {
+            InputAnswer::Text(answer) => {
+                if !self.runner.waiting().resolve(&p.thread, &p.request, Reply::Input(answer.clone())) {
+                    self.runner.answer_input_session(&p.thread, &p.request, Some(answer));
+                }
+            }
+            InputAnswer::Form(answers) => {
+                self.runner.sessions().answer_form(&p.thread, &p.request, answers);
+            }
         }
         to_value(&AnswerResult { seq: self.runner.seq_of(&p.thread, &events)?, thread: p.thread, request: p.request })
     }

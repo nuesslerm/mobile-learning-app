@@ -43,8 +43,21 @@ pub fn command_approval(chat: &str, approval: &str, args: &Value) -> Option<Valu
     }))
 }
 
-pub fn approval_request(id: i64, params: Value) -> Value {
-    let line = json!({"jsonrpc":"2.0","id":id,"method":"toolApproval","params":params}).to_string();
+pub fn question_request(chat: &str, questions: &Value) -> Option<Value> {
+    let questions: Vec<_> = questions.as_array()?.iter().map(|question| {
+        let options: Vec<_> = question["options"].as_array().into_iter().flatten()
+            .filter_map(|option| option["label"].as_str()).collect();
+        json!({
+            "question":question["question"],"options":options,"id":question["id"],
+            "header":question["header"],"richOptions":question["options"],
+            "isOther":question["isOther"],"isSecret":question["isSecret"]
+        })
+    }).collect();
+    (!questions.is_empty()).then(|| json!({"sessionId":chat,"questions":questions}))
+}
+
+pub fn sidecar_request(id: i64, method: &str, params: Value) -> Value {
+    let line = json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}).to_string();
     json!({"type":"event","event":"rpc_from_sidecar","payload":{"line":line}})
 }
 

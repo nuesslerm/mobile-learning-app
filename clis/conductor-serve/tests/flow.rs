@@ -27,6 +27,7 @@ mod mapping {
                 "thread.rollback" => Ok(json!({"dropped":["drop"]})),
                 "turn.interrupt" => Ok(json!({"thread":"rca-chat","turn":"rca-turn"})),
                 "turn.steer" => Ok(json!({"thread":"rca-chat","turn":"rca-turn","seq":5})),
+                "input.answer" => Ok(json!({"seq":6,"thread":"rca-chat","request":"question"})),
                 "approval.answer" => Ok(json!({"seq":6,"thread":"rca-chat","approval":"approval","decision":"decline"})),
                 "turn.start" if self.lost_turn_reply => Err("socket dropped after write".into()),
                 "turn.start" => Ok(json!({"thread":"rca-chat","turn":"rca-turn"})),
@@ -76,10 +77,16 @@ mod mapping {
                 .and_then(|(_, result)| result.clone()))
         }
 
-        fn approval_target(&self, id: i64) -> Result<Option<conductor_serve::application::ports::ApprovalTarget>, String> {
-            Ok((id == -1).then(|| conductor_serve::application::ports::ApprovalTarget {
-                thread: "rca-chat".into(), approval: "approval".into(), pending: true,
-            }))
+        fn request_target(&self, id: i64) -> Result<Option<conductor_serve::application::ports::RequestTarget>, String> {
+            Ok(match id {
+                -1 => Some(conductor_serve::application::ports::RequestTarget {
+                    thread: "rca-chat".into(), request: "approval".into(), pending: true, question: false, question_count: None,
+                }),
+                -3 => Some(conductor_serve::application::ports::RequestTarget {
+                    thread: "rca-chat".into(), request: "question".into(), pending: true, question: true, question_count: Some(2),
+                }),
+                _ => None,
+            })
         }
 
         fn active_turn(&self, chat: &str, thread: &str) -> Result<Option<String>, String> {
@@ -197,6 +204,24 @@ mod mapping {
         assert!(mapper.handle(reply(-1, Decision::Accept)).is_err());
         assert_eq!(agent.calls, [("approval.answer".to_string(),
             json!({"thread":"rca-chat","approval":"approval","decision":"decline"}))]);
+    }
+
+    #[test]
+    fn given_a_two_question_form_when_submitting_then_only_a_complete_reply_routes_once() {
+        let mut agent = FakeAgent::default();
+        let mut state = Memory::default();
+        let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
+        let reply = |mapper: &mut Mapper<'_>, answers: &[&str]| {
+            let line = json!({"jsonrpc":"2.0","id":-3,"result":{"answers":answers,"cancelled":false}});
+            let frame = json!({"type":"invoke","id":12,"cmd":"rpc_to_sidecar","args":{"line":line.to_string()}});
+            mapper.handle(conductor_serve::domain::operation::classify(&frame).unwrap())
+        };
+        assert!(reply(&mut mapper, &["one"]).is_err());
+        for _ in 0..2 {
+            assert_eq!(reply(&mut mapper, &["one", "two"]), Ok(Mapped::Reply(Value::Null)));
+        }
+        assert_eq!(agent.calls, [("input.answer".to_string(),
+            json!({"thread":"rca-chat","request":"question","answer":["one","two"]}))]);
     }
 
     #[test]
@@ -849,12 +874,14 @@ fn given_a_pending_tool_approval_when_reopening_the_gateway_then_the_request_kee
     let request = command_approval(&track.chat, "approval", &args).unwrap();
     let mut store = Store::open(&path).unwrap();
     store.track(&track).unwrap();
-    let frame = store.open_approval(&track, 3, "approval", &request).unwrap().unwrap();
+    let frame = store.open_request(&track, 3, "approval", "toolApproval", &request).unwrap().unwrap();
     drop(store);
+    rusqlite::Connection::open(&path).unwrap()
+        .execute("ALTER TABLE approvals DROP COLUMN method", []).unwrap();
 
     let mut store = Store::open(&path).unwrap();
     assert_eq!(store.cursor("chat").unwrap(), 3);
-    assert_eq!(store.pending_approvals().unwrap(), [frame.clone()]);
+    assert_eq!(store.pending_requests().unwrap(), [frame.clone()]);
     let rpc: Value = serde_json::from_str(frame["payload"]["line"].as_str().unwrap()).unwrap();
     let id = rpc["id"].as_i64().unwrap();
     assert!(id < 0);
@@ -866,12 +893,12 @@ fn given_a_pending_tool_approval_when_reopening_the_gateway_then_the_request_kee
     };
     assert!(matches!(classify(&response(-id)), Ok(Operation::Native)));
     assert!(matches!(classify(&response(id)), Ok(Operation::ApprovalReply { .. })));
-    let target = store.approval_target(id).unwrap().unwrap();
-    assert_eq!((target.thread.as_str(), target.approval.as_str(), target.pending), ("rca-chat", "approval", true));
+    let target = store.request_target(id).unwrap().unwrap();
+    assert_eq!((target.thread.as_str(), target.request.as_str(), target.pending), ("rca-chat", "approval", true));
 
     store.delivered(&track, 4, true).unwrap();
-    assert!(store.pending_approvals().unwrap().is_empty());
-    assert!(!store.approval_target(id).unwrap().unwrap().pending);
+    assert!(store.pending_requests().unwrap().is_empty());
+    assert!(!store.request_target(id).unwrap().unwrap().pending);
 }
 
 #[test]

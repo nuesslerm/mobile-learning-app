@@ -15,6 +15,7 @@ pub enum Write {
     Cancel,
     Steer,
     ApprovalReply,
+    InputReply,
 }
 
 #[derive(Debug, PartialEq)]
@@ -31,9 +32,11 @@ pub struct HistoryIdentity {
     pub provider_config: Option<Value>,
 }
 
-pub struct ApprovalTarget {
+pub struct RequestTarget {
     pub thread: String,
-    pub approval: String,
+    pub request: String,
+    pub question: bool,
+    pub question_count: Option<usize>,
     pub pending: bool,
 }
 
@@ -48,7 +51,7 @@ pub trait State {
         context: &Value,
     ) -> Result<(), String>;
     fn result(&self, kind: Write, id: &str) -> Result<Option<Value>, String>;
-    fn approval_target(&self, id: i64) -> Result<Option<ApprovalTarget>, String>;
+    fn request_target(&self, id: i64) -> Result<Option<RequestTarget>, String>;
     fn active_turn(&self, chat: &str, thread: &str) -> Result<Option<String>, String>;
     fn history_identities(&self, chat: &str) -> Result<HashMap<String, HistoryIdentity>, String>;
 }

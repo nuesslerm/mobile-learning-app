@@ -95,6 +95,8 @@ pub enum ThreadEvent {
         prompt: String,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         options: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        questions: Vec<Value>,
     },
     /// The plan so far, as markdown.
     #[serde(rename = "plan.updated")]
@@ -194,7 +196,7 @@ mod tests {
             ThreadEvent::ToolFinished { call: "c1".into(), ok: true, result: json!({"content": "x"}) },
             ThreadEvent::FileChanged { path: "a.txt".into(), op: FileOp::Edit },
             ThreadEvent::ApprovalRequested { approval: "ap1".into(), tool: "run_command".into(), args: json!({"command": "ls"}) },
-            ThreadEvent::InputRequested { request: "rq1".into(), prompt: "Which?".into(), options: vec!["a".into(), "b".into()] },
+            ThreadEvent::InputRequested { request: "rq1".into(), prompt: "Which?".into(), options: vec!["a".into(), "b".into()], questions: vec![] },
             ThreadEvent::PlanUpdated { plan: "1. look".into() },
             ThreadEvent::Usage(Usage { input_tokens: 10, output_tokens: 4, cache_read_tokens: None }),
             ThreadEvent::Error { code: "RATE_LIMITED".into(), message: "slow down".into() },

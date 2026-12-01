@@ -185,6 +185,39 @@ pub fn answer(id: &Value, kind: &AskKind, verdict: Verdict) -> String {
 }
 
 /// The reply to a request of the server's that is no approval: an elicitation is declined, anything else is a method this client does not have.
+pub fn questions(params: &Value) -> Option<Vec<Value>> {
+    let source = params["questions"].as_array()?;
+    let mut ids = HashSet::new();
+    if source.is_empty() {
+        return None;
+    }
+    source.iter().map(|question| {
+        let id = question["id"].as_str().filter(|id| !id.is_empty())?;
+        if !ids.insert(id) {
+            return None;
+        }
+        let question_text = question["question"].as_str()?;
+        let options: Vec<Value> = question["options"].as_array().into_iter().flatten().map(|option| {
+            Some(json!({"label":option["label"].as_str()?,"description":option["description"].as_str().unwrap_or_default()}))
+        }).collect::<Option<_>>()?;
+        Some(json!({
+            "id":id,"question":question_text,"header":question["header"].as_str().unwrap_or_default(),
+            "options":options,"isOther":question["isOther"].as_bool().unwrap_or(false),
+            "isSecret":question["isSecret"].as_bool().unwrap_or(false)
+        }))
+    }).collect()
+}
+
+pub fn answer_questions(id: &Value, questions: &[Value], answers: Option<Vec<String>>) -> String {
+    let Some(answers) = answers else {
+        return line(json!({"jsonrpc":"2.0","id":id,"error":{"code":0,"message":"User cancelled the question"}}));
+    };
+    let values: serde_json::Map<String, Value> = answers.into_iter().zip(questions)
+        .filter_map(|(answer, question)| Some((question["id"].as_str()?.into(), json!({"answers":[answer]}))))
+        .collect();
+    line(json!({"id":id,"result":{"answers":values}}))
+}
+
 pub fn refuse(id: &Value, method: &str) -> String {
     if method == "mcpServer/elicitation/request" {
         return line(json!({"id": id, "result": {"action": "decline", "content": null, "_meta": null}}));
@@ -624,6 +657,21 @@ mod tests {
         assert_eq!(read(answer(&json!(2), &permission.kind, Verdict::Decline))["result"], json!({"permissions": {}, "scope": "turn"}));
         // And a request that is no approval has none
         assert!(ask_of("item/tool/call", &json!({"threadId": "th", "itemId": "i"})).is_none());
+    }
+
+    #[test]
+    fn given_two_codex_questions_when_answered_then_each_reply_uses_the_original_id() {
+        let form = json!({"questions":[
+            {"id":"first","question":"Which?", "isSecret":true},
+            {"id":"second","question":"Confirm?", "options":[{"label":"Yes","description":"Confirm"}]}
+        ]});
+        let questions = questions(&form).unwrap();
+        assert_eq!(questions[0]["isSecret"], true);
+        assert_eq!(questions[1]["options"][0]["description"], "Confirm");
+        let reply = answer_questions(&json!(14), &questions, Some(vec!["fixture".into(), "Yes".into()]));
+        assert_eq!(serde_json::from_str::<Value>(&reply).unwrap(), json!({
+            "id":14,"result":{"answers":{"first":{"answers":["fixture"]},"second":{"answers":["Yes"]}}}
+        }));
     }
 
     #[test]

@@ -32,7 +32,7 @@ fn kind(event: &ExecEvent) -> &'static str {
         ExecEvent::Reasoning(_) => "reasoning",
         ExecEvent::ToolStarted { .. } | ExecEvent::ToolFinished { .. } => "tool",
         ExecEvent::Approval { .. } => "approval",
-        ExecEvent::Input { .. } => "input",
+        ExecEvent::Input { .. } | ExecEvent::InputForm { .. } => "input",
         ExecEvent::ProviderEvent { .. } | ExecEvent::ProviderCompletion(_) => "provider",
         ExecEvent::Done => "done",
         ExecEvent::Error(_) => "error",

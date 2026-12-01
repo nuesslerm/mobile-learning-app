@@ -26,6 +26,10 @@ pub enum Operation<'a> {
         user_message: String,
         prompt: String,
     },
+    QuestionReply {
+        id: i64,
+        answers: Option<Vec<String>>,
+    },
     ApprovalReply {
         id: i64,
         decision: Decision,
@@ -152,7 +156,17 @@ fn sidecar(args: &Value, invoke_id: i64) -> Result<Operation<'static>, &'static 
         if rpc["jsonrpc"] != "2.0" {
             return Err("Invalid Conductor approval reply");
         }
-        let decision = match rpc["result"]["decision"].as_str() {
+        let result = &rpc["result"];
+        if let Some(cancelled) = result["cancelled"].as_bool() {
+            let answers = if cancelled {
+                None
+            } else {
+                Some(serde_json::from_value::<Vec<String>>(result["answers"].clone())
+                    .map_err(|_| "Invalid Conductor question answers")?)
+            };
+            return Ok(Operation::QuestionReply { id, answers });
+        }
+        let decision = match result["decision"].as_str() {
             Some("allow") => Decision::Accept,
             Some("deny") => Decision::Decline,
             _ => return Err("Unsupported Conductor approval decision"),

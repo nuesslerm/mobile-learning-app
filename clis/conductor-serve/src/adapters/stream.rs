@@ -1,5 +1,5 @@
 use super::state::{Track, TurnPresentation};
-use crate::domain::wire::{command_approval, NotificationOrder, TurnIdentity};
+use crate::domain::wire::{command_approval, question_request, NotificationOrder, TurnIdentity};
 use agent_api_agent::{SubscribeParams, THREAD_SUBSCRIBE};
 use agent_api_client::{Client, Config, Subscribe};
 use agent_api_proto::thread_topic;
@@ -7,8 +7,8 @@ use serde_json::Value;
 use std::time::Duration;
 use tokio::sync::mpsc::Sender;
 
-pub enum ApprovalUpdate {
-    Requested { approval: String, request: Value },
+pub enum RequestUpdate {
+    Opened { key: String, method: &'static str, params: Value },
     Answered(String),
 }
 
@@ -17,7 +17,7 @@ pub struct Delivery {
     pub seq: u64,
     pub finished: bool,
     pub frames: Vec<Value>,
-    pub approval: Option<ApprovalUpdate>,
+    pub request: Option<RequestUpdate>,
 }
 
 pub fn follow(
@@ -85,18 +85,27 @@ fn read(
             .filter(|event| event.seq > after)
         {
             let finished = finishes_turn && final_sequence == Some(event.seq);
-            let approval = match event.kind.as_str() {
+            let request = match event.kind.as_str() {
                 "approval.requested" if presentation.provider_events
                     && presentation.config.as_ref().is_some_and(|config| config["provider"].is_null())
                     && event.data["tool"] == "command" => {
                     event.data["approval"].as_str().and_then(|approval| {
                         command_approval(&track.chat, approval, &event.data["args"]).map(|request| {
-                            ApprovalUpdate::Requested { approval: approval.into(), request }
+                            RequestUpdate::Opened { key: approval.into(), method: "toolApproval", params: request }
+                        })
+                    })
+                }
+                "input.requested" if presentation.provider_events => {
+                    event.data["request"].as_str().and_then(|key| {
+                        question_request(&track.chat, &event.data["questions"]).map(|params| {
+                            RequestUpdate::Opened { key: key.into(), method: "askUserQuestion", params }
                         })
                     })
                 }
                 "approval.answered" => event.data["approval"].as_str()
-                    .map(|approval| ApprovalUpdate::Answered(approval.into())),
+                    .map(|key| RequestUpdate::Answered(key.into())),
+                "input.answered" | "input.dismissed" => event.data["request"].as_str()
+                    .map(|key| RequestUpdate::Answered(key.into())),
                 _ => None,
             };
             let frames = match identity.interruption(&event)? {
@@ -109,7 +118,7 @@ fn read(
                     seq: event.seq,
                     finished,
                     frames,
-                    approval,
+                    request,
                 }))
                 .is_err()
                 || finished

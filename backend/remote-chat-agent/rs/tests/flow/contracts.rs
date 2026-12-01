@@ -129,7 +129,7 @@ fn kind_of(event: &ExecEvent) -> &'static str {
         ExecEvent::Error(_) => "error",
         ExecEvent::Session(_) => "session",
         ExecEvent::Approval { .. } => "approval",
-        ExecEvent::Input { .. } => "input",
+        ExecEvent::Input { .. } | ExecEvent::InputForm { .. } => "input",
     }
 }
 

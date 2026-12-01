@@ -40,7 +40,20 @@ impl ApprovalAnswerParams {
     }
 }
 
-/// `input.answer`: the text a person gave to the `input.requested` event whose `request` id this is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum InputAnswer {
+    Text(String),
+    Form(Vec<String>),
+}
+
+impl Default for InputAnswer {
+    fn default() -> Self {
+        Self::Text(String::new())
+    }
+}
+
+/// `input.answer`: the answer a person gave to the `input.requested` event whose `request` id this is.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct InputAnswerParams {
@@ -48,7 +61,7 @@ pub struct InputAnswerParams {
     pub thread: String,
     #[serde(default)]
     pub request: String,
-    pub answer: String,
+    pub answer: InputAnswer,
 }
 
 impl InputAnswerParams {

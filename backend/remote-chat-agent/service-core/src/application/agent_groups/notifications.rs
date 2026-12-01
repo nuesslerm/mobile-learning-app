@@ -240,7 +240,7 @@ mod tests {
             ThreadEvent::TurnFinished { reason: FinishReason::Completed, cause: None, provider_completion: None },
             ThreadEvent::TurnFinished { reason: FinishReason::Failed, cause: None, provider_completion: None },
             ThreadEvent::TurnFinished { reason: FinishReason::Interrupted, cause: None, provider_completion: None },
-            ThreadEvent::InputRequested { request: "r".into(), prompt: "x".repeat(300), options: vec![] },
+            ThreadEvent::InputRequested { request: "r".into(), prompt: "x".repeat(300), options: vec![], questions: vec![] },
             ThreadEvent::ApprovalRequested { approval: "p".into(), tool: "bash".into(), args: serde_json::json!({}) },
         ] {
             j.hear(&engine, "t1", &event);

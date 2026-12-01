@@ -42,7 +42,13 @@ struct Thread {
 struct Waiting {
     thread: String,
     rpc: Value,
-    kind: AskKind,
+    kind: WaitingKind,
+}
+
+#[derive(Clone)]
+enum WaitingKind {
+    Approval { kind: AskKind, tool: String, args: Value },
+    Input(Vec<Value>),
 }
 
 #[derive(Default)]
@@ -411,37 +417,78 @@ impl Server {
     }
 
     async fn on_request(&self, id: Value, method: &str, params: &Value) {
-        let Some(ask) = codex::ask_of(method, params) else {
+        let request = if method == "item/tool/requestUserInput" {
+            params["threadId"].as_str().zip(params["itemId"].as_str()).zip(codex::questions(params))
+                .map(|((thread, key), questions)| (thread.to_owned(), key.to_owned(), WaitingKind::Input(questions)))
+        } else {
+            codex::ask_of(method, params).map(|ask| (ask.thread, ask.key, WaitingKind::Approval { kind: ask.kind, tool: ask.tool, args: ask.args }))
+        };
+        let Some((thread, key, kind)) = request else {
             (self.send)(codex::refuse(&id, method));
             return;
         };
         let (tx, key) = {
             let mut inner = self.inner();
-            match inner.threads.get(&ask.thread).and_then(|t| t.tx.clone()) {
-                None => (None, ask.key.clone()),
-                Some(tx) => {
-                    let (mut key, mut n) = (ask.key.clone(), 1);
-                    while inner.asks.contains_key(&key) {
-                        n += 1;
-                        key = format!("{}.{n}", ask.key);
-                    }
-                    inner.asks.insert(key.clone(), Waiting { thread: ask.thread.clone(), rpc: id.clone(), kind: ask.kind.clone() });
-                    (Some(tx), key)
+            let tx = inner.threads.get(&thread).and_then(|t| t.tx.clone());
+            let mut unique = key.clone();
+            if tx.is_some() {
+                let mut n = 1;
+                while inner.asks.contains_key(&unique) {
+                    n += 1;
+                    unique = format!("{key}.{n}");
                 }
+                inner.asks.insert(unique.clone(), Waiting { thread, rpc: id.clone(), kind: kind.clone() });
             }
+            (tx, unique)
+        };
+        let abandoned = match &kind {
+            WaitingKind::Approval { kind, .. } => codex::answer(&id, kind, Verdict::Decline),
+            WaitingKind::Input(questions) => codex::answer_questions(&id, questions, None),
         };
         let Some(tx) = tx else {
-            (self.send)(codex::answer(&id, &ask.kind, Verdict::Decline));
+            (self.send)(abandoned);
             return;
         };
-        if tx.send(ExecEvent::Approval { id: key, tool: ask.tool, args: ask.args }).await.is_err() {
-            (self.send)(codex::answer(&id, &ask.kind, Verdict::Decline));
+        let event = match kind {
+            WaitingKind::Approval { tool, args, .. } => ExecEvent::Approval { id: key.clone(), tool, args },
+            WaitingKind::Input(questions) => ExecEvent::InputForm { id: key.clone(), questions },
+        };
+        if tx.send(event).await.is_err() {
+            self.inner().asks.remove(&key);
+            (self.send)(abandoned);
         }
     }
 
     fn send_interrupt(&self, thread: &str, turn: &str) {
         let id = self.next.fetch_add(1, Ordering::SeqCst) + 1;
         (self.send)(codex::turn_interrupt(id, thread, turn));
+    }
+}
+
+impl CodexSessions {
+    pub fn form_len(&self, thread: &str, request: &str) -> Option<usize> {
+        let (server, codex) = self.live(thread)?;
+        let inner = server.inner();
+        match inner.asks.get(request) {
+            Some(Waiting { thread, kind: WaitingKind::Input(questions), .. }) if thread == &codex =>
+                Some(questions.len()),
+            _ => None,
+        }
+    }
+
+    pub fn answer_form(&self, thread: &str, request: &str, answers: Option<Vec<String>>) -> bool {
+        let Some((server, codex)) = self.live(thread) else { return false };
+        let waiting = {
+            let mut inner = server.inner();
+            match inner.asks.get(request) {
+                Some(Waiting { thread, kind: WaitingKind::Input(questions), .. })
+                    if thread == &codex && answers.as_ref().is_none_or(|answers| answers.len() == questions.len()) =>
+                    inner.asks.remove(request),
+                _ => None,
+            }
+        };
+        let Some(Waiting { rpc, kind: WaitingKind::Input(questions), .. }) = waiting else { return false };
+        (server.send)(codex::answer_questions(&rpc, &questions, answers))
     }
 }
 
@@ -538,16 +585,17 @@ impl SessionDriver for CodexSessions {
         let waiting = {
             let mut inner = server.inner();
             match inner.asks.get(approval) {
-                Some(w) if inner.threads.get(&w.thread).is_some_and(|t| t.rca == thread) => inner.asks.remove(approval),
+                Some(w) if matches!(w.kind, WaitingKind::Approval { .. }) && inner.threads.get(&w.thread).is_some_and(|t| t.rca == thread) => inner.asks.remove(approval),
                 _ => None,
             }
         };
         let Some(waiting) = waiting else { return false };
-        (server.send)(codex::answer(&waiting.rpc, &waiting.kind, verdict))
+        let WaitingKind::Approval { kind, .. } = waiting.kind else { return false };
+        (server.send)(codex::answer(&waiting.rpc, &kind, verdict))
     }
 
-    fn answer_input(&self, _: &str, _: &str, _: Option<String>) -> bool {
-        false
+    fn answer_input(&self, thread: &str, request: &str, answer: Option<String>) -> bool {
+        self.answer_form(thread, request, answer.map(|answer| vec![answer]))
     }
 
     fn alive(&self, thread: &str) -> bool {

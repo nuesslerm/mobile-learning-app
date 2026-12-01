@@ -310,7 +310,7 @@ pub fn agent_event(event: &Event) -> Result<AgentEvent, AgentError> {
             FinishReason::Failed => Finish::Failed,
         }),
         ThreadEvent::ApprovalRequested { approval, tool, args } => AgentEventKind::Request(RuntimeRequestEvent::Approval { id: approval, tool, args }),
-        ThreadEvent::InputRequested { request, prompt, options } => AgentEventKind::Request(RuntimeRequestEvent::Question { id: request, prompt, options }),
+        ThreadEvent::InputRequested { request, prompt, options, .. } => AgentEventKind::Request(RuntimeRequestEvent::Question { id: request, prompt, options }),
         ThreadEvent::FileChanged { .. } | ThreadEvent::PlanUpdated { .. } | ThreadEvent::Usage(_) => AgentEventKind::Other,
     };
     Ok(AgentEvent { seq: event.seq, turn: event.turn.clone(), kind })
@@ -931,7 +931,7 @@ fn request(op: &Op) -> Result<(Method, Value), AgentError> {
             let decision: Decision = serde_json::from_value(json!(decision)).map_err(|e| AgentError::Failed(format!("{decision} is no decision of the agent API: {e}")))?;
             (requests::APPROVAL_ANSWER, requests::ApprovalAnswerParams { thread: same(thread), approval: same(approval), decision }.to_value())
         }
-        Op::InputAnswer { thread, request, answer } => (requests::INPUT_ANSWER, requests::InputAnswerParams { thread: same(thread), request: same(request), answer: same(answer) }.to_value()),
+        Op::InputAnswer { thread, request, answer } => (requests::INPUT_ANSWER, requests::InputAnswerParams { thread: same(thread), request: same(request), answer: requests::InputAnswer::Text(same(answer)) }.to_value()),
         Op::InputDismiss { thread, request } => (requests::INPUT_DISMISS, requests::InputDismissParams { thread: same(thread), request: same(request) }.to_value()),
         Op::QueueAdd { thread, item, prompt, model } => (queue::QUEUE_ADD, queue::AddParams { thread: same(thread), item: Some(same(item)), prompt: same(prompt), model: model.clone(), ..Default::default() }.to_value()),
         Op::QueueEdit { thread, item, prompt } => (queue::QUEUE_EDIT, queue::EditParams { thread: same(thread), item: same(item), prompt: same(prompt) }.to_value()),

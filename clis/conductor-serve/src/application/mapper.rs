@@ -8,7 +8,7 @@ use agent_api_agent::{
 };
 use agent_api_agent::lifecycle::{live_events, THREAD_ROLLBACK};
 use agent_api_agent::queue::{SteerParams, TURN_STEER};
-use agent_api_agent::requests::{ApprovalAnswerParams, APPROVAL_ANSWER};
+use agent_api_agent::requests::{ApprovalAnswerParams, InputAnswer, InputAnswerParams, InputDismissParams, APPROVAL_ANSWER, INPUT_ANSWER, INPUT_DISMISS};
 use agent_api_proto::{Event, Method};
 use agent_api_workspace::worktrees::WORKTREE_CREATE;
 use serde_json::{json, Value};
@@ -177,16 +177,41 @@ impl Mapper<'_> {
                 self.write(Write::Steer, &key, TURN_STEER, params.to_value(), Value::Null)?;
                 Ok(Mapped::Reply(Value::Null))
             }
+            Operation::QuestionReply { id, answers } => {
+                let key = id.to_string();
+                let target = self.state.request_target(id)?
+                    .filter(|target| target.question)
+                    .ok_or("Unknown Conductor question")?;
+                if !target.pending && self.state.result(Write::InputReply, &key)?.is_none() {
+                    return Err("Conductor question is no longer pending".into());
+                }
+                if let (Some(expected), Some(answers)) = (target.question_count, answers.as_ref()) {
+                    if answers.len() != expected {
+                        return Err("Answers do not match the Conductor question".into());
+                    }
+                }
+                let (method, params) = match answers {
+                    Some(answers) => (INPUT_ANSWER, InputAnswerParams {
+                        thread: target.thread, request: target.request, answer: InputAnswer::Form(answers),
+                    }.to_value()),
+                    None => (INPUT_DISMISS, InputDismissParams {
+                        thread: target.thread, request: target.request,
+                    }.to_value()),
+                };
+                self.write(Write::InputReply, &key, method, params, Value::Null)?;
+                Ok(Mapped::Reply(Value::Null))
+            }
             Operation::ApprovalReply { id, decision } => {
                 let key = id.to_string();
-                let target = self.state.approval_target(id)?
+                let target = self.state.request_target(id)?
+                    .filter(|target| !target.question)
                     .ok_or("Unknown Conductor approval")?;
                 if !target.pending && self.state.result(Write::ApprovalReply, &key)?.is_none() {
                     return Err("Conductor approval is no longer pending".into());
                 }
                 let params = ApprovalAnswerParams {
                     thread: target.thread,
-                    approval: target.approval,
+                    approval: target.request,
                     decision,
                 };
                 self.write(Write::ApprovalReply, &key, APPROVAL_ANSWER, params.to_value(), Value::Null)?;
