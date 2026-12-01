@@ -9,3 +9,4 @@ device:assert_visible({text = "Send the two synthetic stream segments."}, {timeo
 device:assert_visible({text = "Fixture stream: first segment."}, {timeout = 30000})
 device:assert_visible({text = "Fixture stream: second segment."}, {timeout = 30000})
 device:assert_visible({id = "composer-input", text = "Keep this fixture draft."})
+dofile("clis/mimic/cli/tests/fixtures/conductor/mapper-context-usage.lua")

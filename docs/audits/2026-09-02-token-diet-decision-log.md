@@ -4584,3 +4584,9 @@ Decision. Reuse the existing native Conductor workflow and one Lua case across t
 The pinned synthetic run took 30.3 seconds on the reference and 41.8 seconds on the replay, which reached the slash menu and lost the start of the command. The changed fixture passed the reference in 21.8 seconds and replay in 22.6 seconds with zero model calls, zero replay mismatches and zero upstream connections. One pair was measured for each fixture.
 
 Decision. Click the center that passed the hit test. Check the unfiltered slash menu, clear the composer, and type the complete command to check filtering.
+
+## 2026-12-01 · Verify both Codex quota states in the native mapper job
+
+The local pinned fixture used zero model calls. The available-quota journey took 33.4 seconds and its reopened phase took 2.3 seconds. The unavailable-quota journey took 31.7 seconds and its reopened phase took 2.6 seconds. Each used one workspace, one chat and one scripted provider turn. The four bundles passed readback.
+
+Decision. Use the same signed fixture seed and RCA binaries for both cases and keep the recordings for both phases. Run the independent queue and mapper checks after a successful seed even if stock replay fails.

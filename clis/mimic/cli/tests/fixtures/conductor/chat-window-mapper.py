@@ -95,6 +95,7 @@ def main():
     parser.add_argument("binaries", type=Path)
     parser.add_argument("service", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--quota-unavailable", action="store_true")
     args = parser.parse_args()
     root, binaries, rca_service, output = (path.resolve() for path in (args.seed, args.binaries, args.service, args.out))
     os.umask(0o077)
@@ -133,6 +134,9 @@ def main():
         agent.mkdir()
         shutil.copy2(HERE / "queue-resume-agent/thread.json", agent)
         shutil.copy2(HERE / "mapper-agent/codex", agent)
+        if args.quota_unavailable:
+            (agent / "quota-unavailable").touch()
+        quota = "unavailable" if args.quota_unavailable else "available"
         homes = {"service": folder / "service", "executor": folder / "executor", "native": fixture / "native"}
         for label in ("service","executor"):
             homes[label].mkdir()
@@ -164,18 +168,20 @@ def main():
         svc_home = homes["service"]
         provider_root = svc_home / "providers"
         service = start("service", rca_service, [], {
-            "PORT": str(rca_port), "CHAT_AGENT_API_SECRET": shared_secret,
+            "PORT": str(rca_port), "RCA_BIND": "127.0.0.1", "CHAT_AGENT_API_SECRET": shared_secret,
             "RCA_EXEC_ROOT": str(svc_home), "RCA_PROVIDERS_ROOT": str(provider_root),
         }, pipe_output=False)
-        deadline = time.monotonic() + 15
+        deadline = time.monotonic() + 45
         while True:
             try:
                 with urllib.request.urlopen(rca_url + "/health", timeout=1) as response:
                     if response.status == 200:
                         break
-            except OSError:
-                if service.poll() is not None or time.monotonic() > deadline:
-                    raise
+            except OSError as error:
+                if service.poll() is not None:
+                    raise RuntimeError(f"Fixture RCA service exited before readiness (exit {service.returncode})") from error
+                if time.monotonic() > deadline:
+                    raise RuntimeError("Fixture RCA service did not reach readiness within 45 seconds") from error
                 time.sleep(.05)
         request = urllib.request.Request(rca_url + "/agent/v1/bearers", data=b'{"label":"Conductor cassette fixture"}',
             headers={"x-bot-secret": shared_secret, "Content-Type": "application/json"})
@@ -216,10 +222,11 @@ def main():
         for label in ("scripted", "reopened"):
             native, native_port = start_native("native-" + label)
             gateway, listener = gateway_at("gateway-" + label, native_port)
-            args = [str(binaries / "wf"), "mimic", "conductor", "run", "mapper", str(fixture), str(HERE / f"mapper-{label}.lua"),
-                    "--listener", listener, "--account-listener", account_addr, "--offscreen", "--out", str(output / label)]
+            command = [str(binaries / "wf"), "mimic", "conductor", "run", "mapper", str(fixture), str(HERE / f"mapper-{label}.lua"),
+                       "--listener", listener, "--account-listener", account_addr, "--offscreen", "--out", str(output / label)]
             with (output / f"{label}.json").open("w") as report:
-                status = subprocess.run(args, stdout=report, timeout=150)
+                status = subprocess.run(command, stdout=report, timeout=150,
+                                        env={**os.environ, "WF_CONDUCTOR_FIXTURE_QUOTA": quota})
             if status.returncode:
                 error = agent / "fixture-error.log"
                 if error.is_file():
@@ -245,7 +252,8 @@ def main():
         assert expected == actual == writes["workspace"]["head"]
         provider_turns = len((agent / "turns.log").read_text().splitlines())
         assert provider_turns == 1
-        print(json.dumps({"ok":True,"worktrees":1,"chats":1,"providerTurns":provider_turns,"checkout":actual,"reopenedAfterGatewayRestart":True}),flush=True)
+        print(json.dumps({"ok":True,"worktrees":1,"chats":1,"providerTurns":provider_turns,"checkout":actual,
+                          "reopenedAfterGatewayRestart":True,"quota":quota}),flush=True)
 
 
 if __name__ == "__main__":

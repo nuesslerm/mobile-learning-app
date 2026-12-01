@@ -41,6 +41,12 @@ def main():
         "inputModalities": ["text"], "defaultReasoningEffort": "medium",
         "supportedReasoningEfforts": [{"reasoningEffort": "medium", "description": "Fixture"}],
     }
+    now = int(time.time())
+    limits = None if (HOME / "quota-unavailable").exists() else {
+        "limitId": "codex", "limitName": "Codex", "planType": "plus",
+        "primary": {"usedPercent": 24, "windowDurationMins": 300, "resetsAt": now + 7200},
+        "secondary": {"usedPercent": 68, "windowDurationMins": 10080, "resetsAt": now + 172800},
+    }
     replies = {
         "initialize": {"userAgent": "scripted-codex", "platformFamily": "unix", "platformOs": "macos"},
         "model/list": {"data": [model], "nextCursor": None},
@@ -50,7 +56,7 @@ def main():
         "config/read": {"config": {}},
         "mcpServerStatus/list": {"data": [], "nextCursor": None},
         "skills/list": {"data": []},
-        "account/rateLimits/read": {"rateLimits": None},
+        "account/rateLimits/read": {"rateLimits": limits},
     }
     for line in sys.stdin:
         request = json.loads(line)
@@ -75,6 +81,12 @@ def main():
             started = turn(turn_id, "inProgress")
             send(id=request_id, result={"turn": started})
             event("turn/started", threadId=THREAD_ID, turn=started)
+            usage = {"inputTokens": 1234, "cachedInputTokens": 0, "outputTokens": 56,
+                     "reasoningOutputTokens": 0, "totalTokens": 1290}
+            event("thread/tokenUsage/updated", threadId=THREAD_ID, turnId=turn_id,
+                  tokenUsage={"total": usage, "last": usage, "modelContextWindow": 10000})
+            if limits is not None:
+                event("account/rateLimits/updated", rateLimits=limits)
             items = []
             for index, suffix in enumerate(("first", "second")):
                 text = f"Fixture stream: {suffix} segment."
