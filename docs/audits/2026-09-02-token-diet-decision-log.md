@@ -4668,3 +4668,11 @@ Decision. Wait for the Conductor end ref created by RCA, let the bundled checkpo
 One local mapper run took 50.0 seconds across two launches with one Codex turn, one Claude turn, and zero live model calls. Selecting Sonnet in an empty tab kept the tab. Selecting it in a populated chat opened a separate tab and preserved both transcripts. The Claude usage panel showed 36.0k, 18%, and No usage limits reported before and after restart. The stock and both mapped recordings passed readback.
 
 Decision. Keep the fixture root under a short `/tmp` path. The earlier capture found the native sidecar refused its Unix socket path because it exceeded `SUN_LEN`, which made the renderer show Couldn't load usage. Reuse the shared mapper runner in hosted CI.
+
+## 2026-12-01 · Verify Conductor account approvals and collect independent hosted cases
+
+One local mapper run took 36.6 seconds across two launches with zero provider turns or live model calls. All four Agents panels appeared from one unsent draft. The Codex Default and Claude manual approval preferences persisted in the fixture after restart along with the exact draft. Both recordings passed readback.
+
+A shell test of the hosted step ran all ten mocked cases in 0.71 seconds. A second run took 0.46 seconds and reached the last case while correctly failing the step for an early fixture exit and a missing recording. Both runs used zero model calls.
+
+Decision. Reuse the pinned fixture for Account and Agents settings. Keep the hosted job red when any case fails and run the independent cases so each produces its own result.

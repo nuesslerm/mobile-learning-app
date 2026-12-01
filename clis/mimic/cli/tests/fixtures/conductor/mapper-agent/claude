@@ -19,6 +19,9 @@ if "--version" in args:
     raise SystemExit(0)
 
 if args[:2] == ["auth", "status"]:
+    if log.with_name("claude-signed-out").exists():
+        emit({"loggedIn": False, "authMethod": "none"})
+        raise SystemExit(1)
     emit({"loggedIn": True, "authMethod": "claude.ai", "email": "fixture@example.test", "subscriptionType": "pro"})
     raise SystemExit(0)
 

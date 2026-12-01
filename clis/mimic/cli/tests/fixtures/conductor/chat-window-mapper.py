@@ -202,6 +202,7 @@ def main():
     scenarios.add_argument("--assistant-fork", action="store_true")
     scenarios.add_argument("--workspace-fork", action="store_true")
     scenarios.add_argument("--claude-usage", action="store_true")
+    scenarios.add_argument("--approval-settings", action="store_true")
     args = parser.parse_args()
     root, binaries, rca_service, output = (path.resolve() for path in (args.seed, args.binaries, args.service, args.out))
     os.umask(0o077)
@@ -241,8 +242,10 @@ def main():
         agent.mkdir()
         shutil.copy2(HERE / "queue-resume-agent/thread.json", agent)
         shutil.copy2(HERE / "mapper-agent/codex", agent)
-        if args.claude_usage:
+        if args.claude_usage or args.approval_settings:
             shutil.copy2(HERE / "mapper-agent/claude", agent)
+        if args.approval_settings:
+            (agent / "claude-signed-out").touch()
         if args.closed_transcript or args.assistant_fork or args.workspace_fork:
             (agent / "closed-transcript").touch()
         if args.workspace_fork:
@@ -268,6 +271,12 @@ def main():
                 ("codex_executable_path", str(agent / "codex")),
                 ("local_control_plane_enabled", "false"),
             ])
+            if args.approval_settings:
+                db.execute(
+                    "INSERT OR REPLACE INTO settings (key,value,created_at,value_changed_at,updated_at) "
+                    "VALUES ('claude_executable_path', ?, datetime('now'), datetime('now'), datetime('now'))",
+                    (str(agent / "claude"),),
+                )
         env = {"PATH": os.environ["PATH"], "TMPDIR": str(folder), "WF_TEST_OUTPUT_DIR": str(folder)}
 
         def start(label, binary, args, extra, *, pipe_input=False, pipe_output=True):
@@ -353,6 +362,8 @@ def main():
             workflow = "mapper-workspace-fork"
         if args.claude_usage:
             workflow = "mapper-claude-usage"
+        if args.approval_settings:
+            workflow = "mapper-approval-settings"
         if workflow != "mapper":
             prepare = folder / "prepare.js"
             scripts = ["workspace-chat.js", "mapper-composer-ready.js"]
@@ -413,13 +424,26 @@ def main():
                     scripted_workspaces = workspaces
                 else:
                     assert workspaces == scripted_workspaces
-            if args.tab_drafts or args.assistant_fork:
+            if args.tab_drafts or args.assistant_fork or args.approval_settings:
                 tabs = open_tab_state(native_db, state, 2 if args.assistant_fork else 0)
                 if label == "scripted":
                     scripted_tabs = tabs
                 else:
                     assert tabs == scripted_tabs
 
+            if args.approval_settings:
+                with contextlib.closing(sqlite3.connect(native_db)) as db:
+                    preferences = dict(db.execute(
+                        "SELECT key,value FROM settings WHERE key IN "
+                        "('codex_tool_approval_policy', 'tool_approvals_enabled')"
+                    ))
+                assert preferences == {"codex_tool_approval_policy": "default", "tool_approvals_enabled": "true"}
+
+        if args.approval_settings:
+            assert not (agent / "turns.log").exists() and not (agent / "claude-user.log").exists()
+            print(json.dumps({"ok": True, "approvalSettings": True, "chats": 2, "providerTurns": 0,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
         if args.claude_usage:
             workspaces, chats = scripted_workspaces
             with contextlib.closing(sqlite3.connect(state)) as db:

@@ -73,62 +73,48 @@ jobs:
           cargo build --locked --manifest-path backend/remote-chat-agent/Cargo.toml --profile deploy -p rca-service \
             --target-dir "$RUNNER_TEMP/conductor-rca-build"
           run_mapper() {
-            local destination="$1"
-            shift
+            local name="$1" expectation="$2"
+            shift 2
+            local destination="$root/$name"
             python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-mapper.py \
               "$root/seed" "$PWD/clis/target/deploy" "$RUNNER_TEMP/conductor-rca-build/deploy/rca-service" \
-              "$destination" "$@" > "$destination.json"
+              "$destination" "$@" > "$destination.json" || return
+            local phase
             for phase in scripted reopened; do
               jq -e '.ok and .offscreen.offscreen and (.offscreen.windowVisible == false) and (.nativePort == null)' \
-                "$destination/$phase.json"
-              jq -e '.ok' "$destination/$phase/report.json"
-              test -s "$destination/$phase/run.mp4"
+                "$destination/$phase.json" || return
+              jq -e '.ok' "$destination/$phase/report.json" || return
+              test -s "$destination/$phase/run.mp4" || return
             done
-          }
-          for quota in available unavailable; do
-            destination="$root/mapper"
-            options=()
-            if [ "$quota" = unavailable ]; then
-              destination="$root/mapper-no-quota"
-              options+=(--quota-unavailable)
-            fi
-            run_mapper "$destination" "${options[@]}"
-            jq -e --arg quota "$quota" '
-              select(any(.timing.byStep[]; .count == 1 and
+            if [[ "$name" == mapper || "$name" == mapper-no-quota ]]; then
+              jq -e --slurpfile receipt "$destination.json" 'select(any(.timing.byStep[]; .count == 1 and
                 (.step | startswith("Given reopened chat history, when searching for messages,")))) |
-              {transcriptSearch: true, quota: $quota}' "$destination/reopened/report.json" >> "$GITHUB_STEP_SUMMARY"
-            jq -e --arg quota "$quota" 'select(.ok and .quota == $quota and .reopenedAfterGatewayRestart and
-              .worktrees == 1 and .chats == 1 and .providerTurns == 1)' "$destination.json" >> "$GITHUB_STEP_SUMMARY"
-          done
-          for variant in remove send; do
-            destination="$root/mapper-transcript-$variant"
-            turns=1
-            if [ "$variant" = send ]; then turns=2; fi
-            run_mapper "$destination" --closed-transcript "$variant"
-            jq -e --arg variant "$variant" --argjson turns "$turns" 'select(.ok and
-              .closedTranscript == $variant and .reopenedAfterGatewayRestart and .closedChats == 2 and
-              .providerTurns == $turns)' "$destination.json" >> "$GITHUB_STEP_SUMMARY"
-          done
-          destination="$root/mapper-message-menus"
-          run_mapper "$destination" --message-menus
-          jq -e 'select(.ok and .messageMenus and .reopenedAfterGatewayRestart and .chats == 2 and
-            .providerTurns == 2)' "$destination.json" >> "$GITHUB_STEP_SUMMARY"
-          destination="$root/mapper-tab-drafts"
-          run_mapper "$destination" --tab-drafts
-          jq -e 'select(.ok and .tabDrafts and .reopenedAfterGatewayRestart and .chats == 2 and
-            .providerTurns == 0)' "$destination.json" >> "$GITHUB_STEP_SUMMARY"
-          destination="$root/mapper-assistant-fork"
-          run_mapper "$destination" --assistant-fork
-          jq -e 'select(.ok and .assistantFork and .reopenedAfterGatewayRestart and .chats == 2 and
-            .providerTurns == 2)' "$destination.json" >> "$GITHUB_STEP_SUMMARY"
-          destination="$root/mapper-workspace-fork"
-          run_mapper "$destination" --workspace-fork
-          jq -e 'select(.ok and .workspaceFork and .reopenedAfterGatewayRestart and .worktrees == 2 and
-            .providerTurns == 2)' "$destination.json" >> "$GITHUB_STEP_SUMMARY"
-          destination="$root/mapper-claude-usage"
-          run_mapper "$destination" --claude-usage
-          jq -e 'select(.ok and .claudeUsage and .reopenedAfterGatewayRestart and .chats == 3 and
-            .codexTurns == 1 and .claudeTurns == 1)' "$destination.json" >> "$GITHUB_STEP_SUMMARY"
+                {transcriptSearch: true, quota: $receipt[0].quota}' "$destination/reopened/report.json" >> "$GITHUB_STEP_SUMMARY" || return
+            fi
+            jq -e "select(.ok and .reopenedAfterGatewayRestart and ($expectation))" \
+              "$destination.json" >> "$GITHUB_STEP_SUMMARY"
+          }
+          failures=()
+          check_mapper() {
+            local name="$1"
+            if ! run_mapper "$@"; then
+              failures+=("$name")
+            fi
+          }
+          check_mapper mapper '.quota == "available" and .worktrees == 1 and .chats == 1 and .providerTurns == 1'
+          check_mapper mapper-no-quota '.quota == "unavailable" and .worktrees == 1 and .chats == 1 and .providerTurns == 1' --quota-unavailable
+          check_mapper mapper-transcript-remove '.closedTranscript == "remove" and .closedChats == 2 and .providerTurns == 1' --closed-transcript remove
+          check_mapper mapper-transcript-send '.closedTranscript == "send" and .closedChats == 2 and .providerTurns == 2' --closed-transcript send
+          check_mapper mapper-message-menus '.messageMenus and .chats == 2 and .providerTurns == 2' --message-menus
+          check_mapper mapper-tab-drafts '.tabDrafts and .chats == 2 and .providerTurns == 0' --tab-drafts
+          check_mapper mapper-assistant-fork '.assistantFork and .chats == 2 and .providerTurns == 2' --assistant-fork
+          check_mapper mapper-workspace-fork '.workspaceFork and .worktrees == 2 and .providerTurns == 2' --workspace-fork
+          check_mapper mapper-claude-usage '.claudeUsage and .chats == 3 and .codexTurns == 1 and .claudeTurns == 1' --claude-usage
+          check_mapper mapper-approval-settings '.approvalSettings and .chats == 2 and .providerTurns == 0' --approval-settings
+          if (( ${#failures[@]} )); then
+            printf 'Failed mapper cases: %s\n' "${failures[*]}" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
       - name: Publish scoped reports and recordings
         if: ${{ always() && !cancelled() }}
         run: |
@@ -140,7 +126,8 @@ jobs:
             mapper-tab-drafts-scripted mapper-tab-drafts-reopened \
             mapper-assistant-fork-scripted mapper-assistant-fork-reopened \
             mapper-workspace-fork-scripted mapper-workspace-fork-reopened \
-            mapper-claude-usage-scripted mapper-claude-usage-reopened; do
+            mapper-claude-usage-scripted mapper-claude-usage-reopened \
+            mapper-approval-settings-scripted mapper-approval-settings-reopened; do
             case "$phase" in
               startup) source="$root/seed/startup"; outcome="$root/seed/startup.json" ;;
               queue-resume) source="$root/queue/reference"; outcome="$root/queue/reference.json" ;;
