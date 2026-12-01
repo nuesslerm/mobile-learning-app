@@ -1547,7 +1547,6 @@ jobs:
         timeout-minutes: 20
         env:
           EXPO_PUBLIC_DEVICE_LAB: "1"
-          WF_VM_SAMPLE_SECS: "5"
           WF_EAS_POINTER_DIR: ${{ runner.temp }}/eas-pointer
           WF_EAS_MAPS_DIR: ${{ runner.temp }}/eas-maps
           EXPO_PUBLIC_BETTERSTACK_TOKEN: ${{ vars.EXPO_PUBLIC_BETTERSTACK_TOKEN }}

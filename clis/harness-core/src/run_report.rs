@@ -72,8 +72,6 @@ pub struct Facts {
     pub extra_dirs: Vec<PathBuf>,
     /// Android: `cold` when the run force-stopped Expo Go first (`--cold-start`), `reused` when it started from the running app.
     pub app_start: Option<&'static str>,
-    /// The VM's load and memory over the run (`WF_VM_SAMPLE_SECS`).
-    pub vm: Option<Value>,
 }
 
 /// A Lua error as (message, traceback): the traceback is everything from `stack traceback:` on.
@@ -375,30 +373,10 @@ pub fn build(dir: &Path, f: &Facts) -> Value {
         "debugHits": f.debug_hits,
         "logs": f.logs,
         "stubs": f.stubs,
-        "vm": f.vm,
     })
 }
 
 /// The VM samples as one line of extremes and a table, one row per sample.
-fn vm_html(vm: &Value) -> String {
-    let num = |v: &Value| v.as_f64().map(|n| format!("{n}")).unwrap_or_else(|| "–".into());
-    let rows: String = list(&vm["samples"])
-        .iter()
-        .map(|x| match x.get("error") {
-            Some(e) => format!("<tr><td class=\"num\">{:.1}</td><td colspan=\"4\">{}</td></tr>", x["tMs"].as_f64().unwrap_or(0.0) / 1000.0, esc(&s(e))),
-            None => format!(
-                "<tr><td class=\"num\">{:.1}</td><td class=\"num\">{}</td><td class=\"num\">{}</td><td class=\"num\">{}</td><td class=\"num\">{}</td></tr>",
-                x["tMs"].as_f64().unwrap_or(0.0) / 1000.0, num(&x["load1"]), num(&x["memAvailableMb"]), num(&x["device"]["memMb"]), num(&x["device"]["cpuPct"])
-            ),
-        })
-        .collect();
-    let head = format!(
-        "<p>every {} s; load peaked at {}, MemAvailable fell to {} MB; device <code>{}</code> peaked at {} MB and {} % CPU</p>",
-        num(&vm["everyS"]), num(&vm["load1Max"]), num(&vm["memAvailableMinMb"]), esc(&s(&vm["container"])), num(&vm["deviceMemMaxMb"]), num(&vm["deviceCpuMaxPct"])
-    );
-    section("VM", None, &format!("{head}<table><tr><th>s</th><th>load 1 min</th><th>MemAvailable MB</th><th>device MB</th><th>device CPU %</th></tr>{rows}</table>"))
-}
-
 fn s(v: &Value) -> String {
     match v {
         Value::Null => String::new(),
@@ -485,9 +463,6 @@ pub fn html(r: &Value) -> String {
     }
     if r["timing"].is_object() {
         out.push_str(&timing_html(&r["timing"]));
-    }
-    if r["vm"].is_object() {
-        out.push_str(&vm_html(&r["vm"]));
     }
     let steps = list(&r["steps"]);
     if !steps.is_empty() {

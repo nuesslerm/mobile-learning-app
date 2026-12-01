@@ -108,11 +108,9 @@ fn harness(platform: &dyn Platform, args: &[String]) -> Option<i32> {
     // the spans of this run count their t0 from here
     std::env::set_var("WF_RUN_T0_MS", wf_kit::time::now_ms().to_string());
     let mut f = Facts { script: script.clone(), platform: platform.name().to_string(), sha: head_sha(), speed: Some(crate::device::speed()), started_ms: wf_kit::time::now_ms(), verdict: "error", ..Facts::default() };
-    let sampler = wf_vmops::vm_sampler::start_from_env();
     let scope = platform.begin_run(&stem, f.started_ms, &p);
     let code = execute(&p, script, platform, &dir, &mut f);
     scope.finish(&p, &mut f);
-    f.vm = sampler.map(wf_vmops::vm_sampler::Sampler::finish);
     f.exit_code = code;
     f.finished_ms = wf_kit::time::now_ms();
     let report_span = crate::spans::begin("phase", "report", None);

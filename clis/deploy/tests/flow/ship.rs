@@ -777,7 +777,7 @@ fn ship_eas_publishes_the_app_as_an_eas_update_through_its_publish_script() {
         // and the script's export facts are in it: its times, the names it baked in and the hosts they name
         assert_eq!((summary["timing"]["exportS"].as_f64(), summary["timing"]["uploadS"].as_f64()), (Some(61.2), Some(48.5)), "{summary}");
         assert_eq!((summary["env"].clone(), summary["hosts"].clone()), (json!(["EXPO_PUBLIC_APP_ENV", "EXPO_PUBLIC_DEVICE_LAB"]), json!(["leetcode-backend-prod"])), "{summary}");
-        assert!(summary["memory"]["peakRssMb"].is_number() && summary["memory"]["vm"].is_null(), "no VM sampling unless WF_VM_SAMPLE_SECS is set: {summary}");
+        assert!(summary["memory"]["peakRssMb"].is_number(), "{summary}");
         // and servedS is measured: the manifest a device asks for answered 404 once, then 200 a second later
         let served = summary["timing"]["servedS"].as_f64().unwrap_or_else(|| panic!("no servedS: {summary}"));
         assert!((1.0..15.0).contains(&served), "{summary}");

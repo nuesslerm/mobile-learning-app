@@ -8,7 +8,6 @@ pub mod tailnet_resolve;
 #[cfg(feature = "testing")]
 pub mod testing;
 pub mod vm_exec;
-pub mod vm_sampler;
 pub mod vmops;
 
 pub use help_table::HELP;

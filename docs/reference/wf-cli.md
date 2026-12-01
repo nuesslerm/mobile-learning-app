@@ -6976,13 +6976,12 @@ Options:
   -h, --help                 display help for command
 
 Output: one JSON line on stdout {published, branch, initialRoute, commit, group,
-platform, platforms[], env[], hosts[], memory {peakRssMb, vm}, timing {exportS,
+platform, platforms[], env[], hosts[], memory {peakRssMb}, timing {exportS,
 uploadS, servedS}, link, maps {uploaded, base, files[] | error}, served
 {platform, runtimeVersion, url, status, s | error}, pointers {summary, latest |
 error}}. env holds the names (never the values) of the EXPO_PUBLIC_* variables
 the bundle baked in, hosts the hosts their URLs name. peakRssMb is the largest
-process the publish ran; vm is the VM's load and MemAvailable sampled during it
-when WF_VM_SAMPLE_SECS is set. servedS is the seconds after the upload until
+process the publish ran. servedS is the seconds after the upload until
 u.expo.dev serves the group's manifest to a device of that platform (android
 when the group has it; WF_EAS_UPDATES_URL overrides the host, and
 WF_EAS_SERVED_TIMEOUT_S the 120 s it waits). The line is stored in the
@@ -7396,7 +7395,7 @@ Actions:
                          the same inputs, baked values and flags is kept (an EAS Update exports into the same dist and replaces it);
                          --force builds anyway. Prints {ok, reused, dir, sha, inputs, builtAt, buildS, baked, flags, memory}: baked shows
                          plain URLs and flags as they are and anything else as set:<8 hex of its hash>, memory is the build's largest
-                         process and, with WF_VM_SAMPLE_SECS, the VM's low MemAvailable; or {ok: false, error, next}. `wf test run` refuses
+                         process; or {ok: false, error, next}. `wf test run` refuses
                          an export whose inputs differ from the tree's; a run's result names the baked keys and a digest, never the values.
   backends up [--only stt,opencode-server,rca-service,leetcode-backend,agent-desktop] [--no-build] [--wait <s>] [--dir <dir>] [--rca-port <n>] [--leetcode-port <n>] [--stt-port <n>] [--opencode-port <n>]
   backends down [--dir <dir>]

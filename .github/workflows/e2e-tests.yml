@@ -285,7 +285,6 @@ jobs:
         timeout-minutes: 15
         shell: bash
         env:
-          WF_VM_SAMPLE_SECS: '5'
           EXPO_PUBLIC_BETTERSTACK_TOKEN: ${{ vars.EXPO_PUBLIC_BETTERSTACK_TOKEN }}
           EXPO_PUBLIC_BETTERSTACK_HOST: ${{ vars.EXPO_PUBLIC_BETTERSTACK_HOST }}
         run: |
