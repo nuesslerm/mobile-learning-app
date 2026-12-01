@@ -4548,3 +4548,7 @@ Decision. Preserve the report and structured startup outcome when a fixture fail
 ### 2026-12-01 — Reuse the registered daemon for Conductor fixture runs
 
 The attached-browser mock failed in 1.22 s when it looked up the default slot and passed in 0.68 s when it reused the explicit fixture slot. Both samples used one case and zero model calls. The signed offscreen startup fixture reached its sign-in assertion in 2.5 s with daemon auto-start disabled and produced a recording. Keep the explicit slot lookup and require the Conductor launcher to use its existing daemon.
+
+### 2026-12-01 — Give the hosted Conductor sign-in assertion more time
+
+The hosted offscreen renderer displayed Sign up 24.7 s after the assertion began, beyond its 20 s limit. The limit is now 35 s. A fresh local fixture passed the same assertion in a 2.0 s startup run and wrote one recording with successful bundle readback. Each sample used one fixture and zero model calls. Keep the successful sign-in assertion as the startup gate.
