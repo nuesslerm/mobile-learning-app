@@ -32,6 +32,7 @@ pub enum Operation<'a> {
         user_message: String,
         driver: String,
         prompt: String,
+        attachment_paths: Vec<String>,
         model: Option<String>,
         config: Option<Value>,
     },
@@ -130,6 +131,23 @@ fn sidecar(args: &Value) -> Result<Operation<'static>, &'static str> {
         return Err("Invalid Conductor turn query");
     }
     let options = &params["options"];
+    let attachment_paths = match &options["localMessageEnrichment"]["attachmentPaths"] {
+        Value::Null => Vec::new(),
+        Value::Array(paths) => paths.iter()
+            .map(|path| {
+                let path = required(path)?;
+                let suffix = path.strip_prefix(".context/attachments/")
+                    .ok_or("Expected a workspace attachment path")?;
+                if !suffix.contains('/') || path.contains('\\') || path.chars().any(char::is_control)
+                    || suffix.split('/').any(|part| matches!(part, "" | "." | ".."))
+                {
+                    return Err("Invalid workspace attachment path");
+                }
+                Ok(path.to_owned())
+            })
+            .collect::<Result<Vec<_>, _>>()?,
+        _ => return Err("Expected workspace attachment paths"),
+    };
     Ok(Operation::Turn {
         chat: required(&params["id"])?.to_owned(),
         workspace: required(&options["workspaceId"])?.to_owned(),
@@ -137,6 +155,7 @@ fn sidecar(args: &Value) -> Result<Operation<'static>, &'static str> {
         user_message: required(&options["userMessageId"])?.to_owned(),
         driver: required(&params["agentType"])?.to_owned(),
         prompt: required(&params["prompt"])?.to_owned(),
+        attachment_paths,
         model: options["model"].as_str().map(str::to_owned),
         config: (params["agentType"] == "codex").then(|| codex_config(options)),
     })

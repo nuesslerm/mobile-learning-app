@@ -1139,8 +1139,7 @@ impl AgentApi for RcaAgent {
             attachments: Some(turn.attachments.clone()).filter(|ids| !ids.is_empty()),
             runtime_mode: modes(&turn.runtime_mode),
             interaction_mode: modes(&turn.interaction_mode),
-            provider_events: None,
-            reasoning_effort: None,
+            ..StartParams::default()
         };
         Ok(serde_json::from_value::<StartResult>(Self::call(&mut client, TURN_START, start.to_value())?).map_err(unreadable("turn.start"))?.turn)
     }

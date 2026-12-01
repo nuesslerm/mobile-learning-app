@@ -214,6 +214,9 @@ pub struct StartParams {
     pub prompt: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attachments: Option<Vec<String>>,
+    /// Existing files supplied by the client relative to the executor's checkout.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub workspace_attachment_paths: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runtime_mode: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -234,6 +237,13 @@ impl StartParams {
         }
         for (name, value) in [("model", &parsed.model), ("runtime_mode", &parsed.runtime_mode), ("interaction_mode", &parsed.interaction_mode), ("reasoning_effort", &parsed.reasoning_effort)] {
             not_empty(name, value)?;
+        }
+        if parsed.workspace_attachment_paths.iter().any(|path| {
+            path.contains('\\')
+                || path.chars().any(char::is_control)
+                || path.split('/').any(|part| matches!(part, "" | "." | ".."))
+        }) {
+            return Err(ParamError("workspace_attachment_paths must contain clean relative file paths".into()));
         }
         Ok(parsed)
     }
@@ -330,7 +340,7 @@ mod tests {
     #[test]
     fn given_params_a_mapper_builds_when_encoded_and_read_back_then_they_are_the_same_and_left_out_fields_stay_out() {
         // Given a start with every field, a start with only the required ones, and a history with no limit
-        let all = StartParams { thread: "t1".into(), workspace: "w1".into(), driver: "claudeAgent".into(), model: Some("opus".into()), prompt: "fix it".into(), attachments: Some(vec!["a1".into()]), runtime_mode: Some("auto-accept-edits".into()), interaction_mode: Some("plan".into()), provider_events: Some(true), reasoning_effort: Some("high".into()), fast_mode: Some(false) };
+        let all = StartParams { thread: "t1".into(), workspace: "w1".into(), driver: "claudeAgent".into(), model: Some("opus".into()), prompt: "fix it".into(), attachments: Some(vec!["a1".into()]), runtime_mode: Some("auto-accept-edits".into()), interaction_mode: Some("plan".into()), provider_events: Some(true), reasoning_effort: Some("high".into()), fast_mode: Some(false), workspace_attachment_paths: vec![".context/attachments/fixture/a.txt".into()] };
         let minimal = StartParams { thread: "t1".into(), workspace: "w1".into(), driver: "codex".into(), prompt: "p".into(), ..StartParams::default() };
         let history = HistoryParams { thread: "t1".into(), after_seq: 4, limit: None, include_created_at: None };
         // When each is encoded and read back

@@ -87,6 +87,13 @@ impl Prepared {
             let (_, name) = path.rsplit_once('/')?;
             Some(MessageAttachment { id: id.clone(), name: name.to_string() })
         }).collect();
+        self.note_workspace_files(paths);
+    }
+
+    pub fn note_workspace_files(&mut self, paths: &[String]) {
+        if paths.is_empty() {
+            return;
+        }
         let list: String = paths.iter().map(|p| format!("\n- {p}")).collect();
         self.request.prompt = format!("{}\n\nFiles attached to this message, in the workspace:{list}", self.request.prompt);
     }

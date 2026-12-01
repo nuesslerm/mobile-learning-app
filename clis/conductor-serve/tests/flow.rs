@@ -103,6 +103,7 @@ mod mapping {
             user_message: "prompt".into(),
             driver: "codex".into(),
             prompt: prompt.into(),
+            attachment_paths: Vec::new(),
             model: None,
             config: None,
         }
@@ -379,6 +380,7 @@ mod captured_requests {
                 user_message: "c-prompt".into(),
                 driver: "codex".into(),
                 prompt: "Hello".into(),
+                attachment_paths: Vec::new(),
                 model: Some("gpt-5.6-sol".into()),
                 config: Some(json!({
                     "collaborationMode":"default","model":"gpt-5.6-sol","thinkingLevel":null,
@@ -389,6 +391,19 @@ mod captured_requests {
                 })),
             })
         );
+        // A dropped file stays relative to the workspace and cannot name a different directory.
+        let mut dropped = query.clone();
+        let pointer = "/params/options/localMessageEnrichment";
+        dropped["params"]["options"]["localMessageEnrichment"] = json!({
+            "attachmentPaths": [".context/attachments/fixture/test note.txt"]
+        });
+        assert!(matches!(classify(&request(dropped.clone())), Ok(Operation::Turn {
+            attachment_paths, ..
+        }) if attachment_paths == [".context/attachments/fixture/test note.txt"]));
+        for path in ["/tmp/outside.txt", ".context/attachments/../outside.txt"] {
+            dropped.pointer_mut(pointer).unwrap()["attachmentPaths"] = json!([path]);
+            assert!(classify(&request(dropped.clone())).is_err());
+        }
         let mut malformed = query;
         malformed["params"]["options"]["userMessageId"] = Value::Null;
         assert!(classify(&request(malformed)).is_err());

@@ -55,6 +55,7 @@ fn real_rca_keeps_chat_transcripts_separate_across_mapper_restart() {
         user_message: "c-message".into(),
         driver: "codex".into(),
         prompt: "Fixture prompt".into(),
+        attachment_paths: Vec::new(),
         model: None,
         config: None,
     };
@@ -398,7 +399,7 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
     let query = |id| {
         json!({"type":"invoke","id":id,"cmd":"rpc_to_sidecar","args":{"line":json!({
         "jsonrpc":"2.0","method":"query","params":{"type":"query","id":"c-chat","agentType":"codex","prompt":"Fixture prompt",
-            "options":{"workspaceId":"c-workspace","turnId":"c-turn","userMessageId":"c-message","localControlToolsEnabled":true,"model":"gpt-5.6-sol","permissionMode":"plan","fastMode":true,"agentParams":{"modelReasoningEffort":"high","personality":"pragmatic","executablePath":"/fixture/agent"}}}
+            "options":{"workspaceId":"c-workspace","turnId":"c-turn","userMessageId":"c-message","localControlToolsEnabled":true,"localMessageEnrichment":{"attachmentPaths":[".context/attachments/first/fixture note.txt",".context/attachments/second/fixture.png"]},"model":"gpt-5.6-sol","permissionMode":"plan","fastMode":true,"agentParams":{"modelReasoningEffort":"high","personality":"pragmatic","executablePath":"/fixture/agent"}}}
     }).to_string()}})
     };
     let notification = |frame: &Value| {
@@ -691,6 +692,9 @@ CONDUCTOR_EOF_fixture",
     }));
     assert_eq!(params["sandboxPolicy"]["type"], "readOnly");
     assert_eq!(params["serviceTier"], "fast");
+    assert_eq!(params["input"][0]["text"],
+        "Fixture prompt\n\nFiles attached to this message, in the workspace:\n- .context/attachments/first/fixture note.txt\n- .context/attachments/second/fixture.png"
+    );
     assert_eq!(
         cli.app_server_log("codex")
             .iter()

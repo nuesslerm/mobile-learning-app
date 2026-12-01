@@ -130,6 +130,7 @@ impl AgentThreadsGroup {
         if let Some(staging) = self.staging.as_ref().filter(|_| !ids.is_empty()) {
             prepared.note_files(&ids, &staging.stage(&p.workspace, &ids).await?);
         }
+        prepared.note_workspace_files(&p.workspace_attachment_paths);
         let turn = prepared.launch().await?;
         to_value(&StartResult { thread: p.thread, turn })
     }

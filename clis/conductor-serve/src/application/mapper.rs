@@ -88,6 +88,7 @@ impl Mapper<'_> {
                 user_message,
                 driver,
                 prompt,
+                attachment_paths,
                 model,
                 config,
             } => {
@@ -99,6 +100,7 @@ impl Mapper<'_> {
                     driver,
                     model,
                     prompt,
+                    workspace_attachment_paths: attachment_paths,
                     provider_events: config.as_ref().map(|_| true),
                     interaction_mode: config
                         .as_ref()
