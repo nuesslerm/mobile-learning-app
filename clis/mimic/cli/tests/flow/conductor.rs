@@ -103,6 +103,52 @@ for offscreen in (True, False):
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
 }
 
+#[test]
+fn conductor_journey_requires_a_clean_electron_shutdown() {
+    // Given a completed browser journey and simulated Electron exit statuses.
+    let result = Command::new("python3")
+        .args(["-c", r#"
+import os
+import signal
+import subprocess
+import sys
+from unittest.mock import Mock, patch
+
+launcher = sys.argv[1]
+sys.argv = ["launcher.py", "wf", "wf-mimic", ""]
+module = {"__name__": "conductor_launcher_test"}
+exec(launcher, module)
+process = module["process"]
+
+cases = (
+    (None, -signal.SIGBUS, False),
+    (None, -signal.SIGTERM, True),
+    (-signal.SIGTERM, -signal.SIGTERM, False),
+    (73, 73, False),
+    (0, 0, True),
+)
+for before_shutdown, after_shutdown, clean in cases:
+    child = Mock(pid=99999)
+    child.poll.return_value = before_shutdown
+    child.wait.return_value = after_shutdown
+    child.returncode = after_shutdown
+    with patch.object(subprocess, "Popen", return_value=child), patch.object(os, "killpg"):
+        try:
+            with process(["conductor-fixture"], {}, graceful=True):
+                pass
+        except ValueError as error:
+            assert not clean and str(after_shutdown) in str(error), error
+        else:
+            assert clean, f"Reported success for Electron exit {after_shutdown}"
+"#])
+        .arg(include_str!("../../src/conductor/launcher.py"))
+        .output()
+        .unwrap();
+
+    // When the fixture shuts down, then a crash invalidates the otherwise successful journey.
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
 fn bridge(directory: &std::path::Path) -> std::path::PathBuf {
     let script = directory.join("wf-conductor-native");
     std::fs::write(&script, include_str!("../../src/conductor/native.py")).unwrap();

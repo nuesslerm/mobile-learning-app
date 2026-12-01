@@ -162,7 +162,8 @@ def process(args, env, stdout=subprocess.DEVNULL, graceful=False):
     try:
         yield child
     finally:
-        if graceful and child.poll() is None:
+        requested_shutdown = graceful and child.poll() is None
+        if requested_shutdown:
             child.terminate()
             try:
                 child.wait(timeout=8)
@@ -177,6 +178,8 @@ def process(args, env, stdout=subprocess.DEVNULL, graceful=False):
         except subprocess.TimeoutExpired:
             os.killpg(child.pid, signal.SIGKILL)
             child.wait()
+    if graceful and child.returncode != 0 and not (requested_shutdown and child.returncode == -signal.SIGTERM):
+        raise ValueError(f"Conductor fixture exited unexpectedly (exit {child.returncode})")
 
 
 def wait_for(child, description, probe, timeout=35):

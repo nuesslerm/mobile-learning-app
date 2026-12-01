@@ -62,7 +62,7 @@ Use locally published synthetic artifact versions and a loopback service that ha
 The [Conductor launcher](../../clis/mimic/cli/src/conductor/launcher.py) checks the installed 0.101.2 bundle, copies it, applies the version-specific changes to `main.cjs`, repacks the archive, and verifies the signature on the copy. A fixture prepared by an earlier launcher needs to be prepared again for `--offscreen`.
 
 
-The launcher is embedded in the separate `wf-mimic` executable. If a local release build predates the offscreen cache fix, rebuild it from current `dev` with `cargo build --manifest-path clis/Cargo.toml --locked --release -p wf-mimic --bin wf-mimic`. The current launcher disables Chromium’s GPU shader disk cache for offscreen sessions. If macOS reports a crash, check the executable path in the report to identify the disposable fixture, and compare the crash report list before and after the same journey on the rebuilt CLI.
+The launcher is embedded in the separate `wf-mimic` executable. If a local release build predates the offscreen cache fix, rebuild it from current `dev` with `cargo build --manifest-path clis/Cargo.toml --locked --release -p wf-mimic --bin wf-mimic`. The current launcher disables Chromium’s GPU shader disk cache for offscreen sessions. The fixture launcher fails the run if Electron exits unexpectedly, even after the browser assertions pass. If macOS displays a crash alert, check the executable path and timestamp in Diagnostic Reports. Stop fixture runs when a new report appears. Leave the installed Conductor process running and use the rebuilt CLI with a prepared fixture after investigating the report.
 
 ~~~sh
 scratch=$(mktemp -d /tmp/wf-conductor-offscreen.XXXXXX)

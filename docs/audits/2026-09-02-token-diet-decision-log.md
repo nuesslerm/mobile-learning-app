@@ -4520,3 +4520,9 @@ The last measure P2 listed and the frame-rate entry could not give. `@buoy-gg/js
 Reading. (1) The compiler does not change what the JS thread does on this journey: 413 ms of React and native call-in work in both builds, to a tenth of a millisecond, which is also the order of the render work Buoy counted for the same journey (190 to 240 ms in 12 commits). (2) On the New Architecture the tool attributes timers, promises and animation frames but not React commits, so 88 to 93 % of the busy time is one row and the table cannot say which component it was; the render table of the earlier entries is the tool for that. (3) Three earlier samples that did not line up with the tap (3.3, 4.9, 7.2 and 0.7 % busy) are not in the table; they only show the thread idle most of the time and no freeze above 1 ms in any run.
 
 Decision: no dependency is added to the app. The measure is answered (it agrees with the render counts and the frame rates: the compiler is neutral at run time); the package would put a second proprietary tool into every preview bundle for a number that does not move. To repeat it, `pnpm add @buoy-gg/js-top@7.0.103` in a scratch tree and build as above.
+
+## 2026-12-01 · Conductor offscreen shutdown result
+
+The launcher regression exercised five simulated Electron exits in 0.139 s in one local run. The old launcher reported success after a simulated SIGBUS. The updated launcher rejects that exit after the same process cleanup, with no added wait or model calls.
+
+Decision. Require a clean Electron shutdown for a passing recording.
