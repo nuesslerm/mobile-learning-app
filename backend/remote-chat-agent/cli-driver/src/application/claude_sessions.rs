@@ -74,6 +74,7 @@ struct Proc {
     thread: String,
     workspace: String,
     cwd: String,
+    fast: bool,
     send: Arc<dyn Fn(String) -> bool + Send + Sync>,
     kill: Arc<dyn Fn() + Send + Sync>,
     next: AtomicU64,
@@ -166,7 +167,7 @@ impl ClaudeSessions {
         let args = claude::session_args(req, resume, &conversation);
         let link = linker.open(Driver::ClaudeAgent, Path::new(&req.cwd), &args).await.map_err(|e| format!("claude could not start: {e}"))?;
         let inner = Inner { last_active: Some(Instant::now()), conversation: conversation.clone(), mode: claude::permission_mode(req).to_string(), bypass: claude::permission_mode(req) == "bypassPermissions", model: req.model.clone(), ..Inner::default() };
-        let proc = Arc::new(Proc { thread: req.thread_id.clone(), workspace: workspace.to_string(), cwd: req.cwd.clone(), send: link.send, kill: link.running.kill, next: AtomicU64::new(0), inner: Mutex::new(inner), shared: Arc::clone(&self.shared) });
+        let proc = Arc::new(Proc { thread: req.thread_id.clone(), workspace: workspace.to_string(), cwd: req.cwd.clone(), fast: req.fast_mode == Some(true), send: link.send, kill: link.running.kill, next: AtomicU64::new(0), inner: Mutex::new(inner), shared: Arc::clone(&self.shared) });
         tokio::spawn(Arc::clone(&proc).read(link.running.lines, link.running.finish));
         if let Err(why) = proc.request(claude::initialize).await {
             (proc.kill)();
@@ -183,10 +184,10 @@ impl Proc {
         locked(&self.inner)
     }
 
-    /// Whether the process can run a turn in `mode`: full access can be entered only by a process launched in it (unless a turn runs, which is refused later).
-    fn takes(&self, mode: &str) -> bool {
+    /// Full access and Fast are launch settings. A busy process is left to the running-turn check.
+    fn takes(&self, mode: &str, fast: bool) -> bool {
         let inner = self.inner();
-        mode != "bypassPermissions" || inner.bypass || inner.turn.is_some()
+        inner.turn.is_some() || (self.fast == fast && (mode != "bypassPermissions" || inner.bypass))
     }
 
     /// Whether the process is still to be used; it is counted as active from now, so the idle close cannot take it between this and the turn's start.
@@ -517,14 +518,14 @@ impl SessionDriver for ClaudeSessions {
         self.await_stopped_turn(&req.thread_id).await;
         let mode = claude::permission_mode(req);
         let live = self.live(&req.thread_id);
-        let reusable = live.clone().filter(|p| p.cwd == req.cwd && p.workspace == workspace && p.takes(mode));
-        // A process that cannot take the mode is replaced by one that resumes its conversation; a running turn is left to the busy check below
+        let reusable = live.clone().filter(|p| p.cwd == req.cwd && p.workspace == workspace && p.takes(mode, req.fast_mode == Some(true)));
+        // Resume the conversation if the requested launch settings need a new process.
         let mut resumed = None;
         if let Some(stale) = live.filter(|p| reusable.as_ref().is_none_or(|r| !Arc::ptr_eq(p, r))) {
             if stale.cwd == req.cwd && stale.workspace == workspace && stale.inner().ended.is_none() {
                 resumed = Some(stale.inner().conversation.clone());
             }
-            stale.shut("the Claude Code process was replaced, its workspace or its mode changed");
+            stale.shut("the Claude Code process was replaced, its workspace or settings changed");
         }
         let again;
         let start = match resumed {
@@ -775,6 +776,26 @@ mod tests {
         assert_eq!(linker.flags()[1][..4], ["--resume".to_string(), id.clone(), "--permission-mode".into(), "bypassPermissions".into()]);
         let modes: Vec<(usize, Value)> = linker.received().into_iter().filter(|(_, m)| m["request"]["subtype"] == "set_permission_mode").map(|(start, m)| (start, m["request"]["mode"].clone())).collect();
         assert_eq!(modes, vec![(2, json!("default"))]);
+    }
+
+    #[tokio::test]
+    async fn given_fast_mode_when_it_is_cleared_then_the_conversation_resumes_without_fast_settings() {
+        let (sessions, linker) = (ClaudeSessions::default(), claude_session());
+        let fast = TurnRequest { fast_mode: Some(true), ..request("t1", "first", None) };
+
+        let first = drain(sessions.turn("w1", linker.as_ref(), &fast).await.unwrap()).await;
+        let conversation = first_session(&first);
+        let same = drain(sessions.turn("w1", linker.as_ref(), &fast).await.unwrap()).await;
+        let normal = TurnRequest { fast_mode: Some(false), ..fast };
+        let resumed = drain(sessions.turn("w1", linker.as_ref(), &normal).await.unwrap()).await;
+
+        assert_eq!((same.last(), resumed.last()), (Some(&ExecEvent::Done), Some(&ExecEvent::Done)));
+        let flags = linker.flags();
+        let enabled = flags[0].windows(2).find(|pair| pair[0] == "--settings").expect("Fast launch settings");
+        assert_eq!(serde_json::from_str::<Value>(&enabled[1]).unwrap(), json!({"fastMode":true}));
+        assert_eq!(flags[1][..2], ["--resume", conversation.as_str()]);
+        assert!(!flags[1].iter().any(|arg| arg == "--settings"));
+        assert_eq!(linker.starts(), 2);
     }
 
     #[tokio::test]

@@ -64,6 +64,9 @@ pub fn session_args(req: &TurnRequest, resume: bool, conversation: &str) -> Vec<
     if let Some(model) = &req.model {
         args.extend(["--model".to_string(), model.clone()]);
     }
+    if req.fast_mode == Some(true) {
+        args.extend(["--settings".into(), json!({"fastMode":true}).to_string()]);
+    }
     if let Some(tools) = &req.tools {
         let config = json!({"mcpServers": {"executor": {"type": "http", "url": tools.url, "headers": {"Authorization": format!("Bearer {}", tools.token)}}}});
         args.extend(["--mcp-config".to_string(), config.to_string()]);
