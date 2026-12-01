@@ -9,6 +9,7 @@ pub(crate) struct CheckProject {
     pub name: String,
     pub dir: String,
     targets: BTreeMap<String, Vec<String>>,
+    own_scopes: BTreeMap<String, Vec<String>>,
     shared_inputs: Option<Vec<String>>,
     deps: Vec<String>,
 }
@@ -40,16 +41,26 @@ pub(crate) fn discover(root: &Path) -> Result<Vec<CheckProject>, String> {
         let strings = |v: &Value| v.as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect::<Vec<_>>();
         let targets = manifest["targets"].as_object().into_iter().flatten()
             .map(|(target, config)| (target.clone(), strings(&config["inputs"]))).collect();
+        let own_scopes = manifest["targets"].as_object().into_iter().flatten()
+            .filter_map(|(target, config)| Some((target.clone(), command_scopes(config)?))).collect();
         let layer_checks = &manifest["metadata"]["layerChecks"];
         let shared_inputs = layer_checks.is_object().then(|| {
             layer_checks["sharedInputs"].as_str().map(|name| strings(&manifest["namedInputs"][name])).unwrap_or_default()
         });
         let deps = manifest["implicitDependencies"].as_array().into_iter().flatten().filter_map(Value::as_str)
             .filter(|name| !name.starts_with('!')).map(str::to_string).collect();
-        projects.push(CheckProject { name: name.to_string(), dir: dir.to_string(), targets, shared_inputs, deps });
+        projects.push(CheckProject { name: name.to_string(), dir: dir.to_string(), targets, own_scopes, shared_inputs, deps });
     }
     projects.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(projects)
+}
+
+/// The paths a `vitest run <paths>` target tests, repo-relative: the layer that target owns.
+fn command_scopes(config: &Value) -> Option<Vec<String>> {
+    let command = config["options"]["command"].as_str()?;
+    let cwd = config["options"]["cwd"].as_str().unwrap_or(".").trim_end_matches('/');
+    let args: Vec<&str> = command.strip_prefix("vitest run")?.split_whitespace().filter(|arg| !arg.starts_with('-')).collect();
+    Some(args.into_iter().map(|arg| if cwd == "." { arg.to_string() } else { format!("{cwd}/{arg}") }).collect())
 }
 
 fn reached(files: &[String], packages: &[Package], projects: &[CheckProject]) -> Vec<String> {
@@ -80,6 +91,10 @@ impl CheckProject {
 
     fn shared_change(&self, files: &[String]) -> bool {
         self.shared_inputs.as_ref().is_some_and(|inputs| files.iter().any(|file| inputs.iter().any(|input| input_matches(input, &self.dir, file))))
+    }
+
+    fn owns_test_path(&self, target: &str, path: &str) -> bool {
+        self.own_scopes.get(target).is_some_and(|scopes| scopes.iter().any(|scope| path.starts_with(scope.as_str())))
     }
 
     fn matching_inputs(&self, prefix: &str, path: &str) -> bool {
@@ -128,7 +143,7 @@ pub(crate) fn select<'a>(files: Option<&[String]>, packages: &[Package], project
                     "lint"
                 }
                 other if other.starts_with("test:unit:") => {
-                    if !scoped || !changed.iter().any(|file| matches_inputs(inputs, &project.dir, file)) {
+                    if !scoped || !changed.iter().any(|file| matches_inputs(inputs, &project.dir, file) && project.owns_test_path(target, file)) {
                         continue;
                     }
                     "test:unit"

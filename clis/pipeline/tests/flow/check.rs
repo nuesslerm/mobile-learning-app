@@ -178,7 +178,7 @@ fn gate(pkgs: &[&str]) -> String {
 }
 
 #[test]
-fn staged_layer_checks_select_owners_consumers_and_shared_fallbacks() {
+fn staged_layer_checks_run_only_the_touched_layers_and_fall_back_on_shared_files() {
     let w = Workspace::new();
     let feature = "libraries/a/features/tamil";
     w.put(&format!("{feature}/project.json"), &json!({
@@ -192,19 +192,19 @@ fn staged_layer_checks_select_owners_consumers_and_shared_fallbacks() {
             "lint:data": { "inputs": ["{projectRoot}/data/**/*"] },
             "lint:ui": { "inputs": ["{projectRoot}/ui/**/*"] },
             "test:unit": {},
-            "test:unit:domain": { "inputs": ["{projectRoot}/domain/**/*"] },
-            "test:unit:data": { "inputs": ["{projectRoot}/data/**/*", "{projectRoot}/domain/**/*"] },
-            "test:unit:ui": { "inputs": ["{projectRoot}/ui/**/*", "{projectRoot}/domain/**/*"] }
+            "test:unit:domain": { "inputs": ["{projectRoot}/domain/**/*"], "options": { "command": "vitest run features/tamil/domain/", "cwd": "libraries/a" } },
+            "test:unit:data": { "inputs": ["{projectRoot}/data/**/*", "{projectRoot}/domain/**/*"], "options": { "command": "vitest run features/tamil/data/", "cwd": "libraries/a" } },
+            "test:unit:ui": { "inputs": ["{projectRoot}/ui/**/*", "{projectRoot}/domain/**/*"], "options": { "command": "vitest run features/tamil/ui/", "cwd": "libraries/a" } }
         }
     }).to_string());
     git(w.repo.path(), &["add", "."]);
 
-    // Given owners and unit inputs, when code or shared setup changes, then only the requested pairs run.
+    // Given a layer's own test scope, when its code changes, then only that layer's lint and tests run (consumers run in the push gate); shared setup runs everything.
     for (paths, expected) in [
         (vec![format!("{feature}/ui/Practice.ts")], vec!["check:imports", "lint:ui", "test:unit:ui"]),
         (vec![format!("{feature}/data/course.ts")], vec!["check:imports", "lint:data", "test:unit:data"]),
-        (vec![format!("{feature}/domain/exercise.ts")], vec!["check:imports", "lint:domain", "test:unit:data", "test:unit:domain", "test:unit:ui"]),
-        (vec![format!("{feature}/domain/old.ts"), format!("{feature}/ui/new.ts")], vec!["check:imports", "lint:domain", "lint:ui", "test:unit:data", "test:unit:domain", "test:unit:ui"]),
+        (vec![format!("{feature}/domain/exercise.ts")], vec!["check:imports", "lint:domain", "test:unit:domain"]),
+        (vec![format!("{feature}/domain/old.ts"), format!("{feature}/ui/new.ts")], vec!["check:imports", "lint:domain", "lint:ui", "test:unit:domain", "test:unit:ui"]),
         (vec![format!("{feature}/index.ts")], vec!["check:imports", "lint", "test:unit"]),
         (vec!["test-setup.ts".to_string()], vec!["check:imports", "lint", "test:unit"]),
     ] {
@@ -245,6 +245,23 @@ fn the_staged_gate_runs_the_standalone_feature_unit_target_only_for_feature_chan
     // When only the enclosing package changes, then the nested suite stays out.
     assert_eq!(w.staged(&["--files", "libraries/a/shell.ts"], json!([]), &[]).exit_code, 0);
     assert!(!w.calls().iter().any(|call| call.contains("feature-tamil")));
+}
+
+#[test]
+fn the_staged_gate_measures_the_repo_budget_only_when_a_change_can_move_it() {
+    let w = Workspace::new();
+    w.put("frontend/app/ui/Screen.ts", "export {};\n");
+    w.put("libraries/a/Cargo.toml", "[package]\n");
+    git(w.repo.path(), &["add", "."]);
+
+    // Given only app source is staged, then the repo-wide budget is skipped
+    let r = w.staged(&["--files", "frontend/app/ui/Screen.ts"], json!([]), &[]);
+    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+    assert!(!r.stdout.contains("msg=\"known-gaps-lines\""), "{}", r.stdout);
+
+    // When a manifest is staged, then it is measured
+    let r = w.staged(&["--files", "libraries/a/Cargo.toml"], json!([]), &[]);
+    assert!(r.stdout.contains("msg=\"known-gaps-lines\""), "{}", r.stdout);
 }
 
 #[test]

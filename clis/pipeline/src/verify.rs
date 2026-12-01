@@ -569,6 +569,11 @@ fn fixture_gate(root: &Path, files: &[String]) -> i32 {
     0
 }
 
+/// The repo-wide budget scans manifests, workflows, docs and Rust sources; a change to app source alone cannot move it (CI runs it whole).
+fn budget_relevant(file: &str) -> bool {
+    !(file.starts_with("frontend/") && is_lintable(file))
+}
+
 /// `check --staged [--files ...]`: lint, the budget, `dead_refs`, the editor bundle, the Pyodide bundle, the JavaScript runner's page and the tests of what is staged (or named).
 pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     let p = parse_spec(args, &STAGED)?;
@@ -587,9 +592,14 @@ pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
             return Some(code);
         }
     }
-    let Some(budgets) = measure(&root) else {
-        wf_kit::wf_err!("wf: {}", unreadable_input(&root));
-        return Some(1);
+    let budgets = if files.is_empty() || files.iter().any(|file| budget_relevant(file)) {
+        let Some(budgets) = measure(&root) else {
+            wf_kit::wf_err!("wf: {}", unreadable_input(&root));
+            return Some(1);
+        };
+        budgets
+    } else {
+        Vec::new()
     };
     let projects = match crate::check_projects::discover(&root) {
         Ok(projects) => projects,
