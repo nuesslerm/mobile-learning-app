@@ -50,6 +50,7 @@ fn request(prompt: &str, resume: Option<&str>, cwd: &Path) -> TurnRequest {
         runtime_mode: "approval-required".into(),
         interaction_mode: "default".into(),
         provider_events: false,
+        goal_objective: None,
         reasoning_effort: None,
         fast_mode: None,
         resume: resume.map(str::to_string),

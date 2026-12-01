@@ -59,6 +59,10 @@ pub fn thread_rollback(id: u64, thread: &str, count: usize) -> String {
     line(json!({"id":id,"method":"thread/rollback","params":{"threadId":thread,"numTurns":count}}))
 }
 
+pub fn thread_goal_set(id: u64, thread: &str, objective: &str) -> String {
+    line(json!({"id":id,"method":"thread/goal/set","params":{"threadId":thread,"objective":objective,"status":"active"}}))
+}
+
 pub fn thread_unarchive(id: u64, thread: &str) -> String {
     line(json!({"id": id, "method": "thread/unarchive", "params": {"threadId": thread}}))
 }
@@ -529,6 +533,9 @@ pub fn provider_event(thread_id: &str, method: &str, params: &Value) -> Option<E
     let item = &params["item"];
     let event = match method {
         "turn/started" => json!({"type":"turn.started"}),
+        "thread/goal/updated" if params["goal"].is_object() => {
+            json!({"type":"thread.goal.updated","goal":params["goal"]})
+        }
         "item/started" | "item/completed" if item["type"] == "agentMessage" => {
             let event_type = if method == "item/started" { "item.started" } else { "item.completed" };
             json!({
@@ -592,7 +599,7 @@ mod tests {
     }
 
     fn req() -> TurnRequest {
-        TurnRequest { thread_id: "t".into(), run_id: "r".into(), instance_id: "codex".into(), model: Some("gpt-x".into()), cwd: ".".into(), prompt: "go".into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, reasoning_effort: None, fast_mode: None, resume: None, tools: None }
+        TurnRequest { thread_id: "t".into(), run_id: "r".into(), instance_id: "codex".into(), model: Some("gpt-x".into()), cwd: ".".into(), prompt: "go".into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, goal_objective: None, reasoning_effort: None, fast_mode: None, resume: None, tools: None }
     }
 
     fn feed(translator: &mut Translator, frames: &[Value]) -> Vec<Step> {

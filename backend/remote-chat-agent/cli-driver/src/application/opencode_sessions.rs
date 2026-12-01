@@ -583,7 +583,7 @@ mod tests {
     use crate::testing::{frame, opencode_server, ScriptedLinker};
 
     fn request(thread: &str, prompt: &str, resume: Option<&str>) -> TurnRequest {
-        TurnRequest { thread_id: thread.into(), run_id: "r".into(), instance_id: "opencode".into(), model: Some("opencode-go/kimi".into()), cwd: "work".into(), prompt: prompt.into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, reasoning_effort: None, fast_mode: None, resume: resume.map(str::to_string), tools: None }
+        TurnRequest { thread_id: thread.into(), run_id: "r".into(), instance_id: "opencode".into(), model: Some("opencode-go/kimi".into()), cwd: "work".into(), prompt: prompt.into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, goal_objective: None, reasoning_effort: None, fast_mode: None, resume: resume.map(str::to_string), tools: None }
     }
 
     async fn drain(mut events: mpsc::Receiver<ExecEvent>) -> Vec<ExecEvent> {

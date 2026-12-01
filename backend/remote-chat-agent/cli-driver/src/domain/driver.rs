@@ -61,6 +61,7 @@ pub struct TurnRequest {
     pub runtime_mode: String,
     pub interaction_mode: String,
     pub provider_events: bool,
+    pub goal_objective: Option<String>,
     pub reasoning_effort: Option<String>,
     pub fast_mode: Option<bool>,
     /// The CLI's conversation to go on with (Claude Code's `--resume`, opencode's `--session`, Codex's `thread/resume`), when the thread has one.

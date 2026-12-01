@@ -32,11 +32,18 @@ struct Thread {
     turn: Option<String>,
     translator: Translator,
     provider_events: bool,
+    // A fast turn's completion waits for the goal acknowledgement.
+    goal_submission: Option<GoalSubmission>,
     completion: codex::Completion,
     /// An interrupt was asked for before the server named the turn.
     stop_asked: bool,
     cleanup_on_stop: bool,
     commands: HashSet<String>,
+}
+
+#[derive(Default)]
+struct GoalSubmission {
+    completion: Option<Value>,
 }
 
 struct Waiting {
@@ -173,7 +180,7 @@ impl CodexSessions {
                 (id, true, started)
             }
         };
-        locked(&server.inner).threads.entry(codex.clone()).or_insert_with(|| Thread { rca: req.thread_id.clone(), tx: None, turn: None, translator: Translator::default(), provider_events: false, completion: codex::Completion::new(&profile, fresh), stop_asked: false, cleanup_on_stop: false, commands: HashSet::new() });
+        locked(&server.inner).threads.entry(codex.clone()).or_insert_with(|| Thread { rca: req.thread_id.clone(), tx: None, turn: None, translator: Translator::default(), provider_events: false, goal_submission: None, completion: codex::Completion::new(&profile, fresh), stop_asked: false, cleanup_on_stop: false, commands: HashSet::new() });
         locked(&self.shared.live).insert(req.thread_id.clone(), Live { server: Arc::clone(server), codex: codex.clone() });
         Ok((codex, fresh))
     }
@@ -327,6 +334,16 @@ impl Server {
                 }
             }
             let Some(tx) = t.tx.clone() else { return };
+            if let Some(goal) = &mut t.goal_submission {
+                if method == "turn/completed" {
+                    goal.completion = Some(params.clone());
+                    return;
+                }
+                if method == "thread/goal/updated" {
+                    // The set response is the source of the initial goal update.
+                    return;
+                }
+            }
             if method == "item/started" && params["item"]["type"] == "commandExecution" {
                 t.commands.extend(params["item"]["id"].as_str().map(str::to_string));
             }
@@ -389,6 +406,28 @@ impl Server {
                 }
                 break;
             }
+        }
+    }
+
+    async fn submit_goal(self: Arc<Self>, thread: String, objective: String, tx: mpsc::Sender<ExecEvent>, provider_events: bool) {
+        let outcome = self.request(|id| codex::thread_goal_set(id, &thread, &objective)).await;
+        let event = match outcome {
+            Ok(result) if result["goal"]["objective"] == objective && result["goal"]["status"] == "active" => {
+                if provider_events {
+                    codex::provider_event(&thread, "thread/goal/updated", &result)
+                } else {
+                    None
+                }
+            }
+            Ok(_) => Some(ExecEvent::Error("Codex did not confirm the requested goal".into())),
+            Err(error) => Some(ExecEvent::Error(format!("Codex could not set the goal: {error}"))),
+        };
+        if let Some(event) = event {
+            let _ = tx.send(event).await;
+        }
+        let completion = self.inner().threads.get_mut(&thread).and_then(|t| t.goal_submission.take()).and_then(|goal| goal.completion);
+        if let Some(params) = completion {
+            self.on_notification("turn/completed", &params).await;
         }
     }
 
@@ -515,6 +554,7 @@ impl SessionDriver for CodexSessions {
             thread.commands.clear();
             thread.translator.reset();
             thread.provider_events = req.provider_events;
+            thread.goal_submission = req.goal_objective.as_ref().map(|_| GoalSubmission::default());
             thread.completion.start(req);
             inner.last_active = Some(Instant::now());
         }
@@ -537,6 +577,7 @@ impl SessionDriver for CodexSessions {
                 }
                 (Some(thread), Err(_)) => {
                     thread.tx = None;
+                    thread.goal_submission = None;
                     None
                 }
                 (None, _) => None,
@@ -545,6 +586,9 @@ impl SessionDriver for CodexSessions {
         started.map_err(|why| format!("codex could not start the turn: {why}"))?;
         if let Some(turn) = stop {
             server.send_interrupt(&codex, &turn);
+        }
+        if let Some(objective) = &req.goal_objective {
+            tokio::spawn(server.submit_goal(codex, objective.clone(), tx, req.provider_events));
         }
         Ok(rx)
     }
@@ -633,7 +677,7 @@ mod tests {
     use crate::testing::{app_server, reply, say, started};
 
     fn request(thread: &str, prompt: &str, resume: Option<&str>) -> TurnRequest {
-        TurnRequest { thread_id: thread.into(), run_id: "r".into(), instance_id: "codex".into(), model: None, cwd: "work".into(), prompt: prompt.into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, reasoning_effort: None, fast_mode: None, resume: resume.map(str::to_string), tools: None }
+        TurnRequest { thread_id: thread.into(), run_id: "r".into(), instance_id: "codex".into(), model: None, cwd: "work".into(), prompt: prompt.into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, goal_objective: None, reasoning_effort: None, fast_mode: None, resume: resume.map(str::to_string), tools: None }
     }
 
     async fn drain(mut events: mpsc::Receiver<ExecEvent>) -> Vec<ExecEvent> {
@@ -674,6 +718,59 @@ mod tests {
         assert_eq!((linker.starts(), linker.opened()), (1, vec![std::path::PathBuf::from("work")]));
         assert_eq!(methods(&linker).into_iter().map(|(_, m)| m).collect::<Vec<_>>(), ["initialize", "initialized", "thread/start", "turn/start"]);
         assert_eq!(linker.received_of("turn/start")[0].1["params"]["threadId"], "th-1");
+    }
+
+    #[tokio::test]
+    async fn a_goal_acknowledgement_precedes_completion_even_when_the_codex_turn_finishes_first() {
+        let sessions = CodexSessions::default();
+        let linker = ScriptedLinker::reacting(|_, m| {
+            let id = &m["id"];
+            let params = &m["params"];
+            match m["method"].as_str() {
+                Some("initialize") => vec![reply(id, json!({}))],
+                Some("thread/start") => vec![reply(id, json!({"thread":{"id":"th-1"}}))],
+                Some("turn/start") => vec![reply(id, json!({"turn":{"id":"u-1"}})),
+                    started("th-1", "u-1"), crate::testing::finish("th-1", "u-1", "completed")],
+                Some("thread/goal/set") => {
+                    let goal = json!({"threadId":"th-1","objective":params["objective"],"status":"active"});
+                    vec![crate::testing::note("thread/goal/updated", json!({"threadId":"th-1","goal":goal})),
+                        reply(id, json!({"goal":goal}))]
+                }
+                _ => vec![],
+            }
+        });
+        let req = TurnRequest { goal_objective: Some("review".into()), provider_events: true,
+            ..request("t1", "/goal review", None) };
+        let events = drain(sessions.turn("w1", linker.as_ref(), &req).await.unwrap()).await;
+        let requests = methods(&linker).into_iter().map(|(_, method)| method).collect::<Vec<_>>();
+        assert_eq!(requests, ["initialize", "initialized", "thread/start", "turn/start", "thread/goal/set"]);
+        assert_eq!(linker.received_of("turn/start")[0].1["params"]["input"][0]["text"], "/goal review");
+        assert_eq!(linker.received_of("thread/goal/set")[0].1["params"],
+            json!({"threadId":"th-1","objective":"review","status":"active"}));
+        let goals = events.iter().filter(|event| matches!(event, ExecEvent::ProviderEvent { event, .. }
+            if event["type"] == "thread.goal.updated" && event["goal"]["objective"] == "review")).count();
+        assert_eq!(goals, 1);
+        assert!(matches!(events[events.len()-3], ExecEvent::ProviderEvent { .. }));
+        assert!(matches!(events[events.len()-2], ExecEvent::ProviderCompletion(_)));
+        assert_eq!(events.last(), Some(&ExecEvent::Done));
+    }
+
+    #[tokio::test]
+    async fn a_refused_codex_turn_does_not_change_its_goal() {
+        let sessions = CodexSessions::default();
+        let linker = ScriptedLinker::reacting(|_, m| {
+            let id = &m["id"];
+            match m["method"].as_str() {
+                Some("initialize") => vec![reply(id, json!({}))],
+                Some("thread/start") => vec![reply(id, json!({"thread":{"id":"th-1"}}))],
+                Some("turn/start") => vec![say(json!({"id":id,"error":{"message":"refused fixture turn"}}))],
+                _ => vec![],
+            }
+        });
+        let req = TurnRequest { goal_objective: Some("review".into()), ..request("t1", "/goal review", None) };
+        let result = sessions.turn("w1", linker.as_ref(), &req).await;
+        assert!(result.unwrap_err().contains("refused fixture turn"));
+        assert!(linker.received_of("thread/goal/set").is_empty());
     }
 
     #[tokio::test]

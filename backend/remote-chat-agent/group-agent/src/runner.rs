@@ -36,6 +36,7 @@ pub struct TurnInput {
     pub runtime_mode: Option<String>,
     pub interaction_mode: Option<String>,
     pub provider_events: bool,
+    pub goal_objective: Option<String>,
     pub reasoning_effort: Option<String>,
     pub fast_mode: Option<bool>,
 }
@@ -339,6 +340,7 @@ impl Runner {
             runtime_mode: input.runtime_mode.clone().unwrap_or_else(|| "full-access".into()),
             interaction_mode: input.interaction_mode.clone().unwrap_or_else(|| "default".into()),
             provider_events: input.provider_events,
+            goal_objective: input.goal_objective,
             reasoning_effort: input.reasoning_effort,
             fast_mode: input.fast_mode,
             resume: self.engine.provider_session(thread, driver.id()).unwrap_or(None),
@@ -523,7 +525,7 @@ impl Runner {
         let view = self.thread(thread).map_err(|_| Started::Nothing)?;
         let workspace = item.workspace.clone().or_else(|| view.workspace.clone()).unwrap_or_default();
         let driver = item.driver.clone().or_else(|| view.driver.clone()).unwrap_or_default();
-        let input = TurnInput { workspace, driver, model: item.model.clone(), prompt: item.prompt.clone(), runtime_mode: item.runtime_mode.clone(), interaction_mode: item.interaction_mode.clone(), provider_events: false, reasoning_effort: None, fast_mode: None };
+        let input = TurnInput { workspace, driver, model: item.model.clone(), prompt: item.prompt.clone(), runtime_mode: item.runtime_mode.clone(), interaction_mode: item.interaction_mode.clone(), provider_events: false, goal_objective: None, reasoning_effort: None, fast_mode: None };
         let prepared = match self.prepare(thread, &Known::of(&view), Some(item.item.clone()), input) {
             Ok(prepared) => prepared,
             Err(refusal) if refusal.code == code::TURN_RUNNING => return Err(Started::Nothing),

@@ -217,6 +217,9 @@ pub struct StartParams {
     /// Existing files supplied by the client relative to the executor's checkout.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub workspace_attachment_paths: Vec<String>,
+    /// A Codex goal submitted with this turn. The prompt still contains the original user message.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub goal_objective: Option<String>,
     /// Absolute directories selected by the user for this turn's provider context.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub linked_directories: Vec<String>,
@@ -243,6 +246,10 @@ impl StartParams {
         }
         for (name, value) in [("model", &parsed.model), ("runtime_mode", &parsed.runtime_mode), ("interaction_mode", &parsed.interaction_mode), ("reasoning_effort", &parsed.reasoning_effort)] {
             not_empty(name, value)?;
+        }
+        not_empty("goal_objective", &parsed.goal_objective)?;
+        if parsed.goal_objective.is_some() && parsed.driver != "codex" {
+            return Err(ParamError("goal_objective requires the codex driver".into()));
         }
         if parsed.workspace_attachment_paths.iter().any(|path| {
             path.contains('\\')
@@ -358,7 +365,7 @@ mod tests {
     #[test]
     fn given_params_a_mapper_builds_when_encoded_and_read_back_then_they_are_the_same_and_left_out_fields_stay_out() {
         // Given a start with every field, a start with only the required ones, and a history with no limit
-        let all = StartParams { thread: "t1".into(), workspace: "w1".into(), driver: "claudeAgent".into(), model: Some("opus".into()), prompt: "fix it".into(), attachments: Some(vec!["a1".into()]), runtime_mode: Some("auto-accept-edits".into()), interaction_mode: Some("plan".into()), provider_events: Some(true), reasoning_effort: Some("high".into()), fast_mode: Some(false), workspace_attachment_paths: vec![".context/attachments/fixture/a.txt".into()], linked_directories: vec!["/fixture/a".into()], checkpoint_alias_prefix: Some("refs/client-checkpoints/t1".into()) };
+        let all = StartParams { thread: "t1".into(), workspace: "w1".into(), driver: "codex".into(), model: Some("gpt-x".into()), prompt: "/goal fix it".into(), goal_objective: Some("fix it".into()), attachments: Some(vec!["a1".into()]), runtime_mode: Some("auto-accept-edits".into()), interaction_mode: Some("plan".into()), provider_events: Some(true), reasoning_effort: Some("high".into()), fast_mode: Some(false), workspace_attachment_paths: vec![".context/attachments/fixture/a.txt".into()], linked_directories: vec!["/fixture/a".into()], checkpoint_alias_prefix: Some("refs/client-checkpoints/t1".into()) };
         let minimal = StartParams { thread: "t1".into(), workspace: "w1".into(), driver: "codex".into(), prompt: "p".into(), ..StartParams::default() };
         let history = HistoryParams { thread: "t1".into(), after_seq: 4, limit: None, include_created_at: None };
         // When each is encoded and read back

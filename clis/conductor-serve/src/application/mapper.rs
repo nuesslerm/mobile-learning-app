@@ -120,6 +120,12 @@ impl Mapper<'_> {
                     .transpose()
                     .map_err(|_| "Conductor linked directories must be an array of paths")?
                     .unwrap_or_default();
+                let goal_objective = if driver == "codex" {
+                    prompt.strip_prefix("/goal").filter(|rest| rest.starts_with(char::is_whitespace))
+                        .map(str::trim).filter(|objective| !objective.is_empty()).map(str::to_owned)
+                } else {
+                    None
+                };
                 let params = StartParams {
                     thread,
                     workspace,
@@ -127,6 +133,7 @@ impl Mapper<'_> {
                     model,
                     prompt,
                     workspace_attachment_paths: attachment_paths,
+                    goal_objective,
                     linked_directories,
                     runtime_mode: config.as_ref()
                         .filter(|value| value["provider"] == "claude" && value["requiresToolApprovals"] == true)

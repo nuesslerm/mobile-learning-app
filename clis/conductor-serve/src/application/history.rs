@@ -76,6 +76,9 @@ pub fn event_rows(
                             codex_sessions.insert(turn, thread_id.clone());
                             json!({"type":"system","session_id":thread_id})
                         }
+                        Some("thread.goal.updated") => {
+                            json!({"type":"codex_goal_updated","session_id":thread_id,"goal":payload["goal"]})
+                        }
                         Some("item.completed") if payload["item"]["type"] == "agentMessage" => {
                             let text = payload["item"]["text"]
                                 .as_str()

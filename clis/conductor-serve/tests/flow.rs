@@ -457,6 +457,21 @@ mod mapping {
     }
 
     #[test]
+    fn given_a_codex_goal_when_submitted_twice_then_rca_receives_one_turn_with_the_exact_objective() {
+        let mut agent = FakeAgent::default();
+        let mut state = Memory::default();
+        let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
+        create(&mut mapper);
+        let prompt = "/goal Verify checkout\nKeep the reports";
+        let result = mapper.handle(turn(prompt)).unwrap();
+        assert_eq!(mapper.handle(turn(prompt)), Ok(result));
+        assert_eq!(agent.calls.iter().filter(|(method, _)| method == "turn.start").count(), 1);
+        let (_, sent) = agent.calls.last().unwrap();
+        assert_eq!(sent["goal_objective"], "Verify checkout\nKeep the reports");
+        assert_eq!(sent["prompt"], prompt);
+    }
+
+    #[test]
     fn repeated_turn_reuses_the_rca_ids_across_mapper_instances() {
         let mut agent = FakeAgent::default();
         let mut state = Memory::default();
