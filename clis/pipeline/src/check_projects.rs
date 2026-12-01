@@ -94,7 +94,7 @@ impl CheckProject {
     }
 
     fn owns_test_path(&self, target: &str, path: &str) -> bool {
-        self.own_scopes.get(target).map_or(true, |scopes| scopes.iter().any(|scope| path.starts_with(scope.as_str())))
+        self.own_scopes.get(target).is_none_or(|scopes| scopes.iter().any(|scope| path.starts_with(scope.as_str())))
     }
 
     fn matching_inputs(&self, prefix: &str, path: &str) -> bool {
