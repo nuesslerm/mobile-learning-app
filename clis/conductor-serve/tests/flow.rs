@@ -445,8 +445,8 @@ mod mapping {
             chat: "chat".into(), session: "provider".into(),
             count: 1, rpc_id: 9, invoke_id: 746,
         };
-        assert_eq!(mapper.handle(reset()), Ok(Mapped::SidecarReply(9)));
-        assert_eq!(mapper.handle(reset()), Ok(Mapped::SidecarReply(9)));
+        assert_eq!(mapper.handle(reset()), Ok(Mapped::SidecarReply(9, Value::Null)));
+        assert_eq!(mapper.handle(reset()), Ok(Mapped::SidecarReply(9, Value::Null)));
         assert_eq!(
             agent.calls.iter().filter(|(method, _)| method == "thread.rollback").collect::<Vec<_>>(),
             [&("thread.rollback".into(), json!({
@@ -454,6 +454,47 @@ mod mapping {
                 "codex":{"session":"provider","expected_tip":"drop"}
             }))]
         );
+    }
+
+    #[test]
+    fn given_mapped_codex_usage_when_the_panel_opens_then_the_latest_context_and_available_quota_are_returned() {
+        use agent_api_agent::lifecycle::LifecycleEvent;
+        let counts = json!({"totalTokens":1290,"inputTokens":1234,"cachedInputTokens":0,"outputTokens":56,"reasoningOutputTokens":0});
+        let limits = json!({"limitId":"codex","limitName":"Codex","primary":{"usedPercent":24,"windowDurationMins":300,"resetsAt":1700000000},"planType":"plus"});
+        for report_limits in [false, true] {
+            let update = |seq, payload| LifecycleEvent::ProviderEvent {
+                provider: "codex".into(), thread_id: "provider".into(), event: payload,
+            }.into_event("rca-chat", Some("rca-turn"), seq);
+            let mut events = vec![update(1, json!({"type":"thread.token_usage.updated","tokenUsage":{
+                "total":{"totalTokens":9000},"last":counts,"modelContextWindow":10000
+            }}))];
+            if report_limits {
+                events.push(update(2, json!({"type":"account.rate_limits.updated","rateLimits":limits})));
+            }
+            let mut agent = FakeAgent {
+                history: serde_json::to_value(agent_api_agent::HistoryResult::new(&events, events.len() as u64, false)).unwrap(),
+                ..Default::default()
+            };
+            let mut state = Memory::default();
+            let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
+            create(&mut mapper);
+            let request = json!({"jsonrpc":"2.0","id":9,"method":"contextUsage","params":{"type":"context_usage","agentType":"codex","id":"chat"}});
+            let envelope = json!({"type":"invoke","id":1,"cmd":"rpc_to_sidecar","args":{"line":request.to_string()}});
+            let operation = conductor_serve::domain::operation::classify(&envelope).unwrap();
+            let Ok(Mapped::SidecarReply(9, reply)) = mapper.handle(operation) else {
+                panic!("expected mapped usage response");
+            };
+            let mut expected = counts.clone();
+            expected["percentUsed"] = json!(12.9);
+            expected["modelContextWindow"] = json!(10000);
+            if report_limits {
+                let mut limits = limits.clone();
+                limits.as_object_mut().unwrap().remove("limitId");
+                expected["rateLimits"] = limits;
+            }
+            assert_eq!(reply, json!({"id":"chat","type":"context_usage","agentType":"codex","contextUsageData":expected}));
+            assert_eq!(agent.calls.last().unwrap().1["thread"], "rca-chat");
+        }
     }
 
     #[test]

@@ -545,6 +545,12 @@ pub fn provider_event(thread_id: &str, method: &str, params: &Value) -> Option<E
     let item = &params["item"];
     let event = match method {
         "turn/started" => json!({"type":"turn.started"}),
+        "thread/tokenUsage/updated" if params["tokenUsage"]["last"].is_object() => {
+            json!({"type":"thread.token_usage.updated","tokenUsage":params["tokenUsage"]})
+        }
+        "account/rateLimits/updated" if params["rateLimits"].is_object() => {
+            json!({"type":"account.rate_limits.updated","rateLimits":params["rateLimits"]})
+        }
         "thread/goal/cleared" => json!({"type":"thread.goal.cleared","threadId":thread_id}),
         "thread/goal/updated" if params["goal"].is_object() => {
             json!({"type":"thread.goal.updated","goal":params["goal"]})
@@ -570,6 +576,24 @@ fn provider_event_value(thread_id: &str, event: Value) -> ExecEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn given_codex_usage_updates_when_forwarded_then_the_context_window_and_quota_windows_survive() {
+        let counts = json!({"totalTokens":1290,"inputTokens":1234,"cachedInputTokens":0,"outputTokens":56,"reasoningOutputTokens":0});
+        let usage = json!({"total":counts,"last":counts,"modelContextWindow":10000});
+        let limits = json!({"limitName":"Codex","primary":{"usedPercent":24,"windowDurationMins":300,"resetsAt":1700000000},"planType":"plus"});
+        for (method, params, expected) in [
+            ("thread/tokenUsage/updated", json!({"tokenUsage":usage}), json!({"type":"thread.token_usage.updated","tokenUsage":usage})),
+            ("account/rateLimits/updated", json!({"rateLimits":limits}), json!({"type":"account.rate_limits.updated","rateLimits":limits})),
+        ] {
+            let Some(ExecEvent::ProviderEvent { provider, thread_id, event }) = provider_event("scripted-thread", method, &params) else {
+                panic!("expected usage update for {method}");
+            };
+            assert_eq!(provider, "codex");
+            assert_eq!(thread_id, "scripted-thread");
+            assert_eq!(event, expected);
+        }
+    }
 
     #[test]
     fn given_a_resumed_thread_when_usage_updates_repeat_then_completion_counts_only_this_turn() {

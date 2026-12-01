@@ -134,7 +134,7 @@ enum Action {
     Forward,
     ForwardSetup(Value),
     Reply(Value),
-    SidecarReply(i64),
+    SidecarReply(i64, Value),
     Follow(Track),
 }
 
@@ -166,7 +166,8 @@ impl Gateway {
         let mut store = Store::open(&self.settings.database)?;
         let native_fallback = match &operation {
             Operation::RenameChat { chat, .. } => Some(*chat),
-            Operation::Cancel { chat, .. } | Operation::Steer { chat, .. } => Some(chat.as_str()),
+            Operation::Cancel { chat, .. } | Operation::Steer { chat, .. }
+            | Operation::ContextUsage { chat, .. } => Some(chat.as_str()),
             _ => None,
         };
         if let Some(chat) = native_fallback {
@@ -203,7 +204,7 @@ impl Gateway {
         match mapper.handle(operation)? {
             Mapped::Forward => Ok(Action::Forward),
             Mapped::Reply(result) => Ok(Action::Reply(result)),
-            Mapped::SidecarReply(id) => Ok(Action::SidecarReply(id)),
+            Mapped::SidecarReply(id, result) => Ok(Action::SidecarReply(id, result)),
             Mapped::Turn { thread, rca_turn } => {
                 let (chat, turn, user_message) = turn.ok_or("Missing Conductor turn identity")?;
                 let track = Track {
@@ -270,9 +271,9 @@ async fn relay(
                         Ok(Action::Forward) => native.send(NativeMessage::Text(text.to_string().into())).await.map_err(error)?,
                         Ok(Action::ForwardSetup(frame)) => native.send(NativeMessage::Text(frame.to_string().into())).await.map_err(error)?,
                         Ok(Action::Reply(result)) => send(&mut socket, json!({"type":"response","id":id,"ok":true,"result":result})).await?,
-                        Ok(Action::SidecarReply(rpc_id)) => {
+                        Ok(Action::SidecarReply(rpc_id, result)) => {
                             send(&mut socket, json!({"type":"response","id":id,"ok":true,"result":null})).await?;
-                            let line = json!({"jsonrpc":"2.0","id":rpc_id,"result":null}).to_string();
+                            let line = json!({"jsonrpc":"2.0","id":rpc_id,"result":result}).to_string();
                             send(&mut socket, json!({"type":"event","event":"rpc_from_sidecar","payload":{"line":line}})).await?;
                         }
                         Ok(Action::Follow(track)) => {

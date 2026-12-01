@@ -322,6 +322,18 @@ impl Server {
             self.inner().asks.retain(|_, w| &w.rpc != resolved);
             return;
         }
+        if method == "account/rateLimits/updated" {
+            let targets: Vec<_> = self.inner().threads.iter().filter_map(|(id, thread)| {
+                if !thread.provider_events {
+                    return None;
+                }
+                Some((thread.tx.clone()?, codex::provider_event(id, method, params)?))
+            }).collect();
+            for (tx, event) in targets {
+                let _ = tx.send(event).await;
+            }
+            return;
+        }
         let Some(thread) = params["threadId"].as_str() else { return };
         let (tx, events, stop, cleanup) = {
             let mut inner = self.inner();

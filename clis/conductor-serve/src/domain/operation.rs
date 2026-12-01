@@ -45,6 +45,10 @@ pub enum Operation<'a> {
         rpc_id: i64,
         invoke_id: i64,
     },
+    ContextUsage {
+        chat: String,
+        rpc_id: i64,
+    },
     History {
         chat: &'a str,
         limit: usize,
@@ -212,6 +216,16 @@ fn sidecar(args: &Value, invoke_id: i64) -> Result<Operation<'static>, &'static 
             rpc_id: rpc["id"].as_i64().ok_or("Missing Conductor rollback RPC id")?,
             count,
             invoke_id,
+        });
+    }
+    if rpc["method"] == "contextUsage" && rpc["params"]["agentType"] == "codex" {
+        let params = &rpc["params"];
+        if rpc["jsonrpc"] != "2.0" || params["type"] != "context_usage" {
+            return Err("Invalid Conductor Codex usage request");
+        }
+        return Ok(Operation::ContextUsage {
+            chat: required(&params["id"])?.into(),
+            rpc_id: rpc["id"].as_i64().ok_or("Missing Conductor usage RPC id")?,
         });
     }
     if rpc["method"] != "query" {

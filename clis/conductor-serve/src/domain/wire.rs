@@ -151,6 +151,11 @@ impl TurnIdentity<'_> {
             else {
                 return Ok(None);
             };
+            if provider == "codex" && matches!(event["type"].as_str(),
+                Some("thread.token_usage.updated" | "account.rate_limits.updated"))
+            {
+                return Ok(None);
+            }
             return Ok(match (self.provider_events, provider.as_str(), claude) {
                 (true, "codex", None) => Some(self.agent_notification(event, &thread_id, &id)),
                 (true, "claudeAgent", Some(config)) => {
@@ -278,6 +283,52 @@ impl TurnIdentity<'_> {
         let line = json!({"jsonrpc":"2.0","method":method,"params":params}).to_string();
         json!({"type":"event","event":"rpc_from_sidecar","payload":{"line":line}})
     }
+}
+
+pub fn codex_usage<'a>(chat: &str, events: impl Iterator<Item = &'a Event>) -> Result<Value, String> {
+    let mut usage = None;
+    let mut limits = None;
+    for event in events.filter(|event| event.kind == "turn.provider_event") {
+        let LifecycleEvent::ProviderEvent { provider, event, .. } =
+            LifecycleEvent::from_event(event).map_err(|error| error.to_string())?
+        else { continue };
+        if provider == "codex" {
+            match event["type"].as_str() {
+                Some("thread.token_usage.updated") => usage = event.get("tokenUsage").cloned(),
+                Some("account.rate_limits.updated") => limits = event.get("rateLimits").cloned(),
+                _ => {}
+            }
+        }
+    }
+    let mut result = json!({"id":chat,"type":"context_usage","agentType":"codex"});
+    let mut context = serde_json::Map::new();
+    if let Some(usage) = usage {
+        let last = &usage["last"];
+        for field in ["totalTokens", "inputTokens", "cachedInputTokens", "outputTokens", "reasoningOutputTokens"] {
+            if let Some(count) = last[field].as_u64() {
+                context.insert(field.into(), json!(count));
+            }
+        }
+        if let Some(window) = usage["modelContextWindow"].as_u64().filter(|window| *window > 0) {
+            context.insert("modelContextWindow".into(), json!(window));
+            if let Some(tokens) = last["totalTokens"].as_u64() {
+                context.insert("percentUsed".into(), json!((tokens as f64 / window as f64) * 100.0));
+            }
+        }
+    }
+    if let Some(limits) = limits {
+        let limits = ["limitName", "primary", "secondary", "planType"].into_iter()
+            .filter_map(|field| limits.get(field).filter(|value| !value.is_null())
+                .map(|value| (field.into(), value.clone())))
+            .collect::<serde_json::Map<_, _>>();
+        if !limits.is_empty() {
+            context.insert("rateLimits".into(), Value::Object(limits));
+        }
+    }
+    if !context.is_empty() {
+        result["contextUsageData"] = Value::Object(context);
+    }
+    Ok(result)
 }
 
 pub fn codex_completion(config: Option<&Value>, completion: &Value) -> Value {

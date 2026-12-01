@@ -285,7 +285,11 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
         .sleeping(2500)
         .notify(&m2_started, m2_open)
         .notify(&m2_completed, m2_close)
-        .notify("thread/tokenUsage/updated", json!({"threadId":"scripted-thread","turnId":"scripted-turn","tokenUsage":{"total":{"inputTokens":21,"cachedInputTokens":4,"cacheWriteInputTokens":1,"outputTokens":13,"reasoningOutputTokens":5},"last":{"inputTokens":11,"cachedInputTokens":2,"cacheWriteInputTokens":0,"outputTokens":7,"reasoningOutputTokens":2}}}))
+        .notify("thread/tokenUsage/updated", json!({"threadId":"scripted-thread","turnId":"scripted-turn","tokenUsage":{"total":{"inputTokens":21,"cachedInputTokens":4,"cacheWriteInputTokens":1,"outputTokens":13,"reasoningOutputTokens":5,"totalTokens":34},"last":{"inputTokens":11,"cachedInputTokens":2,"cacheWriteInputTokens":0,"outputTokens":7,"reasoningOutputTokens":2,"totalTokens":18},"modelContextWindow":100}}))
+        .notify("account/rateLimits/updated", json!({"rateLimits":{"limitId":"codex","limitName":"Codex",
+            "primary":{"usedPercent":24,"windowDurationMins":300,"resetsAt":1796126000},
+            "secondary":{"usedPercent":68,"windowDurationMins":10080,"resetsAt":1796129000},
+            "planType":"plus"}}))
         .turn_ended("scripted-thread", "scripted-turn", "completed");
     cli.script(
         "codex",
@@ -625,6 +629,19 @@ CONDUCTOR_EOF_fixture",
         "jsonrpc":"2.0","method":"sessionStatusNotification",
         "params":{"type":"session_status_notification","id":"c-chat","agentType":"codex","status":"idle"}
     }));
+    let usage_request = json!({"jsonrpc":"2.0","id":42,"method":"contextUsage",
+        "params":{"type":"context_usage","id":"c-chat","agentType":"codex"}});
+    send!(socket, json!({"type":"invoke","id":42,"cmd":"rpc_to_sidecar",
+        "args":{"line":usage_request.to_string()}}));
+    assert_eq!(read!(socket), json!({"type":"response","id":42,"ok":true,"result":null}));
+    let usage_reply = notification(&read!(socket));
+    assert_eq!(usage_reply["id"], 42);
+    let usage = &usage_reply["result"]["contextUsageData"];
+    assert_eq!(usage["totalTokens"], 18);
+    assert_eq!(usage["modelContextWindow"], 100);
+    assert_eq!(usage["percentUsed"], 18.0);
+    assert_eq!(usage["rateLimits"]["primary"]["usedPercent"], 24);
+    assert_eq!(usage["rateLimits"]["secondary"]["usedPercent"], 68);
     send!(socket, query(4));
     assert_eq!(
         read!(socket),

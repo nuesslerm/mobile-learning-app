@@ -19,3 +19,5 @@ Store the dedicated SSH private key in the CI deployment scope in Bitwarden (sec
 Push a commit to `dev` with `[deploy:rca-test] [images:azure-rca] [services:remote-chat-agent,t3-serve,orca-serve]` in the commit message. After the ARM64 images and integration checks succeed, the hosted pipeline deploys that commit to both configured test targets.
 
 The deploy runs without `agent-shell` or `vm-ops-api`: both are removed (issue 114), and `wf ship` only builds, promotes and publishes.
+
+The app's coding-agent runs list reads `GET /runs/list` and `GET /runs/detail/<id>` on the deployed RCA service (issue 115); a deploy of this commit makes them answer on both targets.
