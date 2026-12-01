@@ -121,7 +121,8 @@ class ExerciseRun:
         )
         self.tap("TamilWriteDone")
         self.frame("Practice complete")
-        self.screenshot("tamil-handwriting-accepted", "TamilWriteVerdict")
+        # the verdict is a static text, which iOS gives no accessibility id: the label was waited for above, Done is the id on the same screen
+        self.screenshot("tamil-handwriting-accepted", "TamilWriteDone")
 
     def wait_for_code_line(self):
         # The WebView exposes individual lines to point queries after CodeMirror hydrates.
