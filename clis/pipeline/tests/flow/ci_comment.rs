@@ -434,68 +434,6 @@ fn iso(secs: i64) -> String {
     format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z", if m <= 2 { y + 1 } else { y }, m, d, rem / 3600, rem % 3600 / 60, rem % 60)
 }
 
-/// A green run that finished a few minutes ago, with the VM's numbers served for that span (a gap of `hole_min` minutes in the middle).
-fn vm_run(github: &Github, hole_min: i64) -> String {
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
-    let (start, end) = (now - 600, now - 120);
-    let mut recent = job(500, "plan", "success", &iso(end), json!([]));
-    recent["started_at"] = json!(iso(start));
-    github.serve(&json!([recent]), json!([]), created(), updated());
-    let mut points = Vec::new();
-    for minute in 0..8i64 {
-        if hole_min > 0 && minute > 2 && minute <= 2 + hole_min {
-            continue;
-        }
-        let ts = (start + minute * 60 + 30) * 1000;
-        let host = |metric: &str, value: f64| json!({ "ts": ts, "scope": "host", "name": "host", "metric": metric, "value": value });
-        points.extend([host("cpu", 20.0 + minute as f64), host("memory_used", 5.0e9), host("memory_total", 12.5e9), host("psi_io", if minute == 4 { 62.0 } else { 3.0 })]);
-    }
-    let vm = MockServer::start(None);
-    vm.routes(&[("GET /api/metrics/series?window=24h&scope=host", MockReply::json(200, json!({ "window": "24h", "points": points })))]);
-    let url = format!("http://127.0.0.1:{}", vm.port);
-    std::mem::forget(vm);
-    url
-}
-
-#[test]
-fn the_report_shows_what_the_vm_was_doing_while_the_jobs_ran_and_when_it_stopped_sampling() {
-    // Given a run that finished minutes ago and a reporting-service that stored the VM's numbers for it
-    let github = Github::start();
-    let vm = vm_run(&github, 0);
-
-    // When wf reports
-    let r = github.comment_wf_with(&["--dry-run"], &[("WF_VM_STATS_URL", &vm), ("WF_TAILNET_SOCKS", "")]);
-
-    // Then the worst I/O wait of the run is in the report with its value, and the VM is said to have kept up
-    let body = last_json(&r)["body"].as_str().unwrap().to_string();
-    assert!(body.contains("62%"), "the I/O wait peak: {body}");
-    assert!(body.to_lowercase().contains("no gaps"), "{body}");
-    let charts: Vec<&str> = body.split("```mermaid\n").skip(1).map(|c| c.split("```").next().unwrap_or("")).collect();
-    assert!(charts.iter().all(|c| c.starts_with("xychart-beta") && c.contains("bar [") && !c.contains("line [")), "only vertical bar charts, which a phone in portrait draws whole: {body}");
-    assert!(!body.contains("gantt"), "{body}");
-    assert!(charts.iter().any(|c| c.contains("62.0")), "a chart of the I/O wait carries its peak: {body}");
-
-    // Given the VM stopped sampling for four minutes in the middle of the run
-    let stalled = vm_run(&github, 4);
-    let r = github.comment_wf_with(&["--dry-run"], &[("WF_VM_STATS_URL", &stalled), ("WF_TAILNET_SOCKS", "")]);
-    // Then the report says it stalled
-    let body = last_json(&r)["body"].as_str().unwrap().to_string();
-    assert!(body.to_lowercase().contains("stalled") && !body.to_lowercase().contains("no gaps"), "{body}");
-}
-
-#[test]
-fn a_report_is_still_made_when_the_vm_cannot_be_asked_and_it_says_so() {
-    // Given a run that finished minutes ago and nothing answering where the VM's numbers live
-    let github = Github::start();
-    let _ = vm_run(&github, 0);
-    // When wf reports
-    let r = github.comment_wf_with(&["--dry-run"], &[("WF_VM_STATS_URL", "http://127.0.0.1:9"), ("WF_TAILNET_SOCKS", "")]);
-    // Then the report is made, with a line that the VM's stats are unavailable
-    let out = last_json(&r);
-    assert_eq!((r.exit_code, out["ok"].clone()), (0, json!(true)), "{}{}", r.stdout, r.stderr);
-    assert!(out["body"].as_str().unwrap().contains("unavailable"), "{out}");
-}
-
 #[test]
 fn a_test_run_never_writes_into_the_real_job_summary() {
     // Given a runner whose summary file the test process inherits
@@ -574,8 +512,8 @@ const TIMED_LOG: &str = "2026-10-23T10:00:00.0000000Z crate-slow: test ci::very_
 ";
 
 #[test]
-fn the_report_says_where_the_time_went_what_waited_who_wrote_the_disk_and_what_the_caches_missed() {
-    // Given a run whose second job waited 100 s for the runner and ran a 200 s test, and a VM that stored a container's disk writes
+fn the_report_says_where_the_time_went_what_waited_and_what_the_caches_missed() {
+    // Given a run whose second job waited 100 s for the runner and ran a 200 s test
     let github = Github::start();
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
     let start = now - 900;
@@ -585,32 +523,19 @@ fn the_report_says_where_the_time_went_what_waited_who_wrote_the_disk_and_what_t
     let mut flow = job(501, "flow-tests", "success", &iso(start + 650), steps);
     (flow["created_at"], flow["started_at"]) = (json!(iso(start + 100)), json!(iso(start + 200)));
     github.serve_log(&json!([plan, flow]), json!([]), json!([]), created(), updated(), TIMED_LOG);
-    let container = |ts: i64, metric: &str, value: f64| json!({ "ts": ts * 1000, "scope": "container", "name": "agent-shell", "metric": metric, "value": value });
-    let containers = json!([container(start + 210, "disk_write_bytes", 1.0e9), container(start + 500, "disk_write_bytes", 3.5e9), container(start + 300, "cpu", 80.0)]);
-    let host = |m: i64, metric: &str, value: f64| json!({ "ts": (start + m * 60 + 30) * 1000, "scope": "host", "name": "host", "metric": metric, "value": value });
-    let hosts: Vec<Value> = (0..10).flat_map(|m| [host(m, "cpu", 90.0), host(m, "cpu_steal", 10.0)]).collect();
-    let vm = MockServer::start(None);
-    let since = (start - 60) * 1000;
-    vm.routes(&[
-        ("GET /api/metrics/series?window=24h&scope=host", MockReply::json(200, json!({ "points": hosts }))),
-        (&format!("GET /api/metrics/series?window=24h&scope=container&metric=cpu,memory,disk_read_bytes,disk_write_bytes&since={since}"), MockReply::json(200, json!({ "points": containers }))),
-    ]);
-    let url = format!("http://127.0.0.1:{}", vm.port);
 
     // When wf reports
-    let r = github.comment_wf_with(&["--dry-run"], &[("WF_VM_STATS_URL", &url), ("WF_TAILNET_SOCKS", "")]);
+    let r = github.comment_wf_with(&["--dry-run"], &[("WF_TAILNET_SOCKS", "")]);
 
-    // Then the wait is named, the slow test and task are named, the disk writer is named with its bytes, and the cache misses are listed
+    // Then the wait is named, the slow test and task are named, and the cache misses are listed
     let body = last_json(&r)["body"].as_str().unwrap().to_string();
     assert!(body.contains("Waited for the runner: **flow-tests** 1m 40s"), "{body}");
     assert!(body.contains("ci::very_slow") && body.contains("crate-slow:cargo-flow"), "{body}");
-    assert!(body.contains("agent-shell") && body.contains("2.5 GB"), "the container that wrote 2.5 GB: {body}");
     assert!(body.contains("sccache 30% (3/10)") && body.contains("Nx runs"), "{body}");
     assert!(body.contains("| flow-tests | 60% (3/5) |") && body.contains("Nx tasks replayed 57% (4/7)"), "{body}");
     assert!(body.contains("pnpm store 0 exact, 1 fallback, 0 miss, 0 failed"), "{body}");
     assert!(body.lines().any(|line| line.starts_with("| flow-tests |") && line.contains("| fallback |")), "{body}");
     assert!(body.contains("| flow-tests | cargo-flow | 120 s | 60% | 2.0 GB | 100 s |"), "the stage's CPU seconds, share of both cores and bytes written: {body}");
-    assert!(body.contains("the host was busy 1.80 = containers 0.80 + the hypervisor 0.20 + not in any container 0.80 (44% of the busy time)"), "the two-core split of the busy time: {body}");
 }
 
 const BASE: i64 = 1_793_000_000;
@@ -2841,7 +2766,7 @@ fn this_run<'a>(body: &'a str, heading: &str) -> &'a str {
     under(body, heading).rsplit("**This run**").next().unwrap_or_default().trim()
 }
 
-const SKELETON: [&str; 12] = [
+const SKELETON: [&str; 11] = [
     "### ⏱️ Where the time went",
     "### Jobs",
     "### Fixed cost and the runner pool",
@@ -2849,7 +2774,6 @@ const SKELETON: [&str; 12] = [
     "### Trend",
     "### Where the idle time is",
     "### What to do",
-    "### 🖥️ VM during the run",
     "### 🗄️ Cache",
     "### 🗄️ Cache health",
     "### Cache problems",

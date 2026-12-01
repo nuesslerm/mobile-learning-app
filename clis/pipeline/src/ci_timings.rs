@@ -55,7 +55,6 @@ pub(crate) fn api_env(run: Option<String>) -> Result<Env, String> {
         label: None,
         summary: None,
         results: None,
-        vm_url: String::new(),
     })
 }
 

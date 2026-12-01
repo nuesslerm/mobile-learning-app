@@ -445,7 +445,7 @@ fn nx_reruns_a_package_or_crate_task_exactly_when_its_sources_or_a_dependency_s_
         ("one crate's flow test", "clis/cdp/tests/flow.rs", flow(&[], &["cdp"])),
         ("a wf crate with a flow test of its own", "clis/pipeline/src/ci_comment.rs", flow(&[], &["pipeline", "deploy", "wf"])),
         ("the bucket crate the publisher and the planner build on","clis/wf-bucket/src/cache_runs.rs", flow(&["@app/remote-chat-agent"], &["harness-flow", "wf-bucket", "wf-bench", "wf-harness", "pipeline", "deploy", "wf"])),
-        ("the VM crate every caller of vm-ops-api builds", "clis/wf-vmops/src/vm_exec.rs", flow(&["@app/remote-chat-agent"], &["harness-flow", "wf-vmops", "wf-bucket", "rca", "wf-bench", "wf-harness", "wf-login", "pipeline", "deploy", "wf"])),
+        ("the VM crate every caller of vm-ops-api builds", "clis/wf-vmops/src/vm_exec.rs", flow(&[], &["harness-flow", "wf-vmops", "rca", "wf-bench", "wf-harness", "wf-login", "pipeline", "deploy", "wf"])),
         ("the planner crate", "clis/pipeline/src/legs.rs", flow(&[], &["pipeline", "deploy", "wf"])),
         ("the crate of `wf ship` and `wf check --deployed`", "clis/deploy/src/ship_eas.rs", flow(&[], &["deploy", "wf"])),
         ("the crate of the `wf vm` verbs", "clis/deploy/src/vm_ops.rs", flow(&[], &["deploy", "wf"])),
@@ -593,7 +593,7 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
     };
     let wrong: Vec<String> = [
         by_crate("clis/secrets/src/secrets/util.rs", &["secrets", "agent-config-sync", "rca", "wf-bucket", "wf-lib", "wf-login", "deploy", "wf-vmops", "wf", "pipeline", "wf-harness", "harness-flow", "wf-bench", "wf-mimic", "orca-map-mobile"]),
-        by_crate("clis/wf-vmops/src/vm_exec.rs", &["wf-vmops", "rca", "wf-bench", "wf-harness", "wf-login", "pipeline", "deploy", "wf", "harness-flow", "wf-bucket", "wf-mimic", "orca-map-mobile"]),
+        by_crate("clis/wf-vmops/src/vm_exec.rs", &["wf-vmops", "rca", "wf-bench", "wf-harness", "wf-login", "pipeline", "deploy", "wf", "harness-flow"]),
         by_crate("clis/wf-bucket/src/cache_runs.rs", &["wf-bucket", "pipeline", "deploy", "wf", "wf-harness", "harness-flow", "wf-bench", "wf-mimic", "orca-map-mobile"]),
     ].into_iter().flatten().collect();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));

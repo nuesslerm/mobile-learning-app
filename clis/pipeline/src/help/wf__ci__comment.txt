@@ -12,12 +12,7 @@ the longest jobs, runner waits from created to started, and the slowest steps,
 tests, test suites and Nx tasks, read from the job logs' timestamps); a
 Jobs table (result, job, time with a bar against the longest job, notes: cache
 hit rate, Nx replays, docker layers cached, EAS export, upload and served
-seconds, the slowest step); the VM during the run (CPU, memory, I/O wait,
-memory pressure, load, swap and the docker call: average, peak and when, and
-whether the VM stopped sampling), read from reporting-service over the tailnet
-(WF_VM_STATS_URL, default http://reporting-service:8791; a line says why when it
-cannot be read), then per job CPU, I/O wait and memory, and the containers that
-used the VM, biggest disk writers first; a Cache section (build cache, Nx replays,
+seconds, the slowest step); a Cache section (build cache, Nx replays,
 sccache, pnpm store restores and docker layers per job and for the run, and the tasks that ran for lack
 of a hit, slowest first); the e2e units of the commit (from the file WF_CI_RESULTS
 names, written by `wf test results --json`); and collapsed blocks with the slowest
@@ -65,8 +60,7 @@ reason and the exit code stays 0.
 Environment: GITHUB_TOKEN (contents: write to comment, actions: read for the
 jobs and their logs, pull-requests: write and issues: write for the pull
 request comment), GITHUB_REPOSITORY, GITHUB_RUN_ID and GITHUB_SHA; optional
-RUNNER_NAME (the marker and header), GITHUB_STEP_SUMMARY, WF_CI_RESULTS and
-WF_VM_STATS_URL; optional
+RUNNER_NAME (the marker and header), GITHUB_STEP_SUMMARY, WF_CI_RESULTS; optional
 GITHUB_API_URL (default https://api.github.com), GITHUB_SERVER_URL (default
 https://github.com) and GITHUB_REF_NAME (the branch in the header). The CI
 workflow's report job sets them.

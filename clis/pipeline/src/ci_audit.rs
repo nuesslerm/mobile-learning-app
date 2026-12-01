@@ -247,15 +247,6 @@ fn job_spans(jobs: &[Value], others: &[(i64, i64)]) -> Vec<JobSpan> {
         .collect()
 }
 
-/// The kernel's I/O pressure and the CPU's own I/O wait, each the peak of the run.
-fn io_wait_peaks(env: &Env, from_ms: i64, to_ms: i64) -> (Option<f64>, Option<f64>, Option<f64>) {
-    let Ok(series) = wf_vmops::host_summary::fetch_scoped(&env.vm_url, "24h", Some("host")) else { return (None, None, None) };
-    let points = series["points"].as_array().cloned().unwrap_or_default();
-    let summary = wf_vmops::host_summary::summarize(&points, from_ms, to_ms, 180_000);
-    let cpu_secs = summary["signals"]["cpu"]["avg"].as_f64().map(|avg| avg / 100.0 * 2.0 * ((to_ms - from_ms - 60_000) as f64 / 1000.0));
-    (summary["signals"]["psi_io"]["peak"].as_f64(), summary["signals"]["cpu_iowait"]["peak"].as_f64(), cpu_secs)
-}
-
 /// When the other runs of the six workflows held the runner, from their start to their last update; a workflow that cannot be listed adds none.
 fn other_runs(env: &Env) -> Vec<(i64, i64)> {
     WORKFLOWS
@@ -444,9 +435,7 @@ fn judge_run(env: &Env, push_to_dev: bool, cold: bool, hosted: bool, limits: &Li
     if hosted {
         v.notes.push("a GitHub-hosted run: its tasks and caches were judged, its times and the VM's load were not".to_string());
     } else {
-        let (psi_io, cpu_iowait, cpu_secs) = io_wait_peaks(env, started * 1000, ended * 1000 + 60_000);
-        v.cpu_secs = cpu_secs;
-        breaches.extend(judge_time(&spans, &refused, psi_io, cpu_iowait, cpu_secs, cold_history.as_ref(), limits));
+        breaches.extend(judge_time(&spans, &refused, None, None, None, cold_history.as_ref(), limits));
     }
     v.findings.extend(breaches.iter().map(|b| Finding::of(&env.run, b)));
     if !dry_run {

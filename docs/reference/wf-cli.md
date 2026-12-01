@@ -2098,7 +2098,7 @@ is reported on stderr and never fails the step: exit 0 either way.
 Environment: GITHUB_TOKEN (actions: read, pull-requests: write),
 GITHUB_REPOSITORY, GITHUB_RUN_ID and GITHUB_SHA; optional GITHUB_API_URL,
 GITHUB_SERVER_URL, GITHUB_REF_NAME (the branch whose pull request it is),
-WF_VM_STATS_URL and WF_CI_LOG_CACHE (the directory finished jobs' logs are kept
+and WF_CI_LOG_CACHE (the directory finished jobs' logs are kept
 in, default ~/.cache/wf/ci-logs).
 
 Output: one JSON line {ok, posted, action?, commentId?, reason?}; action is
@@ -2144,10 +2144,8 @@ to finish is not live and valid. Checks run in parallel:
                   fails and names itself, no store declared passes
   ledger          the database answers and the ledger's tables exist (a
                   warning only: the audit skips its task checks without it)
-  vm-ops-api      a signed /health answers over the tailnet (every deploy leg
-                  goes through it)
-  reporting-service, remote-chat-agent
-                  /health answers (remote-chat-agent is a warning only)
+  remote-chat-agent
+                  /health answers (a warning only)
   runner-disk     10 GB free on the checkout's volume
   runner-memory   1 GB available
   github          the token is valid and 200 API calls are left
@@ -2157,7 +2155,7 @@ detail, next}]} and a table in the job summary; exit 1 when a required check
 failed. A check that is not required is a warning.
 
 Environment: GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID and GITHUB_SHA;
-optional GITHUB_API_URL, GITHUB_STEP_SUMMARY, WF_VM_STATS_URL (reporting-service),
+optional GITHUB_API_URL, GITHUB_STEP_SUMMARY,
 WF_PREFLIGHT_HEALTH (`name=url,name=url`, replaces the service checks) and
 WF_BLOB_CACHE=off.
 
@@ -2674,7 +2672,7 @@ checks.
 
 Environment: GITHUB_TOKEN (actions: read), GITHUB_REPOSITORY, GITHUB_RUN_ID and
 GITHUB_SHA (the audit's own run; the judged runs come from the listing);
-optional GITHUB_STEP_SUMMARY, WF_VM_STATS_URL, GITHUB_API_URL, WF_CI_LEDGER_FILE,
+optional GITHUB_STEP_SUMMARY, GITHUB_API_URL, WF_CI_LEDGER_FILE,
 HEALTH_REPORTS_ORDS_BASE_URL and HEALTH_REPORTS_ORDS_PASSWORD (the environment,
 then the vault), WF_PNPM_SAVE_JOB and WF_NX_BIN.
 
@@ -2734,12 +2732,7 @@ the longest jobs, runner waits from created to started, and the slowest steps,
 tests, test suites and Nx tasks, read from the job logs' timestamps); a
 Jobs table (result, job, time with a bar against the longest job, notes: cache
 hit rate, Nx replays, docker layers cached, EAS export, upload and served
-seconds, the slowest step); the VM during the run (CPU, memory, I/O wait,
-memory pressure, load, swap and the docker call: average, peak and when, and
-whether the VM stopped sampling), read from reporting-service over the tailnet
-(WF_VM_STATS_URL, default http://reporting-service:8791; a line says why when it
-cannot be read), then per job CPU, I/O wait and memory, and the containers that
-used the VM, biggest disk writers first; a Cache section (build cache, Nx replays,
+seconds, the slowest step); a Cache section (build cache, Nx replays,
 sccache and docker layers per job and for the run, and the tasks that ran for lack
 of a hit, slowest first); the e2e units of the commit (from the file WF_CI_RESULTS
 names, written by `wf test results --json`); and collapsed blocks with the slowest
@@ -2775,8 +2768,7 @@ reason and the exit code stays 0.
 Environment: GITHUB_TOKEN (contents: write to comment, actions: read for the
 jobs and their logs, pull-requests: write and issues: write for the pull
 request comment), GITHUB_REPOSITORY, GITHUB_RUN_ID and GITHUB_SHA; optional
-RUNNER_NAME (the marker and header), GITHUB_STEP_SUMMARY, WF_CI_RESULTS and
-WF_VM_STATS_URL; optional
+RUNNER_NAME (the marker and header), GITHUB_STEP_SUMMARY, WF_CI_RESULTS; optional
 GITHUB_API_URL (default https://api.github.com), GITHUB_SERVER_URL (default
 https://github.com) and GITHUB_REF_NAME (the branch in the header). The CI
 workflow's report job sets them.
