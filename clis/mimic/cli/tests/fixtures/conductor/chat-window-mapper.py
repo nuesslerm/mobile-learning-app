@@ -101,6 +101,20 @@ def tab_state(database):
         return active, closed_tabs
 
 
+def draft_tab_state(database, state):
+    with contextlib.closing(sqlite3.connect(database)) as db:
+        active, = (value for value, in db.execute("SELECT active_session_id FROM workspaces"))
+        chats = {chat for chat, in db.execute("SELECT id FROM sessions WHERE NOT is_hidden AND closed_at IS NULL")}
+        assert db.execute("SELECT count(*) FROM sessions").fetchone() == (2,)
+        assert db.execute("SELECT count(*) FROM session_messages").fetchone() == (0,)
+    with contextlib.closing(sqlite3.connect(state)) as db:
+        assert dict(db.execute("SELECT kind, count(*) FROM commands GROUP BY kind")) == {"workspace": 1, "chat": 2}
+        mapped = {json.loads(result)["thread"]["id"] for result, in db.execute(
+            "SELECT result FROM commands WHERE kind = 'chat'")}
+    assert len(chats) == 2 and chats == mapped and active in chats
+    return active, chats
+
+
 def verify_transcript(database, state, agent, variant, tabs):
     active, closed = tabs
     expected_turns = 2 if variant == "send" else 1
@@ -131,6 +145,7 @@ def main():
     scenarios = parser.add_mutually_exclusive_group()
     scenarios.add_argument("--closed-transcript", choices=("send", "remove"))
     scenarios.add_argument("--message-menus", action="store_true")
+    scenarios.add_argument("--tab-drafts", action="store_true")
     args = parser.parse_args()
     root, binaries, rca_service, output = (path.resolve() for path in (args.seed, args.binaries, args.service, args.out))
     os.umask(0o077)
@@ -262,9 +277,13 @@ def main():
         prepare = HERE / "mapper-composer-ready.js"
         if args.message_menus:
             workflow = "mapper-message-menus"
-        if args.closed_transcript or args.message_menus:
+        if args.tab_drafts:
+            workflow = "mapper-tab-drafts"
+        if workflow != "mapper":
             prepare = folder / "prepare.js"
-            scripts = ("workspace-chat.js", "mapper-composer-ready.js", f"{workflow}.js")
+            scripts = ["workspace-chat.js", "mapper-composer-ready.js"]
+            if not args.tab_drafts:
+                scripts.append(f"{workflow}.js")
             prep = [(HERE / name).read_text().strip() for name in scripts]
             prepare.write_text(" && ".join(f"({expression})" for expression in prep))
         scripted_tabs = None
@@ -300,7 +319,17 @@ def main():
                     scripted_tabs = tab_state(native_db)
                 else:
                     assert tab_state(native_db) == scripted_tabs
+            if args.tab_drafts:
+                if label == "scripted":
+                    scripted_tabs = draft_tab_state(native_db, state)
+                else:
+                    assert draft_tab_state(native_db, state) == scripted_tabs
 
+        if args.tab_drafts:
+            assert not (agent / "turns.log").exists()
+            print(json.dumps({"ok": True, "tabDrafts": True, "chats": 2,
+                              "providerTurns": 0, "reopenedAfterGatewayRestart": True}), flush=True)
+            return
         if args.closed_transcript:
             provider_turns = verify_transcript(native_db, state, agent, args.closed_transcript, scripted_tabs)
             print(json.dumps({"ok": True, "closedTranscript": args.closed_transcript, "closedChats": 2,

@@ -4632,3 +4632,9 @@ Decision. Reuse the pinned profile, RCA executor and artifact publication. Wait 
 One local pinned mapper trial took 34.2 seconds with two scripted turns and no live model calls. The earlier reply offered both forks and Reset chat. The latest reply offered the two forks. Both user toolbars offered only Copy message. All four controls matched stock after restarting the renderer and gateway. The two recordings passed readback.
 
 Decision. Reuse the pinned fixture and publish the completed-message scenario through the existing hosted RCA job.
+
+## 2026-12-01 · Verify that an unsent draft stays in its mapped tab
+
+One stock reference journey took 9.1 seconds. The matching mapper trial took 32.3 seconds through restart with zero provider turns. Both modes kept the draft in the second tab. The mapper also retained the same two RCA IDs and active tab. The three recordings passed readback.
+
+Decision. Use the same tab interactions in the stock and mapped journeys and publish both mapped phases through the hosted RCA job.
