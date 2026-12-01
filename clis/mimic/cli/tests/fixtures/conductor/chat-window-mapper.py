@@ -205,6 +205,7 @@ def main():
     scenarios.add_argument("--approval-settings", action="store_true")
     scenarios.add_argument("--terminal-attachment", action="store_true")
     scenarios.add_argument("--file-tree", action="store_true")
+    scenarios.add_argument("--file-mentions", action="store_true")
     scenarios.add_argument("--task-list", action="store_true")
     args = parser.parse_args()
     root, binaries, rca_service, output = (path.resolve() for path in (args.seed, args.binaries, args.service, args.out))
@@ -373,6 +374,8 @@ def main():
             workflow = "mapper-terminal-attachment"
         if args.file_tree:
             workflow = "mapper-file-tree"
+        if args.file_mentions:
+            workflow = "mapper-file-mentions"
         if args.task_list:
             workflow = "mapper-task-list"
         if workflow != "mapper":
@@ -392,8 +395,8 @@ def main():
             controller = None
             if verify_search:
                 controller = "mapper-search-keys.mjs"
-            if args.file_tree and label == "scripted":
-                controller = "mapper-file-tree.mjs"
+            if (args.file_tree or args.file_mentions) and label == "scripted":
+                controller = f"{workflow}.mjs"
             command = [str(binaries / "wf"), "mimic", "conductor", "run", "mapper", str(fixture), str(HERE / journey),
                        "--listener", listener, "--account-listener", account_addr, "--offscreen",
                        "--prepare-js", str(prepare), "--out", str(output / label)]
@@ -440,13 +443,26 @@ def main():
                     scripted_workspaces = workspaces
                 else:
                     assert workspaces == scripted_workspaces
-            if args.tab_drafts or args.assistant_fork or args.approval_settings or args.terminal_attachment or args.file_tree or args.task_list:
+            if (args.tab_drafts or args.assistant_fork or args.approval_settings or args.terminal_attachment
+                    or args.file_tree or args.file_mentions or args.task_list):
                 turns = 3 if args.file_tree else 2 if args.assistant_fork else int(args.terminal_attachment or args.task_list)
                 tabs = open_tab_state(native_db, state, turns)
                 if label == "scripted":
                     scripted_tabs = tabs
                 else:
                     assert tabs == scripted_tabs
+
+            if args.file_mentions and label == "scripted":
+                workspaces, _ = workspace_chat_state(native_db)
+                (_, path), = workspaces
+                checkout = Path(path).resolve(strict=True)
+                assert checkout.is_relative_to(worktrees.resolve()) and (checkout / ".git").is_file()
+                readme = checkout / "README.md"
+                assert readme.resolve(strict=True) == readme
+                assert readme.read_bytes() == (root / "conductor-fixture/README.md").read_bytes()
+                missing = checkout / "README.fixture-hidden.md"
+                assert not missing.exists()
+                readme.rename(missing)
 
             if args.approval_settings:
                 with contextlib.closing(sqlite3.connect(native_db)) as db:
@@ -456,6 +472,11 @@ def main():
                     ))
                 assert preferences == {"codex_tool_approval_policy": "default", "tool_approvals_enabled": "true"}
 
+        if args.file_mentions:
+            assert not (agent / "turns.log").exists() and not (agent / "fixture-error.log").exists()
+            print(json.dumps({"ok": True, "fileMentions": True, "providerTurns": 0,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
         if args.task_list:
             active, _ = scripted_tabs
             with contextlib.closing(sqlite3.connect(state)) as db:

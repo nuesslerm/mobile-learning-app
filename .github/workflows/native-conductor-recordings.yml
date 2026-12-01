@@ -114,6 +114,7 @@ jobs:
           check_mapper mapper-approval-settings '.approvalSettings and .providerSetupRoutes and .chats == 2 and .providerTurns == 0' --approval-settings
           check_mapper mapper-terminal-attachment '.terminalAttachment and .providerTurns == 1' --terminal-attachment
           check_mapper mapper-file-tree '.fileTree and .treeDrag and .providerTurns == 3' --file-tree
+          check_mapper mapper-file-mentions '.fileMentions and .providerTurns == 0' --file-mentions
           check_mapper mapper-task-list '.taskList and .providerTurns == 1' --task-list
           if (( ${#failures[@]} )); then
             printf 'Failed mapper cases: %s\n' "${failures[*]}" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -134,6 +135,7 @@ jobs:
             mapper-approval-settings-scripted mapper-approval-settings-reopened \
             mapper-terminal-attachment-scripted mapper-terminal-attachment-reopened \
             mapper-file-tree-scripted mapper-file-tree-reopened \
+            mapper-file-mentions-scripted mapper-file-mentions-reopened \
             mapper-task-list-scripted mapper-task-list-reopened; do
             case "$phase" in
               startup) source="$root/seed/startup"; outcome="$root/seed/startup.json" ;;

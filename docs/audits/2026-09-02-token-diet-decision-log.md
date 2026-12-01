@@ -4714,3 +4714,9 @@ Decision. Extend the existing hosted file-tree case. Verify the exact persisted 
 The unchanged mapper streamed both replies with no task card in 51.8 seconds. The updated mapper expanded both task snapshots live and after restart in 35.9 seconds. Both recordings passed readback. The run used one scripted provider turn and zero live model calls. All 85 CLI driver unit tests and 28 Conductor mapper flow tests passed.
 
 The earlier hosted job hit its 30-minute cap before upload. Its setup and stock cases took 13 minutes 33 seconds, and the mapper builds took 8 minutes 29 seconds. Completed hosted mapper cases took up to about 100 seconds apiece in the observed log. Allow 35 minutes for 13 mapper cases and their builds, and cap the overall job at 55 minutes to leave time for publishing.
+
+## 2026-12-01 · Verify Conductor file mention previews through RCA
+
+One combined local run took 36.1 seconds across two launches with zero provider turns or live model calls. The unmatched query stayed literal in its own draft. The valid mention opened the fixture README. After moving the file and restarting, the original mention reported the missing target. Both recordings passed report and video readback.
+
+Decision. Reuse the synthetic workspace and the existing renderer connection. Keep the negative case in the same journey by moving only the disposable README between launches.
