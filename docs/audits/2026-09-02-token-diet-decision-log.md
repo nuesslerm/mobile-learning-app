@@ -4682,3 +4682,9 @@ Decision. Reuse the pinned fixture for Account and Agents settings. Keep the hos
 The hosted mapper stopped because it tried to type while the search field was visible and the keyboard was down. A 1.5-second synthetic focus delay reproduced the same error locally in 35.9 seconds. Waiting for the field to take focus passed the same trial through restart in 55.9 seconds with one scripted turn and zero live model calls. Stock capture and offline replay took 65.5 seconds with zero replay mismatches or upstream connections. All five phase recordings passed readback.
 
 Decision. Wait for actual focus before typing in the shared issue-picker journey. Keep the failed diagnostic alongside the passing recordings.
+
+## 2026-12-01 · Verify direct provider setup and Back navigation
+
+One local mapper run took 36.5 seconds across two launches with zero provider turns and zero live model calls. Configure Cursor and Configure OpenCode reached their own panels. Back returned through Default models to the exact unsent draft, and restart retained it. Both stock and both mapped recordings passed readback. The existing Claude usage test took 47.4 seconds and passed with one Codex and one Claude fixture turn.
+
+Decision. Reuse the synthetic organization and favorites fixture for the existing hosted settings case. Wait for the Configure control to become active before clicking.

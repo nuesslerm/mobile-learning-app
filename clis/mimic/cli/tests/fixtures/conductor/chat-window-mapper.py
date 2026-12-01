@@ -32,7 +32,7 @@ ACCOUNT = {
 }
 
 
-CLAUDE_ORGANIZATION = {
+MODEL_ORGANIZATION = {
     "id": "fx-org-loadout", "slug": "fixture-loadout", "name": "Fixture Loadouts",
     "kind": "personal", "supportsLocal": True, "onboardingComplete": True,
     "newMemberOnboardingComplete": True, "plan": "free", "entitlements": [],
@@ -63,9 +63,9 @@ class Account(BaseHTTPRequestHandler):
         fixture=self.headers.get('Conductor-Token','').startswith('Bearer fx-')
         if known and fixture:
             self.reply(200, ACCOUNT)
-        elif self.server.claude_usage and fixture and path.rstrip("/").endswith("/organizations"):
-            self.reply(200, {"organizations": [CLAUDE_ORGANIZATION]})
-        elif self.server.claude_usage and fixture and path.endswith(f"/organizations/{CLAUDE_ORGANIZATION['id']}/members"):
+        elif self.server.model_favorites and fixture and path.rstrip("/").endswith("/organizations"):
+            self.reply(200, {"organizations": [MODEL_ORGANIZATION]})
+        elif self.server.model_favorites and fixture and path.endswith(f"/organizations/{MODEL_ORGANIZATION['id']}/members"):
             self.reply(200, {"members": [{
                 "id": ACCOUNT["id"], "name": ACCOUNT["name"], "email": "fixture@example.test",
                 "createdAt": ACCOUNT["created_at"],
@@ -74,13 +74,13 @@ class Account(BaseHTTPRequestHandler):
             self.reply(404)
 
 
-def configure_claude_fixture(native_home, database, agent, account_origin):
+def configure_model_favorites(native_home, database, agent, account_origin, favorites):
     secrets_file = native_home / "secrets.json"
     values = json.loads(secrets_file.read_text())
     token = values["conductor_api_token"]
     assert token.startswith("fx-")
     values["cached_organizations_2"] = json.dumps({
-        "apiToken": token, "roundhouseBaseUrl": account_origin, "organizations": [CLAUDE_ORGANIZATION],
+        "apiToken": token, "roundhouseBaseUrl": account_origin, "organizations": [MODEL_ORGANIZATION],
     })
     secrets_file.write_text(json.dumps(values))
     with contextlib.closing(sqlite3.connect(database)) as db, db:
@@ -90,14 +90,14 @@ def configure_claude_fixture(native_home, database, agent, account_origin):
             [("claude_executable_path", str(agent / "claude")), ("default_model", "gpt-5.6-sol"),
              ("roundhouse_client_url_override", account_origin)],
         )
-        for position, (provider, model) in enumerate((("codex", "gpt-5.6-sol"), ("claude", "sonnet-4-6"))):
+        for position, (provider, model) in enumerate(favorites):
             configuration = json.dumps({
                 "type": "built-in", "agent": provider, "model": model, "thinkingLevel": "medium", "fastMode": False,
             })
             db.execute(
                 "INSERT INTO favorite_models (organization_id,user_id,id,position,configuration,created_at) "
                 "VALUES (?,?,?,?,?,datetime('now'))",
-                (CLAUDE_ORGANIZATION["id"], ACCOUNT["id"], f"00000000-0000-4000-8000-00000000020{position}",
+                (MODEL_ORGANIZATION["id"], ACCOUNT["id"], f"00000000-0000-4000-8000-00000000020{position}",
                  position, configuration),
             )
 
@@ -271,12 +271,6 @@ def main():
                 ("codex_executable_path", str(agent / "codex")),
                 ("local_control_plane_enabled", "false"),
             ])
-            if args.approval_settings:
-                db.execute(
-                    "INSERT OR REPLACE INTO settings (key,value,created_at,value_changed_at,updated_at) "
-                    "VALUES ('claude_executable_path', ?, datetime('now'), datetime('now'), datetime('now'))",
-                    (str(agent / "claude"),),
-                )
         env = {"PATH": os.environ["PATH"], "TMPDIR": str(folder), "WF_TEST_OUTPUT_DIR": str(folder)}
 
         def start(label, binary, args, extra, *, pipe_input=False, pipe_output=True):
@@ -321,13 +315,15 @@ def main():
         ], {"C1_FIXTURE_EXEC_SECRET": shared_secret, "GIT_CONFIG_NOSYSTEM": "1", "PATH": os.pathsep.join((str(agent), env["PATH"]))})
         ready(executor, "executor", rb'"event"\s*:\s*"(attached)"')
         account_fixture = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Account))
-        account_fixture.claude_usage = args.claude_usage
+        account_fixture.model_favorites = args.claude_usage or args.approval_settings
         account_thread = Thread(target=account_fixture.serve_forever, daemon=True)
         account_thread.start()
         stack.callback(account_fixture.shutdown)
         account_addr = f"127.0.0.1:{account_fixture.server_port}"
-        if args.claude_usage:
-            configure_claude_fixture(homes["native"], native_db, agent, f"http://{account_addr}")
+        if account_fixture.model_favorites:
+            second = ("claude", "sonnet-4-6") if args.claude_usage else ("codex", "gpt-5.6-terra")
+            configure_model_favorites(homes["native"], native_db, agent, f"http://{account_addr}",
+                                      [("codex", "gpt-5.6-sol"), second])
 
         native_token = secrets.token_hex(32)
         native_settings = {f"CONDUCTOR_APP_{kind}_DIR": str(homes["native"]) for kind in ("DATA", "CONFIG", "LOG")}
@@ -441,7 +437,7 @@ def main():
 
         if args.approval_settings:
             assert not (agent / "turns.log").exists() and not (agent / "claude-user.log").exists()
-            print(json.dumps({"ok": True, "approvalSettings": True, "chats": 2, "providerTurns": 0,
+            print(json.dumps({"ok": True, "approvalSettings": True, "providerSetupRoutes": True, "chats": 2, "providerTurns": 0,
                               "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if args.claude_usage:

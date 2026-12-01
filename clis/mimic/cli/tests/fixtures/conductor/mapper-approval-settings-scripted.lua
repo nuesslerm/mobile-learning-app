@@ -23,6 +23,23 @@ run_flow("Given a Codex draft, when inspecting Agents settings, then each provid
   settings.back_to_draft()
 end)
 
+run_flow("Given an unsent draft and loaded favorites, when using the provider setup buttons, then Back returns through Default models to the draft", function()
+  for _, provider in ipairs({
+    {name = "Cursor", status = "No Cursor API key configured"},
+    {name = "OpenCode", status = "Install OpenCode"},
+  }) do
+    settings.open_models()
+    local configure = {css = "button:not([inert] *)", text = "^Configure " .. provider.name .. "$"}
+    device:assert_visible(configure, {timeout = 15000})
+    device:tap_on(configure)
+    device:assert_visible({css = "[role='tab'][aria-selected='true']", text = "^" .. provider.name .. "$"})
+    device:assert_visible({css = "[role='tabpanel']", text = ".*" .. provider.status .. ".*"})
+    device:tap_on({css = "button", text = "^Back$"})
+    device:assert_visible({text = "^Default models$"})
+    settings.back_to_draft()
+  end
+end)
+
 run_flow("Given an unsent draft, when changing Account approval settings and canceling restart, then the selected defaults and draft are retained", function()
   settings.open_settings("Account")
   device:assert_visible({text = "^Codex tool approvals$"})

@@ -110,7 +110,7 @@ jobs:
           check_mapper mapper-assistant-fork '.assistantFork and .chats == 2 and .providerTurns == 2' --assistant-fork
           check_mapper mapper-workspace-fork '.workspaceFork and .worktrees == 2 and .providerTurns == 2' --workspace-fork
           check_mapper mapper-claude-usage '.claudeUsage and .chats == 3 and .codexTurns == 1 and .claudeTurns == 1' --claude-usage
-          check_mapper mapper-approval-settings '.approvalSettings and .chats == 2 and .providerTurns == 0' --approval-settings
+          check_mapper mapper-approval-settings '.approvalSettings and .providerSetupRoutes and .chats == 2 and .providerTurns == 0' --approval-settings
           if (( ${#failures[@]} )); then
             printf 'Failed mapper cases: %s\n' "${failures[*]}" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 1
