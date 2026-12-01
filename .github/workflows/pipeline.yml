@@ -208,6 +208,7 @@ jobs:
       android_e2e_tests: ${{ steps.plan.outputs.android_e2e_tests }}
       ios_e2e_tests: ${{ steps.plan.outputs.ios_e2e_tests }}
       native_t3_recordings: ${{ steps.native_t3.outputs.run }}
+      native_conductor_recordings: ${{ steps.native_conductor.outputs.run }}
       native_samples: ${{ steps.plan.outputs.native_samples }}
       shards: ${{ steps.shards.outputs.list }}
       shard_count: ${{ steps.shards.outputs.count }}
@@ -252,6 +253,20 @@ jobs:
           if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
           if git diff --quiet "$base" "$GITHUB_SHA" -- .github/workflows/native-t3-recordings.yml \
             clis/mimic/cli/tests/fixtures/native-t3 tooling/t3-conformance/t3-pin.json; then
+            echo 'run=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Check native Conductor recording inputs
+        id: native_conductor
+        if: ${{ inputs.stages == 'core' && inputs.area == 'cli' && github.event_name == 'push' }}
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=$BEFORE
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
+          if git diff --quiet "$base" "$GITHUB_SHA" -- .github/workflows/native-conductor-recordings.yml \
+            clis/mimic/cli/src/conductor clis/mimic/cli/tests/fixtures/conductor; then
             echo 'run=false' >> "$GITHUB_OUTPUT"
           else
             echo 'run=true' >> "$GITHUB_OUTPUT"
@@ -1909,12 +1924,19 @@ jobs:
     permissions:
       contents: read
 
+  native-conductor-recordings:
+    needs: plan
+    if: ${{ needs.plan.outputs.native_conductor_recordings == 'true' }}
+    uses: ./.github/workflows/native-conductor-recordings.yml
+    permissions:
+      contents: read
+
   # Every run reports where it is read (`wf ci comment`): a table of the jobs with their cache hits and latency, Nx replays, docker layers, EAS
   # seconds and the e2e units, in the job summary and as a comment on the open PR; a red run also gets the cause of each failure as a comment on
   # the pushed commit. A failure to report never turns the run's result into the report's; a cache that degraded, lost or refused a write does.
   report:
     name: report
-    needs: [wf-build, plan, core-tests, clis, deploy-build, deploy, integration-tests, cli-e2e-tests, deployment-verification-tests, codex-session-proof, eas-update, eas-promote, eas-update-e2e, browser-e2e-tests, android-e2e-tests, eas-update-ios, ios-e2e-tests, native-t3-recordings]
+    needs: [wf-build, plan, core-tests, clis, deploy-build, deploy, integration-tests, cli-e2e-tests, deployment-verification-tests, codex-session-proof, eas-update, eas-promote, eas-update-e2e, browser-e2e-tests, android-e2e-tests, eas-update-ios, ios-e2e-tests, native-t3-recordings, native-conductor-recordings]
     if: ${{ always() }}
     runs-on: ${{ fromJSON(inputs.runner) }}
     timeout-minutes: 15

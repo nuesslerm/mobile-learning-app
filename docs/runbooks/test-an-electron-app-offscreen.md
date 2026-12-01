@@ -94,6 +94,12 @@ The fixture copies the seed separately for reference and replay, records the sto
 
 The command writes both launcher results, the cassette, and the harness reports and recordings. Success requires all renderer assertions, zero proxy mismatches, and zero upstream connections. [Stock chat inventory](../plans/conductor-desktop-rca/chat-window-inventory.md)
 
+## Read the hosted Conductor recordings
+
+The CLI pipeline runs the [native Conductor job](../../.github/workflows/native-conductor-recordings.yml) on its macOS runner when the launcher, fixture or recording workflow changes. It downloads the pinned arm64 0.101.2 archive and verifies the archive checksum before the fixture launcher verifies the app signature and component hashes. The job starts from a synthetic account and repository.
+
+The `native-conductor-chat-recordings` artifact contains the startup, stock reference and offline replay reports and recordings. The job summary records the replay mismatch and upstream connection counts. The artifact includes allowlisted report fields and video streams. The vendor bundle, fixture profile and raw cassette stay on the runner.
+
 ## Verify a stock fork from a checkpoint
 
 Copy the checkpoint helpers from the same signed Conductor bundle used to prepare the disposable profile. They belong in the fixture's renderer support directory.
