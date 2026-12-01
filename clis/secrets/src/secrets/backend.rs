@@ -125,14 +125,25 @@ pub trait Backend {
     fn remove(&mut self, service: &str) -> Result<(), String>;
 }
 
-pub struct Macos;
+/// The Keychain first; a key it lacks is read from Bitwarden when a token is configured, so a local run needs no `--backend bitwarden`.
+#[derive(Default)]
+pub struct Macos {
+    vault: Option<Option<Bitwarden>>,
+}
 
 impl Backend for Macos {
     fn name(&self) -> &str {
         "macos"
     }
     fn resolve(&mut self, entry: &Entry) -> Result<Option<String>, String> {
-        keychain_lookup(&entry.service)
+        if let Some(found) = keychain_lookup(&entry.service)? {
+            return Ok(Some(found));
+        }
+        if !cfg!(target_os = "macos") {
+            return Ok(None);
+        }
+        let vault = self.vault.get_or_insert_with(|| Bitwarden::new().ok());
+        Ok(vault.as_mut().and_then(|v| v.resolve(entry).ok().flatten()))
     }
     fn store(&mut self, service: &str, value: &str) -> Result<(), String> {
         if !cfg!(target_os = "macos") {
@@ -401,7 +412,7 @@ impl Backend for Bitwarden {
 pub fn build(name: &str) -> Result<Box<dyn Backend>, String> {
     match name {
         "bitwarden" => Ok(Box::new(Bitwarden::new()?)),
-        _ => Ok(Box::new(Macos)),
+        _ => Ok(Box::new(Macos::default())),
     }
 }
 
