@@ -242,7 +242,7 @@ def browser_journey(app, port_file, session, script, output, publish, env, prepa
         command = [WF, "browser", "test", script, "--cdp-endpoint", cdp, "--test-output-dir", output]
         if publish:
             command.append("--publish")
-        test = stack.enter_context(process(command, env, stdout=subprocess.PIPE))
+        test = stack.enter_context(process(command, {**env, "WF_BROWSER_NO_START": "1"}, stdout=subprocess.PIPE))
         stdout, _ = test.communicate()
         bundle = next((line.removeprefix("bundle: ") for line in reversed(stdout.decode(errors="replace").splitlines())
                        if line.startswith("bundle: ")), None) if publish else None

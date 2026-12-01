@@ -134,7 +134,11 @@ pub(crate) fn sessions() -> Result<Vec<Value>, String> {
 
 /// The daemon a device driver posts to: the registered one, else (`start`, and unless `WF_BROWSER_NO_START`) a new one.
 pub(crate) fn device_daemon(start: bool) -> Res<String> {
-    let ctx = Ctx { slot: slot_id("mla-tamagui") };
+    let slot = std::env::var("WF_BROWSER_SLOT")
+        .ok()
+        .filter(|slot| !slot.is_empty())
+        .unwrap_or_else(|| slot_id("mla-tamagui"));
+    let ctx = Ctx { slot };
     if let Some(url) = daemon_url(&ctx.slot).filter(|u| healthy(u)) {
         return Ok(url);
     }

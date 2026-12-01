@@ -4544,3 +4544,7 @@ Decision. Run the scripted queue resume case in the existing native Conductor jo
 One replay of the publication step used a real failed browser report without its recording and a passing queue fixture with a recording. It took 0.33 seconds and used zero model calls. The failed run emitted the launcher verdict and assertion diagnostic and published its report. The passing run retained video readback.
 
 Decision. Preserve the report and structured startup outcome when a fixture fails before video publication. A successful native job still requires all of its recordings.
+
+### 2026-12-01 — Reuse the registered daemon for Conductor fixture runs
+
+The attached-browser mock failed in 1.22 s when it looked up the default slot and passed in 0.68 s when it reused the explicit fixture slot. Both samples used one case and zero model calls. The signed offscreen startup fixture reached its sign-in assertion in 2.5 s with daemon auto-start disabled and produced a recording. Keep the explicit slot lookup and require the Conductor launcher to use its existing daemon.
