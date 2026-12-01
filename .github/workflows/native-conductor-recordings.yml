@@ -112,7 +112,7 @@ jobs:
           check_mapper mapper-claude-usage '.claudeUsage and .chats == 3 and .codexTurns == 1 and .claudeTurns == 1' --claude-usage
           check_mapper mapper-approval-settings '.approvalSettings and .providerSetupRoutes and .chats == 2 and .providerTurns == 0' --approval-settings
           check_mapper mapper-terminal-attachment '.terminalAttachment and .providerTurns == 1' --terminal-attachment
-          check_mapper mapper-file-tree '.fileTree and .providerTurns == 2' --file-tree
+          check_mapper mapper-file-tree '.fileTree and .treeDrag and .providerTurns == 3' --file-tree
           if (( ${#failures[@]} )); then
             printf 'Failed mapper cases: %s\n' "${failures[*]}" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 1

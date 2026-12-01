@@ -4702,3 +4702,9 @@ One local mapper run took 38.0 seconds across two launches with two scripted pro
 An independent assistant-fork regression with an unrelated visible dialog passed in 39.9 seconds. Both recordings passed readback.
 
 Decision. Accept validated checkout-relative file paths. Reuse the renderer connection for pointer and keyboard input. Keep the assistant-fork wait scoped to the Create dialog after the hosted toast failure.
+
+## 2026-12-01 · Verify dragged Conductor file-tree attachments through RCA
+
+The expanded local file-tree case took 44.4 seconds across two launches with three scripted provider turns and zero live model calls. The staged README stayed in its original tab during a switch. The provider read the exact copied bytes and the original tab retained its reply through restart. Both reports and recordings passed readback.
+
+Decision. Extend the existing hosted file-tree case. Verify the exact persisted path reported by the provider so draft staging and filesystem aliases do not affect the result.

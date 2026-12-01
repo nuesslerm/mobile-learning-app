@@ -76,16 +76,26 @@ def terminal_reply(params, checkout):
 def file_tree_reply(params, checkout):
     text = unquote("\n".join(item["text"] for item in params["input"] if item["type"] == "text"))
     prompt, paths = text.split("\n\nFiles attached to this message, in the workspace:\n", 1)
-    assert paths.splitlines() == ["- README.md"]
-    resource = checkout / "README.md"
+    expected = {
+        "File menu draft stays here.": ("context-menu", "File menu preserved the README reference."),
+        "Sibling draft stays here.": ("row-button", "File row preserved the README reference."),
+        "Read the fixture tree attachment.": ("drag", "Dragged README matched."),
+    }
+    matches = [result for draft, result in expected.items() if draft in prompt]
+    (action, reply), = matches
+    entry, = paths.splitlines()
+    assert entry.startswith("- ")
+    relative = Path(entry.removeprefix("- "))
+    if action == "drag":
+        assert relative.is_relative_to(Path(".context/attachments")) and relative.name == "README.md"
+    else:
+        assert relative == Path("README.md") and not list(checkout.glob(".context/attachments/**/*README.md"))
+    resource = checkout / relative
     assert resource.resolve(strict=True) == resource
     assert resource.read_text() == "Synthetic Conductor chat fixture\n"
-    menu = "File menu draft stays here." in prompt
-    sibling = "Sibling draft stays here." in prompt
-    assert menu != sibling
     with (HOME / "file-tree.log").open("a") as log:
-        log.write(json.dumps({"action": "context-menu" if menu else "row-button", "thread": params["threadId"]}) + "\n")
-    return "File menu preserved the README reference." if menu else "File row preserved the README reference."
+        log.write(json.dumps({"action": action, "thread": params["threadId"], "path": str(resource)}) + "\n")
+    return reply
 
 
 def main():

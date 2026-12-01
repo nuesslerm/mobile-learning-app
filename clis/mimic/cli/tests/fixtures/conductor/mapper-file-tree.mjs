@@ -45,6 +45,19 @@ try {
   await point(button);
   await evaluate(`(${button}).setAttribute("data-wf-file-tree-row-attach", "")`);
   await stage("row-button");
+  await waitFor(`${composer}?.innerText === "Read the fixture tree attachment."`);
+  const from = await point(source);
+  const to = await point(composer);
+  await call("Input.dispatchMouseEvent", {type:"mouseMoved",...from});
+  await call("Input.dispatchMouseEvent", {type:"mousePressed",button:"left",buttons:1,clickCount:1,...from});
+  for (let step = 1; step <= 20; step++) {
+    const x = from.x + (to.x - from.x) * step / 20;
+    const y = from.y + (to.y - from.y) * step / 20;
+    await call("Input.dispatchMouseEvent", {type:"mouseMoved",button:"left",buttons:1,x,y});
+    await new Promise(resolve => setTimeout(resolve, 30));
+  }
+  await call("Input.dispatchMouseEvent", {type:"mouseReleased",button:"left",buttons:0,clickCount:1,...to});
+  await stage("drag");
 } finally {
   close();
 }

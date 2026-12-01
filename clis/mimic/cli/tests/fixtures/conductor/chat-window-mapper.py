@@ -436,7 +436,7 @@ def main():
                 else:
                     assert workspaces == scripted_workspaces
             if args.tab_drafts or args.assistant_fork or args.approval_settings or args.terminal_attachment or args.file_tree:
-                turns = 2 if args.assistant_fork or args.file_tree else int(args.terminal_attachment)
+                turns = 3 if args.file_tree else 2 if args.assistant_fork else int(args.terminal_attachment)
                 tabs = open_tab_state(native_db, state, turns)
                 if label == "scripted":
                     scripted_tabs = tabs
@@ -458,10 +458,14 @@ def main():
                     "SELECT result FROM commands WHERE kind = 'turn'")}
             assert turns == chats
             deliveries = [json.loads(line) for line in (agent / "file-tree.log").read_text().splitlines()]
-            assert [delivery["action"] for delivery in deliveries] == ["context-menu", "row-button"]
-            assert len({delivery["thread"] for delivery in deliveries}) == 2
-            assert not list(worktrees.glob("*/.context/attachments/**/*README.md"))
-            print(json.dumps({"ok": True, "fileTree": True, "providerTurns": 2, "reopenedAfterGatewayRestart": True}), flush=True)
+            assert [delivery["action"] for delivery in deliveries] == ["context-menu", "row-button", "drag"]
+            menu, row, drag = [delivery["thread"] for delivery in deliveries]
+            assert menu == drag and menu != row
+            staged = Path(deliveries[-1]["path"]).resolve(strict=True)
+            assert staged.is_relative_to(worktrees.resolve())
+            assert staged.read_bytes() == (root / "conductor-fixture/README.md").read_bytes()
+            print(json.dumps({"ok": True, "fileTree": True, "treeDrag": True, "providerTurns": 3,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if args.terminal_attachment:
             active, _ = scripted_tabs
