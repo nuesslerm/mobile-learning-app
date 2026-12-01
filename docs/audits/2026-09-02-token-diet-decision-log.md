@@ -4590,3 +4590,9 @@ Decision. Click the center that passed the hit test. Check the unfiltered slash 
 The local pinned fixture used zero model calls. The available-quota journey took 33.4 seconds and its reopened phase took 2.3 seconds. The unavailable-quota journey took 31.7 seconds and its reopened phase took 2.6 seconds. Each used one workspace, one chat and one scripted provider turn. The four bundles passed readback.
 
 Decision. Use the same signed fixture seed and RCA binaries for both cases and keep the recordings for both phases. Run the independent queue and mapper checks after a successful seed even if stock replay fails.
+
+## 2026-12-01 · Wait for the mapped Conductor composer to receive a hit
+
+The hosted recording showed workspace initialization still in progress when the mapped composer first appeared. The harness rejected the tap before sending a prompt. With the workspace and hit checks, the pinned local quota runs passed in 32.4 seconds and 28.3 seconds. Their reopened phases passed in 1.9 seconds and 1.7 seconds. Each case still had one provider turn and used zero model calls.
+
+Decision. Wait for workspace initialization and click the composer center that passed the hit test.

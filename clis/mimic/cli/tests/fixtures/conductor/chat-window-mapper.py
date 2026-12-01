@@ -223,7 +223,8 @@ def main():
             native, native_port = start_native("native-" + label)
             gateway, listener = gateway_at("gateway-" + label, native_port)
             command = [str(binaries / "wf"), "mimic", "conductor", "run", "mapper", str(fixture), str(HERE / f"mapper-{label}.lua"),
-                       "--listener", listener, "--account-listener", account_addr, "--offscreen", "--out", str(output / label)]
+                       "--listener", listener, "--account-listener", account_addr, "--offscreen",
+                       "--prepare-js", str(HERE / "mapper-composer-ready.js"), "--out", str(output / label)]
             with (output / f"{label}.json").open("w") as report:
                 status = subprocess.run(command, stdout=report, timeout=150,
                                         env={**os.environ, "WF_CONDUCTOR_FIXTURE_QUOTA": quota})
