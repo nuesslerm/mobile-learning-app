@@ -14,6 +14,6 @@ Connect to `root@127.0.0.1` on port 22284 and request `deploy <full-commit-sha>`
 
 Apply the deployment grant in the tailnet policy and join this target with a key limited to `tag:rca-mac-test`. Store the key outside the repo and point `TF_VAR_tailnet_auth_key_path` to it before applying this root again. The target's Tailscale sidecar forwards TCP 2222 to SSH. It keeps its identity on a separate local volume.
 
-Store the dedicated SSH private key in the CI deployment scope in Bitwarden. Register its secret ID and set it as the `RCA_MAC_TEST_SSH_KEY_ID` repository variable. Set `RCA_MAC_TEST_SSH_HOST` to the target's private DNS name and `RCA_MAC_TEST_SSH_HOST_KEY` to the pinned host public key, with the type and key separated by a space.
+Store the dedicated SSH private key in the CI deployment scope in Bitwarden (secret `RCA_MAC_TEST_SSH_KEY` in the `ci-deploy` project). Register its secret ID and set it as the `RCA_MAC_TEST_SSH_KEY_ID` repository variable. Set `RCA_MAC_TEST_SSH_HOST` to the target's private DNS name and `RCA_MAC_TEST_SSH_HOST_KEY` to the pinned host public key, with the type and key separated by a space.
 
 Push a commit to `dev` with `[deploy:rca-test] [images:azure-rca] [services:remote-chat-agent,t3-serve,orca-serve]` in the commit message. After the ARM64 images and integration checks succeed, the hosted pipeline deploys that commit to both configured test targets.
