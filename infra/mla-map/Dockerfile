@@ -70,6 +70,9 @@ COPY libraries/agent-api/exec-testkit/Cargo.toml ./libraries/agent-api/exec-test
 RUN mkdir -p libraries/agent-api/exec-testkit/src && : > libraries/agent-api/exec-testkit/src/lib.rs
 WORKDIR /src/clis
 RUN sed -i 's|^members = .*|members = ["wf-kit", "t3-serve", "t3-serve/contracts", "t3-serve/core", "t3-serve/store", "t3-serve/http", "orca-serve", "orca-serve/crypto", "orca-serve/core", "orca-serve/map-settings", "orca-serve/map-mobile", "orca-serve/map-workspace", "orca-serve/map-agent", "orca-serve/map-terminal", "orca-serve/map-git", "orca-serve/map-accounts", "orca-serve/map-state", "orca-serve/map-hosted", "orca-serve/map-schedules", "orca-serve/map-browser", "conductor-serve", "http"]|' Cargo.toml
+# Prunes Cargo.lock to the trimmed members, so the build below can keep --locked.
+RUN --mount=type=cache,id=cargo-registry-mla-map,target=/usr/local/cargo/registry \
+    cargo metadata --format-version 1 >/dev/null
 RUN --mount=type=cache,id=cargo-registry-mla-map,target=/usr/local/cargo/registry \
     cargo chef prepare --recipe-path /recipe.json
 # The contract crates as the dependency layer sees them: each manifest and an empty library. Cargo needs their paths to exist, but the recipe
