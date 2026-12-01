@@ -4,15 +4,13 @@ locals {
     max-size = "20m"
   }
   state = {
-    rca  = "/workspace"
-    t3   = "/data"
-    orca = "/data"
+    rca = "/workspace"
+    map = "/data"
   }
   services = {
     rca      = "remote-chat-agent"
     opencode = "opencode-server"
-    t3       = "t3-serve"
-    orca     = "orca-serve"
+    map      = "mla-map"
   }
   images = merge(
     { for key, image in docker_image.service : key => image.image_id },
@@ -43,7 +41,7 @@ resource "docker_volume" "state" {
 }
 
 resource "docker_container" "rca" {
-  name       = "${var.name}-rca"
+  name       = "${var.name}-rca-orchestrator"
   image      = local.images.rca
   restart    = "unless-stopped"
   log_driver = "json-file"
@@ -63,7 +61,7 @@ resource "docker_container" "rca" {
 
   networks_advanced {
     name    = docker_network.rca.name
-    aliases = ["rca"]
+    aliases = ["rca", "rca-orchestrator"]
   }
 
   ports {
@@ -103,22 +101,28 @@ resource "docker_container" "opencode" {
   depends_on = [docker_container.rca]
 }
 
-resource "docker_container" "t3" {
-  count = nonsensitive(var.device_bearers.t3 != "") ? 1 : 0
+resource "docker_container" "map" {
+  count = nonsensitive(var.device_bearers.t3 != "" || var.device_bearers.orca != "") ? 1 : 0
 
-  name       = "${var.name}-t3"
-  image      = local.images.t3
+  name       = "${var.name}-map"
+  image      = local.images.map
   restart    = "unless-stopped"
   log_driver = "json-file"
   log_opts   = local.log_opts
 
-  env = [
-    "T3_PORT=8797",
-    "T3_LABEL=${var.name}",
-    "T3_RCA_URL=http://rca:8787",
-    "T3_RCA_WORKSPACE=${var.workspace}",
-    "T3_RCA_BEARER=${var.device_bearers.t3}",
-  ]
+  env = concat(
+    [
+      "T3_PORT=8797",
+      "T3_LABEL=${var.name}",
+      "T3_RCA_URL=http://rca:8787",
+      "T3_RCA_WORKSPACE=${var.workspace}",
+      "ORCA_PORT=6768",
+      "ORCA_LABEL=${var.name}",
+      "ORCA_RCA_URL=http://rca:8787",
+    ],
+    nonsensitive(var.device_bearers.t3 != "") ? ["T3_RCA_BEARER=${var.device_bearers.t3}"] : [],
+    nonsensitive(var.device_bearers.orca != "") ? ["ORCA_RCA_BEARER=${var.device_bearers.orca}"] : [],
+  )
 
   networks_advanced {
     name = docker_network.rca.name
@@ -130,32 +134,6 @@ resource "docker_container" "t3" {
     ip       = "127.0.0.1"
   }
 
-  volumes {
-    volume_name    = docker_volume.state["t3"].name
-    container_path = local.state.t3
-  }
-}
-
-resource "docker_container" "orca" {
-  count = nonsensitive(var.device_bearers.orca != "") ? 1 : 0
-
-  name       = "${var.name}-orca"
-  image      = local.images.orca
-  restart    = "unless-stopped"
-  log_driver = "json-file"
-  log_opts   = local.log_opts
-
-  env = [
-    "ORCA_PORT=6768",
-    "ORCA_LABEL=${var.name}",
-    "ORCA_RCA_URL=http://rca:8787",
-    "ORCA_RCA_BEARER=${var.device_bearers.orca}",
-  ]
-
-  networks_advanced {
-    name = docker_network.rca.name
-  }
-
   ports {
     internal = 6768
     external = var.ports.orca
@@ -163,8 +141,8 @@ resource "docker_container" "orca" {
   }
 
   volumes {
-    volume_name    = docker_volume.state["orca"].name
-    container_path = local.state.orca
+    volume_name    = docker_volume.state["map"].name
+    container_path = local.state.map
   }
 }
 

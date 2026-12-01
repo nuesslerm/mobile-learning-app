@@ -12,8 +12,8 @@ run "rca_services_publish_only_loopback_endpoints" {
 
   assert {
     condition = alltrue([
-      for service in [docker_container.rca, one(docker_container.t3), one(docker_container.orca)] :
-      length(service.ports) == 1 && one(service.ports).ip == "127.0.0.1"
+      for service in [docker_container.rca, one(docker_container.map)] :
+      length(service.ports) >= 1 && alltrue([for port in service.ports : port.ip == "127.0.0.1"])
     ])
     error_message = "RCA and its client adapters must publish only to IPv4 loopback."
   }

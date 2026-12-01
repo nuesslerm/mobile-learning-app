@@ -33,6 +33,7 @@ const DEPLOY_LEGS: &[Leg] = &[
     Leg { app: "reporting-service", package: "@backend/reporting-service" },
     Leg { app: "t3-serve", package: "crate-t3-serve" },
     Leg { app: "orca-serve", package: "crate-orca-serve" },
+    Leg { app: "mla-map", package: "crate-conductor-serve" },
     Leg { app: "vnc-auth-session", package: "@cli/vnc-auth-capture" },
 ];
 

@@ -1,0 +1,25 @@
+#!/bin/bash
+# Starts each mapper whose bearer is configured and exits when any of them ends, so the container restarts with all of them.
+set -u
+pids=()
+start() {
+    "$@" &
+    pids+=("$!")
+}
+
+mkdir -p "${T3_STATE_DIR:-/data/t3}" "${ORCA_STATE_DIR:-/data/orca}"
+[ -n "${T3_RCA_BEARER:-}" ] && start t3-serve t3 serve
+[ -n "${ORCA_RCA_BEARER:-}" ] && start orca-serve serve
+# shellcheck disable=SC2086
+[ -n "${CONDUCTOR_RCA_BEARER:-}" ] && start conductor-serve serve ${CONDUCTOR_SERVE_ARGS:-}
+
+if [ "${#pids[@]}" -eq 0 ]; then
+    echo "mla-map: no mapper has a bearer (T3_RCA_BEARER, ORCA_RCA_BEARER or CONDUCTOR_RCA_BEARER)" >&2
+    exit 2
+fi
+trap 'kill "${pids[@]}" 2>/dev/null' TERM INT
+wait -n
+status=$?
+kill "${pids[@]}" 2>/dev/null
+wait
+exit "$status"
