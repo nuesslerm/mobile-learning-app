@@ -4532,3 +4532,9 @@ Decision. Require a clean Electron shutdown for a passing recording.
 One local run of the workflow's fixture and publication commands used the checksum-verified Conductor 0.101.2 archive and no model calls. The sign-in smoke took 4.3 seconds, the stock chat journey 14.9 seconds and the offline replay 17.6 seconds. Replay had zero mismatches and zero upstream connections with the native companion absent. All three reports and videos passed bundle readback.
 
 Decision. Reuse the stock chat fixture on the CLI pipeline's macOS runner. Run it when the launcher, fixture or recording workflow changes and publish the three scoped bundles.
+
+## 2026-12-01 · Scripted Conductor queue resume in CI
+
+One local run of the versioned native queue fixture took 13.5 seconds and used zero model calls. The provider observed one interrupt and one queued dispatch on the original thread. The idle stock reference and offline replay each took 15.2 seconds. Replay had zero mismatches and upstream connections. All three recordings and reports passed readback.
+
+Decision. Run the scripted queue resume case in the existing native Conductor job and reuse the disposable fixture and bundle publisher.

@@ -53,13 +53,24 @@ jobs:
             test -s "$source/run.mp4"
           done
           jq -se 'last | select(.ok and .replay) | {ok, replay}' "$root/result.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify native queue pause and resume
+        run: |
+          root="$RUNNER_TEMP/native-conductor"
+          python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-replay.py \
+            "$root/seed/profile" "$root/seed/conductor-fixture" "$root/queue" --queue-resume > "$root/queue.json"
+          jq -se 'last | select(.ok and (.queueResume == {interrupts: 1, queuedTurns: 1, sameThread: true}))' \
+            "$root/queue.json" >> "$GITHUB_STEP_SUMMARY"
+          jq -e '.ok and .recorded.ok and .offscreen.offscreen and (.offscreen.windowVisible == false)' "$root/queue/reference.json"
+          jq -e '.ok' "$root/queue/reference/report.json"
+          test -s "$root/queue/reference/run.mp4"
       - name: Publish scoped reports and recordings
         if: ${{ always() && !cancelled() }}
         run: |
           root="$RUNNER_TEMP/native-conductor"
-          for phase in startup reference replay; do
+          for phase in startup reference replay queue-resume; do
             case "$phase" in
               startup) source="$root/seed/startup" ;;
+              queue-resume) source="$root/queue/reference" ;;
               *) source="$root/chat/$phase" ;;
             esac
             test -s "$source/report.json" && test -s "$source/run.mp4" || continue

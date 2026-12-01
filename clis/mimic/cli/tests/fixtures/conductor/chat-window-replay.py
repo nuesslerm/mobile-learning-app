@@ -155,20 +155,43 @@ def replay_prepare(url, workspace_prepare):
     """
 
 
-def seed_profile(fixture, repository, source):
+def seed_profile(fixture, repository, source, queue_resume):
     database = (fixture / "native/conductor.db").resolve(strict=True)
     if not database.is_relative_to(fixture.resolve()):
         raise ValueError("The trial database lies outside the disposable profile")
+    settings = {"local_control_plane_enabled": "false"}
+    if queue_resume:
+        agent = fixture / "native/fixture-agent"
+        shutil.copytree(HERE / "queue-resume-agent", agent)
+        settings.update({
+            "codex_executable_path": str(agent / "codex"),
+            "default_message_send_mode": "queued",
+            "feature_flag_override:queue-messages-disabled": "false",
+        })
     with contextlib.closing(sqlite3.connect(database)) as db, db:
         if db.execute("SELECT name FROM repos").fetchall() != [("conductor-fixture",)]:
             raise ValueError("The seed profile must contain only the synthetic repository")
         for table in ("session_messages", "sessions", "identity_associations", "workspaces"):
             db.execute(f"DELETE FROM {table}")
         db.execute("UPDATE repos SET root_path=?, remote_url=?", (str(repository), str(source)))
-        db.execute(
+        db.executemany(
             """INSERT OR REPLACE INTO settings (key,value,created_at,value_changed_at,updated_at)
-               VALUES ('local_control_plane_enabled', 'false', datetime('now'), datetime('now'), datetime('now'))"""
+               VALUES (?, ?, datetime('now'), datetime('now'), datetime('now'))""",
+            settings.items(),
         )
+
+
+def verify_queue_delivery(fixture):
+    log = fixture / "native/fixture-agent/turns.jsonl"
+    turns = [json.loads(line) for line in log.read_text().splitlines()]
+    if [row["method"] for row in turns] != ["turn/start", "turn/interrupt", "turn/start"]:
+        raise RuntimeError("Expected one interrupt and one queued dispatch")
+    held, stopped, resumed = turns
+    if (held["thread"] != stopped["thread"] or stopped["thread"] != resumed["thread"]
+            or held["turn"] != stopped["turn"] or held["turn"] == resumed["turn"]
+            or held["prompt"] != "Start held turn." or resumed["prompt"] != "Resume this queued message."):
+        raise RuntimeError("Queue delivery changed the prompt, turn, or thread identity")
+
 
 
 def run(mode, args, cassette):
@@ -197,7 +220,7 @@ def run(mode, args, cassette):
                     git(repository, "worktree", "remove", "--force", str(path))
 
         stack.callback(cleanup)
-        seed_profile(fixture, repository, args.repository)
+        seed_profile(fixture, repository, args.repository, args.queue_resume)
         server = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), FixtureRequests))
         server.recorded_name = recorded_workspace_name(cassette) if mode == "replay" else None
         server.worktree_lock = Lock()
@@ -222,8 +245,9 @@ def run(mode, args, cassette):
             ]
         prepare = trial / "prepare.js"
         prepare.write_text(expression)
+        script = HERE / ("queue-resume.lua" if args.queue_resume else "chat-window.lua")
         command = [
-            "wf", "mimic", "conductor", "run", mode, fixture, HERE / "chat-window.lua",
+            "wf", "mimic", "conductor", "run", mode, fixture, script,
             "--account-listener", address, "--offscreen", "--prepare-js", prepare, "--out", args.out / mode,
             "--mask", f"{trial}=/fixture/trial,{args.repository.parent}=/fixture/reference",
             *mode_options,
@@ -232,6 +256,8 @@ def run(mode, args, cassette):
         environment.pop("SSH_AUTH_SOCK", None)
         with (args.out / f"{mode}.json").open("w") as report:
             subprocess.run(command, check=True, stdout=report, timeout=150, env=environment)
+        if args.queue_resume:
+            verify_queue_delivery(fixture)
         if mode == "replay" and server.checkout is None:
             raise RuntimeError("Replay did not create its linked worktree")
         return json.loads((args.out / f"{mode}.json").read_text())
@@ -242,6 +268,7 @@ def main():
     parser.add_argument("seed", type=Path, help="private pinned seed with a synthetic account")
     parser.add_argument("repository", type=Path, help="synthetic Git repository with a fixture-target branch")
     parser.add_argument("out", type=Path, help="new directory for the reference, replay and cassette")
+    parser.add_argument("--queue-resume", action="store_true", help="record the native queued follow-up scenario")
     args = parser.parse_args()
     args.seed = args.seed.resolve(strict=True)
     args.repository = args.repository.resolve(strict=True)
@@ -253,6 +280,9 @@ def main():
     cassette = args.out / "cassette"
     run("reference", args, cassette)
     subprocess.run(["wf", "mimic", "verify", cassette, "--files"], check=True)
+    if args.queue_resume:
+        print(json.dumps({"ok": True, "queueResume": {"interrupts": 1, "queuedTurns": 1, "sameThread": True}}))
+        return
     replay = run("replay", args, cassette)
     if not replay["ok"] or replay["nativePort"] is not None or any(replay["replay"].values()):
         raise RuntimeError("The chat window replay did not qualify")

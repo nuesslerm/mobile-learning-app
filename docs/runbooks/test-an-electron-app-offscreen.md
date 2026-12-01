@@ -98,7 +98,7 @@ The command writes both launcher results, the cassette, and the harness reports 
 
 The CLI pipeline runs the [native Conductor job](../../.github/workflows/native-conductor-recordings.yml) on its macOS runner when the launcher, fixture or recording workflow changes. It downloads the pinned arm64 0.101.2 archive and verifies the archive checksum before the fixture launcher verifies the app signature and component hashes. The job starts from a synthetic account and repository.
 
-The `native-conductor-chat-recordings` artifact contains the startup, stock reference and offline replay reports and recordings. The job summary records the replay mismatch and upstream connection counts. The artifact includes allowlisted report fields and video streams. The vendor bundle, fixture profile and raw cassette stay on the runner.
+The `native-conductor-chat-recordings` artifact contains the startup, stock reference, offline replay and native queue resume reports and recordings. The queue fixture uses a scripted Codex provider to verify that Stop interrupts the active turn and Resume dispatches one follow-up to the original thread. The job summary records the replay mismatch and upstream connection counts. The artifact includes allowlisted report fields and video streams. The vendor bundle, fixture profile and raw cassette stay on the runner.
 
 ## Verify a stock fork from a checkpoint
 
