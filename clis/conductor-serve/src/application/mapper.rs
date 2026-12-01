@@ -111,6 +111,13 @@ impl Mapper<'_> {
                         .ok_or("Conductor file reference is outside the mapped RCA checkout")?;
                     *path = relative.into();
                 }
+                let linked_directories = config.as_ref()
+                    .and_then(|config| config.get("additionalDirectories"))
+                    .cloned()
+                    .map(serde_json::from_value)
+                    .transpose()
+                    .map_err(|_| "Conductor linked directories must be an array of paths")?
+                    .unwrap_or_default();
                 let params = StartParams {
                     thread,
                     workspace,
@@ -118,6 +125,7 @@ impl Mapper<'_> {
                     model,
                     prompt,
                     workspace_attachment_paths: attachment_paths,
+                    linked_directories,
                     provider_events: config.as_ref().map(|_| true),
                     checkpoint_alias_prefix: config.as_ref().map(|_| {
                         format!("refs/conductor-checkpoints/session-{chat}-turn-{turn}")

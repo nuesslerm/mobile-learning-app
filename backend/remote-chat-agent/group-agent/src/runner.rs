@@ -99,6 +99,17 @@ impl Prepared {
         self.request.prompt = format!("{}\n\nFiles attached to this message, in the workspace:{list}", self.request.prompt);
     }
 
+    pub fn note_linked_directories(&mut self, paths: &[String]) {
+        if paths.is_empty() {
+            return;
+        }
+        let list: String = paths.iter().map(|path| format!("\n- {path}")).collect();
+        self.request.prompt = format!(
+            "<system_instruction>\nThe user has linked directories to this workspace. You may use them when the user's request involves files outside the primary workspace directory:{list}\n</system_instruction>\n\n{}",
+            self.request.prompt
+        );
+    }
+
     /// Refuses the turn, naming the CLI, when the workspace's executor reports it missing. An executor that cannot answer the detection is not
     /// taken for one without the CLI: the launch then says why it could not start.
     pub async fn require_cli(&self) -> Result<(), Refusal> {

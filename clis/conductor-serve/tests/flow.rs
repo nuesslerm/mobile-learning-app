@@ -142,6 +142,32 @@ mod mapping {
     }
 
     #[test]
+    fn linked_directories_follow_the_current_turn() {
+        let mut agent = FakeAgent::default();
+        let mut state = Memory::default();
+        let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
+        create(&mut mapper);
+        let send = |id: &str, paths: Value| {
+            let mut query = turn(id);
+            let Operation::Turn { turn, config, .. } = &mut query else { unreachable!() };
+            *turn = id.into();
+            *config = Some(json!({"additionalDirectories": paths}));
+            query
+        };
+
+        assert!(mapper.handle(send("invalid", json!([42]))).is_err());
+        assert!(matches!(mapper.handle(send("first", json!(["/fixture/a", "/fixture/b"]))), Ok(Mapped::Turn { .. })));
+        assert!(matches!(mapper.handle(send("second", json!(["/fixture/b"]))), Ok(Mapped::Turn { .. })));
+        assert!(matches!(mapper.handle(send("third", json!([]))), Ok(Mapped::Turn { .. })));
+        let sends: Vec<_> = agent.calls.iter().filter(|(method, _)| method == "turn.start").map(|(_, params)| params).collect();
+        assert_eq!(sends.len(), 3);
+        assert_eq!(sends[0]["linked_directories"], json!(["/fixture/a", "/fixture/b"]));
+        assert_eq!(sends[1]["linked_directories"], json!(["/fixture/b"]));
+        assert!(sends[2].get("linked_directories").is_none());
+        assert_eq!(sends[0]["prompt"], "first");
+    }
+
+    #[test]
     fn reopened_codex_transcript_contains_the_command_and_its_ordered_result() {
         use agent_api_agent::{
             lifecycle::LifecycleEvent, HistoryResult, OutputStream, ThreadEvent,

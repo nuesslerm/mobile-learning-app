@@ -135,6 +135,7 @@ impl AgentThreadsGroup {
             prepared.note_files(&ids, &staging.stage(&p.workspace, &ids).await?);
         }
         prepared.note_workspace_files(&p.workspace_attachment_paths);
+        prepared.note_linked_directories(&p.linked_directories);
         prepared.checkpoint_alias_prefix = p.checkpoint_alias_prefix;
         let turn = prepared.launch().await?;
         to_value(&StartResult { thread: p.thread, turn })
@@ -406,6 +407,24 @@ mod tests {
         let events = rig.engine.events_of("t");
         assert_eq!(events[1].data["text"], json!("look at these"));
         assert_eq!(events[1].data["attachments"], json!([{"id": "a1", "name": "f.txt"}, {"id": "a2", "name": "f.txt"}]));
+    }
+
+    #[tokio::test]
+    async fn given_linked_directories_when_sending_then_only_provider_context_changes() {
+        let rig = rig();
+        rig.create("t").await;
+        rig.spawner.script(CliScript { lines: vec![said("seen")], ..CliScript::default() });
+        let started = rig.ask("turn.start", json!({
+            "thread":"t","workspace":"w1","driver":"opencode","prompt":"look at these",
+            "linked_directories":["/fixture/a","/fixture/b"]
+        })).await;
+        assert!(started.get("result").is_some(), "{started}");
+        rig.wait_idle("t").await;
+
+        let prompt = &rig.spawner.prompts()[0];
+        assert!(prompt.contains("\n- /fixture/a\n- /fixture/b\n</system_instruction>\n\nlook at these"));
+        let events = rig.engine.events_of("t");
+        assert_eq!(events[1].data["text"], "look at these");
     }
 
     #[tokio::test]
