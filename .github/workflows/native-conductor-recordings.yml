@@ -112,6 +112,7 @@ jobs:
           check_mapper mapper-claude-usage '.claudeUsage and .chats == 3 and .codexTurns == 1 and .claudeTurns == 1' --claude-usage
           check_mapper mapper-approval-settings '.approvalSettings and .providerSetupRoutes and .chats == 2 and .providerTurns == 0' --approval-settings
           check_mapper mapper-terminal-attachment '.terminalAttachment and .providerTurns == 1' --terminal-attachment
+          check_mapper mapper-file-tree '.fileTree and .providerTurns == 2' --file-tree
           if (( ${#failures[@]} )); then
             printf 'Failed mapper cases: %s\n' "${failures[*]}" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 1
@@ -129,7 +130,8 @@ jobs:
             mapper-workspace-fork-scripted mapper-workspace-fork-reopened \
             mapper-claude-usage-scripted mapper-claude-usage-reopened \
             mapper-approval-settings-scripted mapper-approval-settings-reopened \
-            mapper-terminal-attachment-scripted mapper-terminal-attachment-reopened; do
+            mapper-terminal-attachment-scripted mapper-terminal-attachment-reopened \
+            mapper-file-tree-scripted mapper-file-tree-reopened; do
             case "$phase" in
               startup) source="$root/seed/startup"; outcome="$root/seed/startup.json" ;;
               queue-resume) source="$root/queue/reference"; outcome="$root/queue/reference.json" ;;

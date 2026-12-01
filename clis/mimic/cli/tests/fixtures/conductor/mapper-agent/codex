@@ -73,6 +73,21 @@ def terminal_reply(params, checkout):
     return "Fixture read the terminal snapshot."
 
 
+def file_tree_reply(params, checkout):
+    text = unquote("\n".join(item["text"] for item in params["input"] if item["type"] == "text"))
+    prompt, paths = text.split("\n\nFiles attached to this message, in the workspace:\n", 1)
+    assert paths.splitlines() == ["- README.md"]
+    resource = checkout / "README.md"
+    assert resource.resolve(strict=True) == resource
+    assert resource.read_text() == "Synthetic Conductor chat fixture\n"
+    menu = "File menu draft stays here." in prompt
+    sibling = "Sibling draft stays here." in prompt
+    assert menu != sibling
+    with (HOME / "file-tree.log").open("a") as log:
+        log.write(json.dumps({"action": "context-menu" if menu else "row-button", "thread": params["threadId"]}) + "\n")
+    return "File menu preserved the README reference." if menu else "File row preserved the README reference."
+
+
 def main():
     if "--version" in sys.argv:
         print("codex-cli 0.157.0")
@@ -111,6 +126,7 @@ def main():
     transcript = (HOME / "closed-transcript").exists()
     message_menus = (HOME / "message-menus").exists()
     terminal_attachment = (HOME / "terminal-attachment").exists()
+    file_tree = (HOME / "file-tree").exists()
     checkouts = {}
     for line in sys.stdin:
         request = json.loads(line)
@@ -125,10 +141,10 @@ def main():
             result = json.loads((HOME / "thread.json").read_text())
             result["cwd"] = result["thread"]["cwd"] = params.get("cwd", str(HOME))
             thread_id = THREAD_ID
-            if transcript:
+            if transcript or file_tree:
                 thread_id = str(uuid4()) if method == "thread/start" else params.get("threadId", THREAD_ID)
                 result["thread"].update(id=thread_id, sessionId=thread_id)
-            if transcript or message_menus or terminal_attachment:
+            if transcript or message_menus or terminal_attachment or file_tree:
                 checkout = Path(params.get("cwd") or Path.cwd()).resolve()
                 workspace_root = (HOME.parent / "fixture/renderer/conductor/workspaces").resolve()
                 if checkout.is_relative_to(workspace_root) and (checkout / ".git").is_file():
@@ -138,6 +154,8 @@ def main():
             thread_id = params["threadId"]
             if transcript:
                 segments = [transcript_reply(params, checkouts)]
+            elif file_tree:
+                segments = [file_tree_reply(params, checkouts[thread_id])]
             elif terminal_attachment:
                 segments = [terminal_reply(params, checkouts[thread_id])]
             elif message_menus:
@@ -173,7 +191,7 @@ def main():
             items = []
             for index, text in enumerate(segments):
                 reply = {
-                    "type": "agentMessage", "id": f"{turn_id}-message-{index}" if transcript or message_menus else f"fixture-message-{index}", "text": text,
+                    "type": "agentMessage", "id": f"{turn_id}-message-{index}" if transcript or message_menus or file_tree else f"fixture-message-{index}", "text": text,
                     "phase": "final_answer", "memoryCitation": None,
                 }
                 event("item/started", threadId=thread_id, turnId=turn_id, item={**reply, "text": ""})

@@ -4694,3 +4694,11 @@ Decision. Reuse the synthetic organization and favorites fixture for the existin
 One local mapper run took 34.5 seconds across two launches with one scripted provider turn and zero live model calls. Codex read the inactive terminal's `pwd` snapshot from the supplied workspace-relative path and found the checkout line without the active terminal's Darwin output. Both recordings passed readback.
 
 Decision. Wait for the wrapped terminal output and select the finished command in the mention menu. Tap the composer's verified center before typing, then publish the exact attachment check through the existing hosted mapper job.
+
+## 2026-12-01 · Verify file-tree references in the active Conductor chat
+
+One local mapper run took 38.0 seconds across two launches with two scripted provider turns and zero live model calls. The stock file-tree menu and row button each sent the original checkout-relative README from the active chat. Both threads kept their replies after restart. Stock and mapper recordings passed readback. The 27 Conductor flow tests passed after the attachment-path fix. The shared renderer helper also passed the no-quota search baseline in 53.0 seconds.
+
+An independent assistant-fork regression with an unrelated visible dialog passed in 39.9 seconds. Both recordings passed readback.
+
+Decision. Accept validated checkout-relative file paths. Reuse the renderer connection for pointer and keyboard input. Keep the assistant-fork wait scoped to the Create dialog after the hosted toast failure.

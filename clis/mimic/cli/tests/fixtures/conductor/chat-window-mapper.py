@@ -204,6 +204,7 @@ def main():
     scenarios.add_argument("--claude-usage", action="store_true")
     scenarios.add_argument("--approval-settings", action="store_true")
     scenarios.add_argument("--terminal-attachment", action="store_true")
+    scenarios.add_argument("--file-tree", action="store_true")
     args = parser.parse_args()
     root, binaries, rca_service, output = (path.resolve() for path in (args.seed, args.binaries, args.service, args.out))
     os.umask(0o077)
@@ -259,6 +260,8 @@ def main():
             (agent / "message-menus").touch()
         if args.terminal_attachment:
             (agent / "terminal-attachment").touch()
+        if args.file_tree:
+            (agent / "file-tree").touch()
         if args.quota_unavailable:
             (agent / "quota-unavailable").touch()
         quota = "unavailable" if args.quota_unavailable else "available"
@@ -365,6 +368,8 @@ def main():
             workflow = "mapper-approval-settings"
         if args.terminal_attachment:
             workflow = "mapper-terminal-attachment"
+        if args.file_tree:
+            workflow = "mapper-file-tree"
         if workflow != "mapper":
             prepare = folder / "prepare.js"
             scripts = ["workspace-chat.js", "mapper-composer-ready.js"]
@@ -379,6 +384,11 @@ def main():
             gateway, listener = gateway_at("gateway-" + label, native_port)
             verify_search = workflow == "mapper" and label == "reopened"
             journey = "mapper-reopened-search.lua" if verify_search else f"{workflow}-{label}.lua"
+            controller = None
+            if verify_search:
+                controller = "mapper-search-keys.mjs"
+            if args.file_tree and label == "scripted":
+                controller = "mapper-file-tree.mjs"
             command = [str(binaries / "wf"), "mimic", "conductor", "run", "mapper", str(fixture), str(HERE / journey),
                        "--listener", listener, "--account-listener", account_addr, "--offscreen",
                        "--prepare-js", str(prepare), "--out", str(output / label)]
@@ -388,16 +398,16 @@ def main():
             if args.closed_transcript:
                 environment["WF_CONDUCTOR_FIXTURE_TRANSCRIPT"] = args.closed_transcript
             with (output / f"{label}.json").open("w") as report:
-                with contextlib.ExitStack() as keyboard:
-                    keys = None
-                    if verify_search:
+                with contextlib.ExitStack() as renderer:
+                    input_driver = None
+                    if controller:
                         port_file = fixture / "renderer/Library/Application Support/com.conductor.app/electron/DevToolsActivePort"
                         port_file.unlink(missing_ok=True)
-                        keys = subprocess.Popen(["node", str(HERE / "mapper-search-keys.mjs"), str(port_file)])
-                        keyboard.callback(terminate, keys)
+                        input_driver = subprocess.Popen(["node", str(HERE / controller), str(port_file)])
+                        renderer.callback(terminate, input_driver)
                     status = run_fixture(command, stdout=report, timeout=150, env=environment)
-                    if status.returncode == 0 and keys is not None and keys.wait(timeout=5) != 0:
-                        raise RuntimeError("The mapper search keyboard fixture failed")
+                    if status.returncode == 0 and input_driver is not None and input_driver.wait(timeout=5) != 0:
+                        raise RuntimeError(f"The mapper input driver failed: {controller}")
             if status.returncode:
                 if args.closed_transcript:
                     with contextlib.closing(sqlite3.connect(native_db)) as db:
@@ -425,8 +435,8 @@ def main():
                     scripted_workspaces = workspaces
                 else:
                     assert workspaces == scripted_workspaces
-            if args.tab_drafts or args.assistant_fork or args.approval_settings or args.terminal_attachment:
-                turns = 2 if args.assistant_fork else int(args.terminal_attachment)
+            if args.tab_drafts or args.assistant_fork or args.approval_settings or args.terminal_attachment or args.file_tree:
+                turns = 2 if args.assistant_fork or args.file_tree else int(args.terminal_attachment)
                 tabs = open_tab_state(native_db, state, turns)
                 if label == "scripted":
                     scripted_tabs = tabs
@@ -441,6 +451,18 @@ def main():
                     ))
                 assert preferences == {"codex_tool_approval_policy": "default", "tool_approvals_enabled": "true"}
 
+        if args.file_tree:
+            _, chats = scripted_tabs
+            with contextlib.closing(sqlite3.connect(state)) as db:
+                turns = {json.loads(value)["thread"] for value, in db.execute(
+                    "SELECT result FROM commands WHERE kind = 'turn'")}
+            assert turns == chats
+            deliveries = [json.loads(line) for line in (agent / "file-tree.log").read_text().splitlines()]
+            assert [delivery["action"] for delivery in deliveries] == ["context-menu", "row-button"]
+            assert len({delivery["thread"] for delivery in deliveries}) == 2
+            assert not list(worktrees.glob("*/.context/attachments/**/*README.md"))
+            print(json.dumps({"ok": True, "fileTree": True, "providerTurns": 2, "reopenedAfterGatewayRestart": True}), flush=True)
+            return
         if args.terminal_attachment:
             active, _ = scripted_tabs
             with contextlib.closing(sqlite3.connect(state)) as db:

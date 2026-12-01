@@ -20,9 +20,10 @@ run_flow("Given a completed source reply, when forking from its assistant menu a
   device:tap_on({css = "button[aria-label='Create workspace']"})
   device:tap_on({css = "button[aria-label='Target branch']"})
   device:tap_on({css = "[role='option'][data-value='fixture-target']"})
-  device:tap_on({css = "[role='dialog'] button[aria-label='Create']"})
+  local create = {css = "[role='dialog'] button[aria-label='Create']"}
+  device:tap_on(create)
   device:assert_visible({id = "composer-input"}, {timeout = 30000})
-  device:assert_not_visible({css = "[role='dialog']"})
+  device:assert_not_visible(create)
   device:assert_not_visible({text = "Waiting for workspace"}, {timeout = 30000})
   send("Populate older closed chat fixture.", "^Fixture warm-up complete[.]$")
   device:tap_on({css = "[aria-label='Show message actions']"})

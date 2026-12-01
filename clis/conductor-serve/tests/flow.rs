@@ -755,7 +755,11 @@ mod captured_requests {
         assert!(matches!(classify(&request(dropped.clone())), Ok(Operation::Turn {
             attachment_paths, ..
         }) if attachment_paths == ["/fixture/checkout/README.md"]));
-        for path in ["README.md", ".context/attachments/../outside.txt", "/fixture/checkout/../outside.txt"] {
+        dropped.pointer_mut(pointer).unwrap()["attachmentPaths"] = json!(["README.md"]);
+        assert!(matches!(classify(&request(dropped.clone())), Ok(Operation::Turn {
+            attachment_paths, ..
+        }) if attachment_paths == ["README.md"]));
+        for path in [".context/attachments/../outside.txt", "/fixture/checkout/../outside.txt"] {
             dropped.pointer_mut(pointer).unwrap()["attachmentPaths"] = json!([path]);
             assert!(classify(&request(dropped.clone())).is_err());
         }
