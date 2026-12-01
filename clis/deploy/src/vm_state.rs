@@ -263,8 +263,6 @@ fn local_run(verb: &str, p: &wf_kit::args::Parsed) -> Value {
         Err(e) => return refusal(verb, format!("no temp directory: {e}"), "free disk space on agent-shell"),
     };
     let _ = std::fs::write(dir.path().join(SCRATCH_PID), std::process::id().to_string());
-    // best effort: without it `oci` says ConfigFileNotFound, which the repository error carries
-    let _ = wf_bucket::cache::ensure_oci_config();
     let restic = match tools::Restic::new(password.trim().to_string()) {
         Ok(restic) => restic,
         Err(error) => return refusal(verb, error, "check the OCI key on agent-shell (wf cache guard --local reports it)"),

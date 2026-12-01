@@ -69,8 +69,7 @@ Every run ends with one stderr line, `wf: build cache <json>`:
 hits and misses count reads, puts the entries written, skipped the calls that
 sent nothing (cold, read-only, too large, or an entry already there), quotaExceeded
 the writes the tenancy's full Object Storage refused (HTTP 400 StorageQuotaExceeded;
-one extra stderr line `wf: build cache storage quota exceeded` flags it; `wf cache
-guard` makes room), requests
+one extra stderr line `wf: build cache storage quota exceeded` flags it), requests
 and bytes what the run spent against its cap, degraded why the run went cold.
 latencyMs is how long the store took to answer the calls that went out: n of
 them, their total and the slowest, in milliseconds (a put is the whole call,
@@ -94,8 +93,7 @@ ci.nx.exact_replay_ratio{stage} (`wf ci cache-misses`). Best effort: at most 6 s
 a failed run; WF_CI_METRICS=off turns them off.
 
 The verbs print one JSON object on stdout, documented under each verb; none
-prints a PAR link. `status`, `gc`, `guard` and `purge` are the operator's (`guard`
-also runs in CI). `restore` and `save` keep the pnpm store in the bucket: the CI jobs run `restore` before and
+prints a PAR link. `status`, `gc` and `purge` are the operator's. `restore` and `save` keep the pnpm store in the bucket: the CI jobs run `restore` before and
 `save` after `pnpm install --frozen-lockfile`, and neither fails a job.
 
 Options:
@@ -109,8 +107,6 @@ Commands:
                               caps; exits 1 above either
   gc [options]                Delete cache objects: --evict-to <bytes>,
                               --prefix <p>, or --status
-  guard [options]             Keep the tenancy's Object Storage under its cap:
-                              evict above 85 percent down to 70, never fails
   purge <kind>                Start a new empty generation (every kind starts
                               over; the old entries expire by lifecycle)
   restore <kind>              Fill an empty local pnpm store (pnpm) or app build

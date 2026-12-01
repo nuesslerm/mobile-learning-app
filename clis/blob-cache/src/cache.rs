@@ -281,7 +281,7 @@ impl<S: BlobStore> Cache<S> {
         if error.to_string().contains(QUOTA_EXCEEDED) {
             state.stats.quota_exceeded += 1;
             if state.stats.quota_exceeded == 1 {
-                eprintln!("wf: build cache storage quota exceeded: the tenancy's Object Storage is full and no write can succeed; `wf cache guard` evicts, or `wf cache gc --evict-to <bytes>`");
+                eprintln!("wf: build cache storage quota exceeded: the tenancy's Object Storage is full and no write can succeed; `wf cache gc --evict-to <bytes>` evicts");
             }
         }
         match error {

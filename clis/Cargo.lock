@@ -3755,7 +3755,6 @@ dependencies = [
  "tiny_http",
  "wf-kit",
  "wf-testkit",
- "wf-vmops",
 ]
 
 [[package]]

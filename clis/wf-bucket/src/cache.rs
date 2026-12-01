@@ -4,12 +4,9 @@
 mod admin;
 mod azure;
 mod drivers;
-mod guard;
 mod metro;
 mod pnpm;
 mod wrap;
-
-pub use guard::ensure_oci_config;
 
 use wf_kit::args::parse_spec;
 use wf_kit::proc::git_out;
@@ -365,7 +362,6 @@ pub fn run(args: &[String]) -> Option<i32> {
     let (verb, rest) = args.split_first()?;
     match verb.as_str() {
         "status" => admin::status(&parse_spec(rest, &admin::STATUS)?),
-        "guard" => guard::run(&parse_spec(rest, &guard::GUARD)?),
         "gc" => admin::gc(&parse_spec(rest, &admin::GC)?),
         "purge" => admin::purge(&parse_spec(rest, &admin::PURGE)?),
         "restore" if kind_of(rest) == Some("metro") => metro::restore(&parse_spec(rest, &pnpm::SPEC)?),

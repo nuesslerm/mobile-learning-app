@@ -6,9 +6,6 @@ mod support;
 #[path = "flow/cache.rs"]
 mod cache;
 
-#[path = "flow/guard.rs"]
-mod guard;
-
 #[path = "flow/metrics.rs"]
 mod metrics;
 

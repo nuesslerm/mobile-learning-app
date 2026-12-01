@@ -12,7 +12,7 @@ links: []
 
 ## What is broken
 
-The owner rule is no flaky tests. None of these failed in the last 40 hosted runs, but they read a real clock and a delayed box can miss them: `clis/cdp/tests/flow.rs` lines 297 and 339 (`returned < 50 ms` for `log_input`, and `unwritten.is_empty()` racing a 300 ms fake capture), line 342 (`(at..at+50).contains(&t)` is an upper bound on a real clock) and line 256 (< 4 s); `clis/blob-cache/tests/nx_server.rs:204` (answered < 1 s with 32 idle sockets). Looser bounds of the same kind sit in `clis/wf-bucket/tests/flow/guard.rs` (388, 507), `metrics.rs:130`, `clis/deploy/tests/flow/ship.rs` (925, 1270), `clis/pipeline/tests/flow/ci_comment.rs:1251`, `clis/wf-login/tests/flow/auth.rs:428`, `clis/wf-harness/tests/flow/android.rs:1191` and `harness.rs` (313, 324), and a group under `clis/rca-exec/tests/flow/`.
+The owner rule is no flaky tests. None of these failed in the last 40 hosted runs, but they read a real clock and a delayed box can miss them: `clis/cdp/tests/flow.rs` lines 297 and 339 (`returned < 50 ms` for `log_input`, and `unwritten.is_empty()` racing a 300 ms fake capture), line 342 (`(at..at+50).contains(&t)` is an upper bound on a real clock) and line 256 (< 4 s); `clis/blob-cache/tests/nx_server.rs:204` (answered < 1 s with 32 idle sockets). Looser bounds of the same kind sit in `metrics.rs:130`, `clis/deploy/tests/flow/ship.rs` (925, 1270), `clis/pipeline/tests/flow/ci_comment.rs:1251`, `clis/wf-login/tests/flow/auth.rs:428`, `clis/wf-harness/tests/flow/android.rs:1191` and `harness.rs` (313, 324), and a group under `clis/rca-exec/tests/flow/`.
 
 ## Why blocked
 
