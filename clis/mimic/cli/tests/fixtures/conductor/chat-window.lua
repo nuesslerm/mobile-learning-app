@@ -32,7 +32,7 @@ run_flow("Given a closed chat, when reopening it from history, then its tab retu
   local recent = {text = "^(just now|[0-9]+[mhd] ago)$"}
   device:tap_on({point = "71%,7.5%"}, {label = "Open closed chat history"})
   device:assert_visible(recent)
-  device:tap_on(recent)
+  device:tap_on({css = "[data-wf-history-chat-ready]"}, {label = "Reopen the closed chat"})
   device:assert_visible(second)
   device:assert_not_visible(recent)
   close_second_chat()

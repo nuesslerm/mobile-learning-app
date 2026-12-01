@@ -4568,3 +4568,8 @@ Decision. Reuse the existing macOS job, synthetic seed and bundle publisher for 
 The idle-status fix push ended in a history-only merge. GitHub's commit endpoint reported zero files for the tip. The compare endpoint reported four files for the push. One local sample of the workflow shell against the captured response enabled CI in 0.204 seconds, with zero model calls. The mock cases kept an unchanged push skipped (0.043 seconds), honored a cache tag (0.045 seconds), and fell back to the commit endpoint when creating a branch (0.037 seconds).
 
 Decision. Use the push range for the CLI trigger. Changes to that trigger also qualify for the hosted Conductor recording job.
+## 2026-12-01 · Wait for the Conductor history row to accept a click
+
+One local synthetic reference and replay pair used zero model calls. The old timestamp click passed the 21.8-second reference and failed the 31.2-second replay at the reopen assertion. The title click waited for a hit test inside the history row and passed the reference in 17.0 seconds and the replay in 14.9 seconds. Both validated the second tab returning. The successful replay recorded zero mismatches and zero upstream connections.
+
+Decision. Leave the timestamp as evidence that history is visible and click the ready history title.
