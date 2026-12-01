@@ -1,9 +1,8 @@
 //! `wf bench`: timing a CLI binary, listing and comparing the committed app-bench suites, and running them (the build suite
-//! and the A/B against a stub `pnpm` that plays `expo export`, the android suite on the lab device through a fake vm-ops-api; the
+//! and the A/B against a stub `pnpm` that plays `expo export`; the
 //! browser suites in a real Chromium are `integration/bench.rs`).
 use crate::support::{create_stub, run_wf, RunOpts};
 use crate::lab::{committed, median, readings, Lab, WEB_SCRIPT};
-use wf_vmops::testing::{answers, FakeVm};
 use regex::Regex;
 use serde_json::{json, Value};
 use std::process::Command;
@@ -70,7 +69,7 @@ fn repo_bench_cli_times_every_startup_target_of_a_binary_and_counts_the_reposito
     assert!(r.stdout.contains("bundle alpha/index.js: 1.00 MB\n") && !r.stdout.contains("beta") && r.stdout.ends_with("node_modules files: 4\n"), "{}", r.stdout);
 }
 
-const SUITES: [&str; 5] = ["build", "memory", "runtime", "startup", "android"];
+const SUITES: [&str; 4] = ["build", "memory", "runtime", "startup"];
 
 fn suite_metrics(suite: &str) -> Vec<String> {
     committed("scenarios", suite)["metrics"].as_object().unwrap().keys().cloned().collect()
@@ -193,50 +192,3 @@ fn repo_bench_runs_the_build_suite_from_the_export_records_baselines_once_and_fl
     assert!(r.exit_code == 1 && r.stderr.contains("ab needs --env KEY=VALUE for the candidate arm"), "{}", r.stderr);
 }
 
-/// One cold start as the device script prints it: the launch stamp, the JS marker 5.512 s later, and the app's and the device's memory.
-const COLD_START: &str = "@@RUN\n@@T0 1760368120000\n1760368125.512  3815  3841 I ReactNativeJS: Running \"main\", {\"initialProps\":{}}\n\
-           Java Heap:    11928                          46292\n\
-         Native Heap:    76720                          79884\n\
-                Code:    59628                         149208\n\
-           TOTAL PSS:   193782            TOTAL RSS:   310416      TOTAL SWAP (KB):        0\n\
- Used RAM: 1,224,882K (  436,846K used pss +   788,036K kernel)\n@@CRASHES 0\n";
-
-#[test]
-fn repo_bench_cold_starts_the_lab_apk_on_the_android_lab_device_through_the_vm() {
-    let lab = Lab::new();
-    let vm = FakeVm::start();
-    let params = json!({ "container": "rdl-bench", "port": 5556, "package": "com.x.app", "apkUrl": "https://example.test/lab.apk", "settleSeconds": 1, "teardown": true });
-    lab.scenario("android", params, 2);
-    let job = |n: u16, output: &str, exit: i64| {
-        let id = answers::job_id(n);
-        [answers::reply(202, &answers::job_started(&id)), answers::reply(200, &answers::job(&id, Some(exit), output))]
-    };
-    let script = |n: usize| vm.requests()[n].body.clone();
-
-    // Given the device comes up and two cold starts print their stamps and memory, When the android suite runs twice
-    let mut replies: Vec<String> = job(1, "rdl-bench up\n", 0).to_vec();
-    replies.extend(job(2, &format!("@@SCREEN Physical size: 432x1200 Physical density: 192\n{COLD_START}{COLD_START}@@APK 67169659\n"), 0));
-    replies.extend(job(3, "rdl-bench down\n", 0));
-    vm.replies(&replies);
-    let r = lab.bench(&["android", "--runs", "2"], &[("WF_TAILNET_SOCKS", &vm.tailnet.address()), ("VM_OPS_API_AUTH_TOKEN", wf_vmops::testing::VM_SEED), ("VM_GATEWAY_REQUEST_SIGNING_PRIVATE_KEY", &vm.private_one_line)]);
-    // Then the device was booted, the APK installed once and cold-started per run with its JS marker awaited, and the device taken down
-    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
-    assert!(script(0).contains("rdl-bench") && script(0).contains("5556"), "{}", script(0));
-    let runs = script(2);
-    assert!(runs.contains("docker cp $apk rdl-bench:/data/local/tmp/lab.apk") && runs.contains("seq 1 2") && runs.contains("am force-stop com.x.app"), "{runs}");
-    assert!(runs.matches("pm install").count() == 1 && runs.contains("logcat -v epoch -e 'Running \"main\"' -m 1") && !runs.contains("am start -W"), "{runs}");
-    assert!(script(4).contains("docker rm -f rdl-bench"), "{}", script(4));
-    // and the cold start, the app's memory parts, the device's RAM, crashes and the APK size are the suite's metrics
-    let m = readings(&r.stdout);
-    for (name, value) in [("coldStartMs", 5512.0), ("pssBytes", 193782.0 * 1024.0), ("rssBytes", 310416.0 * 1024.0), ("javaHeapBytes", 11928.0 * 1024.0), ("nativeHeapBytes", 76720.0 * 1024.0), ("codeBytes", 59628.0 * 1024.0), ("deviceUsedBytes", 1_224_882.0 * 1024.0), ("crashes", 0.0), ("apkBytes", 67169659.0)] {
-        assert_eq!(median(&m, name), value, "{name}");
-    }
-
-    // Given a run whose app never logged its marker, Then the suite fails with the tail of the device's output
-    let mut replies: Vec<String> = job(4, "", 0).to_vec();
-    replies.extend(job(5, "@@RUN\n@@T0 1760368120000\nError: Activity class does not exist\n", 0));
-    replies.extend(job(6, "", 0));
-    vm.replies(&replies);
-    let r = lab.bench(&["android", "--runs", "1"], &[("WF_TAILNET_SOCKS", &vm.tailnet.address()), ("VM_OPS_API_AUTH_TOKEN", wf_vmops::testing::VM_SEED), ("VM_GATEWAY_REQUEST_SIGNING_PRIVATE_KEY", &vm.private_one_line)]);
-    assert!(r.exit_code != 0 && format!("{}{}", r.stdout, r.stderr).contains("did not log") && format!("{}{}", r.stdout, r.stderr).contains("Activity class"), "{}{}", r.stdout, r.stderr);
-}

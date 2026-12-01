@@ -5,7 +5,7 @@ mod help_table;
 pub mod ios;
 mod ios_visual;
 
-pub use harness_android::{android, android_lab, android_lease};
+pub use harness_android::android;
 pub use harness_browser::{browser, browser_daemon};
 pub use harness_core::{device, golden, pixelmatch, run, run_report, run_stop, staticd};
 #[cfg(feature = "testing")]

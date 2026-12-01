@@ -132,10 +132,6 @@ impl Device for AndroidDevice {
         "android"
     }
 
-    fn guard(&self) -> Result<(), String> {
-        crate::android_lease::check()
-    }
-
     fn relaunch_link(&self, link: &str) -> Result<(), String> {
         let serial = self.serial()?;
         let package = "host.exp.exponent";
@@ -362,7 +358,6 @@ pub(crate) static PLATFORM: AndroidPlatform = AndroidPlatform;
 
 struct AndroidRun {
     run_id: String,
-    _lease: Option<crate::android_lease::Renewal>,
 }
 
 impl harness_core::platform::RunScope for AndroidRun {
@@ -394,7 +389,7 @@ impl harness_core::platform::Platform for AndroidPlatform {
     fn begin_run(&self, stem: &str, started_ms: i64, _: &wf_kit::args::Parsed) -> Box<dyn harness_core::platform::RunScope> {
         let run_id = harness_core::android_logs::run_id_for(stem, started_ms);
         harness_core::android_logs::start_run(&run_id);
-        Box::new(AndroidRun { run_id, _lease: crate::android_lease::renew_while_running() })
+        Box::new(AndroidRun { run_id })
     }
 
     fn open_run_device(&self, p: &wf_kit::args::Parsed, inputs: String, f: &mut harness_core::run_report::Facts) -> Result<std::rc::Rc<dyn Device>, String> {

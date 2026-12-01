@@ -43,7 +43,7 @@ pub struct Failure {
     pub verdict: Option<&'static str>,
     pub met_after_ms: Option<u64>,
     pub next: Option<String>,
-    /// The CLI's exit code when it is not 1: 3 when another run holds the Android lease.
+    /// The CLI's exit code when it is not 1.
     pub code: Option<i32>,
 }
 
@@ -73,9 +73,6 @@ pub fn call(dev: &dyn Device, ctx: &Ctx, name: &str, args: &Args, cond: Option<C
         return Err(Failure::usage(format!("a condition must not act: {name}")));
     }
     crate::run_stop::check()?;
-    if cmd.guarded {
-        dev.guard().map_err(|error| Failure { error, code: Some(3), next: Some("wf android lease status; wait for your turn, or take it with wf android lease acquire".into()), ..Failure::default() })?;
-    }
     let run = Run { dev, ctx, cmd, args: &args, given, optional: ctx.optional || args.get("optional") == Some(&Value::Bool(true)) };
     // a wait's optional is its own miss; a condition that raises is a broken check, not a miss
     match run.go(cond) {

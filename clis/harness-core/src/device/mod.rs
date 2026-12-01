@@ -158,10 +158,6 @@ pub fn png_size(path: &str) -> Result<(u32, u32), String> {
 /// What a test drives (docs/plans/harness-api/contract.md): platform work only, no waiting, evidence or option policy.
 pub trait Device {
     fn platform(&self) -> &'static str;
-    /// Before a command that changes the device: whether this process may drive it now (Android's lease, renewed here).
-    fn guard(&self) -> Result<(), String> {
-        Ok(())
-    }
     fn open_link(&self, link: &str) -> Result<(), String>;
     fn relaunch_link(&self, _link: &str) -> Result<(), String> {
         Err("stopping the app requires a native device".into())

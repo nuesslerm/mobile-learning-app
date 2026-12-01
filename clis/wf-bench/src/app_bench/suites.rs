@@ -45,7 +45,6 @@ pub fn run(suite: &str, scenario: &Value, runs: f64, tmp: &Path) -> Res<Value> {
         "memory" => memory(scenario, runs, &out_dir, tmp),
         "runtime" => runtime(scenario, runs, &out_dir, tmp),
         "startup" => startup(scenario, runs, &tmp.join("export-startup"), tmp),
-        "android" => super::android::run(scenario, runs),
         other => Err(format!("unknown suite: {other}")),
     }
 }

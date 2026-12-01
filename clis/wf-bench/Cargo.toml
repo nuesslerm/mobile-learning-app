@@ -3,7 +3,7 @@ name = "wf-bench"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "`wf bench`: the cold start and footprint of a CLI binary (`cli`), and the app benchmarks (`build`, `memory`, `runtime`, `startup`, `android`, `compare`, `ab`) with their committed scenarios and baselines in clis/app-bench"
+description = "`wf bench`: the cold start and footprint of a CLI binary (`cli`), and the app benchmarks (`build`, `memory`, `runtime`, `startup`, `compare`, `ab`) with their committed scenarios and baselines in clis/app-bench"
 
 # The test kit hides every registry secret from the binary; list, compare and suite read the committed scenarios and baselines
 # (tooling/browser-harness/dist is a build output the flow job lacks, so no input).
@@ -36,7 +36,6 @@ libc = "0.2"
 
 [dev-dependencies]
 wf-testkit = { path = "../wf-testkit" }
-wf-vmops = { path = "../wf-vmops", features = ["testing"] }
 wf-harness = { path = "../wf-harness", features = ["testing"] }
 tempfile = "3"
 

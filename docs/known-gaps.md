@@ -5,7 +5,6 @@ One line per open gap: `area · title · age · link`. A gap closes only through
 Pre-2026-10 history: [archive](archive/README.md).
 
 - agent-guards · Command guards regex-match text, so a mention of a blocked pattern is refused · 50d · [guards-match-quoted-text](gaps/guards-match-quoted-text.md)
-- agent-shell · agent-shell's global `wf` runs the dev trunk's build, not the checkout's · 50d · [agent-shell-wf-baked-bundle](gaps/agent-shell-wf-baked-bundle.md)
 - android-e2e · The Android editor-typing unit sometimes loses a typed newline, and the run then fails at the Run step · 4d · [android-editor-typing-drops-a-newline](gaps/android-editor-typing-drops-a-newline.md)
 - android-e2e · The on-device Python runner may warm up while the learner types, and the editor's changes reach React late · 2d · [android-pyodide-warmup-may-stall-editor-events](gaps/android-pyodide-warmup-may-stall-editor-events.md)
 - android-e2e · The console-run script has no Android unit registered · 0d · [console-run-has-no-android-unit](gaps/console-run-has-no-android-unit.md)

@@ -330,9 +330,9 @@ fn a_caller_with_a_retired_or_malformed_command_line_is_refused_with_the_reason(
     assert!(dangling.stderr.contains("a value is required for"), "{}", dangling.stderr);
     assert!(unknown.stderr.contains("error: unexpected argument '--bogus' found"), "{}", unknown.stderr);
     // and a device noun's own verb answers the same mistakes as one JSON line carrying its usage
-    let own = only_json_line(&wf(&["android", "lease", "status", "--bogus"]).stdout);
-    let surplus = wf(&["android", "lease", "status", "extra"]);
-    assert!(own["error"] == "unexpected argument '--bogus' found" && own["usage"].as_str().unwrap().starts_with("wf android lease"), "{own}");
+    let own = only_json_line(&wf(&["android", "list-devices", "--bogus"]).stdout);
+    let surplus = wf(&["android", "list-devices", "extra"]);
+    assert!(own["error"] == "unexpected argument '--bogus' found" && own["usage"].as_str().unwrap().starts_with("wf android list-devices"), "{own}");
     assert!(surplus.exit_code == 2 && only_json_line(&surplus.stdout)["error"].as_str().unwrap().contains("unexpected value 'extra'"), "{}", surplus.stdout);
 
     // When the words name no command shape at all

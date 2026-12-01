@@ -5,15 +5,14 @@ Every `wf` command with its options and real examples, generated from the help t
 ## The tree
 
 ```
-android                      The Android harness: the one redroid on the VM, driven over adb and its on-device UI
+android                      The Android harness: the CI emulator, driven over adb and its on-device UI
   adb                        Runs adb with the device's serial in front (ANDROID_SERIAL, else WF_ANDROID_SERIAL; plai
   hierarchy                  The screen's elements as JSON (Maestro's `maestro hierarchy`), so an agent can write a
-  lease                      One holder at a time on the device, a FIFO line behind it, and a TTL so a crashed
-  list-devices               The device the container --name (default WF_ANDROID_NAME, else rdl) runs, read on th
+  list-devices               The emulator at emulator-5554: whether it finished booting and whether the act
   stack                      Maps a JavaScript stack the app logged to source lines through an EAS Update's source maps (stdin or --file)
-  test                       Runs one Lua script against the Android device (redroid; adb by --device, ANDROID_SERI
-  start-device               Starts the on-demand redroid on the VM (container --name, default WF_ANDROID_NAME, else
-  stop-device                Stops the on-demand redroid gracefully (Android gets 30 s to write its state) and remo
+  test                       Runs one Lua script against the Android device (adb by --device, ANDROID_SERI
+  start-device               Boots the SDK emulator as a local process at serial emulator-5554 and waits fo
+  stop-device                Kills the local emulator process.
 browser                      The browser harness: Chromium framed as a phone, driven through the browser daem
   check-taps                 A post-run check that every tap in a recording's input log (default <video>.inpu
   debug-eval                 Evaluates an expression in the paused top frame; a throw fails (exit 1). Browser
@@ -170,7 +169,7 @@ vm                           The VM: run a script in agent-shell, read logs, rec
 
 ### `wf android`
 
-The Android harness: the one redroid on the VM, driven over adb and its on-device UI server. The emulator runs only in CI's android-e2e-tests job. A device verb drives the adb serial --device names, else ANDROID_SERIAL or WF_ANDROID_SERIAL, else the only device adb lists; the lifecycle and lease verbs name the container with --name (default WF_ANDROID_NAME, else rdl). Every verb prints one JSON line: {ok, command, platform, device, ms, result} with exit 0; a failure {ok:false, ..., error, next} with exit 1; a usage error {ok:false, error, usage} with exit 2; the lease held by someone else, exit 3. --json is accepted and ignored. `wf android <command> --help` prints one in full.
+The Android harness: the SDK emulator of CI's android-e2e-tests job, driven over adb and its on-device UI server. A device verb drives the adb serial --device names, else ANDROID_SERIAL or WF_ANDROID_SERIAL, else the only device adb lists. Every verb prints one JSON line: {ok, command, platform, device, ms, result} with exit 0; a failure {ok:false, ..., error, next} with exit 1; a usage error {ok:false, error, usage} with exit 2. --json is accepted and ignored. `wf android <command> --help` prints one in full.
 
 Usage: `wf android <command> [options]`
 
@@ -179,7 +178,6 @@ Examples:
 ```sh
 wf android start-device --expo-go
 wf android list-devices
-wf android lease status
 ```
 
 <details><summary>Full help</summary>
@@ -187,26 +185,22 @@ wf android lease status
 ```text
 Usage: wf android <command> [options]
 
-The Android harness: the one redroid on the VM, driven over adb and its on-device UI server. The emulator runs only in
-CI's android-e2e-tests job. A device verb drives the adb serial --device names, else ANDROID_SERIAL or WF_ANDROID_SERIAL,
-else the only device adb lists; the lifecycle and lease verbs name the container with --name (default WF_ANDROID_NAME,
-else rdl). Every verb prints one JSON line: {ok, command, platform, device, ms, result} with exit 0; a failure {ok:false,
-..., error, next} with exit 1; a usage error {ok:false, error, usage} with exit 2; the lease held by someone else, exit 3.
---json is accepted and ignored. `wf android <command> --help` prints one in full.
+The Android harness: the SDK emulator of CI's android-e2e-tests job, driven over adb and its on-device UI server. A device
+verb drives the adb serial --device names, else ANDROID_SERIAL or WF_ANDROID_SERIAL, else the only device adb lists. Every
+verb prints one JSON line: {ok, command, platform, device, ms, result} with exit 0; a failure {ok:false, ..., error, next}
+with exit 1; a usage error {ok:false, error, usage} with exit 2. --json is accepted and ignored. `wf android <command>
+--help` prints one in full.
 
 Devices:
-  start-device [--name N] [--screen WxH@dpi] [--port P] [--with F,...] [--slim | --stock] [--expo-go] [--dry-run]
-                         boots the redroid on the VM (slim by default) and waits for it
-  stop-device [--name N] [--dry-run]
-                         removes it, keeping its /data volume (idle cost zero)
-  list-devices [--name N]
-                         the device: booted, the slim set proved, each feature on or off, its lease
+  start-device [--expo-go] [--dry-run]
+                         boots the emulator as a local process and waits for it
+  stop-device [--dry-run]
+                         kills it
+  list-devices           the device: booted, the activity service up
   hierarchy [--device D] the screen's elements as JSON, to write a selector from
   stack <group> [--platform P] [--file F]
                          maps a logged JavaScript stack (stdin or --file) to source lines through an EAS Update's source maps
-  lease [acquire|heartbeat|release|status] [--name N] [--wait s] [--ttl s] [--who W] [--id ID] [--local]
-                         one holder at a time on the device (FIFO, TTL)
-  adb [adb-args...]      raw adb with the serial in front (lease-guarded; output not wrapped)
+  adb [adb-args...]      raw adb with the serial in front (output not wrapped)
 
 Tests:
   test <script.lua>      runs one Lua test (`wf android test --help`); `test --api` prints the script API
@@ -219,7 +213,7 @@ why, use}; any other unknown verb exits 2 with {error:"unknown verb '<verb>'", v
 
 ### `wf android adb`
 
-Runs adb with the device's serial in front (ANDROID_SERIAL, else WF_ANDROID_SERIAL; plain adb when neither is set). Everything after `adb` goes to adb verbatim, and adb's own output and exit code come back unwrapped. Lease-guarded: it exits 3 naming the holder while someone else holds the device. `wf android run-shell` runs a shell command and answers in the envelope.
+Runs adb with the device's serial in front (ANDROID_SERIAL, else WF_ANDROID_SERIAL; plain adb when neither is set). Everything after `adb` goes to adb verbatim, and adb's own output and exit code come back unwrapped. `wf android run-shell` runs a shell command and answers in the envelope.
 
 Usage: `wf android adb [adb-args...]`
 
@@ -236,8 +230,7 @@ wf android adb install -r app.apk
 Usage: wf android adb [adb-args...]
 
 Runs adb with the device's serial in front (ANDROID_SERIAL, else WF_ANDROID_SERIAL; plain adb when neither is set).
-Everything after `adb` goes to adb verbatim, and adb's own output and exit code come back unwrapped. Lease-guarded: it
-exits 3 naming the holder while someone else holds the device. `wf android run-shell` runs a shell command and answers
+Everything after `adb` goes to adb verbatim, and adb's own output and exit code come back unwrapped. `wf android run-shell` runs a shell command and answers
 in the envelope.
 
 Options:
@@ -274,102 +267,34 @@ Result: {platform, elements: [{id, label, text, class, bounds: {left, top, right
 
 </details>
 
-### `wf android lease`
-
-One holder at a time on the device, a FIFO line behind it, and a TTL so a crashed holder frees it. The state lives on the VM; a sandbox reaches it through `wf vm exec`. The verbs that change the device (tap-on, swipe, scroll-until-visible, input-text, press-key, back, open-link, draw-strokes-on, set-microphone-input, run-shell, start-recording, stop-recording, clear-logs and adb) exit 3, naming the holder, while someone else holds the lease (checked where the state is local, on the VM). Reads, start-device and stop-device do not need it.
-
-Usage: `wf android lease [options] [acquire|heartbeat|release|status]`
-
-| Option | Meaning |
-|---|---|
-| `--wait <seconds>` | how long to wait in line (default 600) |
-| `--no-wait` | fail at once when the device is busy |
-| `--ttl <seconds>` | lease length without a heartbeat (default 600) |
-| `--who <name>` | holder name (default: WF_LEASE_WHO or host:pid) |
-| `--id <leaseId>` | the lease to heartbeat or release |
-| `--clean-package <pkg>` | with release: also `pm clear` this app |
-| `--name <container>` | container (default: WF_ANDROID_NAME, else rdl; was --device) |
-| `--local` | run on this machine instead of through the VM |
-
-Examples:
-
-```sh
-wf android lease --wait 600 --who sandbox-a
-wf android lease status
-wf android lease release --id <leaseId> --clean-package host.exp.exponent
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf android lease [options] [acquire|heartbeat|release|status]
-
-One holder at a time on the device, a FIFO line behind it, and a TTL so a crashed
-holder frees it. The state lives on the VM; a sandbox reaches it through
-`wf vm exec`. The verbs that change the device (tap-on, swipe, scroll-until-visible,
-input-text, press-key, back, open-link, draw-strokes-on, set-microphone-input,
-run-shell, start-recording, stop-recording, clear-logs and adb) exit 3, naming the
-holder, while someone else holds the lease (checked where the state is local, on
-the VM). Reads, start-device and stop-device do not need it.
-
-Actions:
-  acquire (default)      take the device or wait in line; exit 3 when it is busy
-  heartbeat --id <id>    keep the lease past its TTL
-  release --id <id>      give it up (stops user apps, clears logcat); a waiting id leaves the line
-  status                 who holds it and who is waiting
-
-Result: acquire {granted: true, leaseId, who, ttlSeconds}; heartbeat and release
-{action, leaseId}; status {holder: {id, who, heldMs, expiresInMs} | null, queue: [...]}.
-Busy: {ok:false, error: "device busy: held by <who> (position <n>)", next}, exit 3.
-
-Options:
-  --wait <seconds>       how long to wait in line (default 600)
-  --no-wait              fail at once when the device is busy
-  --ttl <seconds>        lease length without a heartbeat (default 600)
-  --who <name>           holder name (default: WF_LEASE_WHO or host:pid)
-  --id <leaseId>         the lease to heartbeat or release
-  --clean-package <pkg>  with release: also `pm clear` this app
-  --name <container>     container (default: WF_ANDROID_NAME, else rdl; was --device)
-  --local                run on this machine instead of through the VM
-  -h, --help             display help for command
-
-Environment: WF_ANDROID_LEASE_ID (the lease a verb runs under), WF_ANDROID_LEASE=none
-(skip the check).
-```
-
-</details>
-
 ### `wf android list-devices`
 
-The device the container --name (default WF_ANDROID_NAME, else rdl) runs, read on the VM: whether it finished booting, whether the slim set was proved to boot after a restart, and each feature of the catalog (clis/harness-android/src/android_features.json) as on, off or partial. Every package of the stock image is core (always kept), part of a named feature (on only with `wf android start-device --with <feature>`) or removed. An empty list when no such container runs.
+The emulator at emulator-5554: whether it finished booting and whether the activity service answers. An empty list when no emulator runs.
 
-Usage: `wf android list-devices [--name N]`
+Usage: `wf android list-devices`
 
 Examples:
 
 ```sh
-wf android list-devices | jq '.result.devices[0]'
+wf android list-devices
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf android list-devices [--name N]
+Usage: wf android list-devices
 
-The device the container --name (default WF_ANDROID_NAME, else rdl) runs, read on the VM: whether it finished booting,
-whether the slim set was proved to boot after a restart, and each feature of the catalog (clis/harness-android/src/android_features.json)
-as on, off or partial. Every package of the stock image is core (always kept), part of a named feature (on only with
-`wf android start-device --with <feature>`) or removed. An empty list when no such container runs.
+The emulator at emulator-5554: whether it finished booting and whether the activity service answers. An empty list when
+no emulator runs.
 
-Result: {devices: [{name, serial, boot: {completed, activityService}, restartProven, disabledTotal, core: {state, packages},
-removed: {state, packages}, features: [{feature, state: on|off|partial, what, packages}], lease: {holder, queue} | null}]}
+Result: {devices: [{name, provider, serial, boot: {completed, activityService}}]}
 ```
 
 </details>
 
 ### `wf android test`
 
-Runs one Lua script against the Android device (Maestro's `maestro test`; redroid, adb by --device, ANDROID_SERIAL or WF_ANDROID_SERIAL). The run starts from the Expo Go already running (appStart "reused"); --cold-start force-stops it first, so the script's first deep link loads the app from scratch (appStart "cold"; `wf test run` does this once per job, after a failed unit and when the target changes: another update group). The report's timing carries appStart and startupS. The script drives `device` with the command table's methods (`wf android test --api`); --env K=V fills its `env` table. assert_screenshot compares with its golden (docs/runbooks/goldens/android/, or --goldens-dir) on every run; --update-goldens writes them instead. The test renews its device lease every 60 s while it runs.
+Runs one Lua script against the Android device (Maestro's `maestro test`; adb by --device, ANDROID_SERIAL or WF_ANDROID_SERIAL). The run starts from the Expo Go already running (appStart "reused"); --cold-start force-stops it first, so the script's first deep link loads the app from scratch (appStart "cold"; `wf test run` does this once per job, after a failed unit and when the target changes: another update group). The report's timing carries appStart and startupS. The script drives `device` with the command table's methods (`wf android test --api`); --env K=V fills its `env` table. assert_screenshot compares with its golden (docs/runbooks/goldens/android/, or --goldens-dir) on every run; --update-goldens writes them instead. The test renews its device lease every 60 s while it runs.
 
 Every run ends with <test-output-dir>/report.{json,html} (default .agents/tmp/runs/<script>-<ms>; schema in `wf android test --api`), timing.jsonl and the recording; --publish uploads the run as a bundle (`wf test publish`) and posts its test_runs row. Output: the script's log lines and its report:, bundle:, recording: and goldens: lines.
 
@@ -389,14 +314,13 @@ Usage: wf android test <script.lua> [--env K=V]... [--publish] [--test-output-di
                        [--goldens-dir D] [--device D] [--cold-start] [--speed N]
        wf android test --api [--json]
 
-Runs one Lua script against the Android device (Maestro's `maestro test`; redroid, adb by --device, ANDROID_SERIAL
+Runs one Lua script against the Android device (Maestro's `maestro test`; adb by --device, ANDROID_SERIAL
 or WF_ANDROID_SERIAL). The run starts from the Expo Go already running (appStart "reused"); --cold-start force-stops
 it first, so the script's first deep link loads the app from scratch (appStart "cold"; `wf test run` does this once
 per job, after a failed unit and when the target changes: another update group). The report's timing carries appStart and startupS. The script
 drives `device` with the command table's methods (`wf android test --api`); --env K=V fills its `env` table.
 assert_screenshot compares with its golden
-(docs/runbooks/goldens/android/, or --goldens-dir) on every run; --update-goldens writes them instead. The test
-renews its device lease every 60 s while it runs. --speed N (else WF_TEST_SPEED; 1 to 4, default 1, anything else is a
+(docs/runbooks/goldens/android/, or --goldens-dir) on every run; --update-goldens writes them instead. --speed N (else WF_TEST_SPEED; 1 to 4, default 1, anything else is a
 usage error) runs the user's gestures at N times their pace: the swipe verb's default 400 ms and scroll_until_visible's
 600 ms drags are divided by N, never below 250 ms. A duration the script passes, a stroke, typed text (adb types it
 at once), a sleep, a wait and a timeout keep their own time. The report's speed says which ran. CI runs Android at 1:
@@ -454,93 +378,68 @@ Result: {group, platform, map, frames: [{raw, mapped, source, line, column, name
 
 ### `wf android start-device`
 
-Starts the on-demand redroid on the VM (container --name, default WF_ANDROID_NAME, else rdl; adb on port --port, default 5555, of the agent-shell node) and waits for it to boot. A fresh device boots slim: every package outside the core set and the --with features is disabled (`wf android list-devices` shows each feature). Idempotent: a running device at the same screen is kept as it is unless --slim, --with or --stock is given; one at another screen is stopped and booted again. Nothing stays resident between runs, so idle cost is zero. The script's progress goes to stderr; stdout carries the one JSON line. Not lease-guarded: nobody holds a lease on a device that is not running.
+Boots the SDK emulator as a local process at serial emulator-5554 (the guest reaches the host at 10.0.2.2) and waits for it to boot. The script's progress goes to stderr; stdout carries the one JSON line.
 
-Usage: `wf android start-device [--name N] [--screen WxH@dpi] [--port P] [--with F,...] [--slim | --stock] [--expo-go] [--dry-run]`
+Usage: `wf android start-device [--expo-go] [--dry-run]`
 
 | Option | Meaning |
 |---|---|
-| `--screen <WxH@dpi>` | screen (default: 480x1040@213: a Galaxy S25 in dp, 360 x 780, fewer pixels than 540x960@240) |
-| `--expo-go` | install Expo Go 58.0.5 once booted (also on a device that is already running) |
-| `--with <features>` | keep these features on, comma separated (camera,files,...) |
-| `--slim` | apply the slim set to a device that is already running |
-| `--stock` | enable every package again (no slimming) |
-| `--name <container>` | container name (default: WF_ANDROID_NAME, else rdl), to run beside another device |
-| `--port <n>` | host adb port (default: 5555) |
-| `--dry-run` | print the VM script in result.script instead of running it (was --print) |
+| `--expo-go` | install Expo Go 58.0.5 once booted |
+| `--dry-run` | print the script in result.script instead of running it |
 
 Examples:
 
 ```sh
 wf android start-device --expo-go
-wf android start-device --dry-run --with camera
-wf android start-device --name rdl-bench --port 5556
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf android start-device [--name N] [--screen WxH@dpi] [--port P] [--with F,...] [--slim | --stock] [--expo-go] [--dry-run]
+Usage: wf android start-device [--expo-go] [--dry-run]
 
-Starts the on-demand redroid on the VM (container --name, default WF_ANDROID_NAME, else rdl; adb on port --port, default
-5555, of the agent-shell node) and waits for it to boot. A fresh device boots slim: every package outside the core set and
-the --with features is disabled (`wf android list-devices` shows each feature). Idempotent: a running device at the same
-screen is kept as it is unless --slim, --with or --stock is given; one at another screen is stopped and booted again.
-Nothing stays resident between runs, so idle cost is zero. The script's progress goes to stderr; stdout carries the one
-JSON line. Not lease-guarded: nobody holds a lease on a device that is not running.
+Boots the SDK emulator as a local process at serial emulator-5554 (the guest reaches the host at 10.0.2.2) and waits for it
+to boot. The script's progress goes to stderr; stdout carries the one JSON line.
 
 Options:
-  --screen <WxH@dpi>     screen (default: 480x1040@213: a Galaxy S25 in dp, 360 x 780, fewer pixels than 540x960@240)
-  --expo-go              install Expo Go 58.0.5 once booted (also on a device that is already running)
-  --with <features>      keep these features on, comma separated (camera,files,...)
-  --slim                 apply the slim set to a device that is already running
-  --stock                enable every package again (no slimming)
-  --name <container>     container name (default: WF_ANDROID_NAME, else rdl), to run beside another device
-  --port <n>             host adb port (default: 5555)
-  --dry-run              print the VM script in result.script instead of running it (was --print)
+  --expo-go              install Expo Go 58.0.5 once booted
+  --dry-run              print the script in result.script instead of running it
 
-Result: {name, screen, port, expoGo}; with --dry-run {dryRun: true, script}
+Result: {name, provider, expoGo}; with --dry-run {dryRun: true, script}
 ```
 
 </details>
 
 ### `wf android stop-device`
 
-Stops the on-demand redroid gracefully (Android gets 30 s to write its state) and removes the container (--name, default WF_ANDROID_NAME, else rdl), reporting the VM's MemAvailable before and after on stderr. The /data volume is kept, so the next boot stays fast. Not lease-guarded: a crashed run's stale lease must never keep CI's teardown from freeing the VM.
+Kills the local emulator process.
 
-Usage: `wf android stop-device [--name N] [--dry-run]`
+Usage: `wf android stop-device [--dry-run]`
 
 | Option | Meaning |
 |---|---|
-| `--name <container>` | container name (default: WF_ANDROID_NAME, else rdl) |
-| `--dry-run` | print the VM script in result.script instead of running it (was --print) |
+| `--dry-run` | print the script in result.script instead of running it |
 
 Examples:
 
 ```sh
 wf android stop-device
-wf android stop-device --dry-run
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf android stop-device [--name N] [--dry-run]
+Usage: wf android stop-device [--dry-run]
 
-Stops the on-demand redroid gracefully (Android gets 30 s to write its state) and removes the container (--name, default
-WF_ANDROID_NAME, else rdl), reporting the VM's MemAvailable before and after on stderr. The /data volume is kept, so the
-next boot stays fast. Not lease-guarded: a crashed run's stale lease must never keep CI's teardown from freeing the VM.
+Kills the local emulator process.
 
 Options:
-  --name <container>     container name (default: WF_ANDROID_NAME, else rdl)
-  --dry-run              print the VM script in result.script instead of running it (was --print)
+  --dry-run              print the script in result.script instead of running it
 
 Result: {name, stopped: true}; with --dry-run {dryRun: true, script}
 ```
 
 </details>
-
-## browser
 
 ### `wf browser`
 
@@ -1654,75 +1553,6 @@ Options:
                       bucket holds at most this many bytes
   --prefix <p>        delete every object whose name starts with <p> (not empty)
   -h, --help          display help for command
-```
-
-</details>
-
-#### `wf cache guard`
-
-Keep the tenancy's Object Storage under its cap: evict above 85 percent down to 70, never fails
-
-Usage: `wf cache guard [options]`
-
-Examples:
-
-```sh
-wf cache guard
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf cache guard [options]
-
-Keep the tenancy's Object Storage under its cap. Every bucket (build-cache,
-verification-artifacts, pnpm-cache, goldens, tfstate) shares one 20 GB quota
-(clis/blob-cache/data/budget.json tenancyStoredBytes, held equal to
-infra/oracle-cloud/always-free-quota.tf by a test), and a full tenancy rejects
-every write with StorageQuotaExceeded. Above 85 percent of the cap the guard
-deletes until usage is under 70 percent, cheapest first and oldest first within a
-class: sccache/, metro/, probe/, nx/, the old pnpm stores (never the newest store
-and its sidecar), verification test-runs bundles older than 3 days, then eas-updates
-and device-lab older than 3 days. It never touches tfstate, goldens, libs, meta/,
-latest-<branch> pointers, the update group a pointer names (read from the pointer;
-when one cannot be read no update group goes), or any object younger than 1 day.
-A delete names the version the object was listed with, so one rewritten since is
-left alone. Evicted test-runs bundles stay listed in verification/test-runs/index.json:
-whatever follows an index entry must tolerate a 404.
-
-The CI runner holds no OCI credential. Without --local the guard asks agent-shell,
-which does, to run `wf cache guard --local` through vm-ops-api's exec route (the
-signed access `wf vm exec` and the deploy legs use) and waits at most 45 seconds.
---local uses the `oci` CLI and ~/.oci of the machine it runs on, writing
-~/.oci/config from the OCI_* vault secrets when it is missing.
-
-It never fails: one JSON line on stdout and exit 0 on every path, a store that
-cannot be reached included. Every listing, read and delete stops at a 30 second
-limit on the machine that runs it, so the line is printed before its shell's
-timeout. The plan job of pipeline.yml (vm flavor) starts it in the background and shows the
-line in the run summary. A skipped line on run after run is a broken guard (no
-oci CLI, no ~/.oci, an old wf on agent-shell), not noise.
-
-Output: {event: "storage-guard", ok, action, usedBytes, usedBytesAfter, capBytes,
-highWaterBytes, lowWaterBytes, deletedObjects, freedBytes, buckets: {name: bytes},
-layers: {bucket: {layer: bytes}}, evicted: {class: {objects, bytes}},
-changedSinceListing, wouldDelete?: {objects, bytes, listed: [{bucket, name, bytes,
-class}]}, skipCode?, skip?}.
-action is none (under the high-water mark), evicted (back under the low-water
-mark), short (nothing more may be deleted, a delete failed or the time ran out),
-would-evict (--dry-run over the high-water mark) or skipped (the tenancy could not
-be measured; ok is false). skipCode is one of unmeasurable, config-missing,
-listing-failed, pointer-unreadable, delete-failed, time-limit, relay-unreachable,
-relay-timeout, relay-no-result; skip is the cause with key blocks and passphrases
-removed. deletedObjects and freedBytes count what the store confirmed deleted.
-Usage is what the listings of the build-cache and verification-artifacts buckets
-add up to (a bucket's own size figure lags a delete by hours); the other buckets
-count their approximate size.
-
-Options:
-  --local     run here with this machine's oci CLI instead of on agent-shell
-  --dry-run   decide as a real run would and delete nothing (action would-evict)
-  -h, --help  display help for command
 ```
 
 </details>
@@ -7535,7 +7365,7 @@ Actions:
   run [test...]          run the named tests, --all, or those a change reaches (--changed [--base <ref>]), one after another
                          in this process; [--platform android|browser] [--sha S] [--out DIR] [--serial S] [-- <test flags>]. A test whose header has
                          `units: k=v; k=v k2=v2` runs once per unit, its pairs handed to the script as --env (keeps each run
-                         short). An Android run takes the device lease and loads the EAS Update CI published on branch dev (`against: update`;
+                         short). An Android run loads the EAS Update CI published on branch dev (`against: update`;
                          latest-dev.json from the run's eas-pointer dir, else eas/latest-dev.json in refs/wf/state; base exp://u.expo.dev/<projectId>/group/<group>/--, which a cold
                          start opens bare). A test whose `against:` is not its harness's target is refused before anything runs,
                          naming the header line that fixes it. An Android run is an error, never a fall back to a dev server, when

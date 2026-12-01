@@ -1,5 +1,5 @@
 //! `wf browser|android <verb>` for the verbs of the command table: flags read from the table, the device picked (`--device`,
-//! or the only one), `commands::call` (which runs the Android lease guard for guarded verbs), and one JSON line.
+//! or the only one), `commands::call`, and one JSON line.
 use super::api::{self, Command, Kind};
 use super::commands::{self, Args, Ctx};
 use super::golden::Goldens;
@@ -194,7 +194,7 @@ pub fn one(all: Vec<String>, none: &str) -> Result<String, (i32, String)> {
     }
 }
 
-/// `wf <platform> <verb> ...`: one JSON line, exit 0 (done), 1 (failed), 2 (usage) or 3 (Android lease held).
+/// `wf <platform> <verb> ...`: one JSON line, exit 0 (done), 1 (failed) or 2 (usage).
 pub fn run(target: &dyn crate::platform::Platform, verb: &str, rest: &[String]) -> i32 {
     let platform = target.name();
     let Some(cmd) = api::by_verb(verb) else { return 2 };

@@ -3,7 +3,6 @@ status: open
 area: vm
 paths:
   - "infra/oracle-cloud/**"
-  - "clis/harness-android/src/android_lab.rs"
   - ".github/workflows/device-tests.yml"
 opened: 2026-10-14
 last_verified: 2026-10-20
