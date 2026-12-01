@@ -12,6 +12,7 @@ pub const READ_FILE: &str = "read_file";
 pub const WRITE_FILE: &str = "write_file";
 pub const LIST_DIR: &str = "list_dir";
 pub const STAT: &str = "stat";
+pub const CHECKOUT_PATH_CHECK: &str = "checkout_path_check";
 pub const READ_CHUNK: &str = "read_chunk";
 pub const CREATE_FILE: &str = "create_file";
 pub const BROWSE: &str = "browse";
@@ -81,6 +82,15 @@ pub const ACTIONS: &[Action] = &[
         required: &["path", "content"],
     },
     Action { name: LIST_DIR, about: "List a directory in the workspace.", properties: &[PATH, Property { name: "depth", kind: "integer", about: "How many levels to list (default 1)" }], required: &["path"] },
+    Action {
+        name: CHECKOUT_PATH_CHECK,
+        about: "Check whether an absolute file path resolves inside a checkout, without opening it.",
+        properties: &[
+            Property { name: "path", kind: "string", about: "Absolute path of the existing or proposed file" },
+            Property { name: "checkout", kind: "string", about: "Directory that must contain the file" },
+        ],
+        required: &["path", "checkout"],
+    },
     Action { name: STAT, about: "Kind, size and modification time of a path in the workspace.", properties: &[PATH], required: &["path"] },
     Action {
         name: READ_CHUNK,
@@ -370,6 +380,23 @@ impl SecretFilePut {
 pub struct SecretFilePutResult {
     pub path: String,
     pub bytes: u64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CheckoutPathCheck {
+    pub path: String,
+    pub checkout: String,
+}
+
+impl CheckoutPathCheck {
+    pub fn parse(args: &Value) -> ExecResult<Self> {
+        Ok(Self { path: string(args, "path")?, checkout: string(args, "checkout")? })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CheckoutPathResult {
+    pub within: bool,
 }
 
 /// `artifact_stat`: one path a terminal printed.
@@ -884,6 +911,7 @@ mod tests {
                 WRITE_FILE => WriteFile::parse(args).map(drop),
                 LIST_DIR => ListDir::parse(args).map(drop),
                 STAT => Stat::parse(args).map(drop),
+                CHECKOUT_PATH_CHECK => CheckoutPathCheck::parse(args).map(drop),
                 READ_CHUNK => ReadChunk::parse(args).map(drop),
                 CREATE_FILE => CreateFile::parse(args).map(drop),
                 BROWSE => Browse::parse(args).map(drop),

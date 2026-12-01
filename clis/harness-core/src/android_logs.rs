@@ -156,13 +156,13 @@ pub fn collect(run_id: &str, group: Option<&str>, platform: &str) -> Value {
         out.as_object_mut().unwrap().extend(extra.as_object().cloned().unwrap_or_default());
         out
     };
-    let cfg = match wf_vmops::betterstack::load_config("mobile") {
+    let cfg = match wf_tailnet::betterstack::load_config("mobile") {
         Ok(c) => c,
         Err(e) => return merge(json!({ "lines": [], "note": format!("the run's log lines were not read: {}", e.lines().next().unwrap_or_default()) })),
     };
     let (started, mut last) = (Instant::now(), None::<usize>);
     let (rows, settled) = loop {
-        let rows = match wf_vmops::betterstack::run_lines(&cfg, run_id, 6 * 3600) {
+        let rows = match wf_tailnet::betterstack::run_lines(&cfg, run_id, 6 * 3600) {
             Ok(r) => r,
             Err(e) => return merge(json!({ "lines": [], "note": format!("the run's log lines were not read: {}", e.lines().next().unwrap_or_default()) })),
         };

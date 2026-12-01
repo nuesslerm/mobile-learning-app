@@ -12,8 +12,11 @@ pub enum ExecEvent {
     Error(String),
     /// The CLI's own id of the conversation the turn runs in, which a live session says when it starts a thread.
     Session(String),
+    ProviderEvent { provider: String, thread_id: String, event: Value },
+    ProviderCompletion(Value),
     /// The CLI asks the person whether `tool` may run with `args`, and waits: `id` is what the answer names. Only a live session makes it.
     Approval { id: String, tool: String, args: Value },
     /// The CLI asks the person a question (Claude Code's `AskUserQuestion`) and waits: `id` is what the answer names. Only a live session makes it.
     Input { id: String, prompt: String, options: Vec<String> },
+    InputForm { id: String, questions: Vec<Value> },
 }

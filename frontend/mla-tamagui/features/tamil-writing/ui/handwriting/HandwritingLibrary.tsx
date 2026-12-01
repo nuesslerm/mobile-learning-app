@@ -1,8 +1,8 @@
-import { DenseActionRow, Icon, SearchPill, useCompactColors } from '@lib/tamagui-design-system';
-import { ChevronDown, ChevronRight } from '@lib/tamagui-design-system/icons';
+import { useSkinTheme } from '@lib/skin';
+import { DenseActionRow, Icon, PlacedText, SearchPill } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { characterGroups, matchesCharacter } from '../../domain/handwriting/catalog';
@@ -11,7 +11,7 @@ import { backTo, CourseLayout, CourseMessage } from '../library/CourseLayout';
 import { TamilLibraryDock } from '../library/TamilLibraryDock';
 
 export function HandwritingLibrary() {
-  const colors = useCompactColors();
+  const colors = useSkinTheme().compact;
   const { bottom } = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<string | null>('vowels');
@@ -33,10 +33,10 @@ export function HandwritingLibrary() {
           return (
             <View key={group.id}>
               <DenseActionRow label={group.title} onPress={() => setExpanded(open ? null : group.id)}
-                trailing={<Icon as={open ? ChevronDown : ChevronRight} size={18} color={colors.muted} />}>
+                trailing={<Icon name={open ? 'chevron-down' : 'chevron-right'} size={18} color={colors.muted} />}>
                 <View style={styles.row}>
-                  <Text style={[styles.title, { color: colors.foreground }]}>{group.title}</Text>
-                  <Text style={{ color: colors.muted }}>{group.characters.length}</Text>
+                  <PlacedText style={[styles.title, { color: colors.foreground }]}>{group.title}</PlacedText>
+                  <PlacedText style={{ color: colors.muted }}>{group.characters.length}</PlacedText>
                 </View>
               </DenseActionRow>
               {open && group.characters.map((item) => (
@@ -47,8 +47,8 @@ export function HandwritingLibrary() {
                     router.push({ pathname: '/tamil/write/[subjectId]', params: { subjectId: item.id } });
                   }}>
                   <View style={styles.row}>
-                    <Text style={[styles.glyph, { color: colors.foreground }]} accessibilityLanguage="ta-IN">{item.glyph}</Text>
-                    <Text style={[styles.title, { color: colors.muted }]}>{item.transliteration}</Text>
+                    <PlacedText style={[styles.glyph, { color: colors.foreground }]} accessibilityLanguage="ta-IN">{item.glyph}</PlacedText>
+                    <PlacedText style={[styles.title, { color: colors.muted }]}>{item.transliteration}</PlacedText>
                   </View>
                 </DenseActionRow>
               ))}
@@ -57,7 +57,7 @@ export function HandwritingLibrary() {
         })}
         {!groups.length && <CourseMessage text="No characters match your search." />}
         <DenseActionRow label="Alphabet lessons" onPress={() => router.push('/tamil/alphabet')}>
-          <Text style={[styles.title, { color: colors.foreground }]}>Alphabet lessons</Text>
+          <PlacedText style={[styles.title, { color: colors.foreground }]}>Alphabet lessons</PlacedText>
         </DenseActionRow>
       </ScrollView>
       <TamilLibraryDock selected="Handwriting" />

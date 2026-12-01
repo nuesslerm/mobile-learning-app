@@ -1,8 +1,8 @@
 # Paired Feed and Tasks on the rca iPhone
 
-On the iPhone 18 Pro Max named rca, the Expo Go coding-agent route opens a paired desktop card with its connection indicator, worktree count and OS. Selecting the desktop opens its workspaces. Back returns to the same Feed. [iOS update](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/d85216e6-6100-41c7-a5cf-123831f993e8) · [Feed](expo-feed.png) · [Desktop](expo-host.png) · [Return](expo-return.png) · [Recording](expo-desktop.mp4) · [Runbook](expo-desktop.lua).
+On the iPhone 18 Pro Max named rca, the Expo Go coding-agent route opens a paired desktop card with its connection indicator, worktree count and OS. Selecting the desktop opens its workspaces. Back returns to the same Feed. [iOS update](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/d85216e6-6100-41c7-a5cf-123831f993e8) · [Feed](expo-feed.png) · [Desktop](expo-host.png) · [Return](expo-return.png) · [Runbook](expo-desktop.lua).
 
-The installed Orca v0.0.68 (1) has two paired desktops. Its Tasks row opens “Open Tasks On.” Selecting “Mac - Mobile Learning” shows a loading state and then “Update Orca on this host.” The reference runbook waits for the latter and returns to Feed. Multi-desktop selection and Tasks are open in Expo. [Orca Feed](orca-feed.png) · [Desktop picker](orca-tasks-picker.png) · [Tasks compatibility notice](orca-tasks-result.png) · [Recording](installed-tasks.mp4) · [Runbook](installed-tasks.lua).
+The installed Orca v0.0.68 (1) has two paired desktops. Its Tasks row opens “Open Tasks On.” Selecting “Mac - Mobile Learning” shows a loading state and then “Update Orca on this host.” The reference runbook waits for the latter and returns to Feed. Multi-desktop selection and Tasks are open in Expo. [Orca Feed](orca-feed.png) · [Desktop picker](orca-tasks-picker.png) · [Tasks compatibility notice](orca-tasks-result.png) · [Runbook](installed-tasks.lua).
 
 ## Pixel comparisons
 
@@ -14,4 +14,4 @@ The RCA extension GET `/api/mobile/home` requires `orchestration:read`. It reads
 
 On the paired gateway, the compact response for 22 worktrees was 64 bytes and the detailed catalog was 4,431 bytes. A credential issued before the local gateway restart worked at the same address afterward. The flow suite checks that opening Feed skips the detailed catalog, that opening the desktop reads it, and that a 403 never triggers the compatibility fallback.
 
-The exported browser runbook reads the same count, opens the desktop, verifies the native-fixture checkout, then returns to Feed. [Browser runbook](web.lua) · [Browser screenshot](web-feed.png) · [Browser recording](web.mp4).
+The exported browser runbook reads the same count, opens the desktop, verifies the native-fixture checkout, then returns to Feed. [Browser runbook](web.lua) · [Browser screenshot](web-feed.png).

@@ -3,7 +3,7 @@ name = "deploy"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "`wf vm` (the machine's health, logs, recovery, drills, dependency manifest, Oracle credentials, Terraform and tailnet), `wf ship` (build, push and redeploy a service on the VM; `ship eas` publishes the app as an EAS Update; `ship retire`, `--status`, `--changed`, `--wait-serving`) `wf check --deployed`, the verification of a deployed commit, and `wf check --health`"
+description = "`wf vm` (logs and the tailnet) and `wf ship` (`ship build` and `ship promote` for images, `ship eas` for the app as an EAS Update)"
 
 # The test kit hides every registry secret from the binary; ship.rs compares the desktop leg's Dockerfile and its listener's crate manifests
 # with the leg's trigger paths and runs the app's publish script. The repo copy the leg plans read is pipeline's contract, not listed here.
@@ -15,7 +15,7 @@ inputs = ["../secrets/src/data/registry.json", "../vnc-auth-capture/Dockerfile",
 test = false
 doctest = false
 
-# Serves `wf ship`, `wf check --deployed|--health`, `wf vm` and `wf secret`, which the health report runs again through the executable.
+# Serves `wf ship`, `wf vm`, `wf ci` and `wf secret`.
 [[bin]]
 name = "deploy"
 path = "src/bin/deploy.rs"
@@ -24,9 +24,8 @@ test = false
 [dependencies]
 wf-kit = { path = "../wf-kit" }
 secrets = { path = "../secrets" }
-wf-vmops = { path = "../wf-vmops" }
+wf-tailnet = { path = "../wf-tailnet" }
 wf-bucket = { path = "../wf-bucket" }
-blob-cache = { path = "../blob-cache" }
 hex = "0.4"
 pipeline = { path = "../pipeline" }
 rca-core = { version = "0.1", registry = "mla" }
@@ -39,8 +38,6 @@ tempfile = "3"
 wf-testkit = { path = "../wf-testkit", features = ["tls"] }
 base64 = "0.22"
 tempfile = "3"
-# The tests double vm-ops-api with the fake wf-vmops ships.
-wf-vmops = { path = "../wf-vmops", features = ["testing"] }
 # ship.rs reads the desktop listener's manifests to compare its cargo closure with the leg and the Dockerfile.
 
 [package.metadata.arch]

@@ -78,7 +78,7 @@ fn wf_in(state: &Path, args: &[&str]) -> RunResult {
 /// A help text without the device verbs `wf browser|android --help` generate from the command table after the committed text.
 fn committed<'a>(entry: &HelpEntry, out: &'a str) -> &'a str {
     match entry.path.as_slice() {
-        [noun] if noun == "browser" || noun == "android" => {
+        [noun] if noun == "browser" || noun == "android" || noun == "ios" => {
             let (text, verbs) = out.split_at(out.find("\nDevice commands").unwrap_or(out.len()));
             assert!(verbs.contains("  tap-on ") && verbs.contains("  extended-wait-until "), "wf {noun}: no generated device verbs in {out}");
             text
@@ -120,7 +120,7 @@ fn a_new_caller_learns_the_commands_from_the_version_and_the_help_of_every_comma
     assert_eq!(top.exit_code, 0);
     assert!(top.stdout.contains("Usage: wf") && top.stdout.contains("Dev workflow CLI"), "{}", top.stdout);
     let names: Vec<&str> = top.stdout.lines().skip_while(|l| *l != "Commands:").skip(1).filter_map(|l| l.strip_prefix("  ")).filter(|l| !l.starts_with(' ')).filter_map(|l| l.split_whitespace().next()).collect();
-    assert_eq!(names, ["check", "ship", "rca", "flow", "test", "ci", "android", "browser", "vm", "secret", "agent-config", "bench", "knowledge", "cache", "lib", "t3", "exec", "mimic", "help"]);
+    assert_eq!(names, ["check", "ship", "rca", "flow", "test", "ci", "ios", "android", "browser", "vm", "secret", "agent-config", "bench", "content", "knowledge", "cache", "lib", "rca-serve", "conductor-serve", "t3", "exec", "mimic", "help"]);
 
     // When every command of the table is asked for its help
     for entry in &table {
@@ -148,10 +148,8 @@ fn a_new_caller_learns_the_commands_from_the_version_and_the_help_of_every_comma
         (vec!["ship", "eas", "--help"], "Usage: wf ship eas"),
         (vec!["rca", "ask", "--help"], "Usage: wf rca ask"),
         (vec!["rca", "plan", "--help"], "Usage: wf rca plan"),
-        (vec!["vm", "creds", "sync", "--help"], "Usage: wf vm creds sync"),
         (vec!["vm", "net", "auth-key", "status", "--help"], "Usage: wf vm net auth-key status"),
         (vec!["vm", "net", "device", "list", "--help"], "Usage: wf vm net device list"),
-        (vec!["vm", "ops", "health", "--help"], "Usage: wf vm ops health"),
         (vec!["secret", "login", "--help"], "Usage: wf secret login"),
         (vec!["bench", "cli", "--help"], "Usage: wf bench cli"),
         (vec!["agent-config", "sync", "--help"], "Usage: wf agent-config sync"),
@@ -278,7 +276,7 @@ fn a_caller_with_a_retired_or_malformed_command_line_is_refused_with_the_reason(
     }
 
     // When an earlier top-level name or a verb-first alias runs
-    for old in ["verify", "deploy", "work", "status", "dispatch", "agents", "secrets", "auth", "vm-ops", "tailscale", "report-health", "cli-bench", "cm6", "visual", "metro", "ios", "app"] {
+    for old in ["verify", "deploy", "work", "status", "dispatch", "agents", "secrets", "auth", "vm-ops", "tailscale", "report-health", "cli-bench", "cm6", "visual", "metro", "app"] {
         let r = wf(&[old, "--help"]);
         // Then it is an unknown command with exit 1
         assert_eq!(r.exit_code, 1, "{old}: {}{}", r.stdout, r.stderr);
@@ -311,12 +309,12 @@ fn a_caller_with_a_retired_or_malformed_command_line_is_refused_with_the_reason(
     assert!(no_value.stderr.contains("error: a value is required for '--files <files>' but none was supplied"), "{}", no_value.stderr);
     assert!(missing.stderr.contains("error: the following required arguments were not provided:") && missing.stderr.contains("--message <message>"), "{}", missing.stderr);
     assert!(flag_value.stderr.contains("error: unexpected value '1' for '--budget' found; no more were expected"), "{}", flag_value.stderr);
-    for (argv, flag) in [(vec!["rca", "ask", "--stats=1"], "--stats"), (vec!["check", "--health", "--list-unit-targets=1"], "--list-unit-targets")] {
+    for (argv, flag) in [(vec!["rca", "ask", "--stats=1"], "--stats"), (vec!["check", "--workspace-crossings=1"], "--workspace-crossings")] {
         let r = wf(&argv);
         assert_eq!(r.exit_code, 2, "{flag}");
         assert!(r.stderr.contains(&format!("error: unexpected value '1' for '{flag}' found; no more were expected")), "{flag}: {}", r.stderr);
     }
-    for argv in [vec!["rca", "ask", "--stats", "--bogus"], vec!["check", "--budget", "--bogus"], vec!["check", "--health", "--list-unit-targets", "--bogus"]] {
+    for argv in [vec!["rca", "ask", "--stats", "--bogus"], vec!["check", "--budget", "--bogus"]] {
         let r = wf(&argv);
         assert_eq!(r.exit_code, 2, "{argv:?}");
         assert!(r.stderr.contains("error: unexpected argument '--bogus' found"), "{argv:?}: {}", r.stderr);
@@ -330,10 +328,10 @@ fn a_caller_with_a_retired_or_malformed_command_line_is_refused_with_the_reason(
     assert!(dangling.stderr.contains("a value is required for"), "{}", dangling.stderr);
     assert!(unknown.stderr.contains("error: unexpected argument '--bogus' found"), "{}", unknown.stderr);
     // and a device noun's own verb answers the same mistakes as one JSON line carrying its usage
-    let own = only_json_line(&wf(&["android", "lease", "status", "--bogus"]).stdout);
-    let surplus = wf(&["android", "lease", "status", "extra"]);
-    assert!(own["error"] == "unexpected argument '--bogus' found" && own["usage"].as_str().unwrap().starts_with("wf android lease"), "{own}");
-    assert!(surplus.exit_code == 2 && only_json_line(&surplus.stdout)["error"].as_str().unwrap().contains("unexpected value 'extra'"), "{}", surplus.stdout);
+    let own = only_json_line(&wf(&["android", "list-devices", "--bogus"]).stdout);
+    let surplus = wf(&["android", "stack", "group", "extra"]);
+    assert!(own["error"] == "unexpected argument '--bogus' found" && own["usage"].as_str().unwrap().starts_with("wf android list-devices"), "{own}");
+    assert!(surplus.exit_code == 2 && only_json_line(&surplus.stdout)["error"].as_str().unwrap().contains("unexpected argument 'extra'"), "{}", surplus.stdout);
 
     // When the words name no command shape at all
     let shape = wf(&["log", "nothing"]);
@@ -402,7 +400,7 @@ fn the_program_options_mean_the_same_wherever_the_caller_puts_them() {
         assert_eq!(r.exit_code, 0, "{args:?}: {}", r.stderr);
         assert!(!r.stderr.contains("unknown command"), "{args:?}");
     }
-    for command in [vec!["android", "adb", "devices"], vec!["ci", "plan", "tests"], vec!["check", "--health", "--list-unit-targets"]] {
+    for command in [vec!["android", "adb", "devices"], vec!["ci", "plan", "tests"], vec!["check", "--workspace-crossings"]] {
         let expected = wf_in(s, &command);
         for args in [
             [vec!["--frontend", "mla-tamagui"], command.clone()].concat(),
@@ -417,8 +415,8 @@ fn the_program_options_mean_the_same_wherever_the_caller_puts_them() {
         }
     }
     // and inside a command's own options it is read and dropped
-    let own = wf_in(s, &["check", "--health", "--frontend", "other", "--list-unit-targets"]);
-    assert_eq!((own.exit_code, untimed(&own.stdout)), (0, untimed(&wf_in(s, &["check", "--health", "--list-unit-targets"]).stdout)), "{}", own.stderr);
+    let own = wf_in(s, &["check", "--workspace-crossings", "--frontend", "other"]);
+    assert_eq!((own.exit_code, untimed(&own.stdout)), (0, untimed(&wf_in(s, &["check", "--workspace-crossings"]).stdout)), "{}", own.stderr);
     for args in [vec!["--frontend", "mla-tamagui", "rca", "plan", "--check", "no-such-slug"], vec!["rca", "plan", "--frontend", "mla-tamagui", "--check", "no-such-slug"], vec!["rca", "plan", "--check", "no-such-slug", "--frontend=mla-tamagui"]] {
         let r = run_wf(&args, &RunOpts::default().cwd(&repo_root()));
         assert_eq!(r.exit_code, 2, "{args:?}");

@@ -1,0 +1,35 @@
+{
+  "platform": "browser",
+  "step": 61,
+  "last_action": "open_link{link='http://127.0.0.1:62398/mla-tamagui/gallery?section=overlay-sheet&scheme=dark'}",
+  "warnings": [],
+  "summary": {
+    "url": "http://127.0.0.1:62398/mla-tamagui/gallery?section=overlay-sheet&scheme=dark",
+    "title": "",
+    "testids": [
+      "SkinGallery-overlay-sheet",
+      "gallery-sheet",
+      "gallery-sheet-scroll",
+      "gallery-sheetHandle"
+    ],
+    "text": "A sheet\nIts body scrolls inside it, and a dot stands for each page.\nThe second page"
+  },
+  "screen": {
+    "width": 1254,
+    "height": 2748
+  },
+  "timings": {
+    "since_start_ms": 157728,
+    "capture_ms": 104
+  },
+  "tolerance": {
+    "threshold": 0.1,
+    "max_ratio": 0.07999999999999996,
+    "ignore": []
+  },
+  "name": "gallery-tamagui-dark-overlay-sheet",
+  "image": {
+    "width": 360,
+    "height": 789
+  }
+}

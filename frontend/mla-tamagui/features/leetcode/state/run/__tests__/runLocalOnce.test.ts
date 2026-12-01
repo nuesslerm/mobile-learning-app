@@ -40,6 +40,40 @@ describe('runLocalOnce', () => {
     expect(outcome.kind).toBe('discarded');
   });
 
+  it('Given a screen that has not heard of the last key, When the answer lands, Then the editor decides whether the code moved', async () => {
+    const seen: (string | undefined)[] = [];
+
+    const outcome = await runLocalOnce({
+      runner: createFakeCodeRunner(),
+      editor: { checkpoint: async () => checkpointOf('editor text') },
+      given: GIVEN,
+      isCurrent: (params, editorText) => {
+        seen.push(editorText);
+        return editorText === params.code;
+      },
+      problemId: 'p',
+      mode: 'tests',
+    });
+
+    expect(seen).toEqual(['editor text']);
+    expect(outcome.kind).toBe('answered');
+  });
+
+  it('Given a key typed in the editor during the run, When the answer lands, Then the outcome is discarded', async () => {
+    const texts = ['before', 'after'];
+
+    const outcome = await runLocalOnce({
+      runner: createFakeCodeRunner(),
+      editor: { checkpoint: async () => checkpointOf(texts.shift() ?? 'after') },
+      given: GIVEN,
+      isCurrent: (params, editorText) => editorText === params.code,
+      problemId: 'p',
+      mode: 'tests',
+    });
+
+    expect(outcome.kind).toBe('discarded');
+  });
+
   it('Given the runner throws, When it runs, Then the outcome is failed with the error', async () => {
     const boom = new Error('boom');
     const runner: CodeRunnerPort = {

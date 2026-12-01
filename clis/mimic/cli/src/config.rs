@@ -53,6 +53,8 @@ struct ReplayFile {
     /// Keys a client sends on some runs and not on others: they are not compared.
     #[serde(default)]
     ignore_keys: Vec<String>,
+    #[serde(default)]
+    rebase_time: Vec<String>,
 }
 
 #[derive(Deserialize, Debug, Default)]
@@ -274,6 +276,7 @@ pub struct Config {
     pub provision: Option<crate::provision::Provision>,
     pub record: RecordOptions,
     pub replay_ignore_keys: Vec<String>,
+    pub replay_rebase_time: Vec<String>,
 }
 
 /// The nearest ancestor of `dir` that is a checkout (holds `.git`, a directory or a worktree's file).
@@ -381,6 +384,7 @@ impl Config {
             provision: load_provision(&dir, file, parsed.provision, parsed.provision_file)?,
             record: record_options(file, parsed.record)?,
             replay_ignore_keys: parsed.proxy.replay.ignore_keys,
+            replay_rebase_time: parsed.proxy.replay.rebase_time,
             dir,
         })
     }

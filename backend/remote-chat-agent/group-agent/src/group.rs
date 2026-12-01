@@ -1,11 +1,11 @@
-//! The `agent.threads` group (`agent-api-agent`): the eight methods over the thread engine. `thread.*` read and write the engine's log through
+//! The `agent.threads` group (`agent-api-agent`): the methods over the thread engine. `thread.*` read and write the engine's log through
 //! its port, `thread.subscribe` follows it, and `turn.start` runs an agent CLI whose file and shell tools are off and whose only tool server
 //! runs at the thread's workspace host, recording what the CLI does as the thread's events.
-use crate::port::{NewThread, ThreadEngine};
+use crate::port::{Command, NewThread, ThreadEngine};
 use crate::staging::AttachmentStaging;
 use crate::refusal::{respond, to_value, Answer, Refusal};
 use crate::runner::{Known, McpEndpoint, Runner, TurnInput};
-use agent_api_agent::{self as threads, message, CreateParams, GetParams, HistoryParams, HistoryResult, InterruptParams, InterruptResult, ListParams, ListResult, StartParams, StartResult, SubscribeParams, SubscribeResult, ThreadView, TranscriptParams, TranscriptResult};
+use agent_api_agent::{self as threads, message, CreateParams, GetParams, HistoryParams, HistoryResult, InterruptParams, InterruptResult, ListParams, ListResult, RenameParams, StartParams, StartResult, SubscribeParams, SubscribeResult, ThreadView, TranscriptParams, TranscriptResult};
 use agent_api_proto::{thread_topic, GroupName, Response};
 use async_trait::async_trait;
 use rca_agent_core::{Call, Group, Served};
@@ -14,10 +14,11 @@ use rca_exec_channel::Executors;
 use serde_json::Value;
 use std::sync::Arc;
 
-pub const SERVED: [Served; 8] = [
+pub const SERVED: [Served; 9] = [
     Served::service(threads::THREAD_CREATE, &[]),
     Served::service(threads::THREAD_LIST, &[]),
     Served::service(threads::THREAD_GET, &[]),
+    Served::service(threads::THREAD_RENAME, &[]),
     Served::service(threads::THREAD_SUBSCRIBE, &[]),
     Served::service(threads::THREAD_HISTORY, &[]),
     Served::service(threads::THREAD_TRANSCRIPT, &[]),
@@ -69,6 +70,12 @@ impl AgentThreadsGroup {
         Ok(self.thread(&GetParams::parse(params)?.thread)?.to_result())
     }
 
+    fn rename(&self, params: &Value) -> Answer {
+        let p = RenameParams::parse(params)?;
+        self.runner.decide(&p.thread, Command::Rename { title: p.title })?;
+        Ok(self.thread(&p.thread)?.to_result())
+    }
+
     fn list(&self, params: &Value) -> Answer {
         ListParams::parse(params)?;
         to_value(&ListResult { threads: self.engine().list()? })
@@ -76,13 +83,13 @@ impl AgentThreadsGroup {
 
     fn history(&self, params: &Value) -> Answer {
         let p = HistoryParams::parse(params)?;
-        let page = self.engine().history(&p.thread, p.after_seq, p.page() as usize)?.ok_or_else(|| Refusal::not_found(&p.thread))?;
+        let page = self.engine().history(&p.thread, p.after_seq, p.page() as usize, p.include_created_at.unwrap_or(false))?.ok_or_else(|| Refusal::not_found(&p.thread))?;
         to_value(&HistoryResult::new(&page.events, page.last_seq, page.more))
     }
 
     fn transcript(&self, params: &Value) -> Answer {
         let p = TranscriptParams::parse(params)?;
-        let page = self.engine().history(&p.thread, 0, usize::MAX)?.ok_or_else(|| Refusal::not_found(&p.thread))?;
+        let page = self.engine().history(&p.thread, 0, usize::MAX, false)?.ok_or_else(|| Refusal::not_found(&p.thread))?;
         to_value(&TranscriptResult::fold(&p.thread, &page.events))
     }
 
@@ -110,6 +117,10 @@ impl AgentThreadsGroup {
 
     async fn start(&self, params: &Value) -> Answer {
         let p = StartParams::parse(params)?;
+        if let Some(prefix) = &p.checkpoint_alias_prefix {
+            exec_git::checkpoint_alias(&format!("{prefix}-start"))
+                .map_err(|why| Refusal::invalid(why.message))?;
+        }
         let ids = p.attachments.clone().unwrap_or_default();
         if !ids.is_empty() && self.staging.is_none() {
             return Err(Refusal::invalid("attachments are not served: this service lists no attachments group"));
@@ -117,12 +128,19 @@ impl AgentThreadsGroup {
         self.thread(&p.thread)?;
         self.runner.await_stopped(&p.thread).await;
         let thread = self.thread(&p.thread)?;
-        let input = TurnInput { workspace: p.workspace.clone(), driver: p.driver.clone(), model: p.model.clone(), prompt: p.prompt.clone(), runtime_mode: p.runtime_mode.clone(), interaction_mode: p.interaction_mode.clone() };
+        let goal_control = p.goal_control.map(|control| match control {
+            threads::GoalControl::Pause => rca_cli_driver::domain::GoalControl::Pause,
+            threads::GoalControl::Clear => rca_cli_driver::domain::GoalControl::Clear,
+        });
+        let input = TurnInput { workspace: p.workspace.clone(), driver: p.driver.clone(), model: p.model.clone(), prompt: p.prompt.clone(), runtime_mode: p.runtime_mode.clone(), interaction_mode: p.interaction_mode.clone(), provider_events: p.provider_events.unwrap_or(false), goal_objective: p.goal_objective.clone(), resume_goal: p.resume_goal.unwrap_or(false), goal_control, reasoning_effort: p.reasoning_effort.clone(), fast_mode: p.fast_mode };
         let mut prepared = self.runner.prepare(&p.thread, &Known::of(&thread), None, input)?;
         prepared.require_cli().await?;
         if let Some(staging) = self.staging.as_ref().filter(|_| !ids.is_empty()) {
             prepared.note_files(&ids, &staging.stage(&p.workspace, &ids).await?);
         }
+        prepared.note_workspace_files(&p.workspace_attachment_paths);
+        prepared.note_linked_directories(&p.linked_directories);
+        prepared.checkpoint_alias_prefix = p.checkpoint_alias_prefix;
         let turn = prepared.launch().await?;
         to_value(&StartResult { thread: p.thread, turn })
     }
@@ -151,6 +169,7 @@ impl Group for AgentThreadsGroup {
             "thread.create" => self.create(params),
             "thread.list" => self.list(params),
             "thread.get" => self.get(params),
+            "thread.rename" => self.rename(params),
             "thread.subscribe" => self.subscribe(params, connection),
             "thread.history" => self.history(params),
             "thread.transcript" => self.transcript(params),
@@ -392,6 +411,24 @@ mod tests {
         let events = rig.engine.events_of("t");
         assert_eq!(events[1].data["text"], json!("look at these"));
         assert_eq!(events[1].data["attachments"], json!([{"id": "a1", "name": "f.txt"}, {"id": "a2", "name": "f.txt"}]));
+    }
+
+    #[tokio::test]
+    async fn given_linked_directories_when_sending_then_only_provider_context_changes() {
+        let rig = rig();
+        rig.create("t").await;
+        rig.spawner.script(CliScript { lines: vec![said("seen")], ..CliScript::default() });
+        let started = rig.ask("turn.start", json!({
+            "thread":"t","workspace":"w1","driver":"opencode","prompt":"look at these",
+            "linked_directories":["/fixture/a","/fixture/b"]
+        })).await;
+        assert!(started.get("result").is_some(), "{started}");
+        rig.wait_idle("t").await;
+
+        let prompt = &rig.spawner.prompts()[0];
+        assert!(prompt.contains("\n- /fixture/a\n- /fixture/b\n</system_instruction>\n\nlook at these"));
+        let events = rig.engine.events_of("t");
+        assert_eq!(events[1].data["text"], "look at these");
     }
 
     #[tokio::test]

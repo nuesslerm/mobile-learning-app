@@ -621,7 +621,7 @@ no fixed, knowable source IP — it sits behind a shared, rotating egress
 proxy. An IP-based OCI security-list allowlist literally cannot include it.
 So `main.tf`'s security list deliberately allows `0.0.0.0/0` on 80/443 (80
 is ACME HTTP-01 challenge traffic only), and the real access control is the
-bearer token (`VM_OPS_API_AUTH_TOKEN`, constant-time-compared in `backend/vm-ops-api/core/src/domain/auth.rs`) —
+bearer token (`VM_OPS_API_AUTH_TOKEN`, constant-time-compared in `auth.rs` (removed)) —
 same posture as any other public API secured by a credential rather than a
 network boundary.
 
@@ -655,7 +655,7 @@ not the sandbox that authored this):
 # a project the read-only "Deploy Secrets" account can see — the VM only
 # ever holds that token, never the write-capable one, so restricting this
 # to an admin-only project would make the VM unable to resolve it at all.
-cd infra/oracle-cloud/vm-ops-api
+cd a removed directory
 # the images deploy.sh pulls are the ones CI pushed: a push to dev (docker.io/nuesslerm/vm-ops-api-rs:latest moves once a build served)
 VM_HOST=ubuntu@<ip> HOST_LABEL=main OPS_API_DOMAIN=<ip>.sslip.io ./deploy.sh
 curl -H "Authorization: Bearer <token>" https://<ip>.sslip.io/health
@@ -672,7 +672,7 @@ wf vm ops health                                # confirm it took
 
 - `GET /health` — liveness + which host answered (`main`, the only one).
 - `GET /services/:app/ps` — container name/state/status/image for `:app`
-  (must exactly match one of `KNOWN_APPS` in `backend/vm-ops-api/core/src/domain/apps.rs` — an unlisted name
+  (must exactly match one of `KNOWN_APPS` in `apps.rs` (removed) — an unlisted name
   404s, it never reaches Docker). Read-only.
 - `GET /services/:app/logs?tail=200` — stdout+stderr for every container
   matching `:app`, tail capped at 1000 lines. Read-only.
@@ -697,8 +697,8 @@ wf vm ops health                                # confirm it took
   pull|up` — a child process would share this container's cgroup/PID
   namespace and get killed partway through the very recreate it's
   performing; a sibling reached over the same socket is unaffected by that.
-  See `backend/vm-ops-api/core/src/application/self_redeploy.rs` and
-  `backend/vm-ops-api/core/src/application/scripts/redeploy.rs`'s `self_redeploy_sibling_args`.
+  See `self_redeploy.rs` (removed) and
+  `redeploy.rs` (removed)'s `self_redeploy_sibling_args`.
 - `POST /services/:app/redeploy?tag=<tag>` — the same mechanism, generalized
   to redeploy one of the **four real production apps** instead of
   `vm-ops-api` itself: pulls `<namespace>/<app>:<tag>` and runs
@@ -722,7 +722,7 @@ wf vm ops health                                # confirm it took
   provisioning has its own equivalent: Terraform's `var.provision_ref`,
   threaded into cloud-init.
   Refuses with `409 { error: 'app not declared for this host' }` if `:app`
-  isn't in this VM's `KNOWN_APPS` entry (`backend/vm-ops-api/core/src/domain/apps.rs`, mirrors
+  isn't in this VM's `KNOWN_APPS` entry (`apps.rs` (removed), mirrors
   `main.tf`'s `local.vm_apps`; edit both together). Originally added after
   the 2026-08-09 incident where the since-deleted Telegram bot (a Telegram
   long-polling bot, only one live `getUpdates` consumer allowed per token) got
@@ -760,7 +760,7 @@ curl -X POST -H "Authorization: Bearer <token>" "https://<ip>.sslip.io/services/
   `agent-shell/README.md`'s "Ad-hoc script execution" section for the full
   contract and a worked example.
 
-The rest of the route set (`backend/vm-ops-api/rs/src/api/mod.rs` `app`): the
+The rest of the route set (`mod.rs` (removed) `app`): the
 `GET /opencode-log[/api/runs[/:id]]` dashboard (public, no token),
 `POST /opencode-log/:runId/{start,line,finish}`,
 `GET /redeploy/status`, `GET /stats`, `POST /services/:app/retire`,
@@ -852,7 +852,7 @@ become, a pattern `DEBUG_MODE` extends to any other app.
 
 ## 11. `wf vm terraform` — narrow Terraform operations
 
-`wf vm terraform` (`clis/deploy/src/infra.rs`) keeps a fixed,
+`wf vm terraform` keeps a fixed,
 argv-only menu, safe to pre-approve as a Bash allow-rule. An instance reboot
 has no command of its own: `wf vm recover` soft-reboots, then hard-resets, when
 vm-ops-api stays dark.

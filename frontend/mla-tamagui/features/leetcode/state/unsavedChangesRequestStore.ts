@@ -1,4 +1,4 @@
-import { createOverlayRequestStore } from '@lib/tamagui-design-system';
+import { createOverlayRequestStore } from '@lib/navigation';
 
 export type UnsavedChangesRequest = {
   problemId: string;

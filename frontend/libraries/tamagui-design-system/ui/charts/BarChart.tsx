@@ -81,8 +81,7 @@ function BarChart({
         height={height}
         items="center"
         justify="center"
-        py="$6"
-        rounded="$xl"
+        rounded="xl"
         onLayout={handleLayout}
         testID={`${testID}-Empty`}
       >
@@ -108,7 +107,7 @@ function BarChart({
   return (
     <View
       overflow="hidden"
-      rounded="$xl"
+      rounded="xl"
       onLayout={handleLayout}
       testID={testID}
     >

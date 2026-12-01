@@ -8,8 +8,7 @@
 # runtime image carries is what that binary spawns:
 #   - git and gh: the agent clones public repos anonymously and creates worktrees on demand; the service holds no GitHub
 #     credential, so gh is unauthenticated.
-#   - pnpm (and the Node it needs): `pnpm install` in every worktree the service creates, and `wf vm deps
-#     replay` at boot. Node is a tool here and never runs the service.
+#   - pnpm (and the Node it needs): `pnpm install` in every worktree the service creates. Node is a tool here and never runs the service.
 #   - ffmpeg and whisper.cpp: speech to text when no sidecar is configured. poppler-utils and tesseract: documents and
 #     pictures attached to a chat turn. sqlite3: the recent-models list read from opencode's own database.
 # Toolchain (Node 22.14.0, pnpm 11.5.2), the apt-over-HTTPS bootstrap, the optional egress-proxy CA secret, git, curl and
@@ -169,13 +168,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     apt-get update && apt-get install -y --no-install-recommends \
       util-linux poppler-utils tesseract-ocr tesseract-ocr-eng sqlite3 \
     && useradd -m -u 1001 -s /bin/bash agent
-# The SAME script agent-shell ships -- shared deliberately rather than reimplemented, so the two surfaces cannot drift on
-# retry behaviour, host resolution, or error messages. A thin wrapper over vm-ops-api's own POST /services/:app/redeploy: no
-# docker socket here either, and it can only select an already-published tag.
-COPY infra/oracle-cloud/agent-shell/redeploy-app.sh /usr/local/bin/redeploy-app
-RUN chmod 755 /usr/local/bin/redeploy-app
-# The wf CLI is the VM's one build on the `clis` volume (clis.yml), mounted at /opt/clis: `wf vm deps replay` runs from
-# docker-entrypoint.sh on every boot, and the service asks `wf secret env` for any registered secret compose did not pass.
+# The wf CLI is the VM's one build on the `clis` volume (clis.yml), mounted at /opt/clis: the service asks `wf secret env` for any registered secret compose did not pass.
 RUN ln -sf /opt/clis/current/wf /usr/local/bin/wf
 COPY backend/remote-chat-agent/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh

@@ -67,7 +67,7 @@ impl TurnTrigger for ThreadsTrigger {
     async fn finished(&self, started: &Started) -> Result<(), String> {
         let (mut after, mut why) = (0, None);
         loop {
-            let page = match self.engine.history(&started.thread, after, PAGE) {
+            let page = match self.engine.history(&started.thread, after, PAGE, false) {
                 Ok(Some(page)) => page,
                 Ok(None) => return Err(format!("thread {} no longer exists", started.thread)),
                 Err(e) => return Err(e.0),

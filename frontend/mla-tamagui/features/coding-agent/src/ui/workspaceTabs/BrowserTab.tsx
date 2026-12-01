@@ -1,18 +1,14 @@
+import { type WorkspaceTabInputHandle } from '@lib/skin';
+import { Button } from '@lib/skin/ui';
 import { FullscreenControl } from './FullscreenControl';
 import { pickTerminalImage } from './pickTerminalImage';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Button, Platform, Text, TextInput, View } from 'react-native';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Monitor,
-  RefreshCw,
-  Smartphone,
-} from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, View } from 'react-native';
 import { BrowserViewport } from './BrowserViewport';
 import { TabControl, useTabColors } from './TabControls';
 import { Logger } from '@lib/logging';
 import type { Pairing } from '../../domain/mobile';
+import { TabIcon, TabText as Text, TabInput as TextInput } from './tabParts';
 import type {
   BrowserConnection,
   WorkspaceLayout,
@@ -56,7 +52,7 @@ export function BrowserTab({
   const [mobile, setMobile] = useState(false);
   const [viewport, setViewport] = useState({ width: 390, height: 680 });
   const [history, setHistory] = useState({ back: false, forward: false });
-  const keyboard = useRef<ComponentRef<typeof TextInput>>(null);
+  const keyboard = useRef<WorkspaceTabInputHandle>(null);
   const currentUrl = useRef('');
   const editing = useRef(false);
   const stream = useRef<BrowserConnection | null>(null);
@@ -143,7 +139,7 @@ export function BrowserTab({
             disabled={!history.back}
             onPress={() => stream.current?.history(-1)}
           >
-            <ChevronLeft size={15} color={color} />
+            <TabIcon name="chevron-left" size={15} color={color} />
           </TabControl>
           <TabControl
             browser="tool"
@@ -151,14 +147,14 @@ export function BrowserTab({
             disabled={!history.forward}
             onPress={() => stream.current?.history(1)}
           >
-            <ChevronRight size={15} color={color} />
+            <TabIcon name="chevron-right" size={15} color={color} />
           </TabControl>
           <TabControl
             browser="tool"
             label="Reload"
             onPress={() => stream.current?.reload()}
           >
-            <RefreshCw size={14} color={color} />
+            <TabIcon name="refresh-cw" size={14} color={color} />
           </TabControl>
           <TextInput
             accessibilityLabel="Browser address"
@@ -201,7 +197,7 @@ export function BrowserTab({
             selected={!mobile}
             onPress={() => setMobile(false)}
           >
-            <Monitor size={14} color={!mobile ? c.bg : color} />
+            <TabIcon name="monitor" size={14} color={!mobile ? c.bg : color} />
           </TabControl>
           <TabControl
             browser="tool"
@@ -209,7 +205,7 @@ export function BrowserTab({
             selected={mobile}
             onPress={() => setMobile(true)}
           >
-            <Smartphone size={14} color={mobile ? c.bg : color} />
+            <TabIcon name="smartphone" size={14} color={mobile ? c.bg : color} />
           </TabControl>
         </View>
       )}
@@ -268,10 +264,7 @@ export function BrowserTab({
           <Text accessibilityRole="alert" style={{ color }}>
             {error}
           </Text>
-          <Button
-            title="Reconnect browser"
-            onPress={() => retry((n) => n + 1)}
-          />
+          <Button label="Reconnect browser" onPress={() => retry((n) => n + 1)} />
         </>
       )}
     </View>

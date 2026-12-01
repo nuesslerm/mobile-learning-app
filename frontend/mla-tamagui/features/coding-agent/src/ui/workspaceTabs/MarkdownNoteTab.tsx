@@ -1,6 +1,6 @@
-import { BottomSheet } from '@lib/orca-design-system';
+import { BottomSheet, Button } from '@lib/skin/ui';
 import { useEffect, useRef, useState } from 'react';
-import { Button, Keyboard, Pressable, Text, View } from 'react-native';
+import { Keyboard, Pressable, View } from 'react-native';
 import type { Pairing } from '../../domain/mobile';
 import type {
   NoteDraft,
@@ -11,6 +11,7 @@ import { Logger } from '@lib/logging';
 import { RichNoteEditor } from './RichNoteEditor';
 import { useTabColors } from './TabControls';
 import { useCodingAgentPorts } from '../../state/ports';
+import { TabText as Text } from './tabParts';
 
 type Props = {
   directory: string;
@@ -187,7 +188,7 @@ export function MarkdownNoteTab({
           <Text accessibilityRole="alert" style={{ color }}>
             {error}
           </Text>
-          <Button title="Retry" onPress={() => refresh((n) => n + 1)} />
+          <Button label="Retry" onPress={() => refresh((n) => n + 1)} />
         </>
       )}
       {confirmDiscard && (
@@ -215,10 +216,10 @@ export function MarkdownNoteTab({
               <View
                 style={{ flexDirection: 'row', justifyContent: 'flex-end' }}
               >
-                <Button title="Cancel" onPress={() => dismiss()} />
+                <Button label="Cancel" onPress={() => dismiss()} />
                 <Button
-                  title="Discard"
-                  color="#c42d36"
+                  label="Discard"
+                  tone="danger"
                   onPress={() =>
                     dismiss(() => {
                       setConfirmDiscard(false);

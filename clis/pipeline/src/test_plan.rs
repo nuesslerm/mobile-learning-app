@@ -6,7 +6,7 @@
 use crate::e2e_tests::{self as tq, E2eTest};
 use crate::verify::Package;
 use serde_json::{json, Map, Value};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -14,12 +14,13 @@ use std::time::Instant;
 pub const STAGES: [&str; 8] = ["flow-tests", "typecheck-lint-unit-tests", "integration-tests", "cli-e2e-tests", "deployment-verification-tests", "browser-e2e-tests", "android-e2e-tests", "ios-e2e-tests"];
 
 /// Package scripts by stage and kind, in the order a stage runs them.
-const SCRIPTS: [(&str, &str, &str); 9] = [
+const SCRIPTS: [(&str, &str, &str); 10] = [
     ("flow-tests", "flow", "test:flow"),
     // no package defines this script: the stage runs the crates' `cargo-contract`, the Nx cache's contract suite
     ("flow-tests", "contract", "test:contract"),
     ("typecheck-lint-unit-tests", "typecheck", "typecheck"),
     ("typecheck-lint-unit-tests", "lint", "lint"),
+    ("typecheck-lint-unit-tests", "bundle", "check:bundle"),
     ("typecheck-lint-unit-tests", "unit", "test:unit"),
     ("integration-tests", "integration", "test:integration"),
     // no package defines this script: the stage runs the crates' `cargo-e2e`. A package's own `test:e2e` runs against local services (a
@@ -99,6 +100,15 @@ fn packages_reached_through_crates(root: &Path, scope: &Scope, packages: &[Packa
     out
 }
 
+pub(crate) fn cargo_lint_projects(root: &Path, packages: &[Package]) -> Result<Vec<String>, String> {
+    let package_dirs: Vec<&str> = packages.iter().map(|package| package.dir.as_str()).collect();
+    let opted_in: HashSet<&str> = package_dirs.iter().copied().filter(|dir| opts_in_to_crate_projects(root, dir)).collect();
+    Ok(rust_crates(root)?.into_iter().filter_map(|krate| {
+        let owner = crate::verify::owning_dir(&format!("{}/Cargo.toml", krate.dir), &package_dirs);
+        (owner.is_empty() || opted_in.contains(owner)).then(|| format!("crate-{}", krate.name))
+    }).collect())
+}
+
 fn package_tests(root: &Path, scope: &Scope, packages: &[Package]) -> Result<Vec<(String, Value)>, String> {
     if matches!(scope, Scope::Named(_)) {
         return Ok(Vec::new());
@@ -123,16 +133,39 @@ fn package_tests(root: &Path, scope: &Scope, packages: &[Package]) -> Result<Vec
         in_scope.push((ROOT.to_string(), ".".to_string(), if matches!(scope, Scope::All) { "all" } else { "a file outside every package changed" }.to_string()));
     }
     in_scope.sort();
+    let projects = crate::check_projects::discover(root)?;
+    let changed = match scope {
+        Scope::Changed(files) => Some(files.as_slice()),
+        _ => None,
+    };
+    let owned_lint: HashSet<&str> = changed.map(|files| crate::check_projects::package_lint_files(files, &projects))
+        .unwrap_or_default().iter().map(|file| crate::verify::owning_dir(file, &dirs)).collect();
     let mut out = Vec::new();
     for (stage, kind, script) in SCRIPTS {
         for (name, dir, why) in &in_scope {
             if name == ROOT && kind != "typecheck" {
                 continue;
             }
-            if scripts_of(root, dir).contains(script) {
+            let scripts = scripts_of(root, dir);
+            let script = if script == "lint" && changed.is_some() && scripts.contains("lint:affected") {
+                if why == "changed" && !owned_lint.contains(dir.as_str()) {
+                    continue;
+                }
+                "lint:affected"
+            } else {
+                script
+            };
+            if scripts.contains(script) {
                 out.push((stage.to_string(), json!({ "kind": kind, "package": name, "dir": dir, "script": script, "command": format!("pnpm --filter {name} run {script}"), "why": [why] })));
             }
         }
+    }
+    for task in crate::check_projects::select(changed, packages, &projects) {
+        let Some((stage, kind, _)) = SCRIPTS.iter().find(|(_, _, script)| *script == task.script) else { continue };
+        let name = &task.project.name;
+        let target = task.target;
+        let why = if changed.is_none() { "all" } else { "changed or reached through dependencies" };
+        out.push((stage.to_string(), json!({ "kind": kind, "package": name, "dir": task.project.dir, "script": target, "command": format!("pnpm exec nx run {name}:{target}"), "why": [why] })));
     }
     out.extend(crate_tests(root, scope, packages, every)?);
     Ok(out)
@@ -259,7 +292,7 @@ fn normalize(path: &Path) -> std::path::PathBuf {
 }
 
 /// Whether a repo-relative path matches a glob of `*` (within a segment) and `**` (any number of segments).
-fn glob_matches(glob: &str, path: &str) -> bool {
+pub(crate) fn glob_matches(glob: &str, path: &str) -> bool {
     fn segments(g: &[&str], p: &[&str]) -> bool {
         match (g.first(), p.first()) {
             (None, None) => true,
@@ -294,7 +327,7 @@ fn outside_the_contract(file: &str) -> bool {
         return true;
     }
     if file.contains("/src/") {
-        return !(matches!(name, "nx.rs" | "e2e_tests.rs" | "test_plan.rs" | "verify.rs" | "lib.rs" | "main.rs") || file.contains("/src/bin/"));
+        return !(matches!(name, "nx.rs" | "e2e_tests.rs" | "task_config.rs" | "test_plan.rs" | "verify.rs" | "lib.rs" | "main.rs") || file.contains("/src/bin/"));
     }
     if file.contains("/tests/flow/") {
         return !(matches!(name, "nx_cache.rs" | "nx_crates.rs" | "cache_contract.rs") || file.contains("/tests/flow/support/"));
@@ -603,8 +636,12 @@ fn e2e_reasons(t: &E2eTest, scope: &Scope) -> Option<Vec<String>> {
             }
             why.push("named".into());
         }
-        Scope::Changed(paths) if matches!(t.name.as_str(), "tamil-native" | "leetcode-native") => {
-            let feature = if t.name == "tamil-native" { "tamil-writing" } else { "leetcode" };
+        Scope::Changed(paths) if matches!(t.name.as_str(), "tamil-native" | "leetcode-native" | "rca-native") => {
+            let feature = match t.name.as_str() {
+                "tamil-native" => "tamil-writing",
+                "rca-native" => "coding-agent",
+                _ => "leetcode",
+            };
             let touched = paths.iter().any(|p| {
                 if let Some(relative) = p.strip_prefix("frontend/mla-tamagui/features/") {
                     return relative.split('/').next() == Some(feature);
@@ -1002,7 +1039,16 @@ fn run_package_stage(nx: &Path, root: &Path, stage: &str, tests: &[Value], sha: 
         kinds.push(json!({ "kind": kind, "target": target, "projects": projects, "verdict": if ok { "pass" } else { "fail" }, "durationS": (started.elapsed().as_secs_f64() * 10.0).round() / 10.0 }));
     };
     for (_, kind, script) in SCRIPTS.iter().filter(|(s, _, _)| *s == stage) {
-        let mut projects: Vec<String> = tests.iter().filter(|t| t["kind"] == *kind && t["package"].is_string()).filter_map(|t| t["package"].as_str()).map(str::to_string).collect();
+        let mut by_target = BTreeMap::<&str, Vec<String>>::new();
+        for test in tests.iter().filter(|t| t["kind"] == *kind) {
+            if let Some(package) = test["package"].as_str() {
+                by_target.entry(test["script"].as_str().unwrap_or(script)).or_default().push(package.to_string());
+            }
+        }
+        let mut projects = by_target.remove(script).unwrap_or_default();
+        for (target, names) in by_target {
+            run(kind, target, names, parallel);
+        }
         let mut crates: Vec<String> = tests.iter().filter(|t| t["kind"] == *kind).filter_map(|t| t["crate"].as_str()).map(|c| format!("crate-{c}")).collect();
         crates.dedup();
         // a crate's e2e groups are targets of their own, run beside the crate's other cargo task
@@ -1058,8 +1104,10 @@ fn run_e2e_stage(nx: &Path, root: &Path, stage: &str, names: &[String], rest: &[
     let fresh = benchmark || !flags.is_empty() || own.iter().any(|a| a == "--fresh") || trailer.lines().map(str::trim).any(|v| v == platform || v == "all");
     let shim = if fresh { None } else { wf_bucket::cache::Shim::start(root, stage_scope()) };
     let shim_env = wf_bucket::cache::env_of(&shim);
+    // a native test is keyed by the commit whose update it loads: Nx must hash the probe with the commit the run will carry
+    let probe_env: Vec<(&str, String)> = shim_env.iter().cloned().chain([("WF_E2E_SHA", sha.clone())]).collect();
     let misses = if !fresh {
-        match crate::nx::e2e_misses(nx, root, platform, names, &shim_env) {
+        match crate::nx::e2e_misses(nx, root, platform, names, &probe_env) {
             Ok(m) => m,
             Err(e) => {
                 println!("{}", json!({ "ok": false, "stage": stage, "error": e }));
@@ -1241,8 +1289,8 @@ mod tests {
         let own = changed(&["clis/rca/src/lib.rs"]);
         assert!(compare_selected(&own, "changed", "clis/rca"));
         assert!(compare_selected(&Scope::All, "all", "clis/rca"));
-        assert!(!compare_selected(&changed(&["clis/wf-vmops/src/host_summary.rs"]), "changed", "clis/rca"), "another crate's file is not the crate's own change");
-        assert!(!compare_selected(&own, "depends on wf-vmops (cargo)", "clis/rca"));
+        assert!(!compare_selected(&changed(&["clis/wf-tailnet/src/host_summary.rs"]), "changed", "clis/rca"), "another crate's file is not the crate's own change");
+        assert!(!compare_selected(&own, "depends on wf-tailnet (cargo)", "clis/rca"));
         assert!(!compare_selected(&own, "the Nx graph or its inputs changed (the cache's contract suite)", "clis/rca"));
     }
 }
@@ -1285,7 +1333,7 @@ mod shard_tests {
     fn given_a_flow_stage_that_loads_one_machine_when_typecheck_is_dealt_then_the_machines_flow_heavy_part_gets_the_lighter_typecheck_and_every_unit_runs_once() {
         // Given a plan whose flow stage has crate-deploy (302 s, alone on its shard) and light crates, and many typecheck units
         let flow: Vec<Value> = ["crate-deploy", "crate-orca-serve", "crate-rca"].iter().map(|c| flow_test(c.trim_start_matches("crate-"))).collect();
-        let unit: Vec<Value> = ["wf", "cdp", "harness-browser", "rca-exec", "wf-vmops", "harness-core", "orca-serve", "pipeline"].iter().map(|c| unit_test(c)).collect();
+        let unit: Vec<Value> = ["wf", "cdp", "harness-browser", "rca-exec", "wf-tailnet", "harness-core", "orca-serve", "pipeline"].iter().map(|c| unit_test(c)).collect();
         let plan = json!({"stages": {"flow-tests": flow, "typecheck-lint-unit-tests": unit}});
         // When typecheck is dealt to three shards, as core-tests runs it mirrored against the flow shards
         let parts: Vec<Vec<Value>> = (1..=3).map(|i| shard_in_plan("typecheck-lint-unit-tests", &plan, i, 3)).collect();

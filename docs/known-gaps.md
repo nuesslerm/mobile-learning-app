@@ -5,7 +5,6 @@ One line per open gap: `area · title · age · link`. A gap closes only through
 Pre-2026-10 history: [archive](archive/README.md).
 
 - agent-guards · Command guards regex-match text, so a mention of a blocked pattern is refused · 50d · [guards-match-quoted-text](gaps/guards-match-quoted-text.md)
-- agent-shell · agent-shell's global `wf` runs the dev trunk's build, not the checkout's · 50d · [agent-shell-wf-baked-bundle](gaps/agent-shell-wf-baked-bundle.md)
 - android-e2e · The Android editor-typing unit sometimes loses a typed newline, and the run then fails at the Run step · 4d · [android-editor-typing-drops-a-newline](gaps/android-editor-typing-drops-a-newline.md)
 - android-e2e · The on-device Python runner may warm up while the learner types, and the editor's changes reach React late · 2d · [android-pyodide-warmup-may-stall-editor-events](gaps/android-pyodide-warmup-may-stall-editor-events.md)
 - android-e2e · The console-run script has no Android unit registered · 0d · [console-run-has-no-android-unit](gaps/console-run-has-no-android-unit.md)
@@ -22,7 +21,6 @@ Pre-2026-10 history: [archive](archive/README.md).
 - ci · The Android e2e shard fails on an STT model download · 0d · [ci-stt-model-download-503-fails-android-shard](gaps/ci-stt-model-download-503-fails-android-shard.md)
 - ci · The gate budget scan walks .claude/worktrees · 0d · [gate-budget-scan-walks-worktrees](gaps/gate-budget-scan-walks-worktrees.md)
 - ci · The staged gate replayed nx tasks from the cache for test-only changes · 0d · [staged-gate-replays-nx-for-test-only-changes](gaps/staged-gate-replays-nx-for-test-only-changes.md)
-- coding-agent · The Build/Plan segmented control overlaps its neighbours at 393 px · 50d · [coding-agent-segmented-control-overlap](gaps/coding-agent-segmented-control-overlap.md)
 - device-lab · device-lab: the live agent is unreachable from the sandbox (blocked) · 49d · [device-lab-live-agent-unreachable](gaps/device-lab-live-agent-unreachable.md)
 - device-lab · `wf browser draw-strokes-on --source template` does not follow the template on the Tamil write pad · 45d · [device-lab-tamil-template-trace](gaps/device-lab-tamil-template-trace.md)
 - device-lab · Android waits sample because the emulator offers no change feed · 42d · [android-wait-has-no-push-source](gaps/android-wait-has-no-push-source.md)
@@ -96,9 +94,7 @@ Pre-2026-10 history: [archive](archive/README.md).
 - tamil-writing · 123 of the 251 Tamil letters have no stroke guide (blocked) · 50d · [tamil-stroke-guides-missing](gaps/tamil-stroke-guides-missing.md)
 - testing · The Android stubbed-run-local goldens are stale · 0d · [android-stubbed-run-local-goldens-stale](gaps/android-stubbed-run-local-goldens-stale.md)
 - vm · The VM has almost no free memory when a device test overlaps a deploy build · 40d · [vm-memory-saturation](gaps/vm-memory-saturation.md)
-- vm-infra · vm-ops-api is the only way into the VM; there is no break-glass path (blocked) · 100d · [vm-has-no-second-door](gaps/vm-has-no-second-door.md)
 - vm-infra · The VM's bootstrap Bitwarden read token is revoked; a VM recreate with a working token is owner-gated (blocked) · 94d · [vm-bootstrap-bws-token-revoked](gaps/vm-bootstrap-bws-token-revoked.md)
-- vm-infra · The VM stops answering on the tailnet during a heavy `wf ship` · 69d · [vm-unresponsive-during-heavy-build](gaps/vm-unresponsive-during-heavy-build.md)
 - vnc-auth · Reddit blocks the auth desktop login page from the VM datacenter IP (blocked) · 50d · [reddit-blocks-vm-egress](gaps/reddit-blocks-vm-egress.md)
 - vnc-auth · `vnc-auth-session`'s `/auth/start` for a login-command tool can still time out behind a navigation · 50d · [vnc-auth-start-unreliable](gaps/vnc-auth-start-unreliable.md)
 - vnc-auth · Launch invariant 1's scrollbar-independent width has never been run against a real scrollbar (blocked) · 50d · [vnc-invariant1-scrollbar](gaps/vnc-invariant1-scrollbar.md)

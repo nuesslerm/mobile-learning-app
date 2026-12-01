@@ -4,47 +4,29 @@ import {
   Linking,
   Platform,
   ScrollView,
-  TextInput,
   View,
-  Text,
   Pressable,
 } from 'react-native';
-import {
-  Pilcrow,
-  Heading1,
-  Heading2,
-  Heading3,
-  Bold,
-  Italic,
-  Strikethrough,
-  List,
-  ListOrdered,
-  ListTodo,
-  Quote,
-  Code,
-  FileCode,
-  Link,
-  Image,
-} from 'lucide-react-native';
 import { editorHtml } from './richEditorDocument';
 import { useTabColors } from './TabControls';
+import { TabIcon, TabText as Text, TabInput as TextInput } from './tabParts';
 
 const items = [
-  ['paragraph', 'Body', Pilcrow],
-  ['heading1', 'H1', Heading1],
-  ['heading2', 'H2', Heading2],
-  ['heading3', 'H3', Heading3],
-  ['bold', 'Bold', Bold],
-  ['italic', 'Italic', Italic],
-  ['strike', 'Strike', Strikethrough],
-  ['bulletList', 'Bullet list', List],
-  ['orderedList', 'Numbered list', ListOrdered],
-  ['taskList', 'Task list', ListTodo],
-  ['quote', 'Quote', Quote],
-  ['inlineCode', 'Inline code', Code],
-  ['codeBlock', 'Code block', FileCode],
-  ['link', 'Link', Link],
-  ['image', 'Image', Image],
+  ['paragraph', 'Body', 'pilcrow'],
+  ['heading1', 'H1', 'heading-1'],
+  ['heading2', 'H2', 'heading-2'],
+  ['heading3', 'H3', 'heading-3'],
+  ['bold', 'Bold', 'bold'],
+  ['italic', 'Italic', 'italic'],
+  ['strike', 'Strike', 'strikethrough'],
+  ['bulletList', 'Bullet list', 'list'],
+  ['orderedList', 'Numbered list', 'list-ordered'],
+  ['taskList', 'Task list', 'list-todo'],
+  ['quote', 'Quote', 'quote'],
+  ['inlineCode', 'Inline code', 'code'],
+  ['codeBlock', 'Code block', 'file-code'],
+  ['link', 'Link', 'link'],
+  ['image', 'Image', 'image'],
 ] as const;
 const source = { html: editorHtml };
 export function RichNoteEditor({
@@ -157,7 +139,7 @@ export function RichNoteEditor({
             gap: 6,
           }}
         >
-          {items.map(([cmd, label, Icon]) => (
+          {items.map(([cmd, label, icon]) => (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={label}
@@ -173,7 +155,7 @@ export function RichNoteEditor({
                 inject('window.note.runCommand(' + JSON.stringify(cmd) + ')')
               }
             >
-              <Icon size={16} color={c.ink} />
+              <TabIcon name={icon} size={16} color={c.ink} />
             </Pressable>
           ))}
         </ScrollView>

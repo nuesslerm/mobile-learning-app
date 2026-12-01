@@ -6,6 +6,7 @@ import {
   waitFor,
   type FlowCodeEditor,
   type FlowSession,
+  setStackHeadersRendered,
 } from '@lib/flow-test-harness';
 
 import { app } from '../../../../tests/flow/app';
@@ -45,6 +46,7 @@ const gateway: LeetCodeGatewayPort = {
 
 // reset before the screen mounts: a store write while a screen is still mounted is an update outside act
 beforeEach(() => {
+  setStackHeadersRendered(true);
   useRunnerSettingStore.setState({ runner: 'backend' });
   useSymbolBarStore.setState({ railStyle: 'classic' });
   useToolbarConfigStore.getState().resetToDefault();
@@ -148,10 +150,13 @@ describe('the syntax toolbar on the real editor (indentation and lines)', () => 
 // The editor on JavaScript: the screen's language switched through the picker, as a person does it.
 async function prepareJavaScript(code: string, start: number, end = start) {
   const opened = await openEditor();
+  const pythonStarter = opened.editor.text();
   await userEvent.click(screen.getByTestId('ProblemEditorLanguagePicker-Trigger'));
   await waitFor(() => expect(screen.getByTestId('ProblemEditorLanguagePicker-JavaScript')).toBeTruthy());
   await userEvent.click(screen.getByTestId('ProblemEditorLanguagePicker-JavaScript'));
   await eventually(async () => expect((await opened.editor.config()).language).toBe('javascript'));
+  // the language is reported before the JavaScript starter replaces the buffer: a setText sent in between is overwritten by it
+  await eventually(() => expect(opened.editor.text(), 'the JavaScript starter after the switch').not.toBe(pythonStarter));
   await opened.editor.setText(code);
   await opened.editor.select(start, end);
   await raiseKeyboard();

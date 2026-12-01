@@ -1,23 +1,13 @@
-//! The `emulator` device provider (`WF_ANDROID_PROVIDER=emulator`): the SDK emulator as a local process on a GitHub-hosted runner,
-//! booted by `start-device` and killed by `stop-device`, instead of the redroid container the VM's agent-shell runs. The runner
-//! reaches the guest at `emulator-5554` and the guest reaches the runner at 10.0.2.2, so the stub host is that address.
+//! The device provider: the SDK emulator as a local process on a GitHub-hosted runner, booted by `start-device` and killed by
+//! `stop-device`. The runner reaches the guest at `emulator-5554` and the guest reaches the runner at 10.0.2.2, so the stub host is that address.
 use serde_json::{json, Value};
 use std::process::{Command, Stdio};
 
 pub const SERIAL: &str = "emulator-5554";
 pub const STUB_HOST: &str = "10.0.2.2";
-/// The AOSP image, not google_apis: no Gboard (its autocorrect rewrote what the editor tests typed) and no Google apps, as on the redroid.
+/// The AOSP image, not google_apis: no Gboard (its autocorrect rewrote what the editor tests typed) and no Google apps.
 const IMAGE: &str = "system-images;android-34;default;x86_64";
 const EXPO_GO_URL: &str = "https://github.com/expo/expo-go-releases/releases/download/Expo-Go-58.0.5/Expo-Go-58.0.5.apk";
-
-/// Whether `WF_ANDROID_PROVIDER` names the SDK emulator (a local process) rather than the VM's redroid (`redroid`, the default).
-pub fn selected() -> Result<bool, String> {
-    match std::env::var("WF_ANDROID_PROVIDER").unwrap_or_default().as_str() {
-        "" | "redroid" => Ok(false),
-        "emulator" => Ok(true),
-        other => Err(format!("WF_ANDROID_PROVIDER is redroid or emulator, got '{other}'")),
-    }
-}
 
 /// The app's backend URLs name tailnet hosts (`leetcode-backend-prod`) that the emulator's own resolver cannot answer (its DNS forwards bare
 /// names to the host's stub, which adds no search domain). Every backend port is DNATed to the stub server anyway, so the address is
@@ -63,7 +53,10 @@ until [ \"$(adb -s {SERIAL} shell getprop sys.boot_completed 2>/dev/null | tr -d
   [ $(( $(date +%s) - t0 )) -gt 900 ] && {{ echo 'no boot after 900 s'; tail -30 \"$log\"; exit 1; }}\n\
   sleep 3\n\
 done\n\
-adb -s {SERIAL} root >/dev/null; sleep 3; adb -s {SERIAL} wait-for-device\n\
+# adbd restarts as the boot completes and can close the connection under the command (\"unable to connect for root: closed\"): root is asked for again\n\
+for _ in 1 2 3 4 5; do adb -s {SERIAL} root >/dev/null 2>&1 && break; sleep 2; adb -s {SERIAL} wait-for-device; done\n\
+sleep 3; adb -s {SERIAL} wait-for-device\n\
+[ \"$(adb -s {SERIAL} shell id -u | tr -d '\\r')\" = 0 ] || {{ echo 'adb did not become root on {SERIAL}'; exit 1; }}\n\
 adb -s {SERIAL} shell wm size {w}x{h}; adb -s {SERIAL} shell wm density {dpi}\n\
 {HOSTS_STEP}\
 echo \"{SERIAL} up {w}x{h}@{dpi} after $(( $(date +%s) - t0 )) s\"\n\
@@ -84,7 +77,7 @@ echo '{SERIAL} down'\n"
 pub fn run_local(verb: &str, script: &str) -> Result<(), String> {
     let path = std::env::temp_dir().join(format!("wf-android-emulator-{verb}-{}.sh", std::process::id()));
     std::fs::write(&path, script).map_err(|e| format!("cannot write {}: {e}", path.display()))?;
-    let status = crate::android_lab::on_device_daemon(Command::new("bash").arg(&path)).stdout(Stdio::inherit()).status();
+    let status = Command::new("bash").arg(&path).stdout(Stdio::inherit()).status();
     let _ = std::fs::remove_file(&path);
     match status {
         Ok(s) if s.success() => Ok(()),

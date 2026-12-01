@@ -1,0 +1,57 @@
+name: Configure Nx cache
+description: Write the cache drivers for wf and sign in to Azure when the Azure driver is active.
+inputs:
+  driver:
+    required: true
+    description: Nx driver (azure, local, or blob).
+  sccache-driver:
+    required: true
+    description: The compiler cache driver in this job.
+  azure-enabled:
+    required: true
+    description: Whether this run may use the Azure cache.
+  account:
+    required: true
+    description: Azure Storage account containing the private nx-cache container.
+  identity:
+    required: true
+    description: JSON containing the clientId and tenantId of the CI identity.
+runs:
+  using: composite
+  steps:
+    - name: Install Azure CLI on macOS when absent
+      if: ${{ runner.os == 'macOS' && inputs.driver == 'azure' && inputs.azure-enabled == 'true' && inputs.account != '' && inputs.identity != '' }}
+      continue-on-error: true
+      shell: bash
+      run: command -v az >/dev/null || brew install azure-cli
+    - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      id: login
+      if: ${{ inputs.driver == 'azure' && inputs.azure-enabled == 'true' && inputs.account != '' && inputs.identity != '' }}
+      continue-on-error: true
+      env:
+        AZURE_CORE_OUTPUT: none
+      with:
+        client-id: ${{ fromJSON(inputs.identity).clientId }}
+        tenant-id: ${{ fromJSON(inputs.identity).tenantId }}
+        allow-no-subscriptions: true
+    - name: Write the cache driver config for wf
+      shell: bash
+      env:
+        NX_DRIVER: ${{ inputs.driver }}
+        SCCACHE_DRIVER: ${{ inputs.sccache-driver }}
+        AZURE_LOGIN: ${{ steps.login.outcome }}
+        STORAGE_ACCOUNT: ${{ inputs.account }}
+      run: |
+        if [[ "$NX_DRIVER" == azure ]]; then
+          if [[ "$AZURE_LOGIN" != success || ! "$STORAGE_ACCOUNT" =~ ^[a-z0-9]{3,24}$ ]]; then
+            NX_DRIVER=local
+          fi
+        fi
+        dir="$HOME/.config/wf"
+        mkdir -p "$dir"
+        config=$(mktemp "$dir/cache.XXXXXX")
+        jq -n --arg driver "$NX_DRIVER" --arg account "$STORAGE_ACCOUNT" --arg sccache "$SCCACHE_DRIVER" '
+          {nx: {driver: $driver}, sccache: $sccache}
+          | if $driver == "azure" then .nx += {account: $account, namespace: "hosted"} else . end
+        ' > "$config"
+        mv "$config" "$dir/cache.json"

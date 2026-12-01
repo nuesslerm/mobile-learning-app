@@ -153,7 +153,7 @@ impl Linker for ScriptedLinker {
             state.lock().unwrap_or_else(|p| p.into_inner()).kills += 1;
             let _ = stop.send(Emit::End(Ok(())));
         });
-        Ok(Link { running: Running { lines: Box::pin(lines), finish: Box::pin(async move { done_rx.await.unwrap_or(Ok(())) }), kill }, send })
+        Ok(Link { running: Running { lines: Box::pin(lines), finish: Box::pin(async move { done_rx.await.unwrap_or(Ok(())) }), kill }, send, checkout_path_check: None })
     }
 }
 

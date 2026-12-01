@@ -230,12 +230,11 @@ async fn given_claude_code_when_a_process_is_opened_with_the_flags_of_a_conversa
 #[tokio::test]
 async fn given_a_claude_process_that_exits_leaving_a_process_that_holds_its_output_when_it_ends_then_the_session_closes_in_seconds_and_nothing_is_left_behind() {
     // Given a claude that prints a line, leaves a sleep holding its output and its input, and exits
-    use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().unwrap();
     let bin = dir.path().join("bin");
     std::fs::create_dir_all(&bin).unwrap();
-    std::fs::write(bin.join("claude"), format!("#!/bin/sh\necho ready\nsleep 30 &\necho $! > {}/child.pid\nexit 0\n", dir.path().display())).unwrap();
-    std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/claude-with-child");
+    std::os::unix::fs::symlink(script, bin.join("claude")).unwrap();
     let processes = Processes::with_inherited("/unused", vec![("PATH".to_string(), format!("{}:/usr/bin:/bin", bin.display()))]);
     let started = Instant::now();
     let mut link = processes.open(Driver::ClaudeAgent, dir.path(), &[]).await.expect("the process starts");

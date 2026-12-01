@@ -16,7 +16,10 @@ the verb is an explicit proxy. An approved host is answered from the cassette
 under a test CA made for this run (its certificate goes to --ca-out, its key
 is never written), and every other host is refused with a 403, so nothing
 leaves the machine. "gaps" names the refused hosts and the clients that
-rejected the test CA.
+rejected the test CA, alongside intercepted connection counts. The startup
+message and --ready JSON include enrollment.url (a DER certificate download),
+its SHA-256 fingerprint and install, trust and removal steps. The replay CA
+is new, so it must be trusted separately from the recording CA.
 
   wf mimic proxy replay /tmp/api-run --allow-host api.fixture.test --ca-out /tmp/mimic-ca.pem --listen 127.0.0.1:18700
 
@@ -34,6 +37,13 @@ a value of this machine the client still holds from the run that was recorded
 (the home and temp directory, the host and user name, a tailnet name, and what
 --mask adds) is compared as the fixture value the recording has in its place.
 
+The set may also list rebase_time = ["expiresAt"] under [proxy.replay].
+Named absolute timestamps in JSON HTTP and WebSocket replies are shifted by
+the difference between replay start and the cassette's recorded_at. The
+proxy accepts RFC 3339 text and integer Unix timestamps in seconds or
+milliseconds. For integers it chooses the unit closest to recorded_at.
+Relative durations such as expires_in should stay out of rebase_time.
+
 A socket whose replies name the request they answer (the T3 orchestration
 socket, JSON-RPC) is replayed by request: a request takes the recorded request
 of the same method and payload, and gets that one's recorded replies, in
@@ -48,20 +58,34 @@ exits 1, and "mismatches" names the route or method, why, the request as
 received (credentials masked) and the nearest recording with its place in the
 cassette (interactions.jsonl:<line>, step <n>) and the fields that differ.
 
+The managed simulator session journals its previous proxy and trust before
+changing them. The proxy restores that state on exit or SIGTERM. If the
+process is killed, use `wf mimic proxy restore` with the same device and
+proxy service.
+
+With --client-ip, the explicit listener accepts only that peer and refuses
+hosts outside --allow-host. Bind a specific private or link-local address
+with --listen and configure the phone's proxy manually.
+
 Options:
   --listen <addr>         where to listen (default 127.0.0.1:0)
   --duration <seconds>    stop after this long
   --settle-ms <ms>        how long a client is quiet before held replies go out (default 300)
   --fail-fast             stop at the first mismatch
   --allow-host <host[:port]>,...  be an explicit proxy for these hosts, and refuse every other
+  --device <UDID>        manage trust and proxy for this disposable simulator
+  --proxy-service <name> with --device: Mac network service to change and restore
+  --client-ip <IPv4>     restrict a private explicit listener to one phone IP
+  --allow-host-proxy     allow the Mac proxy change on a developer Mac
   --ca-out <file>         with --allow-host: where the test CA's certificate is written
   --mask <value>=<stand-in>,...  more values of this machine, as given to the record
+  --reply-path <fixture-path>=<local-path>,...  restore selected paths in WebSocket JSON replies
   --suite <name>          write $WF_TEST_OUTPUT_DIR/<name>/report.json
   --ready <file>          write the listening address here once the replay is up
   -h, --help              display help for command
 
 Output (schema mimic-proxy-replay/1):
-  {schema, ok, set, kind, listen, upstream_connections, gaps, http: {matched, reused}, ws: {connections, matched, reused},
+  {schema, ok, set, kind, listen, upstream_connections, enrollment?, device_session?, gaps, http: {matched, reused}, ws: {connections, matched, reused},
   mismatch_count, mismatches: [{protocol, what, connection?, reason, received, nearest?: {interaction, cassette, step?, diff}}],
   unused, evidence: {report}, warnings, next}
 Exit 0 every request had a recording, 1 a mismatch, 2 a usage or environment error.

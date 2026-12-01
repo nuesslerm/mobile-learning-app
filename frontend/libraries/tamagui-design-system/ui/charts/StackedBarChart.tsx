@@ -125,8 +125,7 @@ function StackedBarChart({
         height={height}
         items="center"
         justify="center"
-        py="$6"
-        rounded="$xl"
+        rounded="xl"
         testID={`${testID}-Empty`}
       >
         <Text variant="muted" testID={`${testID}-Empty-Text`}>
@@ -172,7 +171,8 @@ function StackedBarChart({
     tokenValue(theme, resolveTokenName(color));
 
   return (
-    <View overflow="hidden" rounded="$xl" testID={testID}>
+    <View testID={testID}>
+      {/* not clipped to rounded corners: the chart has no surface of its own, and the clip cut a bar's foot and the legend's first dot */}
       <View height={height} testID={`${testID}-Canvas`}>
         <Suspense fallback={null}>
           <VictoryCanvas
@@ -184,13 +184,13 @@ function StackedBarChart({
           />
         </Suspense>
       </View>
-      <YStack gap="$2" testID={`${testID}-Segments`}>
+      <YStack gap="2" testID={`${testID}-Segments`}>
         {data.map((bar, index) => (
-          <YStack key={bar.label} gap="$1" testID={`${testID}-Bar-${index}`}>
+          <YStack key={bar.label} gap="1" testID={`${testID}-Bar-${index}`}>
             <Text variant="small" testID={`${testID}-Bar-${index}-Label`}>
               {bar.label}
             </Text>
-            <XStack flexWrap="wrap" gap="$2">
+            <XStack flexWrap="wrap" gap="2">
               {bar.segments.map((segment, segmentIndex) => {
                 const id = `${testID}-Bar-${index}-Segment-${segmentIndex}`;
                 const row = (
@@ -198,10 +198,10 @@ function StackedBarChart({
                     <YStack
                       width={10}
                       height={10}
-                      rounded="$pill"
+                      rounded="pill"
                       style={{
-                        backgroundColor: segmentColor(segment.color),
-                      }}
+                                            backgroundColor: segmentColor(segment.color),
+                                          }}
                     />
                     <Text variant="small">{segment.key}</Text>
                   </>
@@ -212,14 +212,14 @@ function StackedBarChart({
                   <XStack
                     key={segment.key}
                     items="center"
-                    gap="$1"
+                    gap="1"
                     onPress={() => onSegmentPress(bar, segment)}
                     testID={id}
                   >
                     {row}
                   </XStack>
                 ) : (
-                  <XStack key={segment.key} items="center" gap="$1" testID={id}>
+                  <XStack key={segment.key} items="center" gap="1" testID={id}>
                     {row}
                   </XStack>
                 );

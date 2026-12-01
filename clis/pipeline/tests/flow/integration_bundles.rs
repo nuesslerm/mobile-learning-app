@@ -1,5 +1,5 @@
 //! The integration shard's publish step as the workflow runs it: every run record an integration task leaves under its Nx output folder
-//! (Orca's and T3's chains, a replay, vm-ops-api and remote-chat-agent) becomes a run bundle the shard uploads, with its trace's run named.
+//! (Orca's and T3's chains, a replay and remote-chat-agent) becomes a run bundle the shard uploads, with its trace's run named.
 use crate::support::{repo_root, wf_binary};
 use serde_json::{json, Value};
 use std::path::Path;
@@ -45,15 +45,14 @@ fn trace(app: &str, suite: &str, passed: usize, failed: usize) -> Value {
 
 #[test]
 fn given_the_run_records_of_every_integration_task_when_the_shard_publishes_then_each_becomes_a_bundle_naming_the_run_its_trace_holds() {
-    // Given the folders the Nx outputs of Orca's chain and replay, T3's chain, vm-ops-api and remote-chat-agent leave, each with its run record
+    // Given the folders the Nx outputs of Orca's chain and replay, T3's chain and remote-chat-agent leave, each with its run record
     let work = tempfile::tempdir().unwrap();
     let out = ".agents/tmp/test-output";
     type Traced = Option<(&'static str, usize, usize)>;
-    let layouts: [(&str, &str, Traced); 5] = [
+    let layouts: [(&str, &str, Traced); 4] = [
         ("orca-serve/cargo-integration/orca-serve-integration", "clis/orca-serve", Some(("orca", 8, 0))),
         ("orca-serve/replay-orca-map-agent/wf-mimic-orca-recorded/map_agent/orca-v1", "clis/orca-serve/replay", Some(("orca", 5, 2))),
         ("t3-serve/cargo-integration/t3-serve-integration", "clis/t3-serve", Some(("t3", 29, 0))),
-        ("vm-ops-api/test-integration/vm-ops-api-integration", "backend/vm-ops-api/integration", None),
         ("remote-chat-agent/test-integration/wf-mimic-voice-edit-dsl", "backend/remote-chat-agent", Some(("t3", 3, 0))),
     ];
     for (i, (dir, script, traced)) in layouts.iter().enumerate() {
@@ -66,10 +65,9 @@ fn given_the_run_records_of_every_integration_task_when_the_shard_publishes_then
     // and the layouts are the ones the tasks declare as Nx outputs
     let nx = std::fs::read_to_string(repo_root().join("tooling/nx/cargo-crates.js")).unwrap();
     assert!(nx.contains("const RECORDS = '.agents/tmp/test-output'") && nx.contains("/cargo-integration`"), "the crates' integration outputs");
-    for (package, folder) in [("backend/vm-ops-api", "vm-ops-api/test-integration"), ("backend/remote-chat-agent", "remote-chat-agent/test-integration")] {
-        let manifest = std::fs::read_to_string(repo_root().join(package).join("package.json")).unwrap();
-        assert!(manifest.contains(&format!("{{workspaceRoot}}/.agents/tmp/test-output/{folder}")), "{package} declares {folder} as an Nx output");
-    }
+    let (package, folder) = ("backend/remote-chat-agent", "remote-chat-agent/test-integration");
+    let manifest = std::fs::read_to_string(repo_root().join(package).join("package.json")).unwrap();
+    assert!(manifest.contains(&format!("{{workspaceRoot}}/.agents/tmp/test-output/{folder}")), "{package} declares {folder} as an Nx output");
 
     // When the workflow's publish step runs over them, with `wf` the binary under test
     let shim = tempfile::tempdir().unwrap();
@@ -88,10 +86,10 @@ fn given_the_run_records_of_every_integration_task_when_the_shard_publishes_then
         .unwrap();
     let said = format!("{}{}", String::from_utf8_lossy(&run.stdout), String::from_utf8_lossy(&run.stderr));
 
-    // Then the step passes and the index lists five bundles, where the shard's upload step reads them
+    // Then the step passes and the index lists four bundles, where the shard's upload step reads them
     assert!(run.status.success(), "{said}");
     let index: Value = serde_json::from_str(&std::fs::read_to_string(temp.join("test-runs/index.json")).unwrap()).unwrap();
-    assert_eq!(index["runs"].as_array().unwrap().len(), 5, "{said}");
+    assert_eq!(index["runs"].as_array().unwrap().len(), 4, "{said}");
     let workflow = std::fs::read_to_string(repo_root().join(".github/workflows/pipeline.yml")).unwrap();
     assert!(workflow.contains("name: test-runs-integration-tests-${{ matrix.shard }}\n          path: ${{ runner.temp }}/test-runs"), "the upload reads the folder the publish writes");
 

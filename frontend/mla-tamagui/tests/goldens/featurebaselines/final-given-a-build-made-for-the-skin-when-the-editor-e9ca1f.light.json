@@ -1,0 +1,47 @@
+{
+  "suite": "featurebaselines",
+  "step": "final-given-a-build-made-for-the-skin-when-the-editor-e9ca1f",
+  "scheme": "light",
+  "snapshot": "featurebaselines/final-given-a-build-made-for-the-skin-when-the-editor-e9ca1f.html",
+  "viewport": {
+    "width": 393,
+    "height": 852
+  },
+  "screen": {
+    "width": 393,
+    "height": 852,
+    "page_height": 852
+  },
+  "summary": {
+    "testids": [
+      "ProblemEditorScreen",
+      "ProblemEditorToolbarTarget",
+      "ProblemEditorScroll",
+      "ProblemEditorEditorZone",
+      "ProblemEditorInput",
+      "CodeEditorInput",
+      "ProblemEditorTapAway",
+      "ProblemEditorDiffRow",
+      "ConsoleDock",
+      "ConsoleBar",
+      "ConsoleBarOpen",
+      "ConsoleBarReset",
+      "ConsoleBarRun",
+      "ConsoleBarSubmit"
+    ],
+    "text": "Console\nSubmit"
+  },
+  "timings": {
+    "render_ms": 196
+  },
+  "name": "featurebaselines/final-given-a-build-made-for-the-skin-when-the-editor-e9ca1f.light",
+  "image": {
+    "width": 360,
+    "height": 780
+  },
+  "tolerance": {
+    "threshold": 0.1,
+    "max_ratio": 0.0001,
+    "ignore": []
+  }
+}

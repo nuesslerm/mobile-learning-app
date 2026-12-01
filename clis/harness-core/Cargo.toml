@@ -10,7 +10,7 @@ doctest = false
 
 [dependencies]
 wf-kit = { path = "../wf-kit" }
-wf-vmops = { path = "../wf-vmops" }
+wf-tailnet = { path = "../wf-tailnet" }
 wf-bucket = { path = "../wf-bucket" }
 cdp = { path = "../cdp" }
 rca-core = { version = "0.1", registry = "mla" }
@@ -29,7 +29,6 @@ mlua = { version = "0.12.2", features = ["lua54", "vendored", "serialize"] }
 tempfile = "3"
 
 [dev-dependencies]
-wf-vmops = { path = "../wf-vmops", features = ["testing"] }
 
 [package.metadata.arch]
 type = "cli-crate"

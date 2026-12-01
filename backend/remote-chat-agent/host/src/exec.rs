@@ -176,6 +176,6 @@ impl Linker for Processes {
         let child = command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true).spawn().map_err(|e| e.kind().to_string())?;
         let Supervised { running, input } = supervise(child, false)?;
         let input = input.ok_or("no input")?;
-        Ok(Link { running, send: Arc::new(move |line| input.send(line).is_ok()) })
+        Ok(Link { running, send: Arc::new(move |line| input.send(line).is_ok()), checkout_path_check: None })
     }
 }

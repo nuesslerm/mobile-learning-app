@@ -33,19 +33,19 @@ export function Textarea({
     <TamaguiTextArea
       multiline={multiline}
       numberOfLines={numberOfLines}
-      textAlignVertical="top"
       bg="transparent"
       borderWidth={1}
-      borderColor="$borderColor"
-      rounded="$md"
-      minH="$16"
-      px="$3"
-      py="$2"
-      color="$color"
-      placeholderTextColor="$color11"
-      disabled={editable === false}
+      borderColor="border-color"
+      rounded="md"
+      minH="16"
+      px="3"
+      py="2"
+      color="color"
+      placeholderTextColor="color11"
       opacity={editable === false ? 0.5 : undefined}
       {...props}
+      textAlignVertical="top"
+      disabled={editable === false}
     />
   );
 }

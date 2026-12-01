@@ -21,6 +21,7 @@ pub const CATALOG: &[Metric] = &[
     m("ci.cache.events", "count", "layer", "phase-outcome", "wf cache event"),
     m("ci.cache.problems", "count", "layer", "restore-error|restore-timeout|restore-empty|save-error|save-timeout|save-skipped-tasks-ran", "wf cache event"),
     m("ci.drift.tasks_drifted", "count", "all", "all", "wf test drift"),
+    m("ci.compiler.output", "count", "skin", "runtime_xstack|runtime_ystack|hoisted_styles|stable_style_views|bundle_bytes", "wf ci compiler-output"),
     m("ci.gate.seeded", "flag", "stage", "all", "wf test run"),
     m("ci.job.cpu_avg", "ratio", "job", "workflow", "wf ci resources"),
     m("ci.job.cpu_p95", "ratio", "job", "workflow", "wf ci resources"),
@@ -59,8 +60,6 @@ pub const CATALOG: &[Metric] = &[
     m("ci.test.duration_s", "s", "stage", "unit::test", "wf test run"),
     m("ci.shard.predicted_s", "s", "stage", "shard", "wf ci plan shard-weights --report"),
     m("ci.shard.actual_s", "s", "stage", "shard", "wf ci plan shard-weights --report"),
-    m("ci.vmstate.ok", "flag", "app", "verb", "wf vm state"),
-    m("ci.vmstate.age_seconds", "s", "app", "all", "wf vm state"),
 ];
 
 pub fn lookup(name: &str) -> Option<&'static Metric> {

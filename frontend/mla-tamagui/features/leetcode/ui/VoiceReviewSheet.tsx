@@ -1,8 +1,8 @@
-import { Button, IconButton, Spinner, Text, useKeyboardFrame } from '@lib/tamagui-design-system';
-import { Sheet, SheetHeader } from '@lib/tamagui-design-system/ui/sheet';
-import { Pause, Play, RotateCcw, Send, X } from '@lib/tamagui-design-system/icons';
-import { TextInput } from 'react-native';
-import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
+import { useSkinTheme } from '@lib/skin';
+import { useKeyboardFrame } from '@lib/keyboard';
+import { Row, Stack } from '@lib/skin/layout';
+import { Button, IconButton, PlacedInput, Sheet, SheetHeader, Spinner, Text } from '@lib/skin/ui';
+import { View } from 'react-native';
 
 import { useVoicePlayback } from '../state/useVoicePlayback';
 
@@ -10,7 +10,7 @@ export type VoiceReviewSheetProps = {
   /**
    * 'voice' (default): the transcript of a recording, with playback and
    * re-record. 'text': the user types the instruction here instead of
-   * speaking it -- no recording exists, so neither control is shown. Send
+   * speaking it -- no recording exists, so neither control is shown. 'send'
    * goes to the same plan endpoint either way.
    */
   mode?: 'voice' | 'text';
@@ -39,30 +39,22 @@ function PlaybackRow({
   recordingUri: string | null;
   testID: string;
 }) {
+  const { colors } = useSkinTheme();
   const { playing, currentTime, duration, toggle } = useVoicePlayback(recordingUri);
 
   return (
-    <XStack
-      items="center"
-      gap="$3"
-      px="$3"
-      py="$2"
-      rounded="$4"
-      borderWidth={1}
-      borderColor="$borderColor"
-      testID={testID}
-    >
+    <View testID={testID} style={{ flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 13, paddingVertical: 7, borderRadius: 9, borderWidth: 1, borderColor: colors.borderSubtle }}>
       <IconButton
         testID={`${testID}-Toggle`}
-        icon={playing ? Pause : Play}
-        variant="default"
-        aria-label={playing ? 'Pause playback' : 'Play recording'}
+        icon={playing ? 'pause' : 'play'}
+        variant="primary"
+        accessibilityLabel={playing ? 'Pause playback' : 'Play recording'}
         onPress={toggle}
       />
       <Text variant="code" testID={`${testID}-Time`}>
         {`${formatSeconds(currentTime)} / ${formatSeconds(duration)}`}
       </Text>
-    </XStack>
+    </View>
   );
 }
 
@@ -92,27 +84,27 @@ export function VoiceReviewSheet({
       onOpenChange={(next) => {
         if (!next) onCancel();
       }}
-      // in text mode the keyboard is up and the sheet gets the room that is left above it: tall enough for the field and Send there
+      // in text mode the keyboard is up and the sheet gets the room that is left above it: tall enough for the field and 'send' there
       snapPoints={mode === 'text' ? [95, 80] : [70, 50]}
       testID={testID}
     >
       <SheetHeader testID={`${testID}-Header`}>
-        <XStack items="center" gap="$3">
-          <Text flex={1} variant="strong" testID={`${testID}-Title`}>
+        <Row align="center" gap="md">
+          <Text grow variant="strong" testID={`${testID}-Title`}>
             {mode === 'text'
               ? 'Describe the edit'
               : 'Review before sending'}
           </Text>
           <IconButton
             testID={`${testID}-Close`}
-            icon={X}
+            icon="x"
             variant="ghost"
-            aria-label="Cancel voice edit"
+            accessibilityLabel="Cancel voice edit"
             onPress={onCancel}
           />
-        </XStack>
+        </Row>
       </SheetHeader>
-      <YStack gap="$3" px="$4" pb="$4" testID={`${testID}-Content`}>
+      <Stack gap="md" paddingX="lg" paddingBottom="lg" testID={`${testID}-Content`}>
         {mode === 'voice' ? (
           <PlaybackRow
             recordingUri={recordingUri}
@@ -124,17 +116,17 @@ export function VoiceReviewSheet({
           {mode === 'text' ? 'Instruction' : 'Transcript'}
         </Text>
         {transcript === null ? (
-          <XStack
-            items="center"
-            gap="$2"
-            py="$4"
+          <Row
+            align="center"
+            gap="sm"
+            paddingY="lg"
             testID={`${testID}-Transcribing`}
           >
             <Spinner size="small" />
             <Text variant="muted">Transcribing…</Text>
-          </XStack>
+          </Row>
         ) : (
-          <TextInput
+          <PlacedInput
             testID={`${testID}-TranscriptInput`}
             value={transcript}
             onChangeText={onTranscriptChange}
@@ -158,31 +150,20 @@ export function VoiceReviewSheet({
           />
         )}
 
-        <XStack gap="$2.5" pt="$1">
+        <Row gap={10} paddingTop="xs">
           {mode === 'voice' ? (
-            <Button
+            <Stack fill><Button label="Re-record" size="regular"
               testID={`${testID}-ReRecord`}
-              variant="outline"
-              flex={1}
-              icon={RotateCcw}
-              pressLog="off"
-              onPress={onReRecord}
-            >
-              Re-record
-            </Button>
+              icon="rotate-ccw"
+              onPress={onReRecord} /></Stack>
           ) : null}
-          <Button
+          <Stack fill><Button label="Send" size="regular"
             testID={`${testID}-Send`}
-            flex={1}
-            icon={Send}
+            icon="send"
             disabled={transcript === null || !transcript.trim()}
-            pressLog="off"
-            onPress={onSend}
-          >
-            Send
-          </Button>
-        </XStack>
-      </YStack>
+            onPress={onSend} /></Stack>
+        </Row>
+      </Stack>
     </Sheet>
   );
 }

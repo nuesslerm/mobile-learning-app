@@ -9,7 +9,6 @@ use std::collections::{BTreeSet, HashMap};
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use wf_vmops::services::{app_image, VM_OPS_API};
 
 pub struct Image {
     pub name: &'static str,
@@ -24,7 +23,7 @@ const fn image(name: &'static str, dockerfile: &'static str, context: &'static s
     Image { name, dockerfile, context, roots }
 }
 
-/// The images `wf ship` builds on the VM, in the order it lists them.
+/// The images `wf ship build` builds, in the order it lists them.
 pub const IMAGES: &[Image] = &[
     image("remote-chat-agent", "backend/remote-chat-agent/Dockerfile", ".", &["backend/remote-chat-agent/rs"]),
     image("remote-chat-agent-stt", "backend/remote-chat-agent/stt/Dockerfile", "backend/remote-chat-agent/stt", &[]),
@@ -34,11 +33,6 @@ pub const IMAGES: &[Image] = &[
     image("reporting-service", "backend/reporting-service/Dockerfile", ".", &["backend/reporting-service/rs"]),
     image("t3-serve", "clis/t3-serve/Dockerfile", ".", &["clis/t3-serve"]),
     image("orca-serve", "clis/orca-serve/Dockerfile", ".", &["clis/orca-serve"]),
-    image("vm-ops-api-rs", "backend/vm-ops-api/Dockerfile", ".", &["backend/vm-ops-api/rs"]),
-    image("watchdog", "infra/oracle-cloud/watchdog/Dockerfile", ".", &["backend/watchdog/rs"]),
-    image("agent-shell", "infra/oracle-cloud/agent-shell/Dockerfile", ".", &[]),
-    image("agent-shell-sessions", "infra/oracle-cloud/agent-shell/Dockerfile.sessions", ".", &[]),
-    image("agent-shell-dind", "infra/oracle-cloud/agent-shell/Dockerfile.dind", ".", &[]),
     image("logger-cli", "infra/oracle-cloud/logger-cli/Dockerfile", ".", &[]),
     image("vnc-auth-capture", "clis/vnc-auth-capture/Dockerfile", ".", &[]),
 ];
@@ -50,8 +44,6 @@ const COMPOSE_DIRS: &[(&str, &str)] = &[];
 pub fn release_companions(app: &str) -> &'static [&'static str] {
     match app {
         "remote-chat-agent" => &["remote-chat-agent-stt", "opencode-server"],
-        "vm-ops-api" => &["vm-ops-api-rs", "watchdog"],
-        "agent-shell" => &["agent-shell-sessions", "agent-shell-dind"],
         _ => &[],
     }
 }
@@ -71,17 +63,15 @@ const fn service_image(service: &'static str, container: &'static str, image: &'
 /// service whose image inputs did not change is left on the tag it runs; a service listed here is one the redeploy request may tag alone.
 pub fn service_images(app: &str) -> &'static [ServiceImage] {
     const RCA: [ServiceImage; 3] = [service_image("agent", "remote-chat-agent", "remote-chat-agent"), service_image("opencode", "remote-chat-agent-opencode", "opencode-server"), service_image("stt", "remote-chat-agent-stt", "remote-chat-agent-stt")];
-    const AGENT_SHELL: [ServiceImage; 3] = [service_image("app", "agent-shell", "agent-shell"), service_image("agent-sessions", "agent-shell-sessions", "agent-shell-sessions"), service_image("agent-dind", "agent-shell-dind", "agent-shell-dind")];
     match app {
         "remote-chat-agent" => &RCA,
-        "agent-shell" => &AGENT_SHELL,
         _ => &[],
     }
 }
 
 /// The images a deploy of `app` builds: its own, when it has one, and its companions.
 pub fn images_of(app: &str) -> Vec<&'static str> {
-    let own = (app != VM_OPS_API).then(|| IMAGES.iter().find(|i| i.name == app_image(app)).map(|i| i.name)).flatten();
+    let own = IMAGES.iter().find(|i| i.name == app_image(app)).map(|i| i.name);
     own.into_iter().chain(release_companions(app).iter().copied()).collect()
 }
 
@@ -275,13 +265,11 @@ pub fn unchanged_between(dir: Option<&Path>, a: &str, b: &str, image: &str) -> b
 }
 
 /// The hash of everything a deploy of `app` is built from at `rev`: its images' hashes and its compose project, which no image holds
-/// (the `docker-compose*` files beside its Dockerfile; for vm-ops-api, the compose projects it swaps itself and the watchdog in from).
+/// (the `docker-compose*` files beside its Dockerfile).
 pub fn leg_hash(dir: Option<&Path>, rev: &str, app: &str) -> Result<String, String> {
     let tree = Tree { dir, rev };
     let mut parts = images_of(app).into_iter().map(|i| hash(dir, rev, i).map(|h| format!("{i} {h}"))).collect::<Result<Vec<_>, _>>()?;
-    let compose: BTreeSet<String> = if app == VM_OPS_API {
-        ["infra/oracle-cloud/vm-ops-api", "infra/oracle-cloud/watchdog"].map(String::from).into()
-    } else if let Some(own) = IMAGES.iter().find(|i| i.name == app_image(app)) {
+    let compose: BTreeSet<String> = if let Some(own) = IMAGES.iter().find(|i| i.name == app_image(app)) {
         let beside = COMPOSE_DIRS.iter().find(|(a, _)| *a == app).map(|(_, d)| *d).unwrap_or_else(|| own.dockerfile.rsplit_once('/').map_or("", |(d, _)| d));
         // the files directly in `beside`, from the commit's one listing
         let all = tree.listing()?;
@@ -297,4 +285,12 @@ pub fn leg_hash(dir: Option<&Path>, rev: &str, app: &str) -> Result<String, Stri
         parts.push(tree.files(&compose, &|_| false)?);
     }
     tree.git(&["hash-object", "--stdin"], Some(&parts.join("\n"))).map(|h| h.trim().chars().take(24).collect())
+}
+
+/// The image an app runs, when its compose project is not named after it: the desktop app runs `vnc-auth-capture`.
+fn app_image(app: &str) -> &str {
+    match app {
+        "vnc-auth-session" => "vnc-auth-capture",
+        _ => app,
+    }
 }

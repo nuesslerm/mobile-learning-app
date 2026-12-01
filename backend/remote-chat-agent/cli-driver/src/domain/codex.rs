@@ -10,6 +10,7 @@ use std::collections::HashSet;
 pub enum Verdict {
     Accept,
     AcceptForSession,
+    AcceptEditsForSession,
     Decline,
     Cancel,
 }
@@ -19,7 +20,7 @@ impl Verdict {
         match self {
             Verdict::Accept => "accept",
             Verdict::AcceptForSession => "acceptForSession",
-            Verdict::Decline => "decline",
+            Verdict::Decline | Verdict::AcceptEditsForSession => "decline",
             Verdict::Cancel => "cancel",
         }
     }
@@ -54,6 +55,26 @@ pub fn thread_resume(id: u64, thread: &str) -> String {
     line(json!({"id": id, "method": "thread/resume", "params": {"threadId": thread}}))
 }
 
+pub fn thread_rollback(id: u64, thread: &str, count: usize) -> String {
+    line(json!({"id":id,"method":"thread/rollback","params":{"threadId":thread,"numTurns":count}}))
+}
+
+pub fn thread_goal_get(id: u64, thread: &str) -> String {
+    line(json!({"id":id,"method":"thread/goal/get","params":{"threadId":thread}}))
+}
+
+pub fn thread_goal_clear(id: u64, thread: &str) -> String {
+    line(json!({"id":id,"method":"thread/goal/clear","params":{"threadId":thread}}))
+}
+
+pub fn thread_goal_set(id: u64, thread: &str, status: &str, objective: Option<&str>) -> String {
+    let mut params = json!({"threadId":thread,"status":status});
+    if let Some(objective) = objective {
+        params["objective"] = json!(objective);
+    }
+    line(json!({"id":id,"method":"thread/goal/set","params":params}))
+}
+
 pub fn thread_unarchive(id: u64, thread: &str) -> String {
     line(json!({"id": id, "method": "thread/unarchive", "params": {"threadId": thread}}))
 }
@@ -78,6 +99,22 @@ pub fn turn_start(id: u64, thread: &str, req: &TurnRequest) -> String {
     let mut params = json!({"threadId": thread, "input": text_input(&req.prompt), "approvalPolicy": approval, "approvalsReviewer": "user", "sandboxPolicy": sandbox, "summary": "detailed"});
     if let Some(model) = &req.model {
         params["model"] = json!(model);
+        if req.provider_events || req.interaction_mode == "plan" {
+            params["collaborationMode"] = json!({
+                "mode": if req.interaction_mode == "plan" { "plan" } else { "default" },
+                "settings": {
+                    "model": model,
+                    "reasoning_effort": req.reasoning_effort,
+                    "developer_instructions": null
+                }
+            });
+        }
+    }
+    if let Some(effort) = &req.reasoning_effort {
+        params["effort"] = json!(effort);
+    }
+    if let Some(fast) = req.fast_mode {
+        params["serviceTier"] = json!(fast.then_some("fast"));
     }
     line(json!({"id": id, "method": "turn/start", "params": params}))
 }
@@ -158,13 +195,46 @@ pub fn answer(id: &Value, kind: &AskKind, verdict: Verdict) -> String {
         AskKind::Permissions(asked) => match verdict {
             Verdict::Accept => json!({"permissions": asked, "scope": "turn"}),
             Verdict::AcceptForSession => json!({"permissions": asked, "scope": "session"}),
-            Verdict::Decline | Verdict::Cancel => json!({"permissions": {}, "scope": "turn"}),
+            Verdict::Decline | Verdict::Cancel | Verdict::AcceptEditsForSession => json!({"permissions": {}, "scope": "turn"}),
         },
     };
     line(json!({"id": id, "result": result}))
 }
 
 /// The reply to a request of the server's that is no approval: an elicitation is declined, anything else is a method this client does not have.
+pub fn questions(params: &Value) -> Option<Vec<Value>> {
+    let source = params["questions"].as_array()?;
+    let mut ids = HashSet::new();
+    if source.is_empty() {
+        return None;
+    }
+    source.iter().map(|question| {
+        let id = question["id"].as_str().filter(|id| !id.is_empty())?;
+        if !ids.insert(id) {
+            return None;
+        }
+        let question_text = question["question"].as_str()?;
+        let options: Vec<Value> = question["options"].as_array().into_iter().flatten().map(|option| {
+            Some(json!({"label":option["label"].as_str()?,"description":option["description"].as_str().unwrap_or_default()}))
+        }).collect::<Option<_>>()?;
+        Some(json!({
+            "id":id,"question":question_text,"header":question["header"].as_str().unwrap_or_default(),
+            "options":options,"isOther":question["isOther"].as_bool().unwrap_or(false),
+            "isSecret":question["isSecret"].as_bool().unwrap_or(false)
+        }))
+    }).collect()
+}
+
+pub fn answer_questions(id: &Value, questions: &[Value], answers: Option<Vec<String>>) -> String {
+    let Some(answers) = answers else {
+        return line(json!({"jsonrpc":"2.0","id":id,"error":{"code":0,"message":"User cancelled the question"}}));
+    };
+    let values: serde_json::Map<String, Value> = answers.into_iter().zip(questions)
+        .filter_map(|(answer, question)| Some((question["id"].as_str()?.into(), json!({"answers":[answer]}))))
+        .collect();
+    line(json!({"id":id,"result":{"answers":values}}))
+}
+
 pub fn refuse(id: &Value, method: &str) -> String {
     if method == "mcpServer/elicitation/request" {
         return line(json!({"id": id, "result": {"action": "decline", "content": null, "_meta": null}}));
@@ -358,12 +428,191 @@ impl Translator {
     }
 }
 
+const TOKEN_FIELDS: [(&str, &str); 5] = [
+    ("inputTokens", "input_tokens"),
+    ("cachedInputTokens", "cached_input_tokens"),
+    ("cacheWriteInputTokens", "cache_write_input_tokens"),
+    ("outputTokens", "output_tokens"),
+    ("reasoningOutputTokens", "reasoning_output_tokens"),
+];
+
+#[derive(Clone, Copy, Default)]
+struct TokenCounts([u64; TOKEN_FIELDS.len()]);
+
+impl TokenCounts {
+    fn read(value: &Value) -> Self {
+        Self(TOKEN_FIELDS.map(|(name, _)| value[name].as_u64().unwrap_or_default()))
+    }
+}
+
+pub struct Completion {
+    defaults: Value,
+    total: Option<TokenCounts>,
+    usage: TokenCounts,
+    model: Option<String>,
+    effort: Option<String>,
+    terminal_error: Option<Value>,
+}
+
+impl Completion {
+    pub fn new(profile: &Value, fresh: bool) -> Self {
+        Self {
+            defaults: json!({
+                "model": profile["model"].as_str(),
+                "modelProvider": profile["modelProvider"].as_str().or_else(|| profile["thread"]["modelProvider"].as_str()),
+                "reasoningEffort": profile["reasoningEffort"].as_str(),
+                "serviceTier": profile["serviceTier"].as_str(),
+            }),
+            total: fresh.then(TokenCounts::default),
+            usage: TokenCounts::default(),
+            model: None,
+            effort: None,
+            terminal_error: None,
+        }
+    }
+
+    pub fn start(&mut self, request: &TurnRequest) {
+        self.model.clone_from(&request.model);
+        self.effort.clone_from(&request.reasoning_effort);
+        if let Some(fast) = request.fast_mode {
+            self.defaults["serviceTier"] = json!(fast.then_some("fast"));
+        }
+        self.usage = TokenCounts::default();
+        self.terminal_error = None;
+    }
+
+    pub fn observe(&mut self, method: &str, params: &Value) {
+        match method {
+            "thread/tokenUsage/updated" => {
+                let usage = &params["tokenUsage"];
+                let mut delta = TokenCounts::read(&usage["last"]);
+                if usage["total"].is_object() {
+                    let total = TokenCounts::read(&usage["total"]);
+                    // On resume the first total may already include earlier turns.
+                    if let Some(previous) = self.total.replace(total) {
+                        for (index, (&after, before)) in total.0.iter().zip(previous.0).enumerate() {
+                            delta.0[index] = after.checked_sub(before).unwrap_or(delta.0[index]);
+                        }
+                    }
+                }
+                for (count, delta) in self.usage.0.iter_mut().zip(delta.0) {
+                    *count = count.saturating_add(delta);
+                }
+            }
+            "error" if params["willRetry"] == false && params["error"]["message"].is_string() => {
+                self.terminal_error = Some(params["error"].clone());
+            }
+            "model/rerouted" => {
+                if let Some(model) = params["toModel"].as_str() {
+                    self.model = Some(model.to_owned());
+                }
+            }
+            _ => {}
+        }
+    }
+
+    pub fn failure(&mut self, thread_id: &str, error: &Value) -> Option<ExecEvent> {
+        let early = self.terminal_error.take();
+        let error = if error["message"].is_string() { error } else { early.as_ref()? };
+        let mut payload = json!({"message":error["message"].as_str()?});
+        if let Some(info) = error.get("codexErrorInfo").filter(|info| !info.is_null()) {
+            payload["codexErrorInfo"] = info.clone();
+        }
+        Some(ExecEvent::ProviderCompletion(json!({"thread_id":thread_id,"error":payload})))
+    }
+
+    pub fn finish(&mut self, thread_id: &str) -> ExecEvent {
+        if let Some(model) = self.model.take() {
+            self.defaults["model"] = json!(model);
+        }
+        if let Some(effort) = self.effort.take() {
+            self.defaults["reasoningEffort"] = json!(effort);
+        }
+        let usage: serde_json::Map<String, Value> = TOKEN_FIELDS.iter().zip(self.usage.0)
+            .map(|((_, name), count)| ((*name).to_owned(), json!(count)))
+            .collect();
+        ExecEvent::ProviderCompletion(json!({
+            "thread_id": thread_id, "settings": self.defaults, "usage": usage
+        }))
+    }
+}
+
+pub fn provider_session(thread_id: &str) -> ExecEvent {
+    provider_event_value(thread_id, json!({"type":"thread.started","thread_id":thread_id}))
+}
+
+pub fn provider_event(thread_id: &str, method: &str, params: &Value) -> Option<ExecEvent> {
+    let item = &params["item"];
+    let event = match method {
+        "turn/started" => json!({"type":"turn.started"}),
+        "thread/goal/cleared" => json!({"type":"thread.goal.cleared","threadId":thread_id}),
+        "thread/goal/updated" if params["goal"].is_object() => {
+            json!({"type":"thread.goal.updated","goal":params["goal"]})
+        }
+        "item/started" | "item/completed" if item["type"] == "agentMessage" => {
+            let event_type = if method == "item/started" { "item.started" } else { "item.completed" };
+            json!({
+                "type": event_type, "item": {
+                    "type":"agentMessage", "id":item["id"].as_str()?, "text":item["text"].as_str()?,
+                    "phase":item["phase"].as_str(), "memoryCitation":item["memoryCitation"].as_str(),
+                }
+            })
+        }
+        _ => return None,
+    };
+    Some(provider_event_value(thread_id, event))
+}
+
+fn provider_event_value(thread_id: &str, event: Value) -> ExecEvent {
+    ExecEvent::ProviderEvent { provider: "codex".into(), thread_id: thread_id.into(), event }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    #[test]
+    fn given_a_resumed_thread_when_usage_updates_repeat_then_completion_counts_only_this_turn() {
+        let mut completion = Completion::new(&json!({"model":"default"}), false);
+        let request = req();
+        completion.start(&request);
+        let first = json!({"tokenUsage":{"total":{"inputTokens":110},"last":{"inputTokens":10}}});
+        completion.observe("thread/tokenUsage/updated", &first);
+        completion.observe("thread/tokenUsage/updated", &first);
+        completion.observe("thread/tokenUsage/updated", &json!({
+            "tokenUsage":{"total":{"inputTokens":117},"last":{"inputTokens":7}}
+        }));
+        completion.observe("model/rerouted", &json!({"toModel":"fallback"}));
+        let ExecEvent::ProviderCompletion(first) = completion.finish("thread") else { panic!("expected completion") };
+        assert_eq!(first["usage"]["input_tokens"], 17);
+        assert_eq!(first["settings"]["model"], "fallback");
+
+        completion.start(&request);
+        completion.observe("thread/tokenUsage/updated", &json!({
+            "tokenUsage":{"total":{"inputTokens":121},"last":{"inputTokens":4}}
+        }));
+        let ExecEvent::ProviderCompletion(second) = completion.finish("thread") else { panic!("expected completion") };
+        assert_eq!(second["usage"]["input_tokens"], 4);
+        assert_eq!(second["settings"]["model"], "gpt-x");
+    }
+
+    #[test]
+    fn given_a_terminal_error_notice_when_completion_omits_it_then_the_error_is_retained_once() {
+        let mut completion = Completion::new(&Value::Null, true);
+        let error = json!({"message":"usage limit","codexErrorInfo":"usageLimitExceeded"});
+        completion.observe("error", &json!({"willRetry":true,"error":error}));
+        assert_eq!(completion.failure("thread", &Value::Null), None);
+        completion.observe("error", &json!({"willRetry":false,"error":error}));
+        assert_eq!(
+            completion.failure("thread", &Value::Null),
+            Some(ExecEvent::ProviderCompletion(json!({"thread_id":"thread","error":error}))),
+        );
+        completion.start(&req());
+        assert_eq!(completion.failure("thread", &Value::Null), None);
+    }
+
     fn req() -> TurnRequest {
-        TurnRequest { thread_id: "t".into(), run_id: "r".into(), instance_id: "codex".into(), model: Some("gpt-x".into()), cwd: ".".into(), prompt: "go".into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), resume: None, tools: None }
+        TurnRequest { thread_id: "t".into(), run_id: "r".into(), instance_id: "codex".into(), model: Some("gpt-x".into()), cwd: ".".into(), prompt: "go".into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, goal_objective: None, resume_goal: false, goal_control: None, reasoning_effort: None, fast_mode: None, resume: None, tools: None }
     }
 
     fn feed(translator: &mut Translator, frames: &[Value]) -> Vec<Step> {
@@ -429,6 +678,21 @@ mod tests {
         assert_eq!(read(answer(&json!(2), &permission.kind, Verdict::Decline))["result"], json!({"permissions": {}, "scope": "turn"}));
         // And a request that is no approval has none
         assert!(ask_of("item/tool/call", &json!({"threadId": "th", "itemId": "i"})).is_none());
+    }
+
+    #[test]
+    fn given_two_codex_questions_when_answered_then_each_reply_uses_the_original_id() {
+        let form = json!({"questions":[
+            {"id":"first","question":"Which?", "isSecret":true},
+            {"id":"second","question":"Confirm?", "options":[{"label":"Yes","description":"Confirm"}]}
+        ]});
+        let questions = questions(&form).unwrap();
+        assert_eq!(questions[0]["isSecret"], true);
+        assert_eq!(questions[1]["options"][0]["description"], "Confirm");
+        let reply = answer_questions(&json!(14), &questions, Some(vec!["fixture".into(), "Yes".into()]));
+        assert_eq!(serde_json::from_str::<Value>(&reply).unwrap(), json!({
+            "id":14,"result":{"answers":{"first":{"answers":["fixture"]},"second":{"answers":["Yes"]}}}
+        }));
     }
 
     #[test]

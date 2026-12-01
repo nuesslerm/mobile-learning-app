@@ -6,7 +6,6 @@ The installed Orca 0.0.68 app and Expo Go shared one checkout on the `rca` iPhon
 | --- | --- | --- |
 | Read | [Checkout list](orca-read.png) · [Mark Unread](orca-mark-unread.png) | [Checkout list](expo-read.png) · [Mark Unread](expo-mark-unread.png) |
 | Unread | [Checkout list](orca-unread.png) · [Mark Read](orca-mark-read.png) | [Checkout list](expo-unread.png) · [Mark Read](expo-mark-read.png) |
-| Interaction | [Set unread](orca-unread.mp4) | [Mark read and reopen the menu](expo-read.mp4) |
 
 The list contained 22 checkouts. An authenticated catalog read returned `unread: true` for both `native-fixture` and `main` after the native write. After the Expo write, the fixture returned `false` and `main` still returned `true`. The gateway restarted between the two clients and kept its pairing. Both bell glyphs contained 410 amber pixels with the same 24 × 28 physical-pixel bounds. The fixture bell appeared 80 physical pixels higher in Expo. Expo's menu currently has three actions. The reference menu shown here has seven.
 
@@ -18,4 +17,4 @@ Checking a managed checkout aggregates its manual flag and listed, unread agent 
 
 ## Mobile browser
 
-On a paired dark iPhone 15 Pro browser viewport, open the host and scroll the `native-fixture` row into view with the keyboard dismissed. Run [browser.lua](browser.lua) with the screenshot directory in `out`, the screen height in `height` (852 here) and the original marker in `initialUnread`. Use a fixture whose final state should be read. The runbook waits for the menu to finish moving, marks the checkout unread, reopens the menu to mark it read and confirms that Mark Unread is available again. An independent gateway read confirmed the fixture was read and the main checkout was still unread. [Menu](web-mark-read.png) · [Recording](web-read.mp4)
+On a paired dark iPhone 15 Pro browser viewport, open the host and scroll the `native-fixture` row into view with the keyboard dismissed. Run [browser.lua](browser.lua) with the screenshot directory in `out`, the screen height in `height` (852 here) and the original marker in `initialUnread`. Use a fixture whose final state should be read. The runbook waits for the menu to finish moving, marks the checkout unread, reopens the menu to mark it read and confirms that Mark Unread is available again. An independent gateway read confirmed the fixture was read and the main checkout was still unread. [Menu](web-mark-read.png)

@@ -1,6 +1,6 @@
+
 import { normalizeText, type CompletionEntry, type Language, type Reply } from '@lib/code-editor-api';
 import { Logger } from '@lib/logging';
-import { View } from '@lib/tamagui-design-system';
 import { decode } from '@lib/webview-rpc';
 import React, {
   forwardRef,
@@ -12,7 +12,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import type { WebView } from 'react-native-webview';
 
 import type {
@@ -26,6 +26,7 @@ import { createCaretDrag, moveCaretBy, type CaretDrag } from '../../domain/edito
 import type { Delta } from '../../domain/editor/cursorDrag';
 import type { Motion } from '../../domain/editor/cursorMotion';
 import { writeThrough, type WriteRequest } from '../../domain/editor/documentWrite';
+import { valueEcho } from '../../domain/editor/valueEcho';
 import { createColdStart, nextEditorNth } from '../../domain/editor/coldStart';
 import { clearEditMark, markEdit, setEditMarkHidden } from '../../domain/editor/editMark';
 import { createForwardingPost } from '../../domain/editor/editorForwarding';
@@ -160,6 +161,9 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
     // Tracks the last text CM6 reported via contentChanged, so we can detect
     // external store changes (e.g. replaceAll) and push them back to CM6.
     const lastWebViewTextRef = useRef(value);
+    // the texts the editor reported that React has not rendered back yet (see valueEcho)
+    const pendingEchoRef = useRef<string[]>([]);
+    const echoedValueRef = useRef<string | null>(null);
     const [textMirror] = useState(() => createEditorTextSource(value));
     const holdText = useCallback(
       (text: string) => {
@@ -284,6 +288,7 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
           Logger.warn('editor.write.failed', { label: request.label, code: outcome.code, healed: outcome.editorText !== null });
           if (outcome.editorText !== null) {
             holdText(outcome.editorText);
+            pendingEchoRef.current.push(outcome.editorText);
             onChangeText(outcome.editorText);
           }
         };
@@ -662,7 +667,10 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
         writeChainRef.current = writeChainRef.current.then(loadDocument, loadDocument);
         return;
       }
-      if (value !== lastWebViewTextRef.current) {
+      const echo = valueEcho(value, lastWebViewTextRef.current, pendingEchoRef.current, echoedValueRef.current);
+      pendingEchoRef.current = echo.pending;
+      echoedValueRef.current = echo.echoed;
+      if (echo.write) {
         void writeDocument({ next: () => ({ text: valueRef.current }), label: 'react.value' });
       }
     }, [apiBridge, documentKey, holdText, onSelectionChange, onUndoAvailabilityChange, value, writeDocument]);
@@ -803,6 +811,7 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
             break;
           case 'contentChanged':
             holdText(m.text);
+            pendingEchoRef.current.push(m.text);
             onUndoAvailabilityChange?.(m.canUndo);
             onChangeText(m.text);
             onSelectionChange(m.selection);
@@ -859,13 +868,7 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
     );
 
     return (
-      <View
-        testID={testID ?? 'CodeEditorContainer'}
-        flex={1}
-        overflow="hidden"
-        rounded={canvas ? 0 : "$3"}
-        style={{ backgroundColor }}
-      >
+      <View testID={testID ?? 'CodeEditorContainer'} style={[{ flex: 1, overflow: 'hidden', borderRadius: canvas ? 0 : 7 }, { backgroundColor }]}>
         <EditorPage nativeRef={webViewRef} source={source} canvas={canvas} beforeLoad={bootstrapScript}
           backgroundColor={backgroundColor} onData={handleMessage} onTerminate={() => {
             isReadyRef.current = false;

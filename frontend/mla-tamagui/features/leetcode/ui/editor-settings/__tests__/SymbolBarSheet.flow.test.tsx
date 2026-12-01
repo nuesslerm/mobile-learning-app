@@ -1,4 +1,5 @@
 import { act, fireEvent, renderScreen, waitFor, within } from '@lib/flow-test-harness';
+import { ThemeProvider } from '@lib/skin/ui';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resetGroups } from '../../../domain/editor-settings/symbolGroups';
@@ -14,15 +15,16 @@ const ROW_HEIGHT = 56;
 beforeEach(() => useSymbolBarStore.setState({ shown: DEFAULT_SYMBOL_BAR_SHOWN, groups: resetGroups(), railStyle: DEFAULT_RAIL_STYLE }));
 
 async function openSheet(onOpenChange: (open: boolean) => void = () => {}) {
-  const view = renderScreen(<SymbolBarSheet open onOpenChange={onOpenChange} />);
+  const view = renderScreen(<ThemeProvider><SymbolBarSheet open onOpenChange={onOpenChange} /></ThemeProvider>);
   await waitFor(() => expect(view.getByTestId('SymbolBarSheetHeader')).toBeTruthy());
   return view;
 }
 
 type View = Awaited<ReturnType<typeof openSheet>>;
 
+// a skin may draw its sheet in a portal, outside the rendered container
 const rowIds = (view: View) =>
-  Array.from(view.container.querySelectorAll('[data-testid^="SymbolBarRow-"]')).map((row) => row.getAttribute('data-testid')?.replace('SymbolBarRow-', ''));
+  Array.from(view.baseElement.querySelectorAll('[data-testid^="SymbolBarRow-"]')).map((row) => row.getAttribute('data-testid')?.replace('SymbolBarRow-', ''));
 const labels = (view: View) => rowIds(view).map((id) => view.getByTestId(`SymbolBarRowLabel-${id}`).textContent);
 const chars = (view: View) => rowIds(view).map((id) => (view.getByTestId(`SymbolBarChars-${id}`) as HTMLInputElement).value);
 const switchOf = (view: View) => within(view.getByTestId('SymbolBarSwitch')).getByRole('switch') as HTMLInputElement;
@@ -144,7 +146,7 @@ describe('the Symbol Bar sheet', () => {
   });
 
   it('Given the sheet is closed, When it renders, Then nothing of it is on screen', () => {
-    const view = renderScreen(<SymbolBarSheet open={false} onOpenChange={() => {}} />);
+    const view = renderScreen(<ThemeProvider><SymbolBarSheet open={false} onOpenChange={() => {}} /></ThemeProvider>);
 
     expect(view.queryByTestId('SymbolBarSheetHeader')).toBeNull();
   });

@@ -6,6 +6,7 @@ mod browser_launch;
 mod browser_tunnel;
 pub mod driver;
 mod help_table;
+mod hierarchy;
 mod slot;
 mod tailnet_forward;
 mod tailnet_url;

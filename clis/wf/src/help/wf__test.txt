@@ -10,11 +10,12 @@ Actions:
   prepare-ios --build-input   build the XCTest accessibility and keyboard helper and print its xctestrun path before timing journeys.
   prepare-ios --device UDID --orientation portrait|landscape-left|landscape-right   rotate a simulator with an active XCTest session.
   prepare-ios --stop-automation UDID   close the XCTest session for the selected simulator.
-  prepare-ios --fresh NAME --apps-from DEVICE [--app BUNDLE]... [--scheme SCHEME=BUNDLE]... [--reset BUNDLE]...
+  prepare-ios --fresh NAME --apps-from DEVICE [--app BUNDLE]... [--scheme SCHEME=BUNDLE]... [--reset BUNDLE]... [--clear-keychain]
                          a simulator of its own for one piece of work: DEVICE's model and runtime, with the named apps copied from it
                          (DEVICE is only read). A simulator of that name is used again and gets the apps it lacks. --scheme approves
-                         an app's link scheme, so open-link meets no system prompt; --reset installs an app anew. Prints
-                         {device, udid, model, runtime, created, appsFrom, apps, schemes}.
+                         an app's link scheme, so open-link meets no system prompt; --reset installs an app anew.
+                         --clear-keychain removes all keychain entries only on the disposable target.
+                         Prints {device, udid, model, runtime, created, appsFrom, apps, schemes, clearedKeychain?}.
   ios-visual <name> --device <udid> --expect <testID> [--update-goldens] [--out <dir>]
                          capture the selected iOS simulator with idb and compare to docs/runbooks/goldens/ios/.
                          Requires the testID on screen. Ignores the status bar and any --ignore left,top,right,bottom
@@ -47,7 +48,7 @@ Actions:
   run [test...]          run the named tests, --all, or those a change reaches (--changed [--base <ref>]), one after another
                          in this process; [--platform android|ios|browser] [--sha S] [--out DIR] [--serial S] [--device iOS-UDID] [--case name] [-- <test flags>]. A test whose header has
                          `units: k=v; k=v k2=v2` runs once per unit, its pairs handed to the script as --env (keeps each run
-                         short). An Android run takes the device lease and loads the EAS Update CI published on branch dev (`against: update`;
+                         short). An Android run loads the EAS Update CI published on branch dev (`against: update`;
                          latest-dev.json from the run's eas-pointer dir, else eas/latest-dev.json in refs/wf/state; base exp://u.expo.dev/<projectId>/group/<group>/--, which a cold
                          start opens bare). A test whose `against:` is not its harness's target is refused before anything runs,
                          naming the header line that fixes it. An Android run is an error, never a fall back to a dev server, when
@@ -78,9 +79,9 @@ Actions:
                          the same inputs, baked values and flags is kept (an EAS Update exports into the same dist and replaces it);
                          --force builds anyway. Prints {ok, reused, dir, sha, inputs, builtAt, buildS, baked, flags, memory}: baked shows
                          plain URLs and flags as they are and anything else as set:<8 hex of its hash>, memory is the build's largest
-                         process and, with WF_VM_SAMPLE_SECS, the VM's low MemAvailable; or {ok: false, error, next}. `wf test run` refuses
+                         process; or {ok: false, error, next}. `wf test run` refuses
                          an export whose inputs differ from the tree's; a run's result names the baked keys and a digest, never the values.
-  backends up [--only stt,opencode-server,rca-service,leetcode-backend] [--no-build] [--wait <s>] [--dir <dir>] [--rca-port <n>] [--leetcode-port <n>] [--stt-port <n>] [--opencode-port <n>]
+  backends up [--only stt,opencode-server,rca-service,leetcode-backend,agent-desktop] [--no-build] [--wait <s>] [--dir <dir>] [--rca-port <n>] [--leetcode-port <n>] [--stt-port <n>] [--opencode-port <n>]
   backends down [--dir <dir>]
                          the services the e2e tests need, on this machine, so no test reaches a deployed one. up builds rca-service
                          and leetcode-backend-rs (`cargo build --locked` into <CARGO_TARGET_DIR or target>/<name>-build; RCA_SERVICE_BIN or
@@ -94,7 +95,12 @@ Actions:
                          OPENCODE_GO_API_KEY of the caller's environment as its only key (given to the child alone, never printed or written; a missing one fails
                          naming it), asked at /app; stt is the faster-whisper sidecar (STT_SERVER names the script, STT_PYTHON the python that has its
                          requirements, STT_MODEL the model, default tiny.en). Started before rca-service, they are the OPENCODE_SERVER_URL, OPENCODE_CWD and
-                         STT_URL it is started with. The same
+                         STT_URL it is started with. agent-desktop is a desktop a phone pairs with: the chain of clis/t3-serve/examples/chain.rs
+                         (t3-serve over an rca service and executor of its own, AGENT_DESKTOP_BIN names a built one), whose Claude answers every
+                         message with one fixed text, so a chat needs no model. It picks its port, keeps the caller's environment (it builds what
+                         T3_SERVE_BIN, RCA_SERVICE_BIN, RCA_EXEC_BIN and EXEC_TESTKIT_CLI do not name; t3-serve and rca-exec are taken from beside wf,
+                         the rca service from the one started before it), gets 900 s for that first start, and its entry adds mint (the command that
+                         mints a pairing link: add --base-url <url>) and reply (the text its agent answers). The same
                          JSON is the state file <dir>/backends.json (default .agents/tmp/e2e-backends, mode 0600: it holds the secrets) with each log
                          beside it. A backend that ends or does not answer stops the ones already started and prints {ok: false, error, next}, exit 1; a second
                          up while they run is refused. down stops each recorded process that is still the program that was started (SIGTERM to its group,

@@ -1,0 +1,12 @@
+{
+  "remote-chat-agent": {"app": "remote-chat-agent"},
+  "remote-chat-agent-stt": {"app": "remote-chat-agent"},
+  "opencode-server": {"app": "remote-chat-agent"},
+  "leetcode-backend": false,
+  "leetcode-auth-cookie-capture": false,
+  "reporting-service": false,
+  "t3-serve": {"app": "t3-serve"},
+  "orca-serve": {"app": "orca-serve"},
+  "logger-cli": false,
+  "vnc-auth-capture": false
+}

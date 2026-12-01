@@ -7,11 +7,13 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import shlex
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 import uuid
 import xml.etree.ElementTree as ET
@@ -26,7 +28,44 @@ SHA256 = "17ab20f856c72690a750e79826ab5c90550a1441b1d1d67db6cd252af979b903"
 
 
 def sim(*args):
-    return subprocess.check_output(["xcrun", "simctl", *args], text=True).strip()
+    # simctl gives no answer from the simulator when CoreSimulator's service is rewriting its device pairs (it aborts with
+    # "Invalid parameter not satisfying: devicePair") or has just died ("server died"): the service returns, so the command is asked again
+    for attempt in range(3):
+        result = subprocess.run(["xcrun", "simctl", *args], text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if result.returncode == 0:
+            return result.stdout.strip()
+        unanswered = result.returncode == -signal.SIGABRT or "server died" in result.stderr
+        if not unanswered or attempt == 2:
+            sys.stderr.write(result.stderr)
+            raise subprocess.CalledProcessError(result.returncode, result.args, result.stdout, result.stderr)
+        time.sleep(3)
+
+
+def boot(udid):
+    state = next((d["state"] for rows in json.loads(sim("list", "devices", "-j"))["devices"].values() for d in rows if d["udid"] == udid), None)
+    if state != "Booted":
+        sim("boot", udid)
+    subprocess.run(["xcrun", "simctl", "bootstatus", udid, "-b"], check=True, stdout=sys.stderr)
+
+
+def install(udid, app):
+    try:
+        sim("install", udid, str(app))
+    except subprocess.CalledProcessError as error:
+        # a service that died took the booted device down with it: the answer it gives next is that the device is shut down
+        if "Shutdown" not in (error.stderr or ""):
+            raise
+        boot(udid)
+        sim("install", udid, str(app))
+
+
+def quiet_dev_menu(udid):
+    """Expo Go's own developer button floats over the app's top right corner and its first-run sheet over everything: both off."""
+    prefs = Path(sim("get_app_container", udid, EXPO, "data")) / "Library/Preferences" / (EXPO + ".plist")
+    prefs.parent.mkdir(parents=True, exist_ok=True)
+    settings = plistlib.loads(prefs.read_bytes()) if prefs.exists() else {}
+    settings.update(EXDevMenuShowFloatingActionButton=False, EXDevMenuIsOnboardingFinished=True)
+    prefs.write_bytes(plistlib.dumps(settings, fmt=plistlib.FMT_BINARY))
 
 
 def device_info(udid):
@@ -54,26 +93,31 @@ def prepare(udid):
             folder = Path(temp)
             archive = folder / ARCHIVE
             print(f"Downloading Expo Go {VERSION}", file=sys.stderr, flush=True)
-            urllib.request.urlretrieve(DOWNLOAD, archive)
+            # the download is 200 MB from a CDN: a dropped connection (BrokenPipeError, run 46288797933) gets two more tries
+            for attempt in range(3):
+                try:
+                    urllib.request.urlretrieve(DOWNLOAD, archive)
+                    break
+                except OSError as error:
+                    if attempt == 2:
+                        raise
+                    print(f"Expo Go download failed ({error}); trying again", file=sys.stderr, flush=True)
+                    time.sleep(5)
             if hashlib.sha256(archive.read_bytes()).hexdigest() != SHA256:
                 raise ValueError("Expo Go simulator download failed checksum verification")
             app = folder / "Expo Go.app"
             app.mkdir()
             subprocess.run(["tar", "-xzf", archive, "-C", app], check=True)
-            subprocess.run(["xcrun", "simctl", "bootstatus", udid, "-b"], check=True, stdout=sys.stderr)
+            boot(udid)
             print(f"Installing Expo Go {VERSION} on {udid}", file=sys.stderr, flush=True)
-            sim("install", udid, str(app))
+            install(udid, app)
         # A fresh simulator may expose only an empty AXApplication until these are on before app launch.
         for key in ("AccessibilityEnabled", "ApplicationAccessibilityEnabled"):
             sim("spawn", udid, "defaults", "write", "com.apple.Accessibility", key, "-bool", "true")
         # CoreSimulatorBridge opens update links. Its first-open prompt belongs to SpringBoard.
         sim("spawn", udid, "defaults", "write", "com.apple.launchservices.schemeapproval",
             "com.apple.CoreSimulator.CoreSimulatorBridge-->exp", "-string", EXPO)
-        prefs = Path(sim("get_app_container", udid, EXPO, "data")) / "Library/Preferences" / (EXPO + ".plist")
-        prefs.parent.mkdir(parents=True, exist_ok=True)
-        settings = plistlib.loads(prefs.read_bytes()) if prefs.exists() else {}
-        settings.update(EXDevMenuShowFloatingActionButton=False, EXDevMenuIsOnboardingFinished=True)
-        prefs.write_bytes(plistlib.dumps(settings, fmt=plistlib.FMT_BINARY))
+        quiet_dev_menu(udid)
         sim("launch", udid, EXPO)
     manifest = simulator_manifest(udid)
     if os.getenv("WF_IOS_XCTEST_DRIVER") == "1":
@@ -92,7 +136,7 @@ def installed_app(udid, bundle):
     return None, ""
 
 
-def fresh(name, source, bundles, schemes=(), reset=()):
+def fresh(name, source, bundles, schemes=(), reset=(), clear_keychain=False):
     """A simulator of its own for one piece of work: the source's model and runtime, with the named apps copied from it.
     The source is only read. A device of that name is used again, and gets the apps it lacks."""
     devices = [dict(d, runtime=runtime) for runtime, rows in json.loads(sim("list", "devices", "available", "-j"))["devices"].items() for d in rows]
@@ -100,10 +144,12 @@ def fresh(name, source, bundles, schemes=(), reset=()):
     if origin is None:
         raise ValueError(f"No simulator is named {source}")
     target = next((d for d in devices if d["name"] == name), None)
+    if target and target["udid"] == origin["udid"]:
+        raise ValueError("The fresh simulator must differ from the read-only source")
     udid = target["udid"] if target else sim("create", name, origin["deviceTypeIdentifier"], origin["runtime"])
-    if not target or target["state"] != "Booted":
-        sim("boot", udid)
-    subprocess.run(["xcrun", "simctl", "bootstatus", udid, "-b"], check=True, stdout=sys.stderr)
+    boot(udid)
+    if clear_keychain:
+        sim("keychain", udid, "reset")
     apps = []
     for bundle in bundles:
         if bundle in reset:
@@ -117,6 +163,8 @@ def fresh(name, source, bundles, schemes=(), reset=()):
             print(f"Installing {bundle} {version} on {name}", file=sys.stderr, flush=True)
             sim("install", udid, str(app))
         apps.append({"bundle": bundle, "version": version})
+    if EXPO in bundles:
+        quiet_dev_menu(udid)
     for key in ("AccessibilityEnabled", "ApplicationAccessibilityEnabled"):
         sim("spawn", udid, "defaults", "write", "com.apple.Accessibility", key, "-bool", "true")
     # CoreSimulatorBridge opens links. Its first-open prompt per scheme belongs to SpringBoard, where no test can tap it.
@@ -124,7 +172,8 @@ def fresh(name, source, bundles, schemes=(), reset=()):
         sim("spawn", udid, "defaults", "write", "com.apple.launchservices.schemeapproval",
             f"com.apple.CoreSimulator.CoreSimulatorBridge-->{scheme}", "-string", bundle)
     print(json.dumps({"device": name, "udid": udid, "model": origin["deviceTypeIdentifier"], "runtime": origin["runtime"],
-                      "created": target is None, "appsFrom": origin["name"], "apps": apps, "schemes": list(schemes)}))
+                      "created": target is None, "appsFrom": origin["name"], "apps": apps, "schemes": list(schemes),
+                      **({"clearedKeychain": True} if clear_keychain else {})}))
 
 
 def simulator_manifest(udid):
@@ -198,6 +247,22 @@ def configure_android_dev_menu(adb):
         subprocess.run([*adb, write], input=ET.tostring(root, encoding="utf-8"), check=True)
 
 
+def back_online(adb, seconds):
+    """After a snapshot load the emulator runs on while adb can lose it for good ("device not found" with qemu alive, 28 Nov): the
+    server is started again, twice, so it looks for the emulator's port anew, before the device counts as gone."""
+    started = time.monotonic()
+    restarts = [20, 60]
+    while time.monotonic() - started < seconds:
+        if subprocess.run([*adb, "get-state"], capture_output=True, text=True).stdout.strip() == "device":
+            return
+        if restarts and time.monotonic() - started >= restarts[0]:
+            restarts.pop(0)
+            subprocess.run(["adb", "kill-server"], capture_output=True)
+            subprocess.run(["adb", "start-server"], capture_output=True)
+        time.sleep(1)
+    raise subprocess.SubprocessError(f"adb did not find {adb[2]} again within {seconds} s of the snapshot load")
+
+
 def prepare_android_learner(device, base, manifest):
     adb = ["adb", "-s", device]
     revision = hashlib.sha256(base.encode()).hexdigest()[:16]
@@ -212,8 +277,16 @@ def prepare_android_learner(device, base, manifest):
             raise RuntimeError(f"Could not {operation} learner snapshot: {result}")
 
     if saved.exists():
-        snapshot("load")
-        subprocess.run([*adb, "wait-for-device"], check=True, timeout=30)
+        try:
+            snapshot("load")
+            back_online(adb, 120)
+        except (RuntimeError, subprocess.SubprocessError):
+            log = Path(os.environ["RUNNER_TEMP"]) / "emulator.log"
+            lines = log.read_text(errors="replace").splitlines()[-60:] if log.exists() else ["no emulator.log"]
+            alive = subprocess.run(["pgrep", "-fl", "qemu-system"], capture_output=True, text=True).stdout.strip() or "no emulator process"
+            seen = subprocess.run(["adb", "devices"], capture_output=True, text=True).stdout.strip()
+            print("The emulator after the snapshot load:", *lines, "Its process: " + alive, "adb sees: " + seen, sep="\n", file=sys.stderr, flush=True)
+            raise
         return
     shell = [*adb, "shell"]
     # Expo Go’s ScopedContext puts learner files and preferences under the encoded experience key.
@@ -245,6 +318,21 @@ rm -f -- databases/RKStorage*
     saved.touch()
 
 
+def paired_desktop(args):
+    """A pairing link of the desktop `wf test backends up --only agent-desktop` started, for the case that pairs with one."""
+    if "case=paired" not in args.command:
+        return []
+    state = Path(__file__).resolve().parents[2] / ".agents/tmp/e2e-backends/backends.json"
+    desktop = next((b for b in json.loads(state.read_text())["backends"] if b["name"] == "agent-desktop"), None) if state.exists() else None
+    if desktop is None:
+        raise ValueError("case=paired needs a desktop: wf test backends up --only agent-desktop")
+    if args.platform == "android":
+        # the app takes plain http only from this device, so the emulator's own port is sent on to the runner's
+        subprocess.run(["adb", "-s", args.device, "reverse", f"tcp:{desktop['port']}", f"tcp:{desktop['port']}"], check=True)
+    minted = subprocess.check_output([*shlex.split(desktop["mint"]), "--base-url", desktop["url"]], text=True)
+    return ["--env", "pair_url=" + json.loads(minted)["url"], "--env", "reply=" + desktop["reply"]]
+
+
 def run_case(args):
     if args.platform == "ios":
         prepared = os.getenv("WF_NATIVE_DEVICE_INFO")
@@ -259,7 +347,7 @@ def run_case(args):
             # LaunchServices can time out while dispatching a URL to a terminated Expo Go.
             sim("launch", args.device, EXPO)
             env = {**os.environ, "WF_NATIVE_DEVICE_INFO": json.dumps(manifest)}
-            return subprocess.call(args.command, env=env)
+            return subprocess.call([*args.command, *paired_desktop(args)], env=env)
     if not (os.getenv("GITHUB_ACTIONS") == "true" and args.device.startswith("emulator-")):
         raise ValueError("Android learner suites require a hosted emulator")
     adb = ["adb", "-s", args.device, "shell"]
@@ -270,7 +358,7 @@ def run_case(args):
     manifest = {"udid": args.device, "model": prop("ro.product.model"), "runtime": prop("ro.build.version.release"),
                 "sdk": prop("ro.build.version.sdk"), "expoGo": version}
     prepare_android_learner(args.device, os.environ["WF_NATIVE_UPDATE_BASE"], manifest)
-    status = subprocess.call(args.command, env={**os.environ, "WF_NATIVE_DEVICE_INFO": json.dumps(manifest)})
+    status = subprocess.call([*args.command, *paired_desktop(args)], env={**os.environ, "WF_NATIVE_DEVICE_INFO": json.dumps(manifest)})
     if status and os.getenv("WF_RUN_TIMING"):
         diagnostics = Path(os.environ["WF_RUN_TIMING"]).with_name("android-process.log")
         with diagnostics.open("w") as output:
@@ -294,12 +382,15 @@ def main():
     prepare_verb.add_argument("--app", action="append", default=[], metavar="BUNDLE")
     prepare_verb.add_argument("--scheme", action="append", default=[], metavar="SCHEME=BUNDLE")
     prepare_verb.add_argument("--reset", action="append", default=[], metavar="BUNDLE")
+    prepare_verb.add_argument("--clear-keychain", action="store_true")
     case = verbs.add_parser("case")
     case.add_argument("--platform", choices=("ios", "android"), required=True)
     case.add_argument("--device", required=True)
     case.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     if args.verb == "prepare":
+        if args.clear_keychain and not args.fresh:
+            parser.error("--clear-keychain requires a disposable --fresh simulator")
         sys.path.insert(0, str(Path(__file__).resolve().parent / "src/ios"))
         if args.orientation:
             if not args.device:
@@ -310,8 +401,12 @@ def main():
             print(json.dumps({"device": args.device, "orientation": args.orientation}))
             return 0
         if args.stop_automation:
-            import xcui
-            xcui.stop(args.stop_automation)
+            if os.getenv("WF_IOS_DRIVER") == "appium":
+                from appium import Appium
+                Appium(args.stop_automation).perform(["stop-session"])
+            else:
+                import xcui
+                xcui.stop(args.stop_automation)
             print(json.dumps({"stopped": args.stop_automation}))
             return
         elif args.build_input:
@@ -320,7 +415,7 @@ def main():
         if args.fresh:
             if not args.apps_from:
                 raise ValueError("--fresh needs --apps-from <device>: the simulator whose model, runtime and apps it takes")
-            fresh(args.fresh, args.apps_from, args.app, args.scheme, args.reset)
+            fresh(args.fresh, args.apps_from, args.app, args.scheme, args.reset, args.clear_keychain)
             return 0
         prepare(args.device)
         return 0

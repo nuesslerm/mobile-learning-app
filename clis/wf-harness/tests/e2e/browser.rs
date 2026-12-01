@@ -63,6 +63,269 @@ fn serve_page(page: &str) -> String {
     format!("const http = require('node:http'); const page = {}; const s = http.createServer((q, r) => {{ r.writeHead(200, {{ 'content-type': 'text/html' }}); r.end(page); }}); s.listen(0, '127.0.0.1', () => console.log(s.address().port));", json!(page))
 }
 
+#[test]
+fn given_a_browser_flow_when_a_request_fails_then_the_report_orders_the_tap_response_and_timeout() {
+    let page = r#"<!doctype html><button data-testid="run" style="margin:60px" onclick="fetch('/runs?private=hidden#client').then(() => this.textContent = 'Finished')">Run</button>"#;
+    let server = serve_page(page).replace(
+        "r.writeHead(200",
+        "if (q.url.startsWith('/runs?')) { r.writeHead(503); r.end('private body'); return; } r.writeHead(200",
+    );
+    let s = browser_session("wf-browser-failure-timeline-", &server);
+    let script = s.repo.join("failure.lua");
+    std::fs::write(&script, format!("device:open_link('{}')\ndevice:tap_on({{id='run'}})\ndevice:extended_wait_until{{visible={{id='never'}}, timeout=500}}", s.base)).unwrap();
+
+    let run = s.wf_env(&["test", script.to_str().unwrap(), "--no-record", "--test-output-dir", "rec"], &[("WF_WAIT_DIAGNOSE_MS", "100")]);
+
+    assert_eq!(run.exit_code, 1, "{}{}", run.stdout, run.stderr);
+    let report = parse(&std::fs::read_to_string(s.repo.join("rec/report.json")).unwrap());
+    let timeline = &report["evidence"][0]["browserTimeline"];
+    let rows = timeline.as_array().unwrap_or_else(|| panic!("missing browser timeline in wait evidence: {}", report["message"]));
+    let tap = rows.iter().position(|row| row["kind"] == "tap" && row["action"].as_u64().is_some()).unwrap();
+    let response = rows.iter().position(|row| row["kind"] == "response" && row["method"] == "GET" && row["path"] == "/runs" && row["status"] == 503).unwrap();
+    let timeout = rows.iter().position(|row| row["kind"] == "timeout" && row["timeoutMs"] == 500).unwrap();
+    assert!(tap < response && response < timeout, "{timeline}");
+    assert!(rows[tap..=timeout].windows(2).all(|pair| pair[0]["at"].as_i64().unwrap() <= pair[1]["at"].as_i64().unwrap()));
+    assert!(!timeline.to_string().contains("private"), "{timeline}");
+    let html = std::fs::read_to_string(s.repo.join("rec/report.html")).unwrap();
+    assert!(html.contains("Browser activity") && html.contains("status 503"), "{timeline}");
+}
+
+#[test]
+fn given_two_browser_devices_when_one_loads_many_requests_then_its_recent_activity_stays_bounded_and_separate() {
+    // Given two framed devices and a fixture that sends one failure before a burst of requests.
+    let s = browser_session("wf-browser-activity-bounds-", &serve_page("<!doctype html><title>Activity</title>"));
+    for (name, capture) in [("first", true), ("second", true), ("baseline", false)] {
+        s.open(name, json!({ "browserActivity": capture }));
+        s.rpc("navigate", json!({ "name": name, "url": s.base }));
+    }
+
+    // When one device navigates and throws, and the first and baseline run the same request burst.
+    s.rpc("outerEval", json!({ "name": "first", "expression": "history.pushState({}, '', '/activity?private=hidden'); setTimeout(() => { throw new TypeError('private error'); }); new Promise(r => setTimeout(r, 0))" }));
+    let initial = s.rpc("browserActivity", json!({ "name": "first" }));
+    assert!(initial.as_array().unwrap().iter().any(|r| r["kind"] == "exception" && r["reason"] == "TypeError"), "{initial}");
+    assert!(initial.as_array().unwrap().iter().any(|r| r["kind"] == "navigation" && r["path"] == "/activity"), "{initial}");
+    assert!(!initial.to_string().contains("private"), "{initial}");
+    let burst = |name: &str| {
+        let r = s.rpc("outerEval", json!({ "name": name, "expression": "(async () => { const start = performance.now(); for (let i=0; i<160; i+=8) await Promise.all(Array.from({length:8}, (_, j) => fetch('/burst/' + (i+j)).then(r => r.text()))); return performance.now() - start })()" }));
+        r["result"].as_str().unwrap().parse::<f64>().unwrap()
+    };
+    let mut baseline = Vec::new();
+    let mut capture = Vec::new();
+    for _ in 0..3 {
+        baseline.push(burst("baseline"));
+        capture.push(burst("first"));
+    }
+    eprintln!("browser activity fixture (160 requests, ms): disabled {baseline:?}, enabled {capture:?}");
+
+    // Then the busy device keeps recent results and another device has none of its requests.
+    let recent = s.rpc("browserActivity", json!({ "name": "first" }));
+    let rows = recent.as_array().unwrap();
+    assert_eq!(rows.len(), 128);
+    assert!(rows.iter().any(|r| r["path"] == "/burst/159"));
+    assert!(rows.iter().all(|r| r["path"].as_str().is_some_and(|p| p.starts_with("/burst/"))), "{recent}");
+    let other = s.rpc("browserActivity", json!({ "name": "second" }));
+    assert!(other.as_array().unwrap().iter().any(|r| r["path"] == "/page.html"), "{other}");
+    assert!(!other.to_string().contains("/burst/"), "{other}");
+    assert_eq!(s.rpc("browserActivity", json!({ "name": "baseline" })), json!([]));
+}
+
+#[test]
+fn given_a_covered_control_when_tapped_by_selector_then_no_input_reaches_the_overlay() {
+    // Given a framed device with an overlay covering a button and its label.
+    let page = r#"<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+<button id="run" data-testid="run" style="position:absolute;left:20px;top:20px;width:100px;height:70px"><span data-testid="run-label">Run</span></button>
+<button id="overlay" data-testid="overlay" style="position:absolute;left:10px;top:10px;width:120px;height:90px">Overlay</button>
+<script>window.hits = []; for (const el of document.querySelectorAll('button')) el.onclick = () => hits.push(el.id);</script>"#;
+    let s = browser_session("wf-browser-tap-target-", &serve_page(page));
+    s.open("tap-target", json!({}));
+    s.result(&["open-link", &s.base, "--device", "tap-target"]);
+    let tap = |args: &[&str]| {
+        let mut command = vec!["tap-on", "--device", "tap-target"];
+        command.extend_from_slice(args);
+        s.wf(&command)
+    };
+    let hits = || s.eval_json("tap-target", "JSON.stringify(hits)");
+
+    // When a selector points through the overlay, then neither control receives the tap.
+    let refused = tap(&["--id", "run"]);
+    assert_eq!(refused.exit_code, 1, "{}{}", refused.stdout, refused.stderr);
+    assert!(parse(&refused.stdout)["error"].as_str().unwrap().contains("overlay"), "{}", refused.stdout);
+    assert_eq!(hits(), json!([]));
+
+    // When the caller explicitly taps the point, then the overlay receives it.
+    let point = tap(&["--point", "40,40"]);
+    assert_eq!(point.exit_code, 0, "{}{}", point.stdout, point.stderr);
+    assert_eq!(hits(), json!(["overlay"]));
+
+    // When the overlay is removed, then both the button and its nested label activate the button.
+    s.rpc("outerEval", json!({ "name": "tap-target", "expression": "document.getElementById('overlay').remove()" }));
+    for target in ["run", "run-label"] {
+        let tapped = tap(&["--id", target]);
+        assert_eq!(tapped.exit_code, 0, "{}{}", tapped.stdout, tapped.stderr);
+    }
+    assert_eq!(hits(), json!(["overlay", "run", "run"]));
+
+    let measure = |check: bool| {
+        let mut args = json!({ "name": "tap-target", "x": 40.0, "y": 40.0, "mouse": true });
+        if check {
+            args["selector"] = json!("id=run");
+            args["tapTarget"] = json!({ "mode": "one", "id": ["^run$", "i"], "tapPoint": { "x": 40.0, "y": 40.0 } });
+        }
+        let started = std::time::Instant::now();
+        s.rpc("tap", args);
+        started.elapsed().as_millis()
+    };
+    let timings: Vec<_> = (0..3).map(|_| (measure(false), measure(true))).collect();
+    eprintln!("framed mouse tap fixture (unchecked, checked ms): {timings:?}");
+    s.rpc("outerEval", json!({ "name": "tap-target", "expression": "hits.length = 0" }));
+
+    // A shell overlay can also intercept the transformed point before it reaches the app frame.
+    s.rpc("shellEval", json!({ "name": "tap-target", "expression": "const overlay = document.createElement('div'); overlay.id = 'shell-blocker'; overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647'; document.body.append(overlay)" }));
+    let refused = tap(&["--id", "run"]);
+    assert_eq!(refused.exit_code, 1, "{}{}", refused.stdout, refused.stderr);
+    assert!(parse(&refused.stdout)["error"].as_str().unwrap().contains("shell-blocker"), "{}", refused.stdout);
+    assert_eq!(hits(), json!([]));
+}
+
+#[test]
+fn given_a_button_partly_in_the_rounded_corner_when_a_tap_is_clipped_then_its_visible_center_is_checked() {
+    // Given a button whose top-left part is clipped by the iPhone's rounded corner.
+    let page = r#"<!doctype html><button data-testid="run" style="position:absolute;left:8px;top:8px;width:32px;height:20px" onclick="window.clicked = true">Run</button>"#;
+    let s = browser_session("wf-browser-corner-tap-", &serve_page(page));
+    s.open("corner", json!({}));
+    s.result(&["open-link", &s.base, "--device", "corner"]);
+
+    // When the first point falls outside the shell's iframe and the center is inside it.
+    let tapped = s.rpc("tap", json!({
+        "name": "corner", "x": 17.0, "y": 13.0, "selector": "id=run",
+        "tapTarget": { "mode": "one", "id": ["^run$", "i"], "tapPoint": { "x": 17.0, "y": 13.0 }, "center": { "x": 24.0, "y": 18.0 } }
+    }));
+
+    // Then the actual sent point is the center and reaches the intended button.
+    assert_eq!(tapped["screen"], json!({ "x": 24.0, "y": 18.0 }));
+    assert_eq!(s.eval_json("corner", "JSON.stringify(window.clicked === true)"), true);
+}
+
+#[test]
+fn given_controls_with_browser_computed_names_when_hierarchy_is_interactive_then_names_and_roles_are_returned() {
+    // Given visible controls named using native labels, ARIA and the contents of a button.
+    let page = r#"<!doctype html><label for="query">Search query</label><input id="query" data-testid="query">
+<h2 id="title">Delete exercise</h2><button aria-labelledby="title" data-testid="delete">Remove</button>
+<button data-testid="save">Save</button><button data-testid="unnamed"></button>"#;
+    let s = browser_session("wf-browser-interactive-tree-", &serve_page(page));
+    s.open("controls", json!({}));
+    s.result(&["open-link", &s.base, "--device", "controls"]);
+
+    // When the interactive and default hierarchies and the existing selector lookup are read.
+    let started = std::time::Instant::now();
+    let result = s.result(&["hierarchy", "--interactive", "--device", "controls"]);
+    let interactive_ms = started.elapsed().as_millis();
+    let started = std::time::Instant::now();
+    let default = s.result(&["hierarchy", "--device", "controls"]);
+    eprintln!("four-control hierarchy fixture: visible {} ms, interactive {interactive_ms} ms", started.elapsed().as_millis());
+    let save = s.result(&["get-element", "--id", "save", "--device", "controls"]);
+
+    // Then roles and computed names are present (also for the unlabeled button), and default reads still work.
+    for (id, role, name) in [
+        ("query", "textbox", "Search query"),
+        ("delete", "button", "Delete exercise"),
+        ("save", "button", "Save"),
+        ("unnamed", "button", ""),
+    ] {
+        assert!(result["elements"].as_array().unwrap().iter().any(|row| row["id"] == id && row["role"] == role && row["name"] == name), "{result}");
+    }
+    assert!(default["elements"].as_array().unwrap().iter().any(|row| row["id"] == "save" && row["bounds"].is_object() && row.get("role").is_none()), "{default}");
+    assert_eq!(save["text"], "Save");
+}
+
+#[test]
+fn given_separate_hierarchy_baselines_when_a_screen_changes_then_only_its_scope_reports_the_change() {
+    // Given two framed devices on the same fixture, with a spinner and an editable status.
+    let page = r#"<!doctype html><p data-testid="spinner">Loading</p><button data-testid="status">Queued</button>"#;
+    let s = browser_session("wf-browser-hierarchy-diff-", &serve_page(page));
+    for name in ["main", "other"] {
+        s.open(name, json!({}));
+        s.result(&["open-link", &s.base, "--device", name]);
+    }
+    let diff = |name, interactive| {
+        let mut args = vec!["hierarchy", "--diff", "--device", name];
+        if interactive { args.push("--interactive"); }
+        s.result(&args)
+    };
+    assert_eq!(diff("main", false)["baseline"], false);
+    assert_eq!(diff("main", true)["baseline"], false);
+    assert_eq!(diff("other", false)["baseline"], false);
+
+    // When main swaps the spinner for output, relabels its button, and later moves the same elements.
+    s.rpc("outerEval", json!({ "name": "main", "expression": "const spinner = document.querySelector('[data-testid=spinner]'); const output = document.createElement('p'); output.dataset.testid = 'output'; output.textContent = 'Finished'; spinner.replaceWith(output); document.querySelector('[data-testid=status]').textContent = 'Complete'" }));
+    let started = std::time::Instant::now();
+    let changed = diff("main", false);
+    eprintln!("spinner-to-output hierarchy diff fixture: {} ms", started.elapsed().as_millis());
+    let interactive = diff("main", true);
+    s.rpc("outerEval", json!({ "name": "main", "expression": "document.body.style.paddingLeft = '16px'" }));
+
+    // Then only the affected models report their changes, and a geometry-only read and the other device stay empty.
+    assert_eq!(changed["baseline"], true);
+    assert_eq!(changed["added"][0]["id"], "output", "{changed}");
+    assert_eq!(changed["removed"][0]["id"], "spinner", "{changed}");
+    assert_eq!(changed["changed"][0]["after"]["text"], "Complete", "{changed}");
+    assert_eq!(interactive["changed"][0]["after"]["name"], "Complete", "{interactive}");
+    for result in [diff("main", false), diff("main", true), diff("other", false)] {
+        assert_eq!(result["baseline"], true);
+        for field in ["added", "removed", "changed"] {
+            assert_eq!(result[field], json!([]), "{result}");
+        }
+    }
+}
+
+#[test]
+fn given_two_devices_when_one_waits_then_other_reads_run_while_its_own_commands_stay_ordered() {
+    // Given two framed devices on a fixture that can signal the start and release of a wait.
+    let page = r#"<!doctype html><button data-testid="run">Run</button>"#;
+    let server = serve_page(page).replace(
+        "const s = http.createServer((q, r) => {",
+        "let entered = false, released = false; const s = http.createServer((q, r) => { if (q.url === '/enter') { entered = true; return r.end('entered'); } if (q.url === '/entered') return r.end(String(entered)); if (q.url === '/release') { released = true; return r.end('released'); } if (q.url === '/released') return r.end(String(released));",
+    );
+    let s = browser_session("wf-browser-independent-queues-", &server);
+    for name in ["waiting", "reading"] {
+        s.open(name, json!({}));
+        s.result(&["open-link", &s.base, "--device", name]);
+    }
+    let daemon = s.daemon();
+    let host = s.origin.strip_prefix("http://").unwrap();
+    let (waiting, reading) = ("waiting", "reading");
+    let started = std::time::Instant::now();
+    s.result(&["hierarchy", "--device", reading]);
+    let idle_ms = started.elapsed().as_millis();
+
+    // When A waits for release and a read is queued on each device.
+    std::thread::scope(|threads| {
+        let waiting_rpc = threads.spawn(|| call_at(&daemon, "waitObserve", json!({
+            "name": waiting, "outer": true, "timeout": 3000,
+            "expression": "void (async () => { const stop = performance.now() + 2500; await fetch('/enter'); while (performance.now() < stop && await (await fetch('/released')).text() === 'false') await new Promise(r => setTimeout(r, 30)); window.waitFinished = true; window.__wfWaitDone('done'); })()",
+        })));
+        crate::support::wait_until(Duration::from_secs(5), "device A to enter its wait", || http_get(host, "/entered").1 == "true");
+        let same_device = threads.spawn(|| call_at(&daemon, "outerEval", json!({ "name": waiting, "expression": "window.waitFinished === true" })));
+        let started = std::time::Instant::now();
+        let read = s.result(&["hierarchy", "--device", reading]);
+        let busy_ms = started.elapsed().as_millis();
+        let independent = !waiting_rpc.is_finished();
+        http_get(host, "/release");
+
+        // Then B reads its page before A is released, while A observes its own wait before its queued read.
+        assert_eq!(waiting_rpc.join().unwrap().unwrap()["result"], "done");
+        assert_eq!(same_device.join().unwrap().unwrap()["result"], "true");
+        assert!(read["elements"].as_array().unwrap().iter().any(|element| element["id"] == "run"));
+        eprintln!("two-device hierarchy fixture: idle {idle_ms} ms, other device waiting {busy_ms} ms");
+        assert!(independent, "device B read took {busy_ms} ms with A waiting, compared with {idle_ms} ms idle");
+    });
+
+    // The daemon stops both devices and releases its registration.
+    let stopped = s.wf(&["stop"]);
+    assert_eq!(stopped.exit_code, 0, "{}{}", stopped.stdout, stopped.stderr);
+    assert!(daemon_url(&s.reg_dir).is_none());
+}
+
 const PHONE_PAGE: &str = "<!doctype html><title>app</title><meta name=viewport content=\"width=device-width,initial-scale=1\"><body style=\"margin:0\"><button id=b style=\"margin:20px;padding:10px 20px\">Go</button><input id=i placeholder=\"name\" style=\"margin:20px\"><div id=d style=\"width:100px;height:60px;background:red;margin:20px\"></div><p>hello</p><script>window.log=[];for (const t of ['click','touchstart','touchend','mousedown','mouseup']) addEventListener(t, e => log.push(t + ':' + (e.target.id||e.target.tagName)));addEventListener('keydown', e => log.push('key:' + e.key));window.strokes=[];for (const t of ['touchstart','touchmove','touchend']) addEventListener(t, e => { if (!window.slow) return; if (t === 'touchmove') { const t0 = performance.now(); while (performance.now() - t0 < 50); } strokes.push([t[5], e.touches[0] ? e.touches[0].clientX : null]); }, { passive: false });</script></body>";
 
 const STATE: &str = "JSON.stringify({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio, ua: navigator.userAgent, tp: navigator.maxTouchPoints, plat: navigator.platform, coarse: matchMedia(\"(pointer:coarse)\").matches, dark: matchMedia(\"(prefers-color-scheme: dark)\").matches })";
@@ -589,7 +852,7 @@ fn the_device_verbs_find_clip_tap_and_read_a_framed_page_without_writing_to_it()
     assert!(saved["width"].as_u64().unwrap() >= 393 * 3, "{saved}");
 }
 
-/// The lesson pad as e2e/tamil-writing.lua sees it: a three-stroke letter whose coach names the stroke whose guide shows, one
+/// A three-stroke letter whose coach names the stroke whose guide shows, one
 /// frame-ish (50 ms) after a stroke ends, and the score badge once the last is in.
 const TAMIL_PAD_PAGE: &str = "<!doctype html><title>pad</title><meta name=viewport content=\"width=device-width,initial-scale=1\"><body style=\"margin:0;font:16px sans-serif\">\
 <p data-testid=\"TamilPracticeStrokeStep\" style=\"margin:16px\"></p>\
@@ -606,13 +869,11 @@ pad.addEventListener('pointerup', () => setTimeout(() => { index += 1; show(); }
 fn a_traced_letter_goes_on_to_its_next_stroke_as_soon_as_that_strokes_guide_shows() {
     // Given the Tamil writing test case and a pad whose letter takes three strokes, the badge showing only after the last
     let s = browser_session("wf-flow-browser-tamil-", &serve_page(TAMIL_PAD_PAGE));
-    std::fs::create_dir_all(s.repo.join("e2e")).unwrap();
-    std::fs::copy(repo_root().join("e2e/tamil-writing.lua"), s.repo.join("e2e/tamil-writing.lua")).unwrap();
+    std::fs::write(s.repo.join("tamil-guide.lua"), include_str!("../flow/fixtures/trace/tamil-guide.lua")).unwrap();
 
     // When the test case traces the letter
-    let out = s.repo.join("out").display().to_string();
     let base = format!("--env=base={}", s.base);
-    let r = s.wf(&["test", "e2e/tamil-writing.lua", "--no-record", "--test-output-dir", "rec", "--env", "part=consonant", &base, "--env", &format!("out={out}")]);
+    let r = s.wf(&["test", "tamil-guide.lua", "--no-record", "--test-output-dir", "rec", &base]);
 
     // Then each stroke is drawn once, and the wait after it ends when the next stroke's guide shows rather than after its
     // 2 s bound: the user starts that stroke at once, and the last one ends at the badge, whose score is read

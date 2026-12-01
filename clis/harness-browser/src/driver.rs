@@ -15,8 +15,12 @@ const WAIT_SLICE_MS: u64 = 1000;
 const CHANGE_FLOOR_MS: u64 = 50;
 
 /// The page finder called with `spec`: `{hit, count, els}`, or `{tree}` for `mode: 'tree'`.
-fn finder(spec: &Value) -> String {
+pub(crate) fn finder(spec: &Value) -> String {
     FIND.trim().trim_end_matches(';').replace("WF_FIND_SPEC", &spec.to_string())
+}
+
+pub(crate) fn visible_hierarchy() -> String {
+    format!("({}).tree", finder(&json!({ "mode": "tree" })))
 }
 
 /// The page finder as a function of its spec.
@@ -156,6 +160,19 @@ impl BrowserDevice {
     /// A test's session, opened by its first open_link and closed at its end; `owner` marks it with this process.
     pub(crate) fn new(session: String) -> Self {
         BrowserDevice { client: DaemonClient::new(session, true), owned: true, opened: Cell::new(false), video: RefCell::default(), points: RefCell::default(), stubs: RefCell::default(), screen: RefCell::default() }
+    }
+
+    fn open_attached_run(session: String, endpoint: &str) -> Result<Self, String> {
+        let device = Self::new(session);
+        device.client.call("open", json!({
+            "cdpEndpoint": endpoint,
+            "requireLoopback": true,
+            "devicePreset": "desktop",
+            "renderMode": "plain",
+            "owner": std::process::id(),
+        }))?;
+        device.opened.set(true);
+        Ok(device)
     }
 
     /// A session someone else opened (a CLI verb's): it is driven as it is and never closed here.
@@ -363,8 +380,11 @@ impl Device for BrowserDevice {
         let b = el.bounds;
         let at = |lo: i64, hi: i64| lo as f64 + (hi - lo) as f64 * (0.2 + 0.6 * jitter());
         let (x, y) = (at(b.left, b.right), at(b.top, b.bottom));
-        self.client.call("tap", json!({ "x": x, "y": y, "selector": sel.show() }))?;
-        Ok((x, y))
+        let mut target = spec(sel, "one");
+        target["tapPoint"] = json!({ "x": x, "y": y });
+        target["center"] = json!({ "x": (b.left as f64 + b.right as f64) / 2.0, "y": (b.top as f64 + b.bottom as f64) / 2.0 });
+        let result = self.client.call("tap", json!({ "x": x, "y": y, "selector": sel.show(), "tapTarget": target }))?;
+        Ok((result["screen"]["x"].as_f64().unwrap_or(x), result["screen"]["y"].as_f64().unwrap_or(y)))
     }
 
     fn swipe(&self, from: (f64, f64), to: (f64, f64), duration_ms: u64) -> Result<(), String> {
@@ -511,8 +531,15 @@ impl Device for BrowserDevice {
         Ok(self.client.call("consoleLogs", json!({ "clear": true }))?["count"].as_u64().unwrap_or(0) as usize)
     }
 
+    fn browser_activity(&self) -> Vec<Value> {
+        if !self.opened.get() {
+            return Vec::new();
+        }
+        self.client.call("browserActivity", json!({})).ok().and_then(|v| v.as_array().cloned()).unwrap_or_default()
+    }
+
     fn hierarchy(&self) -> Result<Value, String> {
-        let tree = self.client.eval(true, &format!("({}).tree", finder(&json!({ "mode": "tree" }))))?;
+        let tree = self.client.eval(true, &visible_hierarchy())?;
         Ok(json!({ "platform": "browser", "elements": tree }))
     }
 
@@ -636,6 +663,12 @@ impl Device for BrowserDevice {
     }
 }
 
+impl Drop for BrowserDevice {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
+
 /// `wf browser`: the platform the run engine and the verb front end name nothing else of.
 pub(crate) struct BrowserPlatform;
 
@@ -647,11 +680,14 @@ impl harness_core::platform::Platform for BrowserPlatform {
     }
 
     fn usage_options(&self) -> (&'static str, &'static str) {
-        (" [--logpoint file:line[:cond]]...", " [--screen-size P] [--frame screen|bezel|document]")
+        (" [--logpoint file:line[:cond]]...", " [--screen-size P] [--frame screen|bezel|document] [--cdp-endpoint URL]")
     }
 
     /// `--screen-size` and `--frame` become the driver's WF_BROWSER_SCREEN_SIZE and WF_BROWSER_FRAME.
     fn check_options(&self, p: &wf_kit::args::Parsed) -> Result<(), String> {
+        if let Some(endpoint) = p.val("cdp-endpoint") {
+            cdp::attached::validate_loopback_endpoint(endpoint)?;
+        }
         std::env::set_var("WF_BROWSER_SCREEN_SIZE", crate::browser::screen_size(p.val("screen-size"))?);
         if let Some(f) = p.val("frame") {
             if !["screen", "bezel", "document"].contains(&f) {
@@ -666,10 +702,20 @@ impl harness_core::platform::Platform for BrowserPlatform {
         Box::new(harness_core::platform::NoScope)
     }
 
-    fn open_run_device(&self, serial: Option<String>, inputs: String, f: &mut harness_core::run_report::Facts) -> std::rc::Rc<dyn Device> {
-        f.device = std::env::var("WF_BROWSER_SCREEN_SIZE").ok();
+    fn open_run_device(&self, p: &wf_kit::args::Parsed, inputs: String, f: &mut harness_core::run_report::Facts) -> Result<std::rc::Rc<dyn Device>, String> {
+        let session = p.val("device").map_or_else(|| format!("run-{}", std::process::id()), str::to_string);
         f.inputs = Some(std::path::PathBuf::from(inputs));
-        std::rc::Rc::new(BrowserDevice::new(serial.unwrap_or_else(|| format!("run-{}", std::process::id()))))
+        let device = match p.val("cdp-endpoint") {
+            Some(endpoint) => {
+                f.device = Some("desktop".into());
+                BrowserDevice::open_attached_run(session, endpoint)?
+            }
+            None => {
+                f.device = std::env::var("WF_BROWSER_SCREEN_SIZE").ok();
+                BrowserDevice::new(session)
+            }
+        };
+        Ok(std::rc::Rc::new(device))
     }
 
     fn refuse_option(&self, p: &wf_kit::args::Parsed) -> Option<String> {

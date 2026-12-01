@@ -9,7 +9,6 @@
 
 // Screens (ui layer)
 export { TamilCourseScreen } from './ui/TamilCourseScreen';
-export { TamilLessonScreen } from './ui/TamilLessonScreen';
 export { TamilReviewScreen } from './ui/TamilReviewScreen';
 export { TamilWriteScreen } from './ui/TamilWriteScreen';
 export { TamilTracksScreen } from './ui/TamilTracksScreen';

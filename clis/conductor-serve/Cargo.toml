@@ -1,0 +1,43 @@
+[package]
+name = "conductor-serve"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Conductor desktop protocol mapper over RCA"
+
+[lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "conductor-serve"
+path = "src/bin/conductor-serve.rs"
+test = false
+
+[package.metadata.arch]
+type = "cli-crate"
+
+[package.metadata.integration]
+uses = ["rca-service", "rca-exec", "exec-testkit"]
+sources = ["src/**", "tests/integration.rs"]
+
+[dependencies]
+agent-api-agent = { workspace = true }
+agent-api-client = { workspace = true }
+agent-api-proto = { workspace = true }
+agent-api-workspace = { workspace = true }
+axum = { version = "0.8", features = ["ws"] }
+cli-http = { path = "../http" }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "sync", "time"] }
+tokio-tungstenite = "0.29"
+tracing = "0.1"
+wf-kit = { path = "../wf-kit" }
+
+[dev-dependencies]
+exec-testkit = { workspace = true }
+tempfile = "3"
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }

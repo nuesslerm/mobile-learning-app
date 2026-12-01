@@ -96,7 +96,7 @@ fn serve(mut stream: TcpStream, knobs: &Knobs) {
         knobs.asked_for_encoding.store(true, Ordering::SeqCst);
     }
     if header("upgrade").eq_ignore_ascii_case("websocket") {
-        if !target.contains(&format!("wsTicket={TICKET}")) {
+        if target != "/v1/events" && !target.contains(&format!("wsTicket={TICKET}")) {
             let _ = write!(stream, "HTTP/1.1 401 Unauthorized\r\ncontent-type: application/json\r\ncontent-length: 21\r\nconnection: close\r\n\r\n{{\"error\":\"no ticket\"}}");
             return;
         }
@@ -152,6 +152,14 @@ fn socket(mut stream: TcpStream, rest: Vec<u8>, reply_wording: &str) {
             }
             let frame: Value = serde_json::from_slice(&message.payload).unwrap_or(Value::Null);
             let id = frame["id"].clone();
+            if frame["type"] == "invoke" && frame["cmd"] == "get_history" {
+                let channel = frame["args"]["channel"].as_str().unwrap().strip_prefix("__CHANNEL__:").unwrap().parse::<i64>().unwrap();
+                say(&mut stream, json!({"type": "channel", "id": channel, "index": 0, "payload": {
+                    "messages": [{"role": "assistant", "text": format!("{reply_wording}fixture history")}]
+                }}));
+                say(&mut stream, json!({"type": "response", "id": id, "ok": true, "result": null}));
+                continue;
+            }
             match frame["tag"].as_str().unwrap_or_default() {
                 "orchestration.subscribeThread" => {
                     say(&mut stream, json!({"_tag": "Chunk", "requestId": id, "values": [{"kind": "snapshot", "messages": messages()}]}));
@@ -223,8 +231,13 @@ impl Tool {
     }
 
     pub fn stop(&mut self) -> Ended {
-        let child = self.child.take().expect("the verb runs");
+        let child = self.child.as_ref().expect("the verb runs");
         let _ = Command::new("kill").arg("-TERM").arg(child.id().to_string()).status();
+        self.wait()
+    }
+
+    pub fn wait(&mut self) -> Ended {
+        let child = self.child.take().expect("the verb runs");
         ended(child.wait_with_output().expect("the verb ends"))
     }
 }

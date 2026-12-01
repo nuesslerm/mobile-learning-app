@@ -96,6 +96,25 @@
       }
     },
     {
+      // one skin contract (issue #106): a screen takes components from @lib/skin, so either skin can draw it
+      "files": ["mla-tamagui/{app,app-shell,lib,features}/**/*.{ts,tsx}", "**/libraries/skin/**/*.{ts,tsx}"],
+      "rules": {
+        "mobile-learn/only-root-names-a-skin": "error",
+        "mobile-learn/no-design-system-outside-a-skin": "error",
+        "mobile-learn/no-react-native-controls": "error"
+      }
+    },
+    {
+      // the lab gallery shows both skins, a feature's test harness stands in for the root, and one test compares the two skins
+      "files": ["mla-tamagui/app-shell/skin/labSkins.ts", "**/testing/SkinHarness.tsx", "mla-tamagui/tests/flow/skins.flow.test.tsx"],
+      "rules": { "mobile-learn/only-root-names-a-skin": "off" }
+    },
+    {
+      // tests set up design-system stores and render plain React Native in their own fixtures
+      "files": ["**/*.test.{ts,tsx}", "**/__tests__/**", "**/tests/**", "**/testing/**", "**/e2e/**"],
+      "rules": { "mobile-learn/no-design-system-outside-a-skin": "off", "mobile-learn/no-react-native-controls": "off" }
+    },
+    {
       // the design system's native-header composite builds the header options, and tests plant them
       "files": ["**/composites/native-header/**", "**/*.test.{ts,tsx}", "**/__tests__/**", "**/tests/**"],
       "rules": { "mobile-learn/no-direct-screen-header": "off" }

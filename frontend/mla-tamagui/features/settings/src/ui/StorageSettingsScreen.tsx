@@ -1,17 +1,8 @@
 import { Logger } from '@lib/logging';
-import {
-  Button,
-  InsetGroup,
-  ScreenHeader,
-  StatTile,
-  Text,
-  View,
-} from '@lib/tamagui-design-system';
-import { Cpu, Square, Trash2 } from '@lib/tamagui-design-system/icons';
+import { backTo } from '@lib/navigation';
+import { Row, Stack } from '@lib/skin/layout';
+import { Button, InsetGroup, ScreenHeader, ScreenScroll, StatTile, Text } from '@lib/skin/ui';
 import * as React from 'react';
-import { ScrollView } from 'react-native';
-
-import { backTo } from '@lib/tamagui-design-system/lib/backTo';
 
 function formatBytes(bytes: number): string {
   if (bytes === 0) return '0 B';
@@ -37,7 +28,7 @@ export function StorageSettingsScreen() {
   };
 
   return (
-    <View flex={1} bg="$background" testID="StorageSettingsScreen">
+    <Stack fill surface="base" testID="StorageSettingsScreen">
       <ScreenHeader
         glass
         testID="StorageSettingsScreenHeader"
@@ -47,43 +38,20 @@ export function StorageSettingsScreen() {
           backTo('/settings');
         }}
       />
-      <ScrollView
-        testID="StorageSettingsScreen-ScrollView"
-        contentContainerStyle={{ paddingVertical: 16, gap: 12 }}
-      >
+      <ScreenScroll testID="StorageSettingsScreen-ScrollView">
         <InsetGroup testID="StorageSettingsScreen-Group">
-          <View
-            flexDirection="row"
-            gap="$2"
-            p="$3"
-            testID="StorageSettingsScreen-Tiles"
-          >
-            <StatTile
-              icon={Cpu}
-              value={formatBytes(bundleBytes)}
-              label="Bundle cache"
-            />
-            <StatTile
-              icon={Square}
-              value={formatBytes(imageBytes)}
-              label="Image cache"
-            />
-          </View>
-          <View p="$3" testID="StorageSettingsScreen-ClearRow">
-            <Button
-              variant="destructive"
-              icon={Trash2}
-              onPress={handleClearCache}
-              testID="StorageSettingsScreen-ClearCacheButton"
-            >
-              Clear cache
-            </Button>
-          </View>
+          <Row gap="sm" padding="md" testID="StorageSettingsScreen-Tiles">
+            <StatTile icon="cpu" value={formatBytes(bundleBytes)} label="Bundle cache" />
+            <StatTile icon="square" value={formatBytes(imageBytes)} label="Image cache" />
+          </Row>
+          <Stack padding="md" testID="StorageSettingsScreen-ClearRow">
+            <Button tone="danger" size="regular" icon="trash-2" label="Clear cache" onPress={handleClearCache} testID="StorageSettingsScreen-ClearCacheButton" />
+          </Stack>
         </InsetGroup>
-        <Text variant="muted" mx="$4" testID="StorageSettingsScreen-Note">
+        <Text variant="muted" marginX="lg" testID="StorageSettingsScreen-Note">
           Local only — this screen is not connected to an account service.
         </Text>
-      </ScrollView>
-    </View>
+      </ScreenScroll>
+    </Stack>
   );
 }

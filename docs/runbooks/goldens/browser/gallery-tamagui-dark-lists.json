@@ -1,0 +1,37 @@
+{
+  "platform": "browser",
+  "step": 55,
+  "last_action": "open_link{link='http://127.0.0.1:63303/mla-tamagui/gallery?section=lists&scheme=dark'}",
+  "warnings": [],
+  "summary": {
+    "url": "http://127.0.0.1:63303/mla-tamagui/gallery?section=lists&scheme=dark",
+    "title": "",
+    "testids": [
+      "SkinGallery-lists",
+      "gallery-group",
+      "gallery-row-appearance",
+      "gallery-row-notifications",
+      "gallery-row-account",
+      "gallery-row-standalone"
+    ],
+    "text": "Appearance\nNotifications\nAccount\nA row of its own"
+  },
+  "screen": {
+    "width": 1254,
+    "height": 2748
+  },
+  "timings": {
+    "since_start_ms": 141650,
+    "capture_ms": 90
+  },
+  "tolerance": {
+    "threshold": 0.1,
+    "max_ratio": 0.07999999999999996,
+    "ignore": []
+  },
+  "name": "gallery-tamagui-dark-lists",
+  "image": {
+    "width": 360,
+    "height": 789
+  }
+}

@@ -4,8 +4,7 @@ import {
   screen,
   setStackHeadersRendered,
   userEvent,
-  waitFor,
-} from '@lib/flow-test-harness';
+  waitFor, flowSkin } from '@lib/flow-test-harness';
 import { useNativeHeaderStore } from '@lib/tamagui-design-system';
 import { Platform } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -57,7 +56,7 @@ const settingsScreens = [
   ],
 ] as const;
 
-describe('Settings screens on the native header', () => {
+describe.runIf(flowSkin === 'tamagui')('Settings screens on the native header', () => {
   it.each(settingsScreens)(
     'Given %s on the native bar, When the back item is pressed, Then the screen went back and the back line was logged',
     async (route, headerId, line) => {

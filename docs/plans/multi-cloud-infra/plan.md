@@ -15,7 +15,7 @@ The Oracle Always Free tenancy that ran everything was terminated on 13 Nov 2026
 
 ## What is provider-bound today (the seams)
 
-Terraform root `infra/oracle-cloud` (A1 shape, VCN, buckets, quota and budget guards, Autonomous DB); `cloud-init.sh.tftpl` (restic over rclone `oracleobjectstorage`, `bws-aarch64`); `wf vm creds|terraform|recover|state` (the `oci` CLI, `OCI_*` keys, instance name `main`); `clis/blob-cache` `OciParStore` and `oci_cli.rs`, `wf-bucket` artifacts and goldens (PAR URL shapes); and the single host `main`, hard-coded in four places (vm-ops-api allow-list `host_allowed_apps`, `HOST` in `clis/wf-vmops/src/vmops.rs`, fixed `TS_HOSTNAME`s, CI probes).
+Terraform root `infra/oracle-cloud` (A1 shape, VCN, buckets, quota and budget guards, Autonomous DB); `cloud-init.sh.tftpl` (restic over rclone `oracleobjectstorage`, `bws-aarch64`); `wf vm creds|terraform|recover|state` (the `oci` CLI, `OCI_*` keys, instance name `main`); `clis/blob-cache` `OciParStore` and `oci_cli.rs`, `wf-bucket` artifacts and goldens (PAR URL shapes); and the single host `main`, hard-coded in four places (vm-ops-api allow-list `host_allowed_apps`, `HOST` in `clis/wf-tailnet/src/vmops.rs`, fixed `TS_HOSTNAME`s, CI probes).
 
 ## Architecture
 
@@ -78,7 +78,7 @@ Terraform root `infra/oracle-cloud` (A1 shape, VCN, buckets, quota and budget gu
 Each unit is 1 to 3 files, flow-tested, landed on `dev`.
 
 1. Blob adapters (no account needed): `http.rs` with `Auth`, SigV4 against an in-process S3 double, `wf bucket serve`; the scheme resolver and the store list; callers take the resolved store; flow tests with the fake PAR server pattern and an S3 double. Then `WF_BLOB_CACHE=off` can go.
-2. Host profiles: `infra/hosts.json`, the validator, generated allow-list, `--host` in `wf-vmops` and the literals.
+2. Host profiles: `infra/hosts.json`, the validator, generated allow-list, `--host` in `wf-tailnet` and the literals.
 3. Cloud-init and provider modules: extract `infra/modules/cloud-init`, `host-oracle` (a refactor of the existing code, behaviour unchanged), `stacks/main`; then `host-hetzner`; S3-shaped state restore.
 4. `wf vm` verbs per provider: `creds sync --provider`, `terraform --stack`, `HostPower` adapters.
 5. Images: manifest re-tag, native per-arch matrix with the opt-in amd64 leg, Dockerfile `TARGETARCH`, cloud-init `arch`.

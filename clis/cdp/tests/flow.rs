@@ -22,6 +22,34 @@ fn page_calls(browser: &FakeBrowser, method: &str) -> Vec<Value> {
 }
 
 #[test]
+fn software_keyboard_follows_focus_into_a_separate_iframe_target() {
+    // Given a focused iframe that Chromium exposes through a separate target
+    let browser = FakeBrowser::start(|call, _| {
+        let session = call.session.as_deref();
+        match call.method.as_str() {
+            "Page.getFrameTree" => Ok(json!({ "frameTree": { "frame": { "id": "T1" } } })),
+            "Runtime.evaluate" if session == Some("S1") => Ok(json!({ "result": { "type": "object", "objectId": "owner" } })),
+            "DOM.describeNode" if session == Some("S1") => Ok(json!({ "node": { "frameId": "F2" } })),
+            "Runtime.releaseObject" => Ok(json!({})),
+            "Page.createIsolatedWorld" => Err("No frame for given id found".to_string()),
+            "Target.getTargets" if call.params["filter"].is_array() => Ok(json!({ "targetInfos": [{ "targetId": "F2", "type": "iframe" }] })),
+            "Target.attachToTarget" if call.params["targetId"] == "F2" => Ok(json!({ "sessionId": "S2" })),
+            "Runtime.evaluate" if session == Some("S2") => value(json!(true)),
+            "Target.detachFromTarget" => Ok(json!({})),
+            _ => attach_reply(call).ok_or_else(|| format!("unexpected command {call:?}")),
+        }
+    });
+    let mut page = Attached::attach(&browser.endpoint).unwrap();
+
+    // When the caller asks if the active control needs a keyboard
+    let editable = page.software_keyboard_focus().unwrap();
+
+    // Then the reply comes from the editable control and its temporary session is detached
+    assert!(editable);
+    assert_eq!(page_calls(&browser, "Target.detachFromTarget"), [json!({ "sessionId": "S2" })]);
+}
+
+#[test]
 fn given_a_launched_browser_when_its_page_is_attached_and_driven_then_each_command_reaches_the_page_and_the_answers_come_back() {
     // Given a browser whose window can go fullscreen and a page that answers what the caller evaluates
     let window = Arc::new(Mutex::new(("maximized", 500, 900)));

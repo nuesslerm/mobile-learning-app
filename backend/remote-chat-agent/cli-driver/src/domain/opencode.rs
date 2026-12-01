@@ -109,7 +109,7 @@ pub fn prompt_body(prompt: &str, model: Option<&str>, plan: bool) -> Value {
 }
 
 pub fn reply_body(verdict: Verdict) -> Value {
-    json!({"reply": match verdict { Verdict::Accept => "once", Verdict::AcceptForSession => "always", Verdict::Decline | Verdict::Cancel => "reject" }})
+    json!({"reply": match verdict { Verdict::Accept => "once", Verdict::AcceptForSession => "always", Verdict::Decline | Verdict::Cancel | Verdict::AcceptEditsForSession => "reject" }})
 }
 
 /// The text of the error a response carries (`{"data":{"message"}}`, `{"message"}`), else its body cut short.

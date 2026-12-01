@@ -16,7 +16,6 @@ import { app } from '../../../../tests/flow/app';
 import { forgetLoggedLines, loggedLines } from '../../../../tests/flow/loggedLines';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ProblemCatalog } from '../../domain/problemCatalog';
 import { useCodeHistoryRequestStore } from '../../state/codeHistoryRequestStore';
 import { useCodeHistoryStore } from '../../state/codeHistoryStore';
 import { DEFAULT_RUNNER, useRunnerSettingStore } from '../../state/runnerSettingStore';
@@ -85,15 +84,13 @@ async function openMenu(): Promise<void> {
 }
 
 describe('the problem editor header (characterisation)', () => {
-  it('given the editor route with headers rendered, when it mounts, then the header shows the catalog title and its category and difficulty', async () => {
-    const problem = ProblemCatalog.getByIdOrThrow('two-sum');
-
+  it('given the editor route, when it mounts, then the header shows the workspace controls', async () => {
     await openEditor();
 
-    expect(screen.getByTestId('ProblemEditorHeaderTitle').textContent).toBe(problem.title);
-    expect(screen.getByTestId('ProblemEditorHeaderSubtitle').textContent).toBe(
-      `${problem.category} · ${problem.difficulty[0].toUpperCase()}${problem.difficulty.slice(1)}`
-    );
+    expect(screen.queryByTestId('ProblemEditorHeaderTitle')).toBeNull();
+    expect(screen.getByTestId('ProblemEditorMenuButton').textContent).toContain('Saved');
+    expect(screen.getByTestId('ProblemEditorLanguagePicker-Trigger').textContent).toBe('Python3');
+    expect(screen.getByTestId('EditorSettingsButton')).toBeTruthy();
   });
 
   it('given a clean buffer, when Back is pressed, then the router goes back and the screen logs editor.back as clean', async () => {
@@ -127,11 +124,12 @@ describe('the problem editor header (characterisation)', () => {
     expect(useCodeHistoryStore.getState().snapshots.map((snap) => [snap.problemId, snap.reason])).toContainEqual(['two-sum', 'navigate-away']);
   });
 
-  it('given the editor holds the caret, when the Info button is pressed, then the keyboard is dismissed and the description is pushed', async () => {
+  it('given the editor holds the caret, when Problem description is selected, then the keyboard is dismissed and the description is pushed', async () => {
     const { editor } = await openEditor();
     await editor.focus();
     await forgetLoggedLines();
 
+    await openMenu();
     await userEvent.click(screen.getByTestId('ProblemEditorInfoButton'));
 
     expect(routerHarness().pushes()).toEqual(['/leetcode/two-sum/description']);

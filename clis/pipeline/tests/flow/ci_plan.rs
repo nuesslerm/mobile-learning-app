@@ -353,7 +353,7 @@ fn given_a_plan_with_flow_and_typecheck_units_when_the_typecheck_shard_keys_are_
 }
 
 #[test]
-fn a_legs_plan_with_no_lookup_asks_no_service_for_its_running_commit_and_lists_every_leg_as_unknown() {
+fn a_legs_plan_lists_every_leg_as_unknown_and_takes_the_update_from_the_pointer() {
     // Given a pointer directory for the latest update and a checkout with no git history
     let dir = tempfile::tempdir().unwrap();
     let pointers = dir.path().join("pointers");
@@ -361,9 +361,9 @@ fn a_legs_plan_with_no_lookup_asks_no_service_for_its_running_commit_and_lists_e
     std::fs::write(pointers.join("latest-dev.json"), r#"{"commit":"0000000000000000000000000000000000000000"}"#).unwrap();
     let gh = dir.path().join("gh-output");
 
-    // When the legs are planned with --no-lookup
+    // When the legs are planned
     let run = run_wf(
-        &["ci", "plan", "legs", "--no-lookup", "--github-output"],
+        &["ci", "plan", "legs", "--github-output"],
         &RunOpts::default().cwd(dir.path()).env("GITHUB_OUTPUT", &gh.display().to_string()).env("WF_EAS_POINTER_DIR", &pointers.display().to_string()),
     );
 

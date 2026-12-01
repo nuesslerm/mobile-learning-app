@@ -1,12 +1,7 @@
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-  View,
-} from '@lib/tamagui-design-system';
+import { useSkinTheme } from '@lib/skin';
+import { Tabs } from '@lib/skin/ui';
 import React from 'react';
-import { PanResponder, Platform, ScrollView } from 'react-native';
+import { PanResponder, Platform, ScrollView, View } from 'react-native';
 
 import { PlanTab, type PlanEditor } from '../plan';
 import { useBlockViewSettingStore } from '../state/blockViewSettingStore';
@@ -18,7 +13,9 @@ const SWIPE_ACTIVATE_DX = 20;
 const SWIPE_THRESHOLD_PX = 60;
 
 // What the plan tab holds until the editor beside it has handed over its own: realising is held back, so these are never called.
-const nativePanel = Platform.OS === 'web' ? {} : { role: undefined, tabIndex: undefined, accessible: false };
+// On the web a panel is announced as its tab's; natively it is a plain box.
+const panel = Platform.OS === 'web' ? ({ role: 'tabpanel' } as const) : ({ accessible: false } as const);
+const HIDDEN_KEPT = { position: 'absolute', width: '100%', height: '100%', opacity: 0, pointerEvents: 'none' } as const;
 
 const NO_EDITOR: PlanEditor = {
   language: 'python',
@@ -29,19 +26,21 @@ const NO_EDITOR: PlanEditor = {
 type WorkspaceTab = 'plan' | 'code' | 'blocks';
 
 export function ProblemWorkspace({ id, seed, lang }: { id?: string; seed?: string; lang?: 'javascript' }) {
+  const { colors } = useSkinTheme();
   const aiEdit = useLeetCodeFlag('aiEdit');
   const blockView = useBlockViewSettingStore((s) => s.blockView);
   // Off by default, the code stays wired: see domain/featureFlags.ts. With neither tab on, the editor screen is the one view.
   return aiEdit || blockView ? (
     <TabbedWorkspace id={id} seed={seed} lang={lang} plan={aiEdit} blocks={blockView} />
   ) : (
-    <View flex={1} bg="$background">
+    <View style={{ flex: 1, backgroundColor: colors.bgBase }}>
       <ProblemEditorScreen id={id} seed={seed} lang={lang} underlapNativeHeader />
     </View>
   );
 }
 
 function TabbedWorkspace({ id, seed, lang, plan, blocks }: { id?: string; seed?: string; lang?: 'javascript'; plan: boolean; blocks: boolean }) {
+  const { colors } = useSkinTheme();
   const [picked, setTab] = React.useState<WorkspaceTab>('code');
   const [api, setApi] = React.useState<PlanEditor | null>(null);
   const [blocksSource, setBlocksSource] = React.useState<BlocksSource | null>(null);
@@ -80,64 +79,40 @@ function TabbedWorkspace({ id, seed, lang, plan, blocks }: { id?: string; seed?:
   );
 
   return (
-    <View flex={1} bg="$background">
+    <View style={{ flex: 1, backgroundColor: colors.bgBase }} {...panResponder.panHandlers}>
       {/* The responder sits on the tab shell, so a swipe is picked up over the
           tab bar and the Plan tab. The Code tab's editor is a web view that
           keeps its own gestures, so switching back is a tap on Code. */}
       <Tabs
-        flex={1}
+        tabs={[...(plan ? [{ value: 'plan', label: 'Plan' }] : []), { value: 'code', label: 'Code' }, ...(blocks ? [{ value: 'blocks', label: 'Blocks' }] : [])]}
         value={tab}
         onValueChange={handleTabChange}
-        {...panResponder.panHandlers}
+        testID="ProblemWorkspaceTabs"
+        itemTestID="ProblemWorkspaceTab"
+      />
+      {/* The editor stays mounted behind the other tabs: on the web it is not displayed, natively it is kept laid out and unseen. */}
+      <View
+        {...panel}
+        {...(Platform.OS !== 'web' && tab !== 'code' ? ({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const) : {})}
+        style={[{ flex: 1, display: tab === 'code' || Platform.OS !== 'web' ? 'flex' : 'none' }, Platform.OS !== 'web' && tab !== 'code' ? HIDDEN_KEPT : null]}
       >
-        <TabsList testID="ProblemWorkspaceTabs">
-          {plan ? (
-            <TabsTrigger value="plan" testID="ProblemWorkspaceTab-plan">
-              Plan
-            </TabsTrigger>
-          ) : null}
-          <TabsTrigger value="code" testID="ProblemWorkspaceTab-code">
-            Code
-          </TabsTrigger>
-          {blocks ? (
-            <TabsTrigger value="blocks" testID="ProblemWorkspaceTab-blocks">
-              Blocks
-            </TabsTrigger>
-          ) : null}
-        </TabsList>
-        <TabsContent {...nativePanel}
-          value="code"
-          forceMount
-          display={tab === 'code' || Platform.OS !== 'web' ? 'flex' : 'none'}
-          {...(Platform.OS !== 'web' && tab !== 'code' ? {
-            position: 'absolute', width: '100%', height: '100%', opacity: 0, pointerEvents: 'none',
-            accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants',
-          } as const : {})}
-        >
-          <ProblemEditorScreen id={id} seed={seed} lang={lang} onWorkspaceApi={setApi} active={tab === 'code'} onConsoleOpenChange={handleConsoleOpenChange} onBlocksSource={setBlocksSource} />
-        </TabsContent>
-        {plan ? (
-        <TabsContent {...nativePanel}
-          value="plan"
-          forceMount
-          display={tab === 'plan' ? 'flex' : 'none'}
-        >
-          {/* The editor is force-mounted beside this tab, so its API arrives
-              on the first frame or two. Until then the plan is fully usable
-              and only realising is held back -- never a dead screen. */}
+        <ProblemEditorScreen id={id} seed={seed} lang={lang} onWorkspaceApi={setApi} active={tab === 'code'} onConsoleOpenChange={handleConsoleOpenChange} onBlocksSource={setBlocksSource} />
+      </View>
+      {plan ? (
+        <View {...panel} style={{ flex: 1, display: tab === 'plan' ? 'flex' : 'none' }}>
+          {/* The editor is mounted beside this tab, so its API arrives on the first frame or two; until then only realising is held back. */}
           <PlanTab problemId={id ?? ''} {...(api ?? NO_EDITOR)} canRealize={api !== null} />
-        </TabsContent>
-        ) : null}
-        {blocks ? (
-          <TabsContent {...nativePanel} value="blocks" display={tab === 'blocks' ? 'flex' : 'none'}>
-            {tab === 'blocks' && blocksSource ? (
-              <ScrollView testID="ProblemWorkspaceBlocks">
-                <BlockView {...blocksSource} />
-              </ScrollView>
-            ) : null}
-          </TabsContent>
-        ) : null}
-      </Tabs>
+        </View>
+      ) : null}
+      {blocks && tab === 'blocks' ? (
+        <View {...panel} style={{ flex: 1 }}>
+          {blocksSource ? (
+            <ScrollView testID="ProblemWorkspaceBlocks">
+              <BlockView {...blocksSource} />
+            </ScrollView>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }

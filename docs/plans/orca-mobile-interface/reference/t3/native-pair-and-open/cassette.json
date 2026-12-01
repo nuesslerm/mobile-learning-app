@@ -1,0 +1,29 @@
+{
+  "content_hash": "sha256:7b7a95c1595717b6297bd349ef7d02b5d90d727e275f7ddb9b06c41c1f8b1613",
+  "interactions": 7,
+  "provenance": {
+    "driver": {
+      "name": "mimic-proxy",
+      "protocol": "mimic-proxy-record/1",
+      "version": "0.1.0"
+    },
+    "kind": "recorded",
+    "recorded_at": "2026-11-30T05:49:02.929Z",
+    "rules_hash": "sha256:4f466ab7ed61fb8c73b98a6c72d4766d56e1a0dcddae77ca8cc0af853bd8cb17",
+    "target": {
+      "commit": "24e77473ecf41bc1f7142529c7911c1c1aae1d76",
+      "name": "t3",
+      "pin_file": "/var/folders/lk/w33l0r9926gbm_lkl5s5202h0000gn/T/wf-appium-landing-f2ag4S/tree/tooling/t3-conformance/t3-pin.json",
+      "pin_hash": "sha256:79fee495aa396c9071a5c25120292b5e3c86dc095c66bea999feb90d1e5d0ae1",
+      "version": "0.1.9"
+    },
+    "tool": {
+      "mimic": "0.1.0"
+    }
+  },
+  "rules": {
+    "hash": "sha256:4f466ab7ed61fb8c73b98a6c72d4766d56e1a0dcddae77ca8cc0af853bd8cb17",
+    "path": "rules.json"
+  },
+  "schema": "mimic-cassette/1"
+}

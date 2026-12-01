@@ -43,8 +43,8 @@ export type DiffViewProps = {
  * new line number, a `+`/`-`/space marker, and the line text in the monospace
  * `code` Text variant.
  *
- * Backgrounds use the Tamagui color tokens `$green3` / `$red3` for added and
- * deleted lines -- both differ from the card background (`$color2`) in light
+ * Backgrounds use the Tamagui color tokens `green3` / `red3` for added and
+ * deleted lines -- both differ from the card background (`color2`) in light
  * and dark themes, so the diff rows stay readable when the page is themed.
  * No syntax highlighting: per the contract, this composite ships the raw text.
  *
@@ -53,7 +53,7 @@ export type DiffViewProps = {
  */
 export function DiffView({ files, testID }: DiffViewProps): ReactElement {
   return (
-    <YStack testID={testID} gap="$2">
+    <YStack testID={testID} gap="2">
       {files.map((file, i) => (
         <DiffFile key={`${file.path}-${i}`} index={i} file={file} />
       ))}
@@ -76,10 +76,10 @@ function DiffFile({ index, file }: { index: number; file: ParsedDiffFile }) {
 
   return (
     <YStack
-      rounded="$3"
+      rounded="3"
       borderWidth={1}
-      borderColor="$borderColor"
-      bg="$color2"
+      borderColor="border-color"
+      bg="color2"
       gap={0}
       overflow="hidden"
     >
@@ -121,22 +121,22 @@ function DiffFileHeader({
     <XStack
       testID={`DiffFile-${index}-Toggle`}
       items="center"
-      gap="$2"
-      px="$3"
-      py="$2"
-      bg="$color3"
+      gap="2"
+      px="3"
+      py="2"
+      bg="color3"
       borderBottomWidth={collapsed ? 0 : 1}
-      borderColor="$borderColor"
+      borderColor="border-color"
       cursor="pointer"
-      pressStyle={{ opacity: 0.7 }}
+      opacity="press:0.7"
       onPress={onToggle}
     >
       <Icon
         as={collapsed ? ChevronRight : ChevronDown}
         size={14}
-        color="$color11"
+        color="color11"
       />
-      <Text size="$2" color="$color" numberOfLines={1} flex={1}>
+      <Text size="2" color="color" numberOfLines={1} flex={1}>
         {path}
       </Text>
       <Badge variant="success">{`+${additions}`}</Badge>
@@ -149,13 +149,13 @@ function DiffHunk({ hunk }: { hunk: ParsedDiffHunk }): ReactElement {
   return (
     <YStack>
       <XStack
-        bg="$color3"
-        px="$3"
-        py="$1.5"
+        bg="color3"
+        px="3"
+        py="1-5"
         borderTopWidth={1}
-        borderColor="$borderColor"
+        borderColor="border-color"
       >
-        <Text size="$1" color="$color11" numberOfLines={1}>
+        <Text size="1" color="color11" numberOfLines={1}>
           {hunk.header}
         </Text>
       </XStack>
@@ -174,17 +174,17 @@ function DiffLine({ line }: { line: ParsedDiffLine }): ReactElement {
   const marker = line.kind === 'add' ? '+' : line.kind === 'del' ? '−' : ' ';
   return (
     <XStack
-      {...(line.kind === 'add' && { bg: '$green3' })}
-      {...(line.kind === 'del' && { bg: '$red3' })}
+      {...(line.kind === 'add' && { bg: 'green3' })}
+      {...(line.kind === 'del' && { bg: 'red3' })}
     >
       <DiffGutter no={line.oldNo} />
       <DiffGutter no={line.newNo} />
-      <XStack width={20} px="$1" items="center" justify="center">
-        <Text variant="code" size="$1">
+      <XStack width={20} px="1" items="center" justify="center">
+        <Text variant="code" size="1">
           {marker}
         </Text>
       </XStack>
-      <Text variant="code" size="$1" px="$2" py="$0.5">
+      <Text variant="code" size="1" px="2" py="0-5">
         {line.text}
       </Text>
     </XStack>
@@ -193,8 +193,8 @@ function DiffLine({ line }: { line: ParsedDiffLine }): ReactElement {
 
 function DiffGutter({ no }: { no?: number }): ReactElement {
   return (
-    <XStack width={50} px="$1" items="flex-end" justify="flex-end">
-      <Text variant="code" size="$1" color="$color11">
+    <XStack width={50} px="1" items="flex-end" justify="flex-end">
+      <Text variant="code" size="1" color="color11">
         {no ?? ''}
       </Text>
     </XStack>

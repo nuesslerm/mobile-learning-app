@@ -2,7 +2,7 @@
 
 The pinned native Orca client shows five saved tabs for the selected worktree. The [tabs sheet](orca-tabs.png) and [more-actions menu](orca-more-actions.png) were captured from the existing photo chat. The [settled reference conversation](../paired-chat/photo-thread.png) shows the original header and its controls.
 
-The installed native Expo release opened the same photo conversation through the authenticated T3 gateway. The [chat](expo-chat.png) now shows the connection state and the switcher. From the [picker](expo-tabs.png), the RCA runbook opened the other projected thread, verified its distinctive saved response, returned to the photo thread and verified its attachment. [Watch the recording](switch-tabs.mp4).
+The installed native Expo release opened the same photo conversation through the authenticated T3 gateway. The [chat](expo-chat.png) now shows the connection state and the switcher. From the [picker](expo-tabs.png), the RCA runbook opened the other projected thread, verified its distinctive saved response, returned to the photo thread and verified its attachment.
 
 The unmasked chat comparison found **494,512 of 3,785,760 pixels different (13.06%)**. The current endpoint supplies two openable T3 chats in the active project's RCA executor workspace. Orca's five saved worktree tabs, their titles, the checkout label, new-tab and source-control actions, composer controls and timestamps remain open.
 

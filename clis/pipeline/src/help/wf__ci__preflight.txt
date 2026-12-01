@@ -16,10 +16,8 @@ to finish is not live and valid. Checks run in parallel:
                   fails and names itself, no store declared passes
   ledger          the database answers and the ledger's tables exist (a
                   warning only: the budget skips its task checks without it)
-  vm-ops-api      a signed /health answers over the tailnet (every deploy leg
-                  goes through it)
-  reporting-service, remote-chat-agent
-                  /health answers (remote-chat-agent is a warning only)
+  remote-chat-agent
+                  /health answers (a warning only)
   github          the token is valid and 200 API calls are left
 
 Prints one JSON line {ok, failed: [names], checks: [{check, ok, required,
@@ -27,7 +25,7 @@ detail, next}]} and a table in the job summary; exit 1 when a required check
 failed. A check that is not required is a warning.
 
 Environment: GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID and GITHUB_SHA;
-optional GITHUB_API_URL, GITHUB_STEP_SUMMARY, WF_VM_STATS_URL (reporting-service),
+optional GITHUB_API_URL, GITHUB_STEP_SUMMARY,
 WF_PREFLIGHT_HEALTH (`name=url,name=url`, replaces the service checks) and
 WF_BLOB_CACHE=off.
 

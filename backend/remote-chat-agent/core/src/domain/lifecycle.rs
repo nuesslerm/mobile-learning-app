@@ -592,7 +592,7 @@ pub fn decide(model: &ReadModel, thread_id: &str, body: &Body, ctx: &Context) ->
             }
             one(Some(item), json!({"type": "queue.started", "item": item}))
         }
-        Body::Steer { turn, prompt, item } => {
+        Body::Steer { turn, prompt, item, client_message_id } => {
             if !active(thread) {
                 return refuse("THREAD_NOT_ACTIVE", msg::thread_not_active(thread_id));
             }
@@ -610,6 +610,9 @@ pub fn decide(model: &ReadModel, thread_id: &str, body: &Body, ctx: &Context) ->
             let mut event = json!({"type": "turn.steered", "prompt": steer.0});
             if let Some(item) = steer.1 {
                 event["item"] = json!(item);
+            }
+            if let Some(id) = client_message_id {
+                event["client_message_id"] = json!(id);
             }
             one(Some(&running.id), event)
         }
@@ -1009,17 +1012,19 @@ pub(crate) mod tests {
         let mut rig = Rig::new();
         rig.thread("t", Some("w1"), Some("claudeAgent"));
         rig.run("t", add("q1", "do this instead")).unwrap();
-        assert_eq!(code(rig.run("t", Body::Steer { turn: None, prompt: Some("x".into()), item: None })), "NO_TURN");
+        assert_eq!(code(rig.run("t", Body::Steer { turn: None, prompt: Some("x".into()), item: None, client_message_id: None })), "NO_TURN");
         rig.turn("t", "u1", "work", "…", "running");
         // When it is steered with a prompt, naming the wrong turn first, then with the queued item, then with an item that is not queued
-        let wrong = rig.run("t", Body::Steer { turn: Some("u0".into()), prompt: Some("x".into()), item: None });
-        let prompt = rig.run("t", Body::Steer { turn: Some("u1".into()), prompt: Some("go left".into()), item: None }).unwrap();
-        let item = rig.run("t", Body::Steer { turn: None, prompt: None, item: Some("q1".into()) }).unwrap();
-        let missing = rig.run("t", Body::Steer { turn: None, prompt: None, item: Some("q1".into()) });
+        let wrong = rig.run("t", Body::Steer { turn: Some("u0".into()), prompt: Some("x".into()), item: None, client_message_id: None });
+        let prompt = rig.run("t", Body::Steer { turn: Some("u1".into()), prompt: Some("go left".into()), item: None, client_message_id: Some("fixture-message".into()) }).unwrap();
+        let item = rig.run("t", Body::Steer { turn: None, prompt: None, item: Some("q1".into()), client_message_id: None }).unwrap();
+        let missing = rig.run("t", Body::Steer { turn: None, prompt: None, item: Some("q1".into()), client_message_id: None });
         // Then the wrong turn has none running, the steers are events of the running turn, the item's prompt is the steer and the item left the queue
         assert_eq!(code(wrong), "NO_TURN");
         assert_eq!((prompt[0]["turnId"].clone(), prompt[0]["event"]["prompt"].clone()), (json!("u1"), json!("go left")));
         assert_eq!((item[0]["event"]["prompt"].clone(), item[0]["event"]["item"].clone()), (json!("do this instead"), json!("q1")));
+        assert_eq!(prompt[0]["event"]["client_message_id"], "fixture-message");
+        assert!(item[0]["event"].get("client_message_id").is_none());
         assert!(rig.lifecycle("t").queue.is_empty());
         assert_eq!(code(missing), "ITEM_NOT_QUEUED");
     }

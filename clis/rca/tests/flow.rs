@@ -1,5 +1,5 @@
 //! The flow tests of `wf rca ask` and the git-state worker: they enter through the thin `rca` binary's argv, with opencode, git, pnpm
-//! and the ladder's pricing source replaced by stubs, and vm-ops-api by the fake of `wf_vmops::testing` behind a fake tailnet.
+//! and the ladder's pricing source replaced by stubs, and vm-ops-api by the fake of `wf_tailnet::testing` behind a fake tailnet.
 #[path = "flow/support/mod.rs"]
 mod support;
 
@@ -11,3 +11,6 @@ mod worker;
 
 #[path = "flow/login.rs"]
 mod login;
+
+#[path = "flow/mcp.rs"]
+mod mcp;

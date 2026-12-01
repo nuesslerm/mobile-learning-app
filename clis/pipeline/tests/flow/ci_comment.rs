@@ -28,6 +28,7 @@ const PASS_LOG: &str = "2026-10-23T10:00:05.0000000Z > nx run crate-wf-report:ca
 2026-10-23T10:00:09.0000000Z #4 CACHED
 2026-10-23T10:00:10.0000000Z #5 DONE 3.1s
 2026-10-23T10:00:11.0000000Z {\"exportS\": 219.5, \"uploadS\": 39.3, \"servedS\": 0.2}
+2026-10-23T10:00:12.0000000Z ts=1792749612 level=info source=ci-cache msg=\"compiler.output\" skin=tamagui runtime_xstack=70 runtime_ystack=70 hoisted_styles=365 stable_style_views=59 bundle_bytes=13729697
 ";
 
 const FLOW_LOG: &str = "2026-10-23T10:00:01.1234567Z ##[group]Run wf test run --stage flow-tests
@@ -236,13 +237,14 @@ fn a_red_run_gets_one_commit_comment_with_a_table_of_what_failed_and_no_secret_i
     assert_eq!(after_marker(shown["body"].as_str().unwrap()), after_marker(&body), "the preview is the body that is posted");
 
     // And a reader finds the verdict, the commit and the run, and the report: each job's cache hit rate, the Nx replays, the docker
-    // layers, the EAS seconds, and for each crate whether its tests ran or were replayed
+    // layers, the EAS seconds, what the compiler left in the bundle, and for each crate whether its tests ran or were replayed
     assert!(body.starts_with("<!-- ci-comment run:77 runner:github-actions-1 -->\n"), "{body}");
     assert!(body.lines().nth(1).is_some_and(|title| title.contains("failed") && title.contains("0123456")), "{body}");
     for link in ["https://github.com/o/r/commit/0123456789abcdef0123456789abcdef01234567", "https://github.com/o/r/actions/runs/77"] {
         assert!(body.contains(link), "{link} missing: {body}");
     }
-    for fact in ["90% hit", "Nx replayed 1 of 2", "docker layers cached 1 of 2", "EAS export 219.5 s, upload 39.3 s, served 0.2 s"] {
+    let compiler = "Tamagui compiler (tamagui): 70 + 70 stacks left to the runtime, 365 hoisted styles, 59 theme-bound views, 13729697 bytes of iOS JS";
+    for fact in ["90% hit", "Nx replayed 1 of 2", "docker layers cached 1 of 2", "EAS export 219.5 s, upload 39.3 s, served 0.2 s", compiler] {
         assert!(body.contains(fact), "{fact} missing: {body}");
     }
     let line_of = |needle: &str| body.lines().find(|l| l.contains(needle)).unwrap_or_else(|| panic!("{needle} missing: {body}")).to_string();
@@ -432,68 +434,6 @@ fn iso(secs: i64) -> String {
     format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z", if m <= 2 { y + 1 } else { y }, m, d, rem / 3600, rem % 3600 / 60, rem % 60)
 }
 
-/// A green run that finished a few minutes ago, with the VM's numbers served for that span (a gap of `hole_min` minutes in the middle).
-fn vm_run(github: &Github, hole_min: i64) -> String {
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
-    let (start, end) = (now - 600, now - 120);
-    let mut recent = job(500, "plan", "success", &iso(end), json!([]));
-    recent["started_at"] = json!(iso(start));
-    github.serve(&json!([recent]), json!([]), created(), updated());
-    let mut points = Vec::new();
-    for minute in 0..8i64 {
-        if hole_min > 0 && minute > 2 && minute <= 2 + hole_min {
-            continue;
-        }
-        let ts = (start + minute * 60 + 30) * 1000;
-        let host = |metric: &str, value: f64| json!({ "ts": ts, "scope": "host", "name": "host", "metric": metric, "value": value });
-        points.extend([host("cpu", 20.0 + minute as f64), host("memory_used", 5.0e9), host("memory_total", 12.5e9), host("psi_io", if minute == 4 { 62.0 } else { 3.0 })]);
-    }
-    let vm = MockServer::start(None);
-    vm.routes(&[("GET /api/metrics/series?window=24h&scope=host", MockReply::json(200, json!({ "window": "24h", "points": points })))]);
-    let url = format!("http://127.0.0.1:{}", vm.port);
-    std::mem::forget(vm);
-    url
-}
-
-#[test]
-fn the_report_shows_what_the_vm_was_doing_while_the_jobs_ran_and_when_it_stopped_sampling() {
-    // Given a run that finished minutes ago and a reporting-service that stored the VM's numbers for it
-    let github = Github::start();
-    let vm = vm_run(&github, 0);
-
-    // When wf reports
-    let r = github.comment_wf_with(&["--dry-run"], &[("WF_VM_STATS_URL", &vm), ("WF_TAILNET_SOCKS", "")]);
-
-    // Then the worst I/O wait of the run is in the report with its value, and the VM is said to have kept up
-    let body = last_json(&r)["body"].as_str().unwrap().to_string();
-    assert!(body.contains("62%"), "the I/O wait peak: {body}");
-    assert!(body.to_lowercase().contains("no gaps"), "{body}");
-    let charts: Vec<&str> = body.split("```mermaid\n").skip(1).map(|c| c.split("```").next().unwrap_or("")).collect();
-    assert!(charts.iter().all(|c| c.starts_with("xychart-beta") && c.contains("bar [") && !c.contains("line [")), "only vertical bar charts, which a phone in portrait draws whole: {body}");
-    assert!(!body.contains("gantt"), "{body}");
-    assert!(charts.iter().any(|c| c.contains("62.0")), "a chart of the I/O wait carries its peak: {body}");
-
-    // Given the VM stopped sampling for four minutes in the middle of the run
-    let stalled = vm_run(&github, 4);
-    let r = github.comment_wf_with(&["--dry-run"], &[("WF_VM_STATS_URL", &stalled), ("WF_TAILNET_SOCKS", "")]);
-    // Then the report says it stalled
-    let body = last_json(&r)["body"].as_str().unwrap().to_string();
-    assert!(body.to_lowercase().contains("stalled") && !body.to_lowercase().contains("no gaps"), "{body}");
-}
-
-#[test]
-fn a_report_is_still_made_when_the_vm_cannot_be_asked_and_it_says_so() {
-    // Given a run that finished minutes ago and nothing answering where the VM's numbers live
-    let github = Github::start();
-    let _ = vm_run(&github, 0);
-    // When wf reports
-    let r = github.comment_wf_with(&["--dry-run"], &[("WF_VM_STATS_URL", "http://127.0.0.1:9"), ("WF_TAILNET_SOCKS", "")]);
-    // Then the report is made, with a line that the VM's stats are unavailable
-    let out = last_json(&r);
-    assert_eq!((r.exit_code, out["ok"].clone()), (0, json!(true)), "{}{}", r.stdout, r.stderr);
-    assert!(out["body"].as_str().unwrap().contains("unavailable"), "{out}");
-}
-
 #[test]
 fn a_test_run_never_writes_into_the_real_job_summary() {
     // Given a runner whose summary file the test process inherits
@@ -553,6 +493,7 @@ fn a_failure_a_task_prints_behind_nxs_project_label_is_the_cause_and_the_stage_s
 }
 
 const TIMED_LOG: &str = "2026-10-23T10:00:00.0000000Z crate-slow: test ci::very_slow ... 
+2026-10-23T10:00:00.0000000Z - **pnpm** (core-tests): partial (matched restore key `pnpm-Linux-X64-previous`), restored 2095 MB
 2026-10-23T10:03:20.0000000Z crate-slow: ok
 2026-10-23T10:03:21.0000000Z crate-slow: test result: ok. 1 passed; 0 failed; finished in 200.00s
 2026-10-23T10:03:30.0000000Z Task Execution Timings:
@@ -563,13 +504,16 @@ const TIMED_LOG: &str = "2026-10-23T10:00:00.0000000Z crate-slow: test ci::very_
 2026-10-23T10:03:30.0000000Z   Cache:             0/1 hit (0%)
 2026-10-23T10:03:30.0000000Z   Critical path:     3m 20s (1 task)
 2026-10-23T10:03:30.0000000Z   Recoverable time:  10.0s (5% of the run)
-2026-10-23T10:03:31.0000000Z wf: sccache {\"hits\":\"3\",\"misses\":\"7\",\"writeErrors\":\"0\"}
+2026-10-23T10:03:30.0000000Z verify: nx lint over 2 projects: 1 of 2 tasks replayed from the cache
+2026-10-23T10:03:30.0000000Z ts=1792749810 level=info source=ci-cache msg=\"nx.stage.summary\" stage=typecheck-lint-unit-tests target=lint ran=1 replayed=1 replay_ratio=0.50
+2026-10-23T10:03:30.0000000Z ts=1792749810 level=info source=ci-cache msg=\"nx.stage.summary\" stage=flow-tests target=cargo-flow ran=1 replayed=2 replay_ratio=0.67
+2026-10-23T10:03:31.0000000Z - **sccache-flow-tests** (core-tests) before save: 214 MB, Compile requests 10;Cache hits 3;Cache misses 7;Cache misses (Rust) 7;, not saving, exact key hit
 2026-10-23T10:03:31.0000000Z wf: nx cost {\"target\":\"cargo-flow\",\"cpuSeconds\":120.0,\"writtenBytes\":2000000000,\"seconds\":100.0}
 ";
 
 #[test]
-fn the_report_says_where_the_time_went_what_waited_who_wrote_the_disk_and_what_the_caches_missed() {
-    // Given a run whose second job waited 100 s for the runner and ran a 200 s test, and a VM that stored a container's disk writes
+fn the_report_says_where_the_time_went_what_waited_and_what_the_caches_missed() {
+    // Given a run whose second job waited 100 s for the runner and ran a 200 s test
     let github = Github::start();
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
     let start = now - 900;
@@ -579,29 +523,19 @@ fn the_report_says_where_the_time_went_what_waited_who_wrote_the_disk_and_what_t
     let mut flow = job(501, "flow-tests", "success", &iso(start + 650), steps);
     (flow["created_at"], flow["started_at"]) = (json!(iso(start + 100)), json!(iso(start + 200)));
     github.serve_log(&json!([plan, flow]), json!([]), json!([]), created(), updated(), TIMED_LOG);
-    let container = |ts: i64, metric: &str, value: f64| json!({ "ts": ts * 1000, "scope": "container", "name": "agent-shell", "metric": metric, "value": value });
-    let containers = json!([container(start + 210, "disk_write_bytes", 1.0e9), container(start + 500, "disk_write_bytes", 3.5e9), container(start + 300, "cpu", 80.0)]);
-    let host = |m: i64, metric: &str, value: f64| json!({ "ts": (start + m * 60 + 30) * 1000, "scope": "host", "name": "host", "metric": metric, "value": value });
-    let hosts: Vec<Value> = (0..10).flat_map(|m| [host(m, "cpu", 90.0), host(m, "cpu_steal", 10.0)]).collect();
-    let vm = MockServer::start(None);
-    let since = (start - 60) * 1000;
-    vm.routes(&[
-        ("GET /api/metrics/series?window=24h&scope=host", MockReply::json(200, json!({ "points": hosts }))),
-        (&format!("GET /api/metrics/series?window=24h&scope=container&metric=cpu,memory,disk_read_bytes,disk_write_bytes&since={since}"), MockReply::json(200, json!({ "points": containers }))),
-    ]);
-    let url = format!("http://127.0.0.1:{}", vm.port);
 
     // When wf reports
-    let r = github.comment_wf_with(&["--dry-run"], &[("WF_VM_STATS_URL", &url), ("WF_TAILNET_SOCKS", "")]);
+    let r = github.comment_wf_with(&["--dry-run"], &[("WF_TAILNET_SOCKS", "")]);
 
-    // Then the wait is named, the slow test and task are named, the disk writer is named with its bytes, and the cache misses are listed
+    // Then the wait is named, the slow test and task are named, and the cache misses are listed
     let body = last_json(&r)["body"].as_str().unwrap().to_string();
     assert!(body.contains("Waited for the runner: **flow-tests** 1m 40s"), "{body}");
     assert!(body.contains("ci::very_slow") && body.contains("crate-slow:cargo-flow"), "{body}");
-    assert!(body.contains("agent-shell") && body.contains("2.5 GB"), "the container that wrote 2.5 GB: {body}");
     assert!(body.contains("sccache 30% (3/10)") && body.contains("Nx runs"), "{body}");
+    assert!(body.contains("| flow-tests | 60% (3/5) |") && body.contains("Nx tasks replayed 57% (4/7)"), "{body}");
+    assert!(body.contains("pnpm store 0 exact, 1 fallback, 0 miss, 0 failed"), "{body}");
+    assert!(body.lines().any(|line| line.starts_with("| flow-tests |") && line.contains("| fallback |")), "{body}");
     assert!(body.contains("| flow-tests | cargo-flow | 120 s | 60% | 2.0 GB | 100 s |"), "the stage's CPU seconds, share of both cores and bytes written: {body}");
-    assert!(body.contains("the host was busy 1.80 = containers 0.80 + the hypervisor 0.20 + not in any container 0.80 (44% of the busy time)"), "the two-core split of the busy time: {body}");
 }
 
 const BASE: i64 = 1_793_000_000;
@@ -1483,6 +1417,39 @@ fn the_cache_health_verb_does_not_fail_a_run_it_could_not_read() {
     let out = last_json(&r);
     assert_eq!((r.exit_code, out["ok"].clone()), (0, json!(null)), "{}{}", r.stdout, r.stderr);
     assert!(out["reason"].is_string(), "{out}");
+}
+
+#[test]
+fn the_cache_health_verb_uses_published_cache_events_when_github_is_unavailable() {
+    // Given one job's uploaded ledger with an Azure credential failure and a failed pnpm restore
+    let ledger = tempfile::tempdir().unwrap();
+    let job = ledger.path().join("ci-db-core-tests-4");
+    std::fs::create_dir(&job).unwrap();
+    let db = wf_bucket::ci_db::open_ledger(&job.join("rows.sqlite")).unwrap();
+    db.execute_batch(
+        "INSERT INTO CI_METRICS (RUN_ID, TS, METRIC, SCOPE, NAME, VALUE) VALUES
+           ('77', 1, 'ci.cache.degraded', 'nx', 'credential', 1),
+           ('77', 2, 'ci.nx.tasks', 'flow-tests', 'hit', 3),
+           ('77', 3, 'ci.nx.tasks', 'flow-tests', 'ran', 1),
+           ('76', 4, 'ci.cache.degraded', 'metro', 'unreachable', 1);
+         INSERT INTO CI_CACHE_EVENTS (RUN_ID, TS, JOB, STAGE, SHARD, LAYER, PHASE, MATCH_KIND, OUTCOME, REASON)
+         VALUES ('77', 5, 'core-tests', 'core-tests', '4/6', 'pnpm', 'restore', 'none', 'error', 'HTTP 503');",
+    ).unwrap();
+    drop(db);
+
+    // When GitHub cannot list the jobs of run 77
+    let github = Github::start();
+    let r = health_wf_with(&github, "push", &[("GITHUB_API_URL", "http://127.0.0.1:1"), ("GITHUB_RUN_ATTEMPT", "1"), ("WF_CI_LEDGERS", ledger.path().to_str().unwrap())]);
+
+    // Then the published evidence still fails the health gate and explains the limited coverage
+    let out = last_json(&r);
+    assert_eq!((r.exit_code, out["ok"].clone(), out["source"].clone()), (1, json!(false), json!("job-ledgers")), "{r:?}");
+    let findings = out["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 2, "{out}");
+    assert!(findings.iter().any(|f| f["detail"].as_str().unwrap().contains("nx went cold (credential)")));
+    assert!(findings.iter().any(|f| f["detail"].as_str().unwrap().contains("pnpm restore failed (HTTP 503)")));
+    assert_eq!(out["stages"][0], json!({ "job": "core-tests-4", "stage": "flow-tests", "replayed": 3, "tasks": 4 }));
+    assert!(out["notes"][0].as_str().unwrap().contains("partial"));
 }
 
 const RESTORE_FAILED_LOG: &str = "2026-10-23T10:00:08.0000000Z ts=1793000000 level=warn source=ci-cache msg=\"cache.event\" layer=nx phase=restore outcome=error match_kind=none key=nx-integration-tests-3of4-Linux-X64-Pipeline-77-1 matched_key=\"\" stage=integration-tests shard=3of4 entries=\"\" db_rows=\"\" size_bytes=\"\" duration_ms=2100 reason=\"Failed to restore: HTTP 503\"
@@ -2799,7 +2766,7 @@ fn this_run<'a>(body: &'a str, heading: &str) -> &'a str {
     under(body, heading).rsplit("**This run**").next().unwrap_or_default().trim()
 }
 
-const SKELETON: [&str; 12] = [
+const SKELETON: [&str; 11] = [
     "### ⏱️ Where the time went",
     "### Jobs",
     "### Fixed cost and the runner pool",
@@ -2807,7 +2774,6 @@ const SKELETON: [&str; 12] = [
     "### Trend",
     "### Where the idle time is",
     "### What to do",
-    "### 🖥️ VM during the run",
     "### 🗄️ Cache",
     "### 🗄️ Cache health",
     "### Cache problems",

@@ -50,6 +50,12 @@ pub struct ToolServer {
     pub token: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GoalControl {
+    Pause,
+    Clear,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct TurnRequest {
     pub thread_id: String,
@@ -60,6 +66,12 @@ pub struct TurnRequest {
     pub prompt: String,
     pub runtime_mode: String,
     pub interaction_mode: String,
+    pub provider_events: bool,
+    pub goal_objective: Option<String>,
+    pub resume_goal: bool,
+    pub goal_control: Option<GoalControl>,
+    pub reasoning_effort: Option<String>,
+    pub fast_mode: Option<bool>,
     /// The CLI's conversation to go on with (Claude Code's `--resume`, opencode's `--session`, Codex's `thread/resume`), when the thread has one.
     pub resume: Option<String>,
     /// The tool server a live CLI is started with (a process keeps the one it started with); none for a driver that is told of it by its command.

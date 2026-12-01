@@ -4,9 +4,8 @@ import type {
   MenuNode,
   MenuSectionNode,
   MenuSubmenuNode,
-} from '@lib/tamagui-design-system';
-import { validateMenuTree } from '@lib/tamagui-design-system';
-import { SlidersHorizontal } from '@lib/tamagui-design-system/icons';
+} from '@lib/skin';
+import { validateMenuTree } from '@lib/skin';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -66,7 +65,7 @@ describe('editorSettingsMenu', () => {
       label: 'Python3',
       sfSymbol: 'slider.horizontal.3',
     });
-    expect(menu.icon).toBe(SlidersHorizontal);
+    expect(menu.icon).toBe('sliders-horizontal');
   });
 
   it('Given the defaults, When the menu is built, Then two sections hold the recording\'s six rows in order', () => {

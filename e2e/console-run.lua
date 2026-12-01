@@ -59,6 +59,14 @@ local function bounds(id) local e = device:get_element({id=id}); return e and e.
 local function text(id) local e = device:get_element({id=id}); return e and e.text or nil end
 local function screen() return device:get_device_state('screen') end
 
+-- a focused case field brings the keyboard up and the sheet follows it: the footer is tapped once it rests above the keyboard
+local function footer_above_keyboard()
+  device:extended_wait_until{condition=function()
+    local kb, run = device:get_device_state('keyboard'), device:get_element({id='ConsoleFooterRun'})
+    return kb.visible and kb.bounds ~= nil and run ~= nil and run.bounds.bottom <= kb.bounds.top + 2
+  end, timeout=5000, interval=100, optional=true}
+end
+
 local function hydrated()
   if android then return end
   device:extended_wait_until{condition=function() return logged('route.change') end, timeout=60000, interval=250, label='the page hydrated'}
@@ -102,7 +110,7 @@ local function open_editor(code)
 end
 
 local function choose_device()
-  open("/", 'LeetcodeListRunnerRow')
+  open("/blind75", 'LeetcodeListRunnerRow')
   if android then
     device:tap_on({id='LeetcodeListRunnerDevice'})
     return
@@ -139,6 +147,17 @@ end
 
 local function verdict(want, secs)
   device:extended_wait_until{visible={id='ConsoleResultVerdict', text=want}, timeout=(secs or 120) * 1000, label='the verdict ' .. want}
+end
+
+-- the sheet rises over a few frames: a picture taken on the way showed it lower than its golden (6 % off, once in three runs)
+local function sheet_at_rest()
+  local last
+  device:extended_wait_until{condition=function()
+    local now = bounds('ConsoleSheet')
+    local same = last ~= nil and now ~= nil and now.top == last.top and now.bottom == last.bottom
+    last = now
+    return same
+  end, timeout=5000, interval=150, label='the sheet holds still'}
 end
 
 local function assert_clean_log()
@@ -191,6 +210,7 @@ local ok, failure = pcall(function()
     device:extended_wait_until{visible={id='ConsoleField-s'}, timeout=10000, label='the field'}
     input_before = text('ConsoleField-s')
     assert_true(input_before and #input_before > 0, "the field is empty")
+    sheet_at_rest()
     device:assert_screenshot("console-testcase")
     local before = count_logged('editor_v2.console.run_end')
     device:tap_on({id='ConsoleFooterRun'})
@@ -202,7 +222,8 @@ local ok, failure = pcall(function()
   end)
 
   run_flow("the rail's Run above the keyboard lowers it and runs", function()
-    device:tap_on({css='.cm-content'})
+    -- the first line: the open result sheet covers the middle of the editor
+    device:tap_on({css='.cm-line'})
     device:extended_wait_until{visible={id='EditorHelperRails'}, timeout=15000, label='the rail'}
     device:extended_wait_until{not_visible={id='ConsoleSheet'}, timeout=15000, label='the sheet closed for the editor'}
     local run, rail = bounds('ConsoleBarRun'), bounds('EditorHelperRails')
@@ -226,6 +247,7 @@ local ok, failure = pcall(function()
     device:extended_wait_until{visible={id='ConsoleField-s'}, timeout=10000, label='the custom case field'}
     local starts, before = count_logged('editor_v2.console.run_start'), count_logged('editor_v2.console.run_end')
     -- the first tap blurs the focused field and the keyboard's leaving moves the footer under it: a tap is repeated until the run starts
+    footer_above_keyboard()
     for _ = 1, 5 do
       device:tap_on({id='ConsoleFooterRun'})
       if device:extended_wait_until{condition=function() return count_logged('editor_v2.console.run_start') > starts end, timeout=2500, interval=250, optional=true} then break end
@@ -236,7 +258,7 @@ local ok, failure = pcall(function()
   end)
 
   run_flow("a run that never ends ends in Time Limit Exceeded", function()
-    device:tap_on({css='.cm-content'})
+    device:tap_on({css='.cm-line'})
     device:extended_wait_until{visible={id='EditorHelperRails'}, timeout=15000, label='the rail'}
     device:press_key('Ctrl+End')
     device:input_text('\nHANG = True')
@@ -258,6 +280,7 @@ local ok, failure = pcall(function()
     verdict('Wrong Answer')
     device:extended_wait_until{visible={id='ConsoleResultCounts', text='.* / .* testcases passed'}, timeout=10000, label='the counts'}
     assert_true(text('ConsoleResultOutput') ~= text('ConsoleResultExpected'), "Output equals Expected on a wrong answer")
+    sheet_at_rest()
     device:assert_screenshot("console-submit-wrong-answer")
     assert_clean_log()
   end)
@@ -271,6 +294,7 @@ local ok, failure = pcall(function()
     verdict('Runtime Error')
     device:extended_wait_until{visible={id='ConsoleResultLine', text='Line 3.*'}, timeout=10000, label='Line 3'}
     device:extended_wait_until{condition=function() return marked() ~= nil end, timeout=10000, label='the failing line is marked'}
+    sheet_at_rest()
     device:assert_screenshot("console-result-error")
     local sheet_top = bounds('ConsoleSheet').top
     device:tap_on({id='ConsoleResultLine'})

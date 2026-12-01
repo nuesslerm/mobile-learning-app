@@ -1,11 +1,13 @@
-import { YStack } from '@lib/tamagui-design-system/primitives';
+import { useSkinTheme } from '@lib/skin';
+import { View } from 'react-native';
 
 import { ConsoleActions, type ConsoleActionsProps } from './ConsoleActions';
 
 export function ConsoleFooter({ canvas, ...props }: Omit<ConsoleActionsProps, 'variant'>) {
+  const { colors } = useSkinTheme();
   return (
-    <YStack pt="$2" pb={canvas ? 12 : "$3"} borderTopWidth={canvas ? 0 : 1} borderColor="$borderColor">
+    <View style={{ paddingTop: 7, paddingBottom: canvas ? 12 : 13, borderTopWidth: canvas ? 0 : 1, borderColor: colors.borderSubtle }}>
       <ConsoleActions variant="footer" canvas={canvas} {...props} />
-    </YStack>
+    </View>
   );
 }

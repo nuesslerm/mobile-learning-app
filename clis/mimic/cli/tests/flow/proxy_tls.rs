@@ -1,8 +1,9 @@
 //! `wf mimic proxy record --allow-host`: the explicit proxy. A client asks for an HTTPS host by name; an approved host is
 //! intercepted under a disposable CA and recorded, anything else passes through unread, and what was not covered is said.
+use crate::proxy::{head_of, socket, Client};
 use crate::proxy_support::*;
 use rustls::pki_types::pem::PemObject;
-use rustls::pki_types::{CertificateDer, ServerName};
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName};
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::Path;
@@ -30,16 +31,21 @@ fn tunnel(proxy: SocketAddr, target: &str) -> Result<TcpStream, u16> {
 }
 
 /// One HTTPS request through the proxy by a client that trusts only the CA in `trusted`: the answer, or why TLS failed.
-fn https(proxy: SocketAddr, port: u16, trusted: &Path, request: &str) -> Result<String, String> {
+fn client_tls(proxy: SocketAddr, port: u16, trusted: &Path, alpn: &[&[u8]]) -> Result<rustls::StreamOwned<rustls::ClientConnection, TcpStream>, String> {
     let stream = tunnel(proxy, &format!("127.0.0.1:{port}")).map_err(|status| format!("the proxy answered {status}"))?;
     let mut roots = rustls::RootCertStore::empty();
     for certificate in CertificateDer::pem_file_iter(trusted).map_err(|e| e.to_string())? {
         roots.add(certificate.map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     }
     let provider = Arc::new(rustls::crypto::ring::default_provider());
-    let config = rustls::ClientConfig::builder_with_provider(provider).with_safe_default_protocol_versions().map_err(|e| e.to_string())?.with_root_certificates(roots).with_no_client_auth();
+    let mut config = rustls::ClientConfig::builder_with_provider(provider).with_safe_default_protocol_versions().map_err(|e| e.to_string())?.with_root_certificates(roots).with_no_client_auth();
     let name = ServerName::try_from("127.0.0.1").map_err(|e| e.to_string())?;
-    let mut tls = rustls::StreamOwned::new(rustls::ClientConnection::new(Arc::new(config), name).map_err(|e| e.to_string())?, stream);
+    config.alpn_protocols = alpn.iter().map(|name| name.to_vec()).collect();
+    Ok(rustls::StreamOwned::new(rustls::ClientConnection::new(Arc::new(config), name).map_err(|e| e.to_string())?, stream))
+}
+
+fn https(proxy: SocketAddr, port: u16, trusted: &Path, request: &str) -> Result<String, String> {
+    let mut tls = client_tls(proxy, port, trusted, &[])?;
     tls.write_all(request.as_bytes()).map_err(|e| e.to_string())?;
     let mut answer = Vec::new();
     match tls.read_to_end(&mut answer) {
@@ -48,6 +54,33 @@ fn https(proxy: SocketAddr, port: u16, trusted: &Path, request: &str) -> Result<
         Err(e) => return Err(e.to_string()),
     }
     Ok(String::from_utf8_lossy(&answer).into_owned())
+}
+
+fn enroll(dir: &Path, mode: &str, proxy: SocketAddr, exported: &Path, trusted: &Path) -> serde_json::Value {
+    use base64::Engine;
+
+    let ready: serde_json::Value = serde_json::from_slice(&std::fs::read(dir.join(format!("ready-{mode}.json"))).unwrap()).unwrap();
+    let enrollment = &ready["enrollment"];
+    let url = enrollment["url"].as_str().expect("the proxy advertises a certificate download");
+    let path = url.strip_prefix(&format!("http://{proxy}")).expect("the download is on the proxy listener");
+    let mut denied = TcpStream::connect(proxy).unwrap();
+    write!(denied, "GET {path} HTTP/1.1\r\nHost: other.fixture.test\r\nConnection: close\r\n\r\n").unwrap();
+    assert!(head_of(&mut denied).0.starts_with("HTTP/1.1 403"));
+    let mut conn = TcpStream::connect(proxy).unwrap();
+    write!(conn, "GET {path} HTTP/1.1\r\nHost: {proxy}\r\nConnection: close\r\n\r\n").unwrap();
+    let (head, mut cert) = head_of(&mut conn);
+    conn.read_to_end(&mut cert).unwrap();
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    assert!(head.contains("application/x-x509-ca-cert") && head.contains("no-store"), "{head}");
+    assert_eq!(enrollment["fingerprint"], mimic_core::json::sha256_label(&cert));
+    let exported = CertificateDer::pem_file_iter(exported).unwrap().next().unwrap().unwrap();
+    assert_eq!(cert, exported.as_ref());
+    for key in ["install", "trust", "remove"] {
+        assert!(enrollment[key].as_str().is_some_and(|s| !s.is_empty()), "{enrollment}");
+    }
+    let pem = base64::engine::general_purpose::STANDARD.encode(cert);
+    std::fs::write(trusted, format!("-----BEGIN CERTIFICATE-----\n{pem}\n-----END CERTIFICATE-----\n")).unwrap();
+    enrollment.clone()
 }
 
 fn ingest() -> String {
@@ -122,14 +155,26 @@ fn given_a_recording_made_through_the_explicit_proxy_when_it_is_replayed_with_th
     let (set, ca, replay_ca) = (dir.path().join("set"), dir.path().join("mimic-ca.pem"), dir.path().join("replay-ca.pem"));
     let (port, host) = (upstream.port, format!("127.0.0.1:{}", upstream.port));
     let mut record = Tool::start(dir.path(), &["record", "--set", &text(&set), "--allow-host", &host, "--upstream-ca", &text(&upstream.ca), "--ca-out", &text(&ca)], &[]);
-    https(record.addr, port, &ca, &ingest()).expect("the request is answered");
-    assert_eq!(record.stop().code, 0);
+    let trusted = dir.path().join("client-trust.pem");
+    let record_enrollment = enroll(dir.path(), "record", record.addr, &ca, &trusted);
+    https(record.addr, port, &trusted, &ingest()).expect("the request is answered");
+    std::fs::write(&trusted, []).unwrap();
+    assert!(https(record.addr, port, &trusted, &ingest()).unwrap_err().contains("UnknownIssuer"));
+    let recorded = record.stop();
+    assert_eq!(recorded.code, 0, "{}", recorded.stdout);
+    assert_eq!(recorded.json["enrollment"], record_enrollment);
+    assert_eq!(recorded.json["gaps"]["intercepted"][&host], 1);
+    assert_eq!(recorded.json["gaps"]["rejected_ca"][&host], 1);
     drop(upstream);
     let other = echo();
 
     // When the set is replayed as an explicit proxy, a client repeats the request, and another asks for a host nobody approved
     let mut replay = Tool::start(dir.path(), &["replay", &text(&set), "--allow-host", &host, "--ca-out", &text(&replay_ca)], &[]);
-    let answer = https(replay.addr, port, &replay_ca, &ingest()).expect("the replay answers");
+    let replay_enrollment = enroll(dir.path(), "replay", replay.addr, &replay_ca, &trusted);
+    assert_ne!(record_enrollment["fingerprint"], replay_enrollment["fingerprint"]);
+    let answer = https(replay.addr, port, &trusted, &ingest()).expect("the replay answers");
+    std::fs::write(&trusted, []).unwrap();
+    assert!(https(replay.addr, port, &trusted, &ingest()).unwrap_err().contains("UnknownIssuer"));
     let refused = tunnel(replay.addr, &other.to_string());
     let ended = replay.stop();
 
@@ -138,7 +183,66 @@ fn given_a_recording_made_through_the_explicit_proxy_when_it_is_replayed_with_th
     // and the other host was refused, and nothing left the machine
     assert_eq!(refused.err(), Some(403));
     assert_eq!((ended.code, &ended.json["ok"], &ended.json["upstream_connections"], &ended.json["http"]["matched"]), (0, &json!(true), &json!(0), &json!(1)), "{}", ended.stdout);
+    assert_eq!(ended.json["enrollment"], replay_enrollment);
+    assert_eq!(ended.json["gaps"]["intercepted"][&host], 1);
+    assert_eq!(ended.json["gaps"]["rejected_ca"][&host], 1);
     assert_eq!(&ended.json["gaps"]["refused"][&other.to_string()], &json!(1), "{}", ended.stdout);
+}
+
+#[test]
+fn peer_scoped_proxy_restricts_ca_downloads_and_recording_to_the_selected_device() {
+    // Given a fixture server and a listener restricted to its test device.
+    let dir = tempfile::tempdir().unwrap();
+    let upstream = MockHttps::start();
+    upstream.reply(&json!({"accepted": true}).to_string());
+    let set = dir.path().join("set");
+    let ca = dir.path().join("ca.pem");
+    let trust = dir.path().join("trust.pem");
+    let host = format!("127.0.0.1:{}", upstream.port);
+    let mut record = Tool::start(dir.path(), &["record", "--set", &text(&set), "--allow-host", &host,
+        "--upstream-ca", &text(&upstream.ca), "--ca-out", &text(&ca), "--client-ip", "127.0.0.1"], &[]);
+
+    // When an approved client enrolls, records the fixture, and requests a different host.
+    enroll(dir.path(), "record", record.addr, &ca, &trust);
+    assert!(https(record.addr, upstream.port, &trust, &ingest()).unwrap().starts_with("HTTP/1.1 200"));
+    assert_eq!(tunnel(record.addr, "other.fixture.test:443").err(), Some(403));
+    let recorded = record.stop();
+
+    // Then only the approved upstream was reached.
+    assert_eq!(recorded.code, 0, "{}", recorded.stdout);
+    assert_eq!(recorded.json["upstream_connections"], 1);
+    assert_eq!(recorded.json["gaps"]["refused"]["other.fixture.test:443"], 1);
+    assert_eq!(recorded.json["gaps"]["tunnelled"], json!({}));
+    drop(upstream);
+
+    // And a replay exposed to another device closes this client's connection before reading any request.
+    let mut replay = Tool::start(dir.path(), &["replay", &text(&set), "--allow-host", &host,
+        "--ca-out", &text(&ca), "--client-ip", "127.0.0.2"], &[]);
+    let mut blocked = TcpStream::connect(replay.addr).unwrap();
+    blocked.set_read_timeout(Some(std::time::Duration::from_secs(2))).unwrap();
+    assert_eq!(blocked.read(&mut [0u8]).unwrap(), 0);
+    let replayed = replay.stop();
+    assert_eq!(replayed.code, 0, "{}", replayed.stdout);
+    assert_eq!(replayed.json["upstream_connections"], 0);
+    assert_eq!(replayed.json["mismatch_count"], 0);
+}
+
+#[test]
+fn a_peer_scoped_listener_requires_a_specific_private_address_and_fixture_hosts() {
+    let dir = tempfile::tempdir().unwrap();
+    let set = dir.path().join("set");
+    let ca = dir.path().join("ca.pem");
+    for (listen, peer) in [("0.0.0.0:0", "192.168.2.3"), ("192.168.2.2:0", "8.8.8.8")] {
+        let result = run(&["record", "--set", &text(&set), "--allow-host", "fixture.test",
+            "--ca-out", &text(&ca), "--listen", listen, "--client-ip", peer]);
+        assert_eq!(result.code, 2, "{}", result.stdout);
+        assert!(result.json["error"].as_str().unwrap().contains("private or link-local"));
+        assert!(!ca.exists());
+    }
+    let reverse = run(&["record", "--set", &text(&set), "--upstream", "http://127.0.0.1:8123",
+        "--listen", "192.168.2.2:0", "--client-ip", "192.168.2.3"]);
+    assert_eq!(reverse.code, 2, "{}", reverse.stdout);
+    assert!(reverse.json["error"].as_str().unwrap().contains("explicit fixture hosts"));
 }
 
 #[test]
@@ -158,4 +262,77 @@ fn given_a_server_whose_certificate_does_not_validate_when_a_client_asks_for_it_
     assert!(answer.starts_with("HTTP/1.1 502"), "{answer}");
     assert!(upstream.requests().is_empty());
     assert_eq!(&ended.json["gaps"]["untrusted_upstream"][&host], &json!(1), "{}", ended.stdout);
+}
+
+#[test]
+fn given_a_tls_websocket_when_connected_through_the_explicit_proxy_then_it_records_and_replays_offline() {
+    let dir = tempfile::tempdir().unwrap();
+    let (set, ca, replay_ca, upstream_ca) = (dir.path().join("set"), dir.path().join("proxy.pem"), dir.path().join("replay.pem"), dir.path().join("upstream.pem"));
+    let pki = wf_testkit::pki::ca_and_localhost_leaf();
+    std::fs::write(&upstream_ca, pki.ca_pem).unwrap();
+    let cert = CertificateDer::from_pem_slice(pki.cert_pem.as_bytes()).unwrap();
+    let key = PrivateKeyDer::from_pem_slice(pki.key_pem.as_bytes()).unwrap();
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let config = Arc::new(rustls::ServerConfig::builder_with_provider(provider).with_safe_default_protocol_versions().unwrap().with_no_client_auth().with_single_cert(vec![cert], key).unwrap());
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let target = listener.local_addr().unwrap();
+    let host = target.to_string();
+    let upstream = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        stream.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+        let mut tls = rustls::StreamOwned::new(rustls::ServerConnection::new(config).unwrap(), stream);
+        let (head, rest) = head_of(&mut tls);
+        assert!(head.starts_with("GET /v1/socket HTTP/1.1"), "{head}");
+        tls.write_all(b"HTTP/1.1 101 Switching Protocols\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n").unwrap();
+        socket(tls, rest);
+    });
+
+    let exchange = |proxy, trust: &Path| {
+        let tls = client_tls(proxy, target.port(), trust, &[b"http/1.1"]).unwrap();
+        let mut ws = Client::upgrade(tls, "/v1/socket");
+        ws.send(&json!({"_tag":"Request","id":"fixture-1","tag":"thread.list","payload":{}}));
+        let chunk = ws.read();
+        let exit = ws.read();
+        ws.close();
+        (chunk, exit)
+    };
+    let mut record = Tool::start(dir.path(), &["record","--set",&text(&set),"--allow-host",&host,"--upstream-ca",&text(&upstream_ca),"--ca-out",&text(&ca)], &[]);
+    let trusted = dir.path().join("client-trust.pem");
+    enroll(dir.path(), "record", record.addr, &ca, &trusted);
+    let (chunk, exit) = exchange(record.addr, &trusted);
+    std::fs::remove_file(&trusted).unwrap();
+    assert_eq!(chunk["values"][0]["text"], "the server's own text");
+    assert_eq!(exit["exit"]["_tag"], "Success");
+    upstream.join().unwrap();
+    let ended = record.stop();
+    assert_eq!((ended.code, &ended.json["ws"]), (0, &json!(1)), "{}", ended.stdout);
+
+    let mut replay = Tool::start(dir.path(), &["replay",&text(&set),"--allow-host",&host,"--ca-out",&text(&replay_ca)], &[]);
+    enroll(dir.path(), "replay", replay.addr, &replay_ca, &trusted);
+    assert_eq!(exchange(replay.addr, &trusted), (chunk, exit));
+    let mut h2 = client_tls(replay.addr, target.port(), &replay_ca, &[b"h2"]).unwrap();
+    assert!(h2.conn.complete_io(&mut h2.sock).is_err());
+    drop(h2);
+    std::fs::remove_file(&trusted).unwrap();
+    let ended = replay.stop();
+    assert_eq!((ended.code, &ended.json["upstream_connections"]), (0, &json!(0)), "{}", ended.stdout);
+    assert_eq!(ended.json["gaps"]["unsupported_alpn"][&host], 1, "{}", ended.stdout);
+}
+
+#[test]
+fn given_a_tls_client_that_only_offers_http2_when_intercepted_then_the_report_names_the_protocol_gap() {
+    let dir = tempfile::tempdir().unwrap();
+    let upstream = MockHttps::start();
+    let host = format!("127.0.0.1:{}", upstream.port);
+    let (set, ca) = (dir.path().join("set"), dir.path().join("proxy.pem"));
+    let mut record = Tool::start(dir.path(), &["record","--set",&text(&set),"--allow-host",&host,"--upstream-ca",&text(&upstream.ca),"--ca-out",&text(&ca)], &[]);
+    let mut tls = client_tls(record.addr, upstream.port, &ca, &[b"h2"]).unwrap();
+    assert!(tls.conn.complete_io(&mut tls.sock).is_err());
+    drop(tls);
+    let ended = record.stop();
+    let gaps = &ended.json["gaps"];
+    assert!(upstream.requests().is_empty());
+    assert_eq!(gaps["unsupported_alpn"][&host], 1, "{gaps}");
+    assert!(gaps["rejected_ca"].get(&host).is_none(), "{gaps}");
+    assert_eq!(gaps["never_seen"], json!([]));
 }

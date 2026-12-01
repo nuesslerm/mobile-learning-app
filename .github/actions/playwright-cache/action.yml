@@ -1,7 +1,6 @@
 name: Playwright cache
 description: >-
-  Chromium and the .deb files of its system packages, cached by the Playwright version and the runner image, so a job installs them from disk (dpkg, no
-  mirror) and an apt mirror that stalls stops costing minutes. Restore runs before the install (`install.sh` beside this file), save after it, and a
+  Chromium and the .deb files of its system packages, cached by the Playwright version and the runner image, so a job installs them from disk through APT and an apt mirror that stalls stops costing minutes. Restore runs before the install (`install.sh` beside this file), save after it, and a
   save happens only when the exact key missed and the install left both the browser and the packages. It does nothing when the Actions cache is not a
   backend (CACHE_BACKENDS) and on a runner with no image version (a container job), whose packages another image would not take.
 inputs:

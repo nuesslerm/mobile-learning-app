@@ -4,7 +4,7 @@ Expo Go and the installed Orca app paired independently with the same RCA deskto
 
 Long-pressing **native-fixture** opens the [Orca checkout menu](orca-actions.png) or the [Expo menu](expo-actions.png). Compare the focused name in [Orca](orca-rename.png) and [Expo](expo-rename.png). Both select the existing name and show Cancel and Save above the software keyboard. Expo implements Rename and Pin/Unpin. The reference also shows Source Control, Sleep, Mark Unread, Move to Status and Delete. The host toolbar and row activity differ.
 
-In the [Expo recording](edit-checkout.mp4), the operator replaced the selected name, tapped Save and pinned the renamed row. A fresh authenticated catalog read returned the edited name and pin. The [Expo pinned section](expo-pinned.png) and [Orca pinned section](orca-pinned.png) show the shared record. Unpin in the [Orca recording](verify-orca.mp4) changed the gateway response to `pinned=false`. A separate [restore capture](expo-restored.png) shows the automatic checkout name after clearing the field and saving in Expo.
+In Expo, the operator replaced the selected name, tapped Save and pinned the renamed row. A fresh authenticated catalog read returned the edited name and pin. The [Expo pinned section](expo-pinned.png) and [Orca pinned section](orca-pinned.png) show the shared record. Unpinning in Orca changed the gateway response to `pinned=false`. A separate [restore capture](expo-restored.png) shows the automatic checkout name after clearing the field and saving in Expo.
 
 ## Repeat on the fixture
 
@@ -24,4 +24,4 @@ After verification, clear the disposable checkout’s display name in Expo and t
 
 `GET /api/mobile/workspaces` reads one RCA metadata snapshot for the checkout list. `POST /api/mobile/workspaces` takes the checkout ID from that catalog and a display name, a pin, or both. It requires orchestration operate access and preserves the other stored metadata. An empty display name restores the automatic name.
 
-The exported [web recording](web-rename.mp4) opens the menu with a touch held on main, opens [Rename Workspace](web-rename.png), checks the branch-name hint and cancels. The browser sends a trailing click when the finger lifts. The backdrop now requires a press that began on it before that click can dismiss the sheet.
+In the web export, holding the main row opens the menu. The browser run opens [Rename Workspace](web-rename.png), checks the branch-name hint and cancels. The browser sends a trailing click when the finger lifts. The backdrop now requires a press that began on it before that click can dismiss the sheet.

@@ -136,7 +136,7 @@ fn the_six_callers_pin_their_file_name_workflow_name_label_and_group_together() 
 }
 
 #[test]
-fn the_pipeline_group_scheme_shares_shard_groups_per_workflow_and_deploy_groups_across_workflows_and_guards_only_the_one_rotating_login_besides() {
+fn the_pipeline_group_scheme_guards_shards_by_workflow_deploys_by_target_and_the_rotating_login_globally() {
     // Given the pipeline's text
     let text = workflow("pipeline.yml");
 
@@ -145,15 +145,18 @@ fn the_pipeline_group_scheme_shares_shard_groups_per_workflow_and_deploy_groups_
     let cancels: Vec<&str> = text.lines().filter(|l| l.trim_start().starts_with("cancel-in-progress:")).collect();
 
     // Then the sharded jobs name github.workflow, the deploy jobs name the app only, and no job is guarded by a group that ends in a run id
-    assert_eq!(groups.len(), 6, "six jobs have a concurrency group: {groups:?}");
+    assert_eq!(groups.len(), 7, "seven jobs have a concurrency group: {groups:?}");
     for job in ["core-tests", "integration", "cli-e2e-tests"] {
         let prefix = format!("group: ${{{{ format('hosted-{job}-{{0}}-");
         let hits: Vec<&&str> = groups.iter().filter(|g| g.trim_start().starts_with(&prefix)).collect();
         assert_eq!(hits.len(), 1, "one group follows hosted-{job}-<workflow>-<key>: {groups:?}");
         assert!(hits[0].contains(", github.workflow, "), "{job} passes github.workflow as the first argument: {}", hits[0]);
     }
-    for (job, line) in [("deploy-build", "group: ${{ format('hosted-deploy-build-{0}', matrix.app) }}"), ("deploy", "group: ${{ format('hosted-deploy-{0}', matrix.app) }}")] {
-        assert!(groups.iter().any(|g| g.trim() == line), "{job} is guarded per app across workflows: {groups:?}");
+    let line = "group: ${{ format('hosted-deploy-build-{0}', matrix.app) }}";
+    assert!(groups.iter().any(|g| g.trim() == line), "deploy-build is guarded per app across workflows: {groups:?}");
+    for (job, group) in [("mac-rca-test", "rca-test-deploy-mac"), ("azure-rca-test", "rca-test-deploy-azure")] {
+        assert!(job_block(&text, job).lines().any(|line| line.trim() == format!("group: {group}")), "{job} is guarded by {group}");
+        assert_eq!(groups.iter().filter(|line| line.trim() == format!("group: {group}")).count(), 1, "{group} belongs to {job} alone");
     }
     // and the second Codex login, whose refresh token rotates on use, is held by one job at a time across every workflow and run: one fixed group, no workflow or run in its name
     assert_eq!(groups.iter().filter(|g| g.trim() == "group: codex-ci-login").count(), 1, "the login group is fixed: {groups:?}");
@@ -180,8 +183,8 @@ fn every_sharded_test_job_of_the_pipeline_puts_its_shard_index_before_its_shard_
         assert!(spelled.contains(&format!("format('{group}', github.workflow, matrix.shard, fromJSON(needs.plan.outputs.{keys})[matrix.shard]")), "{job}: {spelled}");
         assert!(block.contains("      cancel-in-progress: false\n"), "{job} never cancels a running job");
     }
-    // And the deploy groups stay per app
-    assert!(text.contains("group: ${{ format('hosted-deploy-build-{0}', matrix.app) }}") && text.contains("group: ${{ format('hosted-deploy-{0}', matrix.app) }}"));
+    // And the image build group stays per app
+    assert!(text.contains("group: ${{ format('hosted-deploy-build-{0}', matrix.app) }}"));
 }
 
 #[test]

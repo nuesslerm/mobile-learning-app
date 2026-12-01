@@ -45,7 +45,9 @@ export function Drawer({ drawerContent, screenOptions }) {
   }, []);
   const options = (typeof screenOptions === 'function' ? screenOptions({}) : screenOptions) ?? {};
   const state = { key: 'drawer', index: 0, routes: [{ key: '(content)', name: '(content)' }], history: [] };
-  const screen = g.__flowRouter?.screen ? React.createElement(g.__flowRouter.screen) : null;
+  // the screen it mounted with: see useMountedScreen in the expo-router stub
+  const mounted = React.useState(() => g.__flowRouter?.screen)[0];
+  const screen = mounted ? React.createElement(mounted) : null;
 
   return React.createElement(
     DrawerNavigationContext.Provider,

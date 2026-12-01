@@ -1,5 +1,5 @@
 ---
-module: backend/vm-ops-api
+module: a removed directory
 tags: [secrets, bitwarden, ci, inventory]
 problem_type: workflow-pattern
 last_updated: 2026-11-08

@@ -124,8 +124,10 @@ fn isolate(command: &mut Command) {
     }
     // CI's e2e job exports a speed; only a test that sets one runs faster than a user
     command.env_remove("WF_TEST_SPEED");
-    // the pipeline's kill switch for a store that is gone must not turn a test of the cache off
-    command.env_remove("WF_BLOB_CACHE");
+    // Fixture stores are selected by the test, independently of the outer job's cache configuration.
+    for key in ["WF_BLOB_CACHE", "WF_NX_AZURE_ACCOUNT"] {
+        command.env_remove(key);
+    }
     // inside a hosted job a fixture's `wf` would write its usage rows into that job's real CI database
     command.env("WF_CI_DB", "off");
     command.env("WF_TAILNET_SOCKS", "127.0.0.1:1").env("SECRETS_BACKEND", "macos").env("SECRETS_LOG_BETTERSTACK", "false");

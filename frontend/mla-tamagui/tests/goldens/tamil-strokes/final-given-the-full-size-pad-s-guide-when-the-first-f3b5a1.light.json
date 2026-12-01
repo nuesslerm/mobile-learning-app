@@ -1,0 +1,67 @@
+{
+  "suite": "tamil-strokes",
+  "step": "final-given-the-full-size-pad-s-guide-when-the-first-f3b5a1",
+  "scheme": "light",
+  "snapshot": "tamil-strokes/final-given-the-full-size-pad-s-guide-when-the-first-f3b5a1.html",
+  "viewport": {
+    "width": 393,
+    "height": 852
+  },
+  "screen": {
+    "width": 393,
+    "height": 852,
+    "page_height": 852
+  },
+  "summary": {
+    "testids": [
+      "AppDrawer",
+      "AppDrawerTitle",
+      "DrawerItemHome",
+      "DrawerItemHomeLabel",
+      "DrawerItemShowcase",
+      "DrawerItemShowcaseLabel",
+      "DrawerItemCodingAgent",
+      "DrawerItemCodingAgentLabel",
+      "DrawerItemTamil",
+      "DrawerItemTamilLabel",
+      "DrawerItemSettings",
+      "DrawerItemSettingsLabel",
+      "DrawerItemDashboards",
+      "DrawerItemDashboardsLabel",
+      "AppDrawerFooter",
+      "AppDrawerAccount",
+      "AppDrawerCodingAgent",
+      "TamilWriteScreen",
+      "TamilWriteHeader",
+      "TamilWriteHeaderBack",
+      "TamilWriteHeaderTitle",
+      "TamilWriteHeaderSubtitle",
+      "TamilWriteControlsInset",
+      "TamilWriteCanvas",
+      "TamilWriteCanvasSurface",
+      "TamilWriteCanvasOutline",
+      "TamilWriteCanvasActiveGuide",
+      "TamilWriteCanvasStartDot",
+      "TamilWriteCanvasDirectionArrow",
+      "TamilWriteTemplate",
+      "TamilWriteUndo",
+      "TamilWriteClear",
+      "TamilWriteVerdict",
+      "TamilWriteDone"
+    ],
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nஅ · a\nஅகரம்\nPen 8\nGuide\nToo short — follow the whole stroke to its end.\nTry again\nCheck strokes\nDone"
+  },
+  "timings": {
+    "render_ms": 202
+  },
+  "name": "tamil-strokes/final-given-the-full-size-pad-s-guide-when-the-first-f3b5a1.light",
+  "image": {
+    "width": 360,
+    "height": 780
+  },
+  "tolerance": {
+    "threshold": 0.1,
+    "max_ratio": 0.002,
+    "ignore": []
+  }
+}

@@ -133,7 +133,6 @@ fn build(repo: &Path, baked: Value, flags: String) -> Result<Value, Problem> {
     // a half-built export must not pass for the last good one
     let _ = std::fs::remove_file(export.join(STAMP));
     let started = Instant::now();
-    let sampler = wf_vmops::vm_sampler::start_from_env();
     // its progress goes to stderr: stdout carries this command's JSON
     let status = Command::new("pnpm")
         .args(["--config.verify-deps-before-run=false", "--filter", "mla-tamagui", "run", "export:web"])
@@ -143,8 +142,7 @@ fn build(repo: &Path, baked: Value, flags: String) -> Result<Value, Problem> {
         .stdout(Stdio::from(std::io::stderr()))
         .status()
         .map_err(|e| Problem::new(format!("cannot run pnpm: {e}"), "mise install"))?;
-    let vm = sampler.map(|s| s.finish());
-    let memory = json!({ "peakRssMb": crate::eas::children_peak_rss_mb(), "vmMemAvailableMinMb": vm.as_ref().map(|v| v["memAvailableMinMb"].clone()), "vmLoad1Max": vm.as_ref().map(|v| v["load1Max"].clone()) });
+    let memory = json!({ "peakRssMb": crate::eas::children_peak_rss_mb() });
     let next = "pnpm --filter mla-tamagui run export:web";
     if !status.success() {
         return Err(Problem::new(format!("export:web failed ({status}); a static render that failed in a page leaves the export in {APP}/dist.rejected, and the build output above says why"), next));

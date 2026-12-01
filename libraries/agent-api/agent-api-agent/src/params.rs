@@ -96,6 +96,29 @@ impl GetParams {
     }
 }
 
+/// `thread.rename`: sets the title on the existing thread.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RenameParams {
+    #[serde(default)]
+    pub thread: String,
+    #[serde(default)]
+    pub title: String,
+}
+
+impl RenameParams {
+    pub fn parse(params: &Value) -> Result<Self, ParamError> {
+        let parsed: Self = read(params)?;
+        required("thread", &parsed.thread)?;
+        required("title", &parsed.title)?;
+        Ok(parsed)
+    }
+
+    pub fn to_value(&self) -> Value {
+        to_value(self)
+    }
+}
+
 /// `thread.subscribe`: follow a thread's events from the one after `after_seq` (0 for all of them): the service sends what happened since,
 /// in order, then each new event as it happens.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -129,6 +152,8 @@ pub struct HistoryParams {
     pub after_seq: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub include_created_at: Option<bool>,
 }
 
 impl HistoryParams {
@@ -171,6 +196,13 @@ impl TranscriptParams {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GoalControl {
+    Pause,
+    Clear,
+}
+
 /// `turn.start`: run `prompt` on `thread` with `driver` in `workspace` (whose executor must be attached). `runtime_mode` and `interaction_mode`
 /// pass to the driver as its permission mode (`approval-required`, `auto-accept-edits`, `full-access`; `default`, `plan`). `attachments` are
 /// ids from the attachments group, which no service lists yet: a turn that names one is refused until it does.
@@ -189,10 +221,34 @@ pub struct StartParams {
     pub prompt: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attachments: Option<Vec<String>>,
+    /// Existing files supplied by the client relative to the executor's checkout.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub workspace_attachment_paths: Vec<String>,
+    /// A Codex goal submitted with this turn. The prompt still contains the original user message.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub goal_objective: Option<String>,
+    /// Resume the existing paused Codex goal without replacing its objective.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resume_goal: Option<bool>,
+    /// Change the goal without starting a model turn on the provider.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub goal_control: Option<GoalControl>,
+    /// Absolute directories selected by the user for this turn's provider context.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub linked_directories: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runtime_mode: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub interaction_mode: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider_events: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning_effort: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fast_mode: Option<bool>,
+    /// Optional client ref prefix to which the executor appends the checkpoint phase.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checkpoint_alias_prefix: Option<String>,
 }
 
 impl StartParams {
@@ -201,8 +257,34 @@ impl StartParams {
         for (name, value) in [("thread", &parsed.thread), ("workspace", &parsed.workspace), ("driver", &parsed.driver), ("prompt", &parsed.prompt)] {
             required(name, value)?;
         }
-        for (name, value) in [("model", &parsed.model), ("runtime_mode", &parsed.runtime_mode), ("interaction_mode", &parsed.interaction_mode)] {
+        for (name, value) in [("model", &parsed.model), ("runtime_mode", &parsed.runtime_mode), ("interaction_mode", &parsed.interaction_mode), ("reasoning_effort", &parsed.reasoning_effort)] {
             not_empty(name, value)?;
+        }
+        not_empty("goal_objective", &parsed.goal_objective)?;
+        let resume_goal = parsed.resume_goal == Some(true);
+        let goal_intents = usize::from(parsed.goal_objective.is_some())
+            + usize::from(resume_goal) + usize::from(parsed.goal_control.is_some());
+        if goal_intents != 0 && parsed.driver != "codex" {
+            return Err(ParamError("goal commands require the codex driver".into()));
+        }
+        if goal_intents > 1 {
+            return Err(ParamError("a turn can request only one goal operation".into()));
+        }
+        if parsed.workspace_attachment_paths.iter().any(|path| {
+            path.contains('\\')
+                || path.chars().any(char::is_control)
+                || path.split('/').any(|part| matches!(part, "" | "." | ".."))
+        }) {
+            return Err(ParamError("workspace_attachment_paths must contain clean relative file paths".into()));
+        }
+        if parsed.linked_directories.iter().any(|path| {
+            path.contains('\\')
+                || path.chars().any(char::is_control)
+                || !path.strip_prefix('/').is_some_and(|suffix| {
+                    suffix.is_empty() || suffix.split('/').all(|part| !matches!(part, "" | "." | ".."))
+                })
+        }) {
+            return Err(ParamError("linked_directories must contain clean absolute directory paths".into()));
         }
         Ok(parsed)
     }
@@ -289,6 +371,12 @@ mod tests {
             SubscribeParams::parse(&json!({"thread": "t", "after_seq": "3"})).map(drop),
             HistoryParams::parse(&json!({"thread": "t", "limit": 0})).map(drop),
             StartParams::parse(&json!({"thread": "t", "workspace": "w", "driver": "d", "prompt": "p", "attachments": [1]})).map(drop),
+            StartParams::parse(&json!({"thread": "t", "workspace": "w", "driver": "d", "prompt": "p", "linked_directories": ["../outside"]})).map(drop),
+            StartParams::parse(&json!({"thread": "t", "workspace": "w", "driver": "d", "prompt": "p", "linked_directories": ["/fixture/../outside"]})).map(drop),
+            StartParams::parse(&json!({"thread": "t", "workspace": "w", "driver": "d", "prompt": "p", "linked_directories": ["/fixture/multiline\npath"]})).map(drop),
+            StartParams::parse(&json!({"thread":"t","workspace":"w","driver":"claudeAgent","prompt":"/goal resume","resume_goal":true})).map(drop),
+            StartParams::parse(&json!({"thread":"t","workspace":"w","driver":"codex","prompt":"/goal resume","resume_goal":true,"goal_objective":"replacement"})).map(drop),
+            StartParams::parse(&json!({"thread":"t","workspace":"w","driver":"codex","prompt":"/goal pause","resume_goal":true,"goal_control":"pause"})).map(drop),
             GetParams::parse(&json!({"thread": 7})).map(drop),
         ];
         // When read, Then every one is refused
@@ -299,9 +387,9 @@ mod tests {
     #[test]
     fn given_params_a_mapper_builds_when_encoded_and_read_back_then_they_are_the_same_and_left_out_fields_stay_out() {
         // Given a start with every field, a start with only the required ones, and a history with no limit
-        let all = StartParams { thread: "t1".into(), workspace: "w1".into(), driver: "claudeAgent".into(), model: Some("opus".into()), prompt: "fix it".into(), attachments: Some(vec!["a1".into()]), runtime_mode: Some("auto-accept-edits".into()), interaction_mode: Some("plan".into()) };
+        let all = StartParams { thread: "t1".into(), workspace: "w1".into(), driver: "codex".into(), model: Some("gpt-x".into()), prompt: "/goal fix it".into(), goal_objective: Some("fix it".into()), resume_goal: None, goal_control: None, attachments: Some(vec!["a1".into()]), runtime_mode: Some("auto-accept-edits".into()), interaction_mode: Some("plan".into()), provider_events: Some(true), reasoning_effort: Some("high".into()), fast_mode: Some(false), workspace_attachment_paths: vec![".context/attachments/fixture/a.txt".into()], linked_directories: vec!["/fixture/a".into()], checkpoint_alias_prefix: Some("refs/client-checkpoints/t1".into()) };
         let minimal = StartParams { thread: "t1".into(), workspace: "w1".into(), driver: "codex".into(), prompt: "p".into(), ..StartParams::default() };
-        let history = HistoryParams { thread: "t1".into(), after_seq: 4, limit: None };
+        let history = HistoryParams { thread: "t1".into(), after_seq: 4, limit: None, include_created_at: None };
         // When each is encoded and read back
         // Then they round-trip, and a field that is none is absent from the frame
         assert_eq!(StartParams::parse(&all.to_value()), Ok(all));

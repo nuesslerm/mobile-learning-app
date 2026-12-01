@@ -1,0 +1,156 @@
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::fs::PermissionsExt;
+use std::process::{Command, Stdio};
+
+const BOOTSTRAP: &str = "{\"protocol\":\"native-server-bootstrap-v1\",\"bearer\":\"fixture-canary\"}\n";
+
+#[test]
+fn conductor_reference_forwards_bootstrap_only_to_the_native_server() {
+    // Given a disposable native server that checks the bootstrap sent on stdin.
+    let fixture = tempfile::tempdir().unwrap();
+    let native = fixture.path().join("conductor-native-server");
+    std::fs::write(&native, "#!/usr/bin/env python3\nimport json, sys\nmsg = json.load(sys.stdin)\nassert msg['bearer'] == 'fixture-canary'\nprint('NATIVE_SERVER_MIGRATING_DATABASE')\nprint('NATIVE_SERVER_PORT=24832')\nprint('discard fixture-canary')\n").unwrap();
+    std::fs::set_permissions(&native, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let bridge = bridge(fixture.path());
+
+    // When the renderer starts the reference mode.
+    let mut child = Command::new("python3").arg(bridge)
+        .env("WF_CONDUCTOR_MODE", "reference").env("WF_CONDUCTOR_SESSION", fixture.path())
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
+        .spawn().unwrap();
+    child.stdin.take().unwrap().write_all(BOOTSTRAP.as_bytes()).unwrap();
+    let result = child.wait_with_output().unwrap();
+
+    // Then readiness reaches the renderer and the bearer never enters the reported port or bridge output.
+    assert!(result.status.success());
+    assert_eq!(result.stdout, b"NATIVE_SERVER_MIGRATING_DATABASE\nNATIVE_SERVER_PORT=24832\n");
+    assert!(result.stderr.is_empty());
+    assert_eq!(std::fs::read_to_string(fixture.path().join("native-port")).unwrap(), "24832");
+}
+
+#[test]
+fn conductor_replay_and_mapper_report_the_candidate_port_without_starting_native() {
+    // Given a copied bundle without a native server.
+    let fixture = tempfile::tempdir().unwrap();
+    let bridge = bridge(fixture.path());
+    for mode in ["replay", "mapper"] {
+        // When the renderer sends its bootstrap in each candidate mode.
+        let mut child = Command::new("python3").arg(&bridge)
+            .env("WF_CONDUCTOR_MODE", mode).env("WF_CONDUCTOR_SESSION", fixture.path())
+            .env("WF_CONDUCTOR_PORT", "43917").stdin(Stdio::piped()).stdout(Stdio::piped())
+            .spawn().unwrap();
+        child.stdin.take().unwrap().write_all(BOOTSTRAP.as_bytes()).unwrap();
+        let mut response = String::new();
+        let read = BufReader::new(child.stdout.take().unwrap()).read_line(&mut response);
+        child.kill().unwrap();
+        child.wait().unwrap();
+
+        // Then it sees the supplied port without a vendor native process or bootstrap values.
+        assert!(read.unwrap() > 0);
+        assert_eq!(response, "NATIVE_SERVER_PORT=43917\n");
+        assert!(!fixture.path().join("native-port").exists());
+    }
+}
+
+#[test]
+fn conductor_offscreen_launch_disables_the_gpu_shader_disk_cache() {
+    // Given a prepared profile and a fake Electron process that records its launch arguments.
+    let fixture = tempfile::tempdir().unwrap();
+    let launcher = fixture.path().join("launcher.py");
+    std::fs::write(&launcher, include_str!("../../src/conductor/launcher.py")).unwrap();
+    let result = Command::new("python3")
+        .args(["-c", r#"
+import argparse
+import json
+import runpy
+import sys
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+root = Path(sys.argv[1])
+root.chmod(0o700)
+launcher = sys.argv[2]
+sys.argv = [launcher, "wf", "wf-mimic", ""]
+run = runpy.run_path(launcher)["run"]
+config = run.__globals__
+(root / "fixture.json").write_text(json.dumps({
+    "version": config["VERSION"], "pin": config["PIN"], "offscreenFixture": True,
+}))
+script = root / "journey.lua"
+script.touch()
+for offscreen in (True, False):
+    args = argparse.Namespace(mode="reference", root=root, script=script,
+        out=root / "report", offscreen=offscreen, set=None, listener=None,
+        record_set=None, reply_path=None, mask=None, account_listener=None,
+        prepare_js=None, publish=False)
+    process = Mock(side_effect=RuntimeError("captured launch"))
+    with patch.dict(config, {"checked": lambda _: None, "process": process}):
+        try:
+            run(args)
+        except RuntimeError as error:
+            assert str(error) == "captured launch", error
+        launch, env = process.call_args.args
+        assert ("--disable-gpu-shader-disk-cache" in launch) == offscreen, launch
+        assert ("WF_CONDUCTOR_OFFSCREEN_PROOF" in env) == offscreen
+"#])
+        .arg(fixture.path())
+        .arg(launcher)
+        .output()
+        .unwrap();
+
+    // When the launcher prepares the offscreen and visible invocations, then only the
+    // offscreen invocation disables Chromium's shader cache before starting Electron.
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
+#[test]
+fn conductor_journey_requires_a_clean_electron_shutdown() {
+    // Given a completed browser journey and simulated Electron exit statuses.
+    let result = Command::new("python3")
+        .args(["-c", r#"
+import os
+import signal
+import subprocess
+import sys
+from unittest.mock import Mock, patch
+
+launcher = sys.argv[1]
+sys.argv = ["launcher.py", "wf", "wf-mimic", ""]
+module = {"__name__": "conductor_launcher_test"}
+exec(launcher, module)
+process = module["process"]
+
+cases = (
+    (None, -signal.SIGBUS, False),
+    (None, -signal.SIGTERM, True),
+    (-signal.SIGTERM, -signal.SIGTERM, False),
+    (73, 73, False),
+    (0, 0, True),
+)
+for before_shutdown, after_shutdown, clean in cases:
+    child = Mock(pid=99999)
+    child.poll.return_value = before_shutdown
+    child.wait.return_value = after_shutdown
+    child.returncode = after_shutdown
+    with patch.object(subprocess, "Popen", return_value=child), patch.object(os, "killpg"):
+        try:
+            with process(["conductor-fixture"], {}, graceful=True):
+                pass
+        except ValueError as error:
+            assert not clean and str(after_shutdown) in str(error), error
+        else:
+            assert clean, f"Reported success for Electron exit {after_shutdown}"
+"#])
+        .arg(include_str!("../../src/conductor/launcher.py"))
+        .output()
+        .unwrap();
+
+    // When the fixture shuts down, then a crash invalidates the otherwise successful journey.
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
+fn bridge(directory: &std::path::Path) -> std::path::PathBuf {
+    let script = directory.join("wf-conductor-native");
+    std::fs::write(&script, include_str!("../../src/conductor/native.py")).unwrap();
+    script
+}

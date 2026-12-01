@@ -26,7 +26,7 @@ pub struct Unit {
 
 impl Unit {
     fn is_native_learner(&self) -> bool {
-        matches!(self.test.as_str(), "leetcode-native" | "tamil-native")
+        matches!(self.test.as_str(), "leetcode-native" | "tamil-native" | "rca-native")
     }
 }
 
@@ -134,7 +134,7 @@ fn run_unit(unit: &Unit, sha: &str, root: &Path, serial: Option<&str>, flags: &[
     result
 }
 
-/// The unit on its harness; an Android one holds the device's lease while it runs.
+/// The unit on its harness.
 fn run_on_harness(unit: &Unit, sha: &str, dir: &Path, serial: Option<&str>, flags: &[String], target: Option<&Target>) -> (&'static str, String, u64) {
     let serial = match (unit.platform.as_str(), serial) {
         ("ios", Some(s)) => Some(s.to_string()),
@@ -146,23 +146,10 @@ fn run_on_harness(unit: &Unit, sha: &str, dir: &Path, serial: Option<&str>, flag
         },
         _ => None,
     };
-    // the device's lease keeps another session's `wf android` verbs off it while the unit runs
-    let leased = unit.platform == "android" && std::env::var("WF_TEST_NO_LEASE").is_err();
-    let device = wf_harness::android::container(None);
-    let lease_id = format!("device-{}", std::process::id());
-    if leased {
-        if let Err(e) = wf_harness::android_lease::acquire_blocking(&device, &lease_id, &format!("wf test run:{}", unit.test), 1_800_000, 1_800_000) {
-            return ("error", e, 0);
-        }
-    }
-    let outcome = spawn_and_wait(unit, sha, dir, serial.as_deref(), flags, leased.then_some(lease_id.as_str()), target);
-    if leased {
-        wf_harness::android_lease::release_and_hand_over(&device, &lease_id, None);
-    }
-    outcome
+    spawn_and_wait(unit, sha, dir, serial.as_deref(), flags, target)
 }
 
-fn spawn_and_wait(unit: &Unit, sha: &str, dir: &Path, serial: Option<&str>, flags: &[String], lease: Option<&str>, target: Option<&Target>) -> (&'static str, String, u64) {
+fn spawn_and_wait(unit: &Unit, sha: &str, dir: &Path, serial: Option<&str>, flags: &[String], target: Option<&Target>) -> (&'static str, String, u64) {
     let mut words = device_run::runner();
     let program = words.remove(0);
     let mut cmd = if unit.is_native_learner() {
@@ -185,10 +172,6 @@ fn spawn_and_wait(unit: &Unit, sha: &str, dir: &Path, serial: Option<&str>, flag
         cmd.stdout(log);
     }
     cmd.env("WF_RUN_TIMING", dir.join("timing.jsonl")).env("WF_RUN_SHA", sha);
-    // the run's own `wf android` verbs hold the lease this process took for it
-    if let Some(id) = lease {
-        cmd.env("WF_ANDROID_LEASE_ID", id);
-    }
     // its own process group: a timeout stops the run and everything it started (adb, ffmpeg)
     std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
     let timeout = Duration::from_secs(std::env::var("WF_TEST_TIMEOUT_S").ok().and_then(|v| v.parse().ok()).unwrap_or(unit.timeout_s));

@@ -1,10 +1,11 @@
-import { Spinner, Text, View } from '@lib/tamagui-design-system';
+import { Stack } from '@lib/skin/layout';
+import { Spinner, Text } from '@lib/skin/ui';
 
 export function WorkingIndicator(): React.ReactElement {
   return (
-    <View testID="WorkingIndicator" items="center" gap="$1.5" py="$1">
-      <Spinner size="small" />
+    <Stack testID="WorkingIndicator" align="center" gap="xs" paddingY="xs">
+      <Spinner />
       <Text variant="muted">Working…</Text>
-    </View>
+    </Stack>
   );
 }

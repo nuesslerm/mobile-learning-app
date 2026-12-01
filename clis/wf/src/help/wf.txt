@@ -11,11 +11,10 @@ Options:
   -h, --help                  display help for command
 
 Commands:
-  check [options] [sha]       Verify a change: --staged, --budget, --deployed
-                              <sha>, --health, --visual, --drift
-  ship [options] [service...] Build, push and redeploy a service on the VM;
-                              --status; `ship eas`, `ship retire`,
-                              `ship build`
+  check [options]             Verify a change: --staged, --budget, --visual,
+                              --drift
+  ship <command>              Build and push images (`ship build`), promote a
+                              tag, publish an EAS Update (`ship eas`)
   rca                         Work on the cheap-model ladder: ask, stats, plan,
                               worker, ladder
   flow run [<test file>]      The flow harness: vitest over *.flow.test.tsx,
@@ -46,6 +45,7 @@ Commands:
   lib                         Versioned shared libraries and their registries:
                               release, status, prune, retarget
   rca-serve                   Pair devices and serve the RCA mobile API
+  conductor-serve             Serve the Conductor desktop protocol over RCA
   t3                          The T3-compatible server and its pairing codes:
                               serve, pair (the separate binary t3-serve)
   exec                        The executor of an rca workspace: serve (the

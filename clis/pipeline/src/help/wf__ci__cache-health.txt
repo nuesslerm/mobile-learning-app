@@ -29,10 +29,11 @@ GITHUB_SHA; GITHUB_EVENT_NAME and GITHUB_REF_NAME say whether it is a push to
 dev).
 
 Prints one JSON object: {"ok", "events", "unreadable", "findings": [{"kind", "job", "detail"}],
-"notes", "stages": [{"job", "stage", "replayed", "tasks"}]}. Exit 0 healthy, 1
-a problem. When the run cannot be read, or a job log cannot be downloaded, the
-verdict says so ("ok": null with "reason", or "unreadable" and a note) and the
-exit stays 0: a failure to report never fails the run.
+"notes", "stages": [{"job", "stage", "replayed", "tasks"}]}. Exit 0 for a healthy
+or incomplete report and 1 for a recorded problem. When GitHub job logs are
+unavailable, the command reads published job ledgers in WF_CI_LEDGERS and
+reports source "job-ledgers". A partial report without findings has "ok": null.
+When neither source has evidence, "ok": null includes the reason.
 
 Options:
   -h, --help  display help for command

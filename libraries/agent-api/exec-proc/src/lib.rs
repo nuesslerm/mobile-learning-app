@@ -107,8 +107,8 @@ pub const SESSION_ARGS: [(&str, &[&str]); 3] = [
     ("claude", &["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--replay-user-messages", "--permission-prompt-tool", "stdio"]),
 ];
 /// The flags a caller may add to a session's CLI, by program, each with one value: Claude Code's conversation (a new id, or one to resume), its permission
-/// mode, its model and the tool servers it is told of.
-pub const SESSION_FLAGS: [(&str, &[&str]); 3] = [("codex", &[]), ("opencode", &[]), ("claude", &["--session-id", "--resume", "--permission-mode", "--model", "--mcp-config"])];
+/// mode, its model, effort level, tool servers and the inline Fast setting.
+pub const SESSION_FLAGS: [(&str, &[&str]); 3] = [("codex", &[]), ("opencode", &[]), ("claude", &["--session-id", "--resume", "--permission-mode", "--model", "--mcp-config", "--settings", "--effort"])];
 /// The permission modes `--permission-mode` may name, and the longest value a flag may carry.
 pub const PERMISSION_MODES: [&str; 6] = ["default", "acceptEdits", "bypassPermissions", "plan", "dontAsk", "auto"];
 pub const SESSION_FLAG_VALUE_MAX: usize = 16 * 1024;
@@ -187,7 +187,7 @@ pub const ACTIONS: &[Action] = &[
         properties: &[
             Property { name: "session", kind: "string", about: "An id the caller chooses, for session_send to name (1 to 128 characters, not in use)" },
             Property { name: "program", kind: "string", about: "One of the agent CLIs that run as a session: codex, claude, opencode" },
-            Property { name: "args", kind: "array", about: "Flags and their values for the CLI, from the program's list: claude takes --session-id or --resume (a UUID), --permission-mode, --model and --mcp-config" },
+            Property { name: "args", kind: "array", about: "Flags and their values for the CLI, from the program's list: claude takes --session-id or --resume (a UUID), --permission-mode, --model, --mcp-config, --settings for the inline Fast toggle and --effort" },
             Property { name: "cwd", kind: "string", about: "Directory relative to the workspace root" },
         ],
         required: &["session", "program"],
@@ -508,6 +508,8 @@ fn check_session_flags(program: &str, given: &[String]) -> ExecResult<()> {
         let fine = match flag {
             "--session-id" | "--resume" => is_uuid(value),
             "--permission-mode" => PERMISSION_MODES.contains(&value),
+            "--settings" => value == r#"{"fastMode":true}"#,
+            "--effort" => matches!(value, "low" | "medium" | "high" | "xhigh" | "max"),
             "--model" => !value.is_empty() && value.len() <= 128 && value.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:/[]".contains(c)),
             _ => value.len() <= SESSION_FLAG_VALUE_MAX && serde_json::from_str::<Value>(value).is_ok_and(|v| v.is_object()),
         };
@@ -767,6 +769,32 @@ mod tests {
         ];
         assert!(refused.iter().all(|r| r.as_ref().is_err_and(|e| e.code == Code::InvalidArgs)), "{refused:?}");
         assert_eq!(open("codex", json!([])).unwrap().argv(), ["app-server"]);
+    }
+
+    #[test]
+    fn given_claude_fast_settings_when_opening_then_only_the_inline_fast_toggle_is_accepted() {
+        let open = |settings| SessionOpen::parse(&json!({
+            "session":"s","program":"claude","args":["--settings", settings]
+        }));
+        let fast = r#"{"fastMode":true}"#;
+
+        assert!(open(fast).unwrap().argv().ends_with(&["--settings".into(), fast.into()]));
+        for invalid in ["settings.json", r#"{"fastMode":true,"other":true}"#, r#"{"fastMode":"true"}"#] {
+            assert_eq!(open(invalid).unwrap_err().code, exec_proto::Code::InvalidArgs);
+        }
+    }
+
+    #[test]
+    fn given_claude_effort_when_opening_then_only_supported_levels_are_accepted() {
+        let open = |program, level| SessionOpen::parse(&json!({
+            "session":"s","program":program,"args":["--effort", level]
+        }));
+
+        for level in ["low", "medium", "high", "xhigh", "max"] {
+            assert!(open("claude", level).unwrap().argv().ends_with(&["--effort".into(), level.into()]));
+        }
+        assert_eq!(open("claude", "unknown").unwrap_err().code, exec_proto::Code::InvalidArgs);
+        assert_eq!(open("codex", "high").unwrap_err().code, exec_proto::Code::InvalidArgs);
     }
 
     #[test]

@@ -2,14 +2,13 @@ Usage: wf android test <script.lua> [--env K=V]... [--publish] [--test-output-di
                        [--goldens-dir D] [--device D] [--cold-start] [--speed N]
        wf android test --api [--json]
 
-Runs one Lua script against the Android device (Maestro's `maestro test`; redroid, adb by --device, ANDROID_SERIAL
+Runs one Lua script against the Android device (Maestro's `maestro test`; adb by --device, ANDROID_SERIAL
 or WF_ANDROID_SERIAL). The run starts from the Expo Go already running (appStart "reused"); --cold-start force-stops
 it first, so the script's first deep link loads the app from scratch (appStart "cold"; `wf test run` does this once
 per job, after a failed unit and when the target changes: another update group). The report's timing carries appStart and startupS. The script
 drives `device` with the command table's methods (`wf android test --api`); --env K=V fills its `env` table.
 assert_screenshot compares with its golden
-(docs/runbooks/goldens/android/, or --goldens-dir) on every run; --update-goldens writes them instead. The test
-renews its device lease every 60 s while it runs. --speed N (else WF_TEST_SPEED; 1 to 4, default 1, anything else is a
+(docs/runbooks/goldens/android/, or --goldens-dir) on every run; --update-goldens writes them instead. --speed N (else WF_TEST_SPEED; 1 to 4, default 1, anything else is a
 usage error) runs the user's gestures at N times their pace: the swipe verb's default 400 ms and scroll_until_visible's
 600 ms drags are divided by N, never below 250 ms. A duration the script passes, a stroke, typed text (adb types it
 at once), a sleep, a wait and a timeout keep their own time. The report's speed says which ran. CI runs Android at 1:

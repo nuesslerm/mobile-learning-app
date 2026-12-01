@@ -1,14 +1,10 @@
+import { useSkinTheme } from '@lib/skin';
+import { Row } from '@lib/skin/layout';
+import { KeyboardToolbarButton, KeyboardToolbarRail, PlacedText } from '@lib/skin/ui';
 import type { Language } from '@lib/code-editor-api';
 import { Logger } from '@lib/logging';
-import {
-  KeyboardToolbarButton,
-  KeyboardToolbarRail,
-  Text,
-} from '@lib/tamagui-design-system';
-import { ChevronDown, Keyboard as KeyboardIcon, X } from '@lib/tamagui-design-system/icons';
-import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
 import React, { useMemo, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 
 import {
   groupCells,
@@ -51,42 +47,29 @@ function SymbolGroupBlock({
   canvas: boolean;
   onType: (group: SymbolGroup, index: number, char: string) => void;
 }) {
+  const { colors } = useSkinTheme();
   const compact = onExpand !== undefined;
   const testID = `SymbolBarGroup-${group.id}`;
   const content = (
-    <YStack
-      testID={compact ? undefined : testID}
-      rounded="$3"
-      height={compact ? COMPACT_KEY_HEIGHT : undefined}
-      justify={compact ? "center" : undefined}
-      bg="$color3"
-      overflow="hidden"
-      pointerEvents={compact ? "none" : undefined}
-      style={canvas ? styles.canvasKey : undefined}
-    >
+    <View testID={compact ? undefined : testID} pointerEvents={compact ? "none" : undefined} style={[{ borderRadius: 7, height: compact ? COMPACT_KEY_HEIGHT : undefined, justifyContent: compact ? "center" : undefined, backgroundColor: colors.bgRaised, overflow: 'hidden' }, canvas ? styles.canvasKey : undefined]}>
       {groupCells(group.chars).map((cells, row) => (
-        <XStack key={row} justify={compact ? "center" : undefined}>
+        <Row key={row} distribute={compact ? "center" : undefined}>
           {cells.map((char, column) => {
             const index = row * 2 + column;
             return (
-              <XStack
+              <Pressable
                 key={index}
                 testID={`SymbolBarKey-${group.id}-${index}`}
-                {...(!compact ? { role: 'button', 'aria-label': `Type ${char}`, onPress: () => onType(group, index, char) } : {})}
-                width={compact ? COMPACT_CELL_WIDTH : CELL_WIDTH}
-                height={compact ? COMPACT_CELL_HEIGHT : CELL_HEIGHT}
-                items="center"
-                justify="center"
-                pressStyle={compact ? undefined : { bg: '$color5' }}
-                cursor={compact ? undefined : "pointer"}
+                {...(!compact ? { role: 'button' as const, accessibilityLabel: `Type ${char}`, onPress: () => onType(group, index, char) } : { accessible: false })}
+                style={({ pressed }) => ({ flexDirection: 'row', width: compact ? COMPACT_CELL_WIDTH : CELL_WIDTH, height: compact ? COMPACT_CELL_HEIGHT : CELL_HEIGHT, alignItems: 'center', justifyContent: 'center', backgroundColor: !compact && pressed ? colors.fillStrong : undefined, cursor: compact ? undefined : 'pointer' })}
               >
-                <Text variant="code" fontSize={compact ? 12 : undefined} style={canvas ? styles.canvasGlyph : undefined}>{char}</Text>
-              </XStack>
+                <PlacedText style={[{ fontSize: compact ? 12 : 13, color: colors.textPrimary, fontFamily: 'Menlo, Courier, monospace' }, canvas ? styles.canvasGlyph : undefined]}>{char}</PlacedText>
+              </Pressable>
             );
           })}
-        </XStack>
+        </Row>
       ))}
-    </YStack>
+    </View>
   );
   if (!onExpand) return content;
   return (
@@ -153,7 +136,7 @@ export function SymbolBarRail({
         <KeyboardToolbarButton
           testID="SymbolBarCloseGroup"
           accessibilityLabel="Close symbol group"
-          icon={X}
+          icon="x"
           systemSymbol="xmark"
           {...keyProps}
           iconSize={16}
@@ -194,7 +177,7 @@ export function SymbolBarRail({
         {...keyProps}
         stretch={compact ? false : undefined}
         style={compact ? { ...styles.compactDismiss, backgroundColor: canvas ? 'transparent' : undefined } : undefined}
-        icon={compact ? KeyboardIcon : ChevronDown}
+        icon={compact ? 'keyboard' : 'chevron-down'}
         iconSize={compact ? 18 : undefined}
         systemSymbol={compact ? "keyboard.chevron.compact.down" : undefined}
         tone={compact ? "default" : "accent"}

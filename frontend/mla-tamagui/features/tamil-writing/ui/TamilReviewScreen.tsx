@@ -1,18 +1,10 @@
 import { Logger } from '@lib/logging';
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  IconButton,
-  ScreenHeader,
-  Text,
-  View,
-} from '@lib/tamagui-design-system';
-import { Eye, RotateCcw, Trash2 } from '@lib/tamagui-design-system/icons';
+import { useSkinTheme } from '@lib/skin';
+import { Row, Stack } from '@lib/skin/layout';
+import { Badge, Button, Card, CardContent, IconButton, PlacedText, ScreenHeader, Text } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, XStack, YStack } from '@lib/tamagui-design-system/primitives';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { TamilCourse } from '../domain/course';
 import type { TamilCharacter } from '../domain/characters';
@@ -23,7 +15,6 @@ import {
   currentCard,
   type ReviewDeck,
 } from '../domain/reviewDeck';
-import { getStrokeGuide } from '../domain/strokeGuide';
 import { FIT_MESSAGES, describeFit, type CanvasSize, type Stroke } from '../domain/strokes';
 import { useTamilProgressStore } from '../state/tamilProgressStore';
 
@@ -49,6 +40,7 @@ export type TamilReviewScreenProps = {
  * sooner than the rest.
  */
 export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
+  const { colors } = useSkinTheme();
   const masteryMap = useTamilProgressStore((state) => state.masteryMap);
   const recordAttempt = useTamilProgressStore((state) => state.recordAttempt);
 
@@ -75,7 +67,6 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
 
   const cardId = currentCard(deck);
   const character = cardId ? byId.get(cardId) : undefined;
-  const guide = character ? getStrokeGuide(character.id) : undefined;
   const tally = counts(deck);
 
   const fit = describeFit(strokes, canvasSize);
@@ -104,26 +95,26 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
 
   if (!character) {
     return (
-      <View flex={1} bg="$background" testID="TamilReviewEmpty">
+      <Stack fill surface="base" testID="TamilReviewEmpty">
         <ScreenHeader
           glass
           title="Nothing to review"
           onBack={() => router.back()}
           testID="TamilReviewEmptyHeader"
         />
-        <YStack p="$4">
+        <Stack padding="lg">
           <Text variant="muted" testID="TamilReviewEmptyText">
             This deck has no letters in it.
           </Text>
-        </YStack>
-      </View>
+        </Stack>
+      </Stack>
     );
   }
 
   const reviewed = tally.known + tally.learning;
 
   return (
-    <View flex={1} bg="$background" testID="TamilReviewScreen">
+    <Stack fill surface="base" testID="TamilReviewScreen">
       <ScreenHeader
         glass
         title="Write from memory"
@@ -132,19 +123,13 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
         testID="TamilReviewHeader"
       />
 
-      <ScrollView flex={1} testID="TamilReviewScroll">
-        <YStack px="$4" pt="$3" pb="$6" gap="$3">
-          <XStack items="center" justify="space-between" gap="$2">
-            <Badge variant="success" testID="TamilReviewKnownCount">
-              {tally.known} GOT IT
-            </Badge>
-            <Badge variant="warning" testID="TamilReviewLearningCount">
-              {tally.learning} AGAIN
-            </Badge>
-            <Badge variant="outline" testID="TamilReviewRemainingCount">
-              {tally.unseen} TO GO
-            </Badge>
-          </XStack>
+      <ScrollView style={styles.fill} contentContainerStyle={styles.grow} testID="TamilReviewScroll">
+        <Stack fill paddingX="lg" paddingTop="md" paddingBottom={32} gap="md">
+          <Row align="center" distribute="between" gap="sm">
+            <Badge label={`${tally.known} GOT IT`} tone="success" testID="TamilReviewKnownCount" />
+            <Badge label={`${tally.learning} AGAIN`} tone="warning" testID="TamilReviewLearningCount" />
+            <Badge label={`${tally.unseen} TO GO`} tone="outline" testID="TamilReviewRemainingCount" />
+          </Row>
 
           <MasteryBar
             ratio={characters.length > 0 ? reviewed / characters.length : 0}
@@ -153,9 +138,9 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
 
           <Card testID="TamilReviewPromptCard">
             <CardContent>
-              <YStack gap="$1">
+              <Stack gap="xs">
                 <Text variant="muted">Write this letter</Text>
-                <Text variant="h2" testID="TamilReviewPrompt">
+                <Text variant="title" testID="TamilReviewPrompt">
                   {character.transliteration}
                 </Text>
                 <Text variant="small" testID="TamilReviewSound">
@@ -168,95 +153,89 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
                       : `as in ${character.example.transliteration} — ${character.example.meaning}`}
                   </Text>
                 ) : null}
-              </YStack>
+              </Stack>
             </CardContent>
           </Card>
 
-          <TracingCanvas
-            glyph={character.glyph}
-            strokes={strokes}
-            onStroke={(stroke) => setStrokes((current) => [...current, stroke])}
-            onSizeChange={setCanvasSize}
-            showGuide={revealed}
-            {...(revealed && guide ? { outline: guide.contours } : {})}
-            testID="TamilReviewCanvas"
-          />
+          <View style={styles.canvas}>
+            <TracingCanvas
+              glyph={character.glyph}
+              strokes={strokes}
+              onStroke={(stroke) => setStrokes((current) => [...current, stroke])}
+              onSizeChange={setCanvasSize}
+              showGuide={revealed}
+              testID="TamilReviewCanvas"
+            />
+          </View>
 
-          <XStack items="center" justify="space-between" gap="$2">
-            <Text variant="muted" flex={1} testID="TamilReviewFeedback">
+          <Row align="center" distribute="between" gap="sm">
+            <Text variant="muted" grow testID="TamilReviewFeedback">
               {strokes.length > 0 ? FIT_MESSAGES[fit] : 'Write it with your finger.'}
             </Text>
-            <XStack gap="$2">
+            <Row gap="sm">
               <IconButton
-                icon={Eye}
+                icon="eye"
                 variant={revealed ? 'secondary' : 'outline'}
-                aria-label={revealed ? 'Hide the letter' : 'Show the letter'}
+                accessibilityLabel={revealed ? 'Hide the letter' : 'Show the letter'}
                 testID="TamilReviewReveal"
                 onPress={() => setRevealed((visible) => !visible)}
               />
               <IconButton
-                icon={Trash2}
+                icon="trash-2"
                 variant="outline"
-                aria-label="Clear the pad"
+                accessibilityLabel="Clear the pad"
                 testID="TamilReviewClear"
                 onPress={clear}
               />
               <IconButton
-                icon={RotateCcw}
+                icon="rotate-ccw"
                 variant="outline"
-                aria-label="Undo last stroke"
+                accessibilityLabel="Undo last stroke"
                 testID="TamilReviewUndo"
                 onPress={() => setStrokes((current) => current.slice(0, -1))}
               />
-            </XStack>
-          </XStack>
+            </Row>
+          </Row>
 
           {revealed ? (
             <Card testID="TamilReviewAnswerCard">
               <CardContent>
-                <XStack items="center" gap="$3">
-                  <Text fontSize={56} lineHeight={72} testID="TamilReviewAnswerGlyph">
-                    {character.glyph}
-                  </Text>
-                  <YStack flex={1} gap="$1">
-                    <Text variant="h3" testID="TamilReviewAnswerName">
+                <Row align="center" gap="md">
+                  <PlacedText style={[styles.glyph, { color: colors.textPrimary }]} testID="TamilReviewAnswerGlyph">{character.glyph}</PlacedText>
+                  <Stack fill gap="xs">
+                    <Text variant="heading" testID="TamilReviewAnswerName">
                       {character.tamilName}
                     </Text>
                     <Text variant="muted" testID="TamilReviewAnswerHint">
                       {character.strokeHint}
                     </Text>
-                  </YStack>
-                </XStack>
+                  </Stack>
+                </Row>
               </CardContent>
             </Card>
           ) : null}
 
-          <XStack gap="$3">
-            <Button
-              flex={1}
-              variant="outline"
-              testID="TamilReviewAgain"
-              pressLog="off"
-              onPress={() => mark('again')}
-            >
-              Not yet
-            </Button>
-            <Button
-              flex={1}
-              variant="default"
-              testID="TamilReviewGotIt"
-              pressLog="off"
-              onPress={() => mark('got-it')}
-            >
-              Got it
-            </Button>
-          </XStack>
+          <Row gap="md">
+            <Stack fill>
+              <Button label="Not yet" size="regular" testID="TamilReviewAgain" onPress={() => mark('again')} />
+            </Stack>
+            <Stack fill>
+              <Button label="Got it" size="regular" emphasis="primary" testID="TamilReviewGotIt" onPress={() => mark('got-it')} />
+            </Stack>
+          </Row>
 
           <Text variant="muted" testID="TamilReviewAnsweredCount">
             {tally.answered} answered · missed letters come back sooner
           </Text>
-        </YStack>
+        </Stack>
       </ScrollView>
-    </View>
+    </Stack>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  grow: { flexGrow: 1 },
+  canvas: { flex: 1, minHeight: 180 },
+  glyph: { fontSize: 56, lineHeight: 72 },
+});

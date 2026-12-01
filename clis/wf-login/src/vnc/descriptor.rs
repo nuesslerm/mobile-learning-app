@@ -564,3 +564,12 @@ pub fn verify(spec: &Verify, lookup: &dyn Fn(&str) -> Option<String>) -> Result<
     let payload: Value = serde_json::from_str(&body).map_err(|e| e.to_string())?;
     Ok(payload[&spec.true_field] == json!(true))
 }
+
+pub fn expand_tilde(p: &str) -> std::path::PathBuf {
+    let home = || std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+    match p.strip_prefix("~/") {
+        Some(rest) => home().join(rest),
+        None if p == "~" => home(),
+        None => p.into(),
+    }
+}

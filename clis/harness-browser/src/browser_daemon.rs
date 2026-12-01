@@ -8,9 +8,11 @@ use crate::browser_launch::Session;
 use cdp::attached::Attached;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
+
+mod workers;
 
 /// A pen lifts between strokes.
 const PEN_LIFT_MS: u64 = 300;
@@ -67,6 +69,7 @@ struct Browser {
     debugger: Option<std::sync::Arc<harness_core::browser_debug::Debugger>>,
     /// The id of the last input action (tap, type, press, ...): input-log lines carry it, debug hits record it.
     actions: Arc<AtomicU64>,
+    hierarchy_baselines: [Option<Vec<Value>>; 2],
 }
 
 /// Commands that act on the page like a user; each gets the next action id.
@@ -85,7 +88,8 @@ impl Browser {
 struct Daemon {
     url: String,
     screenshot_dir: PathBuf,
-    shots: u32,
+    shots: Arc<AtomicU32>,
+    stopping: Arc<AtomicBool>,
     browsers: Vec<Browser>,
     active: Option<String>,
 }
@@ -149,6 +153,9 @@ impl Daemon {
         }
         if text(args, "cdpEndpoint").is_none() {
             let mut session = crate::browser_launch::open(args)?;
+            if args["browserActivity"] != false {
+                session.page.start_activity();
+            }
             let wants_video = args.get("video").and_then(Value::as_bool) == Some(true);
             let (mut recording, mut input_log) = (None, None);
             if wants_video {
@@ -170,12 +177,19 @@ impl Daemon {
             if let Some(owner) = args.get("owner").and_then(Value::as_u64) {
                 summary.insert("owner".into(), json!(owner));
             }
-            self.browsers.push(Browser { name: name.clone(), page: None, session: Some(session), summary, recording, input_log, debugger: None, actions: Arc::default() });
+            self.browsers.push(Browser { name: name.clone(), page: None, session: Some(session), summary, recording, input_log, debugger: None, actions: Arc::default(), hierarchy_baselines: Default::default() });
             self.active = Some(name);
             return Ok(self.summaries().pop().unwrap_or(Value::Null));
         }
         let endpoint = text(args, "cdpEndpoint").unwrap_or_default();
-        let page = Attached::attach(endpoint)?;
+        let page = if args["requireLoopback"] == true {
+            Attached::attach_loopback(endpoint)?
+        } else {
+            Attached::attach(endpoint)?
+        };
+        if args["browserActivity"] != false {
+            page.start_activity();
+        }
         let pick = |key: &str, default: &str| json!(text(args, key).unwrap_or(default));
         let summary: Map<String, Value> = [
             ("name", json!(name)),
@@ -196,23 +210,26 @@ impl Daemon {
         if let Some(owner) = args.get("owner").and_then(Value::as_u64) {
             summary.insert("owner".into(), json!(owner));
         }
-        self.browsers.push(Browser { name: name.clone(), page: Some(page), session: None, summary, recording: None, input_log: None, debugger: None, actions: Arc::default() });
+        self.browsers.push(Browser { name: name.clone(), page: Some(page), session: None, summary, recording: None, input_log: None, debugger: None, actions: Arc::default(), hierarchy_baselines: Default::default() });
         self.active = Some(name);
         Ok(self.summaries().pop().unwrap_or(Value::Null))
     }
 
-    /// Closes `run-<pid>` sessions whose `wf run` is gone (killed, timed out): their browser would otherwise live on.
-    fn reap_dead_runs(&mut self) {
-        let dead: Vec<String> = self
-            .browsers
-            .iter()
-            .filter_map(|b| {
-                let pid: i32 = b.summary.get("owner").and_then(Value::as_i64).map(|p| p as i32).or_else(|| b.name.strip_prefix("run-")?.parse().ok())?;
-                (nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid), None).is_err()).then(|| b.name.clone())
-            })
-            .collect();
-        for name in dead {
-            let _ = self.close(&json!({ "name": name }));
+    fn tick(&mut self) {
+        for browser in &mut self.browsers {
+            if let Some(session) = browser.session.as_mut() {
+                session.tick();
+            }
+        }
+    }
+
+    fn shutdown(&mut self) {
+        for b in self.browsers.drain(..) {
+            match (b.page, b.session) {
+                (Some(p), _) => p.detach(),
+                (None, Some(s)) => s.close(),
+                (None, None) => {}
+            }
         }
     }
 
@@ -283,8 +300,7 @@ impl Daemon {
 
     fn screenshot(&mut self, args: &Value) -> Res<Value> {
         let full = args.get("fullPage").and_then(Value::as_bool).unwrap_or(false);
-        self.shots += 1;
-        let index = self.shots;
+        let index = self.shots.fetch_add(1, Ordering::Relaxed) + 1;
         let dir = self.screenshot_dir.clone();
         let png = self.find(args)?.page().screenshot_png(full)?;
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -353,7 +369,9 @@ impl Daemon {
         // Taken before the command runs, so a breakpoint hit while it runs already records it.
         let action = if INPUT_METHODS.contains(&method) { self.find(args).ok().map(|b| b.actions.fetch_add(1, Ordering::SeqCst) + 1) } else { None };
         if let (Some(n), Ok(b)) = (action, self.find(args)) {
-            b.page().set_step(n);
+            let page = b.page();
+            page.set_step(n);
+            page.record_input(method, n);
         }
         let result = self.dispatch_inner(method, args)?;
         if let Some(action) = action {
@@ -414,6 +432,24 @@ impl Daemon {
                 Ok(json!({ "cookies": self.find(args)?.page().cookies(urls.as_deref())? }))
             }
             "screenshot" => self.screenshot(args),
+            "browserActivity" => Ok(json!(self.find(args)?.page().activity())),
+            "inspectHierarchy" => {
+                let interactive = args["interactive"] == true;
+                let b = self.find_app(args, true)?;
+                let (scope, elements) = if interactive {
+                    ("interactive", b.page().interactive_controls()?)
+                } else {
+                    let elements = b.page().eval(&crate::driver::visible_hierarchy())?;
+                    ("visible", serde_json::from_value(elements).map_err(|e| e.to_string())?)
+                };
+                if args["diff"] != true {
+                    return Ok(json!({ "platform": "browser", "scope": scope, "elements": elements }));
+                }
+                let baseline = &mut b.hierarchy_baselines[usize::from(interactive)];
+                let answer = crate::hierarchy::diff(scope, baseline.as_deref(), &elements);
+                *baseline = Some(elements);
+                Ok(answer)
+            }
             "memory" => self.memory(args),
             "coverage" => self.coverage(args),
             "snapshot" => {
@@ -423,11 +459,37 @@ impl Daemon {
                 Ok(json!({ "yaml": self.find_app(args, false)?.page().snapshot()? }))
             }
             "tap" if text(args, "ref").is_none() && args.get("x").is_some() => {
-                let (x, y) = (args["x"].as_f64().ok_or("tap: x must be a number")?, args["y"].as_f64().ok_or("tap: y must be a number")?);
+                let (mut x, mut y) = (args["x"].as_f64().ok_or("tap: x must be a number")?, args["y"].as_f64().ok_or("tap: y must be a number")?);
                 let force_mouse = args.get("mouse").and_then(Value::as_bool) == Some(true);
-                let b = self.find(args)?;
+                let b = if args["tapTarget"].is_object() {
+                    self.find_app(args, true)?
+                } else {
+                    self.find(args)?
+                };
                 let touch = b.session.as_ref().is_some_and(|s| s.touch()) && !force_mouse;
                 let (ox, oy, scale) = screen_origin(b);
+                if args["tapTarget"].is_object() {
+                    let selector = text(args, "selector").unwrap_or("selector");
+                    let mut target = args["tapTarget"].clone();
+                    if b.session.as_ref().is_some_and(|s| s.framed()) {
+                        let screen = |x,y| [ox + x * scale, oy + y * scale];
+                        let center = target["center"]["x"].as_f64().zip(target["center"]["y"].as_f64());
+                        let fallback = center.map(|(x, y)| screen(x, y));
+                        let check = format!("{SHELL_TAP_POINT}({}, {})", json!(screen(x, y)), json!(fallback));
+                        let hit = b.page().eval_page(&check)?;
+                        if let Some(blocker) = text(&hit, "blocker") {
+                            return Err(format!("tap-on: {selector} cannot receive the tap at ({x:.0}, {y:.0}): {blocker:.120}"));
+                        }
+                        if let Some((cx, cy)) = center.filter(|_| hit["useCenter"] == true) {
+                            (x, y) = (cx, cy);
+                        }
+                    }
+                    target["tapPoint"] = json!({ "x": x, "y": y });
+                    let hit = b.page().eval(&crate::driver::finder(&target))?;
+                    if let Some(blocker) = text(&hit, "blocker") {
+                        return Err(format!("tap-on: {selector} cannot receive the tap at ({x:.0}, {y:.0}): {blocker:.120}"));
+                    }
+                }
                 let (px, py, hold) = b.page().tap_point(ox + x * scale, oy + y * scale, touch)?;
                 Ok(json!({ "tapped": format!("{x},{y}"), "x": px, "y": py, "screen": { "x": x, "y": y }, "holdMs": hold, "pointer": if touch { "touch" } else { "mouse" } }))
             }
@@ -748,12 +810,16 @@ impl Daemon {
                 let expression = text(args, "expression").ok_or("expression is required")?.to_string();
                 let ms = args.get("timeout").and_then(Value::as_u64).unwrap_or(10_000);
                 let outer = args.get("outer").and_then(Value::as_bool) == Some(true);
+                let stopping = Arc::clone(&self.stopping);
                 let b = self.find_app(args, outer)?;
                 let session = b.session.as_mut().ok_or("Shell not loaded, open first")?;
                 session.device.wait_done = None;
                 session.page.eval(&expression)?;
                 let deadline = std::time::Instant::now() + std::time::Duration::from_millis(ms + 1500);
                 loop {
+                    if stopping.load(Ordering::SeqCst) {
+                        return Err("wait-observe: daemon stopped".into());
+                    }
                     session.tick();
                     if let Some(payload) = session.device.wait_done.take() {
                         return Ok(json!({ "result": payload }));
@@ -940,6 +1006,15 @@ impl Daemon {
     }
 }
 
+const SHELL_TAP_POINT: &str = r#"((point, center) => {
+    const frame = document.querySelector('iframe[name="device-frame-app"]');
+    const hit = document.elementFromPoint(...point);
+    if (frame && hit === frame) return { useCenter: false };
+    // A rounded screen can clip the initial point even though the app's box contains it.
+    if (frame && center && hit?.contains(frame) && document.elementFromPoint(...center) === frame) return { useCenter: true };
+    return { blocker: hit?.id || hit?.getAttribute('class') || hit?.localName || 'no element at the tap point' };
+})"#;
+
 /// Where the app's screen sits in the page, and its scale: the device frame's app frame, else the page itself.
 fn screen_origin(b: &mut Browser) -> (f64, f64, f64) {
     if !b.session.as_ref().is_some_and(|s| s.framed()) {
@@ -1040,10 +1115,9 @@ pub fn run(args: &[String]) -> Option<i32> {
     }
     register(&slot, &url);
     println!("daemon ready {url}");
-    let mut daemon = Daemon { url: url.clone(), screenshot_dir: shots, shots: 0, browsers: vec![], active: None };
+    let mut devices = workers::Devices::new(url.clone(), shots, Arc::clone(&stop));
     let (jobs, queue) = mpsc::channel::<Job>();
-    // Connections are served on their own threads: the harness page fetches its assets from this server while a command
-    // is waiting for it to load, so commands (run on this thread, in order) must not hold the listener.
+    // Assets and device requests can arrive while another device waits in its own queue.
     std::thread::spawn(move || {
         for request in server.incoming_requests() {
             let jobs = jobs.clone();
@@ -1065,8 +1139,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         }
         match job {
             Ok(Job::Status(reply)) => {
-                let summaries = daemon.summaries();
-                let _ = reply.send(json!({ "activeBrowserName": daemon.active, "browserCount": summaries.len(), "browsers": summaries }));
+                let _ = reply.send(devices.status());
             }
             Ok(Job::Stop(reply)) => {
                 stopped = Some(reply);
@@ -1075,32 +1148,18 @@ pub fn run(args: &[String]) -> Option<i32> {
             Ok(Job::Call(request, reply)) => {
                 let method = request["method"].as_str().unwrap_or("");
                 let call_args = if request["args"].is_object() { request["args"].clone() } else { json!({}) };
-                let _ = reply.send(match daemon.dispatch(method, &call_args) {
-                    Ok(result) => json!({ "ok": true, "result": result }),
-                    Err(error) => json!({ "ok": false, "error": error }),
-                });
+                devices.call(method, call_args, reply);
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => break 'serve,
         }
-        for b in &mut daemon.browsers {
-            if let Some(session) = b.session.as_mut() {
-                session.tick();
-            }
-        }
         if last_reap.elapsed() >= std::time::Duration::from_secs(1) {
             last_reap = std::time::Instant::now();
-            daemon.reap_dead_runs();
+            devices.reap();
         }
     }
-    for b in daemon.browsers.drain(..) {
-        match (b.page, b.session) {
-            (Some(p), _) => p.detach(),
-            (None, Some(s)) => s.close(),
-            (None, None) => {}
-        }
-    }
-    unregister(&slot, &daemon.url);
+    devices.shutdown();
+    unregister(&slot, &url);
     if let Some(reply) = stopped {
         let _ = reply.send(());
         // The connection thread writes the answer; the process must outlive it.

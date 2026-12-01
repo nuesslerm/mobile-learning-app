@@ -2,7 +2,7 @@
 title: "vm-ops-api deploy fails with Docker manifest arch mismatch — arm64 VMs, single-arch build-and-push.sh"
 date: 2026-07-30
 category: build-errors
-module: infra/oracle-cloud/vm-ops-api
+module: a removed directory
 problem_type: build_error
 component: tooling
 severity: high
@@ -24,11 +24,11 @@ tags: [docker, multi-arch, arm64, oracle-cloud, buildx, docker-hub, deploy]
 
 ## Problem
 
-Redeploying `vm-ops-api` to either Oracle Cloud VM (`light` = 203.0.113.11, `heavy` = 203.0.113.12) via `infra/oracle-cloud/vm-ops-api/deploy.sh` failed at the `docker compose pull` step, because the `:latest` image on Docker Hub had been silently overwritten with an amd64-only build by vm-ops-api's `build-and-push.sh` (deleted with the Node service in Oct 2026), which had no multi-arch build step.
+Redeploying `vm-ops-api` to either Oracle Cloud VM (`light` = 203.0.113.11, `heavy` = 203.0.113.12) via `deploy.sh` (removed) failed at the `docker compose pull` step, because the `:latest` image on Docker Hub had been silently overwritten with an amd64-only build by vm-ops-api's `build-and-push.sh` (deleted with the Node service in Oct 2026), which had no multi-arch build step.
 
 ## Symptoms
 
-Running `deploy.sh` against the light VM (`VM_HOST=ubuntu@203.0.113.11 HOST_LABEL=light OPS_API_DOMAIN=203.0.113.11.sslip.io ./deploy.sh`) failed during the remote `docker compose pull` invoked at `infra/oracle-cloud/vm-ops-api/deploy.sh:100` (the line number at the time; it is line 98 today), with:
+Running `deploy.sh` against the light VM (`VM_HOST=ubuntu@203.0.113.11 HOST_LABEL=light OPS_API_DOMAIN=203.0.113.11.sslip.io ./deploy.sh`) failed during the remote `docker compose pull` invoked at `deploy.sh` (removed) (the line number at the time; it is line 98 today), with:
 
 ```
 Error response from daemon: no matching manifest for linux/arm64/v8 in the manifest list entries: no match for platform in manifest: not found
@@ -40,7 +40,7 @@ for image `nuesslerm/vm-ops-api:latest`.
 
 - **Assumed the failure was transient / re-run worthy.** It was not — the error is deterministic given the pushed manifest, and reproduces identically on every subsequent `deploy.sh` run against either VM until the image itself is fixed.
 - **Suspected this sandbox lacked real SSH access to the VMs**, based on a stale claim in a prior runbook handoff. Disproved directly: `ssh ubuntu@203.0.113.11 echo ok` succeeded without issue from this environment, so SSH access was never the blocker.
-- **Suspected the `wf` CLI bundle build was stale or the vault token was missing.** `deploy.sh` depends on an executable `wf` (`$WF_BIN`, checked at `infra/oracle-cloud/vm-ops-api/deploy.sh:29-30`; a JS bundle at the time, now the Rust wf built from `clis/wf/src/main.rs`) and on resolving `BWS_ADMIN_ACCESS_TOKEN` (`infra/oracle-cloud/vm-ops-api/deploy.sh:48-64`). Both were confirmed already fine in this environment (bundle cache hit, token already in the shell env) — neither was the cause of the pull failure, which happens downstream on the remote VM at the `docker compose pull` step, unrelated to local bundle/token state.
+- **Suspected the `wf` CLI bundle build was stale or the vault token was missing.** `deploy.sh` depends on an executable `wf` (`$WF_BIN`, checked at `deploy.sh` (removed); a JS bundle at the time, now the Rust wf built from `clis/wf/src/main.rs`) and on resolving `BWS_ADMIN_ACCESS_TOKEN` (`deploy.sh` (removed)). Both were confirmed already fine in this environment (bundle cache hit, token already in the shell env) — neither was the cause of the pull failure, which happens downstream on the remote VM at the `docker compose pull` step, unrelated to local bundle/token state.
 
 ## Solution
 
@@ -99,5 +99,5 @@ Note this isn't a one-line flag addition: per Docker's own buildx documentation 
 ## Related Context
 
 - **(session history)** The `build-and-push.sh` + `deploy.sh` pipeline itself was only built and first exercised the day before this bug (2026-07-29, same branch), and pulled successfully on both VMs at that time with no manifest error — so the amd64-only push that caused this bug happened sometime *after* that session, from a different (non-arm64) machine or context. No prior session shows this exact failure; this is a fresh regression against a day-old pipeline, not a repeat of a previously-hit bug.
-- **(session history)** A different bug in the same file was fixed in this window: `POST /redeploy`'s self-recreate raced with its own container teardown, because the recreate was spawned from *inside* the container being killed. Fixed by launching the recreate as a sibling container over `docker.sock` (then `buildRedeploySiblingArgs` in `server.js`, now `self_redeploy_sibling_args` in `backend/vm-ops-api/core/src/application/scripts/redeploy.rs`), part of PR #175 ("Extend vm-ops-api to production apps + CLI bundle unification"), open/unmerged as of this writing. Worth knowing `server.js` (since deleted; its redeploy logic now lives in `src/application/scripts/redeploy.ts`) was actively changing in this same period when reasoning about current file state.
+- **(session history)** A different bug in the same file was fixed in this window: `POST /redeploy`'s self-recreate raced with its own container teardown, because the recreate was spawned from *inside* the container being killed. Fixed by launching the recreate as a sibling container over `docker.sock` (then `buildRedeploySiblingArgs` in `server.js`, now `self_redeploy_sibling_args` in `redeploy.rs` (removed)), part of PR #175 ("Extend vm-ops-api to production apps + CLI bundle unification"), open/unmerged as of this writing. Worth knowing `server.js` (since deleted; its redeploy logic now lives in `src/application/scripts/redeploy.ts`) was actively changing in this same period when reasoning about current file state.
 - At the time, `VM_OPS_API_TOKEN` was a single bearer token shared by `light` and `heavy` for the PoC phase. It has since been renamed `VM_GATEWAY_AUTH_SEED` (`clis/secrets/src/data/registry.json`), vm-ops-api's own routes check a separate `VM_OPS_API_AUTH_TOKEN`, and there is one VM (`main`).

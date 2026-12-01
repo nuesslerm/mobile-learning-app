@@ -15,20 +15,23 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint -c ../../../.oxlintrc.json --deny-warnings && depcruise src --config .dependency-cruiser.cjs --ignore-known",
     "test": "vitest run",
-    "test:flow": "vitest run --config vitest.flow.config.ts --configLoader runner"
+    "test:flow": "vitest run --config vitest.flow.config.ts --configLoader runner && FLOW_SKIN=orca vitest run --config vitest.flow.config.ts --configLoader runner"
   },
   "dependencies": {
     "@lib/app-di": "workspace:*",
     "@lib/tamagui-design-system": "workspace:*",
     "@lib/logging": "workspace:*",
-    "zod": "^4.4.3"
+    "zod": "^4.4.3",
+    "@lib/skin": "workspace:*"
   },
   "devDependencies": {
     "@typescript/native": "catalog:",
     "@lib/lint-rules": "workspace:*",
     "@lib/flow-test-harness": "workspace:*",
     "dependency-cruiser": "^17.4.3",
-    "oxlint": "catalog:"
+    "oxlint": "catalog:",
+    "@lib/orca-skin": "workspace:*",
+    "@lib/tamagui-skin": "workspace:*"
   },
   "peerDependencies": {
     "typescript": "catalog:",

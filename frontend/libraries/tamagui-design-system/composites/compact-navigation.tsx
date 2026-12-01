@@ -1,9 +1,9 @@
 import type { LucideIcon } from 'lucide-react-native';
 import type { ComponentRef, ReactNode, Ref } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ChevronLeft, CircleX, Search, X } from '../icons';
-import { usePresetThemeStore } from '../theme/state/presetThemeStore';
+import { useThemeName } from '../primitives';
 import { GlassControlBackground, supportsGlassControl } from '../ui/glass-control-background';
 import { Icon } from '../ui/icon';
 
@@ -16,27 +16,32 @@ const lightColors: typeof darkColors = {
   muted: '#66666e', line: '#dddde2', green: '#187c32', gold: '#9a5600', red: '#c62a46',
 };
 
+/** The compact set's two palettes, for a caller that already knows the scheme. */
+export const compactColors = { light: lightColors, dark: darkColors };
+
+/** The compact set's colors for the theme in effect where it is drawn: a subtree pinned to dark (the agent's own appearance) is dark, whatever the app's mode. */
 export function useCompactColors() {
-  const system = useColorScheme();
-  const mode = usePresetThemeStore((state) => state.themeMode);
-  return (mode === 'system' ? system : mode) === 'dark' ? darkColors : lightColors;
+  return useThemeName().split('_').includes('dark') ? darkColors : lightColors;
 }
 
-export function FloatingSurface({ children, style, testID, tone = 'regular', interactive, tintColor }: {
+export function FloatingSurface({ children, style, testID, tone = 'regular', interactive, tintColor, glass: wantsGlass = true }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   testID?: string;
   interactive?: boolean;
   tintColor?: string;
   tone?: 'regular' | 'subtle' | 'overlay';
+  /** False for a card of content: glass is for what floats over content (a bar, a control), and a glass control inside a glass card reads as mud. */
+  glass?: boolean;
 }) {
   const colors = useCompactColors();
-  const glass = supportsGlassControl();
+  const glass = wantsGlass && supportsGlassControl();
+  const radius = StyleSheet.flatten([styles.surface, style])?.borderRadius;
   const subtleFill = colors === darkColors ? 'rgba(16,16,18,0.82)' : colors.surface;
   const fill = glass ? 'transparent' : tone === 'regular' ? colors.surface : subtleFill;
   return (
     <View testID={testID} style={[styles.surface, { backgroundColor: fill, borderColor: colors.line }, style]}>
-      {glass && <GlassControlBackground interactive={interactive} tintColor={tintColor} />}
+      {glass && <GlassControlBackground interactive={interactive} tintColor={tintColor} radius={typeof radius === 'number' ? radius : undefined} />}
       {children}
     </View>
   );

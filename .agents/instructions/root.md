@@ -14,7 +14,7 @@ Every URL or deep link shared with the user is a markdown link with a short labe
 
 ## Act, don't ask
 
-Before asking the user for anything, try it yourself; ask only after a concrete attempt failed with a real error. Look for the credential (`bws secret list`, `env`, `~/.oci`, `~/.ssh`), install the missing tool (`mise`, `pip3`). Two real limits: GitHub Actions secrets (CI secrets live in Bitwarden) and SSH to the VM (use `vm-ops-api`, `wf vm net up`). Mint credentials yourself; ask only for what authenticates a person, once, with the exact command. The user works from a phone: a link beats a handover, `https://` beats a custom scheme, say when a step needs a desktop.
+Before asking the user for anything, try it yourself; ask only after a concrete attempt failed with a real error. Look for the credential (`bws secret list`, `env`, `~/.oci`, `~/.ssh`), install the missing tool (`mise`, `pip3`). One real limit: GitHub Actions secrets (CI secrets live in Bitwarden). Mint credentials yourself; ask only for what authenticates a person, once, with the exact command. The user works from a phone: a link beats a handover, `https://` beats a custom scheme, say when a step needs a desktop.
 
 ## Code architecture
 
@@ -30,7 +30,7 @@ Search `wf --help` first. A wrapper script that sets up env or flags is a smell;
 
 ## CI runs on GitHub-hosted runners
 
-Pushing to `dev` runs one pipeline, the reusable `pipeline.yml`, called by `ci-hosted-backend-core.yml` on GitHub-hosted runners; every test stage replays through the Nx cache. The local gate is lefthook pre-commit (`wf check --staged`: typecheck, lint, unit; flow tests run in CI): a red hook is the failure to fix, never to bypass. Production ships only by a push to `dev`: CI builds the images on its runner and the legs redeploy that tag (`wf ship --redeploy-only`); agent sessions cannot dispatch workflows and nothing else builds a production image. Every stage, the deploy flow, the hand-deployed apps and the record triggers: `docs/solutions/ci/ci-pipeline-on-the-vm.md`.
+Pushing to `dev` runs one pipeline, the reusable `pipeline.yml`, called by `ci-hosted-backend-core.yml` on GitHub-hosted runners; every test stage replays through the Nx cache. The local gate is lefthook pre-commit (`wf check --staged`: typecheck, lint, unit; flow tests run in CI): a red hook is the failure to fix, never to bypass. CI builds the images on its runner on a push to `dev`; a `[deploy:rca-test]` push deploys that commit to the Mac and Azure RCA test targets. Agent sessions cannot dispatch workflows and nothing else builds an image. Every stage, the deploy flow, the hand-deployed apps and the record triggers: `docs/solutions/ci/ci-pipeline-on-the-vm.md`.
 
 ## Commit by batch, never wait on CI
 
@@ -56,9 +56,9 @@ Every new or changed skill, hook, harness lever or workflow gets a cheap benchma
 
 Say which type ran (runbook, browser/Android e2e, deployment verification, integration, flow, unit; if only unit, say so plainly): `docs/solutions/testing/verification-ladder.md`. Every recordable run publishes a recording, every harness run a report, every CI run a bundle (`wf test publish`); no flaky test: root-cause a pass-after-fail, never rerun it; Given/When/Then in every test; test behavior, never the implementation; every `wf` verb answers an agent in one call with stable JSON. Visually verify anything visual and show it via `SendUserFile`. Mobile definition of done: an EAS Update (`wf ship eas --initial-route <route>`). All rules: `docs/solutions/testing/verification-rules.md`.
 
-## The Oracle Cloud VM
+## Deploy targets
 
-One Always-Free A1 VM (`main`) runs every app; deploy = a CI leg (`wf ship`, then a `vm-ops-api` redeploy); no SSH. Downtime is never a concern; recoverability without a human is (check tfstate before destroying); never destroy vault secrets or tfstate history. Recreating an Always-Free instance via Terraform is pre-authorized, and every gate before it is yours to clear (cancel runs with `wf vm ops cancel-run`, `wf vm creds sync`, `terraform init`, a vault placeholder is the sentinel `PLACEHOLDER_FILL_ME`): never hand a recreate back for a blocker you can fix. More: `infra/oracle-cloud/AGENTS.md`.
+The Mac (OrbStack, over Tailscale) and Azure are the RCA test targets; OCI is retired, and so are `agent-shell` and `vm-ops-api`. Never destroy vault secrets or tfstate history. Details: `docs/solutions/` and `infra/local-rca-deploy/README.md`.
 
 ## Secrets
 

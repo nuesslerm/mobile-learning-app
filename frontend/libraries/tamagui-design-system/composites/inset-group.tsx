@@ -7,6 +7,8 @@ export type InsetGroupProps = {
   testID: string;
   surface?: 'solid' | 'transparent';
   inset?: boolean;
+  /** Where the hairlines start, in points from the group's left edge. */
+  separatorInset?: number;
 };
 
 /**
@@ -21,26 +23,25 @@ export function InsetGroup({
   testID,
   surface = 'solid',
   inset = true,
+  separatorInset,
 }: InsetGroupProps) {
   const rows = Children.toArray(children);
   const transparent = surface === 'transparent';
   return (
     <YStack
       testID={testID}
-      bg={transparent ? 'transparent' : '$color2'}
-      rounded={transparent ? 0 : '$4'}
+      bg={transparent ? "transparent" : "color2"}
+      rounded={transparent ? 0 : '4'}
       overflow="hidden"
-      mx={inset ? '$4' : 0}
+      mx={inset ? '4' : 0}
     >
       {rows.map((row, i) => (
         <YStack key={i}>
           {row}
           {i < rows.length - 1 ? (
             <Separator
-              ml="$4"
-              borderColor={
-                transparent ? 'rgba(127, 127, 127, 0.22)' : '$borderColor'
-              }
+              ml={separatorInset ?? '4'}
+              borderColor={transparent ? "rgba(127, 127, 127, 0.22)" : "border-color"}
             />
           ) : null}
         </YStack>

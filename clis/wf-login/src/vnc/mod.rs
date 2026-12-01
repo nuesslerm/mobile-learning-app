@@ -8,11 +8,10 @@ mod engine;
 mod http;
 mod listener;
 mod log;
-mod relay;
 mod serve;
 mod view;
 
-pub use relay::expand_tilde;
+pub use descriptor::expand_tilde;
 use descriptor::env_or_vault;
 use std::net::TcpListener;
 use std::sync::Arc;

@@ -1,5 +1,6 @@
 import React, { useSyncExternalStore } from 'react';
-import { Platform, Text } from 'react-native';
+import { PlacedText } from '@lib/skin/ui';
+import { Platform } from 'react-native';
 
 export type EditorTextSource = {
   get: () => string;
@@ -36,7 +37,7 @@ export function createEditorTextSource(initial: string): EditorTextSource {
 export function EditorTextMirror({ source, loading }: { source: EditorTextSource; loading?: boolean }) {
   const text = useSyncExternalStore(source.subscribe, source.get, source.get);
   return (
-    <Text
+    <PlacedText
       testID={loading ? "CodeEditorLoading" : "CodeEditorText"}
       accessible={Platform.OS === 'ios'}
       importantForAccessibility="yes"
@@ -44,6 +45,6 @@ export function EditorTextMirror({ source, loading }: { source: EditorTextSource
       style={{ position: 'absolute', top: 0, left: 0, width: 1, height: 1, overflow: 'hidden', fontSize: 1, color: 'transparent' }}
     >
       {text}
-    </Text>
+    </PlacedText>
   );
 }

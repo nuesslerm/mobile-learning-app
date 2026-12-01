@@ -1,7 +1,6 @@
 //! `wf bench`: the app benchmarks (build speed, memory, runtime speed, startup) with their committed scenarios
 //! and baselines in `clis/app-bench/{scenarios,baselines}`. A suite run exports the app or serves the export in a
 //! headless Chromium phone; `compare` checks the recorded baselines, `ab` times two cold-export arms side by side.
-mod android;
 mod domain;
 mod export;
 mod lab;
@@ -15,12 +14,12 @@ use serde_json::{json, Value};
 use std::io::Write;
 use std::path::PathBuf;
 
-const SUITES: [&str; 5] = ["build", "memory", "runtime", "startup", "android"];
+const SUITES: [&str; 4] = ["build", "memory", "runtime", "startup"];
 
 const USAGE: &str = "wf bench <command> [options]
 
 Commands:
-  build | memory | runtime | startup | android   Run one suite (android boots a slim redroid on the VM and removes it)
+  build | memory | runtime | startup   Run one suite
     --runs <n>               Runs to take the median over (default: the scenario's)
     --record <mode>          initial | current | both | none (default: none). \"both\" adds the metrics the initial block lacks and replaces current
   compare                    Check baselines, or a fresh result against them

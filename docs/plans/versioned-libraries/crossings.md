@@ -46,7 +46,7 @@ Served by the registry: `service-kit`, `telemetry` and `rca-core` (with `rca-lad
 - The three non-agent-api rows are the only ones outside that set: `service-kit -> telemetry` (sibling, kept), and the listener's `wf-kit` and `wf-login`.
 - Releasing `agent-api` as versioned libraries in dependency order (`agent-api-proto` and `exec-proto` first, then the groups and executors, `exec-testkit` and `agent-api-client` last) removes every crossing but the three above.
 
-## Why `remote-chat-agent` runs in the test plan when secrets, wf-bucket, wf-vmops, http or wf-testkit change
+## Why `remote-chat-agent` runs in the test plan when secrets, wf-bucket, wf-tailnet, http or wf-testkit change
 
 None of the path dependencies of rca reach those crates: its manifests depend by path only on its own members and on `libraries/agent-api/*`, which depend on nothing under `clis`. The edge is not a Cargo dependency at all. `backend/remote-chat-agent/rs/Cargo.toml` declares
 
@@ -59,9 +59,9 @@ and `tooling/nx/cargo-crates.js` (`extra`) makes the sources of every used crate
 | --- | --- | --- |
 | `wf-mimic` | rca `uses` | metadata `uses` (flow and integration) |
 | `wf-bucket` | wf-mimic -> wf-bucket | `[dependencies]` path |
-| `secrets` | wf-mimic -> wf-bucket -> secrets (also via wf-vmops) | `[dependencies]` path |
-| `cli-http` (the `http` directory) | wf-mimic -> wf-bucket -> cli-http (also via wf-vmops) | `[dependencies]` path |
-| `wf-vmops` | wf-mimic -> wf-bucket -> wf-vmops | `[dependencies]` path |
-| `wf-testkit` | wf-mimic -> wf-bucket -> wf-testkit (also wf-vmops, optional and dev) | `[dev-dependencies]` path |
+| `secrets` | wf-mimic -> wf-bucket -> secrets (also via wf-tailnet) | `[dependencies]` path |
+| `cli-http` (the `http` directory) | wf-mimic -> wf-bucket -> cli-http (also via wf-tailnet) | `[dependencies]` path |
+| `wf-tailnet` | wf-mimic -> wf-bucket -> wf-tailnet | `[dependencies]` path |
+| `wf-testkit` | wf-mimic -> wf-bucket -> wf-testkit (also wf-tailnet, optional and dev) | `[dev-dependencies]` path |
 
-So the answer is one `uses` entry, `wf-mimic`, plus the path dependencies `wf-mimic -> wf-bucket`, `wf-bucket -> secrets | cli-http | wf-vmops | wf-testkit` and `wf-vmops -> secrets | cli-http | wf-testkit`, all inside the clis workspace. Ending the `wf-mimic` use (replacing it by a released `wf-mimic` binary or a registry version) would cut all five triggers. The derivation is from the manifests and the Nx graph code; `wf ci plan tests` was not run against a changed-file set here (no Nx install in this sandbox).
+So the answer is one `uses` entry, `wf-mimic`, plus the path dependencies `wf-mimic -> wf-bucket`, `wf-bucket -> secrets | cli-http | wf-tailnet | wf-testkit` and `wf-tailnet -> secrets | cli-http | wf-testkit`, all inside the clis workspace. Ending the `wf-mimic` use (replacing it by a released `wf-mimic` binary or a registry version) would cut all five triggers. The derivation is from the manifests and the Nx graph code; `wf ci plan tests` was not run against a changed-file set here (no Nx install in this sandbox).

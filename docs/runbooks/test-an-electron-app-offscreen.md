@@ -1,0 +1,145 @@
+# Test an Electron app offscreen on macOS
+
+Electron can paint a `BrowserWindow` into a bitmap while the window is hidden. A harness connected to Chromium DevTools Protocol (CDP) can inspect that renderer, send browser input, and capture screenshots or video. This works with the renderer inside a running Electron app. The Conductor trial ran in a logged-in macOS session. Native file pickers, system menus, and Keychain prompts sit outside the renderer and need their own test setup. [Electron offscreen rendering](https://www.electronjs.org/docs/latest/tutorial/offscreen-rendering)
+
+## Decide what to reproduce
+
+| Goal | What to verify on the target app |
+| --- | --- |
+| Make a disposable copy for UI testing | A supported test build or an authorized copy can launch with its own profile. CDP exposes the target window, and the harness can list controls, act on one, and observe the changed state. |
+| Replay a journey offline | Identify what the renderer calls through preload and IPC, what the main process does locally, and what goes to a companion process or an API. Choose a boundary you can configure and capture with synthetic data. Replay the journey with that upstream stopped and verify both the visible result and the absence of unmatched requests or upstream connections. |
+| Build an independent implementation | Pick the workflows to reproduce. Specify their inputs, visible outcomes, and side effects from the reference run. Implement those workflows with your own UI and assets, and check the behavior against the same scenarios. |
+
+The offscreen window setup is reusable across Electron apps that expose the target `BrowserWindow`. The launcher patch, isolated storage paths, and backend fixtures depend on the app and version. A renderer may depend on preload APIs, native helpers, or remote session state to do more than show its first screen. Discover those dependencies with one representative action before investing in a larger test suite. [Electron process model](https://www.electronjs.org/docs/latest/tutorial/process-model)
+
+## Prepare a reusable test copy
+
+1. Pin the app version and hash the source bundle components that matter, including its ASAR and any native companion you depend on. If you maintain the app, put the offscreen option in a test build from source. For an installed app you can test, copy the entire bundle into a disposable directory and give it a separate profile and native data directory. Use a synthetic account and a scratch repository for journeys that write data.
+2. Find the main-process code that creates the target `BrowserWindow`. In offscreen mode use `show: false`, `webPreferences.offscreen: true`, and `webPreferences.backgroundThrottling: false`. Skip any callback that normally shows the window. Check saved window state and any other paths that could reveal it. Listen for the first `paint` event and save `window.isVisible()` and the bitmap dimensions as evidence. [BrowserWindow API](https://www.electronjs.org/docs/latest/api/browser-window)
+3. For a packaged test copy, extract and repack `Contents/Resources/app.asar` with a pinned `@electron/asar`. Preserve the app's unpacked resources and native dependencies. If the app enables ASAR integrity, stamp the hash of the new ASAR **header** into the corresponding `ElectronAsarIntegrity` entry in `Contents/Info.plist`. Sign and verify the copied bundle. The Conductor launcher uses a local ad-hoc signature. Each app can have its own entitlement, library-validation, platform, and packaging requirements. If those requirements prevent the copy from launching, use a source-built or vendor-provided test build. [ASAR tool](https://github.com/electron/asar) · [ASAR integrity](https://www.electronjs.org/docs/latest/tutorial/asar-integrity) · [Electron code signing](https://www.electronjs.org/docs/latest/tutorial/code-signing)
+4. Start CDP on an ephemeral loopback port and attach the browser harness with `wf browser test journey.lua --cdp-endpoint http://127.0.0.1:<port>`. Verify a real page by inspecting its elements, performing a harmless input, and decoding a screenshot or video frame. Check that Electron reported a hidden window that painted. If the journey depends on a native companion or an account API, qualify those endpoints separately with the same fixture data.
+5. Save the report and recording. Check them for credentials and personal data before sharing. Stop the launcher and its children, remove the worktrees created by the test with `git worktree remove`, and verify the remaining worktrees and branch refs. Remove the disposable app and profile after retaining the evidence.
+
+## Turn a reference journey into an offline test
+
+1. Pick one workflow and write its visible assertions before recording. List the renderer elements, act on a control, then list elements again to verify the change. Start with a small flow such as reopening a fixture chat before testing workspace creation or streaming.
+2. Save the starting state of the disposable renderer profile, native data, and scratch repository. Use the same initial state for record and replay. Use synthetic account data and stub any account API the flow needs. A renderer can also read or write files, run Git, or start native helpers outside the network connection. Inventory those operations and decide which to keep local to the fixture.
+3. Record at the first configurable boundary that covers the workflow. Conductor uses a loopback WebSocket for its native companion. Capture initialization and shutdown as well as the interaction itself. For streams, preserve the order and timing of messages and which request starts the stream.
+4. Replace variable paths and IDs with fixture values where needed. Keep paths, generated IDs, and their later references consistent across requests and replies. Keep raw captures private. Check what the cassette actually stores, including shell output and response payloads, before publishing it.
+5. Restore the snapshot, stop the reference backend, and repeat the same UI assertions against replay. Require zero protocol mismatches, zero upstream connections, and the expected visible state. Check local side effects separately where the renderer still uses the filesystem or Git.
+
+For the pinned Conductor harness, set `fixture` to a prepared private fixture directory, `journey` to its Lua scenario, and `out` to a new output root. Save the fixture snapshot before running the reference. For signed-in scenarios pass the same `--account-listener 127.0.0.1:<port>` for a synthetic account stub in both commands.
+
+~~~sh
+mkdir -p "$out"
+
+wf mimic conductor run reference "$fixture" "$journey" \
+  --offscreen --record-set "$out/cassette" --out "$out/reference" \
+  > "$out/reference.json"
+jq -e '.ok and .recorded.ok and (.recorded.failures == [])' "$out/reference.json"
+wf mimic verify "$out/cassette"
+
+# Restore the fixture snapshot here before running replay.
+wf mimic conductor run replay "$fixture" "$journey" \
+  --offscreen --set "$out/cassette" --out "$out/replay" \
+  > "$out/replay.json"
+jq -e '.ok and (.nativePort == null) and
+  (.replay.mismatchCount == 0) and (.replay.upstreamConnections == 0)' "$out/replay.json"
+~~~
+
+If a replayed reply contains a path the app must open locally, use `--reply-path <fixture-path=local-path>` on replay and mask that local path in matching requests. Remove only the trial worktrees before restoring the fixture or deleting it.
+
+Conductor 0.101.2 passed this record-and-replay pattern for workspace creation, chat creation, a streamed turn, and reopening history. All four used the real Electron renderer with the native companion stopped on replay. The streaming scenario showed two items separately after Send, and workspace creation checked the checkout against its pinned Git commit. See the B3 evidence in [issue #108](https://github.com/nuesslerm/mobile-learning-app/issues/108).
+
+## Test artifact sharing locally
+
+The pinned artifact sharing UI reads its API origin from the `roundhouse_client_url_override` setting. Seed that setting in the disposable profile with the loopback fixture URL before starting the renderer. The launcher’s `--account-listener` configures the separate sign-in origin.
+
+Use locally published synthetic artifact versions and a loopback service that handles the synthetic token exchange and the share endpoints. Verify the selected version’s HTML in each upload, the returned link at the clipboard and opener bridges, and deletion of that same share on Unpublish. Keep clipboard and opener capture inside the fixture. The C3 artifact-sharing evidence is in [issue #108](https://github.com/nuesslerm/mobile-learning-app/issues/108).
+
+## Run the pinned Conductor smoke
+
+The [Conductor launcher](../../clis/mimic/cli/src/conductor/launcher.py) checks the installed 0.101.2 bundle, copies it, applies the version-specific changes to `main.cjs`, repacks the archive, and verifies the signature on the copy. A fixture prepared by an earlier launcher needs to be prepared again for `--offscreen`.
+
+
+The launcher is embedded in the separate `wf-mimic` executable. If a local release build predates the offscreen cache fix, rebuild it from current `dev` with `cargo build --manifest-path clis/Cargo.toml --locked --release -p wf-mimic --bin wf-mimic`. The current launcher disables Chromium’s GPU shader disk cache for offscreen sessions. The fixture launcher fails the run if Electron exits unexpectedly, even after the browser assertions pass. If macOS displays a crash alert, check the executable path and timestamp in Diagnostic Reports. Stop fixture runs when a new report appears. Leave the installed Conductor process running and use the rebuilt CLI with a prepared fixture after investigating the report.
+
+~~~sh
+scratch=$(mktemp -d /tmp/wf-conductor-offscreen.XXXXXX)
+cat > "$scratch/sign-in.lua" <<'LUA'
+device:assert_visible({text = "Sign up"}, {timeout = 20000})
+LUA
+
+wf mimic conductor prepare "$scratch/app"
+wf mimic conductor run reference "$scratch/app" "$scratch/sign-in.lua" \
+  --offscreen --out "$scratch/run" > "$scratch/result.json"
+
+jq -e '.ok and .offscreen.offscreen and (.offscreen.windowVisible == false)' \
+  "$scratch/result.json"
+~~~
+
+The launcher reports the paint evidence under `offscreen` and saves `report.json`, `report.html`, and `run.mp4` under the output directory. The local smokes showed Conductor’s sign-in page and used CDP to tap Home in a synthetic account. Both runs painted and recorded at 1400×800 with the Electron window hidden. The native backend also started separately and answered a SQLite URI request without launching Electron. [Issue #108](https://github.com/nuesslerm/mobile-learning-app/issues/108)
+
+## Replay the fresh-workspace chat controls
+
+From the repository root on the Mac, prepare a synthetic account and repository from the pinned app. The seed command verifies the sign-in entry point before adding a local Git repository and a synthetic account token. Both commands need new output directories.
+
+~~~sh
+python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-seed.py "$out/seed"
+python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-replay.py \
+  "$out/seed/profile" "$out/seed/conductor-fixture" "$out/chat-window"
+~~~
+
+The fixture copies the seed separately for reference and replay, records the stock chat-window controls, verifies the cassette, and replays it with the native companion absent. Both disposable launches omit the host SSH socket so recorded local shell commands can match their replay requests. Reference setup includes the observed read-only Xcode license check. On replay, the fixture creates one linked worktree at the live path after Mimic accepts the workspace insert. It retains the recorded Git metadata basename so the renderer's local Git watcher sees the expected directory. The fixture removes its worktrees when each run ends.
+
+The command writes both launcher results, the cassette, and the harness reports and recordings. Success requires all renderer assertions, zero proxy mismatches, and zero upstream connections. [Stock chat inventory](../plans/conductor-desktop-rca/chat-window-inventory.md)
+
+## Read the hosted Conductor recordings
+
+The CLI pipeline runs the [native Conductor job](../../.github/workflows/native-conductor-recordings.yml) on its macOS runner when the launcher, fixture or recording workflow changes. It downloads the pinned arm64 0.101.2 archive and verifies the archive checksum before the fixture launcher verifies the app signature and component hashes. The job starts from a synthetic account and repository.
+
+The `native-conductor-chat-recordings` artifact contains the startup, stock reference, offline replay and native queue resume reports and recordings. The queue fixture uses a scripted Codex provider to verify that Stop interrupts the active turn and Resume dispatches one follow-up to the original thread. The job summary records the replay mismatch and upstream connection counts. The artifact includes allowlisted report fields and video streams. The vendor bundle, fixture profile and raw cassette stay on the runner.
+
+## Verify a stock fork from a checkpoint
+
+Copy the checkpoint helpers from the same signed Conductor bundle used to prepare the disposable profile. They belong in the fixture's renderer support directory.
+
+~~~sh
+bundled=/Applications/Conductor.app/Contents/Resources/bin
+fixture_bin="$fixture/renderer/Library/Application Support/com.conductor.app/bin"
+mkdir -p "$fixture_bin"
+install -m 0700 "$bundled/checkpointer.sh" "$bundled/git-busy-check.sh" "$fixture_bin"
+~~~
+
+Send a scripted turn that changes a synthetic file. Wait for Git to confirm the turn's end ref under `refs/conductor-checkpoints/` before selecting **Fork to new workspace** in the assistant message menu. The completed text and idle composer can appear before the end ref exists. Verify the destination is ready, its worktree contains the checkpointed file, the composer contains a transcript attachment, and the source tab still shows its transcript. [Stock chat inventory](../plans/conductor-desktop-rca/chat-window-inventory.md)
+
+## Run the stock desktop against RCA
+
+Use the same Conductor 0.101.2 pin and synthetic account as the reference capture. In the private fixture, import the scratch repository as `conductor-fixture` and give it a `fixture-target` branch at the recorded commit. Start from an empty workspace list. The [scripted journey](../../clis/mimic/cli/tests/fixtures/conductor/mapper-scripted.lua) creates one workspace with its starter chat, observes the two scripted replies separately, and checks for the workspace setup error. The [reopen journey](../../clis/mimic/cli/tests/fixtures/conductor/mapper-reopened.lua) reopens that conversation after restart.
+
+1. Start a disposable RCA service and attach the real `rca-exec` on the Mac to the scratch repository. Set its `--worktree-base` to the same Conductor workspace parent directory under the fixture renderer profile. Put the scripted Codex executable first on the executor's path for this journey. Verify the executor attached before launching the renderer.
+2. Start the pinned native companion with private data, config and log directories. Set `CONDUCTOR_APP_ORIGIN` to the URL of the same loopback account stub passed to `--account-listener`. Pass the `native-server-bootstrap-v1` bearer on stdin and use its announced port. Keep both bearers in the process environment and out of reports. The mapper forwards local desktop operations to this companion, and RCA owns creation of the Git checkout. The companion verifies the existing checkout during the desktop's setup step.
+3. Point the renderer at the gateway with the commands below. Keep the RCA store, gateway SQLite state, renderer profile, native data and scratch checkout between the scripted and reopen runs. Restart the native process and gateway with the same stores. The companion exits normally when the renderer disconnects, so start it again before reconnecting.
+4. Confirm one RCA checkout at the fixture commit, one mapped chat, one provider turn, and the prompt and both replies after restart. Run the [real-agent scenario](../../clis/mimic/cli/tests/fixtures/conductor/mapper-real.lua) separately in a fresh fixture with an authorized Codex login. It asks for a fixed synthetic marker and checks that the assistant's reply appears in the renderer.
+
+~~~sh
+# native and rca are loopback host:port addresses. The gateway prints its listen address.
+wf conductor-serve serve --native "$native" --rca "$rca" \
+  --project "$project_id" --repository "$executor_workspace" --state "$mapper_state"
+~~~
+
+~~~sh
+journeys=clis/mimic/cli/tests/fixtures/conductor
+wf mimic conductor run mapper "$fixture" "$journeys/mapper-scripted.lua" \
+  --listener "$gateway" --account-listener "$account" --offscreen \
+  --prepare-js "$journeys/workspace-chat.js" --out "$out/mapper-scripted"
+
+# Restart the native companion and gateway before continuing.
+wf mimic conductor run mapper "$fixture" "$journeys/mapper-reopened.lua" \
+  --listener "$gateway" --account-listener "$account" --offscreen \
+  --prepare-js "$journeys/workspace-chat.js" --out "$out/mapper-reopened"
+~~~
+
+Run wire conformance against a fresh mapper and RCA fixture initialized to the recorded starting state. Use `wf mimic verify "$contract_set" --files` before `wf mimic proxy check "$contract_set" --addr "$gateway"`. Supply `--bind-env` for the recorded workspace path and workspace and chat IDs when the set declares fixture aliases. The qualified set checks bootstrap, workspace and chat creation, the ordered turn and populated history. It normalizes generated identities, and the integration tests verify the actual refs and retry behavior. A changed history reply should yield a difference at the reply's content.
+
+Scan report files and recordings for credentials, account details and host paths before publishing the sanitized bundle with `wf test publish`. Stop the renderer, gateway, native companion, executor and service, and remove the trial worktrees with `git worktree remove`. Verify the original repository's worktree list before deleting the fixture. The [desktop evidence in C2](https://github.com/nuesslerm/mobile-learning-app/issues/108) lists the reports, recordings, and hosted checks.

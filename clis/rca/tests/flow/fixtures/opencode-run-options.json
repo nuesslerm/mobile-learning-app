@@ -18,7 +18,7 @@
    "long": "print-logs",
    "short": null,
    "status": "not-applicable",
-   "note": "opencode runs on the service; read its logs with `wf vm ops logs remote-chat-agent`"
+   "note": "opencode runs on the service; read its logs with `wf vm logs remote-chat-agent`"
   },
   {
    "long": "log-level",

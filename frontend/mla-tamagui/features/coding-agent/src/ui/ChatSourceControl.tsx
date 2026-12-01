@@ -1,8 +1,8 @@
+import { Button, ScreenHeader, Spinner, Text } from '@lib/skin/ui';
 import { Logger } from '@lib/logging';
-import { Button, ScreenHeader, Text } from '@lib/tamagui-design-system';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RcaUnavailable, WorktreeMissing } from '../domain/t3Mobile';
 import type { Pairing } from '../domain/mobile';
@@ -78,11 +78,13 @@ export function ChatSourceControl() {
       />
       {error ? (
         <>
-          <Text role="alert">{error}</Text>
-          <Button onPress={() => retry((n) => n + 1)}>Try again</Button>
+          <View role="alert">
+            <Text>{error}</Text>
+          </View>
+          <Button label="Try again" onPress={() => retry((n) => n + 1)} />
         </>
       ) : (
-        <ActivityIndicator accessibilityLabel="Loading checkout" />
+        <Spinner accessibilityLabel="Loading checkout" />
       )}
     </SafeAreaView>
   );

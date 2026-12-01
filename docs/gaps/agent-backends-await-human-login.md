@@ -3,7 +3,7 @@ status: blocked
 area: remote-chat-agent
 paths:
   - "backend/remote-chat-agent/service-core/src/domain/clis.rs"
-  - "clis/wf-login/src/vnc/relay.rs"
+  - "`relay.rs` (removed)"
   - "clis/wf-login/src/vnc/descriptor.rs"
 opened: 2026-08-20
 last_verified: 2026-10-04
@@ -18,7 +18,7 @@ Built and deployed as the Node service, but only proven pre-login; the claude an
 - claude backend: image carried `claude-agent-sdk-linux-arm64`, resume path existed; removed with the Node service.
   `CLAUDE_CODE_OAUTH_TOKEN` is registered with an empty value.
 - Reactive login (`createClaudeAuthRecovery`/`createCodexAuthRecovery`) never triggered by a real auth failure. Removed with the Node service.
-- The vnc-auth credential relay to agent-shell (`clis/wf-login/src/vnc/relay.rs`, posting to vm-ops-api's `POST /agent-shell/credentials`) never delivered a real login.
+- The vnc-auth credential relay to agent-shell (`relay.rs` (removed), posting to vm-ops-api's `POST /agent-shell/credentials`) never delivered a real login.
 
 ## Why blocked
 

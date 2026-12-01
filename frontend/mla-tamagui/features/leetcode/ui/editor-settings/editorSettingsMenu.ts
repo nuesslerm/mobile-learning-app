@@ -1,18 +1,4 @@
-import type {
-  HeaderMenuSpec,
-  MenuActionNode,
-  MenuNode,
-  SfSymbolName,
-} from '@lib/tamagui-design-system';
-import {
-  CaseSensitive,
-  IndentIncrease,
-  Keyboard,
-  SlidersHorizontal,
-  Space,
-  Wand2,
-  WrapText,
-} from '@lib/tamagui-design-system/icons';
+import type { HeaderMenuSpec, MenuActionNode, MenuNode } from '@lib/skin';
 
 import {
   isFontSize,
@@ -46,20 +32,20 @@ const SECTION_IDS = {
 } as const;
 
 const GLYPHS = {
-  button: { icon: SlidersHorizontal, sfSymbol: 'slider.horizontal.3' },
-  fontSize: { icon: CaseSensitive, sfSymbol: 'textformat.size' },
-  whitespace: { icon: Space, sfSymbol: 'space' },
+  button: { icon: 'sliders-horizontal', sfSymbol: 'slider.horizontal.3' },
+  fontSize: { icon: 'case-sensitive', sfSymbol: 'textformat.size' },
+  whitespace: { icon: 'space', sfSymbol: 'space' },
   wrap: {
-    icon: WrapText,
+    icon: 'text-wrap',
     sfSymbol: 'decrease.indent',
     iosMenuImage: lineWrapMenuIcon,
   },
-  tabSize: { icon: IndentIncrease, sfSymbol: 'text.alignright' },
-  symbolBar: { icon: Keyboard, sfSymbol: 'keyboard' },
-  format: { icon: Wand2, sfSymbol: 'wand.and.sparkles' },
+  tabSize: { icon: 'list-indent-increase', sfSymbol: 'text.alignright' },
+  symbolBar: { icon: 'keyboard', sfSymbol: 'keyboard' },
+  format: { icon: 'wand-sparkles', sfSymbol: 'wand.and.sparkles' },
 } as const satisfies Record<
   Exclude<keyof typeof EDITOR_SETTINGS_IDS, 'viewSection' | 'toolsSection'>,
-  { icon: unknown; sfSymbol: SfSymbolName; iosMenuImage?: MenuActionNode['iosMenuImage'] }
+  { icon: unknown; sfSymbol: string; iosMenuImage?: MenuActionNode['iosMenuImage'] }
 >;
 
 export type EditorSettingsHandlers = {

@@ -1,8 +1,9 @@
+import { useSkinTheme } from '@lib/skin';
+import { Stack } from '@lib/skin/layout';
+import { PlacedText, Spinner, Text } from '@lib/skin/ui';
 import { Logger } from '@lib/logging';
-import { Spinner, Text, View } from '@lib/tamagui-design-system';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { YStack } from '@lib/tamagui-design-system/primitives';
 
 import { useLeetCodePorts } from '../state/ports';
 import { useLeetCodeAuthStore } from '../state/authStore';
@@ -20,6 +21,7 @@ const CAPTURE_STATUS_POLL_MS = 3000;
  * backend currently reports.
  */
 export function LoginScreen(): React.ReactElement {
+  const { colors } = useSkinTheme();
   const setStatus = useLeetCodeAuthStore((s) => s.setStatus);
   const { gateway } = useLeetCodePorts();
   const [loading, setLoading] = useState(true);
@@ -80,8 +82,8 @@ export function LoginScreen(): React.ReactElement {
   }, [gateway]);
 
   return (
-    <View flex={1} bg="$background" testID="LoginScreen">
-      <YStack gap="$1" px="$4" pt="$3" pb="$2" testID="LoginScreenStatus">
+    <Stack fill surface="base" testID="LoginScreen">
+      <Stack gap="xs" paddingX="lg" paddingTop="md" paddingBottom="sm" testID="LoginScreenStatus">
         <Text variant="strong" testID="LoginScreenMessage">
           {message}
         </Text>
@@ -91,26 +93,22 @@ export function LoginScreen(): React.ReactElement {
           currently has a valid LeetCode session.
         </Text>
         {captureBanner ? (
-          <Text
-            variant="small"
-            color="$yellow10"
-            testID="LoginScreenCaptureBanner"
-          >
+          <PlacedText testID="LoginScreenCaptureBanner" style={{ fontSize: 13, color: colors.warningText, fontWeight: '500' }}>
             {captureBanner}
-          </Text>
+          </PlacedText>
         ) : null}
-      </YStack>
+      </Stack>
 
       {loading ? (
-        <YStack
-          flex={1}
-          items="center"
-          justify="center"
+        <Stack
+          fill
+          align="center"
+          distribute="center"
           testID="LoginScreenSpinner"
         >
           <Spinner size="large" />
-        </YStack>
+        </Stack>
       ) : null}
-    </View>
+    </Stack>
   );
 }

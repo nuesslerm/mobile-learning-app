@@ -8,7 +8,7 @@ use std::path::{Component, Path, PathBuf};
 pub type Reader<'a> = &'a dyn Fn(&str) -> Result<String, String>;
 
 fn manifest(read: Reader, dir: &str) -> Result<toml::Table, String> {
-    let path = format!("{dir}/Cargo.toml");
+    let path = Path::new(dir).join("Cargo.toml").to_string_lossy().into_owned();
     read(&path)?.parse().map_err(|e| format!("{path}: {e}"))
 }
 
@@ -40,15 +40,48 @@ fn crate_dirs(read: Reader, roots: &[&str]) -> Result<Vec<String>, String> {
     Ok(dirs)
 }
 
+fn workspace_manifest(read: Reader, dir: &str, m: &toml::Table) -> Result<(String, toml::Table), String> {
+    if let Some(path) = m.get("package").and_then(|p| p.get("workspace")).and_then(toml::Value::as_str) {
+        let workspace = join(dir, path);
+        let manifest = manifest(read, &workspace)?;
+        return Ok((workspace, manifest));
+    }
+    if m.contains_key("workspace") {
+        return Ok((dir.to_string(), m.clone()));
+    }
+    Path::new(dir).ancestors().skip(1).find_map(|ancestor| {
+        let root = ancestor.to_str()?;
+        let m = manifest(read, root).ok()?;
+        m.contains_key("workspace").then(|| (root.to_string(), m))
+    }).ok_or_else(|| format!("{dir}/Cargo.toml inherits dependencies without a workspace"))
+}
+
 /// The dependencies of a manifest cargo needs on disk: dev dependencies only for a workspace member (a crate the image builds, or any path
 /// dependency under the clis workspace root, which cargo makes a member), not for a dependency outside it.
-fn path_deps(m: &toml::Table, dir: &str, member: bool) -> Vec<String> {
+fn path_deps(read: Reader, m: &toml::Table, dir: &str, member: bool) -> Result<Vec<String>, String> {
     let sections: &[&str] = if member { &["dependencies", "build-dependencies", "dev-dependencies"] } else { &["dependencies", "build-dependencies"] };
     let mut tables: Vec<&toml::Table> = sections.iter().filter_map(|s| m.get(*s)?.as_table()).collect();
     for target in m.get("target").and_then(toml::Value::as_table).into_iter().flat_map(|t| t.values()) {
         tables.extend(sections.iter().filter_map(|s| target.get(*s)?.as_table()));
     }
-    tables.into_iter().flat_map(|t| t.values()).filter_map(|spec| spec.get("path")?.as_str()).map(|path| join(dir, path)).collect()
+    let dependencies = tables.into_iter().flatten().collect::<Vec<_>>();
+    let inherits = |spec: &toml::Value| spec.get("workspace").and_then(toml::Value::as_bool) == Some(true);
+    let workspace = dependencies.iter().any(|(_, spec)| inherits(spec)).then(|| workspace_manifest(read, dir, m)).transpose()?;
+    let mut paths = Vec::new();
+    for (name, spec) in dependencies {
+        let (base, spec) = if inherits(spec) {
+            let (root, manifest) = workspace.as_ref().expect("a dependency inherits from the resolved workspace");
+            let spec = manifest.get("workspace").and_then(|w| w.get("dependencies")).and_then(|deps| deps.get(name))
+                .ok_or_else(|| format!("{dir}/Cargo.toml inherits {name}, which the workspace at {root} does not declare"))?;
+            (root.as_str(), spec)
+        } else {
+            (dir, spec)
+        };
+        if let Some(path) = spec.get("path").and_then(toml::Value::as_str) {
+            paths.push(join(base, path));
+        }
+    }
+    Ok(paths)
 }
 
 /// The directories of the crates `roots` build with, the crates themselves included (a root that is a workspace stands for its members).
@@ -57,7 +90,7 @@ pub fn path_closure_by(read: Reader, roots: &[&str]) -> Result<BTreeSet<String>,
     let (mut seen, mut todo) = (BTreeSet::new(), built.clone());
     while let Some(dir) = todo.pop() {
         if seen.insert(dir.clone()) {
-            todo.extend(path_deps(&manifest(read, &dir)?, &dir, built.contains(&dir) || dir.starts_with("clis/")));
+            todo.extend(path_deps(read, &manifest(read, &dir)?, &dir, built.contains(&dir) || dir.starts_with("clis/"))?);
         }
     }
     Ok(seen)
@@ -98,4 +131,41 @@ pub fn copy_problems(repo: &Path, dockerfile: &str, roots: &[&str], extra: &[&st
     let mut problems: Vec<String> = wanted.difference(&copied).map(|p| format!("{dockerfile} does not COPY {p}, which the cargo closure of {roots:?} reaches")).collect();
     problems.extend(copied.difference(&wanted).map(|p| format!("{dockerfile} copies {p}, which the cargo closure of {roots:?} does not reach")));
     Ok(problems)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::path_closure_by;
+
+    #[test]
+    fn inherited_paths_resolve_from_the_workspace_for_the_members_that_use_them() {
+        // Given a nested member inheriting a renamed, target-specific dependency.
+        let files = [
+            ("clis/Cargo.toml", r#"
+                [workspace]
+                members = ["tools/mapper"]
+                [workspace.dependencies]
+                wire = { package = "shared-wire", path = "../libraries/wire" }
+                unrelated = { path = "../libraries/unrelated" }
+                serde = "1"
+            "#),
+            ("clis/tools/mapper/Cargo.toml", r#"
+                [dependencies]
+                serde = { workspace = true }
+                [target.'cfg(unix)'.dependencies]
+                wire = { workspace = true }
+            "#),
+            ("libraries/wire/Cargo.toml", r#"[package]
+                name = "shared-wire"
+            "#),
+        ];
+        let read = |path: &str| files.iter().find(|(name, _)| *name == path)
+            .map(|(_, contents)| contents.to_string()).ok_or_else(|| format!("missing {path}"));
+
+        // When the mapper's image inputs are collected.
+        let closure = path_closure_by(&read, &["clis/tools/mapper"]).unwrap();
+
+        // Then its inherited path is included, along with the mapper itself.
+        assert_eq!(closure, ["clis/tools/mapper", "libraries/wire"].map(String::from).into());
+    }
 }

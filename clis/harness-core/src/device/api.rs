@@ -83,8 +83,6 @@ pub struct Command {
     pub maestro: Option<&'static str>,
     pub params: &'static [Param],
     pub platforms: Platforms,
-    /// The Android lease guard runs before it.
-    pub guarded: bool,
     /// It changes the screen or the device, so a condition may not call it.
     pub action: bool,
     pub surface: Surface,
@@ -159,7 +157,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: Some("openLink"),
         params: &[pos("link", Kind::Str, "a URL or deep link"), opt("relaunch", Kind::Bool, Some("false"), "stop the native app first, preserving learner data"), OPTIONAL, LABEL],
         platforms: Platforms::Both,
-        guarded: true,
         action: true,
         surface: Surface::Both,
         result: "{link}",
@@ -170,7 +167,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: Some("tapOn"),
         params: &[Param { doc: "{id=RE, text=RE, css=S, point='x,y'|'x%,y%'} or a string meaning {text=...}", ..SEL }, OPTIONAL, LABEL],
         platforms: Platforms::Both,
-        guarded: true,
         action: true,
         surface: Surface::Both,
         result: "{x, y, bounds}",
@@ -181,7 +177,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: Some("swipe"),
         params: &[pos("start", Kind::Point, "'x,y' in tap units or 'x%,y%'"), pos("end", Kind::Point, "'x,y' in tap units or 'x%,y%'"), opt("duration", Kind::Int, None, "ms the finger takes; a short one flings; unset, 400 paced by the run's WF_TEST_SPEED"), OPTIONAL, LABEL],
         platforms: Platforms::Both,
-        guarded: true,
         action: true,
         surface: Surface::Both,
         result: "{start, end, duration}",
@@ -200,7 +195,6 @@ pub static COMMANDS: &[Command] = &[
             LABEL,
         ],
         platforms: Platforms::Both,
-        guarded: true,
         action: true,
         surface: Surface::Both,
         result: "{bounds, text, swipes}",
@@ -211,7 +205,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: Some("inputText"),
         params: &[pos("text", Kind::Str, "the text to enter"), opt("replace", Kind::Bool, Some("false"), "replace the contents of the focused field"), OPTIONAL, LABEL],
         platforms: Platforms::Both,
-        guarded: true,
         action: true,
         surface: Surface::Both,
         result: "{typed, ms}",
@@ -222,7 +215,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: Some("pressKey"),
         params: &[pos("key", Kind::Enum(&["Enter", "Backspace", "Tab", "Remote Dpad Left", "Remote Dpad Right", "Remote Dpad Up", "Remote Dpad Down", "Ctrl+End", "Select all"]), "case-insensitive"), OPTIONAL, LABEL],
         platforms: Platforms::Both,
-        guarded: true,
         action: true,
         surface: Surface::Both,
         result: "{key}",
@@ -233,7 +225,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: Some("back"),
         params: &[OPTIONAL, LABEL],
         platforms: Platforms::Android("a page has no system Back key, and history back has no caller"),
-        guarded: true,
         action: true,
         surface: Surface::Both,
         result: "{}",
@@ -252,7 +243,6 @@ pub static COMMANDS: &[Command] = &[
             LABEL,
         ],
         platforms: Platforms::Both,
-        guarded: false,
         action: false,
         surface: Surface::Both,
         result: "visible: the element {bounds, text}; not_visible: true; condition: its first truthy value; an optional miss: null (CLI: {met, value, ms, checks})",
@@ -263,7 +253,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: Some("assertVisible"),
         params: &[SEL, TIMEOUT, OPTIONAL, LABEL],
         platforms: Platforms::Both,
-        guarded: false,
         action: false,
         surface: Surface::Both,
         result: "the element {bounds, text}; an optional miss: null (CLI: {met, value, ms, checks})",
@@ -274,7 +263,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: Some("assertNotVisible"),
         params: &[SEL, TIMEOUT, OPTIONAL, LABEL],
         platforms: Platforms::Both,
-        guarded: false,
         action: false,
         surface: Surface::Both,
         result: "true; an optional miss: null (CLI: {met, value, ms, checks})",
@@ -285,7 +273,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: Some("takeScreenshot"),
         params: &[pos("path", Kind::Path, "where the PNG goes ('.png' is added when missing)"), LABEL],
         platforms: Platforms::Both,
-        guarded: false,
         action: true,
         surface: Surface::Both,
         result: "{path, width, height}",
@@ -302,7 +289,6 @@ pub static COMMANDS: &[Command] = &[
             LABEL,
         ],
         platforms: Platforms::Both,
-        guarded: false,
         action: true,
         surface: Surface::Both,
         result: "{path, verdict, match_percentage}",
@@ -313,7 +299,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: Some("startRecording"),
         params: &[pos("path", Kind::Path, "where the video goes ('.mp4' is added when missing)")],
         platforms: Platforms::Both,
-        guarded: true,
         action: true,
         surface: Surface::CliOnly,
         result: "{path}",
@@ -324,7 +309,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: Some("stopRecording"),
         params: &[],
         platforms: Platforms::Both,
-        guarded: true,
         action: true,
         surface: Surface::CliOnly,
         result: "{files}",
@@ -335,7 +319,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: None,
         params: &[SEL],
         platforms: Platforms::Both,
-        guarded: false,
         action: false,
         surface: Surface::Both,
         result: "{bounds: {left, top, right, bottom, cx, cy}, text} or null",
@@ -346,7 +329,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: None,
         params: &[Param { name: "part", kind: Kind::Enum(&["screen", "keyboard", "microphone"]), default: None, positional: true, required: false, doc: "only this part, returned as itself" }],
         platforms: Platforms::Both,
-        guarded: false,
         action: false,
         surface: Surface::Both,
         result: "{screen: {width, height, dpr}, keyboard: {visible, bounds}, microphone: {input, consumed}}, or the one part asked for",
@@ -357,7 +339,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: None,
         params: &[pos("point", Kind::Point, "'x,y' in tap units or 'x%,y%'")],
         platforms: Platforms::Both,
-        guarded: false,
         action: false,
         surface: Surface::Both,
         result: "{r, g, b}",
@@ -368,7 +349,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: None,
         params: &[opt("level", Kind::Enum(&["debug", "info", "warn", "error"]), Some("\"warn\""), "the lowest level returned")],
         platforms: Platforms::Both,
-        guarded: false,
         action: false,
         surface: Surface::Both,
         result: "[\"<level>: <message> (at <frames>)\", ...]",
@@ -379,7 +359,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: None,
         params: &[OPTIONAL, LABEL],
         platforms: Platforms::Both,
-        guarded: true,
         action: true,
         surface: Surface::Both,
         result: "{cleared}",
@@ -390,7 +369,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: None,
         params: &[pos("path", Kind::Path, "an audio clip"), OPTIONAL, LABEL],
         platforms: Platforms::Both,
-        guarded: true,
         action: true,
         surface: Surface::Both,
         result: "{path, bytes}",
@@ -401,7 +379,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: None,
         params: &[SEL, Param { name: "source", kind: Kind::Enum(&["guide", "template"]), default: None, positional: false, required: true, doc: "which strokes the pad shows" }, opt("human", Kind::Bool, Some("true"), "human timing and path jitter; false draws each stroke straight and evenly"), OPTIONAL, LABEL],
         platforms: Platforms::Both,
-        guarded: true,
         action: true,
         surface: Surface::Both,
         result: "{strokes, points}",
@@ -412,7 +389,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: None,
         params: &[pos("command", Kind::Str, "a shell command line"), OPTIONAL, LABEL],
         platforms: Platforms::Android("a page has no OS shell"),
-        guarded: true,
         action: true,
         surface: Surface::Both,
         result: "{stdout, exit_code} (Lua: stdout, exit_code)",
@@ -432,7 +408,6 @@ pub static COMMANDS: &[Command] = &[
             opt("delay", Kind::Int, Some("0"), "ms before the answer"),
         ],
         platforms: Platforms::Both,
-        guarded: true,
         action: true,
         surface: Surface::LuaOnly,
         result: "{pattern, method, status, bytes}",
@@ -443,7 +418,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: None,
         params: &[],
         platforms: Platforms::Both,
-        guarded: false,
         action: false,
         surface: Surface::LuaOnly,
         result: "[{method, url, status, pattern, at}, ...]",
@@ -454,7 +428,6 @@ pub static COMMANDS: &[Command] = &[
         maestro: None,
         params: &[],
         platforms: Platforms::Browser("a logpoint is armed in a browser page; an Android run loads the EAS Update, which has no inspector"),
-        guarded: false,
         action: false,
         surface: Surface::LuaOnly,
         result: "[{file, line, function, frames, locals}, ...]",
@@ -580,9 +553,6 @@ fn platforms_line(cmd: &Command) -> String {
 pub fn verb_help(platform: &str, cmd: &Command) -> String {
     let mut s = format!("Usage: {}\n\n{}\n\n", usage(platform, cmd), cmd.doc);
     s.push_str(&format!("Maestro: {}. Lua: {}. Platforms: {}.", cmd.maestro.unwrap_or("none (ours)"), if cmd.surface == Surface::CliOnly { "none (CLI only)".to_string() } else { cmd.lua_signature() }, platforms_line(cmd)));
-    if cmd.guarded {
-        s.push_str(" Android: lease-guarded.");
-    }
     if cmd.action {
         s.push_str(" An action: a condition may not call it.");
     }
@@ -599,7 +569,11 @@ pub fn verb_help(platform: &str, cmd: &Command) -> String {
         };
         s.push_str(&format!("  {name:<30} {}{default}\n", p.doc));
     }
-    let device = if platform == "android" { "the adb serial (default: --device, ANDROID_SERIAL, WF_ANDROID_SERIAL, else the only device)" } else { "the browser session (default: the only one)" };
+    let device = match platform {
+        "android" => "the adb serial (default: --device, ANDROID_SERIAL, WF_ANDROID_SERIAL, else the only device)",
+        "ios" => "the selected iOS simulator UDID",
+        _ => "the browser session (default: the only one)",
+    };
     s.push_str(&format!("  {:<30} {device}\n  {:<30} accepted and ignored: the output is always one JSON line\n", "--device D", "--json"));
     s.push_str(&format!("\nResult: {}\n\nOutput: one JSON line. Success {{ok:true, command, platform, device, ms, result}}, exit 0; a failure {{ok:false, command, platform, device, ms, error, evidence, verdict, met_after_ms, next}}, exit 1; a usage error {{ok:false, error, usage}}, exit 2; an Android lease conflict, exit 3.\n\n{SELECTORS}\n", cmd.result));
     s
@@ -619,7 +593,7 @@ const SCRIPT: &str = include_str!("../help/wf__run__api.txt");
 
 /// `wf <noun> test --api`: the script API, generated from the table.
 pub fn text(platform: &str) -> String {
-    let (logpoint, extra) = if platform == "browser" { ("[--logpoint file:line[:cond]]... ", " [--screen-size P] [--frame screen|bezel|document]") } else { ("", " [--cold-start]") };
+    let (logpoint, extra) = if platform == "browser" { ("[--logpoint file:line[:cond]]... ", " [--screen-size P] [--frame screen|bezel|document] [--cdp-endpoint URL]") } else { ("", " [--cold-start]") };
     let mut s = format!(
         "wf {platform} test <script.lua> [--env K=V]... [--publish] [--test-output-dir D] [--no-record] [--update-goldens] [--goldens-dir D]\n\
          \x20   {logpoint}[--device D]{extra} [--speed N]\n\
@@ -670,7 +644,6 @@ pub fn json(platform: &str) -> Value {
                 "params": c.params.iter().map(|p| json!({ "name": p.name, "kind": p.kind.name(), "default": p.default.and_then(|d| serde_json::from_str::<Value>(d).ok()), "positional": p.positional, "required": p.required, "doc": p.doc })).collect::<Vec<_>>(),
                 "platforms": platforms,
                 "why": why,
-                "guarded": c.guarded,
                 "action": c.action,
                 "surface": match c.surface { Surface::Both => "both", Surface::LuaOnly => "lua", Surface::CliOnly => "cli" },
                 "result": c.result,
@@ -748,7 +721,6 @@ mod tests {
         assert_eq!(find("get_network_stub_hits").unwrap().lua_signature(), "device:get_network_stub_hits()");
         assert_eq!(find("back").unwrap().lua_signature(), "device:back([{optional, label}])");
         assert_eq!(find("draw_strokes_on").unwrap().lua_signature(), "device:draw_strokes_on(sel, {source, human, optional, label})", "source is required");
-        assert!(find("add_network_stub").unwrap().guarded, "a stub rewrites Android's iptables");
         assert!(usage("browser", find("extended_wait_until").unwrap()).starts_with("wf browser extended-wait-until (--visible | --not-visible)"));
         assert_eq!(json("browser")["commands"].as_array().map(Vec::len), Some(COMMANDS.len()));
     }

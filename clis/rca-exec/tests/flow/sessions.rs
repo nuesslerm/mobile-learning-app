@@ -340,7 +340,9 @@ fn given_an_opencode_session_when_requests_are_sent_then_the_executor_makes_them
     let created: Value = serde_json::from_str(answer(&lines, 1).unwrap()["body"].as_str().unwrap()).unwrap();
     let session = created["id"].as_str().unwrap().to_string();
     request(&ex, 2, "POST", &format!("/session/{session}/prompt_async?directory={}", root.display()), serde_json::json!({"parts": [{"type": "text", "text": "go"}]}));
-    let lines = lines_until(&heard, &mut text, |l| l.iter().any(|v| v["event"]["payload"]["type"] == "session.idle"));
+    let lines = lines_until(&heard, &mut text, |lines| {
+        answer(lines, 2).is_some() && lines.iter().any(|line| line["event"]["payload"]["type"] == "session.idle")
+    });
     // Then the server answered the create with 200 and the prompt with 204, and its events came as frames, the text among them
     assert_eq!((answer(&lines, 1).unwrap()["status"].as_u64(), answer(&lines, 2).unwrap()["status"].as_u64()), (Some(200), Some(204)));
     let kinds: Vec<&str> = lines.iter().filter_map(|l| l["event"]["payload"]["type"].as_str()).collect();

@@ -72,8 +72,6 @@ pub struct Facts {
     pub extra_dirs: Vec<PathBuf>,
     /// Android: `cold` when the run force-stopped Expo Go first (`--cold-start`), `reused` when it started from the running app.
     pub app_start: Option<&'static str>,
-    /// The VM's load and memory over the run (`WF_VM_SAMPLE_SECS`).
-    pub vm: Option<Value>,
 }
 
 /// A Lua error as (message, traceback): the traceback is everything from `stack traceback:` on.
@@ -360,35 +358,25 @@ pub fn build(dir: &Path, f: &Facts) -> Value {
         "screenshots": shots.iter().map(|p| link(p)).collect::<Vec<_>>(),
         "recordings": videos.iter().map(|p| link(p)).collect::<Vec<_>>(),
         "goldens": goldens,
-        "evidence": evidence.iter().map(|p| link(p)).collect::<Vec<_>>(),
+        "evidence": evidence.iter().map(|p| {
+            let mut entry = link(p);
+            if let Some(timeline) = std::fs::read_to_string(p).ok()
+                .and_then(|body| serde_json::from_str::<Value>(&body).ok())
+                .and_then(|mut body| body.get_mut("browserTimeline").map(Value::take))
+                .filter(|v| v.as_array().is_some_and(|rows| !rows.is_empty()))
+            {
+                entry["browserTimeline"] = timeline;
+            }
+            entry
+        }).collect::<Vec<_>>(),
         "warnings": f.warnings,
         "debugHits": f.debug_hits,
         "logs": f.logs,
         "stubs": f.stubs,
-        "vm": f.vm,
     })
 }
 
 /// The VM samples as one line of extremes and a table, one row per sample.
-fn vm_html(vm: &Value) -> String {
-    let num = |v: &Value| v.as_f64().map(|n| format!("{n}")).unwrap_or_else(|| "–".into());
-    let rows: String = list(&vm["samples"])
-        .iter()
-        .map(|x| match x.get("error") {
-            Some(e) => format!("<tr><td class=\"num\">{:.1}</td><td colspan=\"4\">{}</td></tr>", x["tMs"].as_f64().unwrap_or(0.0) / 1000.0, esc(&s(e))),
-            None => format!(
-                "<tr><td class=\"num\">{:.1}</td><td class=\"num\">{}</td><td class=\"num\">{}</td><td class=\"num\">{}</td><td class=\"num\">{}</td></tr>",
-                x["tMs"].as_f64().unwrap_or(0.0) / 1000.0, num(&x["load1"]), num(&x["memAvailableMb"]), num(&x["device"]["memMb"]), num(&x["device"]["cpuPct"])
-            ),
-        })
-        .collect();
-    let head = format!(
-        "<p>every {} s; load peaked at {}, MemAvailable fell to {} MB; device <code>{}</code> peaked at {} MB and {} % CPU</p>",
-        num(&vm["everyS"]), num(&vm["load1Max"]), num(&vm["memAvailableMinMb"]), esc(&s(&vm["container"])), num(&vm["deviceMemMaxMb"]), num(&vm["deviceCpuMaxPct"])
-    );
-    section("VM", None, &format!("{head}<table><tr><th>s</th><th>load 1 min</th><th>MemAvailable MB</th><th>device MB</th><th>device CPU %</th></tr>{rows}</table>"))
-}
-
 fn s(v: &Value) -> String {
     match v {
         Value::Null => String::new(),
@@ -476,9 +464,6 @@ pub fn html(r: &Value) -> String {
     if r["timing"].is_object() {
         out.push_str(&timing_html(&r["timing"]));
     }
-    if r["vm"].is_object() {
-        out.push_str(&vm_html(&r["vm"]));
-    }
     let steps = list(&r["steps"]);
     if !steps.is_empty() {
         let items: String = steps.iter().enumerate().map(|(i, st)| format!("<li><span class=\"n\">{}</span><span class=\"t\">{}</span><span class=\"d\"><b>{}</b> {}</span></li>", st["n"].as_u64().unwrap_or(i as u64 + 1), esc(&st["ms"].as_i64().map(|m| format!("{:.1}s", m as f64 / 1000.0)).unwrap_or_default()), esc(&s(&st["kind"])), esc(&s(&st["detail"])))).collect();
@@ -505,7 +490,22 @@ pub fn html(r: &Value) -> String {
     }
     let evidence = list(&r["evidence"]);
     if !evidence.is_empty() {
-        let items: String = evidence.iter().map(|p| format!("<li><a href=\"{h}\">{h}</a></li>", h = esc(&s(&p["href"])))).collect();
+        let items: String = evidence.iter().map(|p| {
+            let timeline = list(&p["browserTimeline"]);
+            let mut activity = String::new();
+            if let Some(first) = timeline.first().and_then(|row| row["at"].as_i64()) {
+                let rows = timeline.iter().map(|row| {
+                    let elapsed = row["at"].as_i64().unwrap_or(first) - first;
+                    let details = ["action", "method", "path", "status", "reason", "durationMs", "timeoutMs"].into_iter()
+                        .filter(|key| !row[*key].is_null())
+                        .map(|key| format!("{key} {}", esc(&s(&row[key]))))
+                        .collect::<Vec<_>>().join(" · ");
+                    format!("<tr><td>{elapsed}</td><td>{}</td><td>{details}</td></tr>", esc(&s(&row["kind"])))
+                }).collect::<String>();
+                activity = format!("<table><caption>Browser activity</caption><thead><tr><th>Elapsed ms</th><th>Event</th><th>Details</th></tr></thead><tbody>{rows}</tbody></table>");
+            }
+            format!("<li><a href=\"{h}\">{h}</a>{activity}</li>", h = esc(&s(&p["href"])))
+        }).collect();
         out.push_str(&section("Wait evidence", Some(evidence.len()), &format!("<ul>{items}</ul>")));
     }
     let goldens = list(&r["goldens"]);

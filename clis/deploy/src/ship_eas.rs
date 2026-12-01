@@ -19,10 +19,6 @@ pub(crate) fn token() -> Option<String> {
     secrets::ambient("EXPO_TOKEN").filter(|t| !t.is_empty()).or_else(|| secrets::load_values(&["EXPO_TOKEN"]).get("EXPO_TOKEN").cloned().flatten())
 }
 
-pub(crate) fn publish(root: &Path, frontend: &str, branch: &str, route: &str, message: &str) -> Published {
-    publish_for(root, frontend, branch, route, message, None)
-}
-
 /// `platform` reaches the script only when given, so it keeps its own default (iOS) otherwise.
 fn publish_for(root: &Path, frontend: &str, branch: &str, route: &str, message: &str, platform: Option<&str>) -> Published {
     let mut args = ["--filter", frontend, "run", "publish:eas", "--", "--initial-route", route, "--branch", branch, "--message", message].map(str::to_string).to_vec();
@@ -211,11 +207,9 @@ pub(crate) fn run(args: &[String]) -> Option<i32> {
     };
     // the publish script reads the token from its environment
     std::env::set_var("EXPO_TOKEN", token);
-    let sampler = wf_vmops::vm_sampler::start_from_env();
     let done = publish_for(&root, frontend, &branch, route, &message, platform);
-    let vm = sampler.map(|s| s.finish());
     if done.code == 0 {
-        let memory = serde_json::json!({ "peakRssMb": children_peak_rss_mb(), "vm": vm });
+        let memory = serde_json::json!({ "peakRssMb": children_peak_rss_mb() });
         let summary = summarize(&root.join("frontend").join(frontend).join("dist"), &branch, route, platform, store.as_deref(), pointer, memory);
         println!("{summary}");
         if map_archive_dir().is_some() && summary["maps"]["stored"].as_u64().unwrap_or(0) == 0 {

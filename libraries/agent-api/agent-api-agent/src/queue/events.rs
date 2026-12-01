@@ -35,6 +35,8 @@ pub enum QueueEvent {
         prompt: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         item: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        client_message_id: Option<String>,
     },
 }
 
@@ -63,7 +65,7 @@ mod tests {
             QueueEvent::Held { reason: "force_stop".into() },
             QueueEvent::Resumed { item: Some("q1".into()) },
             QueueEvent::Started { item: "q1".into() },
-            QueueEvent::Steered { prompt: "go left".into(), item: None },
+            QueueEvent::Steered { prompt: "go left".into(), item: None, client_message_id: Some("fixture-message".into()) },
         ]
     }
 
@@ -88,7 +90,7 @@ mod tests {
     fn given_a_resume_that_sent_no_item_and_a_steer_of_a_prompt_when_written_then_the_fields_that_are_none_are_left_out() {
         // Given a resume with no item and a steer with no item
         let resumed = QueueEvent::Resumed { item: None }.into_event("t1", None, 4);
-        let steered = QueueEvent::Steered { prompt: "p".into(), item: None }.into_event("t1", Some("u1"), 5);
+        let steered = QueueEvent::Steered { prompt: "p".into(), item: None, client_message_id: None }.into_event("t1", Some("u1"), 5);
         // When written, Then the frames carry only what is set
         assert_eq!(resumed.encode(), r#"{"event":{"seq":4,"thread":"t1","type":"queue.resumed"}}"#);
         assert_eq!(steered.encode(), r#"{"event":{"seq":5,"thread":"t1","turn":"u1","type":"turn.steered","prompt":"p"}}"#);

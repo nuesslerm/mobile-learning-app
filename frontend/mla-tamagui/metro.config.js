@@ -7,6 +7,10 @@ const { withTamagui } = require('@tamagui/metro-plugin');
 const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname, { isCSSEnabled: true });
+config.transformer.assetPlugins = [
+  require.resolve('./buoyIconAsset.cjs'),
+  ...(config.transformer.assetPlugins ?? []),
+];
 
 // The transform cache does not key on inlined EXPO_PUBLIC_* values: an export reused modules folded with the
 // last build's values (the lab flag, the backend token). Hashed, as some values are credentials.
@@ -15,7 +19,7 @@ const publicEnv = Object.keys(process.env)
   .sort()
   .map((key) => `${key}=${process.env[key]}`)
   .join('\n');
-config.cacheVersion = `${config.cacheVersion ?? ''}|public-env:${crypto.createHash('sha256').update(publicEnv).digest('hex')}`;
+config.cacheVersion = `${config.cacheVersion ?? ''}|public-env:${crypto.createHash('sha256').update(publicEnv).digest('hex')}|tamagui-compiler:${process.env.TAMAGUI_COMPILER ?? 'on'}`;
 
 // Metro's default store is os.tmpdir(), which is gone on a container recreate; under node_modules a kept checkout
 // starts warm.
@@ -113,6 +117,14 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
       filePath: path.join(__dirname, 'app-shell/buoyRouterStore.tsx'),
     };
   }
+  // The skin is chosen when the app is built: screens import their components from @lib/skin/ui, which is that skin's.
+  if (moduleName === '@lib/skin/ui' || moduleName === '@lib/skin/layout' || moduleName === '@lib/skin/showcase') {
+    return context.resolveRequest(
+      { ...context, originModulePath: path.join(__dirname, 'package.json') },
+      moduleName.replace('@lib/skin', `@lib/${process.env.EXPO_PUBLIC_SKIN === 'orca' ? 'orca' : 'tamagui'}-skin`),
+      platform
+    );
+  }
   if (moduleName === 'date-fns' && context.originModulePath.includes(WHEEL_PICKER_DIR)) {
     return { type: 'empty' };
   }
@@ -159,8 +171,26 @@ config.transformer.getTransformOptions = async () => ({
   transform: { experimentalImportSupport: true, inlineRequires: true },
 });
 
-module.exports = withTamagui(config, {
-  components: ['tamagui', '@lib/tamagui-design-system'],
+// Tamagui's compiler runs for iOS and Android only. On the web the Metro plugin of 3.3.3 flattens an element to class
+// names and drops the CSS for them (it ignores `disableExtraction`), so a web bundle keeps the plain transformer.
+const plain = { transformer: config.transformer.babelTransformerPath, options: config.transformer.getTransformOptions };
+const compiled = withTamagui(config, {
+  components: ['tamagui'],
   config: './tamagui.config.ts',
   outputCSS: './tamagui-web.css',
+  // TAMAGUI_COMPILER=off bundles without the compiler, to measure what it buys.
+  disable: process.env.TAMAGUI_COMPILER === 'off',
 });
+const compiledOptions = compiled.transformer.getTransformOptions;
+compiled.transformer.getTransformOptions = (entries, options, getDependencies) =>
+  (options.platform === 'web' ? plain.options : compiledOptions)(entries, options, getDependencies);
+
+// Metro loads a transformer by path in each worker, so the two paths travel in a generated module.
+const platforms = JSON.stringify({ web: plain.transformer, native: compiled.transformer.babelTransformerPath });
+const bridge = `module.exports = require(${JSON.stringify(require.resolve('./tamaguiPlatformTransformer.cjs'))})(${platforms});\n`;
+const bridgePath = path.join(__dirname, 'node_modules', '.cache', 'app-build', `tamagui-platform-${crypto.createHash('sha256').update(bridge).digest('hex').slice(0, 16)}.cjs`);
+fs.mkdirSync(path.dirname(bridgePath), { recursive: true });
+fs.writeFileSync(bridgePath, bridge);
+compiled.transformer.babelTransformerPath = bridgePath;
+
+module.exports = compiled;

@@ -46,7 +46,7 @@ local function buffer() local e = device:get_element({id='CodeEditorInput'}) ret
 
 local function choose_device()
   device:clear_logs()
-  device:open_link(base .. "/")
+  device:open_link(base .. "/blind75")
   device:assert_visible({id='LeetcodeListRunnerRow'}, {timeout=60000})
   -- the static page paints its buttons before its scripts have hydrated them, and a tap before that is lost: the first route.change is awaited
   device:extended_wait_until{condition=function() return logged('route.change') end, timeout=60000, interval=250, label='the page hydrated'}
@@ -131,6 +131,10 @@ local ok, failure = pcall(function()
     device:extended_wait_until{condition=function() return logged('editor_v2.run_error.shown') end, timeout=10000, interval=250, label='the run logged the jump'}
     -- the toast that announces the result comes and goes by itself: the shot is of the settled screen, after it has gone
     device:extended_wait_until{not_visible={text='Tests failed'}, timeout=15000, label='the toast is gone'}
+    device:assert_visible({id='ProblemEditorMenuButton'})
+    device:assert_visible({id='ProblemEditorLanguagePicker-Trigger'})
+    device:assert_visible({id='EditorSettingsButton'})
+    device:assert_not_visible({id='ProblemEditorHeaderTitle'})
     device:assert_screenshot("run-error-line")
     assert_clean_log()
   end)

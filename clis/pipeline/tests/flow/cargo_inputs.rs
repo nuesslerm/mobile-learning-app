@@ -35,13 +35,14 @@ fn a_cargo_only_integration_script_without_the_pin_is_named_and_fails() {
 
 #[test]
 fn a_pinned_cargo_package_and_a_package_that_runs_node_pass() {
-    // Given one cargo-only package that pins the inputs, one flow script that runs vitest, one that mixes node into a cargo line, and a copy under node_modules
+    // Given one cargo-only package that pins the inputs, one flow script that runs vitest, one that mixes node into a cargo line, and copies under node_modules and the workspace scratch directory
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     package(root, "backend/svc", json!({ "scripts": { "test:flow": "cargo test --locked" }, "nx": pinned("test:flow") }));
     package(root, "app/web", json!({ "scripts": { "test:flow": "vitest run" } }));
     package(root, "app/mixed", json!({ "scripts": { "test:flow": "node gen.js && cargo test" } }));
     package(root, "node_modules/dep", json!({ "scripts": { "test:flow": "cargo test" } }));
+    package(root, ".context/another-worktree/backend/svc", json!({ "scripts": { "test:flow": "cargo test" } }));
 
     // When the check runs
     let r = run(root);

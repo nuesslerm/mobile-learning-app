@@ -1,6 +1,7 @@
-import { IconButton, Text } from '@lib/tamagui-design-system';
-import { Mic, Send, X } from '@lib/tamagui-design-system/icons';
-import { XStack } from '@lib/tamagui-design-system/primitives';
+import { useSkinTheme } from '@lib/skin';
+import { Row } from '@lib/skin/layout';
+import { IconButton, Text } from '@lib/skin/ui';
+import { Pressable, View } from 'react-native';
 
 import { AnimatedWaveform } from './AnimatedWaveform';
 
@@ -36,65 +37,38 @@ export function VoiceRecordingToolbar({
   onSend,
   testID = 'VoiceRecordingToolbar',
 }: VoiceRecordingToolbarProps) {
+  const { colors } = useSkinTheme();
   if (!isRecording) {
     return (
-      <XStack
-        testID={`${testID}-Collapsed`}
-        role="button"
-        aria-label="Start voice edit"
-        items="center"
-        gap="$2"
-        px="$4"
-        height={TOOLBAR_MIN_HEIGHT}
-        rounded="$5"
-        borderWidth={1}
-        borderColor="$borderColor"
-        bg="$color2"
-        pressStyle={{ opacity: 0.7 }}
-        cursor="pointer"
-        onPress={() => void onSend()}
-      >
+      <Pressable testID={`${testID}-Collapsed`} role="button" accessibilityLabel="Start voice edit" onPress={() => void onSend()} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 18, height: TOOLBAR_MIN_HEIGHT, borderRadius: 10, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.bgGroup, opacity: pressed ? 0.7 : 1, cursor: 'pointer' })}>
         <IconButton
           testID={`${testID}-Mic`}
-          icon={Mic}
-          variant="default"
-          aria-label="Start voice edit"
+          icon="mic"
+          variant="primary"
+          accessibilityLabel="Start voice edit"
           onPress={() => void onSend()}
         />
-        <Text variant="muted" flex={1} testID={`${testID}-Prompt`}>
+        <Text variant="muted" grow testID={`${testID}-Prompt`}>
           Tap to dictate an edit
         </Text>
-      </XStack>
+      </Pressable>
     );
   }
 
   return (
-    <XStack
-      testID={testID}
-      role="toolbar"
-      aria-label="Voice recording toolbar"
-      items="center"
-      justify="space-between"
-      gap="$3"
-      px="$3"
-      height={TOOLBAR_MIN_HEIGHT}
-      rounded="$5"
-      borderWidth={1}
-      borderColor="$borderColor"
-      bg="$color2"
-    >
+    <View testID={testID} role="toolbar" accessibilityLabel="Voice recording toolbar" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 13, paddingHorizontal: 13, height: TOOLBAR_MIN_HEIGHT, borderRadius: 10, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.bgGroup }}>
       <IconButton
         testID={`${testID}-Cancel`}
-        icon={X}
+        icon="x"
         variant="ghost"
-        aria-label="Cancel recording"
+        accessibilityLabel="Cancel recording"
         onPress={onCancel}
       />
-      <XStack
-        flex={1}
-        items="center"
-        justify="center"
-        gap="$3"
+      <Row
+        fill
+        align="center"
+        distribute="center"
+        gap="md"
         testID={`${testID}-Center`}
       >
         <AnimatedWaveform
@@ -105,14 +79,14 @@ export function VoiceRecordingToolbar({
         <Text variant="code" testID={`${testID}-Duration`}>
           {formatDuration(durationMs)}
         </Text>
-      </XStack>
+      </Row>
       <IconButton
         testID={`${testID}-Send`}
-        icon={Send}
-        variant="default"
-        aria-label="Send voice edit"
+        icon="send"
+        variant="primary"
+        accessibilityLabel="Send voice edit"
         onPress={() => void onSend()}
       />
-    </XStack>
+    </View>
   );
 }

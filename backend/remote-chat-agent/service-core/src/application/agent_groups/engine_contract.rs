@@ -73,8 +73,8 @@ fn scenario(engine: &Engine) -> Vec<&'static str> {
     for body in [add("q1", "one"), add("q2", "two"), Body::QueueEdit { item: "q1".into(), prompt: "better".into() }, Body::QueueMove { item: "q2".into(), before: Some("q1".into()) }, Body::QueueDelete { item: "q1".into() }, add("q3", "three")] {
         ok(engine, "asker", body);
     }
-    ok(engine, "asker", Body::Steer { turn: Some("u1".into()), prompt: None, item: Some("q2".into()) });
-    ok(engine, "asker", Body::Steer { turn: None, prompt: Some("go left".into()), item: None });
+    ok(engine, "asker", Body::Steer { turn: Some("u1".into()), prompt: None, item: Some("q2".into()), client_message_id: None });
+    ok(engine, "asker", Body::Steer { turn: None, prompt: Some("go left".into()), item: None, client_message_id: None });
     ok(engine, "asker", Body::ForceStop { turn: Some("u1".into()) });
     say(engine, "asker", Some("u1"), json!({"type": "turn.finished", "reason": "interrupted"}));
     ok(engine, "asker", Body::QueueResume { item: Some("q3".into()) });
@@ -82,6 +82,8 @@ fn scenario(engine: &Engine) -> Vec<&'static str> {
     // A thread that runs a workflow, one whose turn failed and is retried, and one that is settled, snoozed, woken, archived, brought back, deleted
     thread(engine, "worker");
     turn(engine, "worker", "w1", "work", "…", None);
+    say(engine, "worker", Some("w1"), json!({"type":"turn.provider_event","provider":"codex","thread_id":"provider-thread","event":{"type":"turn.started"}}));
+    say(engine, "worker", Some("w1"), json!({"type":"turn.checkpoint_created","phase":"start","ref":"refs/rca/checkpoints/worker/w1","commit":"abc"}));
     ok(engine, "worker", Body::WorkflowStop { turn: "w1".into(), workflow: Some("agent-7".into()) });
     thread(engine, "failing");
     turn(engine, "failing", "f1", "try", "oops", Some("failed"));
@@ -156,7 +158,7 @@ fn given_the_refusals_the_engine_makes_when_compared_with_the_contract_then_each
         (refused("resting", Body::QueueStart { item: "q1".into() }), ("ITEM_NOT_QUEUED", queue::message::item_not_queued("q1"))),
         (refused("doomed", Body::QueueResume { item: None }), ("THREAD_NOT_ACTIVE", queue::message::thread_not_active("doomed"))),
         (refused("worker", Body::QueueResume { item: Some("q1".into()) }), ("NOT_STOPPED", queue::message::NOT_STOPPED.to_string())),
-        (refused("asker", Body::Steer { turn: None, prompt: Some("x".into()), item: None }), ("NO_TURN", agent_api_agent::message::no_turn("asker", None))),
+        (refused("asker", Body::Steer { turn: None, prompt: Some("x".into()), item: None, client_message_id: None }), ("NO_TURN", agent_api_agent::message::no_turn("asker", None))),
         (refused("resting", Body::LifecycleArchive { archive: false }), ("NOT_ARCHIVED", lifecycle::message::not_archived("resting"))),
         (refused("kid", Body::Fork { source: "parent".into(), at_turn: None, title: None }), ("THREAD_EXISTS", lifecycle::message::thread_exists("kid"))),
         (refused("again", Body::Fork { source: "worker".into(), at_turn: Some("w1".into()), title: None }), ("FORK_SOURCE_RUNNING", lifecycle::message::fork_source_running("w1"))),

@@ -36,6 +36,13 @@ impl Docker for DockerCli {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Output {
+    Registry,
+    CacheOnly,
+    Local,
+}
+
 struct Build<'a> {
     app: &'a str,
     tag: &'a str,
@@ -43,11 +50,10 @@ struct Build<'a> {
     platform: &'a str,
     /// `(image, content hash)` in build order.
     images: Vec<(String, String)>,
-    login: (&'a str, &'a str),
+    login: Option<(&'a str, &'a str)>,
     /// Export the layer cache to the registry too (`--cache-push`: a push to dev only; every build reads it).
     cache_push: bool,
-    /// `--no-push`: build every image from scratch for the measurement and push nothing (no tag, no cache export, no re-tag of a reused hash).
-    no_push: bool,
+    output: Output,
     /// `--fresh`: rebuild every image with no layer cache and no reuse of an image of the same hash, and push it as usual.
     fresh: bool,
 }
@@ -105,13 +111,15 @@ fn run_promote(docker: &dyn Docker, app: &str, tag: &str, images: &[&str], login
 }
 
 fn run_build(docker: &dyn Docker, b: &Build) -> Result<Value, String> {
-    prepare(docker, b.login)?;
+    if let Some(login) = b.login {
+        prepare(docker, login)?;
+    }
     let mut built = Vec::new();
     for (image, hash) in &b.images {
         let spec = pipeline::image_hash::IMAGES.iter().find(|i| i.name == image).ok_or_else(|| format!("{image} has no build spec"))?;
         let reference = format!("docker.io/{NAMESPACE}/{image}");
         let existing = format!("{reference}:nx-{hash}");
-        let reused = !b.no_push && !b.fresh && docker.run(&strings(&["buildx", "imagetools", "inspect", &existing]), None)? == 0;
+        let reused = b.output == Output::Registry && !b.fresh && docker.run(&strings(&["buildx", "imagetools", "inspect", &existing]), None)? == 0;
         let tagged = format!("{reference}:{}", b.tag);
         if reused {
             // a one-line layer on the image of this hash names the commit the tag is for
@@ -123,29 +131,55 @@ fn run_build(docker: &dyn Docker, b: &Build) -> Result<Value, String> {
                 "buildx", "build", "--platform", b.platform,
                 "--build-arg", &format!("GIT_COMMIT={}", b.commit),
                 "--label", &format!("wf.input-hash={hash}"),
-                "-f", spec.dockerfile, "-t", &tagged, "-t", &existing,
+                "-f", spec.dockerfile, "-t", &tagged,
             ]);
-            args.extend(if b.fresh { strings(&["--no-cache"]) } else { strings(&["--cache-from", &cache]) });
-            if b.cache_push && !b.no_push {
+            if b.output != Output::Local {
+                args.extend(strings(&["-t", &existing]));
+            }
+            if b.fresh {
+                args.push("--no-cache".into());
+            } else if b.output != Output::Local {
+                args.extend(strings(&["--cache-from", &cache]));
+            }
+            if b.output != Output::Local && !b.fresh && ["t3-serve", "orca-serve"].contains(&image.as_str()) {
+                if let Some(token) = std::env::var("AZURE_FEDERATED_TOKEN_FILE").ok().filter(|path| !path.is_empty()) {
+                    args.extend(strings(&[
+                        "--secret", &format!("id=sccache-oidc,src={token}"),
+                        "--secret", "id=sccache-client,env=AZURE_CLIENT_ID",
+                        "--secret", "id=sccache-tenant,env=AZURE_TENANT_ID",
+                        "--secret", "id=sccache-account,env=SCCACHE_AZURE_STORAGE_ACCOUNT",
+                        "--secret", "id=sccache-container,env=SCCACHE_AZURE_BLOB_CONTAINER",
+                    ]));
+                }
+            }
+            if b.cache_push && b.output == Output::Registry {
                 args.extend(strings(&["--cache-to", &format!("{cache},mode=max")]));
             }
-            args.extend(strings(if b.no_push { &["--output", "type=cacheonly"] } else { &["--push"] }));
+            args.extend(strings(match b.output {
+                Output::Registry => &["--push"],
+                Output::CacheOnly => &["--output", "type=cacheonly"],
+                Output::Local => &["--load"],
+            }));
             args.push(spec.context.to_string());
             ok_retrying(docker, &args, None)?;
         }
-        if b.no_push {
-            eprintln!("[ci-build] built {tagged} (not pushed)");
-        } else {
-            eprintln!("[ci-build] pushed {tagged}{}", if reused { " (unchanged, re-tagged with the commit)" } else { "" });
+        match b.output {
+            Output::Registry => eprintln!("[ci-build] pushed {tagged}{}", if reused { " (unchanged, re-tagged with the commit)" } else { "" }),
+            Output::CacheOnly => eprintln!("[ci-build] built {tagged} (not pushed)"),
+            Output::Local => eprintln!("[ci-build] loaded {tagged}"),
         }
-        built.push(json!({ "image": image, "ref": tagged, "reused": reused, "pushed": !b.no_push }));
+        let mut result = json!({ "image": image, "ref": tagged, "reused": reused, "pushed": b.output == Output::Registry });
+        if b.output == Output::Local {
+            result["loaded"] = json!(true);
+        }
+        built.push(result);
     }
     eprintln!("[ci-build] done tag={}", b.tag);
     Ok(json!({ "app": b.app, "tag": b.tag, "commit": b.commit, "images": built }))
 }
 
 pub fn run(args: &[String]) -> Result<Option<i32>, String> {
-    let Some(p) = parse(args, &["tag", "ref", "platform"], &["cache-push", "images", "no-push", "fresh"]) else { return Ok(None) };
+    let Some(p) = parse(args, &["tag", "ref", "platform"], &["cache-push", "images", "no-push", "fresh", "load"]) else { return Ok(None) };
     let [app] = p.positional.as_slice() else { return Err("ship build takes exactly one <app>".into()) };
     let names = pipeline::image_hash::images_of(app);
     if p.flags.iter().any(|f| f == "images") {
@@ -160,9 +194,37 @@ pub fn run(args: &[String]) -> Result<Option<i32>, String> {
     }
     let commit = crate::ship::full_commit(git_ref)?;
     let images = names.iter().map(|n| pipeline::image_hash::hash(None, git_ref, n).map(|h| (n.to_string(), h))).collect::<Result<Vec<_>, _>>()?;
-    let token = std::env::var("DOCKERHUB_TOKEN").ok().filter(|t| !t.is_empty()).ok_or("DOCKERHUB_TOKEN is not set")?;
-    let user = std::env::var("DOCKERHUB_USERNAME").ok().filter(|u| !u.is_empty()).unwrap_or_else(|| NAMESPACE.to_string());
-    let build = Build { app, tag, commit: &commit, platform: p.val("platform").unwrap_or(DEFAULT_PLATFORM), images, login: (&user, &token), cache_push: p.flags.iter().any(|f| f == "cache-push"), no_push: p.flags.iter().any(|f| f == "no-push"), fresh: p.flags.iter().any(|f| f == "fresh") };
+    let flag = |name| p.flags.iter().any(|flag| flag == name);
+    let output = if flag("load") {
+        for other in ["no-push", "cache-push"] {
+            if flag(other) {
+                return Err(format!("--load cannot be combined with --{other}"));
+            }
+        }
+        Output::Local
+    } else if flag("no-push") {
+        Output::CacheOnly
+    } else {
+        Output::Registry
+    };
+    let credentials = if output == Output::Local {
+        None
+    } else {
+        let token = std::env::var("DOCKERHUB_TOKEN").ok().filter(|t| !t.is_empty()).ok_or("DOCKERHUB_TOKEN is not set")?;
+        let user = std::env::var("DOCKERHUB_USERNAME").ok().filter(|u| !u.is_empty()).unwrap_or_else(|| NAMESPACE.to_string());
+        Some((user, token))
+    };
+    let build = Build {
+        app,
+        tag,
+        commit: &commit,
+        platform: p.val("platform").unwrap_or(DEFAULT_PLATFORM),
+        images,
+        login: credentials.as_ref().map(|(user, token)| (user.as_str(), token.as_str())),
+        cache_push: flag("cache-push"),
+        output,
+        fresh: flag("fresh"),
+    };
     let result = run_build(&DockerCli, &build)?;
     println!("{}", serde_json::to_string_pretty(&result).map_err(|e| e.to_string())?);
     Ok(Some(0))

@@ -184,6 +184,8 @@ fn every_recorded_exchange_is_answered_over_the_channel_with_its_recorded_output
                 let mut request = exchange.request.clone();
                 if request["args"]["path"] == "$REPO_ROOT" {
                     request["args"]["path"] = json!(root.canonicalize().unwrap());
+                } else if let Some(path) = request["args"]["path"].as_str().and_then(|path| path.strip_prefix("$REPO_ROOT/")) {
+                    request["args"]["path"] = json!(root.canonicalize().unwrap().join(path));
                 }
                 send(&mut ws, request);
                 let (stream, events, frame) = until_result_events(&mut ws, exchange.id());

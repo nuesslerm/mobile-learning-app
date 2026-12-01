@@ -20,6 +20,8 @@ mod scan_verb;
 mod exec_verb;
 #[path = "projects_verb.rs"]
 mod projects_verb;
+#[path = "conductor/verb.rs"]
+mod conductor;
 #[path = "proxy_verb.rs"]
 mod proxy_verb;
 #[path = "proxy_record_verb.rs"]
@@ -28,6 +30,8 @@ mod proxy_record_verb;
 mod proxy_replay_verb;
 #[path = "proxy_check_verb.rs"]
 mod proxy_check_verb;
+#[path = "proxy_session_verb.rs"]
+mod proxy_session_verb;
 
 use crate::adapters::{open_driver, FsCheckpoint, FsStore};
 use crate::config::{relative, Config, Target};
@@ -62,8 +66,9 @@ const RECORD_PROJECTS: Spec = Spec { values: &["run-id", "stale-minutes", "state
 const SCAN: Spec = Spec { values: &["clis"], positional: Positional::Any, ..Spec::NONE };
 const FETCH: Spec = Spec { values: &["set", "root"], positional: Positional::Exactly(1), ..Spec::NONE };
 const VERIFY: Spec = Spec { values: &["root", "fixtures", "rules"], flags: &["all", "live", "files"], positional: Positional::Any, ..Spec::NONE };
-const PROXY_RECORD: Spec = Spec { values: &["set", "upstream", "allow-host", "ca-out", "upstream-ca", "listen", "duration", "max-events", "ready", "trace", "preset", "secret-env", "mask", "source", "recorded-on"], positional: Positional::None, ..Spec::NONE };
-const PROXY_REPLAY: Spec = Spec { values: &["listen", "duration", "ready", "suite", "settle-ms", "mask", "allow-host", "ca-out"], flags: &["fail-fast"], positional: Positional::Exactly(1), ..Spec::NONE };
+const PROXY_RECORD: Spec = Spec { values: &["set", "upstream", "allow-host", "client-ip", "ca-out", "upstream-ca", "listen", "duration", "max-events", "ready", "trace", "preset", "secret-env", "mask", "source", "recorded-on", "device", "proxy-service"], flags: &["allow-host-proxy"], positional: Positional::None, ..Spec::NONE };
+const PROXY_REPLAY: Spec = Spec { values: &["listen", "duration", "ready", "suite", "settle-ms", "mask", "reply-path", "allow-host", "client-ip", "ca-out", "device", "proxy-service"], flags: &["fail-fast", "allow-host-proxy"], positional: Positional::Exactly(1), ..Spec::NONE };
+const PROXY_RESTORE: Spec = Spec { values: &["device", "proxy-service"], flags: &["allow-host-proxy"], positional: Positional::None, ..Spec::NONE };
 const PROXY_CHECK: Spec = Spec { values: &["addr", "bind-env", "settle-ms", "suite", "allowlist"], positional: Positional::Exactly(1), ..Spec::NONE };
 const PROXY: Spec = Spec { values: &["upstream", "out", "listen", "duration", "max-events", "ready"], positional: Positional::None, ..Spec::NONE };
 
@@ -112,9 +117,11 @@ pub fn run(args: &[String]) -> Option<i32> {
         "record-projects" => finish("mimic-record-projects/1", projects_verb::record_projects(&parse_spec(rest, &RECORD_PROJECTS)?)),
         "scan" => finish("mimic-scan/1", scan_verb::scan_verb(&parse_spec(rest, &SCAN)?)),
         "exec" => finish("mimic-exec/1", exec_verb::exec_verb(&parse_spec(rest, &EXEC)?)),
+        "conductor" => conductor::run(rest),
         "proxy" => match rest.split_first() {
             Some((sub, more)) if sub == "record" => finish("mimic-proxy-record/1", proxy_record_verb::record_verb(&parse_spec(more, &PROXY_RECORD)?)),
             Some((sub, more)) if sub == "replay" => finish("mimic-proxy-replay/1", proxy_replay_verb::replay_verb(&parse_spec(more, &PROXY_REPLAY)?)),
+            Some((sub, more)) if sub == "restore" => finish("mimic-proxy-restore/1", proxy_session_verb::restore(&parse_spec(more, &PROXY_RESTORE)?)),
             Some((sub, more)) if sub == "check" => finish("mimic-proxy-check/1", proxy_check_verb::check_verb(&parse_spec(more, &PROXY_CHECK)?)),
             _ => finish("mimic-proxy/1", proxy_verb::proxy_verb(&parse_spec(rest, &PROXY)?)),
         },

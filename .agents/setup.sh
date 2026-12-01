@@ -27,7 +27,7 @@ fetch_tgz() {
   [ -x "$dest" ]
 }
 
-TOOLS="node pnpm gh actionlint bws terraform tailscale"
+TOOLS="node pnpm gh actionlint bws terraform tailscale sccache"
 step_mise() {
   local missing=0 t want
   want=$(pin node)
@@ -150,7 +150,7 @@ step_pnpm() {
   command -v pnpm >/dev/null 2>&1 || corepack enable pnpm
   cmp -s pnpm-lock.yaml node_modules/.pnpm/lock.yaml && return
   log "pnpm install"
-  pnpm install
+  pnpm install --prefer-offline
 }
 
 step_lefthook() {
@@ -165,7 +165,13 @@ step_agent_config() {
 }
 
 if [ "${DOCKER_BUILD:-}" != true ]; then
-  step_apt; step_mise; step_wf; step_rtk; step_opencode
+  step_apt; step_mise
+  cache_config="$HOME/.config/wf/cache.json"
+  if [ -z "${RUSTC_WRAPPER+x}" ] && command -v sccache >/dev/null 2>&1 &&
+    { [ ! -e "$cache_config" ] || node -e 'process.exit(Number((require(process.argv[1]).sccache ?? "disk") !== "disk"))' "$cache_config"; }; then
+    export RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0
+  fi
+  step_wf; step_rtk; step_opencode
 fi
 step_pnpm
 step_lefthook

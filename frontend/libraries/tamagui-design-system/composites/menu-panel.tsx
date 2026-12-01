@@ -1,6 +1,7 @@
+import { MenuTouchCaptureContext } from '@lib/navigation';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import type { LucideIcon } from 'lucide-react-native';
-import { createContext, useContext, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from 'react';
+import { useContext, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from 'react';
 import {
   Modal,
   Platform,
@@ -9,7 +10,6 @@ import {
   Text as RNText,
   useWindowDimensions,
   View,
-  type GestureResponderEvent,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -160,7 +160,7 @@ function MenuRow({
       </View>
       {trailing ? (
         <View style={styles.rowTrailing}>
-          <Icon as={trailing} size={17} color="$color11" />
+          <Icon as={trailing} size={17} color="color11" />
         </View>
       ) : null}
     </Pressable>
@@ -208,8 +208,7 @@ function ConfirmCard({
  * in place under a header row that goes back, a pick inside a submenu returns to the root, and a confirm row becomes a one-button card.
  * A modal card under the trigger, mounted only while open (a portal cannot render on the server), so an outside tap closes it and nothing depends on a popover library's collision logic inside a header.
  */
-// A native modal can deliver a menu press outside the navigator's responder tree.
-export const MenuTouchCaptureContext = createContext<((event: GestureResponderEvent) => boolean) | undefined>(undefined);
+export { MenuTouchCaptureContext };
 
 export function MenuPanel({
   icon,

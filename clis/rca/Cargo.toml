@@ -24,11 +24,14 @@ test = false
 tracing = "0.1"
 wf-kit = { path = "../wf-kit" }
 secrets = { path = "../secrets" }
-wf-vmops = { path = "../wf-vmops" }
+wf-tailnet = { path = "../wf-tailnet" }
 rca-core = { version = "0.1", registry = "mla" }
 rca-ladder = { version = "0.1", registry = "mla" }
 base64 = "0.22"
 cli-http = { path = "../http" }
+agent-api-agent = { workspace = true }
+agent-api-client = { workspace = true }
+agent-api-proto = { workspace = true }
 serde_json = { version = "1", features = ["preserve_order"] }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
 nix = { version = "0.31", default-features = false, features = ["signal"] }
@@ -37,7 +40,6 @@ tungstenite = { version = "0.30", default-features = false, features = ["handsha
 
 [dev-dependencies]
 wf-testkit = { path = "../wf-testkit" }
-wf-vmops = { path = "../wf-vmops", features = ["testing"] }
 tempfile = "3"
 exec-testkit = { path = "../../libraries/agent-api/exec-testkit" }
 libc = "0.2"

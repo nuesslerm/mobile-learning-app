@@ -1,4 +1,4 @@
-import { useAgentComponents } from '@lib/agent-ui-contracts';
+import { UnpairedHome } from '@lib/skin/ui';
 import { useWindowDimensions } from 'react-native';
 
 const steps = [
@@ -22,7 +22,6 @@ const steps = [
 ];
 
 export function UnpairedFeed({ onPairDesktop }: { onPairDesktop: () => void }) {
-  const { UnpairedHome } = useAgentComponents();
   const { width, height } = useWindowDimensions();
   return (
     <UnpairedHome

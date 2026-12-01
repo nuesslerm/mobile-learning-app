@@ -73,6 +73,50 @@ impl Client {
     }
 }
 
+#[test]
+fn a_browser_test_attaches_to_a_loopback_page_and_detaches_after_the_script() {
+    // Given a running renderer whose visible control the browser daemon can read.
+    let c = Client::new();
+    std::fs::write(c.repo.join("attached.lua"), "assert(device:get_element({id='Ready'}).text == 'Ready')").unwrap();
+    let endpoint = "http://127.0.0.1:9876";
+    let button = json!({
+        "bounds": {"left":10,"top":20,"right":30,"bottom":40},
+        "full": {"left":10,"top":20,"right":30,"bottom":40},
+        "text": "Ready",
+    });
+    c.daemon.results(&[
+        ("open", json!({"name":"fixture"})),
+        ("outerEval", json!({"result": button.to_string()})),
+        ("close", json!({"closed":"fixture"})),
+    ]);
+
+    // When a Lua script attaches to that renderer without navigating.
+    let mut registry = parse(&std::fs::read_to_string(c.reg_dir.join("registry.json")).unwrap());
+    let slots = registry["slots"].as_object_mut().unwrap();
+    let fixture = slots.remove(SLOT).unwrap();
+    slots.insert("conductor-fixture".into(), fixture);
+    std::fs::write(c.reg_dir.join("registry.json"), registry.to_string()).unwrap();
+    let run = c.browser(
+        &["test", "attached.lua", "--cdp-endpoint", endpoint, "--device", "fixture", "--no-record"],
+        &[("WF_BROWSER_SLOT", "conductor-fixture"), ("WF_BROWSER_NO_START", "1")],
+    );
+
+    // Then the test reads the existing page and ends its own daemon session.
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    let calls = c.daemon.calls();
+    assert_eq!(calls[0].0, "open");
+    assert_eq!(calls[0].1["cdpEndpoint"], endpoint);
+    assert_eq!(calls[0].1["devicePreset"], "desktop");
+    assert_eq!(calls.last().unwrap(), &("close".into(), json!({"name":"fixture"})));
+    assert!(!calls.iter().any(|(method, _)| method == "navigate"));
+
+    // An endpoint outside the local machine is a usage error before opening the browser.
+    let refused = c.browser(&["test", "attached.lua", "--cdp-endpoint", "http://192.0.2.1:9876", "--no-record"], &[]);
+    assert_eq!(refused.exit_code, 2, "{}{}", refused.stdout, refused.stderr);
+    assert!(line(&refused)["error"].as_str().unwrap().contains("loopback"));
+    assert!(c.daemon.calls().is_empty());
+}
+
 /// `(args, daemon method, the call it must post, the daemon's result, the envelope's device and result)`.
 type ClientCase = (Vec<&'static str>, &'static str, Value, Value, Value, Value);
 

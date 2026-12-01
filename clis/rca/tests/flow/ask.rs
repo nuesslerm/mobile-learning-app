@@ -248,7 +248,7 @@ fn an_ask_is_served_by_the_rca_service_with_its_files_and_what_the_run_changed_c
     // Given no service is listening, Then it fails naming the next step; and a file outside the repository is refused before any request
     let env = [("CHAT_AGENT_API_SECRET", "s3cret"), ("RCA_HOST", "127.0.0.1"), ("RCA_PORT", "1"), ("WF_TAILNET_SOCKS", "")];
     let r = w.ask(&["x"], &env, None);
-    assert!(r.exit_code == 1 && r.stderr.contains("unreachable") && r.stderr.contains("wf vm ops stats"), "{}", r.stderr);
+    assert!(r.exit_code == 1 && r.stderr.contains("unreachable") && r.stderr.contains("wf vm logs remote-chat-agent"), "{}", r.stderr);
     let r = w.ask(&["x", "--files", "../outside.md"], &rca.env(), None);
     assert!(r.exit_code == 1 && r.stderr.contains("stays inside"), "{}", r.stderr);
 

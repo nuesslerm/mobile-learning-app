@@ -281,6 +281,7 @@ pub fn agent_event(event: &Event) -> Result<AgentEvent, AgentError> {
                 let decision = match decision {
                     Decision::Accept => "accept",
                     Decision::AcceptForSession => "acceptForSession",
+                    Decision::AcceptEditsForSession => "acceptEditsForSession",
                     Decision::Decline => "decline",
                     Decision::Cancel => "cancel",
                 };
@@ -310,7 +311,7 @@ pub fn agent_event(event: &Event) -> Result<AgentEvent, AgentError> {
             FinishReason::Failed => Finish::Failed,
         }),
         ThreadEvent::ApprovalRequested { approval, tool, args } => AgentEventKind::Request(RuntimeRequestEvent::Approval { id: approval, tool, args }),
-        ThreadEvent::InputRequested { request, prompt, options } => AgentEventKind::Request(RuntimeRequestEvent::Question { id: request, prompt, options }),
+        ThreadEvent::InputRequested { request, prompt, options, .. } => AgentEventKind::Request(RuntimeRequestEvent::Question { id: request, prompt, options }),
         ThreadEvent::FileChanged { .. } | ThreadEvent::PlanUpdated { .. } | ThreadEvent::Usage(_) => AgentEventKind::Other,
     };
     Ok(AgentEvent { seq: event.seq, turn: event.turn.clone(), kind })
@@ -931,7 +932,7 @@ fn request(op: &Op) -> Result<(Method, Value), AgentError> {
             let decision: Decision = serde_json::from_value(json!(decision)).map_err(|e| AgentError::Failed(format!("{decision} is no decision of the agent API: {e}")))?;
             (requests::APPROVAL_ANSWER, requests::ApprovalAnswerParams { thread: same(thread), approval: same(approval), decision }.to_value())
         }
-        Op::InputAnswer { thread, request, answer } => (requests::INPUT_ANSWER, requests::InputAnswerParams { thread: same(thread), request: same(request), answer: same(answer) }.to_value()),
+        Op::InputAnswer { thread, request, answer } => (requests::INPUT_ANSWER, requests::InputAnswerParams { thread: same(thread), request: same(request), answer: requests::InputAnswer::Text(same(answer)) }.to_value()),
         Op::InputDismiss { thread, request } => (requests::INPUT_DISMISS, requests::InputDismissParams { thread: same(thread), request: same(request) }.to_value()),
         Op::QueueAdd { thread, item, prompt, model } => (queue::QUEUE_ADD, queue::AddParams { thread: same(thread), item: Some(same(item)), prompt: same(prompt), model: model.clone(), ..Default::default() }.to_value()),
         Op::QueueEdit { thread, item, prompt } => (queue::QUEUE_EDIT, queue::EditParams { thread: same(thread), item: same(item), prompt: same(prompt) }.to_value()),
@@ -939,7 +940,7 @@ fn request(op: &Op) -> Result<(Method, Value), AgentError> {
         Op::QueueDelete { thread, item } => (queue::QUEUE_DELETE, queue::DeleteParams { thread: same(thread), item: same(item) }.to_value()),
         Op::QueueResume { thread, item } => (queue::QUEUE_RESUME, queue::ResumeParams { thread: same(thread), item: item.clone() }.to_value()),
         Op::QueueList { thread } => (queue::QUEUE_LIST, queue::ListParams { thread: same(thread) }.to_value()),
-        Op::TurnSteer { thread, turn, item, prompt } => (TURN_STEER, queue::SteerParams { thread: same(thread), turn: turn.clone(), prompt: prompt.clone(), item: item.clone() }.to_value()),
+        Op::TurnSteer { thread, turn, item, prompt } => (TURN_STEER, queue::SteerParams { thread: same(thread), turn: turn.clone(), prompt: prompt.clone(), item: item.clone(), client_message_id: None }.to_value()),
         Op::ThreadArchive { thread, archived } => (lifecycle::THREAD_ARCHIVE, lifecycle::ArchiveParams { thread: same(thread), archived: Some(*archived) }.to_value()),
         Op::ThreadDelete { thread, only_if_unused } => (lifecycle::THREAD_DELETE, lifecycle::DeleteParams { thread: same(thread), only_if_unused: Some(*only_if_unused) }.to_value()),
         Op::ThreadFork { thread, fork, turn, title } => (lifecycle::THREAD_FORK, lifecycle::ForkParams { thread: same(thread), fork: Some(same(fork)), turn: turn.clone(), title: title.clone() }.to_value()),
@@ -954,7 +955,7 @@ fn request(op: &Op) -> Result<(Method, Value), AgentError> {
         Op::ItemGet { thread, seq } => (lifecycle::ITEM_GET, lifecycle::ItemGetParams { thread: same(thread), seq: *seq }.to_value()),
         Op::WorkflowStop { thread, turn, workflow } => (lifecycle::WORKFLOW_STOP, lifecycle::WorkflowStopParams { thread: same(thread), turn: same(turn), workflow: workflow.clone() }.to_value()),
         Op::ThreadMergeBack { thread, into, turn } => (lifecycle::THREAD_MERGE_BACK, lifecycle::MergeBackParams { thread: same(thread), into: same(into), turn: turn.clone() }.to_value()),
-        Op::ThreadRollback { thread, turn, restore_files } => (lifecycle::THREAD_ROLLBACK, lifecycle::RollbackParams { thread: same(thread), turn: same(turn), restore_files: Some(*restore_files) }.to_value()),
+        Op::ThreadRollback { thread, turn, restore_files } => (lifecycle::THREAD_ROLLBACK, lifecycle::RollbackParams { thread: same(thread), turn: same(turn), restore_files: Some(*restore_files), ..Default::default() }.to_value()),
         Op::ThreadDetach { thread, session } => (lifecycle::THREAD_DETACH, lifecycle::DetachParams { thread: same(thread), session: same(session), reason: None }.to_value()),
         Op::TurnRetry { thread, turn } => (lifecycle::TURN_RETRY, lifecycle::RetryParams { thread: same(thread), turn: same(turn) }.to_value()),
         Op::ThreadShelf { shelf, before, limit } => {
@@ -1139,6 +1140,7 @@ impl AgentApi for RcaAgent {
             attachments: Some(turn.attachments.clone()).filter(|ids| !ids.is_empty()),
             runtime_mode: modes(&turn.runtime_mode),
             interaction_mode: modes(&turn.interaction_mode),
+            ..StartParams::default()
         };
         Ok(serde_json::from_value::<StartResult>(Self::call(&mut client, TURN_START, start.to_value())?).map_err(unreadable("turn.start"))?.turn)
     }
@@ -1166,7 +1168,7 @@ impl AgentApi for RcaAgent {
     }
 
     fn history(&self, thread_id: &str, after_seq: u64, limit: u32) -> Result<History, AgentError> {
-        let params = HistoryParams { thread: thread_id.to_string(), after_seq, limit: Some(limit) }.to_value();
+        let params = HistoryParams { thread: thread_id.to_string(), after_seq, limit: Some(limit), include_created_at: None }.to_value();
         // Take the idle connection before doing I/O so simultaneous readers never wait on each other.
         let cached = self.idle_history.lock().unwrap_or_else(|e| e.into_inner()).take();
         let mut client = match cached {

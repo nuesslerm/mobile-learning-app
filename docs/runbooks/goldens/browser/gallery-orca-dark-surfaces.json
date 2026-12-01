@@ -1,0 +1,39 @@
+{
+  "platform": "browser",
+  "step": 116,
+  "last_action": "open_link{link='http://127.0.0.1:63303/mla-tamagui/gallery?section=surfaces&scheme=dark'}",
+  "warnings": [],
+  "summary": {
+    "url": "http://127.0.0.1:63303/mla-tamagui/gallery?section=surfaces&scheme=dark",
+    "title": "",
+    "testids": [
+      "SkinGallery-surfaces",
+      "gallery-card",
+      "gallery-card-accent",
+      "gallery-card-warning",
+      "gallery-card-danger",
+      "StatTile-Root",
+      "gallery-note-info",
+      "gallery-note-error"
+    ],
+    "text": "Runs per day\nThe last seven days\nA card holds one topic under its header.\nAccent\nWarning\nDanger\n42\nRUNS\n1.8 s\nMEDIAN\nHeads up\nThe desktop answers again.\nDeploy failed\nThe image did not start."
+  },
+  "screen": {
+    "width": 1254,
+    "height": 2748
+  },
+  "timings": {
+    "since_start_ms": 289020,
+    "capture_ms": 104
+  },
+  "tolerance": {
+    "threshold": 0.1,
+    "max_ratio": 0.07999999999999996,
+    "ignore": []
+  },
+  "name": "gallery-orca-dark-surfaces",
+  "image": {
+    "width": 360,
+    "height": 789
+  }
+}

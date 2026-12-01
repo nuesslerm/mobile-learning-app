@@ -8,8 +8,17 @@ runs:
         command -v sccache >/dev/null && exit 0
         tag=$(grep -o 'sccache"\? *= *"v[0-9][0-9.]*' mise.toml | grep -o 'v[0-9][0-9.]*' | head -1)
         arch=$(uname -m)
-        curl -fsSL "https://github.com/mozilla/sccache/releases/download/${tag}/sccache-${tag}-${arch}-unknown-linux-musl.tar.gz" -o /tmp/sccache.tgz
-        tar -xzf /tmp/sccache.tgz -C /tmp
-        sudo=$([ "$(id -u)" = 0 ] || echo sudo)
-        $sudo install -m 0755 "/tmp/sccache-${tag}-${arch}-unknown-linux-musl/sccache" /usr/local/bin/sccache
-        sccache --version
+        case "$(uname -s)-$arch" in
+          Darwin-arm64) target=aarch64-apple-darwin ;;
+          Darwin-*) target="$arch-apple-darwin" ;;
+          Linux-*) target="$arch-unknown-linux-musl" ;;
+          *) echo "Unsupported sccache platform" >&2; exit 1 ;;
+        esac
+        asset="sccache-$tag-$target"
+        dir="$RUNNER_TEMP/sccache-bin"
+        mkdir -p "$dir"
+        curl -fsSL "https://github.com/mozilla/sccache/releases/download/$tag/$asset.tar.gz" -o "$dir/$asset.tar.gz"
+        tar -xzf "$dir/$asset.tar.gz" -C "$dir"
+        install -m 0755 "$dir/$asset/sccache" "$dir/sccache"
+        "$dir/sccache" --version
+        echo "$dir" >> "$GITHUB_PATH"

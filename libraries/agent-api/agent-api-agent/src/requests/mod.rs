@@ -8,7 +8,7 @@ pub mod params;
 pub mod results;
 
 pub use events::RequestEvent;
-pub use params::{ApprovalAnswerParams, Decision, InputAnswerParams, InputDismissParams};
+pub use params::{ApprovalAnswerParams, Decision, InputAnswer, InputAnswerParams, InputDismissParams};
 pub use results::{AnswerResult, ApprovalAnswerResult};
 
 pub const GROUP: GroupName = GroupName::new("agent.requests");

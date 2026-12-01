@@ -1,17 +1,11 @@
 import { Logger } from '@lib/logging';
-import {
-  Icon,
-  InsetGroup,
-  ListItem,
-  ScreenHeader,
-  Text,
-  View,
-} from '@lib/tamagui-design-system';
-import { Code, Globe, Info, Zap } from '@lib/tamagui-design-system/icons';
+import { type IconName } from '@lib/skin';
+import { Row, Stack } from '@lib/skin/layout';
+import { Icon, InsetGroup, ListItem, ScreenHeader, ScreenScroll, Text } from '@lib/skin/ui';
 import * as React from 'react';
-import { Linking, ScrollView } from 'react-native';
+import { Linking } from 'react-native';
 
-import { backTo } from '@lib/tamagui-design-system/lib/backTo';
+import { backTo } from '@lib/navigation';
 
 const REPOSITORY_URL = 'https://github.com/nuesslerm/mobile-learning-app';
 const LICENCES_URL = `${REPOSITORY_URL}/blob/main/LICENSE`;
@@ -45,7 +39,7 @@ async function loadAppInfo(): Promise<AppInfo> {
 }
 
 type AboutValueRowProps = {
-  icon: typeof Info;
+  icon: IconName;
   label: string;
   value: string | null | undefined;
   testID: string;
@@ -53,33 +47,17 @@ type AboutValueRowProps = {
 
 function AboutValueRow({ icon, label, value, testID }: AboutValueRowProps) {
   return (
-    <View
-      flexDirection="row"
-      items="center"
-      justify="space-between"
-      gap="$3"
-      px="$4"
-      py="$3"
-      testID={testID}
-    >
-      <View
-        flexDirection="row"
-        items="center"
-        gap="$3"
-        flex={1}
-        testID={`${testID}Leading`}
-      >
-        <Icon as={icon} size={18} color="$color11" testID={`${testID}Icon`} />
-        <Text color="$color11" testID={`${testID}Label`}>
+    <Row align="center" distribute="between" gap="md" paddingX="lg" paddingY="md" testID={testID}>
+      <Row align="center" gap="md" fill testID={`${testID}Leading`}>
+        <Icon name={icon} size={18} tone="muted" testID={`${testID}Icon`} />
+        <Text tone="muted" testID={`${testID}Label`}>
           {label}
         </Text>
-      </View>
-      <View flex={1} testID={`${testID}ValueWrap`}>
-        <Text testID={`${testID}Value`}>
-          {value?.trim() ? value : NOT_AVAILABLE}
-        </Text>
-      </View>
-    </View>
+      </Row>
+      <Stack fill testID={`${testID}ValueWrap`}>
+        <Text testID={`${testID}Value`}>{value?.trim() ? value : NOT_AVAILABLE}</Text>
+      </Stack>
+    </Row>
   );
 }
 
@@ -107,7 +85,7 @@ export function AboutSettingsScreen() {
   }, []);
 
   return (
-    <View flex={1} bg="$background" testID="AboutSettingsScreen">
+    <Stack fill surface="base" testID="AboutSettingsScreen">
       <ScreenHeader
         glass
         testID="AboutSettingsScreenHeader"
@@ -117,80 +95,29 @@ export function AboutSettingsScreen() {
           backTo('/settings');
         }}
       />
-      <ScrollView
-        testID="AboutSettingsScreen-ScrollView"
-        contentContainerStyle={{ paddingVertical: 16, gap: 12 }}
-      >
+      <ScreenScroll testID="AboutSettingsScreen-ScrollView">
         <InsetGroup testID="AboutSettingsScreen-GroupApp">
-          <AboutValueRow
-            icon={Info}
-            label="App version"
-            value={info.version}
-            testID="AboutSettingsScreen-Version"
-          />
-          <AboutValueRow
-            icon={Zap}
-            label="Update channel"
-            value={info.channel}
-            testID="AboutSettingsScreen-Channel"
-          />
+          <AboutValueRow icon="info" label="App version" value={info.version} testID="AboutSettingsScreen-Version" />
+          <AboutValueRow icon="zap" label="Update channel" value={info.channel} testID="AboutSettingsScreen-Channel" />
         </InsetGroup>
-        <Text
-          variant="muted"
-          textTransform="uppercase"
-          letterSpacing={0.5}
-          mx="$4"
-          testID="AboutSettingsScreen-GroupLabelLinks"
-        >
+        <Text variant="muted" caps marginX="lg" testID="AboutSettingsScreen-GroupLabelLinks">
           Resources
         </Text>
         <InsetGroup testID="AboutSettingsScreen-GroupLinks">
-          <ListItem
-            variant="grouped"
-            onPress={openUrl(REPOSITORY_URL, 'settings.about.open_repository')}
-            testID="AboutSettingsScreen-Repository"
-          >
-            <View
-              flexDirection="row"
-              items="center"
-              gap="$3"
-              testID="AboutSettingsScreen-RepositoryContent"
-            >
-              <Icon
-                as={Code}
-                size={18}
-                color="$color11"
-                testID="AboutSettingsScreen-RepositoryIcon"
-              />
-              <Text testID="AboutSettingsScreen-RepositoryLabel">
-                Repository
-              </Text>
-            </View>
+          <ListItem variant="grouped" onPress={openUrl(REPOSITORY_URL, 'settings.about.open_repository')} testID="AboutSettingsScreen-Repository">
+            <Row align="center" gap="md" testID="AboutSettingsScreen-RepositoryContent">
+              <Icon name="code" size={18} tone="muted" testID="AboutSettingsScreen-RepositoryIcon" />
+              <Text testID="AboutSettingsScreen-RepositoryLabel">Repository</Text>
+            </Row>
           </ListItem>
-          <ListItem
-            variant="grouped"
-            onPress={openUrl(LICENCES_URL, 'settings.about.open_licences')}
-            testID="AboutSettingsScreen-Licences"
-          >
-            <View
-              flexDirection="row"
-              items="center"
-              gap="$3"
-              testID="AboutSettingsScreen-LicencesContent"
-            >
-              <Icon
-                as={Globe}
-                size={18}
-                color="$color11"
-                testID="AboutSettingsScreen-LicencesIcon"
-              />
-              <Text testID="AboutSettingsScreen-LicencesLabel">
-                Open-source licences
-              </Text>
-            </View>
+          <ListItem variant="grouped" onPress={openUrl(LICENCES_URL, 'settings.about.open_licences')} testID="AboutSettingsScreen-Licences">
+            <Row align="center" gap="md" testID="AboutSettingsScreen-LicencesContent">
+              <Icon name="globe" size={18} tone="muted" testID="AboutSettingsScreen-LicencesIcon" />
+              <Text testID="AboutSettingsScreen-LicencesLabel">Open-source licences</Text>
+            </Row>
           </ListItem>
         </InsetGroup>
-      </ScrollView>
-    </View>
+      </ScreenScroll>
+    </Stack>
   );
 }

@@ -281,7 +281,7 @@ OCID/fingerprint/PEM values in hand, populate them with
 
 ### 3.2 A sync step that materializes them into what Terraform actually needs — done
 
-`wf vm creds sync` (`clis/deploy/src/infra.rs`, `sync_creds`):
+`wf vm creds sync`:
 
 1. Pulls the six required values, plus the optional passphrase, via
    `clis/secrets/src/secrets/`'s `secret()`.

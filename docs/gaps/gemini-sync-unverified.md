@@ -4,7 +4,7 @@ area: gemini
 paths:
   - "clis/knowledge/src/knowledge_gemini.rs"
   - ".github/workflows/repomix-gemini-context.yml"
-  - "infra/oracle-cloud/agent-shell/Dockerfile"
+  - "a removed directory"
 opened: 2026-10-04
 last_verified: 2026-10-27
 links: []

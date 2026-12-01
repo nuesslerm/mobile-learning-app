@@ -1,0 +1,10 @@
+Usage: wf mimic proxy restore --device <UDID> --proxy-service <name> [--allow-host-proxy]
+
+Restore the HTTP and HTTPS proxy settings and CA trust from an interrupted
+managed simulator recording or replay. Use the same simulator, network
+service and XDG_STATE_HOME as the original run. On a developer Mac, specify
+--allow-host-proxy. An active run holds the journal lock.
+
+Output (schema mimic-proxy-restore/1):
+  {schema, ok, restored, device_session: {device, proxy_service}}
+Exit 0 restored or already clean, 2 the journal or device could not be restored.

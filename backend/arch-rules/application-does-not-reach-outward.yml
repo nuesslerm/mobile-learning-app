@@ -11,8 +11,6 @@ files:
   - "**/remote-chat-agent/core/src/application/**/*.rs"
   - "**/remote-chat-agent/service-core/src/application/**/*.rs"
   - "**/reporting-service/core/src/application/**/*.rs"
-  - "**/vm-ops-api/core/src/application/**/*.rs"
-  - "**/watchdog/core/src/application/**/*.rs"
   # END generated:ast-grep-files
 rule:
   any:

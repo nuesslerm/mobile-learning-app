@@ -4,7 +4,7 @@ date: 2026-08-20
 category: infra
 tags: [docker, volumes, uid, permissions, agent-shell, remote-chat-agent, setgid, umask]
 problem_type: design-decision
-module: infra/oracle-cloud/agent-shell
+module: a removed directory
 ---
 
 ## Context

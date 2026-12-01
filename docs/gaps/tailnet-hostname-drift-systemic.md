@@ -4,8 +4,8 @@ area: tailnet
 paths:
   - "backend/*/docker-compose.prod.yml"
   - "infra/oracle-cloud/**/docker-compose*.yml"
-  - "infra/oracle-cloud/agent-shell/entrypoint.sh"
-  - "infra/oracle-cloud/agent-shell/redeploy-app.sh"
+  - "`entrypoint.sh` (removed)"
+  - "`redeploy-app.sh` (removed)"
   - "clis/deploy/src/tailscale.rs"
   - "clis/harness-browser/src/browser_tunnel.rs"
 opened: 2026-08-20
@@ -48,7 +48,7 @@ The gap still holds: no tailscale sidecar checks the name it registered under. A
 
 Out of date above:
 
-- The gap names no mitigation, but since f3a0af69b (7 Oct) and 4ce1efc4c/7ad8603b9 (17 Oct) a VM replace or `wf vm terraform apply --recreate` deletes the old VM's tailnet records before the new nodes boot (`retire_vm_records`, clis/deploy/src/infra.rs). Only the redeploy race is unguarded now.
+- The gap names no mitigation, but since f3a0af69b (7 Oct) and 4ce1efc4c/7ad8603b9 (17 Oct) a VM replace or `wf vm terraform apply --recreate` deletes the old VM's tailnet records before the new nodes boot (`retire_vm_records`). Only the redeploy race is unguarded now.
 - "It broke Telegram ... and five vm-gateway targets" is history only. The Telegram bot was deleted in fef439c0c (4 Oct) and vm-gateway in 260f45844 (6 Oct). Today the bare names are dialled by CI/wf (vm-ops-api-<label>), the dev-bridge (devBridge.ts) and the shared Metro link `exp://metro-runner-main:20000`. Note that clis/deploy/src/tailscale.rs:220 still warns that "vm-gateway forwards to the BARE hostname".
 
 ## Re-checked 2026-10-23

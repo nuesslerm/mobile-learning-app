@@ -3,12 +3,12 @@ name = "wf-harness"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "The device test harness: `wf android`, `wf browser` and the Lua script API over their two drivers, the browser daemon, the Android lease and lab, goldens, run reports, traces, and the doubles of the browser daemon"
+description = "The device test harness: `wf android`, `wf browser` and the Lua script API over their two drivers, the browser daemon, goldens, run reports, traces, and the doubles of the browser daemon"
 
-# The test kit hides every registry secret from the binary; the Android journeys run three committed e2e scripts
+# The test kit hides every registry secret from the binary; the Android journeys run two committed e2e scripts
 # (tooling/browser-harness/dist is a build output the flow job lacks, so no input).
 [package.metadata.flow]
-inputs = ["../secrets/src/data/registry.json", "../../e2e/warm-app.lua", "../../e2e/tamil-writing.lua", "../../e2e/stop-probe.lua"]
+inputs = ["../secrets/src/data/registry.json", "../../e2e/warm-app.lua", "../../e2e/stop-probe.lua"]
 
 # The tests are a flow binary (tests/flow.rs, every dependency doubled) and an e2e binary (tests/e2e.rs, a real Chromium) driving the thin binary below; the lib has no unit tests (plan D3).
 [lib]
@@ -36,7 +36,6 @@ serde_json = { version = "1", features = ["preserve_order"] }
 [dev-dependencies]
 wf-bucket = { path = "../wf-bucket" }
 wf-testkit = { path = "../wf-testkit" }
-wf-vmops = { path = "../wf-vmops", features = ["testing"] }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
 # This crate's own flow tests use the doubles it ships.
 wf-harness = { path = ".", features = ["testing"] }

@@ -170,12 +170,22 @@ fn add_run_facts(bundle: &mut Value, report: &Value) {
     bundle["timingSummary"] = report["timing"].clone();
 }
 
-/// Each recording and the report page, checked on disk where the bundle was written.
+/// Check the files each harness needs for its evidence.
 fn read_back(bundle: &Value, root: &Path) -> Value {
-    let mut paths: Vec<String> = bundle["recordings"].as_array().into_iter().flatten().filter_map(|u| u.as_str().map(str::to_string)).collect();
-    paths.extend(bundle["report"]["html"].as_str().map(str::to_string));
-    let failed: Vec<&String> = paths.iter().filter(|p| !std::fs::metadata(root.join(p)).is_ok_and(|m| m.len() > 0)).collect();
-    json!({ "ok": failed.is_empty() && !bundle["recordings"].as_array().is_none_or(Vec::is_empty), "checked": paths.len(), "failed": failed })
+    let files = |key: &str| bundle[key].as_array().into_iter().flatten().filter_map(Value::as_str);
+    let recordings: Vec<&str> = files("recordings").collect();
+    let integration = bundle["harness"] == "integration";
+    let report = bundle["report"]["json"].as_str();
+    let has_required_evidence = if integration { report.is_some() } else { !recordings.is_empty() };
+
+    let mut paths = recordings;
+    paths.extend(bundle["report"]["html"].as_str());
+    if integration {
+        paths.extend(report);
+        paths.extend(files("traces"));
+    }
+    let failed: Vec<&&str> = paths.iter().filter(|p| !std::fs::metadata(root.join(p)).is_ok_and(|m| m.len() > 0)).collect();
+    json!({ "ok": has_required_evidence && failed.is_empty(), "checked": paths.len(), "failed": failed })
 }
 
 /// What an index entry keeps of a run's timing for charts over time: the phases, sleep and Lua time, and the eight most

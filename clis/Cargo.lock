@@ -563,6 +563,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "conductor-serve"
+version = "0.1.0"
+dependencies = [
+ "agent-api-agent",
+ "agent-api-client",
+ "agent-api-proto",
+ "agent-api-workspace",
+ "axum",
+ "cli-http",
+ "exec-testkit",
+ "futures-util",
+ "rusqlite",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tokio-tungstenite",
+ "tracing",
+ "tungstenite 0.30.0",
+ "wf-kit",
+]
+
+[[package]]
 name = "const-oid"
 version = "0.9.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -700,7 +723,6 @@ name = "deploy"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
- "blob-cache",
  "cli-http",
  "hex",
  "pipeline",
@@ -711,8 +733,8 @@ dependencies = [
  "tempfile",
  "wf-bucket",
  "wf-kit",
+ "wf-tailnet",
  "wf-testkit",
- "wf-vmops",
 ]
 
 [[package]]
@@ -1076,7 +1098,6 @@ dependencies = [
  "libc",
  "serde_json",
  "wf-kit",
- "wf-vmops",
 ]
 
 [[package]]
@@ -1119,7 +1140,7 @@ dependencies = [
  "tempfile",
  "wf-bucket",
  "wf-kit",
- "wf-vmops",
+ "wf-tailnet",
 ]
 
 [[package]]
@@ -1623,6 +1644,7 @@ dependencies = [
  "mimic-proxy-core",
  "serde",
  "serde_json",
+ "time",
 ]
 
 [[package]]
@@ -2129,6 +2151,8 @@ dependencies = [
  "libc",
  "mimic-plan-core",
  "nix",
+ "pipeline-architecture",
+ "pipeline-reporting",
  "png",
  "rca-core",
  "regex",
@@ -2141,9 +2165,28 @@ dependencies = [
  "wf-bucket",
  "wf-harness",
  "wf-kit",
+ "wf-tailnet",
  "wf-testkit",
- "wf-vmops",
  "yaml-rust2",
+]
+
+[[package]]
+name = "pipeline-architecture"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "wf-kit",
+]
+
+[[package]]
+name = "pipeline-reporting"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "serde_json",
 ]
 
 [[package]]
@@ -2305,6 +2348,9 @@ checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
 name = "rca"
 version = "0.1.0"
 dependencies = [
+ "agent-api-agent",
+ "agent-api-client",
+ "agent-api-proto",
  "base64 0.22.1",
  "cli-http",
  "exec-testkit",
@@ -2320,8 +2366,8 @@ dependencies = [
  "tracing",
  "tungstenite 0.30.0",
  "wf-kit",
+ "wf-tailnet",
  "wf-testkit",
- "wf-vmops",
 ]
 
 [[package]]
@@ -3042,10 +3088,12 @@ dependencies = [
  "agent-api-state",
  "agent-api-terminal",
  "agent-api-workspace",
+ "axum",
  "base64 0.22.1",
  "exec-fs",
  "exec-git",
  "exec-testkit",
+ "futures-util",
  "getrandom 0.3.4",
  "mimic-core",
  "mimic-script-core",
@@ -3058,6 +3106,7 @@ dependencies = [
  "t3-store",
  "telemetry",
  "tempfile",
+ "tokio",
  "toml",
  "tracing",
  "tungstenite 0.30.0",
@@ -3661,8 +3710,8 @@ dependencies = [
  "wf-kit",
  "wf-lib",
  "wf-login",
+ "wf-tailnet",
  "wf-testkit",
- "wf-vmops",
 ]
 
 [[package]]
@@ -3682,7 +3731,6 @@ dependencies = [
  "wf-harness",
  "wf-kit",
  "wf-testkit",
- "wf-vmops",
 ]
 
 [[package]]
@@ -3704,7 +3752,6 @@ dependencies = [
  "tiny_http",
  "wf-kit",
  "wf-testkit",
- "wf-vmops",
 ]
 
 [[package]]
@@ -3725,7 +3772,6 @@ dependencies = [
  "wf-harness",
  "wf-kit",
  "wf-testkit",
- "wf-vmops",
 ]
 
 [[package]]
@@ -3787,8 +3833,8 @@ dependencies = [
  "ureq",
  "uuid",
  "wf-kit",
+ "wf-tailnet",
  "wf-testkit",
- "wf-vmops",
 ]
 
 [[package]]
@@ -3824,6 +3870,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "wf-tailnet"
+version = "0.1.0"
+dependencies = [
+ "cli-http",
+ "rca-core",
+ "regex",
+ "secrets",
+ "serde_json",
+ "tempfile",
+ "wf-kit",
+ "wf-testkit",
+]
+
+[[package]]
 name = "wf-testkit"
 version = "0.1.0"
 dependencies = [
@@ -3837,27 +3897,6 @@ dependencies = [
  "sha2",
  "tempfile",
  "tiny_http",
-]
-
-[[package]]
-name = "wf-vmops"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "cli-http",
- "ed25519-dalek",
- "hex",
- "hmac",
- "nix",
- "rca-core",
- "regex",
- "secrets",
- "serde_json",
- "sha2",
- "tempfile",
- "wf-kit",
- "wf-testkit",
- "wf-vmops",
 ]
 
 [[package]]

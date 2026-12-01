@@ -46,9 +46,9 @@ const primitive = (name) => {
     if (tag === 'path') {
       attrs.d = svgString(path) ?? '';
       if (style === 'stroke') {
-        Object.assign(attrs, { fill: 'none', stroke: paint, 'stroke-width': strokeWidth ?? 1 });
-        if (strokeCap) attrs['stroke-linecap'] = strokeCap;
-        if (strokeJoin) attrs['stroke-linejoin'] = strokeJoin;
+        Object.assign(attrs, { fill: 'none', stroke: paint, strokeWidth: strokeWidth ?? 1 });
+        if (strokeCap) attrs.strokeLinecap = strokeCap;
+        if (strokeJoin) attrs.strokeLinejoin = strokeJoin;
       } else {
         attrs.fill = paint;
       }

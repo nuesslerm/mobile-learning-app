@@ -15,6 +15,11 @@ export type ListItemProps = {
   /** Suppress the automatic press log -- e.g. a log-viewer row, which would recurse. */
   pressLog?: 'off';
   testID: string;
+  /** Makes a pressable row a button with this name for assistive tech. */
+  accessibilityLabel?: string;
+  /** The row is the picked one of a set. */
+  selected?: boolean;
+  disabled?: boolean;
   /** Grouped rows sit flush inside an InsetGroup; standalone rows carry their own surface. */
   variant?: 'standalone' | 'grouped';
 };
@@ -36,6 +41,9 @@ export function ListItem({
   pressLog,
   testID,
   variant = 'standalone',
+  accessibilityLabel,
+  selected,
+  disabled,
 }: ListItemProps) {
   const handlePress = () => {
     if (!onPress) return;
@@ -47,24 +55,29 @@ export function ListItem({
     <XStack
       testID={testID}
       items="center"
-      gap="$3"
-      px="$4"
-      py="$3"
-      bg={variant === 'grouped' ? 'transparent' : '$color2'}
-      rounded={variant === 'grouped' ? 0 : '$4'}
+      gap="3"
+      px="4"
+      py="3"
+      // one value holds the fill at rest and under a press: a second `bg` for the press replaced the first, and a row of its own lost its fill
+      bg={`${variant === 'grouped' ? 'transparent' : 'color2'}${onPress ? ' press:color3' : ''}`}
+      rounded={variant === 'grouped' ? 0 : '4'}
+      {...(disabled ? { opacity: 0.4 } : {})}
       {...(onPress
         ? {
             onPress: handlePress,
-            pressStyle: { bg: '$color3' },
+            disabled,
+            ...(accessibilityLabel
+              ? { role: 'button' as const, accessible: true, 'aria-label': accessibilityLabel, 'aria-selected': selected, 'aria-disabled': Boolean(disabled) }
+              : {}),
             cursor: 'pointer',
           }
         : {})}
     >
-      <YStack flex={1} gap="$1">
+      <YStack flex={1} gap="1">
         {children}
       </YStack>
       {showChevron ? (
-        <Icon as={ChevronRight} size={18} color="$color11" />
+        <Icon as={ChevronRight} size={18} color="color11" />
       ) : null}
     </XStack>
   );

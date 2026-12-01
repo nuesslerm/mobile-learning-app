@@ -22,18 +22,21 @@ A host on the list is intercepted: the client meets a certificate of a test CA
 made for this run, and the real server's certificate is validated against the
 public roots and --upstream-ca before anything is sent to it. The CA's
 certificate is written to --ca-out for the test environment to trust; its key
-exists only in the memory of the verb and is never written. Every other host
+exists only in the memory of the verb. The startup message and --ready JSON
+include enrollment.url (a DER certificate download), its SHA-256 fingerprint
+and install, trust and removal steps. Every other host
 is tunnelled unread, so the other apps of the device keep working. HTTP/1.1
 and WebSocket are read, and the proxy offers nothing else to an intercepted
 client. "gaps" says what the recording does not cover: hosts whose client
-rejected the test CA (rejected_ca), hosts whose certificate did not validate
+rejected the test CA (rejected_ca), connections without a shared ALPN protocol
+(unsupported_alpn, for example clients that offer only HTTP/2), hosts whose
+certificate did not validate
 (untrusted_upstream), hosts that passed through unread (tunnelled), and
 approved hosts no connection asked for (never_seen: a client that bypassed the
 proxy, or never used them). An exchange is written with its full address
 (row `http:GET https://host/path`).
 
-Nothing is written while the run lasts. When it ends (--duration, --max-events
-or Ctrl-C), what crossed is sanitised in memory and only then written:
+The cassette is written when the run ends. After --duration, --max-events or Ctrl-C, traffic is sanitised in memory before writing:
 
   - a credential becomes a fixture value (fx-access-token-1), the same one
     wherever that credential appears, so a replay keeps the relationship
@@ -67,10 +70,23 @@ A new set recorded with --preset t3 gets [proxy.replay] ignore_keys =
 ["httpSnapshotFallback", "afterSequence"] in its mimic.toml (see
 `wf mimic proxy replay`).
 
+The managed simulator session journals its previous proxy and trust before
+changing them. The proxy restores that state on exit or SIGTERM. If the
+process is killed, use `wf mimic proxy restore` with the same device and
+proxy service.
+
+With --client-ip, the explicit listener accepts only that peer and refuses
+hosts outside --allow-host. Bind a specific private or link-local address
+with --listen and configure the phone's proxy manually.
+
 Options:
   --set <dir>             the cassette set to write
   --upstream <url>        the server to record (http://127.0.0.1:<port>)
   --allow-host <host[:port]>,...  be an explicit proxy, and read these hosts only
+  --device <UDID>        manage trust and proxy for this disposable simulator
+  --proxy-service <name> with --device: Mac network service to change and restore
+  --client-ip <IPv4>     restrict a private explicit listener to one phone IP
+  --allow-host-proxy     allow the Mac proxy change on a developer Mac
   --ca-out <file>         with --allow-host: where the test CA's certificate is written
   --upstream-ca <pem>     with --allow-host: one more CA a real server's certificate may chain to
   --listen <addr>         where to listen (default 127.0.0.1:0)
@@ -89,6 +105,6 @@ Options:
 
 Output (schema mimic-proxy-record/1):
   {schema, ok, set, kind: recorded|authored, upstream, listen, interactions, http, ws, upstream_connections,
-  fixtures: {<kind>: count}, failures, gaps: {tunnelled, refused, rejected_ca, untrusted_upstream, never_seen}, wrote, warnings, next}
+  fixtures: {<kind>: count}, failures, enrollment?, device_session?, gaps: {intercepted?, tunnelled, refused, rejected_ca, unsupported_alpn?, untrusted_upstream, never_seen}, wrote, warnings, next}
 Exit 0 written and clean, 1 a connection failed or the run could not be made
 safe (then "error" says where, never the value), 2 a usage or environment error.

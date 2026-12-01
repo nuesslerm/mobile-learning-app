@@ -9,11 +9,20 @@ inputs:
   upload:
     description: Hand the binaries to the other jobs as an artifact
     default: "false"
+  compile-cache:
+    description: Set up sccache when the wf binaries need to be built
+    default: "false"
+  sccache-driver:
+    description: github-actions, disk, blob, or off
+    default: github-actions
 runs:
   using: composite
   steps:
     - name: This commit's wf
       uses: ./.github/actions/install-wf
+      with:
+        compile-cache: ${{ inputs.compile-cache }}
+        sccache-driver: ${{ inputs.sccache-driver }}
     - name: The binaries as one artifact
       if: ${{ inputs.upload == 'true' }}
       shell: bash

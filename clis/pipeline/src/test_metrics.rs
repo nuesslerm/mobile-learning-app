@@ -84,7 +84,7 @@ fn timing_text(timing: &Value) -> Value {
     }
 }
 
-/// `integration` is a service's integration suite (backend/vm-ops-api/integration), its record in the same shape.
+/// `integration` is a service's integration suite (a removed directory), its record in the same shape.
 pub(crate) fn row_from_run_report(r: &Value, ran_on: &str) -> Result<Map<String, Value>, String> {
     let platform = text(&r["platform"]).unwrap_or_default();
     if !matches!(platform.as_str(), "browser" | "android" | "ios" | "integration") {

@@ -1,8 +1,8 @@
-import { DenseActionRow, Icon, SearchPill, useCompactColors } from '@lib/tamagui-design-system';
-import { BookOpen, ChevronRight } from '@lib/tamagui-design-system/icons';
+import { useSkinTheme } from '@lib/skin';
+import { DenseActionRow, Icon, PlacedText, SearchPill } from '@lib/skin/ui';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Keyboard, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Keyboard, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { exerciseCount, matchesTask, nextTask, reviewExercises } from '../../domain/lessons/course';
@@ -12,7 +12,7 @@ import { backTo, CourseButton, CourseLayout, CourseMessage } from '../library/Co
 import { TamilLibraryDock } from '../library/TamilLibraryDock';
 
 export function TamilTopicScreen({ topicId, sectionId }: { topicId?: string; sectionId?: string }) {
-  const colors = useCompactColors();
+  const colors = useSkinTheme().compact;
   const { bottom } = useSafeAreaInsets();
   const { course, error, reload } = useCourse();
   const [query, setQuery] = useState('');
@@ -48,10 +48,10 @@ export function TamilTopicScreen({ topicId, sectionId }: { topicId?: string; sec
             ListHeaderComponent={(
             <View style={styles.hero}>
               <View style={[styles.artwork, { backgroundColor: colors.surface }]}>
-                <Icon as={BookOpen} color={colors.gold} size={34} />
+                <Icon name="book-open" color={colors.gold} size={34} />
               </View>
-              <Text accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>{title}</Text>
-              <Text style={{ color: colors.muted }}>{completed}/{tasks.length} tasks completed · {exerciseCount(topics).toLocaleString('en-US')} exercises</Text>
+              <PlacedText accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>{title}</PlacedText>
+              <PlacedText style={{ color: colors.muted }}>{completed}/{tasks.length} tasks completed · {exerciseCount(topics).toLocaleString('en-US')} exercises</PlacedText>
               <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: tasks.length, now: completed }}
                 style={[styles.track, { backgroundColor: colors.raised }]}>
                 <View style={{ backgroundColor: colors.green, height: 4, width: `${100 * completed / Math.max(tasks.length, 1)}%` }} />
@@ -66,12 +66,12 @@ export function TamilTopicScreen({ topicId, sectionId }: { topicId?: string; sec
               const finished = progress?.tasks[task.id]?.completed;
               return (
                 <View><DenseActionRow label={`${task.number}. ${task.title}`} onPress={() => openTask(topic.id, task.id)}
-                  testID={`TamilTask-${task.id}`} trailing={<Icon as={ChevronRight} size={17} color={colors.muted} />}>
+                  testID={`TamilTask-${task.id}`} trailing={<Icon name="chevron-right" size={17} color={colors.muted} />}>
                   <View style={styles.row}>
-                    <Text style={[styles.badge, { color: tint, backgroundColor: `${tint}23` }]}>{task.difficulty}</Text>
-                    <Text numberOfLines={1} style={[styles.rowTitle, { color: colors.foreground }]}>{task.number}. {task.title}</Text>
+                    <PlacedText style={[styles.badge, { color: tint, backgroundColor: `${tint}23` }]}>{task.difficulty}</PlacedText>
+                    <PlacedText numberOfLines={1} style={[styles.rowTitle, { color: colors.foreground }]}>{task.number}. {task.title}</PlacedText>
                   </View>
-                  <Text style={{ color: colors.muted, fontSize: 12 }}>{finished ? '✓  Completed' : `${task.exercises.length} exercises`}</Text>
+                  <PlacedText style={{ color: colors.muted, fontSize: 12 }}>{finished ? '✓  Completed' : `${task.exercises.length} exercises`}</PlacedText>
                 </DenseActionRow>
                 <CourseButton label="Flash cards" testID={`TamilFlashCards-${task.id}`} onPress={() => {
                   Keyboard.dismiss();

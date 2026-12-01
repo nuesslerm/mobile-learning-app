@@ -1,22 +1,22 @@
+import { useSkinTheme, type IconName } from '@lib/skin';
+import { CompactIconButton, Icon, PlacedText } from '@lib/skin/ui';
 import { useRouteNavigation } from '../useRouteAction';
 import { libraryArtwork } from './libraryArtwork';
-import { CompactIconButton, Icon, useCompactColors } from '@lib/tamagui-design-system';
-import { BookOpen, ChevronRight, Code, Menu, Network } from '@lib/tamagui-design-system/icons';
 import { useNavigation, type Href } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useLeetCodePorts } from '../../state/ports';
 import { LibraryDock } from './LibraryDock';
 
 const categories = [
-  { name: 'All Topics', icon: BookOpen, color: '#c790eb' },
-  { name: 'Algorithms', icon: Network, color: '#ffa318' },
-  { name: 'Database', icon: BookOpen, color: '#55bbff' },
-  { name: 'NeetCode 150', icon: Code, color: '#43ceb2' },
-  { name: 'Blind 75', icon: Code, color: '#cf97f4' },
-];
+  { name: 'All Topics', icon: 'book-open', color: '#c790eb' },
+  { name: 'Algorithms', icon: 'network', color: '#ffa318' },
+  { name: 'Database', icon: 'book-open', color: '#55bbff' },
+  { name: 'NeetCode 150', icon: 'code', color: '#43ceb2' },
+  { name: 'Blind 75', icon: 'code', color: '#cf97f4' },
+] as const satisfies readonly { name: string; icon: IconName; color: string }[];
 const firstTopics = [
   ['Array', 'Math', 'Greedy', 'Depth-First Search'],
   ['String', 'Dynamic Programming', 'Database', 'Matrix', 'Tree', 'Graph'],
@@ -29,7 +29,7 @@ function collectionRoute(name: string, search = false): Href {
 
 export function LibraryHomeScreen() {
   const { pushRoute } = useRouteNavigation();
-  const colors = useCompactColors();
+  const colors = useSkinTheme().compact;
   const { top, bottom } = useSafeAreaInsets();
   const [width, setWidth] = useState(390);
   const scroll = useRef<ScrollViewInstance>(null);
@@ -43,16 +43,16 @@ export function LibraryHomeScreen() {
     else if (name === 'Database') void Linking.openURL('https://leetcode.com/problemset/database/');
     else pushRoute(collectionRoute(name));
   };
-  const heading = (name: string) => <Text accessibilityRole="header" style={[styles.section, { color: colors.foreground }]}>{name}</Text>;
+  const heading = (name: string) => <PlacedText accessibilityRole="header" style={[styles.section, { color: colors.foreground }]}>{name}</PlacedText>;
   const chip = (name: string) => <Pressable key={name} accessibilityRole="button" testID={`LibraryTopic-${name}`} onPress={() => select(name)}
-    style={[styles.chip, { backgroundColor: colors.surface }]}><Text style={{ color: colors.muted, fontSize: 15, fontWeight: '600' }}>{name}</Text></Pressable>;
+    style={[styles.chip, { backgroundColor: colors.surface }]}><PlacedText style={{ color: colors.muted, fontSize: 15, fontWeight: '600' }}>{name}</PlacedText></Pressable>;
 
   return <View testID="LibraryHome" onLayout={({ nativeEvent }) => {
     if (nativeEvent.layout.width > 0) setWidth(nativeEvent.layout.width);
   }} style={{ flex: 1, backgroundColor: colors.background, paddingTop: top }}>
     <View style={styles.header}>
-      <CompactIconButton label="Open app menu" icon={Menu} testID="LibraryHomeMenuButton" onPress={() => navigation.dispatch({ type: 'OPEN_DRAWER' })} />
-      <Text accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>Library</Text>
+      <CompactIconButton label="Open app menu" icon="menu" testID="LibraryHomeMenuButton" onPress={() => navigation.dispatch({ type: 'OPEN_DRAWER' })} />
+      <PlacedText accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>Library</PlacedText>
     </View>
     <ScrollView ref={scroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottom + 150 }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={bannerWidth + 10}
@@ -63,7 +63,7 @@ export function LibraryHomeScreen() {
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="NeetCode 150 study plan" onPress={() => select('NeetCode 150')}
           style={[styles.banner, { width: bannerWidth, height: bannerWidth / 2, backgroundColor: '#ffc56b' }]}>
-          <Icon as={Network} color="#75460d" size={64} /><Text style={styles.bannerLabel}>NeetCode 150</Text>
+          <Icon name="network" color="#75460d" size={64} /><PlacedText style={styles.bannerLabel}>NeetCode 150</PlacedText>
         </Pressable>
       </ScrollView>
       {heading('Category')}
@@ -71,11 +71,11 @@ export function LibraryHomeScreen() {
         {categories.map(({ name, icon, color }) => <Pressable accessibilityRole="button" key={name} testID={`LibraryCategory-${name}`}
           onPress={() => select(name)} style={[styles.tile, { width: width * 0.322, backgroundColor: colors.background, borderColor: colors.line }]}>
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color, opacity: 0.11 }]} />
-          <Icon as={icon} size={26} color={color} /><Text style={[styles.tileLabel, { color: colors.foreground }]}>{name}</Text>
+          <Icon name={icon} size={26} color={color} /><PlacedText style={[styles.tileLabel, { color: colors.foreground }]}>{name}</PlacedText>
         </Pressable>)}
       </ScrollView>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={styles.sectionLink}>
-        {heading('Knowledge')}<Icon as={ChevronRight} color={colors.muted} size={20} />
+        {heading('Knowledge')}<Icon name="chevron-right" color={colors.muted} size={20} />
       </Pressable>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
         <View style={{ gap: 8 }}>{firstTopics.map((topics) => <View key={topics[0]} style={styles.chipRow}>{topics.map(chip)}</View>)}</View>

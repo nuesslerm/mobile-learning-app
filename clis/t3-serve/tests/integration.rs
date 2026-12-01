@@ -16,6 +16,8 @@ mod attachments;
 mod chain;
 #[path = "integration/guest_share.rs"]
 mod guest_share;
+#[path = "integration/native_reconnect.rs"]
+mod native_reconnect;
 #[path = "integration/real_agent_turn.rs"]
 mod real_agent_turn;
 #[path = "integration/replay_features.rs"]

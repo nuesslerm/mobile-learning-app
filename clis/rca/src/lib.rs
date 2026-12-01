@@ -3,6 +3,7 @@
 //! reruns the crates above it, which is `wf` only.
 mod bearers;
 mod login;
+mod mcp;
 mod rca_client;
 mod run_format;
 mod dispatch;
@@ -51,6 +52,7 @@ pub fn rca(rest: &[String]) -> Option<i32> {
         (verb, tail) if verb == "sessions" => sessions(tail),
         (verb, tail) if verb == "bearers" => bearers::run(tail),
         (verb, tail) if verb == "login" => login::run(tail),
+        (verb, tail) if verb == "mcp" => mcp::run(tail),
         _ => None,
     }
 }

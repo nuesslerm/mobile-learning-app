@@ -46,7 +46,7 @@ export {
   type ToggleGroupProps,
 } from './ui/ToggleGroup';
 export { Textarea, type TextareaProps } from './ui/Textarea';
-export { TextField, type TextFieldProps, Input, Label } from './ui/text-field';
+export { TextField, type TextFieldProps, BareInput, Input, Label } from './ui/text-field';
 export {
   Admonition,
   type AdmonitionProps,
@@ -127,10 +127,9 @@ export {
   type KeyboardToolbarTargetProps,
   type UseKeyboardToolbarTargetOptions,
 } from './composites/keyboard-toolbar';
-export { useKeyboardFrame } from './lib/keyboard/useKeyboardFrame';
+export { useKeyboardFrame, useKeyboardStore } from '@lib/keyboard';
 export { useReducedMotion } from './lib/reducedMotion/useReducedMotion';
-export type { KeyboardFrame } from './lib/keyboard/types';
-export { useKeyboardStore } from './lib/keyboardStore';
+export type { KeyboardFrame } from '@lib/keyboard';
 export { createOverlayRequestStore } from './lib/overlayRequestStore';
 export {
   BarChart,
@@ -167,6 +166,6 @@ export {
 } from './ui/charts/TimeSeriesChart';
 
 export * from './theme';
-export { CompactHeader, CompactIconButton, CompactTabs, DenseActionRow, FloatingBar, FloatingSurface, SearchPill, useCompactColors } from './composites/compact-navigation';
+export { CompactHeader, CompactIconButton, CompactTabs, DenseActionRow, FloatingBar, FloatingSurface, SearchPill, compactColors, useCompactColors } from './composites/compact-navigation';
 export { SheetPager } from './composites/sheet-pager';
 export { MarqueeLabel } from './composites/marquee-label';

@@ -1,8 +1,9 @@
 import { Logger } from '@lib/logging';
-import { Badge, InsetGroup, ListItem, ScreenHeader, Text, View } from '@lib/tamagui-design-system';
+import { Row, Stack } from '@lib/skin/layout';
+import { Badge, InsetGroup, ListItem, ScreenHeader, Text } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { ScrollView, XStack, YStack } from '@lib/tamagui-design-system/primitives';
+import { ScrollView, StyleSheet } from 'react-native';
 
 import { isMastered } from '../domain/mastery';
 import { TRACKS, type Track } from '../domain/tracks';
@@ -42,18 +43,12 @@ export function TamilTracksScreen() {
   ];
 
   return (
-    <View flex={1} bg="$background" testID="TamilTracksScreen">
-      <ScreenHeader
-        glass
-        title="Write it large"
-        subtitle="Pick a track"
-        onBack={() => router.back()}
-        testID="TamilTracksHeader"
-      />
-      <ScrollView flex={1} testID="TamilTracksScroll">
+    <Stack fill surface="base" testID="TamilTracksScreen">
+      <ScreenHeader glass title="Write it large" subtitle="Pick a track" onBack={() => router.back()} testID="TamilTracksHeader" />
+      <ScrollView style={styles.fill} testID="TamilTracksScroll">
         {groups.map((group) => (
-          <YStack key={group.kind} mt="$4">
-            <Text variant="h3" mx="$4" mb="$2" testID="TamilTracksSectionTitle">
+          <Stack key={group.kind} marginTop="lg">
+            <Text variant="heading" marginX="lg" marginBottom="sm" testID="TamilTracksSectionTitle">
               {group.title}
             </Text>
             <InsetGroup testID={`TamilTracks-${group.kind}`}>
@@ -65,39 +60,32 @@ export function TamilTracksScreen() {
                     testID="TamilTrackRow"
                     variant="grouped"
                     showChevron
-                    pressLog="off"
                     onPress={() => {
                       Logger.info('tamil.tracks.open', { trackId: track.id });
                       router.push(`/tamil/tracks/${track.id}`);
                     }}
                   >
-                    <XStack items="center" gap="$3" flex={1}>
-                      <YStack flex={1} gap="$0.5">
+                    <Row align="center" gap="md" fill>
+                      <Stack fill gap={2}>
                         <Text variant="strong" testID="TamilTrackRowTitle">
                           {track.title}
                         </Text>
-                        <Text variant="small" color="$color10" testID="TamilTrackRowSubtitle">
+                        <Text variant="small" tone="muted" testID="TamilTrackRowSubtitle">
                           {track.subtitle}
                         </Text>
-                        <MasteryBar
-                          ratio={p.total ? p.done / p.total : 0}
-                          testID="TamilTrackRowBar"
-                        />
-                      </YStack>
-                      <Badge
-                        variant={p.done === p.total ? 'success' : 'outline'}
-                        testID="TamilTrackRowCount"
-                      >
-                        {p.done}/{p.total}
-                      </Badge>
-                    </XStack>
+                        <MasteryBar ratio={p.total ? p.done / p.total : 0} testID="TamilTrackRowBar" />
+                      </Stack>
+                      <Badge label={`${p.done}/${p.total}`} tone={p.done === p.total ? 'success' : 'outline'} testID="TamilTrackRowCount" />
+                    </Row>
                   </ListItem>
                 );
               })}
             </InsetGroup>
-          </YStack>
+          </Stack>
         ))}
       </ScrollView>
-    </View>
+    </Stack>
   );
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });

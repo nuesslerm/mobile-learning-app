@@ -1,4 +1,4 @@
-import { act, createFakeAudioRecorder, createFakeVoiceEditTransport, screen, userEvent, waitFor } from '@lib/flow-test-harness';
+import { act, createFakeAudioRecorder, createFakeVoiceEditTransport, flowSkin, screen, userEvent, waitFor } from '@lib/flow-test-harness';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { app } from '../../../../tests/flow/app';
@@ -29,7 +29,8 @@ const inset = () => screen.getByTestId('ProblemEditorVoiceReviewSheet').closest(
 
 afterEach(() => act(async () => setKeyboard(0)));
 
-describe('the voice-edit review sheet and the keyboard', () => {
+// The lift is read off the design system's sheet, which only the Tamagui skin draws.
+describe.runIf(flowSkin === 'tamagui')('the voice-edit review sheet and the keyboard', () => {
   it('given the sheet is open in text mode, when the keyboard rises for its transcript field, then the sheet rises above it, and it settles when the keyboard goes down', async () => {
     // Given the editor with its text-edit sheet open and the keyboard down
     await app.render('/leetcode/two-sum', {

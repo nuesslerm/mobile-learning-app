@@ -3,10 +3,9 @@ import { AvailabilityNotice } from './AvailabilityNotice';
 import { T3HostWorkspaces } from './T3HostWorkspaces';
 import { desktopSummary } from '../domain/workspaceCatalog';
 import { useState } from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useAgentComponents } from '@lib/agent-ui-contracts';
-import { Button, ScreenHeader, Text, View } from '@lib/tamagui-design-system';
+import { Button, ChatSurface, Composer, HostWorkspaceList, PairedDesktops, ScreenHeader, Text } from '@lib/skin/ui';
 import type { T3MobilePort } from '../domain/t3Mobile';
 import { useCodingAgentPorts } from '../state/ports';
 import { ChatKeyboardArea } from './ChatKeyboardArea';
@@ -28,7 +27,6 @@ export function T3MobileScreen({ threadId }: { threadId?: string }) {
 }
 
 function Session({ api, threadId }: { api: T3MobilePort; threadId?: string }) {
-  const { ChatSurface, Composer, PairedDesktops, HostWorkspaceList } = useAgentComponents();
   const { workspace: workspaceMode, newTab, host, checkout, checkoutId } = useLocalSearchParams<{
     workspace?:string; newTab?:string; host?: string;
     checkout?: string;
@@ -107,8 +105,10 @@ function Session({ api, threadId }: { api: T3MobilePort; threadId?: string }) {
               />
               {state.offline ? <AvailabilityNotice reconnecting onAction={state.retry} /> : state.error ? (
                 <View>
-                  <Text role="alert">{state.error}</Text>
-                  <Button onPress={state.retry}>Try again</Button>
+                  <View role="alert">
+                    <Text>{state.error}</Text>
+                  </View>
+                  <Button label="Try again" onPress={state.retry} />
                 </View>
               ) : (
                 !state.home && <Text>Loading workspaces…</Text>
@@ -149,7 +149,11 @@ function Session({ api, threadId }: { api: T3MobilePort; threadId?: string }) {
       )}
       {state.offline ? <AvailabilityNotice reconnecting onAction={state.retry} /> :
         state.worktreeMissing ? <AvailabilityNotice missing onAction={() => router.replace('/coding-agent?host=1')} /> :
-        state.error ? <Text role="alert">{state.error}</Text> : null}
+        state.error ? (
+          <View role="alert">
+            <Text>{state.error}</Text>
+          </View>
+        ) : null}
       {state.pair === undefined ? (
         <Text>Opening connection…</Text>
       ) : (

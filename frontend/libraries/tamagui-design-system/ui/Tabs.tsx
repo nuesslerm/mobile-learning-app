@@ -26,17 +26,17 @@ export type TabsContentProps = TamaguiTabsContentProps;
  * expressed as theme tokens only.
  */
 export function Tabs(props: TabsProps) {
-  return <TamaguiTabs gap="$2" {...props} />;
+  return <TamaguiTabs gap="2" {...props} />;
 }
 
 export function TabsList(props: TabsListProps) {
   return (
     <TamaguiTabs.List
-      alignSelf="flex-start"
-      bg="$color3"
-      rounded="$md"
-      p="$1"
-      gap="$0.5"
+      self="flex-start"
+      bg="color3"
+      rounded="md"
+      p="1"
+      gap="0-5"
       {...props}
     />
   );
@@ -49,19 +49,16 @@ export function TabsTrigger({ value, children, ...props }: TabsTriggerProps) {
   return (
     <TamaguiTabs.Tab
       value={value}
-      unstyled
-      // $2.5 is 32px on the kept default size scale -- app #1's h-8.
-      height="$2.5"
-      px="$4"
-      rounded="$sm"
+      height="2-5"
+      px="4"
+      rounded="sm"
       justify="center"
       items="center"
-      bg={isActive ? '$background' : 'transparent'}
-      pressStyle={{ opacity: 0.7 }}
-      disabledStyle={{ opacity: 0.5 }}
+      bg={isActive ? "background" : "transparent"}
+      opacity="press:0.7 disabled:0.5"
       {...props}
     >
-      <Text variant="small" color={isActive ? '$color' : '$color11'}>
+      <Text variant="small" color={isActive ? 'color' : 'color11'}>
         {children}
       </Text>
     </TamaguiTabs.Tab>

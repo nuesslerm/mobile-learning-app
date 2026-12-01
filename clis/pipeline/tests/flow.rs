@@ -31,6 +31,8 @@ mod ci_units;
 mod shard_weights;
 #[path = "flow/ci_parallelism.rs"]
 mod ci_parallelism;
+#[path = "flow/ci_compiler.rs"]
+mod ci_compiler;
 #[path = "flow/ci_db.rs"]
 mod ci_db;
 #[path = "flow/ci_eas_wait.rs"]
@@ -45,14 +47,10 @@ mod ci_setup_cost;
 mod e2e_backends;
 #[path = "flow/workflow_steps.rs"]
 mod workflow_steps;
-#[path = "flow/nx_cache_restore_marker.rs"]
-mod nx_cache_restore_marker;
 #[path = "flow/e2e_nx_cache.rs"]
 mod e2e_nx_cache;
 #[path = "flow/core_tests_stage_bound.rs"]
 mod core_tests_stage_bound;
-#[path = "flow/expected_revisions.rs"]
-mod expected_revisions;
 #[path = "flow/integration_bundles.rs"]
 mod integration_bundles;
 #[path = "flow/layout.rs"]

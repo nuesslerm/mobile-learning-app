@@ -710,7 +710,7 @@ fn verify_checks_that_each_secret_of_an_app_is_usable_and_never_prints_a_value()
     let origin = format!("http://127.0.0.1:{}", hub.port);
 
     // When its secrets are verified
-    let r = v.read(&["verify", "--for", "agent-shell"], &[("WF_VERIFY_ORIGIN", &origin)]);
+    let r = v.read(&["verify", "--for", "image-build"], &[("WF_VERIFY_ORIGIN", &origin)]);
 
     // Then each key reports the checks that ran, the token was asked of the provider, and no value is in the output
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
@@ -732,7 +732,7 @@ fn verify_fails_on_a_rejected_token_a_stray_newline_and_a_missing_secret_with_th
     let origin = format!("http://127.0.0.1:{}", hub.port);
 
     // When the app is verified
-    let r = v.read(&["verify", "--for", "agent-shell"], &[("WF_VERIFY_ORIGIN", &origin)]);
+    let r = v.read(&["verify", "--for", "image-build"], &[("WF_VERIFY_ORIGIN", &origin)]);
 
     // Then it exits 1, each failure names its key and why, and the failures come before the passes
     assert_eq!(r.exit_code, 1, "{}", r.stderr);
@@ -744,7 +744,7 @@ fn verify_fails_on_a_rejected_token_a_stray_newline_and_a_missing_secret_with_th
 
     // And a required secret that is not in the vault fails as missing, without a provider being asked
     v.holds(READ, json!([tailnet()]));
-    let missing = v.read(&["verify", "--for", "agent-shell"], &[("WF_VERIFY_ORIGIN", &origin)]);
+    let missing = v.read(&["verify", "--for", "image-build"], &[("WF_VERIFY_ORIGIN", &origin)]);
     let report: Value = serde_json::from_str(&missing.stdout).unwrap();
     assert_eq!((missing.exit_code, finding(&report, "DOCKERHUB_TOKEN")["reason"].clone()), (1, json!("is not in the vault")));
 }
@@ -756,7 +756,7 @@ fn verify_reports_a_provider_that_does_not_answer_as_unchecked_and_does_not_fail
     v.holds(READ, json!([tailnet(), docker("dckr_pat_secretvalue1")]));
 
     // When the app is verified
-    let r = v.read(&["verify", "--for", "agent-shell"], &[("WF_VERIFY_ORIGIN", "http://127.0.0.1:1")]);
+    let r = v.read(&["verify", "--for", "image-build"], &[("WF_VERIFY_ORIGIN", "http://127.0.0.1:1")]);
 
     // Then the token is unchecked, not failed, and the exit is 0: a provider outage must not block a deploy
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
@@ -868,18 +868,18 @@ fn verify_scope_refuses_a_scope_that_is_not_a_ci_scope() {
 
 #[test]
 fn verify_of_a_group_skips_the_key_the_app_reads_only_on_the_vm() {
-    // Given a vault that holds the vm-ops-api keys the runner reads and VM_PROVISION_GITHUB_TOKEN with a trailing newline, which would fail hygiene
+    // Given a vault that holds the tailnet key the runner reads and VM_PROVISION_GITHUB_TOKEN with a trailing newline, which would fail hygiene
     let v = Vault::new();
-    v.holds(READ, json!([tailnet(), json!({ "id": "4", "key": "VM_OPS_API_AUTH_TOKEN", "value": "ops-token-12345678" }), json!({ "id": "6", "key": "VM_OPS_API_CI_AUTH_TOKEN", "value": "ci-ops-token-12345678" }), json!({ "id": "5", "key": "VM_PROVISION_GITHUB_TOKEN", "value": "github_pat_zzzz\n" })]));
+    v.holds(READ, json!([tailnet(), json!({ "id": "5", "key": "VM_PROVISION_GITHUB_TOKEN", "value": "github_pat_zzzz\n" })]));
 
-    // When the group of vm-ops-api is verified, as a deploy leg does
-    let r = v.read(&["verify", "--for", "vm-ops-api"], &[]);
+    // When the group of the VM host is verified, as a deploy leg does
+    let r = v.read(&["verify", "--for", "vm-host"], &[]);
 
     // Then it passes without a finding for that key, which only the VM reads
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     let report: Value = serde_json::from_str(&r.stdout).unwrap();
     assert_eq!(finding(&report, "VM_PROVISION_GITHUB_TOKEN"), Value::Null, "{report}");
-    assert_ne!(finding(&report, "VM_OPS_API_AUTH_TOKEN"), Value::Null, "{report}");
+    assert_ne!(finding(&report, "TS_VM_AUTH_KEY"), Value::Null, "{report}");
 }
 
 fn compose_files(dir: &std::path::Path, out: &mut Vec<PathBuf>) {

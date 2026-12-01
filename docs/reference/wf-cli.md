@@ -5,15 +5,14 @@ Every `wf` command with its options and real examples, generated from the help t
 ## The tree
 
 ```
-android                      The Android harness: the one redroid on the VM, driven over adb and its on-device UI
+android                      The Android harness: the CI emulator, driven over adb and its on-device UI
   adb                        Runs adb with the device's serial in front (ANDROID_SERIAL, else WF_ANDROID_SERIAL; plai
   hierarchy                  The screen's elements as JSON (Maestro's `maestro hierarchy`), so an agent can write a
-  lease                      One holder at a time on the device, a FIFO line behind it, and a TTL so a crashed
-  list-devices               The device the container --name (default WF_ANDROID_NAME, else rdl) runs, read on th
+  list-devices               The emulator at emulator-5554: whether it finished booting and whether the act
   stack                      Maps a JavaScript stack the app logged to source lines through an EAS Update's source maps (stdin or --file)
-  test                       Runs one Lua script against the Android device (redroid; adb by --device, ANDROID_SERI
-  start-device               Starts the on-demand redroid on the VM (container --name, default WF_ANDROID_NAME, else
-  stop-device                Stops the on-demand redroid gracefully (Android gets 30 s to write its state) and remo
+  test                       Runs one Lua script against the Android device (adb by --device, ANDROID_SERI
+  start-device               Boots the SDK emulator as a local process at serial emulator-5554 and waits fo
+  stop-device                Kills the local emulator process.
 browser                      The browser harness: Chromium framed as a phone, driven through the browser daem
   check-taps                 A post-run check that every tap in a recording's input log (default <video>.inpu
   debug-eval                 Evaluates an expression in the paused top frame; a throw fails (exit 1). Browser
@@ -60,6 +59,7 @@ knowledge                    docs/solutions knowledge index (rank, index, stale)
   stale                      List learnings not touched in --days
 rca                          Work on the cheap-model ladder: ask, stats, plan, worker, ladder
   ask                        Run one prompt on the cheap-model ladder (rca): an argument, --prompt, --prompt-
+  mcp                        Expose RCA turns to an MCP client over stdio
   plan                       Run docs/plans/<slug>/units.jsonl on git-leased worktrees (the git-state worker)
   stats                      The run-log summary of the cheap-model ladder
   ladder                     The cheap-model ladder's administration
@@ -89,25 +89,13 @@ secret                       Manage secrets (macOS Keychain locally; Bitwarden i
   set                        Store secret (reads from stdin if value omitted) — macOS backend only
   sync-env                   Resolve keys (or --for <app>) through the active backend and write a .env — the 
   update                     Replace an EXISTING vault secret's value in place, keeping its key, note, projec
-ship                         Build a service and the sidecar images its compose pulls on the same tag on the 
+ship                         Build and push images, promote a tag, publish an EAS Update; nothing here deploys
   eas                        Publish the app to Expo as an EAS Update (frontend/mla-tamagui's publish:eas script)
-  retire                     Take down the compose project of a service that was removed from the service lis
 t3                           The T3-compatible server (T3 Code protocol 2) and its pairing codes (the separate binary t3-serve)
   serve                      Run the server until it is stopped (default 127.0.0.1:3774)
   pair                       Mint a one-time pairing code and print its pairing URL as JSON
 test                         The e2e tests: scripted Lua tests in e2e/<name>.lua, each run through its harnes
-vm                           The VM: run a script in agent-shell, read logs, recover, and its sub-areas
-  creds                      OCI credentials for Terraform
-    sync                     Pull the 6 OCI_* secrets from the vault and write ~/.oci/oci_api_key.pem + the m
-  deps                       Declarative dependency manifest for the shared agent workspace, replayed at cont
-    add                      Record a dependency in the manifest
-    install                  Install a dependency inside agent-shell now AND record it in the manifest so it 
-    list                     List every entry currently in the manifest
-    remove                   Remove a dependency from the manifest
-    replay                   Install every manifest entry not already present
-  exec                       Run a local script inside agent-shell on the VM; by default streams output until
-  ledger                     Read one of the VM ledger files (allowlist: opencode-dispatch-runs.jsonl, pool-c
-    cat                      Print a VM ledger file verbatim
+vm                           The VM's neighbours: BetterStack logs and the tailnet
   logs                       Recent BetterStack log lines (default: last 10m of the backend source), optional
   net                        Tailnet device + auth-key management
     auth-key                 Rotate TS_VM_AUTH_KEY before Tailscale’s 90-day cap expires it
@@ -117,18 +105,6 @@ vm                           The VM: run a script in agent-shell, read logs, rec
       retire                 Delete stale device records so the next node can claim the bare hostname vm-gate
     resolve                  The name each tailnet host answers to now: the base name, else the first of <nam
     up                       Join this machine to the tailnet (starts tailscaled if stopped)
-  ops                        Operate vm-ops-api itself (health, self-redeploy) -- not one of the apps it mana
-    drill                    Second-door drill: take the vm-ops-api container down on purpose and measure wh
-    health                   GET /health -- confirms vm-ops-api is reachable and which image/commit it is run
-    logs                     docker logs for one of vm-ops-api's managed containers -- the only way to see wh
-    pair                     Mint an orca:// pairing link in the deployed orca-serve container and print it (
-    probe                    GET /health of each app on the tailnet at the name its host answers to now; exit
-    redeploy-self            Have vm-ops-api build its OWN image at the dev head and swap itself in, fire-and-
-    stats                    GET /stats -- what holds the VM's memory and CPU
-  recover                    Health-sweep every app via vm-ops-api and redeploy unhealthy ones with recreate=
-  terraform                  Terraform for infra/oracle-cloud
-    apply                    Guarded apply: free-tier check on every planned create/resize, post-apply conver
-    exec                     Run terraform with the remote-state credentials injected (plan, output, state li
 ```
 
 ## Gone, and what replaces them
@@ -169,7 +145,7 @@ vm                           The VM: run a script in agent-shell, read logs, rec
 
 ### `wf android`
 
-The Android harness: the one redroid on the VM, driven over adb and its on-device UI server. The emulator runs only in CI's android-e2e-tests job. A device verb drives the adb serial --device names, else ANDROID_SERIAL or WF_ANDROID_SERIAL, else the only device adb lists; the lifecycle and lease verbs name the container with --name (default WF_ANDROID_NAME, else rdl). Every verb prints one JSON line: {ok, command, platform, device, ms, result} with exit 0; a failure {ok:false, ..., error, next} with exit 1; a usage error {ok:false, error, usage} with exit 2; the lease held by someone else, exit 3. --json is accepted and ignored. `wf android <command> --help` prints one in full.
+The Android harness: the SDK emulator of CI's android-e2e-tests job, driven over adb and its on-device UI server. A device verb drives the adb serial --device names, else ANDROID_SERIAL or WF_ANDROID_SERIAL, else the only device adb lists. Every verb prints one JSON line: {ok, command, platform, device, ms, result} with exit 0; a failure {ok:false, ..., error, next} with exit 1; a usage error {ok:false, error, usage} with exit 2. --json is accepted and ignored. `wf android <command> --help` prints one in full.
 
 Usage: `wf android <command> [options]`
 
@@ -178,7 +154,6 @@ Examples:
 ```sh
 wf android start-device --expo-go
 wf android list-devices
-wf android lease status
 ```
 
 <details><summary>Full help</summary>
@@ -186,26 +161,22 @@ wf android lease status
 ```text
 Usage: wf android <command> [options]
 
-The Android harness: the one redroid on the VM, driven over adb and its on-device UI server. The emulator runs only in
-CI's android-e2e-tests job. A device verb drives the adb serial --device names, else ANDROID_SERIAL or WF_ANDROID_SERIAL,
-else the only device adb lists; the lifecycle and lease verbs name the container with --name (default WF_ANDROID_NAME,
-else rdl). Every verb prints one JSON line: {ok, command, platform, device, ms, result} with exit 0; a failure {ok:false,
-..., error, next} with exit 1; a usage error {ok:false, error, usage} with exit 2; the lease held by someone else, exit 3.
---json is accepted and ignored. `wf android <command> --help` prints one in full.
+The Android harness: the SDK emulator of CI's android-e2e-tests job, driven over adb and its on-device UI server. A device
+verb drives the adb serial --device names, else ANDROID_SERIAL or WF_ANDROID_SERIAL, else the only device adb lists. Every
+verb prints one JSON line: {ok, command, platform, device, ms, result} with exit 0; a failure {ok:false, ..., error, next}
+with exit 1; a usage error {ok:false, error, usage} with exit 2. --json is accepted and ignored. `wf android <command>
+--help` prints one in full.
 
 Devices:
-  start-device [--name N] [--screen WxH@dpi] [--port P] [--with F,...] [--slim | --stock] [--expo-go] [--dry-run]
-                         boots the redroid on the VM (slim by default) and waits for it
-  stop-device [--name N] [--dry-run]
-                         removes it, keeping its /data volume (idle cost zero)
-  list-devices [--name N]
-                         the device: booted, the slim set proved, each feature on or off, its lease
+  start-device [--expo-go] [--dry-run]
+                         boots the emulator as a local process and waits for it
+  stop-device [--dry-run]
+                         kills it
+  list-devices           the device: booted, the activity service up
   hierarchy [--device D] the screen's elements as JSON, to write a selector from
   stack <group> [--platform P] [--file F]
                          maps a logged JavaScript stack (stdin or --file) to source lines through an EAS Update's source maps
-  lease [acquire|heartbeat|release|status] [--name N] [--wait s] [--ttl s] [--who W] [--id ID] [--local]
-                         one holder at a time on the device (FIFO, TTL)
-  adb [adb-args...]      raw adb with the serial in front (lease-guarded; output not wrapped)
+  adb [adb-args...]      raw adb with the serial in front (output not wrapped)
 
 Tests:
   test <script.lua>      runs one Lua test (`wf android test --help`); `test --api` prints the script API
@@ -218,7 +189,7 @@ why, use}; any other unknown verb exits 2 with {error:"unknown verb '<verb>'", v
 
 ### `wf android adb`
 
-Runs adb with the device's serial in front (ANDROID_SERIAL, else WF_ANDROID_SERIAL; plain adb when neither is set). Everything after `adb` goes to adb verbatim, and adb's own output and exit code come back unwrapped. Lease-guarded: it exits 3 naming the holder while someone else holds the device. `wf android run-shell` runs a shell command and answers in the envelope.
+Runs adb with the device's serial in front (ANDROID_SERIAL, else WF_ANDROID_SERIAL; plain adb when neither is set). Everything after `adb` goes to adb verbatim, and adb's own output and exit code come back unwrapped. `wf android run-shell` runs a shell command and answers in the envelope.
 
 Usage: `wf android adb [adb-args...]`
 
@@ -235,8 +206,7 @@ wf android adb install -r app.apk
 Usage: wf android adb [adb-args...]
 
 Runs adb with the device's serial in front (ANDROID_SERIAL, else WF_ANDROID_SERIAL; plain adb when neither is set).
-Everything after `adb` goes to adb verbatim, and adb's own output and exit code come back unwrapped. Lease-guarded: it
-exits 3 naming the holder while someone else holds the device. `wf android run-shell` runs a shell command and answers
+Everything after `adb` goes to adb verbatim, and adb's own output and exit code come back unwrapped. `wf android run-shell` runs a shell command and answers
 in the envelope.
 
 Options:
@@ -273,102 +243,34 @@ Result: {platform, elements: [{id, label, text, class, bounds: {left, top, right
 
 </details>
 
-### `wf android lease`
-
-One holder at a time on the device, a FIFO line behind it, and a TTL so a crashed holder frees it. The state lives on the VM; a sandbox reaches it through `wf vm exec`. The verbs that change the device (tap-on, swipe, scroll-until-visible, input-text, press-key, back, open-link, draw-strokes-on, set-microphone-input, run-shell, start-recording, stop-recording, clear-logs and adb) exit 3, naming the holder, while someone else holds the lease (checked where the state is local, on the VM). Reads, start-device and stop-device do not need it.
-
-Usage: `wf android lease [options] [acquire|heartbeat|release|status]`
-
-| Option | Meaning |
-|---|---|
-| `--wait <seconds>` | how long to wait in line (default 600) |
-| `--no-wait` | fail at once when the device is busy |
-| `--ttl <seconds>` | lease length without a heartbeat (default 600) |
-| `--who <name>` | holder name (default: WF_LEASE_WHO or host:pid) |
-| `--id <leaseId>` | the lease to heartbeat or release |
-| `--clean-package <pkg>` | with release: also `pm clear` this app |
-| `--name <container>` | container (default: WF_ANDROID_NAME, else rdl; was --device) |
-| `--local` | run on this machine instead of through the VM |
-
-Examples:
-
-```sh
-wf android lease --wait 600 --who sandbox-a
-wf android lease status
-wf android lease release --id <leaseId> --clean-package host.exp.exponent
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf android lease [options] [acquire|heartbeat|release|status]
-
-One holder at a time on the device, a FIFO line behind it, and a TTL so a crashed
-holder frees it. The state lives on the VM; a sandbox reaches it through
-`wf vm exec`. The verbs that change the device (tap-on, swipe, scroll-until-visible,
-input-text, press-key, back, open-link, draw-strokes-on, set-microphone-input,
-run-shell, start-recording, stop-recording, clear-logs and adb) exit 3, naming the
-holder, while someone else holds the lease (checked where the state is local, on
-the VM). Reads, start-device and stop-device do not need it.
-
-Actions:
-  acquire (default)      take the device or wait in line; exit 3 when it is busy
-  heartbeat --id <id>    keep the lease past its TTL
-  release --id <id>      give it up (stops user apps, clears logcat); a waiting id leaves the line
-  status                 who holds it and who is waiting
-
-Result: acquire {granted: true, leaseId, who, ttlSeconds}; heartbeat and release
-{action, leaseId}; status {holder: {id, who, heldMs, expiresInMs} | null, queue: [...]}.
-Busy: {ok:false, error: "device busy: held by <who> (position <n>)", next}, exit 3.
-
-Options:
-  --wait <seconds>       how long to wait in line (default 600)
-  --no-wait              fail at once when the device is busy
-  --ttl <seconds>        lease length without a heartbeat (default 600)
-  --who <name>           holder name (default: WF_LEASE_WHO or host:pid)
-  --id <leaseId>         the lease to heartbeat or release
-  --clean-package <pkg>  with release: also `pm clear` this app
-  --name <container>     container (default: WF_ANDROID_NAME, else rdl; was --device)
-  --local                run on this machine instead of through the VM
-  -h, --help             display help for command
-
-Environment: WF_ANDROID_LEASE_ID (the lease a verb runs under), WF_ANDROID_LEASE=none
-(skip the check).
-```
-
-</details>
-
 ### `wf android list-devices`
 
-The device the container --name (default WF_ANDROID_NAME, else rdl) runs, read on the VM: whether it finished booting, whether the slim set was proved to boot after a restart, and each feature of the catalog (clis/harness-android/src/android_features.json) as on, off or partial. Every package of the stock image is core (always kept), part of a named feature (on only with `wf android start-device --with <feature>`) or removed. An empty list when no such container runs.
+The emulator at emulator-5554: whether it finished booting and whether the activity service answers. An empty list when no emulator runs.
 
-Usage: `wf android list-devices [--name N]`
+Usage: `wf android list-devices`
 
 Examples:
 
 ```sh
-wf android list-devices | jq '.result.devices[0]'
+wf android list-devices
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf android list-devices [--name N]
+Usage: wf android list-devices
 
-The device the container --name (default WF_ANDROID_NAME, else rdl) runs, read on the VM: whether it finished booting,
-whether the slim set was proved to boot after a restart, and each feature of the catalog (clis/harness-android/src/android_features.json)
-as on, off or partial. Every package of the stock image is core (always kept), part of a named feature (on only with
-`wf android start-device --with <feature>`) or removed. An empty list when no such container runs.
+The emulator at emulator-5554: whether it finished booting and whether the activity service answers. An empty list when
+no emulator runs.
 
-Result: {devices: [{name, serial, boot: {completed, activityService}, restartProven, disabledTotal, core: {state, packages},
-removed: {state, packages}, features: [{feature, state: on|off|partial, what, packages}], lease: {holder, queue} | null}]}
+Result: {devices: [{name, provider, serial, boot: {completed, activityService}}]}
 ```
 
 </details>
 
 ### `wf android test`
 
-Runs one Lua script against the Android device (Maestro's `maestro test`; redroid, adb by --device, ANDROID_SERIAL or WF_ANDROID_SERIAL). The run starts from the Expo Go already running (appStart "reused"); --cold-start force-stops it first, so the script's first deep link loads the app from scratch (appStart "cold"; `wf test run` does this once per job, after a failed unit and when the target changes: another update group). The report's timing carries appStart and startupS. The script drives `device` with the command table's methods (`wf android test --api`); --env K=V fills its `env` table. assert_screenshot compares with its golden (docs/runbooks/goldens/android/, or --goldens-dir) on every run; --update-goldens writes them instead. The test renews its device lease every 60 s while it runs.
+Runs one Lua script against the Android device (Maestro's `maestro test`; adb by --device, ANDROID_SERIAL or WF_ANDROID_SERIAL). The run starts from the Expo Go already running (appStart "reused"); --cold-start force-stops it first, so the script's first deep link loads the app from scratch (appStart "cold"; `wf test run` does this once per job, after a failed unit and when the target changes: another update group). The report's timing carries appStart and startupS. The script drives `device` with the command table's methods (`wf android test --api`); --env K=V fills its `env` table. assert_screenshot compares with its golden (docs/runbooks/goldens/android/, or --goldens-dir) on every run; --update-goldens writes them instead. The test renews its device lease every 60 s while it runs.
 
 Every run ends with <test-output-dir>/report.{json,html} (default .agents/tmp/runs/<script>-<ms>; schema in `wf android test --api`), timing.jsonl and the recording; --publish uploads the run as a bundle (`wf test publish`) and posts its test_runs row. Output: the script's log lines and its report:, bundle:, recording: and goldens: lines.
 
@@ -388,14 +290,13 @@ Usage: wf android test <script.lua> [--env K=V]... [--publish] [--test-output-di
                        [--goldens-dir D] [--device D] [--cold-start] [--speed N]
        wf android test --api [--json]
 
-Runs one Lua script against the Android device (Maestro's `maestro test`; redroid, adb by --device, ANDROID_SERIAL
+Runs one Lua script against the Android device (Maestro's `maestro test`; adb by --device, ANDROID_SERIAL
 or WF_ANDROID_SERIAL). The run starts from the Expo Go already running (appStart "reused"); --cold-start force-stops
 it first, so the script's first deep link loads the app from scratch (appStart "cold"; `wf test run` does this once
 per job, after a failed unit and when the target changes: another update group). The report's timing carries appStart and startupS. The script
 drives `device` with the command table's methods (`wf android test --api`); --env K=V fills its `env` table.
 assert_screenshot compares with its golden
-(docs/runbooks/goldens/android/, or --goldens-dir) on every run; --update-goldens writes them instead. The test
-renews its device lease every 60 s while it runs. --speed N (else WF_TEST_SPEED; 1 to 4, default 1, anything else is a
+(docs/runbooks/goldens/android/, or --goldens-dir) on every run; --update-goldens writes them instead. --speed N (else WF_TEST_SPEED; 1 to 4, default 1, anything else is a
 usage error) runs the user's gestures at N times their pace: the swipe verb's default 400 ms and scroll_until_visible's
 600 ms drags are divided by N, never below 250 ms. A duration the script passes, a stroke, typed text (adb types it
 at once), a sleep, a wait and a timeout keep their own time. The report's speed says which ran. CI runs Android at 1:
@@ -453,93 +354,68 @@ Result: {group, platform, map, frames: [{raw, mapped, source, line, column, name
 
 ### `wf android start-device`
 
-Starts the on-demand redroid on the VM (container --name, default WF_ANDROID_NAME, else rdl; adb on port --port, default 5555, of the agent-shell node) and waits for it to boot. A fresh device boots slim: every package outside the core set and the --with features is disabled (`wf android list-devices` shows each feature). Idempotent: a running device at the same screen is kept as it is unless --slim, --with or --stock is given; one at another screen is stopped and booted again. Nothing stays resident between runs, so idle cost is zero. The script's progress goes to stderr; stdout carries the one JSON line. Not lease-guarded: nobody holds a lease on a device that is not running.
+Boots the SDK emulator as a local process at serial emulator-5554 (the guest reaches the host at 10.0.2.2) and waits for it to boot. The script's progress goes to stderr; stdout carries the one JSON line.
 
-Usage: `wf android start-device [--name N] [--screen WxH@dpi] [--port P] [--with F,...] [--slim | --stock] [--expo-go] [--dry-run]`
+Usage: `wf android start-device [--expo-go] [--dry-run]`
 
 | Option | Meaning |
 |---|---|
-| `--screen <WxH@dpi>` | screen (default: 480x1040@213: a Galaxy S25 in dp, 360 x 780, fewer pixels than 540x960@240) |
-| `--expo-go` | install Expo Go 58.0.5 once booted (also on a device that is already running) |
-| `--with <features>` | keep these features on, comma separated (camera,files,...) |
-| `--slim` | apply the slim set to a device that is already running |
-| `--stock` | enable every package again (no slimming) |
-| `--name <container>` | container name (default: WF_ANDROID_NAME, else rdl), to run beside another device |
-| `--port <n>` | host adb port (default: 5555) |
-| `--dry-run` | print the VM script in result.script instead of running it (was --print) |
+| `--expo-go` | install Expo Go 58.0.5 once booted |
+| `--dry-run` | print the script in result.script instead of running it |
 
 Examples:
 
 ```sh
 wf android start-device --expo-go
-wf android start-device --dry-run --with camera
-wf android start-device --name rdl-bench --port 5556
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf android start-device [--name N] [--screen WxH@dpi] [--port P] [--with F,...] [--slim | --stock] [--expo-go] [--dry-run]
+Usage: wf android start-device [--expo-go] [--dry-run]
 
-Starts the on-demand redroid on the VM (container --name, default WF_ANDROID_NAME, else rdl; adb on port --port, default
-5555, of the agent-shell node) and waits for it to boot. A fresh device boots slim: every package outside the core set and
-the --with features is disabled (`wf android list-devices` shows each feature). Idempotent: a running device at the same
-screen is kept as it is unless --slim, --with or --stock is given; one at another screen is stopped and booted again.
-Nothing stays resident between runs, so idle cost is zero. The script's progress goes to stderr; stdout carries the one
-JSON line. Not lease-guarded: nobody holds a lease on a device that is not running.
+Boots the SDK emulator as a local process at serial emulator-5554 (the guest reaches the host at 10.0.2.2) and waits for it
+to boot. The script's progress goes to stderr; stdout carries the one JSON line.
 
 Options:
-  --screen <WxH@dpi>     screen (default: 480x1040@213: a Galaxy S25 in dp, 360 x 780, fewer pixels than 540x960@240)
-  --expo-go              install Expo Go 58.0.5 once booted (also on a device that is already running)
-  --with <features>      keep these features on, comma separated (camera,files,...)
-  --slim                 apply the slim set to a device that is already running
-  --stock                enable every package again (no slimming)
-  --name <container>     container name (default: WF_ANDROID_NAME, else rdl), to run beside another device
-  --port <n>             host adb port (default: 5555)
-  --dry-run              print the VM script in result.script instead of running it (was --print)
+  --expo-go              install Expo Go 58.0.5 once booted
+  --dry-run              print the script in result.script instead of running it
 
-Result: {name, screen, port, expoGo}; with --dry-run {dryRun: true, script}
+Result: {name, provider, expoGo}; with --dry-run {dryRun: true, script}
 ```
 
 </details>
 
 ### `wf android stop-device`
 
-Stops the on-demand redroid gracefully (Android gets 30 s to write its state) and removes the container (--name, default WF_ANDROID_NAME, else rdl), reporting the VM's MemAvailable before and after on stderr. The /data volume is kept, so the next boot stays fast. Not lease-guarded: a crashed run's stale lease must never keep CI's teardown from freeing the VM.
+Kills the local emulator process.
 
-Usage: `wf android stop-device [--name N] [--dry-run]`
+Usage: `wf android stop-device [--dry-run]`
 
 | Option | Meaning |
 |---|---|
-| `--name <container>` | container name (default: WF_ANDROID_NAME, else rdl) |
-| `--dry-run` | print the VM script in result.script instead of running it (was --print) |
+| `--dry-run` | print the script in result.script instead of running it |
 
 Examples:
 
 ```sh
 wf android stop-device
-wf android stop-device --dry-run
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf android stop-device [--name N] [--dry-run]
+Usage: wf android stop-device [--dry-run]
 
-Stops the on-demand redroid gracefully (Android gets 30 s to write its state) and removes the container (--name, default
-WF_ANDROID_NAME, else rdl), reporting the VM's MemAvailable before and after on stderr. The /data volume is kept, so the
-next boot stays fast. Not lease-guarded: a crashed run's stale lease must never keep CI's teardown from freeing the VM.
+Kills the local emulator process.
 
 Options:
-  --name <container>     container name (default: WF_ANDROID_NAME, else rdl)
-  --dry-run              print the VM script in result.script instead of running it (was --print)
+  --dry-run              print the script in result.script instead of running it
 
 Result: {name, stopped: true}; with --dry-run {dryRun: true, script}
 ```
 
 </details>
-
-## browser
 
 ### `wf browser`
 
@@ -572,7 +448,7 @@ Devices:
   stop-device [--device N | --all]
                          closes the session, or every session
   list-devices           the daemon, the open sessions (with the pid of a test that owns one) and the screen presets
-  hierarchy [--device N] the screen's elements as JSON, to write a selector from
+  hierarchy [--device N] [--interactive] [--diff] inspect elements or changes
 
 Tests:
   test <script.lua>      runs one Lua test (`wf browser test --help`); `test --api` prints the script API
@@ -603,7 +479,7 @@ Runs one Lua script against the browser harness (Maestro's `maestro test`): Chro
 
 Every run ends with <test-output-dir>/report.{json,html} (default .agents/tmp/runs/<script>-<ms>; schema in `wf browser test --api`), timing.jsonl and, unless --no-record, run.mp4; --publish uploads the run as a bundle (`wf test publish`) and posts its test_runs row. Output: the script's log lines and its report:, bundle:, recording: and goldens: lines.
 
-Usage: `wf browser test <script.lua> [--env K=V]... [--publish] [--test-output-dir D] [--no-record] [--update-goldens] [--goldens-dir D] [--logpoint file:line[:cond]]... [--device D] [--screen-size P] [--frame F]`
+Usage: `wf browser test <script.lua> [--env K=V]... [--publish] [--test-output-dir D] [--no-record] [--update-goldens] [--goldens-dir D] [--logpoint file:line[:cond]]... [--device D] [--screen-size P] [--frame F] [--cdp-endpoint URL]`
 
 Examples:
 
@@ -617,6 +493,7 @@ wf browser test e2e/web-goldens.lua --env base=http://127.0.0.1:8080 --screen-si
 ```text
 Usage: wf browser test <script.lua> [--env K=V]... [--publish] [--test-output-dir D] [--no-record] [--update-goldens]
                        [--goldens-dir D] [--logpoint file:line[:cond]]... [--device D] [--screen-size P] [--frame F]
+                       [--speed N] [--cdp-endpoint URL]
        wf browser test --api [--json]
 
 Runs one Lua script against the browser harness (Maestro's `maestro test`): Chromium framed as the phone preset
@@ -626,6 +503,13 @@ screen|bezel|document (else WF_BROWSER_FRAME). The script drives `device` with t
 run-<pid>), marked with the test's pid, so a verb typed by hand never drives it. --logpoint arms a source-mapped
 logpoint before the first page loads; its hits land in <test-output-dir>/debug.jsonl. assert_screenshot compares
 with its golden (docs/runbooks/goldens/browser/, or --goldens-dir) on every run; --update-goldens writes them instead.
+--speed N (else WF_TEST_SPEED; 1 to 4, default 1, anything else is a usage error) runs the user's gestures and typing
+at N times their pace: the swipe verb's default 400 ms, scroll_until_visible's 600 ms drags and the pauses between typed
+keys are divided by N, a swipe never below 250 ms so a drag stays a drag. A duration the script passes, a stroke, a
+sleep, a wait and a timeout keep their own time. The report's speed says which ran; CI runs the browser at 2.
+
+--cdp-endpoint URL attaches the run to a desktop page at a loopback DevTools endpoint.
+The script can read the existing page immediately, and the run detaches on exit.
 
 Every run ends with <test-output-dir>/report.{json,html} (default .agents/tmp/runs/<script>-<ms>; schema in
 `wf browser test --api`), timing.jsonl and, unless --no-record, run.mp4; --publish uploads the run as a bundle
@@ -725,19 +609,20 @@ screens: [{id, label, viewport: {width, height}, dpr, ...}]}
 
 The screen's elements as JSON (Maestro's `maestro hierarchy`), so an agent can write a selector: every on-screen element with a test id, an accessibility label, its own text or a field value, the app page first, then its same-origin frames (the editor's web view), at most 500. Bounds are clipped to the screen; text is a field's value for an input. Every failed wait writes the same dump as evidence.
 
-Usage: `wf browser hierarchy [--device N]`
+Usage: `wf browser hierarchy [--device N] [--interactive] [--diff]`
 
 Examples:
 
 ```sh
 wf browser hierarchy
 wf browser hierarchy --device code
+wf browser hierarchy --interactive --diff
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf browser hierarchy [--device N]
+Usage: wf browser hierarchy [--device N] [--interactive] [--diff]
 
 The screen's elements as JSON (Maestro's `maestro hierarchy`), so an agent can write a selector: every on-screen element
 with a test id, an accessibility label, its own text or a field value, the app page first, then its same-origin frames
@@ -745,6 +630,13 @@ with a test id, an accessibility label, its own text or a field value, the app p
 failed wait writes the same dump as evidence.
 
 Result: {platform, elements: [{id, label, text, bounds: {left, top, right, bottom}, frame}]}
+
+`--interactive` reads Chrome's accessibility tree for the app. It reports interactive roles and computed names, including
+unnamed controls, with a test id when available. Result: {platform, scope, elements: [{id, role, name, frame}]}.
+
+`--diff` compares with the previous diff read for this device and scope. Its first read establishes the baseline. It ignores
+bounds changes and reports visible elements or, with `--interactive`, accessibility controls.
+Result: {platform, scope, baseline, added, removed, changed: [{before, after}]}.
 ```
 
 </details>
@@ -1641,75 +1533,6 @@ Options:
 
 </details>
 
-#### `wf cache guard`
-
-Keep the tenancy's Object Storage under its cap: evict above 85 percent down to 70, never fails
-
-Usage: `wf cache guard [options]`
-
-Examples:
-
-```sh
-wf cache guard
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf cache guard [options]
-
-Keep the tenancy's Object Storage under its cap. Every bucket (build-cache,
-verification-artifacts, pnpm-cache, goldens, tfstate) shares one 20 GB quota
-(clis/blob-cache/data/budget.json tenancyStoredBytes, held equal to
-infra/oracle-cloud/always-free-quota.tf by a test), and a full tenancy rejects
-every write with StorageQuotaExceeded. Above 85 percent of the cap the guard
-deletes until usage is under 70 percent, cheapest first and oldest first within a
-class: sccache/, metro/, probe/, nx/, the old pnpm stores (never the newest store
-and its sidecar), verification test-runs bundles older than 3 days, then eas-updates
-and device-lab older than 3 days. It never touches tfstate, goldens, libs, meta/,
-latest-<branch> pointers, the update group a pointer names (read from the pointer;
-when one cannot be read no update group goes), or any object younger than 1 day.
-A delete names the version the object was listed with, so one rewritten since is
-left alone. Evicted test-runs bundles stay listed in verification/test-runs/index.json:
-whatever follows an index entry must tolerate a 404.
-
-The CI runner holds no OCI credential. Without --local the guard asks agent-shell,
-which does, to run `wf cache guard --local` through vm-ops-api's exec route (the
-signed access `wf vm exec` and the deploy legs use) and waits at most 45 seconds.
---local uses the `oci` CLI and ~/.oci of the machine it runs on, writing
-~/.oci/config from the OCI_* vault secrets when it is missing.
-
-It never fails: one JSON line on stdout and exit 0 on every path, a store that
-cannot be reached included. Every listing, read and delete stops at a 30 second
-limit on the machine that runs it, so the line is printed before its shell's
-timeout. The plan job of pipeline.yml (vm flavor) starts it in the background and shows the
-line in the run summary. A skipped line on run after run is a broken guard (no
-oci CLI, no ~/.oci, an old wf on agent-shell), not noise.
-
-Output: {event: "storage-guard", ok, action, usedBytes, usedBytesAfter, capBytes,
-highWaterBytes, lowWaterBytes, deletedObjects, freedBytes, buckets: {name: bytes},
-layers: {bucket: {layer: bytes}}, evicted: {class: {objects, bytes}},
-changedSinceListing, wouldDelete?: {objects, bytes, listed: [{bucket, name, bytes,
-class}]}, skipCode?, skip?}.
-action is none (under the high-water mark), evicted (back under the low-water
-mark), short (nothing more may be deleted, a delete failed or the time ran out),
-would-evict (--dry-run over the high-water mark) or skipped (the tenancy could not
-be measured; ok is false). skipCode is one of unmeasurable, config-missing,
-listing-failed, pointer-unreadable, delete-failed, time-limit, relay-unreachable,
-relay-timeout, relay-no-result; skip is the cause with key blocks and passphrases
-removed. deletedObjects and freedBytes count what the store confirmed deleted.
-Usage is what the listings of the build-cache and verification-artifacts buckets
-add up to (a bucket's own size figure lags a delete by hours); the other buckets
-count their approximate size.
-
-Options:
-  --local     run here with this machine's oci CLI instead of on agent-shell
-  --dry-run   decide as a real run would and delete nothing (action would-evict)
-  -h, --help  display help for command
-```
-
-</details>
-
 #### `wf cache purge`
 
 Start a new, empty generation (every kind starts over; the old entries expire by lifecycle)
@@ -1853,15 +1676,13 @@ Options:
 
 Verify a change or the repository. One mode per run; the rest of the line goes to that mode.
 
-Usage: `wf check [options] [sha]`
+Usage: `wf check [options]`
 
 | Option | Meaning |
 |---|---|
 | `--staged` | the lefthook pre-commit gate: lint, simplicity budget, wf bundle freshness, affected typecheck and tests, cassette sets, secrets |
 | `--budget` | the simplicity budget only |
 | `--cargo-inputs` | JSON list of the packages whose test:flow or test:integration only runs cargo; fails on one whose Nx inputs lack `{ "externalDependencies": [] }` (the npm layout differs by CPU, so the gate's hash never matches CI's) |
-| `--deployed <sha>` | tier 3: wait for /health to report <sha>, then probe (--base, --publish, --no-publish-eas, --dry-run, ...) |
-| `--health` | repo-wide snapshot: container status, BetterStack liveness and error counts; --run-tests runs every tier, --run-expensive-e2e adds the ones that spend real resources, --list-unit-targets lists them |
 | `--visual` | visual gate over changed routes: screenshots vs baselines, console errors, vision judges |
 | `--drift` | fail when the generated agent config or the editor bundle is stale |
 
@@ -1870,19 +1691,15 @@ Examples:
 ```sh
 wf check --budget
 wf check --staged
-wf check --health --list-unit-targets
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf check [options] [sha]
+Usage: wf check [options]
 
 Verify a change or the repository. One mode per run; the rest of the line goes to
 that mode.
-
-Arguments:
-  sha                dev SHA to run tier 3 against (same as --deployed <sha>)
 
 Options:
   --staged           the lefthook pre-commit gate: lint, simplicity budget, dead
@@ -1924,16 +1741,28 @@ Options:
                      only reads. The deploys, the services' e2e and the browser
                      and Android tests still run in CI
   --budget           the simplicity budget only
+  --workspace-crossings  JSON list of the path dependencies that cross a Cargo
+                     workspace boundary; fails on one not in
+                     clis/pipeline/data/workspace-crossings.json or an entry
+                     that no longer crosses (the list only shrinks)
+  --ts-packages      JSON list of the TypeScript packages outside frontend/;
+                     fails on one not in clis/pipeline/data/ts-packages.json or
+                     an entry with no package.json (the list only shrinks)
+  --layout           every package's declared type (clis/pipeline/data/
+                     package-types.json), placement, dependency edges and
+                     generated-region drift, as JSON; --strict exits 1 on a
+                     finding not in layout-known.json; --write regenerates the
+                     generated regions. A pass proves shape and edges only:
+                     that each package is listed, sits the way its type says
+                     and imports only what its type allows. It says nothing
+                     about behaviour, naming inside a ring or test coverage.
+  --task-config      Check the resolved Nx graph for lint coverage and valid
+                     cache configuration. Runs no package tasks or remote cache calls.
+                     The staged gate runs it when task configuration changes.
   --cargo-inputs     JSON list of the packages whose test:flow or test:integration
                      only runs cargo; fails on one whose Nx inputs lack
                      { "externalDependencies": [] } (the npm layout differs by
                      CPU, so the gate's hash would never match CI's)
-  --deployed <sha>   tier 3: wait for /health to report <sha>, then probe
-                     (--base, --publish, --no-publish-eas, --dry-run, ...)
-  --health           repo-wide snapshot: container status, BetterStack
-                     liveness and error counts; --run-tests runs every tier,
-                     --run-expensive-e2e adds the ones that spend real
-                     resources, --list-unit-targets lists them
   --visual           visual gate over changed routes: screenshots vs baselines,
                      console errors, vision judges
   --drift            fail when the generated agent config or the editor bundle
@@ -1943,6 +1772,10 @@ Options:
                      Lua device:<method> or pnpm script that no longer exists
                      (goals: their verbs and methods; with --staged: as the
                      index holds it, what a commit would record)
+  --arch             fail when an architecture baseline or ast-grep ignores
+                     list grew past `git merge-base HEAD origin/dev` or names a
+                     wildcard path, or an ast-grep rule has no test with a
+                     valid and an invalid case (also run by --staged)
   -h, --help         display help for command
 ```
 
@@ -1990,6 +1823,9 @@ Commands:
   cache-health [options]
                        Fail the run when a cache layer degraded, lost or
                        refused a write.
+  compiler-output <export-dir|bundle.js>
+                       What Tamagui's compiler left in an iOS bundle: a report
+                       for the run comment and the CI database.
   db <merge|record|query>
                        The sealed CI database on the state ref.
   comment [options]    Comment on the pushed commit what failed in this CI run,
@@ -2068,8 +1904,7 @@ its jobs read to $GITHUB_OUTPUT.
                          the changed packages cannot be listed; a rotated backend token is not
                          seen, publish it with --force (--force: all legs and the update; --also <a,b>: those services too, changed or not;
                          --since <sha>: compare with that commit instead of what
-                         each service runs and the pointer names, asking vm-ops-api and the
-                         state ref nothing, so no tailnet name is checked either; --github-output:
+                         the pointer names, asking the state ref nothing, so no tailnet name is checked either; --github-output:
                          append legs= and eas_update= to $GITHUB_OUTPUT)
   tags [--sha <commit>] [--services <a,b>] [--fresh] [--github-output]
                          the tags of the commit message (default HEAD): [ci:flow,unit,service,browser,android]
@@ -2248,7 +2083,7 @@ is reported on stderr and never fails the step: exit 0 either way.
 Environment: GITHUB_TOKEN (actions: read, pull-requests: write),
 GITHUB_REPOSITORY, GITHUB_RUN_ID and GITHUB_SHA; optional GITHUB_API_URL,
 GITHUB_SERVER_URL, GITHUB_REF_NAME (the branch whose pull request it is),
-WF_VM_STATS_URL and WF_CI_LOG_CACHE (the directory finished jobs' logs are kept
+and WF_CI_LOG_CACHE (the directory finished jobs' logs are kept
 in, default ~/.cache/wf/ci-logs).
 
 Output: one JSON line {ok, posted, action?, commentId?, reason?}; action is
@@ -2294,10 +2129,8 @@ to finish is not live and valid. Checks run in parallel:
                   fails and names itself, no store declared passes
   ledger          the database answers and the ledger's tables exist (a
                   warning only: the audit skips its task checks without it)
-  vm-ops-api      a signed /health answers over the tailnet (every deploy leg
-                  goes through it)
-  reporting-service, remote-chat-agent
-                  /health answers (remote-chat-agent is a warning only)
+  remote-chat-agent
+                  /health answers (a warning only)
   runner-disk     10 GB free on the checkout's volume
   runner-memory   1 GB available
   github          the token is valid and 200 API calls are left
@@ -2307,7 +2140,7 @@ detail, next}]} and a table in the job summary; exit 1 when a required check
 failed. A check that is not required is a warning.
 
 Environment: GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID and GITHUB_SHA;
-optional GITHUB_API_URL, GITHUB_STEP_SUMMARY, WF_VM_STATS_URL (reporting-service),
+optional GITHUB_API_URL, GITHUB_STEP_SUMMARY,
 WF_PREFLIGHT_HEALTH (`name=url,name=url`, replaces the service checks) and
 WF_BLOB_CACHE=off.
 
@@ -2651,6 +2484,51 @@ Options:
 
 </details>
 
+### `wf ci compiler-output`
+
+What Tamagui's compiler left in an iOS bundle exported without bytecode: a report, never a gate.
+
+Usage: `wf ci compiler-output <export-dir|bundle.js> [--skin <name>]`
+
+Examples:
+
+```sh
+pnpm exec expo export --platform ios --no-bytecode --output-dir "$RUNNER_TEMP/compiler-export"
+wf ci compiler-output "$RUNNER_TEMP/compiler-export"
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf ci compiler-output <export-dir|bundle.js> [--skin <name>]
+
+What Tamagui's compiler left in an iOS bundle exported without bytecode
+(`expo export --platform ios --no-bytecode`): a report, never a gate.
+
+Counted as call sites in the JavaScript:
+  runtimeXStack, runtimeYStack   stacks the compiler could not flatten, which
+                                 Tamagui still resolves on every render
+  hoistedStyles                  styles of flattened elements, built once
+  stableStyleViews               flattened views bound to the theme
+  bundleBytes                    the size of the bundle
+
+<export-dir> is searched for its largest .js file. --skin (default tamagui)
+labels the build the bundle came from (EXPO_PUBLIC_SKIN).
+
+The counts also go to the job's log as one line (`compiler.output`), which the
+run comment shows under the job, and to CI_METRICS as ci.compiler.output{skin,
+measure} (the job-local database, merged by `wf ci db merge`).
+
+Output: one JSON line {ok, skin, bundle, runtimeXStack, runtimeYStack,
+hoistedStyles, stableStyleViews, bundleBytes}; exit 1 with {ok:false, error,
+next} when the path holds no bundle.
+
+Example:
+  wf ci compiler-output dist-compiler
+```
+
+</details>
+
 ### `wf ci db`
 
 The sealed CI database on the state ref: what CI used to send to HEALTH_RPT through ORDS.
@@ -2779,7 +2657,7 @@ checks.
 
 Environment: GITHUB_TOKEN (actions: read), GITHUB_REPOSITORY, GITHUB_RUN_ID and
 GITHUB_SHA (the audit's own run; the judged runs come from the listing);
-optional GITHUB_STEP_SUMMARY, WF_VM_STATS_URL, GITHUB_API_URL, WF_CI_LEDGER_FILE,
+optional GITHUB_STEP_SUMMARY, GITHUB_API_URL, WF_CI_LEDGER_FILE,
 HEALTH_REPORTS_ORDS_BASE_URL and HEALTH_REPORTS_ORDS_PASSWORD (the environment,
 then the vault), WF_PNPM_SAVE_JOB and WF_NX_BIN.
 
@@ -2839,12 +2717,7 @@ the longest jobs, runner waits from created to started, and the slowest steps,
 tests, test suites and Nx tasks, read from the job logs' timestamps); a
 Jobs table (result, job, time with a bar against the longest job, notes: cache
 hit rate, Nx replays, docker layers cached, EAS export, upload and served
-seconds, the slowest step); the VM during the run (CPU, memory, I/O wait,
-memory pressure, load, swap and the docker call: average, peak and when, and
-whether the VM stopped sampling), read from reporting-service over the tailnet
-(WF_VM_STATS_URL, default http://reporting-service:8791; a line says why when it
-cannot be read), then per job CPU, I/O wait and memory, and the containers that
-used the VM, biggest disk writers first; a Cache section (build cache, Nx replays,
+seconds, the slowest step); a Cache section (build cache, Nx replays,
 sccache and docker layers per job and for the run, and the tasks that ran for lack
 of a hit, slowest first); the e2e units of the commit (from the file WF_CI_RESULTS
 names, written by `wf test results --json`); and collapsed blocks with the slowest
@@ -2880,8 +2753,7 @@ reason and the exit code stays 0.
 Environment: GITHUB_TOKEN (contents: write to comment, actions: read for the
 jobs and their logs, pull-requests: write and issues: write for the pull
 request comment), GITHUB_REPOSITORY, GITHUB_RUN_ID and GITHUB_SHA; optional
-RUNNER_NAME (the marker and header), GITHUB_STEP_SUMMARY, WF_CI_RESULTS and
-WF_VM_STATS_URL; optional
+RUNNER_NAME (the marker and header), GITHUB_STEP_SUMMARY, WF_CI_RESULTS; optional
 GITHUB_API_URL (default https://api.github.com), GITHUB_SERVER_URL (default
 https://github.com) and GITHUB_REF_NAME (the branch in the header). The CI
 workflow's report job sets them.
@@ -2901,6 +2773,27 @@ Options:
   --dry-run   print the comment as the body field of the JSON line (read it
               with `jq -r .body`) and post nothing
   -h, --help  display help for command
+```
+
+</details>
+
+## content
+
+### `wf content`
+
+Generate the bundled offline Tamil course from the approved Anki deck.
+
+Usage: `wf content import-tamil <deck.apkg> [--check]`
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf content import-tamil <deck.apkg> [--check]
+
+Generate the bundled offline Tamil course from the approved Anki deck.
+Use --check to compare the checked-in curriculum and Tamil audio byte for byte.
+Prints JSON with notes, topics, tamilAudio and audioBytes.
+Requires Python 3.11 or newer.
 ```
 
 </details>
@@ -3133,6 +3026,72 @@ Output: {"ok","scheme","report","counts":{match,updated,mismatch,missing,errors}
 ```
 
 </details>
+
+## ios
+
+### `wf ios`
+
+The iOS simulator harness with Appium and idb drivers.
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf ios <command> [options]
+
+Select a simulator with --device <UDID> and --driver appium|idb (idb by default). Use wf test prepare-ios
+to provision a simulator. Each command returns one JSON line. Use --help on a verb
+for its arguments and result.
+
+Simulator:
+  hierarchy --device <UDID> --driver appium  list the current accessibility tree as JSON.
+  tap-on --id <testID> --device <UDID> --driver appium  tap an element from the tree.
+  WF_IOS_DRIVER selects a default for a run, and WF_IOS_APPIUM_URL selects the local Appium server.
+  Appium defaults to http://127.0.0.1:4723 and WF_IOS_APP_ID defaults to host.exp.Exponent.
+
+Network:
+  trust get|add|remove   read, install or remove one CA on the simulator
+  proxy get|set|restore read or change the named Mac network service
+
+Tests:
+  test <file.lua> --device <UDID> [--driver appium|idb] [options]
+                         runs a Lua test (wf ios test --api lists the script API)
+```
+
+</details>
+
+### `wf ios trust`
+
+Manage a session CA on a disposable iOS simulator.
+
+```text
+Usage: wf ios trust get|remove --device <UDID> --fingerprint sha256:<hex>
+       wf ios trust add --device <UDID> --certificate <PEM-or-DER-file|->
+
+Read, add or remove one test CA on an explicitly selected iOS simulator.
+The add command accepts the public certificate on stdin with --certificate -.
+Removing an installed root restarts a booted simulator so trustd reloads
+the trust store. Other root certificates and app keychain entries remain.
+
+Output: {ok, platform, command, action, device, result: {fingerprint, trusted}}
+```
+
+### `wf ios proxy`
+
+Read or restore the Mac proxy used by a disposable iOS simulator.
+
+```text
+Usage: wf ios proxy get --device <UDID> --service <name>
+       wf ios proxy set --device <UDID> --service <name> --address <loopback:port> --allow-host-proxy
+       wf ios proxy restore --device <UDID> --service <name> --snapshot <file|-> --allow-host-proxy
+
+Read or update HTTP and HTTPS proxy settings for the Mac network service
+the selected simulator uses. Save the result object of get for restore.
+Use --snapshot - to pass that object on stdin. Changing the host network
+requires the flag on a developer Mac and macOS administrator privileges.
+Use sudo -v before running a managed session when sudo needs authorization.
+
+Output: {ok, platform, command, action, device, result}
+```
 
 ## log
 
@@ -3747,6 +3706,7 @@ Commands:
                            sync-pricing
   sessions                 The sessions the rca service keeps: rm
   bearers                  The rca service's device bearers: mint, list, revoke
+  mcp                      Expose RCA turns to an MCP client over stdio
   login                    The agent CLIs' logins at the workspace host: start,
                            respond, complete, cancel, status, logout
 ```
@@ -4047,6 +4007,39 @@ no such bearer or cannot be reached ({ok: false, error, status, next}).
 
 Options:
   -h, --help  display help for command
+```
+
+</details>
+
+### `wf rca mcp`
+
+Start a stdio MCP server for one RCA service. Configure the MCP client to supply an environment variable containing a device bearer for that service.
+
+Usage: `wf rca mcp --url <ws://host:port> --secret-env <name>`
+
+Examples:
+
+```sh
+wf rca mcp --url ws://127.0.0.1:28787 --secret-env RCA_DEVICE_BEARER
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf rca mcp --url <ws://host:port> --secret-env <name>
+
+Start a stdio MCP server for one RCA service. Pass the name of an environment
+variable containing one device bearer minted for that service. The endpoint must be on loopback or a private network.
+
+Tools start a turn in an attached workspace, follow ordered text and tool output,
+and interrupt a named turn. A client that supplies a progress token receives
+live progress. Follow resumes its RCA subscription after a disconnected socket
+and returns the completed assistant text and last event sequence.
+
+Options:
+  --url <address>    RCA service origin (ws://host:port)
+  --secret-env <name>  Name of the environment variable holding the device bearer
+  -h, --help          Display help
 ```
 
 </details>
@@ -4424,9 +4417,12 @@ Commands:
   fetch [options] <run-id|latest>  Download a published run into this checkout
   import [options] <format> <legacy-dir>  Convert legacy CLI fixtures into an imported set
   export [options] <format> <set>  Rebuild the legacy files of an imported set and check their hashes
+  conductor prepare <fixture-dir>  Prepare a private copy of pinned Conductor Desktop
+  conductor run <mode> <fixture-dir> <script.lua>  Drive the fixture through the browser harness
   proxy [options] --upstream <url> --out <file>  Observe the native T3 mobile app against its own server
   proxy record [options] --set <dir> --upstream <url>  Record a client against its server as a replayable cassette set
   proxy replay [options] <set>  Answer an unmodified client from a cassette set, with no server
+  proxy restore [options]  Recover device settings after an interrupted Mimic run
   proxy check [options] <set> --addr <host:port>  Check a server against what a recorded client and its reference said
   help [command]              display help for command
 ```
@@ -5324,6 +5320,49 @@ Options:
 
 </details>
 
+### `wf mimic conductor prepare`
+
+```text
+Usage: wf mimic conductor prepare <fixture-dir> [--app <Conductor.app>]
+
+Verify the vendor signatures and SHA-256 pin for Conductor 0.101.2 on macOS.
+Prepare a private, locally signed copy with separate renderer and native data
+directories. Sign into a synthetic fixture account and import its test repository
+once before recording. Requires Python 3.11 or later, Node 22.12 or later, and pnpm.
+
+Output (schema mimic-conductor/1): {ok, version, fixture, sha256} or {ok, error}.
+```
+
+### `wf mimic conductor run`
+
+```text
+Usage: wf mimic conductor run <reference|replay|mapper> <fixture-dir> <script.lua>
+       --out <new-dir> [--publish] [--offscreen] [--prepare-js <file>]
+       [--set <cassette-dir>] [--listener 127.0.0.1:<port>]
+       [--account-listener 127.0.0.1:<port>]
+       [--record-set <cassette-dir>] [--mask <value=stand-in,...>]
+       [--reply-path <fixture-path=local-path,...>]
+
+Run one browser harness script against the fixture renderer. Reference starts the
+vendor native server. Replay starts Mimic from the required --set. Mapper sends
+the renderer to the required --listener for a running local adapter. --publish
+publishes the browser report and recording for the synthetic fixture.
+--offscreen keeps the Electron window hidden while the browser harness drives
+and records the renderer. The result includes its paint evidence.
+--prepare-js evaluates the fixture script in the renderer before recording.
+The expression returns true when ready and false while the fixture loads.
+Reference mode with --record-set routes native traffic through Mimic. The
+profile path and additional --mask values are replaced in the cassette and
+normalised the same way during replay. A newly prepared fixture can send its
+account API calls to --account-listener. Use this option with an account stub and
+synthetic account values in the disposable profile. During replay, --reply-path restores
+selected workspace paths in socket replies for local file reads. Use --mask for
+matching those local paths in requests. The saved cassette keeps the fixture paths.
+
+Output (schema mimic-conductor/1): {ok, mode, cdpEndpoint, proxyListener,
+  nativePort, accountListener?, report, exit, offscreen?, bundle?, replay?, recorded?, error?}. The private fixture persists.
+```
+
 ### `wf mimic proxy`
 
 Observe the native T3 mobile app against the server it is configured for
@@ -5463,18 +5502,21 @@ A host on the list is intercepted: the client meets a certificate of a test CA
 made for this run, and the real server's certificate is validated against the
 public roots and --upstream-ca before anything is sent to it. The CA's
 certificate is written to --ca-out for the test environment to trust; its key
-exists only in the memory of the verb and is never written. Every other host
+exists only in the memory of the verb. The startup message and --ready JSON
+include enrollment.url (a DER certificate download), its SHA-256 fingerprint
+and install, trust and removal steps. Every other host
 is tunnelled unread, so the other apps of the device keep working. HTTP/1.1
 and WebSocket are read, and the proxy offers nothing else to an intercepted
 client. "gaps" says what the recording does not cover: hosts whose client
-rejected the test CA (rejected_ca), hosts whose certificate did not validate
+rejected the test CA (rejected_ca), connections without a shared ALPN protocol
+(unsupported_alpn, for example clients that offer only HTTP/2), hosts whose
+certificate did not validate
 (untrusted_upstream), hosts that passed through unread (tunnelled), and
 approved hosts no connection asked for (never_seen: a client that bypassed the
 proxy, or never used them). An exchange is written with its full address
 (row `http:GET https://host/path`).
 
-Nothing is written while the run lasts. When it ends (--duration, --max-events
-or Ctrl-C), what crossed is sanitised in memory and only then written:
+The cassette is written when the run ends. After --duration, --max-events or Ctrl-C, traffic is sanitised in memory before writing:
 
   - a credential becomes a fixture value (fx-access-token-1), the same one
     wherever that credential appears, so a replay keeps the relationship
@@ -5508,10 +5550,23 @@ A new set recorded with --preset t3 gets [proxy.replay] ignore_keys =
 ["httpSnapshotFallback", "afterSequence"] in its mimic.toml (see
 `wf mimic proxy replay`).
 
+The managed simulator session journals its previous proxy and trust before
+changing them. The proxy restores that state on exit or SIGTERM. If the
+process is killed, use `wf mimic proxy restore` with the same device and
+proxy service.
+
+With --client-ip, the explicit listener accepts only that peer and refuses
+hosts outside --allow-host. Bind a specific private or link-local address
+with --listen and configure the phone's proxy manually.
+
 Options:
   --set <dir>             the cassette set to write
   --upstream <url>        the server to record (http://127.0.0.1:<port>)
   --allow-host <host[:port]>,...  be an explicit proxy, and read these hosts only
+  --device <UDID>        manage trust and proxy for this disposable simulator
+  --proxy-service <name> with --device: Mac network service to change and restore
+  --client-ip <IPv4>     restrict a private explicit listener to one phone IP
+  --allow-host-proxy     allow the Mac proxy change on a developer Mac
   --ca-out <file>         with --allow-host: where the test CA's certificate is written
   --upstream-ca <pem>     with --allow-host: one more CA a real server's certificate may chain to
   --listen <addr>         where to listen (default 127.0.0.1:0)
@@ -5530,7 +5585,7 @@ Options:
 
 Output (schema mimic-proxy-record/1):
   {schema, ok, set, kind: recorded|authored, upstream, listen, interactions, http, ws, upstream_connections,
-  fixtures: {<kind>: count}, failures, gaps: {tunnelled, refused, rejected_ca, untrusted_upstream, never_seen}, wrote, warnings, next}
+  fixtures: {<kind>: count}, failures, enrollment?, device_session?, gaps: {intercepted?, tunnelled, refused, rejected_ca, unsupported_alpn?, untrusted_upstream, never_seen}, wrote, warnings, next}
 Exit 0 written and clean, 1 a connection failed or the run could not be made
 safe (then "error" says where, never the value), 2 a usage or environment error.
 ```
@@ -5571,7 +5626,10 @@ the verb is an explicit proxy. An approved host is answered from the cassette
 under a test CA made for this run (its certificate goes to --ca-out, its key
 is never written), and every other host is refused with a 403, so nothing
 leaves the machine. "gaps" names the refused hosts and the clients that
-rejected the test CA.
+rejected the test CA, alongside intercepted connection counts. The startup
+message and --ready JSON include enrollment.url (a DER certificate download),
+its SHA-256 fingerprint and install, trust and removal steps. The replay CA
+is new, so it must be trusted separately from the recording CA.
 
   wf mimic proxy replay /tmp/api-run --allow-host api.fixture.test --ca-out /tmp/mimic-ca.pem --listen 127.0.0.1:18700
 
@@ -5589,6 +5647,13 @@ a value of this machine the client still holds from the run that was recorded
 (the home and temp directory, the host and user name, a tailnet name, and what
 --mask adds) is compared as the fixture value the recording has in its place.
 
+The set may also list rebase_time = ["expiresAt"] under [proxy.replay].
+Named absolute timestamps in JSON HTTP and WebSocket replies are shifted by
+the difference between replay start and the cassette's recorded_at. The
+proxy accepts RFC 3339 text and integer Unix timestamps in seconds or
+milliseconds. For integers it chooses the unit closest to recorded_at.
+Relative durations such as expires_in should stay out of rebase_time.
+
 A socket whose replies name the request they answer (the T3 orchestration
 socket, JSON-RPC) is replayed by request: a request takes the recorded request
 of the same method and payload, and gets that one's recorded replies, in
@@ -5603,26 +5668,57 @@ exits 1, and "mismatches" names the route or method, why, the request as
 received (credentials masked) and the nearest recording with its place in the
 cassette (interactions.jsonl:<line>, step <n>) and the fields that differ.
 
+The managed simulator session journals its previous proxy and trust before
+changing them. The proxy restores that state on exit or SIGTERM. If the
+process is killed, use `wf mimic proxy restore` with the same device and
+proxy service.
+
+With --client-ip, the explicit listener accepts only that peer and refuses
+hosts outside --allow-host. Bind a specific private or link-local address
+with --listen and configure the phone's proxy manually.
+
 Options:
   --listen <addr>         where to listen (default 127.0.0.1:0)
   --duration <seconds>    stop after this long
   --settle-ms <ms>        how long a client is quiet before held replies go out (default 300)
   --fail-fast             stop at the first mismatch
   --allow-host <host[:port]>,...  be an explicit proxy for these hosts, and refuse every other
+  --device <UDID>        manage trust and proxy for this disposable simulator
+  --proxy-service <name> with --device: Mac network service to change and restore
+  --client-ip <IPv4>     restrict a private explicit listener to one phone IP
+  --allow-host-proxy     allow the Mac proxy change on a developer Mac
   --ca-out <file>         with --allow-host: where the test CA's certificate is written
   --mask <value>=<stand-in>,...  more values of this machine, as given to the record
+  --reply-path <fixture-path>=<local-path>,...  restore selected paths in WebSocket JSON replies
   --suite <name>          write $WF_TEST_OUTPUT_DIR/<name>/report.json
   --ready <file>          write the listening address here once the replay is up
   -h, --help              display help for command
 
 Output (schema mimic-proxy-replay/1):
-  {schema, ok, set, kind, listen, upstream_connections, gaps, http: {matched, reused}, ws: {connections, matched, reused},
+  {schema, ok, set, kind, listen, upstream_connections, enrollment?, device_session?, gaps, http: {matched, reused}, ws: {connections, matched, reused},
   mismatch_count, mismatches: [{protocol, what, connection?, reason, received, nearest?: {interaction, cassette, step?, diff}}],
   unused, evidence: {report}, warnings, next}
 Exit 0 every request had a recording, 1 a mismatch, 2 a usage or environment error.
 ```
 
 </details>
+
+### `wf mimic proxy restore`
+
+Recover device settings after an interrupted Mimic run.
+
+```text
+Usage: wf mimic proxy restore --device <UDID> --proxy-service <name> [--allow-host-proxy]
+
+Restore the HTTP and HTTPS proxy settings and CA trust from an interrupted
+managed simulator recording or replay. Use the same simulator, network
+service and XDG_STATE_HOME as the original run. On a developer Mac, specify
+--allow-host-proxy. An active run holds the journal lock.
+
+Output (schema mimic-proxy-restore/1):
+  {schema, ok, restored, device_session: {device, proxy_service}}
+Exit 0 restored or already clean, 2 the journal or device could not be restored.
+```
 
 ### `wf mimic proxy check`
 
@@ -5744,6 +5840,25 @@ Render the .agents/ contract into every tool config
 
 Options:
   --check     Only report whether the generated files are current
+  -h, --help  display help for command
+```
+
+</details>
+
+### `wf agent-config save-memory`
+
+Encrypt local Basic Memory Markdown notes into .agents/basic-memory.enc for Git.
+
+Usage: `wf agent-config save-memory`
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf agent-config save-memory
+
+Encrypt local Basic Memory Markdown notes into .agents/basic-memory.enc for Git.
+
+Options:
   -h, --help  display help for command
 ```
 
@@ -6638,7 +6753,8 @@ Usage: `wf secret sync-env [options] [keys...]`
 
 | Option | Meaning |
 |---|---|
-| `--for <app>` | named key group, e.g. leetcode-backend, remote-chat-agent, leetcode-auth-cookie-capture, vm-gateway, vnc-auth-session, vm-ops-api, agent-shell, vm-jobs, reporting-service, oracle-terraform |
+| `--for <app>` | named key group, e.g. leetcode-backend, remote-chat-agent, leetcode-auth-cookie-capture, vm-gateway, vnc-auth-session,
+                    vm-jobs, reporting-service, oracle-terraform |
 | `--backend <name>` | macos &#124; bitwarden |
 | `--out <file>` | write to this file instead of stdout |
 | `--base <file>` | non-secret base to merge under the resolved secrets (default: .env.defaults in cwd if present) |
@@ -6720,67 +6836,23 @@ Options:
 
 ### `wf ship`
 
-Redeploy a service through vm-ops-api at a tag CI pushed. Nothing here builds an image: CI builds and pushes every image of a push to dev on the runner (`wf ship build <app> --tag <tag>`, see `wf ship build --help`), and `wf ship <service> --ref <sha> --redeploy-only --tag sha-<8>` redeploys what it pushed. A hand build is docker buildx in agent-shell's own docker, never into a production tag.
+Build and push the images of an app, point an app's `latest` at a tag, or publish the app to Expo. Nothing here deploys.
 
-Usage: `wf ship [options] [service...]`
-
-| Option | Meaning |
-|---|---|
-| `--ref <ref>` | Branch or commit to provision config from (the commit a --wait-serving waits for) |
-| `--tag <tag>` | Docker tag CI pushed (default: latest) |
-| `--redeploy-only` | Pull+restart the service at --tag (required for a service with an image: wf ship never builds) |
-| `--smoke` | With --redeploy-only: first run the pushed tag as a throwaway container and probe it (nothing is swapped on a failure); CI's deploy legs use it after `wf ship build`. vm-ops-api always proves its own image first |
-| `--wipe-state` | Also wipe the tailscale-state volume |
-| `--recreate-all` | Recreate every container of the service, sidecars included |
-| `--status` | Deployer state: vm-ops-api /health and the container status of each service |
-
-Examples:
-
-```sh
-wf ship leetcode-backend --ref dev --redeploy-only --tag sha-1a2b3c4d
-```
+Usage: `wf ship <command> [options]`
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ship [options] [service...]
+Usage: wf ship <command> [options]
 
-Redeploy a service through vm-ops-api at a tag CI pushed. Nothing here builds an image: CI builds and pushes every image of a push to dev on the runner (`wf ship build <app> --tag <tag>`, see `wf ship build --help`), and `wf ship <service> --ref <sha> --redeploy-only --tag sha-<8>` redeploys what it pushed. A hand build is docker buildx in agent-shell's own docker, never into a production tag.
-For an app that runs several images (remote-chat-agent, agent-shell) a redeploy is gradual: it asks the running containers which commit each service's image was built
-from, hashes each image at that commit and at --ref, and sends `tags=service:tag` for the services whose image changed only (possibly none), so the others keep the tag
-they run and are not recreated. A commit that cannot be read or hashed moves the service; --recreate-all and --wipe-state move every service to --tag.
-A redeploy prints the seconds of each of its steps (`phase <name>: <n> s`): with --smoke, a smoke test (the pushed image run once as a throwaway container on a spare port beside the live one; a failure prints that container's log and swaps nothing) and a tailnet probe; the pull and swap; and, with --wait-serving, one bounded /health check.
-`wf ship vm-ops-api --ref <commit> --redeploy-only --tag <tag>` (--ref must name a commit) asks POST /redeploy?ref=<sha>&tag=<tag> to prove the image and swap vm-ops-api itself in; a swap that fails is recorded in /redeploy/status and --wait-serving reports it at once.
---wait-serving: the deploy is done only when the service serves the --ref commit (its /health), within 2 minutes; a service with no /health (vnc-auth-session, leetcode-auth-cookie-capture) is confirmed by the sha tag of its running image. CI's deploy legs use it.
-
-Options:
-  --ref <ref>      Branch or commit to provision config from (the commit a
-                   --wait-serving waits for)
-  --tag <tag>      Docker tag CI pushed (default: latest)
-  --redeploy-only  Pull+restart the service at --tag (required for a service
-                   with an image: wf ship never builds)
-  --smoke          With --redeploy-only: first run the pushed tag as a throwaway
-                   container and probe it (nothing is swapped on a failure); CI's
-                   deploy legs use it after `wf ship build`. vm-ops-api always
-                   proves its own image first
-  --promote-latest Point the named images' latest at --tag, in a VM job that must
-                   end 0: `wf ship --promote-latest vm-ops-api-rs watchdog --tag sha-<7>`.
-                   It is an exec-script job, admin port only, so it fails from a
-                   CI job (WF_VM_CI_PORT set); CI moves `latest` with
-                   `wf ship promote <app> --tag <tag>`, which needs no route.
-  --wipe-state     Also wipe the tailscale-state volume
-  --recreate-all   Recreate every container of the service, sidecars included
-  --status         Deployer state: vm-ops-api /health and the container status
-                   of each service
-  -h, --help       display help for command
+Build and push the images of an app, point an app's `latest` at a tag, or publish the app to Expo. Nothing here deploys:
+CI builds and pushes every image of a push to dev on a GitHub-hosted runner (`wf ship build`), and the Mac and Azure RCA test
+targets pull those images by commit.
 
 Commands:
-  eas [options]    Publish the app to Expo as an EAS Update
-  retire <service> Take down the compose project of a removed service
-  worker [--sha <commit>] [--print]
-                   Build that commit's wf on the VM and install it for the
-                   test-queue worker (a dev deploy never updates it); JSON
-                   with ok, sha, seconds, sourceChecksum
+  build [options] <app>   Build and push the images of an app on a tag
+  promote <app>           Point the app's images' latest at --tag
+  eas [options]           Publish the app to Expo as an EAS Update
 ```
 
 </details>
@@ -6838,13 +6910,12 @@ Options:
   -h, --help                 display help for command
 
 Output: one JSON line on stdout {published, branch, initialRoute, commit, group,
-platform, platforms[], env[], hosts[], memory {peakRssMb, vm}, timing {exportS,
+platform, platforms[], env[], hosts[], memory {peakRssMb}, timing {exportS,
 uploadS, servedS}, link, maps {uploaded, base, files[] | error}, served
 {platform, runtimeVersion, url, status, s | error}, pointers {summary, latest |
 error}}. env holds the names (never the values) of the EXPO_PUBLIC_* variables
 the bundle baked in, hosts the hosts their URLs name. peakRssMb is the largest
-process the publish ran; vm is the VM's load and MemAvailable sampled during it
-when WF_VM_SAMPLE_SECS is set. servedS is the seconds after the upload until
+process the publish ran. servedS is the seconds after the upload until
 u.expo.dev serves the group's manifest to a device of that platform (android
 when the group has it; WF_EAS_UPDATES_URL overrides the host, and
 WF_EAS_SERVED_TIMEOUT_S the 120 s it waits). The line is stored in the
@@ -6879,8 +6950,7 @@ Usage: wf ship build [options] <app>
 Build the images of an app, and the sidecar images its compose pulls on the same
 tag, with the docker CLI against whatever DOCKER_HOST names, and push them to
 docker.io/nuesslerm. In CI that is the local daemon of the hosted runner (the
-build-image action). It never touches the VM
-or vm-ops-api. An image whose input hash (nx-<hash>) is already in the registry is
+build-image action). It touches no deployed service. An image whose input hash (nx-<hash>) is already in the registry is
 re-tagged for the commit, never rebuilt. Prints one JSON line:
 {"app","tag","commit","images":[{"image","ref","reused","pushed"}]}.
 DOCKERHUB_TOKEN (and DOCKERHUB_USERNAME, default nuesslerm) are read from the
@@ -6926,9 +6996,7 @@ Usage: wf ship promote [options] <app>
 Point `latest` of every image of an app (the same list `wf ship build` pushes) at
 --tag, registry to registry: `docker buildx imagetools create -t
 docker.io/nuesslerm/<image>:latest docker.io/nuesslerm/<image>:<tag>`, against
-whatever DOCKER_HOST names. It never touches the VM or vm-ops-api, so it runs from
-a CI job on the CI port. CI calls it after a deploy leg served the commit, for
-vm-ops-api (vm-ops-api-rs and watchdog), whose `latest` a recreated VM pulls.
+whatever DOCKER_HOST names. It touches no deployed service, so it runs from a CI job.
 Prints one JSON line: {"app","tag","images":[{"image","latest","from"}]}.
 DOCKERHUB_TOKEN (and DOCKERHUB_USERNAME, default nuesslerm) are read from the
 environment and given to `docker login` on stdin; they are never printed.
@@ -6936,32 +7004,6 @@ environment and given to `docker login` on stdin; they are never printed.
 Options:
   --tag <tag>        Tag whose manifest `latest` gets (required), e.g. sha-<8>
   -h, --help         display help for command
-```
-
-</details>
-
-### `wf ship retire`
-
-Take down the compose project of a service that was removed from the service list (refused for a live service)
-
-Usage: `wf ship retire [options] <service>`
-
-Examples:
-
-```sh
-wf ship retire vm-gateway
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf ship retire [options] <service>
-
-Take down the compose project of a service that was removed from the service
-list (refused for a live service)
-
-Options:
-  -h, --help  display help for command
 ```
 
 </details>
@@ -7189,6 +7231,16 @@ each stage job (flow-tests, typecheck-lint-unit-tests, integration-tests, cli-e2
 with `wf test run --stage`.
 
 Actions:
+  prepare-ios [--device UDID]  verify the selected iPhone 17 simulator, iOS 27.0 and Expo Go 58.0.7. With no selector, provision a fresh hosted device.
+  prepare-ios --build-input   build the XCTest accessibility and keyboard helper and print its xctestrun path before timing journeys.
+  prepare-ios --device UDID --orientation portrait|landscape-left|landscape-right   rotate a simulator with an active XCTest session.
+  prepare-ios --stop-automation UDID   close the XCTest session for the selected simulator.
+  prepare-ios --fresh NAME --apps-from DEVICE [--app BUNDLE]... [--scheme SCHEME=BUNDLE]... [--reset BUNDLE]... [--clear-keychain]
+                         a simulator of its own for one piece of work: DEVICE's model and runtime, with the named apps copied from it
+                         (DEVICE is only read). A simulator of that name is used again and gets the apps it lacks. --scheme approves
+                         an app's link scheme, so open-link meets no system prompt; --reset installs an app anew.
+                         --clear-keychain removes all keychain entries only on the disposable target.
+                         Prints {device, udid, model, runtime, created, appsFrom, apps, schemes, clearedKeychain?}.
   ios-visual <name> --device <udid> --expect <testID> [--update-goldens] [--out <dir>]
                          capture the selected iOS simulator with idb and compare to docs/runbooks/goldens/ios/.
                          Requires the testID on screen. Ignores the status bar and any --ignore left,top,right,bottom
@@ -7217,7 +7269,7 @@ Actions:
   run [test...]          run the named tests, --all, or those a change reaches (--changed [--base <ref>]), one after another
                          in this process; [--platform android|browser] [--sha S] [--out DIR] [--serial S] [-- <test flags>]. A test whose header has
                          `units: k=v; k=v k2=v2` runs once per unit, its pairs handed to the script as --env (keeps each run
-                         short). An Android run takes the device lease and loads the EAS Update CI published on branch dev (`against: update`;
+                         short). An Android run loads the EAS Update CI published on branch dev (`against: update`;
                          latest-dev.json from the run's eas-pointer dir, else eas/latest-dev.json in refs/wf/state; base exp://u.expo.dev/<projectId>/group/<group>/--, which a cold
                          start opens bare). A test whose `against:` is not its harness's target is refused before anything runs,
                          naming the header line that fixes it. An Android run is an error, never a fall back to a dev server, when
@@ -7248,9 +7300,9 @@ Actions:
                          the same inputs, baked values and flags is kept (an EAS Update exports into the same dist and replaces it);
                          --force builds anyway. Prints {ok, reused, dir, sha, inputs, builtAt, buildS, baked, flags, memory}: baked shows
                          plain URLs and flags as they are and anything else as set:<8 hex of its hash>, memory is the build's largest
-                         process and, with WF_VM_SAMPLE_SECS, the VM's low MemAvailable; or {ok: false, error, next}. `wf test run` refuses
+                         process; or {ok: false, error, next}. `wf test run` refuses
                          an export whose inputs differ from the tree's; a run's result names the baked keys and a digest, never the values.
-  backends up [--only stt,opencode-server,rca-service,leetcode-backend] [--no-build] [--wait <s>] [--dir <dir>] [--rca-port <n>] [--leetcode-port <n>] [--stt-port <n>] [--opencode-port <n>]
+  backends up [--only stt,opencode-server,rca-service,leetcode-backend,agent-desktop] [--no-build] [--wait <s>] [--dir <dir>] [--rca-port <n>] [--leetcode-port <n>] [--stt-port <n>] [--opencode-port <n>]
   backends down [--dir <dir>]
                          the services the e2e tests need, on this machine, so no test reaches a deployed one. up builds rca-service
                          and leetcode-backend-rs (`cargo build --locked` into <CARGO_TARGET_DIR or target>/<name>-build; RCA_SERVICE_BIN or
@@ -7264,7 +7316,12 @@ Actions:
                          OPENCODE_GO_API_KEY of the caller's environment as its only key (given to the child alone, never printed or written; a missing one fails
                          naming it), asked at /app; stt is the faster-whisper sidecar (STT_SERVER names the script, STT_PYTHON the python that has its
                          requirements, STT_MODEL the model, default tiny.en). Started before rca-service, they are the OPENCODE_SERVER_URL, OPENCODE_CWD and
-                         STT_URL it is started with. The same
+                         STT_URL it is started with. agent-desktop is a desktop a phone pairs with: the chain of clis/t3-serve/examples/chain.rs
+                         (t3-serve over an rca service and executor of its own, AGENT_DESKTOP_BIN names a built one), whose Claude answers every
+                         message with one fixed text, so a chat needs no model. It picks its port, keeps the caller's environment (it builds what
+                         T3_SERVE_BIN, RCA_SERVICE_BIN, RCA_EXEC_BIN and EXEC_TESTKIT_CLI do not name; t3-serve and rca-exec are taken from beside wf,
+                         the rca service from the one started before it), gets 900 s for that first start, and its entry adds mint (the command that
+                         mints a pairing link: add --base-url <url>) and reply (the text its agent answers). The same
                          JSON is the state file <dir>/backends.json (default .agents/tmp/e2e-backends, mode 0600: it holds the secrets) with each log
                          beside it. A backend that ends or does not answer stops the ones already started and prints {ok: false, error, next}, exit 1; a second
                          up while they run is refused. down stops each recorded process that is still the program that was started (SIGTERM to its group,
@@ -7347,386 +7404,25 @@ logTail}], "warms":[{the cold starts, one run each, with the same target fields}
 
 ### `wf vm`
 
-The VM: run a script in agent-shell, read logs, recover, and its sub-areas
+The VM's neighbours: BetterStack logs and the tailnet.
 
 Usage: `wf vm [options] [command]`
-
-Examples:
-
-```sh
-wf vm job list prints the controller line
-wf vm job start --kind cheap-flow
-wf vm job logs --follow
-```
 
 <details><summary>Full help</summary>
 
 ```text
 Usage: wf vm [options] [command]
 
-The VM: run a script in agent-shell, read logs, recover, and its sub-areas
+The VM's neighbours: BetterStack logs and the tailnet
 
 Options:
   -h, --help             display help for command
 
 Commands:
-  exec [options] [file]  Run a local script inside agent-shell on the VM; by
-                         default streams output until it finishes and exits with
-                         its exit code
   logs [options]         Recent BetterStack log lines (default: last 10m of the
                          backend source), optionally for one service
-  ledger                 Read one of the VM ledger files (allowlist:
-                         opencode-dispatch-runs.jsonl, pool-cooldowns.json)
-  recover [options]      Health-sweep every app via vm-ops-api and redeploy
-                         unhealthy ones with recreate=all; if vm-ops-api stays
-                         unreachable, OCI soft reboot, then hard reset, then
-                         re-verify
-  deps                   Dependency manifest of the shared agent workspace,
-                         replayed at container start
-  creds                  OCI credentials for Terraform
-  terraform              Terraform for infra/oracle-cloud
-  stock [options]        Hetzner Cloud server types orderable now, and what
-                         changed since the last run
   net                    Tailnet devices and the auth key
-  ops                    Operate vm-ops-api itself (health, self-redeploy)
   help [command]         display help for command
-```
-
-</details>
-
-### `wf vm creds`
-
-OCI credentials for Terraform
-
-Usage: `wf vm creds [options] [command]`
-
-Examples:
-
-```sh
-wf vm creds
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm creds [options] [command]
-
-OCI credentials for Terraform
-
-Options:
-  -h, --help  display help for command
-
-Commands:
-  sync        Pull the OCI_* secrets from the vault and write ~/.oci/oci_api_key.pem
-              and the matching terraform.tfvars block
-  help [command]  display help for command
-```
-
-</details>
-
-#### `wf vm creds sync`
-
-Pull the 6 OCI_* secrets from the vault and write ~/.oci/oci_api_key.pem + the matching terraform.tfvars block
-
-Usage: `wf vm creds sync [options]`
-
-Examples:
-
-```sh
-wf vm creds sync --backend
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm creds sync [options]
-
-Pull the 6 OCI_* secrets from the vault and write ~/.oci/oci_api_key.pem + the
-matching terraform.tfvars block
-
-Options:
-  -h, --help  display help for command
-```
-
-</details>
-
-### `wf vm deps`
-
-Declarative dependency manifest for the shared agent workspace, replayed at container boot.
-
-Usage: `wf vm deps [options] [command]`
-
-Examples:
-
-```sh
-wf vm deps
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm deps [options] [command]
-
-Declarative dependency manifest for the shared agent workspace, replayed at
-container boot.
-
-Options:
-  -h, --help                display help for command
-
-Commands:
-  install <manager> <name>  Install a dependency inside agent-shell now AND
-                            record it in the manifest so it survives a redeploy
-  add <manager> <name>      Record a dependency in the manifest. Idempotent --
-                            adding an existing entry is a no-op.
-  remove <manager> <name>   Remove a dependency from the manifest.
-  list                      List every entry currently in the manifest.
-  replay [options]          Install every manifest entry not already present. A
-                            failing entry is reported, not fatal.
-  help [command]            display help for command
-```
-
-</details>
-
-#### `wf vm deps add`
-
-Record a dependency in the manifest. Idempotent -- adding an existing entry is a no-op.
-
-Usage: `wf vm deps add [options] <manager> <name>`
-
-Examples:
-
-```sh
-wf vm deps add {manager} {name}
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm deps add [options] <manager> <name>
-
-Record a dependency in the manifest. Idempotent -- adding an existing entry is a
-no-op.
-
-Options:
-  -h, --help  display help for command
-```
-
-</details>
-
-#### `wf vm deps install`
-
-Install a dependency inside agent-shell now AND record it in the manifest so it survives a redeploy
-
-Usage: `wf vm deps install [options] <manager> <name>`
-
-Examples:
-
-```sh
-wf vm deps install apt ripgrep
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm deps install [options] <manager> <name>
-
-Install a dependency inside agent-shell now AND record it in the manifest so it
-survives a redeploy
-
-Options:
-  -h, --help  display help for command
-```
-
-</details>
-
-#### `wf vm deps list`
-
-List every entry currently in the manifest.
-
-Usage: `wf vm deps list [options]`
-
-Examples:
-
-```sh
-wf vm deps list
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm deps list [options]
-
-List every entry currently in the manifest.
-
-Options:
-  -h, --help  display help for command
-```
-
-</details>
-
-#### `wf vm deps remove`
-
-Remove a dependency from the manifest.
-
-Usage: `wf vm deps remove [options] <manager> <name>`
-
-Examples:
-
-```sh
-wf vm deps remove npm agent-deps-smoke-marker >/dev/null 2>&1
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm deps remove [options] <manager> <name>
-
-Remove a dependency from the manifest.
-
-Options:
-  -h, --help  display help for command
-```
-
-</details>
-
-#### `wf vm deps replay`
-
-Install every manifest entry not already present. A failing entry is reported, not fatal.
-
-Usage: `wf vm deps replay [options]`
-
-| Option | Meaning |
-|---|---|
-| `--managers <managers>` | comma-separated subset of apt,npm,mise (run apt as root, npm/mise as the non-root user) (default: "apt,npm,mise") |
-
-Examples:
-
-```sh
-wf vm deps replay --managers npm,mise \
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm deps replay [options]
-
-Install every manifest entry not already present. A failing entry is reported,
-not fatal.
-
-Options:
-  --managers <managers>  comma-separated subset of apt,npm,mise (run apt as
-                         root, npm/mise as the non-root user) (default:
-                         "apt,npm,mise")
-  -h, --help             display help for command
-```
-
-</details>
-
-### `wf vm exec`
-
-Run a local script inside agent-shell on the VM; by default streams output until it finishes and exits with its exit code
-
-Usage: `wf vm exec [options] [file]`
-
-| Option | Meaning |
-|---|---|
-| `--no-wait` | Start the job and print its jobId immediately, without polling |
-| `--artifact <rel>` | Path of an artifact the script wrote (relative to its artifact root). Repeatable; fetched after the script exits and saved under <out>/<rel> (default: []) |
-| `--out <dir>` | Directory to write <dir>/output.log, <dir>/exit-code, and every --artifact under <dir>/<rel> (created via mkdir -p) |
-| `--status <jobId>` | One-shot poll of a job started with --no-wait |
-| `--log <jobId>` | Print the job's whole output log (--status carries only its last 4 KB); a finished build's log stays until agent-shell restarts |
-| `--cancel <jobId>` | Abort a running job (idempotent) |
-
-Examples:
-
-```sh
-wf vm exec /tmp/p1-restart-loop.sh
-wf vm exec --status
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm exec [options] [file]
-
-Run a local script inside agent-shell on the VM; by default streams output until
-it finishes and exits with its exit code
-
-Arguments:
-  file              Local script file to run
-
-Options:
-  --no-wait         Start the job and print its jobId immediately, without
-                    polling
-  --artifact <rel>  Path of an artifact the script wrote (relative to its
-                    artifact root). Repeatable; fetched after the script exits
-                    and saved under <out>/<rel> (default: [])
-  --out <dir>       Directory to write <dir>/output.log, <dir>/exit-code, and
-                    every --artifact under <dir>/<rel> (created via mkdir -p)
-  --status <jobId>  One-shot poll of a job started with --no-wait
-  --log <jobId>     Print the job's whole output log (--status carries only its
-                    last 4 KB); a finished build's log stays until agent-shell
-                    restarts
-  --cancel <jobId>  Abort a running job (idempotent)
-  -h, --help        display help for command
-```
-
-</details>
-
-### `wf vm ledger`
-
-Read one of the VM ledger files (allowlist: opencode-dispatch-runs.jsonl, pool-cooldowns.json)
-
-Usage: `wf vm ledger [options] [command]`
-
-Examples:
-
-```sh
-wf vm ledger cat
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm ledger [options] [command]
-
-Read one of the VM ledger files (allowlist: opencode-dispatch-runs.jsonl,
-pool-cooldowns.json)
-
-Options:
-  -h, --help      display help for command
-
-Commands:
-  cat <name>      Print a VM ledger file verbatim
-  help [command]  display help for command
-```
-
-</details>
-
-#### `wf vm ledger cat`
-
-Print a VM ledger file verbatim
-
-Usage: `wf vm ledger cat [options] <name>`
-
-Examples:
-
-```sh
-wf vm ledger cat
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm ledger cat [options] <name>
-
-Print a VM ledger file verbatim
-
-Arguments:
-  name        Ledger basename (opencode-dispatch-runs.jsonl|pool-cooldowns.json)
-
-Options:
-  -h, --help  display help for command
 ```
 
 </details>
@@ -8055,969 +7751,3 @@ Options:
 ```
 
 </details>
-
-### `wf vm ops`
-
-Operate vm-ops-api itself (health, self-redeploy) -- not one of the apps it manages
-
-Usage: `wf vm ops [options] [command]`
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm ops [options] [command]
-
-Operate vm-ops-api itself (health, self-redeploy) -- not one of the apps it
-manages
-
-Options:
-  -h, --help                  display help for command
-
-Commands:
-  health                      GET /health -- confirms vm-ops-api is reachable
-                              and which image/commit it is running
-  stats                       GET /stats -- host memory and load plus every
-                              running container's memory and CPU, biggest first
-  logs [options] <app>        docker logs for one of vm-ops-api's managed
-                              containers -- the only way to see why something
-                              failed INSIDE a container on the VM, since
-                              exec-script is scoped to agent-shell alone
-  probe [options] <app...>    GET /health of each app on the tailnet; exit 1
-                              naming the ones that do not answer, with their
-                              container states
-  pair [options] <app>        Mint an orca:// pairing link in the deployed
-                              orca-serve container and print it (a credential:
-                              pipe it)
-  ci-port [options]           Check that the CI port answers /health with the
-                              CI seed and 404s an admin-only route
-  redeploy-self [tag]         Have vm-ops-api build its OWN image at the dev
-                              head and swap itself in, fire-and-forget (poll
-                              `wf vm ops health` afterward to confirm)
-  drill <action>              Second-door drill: stop or freeze the primary on
-                              purpose and measure who brings it back
-  help [command]              display help for command
-```
-
-</details>
-
-#### `wf vm ops drill`
-
-Second-door drill: take the vm-ops-api container down on purpose and measure who brings it back
-
-Usage: `wf vm ops drill [options] <action>`
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm ops drill [options] <action>
-
-Second-door drill: take the vm-ops-api container down on purpose and measure who
-brings it back. The service does it (POST /drill, signed, 202 before a detached
-sibling acts: `stop` is docker stop after 5 s, `freeze` is SIGSTOP after 5 s with
-its own thaw after 600 s). wf asserts /health on 8080 stops answering, polls it
-until it answers again (limit 10 minutes), then reads the watchdog's log: by is
-"watchdog" only when a successful watchdog.recreated line for that container is
-newer than the drill. If nothing brings it back in time, wf reports recovered
-false: there is no standby, so fix it or recreate the VM. A LIVE, mutating drill:
-run it only with the owner's approval.
-
-Arguments:
-  action      stop | freeze
-
-Options:
-  -h, --help  display help for command
-
-Output: one JSON line with --json (indented without) on stdout {ok, action,
-container, down, downS, recovered, recoveredS, by ("watchdog" | "other" |
-"unknown", null when not recovered), event {timestamp, container, reason, ok},
-logsError, commit}. Exit 0 only when the service recovered; on failure ok is
-false, error and next say what happened and the exit code is 1.
-
-Environment: WF_VM_POLL_MS (default 5000), WF_VM_DOWN_TIMEOUT_MS (how long
-/health may keep answering after the 202, default 60000) and
-WF_VM_RECOVER_TIMEOUT_MS (default 600000).
-```
-
-</details>
-
-#### `wf vm ops health`
-
-GET /health -- confirms vm-ops-api is reachable and which image/commit it is running
-
-Usage: `wf vm ops health [options]`
-
-Examples:
-
-```sh
-wf vm ops health >/dev/null && echo
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm ops health [options]
-
-GET /health -- confirms vm-ops-api is reachable and which image/commit it is
-running
-
-Options:
-  -h, --help  display help for command
-```
-
-</details>
-
-#### `wf vm ops logs`
-
-docker logs for one of vm-ops-api's managed containers -- the only way to see why something failed INSIDE a container on the VM, since exec-script is scoped to agent-shell alone
-
-Usage: `wf vm ops logs [options] <app>`
-
-| Option | Meaning |
-|---|---|
-| `--tail <n>` | lines to fetch (default: "200") |
-
-Examples:
-
-```sh
-wf vm ops logs vm-ops-api
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm ops logs [options] <app>
-
-docker logs for one of vm-ops-api's managed containers -- the only way to see
-why something failed INSIDE a container on the VM, since exec-script is scoped
-to agent-shell alone
-
-Arguments:
-  app         vm-ops-api service name, e.g. vnc-auth-session
-
-Options:
-  --tail <n>  lines to fetch (default: "200")
-  -h, --help  display help for command
-```
-
-</details>
-
-#### `wf vm ops pair`
-
-Mints a pairing link in the deployed orca-serve container (vm-ops-api runs `orca-serve pair` there; no SSH) and prints it. The link is a CREDENTIAL: it is the only thing on stdout, so pipe it and never paste it. Any app but orca-serve is refused before a request is made.
-
-Usage: `wf vm ops pair [options] <app>`
-
-Examples:
-
-```sh
-wf vm ops pair orca-serve | wf secret update ORCA_VERIFY_PAIR_URL --value-stdin --apply
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm ops pair [options] <app>
-
-Mints a pairing link in the deployed orca-serve container (vm-ops-api runs
-`orca-serve pair` there; no SSH) and prints it. The link is a CREDENTIAL: it is
-the only thing on stdout, so pipe it and never paste it. Any app but orca-serve
-is refused before a request is made.
-
-Arguments:
-  app         orca-serve
-
-Options:
-  -h, --help  display help for command
-
-Output: the raw orca://pair link and a newline on stdout, one human line on
-stderr. On failure nothing on stdout, one JSON line {ok:false, error, next?} on
-stderr and exit 1; a reply without a link is a failure.
-
-Example:
-  wf vm ops pair orca-serve | wf secret update ORCA_VERIFY_PAIR_URL --value-stdin --apply
-```
-
-</details>
-
-#### `wf vm ops probe`
-
-GET /health of each app on the tailnet, at the name its host answers to now (the one a web export bakes in, as `wf vm net resolve` finds it), within 5 s each. Exit 1 naming the apps that do not answer 2xx, with their container states from vm-ops-api. CI runs it before the e2e tests build or boot anything, so a service that is down fails the job in seconds, not after every unit that calls it timed out.
-
-Usage: `wf vm ops probe [options] <app...>`
-
-| Option | Meaning |
-|---|---|
-| `--wait <s>` | keep probing the apps that do not answer, every 5 s, for up to this many seconds (default 0: one probe each) |
-
-Examples:
-
-```sh
-wf vm ops probe --wait 45 remote-chat-agent leetcode-backend
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm ops probe [options] <app...>
-
-GET /health of each app on the tailnet, at the name its host answers to now (the
-one a web export bakes in, as `wf vm net resolve` finds it), within 5 s each.
-Exit 1 naming the apps that do not answer 2xx, with their container states from
-vm-ops-api. CI runs it before the e2e tests build or boot anything, so a service
-that is down fails the job in seconds, not after every unit that calls it timed
-out.
-
-Arguments:
-  app         leetcode-backend | remote-chat-agent | reporting-service
-
-Options:
-  --wait <s>  keep probing the apps that do not answer, every 5 s, for up to
-              this many seconds (default 0: one probe each)
-  -h, --help  display help for command
-
-Output: one JSON line {ok, apps: [{app, ok, ms, error?, containers?}],
-unhealthy?, next?} on stdout; on failure the same names on stderr and exit 1.
-
-Example:
-  wf vm ops probe --wait 45 remote-chat-agent leetcode-backend
-```
-
-</details>
-
-#### `wf vm ops redeploy-self`
-
-Have vm-ops-api build its OWN image at the dev head and swap itself in, fire-and-forget (poll `wf vm ops health` afterward to confirm)
-
-Usage: `wf vm ops redeploy-self [options] [tag]`
-
-Examples:
-
-```sh
-wf vm ops redeploy-self
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm ops redeploy-self [options] [tag]
-
-Have vm-ops-api build its OWN image at the dev head and swap itself in,
-fire-and-forget (poll `wf vm ops health` afterward to confirm)
-
-Arguments:
-  tag         rejected -- redeploy-self deploys the dev head
-
-Options:
-  -h, --help  display help for command
-```
-
-</details>
-
-#### `wf vm ops host`
-
-What the VM's host was doing over a window, from reporting-service's stored samples over the tailnet. JSON: window, samples (sweeps), firstMs, newestMs, ageSeconds (how old the newest sweep is), gapSecondsOver, gaps [{fromMs, toMs, seconds}] (sweeps further apart than the threshold: a stall), signals {cpu, psi_io, psi_memory, psi_cpu, load1, memory_used, swap_used, list_ms} each {avg, peak, atMs}, memoryTotal, diskWriters [{container, writtenBytes}] (the five that wrote the most to disk)
-
-Usage: `wf vm ops host [options]`
-
-Examples:
-
-```sh
-wf vm ops host --window 24h
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm ops host [options]
-
-What the VM's host was doing over a window, from reporting-service's stored
-samples over the tailnet. JSON: window, samples (sweeps), firstMs, newestMs,
-ageSeconds (how old the newest sweep is), gapSecondsOver, gaps [{fromMs, toMs,
-seconds}] (sweeps further apart than the threshold: a stall), signals {cpu,
-psi_io, psi_memory, psi_cpu, load1, memory_used, swap_used, list_ms} each {avg,
-peak, atMs}, memoryTotal, diskWriters [{container, writtenBytes}] (the five that
-wrote the most to disk)
-
-Options:
-  --window <window>  1h, 24h, 7d or 30d (default: "24h")
-  --gap-secs <n>     the longest silence between sweeps that is not a gap
-                     (default: "180")
-  -h, --help         display help for command
-```
-
-</details>
-
-#### `wf vm ops stats`
-
-GET /stats -- what holds the VM's memory and CPU. JSON: host {memTotalMb, memAvailableMb, swapTotalMb, load [1m, 5m, 15m]}, containers [{name, memMb (working set, as docker stats), memLimitMb (null: unlimited), cpuPct (of one CPU)}] biggest first, containersMb (their sum)
-
-Usage: `wf vm ops stats [options]`
-
-Examples:
-
-```sh
-wf vm ops stats
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm ops stats [options]
-
-GET /stats -- what holds the VM's memory and CPU. JSON: host {memTotalMb,
-memAvailableMb, swapTotalMb, load [1m, 5m, 15m]}, containers [{name, memMb
-(working set, as docker stats), memLimitMb (null: unlimited), cpuPct (of one
-CPU)}] biggest first, containersMb (their sum)
-
-Options:
-  -h, --help  display help for command
-```
-
-</details>
-
-#### `wf vm ops ci-port`
-
-Checks, as a CI job, that vm-ops-api's CI port is the one this process uses and that it is the narrow one: GET /health answers 200 on the CI port with the CI seed (VM_OPS_API_CI_AUTH_TOKEN), and GET /services/agent-shell/logs?tail=1, a route only the admin port serves, answers 404 there. Both calls are read-only. Needs WF_VM_CI_PORT (the port number, 8081); without it every call goes to the admin port and the verb exits 1 saying so.
-
-Usage: `wf vm ops ci-port [options]`
-
-Examples:
-
-```sh
-WF_VM_CI_PORT=8081 wf vm ops ci-port
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm ops ci-port [options]
-
-Checks, as a CI job, that vm-ops-api's CI port is the one this process uses and
-that it is the narrow one: GET /health answers 200 on the CI port with the CI
-seed (VM_OPS_API_CI_AUTH_TOKEN), and GET /services/agent-shell/logs?tail=1, a
-route only the admin port serves, answers 404 there. Both calls are read-only.
-Needs WF_VM_CI_PORT (the port number, 8081); without it every call goes to the
-admin port and the verb exits 1 saying so.
-
-Options:
-  -h, --help  display help for command
-
-Output: one JSON line on stdout {ok, port, checks: [{route, expects, status,
-ok, error?}]}; never a reply body. Exit 0 when both checks hold, else 1.
-
-Environment: WF_VM_CI_PORT, VM_OPS_API_CI_AUTH_TOKEN (read from the vault when
-unset).
-
-Example:
-  WF_VM_CI_PORT=8081 wf vm ops ci-port
-```
-
-</details>
-
-#### `wf vm ops token-permissions`
-
-Asks GitHub, with read-only GETs, what VM_PROVISION_GITHUB_TOKEN may do on nuesslerm/expo-hello-world-app-2: /user (is the token accepted, when does it expire), /repos/{repo} (Metadata and the permissions block), /actions/runners (a 200 proves Administration: read) and /contents/README.md (Contents: read). Nothing is created. Run it on agent-shell, which holds the token; it is the VM-side check that replaced the runner's verify of this key.
-
-Usage: `wf vm ops token-permissions [options]`
-
-Examples:
-
-```sh
-echo 'wf vm ops token-permissions' > /tmp/token-permissions.sh && wf vm exec /tmp/token-permissions.sh
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm ops token-permissions [options]
-
-Asks GitHub, with read-only GETs, what VM_PROVISION_GITHUB_TOKEN may do on
-nuesslerm/expo-hello-world-app-2: /user (is the token accepted, when does it
-expire), /repos/{repo} (Metadata and the permissions block), /actions/runners
-(a 200 proves Administration: read) and /contents/README.md (Contents: read).
-Nothing is created. Run it on agent-shell, which holds the token; it is the
-VM-side check that replaced the runner's verify of this key.
-
-Options:
-  -h, --help  display help for command
-
-Output: one JSON line on stdout {ok, repo, expires, repoPermissions: {admin,
-push, pull}, probes: [{probe, needs, granted: "yes"|"no", status}]}; never the
-token or a reply body. Exit 0 when the token is accepted and reads contents and
-runners, else 1. Administration: write (runner registration) is not provable
-without creating a token, so it is not probed.
-
-Environment: WF_GITHUB_API (default https://api.github.com).
-
-Example (from anywhere on the tailnet; the script is one line):
-  echo 'wf vm ops token-permissions' > /tmp/token-permissions.sh && wf vm exec /tmp/token-permissions.sh
-```
-
-</details>
-
-#### `wf vm ops cancel-run`
-
-Cancels CI runs of dev (ci-hosted-backend-core.yml), with VM_PROVISION_GITHUB_TOKEN, because the sandbox's own GitHub token cannot. Where that token is not in the environment (a sandbox), the verb runs itself on agent-shell, which holds it, through `wf vm exec`: no script to write. --run <number> cancels that run (its run number as the Actions tab shows it, or its id); it must exist among the latest 100 runs of dev and not have completed. --queued cancels every run that is still waiting for a runner (queued, waiting, pending, requested) and leaves running ones alone. --all cancels every run that has not finished.
-
-Usage: `wf vm ops cancel-run (--run <number> | --queued | --all) [options]`
-
-Examples:
-
-```sh
-wf vm ops cancel-run --all
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm ops cancel-run (--run <number> | --queued | --all) [options]
-
-Cancels CI runs of dev (ci-hosted-backend-core.yml), with VM_PROVISION_GITHUB_TOKEN, because the sandbox's own GitHub token
-cannot. Where that token is not in the environment (a sandbox), the verb runs itself on
-agent-shell, which holds it, through `wf vm exec`: no script to write. --run <number> cancels that run
-(its run number as the Actions tab shows it, or its id); it must exist among the
-latest 100 runs of dev and not have completed. --queued cancels every run that
-is still waiting for a runner (queued, waiting, pending, requested) and leaves
-running ones alone. --all cancels every run that has not finished.
-
-Options:
-  --run <number>  The CI run to cancel
-  --queued        Cancel every run still waiting for a runner
-  --all           Cancel every run that has not finished, running ones included
-  -h, --help      display help for command
-
-Output: one JSON line on stdout {ok, repo, cancelled: [{number, id, statusBefore,
-http}], problem?}; never the token or a reply body. Exit 0 when every cancel was
-accepted (HTTP 202; nothing waiting with --queued is ok), else 1.
-
-Environment: WF_GITHUB_API (default https://api.github.com).
-
-Example (from anywhere on the tailnet):
-  wf vm ops cancel-run --all
-```
-
-</details>
-
-### `wf vm recover`
-
-Health-sweep every app via vm-ops-api and redeploy unhealthy ones with recreate=all; if vm-ops-api stays unreachable, OCI soft reboot, then hard reset, then re-verify
-
-Usage: `wf vm recover [options]`
-
-| Option | Meaning |
-|---|---|
-| `--dry-run` | Print the recovery plan only; make no calls |
-| `--instance-id <ocid>` | OCID of the VM to reboot when vm-ops-api is unreachable (default: $OCI_INSTANCE_ID) |
-| `--max-wait <seconds>` | How long vm-ops-api may stay unreachable before a reboot, and the re-verify budget (default: "600") |
-| `--ref <ref>` | Git ref each recreate redeploy provisions from (default: "dev") |
-| `--only <apps...>` | Sweep just these apps (default: leetcode-backend, remote-chat-agent, leetcode-auth-cookie-capture, agent-shell, vnc-auth-session, reporting-service); an app never brought up on the VM has no containers and would be redeployed forever |
-
-Examples:
-
-```sh
-wf vm recover --instance-id
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm recover [options]
-
-Health-sweep every app via vm-ops-api and redeploy unhealthy ones with
-recreate=all; if vm-ops-api stays unreachable, OCI soft reboot, then hard reset,
-then re-verify
-
-Options:
-  --dry-run             Print the recovery plan only; make no calls
-  --instance-id <ocid>  OCID of the VM to reboot when vm-ops-api is unreachable
-                        (default: $OCI_INSTANCE_ID)
-  --max-wait <seconds>  How long vm-ops-api may stay unreachable before a
-                        reboot, and the re-verify budget (default: "600")
-  --ref <ref>           Git ref each recreate redeploy provisions from (default:
-                        "dev")
-  --only <apps...>      Sweep just these apps (default: leetcode-backend,
-                        remote-chat-agent, leetcode-auth-cookie-capture,
-                        agent-shell, vnc-auth-session, reporting-service); an
-                        app never brought up on the VM has no containers and
-                        would be redeployed forever
-  -h, --help            display help for command
-```
-
-</details>
-
-### `wf vm state`
-
-Backup and restore of the VM's sensitive state volumes as restic snapshots (incremental, encrypted, deduplicated) in the versioned bucket mobile-learning-vm-state.
-
-Usage: `wf vm state [options] [command]`
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm state [options] [command]
-
-Backup and restore of the VM's sensitive state (the stateVolumes of
-infra/oracle-cloud/vm-apps.json) as restic snapshots in the versioned Object
-Storage bucket mobile-learning-vm-state: incremental, encrypted with
-VM_STATE_RESTIC_PASSWORD, deduplicated, 14 snapshots kept per volume. In a CI job
-(WF_VM_CI_PORT set) backup and verify run through vm-ops-api's CI port, which
-starts one fixed script on agent-shell and fetches the plan itself.
-
-Options:
-  -h, --help                  display help for command
-
-Commands:
-  backup [options]            Snapshot every state volume (only what changed is
-                              uploaded) and prune to the newest 14
-  restore [options]           Fill an empty volume of a stopped app from its
-                              newest verified snapshot
-  list [options]              The snapshots of each volume, newest first
-  verify [options]            Restore the newest snapshot of every declared
-                              volume into a scratch directory, check it, and
-                              tag it verified
-  help [command]              display help for command
-```
-
-</details>
-
-#### `wf vm ops install-clis`
-
-Asks vm-ops-api (its CI port) to install the wf build CI published as the wf-latest release on the VM's clis volume: a sibling fetches wf-linux-arm64.tar.gz, installs it only when it hashes to --sha256, and points /opt/clis/current at it. For a runner that cannot write to the VM's disk (a GitHub-hosted one); the VM's own runner does not need it.
-
-Usage: `wf vm ops install-clis --sha256 <hex> [options]`
-
-Examples:
-
-```sh
-wf vm ops install-clis --sha256 "$(cut -d' ' -f1 wf-linux-arm64.tar.gz.sha256)"
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm ops install-clis --sha256 <hex> [options]
-
-Asks vm-ops-api (its CI port) to install the wf build CI published as the wf-latest
-release on the VM's clis volume: a sibling fetches wf-linux-arm64.tar.gz, installs it only
-when it hashes to --sha256, and points /opt/clis/current at it. For a runner that cannot
-write to the VM's disk (a GitHub-hosted one); the VM's own runner does not need it.
-
-Options:
-  --sha256 <hex>  The sha256 of the arm64 tarball CI built (64 lowercase hex digits)
-  -h, --help      display help for command
-
-Output: one JSON line {ok, tree} on success, {ok: false, status, error} on a refusal.
-Exit 0 when installed, else 1.
-```
-
-</details>
-
-#### `wf vm state backup`
-
-Snapshot every state volume of vm-apps.json (only what changed is uploaded) and prune to the newest 14.
-
-Usage: `wf vm state backup [options]`
-
-| Option | Meaning |
-|---|---|
-| `--app <name>` | only this app |
-| `--local` | the agent-shell side: run here (needs restic, rclone, sqlite3, the OCI key, the volumes mounted); --plan <hex> carries the volumes, or --apps-file <path> a vm-apps.json |
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm state backup [options]
-
-Snapshots each state volume of vm-apps.json with restic: the volume is read in
-place (its `excludes` are never read), its SQLite databases are copied with
-`sqlite3 .backup` into a private scratch directory that is removed on every way
-out and snapshotted as a second snapshot of the same run, and only the chunks
-the repository does not hold are uploaded. Nothing is written to disk in
-plaintext but that scratch copy.
-
-Before reading a volume the verb measures it from the file sizes and refuses it
-when it holds more than its `maxBytes` of vm-apps.json (nothing is read), and
-restic refuses any file over that cap during the read; a volume that grew past
-it while being read has its snapshots dropped and fails. The bucket is counted
-with its previous object versions (a prune's deleted packs stay billed for a
-day): a run that could take it past four times the sum of the maxBytes
-(vmStateBytes of clis/blob-cache/data/budget.json) never starts, and the live
-repository is held to twice the sum (vmStateRepositoryBytes), both checked
-after the run too. Every file that starts with the SQLite magic bytes is copied
-with `.backup`. Afterwards `restic forget --group-by host
---keep-last 14 --prune` keeps the newest 14 snapshots of every volume. The
-first run creates the repository. It runs on agent-shell, which holds the OCI
-key and mounts the volumes, through vm-ops-api's exec route; nothing is
-prompted.
-
-Answer (one JSON line on stdout, exit 0 only when "ok" is true):
-  {"event":"vm-state","verb":"<verb>","ok":bool,"bucket":"mobile-learning-vm-state",
-   "apps":[{"app":"orca-serve","ok":bool,"stamp":"20261107033000Z","ageSeconds":n,
-            "volumes":[{"ok":bool,"volume":"orca-state","snapshot":"<restic id>","measuredBytes":n,
-                        "maxBytes":n,"databases":n,"error":"..."}],
-            "error":"...","next":"..."}],
-   "repository":{"ok":bool,"bytes":n,"budgetBytes":n,"error":"..."},
-   "error":"...","next":"..."}
-A failed row carries the tool's own error and the next step; the restic
-password is never printed.
-
-Options:
-  --app <name>  only this app
-  --local       the agent-shell side: run here (needs restic, rclone, sqlite3, the OCI
-                key, the volumes mounted); --plan <hex> carries the volumes, or --apps-file <path> a vm-apps.json
-  -h, --help    display help for command
-```
-
-</details>
-
-#### `wf vm state restore`
-
-Fill an empty volume of a stopped app from its newest verified snapshot; never over data, never under a running app.
-
-Usage: `wf vm state restore --app <app> [options]`
-
-| Option | Meaning |
-|---|---|
-| `--app <name>` | the app whose volumes are restored (required) |
-| `--local` | the agent-shell side (see backup) |
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm state restore --app <app> [options]
-
-Fills the app's state volumes from the newest snapshot that `verify` tagged
-verified (and the sqlite snapshot of the same run), then recreates the app's
-containers (redeploy with recreate=all from dev) so it reads the state;
-agent-shell, which is deployed by hand, is not recreated.
-
-It never extracts over data and never under a running app: it refuses when the
-app has a running container (vm-ops-api is asked) and when any volume is not
-empty, writing nothing, and prints the exact steps. There is no --force. A
-fresh VM is restored by cloud-init before any app starts, not by this verb;
-this one is for a single damaged volume of a stopped app.
-
-Answer (one JSON line on stdout, exit 0 only when "ok" is true):
-  {"event":"vm-state","verb":"<verb>","ok":bool,"bucket":"mobile-learning-vm-state",
-   "apps":[{"app":"orca-serve","ok":bool,"stamp":"20261107033000Z","ageSeconds":n,
-            "volumes":[{"ok":bool,"volume":"orca-state","snapshot":"<restic id>","measuredBytes":n,
-                        "maxBytes":n,"databases":n,"error":"..."}],
-            "error":"...","next":"..."}],
-   "repository":{"ok":bool,"bytes":n,"budgetBytes":n,"error":"..."},
-   "error":"...","next":"..."}
-A failed row carries the tool's own error and the next step; the restic
-password is never printed.
-  restarted: the apps recreated; restartFailed: the ones that were not.
-
-Options:
-  --app <name>  the app whose volumes are restored (required)
-  --local       the agent-shell side (see backup)
-  -h, --help    display help for command
-```
-
-</details>
-
-#### `wf vm state list`
-
-The snapshots of each volume, newest first.
-
-Usage: `wf vm state list [options]`
-
-| Option | Meaning |
-|---|---|
-| `--app <name>` | only this app |
-| `--local` | the agent-shell side (see backup) |
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm state list [options]
-
-The snapshots of each declared volume, newest first, with the run stamp, the age
-and whether `verify` tagged it. A volume with no snapshot fails its app.
-
-Answer (one JSON line on stdout, exit 0 only when "ok" is true):
-  {"event":"vm-state","verb":"<verb>","ok":bool,"bucket":"mobile-learning-vm-state",
-   "apps":[{"app":"orca-serve","ok":bool,"stamp":"20261107033000Z","ageSeconds":n,
-            "volumes":[{"ok":bool,"volume":"orca-state","snapshot":"<restic id>","measuredBytes":n,
-                        "maxBytes":n,"databases":n,"error":"..."}],
-            "error":"...","next":"..."}],
-   "repository":{"ok":bool,"bytes":n,"budgetBytes":n,"error":"..."},
-   "error":"...","next":"..."}
-A failed row carries the tool's own error and the next step; the restic
-password is never printed.
-
-Options:
-  --app <name>  only this app
-  --local       the agent-shell side (see backup)
-  -h, --help    display help for command
-```
-
-</details>
-
-#### `wf vm state verify`
-
-Restore the newest snapshot of every declared volume into a scratch directory, check it and tag it verified.
-
-Usage: `wf vm state verify [options]`
-
-| Option | Meaning |
-|---|---|
-| `--app <name>` | only this app |
-| `--local` | the agent-shell side (see backup) |
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm state verify [options]
-
-For every volume vm-apps.json declares: restores the newest snapshot (and the
-sqlite snapshot of its run) into a private scratch directory that is removed on
-every way out, restic checks each file it writes, runs PRAGMA integrity_check on
-every SQLite database in it, and only then tags the snapshots `verified`. It
-also runs `restic check --read-data-subset 5%` on the repository and compares
-its size with the budget. A missing volume, a damaged snapshot, a database that
-fails the check or a repository over budget is a failure; nothing is ever
-written to a volume. The recreate preflight and the nightly workflow run it.
-
-Answer (one JSON line on stdout, exit 0 only when "ok" is true):
-  {"event":"vm-state","verb":"<verb>","ok":bool,"bucket":"mobile-learning-vm-state",
-   "apps":[{"app":"orca-serve","ok":bool,"stamp":"20261107033000Z","ageSeconds":n,
-            "volumes":[{"ok":bool,"volume":"orca-state","snapshot":"<restic id>","measuredBytes":n,
-                        "maxBytes":n,"databases":n,"error":"..."}],
-            "error":"...","next":"..."}],
-   "repository":{"ok":bool,"bytes":n,"budgetBytes":n,"error":"..."},
-   "error":"...","next":"..."}
-A failed row carries the tool's own error and the next step; the restic
-password is never printed.
-
-Options:
-  --app <name>  only this app
-  --local       the agent-shell side (see backup)
-  -h, --help    display help for command
-```
-
-</details>
-
-### `wf vm stock`
-
-Asks the Hetzner Cloud API which server types can be ordered right now and where, so a scheduler can tell the owner when one becomes orderable. A plan counts as available when the API marks it available in any of its locations (Hetzner's own indicator, not a guarantee). With --state the previous result is read first and rewritten after, and the plans whose overall availability flipped, appeared or vanished are listed. The token comes from HCLOUD_READ_TOKEN in the environment, else from the vault; it is read-only and never printed or kept in the state file.
-
-Usage: `wf vm stock [options]`
-
-| Option | Meaning |
-|---|---|
-| `--provider <name>` | Cloud provider (default hetzner, the only one; any other is refused before any request) |
-| `--family <list>` | Comma list of families by name prefix: cx, cax, cpx, ccx (default cx,cax: the cost-optimized x86 and Arm lines) |
-| `--min-vcpu <n>` | Only plans with at least n vCPU (default 0) |
-| `--min-ram-gb <n>` | Only plans with at least n GB of RAM (default 0) |
-| `--api <url>` | The API root (default https://api.hetzner.cloud/v1) |
-| `--state <file>` | The last result: read before the run, rewritten after it |
-
-Examples:
-
-```sh
-wf vm stock --state /tmp/hetzner-stock.json
-wf vm stock --family cx,cax --min-vcpu 4 --min-ram-gb 8 --state /tmp/hetzner-stock.json
-wf vm stock --family cpx,ccx --min-vcpu 4
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm stock [options]
-
-Asks the Hetzner Cloud API which server types can be ordered right now and where,
-so a scheduler can tell the owner when one becomes orderable. A plan counts as
-available when the API marks it available in any of its locations (Hetzner's own
-indicator, not a guarantee). With --state the previous result is read first and
-rewritten after, and the plans whose overall availability flipped, appeared or
-vanished are listed.
-
-The token comes from HCLOUD_READ_TOKEN in the environment, else from the vault. It
-is a read-only Hetzner Cloud token: the verb only lists server types and never
-creates, changes or deletes anything. It is never printed or kept in the state file.
-
-Options:
-  --provider <name>    Cloud provider (default hetzner, the only one; any other is
-                       refused before any request)
-  --family <list>      Comma list of families by name prefix: cx, cax, cpx, ccx
-                       (default cx,cax: the cost-optimized x86 and Arm lines)
-  --min-vcpu <n>       Only plans with at least n vCPU (default 0)
-  --min-ram-gb <n>     Only plans with at least n GB of RAM (default 0)
-  --api <url>          The API root (default https://api.hetzner.cloud/v1)
-  --state <file>       The last result: read before the run, rewritten after it
-  -h, --help           display help for command
-
-Output: one JSON object on stdout {ok, provider, source: "api", plans: [{name,
-arch, category, vcpu, ramGb, diskGb, priceMonthExVatEur, locations: {name: bool},
-available, availableIn: [names]}], available: [names], summary}; with --state also
-changed: [{name, was, now, locations}] and firstRun (true when there was no
-previous result, then changed is empty). Exit 0 whenever the API answered; exit 1
-with {ok: false, error} when the token is missing or refused, the API answers an
-error or not at all, its answer has no server types, or the provider is unknown.
-Uses the proxy environment.
-
-Examples:
-  wf vm stock --state /tmp/hetzner-stock.json
-  wf vm stock --family cx,cax --min-vcpu 4 --min-ram-gb 8 --state /tmp/hetzner-stock.json
-  wf vm stock --family cpx,ccx --min-vcpu 4
-```
-
-</details>
-
-### `wf vm terraform`
-
-Terraform for infra/oracle-cloud
-
-Usage: `wf vm terraform [options] [command]`
-
-Examples:
-
-```sh
-wf vm terraform output infra/oracle-cloud
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm terraform [options] [command]
-
-Terraform for infra/oracle-cloud
-
-Options:
-  -h, --help                          display help for command
-
-Commands:
-  apply <workingDir> <compartmentId>  Guarded apply: free-tier check on every
-                                      planned create/resize, post-apply
-                                      convergence check, auto-rollback on
-                                      failure.
-  preflight [options] [workingDir]    Checks before a recreate: state
-                                      backup, secrets, no CI run in flight,
-                                      and the recreate's plan.
-  exec <workingDir> [args...]         Run terraform with the remote-state
-                                      credentials injected (plan, output, state
-                                      list, init, import, ...). Unguarded: no
-                                      free-tier check, no rollback.
-  help [command]                      display help for command
-```
-
-</details>
-
-#### `wf vm terraform apply`
-
-Guarded apply: free-tier check on every planned create/resize, post-apply convergence check, auto-rollback on failure.
-
-Usage: `wf vm terraform apply [options] <workingDir> <compartmentId>`
-
-| Option | Meaning |
-|---|---|
-| `--recreate` | destroy and recreate the VM, clearing its tailnet records in between |
-
-Examples:
-
-```sh
-wf vm terraform apply infra/oracle-cloud 
-wf vm terraform apply --recreate [dir]
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm terraform apply [options] <workingDir> <compartmentId>
-       wf vm terraform apply --recreate [workingDir]
-
-Guarded apply: free-tier check on every planned create/resize, post-apply
-convergence check, auto-rollback on failure.
-
---recreate rebuilds the VM from clean and touches nothing else in the state: it
-checks the remote state holds oci_core_instance.main, destroys it, deletes every
-tailnet record its nodes left (so the new nodes claim the bare hostnames, never
-`-1` names), then creates it again, retrying while OCI still counts the old boot
-volume. The vault bootstrap token and the ADB admin password come from the
-environment or Bitwarden; the deploy key is made once if missing. cloud-init then
-provisions every app in main.tf's vm_apps. Prints {ok, step, retired, stderr, next}.
-A failed tailnet cleanup is an error: it is retried 4 times with a growing pause,
-then the command stops BEFORE the create with exit 1 and one JSON verdict
-{"ok":false,"reason":...,"vmDestroyed":true,"created":false,"evidence":[{"attempt":n,
-"error":...}],"next":["wf vm net device retire --replaced-vm --apply","wf vm terraform apply
-<dir> <compartment>"]}: run those two commands to continue.
-This is the only way to replace the VM: `wf vm terraform exec` refuses a raw
--replace of oci_core_instance.main.
-
-Options:
-  --recreate  destroy and recreate the VM, clearing its tailnet records in between
-  -h, --help  display help for command
-```
-
-</details>
-
-#### `wf vm terraform preflight`
-
-Everything that must hold before `wf vm terraform apply --recreate`, as one JSON verdict: the state backup, the secrets, a fresh verified backup of the VM's state volumes, no CI run in flight, and the recreate's plan.
-
-Usage: `wf vm terraform preflight [options] [workingDir]`
-
-| Option | Meaning |
-|---|---|
-| `--expect <address>` | Also accept this resource being destroyed (repeatable) |
-
-Examples:
-
-```sh
-wf vm terraform preflight
-wf vm terraform preflight --expect oci_core_subnet.public
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm terraform preflight [options] [workingDir]
-
-Everything that must hold before `wf vm terraform apply --recreate`, as one JSON
-verdict on stdout (exit 0 only when every check passed): the remote state is
-pulled and backed up locally (WF_TFSTATE_BACKUP_DIR, default
-~/.local/state/wf/tfstate-backups) and holds the VM; every secret group of
-vm-apps.json plus the Terraform inputs and the state backup's restic password is present
-and usable; every app with stateVolumes has a backup under 24 hours old that
-verifies (wf vm state verify); the tailnet admin API answers with the credentials
-the recreate deletes old node records with (a read-only device list: "tailnet"); no workflow run is
-queued or in progress; the plan of the recreate (-replace on the VM) destroys
-only the VM and nothing else, passes the free-tier guard, and lists the
-actions per resource. `plan.afterApply` names the vault updates a replaced
-resource needs (none today). Changes nothing but the local backup.
-
-Options:
-  --expect <address>  Also accept this resource being destroyed (repeatable)
-  -h, --help          display help for command
-```
-
-</details>
-
-#### `wf vm terraform exec`
-
-Run terraform with the remote-state credentials injected (plan, output, state list, init, import, ...). Unguarded: no free-tier check, no rollback.
-
-Usage: `wf vm terraform exec [options] <workingDir> [args...]`
-
-Examples:
-
-```sh
-wf vm terraform exec ... -replace=oci_core_instance.main
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf vm terraform exec [options] <workingDir> [args...]
-
-Run terraform with the remote-state credentials injected (plan, output, state
-list, init, import, ...). Unguarded: no free-tier check, no rollback.
-
-Options:
-  -h, --help  display help for command
-```
-
-</details>
-

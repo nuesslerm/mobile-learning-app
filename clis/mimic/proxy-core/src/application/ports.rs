@@ -1,5 +1,7 @@
 //! What the core needs from outside, in its own words.
+use super::device_session::RestorePoint;
 use crate::domain::ordering::Payload;
+use core::net::SocketAddr;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct HttpAnswer {
@@ -17,4 +19,21 @@ pub trait Candidate {
     /// The next message of the open socket, or `None` when none comes within `wait_ms`.
     fn receive(&mut self, wait_ms: u64) -> Result<Option<Payload>, String>;
     fn close(&mut self);
+}
+
+pub trait DeviceNetwork {
+    type Proxy;
+
+    fn get_proxy(&mut self) -> Result<Self::Proxy, String>;
+    fn set_proxy(&mut self, address: SocketAddr) -> Result<(), String>;
+    fn restore_proxy(&mut self, proxy: &Self::Proxy) -> Result<(), String>;
+    fn is_trusted(&mut self, fingerprint: &str) -> Result<bool, String>;
+    fn add_trust(&mut self, certificate: &[u8]) -> Result<(), String>;
+    fn remove_trust(&mut self, fingerprint: &str) -> Result<(), String>;
+}
+
+pub trait SessionJournal<Proxy> {
+    fn load(&mut self) -> Result<Option<RestorePoint<Proxy>>, String>;
+    fn save(&mut self, point: &RestorePoint<Proxy>) -> Result<(), String>;
+    fn clear(&mut self) -> Result<(), String>;
 }

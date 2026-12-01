@@ -1,19 +1,11 @@
 import { Logger } from '@lib/logging';
-import {
-  Icon,
-  InsetGroup,
-  ListItem,
-  ScreenHeader,
-  Text,
-  View,
-  useScrollUnder,
-} from '@lib/tamagui-design-system';
-import { Bot, Cpu } from '@lib/tamagui-design-system/icons';
-import { backTo } from '@lib/tamagui-design-system/lib/backTo';
+import { type IconName } from '@lib/skin';
+import { Icon, InsetGroup, ListItem, ScreenHeader, ScreenScroll, Text } from '@lib/skin/ui';
+import { Row, Stack } from '@lib/skin/layout';
+import { backTo } from '@lib/navigation';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView } from 'react-native';
 
 import { useDashboardsPorts } from '../state/ports';
 
@@ -46,46 +38,28 @@ function dataAgeLine(state: DataAgeState): string {
   }
 }
 
-function DashboardRow({
-  icon,
-  label,
-  href,
-  testID,
-}: {
-  icon: typeof Cpu;
-  label: string;
-  href: Href;
-  testID: string;
-}) {
+function DashboardRow({ icon, label, href, testID }: { icon: IconName; label: string; href: Href; testID: string }) {
   return (
     <ListItem
       variant="grouped"
       showChevron
-      pressLog="off"
       onPress={() => {
         Logger.info('dashboards.index.row_pressed', { href, label });
         router.push(href);
       }}
       testID={testID}
     >
-      <View
-        flexDirection="row"
-        items="center"
-        gap="$3"
-        flex={1}
-        testID={`${testID}Content`}
-      >
-        <Icon as={icon} size={18} color="$color11" testID={`${testID}Icon`} />
-        <Text flex={1} testID={`${testID}Label`}>
+      <Row align="center" gap="md" fill testID={`${testID}Content`}>
+        <Icon name={icon} size={18} tone="muted" testID={`${testID}Icon`} />
+        <Text grow testID={`${testID}Label`}>
           {label}
         </Text>
-      </View>
+      </Row>
     </ListItem>
   );
 }
 
 export function DashboardsIndexScreen() {
-  const scrollUnder = useScrollUnder(true);
   const [dataAge, setDataAge] = useState<DataAgeState>({ status: 'loading' });
   const { reportingGateway } = useDashboardsPorts();
 
@@ -115,10 +89,10 @@ export function DashboardsIndexScreen() {
   }, [reportingGateway]);
 
   return (
-    <View flex={1} bg="$background" testID="DashboardsIndexScreen">
+    <Stack fill surface="base" testID="DashboardsIndexScreen">
       <ScreenHeader
         glass
-        transparent
+        overContent
         testID="DashboardsIndexScreenHeader"
         title="Dashboards"
         onBack={() => {
@@ -126,33 +100,15 @@ export function DashboardsIndexScreen() {
           backTo('/');
         }}
       />
-      <ScrollView
-        {...scrollUnder}
-        testID="DashboardsIndexScreen-ScrollView"
-        contentContainerStyle={{ paddingVertical: 16, gap: 12 }}
-      >
+      <ScreenScroll underHeader testID="DashboardsIndexScreen-ScrollView">
         <InsetGroup testID="DashboardsIndexScreen-Group">
-          <DashboardRow
-            icon={Cpu}
-            label="Infrastructure"
-            href={'/dashboards/infra' as Href}
-            testID="DashboardsRow-Infrastructure"
-          />
-          <DashboardRow
-            icon={Bot}
-            label="Agents"
-            href={'/dashboards/agents' as Href}
-            testID="DashboardsRow-Agents"
-          />
+          <DashboardRow icon="cpu" label="Infrastructure" href={'/dashboards/infra' as Href} testID="DashboardsRow-Infrastructure" />
+          <DashboardRow icon="bot" label="Agents" href={'/dashboards/agents' as Href} testID="DashboardsRow-Agents" />
         </InsetGroup>
-        <Text
-          variant="muted"
-          mx="$4"
-          testID="DashboardsIndexScreen-DataAgeLine"
-        >
+        <Text variant="muted" marginX="lg" testID="DashboardsIndexScreen-DataAgeLine">
           {dataAgeLine(dataAge)}
         </Text>
-      </ScrollView>
-    </View>
+      </ScreenScroll>
+    </Stack>
   );
 }

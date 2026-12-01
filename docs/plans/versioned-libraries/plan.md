@@ -98,7 +98,7 @@ Recommended host: **a new tiny Rust service in its own workspace, `backend/libs-
 ### Steps
 
 1. Run the live probes below; settle name vs IP and the builder network.
-2. Build `backend/libs-proxy` (core, rs, Dockerfile, compose with a tailscale sidecar, `TS_HOSTNAME` fixed to a name nothing else uses: `vm-ops-api-main-1` exists as a stale duplicate in `clis/deploy/tests/flow/tailnet.rs`), register it as a deployable (`IMAGES` in `build_image.rs`, `wf-vmops` services and health URL, `local.vm_apps`, the ACL tag, a `LIBS_READ_PAR_URL` entry in the proxy's secret group). It ships before any consumer migrates.
+2. Build `backend/libs-proxy` (core, rs, Dockerfile, compose with a tailscale sidecar, `TS_HOSTNAME` fixed to a name nothing else uses: `vm-ops-api-main-1` exists as a stale duplicate in `clis/deploy/tests/flow/tailnet.rs`), register it as a deployable (`IMAGES` in `build_image.rs`, `wf-tailnet` services and health URL, `local.vm_apps`, the ACL tag, a `LIBS_READ_PAR_URL` entry in the proxy's secret group). It ships before any consumer migrates.
 3. Change `wf lib` as above, release the spike crates (`rca-core`, `rca-ladder`) to the scratch prefix and read them through the proxy.
 4. Apply the builder-network change if the probe needs it, then migrate `remote-chat-agent` (plan order step 1) with a lock that records the proxy URL.
 5. Remove the public index bucket once no `Cargo.lock` names it.

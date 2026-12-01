@@ -1,4 +1,4 @@
-import { useAgentComponents } from '@lib/agent-ui-contracts';
+import { HomeEmptyState, HomeTabHeader } from '@lib/skin/ui';
 import { ScrollView } from 'react-native';
 
 /**
@@ -8,7 +8,6 @@ import { ScrollView } from 'react-native';
  * original's empty state.
  */
 export function OrcaUsageTab() {
-  const { HomeTabHeader, HomeEmptyState } = useAgentComponents();
   return (
     <>
       <HomeTabHeader title="Usage" />

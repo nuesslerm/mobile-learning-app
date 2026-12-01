@@ -1,5 +1,5 @@
-import { PromptDialog } from '@lib/tamagui-design-system';
 
+import { PromptDialog } from '@lib/skin/ui';
 import { useRenameSymbolRequestStore } from '../state/renameSymbolRequestStore';
 
 type Props = {

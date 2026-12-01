@@ -1,5 +1,4 @@
-import type { MenuNode } from '@lib/tamagui-design-system';
-import { Keyboard } from '@lib/tamagui-design-system/icons';
+import type { MenuNode } from '@lib/skin';
 
 import { RAIL_STYLES, type RailStyle } from '../../state/editor/symbolBarStore';
 
@@ -12,7 +11,7 @@ export function railStyleMenu(current: RailStyle, select: (style: RailStyle) => 
   return {
     kind: 'submenu',
     testID: 'ProblemEditorRailStyle',
-    icon: Keyboard,
+    icon: 'keyboard',
     label: 'Keyboard layout',
     items: RAIL_STYLES.map((style) => ({
       testID: `ProblemEditorRailStyle-${style}`,

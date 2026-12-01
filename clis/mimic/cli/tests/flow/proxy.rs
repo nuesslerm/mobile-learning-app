@@ -51,7 +51,7 @@ impl Fixture {
 }
 
 /// The head of a message and what came after it.
-fn head_of(stream: &mut TcpStream) -> (String, Vec<u8>) {
+pub(super) fn head_of(stream: &mut impl Read) -> (String, Vec<u8>) {
     let (mut buf, mut chunk) = (Vec::new(), [0u8; 1024]);
     loop {
         if let Some(end) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
@@ -102,7 +102,7 @@ fn serve(mut stream: TcpStream, log: Arc<Mutex<Vec<Seen>>>) {
 }
 
 /// The orchestration socket of the fixture: every request is answered with a chunk and an exit.
-fn socket(mut stream: TcpStream, rest: Vec<u8>) {
+pub(super) fn socket(mut stream: impl Read + Write, rest: Vec<u8>) {
     let (mut parser, mut chunk) = (FrameParser::default(), [0u8; 4096]);
     let mut pending = rest;
     loop {
@@ -239,8 +239,8 @@ fn ask(addr: SocketAddr) {
 }
 
 /// A socket of the test: it sends masked frames and reads the server's.
-struct Client {
-    stream: TcpStream,
+pub(super) struct Client<S=TcpStream> {
+    stream: S,
     parser: FrameParser,
     pending: Vec<u8>,
     frames: Vec<mimic_core::wire::WsMessage>,
@@ -249,7 +249,12 @@ struct Client {
 
 impl Client {
     fn open(addr: SocketAddr, target: &str) -> Client {
-        let mut stream = TcpStream::connect(addr).expect("the proxy is listening");
+        Self::upgrade(TcpStream::connect(addr).expect("the proxy is listening"), target)
+    }
+}
+
+impl<S: Read + Write> Client<S> {
+    pub(super) fn upgrade(mut stream: S, target: &str) -> Self {
         let key = "dGhlIHNhbXBsZSBub25jZQ==";
         let request = format!("GET {target} HTTP/1.1\r\nhost: phone\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-key: {key}\r\nsec-websocket-version: 13\r\n\r\n");
         stream.write_all(request.as_bytes()).expect("the handshake goes out");
@@ -258,7 +263,7 @@ impl Client {
         Client { stream, parser: FrameParser::default(), pending: rest, frames: Vec::new(), keys: 0 }
     }
 
-    fn send(&mut self, frame: &Value) {
+    pub(super) fn send(&mut self, frame: &Value) {
         self.keys += 1;
         let key = self.keys.to_be_bytes();
         let wire = encode_frame(OP_TEXT, frame.to_string().as_bytes(), Some(key));
@@ -266,7 +271,7 @@ impl Client {
     }
 
     /// The next frame the server sent, as JSON.
-    fn read(&mut self) -> Value {
+    pub(super) fn read(&mut self) -> Value {
         let deadline = Instant::now() + Duration::from_secs(10);
         loop {
             for message in self.parser.push(&self.pending) {
@@ -290,7 +295,7 @@ impl Client {
     }
 
     /// Closes the socket with a close frame, as a client does.
-    fn close(&mut self) {
+    pub(super) fn close(&mut self) {
         let _ = self.stream.write_all(&encode_frame(OP_CLOSE, &1000u16.to_be_bytes(), Some([9, 9, 9, 9])));
     }
 }

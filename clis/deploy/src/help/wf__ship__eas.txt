@@ -27,13 +27,12 @@ Options:
   -h, --help                 display help for command
 
 Output: one JSON line on stdout {published, branch, initialRoute, commit, group,
-platform, platforms[], env[], hosts[], memory {peakRssMb, vm}, timing {exportS,
+platform, platforms[], env[], hosts[], memory {peakRssMb}, timing {exportS,
 uploadS, servedS}, link, maps {found | stored | error}, served
 {platform, runtimeVersion, url, status, s | error}, pointers {summary, latest |
 error}}. env holds the names (never the values) of the EXPO_PUBLIC_* variables
 the bundle baked in, hosts the hosts their URLs name. peakRssMb is the largest
-process the publish ran; vm is the VM's load and MemAvailable sampled during it
-when WF_VM_SAMPLE_SECS is set. servedS is the seconds after the upload until
+process the publish ran. servedS is the seconds after the upload until
 u.expo.dev serves the group's manifest to a device of that platform (android
 when the group has it; WF_EAS_UPDATES_URL overrides the host, and
 WF_EAS_SERVED_TIMEOUT_S the 120 s it waits). With a pointer dir the line is

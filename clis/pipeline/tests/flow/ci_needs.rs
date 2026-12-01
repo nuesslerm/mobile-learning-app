@@ -101,6 +101,23 @@ fn a_machine_needs_the_union_of_its_flow_shard_and_the_mirrored_typecheck_shard_
 }
 
 #[test]
+fn a_core_shard_for_tamil_writing_needs_no_extra_tools() {
+    // Given the Tamil Writing unit shard
+    let tamil = json!({
+        "kind": "unit",
+        "package": "feature-tamil-writing",
+        "dir": "frontend/mla-tamagui/features/tamil-writing",
+        "script": "test:unit",
+        "why": ["all"]
+    });
+    // When the workflow asks for the shard's tools
+    let n = needs(&[], &[tamil], 1, 1);
+    // Then it requests no extra tools and disables compiler-cache setup
+    assert_eq!((n.exit, on(&n)), (0, vec![]), "{}", n.json);
+    assert!(n.output.contains("rust=false\n"), "{}", n.output);
+}
+
+#[test]
 fn a_plan_that_cannot_be_read_is_refused_so_the_workflow_can_fall_back_to_every_tool() {
     // Given a plan path that is not a file
     // When the verb is asked
@@ -141,7 +158,7 @@ fn unit_dirs(root: &Path, names: &[&str]) -> BTreeMap<String, PathBuf> {
             }
             let name = match file.as_str() {
                 "Cargo.toml" => std::fs::read_to_string(&path).ok().and_then(|t| t.parse::<toml::Table>().ok()).and_then(|t| t.get("package")?.get("name")?.as_str().map(str::to_string)),
-                "package.json" => std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|v| v["name"].as_str().map(str::to_string)),
+                "package.json" | "project.json" => std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|v| v["name"].as_str().map(str::to_string)),
                 _ => None,
             };
             if let Some(n) = name.filter(|n| names.contains(&n.as_str())) {
@@ -190,7 +207,7 @@ fn a_crate_or_package_whose_tests_spawn_a_tool_is_listed_with_it_so_a_new_chromi
     let mut missing = Vec::new();
     // When the tests and sources of every listed unit are scanned for the strings that mean a tool is used
     for (name, tools) in listed {
-        let dir = dirs.get(name).unwrap_or_else(|| panic!("{name} is listed in test-needs.json but no Cargo.toml or package.json names it"));
+        let dir = dirs.get(name).unwrap_or_else(|| panic!("{name} is listed in test-needs.json but no Cargo.toml, package.json or project.json names it"));
         if dir.join("pnpm-workspace.yaml").is_file() {
             continue;
         }
@@ -208,7 +225,8 @@ fn a_crate_or_package_whose_tests_spawn_a_tool_is_listed_with_it_so_a_new_chromi
             }
         }
         // Then a crate lists rust, as does a package whose test script runs cargo
-        let cargo = dir.join("Cargo.toml").is_file() || std::fs::read_to_string(dir.join("package.json")).is_ok_and(|t| t.contains("cargo test"));
+        let cargo = dir.join("Cargo.toml").is_file() || ["package.json", "project.json"].iter()
+            .any(|manifest| std::fs::read_to_string(dir.join(manifest)).is_ok_and(|t| t.contains("cargo test")));
         if cargo && !has("rust") {
             missing.push(format!("{name} runs cargo but is listed without rust"));
         }

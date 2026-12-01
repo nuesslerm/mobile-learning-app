@@ -1,3 +1,7 @@
+import { useSkinTheme, type IconName } from '@lib/skin';
+import { Stack } from '@lib/skin/layout';
+import { Button, Icon, IconButton, PlacedText, Separator, Text, TextField } from '@lib/skin/ui';
+import { Pressable, View } from 'react-native';
 import {
   BUILTIN_KEY_IDS,
   CUSTOM_KEY_LABEL_MAX,
@@ -5,16 +9,6 @@ import {
   type ToolbarItem,
 } from '../domain';
 import { Logger } from '@lib/logging';
-import {
-  Button,
-  Icon,
-  IconButton,
-  Separator,
-  Text,
-  TextField,
-  View,
-} from '@lib/tamagui-design-system';
-import { CircleMinus, Plus } from '@lib/tamagui-design-system/icons';
 import { useCallback, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 // gesture-handler's ScrollView, not react-native's: its ref resolves to a real
 // RNScrollView with a working imperative `scrollTo`, which the auto-scroll in
@@ -24,7 +18,6 @@ import {
   ScrollView,
 } from 'react-native-gesture-handler';
 import { useSharedValue } from 'react-native-reanimated';
-import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
 
 import { BUILTIN_KEYS } from './editor/toolbarKeys';
 import { useToolbarConfigStore } from '../state/toolbarConfigStore';
@@ -40,29 +33,22 @@ const SCROLL_CONTENT = {
 const ROW_HEIGHT = 64;
 
 /** Icon or monospace glyph preview of a key, in a fixed-size box. */
-function KeyPreview({ icon, label }: { icon?: typeof Plus; label?: string }) {
+function KeyPreview({ icon, label }: { icon?: IconName; label?: string }) {
+  const { colors } = useSkinTheme();
   return (
-    <YStack
-      width={36}
-      height={36}
-      items="center"
-      justify="center"
-      rounded="$3"
-      bg="$color3"
-      testID="ToolbarKeyPreview"
-    >
+    <View testID="ToolbarKeyPreview" style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 7, backgroundColor: colors.bgRaised }}>
       {icon ? (
-        <Icon as={icon} size={20} />
+        <Icon name={icon} size={20} />
       ) : (
         <Text variant="code">{label}</Text>
       )}
-    </YStack>
+    </View>
   );
 }
 
 function describe(item: ToolbarItem): {
   name: string;
-  icon?: typeof Plus;
+  icon?: IconName;
   label?: string;
 } {
   if (item.kind === 'builtin') {
@@ -73,26 +59,18 @@ function describe(item: ToolbarItem): {
 }
 
 function ConfigRow({ item, handle }: { item: ToolbarItem; handle: ReactNode }) {
+  const { colors } = useSkinTheme();
   const removeKey = useToolbarConfigStore((s) => s.removeKey);
   const info = describe(item);
 
   return (
-    <XStack
-      height={56}
-      items="center"
-      gap="$2"
-      px="$3"
-      rounded="$4"
-      bg="$color2"
-      testID="ToolbarConfigRow"
-    >
+    <View testID="ToolbarConfigRow" style={{ flexDirection: 'row', height: 56, alignItems: 'center', gap: 7, paddingHorizontal: 13, borderRadius: 9, backgroundColor: colors.bgGroup }}>
       <IconButton
-        icon={CircleMinus}
+        icon="circle-minus"
         variant="ghost"
         testID="ToolbarRemove"
-        aria-label={`Remove ${info.name}`}
-        pressLog="off"
-        color="$red10"
+        accessibilityLabel={`Remove ${info.name}`}
+        tone="danger"
         onPress={() => {
           Logger.info('leetcode.toolbar.remove', {
             itemKey: toolbarItemKey(item),
@@ -102,15 +80,16 @@ function ConfigRow({ item, handle }: { item: ToolbarItem; handle: ReactNode }) {
         }}
       />
       <KeyPreview icon={info.icon} label={info.label} />
-      <Text flex={1} numberOfLines={1} testID="ToolbarConfigRowName">
+      <Text grow numberOfLines={1} testID="ToolbarConfigRowName">
         {info.name}
       </Text>
       {handle}
-    </XStack>
+    </View>
   );
 }
 
 function AddCommandSection() {
+  const { colors } = useSkinTheme();
   const items = useToolbarConfigStore((s) => s.items);
   const addBuiltin = useToolbarConfigStore((s) => s.addBuiltin);
   const available = BUILTIN_KEY_IDS.filter(
@@ -120,44 +99,34 @@ function AddCommandSection() {
   if (available.length === 0) return null;
 
   return (
-    <YStack mt="$4" testID="ToolbarAddSection">
-      <Text variant="muted" mb="$2" px="$1">
+    <Stack marginTop="lg" testID="ToolbarAddSection">
+      <PlacedText style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 7, paddingHorizontal: 2 }}>
         Add command
-      </Text>
-      <YStack bg="$color2" rounded="$4" overflow="hidden">
+      </PlacedText>
+      <View style={{ backgroundColor: colors.bgGroup, borderRadius: 9, overflow: 'hidden' }}>
         {available.map((id, index) => {
           const def = BUILTIN_KEYS[id];
           return (
-            <YStack key={id}>
+            <Stack key={id}>
               {index > 0 ? <Separator /> : null}
-              <XStack
-                testID="ToolbarAdd"
-                role="button"
-                aria-label={`Add ${def.name}`}
-                items="center"
-                gap="$3"
-                px="$3"
-                py="$2.5"
-                pressStyle={{ bg: '$color4' }}
-                cursor="pointer"
-                onPress={() => {
-                  Logger.info('leetcode.toolbar.add_builtin', { id });
-                  addBuiltin(id);
-                }}
-              >
-                <Icon as={Plus} size={20} color="$blue10" />
+              <Pressable testID="ToolbarAdd" role="button" accessibilityLabel={`Add ${def.name}`} onPress={() => {
+                                Logger.info('leetcode.toolbar.add_builtin', { id });
+                                addBuiltin(id);
+                              }} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 13, paddingVertical: 10, backgroundColor: pressed ? colors.translucentFill : undefined, cursor: 'pointer' })}>
+                <Icon name="plus" size={20} tone="accent" />
                 <KeyPreview icon={def.icon} label={def.label} />
-                <Text flex={1}>{def.name}</Text>
-              </XStack>
-            </YStack>
+                <Text grow>{def.name}</Text>
+              </Pressable>
+            </Stack>
           );
         })}
-      </YStack>
-    </YStack>
+      </View>
+    </Stack>
   );
 }
 
 function CreateCustomSection() {
+  const { colors } = useSkinTheme();
   const addCustom = useToolbarConfigStore((s) => s.addCustom);
   const [label, setLabel] = useState('');
   const [insert, setInsert] = useState('');
@@ -165,19 +134,17 @@ function CreateCustomSection() {
   const canAdd = label.trim().length > 0 && insert.length > 0;
 
   return (
-    <YStack mt="$4" testID="ToolbarCustomSection">
-      <Text variant="muted" mb="$2" px="$1">
+    <Stack marginTop="lg" testID="ToolbarCustomSection">
+      <PlacedText style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 7, paddingHorizontal: 2 }}>
         Create custom key
-      </Text>
-      <YStack bg="$color2" rounded="$4" gap="$3" p="$3">
+      </PlacedText>
+      <Stack surface="group" radius="md" gap="md" padding="md">
         <TextField
           label="Key label (shown on the bar)"
           value={label}
           onChangeText={setLabel}
           placeholder="e.g. →"
           maxLength={CUSTOM_KEY_LABEL_MAX}
-          autoCapitalize="none"
-          autoCorrect={false}
           testID="ToolbarLabelInput"
         />
         <TextField
@@ -185,30 +152,24 @@ function CreateCustomSection() {
           value={insert}
           onChangeText={setInsert}
           placeholder="e.g. self."
-          autoCapitalize="none"
-          autoCorrect={false}
           testID="ToolbarInsertInput"
         />
-        <Button
-          variant="secondary"
+        <Button label="Add custom key" size="regular"
           testID="ToolbarAddCustom"
           disabled={!canAdd}
-          pressLog="off"
           onPress={() => {
             if (!canAdd) return;
             addCustom({ label: label.trim(), insert });
             setLabel('');
             setInsert('');
-          }}
-        >
-          Add custom key
-        </Button>
-      </YStack>
-    </YStack>
+          }} />
+      </Stack>
+    </Stack>
   );
 }
 
 export function ToolbarConfigScreen(): React.ReactElement {
+  const { colors } = useSkinTheme();
   const items = useToolbarConfigStore((s) => s.items);
   const setItems = useToolbarConfigStore((s) => s.setItems);
   const resetToDefault = useToolbarConfigStore((s) => s.resetToDefault);
@@ -229,7 +190,7 @@ export function ToolbarConfigScreen(): React.ReactElement {
 
   return (
     <GestureHandlerRootView style={FILL}>
-      <View flex={1} bg="$background" testID="ToolbarConfigScreen">
+      <Stack fill surface="base" testID="ToolbarConfigScreen">
         <ScrollView
           ref={scrollViewRef}
           testID="ToolbarScroll"
@@ -240,9 +201,9 @@ export function ToolbarConfigScreen(): React.ReactElement {
           contentContainerStyle={SCROLL_CONTENT}
           keyboardShouldPersistTaps="handled"
         >
-          <Text variant="muted" mb="$2" px="$1">
+          <PlacedText style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 7, paddingHorizontal: 2 }}>
             Long-press the handle to drag · tap − to remove
-          </Text>
+          </PlacedText>
 
           <ReorderableList
             data={items}
@@ -259,20 +220,21 @@ export function ToolbarConfigScreen(): React.ReactElement {
           <AddCommandSection />
           <CreateCustomSection />
 
-          <Button
-            variant="ghost"
-            testID="ToolbarReset"
-            mt="$4"
-            pressLog="off"
+          <Stack marginTop="lg">
+            <Button
+              label="Reset to default"
+              emphasis="plain"
+              tone="danger"
+              size="regular"
+              testID="ToolbarReset"
             onPress={() => {
               Logger.info('leetcode.toolbar.reset', {});
               resetToDefault();
             }}
-          >
-            <Text color="$red10">Reset to default</Text>
-          </Button>
+            />
+          </Stack>
         </ScrollView>
-      </View>
+      </Stack>
     </GestureHandlerRootView>
   );
 }

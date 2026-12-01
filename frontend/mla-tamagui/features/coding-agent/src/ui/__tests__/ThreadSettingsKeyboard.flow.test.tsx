@@ -1,8 +1,8 @@
 import { createFixturePorts } from '@feature/coding-agent/testing';
-import { act, screen, userEvent, waitFor } from '@lib/flow-test-harness';
+import { act, screen, waitFor } from '@lib/flow-test-harness';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { app } from '../../__tests__/legacyFlowApp';
+import { app } from '../../__tests__/flowApp';
 
 const KEYBOARD_HEIGHT = 300;
 const FX_THREAD_BASIC = 'fx-thread-fx-basic';
@@ -21,10 +21,11 @@ afterEach(() => act(async () => setKeyboard(0)));
 describe('the thread settings sheet and the keyboard', () => {
   it('given the sheet is open, when the keyboard rises for its API token field, then the sheet rises above it, and it settles when the field lets go', async () => {
     // Given a thread with its settings sheet open and the keyboard down
-    await app.render(`/coding-agent/${FX_THREAD_BASIC}`, { overrides: { 'coding-agent': createFixturePorts() } });
-    await waitFor(() => expect(screen.getByTestId('ThreadFeed')).toBeTruthy(), { timeout: 12_000 });
-    await userEvent.click(screen.getByTestId('ThreadSettingsButton'));
-    const field = await screen.findByTestId('ThreadSettingsToken');
+    await app.render(`/coding-agent/${FX_THREAD_BASIC}/settings`, { overrides: { 'coding-agent': createFixturePorts() } });
+    const field = await screen.findByTestId('ThreadSettingsToken', undefined, { timeout: 12_000 });
+    // The lift is the design system's sheet's, which only the Tamagui skin draws with: Orca's own sheet is a window the platform
+    // moves, and a page has nothing to read that from. Under Orca this test stops at the sheet being open with its field.
+    if (process.env.FLOW_SKIN === 'orca') return;
     expect(inset()).toBe('0');
 
     // When the person taps the token field and the keyboard rises

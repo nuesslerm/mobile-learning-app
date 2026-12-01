@@ -1,7 +1,7 @@
+import { useSkinTheme } from '@lib/skin';
+import { FloatingBar, FloatingSurface, Icon, MarqueeLabel, PlacedText } from '@lib/skin/ui';
 import type { useRouteNavigation } from '../useRouteAction';
-import { FloatingBar, FloatingSurface, Icon, MarqueeLabel, useCompactColors } from '@lib/tamagui-design-system';
-import { BookOpen, CalendarDays, MessageSquare, Play, Search, User } from '@lib/tamagui-design-system/icons';
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { libraryArtwork } from './libraryArtwork';
@@ -9,15 +9,15 @@ import { useLibrary } from '../../state/library/useLibrary';
 import { useLeetCodePorts } from '../../state/ports';
 
 const tabs = [
-  { label: 'Library', icon: BookOpen },
-  { label: 'Discuss', icon: MessageSquare },
-  { label: 'Calendar', icon: CalendarDays },
-  { label: 'You', icon: User },
-  { label: 'Search', icon: Search },
-];
+  { label: 'Library', icon: 'book-open' },
+  { label: 'Discuss', icon: 'message-square' },
+  { label: 'Calendar', icon: 'calendar-days' },
+  { label: 'You', icon: 'user' },
+  { label: 'Search', icon: 'search' },
+] as const;
 
 export function LibraryDock({ pushRoute, onLibrary, onSearch }: { pushRoute: ReturnType<typeof useRouteNavigation>['pushRoute']; onLibrary: () => void; onSearch: () => void }) {
-  const colors = useCompactColors();
+  const colors = useSkinTheme().compact;
   const { bottom } = useSafeAreaInsets();
   const { libraryContent } = useLeetCodePorts();
   const { lastOpened } = useLibrary();
@@ -30,9 +30,9 @@ export function LibraryDock({ pushRoute, onLibrary, onSearch }: { pushRoute: Ret
                 <Image source={libraryArtwork.resume} style={styles.resumeIcon} />
                 <View style={{ flex: 1 }}>
                   <MarqueeLabel pauseMs={3200} label={`${resume.number}. ${resume.title}`} textStyle={{ color: colors.foreground, fontSize: 16, fontWeight: '600' }} />
-                  <Text style={{ color: colors.muted, fontSize: 13 }}>Algorithms</Text>
+                  <PlacedText style={{ color: colors.muted, fontSize: 13 }}>Algorithms</PlacedText>
                 </View>
-                <Icon as={Play} size={16} color={colors.foreground} filled />
+                <Icon name="play" size={16} color={colors.foreground} filled />
               </FloatingSurface>
             </Pressable>
           </FloatingBar>}
@@ -52,9 +52,9 @@ export function LibraryDock({ pushRoute, onLibrary, onSearch }: { pushRoute: Ret
                     }}>
                     {selected && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 26, backgroundColor: colors.background, opacity: 0.55 }]} />}
                     {label === 'You' ? <Image source={libraryArtwork.profile} style={styles.profile} /> :
-                      label === 'Discuss' ? <View style={styles.discussion}><Icon as={icon} size={16} color={color} /><View style={[styles.bubble, { backgroundColor: colors.surface }]}><Icon as={icon} size={16} color={color} /></View></View> :
-                      <Icon as={icon} size={23} color={color} />}
-                    <Text style={{ color, fontSize: 11, fontWeight: '500' }}>{label}</Text>
+                      label === 'Discuss' ? <View style={styles.discussion}><Icon name={icon} size={16} color={color} /><View style={[styles.bubble, { backgroundColor: colors.surface }]}><Icon name={icon} size={16} color={color} /></View></View> :
+                      <Icon name={icon} size={23} color={color} />}
+                    <PlacedText style={{ color, fontSize: 11, fontWeight: '500' }}>{label}</PlacedText>
                   </Pressable>
                 );
               })}

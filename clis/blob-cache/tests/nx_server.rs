@@ -145,7 +145,10 @@ fn given_a_dead_read_only_or_slow_store_when_nx_keeps_asking_then_every_answer_i
     let server = NxServer::start(cache.clone()).unwrap();
     // When Nx reads and writes, Then it is told 404 and 200 as if the cache were empty, and the store is asked once, not again
     let token = server.token().to_string();
-    let answers: Vec<u16> = [("GET", "1"), ("GET", "2"), ("PUT", "1"), ("PUT", "3")].iter().map(|(m, h)| call(&server, &seen, m, &format!("/v1/cache/{h}"), &token, b"entry").0).collect();
+    let answers: Vec<u16> = [("GET", "1"), ("GET", "2"), ("PUT", "1"), ("PUT", "3")]
+        .iter()
+        .map(|(m, h)| call(&server, &seen, m, &format!("/v1/cache/{h}"), &token, if *m == "PUT" { b"entry" } else { b"" }).0)
+        .collect();
     assert_eq!(answers, [404, 404, 200, 200]);
     assert_eq!((dead.count(&dead.gets), dead.count(&dead.puts), dead.count(&dead.exists)), (1, 0, 0));
     assert_eq!(cache.degraded().map(|d| d.as_str()), Some("unreachable"));

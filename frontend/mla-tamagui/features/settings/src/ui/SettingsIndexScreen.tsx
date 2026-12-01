@@ -1,39 +1,20 @@
 import { Logger } from '@lib/logging';
-import {
-  getDefaultTheme,
-  getPresetThemeById,
-  InsetGroup,
-  ScreenHeader,
-  Text,
-  usePresetThemeStore,
-  useScrollUnder,
-  View,
-} from '@lib/tamagui-design-system';
-import {
-  Bell,
-  HardDrive,
-  Info,
-  Palette,
-  User,
-} from '@lib/tamagui-design-system/icons';
-import { ScrollView } from 'react-native';
+import { backTo } from '@lib/navigation';
+import { useSkinTheme } from '@lib/skin';
+import { Stack } from '@lib/skin/layout';
+import { InsetGroup, ScreenHeader, ScreenScroll, Text } from '@lib/skin/ui';
 import { router } from 'expo-router';
 
 import { SettingsRow } from './SettingsRow';
-import { backTo } from '@lib/tamagui-design-system/lib/backTo';
 
 export function SettingsIndexScreen() {
-  const activeThemeId = usePresetThemeStore((s) => s.activeThemeId);
-  const activePreset =
-    (activeThemeId ? getPresetThemeById(activeThemeId) : undefined) ??
-    getDefaultTheme();
-  const scrollUnder = useScrollUnder(true);
+  const { appearanceName } = useSkinTheme();
 
   return (
-    <View flex={1} bg="$background" testID="SettingsIndexScreen">
+    <Stack fill surface="base" testID="SettingsIndexScreen">
       <ScreenHeader
         glass
-        transparent
+        overContent
         testID="SettingsIndexScreenHeader"
         title="Settings"
         onBack={() => {
@@ -42,69 +23,57 @@ export function SettingsIndexScreen() {
           else backTo('/');
         }}
       />
-      <ScrollView
-        {...scrollUnder}
-        testID="SettingsIndexScreen-ScrollView"
-        contentContainerStyle={{ paddingVertical: 16, gap: 12 }}
-      >
+      <ScreenScroll underHeader testID="SettingsIndexScreen-ScrollView">
         <InsetGroup testID="SettingsIndexScreen-GroupProfile">
           <SettingsRow
-            icon={User}
+            icon="user"
             label="Profile"
             value="Ada Lovelace"
             href="/settings/profile"
             testID="SettingsRow-Profile"
           />
         </InsetGroup>
-        <Text
-          variant="muted"
-          textTransform="uppercase"
-          letterSpacing={0.5}
-          mx="$4"
+        <Text variant="muted" caps marginX="lg"
           testID="SettingsIndexScreen-GroupLabelPreferences"
         >
           Preferences
         </Text>
         <InsetGroup testID="SettingsIndexScreen-GroupPreferences">
           <SettingsRow
-            icon={Palette}
+            icon="palette"
             label="Appearance"
-            value={activePreset.name}
+            value={appearanceName}
             href="/settings/appearance"
             testID="SettingsRow-Appearance"
           />
           <SettingsRow
-            icon={Bell}
+            icon="bell"
             label="Notifications"
             href="/settings/notifications"
             testID="SettingsRow-Notifications"
           />
         </InsetGroup>
-        <Text
-          variant="muted"
-          textTransform="uppercase"
-          letterSpacing={0.5}
-          mx="$4"
+        <Text variant="muted" caps marginX="lg"
           testID="SettingsIndexScreen-GroupLabelSystem"
         >
           System
         </Text>
         <InsetGroup testID="SettingsIndexScreen-GroupSystem">
           <SettingsRow
-            icon={HardDrive}
+            icon="hard-drive"
             label="Storage"
             href="/settings/storage"
             testID="SettingsRow-Storage"
           />
           <SettingsRow
-            icon={Info}
+            icon="info"
             label="About"
             value="1.0.0"
             href="/settings/about"
             testID="SettingsRow-About"
           />
         </InsetGroup>
-      </ScrollView>
-    </View>
+      </ScreenScroll>
+    </Stack>
   );
 }

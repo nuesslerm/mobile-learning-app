@@ -124,11 +124,12 @@ fn kind_of(event: &ExecEvent) -> &'static str {
         ExecEvent::Reasoning(_) => "reasoning",
         ExecEvent::ToolStarted { .. } => "tool.started",
         ExecEvent::ToolFinished { .. } => "tool.finished",
+        ExecEvent::ProviderEvent { .. } | ExecEvent::ProviderCompletion(_) => "provider",
         ExecEvent::Done => "done",
         ExecEvent::Error(_) => "error",
         ExecEvent::Session(_) => "session",
         ExecEvent::Approval { .. } => "approval",
-        ExecEvent::Input { .. } => "input",
+        ExecEvent::Input { .. } | ExecEvent::InputForm { .. } => "input",
     }
 }
 

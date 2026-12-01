@@ -65,6 +65,27 @@ pub(super) fn listen_addr(text: &str) -> Result<SocketAddr, Fail> {
     Ok(SocketAddr::new(ip, port))
 }
 
+pub(super) fn capture_listen(p: &Parsed) -> Result<(SocketAddr, Option<IpAddr>), Fail> {
+    let listen = p.val("listen").unwrap_or("127.0.0.1:0");
+    let Some(client) = p.val("client-ip") else {
+        return Ok((listen_addr(listen)?, None));
+    };
+    let next = "use --allow-host with --listen <Mac IPv4:port> and --client-ip <iPhone IPv4>";
+    if p.val("allow-host").is_none_or(|hosts| hosts.split(',').all(|host| host.trim().is_empty())) || p.val("device").is_some() {
+        return Err(fail("--client-ip requires explicit fixture hosts and manual device proxy setup", next));
+    }
+    let local = listen.parse::<SocketAddr>().map_err(|_| fail("the phone listener needs a specific IPv4 address and port", next))?;
+    let client = client.parse::<Ipv4Addr>().map_err(|_| fail("--client-ip requires one IPv4 address", next))?;
+    let IpAddr::V4(ip) = local.ip() else {
+        return Err(fail("the phone listener needs a specific IPv4 address", next));
+    };
+    let usable = |addr: Ipv4Addr| addr.is_private() || addr.is_link_local() || addr.is_loopback();
+    if !usable(ip) || !usable(client) || ip.is_loopback() != client.is_loopback() {
+        return Err(fail("the listener and its client must be private or link-local IPv4 addresses, or both loopback", next));
+    }
+    Ok((local, Some(client.into())))
+}
+
 /// The address of this machine a host names: `localhost` or an address of IP.
 fn host_ip(host: &str) -> Option<IpAddr> {
     let host = host.trim_start_matches('[').trim_end_matches(']');

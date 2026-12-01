@@ -6,7 +6,6 @@ On the paired `rca` iPhone 18 Pro Max, installed Orca 0.0.68 and Expo Go opened 
 | --- | --- | --- |
 | Expanded | [Screenshot](orca-expanded.png) | [Screenshot](expo-expanded.png) |
 | Collapsed | [Screenshot](orca-collapsed.png) | [Screenshot](expo-collapsed.png) |
-| Select Status, collapse, expand | [Recording](orca.mp4) | [Recording](expo.mp4) |
 
 The measured header rectangle spans x=35–484 and y=574–644 on the 1320 × 2868 captures. Of 31,950 pixels, the expanded header differed on 2,747, compared with 4,748 before alignment. The collapsed header differed on 2,743, down from 4,758. The two host titles differ. The top-right host actions, bottom-right add button and agent activity under the main checkout are visible differences outside the header. [Measured counts](pixels.json)
 
@@ -19,6 +18,6 @@ wf ios test ios.lua --device "$RCA_UDID" --env "out=$CAPTURE_DIR" --env "client=
 wf ios test restore.lua --device "$RCA_UDID" --env "out=$CAPTURE_DIR" --env "client=reference" --test-output-dir "$CAPTURE_DIR/restore"
 ```
 
-The [browser runbook](web.lua) starts at the paired Feed. Supply the fixture's `count`, `project` and an absolute `out` directory. Search for native-fixture reduced the group to **In progress 1**. The run then restored Project. [Light search](web-light-search.png) · [Dark search](web-dark-search.png) · [Browser recording](web.mp4)
+The [browser runbook](web.lua) starts at the paired Feed. Supply the fixture's `count`, `project` and an absolute `out` directory. Search for native-fixture reduced the group to **In progress 1**. The run then restored Project. [Light search](web-light-search.png) · [Dark search](web-dark-search.png)
 
 The production list uses the paired host's ordered status definitions, skips empty sections, and uses the same fallback as the status picker for a removed or missing status. The rendered route test exercises custom ordering, pinned checkouts, disclosure and filtered counts. Disclosure currently lasts for this visit. Saving it across visits and clients remains open.

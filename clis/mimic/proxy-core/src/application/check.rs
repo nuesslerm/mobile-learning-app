@@ -1,7 +1,7 @@
 //! A candidate is sent what a recorded client sent, and what it answers is compared with the recording under the set's rules.
 //! The first thing that differs is named by its route or RPC method and its place in the cassette.
 use super::ports::Candidate;
-use crate::domain::bindings::Bindings;
+use crate::domain::{bindings::Bindings, conductor};
 use crate::domain::interactions::{ret, CHANNEL_CLOSE, CHANNEL_HTTP, CHANNEL_OPEN, CHANNEL_WS, OP_WS};
 use crate::domain::matching::{envelopes, method, request_id};
 use crate::domain::mismatch::location;
@@ -62,6 +62,7 @@ fn bytes_of(payload: &Value) -> Vec<u8> {
 /// Sorted keys, also inside a JSON body: the rules number the ids they mask in the order they meet them.
 fn sorted(step: &Step) -> Step {
     let mut payload = canonical(&step.payload);
+    conductor::canonical_observed_json(&mut payload);
     let body = payload.get("body").and_then(Value::as_str).and_then(|text| serde_json::from_str::<Value>(text).ok());
     if let (Some(body), Some(fields)) = (body, payload.as_object_mut()) {
         fields.insert("body".into(), json!(canonical(&body).to_string()));
@@ -151,7 +152,13 @@ fn method_of(expected: &Interaction, path: &str) -> Option<String> {
     let address = path.strip_prefix("steps.")?.split('.').next()?;
     let wanted = address.rsplit(':').next()?;
     let asked = expected.steps.iter().filter(|s| s.dir == Dir::C2s).flat_map(|s| envelopes(&s.payload));
-    asked.into_iter().find(|e| request_id(e).as_deref() == Some(wanted)).map(method).filter(|m| !m.is_empty())
+    let channel = wanted.parse::<i64>().ok().filter(|id| expected.steps.iter()
+        .any(|step| step.dir == Dir::S2c && conductor::channel_id(&step.payload) == Some(*id)));
+    let mut methods = asked.filter(|envelope| request_id(envelope).as_deref() == Some(wanted)
+        || channel.is_some_and(|id| conductor::channel_ids(envelope).contains(&id)))
+        .map(method).filter(|name| !name.is_empty());
+    let first = methods.next()?;
+    methods.all(|method| method == first).then_some(first)
 }
 
 fn first(set: &CassetteSet, verdict: &Verdict) -> Option<First> {
@@ -255,4 +262,34 @@ mod tests {
         assert_eq!((first.expected, first.actual), (Some(json!("hello back")), Some(json!("something else"))));
         assert!(first.path.starts_with("steps.ws:s2c:1."), "{}", first.path);
     }
+    #[test]
+    fn given_conductor_embedded_json_when_only_keys_move_then_the_check_still_compares_every_value() {
+        let cassette = |line, content| {
+            let steps = [
+                Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+                socket_frame(Dir::C2s, json!({"type":"invoke","id":7,"cmd":"plugin:sql|select","args":{}})),
+                socket_frame(Dir::S2c, json!({"type":"response","id":7,"ok":true,"result":[
+                    {"role":"assistant","transcript_rowid":12,"content":content}
+                ]})),
+                socket_frame(Dir::S2c, json!({"type":"event","event":"rpc_from_sidecar","payload":{"line":line}})),
+            ];
+            let meta = Meta { kind: Kind::Authored, target: None, tool: ToolInfo { mimic: "0".into(), git: None }, recorded_at: None, recorded_on: None, source: None, note: None };
+            record(&steps, default_rules(), &Policy::default(), meta).expect("recorded").set
+        };
+        let original = cassette(
+            r#"{"jsonrpc":"2.0","method":"sessionEventNotification","params":{"a":1,"b":2}}"#,
+            r#"{"type":"assistant","session_id":"fixture"}"#,
+        );
+        let reordered = cassette(
+            r#"{"params":{"b":2,"a":1},"method":"sessionEventNotification","jsonrpc":"2.0"}"#,
+            r#"{"session_id":"fixture","type":"assistant"}"#,
+        );
+        assert!(checked(&original, &reordered).verdict.ok());
+        let changed = cassette(
+            r#"{"params":{"b":2,"a":3},"method":"sessionEventNotification","jsonrpc":"2.0"}"#,
+            r#"{"session_id":"fixture","type":"assistant"}"#,
+        );
+        assert!(checked(&original, &changed).first.unwrap().path.ends_with(".payload.line"));
+    }
+
 }

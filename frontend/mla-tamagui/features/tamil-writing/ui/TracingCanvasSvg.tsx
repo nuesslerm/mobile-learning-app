@@ -1,9 +1,8 @@
-import { View } from '@lib/tamagui-design-system';
+import { useSkinTheme } from '@lib/skin';
 import { useCallback, useEffect, useReducer, useState } from 'react';
-import { Platform, type LayoutChangeEvent } from 'react-native';
+import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Circle, Path, Polygon } from 'react-native-svg';
-import { useTheme } from '@lib/tamagui-design-system/primitives';
 
 import type { GlyphContour } from '../domain/glyphGeometry';
 import type { ReferenceStroke } from '../domain/strokeGuide';
@@ -37,25 +36,15 @@ export type TracingCanvasProps = {
   /** The letter's own outline. Filled instead of drawing the glyph as text, so
    * the printed letter and the stroke guide are the same geometry. */
   outline?: readonly GlyphContour[];
-  /** Pixels, or `'fill'` to take whatever height the parent gives. */
-  height?: number | 'fill';
-  /**
-   * How much of the pad's shorter side the printed glyph takes. The stroke
-   * coach keeps it small so the guide lines fit around it; the write-large
-   * pad wants the letter to fill the page.
-   */
+  /** Fraction of the pad used by the font template. */
   templateScale?: number;
   testID?: string;
 };
 
-const DEFAULT_HEIGHT = 300;
 const STROKE_WIDTH = 8;
 const GUIDE_WIDTH = 10;
 const ARROW = 11;
-// Tamil letters are wide -- ஔ and கௌ run nearly twice the width of அ -- so the
-// guide is sized off the pad's shorter side with room to spare. At 0.62 the
-// widest glyphs were clipped by the pad's own `overflow: hidden`.
-const GUIDE_SCALE = 0.45;
+const TEMPLATE_SCALE = 0.82;
 
 /**
  * The writing pad: a faint guide letter, the stroke being asked for drawn over
@@ -99,16 +88,15 @@ export function TracingCanvasSvg({
   completedGuides,
   activeGuide,
   outline,
-  height = DEFAULT_HEIGHT,
-  templateScale = GUIDE_SCALE,
+  templateScale = TEMPLATE_SCALE,
   testID = 'TamilTracingCanvas',
 }: TracingCanvasProps): React.ReactElement {
-  const theme = useTheme();
-  const inkColor = theme.blue9?.val ?? '#0091ff';
-  const guideColor = theme.green9?.val ?? '#30a46c';
+  const { colors } = useSkinTheme();
+  const inkColor = colors.accentBlue;
+  const guideColor = colors.statusGreen;
   const [size, setSize] = useState<CanvasSize>({
     width: 0,
-    height: height === 'fill' ? 0 : height,
+    height: 0,
   });
   // A finished stroke is handed to `onStroke` from an effect, never from the reducer: calling the parent while this
   // component renders makes React report an update of the screen during render.
@@ -161,12 +149,7 @@ export function TracingCanvasSvg({
   return (
     <View
       testID={testID}
-      {...(height === 'fill' ? { flex: 1 } : { height })}
-      rounded="$4"
-      overflow="hidden"
-      borderWidth={1}
-      borderColor="$borderColor"
-      bg="$color2"
+      style={[styles.pad, styles.fill, { borderColor: colors.borderSubtle, backgroundColor: colors.bgGroup }]}
       onLayout={handleLayout}
     >
       {showGuide && !outline ? (
@@ -181,24 +164,22 @@ export function TracingCanvasSvg({
 
       <GestureDetector gesture={pan}>
         <View
-          flex={1}
+          style={styles.fill}
           testID={`${testID}Surface`}
           {...(Platform.OS === 'ios' && process.env.EXPO_PUBLIC_NATIVE_SUITE === '1' ? {
             accessible: true,
             accessibilityLabel: 'Tracing surface',
             accessibilityValue: { text: traceGuideValue(activePath) },
           } : {})}
-          data-active-guide={
-            activePath.length > 1 ? pointsToPath(activePath) : ''
-          }
-          data-ink-count={strokes.length}
+          // react-native-web writes dataSet as data-* attributes, which the browser tests read
+          {...{ dataSet: { 'active-guide': activePath.length > 1 ? pointsToPath(activePath) : '', 'ink-count': strokes.length } }}
         >
           <Svg width="100%" height="100%">
             {showGuide && outline ? (
               <Path
                 testID={`${testID}Outline`}
                 d={outlinePath(outline, size)}
-                fill={theme.color?.val ?? '#000'}
+                fill={colors.textPrimary}
                 // Nonzero, like the font: these contours overlap, and even-odd
                 // turns every overlap into a hole through the letter.
                 fillRule="nonzero"
@@ -305,3 +286,9 @@ function arrowPoints(from: Point, tip: Point): string {
   };
   return `${tip.x},${tip.y} ${corner(0.5)} ${corner(-0.5)}`;
 }
+
+// 9 points is the design system's radius 4.
+const styles = StyleSheet.create({
+  pad: { borderRadius: 9, overflow: 'hidden', borderWidth: 1 },
+  fill: { flex: 1 },
+});

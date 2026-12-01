@@ -3,7 +3,6 @@
 //! argv-recording stub whose screen, keyboard, logcat and recordings are scripted through env vars; the browser daemon is a mock
 //! that records each `/call` and answers it from rules.
 use crate::support::{MockDaemon, RunResult, SlotSandbox};
-use wf_vmops::testing::{answers, FakeVm, VM_SEED};
 use serde_json::{json, Value};
 use std::path::Path;
 
@@ -263,36 +262,6 @@ fn an_android_run_is_recorded_timed_and_reported_pass_or_fail() {
     let find_row = t["byVerb"].as_array().unwrap().iter().find(|v| v["verb"] == "get_element").unwrap_or_else(|| panic!("{t}")).clone();
     assert_eq!((find_row["calls"].clone(), find_row["misses"].clone()), (json!(1), json!(1)), "{t}");
     assert!(t["byStep"][0]["step"] == "look" && t["sleepS"].as_f64().unwrap() >= 0.05 && t["calls"].as_u64().unwrap() >= 3, "{t}");
-
-    // When a run samples the VM every second from vm-ops-api, and when vm-ops-api cannot reach the Docker Engine
-    let vm = FakeVm::start();
-    let stats = answers::reply(200, &answers::stats(11927, 4100, [2.5, 1.0, 0.5], &[("metro-runner", 2292, 0.1), ("agent-shell-dind", 1310, 88.5)]));
-    vm.replies_then_last(std::slice::from_ref(&stats));
-    let (socks, key) = (vm.tailnet.address(), vm.private_one_line.clone());
-    let vm_env = |secs: &'static str| vec![("WF_VM_SAMPLE_SECS", secs), ("WF_VM_CI_PORT", ""), ("WF_TAILNET_SOCKS", socks.as_str()), ("VM_OPS_API_AUTH_TOKEN", VM_SEED), ("VM_GATEWAY_REQUEST_SIGNING_PRIVATE_KEY", key.as_str())];
-    let sampled = android("sleep_ms(1500)", &["--test-output-dir", "sampled"], &vm_env("1"));
-    vm.replies_then_last(&[answers::reply(502, &answers::request_failed("connect ENOENT /var/run/docker.sock"))]);
-    let unsampled = android("log('x')", &["--test-output-dir", "unsampled"], &vm_env("1"));
-    // Then the report carries a sample at the start, each second and at the end, with the host's load and memory and the
-    // device container's, and a failed sample is recorded without failing the run
-    assert_eq!((sampled.exit_code, unsampled.exit_code), (0, 0), "{}{}", out(&sampled), out(&unsampled));
-    let v = report(&s.repo.join("sampled"))["vm"].clone();
-    let samples = v["samples"].as_array().unwrap_or_else(|| panic!("{v}"));
-    assert!(samples.len() >= 3 && samples.iter().all(|x| x["load1"] == 2.5 && x["memAvailableMb"] == 4100 && x["device"]["memMb"] == 1310), "{v}");
-    assert_eq!((v["everyS"].clone(), v["load1Max"].clone(), v["memAvailableMinMb"].clone(), v["deviceCpuMaxPct"].clone(), v["errors"].clone()), (json!(1), json!(2.5), json!(4100.0), json!(88.5), json!(0)), "{v}");
-    assert!(vm.requests().iter().all(|r| r.url.ends_with("/stats")), "{:?}", vm.requests());
-    let page = std::fs::read_to_string(s.repo.join("sampled/report.html")).unwrap();
-    assert!(page.contains("<h2>VM") && page.contains("88.5"), "{page}");
-    let failed = report(&s.repo.join("unsampled"))["vm"].clone();
-    assert!(failed["errors"].as_u64() >= Some(1) && failed["samples"][0]["error"].as_str().is_some_and(|e| e.contains("502")), "{failed}");
-    assert!(report(&s.repo.join("timed"))["vm"].is_null());
-    // When vm-ops-api takes 1.5 s to answer and the script shells out while the first sample waits (Lua's os.execute is libc
-    // system(), which holds each child's SIGCHLD back from the main thread), Then no sample was cut short (A6, 20 Oct)
-    vm.replies_then_last(&[stats]);
-    vm.server.delay(std::time::Duration::from_millis(1500));
-    let busy = android("for _ = 1, 5 do os.execute('sleep 0.2') end", &["--test-output-dir", "busy"], &vm_env("20"));
-    let v = report(&s.repo.join("busy"))["vm"].clone();
-    assert_eq!((busy.exit_code, v["errors"].clone(), v["samples"].as_array().map(Vec::len)), (0, json!(0), Some(2)), "{v}");
 
     // When the harness verb names its platform and --platform contradicts it
     let refused = s.run(&["browser", "test", &s.repo.join("t.lua").display().to_string(), "--platform", "android"], &[]);

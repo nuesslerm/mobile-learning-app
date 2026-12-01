@@ -51,7 +51,7 @@ fn pin_hash() -> String {
 }
 
 /// The `wf-mimic` binary: `WF_MIMIC_BIN`, else the one this workspace builds.
-fn wf_mimic() -> &'static std::path::Path {
+pub(super) fn wf_mimic() -> &'static std::path::Path {
     static BIN: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
     BIN.get_or_init(|| {
         if let Some(bin) = std::env::var_os("WF_MIMIC_BIN") {

@@ -1,6 +1,6 @@
 {
   "platform": "ios",
-  "expectedTestID": "TamilPracticeUndo",
+  "expectedTestID": "TamilWriteVerdict",
   "name": "tamil-handwriting-accepted-light",
   "image": {
     "width": 1320,

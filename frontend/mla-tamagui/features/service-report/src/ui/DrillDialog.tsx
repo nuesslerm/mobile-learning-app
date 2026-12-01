@@ -17,30 +17,15 @@
  * keeps every entry point consistent.
  */
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  Badge,
-  type BadgeProps,
-  Button,
-  ListItem,
-  Text,
-  View,
-  useOpenSheetStore,
-} from '@lib/tamagui-design-system';
-import * as React from 'react';
-import { ScrollView } from 'react-native';
+import { type BadgeProps } from '@lib/skin';
+import { Stack } from '@lib/skin/layout';
+import { Badge, ContentDialog, ListItem, Text } from '@lib/skin/ui';
 
 export type DrillItem = {
   id: string;
   title: string;
   subtitle?: string;
-  badge?: { label: string; variant: BadgeProps['variant'] };
+  badge?: { label: string; tone: NonNullable<BadgeProps['tone']> };
   /** Full field set shown in the level-2 detail view and level-3 raw view. */
   raw: Record<string, string | number | boolean>;
 };
@@ -60,186 +45,82 @@ type DrillDialogProps = {
   onBack: () => void;
 };
 
-function DrillDialogList({
-  items,
-  onSelect,
-}: {
-  items: DrillItem[];
-  onSelect: (item: DrillItem) => void;
-}) {
+const ID = 'ServiceReportScreen-DrillDialog';
+
+function DrillDialogList({ items, onSelect }: { items: DrillItem[]; onSelect: (item: DrillItem) => void }) {
   if (items.length === 0) {
     return (
-      <Text variant="muted" testID="ServiceReportScreen-DrillDialog-Empty">
+      <Text variant="muted" testID={`${ID}-Empty`}>
         Nothing to show.
       </Text>
     );
   }
   return (
-    <View gap="$2" testID="ServiceReportScreen-DrillDialog-List">
+    <Stack gap="sm" testID={`${ID}-List`}>
       {items.map((item) => (
-        <ListItem
-          key={item.id}
-          onPress={() => onSelect(item)}
-          testID={`ServiceReportScreen-DrillDialog-Item-${item.id}`}
-        >
-          <View
-            gap="$2"
-            testID={`ServiceReportScreen-DrillDialog-Item-${item.id}-Row`}
-          >
-            <View
-              gap="$0.5"
-              testID={`ServiceReportScreen-DrillDialog-Item-${item.id}-Info`}
-            >
-              <Text
-                variant="strong"
-                testID={`ServiceReportScreen-DrillDialog-Item-${item.id}-Title`}
-              >
+        <ListItem key={item.id} onPress={() => onSelect(item)} testID={`${ID}-Item-${item.id}`}>
+          <Stack gap="sm" testID={`${ID}-Item-${item.id}-Row`}>
+            <Stack gap={2} testID={`${ID}-Item-${item.id}-Info`}>
+              <Text variant="strong" testID={`${ID}-Item-${item.id}-Title`}>
                 {item.title}
               </Text>
               {item.subtitle ? (
-                <Text
-                  variant="muted"
-                  testID={`ServiceReportScreen-DrillDialog-Item-${item.id}-Subtitle`}
-                >
+                <Text variant="muted" testID={`${ID}-Item-${item.id}-Subtitle`}>
                   {item.subtitle}
                 </Text>
               ) : null}
-            </View>
-            {item.badge ? (
-              <Badge
-                variant={item.badge.variant}
-                testID={`ServiceReportScreen-DrillDialog-Item-${item.id}-Badge`}
-              >
-                {item.badge.label}
-              </Badge>
-            ) : null}
-          </View>
+            </Stack>
+            {item.badge ? <Badge label={item.badge.label} tone={item.badge.tone} testID={`${ID}-Item-${item.id}-Badge`} /> : null}
+          </Stack>
         </ListItem>
       ))}
-    </View>
+    </Stack>
   );
 }
 
 function DrillDialogDetail({ item }: { item: DrillItem }) {
   return (
-    <View gap="$3" testID="ServiceReportScreen-DrillDialog-Detail">
-      {item.badge ? (
-        <Badge
-          variant={item.badge.variant}
-          testID="ServiceReportScreen-DrillDialog-Detail-Badge"
-        >
-          {item.badge.label}
-        </Badge>
-      ) : null}
+    <Stack gap="md" testID={`${ID}-Detail`}>
+      {item.badge ? <Badge label={item.badge.label} tone={item.badge.tone} testID={`${ID}-Detail-Badge`} /> : null}
       {Object.entries(item.raw).map(([key, value]) => (
-        <View
-          key={key}
-          gap="$0.5"
-          testID={`ServiceReportScreen-DrillDialog-Detail-Field-${key}`}
-        >
-          <Text
-            variant="muted"
-            testID={`ServiceReportScreen-DrillDialog-Detail-Field-${key}-Label`}
-          >
+        <Stack key={key} gap={2} testID={`${ID}-Detail-Field-${key}`}>
+          <Text variant="muted" testID={`${ID}-Detail-Field-${key}-Label`}>
             {key}
           </Text>
-          <Text
-            testID={`ServiceReportScreen-DrillDialog-Detail-Field-${key}-Value`}
-          >
-            {String(value)}
-          </Text>
-        </View>
+          <Text testID={`${ID}-Detail-Field-${key}-Value`}>{String(value)}</Text>
+        </Stack>
       ))}
-    </View>
+    </Stack>
   );
 }
 
-function DrillDialogRaw({ item }: { item: DrillItem }) {
-  return (
-    <Text variant="small" testID="ServiceReportScreen-DrillDialog-Raw">
-      {JSON.stringify(item.raw, null, 2)}
-    </Text>
-  );
-}
-
-function DrillDialog({
-  state,
-  onClose,
-  onSelect,
-  onShowRaw,
-  onBack,
-}: DrillDialogProps) {
+function DrillDialog({ state, onClose, onSelect, onShowRaw, onBack }: DrillDialogProps) {
   const selected = state?.selected;
-  const { open, close } = useOpenSheetStore();
-
-  React.useEffect(() => {
-    if (state !== null) {
-      open();
-    } else {
-      close();
-    }
-  }, [state, open, close]);
-
+  const showsRaw = Boolean(selected && state?.showRaw);
   return (
-    <AlertDialog
+    <ContentDialog
       open={state !== null}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
+      title={selected ? selected.title : (state?.title ?? '')}
+      subtitle={selected?.subtitle}
+      actions={[
+        ...(selected && !showsRaw ? [{ label: 'View raw JSON', emphasis: 'outline' as const, onPress: onShowRaw, testID: `${ID}-ShowRaw` }] : []),
+        ...(selected ? [{ label: 'Back', emphasis: 'secondary' as const, onPress: onBack, testID: `${ID}-Back` }] : []),
+      ]}
+      testID={ID}
     >
-      <AlertDialogContent testID="ServiceReportScreen-DrillDialog-Content">
-        <AlertDialogHeader>
-          <AlertDialogTitle testID="ServiceReportScreen-DrillDialog-Title">
-            {selected ? selected.title : (state?.title ?? '')}
-          </AlertDialogTitle>
-          {selected?.subtitle ? (
-            <AlertDialogDescription testID="ServiceReportScreen-DrillDialog-Subtitle">
-              {selected.subtitle}
-            </AlertDialogDescription>
-          ) : null}
-        </AlertDialogHeader>
-
-        <ScrollView
-          style={{ maxHeight: 360 }}
-          testID="ServiceReportScreen-DrillDialog-Scroll"
-        >
-          {!selected ? (
-            <DrillDialogList items={state?.items ?? []} onSelect={onSelect} />
-          ) : !state?.showRaw ? (
-            <DrillDialogDetail item={selected} />
-          ) : (
-            <DrillDialogRaw item={selected} />
-          )}
-        </ScrollView>
-
-        <AlertDialogFooter>
-          {selected && !state?.showRaw ? (
-            <Button
-              variant="outline"
-              onPress={onShowRaw}
-              testID="ServiceReportScreen-DrillDialog-ShowRaw"
-            >
-              View raw JSON
-            </Button>
-          ) : null}
-          {selected ? (
-            <Button
-              variant="secondary"
-              onPress={onBack}
-              testID="ServiceReportScreen-DrillDialog-Back"
-            >
-              Back
-            </Button>
-          ) : null}
-          <AlertDialogAction
-            onPress={onClose}
-            testID="ServiceReportScreen-DrillDialog-Close"
-          >
-            Close
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      {!selected ? (
+        <DrillDialogList items={state?.items ?? []} onSelect={onSelect} />
+      ) : showsRaw ? (
+        <Text variant="small" testID={`${ID}-Raw`}>
+          {JSON.stringify(selected.raw, null, 2)}
+        </Text>
+      ) : (
+        <DrillDialogDetail item={selected} />
+      )}
+    </ContentDialog>
   );
 }
 

@@ -35,3 +35,6 @@ export { default as userEvent } from '@testing-library/user-event';
 export { mountedCodeEditor, type FlowCodeEditor } from './interactions/editor';
 export { breakAt, logAt, type DebugOptions, type DebugProbe, type Frame, type Stop } from './debugger';
 export { expectWarning } from './vitest/warningGate';
+
+/** The skin this run was made for, as a build is made for one: `FLOW_SKIN`, Tamagui unless it says Orca. A test of one skin's own chrome runs only under it. */
+export const flowSkin: 'tamagui' | 'orca' = process.env.FLOW_SKIN === 'orca' ? 'orca' : 'tamagui';

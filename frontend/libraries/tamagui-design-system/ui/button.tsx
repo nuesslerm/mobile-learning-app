@@ -26,6 +26,8 @@ export type ButtonProps = Omit<TamaguiButtonProps, 'variant'> & {
   icon?: LucideIcon;
   iconSize?: number;
   iconFilled?: boolean;
+  /** The icon's own ink, when it differs from the label's: a theme token or a literal color. */
+  iconColor?: IconProps['color'];
   iconSystemSymbol?: IconProps['systemSymbol'];
   /** Uses a native glass capsule where supported. */
   glass?: boolean;
@@ -47,18 +49,19 @@ export type ButtonProps = Omit<TamaguiButtonProps, 'variant'> & {
  * an enabled one.
  */
 const VARIANT_PROPS: Record<ButtonVariant, Partial<TamaguiButtonProps>> = {
-  default: { theme: 'blue', bg: '$color9', color: '$color1' },
-  destructive: { theme: 'red', bg: '$color9', color: '$color1' },
-  secondary: { bg: '$color4', color: '$color' },
+  default: { theme: 'blue', bg: 'color9', color: 'color1' },
+  // the app's themes have no red sub-theme: `theme: 'red'` left the fill on the accent, and a destructive button read as the main action
+  destructive: { bg: 'red9', color: 'white' },
+  secondary: { bg: 'color4', color: 'color' },
   outline: {
     bg: 'transparent',
     borderWidth: 1,
-    borderColor: '$borderColor',
-    color: '$color',
+    borderColor: 'border-color',
+    color: 'color',
   },
-  ghost: { bg: 'transparent', borderWidth: 0, color: '$color' },
-  link: { bg: 'transparent', borderWidth: 0, color: '$blue10' },
-  success: { bg: '$success', color: 'white' },
+  ghost: { bg: 'transparent', borderWidth: 0, color: 'color' },
+  link: { bg: 'transparent', borderWidth: 0, color: 'blue10' },
+  success: { bg: 'success', color: 'white' },
 };
 
 export function Button({
@@ -66,6 +69,7 @@ export function Button({
   icon,
   iconSize = 18,
   iconFilled,
+  iconColor,
   iconSystemSymbol,
   glass = true,
   pressLog,
@@ -77,7 +81,8 @@ export function Button({
 }: ButtonProps) {
   const theme = useTheme();
   const tints: Partial<Record<ButtonVariant, string>> = { default: theme.blue9?.val, destructive: theme.red9?.val, success: theme.success?.val };
-  const nativeGlass = glass && supportsGlassControl();
+  // a link is text in a sentence: it has no surface, glass or other
+  const nativeGlass = glass && variant !== 'link' && supportsGlassControl();
   const handlePress = (event: GestureResponderEvent) => {
     if (pressLog !== 'off') Logger.info('ds.button.press', { testID, variant });
     onPress?.(event);
@@ -87,22 +92,22 @@ export function Button({
     <TamaguiButton
       testID={testID}
       onPress={handlePress}
-      pressStyle={{ opacity: 0.7 }}
       // A disabled button MUST look disabled. Without this, `disabled` only
       // sets aria-disabled and pointer-events: none -- computed opacity stays
       // 1 and the control is pixel-identical to an enabled one beside it. On a
       // device that is a control the user taps repeatedly while nothing
       // happens and nothing explains why. 0.4 matches app #1's
       // `disabled:opacity-40`, so the two design systems agree.
-      disabledStyle={{ opacity: 0.4 }}
+      opacity="press:0.7 disabled:0.4"
       {...VARIANT_PROPS[variant]}
       {...rest}
-      {...(nativeGlass ? { style: [rest.style, { backgroundColor: 'transparent', borderWidth: 0 }] } : {})}
+      // the glass is the button's surface: a fill or an outline of its own under it drew a second shape (an outlined button showed a box around its capsule)
+      {...(nativeGlass ? { bg: 'transparent', borderWidth: 0 } : {})}
       // Tamagui hands RN's accessibilityLabel to the DOM as an unknown attribute on web; aria-label works on both
       aria-label={rest['aria-label'] ?? accessibilityLabel}
     >
       {nativeGlass ? <GlassControlBackground interactive={!rest.disabled} tintColor={tints[variant]} /> : null}
-      {icon ? <Icon as={icon} size={iconSize} filled={iconFilled} systemSymbol={iconSystemSymbol} /> : null}
+      {icon ? <Icon as={icon} size={iconSize} color={iconColor} filled={iconFilled} systemSymbol={iconSystemSymbol} /> : null}
       {children}
     </TamaguiButton>
   );

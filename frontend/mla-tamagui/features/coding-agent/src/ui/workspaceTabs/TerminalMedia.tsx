@@ -1,6 +1,6 @@
 import { pickTerminalImage } from './pickTerminalImage';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import {
   AudioQuality,
   IOSOutputFormat,
@@ -9,11 +9,11 @@ import {
   setAudioModeAsync,
   useAudioRecorder,
 } from 'expo-audio';
-import { ImagePlus, Mic, Square } from 'lucide-react-native';
 import { Logger } from '@lib/logging';
 import type { Pairing } from '../../domain/mobile';
 import type { WorkspaceTabsPort } from '../../domain/workspaceTabs/tabs';
 import { TabControl, useTabColors } from './TabControls';
+import { TabIcon, TabText as Text } from './tabParts';
 
 const options = {
   ...RecordingPresets.HIGH_QUALITY,
@@ -134,7 +134,7 @@ export function TerminalMedia({
         disabled={!editable || busy || recording}
         onPress={() => void image()}
       >
-        <ImagePlus size={18} color={c.muted} />
+        <TabIcon name="image-plus" size={18} color={c.muted} />
       </TabControl>
       <Pressable
         accessibilityRole="button"
@@ -171,9 +171,9 @@ export function TerminalMedia({
         {busy ? (
           <Text style={{ color: c.muted }}>…</Text>
         ) : recording ? (
-          <Square size={14} color="#d00" />
+          <TabIcon name="square" size={14} color={c.recording} />
         ) : (
-          <Mic size={17} color={c.muted} />
+          <TabIcon name="mic" size={17} color={c.muted} />
         )}
       </Pressable>
     </View>

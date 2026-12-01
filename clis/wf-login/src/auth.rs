@@ -50,7 +50,7 @@ fn connect() -> Result<Listener, i32> {
             owner: owner.clone(),
         }),
         _ => {
-            eprintln!("VNC_AUTH_TRIGGER_SECRET and VNC_AUTH_OWNER_CHAT_ID must be set in this container's env (wf secret sync-env --for agent-shell) -- cannot reach the VNC listener without them.");
+            eprintln!("VNC_AUTH_TRIGGER_SECRET and VNC_AUTH_OWNER_CHAT_ID must be set in this container's env (wf secret sync-env --for remote-chat-agent) -- cannot reach the VNC listener without them.");
             Err(1)
         }
     }
@@ -61,7 +61,7 @@ impl Listener {
     fn post(&self, path: &str, body: &Value, sep: &str) -> Result<String, String> {
         let name = path.trim_start_matches('/');
         let response = cli_http::Request::post(&format!("{}{path}", self.base))
-            .via(wf_vmops::vmops::tailnet_via())
+            .via(wf_tailnet::tailnet::via())
             .header("x-auth-trigger-secret", &self.secret)
             .header("x-auth-owner-id", &self.owner)
             .json(body)

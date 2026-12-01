@@ -117,7 +117,8 @@ def preserve_accessibility(udid):
     finally:
         for key, value in saved.items():
             if read(key) != value:
-                command = ["delete", domain, key] if value is None else ["write", domain, key, "-bool", value]
+                # defaults prints a boolean as 1 or 0 and takes it back only as a word
+                command = ["delete", domain, key] if value is None else ["write", domain, key, "-bool", "true" if value == "1" else "false"]
                 subprocess.run([*defaults, *command], check=True, stdout=sys.stderr)
 
 
@@ -199,6 +200,8 @@ async def type_on_keyboard(client, value, dimensions, tree):
                 box = await keyboard_hit(client, width, height, wanted, x, (y, y+.045, y-.04))
             if box is not None:
                 await client.tap(box["x"] + box["width"]/2, box["y"] + box["height"]/2, duration=.07)
+                # Give controlled fields time to render before the next key.
+                await asyncio.sleep(.13)
                 keys[wanted] = box
                 if char == " ":
                     keys = None
@@ -230,6 +233,23 @@ async def accessibility_tree(client):
             raise
     # The simulator can reject a read while handing its window from SpringBoard to Expo Go.
     return json.loads((await client.accessibility_info(None, False)).json)
+
+
+def keys_on_screen(rows, height):
+    return sorted((row["frame"]["x"], row["frame"]["y"]) for row in rows if row.get("type") == "Key" and row["frame"]["y"] < height)
+
+
+async def keyboard_back(tree, height):
+    """XCTest types through a hardware keyboard, which slides the software one off the screen's bottom edge (its keys stay in the tree,
+    below the screen). It rises again a moment after the last key and moves what sits above it, so typing is over only once its keys
+    are back on the screen and still. A field that gave up the focus gets no keyboard: 4 s."""
+    deadline, last = time.monotonic() + 4, None
+    while time.monotonic() < deadline:
+        keys = keys_on_screen(await tree(), height)
+        if keys and keys == last:
+            return
+        last = keys
+        await asyncio.sleep(.2)
 
 
 def has_keyboard(rows):
@@ -348,20 +368,30 @@ async def drive(socket, udid, info=None):
                     else:
                         await client.swipe(start, end, duration=duration)
                 elif op == "text":
-                    if folder:
-                        rows = await tree()
-                        await dismiss_keyboard_intro(client, rows, info["screen_dimensions"]["height_points"])
+                    plain = args[0].isascii() and all(c.islower() or c.isdigit() or c == " " for c in args[0])
+                    height = info["screen_dimensions"]["height_points"]
+                    rows = await tree() if folder else []
+                    # Text the software keyboard has keys for is tapped on it, as a person types. XCTest types through a hardware
+                    # keyboard, which slides the software one away and back between keys, and a key sent while it moved was lost
+                    # ("return 37" arrived as "retur 37", "reurn 37", "retrn 37": runs 46304127194, 46292201705).
+                    if folder and not (plain and keys_on_screen(rows, height)):
+                        await dismiss_keyboard_intro(client, rows, height)
                         xcui.call(folder, "text", text=args[0])
-                    elif args[0].isascii() and all(c.islower() or c.isdigit() or c == " " for c in args[0]):
+                        if keys_on_screen(rows, height):
+                            await keyboard_back(tree, height)
+                    elif plain:
                         await type_on_keyboard(client, args[0], info["screen_dimensions"], tree)
                     else:
                         rows = json.loads((await client.accessibility_info(None, False)).json)
                         await dismiss_keyboard_intro(client, rows, info["screen_dimensions"]["height_points"])
                         type_with_xctest(udid, args[0])
-                elif op == "select-all":
-                    await chord(client, 227, 4)
-                elif op == "end":
-                    await chord(client, 227, 81)
+                elif op in ("select-all", "end"):
+                    height = info["screen_dimensions"]["height_points"]
+                    keyboard_was_up = bool(keys_on_screen(await tree(), height))
+                    await chord(client, 227, 4 if op == "select-all" else 81)
+                    if keyboard_was_up:
+                        await client.set_hardware_keyboard(False)
+                        await keyboard_back(tree, height)
                 elif op == "key":
                     await client.key(args[0])
                 elif op == "stroke":

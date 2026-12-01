@@ -1,7 +1,8 @@
+import { useSkinTheme } from '@lib/skin';
+import { PlacedText } from '@lib/skin/ui';
+import { Pressable, View } from 'react-native';
 import { Logger } from '@lib/logging';
-import { Text } from '@lib/tamagui-design-system';
 import { useCallback } from 'react';
-import { Circle, XStack } from '@lib/tamagui-design-system/primitives';
 
 export type DiffToggleProps = {
   enabled: boolean;
@@ -26,6 +27,7 @@ export function DiffToggle({
   disabled = false,
   testID = 'DiffToggle',
 }: DiffToggleProps) {
+  const { colors } = useSkinTheme();
   const handlePress = useCallback(() => {
     if (disabled) return;
     const next = !enabled;
@@ -34,36 +36,11 @@ export function DiffToggle({
   }, [disabled, enabled, onToggle, testID]);
 
   return (
-    <XStack
-      testID={testID}
-      role="switch"
-      aria-label="Show diff"
-      aria-checked={enabled}
-      items="center"
-      gap="$2"
-      px="$3"
-      height={36}
-      rounded={9999}
-      borderWidth={1}
-      borderColor={enabled ? '$blue9' : '$borderColor'}
-      bg={enabled ? '$blue9' : '$color2'}
-      opacity={disabled ? 0.5 : 1}
-      pressStyle={{ opacity: 0.7 }}
-      cursor={disabled ? 'default' : 'pointer'}
-      onPress={handlePress}
-    >
-      <Circle
-        size={8}
-        bg={enabled ? '$color1' : '$color9'}
-        testID={`${testID}-Indicator`}
-      />
-      <Text
-        variant="small"
-        color={enabled ? '$color1' : '$color'}
-        testID={`${testID}-Label`}
-      >
+    <Pressable testID={testID} role="switch" accessibilityLabel="Show diff" aria-checked={enabled} onPress={handlePress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 13, height: 36, borderRadius: 9999, borderWidth: 1, borderColor: enabled ? colors.accentBlue : colors.borderSubtle, backgroundColor: enabled ? colors.accentBlue : colors.bgGroup, opacity: pressed ? 0.7 : disabled ? 0.5 : 1, cursor: disabled ? 'auto' : 'pointer'})}>
+      <View testID={`${testID}-Indicator`} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: enabled ? colors.inkOnFill : colors.inkFaint }} />
+      <PlacedText testID={`${testID}-Label`} style={{ fontSize: 13, color: enabled ? colors.inkOnFill : colors.textPrimary, fontWeight: '500' }}>
         Diff
-      </Text>
-    </XStack>
+      </PlacedText>
+    </Pressable>
   );
 }

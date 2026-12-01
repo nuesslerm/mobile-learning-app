@@ -1,13 +1,13 @@
 name: Cache bench
 
-# What each CI cache layer is worth, measured on GitHub-hosted runners (docs/solutions/ci/cache-bench.md). Every job runs the pipeline's own command cold,
+# What each CI cache layer is worth, measured on GitHub-hosted runners (docs/solutions/ci/cache-bench.md). The standard benchmark runs the pipeline's commands cold,
 # saves the layer with actions/cache under bench-<run id>-<layer>-..., wipes the local copy, restores it (timed, download and unpack included) and runs
 # the command warm, then prints one `BENCH {...}` line (net_s = cold_s - (restore_s + warm_s)). A job deletes its caches when it is done and the
 # cleanup job deletes what is left and prints the table of valid rows sorted by net_s (baselines and rows whose restore missed are listed apart), so the 10 GB the pipeline shares is held for minutes.
-# Started by a push to dev of an EMPTY commit whose message starts with [cache-bench] (every other push skips every job at once). workflow_dispatch is kept for
+# An empty push to dev tagged [cache-bench] runs the standard benchmark. [sccache-azure-bench] compares the compiler cache drivers on fresh runners. workflow_dispatch is kept for
 # when this file is on main: GitHub refuses to dispatch a new workflow that is not on the default branch, which is why the push trigger exists. The push
 # trigger leaves one skipped bench job per normal push on the checks list, accepted until main has the file (then the dispatch route in
-# scheduled-triggers.yml can be used). No secret and no tailnet.
+# scheduled-triggers.yml can be used). The Azure comparison authenticates with GitHub OIDC.
 on:
   push:
     branches: [dev]
@@ -26,7 +26,7 @@ on:
 
 # a normal push also starts this workflow (every job skipped): it gets a group of its own, so it can never displace a pending tagged run
 concurrency:
-  group: ${{ (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[cache-bench]')) && 'cache-bench' || format('cache-bench-skipped-{0}', github.run_id) }}
+  group: ${{ (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[cache-bench]') || startsWith(github.event.head_commit.message, '[sccache-azure-bench]')) && 'cache-bench' || format('cache-bench-skipped-{0}', github.run_id) }}
   cancel-in-progress: false
 
 permissions: {}
@@ -39,6 +39,36 @@ env:
   GH_TOKEN: ${{ github.token }}
 
 jobs:
+  sccache-azure-seed:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && startsWith(github.event.head_commit.message, '[sccache-azure-bench]') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        driver: [disk, azure]
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/sccache-azure-benchmark.yml
+    with:
+      driver: ${{ matrix.driver }}
+      warm: false
+
+  sccache-azure-warm:
+    needs: sccache-azure-seed
+    strategy:
+      fail-fast: false
+      matrix:
+        azure-first: [false, true]
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/sccache-azure-benchmark.yml
+    with:
+      driver: paired
+      warm: true
+      azure-first: ${{ matrix.azure-first }}
+
   # the jobs that run wf (the compile variants and nx) take this commit's wf from here, as the pipeline's jobs do
   wf-build:
     name: wf-build

@@ -1,0 +1,136 @@
+name: Integration compiler cache benchmark
+
+on:
+  workflow_call:
+    inputs:
+      driver:
+        description: Azure or disk for seeding, or paired for warm comparisons.
+        type: string
+        required: true
+      warm:
+        description: Restore a cache seeded by a previous runner.
+        type: boolean
+        required: true
+      azure-first:
+        description: Run Azure before the seeded disk cache in a warm pair.
+        type: boolean
+        default: false
+
+jobs:
+  compile:
+    name: Compile T3 integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/bench-setup
+        with:
+          node: ${{ inputs.driver != 'disk' && 'true' || 'false' }}
+          rust: 'true'
+      - name: Fetch Cargo dependencies before measurement
+        shell: bash
+        run: cargo fetch --locked --manifest-path clis/Cargo.toml --target "$(rustc --print host-tuple)"
+      - uses: ./.github/actions/sccache-azure
+        with:
+          driver: ${{ inputs.driver == 'disk' && 'github-actions' || 'azure' }}
+          account: ${{ vars.AZURE_SCCACHE_CACHE_ACCOUNT }}
+          container: ${{ vars.AZURE_SCCACHE_CACHE_CONTAINER }}
+          identity: ${{ vars.AZURE_SCCACHE_CACHE_IDENTITY }}
+          prefix: bench/${{ github.run_id }}/${{ github.run_attempt }}/
+      - name: Begin the comparison
+        if: inputs.warm
+        shell: bash
+        run: |
+          # shellcheck source=/dev/null
+          . "$BENCH_LIB"
+          mark restore
+      - name: Download the seeded disk cache artifact
+        if: inputs.warm
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: sccache-benchmark-disk-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sccache-benchmark-artifact
+      - name: Unpack the seeded disk cache
+        if: inputs.warm
+        shell: bash
+        run: |
+          mkdir -p "$SCCACHE_DIR"
+          tar -xf "$RUNNER_TEMP/sccache-benchmark-artifact/compiler-cache.tar" -C "$SCCACHE_DIR"
+      - name: Build and record the cache results
+        shell: bash
+        env:
+          BENCH_DRIVER: ${{ inputs.driver }}
+          PHASE: ${{ inputs.warm && 'warm' || 'seed' }}
+          AZURE_FIRST: ${{ inputs.azure-first }}
+        run: |
+          # shellcheck source=/dev/null
+          . "$BENCH_LIB"
+          archive_restore=0
+          drivers=("$BENCH_DRIVER")
+          if [[ "$PHASE" == warm ]]; then
+            archive_restore=$(since restore)
+            drivers=(disk azure)
+            if [[ "$AZURE_FIRST" == true ]]; then drivers=(azure disk); fi
+          fi
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/sccache-bench-target"
+          cpu=$(awk '/^model name/{sub(/^.*: /, ""); print; exit}' /proc/cpuinfo 2>/dev/null || uname -m)
+          results="$RUNNER_TEMP/sccache-bench-results.jsonl"
+          : > "$results"
+          measure() (
+            driver=$1 restore=0
+            if [[ "$driver" == azure ]]; then
+              test "${SCCACHE_MULTILEVEL_CHAIN:-}" = disk,azure
+              export SCCACHE_DIR="$RUNNER_TEMP/sccache-bench-azure"
+              export SCCACHE_SERVER_PORT=4229
+            else
+              unset SCCACHE_MULTILEVEL_CHAIN SCCACHE_AZURE_STORAGE_ACCOUNT SCCACHE_AZURE_BLOB_CONTAINER SCCACHE_AZURE_KEY_PREFIX
+              restore=$archive_restore
+            fi
+            trap 'sccache --stop-server >/dev/null 2>&1 || true' EXIT
+            test ! -e "$CARGO_TARGET_DIR"
+            test "$driver" != azure || test ! -e "$SCCACHE_DIR"
+            started=$(date -u '+%Y-%m-%dT%H:%M:%S.%NZ')
+            mark compile
+            cargo test --locked --offline --manifest-path clis/Cargo.toml -p t3-serve --test integration --no-run
+            compile=$(since compile)
+            sccache --show-stats --stats-format json > "$RUNNER_TEMP/sccache-bench-stats.json"
+            finished=$(date -u '+%Y-%m-%dT%H:%M:%S.%NZ')
+            result=$(jq -c --arg driver "$driver" --arg phase "$PHASE" --arg cpu "$cpu" \
+              --arg started "$started" --arg finished "$finished" --arg toolchain "$(rustc --version)" \
+              --argjson compile "$compile" --argjson restore "$restore" '
+              {driver: $driver, phase: $phase, cpu: $cpu, toolchain: $toolchain, sccache: .version,
+               started: $started, finished: $finished, compile_s: $compile, artifact_restore_s: $restore,
+               compiler_requests: .stats.compile_requests,
+               hits: ([.stats.cache_hits.counts[]] | add // 0), misses: ([.stats.cache_misses.counts[]] | add // 0),
+               azure: (first(.stats.multi_level[]? | select(.name | contains("azblob"))) // null)}
+            ' "$RUNNER_TEMP/sccache-bench-stats.json")
+            printf 'SCCACHE_AZURE_BENCH %s\n' "$result" | tee -a "$GITHUB_STEP_SUMMARY"
+            printf '%s\n' "$result" >> "$results"
+            if [[ "$driver" == azure && "$PHASE" == seed ]]; then
+              jq -e '.azure.writes > 0 and .azure.write_failures == 0' <<< "$result" >/dev/null
+            elif [[ "$driver" == azure ]]; then
+              jq -e '.azure.hits > 0 and .azure.write_failures == 0' <<< "$result" >/dev/null
+            elif [[ "$PHASE" == warm ]]; then
+              jq -e '.hits > 0 and .azure == null' <<< "$result" >/dev/null
+            fi
+            mv "$CARGO_TARGET_DIR" "$CARGO_TARGET_DIR-$driver"
+          )
+          for driver in "${drivers[@]}"; do measure "$driver"; done
+          if [[ "$PHASE" == warm ]]; then
+            jq -es 'length == 2 and .[0].hits == .[1].hits and .[0].misses == .[1].misses and .[0].misses == 0' "$results" >/dev/null
+          fi
+      - name: Pack the seeded disk cache
+        if: ${{ !inputs.warm && inputs.driver == 'disk' }}
+        shell: bash
+        run: |
+          tar -cf "$RUNNER_TEMP/compiler-cache.tar" -C "$SCCACHE_DIR" .
+          printf 'SCCACHE_BENCH_ARTIFACT %s bytes\n' "$(stat -c %s "$RUNNER_TEMP/compiler-cache.tar")" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload the seeded disk cache artifact
+        if: ${{ !inputs.warm && inputs.driver == 'disk' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sccache-benchmark-disk-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/compiler-cache.tar
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1

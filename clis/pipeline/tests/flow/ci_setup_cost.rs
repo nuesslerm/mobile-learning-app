@@ -40,9 +40,10 @@ fn chromium_and_its_system_packages_come_from_a_cache_keyed_by_version_and_image
     assert!(key < restore && restore < save);
     assert!(action.contains("playwright-$version-$ImageVersion-"));
     assert!(action.contains("[ -n \"${ImageVersion:-}\" ] || exit 0"));
-    // And the script installs the .deb files with dpkg before any apt call, with the bounded mirror path behind them
-    assert!(script.contains("dpkg -i \"$debs\"/*.deb"));
-    assert!(script.find("dpkg -i \"$debs\"").unwrap() < script.find("install --with-deps chromium").unwrap());
+    // And APT resolves the local archive before the bounded mirror path is needed.
+    let offline = "apt-get -y --no-install-recommends --no-remove install";
+    assert!(script.find(offline).unwrap() < script.find("install --with-deps chromium").unwrap());
+    assert!(!script.contains("dpkg -i"));
     assert!(script.contains("timeout -k 10 150") && script.contains("Keep-Downloaded-Packages"));
     // And a save happens only after a miss that left the packages and the browser, and the saved tree carries no marker
     assert!(action.contains("[ \"$HIT\" != true ] || exit 0"));
@@ -61,6 +62,108 @@ fn job_block(text: &str, job: &str) -> String {
     // each line's start offset, counted from the first line: skipping the first line must not drop its length from the offsets
     let end = rest.split_inclusive('\n').scan(0usize, |at, l| { let start = *at; *at += l.len(); Some((start, l.trim_end_matches('\n'))) }).skip(1).find(|(_, l)| l.starts_with("  ") && !l.starts_with("   ") && l.trim_end().ends_with(':') && !l.trim_start().starts_with('#')).map(|(start, _)| start);
     rest[..end.unwrap_or(rest.len())].to_string()
+}
+
+#[test]
+fn ios_saves_the_filled_pnpm_store_before_later_job_failures_can_prevent_it() {
+    // Given the iOS simulator job with the GitHub Actions pnpm driver
+    let job = job_block(&read(".github/workflows/ios-e2e-tests.yml"), "simulator");
+
+    // When pnpm setup, restore, install, and save are scheduled
+    let store = job.find("id: pnpm-store").expect("resolve the store for the cache driver");
+    let restore = job.find("uses: actions/cache/restore@").expect("restore the store explicitly");
+    let install = job.find("run: pnpm install --frozen-lockfile --prefer-offline").expect("install from the store");
+    let recheck = job.find("id: pnpm-save-check").expect("recheck the key after the install");
+    let save = job.find("uses: actions/cache/save@").expect("save after the install");
+    let build = job.find("name: Build Darwin wf").expect("the Darwin build");
+
+    // Then a miss can seed the store after install, before compiling or running learner journeys
+    assert!(store < restore && restore < install && install < recheck && recheck < save && save < build);
+    assert!(job[store..restore].contains("fromJSON(inputs.cache_drivers).pnpm == 'github-actions'"));
+    assert!(job[install..save].contains("steps.pnpm-cache.outputs.cache-hit != 'true'"));
+    // And a peer save can skip packaging the store without downloading it again
+    assert!(job[recheck..save].contains("lookup-only: true"));
+    assert!(job[recheck..save].contains("steps.pnpm-save-check.outcome != 'skipped'"));
+    assert!(job[recheck..save].contains("steps.pnpm-save-check.outputs.cache-hit != 'true'"));
+    assert_eq!(job.matches("key: ${{ steps.pnpm-store.outputs.key }}").count(), 3);
+    assert_eq!(job.matches("path: ${{ steps.pnpm-store.outputs.path }}").count(), 3);
+}
+
+#[test]
+fn ios_renews_azure_sign_in_after_device_setup_when_journeys_need_to_run() {
+    // Given the iOS simulator job, which probes the remote cache before starting the simulator
+    let job = job_block(&read(".github/workflows/ios-e2e-tests.yml"), "simulator");
+
+    // When the initial cache probe, device setup, and learner journeys are scheduled
+    let probe = job.find("name: Check for cached journeys").expect("probe the cache");
+    let setup = job.find("name: Open the update on the ready simulator").expect("open the app on the simulator");
+    let renew = job.find("name: Renew Azure cache sign-in").expect("renew the cache sign-in after device setup");
+    let run = job.find("name: Run learner journeys").expect("run the journeys");
+
+    // Then trusted Azure runs renew their credentials after setup and cache replays avoid that extra sign-in
+    assert!(probe < setup && setup < renew && renew < run);
+    let step = &job[renew..run];
+    assert!(step.contains("uses: ./.github/actions/azure-nx-cache"));
+    assert!(step.contains("steps.pick.outputs.run != '0'") && step.contains("!inputs.fresh"));
+    assert!(step.contains("github.event_name == 'push'") && step.contains("github.ref == 'refs/heads/dev'"));
+    assert!(step.contains("fromJSON(inputs.cache_drivers).nx.driver == 'azure'"));
+}
+
+#[test]
+fn azure_compiler_cache_is_opt_in_for_selected_trusted_integration_shards() {
+    // Given the hosted integration job and its caller's cache driver input
+    let workflow = read(".github/workflows/pipeline.yml");
+    let job = job_block(&workflow, "integration-tests");
+    let caller = job_block(&read(".github/workflows/ci-hosted-backend-build.yml"), "run");
+
+    // When the workflow opts in to using the Azure compiler cache
+    let selection = job.lines().find(|line| line.contains("INTEGRATION_SCCACHE_AZURE:")).expect("select the archive driver per shard");
+    for required in ["integration_sccache == 'azure'", "integration_sccache_shards", "matrix.shard)", "github.event_name == 'push'", "github.ref == 'refs/heads/dev'", "runner.arch == 'X64'", "needs.plan.outputs.fresh != 'true'"] {
+        assert!(selection.contains(required), "{selection}");
+    }
+    assert!(caller.contains("\"integration_sccache_shards\":[1,2,3,4]"));
+    let azure = job.find("uses: ./.github/actions/sccache-azure").expect("prepare Azure cache");
+    let proof = job.find("name: Check the Azure compiler cache").expect("verify Azure reads and writes");
+    let compile = job.find("name: Integration tests").expect("run the integration workload");
+    assert!(azure < proof && proof < compile);
+    assert!(job[proof..compile].contains("[sccache-azure-checkpoint]"));
+
+    // Then only the configured shards skip their GitHub compiler archives and use Azure
+    assert!(job[..azure].contains("if: env.INTEGRATION_SCCACHE_AZURE != 'true'"));
+    assert!(job[azure..compile].contains("if: env.INTEGRATION_SCCACHE_AZURE == 'true'"));
+    assert!(job[compile..].contains("!cancelled() && env.INTEGRATION_SCCACHE_AZURE != 'true'"));
+}
+
+#[test]
+fn the_azure_sccache_benchmark_compares_both_warm_drivers_on_each_runner_in_both_orders() {
+    // Given the cache benchmark workflow and the reusable compile job
+    let workflow = read(".github/workflows/cache-bench.yml");
+    let seed = job_block(&workflow, "sccache-azure-seed");
+    let warm = job_block(&workflow, "sccache-azure-warm");
+    let compile = read(".github/workflows/sccache-azure-benchmark.yml");
+
+    // When a tagged benchmark runs
+    assert!(seed.contains("[sccache-azure-bench]"));
+    assert!(seed.contains("driver: [disk, azure]"));
+    assert!(warm.contains("azure-first: [false, true]") && warm.contains("driver: paired"));
+    assert!(warm.contains("needs: sccache-azure-seed"));
+    assert!(seed.contains("uses: ./.github/workflows/sccache-azure-benchmark.yml"));
+    assert!(warm.contains("uses: ./.github/workflows/sccache-azure-benchmark.yml"));
+
+    // Then both drivers compile the same integration target from an empty Cargo target
+    let fetch = compile.find("cargo fetch --locked --manifest-path clis/Cargo.toml").expect("fetch dependencies outside the measurement");
+    let timed = compile.find("mark compile").expect("time the compile after fetching dependencies");
+    assert!(fetch < timed);
+    assert!(compile.contains("cargo test --locked --offline --manifest-path clis/Cargo.toml -p t3-serve --test integration --no-run"));
+    assert!(compile.contains("test ! -e \"$CARGO_TARGET_DIR\""));
+    assert!(compile.contains("if: inputs.warm"));
+    assert!(compile.contains("drivers=(disk azure)") && compile.contains("drivers=(azure disk)"));
+    assert!(compile.contains("uses: actions/upload-artifact@") && compile.contains("uses: actions/download-artifact@"));
+    assert!(!compile.contains("uses: actions/cache/"));
+    assert!(compile.contains("retention-days: 1") && compile.contains("artifact_restore_s:"));
+    assert!(compile.contains("SCCACHE_DIR=\"$RUNNER_TEMP/sccache-bench-azure\""));
+    assert!(compile.contains(".[0].hits == .[1].hits") && compile.contains(".[0].misses == .[1].misses"));
+    assert!(compile.contains("prefix: bench/"));
 }
 
 #[test]
@@ -115,6 +218,39 @@ fn every_cache_key_has_one_writer_among_the_shards_that_restore_it() {
 }
 
 #[test]
+fn given_a_core_shard_with_half_day_rotation_when_utc_passes_noon_then_the_archive_key_changes() {
+    // Given the real key step and a fixed UTC clock that can cross noon
+    let source = read(".github/actions/sccache-cache/action.yml");
+    let yaml = yaml_rust2::YamlLoader::load_from_str(&source).unwrap();
+    let steps = yaml[0]["runs"]["steps"].as_vec().unwrap();
+    let key = steps.iter().find(|step| step["id"].as_str() == Some("key")).unwrap()["run"].as_str().unwrap();
+    let clock = r#"date() {
+      case "$2" in
+        '+%F') echo 2026-11-30 ;;
+        '+%F-%p') echo "2026-11-30-$SLOT" ;;
+        '+%G-W%V') echo 2026-W49 ;;
+        *) return 1 ;;
+      esac
+    }"#;
+
+    for (stage, rotation, slot, expected) in [
+        ("flow-tests", "half-day", "AM", "2026-11-30-AM"),
+        ("flow-tests", "half-day", "PM", "2026-11-30-PM"),
+        ("flow-tests", "auto", "PM", "2026-11-30"),
+        ("integration-tests", "auto", "PM", "2026-W49"),
+    ] {
+        // When the key step runs for the selected rotation
+        let output = tempfile::NamedTempFile::new().unwrap();
+        let result = std::process::Command::new("bash").args(["-e", "-c", &format!("{clock}\n{key}")])
+            .env("STAGE", stage).env("ROTATION", rotation).env("SLOT", slot).env("GITHUB_OUTPUT", output.path()).output().unwrap();
+
+        // Then it writes the expected archive period
+        assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+        assert_eq!(std::fs::read_to_string(output.path()).unwrap(), format!("period={expected}\n"));
+    }
+}
+
+#[test]
 fn the_production_update_is_published_beside_the_tests_and_its_pointer_moves_only_after_them() {
     // Given the pipeline's eas-update and eas-promote jobs
     let text = read(".github/workflows/pipeline.yml");
@@ -139,7 +275,7 @@ fn the_production_update_is_published_beside_the_tests_and_its_pointer_moves_onl
     for t in ["core-tests", "integration-tests", "cli-e2e-tests"] {
         assert!(p_cond.contains(&format!("contains(fromJSON('[\"success\",\"skipped\"]'), needs.{t}.result)")), "{p_cond}");
     }
-    assert!(text.contains("deployment-verification-tests, codex-session-proof, eas-update, eas-promote, eas-update-e2e"));
+    assert!(text.contains("codex-session-proof, eas-update, eas-promote, eas-update-e2e"));
 }
 
 #[test]
@@ -148,7 +284,7 @@ fn a_job_that_only_serves_the_head_of_dev_is_skipped_for_a_superseded_commit() {
     let text = read(".github/workflows/pipeline.yml");
 
     // When the conditions of the head-only jobs are read
-    for job in ["deploy-build", "deploy", "eas-update", "eas-promote", "eas-update-e2e", "deployment-verification-tests", "android-e2e-tests"] {
+    for job in ["deploy-build", "eas-update", "eas-promote", "eas-update-e2e", "android-e2e-tests"] {
         let cond = job_block(&text, job).lines().find(|l| l.starts_with("    if:")).unwrap_or_else(|| panic!("no if for {job}")).to_string();
         // Then each asks the plan whether this commit is the head
         assert!(cond.contains("needs.plan.outputs.is_head == 'true'"), "{job}: {cond}");
@@ -176,8 +312,11 @@ fn an_integration_or_cli_e2e_shard_a_job_already_proved_is_left_out_of_the_matri
         assert!(block.contains(&format!("fromJSON(needs.plan.outputs.{keys})[matrix.shard]")) && block.contains("success() && needs.plan.outputs.fresh != 'true'"), "{job}");
         assert!(block.contains("actions/cache/save@") && !block.contains("state write"), "{job}");
     }
-    // And core-tests keeps every shard: its shards run packages, which a fingerprint cannot prove
-    assert!(job_block(&text, "core-tests").contains("shard: ${{ fromJSON(needs.plan.outputs.shards) }}"));
+    // Core uses its own work list and does not consume proof markers.
+    let core = job_block(&text, "core-tests");
+    assert!(core.contains("shard: ${{ fromJSON(needs.plan.outputs.core_run_shards) }}"));
+    assert!(core.contains("needs.plan.outputs.core_run_shards != '[]'"));
+    assert!(core.contains("matrix.shard == fromJSON(needs.plan.outputs.core_run_shards)[0]"));
 }
 
 #[test]
@@ -221,11 +360,12 @@ impl Install {
         if with_marker {
             std::fs::write(home.join(".cache/ms-playwright/.installed-_ersion_1.2.3"), "").unwrap();
         }
-        // authored doubles of the tools the script calls: each logs its call, and pnpm/dpkg fail on request; none touches the machine's apt or sources
+        // authored doubles of the tools the script calls: each logs its call, and pnpm and apt-get fail on request; none touches the machine's apt or sources
         let log = "echo \"$(basename \"$0\") $*\" >> \"$HOME/calls\"\n".to_string();
         let stubs_text = [
             ("pnpm", format!("{log}case \"$*\" in *--version*) echo 'Version 1.2.3';; *--with-deps*) n=$(cat \"$HOME/n\" 2>/dev/null || echo 0); echo $((n+1)) > \"$HOME/n\"; [ \"$n\" -ge \"${{FAIL_WITH_DEPS:-0}}\" ];; esac\n")),
-            ("dpkg", format!("{log}[ \"${{DPKG_FAILS:-0}}\" != 1 ] || [ \"$1\" != -i ]\n")),
+            ("apt-get", format!("{log}[ \"${{APT_FAILS:-0}}\" != 1 ]\n")),
+            ("dpkg", log.clone()),
             ("timeout", "shift 3; exec \"$@\"\n".to_string()),
             ("sudo", "exec \"$@\"\n".to_string()),
             ("tee", format!("{log}cat > /dev/null\n")),
@@ -243,10 +383,12 @@ impl Install {
     fn run(&self, env: &[(&str, &str)]) -> (bool, Vec<String>, bool) {
         let script = repo_root().join(".github/actions/playwright-cache/install.sh");
         let path = format!("{}:/usr/bin:/bin", self.stubs.display());
-        let ok = std::process::Command::new("/bin/bash").arg(script).env_clear().env("PATH", path).env("HOME", &self.home).envs(env.iter().copied())
-            .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().expect("bash runs").success();
-        let calls = std::fs::read_to_string(self.home.join("calls")).unwrap_or_default().lines().map(str::to_string).collect();
-        (ok, calls, self.home.join(".cache/ms-playwright/.installed-_ersion_1.2.3").exists())
+        let output = std::process::Command::new("/bin/bash").arg(script).env_clear().env("PATH", path).env("HOME", &self.home).envs(env.iter().copied())
+            .output().expect("bash runs");
+        let tool_calls = std::fs::read_to_string(self.home.join("calls")).unwrap_or_default();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let calls = tool_calls.lines().chain(stdout.lines()).map(str::to_string).collect();
+        (output.status.success(), calls, self.home.join(".cache/ms-playwright/.installed-_ersion_1.2.3").exists())
     }
 }
 
@@ -255,31 +397,31 @@ fn count(calls: &[String], needle: &str) -> usize {
 }
 
 #[test]
-fn an_installed_chromium_is_left_alone_and_a_restored_cache_installs_by_dpkg_without_the_mirror() {
+fn an_installed_chromium_is_left_alone_and_a_restored_cache_installs_through_apt_without_the_full_install() {
     // Given a machine whose marker says the install is done
     let done = Install::new(true, true);
     // When the script runs
     let (ok, calls, _) = done.run(&[]);
     // Then it does nothing but ask the Playwright version
-    assert!(ok && count(&calls, "dpkg") == 0 && count(&calls, "--with-deps") == 0, "{calls:?}");
+    assert!(ok && count(&calls, "apt-get") == 0 && count(&calls, "--with-deps") == 0, "{calls:?}");
 
     // Given a restored cache with .deb files and no marker
     let hit = Install::new(true, false);
     // When the script runs
     let (ok, calls, marker) = hit.run(&[]);
-    // Then dpkg installs the files, only the browser is fetched (no --with-deps, no apt configuration), and the marker is written
+    // Then APT installs the files, only the browser is fetched (no --with-deps, no apt configuration), and the marker is written
     assert!(ok && marker, "{calls:?}");
-    assert_eq!(count(&calls, "dpkg -i"), 1);
+    assert_eq!(count(&calls, "apt-get -y"), 1);
     assert_eq!(count(&calls, "--with-deps"), 0);
     assert_eq!(count(&calls, "tee"), 0);
 }
 
 #[test]
 fn a_cached_install_that_fails_falls_back_to_the_mirror_and_a_stalled_mirror_is_retried_on_another_one_up_to_three_times() {
-    // Given cached .deb files that dpkg refuses
+    // Given an incomplete .deb archive that APT refuses
     let broken = Install::new(true, false);
     // When the script runs
-    let (ok, calls, marker) = broken.run(&[("DPKG_FAILS", "1")]);
+    let (ok, calls, marker) = broken.run(&[("APT_FAILS", "1")]);
     // Then the mirror path installs once, keeps the downloads (the apt configuration is written) and writes the marker
     assert!(ok && marker, "{calls:?}");
     assert_eq!(count(&calls, "--with-deps"), 1);
@@ -293,7 +435,7 @@ fn a_cached_install_that_fails_falls_back_to_the_mirror_and_a_stalled_mirror_is_
     assert!(ok && marker, "{calls:?}");
     assert_eq!(count(&calls, "--with-deps"), 3);
     assert_eq!(count(&calls, "pkill"), 4, "each failure kills the stuck apt and dpkg");
-    assert!(count(&calls, "sed") > 0, "the sources were switched to another mirror");
+    assert_eq!(count(&calls, "playwright: switching the apt sources"), 2);
 
     // Given a cold machine whose mirror never answers
     let dead = Install::new(false, false);
@@ -386,7 +528,7 @@ fn the_core_tests_step_kills_only_the_processes_that_hold_its_own_output_pipe_op
 
     // When its test step is read
     let step = job.split("- name: Flow, typecheck, lint and unit tests").nth(1).expect("the test step is there");
-    let step = step.split("- uses: ./.github/actions/nx-cache").next().unwrap();
+    let step = step.split("- uses: ./.github/actions/sccache-cache").next().unwrap();
 
     // Then after the stages are waited for, a process is picked only because its stdout or stderr is the pipe of the step's own, the runner's processes are skipped by name,
     // each is named in a warning, and only the picked ones are killed (a session-wide kill took the runner down)
@@ -407,13 +549,13 @@ fn every_cache_step_of_the_pipeline_is_bounded_and_cannot_fail_the_job() {
     let lines: Vec<&str> = text.lines().collect();
 
     // When each step that restores or saves the Nx or sccache cache is read
-    let steps: Vec<usize> = (0..lines.len()).filter(|i| lines[*i].trim_start().starts_with("- uses: ./.github/actions/nx-cache") || lines[*i].trim_start().starts_with("- uses: ./.github/actions/sccache-cache")).collect();
-    assert!(steps.len() >= 8, "the pipeline restores and saves both caches: {}", steps.len());
+    let steps: Vec<usize> = (0..lines.len()).filter(|i| lines[*i].trim_start().starts_with("- uses: ./.github/actions/azure-nx-cache") || lines[*i].trim_start().starts_with("- uses: ./.github/actions/sccache-cache")).collect();
+    assert!(steps.len() >= 8, "the pipeline signs in to Azure and restores and saves sccache: {}", steps.len());
 
     // Then it has its own timeout and continues on error: a cache is an optimisation, and a stalled upload must not hold a job until the job timeout
     for i in steps {
         let head: String = lines[i..(i + 6).min(lines.len())].iter().take_while(|l| !l.trim_start().starts_with("with:")).map(|l| format!("{l}\n")).collect();
-        assert!(head.contains("timeout-minutes: 5"), "line {}: {head}", i + 1);
+        assert!(head.contains("timeout-minutes: 5") || head.contains("timeout-minutes: 2"), "line {}: {head}", i + 1);
         assert!(head.contains("continue-on-error: true"), "line {}: {head}", i + 1);
     }
 }
@@ -429,22 +571,4 @@ fn the_core_tests_job_does_not_join_the_tailnet_because_its_tests_reach_nothing_
 
     // Then it turns the tailnet join off
     assert!(setup.contains("tailnet: 'false'"), "{setup}");
-}
-
-#[test]
-fn the_nx_cache_action_decides_its_save_through_the_wf_gate_and_never_by_counting_entries() {
-    // Given the nx-cache action
-    let action = read(".github/actions/nx-cache/action.yml");
-
-    // When its save-mode steps are read
-    let gate = action.find("id: measure").expect("a step decides");
-    let save = action.find("id: save\n").expect("the save step");
-    let decide = &action[gate..save];
-
-    // Then the decision is the verb's, and no shell arithmetic over `ls | wc -l` is left to skip a save
-    assert!(decide.contains("wf cache gate nx"), "{decide}");
-    assert!(!action.contains("wc -l"), "the action must not count entries itself");
-    // And the save runs on the verb's answer, and its record carries the reason
-    assert!(action.contains("steps.measure.outputs.save == 'true'"));
-    assert!(action.contains("WHY: ${{ steps.measure.outputs.why }}"));
 }

@@ -7,7 +7,13 @@ const useParams = () => React.useSyncExternalStore(subscribe, () => g.__flowRout
 const router = { prefetch: () => {}, push: (h) => g.__flowRouter.calls.push(['push', h]), replace: (h) => g.__flowRouter.calls.push(['replace', h]), back: () => g.__flowRouter.calls.push(['back']), navigate: (h) => g.__flowRouter.calls.push(['navigate', h]), canGoBack: () => true, setParams: () => {} };
 // A layout's <Stack/>/<Slot/> mounts the current route screen when it has no
 // children; renderRoute seeds g.__flowRouter.screen with the nested chain.
-const renderScreenSlot = (p) => p.children ?? (g.__flowRouter.screen ? React.createElement(g.__flowRouter.screen) : null);
+// A navigator keeps the screen it was given when it mounted: rendering the chain moves g.__flowRouter.screen on to the
+// leaf, so a navigator that renders again by itself (a param change) would otherwise skip the layouts under it.
+const useMountedScreen = () => React.useState(() => g.__flowRouter.screen)[0];
+const ScreenSlot = (p) => {
+  const screen = useMountedScreen();
+  return p.children ?? (screen ? React.createElement(screen) : null);
+};
 // A screen inside the expo-router/drawer stub has the drawer as its navigation parent; drawer actions bubble up to it.
 g.__flowDrawerNavigation = g.__flowDrawerNavigation ?? React.createContext(undefined);
 const useNavigation = () => {
@@ -50,7 +56,8 @@ const declaredScreens = (children) => React.Children.toArray(children).flatMap((
 // the current route. With headers on, the declaration matching the pathname draws its header above it.
 const StackNavigator = (props) => {
   const navigation = useNavigation();
-  const body = g.__flowRouter.screen ? React.createElement(g.__flowRouter.screen) : null;
+  const screen = useMountedScreen();
+  const body = screen ? React.createElement(screen) : null;
   if (!headersRendered()) return body;
   const declared = declaredScreens(props.children).find((screen) => nameMatches(screen.name, g.__flowRouter.pathname));
   if (!declared) return body;
@@ -64,4 +71,4 @@ const DefaultTheme = { dark: false, colors: { primary: 'rgb(0, 122, 255)', backg
 const DarkTheme = { dark: true, colors: { primary: 'rgb(10, 132, 255)', background: 'rgb(1, 1, 1)', card: 'rgb(18, 18, 18)', text: 'rgb(229, 229, 231)', border: 'rgb(39, 39, 41)', notification: 'rgb(255, 69, 58)' } };
 const ThemeProvider = (props) => { g.__flowRouter.theme = props.value; return props.children ?? null; };
 
-module.exports = { __esModule: true, router, useRouter: () => router, useLocalSearchParams: useParams, useGlobalSearchParams: useParams, usePathname: () => g.__flowRouter.pathname ?? '/', useRootNavigationState: () => ({ routes: [] }), useSegments: () => [], useFocusEffect: (fn) => React.useEffect(fn, [fn]), useNavigation,Link: (p) => React.createElement('a', { href: String(p.href), 'data-testid': p.testID }, p.children), Stack: Object.assign(StackNavigator, { Screen: ScreenOptions }), Slot: renderScreenSlot, Redirect: () => null, ThemeProvider, DefaultTheme, DarkTheme };
+module.exports = { __esModule: true, router, useRouter: () => router, useLocalSearchParams: useParams, useGlobalSearchParams: useParams, usePathname: () => g.__flowRouter.pathname ?? '/', useRootNavigationState: () => ({ routes: [] }), useSegments: () => [], useFocusEffect: (fn) => React.useEffect(fn, [fn]), useNavigation,Link: (p) => React.createElement('a', { href: String(p.href), 'data-testid': p.testID }, p.children), Stack: Object.assign(StackNavigator, { Screen: ScreenOptions }), Slot: ScreenSlot, Redirect: () => null, ThemeProvider, DefaultTheme, DarkTheme };

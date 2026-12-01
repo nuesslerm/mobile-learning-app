@@ -58,7 +58,8 @@ pub enum Command {
     QueueResume { item: Option<String> },
     /// The queue's first item leaves it to run as the turn of the same id.
     QueueStart { item: String },
-    Steer { turn: Option<String>, prompt: Option<String>, item: Option<String> },
+    Steer { turn: Option<String>, prompt: Option<String>, item: Option<String>, client_message_id: Option<String> },
+    Rename { title: String },
     Archive { archived: bool },
     Delete { only_if_unused: bool },
     Settle { state: lifecycle::SettleState, until_ms: Option<u64>, at_ms: Option<u64> },
@@ -94,7 +95,7 @@ pub trait ThreadEngine: Send + Sync {
     /// Every thread, the one with the newest activity first.
     fn list(&self) -> Result<Vec<ThreadView>, EngineError>;
     /// At most `limit` events of the thread after `after_seq`, oldest first; none for a thread that does not exist.
-    fn history(&self, thread: &str, after_seq: u64, limit: usize) -> Result<Option<Page>, EngineError>;
+    fn history(&self, thread: &str, after_seq: u64, limit: usize, include_created_at: bool) -> Result<Option<Page>, EngineError>;
     /// Follows the thread from after `after_seq`; none for a thread that does not exist.
     fn follow(&self, thread: &str, after_seq: u64) -> Result<Option<Subscription>, EngineError>;
     /// Appends an event of `turn` to the thread's log, which gives it its `seq`: the engine is the only one that does.

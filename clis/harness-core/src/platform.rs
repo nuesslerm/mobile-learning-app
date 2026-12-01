@@ -15,11 +15,11 @@ pub trait Platform: Sync {
     /// Checks the options of a run that only this platform understands (or refuses), and sets what its driver reads.
     fn check_options(&self, p: &Parsed) -> Result<(), String>;
 
-    /// What surrounds one run: Android's log capture and device lease. Dropped or finished when the run ends.
+    /// What surrounds one run: Android's log capture. Dropped or finished when the run ends.
     fn begin_run(&self, stem: &str, started_ms: i64, p: &Parsed) -> Box<dyn RunScope>;
 
     /// The device a run drives, with the facts about it recorded in `f`.
-    fn open_run_device(&self, serial: Option<String>, inputs: String, f: &mut Facts) -> Rc<dyn Device>;
+    fn open_run_device(&self, p: &Parsed, inputs: String, f: &mut Facts) -> Result<Rc<dyn Device>, String>;
 
     /// An option this platform cannot honour in a run, as the refusal's text.
     fn refuse_option(&self, p: &Parsed) -> Option<String>;

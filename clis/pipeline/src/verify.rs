@@ -257,40 +257,11 @@ fn report(budgets: &[Budget], strict: bool) -> i32 {
 /* ---------- --staged ---------- */
 
 fn is_lintable(f: &str) -> bool {
-    [".js", ".jsx", ".ts", ".tsx", ".cjs", ".mjs"].iter().any(|e| f.ends_with(e))
+    [".js", ".jsx", ".ts", ".tsx", ".cjs", ".mjs", ".cts", ".mts"].iter().any(|e| f.ends_with(e))
 }
 
 pub fn is_code(f: &str) -> bool {
-    [".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs", ".json"].iter().any(|e| f.ends_with(e))
-}
-
-/// What the editor page's bundle is built from: the page source and every module it imports (the host, the editor API and the
-/// bridge under it, logging), so a change to any of them stales `cm6Bundle.ts` until it is rebuilt.
-fn is_cm6_input(f: &str) -> bool {
-    f == "pnpm-lock.yaml"
-        || f.starts_with("frontend/mla-tamagui/features/leetcode/data/editor/cm6/")
-        || f.starts_with("frontend/mla-tamagui/features/leetcode/domain/editor/")
-        || f.starts_with("frontend/libraries/code-editor-api/src/")
-        || f.starts_with("frontend/libraries/webview-rpc/src/")
-        || f.starts_with("frontend/libraries/logging/")
-}
-
-fn is_pyodide_input(f: &str) -> bool {
-    f == "pnpm-lock.yaml"
-        || f == "frontend/mla-tamagui/scripts/pyodide-bundle.mjs"
-        || f.starts_with("frontend/mla-tamagui/features/leetcode/data/pyodide/")
-        || f.starts_with("frontend/libraries/webview-rpc/")
-}
-
-/// What the JavaScript runner's page is built from: its sources and the worker harness (not its tests), the judge protocol it shares
-/// with the other runners, the bridge, and the two build scripts.
-fn is_js_runner_input(f: &str) -> bool {
-    f == "pnpm-lock.yaml"
-        || f == "frontend/mla-tamagui/scripts/js-runner-build.mjs"
-        || f == "frontend/mla-tamagui/scripts/js-runner-bundle.mjs"
-        || f == "frontend/mla-tamagui/features/leetcode/data/runner/judgeProtocol.ts"
-        || (f.starts_with("frontend/mla-tamagui/features/leetcode/data/javascript/") && !f.contains("/__tests__/"))
-        || f.starts_with("frontend/libraries/webview-rpc/src/")
+    is_lintable(f) || f.ends_with(".json")
 }
 
 pub struct Package {
@@ -316,7 +287,12 @@ pub fn workspace_packages(root: &Path) -> Result<Vec<Package>, String> {
     let mut packages = Vec::new();
     for p in &listed {
         let (Some(name), Some(path)) = (p["name"].as_str(), p["path"].as_str()) else { continue };
-        let Ok(rel) = Path::new(path).strip_prefix(root) else { continue };
+        let rel = Path::new(path).strip_prefix(root).ok().map(Path::to_path_buf).or_else(|| {
+            let canonical_root = std::fs::canonicalize(root).ok()?;
+            let canonical_path = std::fs::canonicalize(path).ok()?;
+            canonical_path.strip_prefix(canonical_root).ok().map(Path::to_path_buf)
+        });
+        let Some(rel) = rel else { continue };
         if rel.as_os_str().is_empty() {
             continue;
         }
@@ -385,16 +361,6 @@ fn run_nx(nx: &Path, root: &Path, targets: &str, projects: &[String], env: &[(&s
     ran.code
 }
 
-/// Typecheck and unit tests of every package a staged code file reaches (the file's package and what depends on it). The flow suites run in CI: the owner cut them from the pre-commit gate (23 Nov 2026), which took 6 to 25 minutes a commit.
-fn run_gate(nx: &Path, root: &Path, files: &[String], packages: &[Package], env: &[(&str, String)]) -> i32 {
-    let affected = affected(files, packages);
-    if affected.is_empty() {
-        println!("verify: no workspace package affected");
-        return 0;
-    }
-    run_nx(nx, root, "typecheck,test:unit", &affected, env)
-}
-
 /// The projects that own a staged file: a file's lint is its own project's, not its dependents'. A file no package owns belongs
 /// to the workspace root's project.
 fn lint_projects(root: &Path, files: &[String], packages: &[Package]) -> Vec<String> {
@@ -410,11 +376,45 @@ fn lint_projects(root: &Path, files: &[String], packages: &[Package]) -> Vec<Str
     names
 }
 
+fn run_project_checks(gate: &NxGate, root: &Path, tasks: &[crate::check_projects::CheckTask<'_>], scripts: &[&str]) -> i32 {
+    let mut projects_by_target = std::collections::BTreeMap::<&str, Vec<String>>::new();
+    for task in tasks.iter().filter(|task| scripts.contains(&task.script)) {
+        projects_by_target.entry(task.target).or_default().push(task.project.name.clone());
+    }
+    let mut targets_by_projects = std::collections::BTreeMap::<Vec<String>, Vec<&str>>::new();
+    for (target, projects) in projects_by_target {
+        targets_by_projects.entry(projects).or_default().push(target);
+    }
+    for (projects, targets) in targets_by_projects {
+        let code = run_nx(&gate.nx, root, &targets.join(","), &projects, &gate.env());
+        if code != 0 {
+            return code;
+        }
+    }
+    0
+}
+
+fn run_package_lint(gate: &NxGate, root: &Path, files: &[String]) -> i32 {
+    let projects = lint_projects(root, files, &gate.packages);
+    let (scoped, full): (Vec<_>, _) = projects.into_iter().partition(|name| gate.packages.iter().find(|package| &package.name == name)
+        .and_then(|package| read_json(&root.join(&package.dir).join("package.json")))
+        .is_some_and(|package| package["scripts"]["lint:affected"].is_string()));
+    let mut code = 0;
+    for (target, names) in [("lint", full), ("lint:affected", scoped)] {
+        if !names.is_empty() {
+            code = run_nx(&gate.nx, root, target, &names, &gate.env());
+            if code != 0 { break; }
+        }
+    }
+    code
+}
+
 /// What the gate runs Nx with: the workspace's `nx`, the packages (pnpm's graph), and the shim that serves the shared build cache
 /// (none when its links do not resolve), kept up until the gate is done.
 struct NxGate {
     nx: PathBuf,
     packages: Vec<Package>,
+    reached: Vec<String>,
     shim: Option<wf_bucket::cache::Shim>,
 }
 
@@ -424,25 +424,30 @@ impl NxGate {
     }
 }
 
-fn nx_gate(root: &Path) -> Result<NxGate, String> {
-    let (nx, packages) = (crate::nx::bin(root)?, workspace_packages(root)?);
-    Ok(NxGate { nx, packages, shim: wf_bucket::cache::Shim::start(root, wf_bucket::cache::Scope::Staged) })
+fn nx_gate(root: &Path, code_files: &[String], other_checks: bool) -> Result<Option<NxGate>, String> {
+    let packages = workspace_packages(root)?;
+    let reached = affected(code_files, &packages);
+    if reached.is_empty() && !code_files.is_empty() {
+        println!("verify: no workspace package affected");
+    }
+    if reached.is_empty() && !other_checks {
+        return Ok(None);
+    }
+    let nx = crate::nx::bin(root)?;
+    Ok(Some(NxGate { nx, packages, reached, shim: wf_bucket::cache::Shim::start(root, wf_bucket::cache::Scope::Staged) }))
 }
 
-fn staged_names() -> Vec<String> {
-    let cwd = std::env::var_os("REPO_ROOT").map_or_else(|| std::env::current_dir().unwrap_or_default(), PathBuf::from);
-    let out = Command::new("git").args(["diff", "--cached", "--name-only", "--diff-filter=ACMR"]).current_dir(cwd).stdin(Stdio::null()).output();
-    match out {
-        Ok(o) if o.status.success() => {
-            let text = String::from_utf8_lossy(&o.stdout).trim().to_string();
-            if text.is_empty() {
-                vec![]
-            } else {
-                text.split('\n').map(str::to_string).collect()
-            }
-        }
-        _ => vec![],
+fn staged_names(root: &Path) -> Result<Vec<String>, String> {
+    let out = Command::new("git")
+        .args(["diff", "--cached", "--name-only", "--no-renames", "-z"])
+        .current_dir(root)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("cannot read the Git index: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("cannot read the Git index: {}", String::from_utf8_lossy(&out.stderr).trim()));
     }
+    Ok(String::from_utf8_lossy(&out.stdout).split_terminator('\0').map(str::to_string).collect())
 }
 
 pub const STAGED: Spec = Spec { variadic: &["files"], flags: &["staged"], positional: Positional::None, ..Spec::NONE };
@@ -564,39 +569,56 @@ fn fixture_gate(root: &Path, files: &[String]) -> i32 {
     0
 }
 
-/// A generated page: whether a staged file is one it is built from, and the Nx target that checks it fresh.
-type PageGate = (fn(&str) -> bool, &'static str);
-
 /// `check --staged [--files ...]`: lint, the budget, `dead_refs`, the editor bundle, the Pyodide bundle, the JavaScript runner's page and the tests of what is staged (or named).
 pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     let p = parse_spec(args, &STAGED)?;
     let files_arg: Option<Vec<String>> = p.flag("files").then(|| p.values("files").into_iter().map(str::to_string).collect());
     let root = repo_root();
+    let files = match files_arg.map_or_else(|| staged_names(&root), Ok) {
+        Ok(files) => files,
+        Err(message) => {
+            wf_kit::wf_err!("wf: {message}");
+            return Some(1);
+        }
+    };
+    if root.join("nx.json").is_file() && files.iter().any(|file| crate::task_config::relevant(file)) {
+        let code = crate::task_config::run(&root);
+        if code != 0 {
+            return Some(code);
+        }
+    }
     let Some(budgets) = measure(&root) else {
         wf_kit::wf_err!("wf: {}", unreadable_input(&root));
         return Some(1);
     };
-    let files = files_arg.unwrap_or_else(staged_names);
+    let projects = match crate::check_projects::discover(&root) {
+        Ok(projects) => projects,
+        Err(error) => {
+            wf_kit::wf_err!("wf: {error}");
+            return Some(1);
+        }
+    };
     let lintable: Vec<String> = files.iter().filter(|f| is_lintable(f)).cloned().collect();
     let code_files: Vec<String> = files.iter().filter(|f| is_code(f)).cloned().collect();
-    let gate = if lintable.is_empty() && code_files.is_empty() {
+    let other_checks = !lintable.is_empty() || crate::check_projects::touches_layers(&files, &projects);
+    let gate = if code_files.is_empty() && !other_checks {
         None
     } else {
-        match nx_gate(&root) {
-            Ok(g) => Some(g),
+        match nx_gate(&root, &code_files, other_checks) {
+            Ok(gate) => gate,
             Err(message) => {
                 wf_kit::wf_err!("wf: {message}");
                 return Some(1);
             }
         }
     };
-    let lint_code = match &gate {
-        Some(g) if !lintable.is_empty() => {
-            let projects = lint_projects(&root, &lintable, &g.packages);
-            if projects.is_empty() { 0 } else { run_nx(&g.nx, &root, "lint", &projects, &g.env()) }
-        }
-        _ => 0,
-    };
+    let checks = gate.as_ref().map(|g| crate::check_projects::select(Some(&files), &g.packages, &projects)).unwrap_or_default();
+    let lint_code = gate.as_ref().map_or(0, |g| {
+        let lintable = crate::check_projects::package_lint_files(&lintable, &projects);
+        let package_code = run_package_lint(g, &root, &lintable);
+        let project_code = run_project_checks(g, &root, &checks, &["lint"]);
+        if package_code != 0 { package_code } else { project_code }
+    });
     let budget_code = report(&budgets, false);
     if budget_code != 0 {
         return Some(budget_code);
@@ -614,22 +636,18 @@ pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     if fixtures != 0 {
         return Some(fixtures);
     }
-    // the generated pages: each is checked fresh when a file it is built from is staged
-    let pages: [PageGate; 3] = [(is_cm6_input, "check:editor-bundle"), (is_pyodide_input, "check:pyodide"), (is_js_runner_input, "check:js-runner")];
-    for (is_input, target) in pages {
-        if !files.iter().any(|f| is_input(f)) {
-            continue;
-        }
-        let code = match &gate {
-            Some(g) => run_nx(&g.nx, &root, target, &["mla-tamagui".to_string()], &g.env()),
-            None => exec(&format!("pnpm --filter mla-tamagui run {target}")),
-        };
-        if code != 0 {
-            return Some(if lint_code != 0 { lint_code } else { code });
+    if let Some(g) = &gate {
+        let bundle_code = run_project_checks(g, &root, &checks, &["check:bundle"]);
+        if bundle_code != 0 {
+            return Some(if lint_code != 0 { lint_code } else { bundle_code });
         }
     }
     let tested = match &gate {
-        Some(g) if !code_files.is_empty() => run_gate(&g.nx, &root, &code_files, &g.packages, &g.env()),
+        Some(g) => {
+            let code = if g.reached.is_empty() { 0 } else { run_nx(&g.nx, &root, "typecheck,test:unit", &g.reached, &g.env()) };
+            if code != 0 { return Some(if lint_code != 0 { lint_code } else { code }); }
+            run_project_checks(g, &root, &checks, &["typecheck", "test:unit"])
+        }
         _ => 0,
     };
     Some(if lint_code != 0 { lint_code } else { tested })
@@ -637,13 +655,8 @@ pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
 
 /* ---------- the apps a path reaches ---------- */
 
-pub const APP_PATHS: [(&str, &str); 13] = [
+pub const APP_PATHS: [(&str, &str); 8] = [
     ("frontend/mla-tamagui", "mla-tamagui"),
-    ("infra/oracle-cloud/vm-ops-api", "vm-ops-api"),
-    ("infra/oracle-cloud/watchdog", "vm-ops-api"),
-    ("backend/watchdog", "vm-ops-api"),
-    ("backend/vm-ops-api", "vm-ops-api"),
-    ("infra/oracle-cloud/agent-shell", "agent-shell"),
     ("clis/vnc-auth-capture", "vnc-auth-session"),
     ("backend/leetcode-backend", "leetcode-backend"),
     ("backend/remote-chat-agent", "remote-chat-agent"),
@@ -652,7 +665,7 @@ pub const APP_PATHS: [(&str, &str); 13] = [
     ("clis/t3-serve", "t3-serve"),
     ("clis/orca-serve", "orca-serve"),
 ];
-pub const HTTP_HEALTH_APPS: [&str; 6] = ["leetcode-backend", "remote-chat-agent", "reporting-service", "t3-serve", "orca-serve", "vm-ops-api"];
+pub const HTTP_HEALTH_APPS: [&str; 5] = ["leetcode-backend", "remote-chat-agent", "reporting-service", "t3-serve", "orca-serve"];
 pub const FRONTEND_APP: &str = "mla-tamagui";
 pub const GATE_STEPS: [&str; 2] = ["typecheck", "test:unit + test:flow"];
 
@@ -673,7 +686,7 @@ pub fn apps_for_paths(paths: &[String]) -> Vec<&'static str> {
     apps
 }
 
-pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "cargo-inputs"], positional: Positional::None, ..Spec::NONE };
+pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "cargo-inputs", "task-config"], positional: Positional::None, ..Spec::NONE };
 
 /// `check --budget [--strict]`.
 pub fn budget(args: &[String]) -> Option<i32> {
@@ -703,6 +716,9 @@ pub fn budget(args: &[String]) -> Option<i32> {
             wf_kit::wf_err!("wf: ts package rule broken ({found})");
         }
         return Some(i32::from(!report.findings.is_empty()));
+    }
+    if p.flag("task-config") {
+        return Some(crate::task_config::run(&root));
     }
     if p.flag("cargo-inputs") {
         let report = crate::cargo_inputs::check(&root);

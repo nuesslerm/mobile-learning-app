@@ -20,6 +20,8 @@ const stub = (name: string): string =>
   path.resolve(here, '..', 'stubs', `${name}.cjs`);
 
 const DRAWER_STUB = path.resolve(here, '..', 'stubs', 'expo-router-drawer.mjs');
+// A build carries one skin, and so does a test run: FLOW_SKIN names it, as EXPO_PUBLIC_SKIN does for the bundler.
+const SKIN_ADAPTERS = path.resolve(here, '..', '..', '..', `${process.env.FLOW_SKIN === 'orca' ? 'orca' : 'tamagui'}-skin`, 'src', 'adapters');
 
 export const FLOW_TEST_GLOB = '{src,tests}/**/*.flow.test.{ts,tsx}';
 
@@ -35,6 +37,9 @@ export interface FlowTestConfigOptions {
 }
 
 export const flowTestAliases = (): { find: RegExp; replacement: string }[] => [
+  { find: /^@lib\/skin\/ui$/, replacement: path.join(SKIN_ADAPTERS, 'ui.tsx') },
+  { find: /^@lib\/skin\/layout$/, replacement: path.join(SKIN_ADAPTERS, 'layout', 'boxes.tsx') },
+  { find: /^@lib\/skin\/showcase$/, replacement: path.join(SKIN_ADAPTERS, process.env.FLOW_SKIN === 'orca' ? 'showcase.tsx' : path.join('showcase', 'index.ts')) },
   { find: /^react-native$/, replacement: 'react-native-web' },
   {
     // react-native 0.87+ no longer ships it; react-native-svg's web build still imports it, as metro's web resolver maps it.

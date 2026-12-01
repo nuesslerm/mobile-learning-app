@@ -6,7 +6,6 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("cache sccache", false, include_str!("help/wf__cache__sccache.txt")),
     ("cache status", false, include_str!("help/wf__cache__status.txt")),
     ("cache gc", false, include_str!("help/wf__cache__gc.txt")),
-    ("cache guard", false, include_str!("help/wf__cache__guard.txt")),
     ("cache purge", false, include_str!("help/wf__cache__purge.txt")),
     ("cache restore", false, include_str!("help/wf__cache__restore.txt")),
     ("cache save", false, include_str!("help/wf__cache__save.txt")),

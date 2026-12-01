@@ -27,7 +27,7 @@ The code has since changed under each of these. The listener was ported to Rust 
 2026-10-08): `clis/wf-login/src/vnc/listener.rs` answers `202` straight after `Engine::start`, which detaches the
 tool's login command (`Launcher::run_login`), runs a `loginUrl` navigation on its own thread and schedules the
 email prefill (`clis/wf-login/src/vnc/engine.rs`), while the credential watch runs on a thread of its own
-(`clis/wf-login/src/vnc/relay.rs`). The image holds no Playwright: `clis/wf-login/src/vnc/desktop.rs` drives one headless
+(`relay.rs` (removed)). The image holds no Playwright: `clis/wf-login/src/vnc/desktop.rs` drives one headless
 Chromium over CDP and drops a stale attachment after a failed navigation, so the next call attaches afresh.
 Commit 7dbaa9b63 (2026-10-12) then removed the streamed desktop and with it the nginx basic-auth hop and
 `CUSTOM_USER`: `clis/vnc-auth-capture/Dockerfile` keeps only the listener's own s6 service, and the listener's

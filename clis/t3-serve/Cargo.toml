@@ -3,6 +3,7 @@ name = "t3-serve"
 version = "0.1.0"
 edition = "2021"
 publish = false
+default-run = "t3-serve"
 description = "`wf t3`: the T3-compatible server (serve) and its pairing codes (pair); the composition root of the t3-* crates"
 
 # The tests are one flow binary (tests/flow.rs) driving the thin binary below and the real router over loopback.
@@ -31,12 +32,16 @@ inputs = ["cassettes/**", "../../docs/plans/rca-parity/coverage/t3-methods.json"
 uses = ["rca-service", "rca-exec", "exec-testkit", "wf-mimic", "mimic-core"]
 # the crate files the chain reads: the binary's sources, its own tests and the client they share with the flow tests; a flow test, the Dockerfile and the compose file are not
 sources = ["src/**", "tests/integration.rs", "tests/integration/**", "tests/flow/support/**"]
-inputs = ["cassettes/**", "../../tooling/t3-conformance/t3-pin.json", "../../docs/plans/rca-parity/coverage/t3-methods.json"]
+inputs = ["cassettes/**", "../../tooling/t3-conformance/t3-pin.json", "../../docs/plans/rca-parity/coverage/t3-methods.json", "../../docs/plans/orca-mobile-interface/reference/t3/native-open-chat/**"]
 
 [features]
 testing = ["t3-core/testing"]
 
 [dependencies]
+axum = { version = "0.8", features = ["ws"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "sync", "time"] }
+tracing = "0.1"
 base64 = "0.22"
 wf-kit = { path = "../wf-kit" }
 t3-contracts = { path = "contracts" }
@@ -44,10 +49,10 @@ t3-core = { path = "core" }
 t3-store = { path = "store" }
 t3-http = { path = "http" }
 agent-api-accounts = { path = "../../libraries/agent-api/agent-api-accounts" }
-agent-api-agent = { path = "../../libraries/agent-api/agent-api-agent" }
+agent-api-agent = { workspace = true }
 agent-api-catalog = { path = "../../libraries/agent-api/agent-api-catalog" }
-agent-api-client = { path = "../../libraries/agent-api/agent-api-client" }
-agent-api-proto = { path = "../../libraries/agent-api/agent-api-proto" }
+agent-api-client = { workspace = true }
+agent-api-proto = { workspace = true }
 agent-api-service = { path = "../../libraries/agent-api/agent-api-service" }
 agent-api-state = { path = "../../libraries/agent-api/agent-api-state" }
 agent-api-terminal = { path = "../../libraries/agent-api/agent-api-terminal" }
@@ -56,7 +61,7 @@ agent-api-hosted = { path = "../../libraries/agent-api/agent-api-hosted" }
 agent-api-schedules = { path = "../../libraries/agent-api/agent-api-schedules" }
 agent-api-attachments = { path = "../../libraries/agent-api/agent-api-attachments" }
 agent-api-preview = { path = "../../libraries/agent-api/agent-api-preview" }
-agent-api-workspace = { path = "../../libraries/agent-api/agent-api-workspace" }
+agent-api-workspace = { workspace = true }
 exec-git = { path = "../../libraries/agent-api/exec-git" }
 exec-fs = { path = "../../libraries/agent-api/exec-fs" }
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -64,20 +69,19 @@ getrandom = "0.3"
 
 [dev-dependencies]
 telemetry = { version = "0.1", registry = "mla", features = ["service"] }
-tracing = "0.1"
 toml = { version = "0.8", default-features = false, features = ["parse"] }
 t3-serve = { path = ".", features = ["testing"] }
 agent-api-accounts = { path = "../../libraries/agent-api/agent-api-accounts", features = ["testing"] }
-agent-api-agent = { path = "../../libraries/agent-api/agent-api-agent", features = ["testing"] }
+agent-api-agent = { workspace = true, features = ["testing"] }
 agent-api-service = { path = "../../libraries/agent-api/agent-api-service", features = ["testing"] }
-agent-api-workspace = { path = "../../libraries/agent-api/agent-api-workspace", features = ["testing"] }
+agent-api-workspace = { workspace = true, features = ["testing"] }
 agent-api-terminal = { path = "../../libraries/agent-api/agent-api-terminal", features = ["testing"] }
 agent-api-git = { path = "../../libraries/agent-api/agent-api-git", features = ["testing"] }
 agent-api-hosted = { path = "../../libraries/agent-api/agent-api-hosted", features = ["testing"] }
 agent-api-schedules = { path = "../../libraries/agent-api/agent-api-schedules", features = ["testing"] }
 agent-api-attachments = { path = "../../libraries/agent-api/agent-api-attachments", features = ["testing"] }
 agent-api-preview = { path = "../../libraries/agent-api/agent-api-preview", features = ["testing"] }
-exec-testkit = { path = "../../libraries/agent-api/exec-testkit" }
+exec-testkit = { workspace = true }
 mimic-core = { version = "0.1.2", registry = "mla" }
 mimic-script-core = { version = "0.1.7", registry = "mla" }
 mimic-script-host = { version = "0.1.10", registry = "mla" }

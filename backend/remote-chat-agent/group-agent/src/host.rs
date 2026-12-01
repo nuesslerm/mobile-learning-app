@@ -1,10 +1,10 @@
 //! A thread's CLI runs at the workspace host, with its own tools and the credentials installed there: the executor's `session_open` starts its live process or
 //! server and streams its output, `session_send` writes to its input, and this adapter hands both to the driver as a started process.
 use async_trait::async_trait;
-use rca_cli_driver::application::ports::{Link, Linker, Running};
+use rca_cli_driver::application::ports::{CheckoutPathCheck, Link, Linker, Running};
 use rca_cli_driver::domain::Driver;
 use rca_exec_channel::remote::{ExecutorChannel, Streamed};
-use rca_exec_channel::{SESSION_OPEN, SESSION_SEND};
+use rca_exec_channel::{CHECKOUT_PATH_CHECK, SESSION_OPEN, SESSION_SEND};
 use serde_json::json;
 use std::path::Path;
 use std::sync::Arc;
@@ -149,6 +149,15 @@ impl Linker for HostLinker {
         let send: Arc<dyn Fn(String) -> bool + Send + Sync> = Arc::new(move |line| input_tx.send(line).is_ok());
         let kill: Arc<dyn Fn() + Send + Sync> = Arc::new(move || abort.abort());
         let lines = futures_util::stream::unfold(lines_rx, |mut rx| async move { rx.recv().await.map(|line| (line, rx)) });
-        Ok(Link { running: Running { lines: Box::pin(lines), finish: Box::pin(async move { done_rx.await.unwrap_or(Ok(())) }), kill }, send })
+        let channel = Arc::clone(&self.channel);
+        let checkout = cwd.to_string_lossy().into_owned();
+        let checkout_path_check: CheckoutPathCheck = Arc::new(move |path| {
+            let channel = Arc::clone(&channel);
+            let args = json!({"checkout": checkout, "path": path});
+            Box::pin(async move {
+                channel.call(CHECKOUT_PATH_CHECK, args).await.is_ok_and(|done| done.result["within"] == true)
+            })
+        });
+        Ok(Link { running: Running { lines: Box::pin(lines), finish: Box::pin(async move { done_rx.await.unwrap_or(Ok(())) }), kill }, send, checkout_path_check: Some(checkout_path_check) })
     }
 }

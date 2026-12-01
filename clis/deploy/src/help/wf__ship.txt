@@ -1,38 +1,10 @@
-Usage: wf ship [options] [service...]
+Usage: wf ship <command> [options]
 
-Redeploy a service through vm-ops-api at a tag CI pushed. Nothing here builds an image: CI builds and pushes every image of a push to dev on a GitHub-hosted runner (`wf ship build <app> --tag <tag>`, see `wf ship build --help`), and `wf ship <service> --ref <sha> --redeploy-only --tag sha-<8>` redeploys what it pushed. A hand build is docker buildx in agent-shell's own docker, never into a production tag.
-For an app that runs several images (remote-chat-agent, agent-shell) a redeploy is gradual: it asks the running containers which commit each service's image was built
-from, hashes each image at that commit and at --ref, and sends `tags=service:tag` for the services whose image changed only (possibly none), so the others keep the tag
-they run and are not recreated. A commit that cannot be read or hashed moves the service; --recreate-all and --wipe-state move every service to --tag.
-A redeploy prints the seconds of each of its steps (`phase <name>: <n> s`): with --smoke, a smoke test (the pushed image run once as a throwaway container on a spare port beside the live one; a failure prints that container's log and swaps nothing) and a tailnet probe; the pull and swap; and, with --wait-serving, one bounded /health check.
-`wf ship vm-ops-api --ref <commit> --redeploy-only --tag <tag>` (--ref must name a commit) asks POST /redeploy?ref=<sha>&tag=<tag> to prove the image and swap vm-ops-api itself in; a swap that fails is recorded in /redeploy/status and --wait-serving reports it at once.
---wait-serving: the deploy is done only when the service serves the --ref commit (its /health), within 2 minutes; a service with no /health (vnc-auth-session, leetcode-auth-cookie-capture) is confirmed by the sha tag of its running image. CI's deploy legs use it.
-
-Options:
-  --ref <ref>      Branch or commit to provision config from (the commit a
-                   --wait-serving waits for)
-  --tag <tag>      Docker tag CI pushed (default: latest)
-  --redeploy-only  Pull+restart the service at --tag (required for a service
-                   with an image: wf ship never builds)
-  --smoke          With --redeploy-only: first run the pushed tag as a throwaway
-                   container and probe it (nothing is swapped on a failure); CI's
-                   deploy legs use it after `wf ship build`. vm-ops-api always
-                   proves its own image first
-  --promote-latest Point the named images' latest at --tag, in a VM job that must
-                   end 0: `wf ship --promote-latest vm-ops-api-rs watchdog --tag sha-<7>`.
-                   It is an exec-script job, admin port only, so it fails from a
-                   CI job (WF_VM_CI_PORT set); CI moves `latest` with
-                   `wf ship promote <app> --tag <tag>`, which needs no route.
-  --wipe-state     Also wipe the tailscale-state volume
-  --recreate-all   Recreate every container of the service, sidecars included
-  --status         Deployer state: vm-ops-api /health and the container status
-                   of each service
-  -h, --help       display help for command
+Build and push the images of an app, point an app's `latest` at a tag, or publish the app to Expo. Nothing here deploys:
+CI builds and pushes every image of a push to dev on a GitHub-hosted runner (`wf ship build`), and the Mac and Azure RCA test
+targets pull those images by commit.
 
 Commands:
-  eas [options]    Publish the app to Expo as an EAS Update
-  retire <service> Take down the compose project of a removed service
-  worker [--sha <commit>] [--print]
-                   Build that commit's wf on the VM and install it for the
-                   test-queue worker (a dev deploy never updates it); JSON
-                   with ok, sha, seconds, sourceChecksum
+  build [options] <app>   Build and push the images of an app on a tag
+  promote <app>           Point the app's images' latest at --tag
+  eas [options]           Publish the app to Expo as an EAS Update

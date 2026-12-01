@@ -8,7 +8,7 @@ import BottomSheet, {
 import { Logger } from '@lib/logging';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable, type GlassColorScheme } from 'expo-glass-effect';
 import type { ReactNode } from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Keyboard,
   Platform,
@@ -24,7 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { X } from '../icons';
 import { useOpenSheetStore } from '../lib/openSheetStore';
-import { useKeyboardFrame } from '../lib/keyboard/useKeyboardFrame';
+import { useKeyboardFrame } from '@lib/keyboard';
 import { useTheme } from '../primitives';
 
 import { Icon } from './icon';
@@ -187,6 +187,9 @@ function LabeledHandle({ label, testID, indicatorStyle, onDismiss }: {
   );
 }
 
+// gorhom's way down takes 250 ms on iOS and up to 500 ms elsewhere
+const LANDING_MS = 600;
+
 export function Sheet({
   open,
   onOpenChange,
@@ -246,10 +249,42 @@ export function Sheet({
   // (`if (nextIndex !== animatedCurrentIndex.get())`), while `onClose` is
   // called unconditionally at -1 -- so inferring closure from onChange drops
   // exactly the dismissals that matter.
-  const handleClose = useCallback(() => {
+  // The caller's callback is read at call time: gorhom mounts `handleComponent` as a component, so a handle whose identity followed
+  // the callback was unmounted on every render of the screen, and a press that began before one was lost.
+  const onOpenChangeRef = useRef(onOpenChange);
+  const openRef = useRef(open);
+  useLayoutEffect(() => {
+    onOpenChangeRef.current = onOpenChange;
+    openRef.current = open;
+  }, [onOpenChange, open]);
+  const dismiss = useCallback(() => {
+    if (!openRef.current) return;
     Logger.info('ds.sheet.dismissed', { testID });
-    onOpenChange(false);
-  }, [onOpenChange, testID]);
+    onOpenChangeRef.current(false);
+  }, [testID]);
+
+  // A sheet swiped or tapped away by the person stays mounted for its way down ('closing') although the caller already has
+  // `open` false. A close by the caller takes it away at once, as before: the library does not animate that close on the web.
+  const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>(open ? 'open' : 'closed');
+  if (open && phase !== 'open') setPhase('open');
+  if (!open && phase === 'open') setPhase('closed');
+  const handleClose = useCallback(() => {
+    setPhase('closed');
+    dismiss();
+  }, [dismiss]);
+  // The caller hears of it as the way down starts, not when it ends: what the sheet covered (a bar and its icons) used to
+  // come back only after the sheet had gone.
+  const handleAnimate = useCallback((_from: number, to: number) => {
+    if (to !== -1 || !openRef.current) return;
+    setPhase('closing');
+    dismiss();
+  }, [dismiss]);
+  // Should the library not report the bottom, the sheet is taken away once its way down must be over.
+  useEffect(() => {
+    if (phase !== 'closing') return;
+    const overdue = setTimeout(() => setPhase('closed'), LANDING_MS);
+    return () => clearTimeout(overdue);
+  }, [phase]);
 
   useEffect(() => {
     if (open) ref.current?.snapToIndex(openIndex);
@@ -284,16 +319,22 @@ export function Sheet({
 
   const mounted = useMountedAfterFirstFrame();
   const indicatorColor = theme.color8?.val ?? '#999';
+  // A press on the handle is the person's own way down, as a swipe is: the library takes the sheet down and the caller
+  // hears of it as that starts (handleAnimate). Cutting it away at once showed on a device as the sheet vanishing in one frame.
+  const closeByHandle = useCallback(() => {
+    if (ref.current) ref.current.close();
+    else dismiss();
+  }, [dismiss]);
   const renderHandle = useCallback(
     () => (
       <LabeledHandle
         label={handleLabel ?? ''}
         testID={testID}
         indicatorStyle={[{ backgroundColor: indicatorColor }, handleIndicatorStyle]}
-        onDismiss={handleClose}
+        onDismiss={closeByHandle}
       />
     ),
-    [handleLabel, testID, indicatorColor, handleIndicatorStyle, handleClose]
+    [handleLabel, testID, indicatorColor, handleIndicatorStyle, closeByHandle]
   );
   const bottomCorners = useMemo(() => bottomCornerRadius === undefined ? undefined : {
     borderBottomLeftRadius: bottomCornerRadius,
@@ -328,7 +369,7 @@ export function Sheet({
     [backdropOpacity]
   );
 
-  if (!mounted || !open) return null;
+  if (!mounted || (!open && phase !== 'closing')) return null;
 
   return (
     <BottomSheet
@@ -337,6 +378,7 @@ export function Sheet({
       index={index}
       snapPoints={points}
       onClose={handleClose}
+      onAnimate={handleAnimate}
       // gorhom default is false -- without this the sheet cannot be swiped away.
       enablePanDownToClose
       enableContentPanningGesture={!disableContentPanningGesture}
@@ -344,7 +386,7 @@ export function Sheet({
       enableDynamicSizing={false}
       backdropComponent={backdrop === 'none' ? undefined : renderDimBackdrop}
       // gorhom's web container is a full-size absolute div that would swallow every tap meant for what is behind a sheet with no backdrop
-      {...(backdrop === 'none' ? { containerStyle: styles.passThrough } : {})}
+      {...(backdrop === 'none' || phase === 'closing' ? { containerStyle: styles.passThrough } : {})}
       {...(handleLabel ? { handleComponent: renderHandle } : {})}
       keyboardBehavior={keyboardOverlay ? 'extend' : 'interactive'}
       // gorhom default is 'none', which leaves the keyboard up over the sheet.

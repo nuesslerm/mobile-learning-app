@@ -1,6 +1,5 @@
 import { act, fireEvent, renderScreen, waitFor, within } from '@lib/flow-test-harness';
 import { Text } from '@lib/tamagui-design-system';
-import { Menu } from '@lib/tamagui-design-system/icons';
 import { XStack } from '@lib/tamagui-design-system/primitives';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
@@ -17,7 +16,7 @@ function Scene({ activation, withIcon }: { activation?: ReorderActivation; withI
       keyExtractor={(item) => item}
       rowHeight={ROW_HEIGHT}
       activation={activation}
-      handleIcon={withIcon ? Menu : undefined}
+      handleIcon={withIcon ? 'menu' : undefined}
       onReorder={setItems}
       renderItem={(item, handle) => (
         <XStack testID={`Row-${item}`} items="center" height={ROW_HEIGHT}>

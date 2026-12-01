@@ -132,10 +132,6 @@ impl Device for AndroidDevice {
         "android"
     }
 
-    fn guard(&self) -> Result<(), String> {
-        crate::android_lease::check()
-    }
-
     fn relaunch_link(&self, link: &str) -> Result<(), String> {
         let serial = self.serial()?;
         let package = "host.exp.exponent";
@@ -362,7 +358,6 @@ pub(crate) static PLATFORM: AndroidPlatform = AndroidPlatform;
 
 struct AndroidRun {
     run_id: String,
-    _lease: Option<crate::android_lease::Renewal>,
 }
 
 impl harness_core::platform::RunScope for AndroidRun {
@@ -382,6 +377,9 @@ impl harness_core::platform::Platform for AndroidPlatform {
     }
 
     fn check_options(&self, p: &wf_kit::args::Parsed) -> Result<(), String> {
+        if p.val("cdp-endpoint").is_some() {
+            return Err("--cdp-endpoint requires wf browser test".into());
+        }
         match p.val("screen-size").or(p.val("frame")) {
             Some(_) => Err("--screen-size and --frame are browser options: an Android screen is set when the device starts".into()),
             None => Ok(()),
@@ -391,10 +389,11 @@ impl harness_core::platform::Platform for AndroidPlatform {
     fn begin_run(&self, stem: &str, started_ms: i64, _: &wf_kit::args::Parsed) -> Box<dyn harness_core::platform::RunScope> {
         let run_id = harness_core::android_logs::run_id_for(stem, started_ms);
         harness_core::android_logs::start_run(&run_id);
-        Box::new(AndroidRun { run_id, _lease: crate::android_lease::renew_while_running() })
+        Box::new(AndroidRun { run_id })
     }
 
-    fn open_run_device(&self, serial: Option<String>, inputs: String, f: &mut harness_core::run_report::Facts) -> std::rc::Rc<dyn Device> {
+    fn open_run_device(&self, p: &wf_kit::args::Parsed, inputs: String, f: &mut harness_core::run_report::Facts) -> Result<std::rc::Rc<dyn Device>, String> {
+        let serial = p.val("device").map(str::to_string);
         f.device = crate::android::serial_or_env(serial.as_deref());
         f.inputs = Some(std::path::PathBuf::from(std::env::var("WF_ANDROID_INPUT_LOG").unwrap_or_else(|_| inputs.clone())));
         let device = AndroidDevice::new(serial, Some(inputs));
@@ -405,7 +404,7 @@ impl harness_core::platform::Platform for AndroidPlatform {
                 Err(e) => wf_kit::wf_err!("wf: the forwarding server for the mapped backends did not start: {e}"),
             }
         }
-        std::rc::Rc::new(device)
+        Ok(std::rc::Rc::new(device))
     }
 
     fn refuse_option(&self, p: &wf_kit::args::Parsed) -> Option<String> {

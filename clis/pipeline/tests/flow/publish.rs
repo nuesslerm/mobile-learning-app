@@ -123,6 +123,7 @@ fn a_run_is_published_as_a_local_bundle_and_a_metrics_row() {
     let (_, it_bundle) = published(&s.repo.join("integration").display().to_string());
     // Then the integration record is a run of the integration harness, and its bundle lists the chain's method-hit trace and the run's other bundles none
     assert_eq!(it_bundle["traces"], json!(["trace.json"]), "{it_bundle}");
+    assert_eq!(it_bundle["readBack"], json!({"ok": true, "checked": 2, "failed": []}), "{it_bundle}");
     assert!(flow_bundle["traces"] == json!([]) && job_bundle["traces"] == json!([]), "{flow_bundle} {job_bundle}");
     let m = &it_bundle["metrics"];
     assert_eq!((it_bundle["kind"].as_str(), m["harness"].as_str(), m["verdict"].as_str(), m["suite_or_runbook"].as_str()), (Some("run"), Some("integration"), Some("pass"), Some("backend/vm-ops-api/integration")), "{it_bundle}");

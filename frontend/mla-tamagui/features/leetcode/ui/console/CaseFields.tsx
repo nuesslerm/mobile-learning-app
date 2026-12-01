@@ -1,11 +1,11 @@
-import { Text } from '@lib/tamagui-design-system';
-import { YStack, useTheme } from '@lib/tamagui-design-system/primitives';
+import { useSkinTheme } from '@lib/skin';
+import { PlacedInput, PlacedText } from '@lib/skin/ui';
 import React from 'react';
-import { TextInput } from 'react-native';
+import { View, type TextInput } from 'react-native';
 
 import type { CaseFieldCaption } from '../../domain/console/caseFields';
 import type { ConsoleCase } from '../../domain/console/testcases';
-import { DARK_INSET_VALUE_TEXT, INSET_VALUE_CAPTION_OPACITY, INSET_VALUE_SURFACE, INSET_VALUE_TYPOGRAPHY, ValueCard } from './ValueCard';
+import { DARK_INSET_VALUE_TEXT, INSET_VALUE_CAPTION_OPACITY, INSET_VALUE_TYPOGRAPHY, ValueCard, insetValueSurface } from './ValueCard';
 
 type Props = {
   entry: ConsoleCase;
@@ -20,23 +20,23 @@ type Props = {
 
 /** One field per parameter: a read-only card for a bundled case, an editable JSON text for a custom one. */
 export function CaseFields({ entry, captions, focusToken, fieldError, onEdit, inset = false, surfaceColor }: Props) {
-  const theme = useTheme();
+  const { colors } = useSkinTheme();
   const first = React.useRef<React.ElementRef<typeof TextInput>>(null);
   React.useEffect(() => {
     if (focusToken > 0 && entry.kind === 'custom') first.current?.focus();
   }, [focusToken, entry.kind, entry.id]);
 
   return (
-    <YStack gap={inset ? "$2" : "$3"} testID="ConsoleFields">
+    <View testID="ConsoleFields" style={{ gap: inset ? 7 : 13 }}>
       {captions.map(({ name, caption }, index) =>
         entry.kind === 'bundled' ? (
           <ValueCard key={`${entry.id}:${name}`} id={`ConsoleField-${name}`} caption={inset ? name : caption} inset={inset} surfaceColor={surfaceColor} value={entry.fields[name] ?? ''} />
         ) : (
-          <YStack key={`${entry.id}:${name}`} gap="$1" {...(inset ? INSET_VALUE_SURFACE : {})} style={surfaceColor ? { backgroundColor: surfaceColor } : undefined}>
-            <Text variant="muted" fontSize={inset ? 11 : undefined} opacity={inset && surfaceColor ? INSET_VALUE_CAPTION_OPACITY : undefined} testID={`ConsoleField-${name}-Caption`}>
+          <View key={`${entry.id}:${name}`} style={[{ gap: 2 }, inset ? insetValueSurface(colors) : undefined, surfaceColor ? { backgroundColor: surfaceColor } : undefined]}>
+            <PlacedText testID={`ConsoleField-${name}-Caption`} style={{ fontSize: inset ? 11 : 13, color: colors.textSecondary, opacity: inset && surfaceColor ? INSET_VALUE_CAPTION_OPACITY : undefined }}>
               {inset ? name : caption}
-            </Text>
-            <TextInput
+            </PlacedText>
+            <PlacedInput
               ref={index === 0 ? first : undefined}
               testID={`ConsoleField-${name}`}
               value={entry.fields[name] ?? ''}
@@ -47,8 +47,8 @@ export function CaseFields({ entry, captions, focusToken, fieldError, onEdit, in
               spellCheck={false}
               accessibilityLabel={caption}
               style={{
-                color: theme.color?.val,
-                backgroundColor: inset ? 'transparent' : theme.color3?.val,
+                color: colors.textPrimary,
+                backgroundColor: inset ? 'transparent' : colors.bgRaised,
                 borderRadius: 8,
                 paddingHorizontal: inset ? 0 : 12,
                 paddingVertical: inset ? 0 : 10,
@@ -58,13 +58,13 @@ export function CaseFields({ entry, captions, focusToken, fieldError, onEdit, in
               }}
             />
             {fieldError?.name === name ? (
-              <Text variant="small" color="$red10" role="alert" testID="ConsoleFieldError">
+              <PlacedText role="alert" testID="ConsoleFieldError" style={{ fontSize: 13, color: colors.dangerText, fontWeight: '500' }}>
                 {fieldError.message}
-              </Text>
+              </PlacedText>
             ) : null}
-          </YStack>
+          </View>
         )
       )}
-    </YStack>
+    </View>
   );
 }

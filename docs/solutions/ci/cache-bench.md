@@ -59,6 +59,13 @@ BENCH {"layer":"pnpm","variant":"store","cold_s":41.2,"restore_s":9.8,"warm_s":1
 
 A job that fails before its `BENCH` line has no result; read its log. The jobs are independent, each has a 25 minute timeout, and the compile jobs finish in about 15.
 
+
+## Compare Azure and GitHub Actions for sccache
+
+Push a commit to `dev` whose message starts with `[sccache-azure-bench]` to run four Ubuntu x64 jobs. A seed job for each driver compiles the T3 integration test target with sccache v0.20.1. Each warm runner tests both backends with an empty Cargo target at the same path. The two runners test the backends in opposite orders. Every runner fetches locked dependencies before timing and compiles offline. The disk sample restores a one-day workflow artifact. The Azure sample starts with an empty L0 disk cache and uses the seed's run-specific Blob prefix.
+
+Each sample prints an `SCCACHE_AZURE_BENCH` record with compiler and runner details, compile time, artifact transfer and unpack time, and compiler cache statistics. Each warm pair requires equal hit counts and zero misses, with hits from Azure in the Azure sample. Compare `compile_s` within each pair. `artifact_restore_s` measures the artifact path, and the seed log records the tar size. Azure payload bytes and request counts come from storage logs filtered to the benchmark Blob prefix. A single sccache operation can result in several Azure requests.
+
 ## Re-run it when a blob store returns
 
 `pipeline.yml` runs with `WF_BLOB_CACHE: "off"` because the Oracle bucket is unreachable (`docs/solutions/ci/cache-layers.md`). When a store is back, run the bench again and compare the backends: the `restore_s` of a blob restore (`wf cache restore|save pnpm|metro`, the Nx and sccache shim) against the `restore_s` here, with the same `cold_s`. A blob store can also supplement the Actions cache: layers whose compressed size is large for what they save belong in the blob store, small layers with a high `net_s` stay in `actions/cache`. To measure a blob backend, add a second variant to each job next to the `actions/cache` steps (save, wipe, restore, warm) and keep the `emit` call and its field names; the table needs no change.

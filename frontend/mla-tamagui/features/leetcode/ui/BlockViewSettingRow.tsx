@@ -1,6 +1,8 @@
+import { useSkinTheme } from '@lib/skin';
+import { Stack } from '@lib/skin/layout';
+import { Button, Text } from '@lib/skin/ui';
+import { View } from 'react-native';
 import { Logger } from '@lib/logging';
-import { Button, Text } from '@lib/tamagui-design-system';
-import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
 
 import { useBlockViewSettingStore } from '../state/blockViewSettingStore';
 
@@ -11,49 +13,29 @@ const CHOICES: { value: boolean; label: string; testID: string }[] = [
 
 /** Whether the editor screen shows the code as blocks under the editor (Python): rows to drag, and a palette to drag new statements from. */
 export function BlockViewSettingRow() {
+  const { colors } = useSkinTheme();
   const blockView = useBlockViewSettingStore((s) => s.blockView);
   const setBlockView = useBlockViewSettingStore((s) => s.setBlockView);
   return (
-    <YStack
-      gap="$2.5"
-      mt="$3"
-      mx="$4"
-      px="$3.5"
-      py="$3"
-      rounded="$4"
-      borderWidth={1}
-      borderColor="$borderColor"
-      bg="$background"
-      testID="LeetcodeListBlockViewRow"
-    >
-      <YStack>
+    <View testID="LeetcodeListBlockViewRow" style={{ gap: 10, marginTop: 13, marginHorizontal: 18, paddingHorizontal: 14, paddingVertical: 13, borderRadius: 9, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.bgBase }}>
+      <Stack>
         <Text variant="strong" testID="LeetcodeListBlockViewLabel">
           Blocks (experimental)
         </Text>
         <Text variant="muted" testID="LeetcodeListBlockViewHint">
           Shows the Python code as rows under the editor. Drag a row by its grip to move a statement, or a chip to add one. A line that does not parse stays plain text.
         </Text>
-      </YStack>
-      <XStack gap="$2" role="radiogroup" aria-label="Block view of the code" testID="LeetcodeListBlockView">
+      </Stack>
+      <View role="radiogroup" accessibilityLabel="Block view of the code" testID="LeetcodeListBlockView" style={{ flexDirection: 'row', gap: 7 }}>
         {CHOICES.map(({ value, label, testID }) => (
-          <Button
-            key={testID}
-            flex={1}
-            size="$3"
-            variant={blockView === value ? 'default' : 'outline'}
-            role="radio"
-            aria-checked={blockView === value}
-            pressLog="off"
+          <Stack fill key={testID}><Button label={label} selected={blockView === value}
             testID={testID}
             onPress={() => {
               Logger.info('leetcode.list.block_view_tap', { blockView: value });
               if (blockView !== value) setBlockView(value);
-            }}
-          >
-            {label}
-          </Button>
+            }} /></Stack>
         ))}
-      </XStack>
-    </YStack>
+      </View>
+    </View>
   );
 }

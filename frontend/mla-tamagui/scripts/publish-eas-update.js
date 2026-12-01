@@ -120,6 +120,21 @@ const exportEnv = {
   EXPO_PUBLIC_INITIAL_ROUTE: initialRoute,
 };
 
+// An explicit empty value also takes precedence over Expo's local dotenv files.
+exportEnv.EXPO_PUBLIC_BUOY_KEY = '';
+if (branch === 'dev' && ['development', 'staging'].includes(appEnv) &&
+    (process.env.EAS_UPDATE_ENVIRONMENT || 'preview') !== 'production') {
+  // CI's vault token cannot read the license: the preview then ships without automatic Buoy activation, like any other optional key
+  const fromVault = () => spawnSync(
+    'wf', ['secret', 'get', 'BUOY_LICENSE_KEY', '--backend', 'bitwarden'],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }
+  );
+  const lookup = process.env.BUOY_LICENSE_KEY ? null : fromVault();
+  const key = process.env.BUOY_LICENSE_KEY || (lookup.status === 0 ? lookup.stdout.trim() : '');
+  if (key) exportEnv.EXPO_PUBLIC_BUOY_KEY = key;
+  else console.warn(`${process.env.GITHUB_ACTIONS ? '::warning::' : ''}the vault gave no BUOY_LICENSE_KEY, so this preview ships without automatic Buoy activation`);
+}
+
 console.log(`[publish:eas] cold-start initial route: ${initialRoute}`);
 console.log(`[publish:eas] appEnv earmark: ${appEnv}`);
 
@@ -134,7 +149,11 @@ const exportResult = spawnSync('pnpm', ['exec', 'nx', 'run', 'mla-tamagui:export
     ...exportEnv,
     EXPO_EXPORT_PLATFORM_FLAGS: exportPlatforms.flatMap((p) => ['--platform', p]).join(' '),
     // hermes-compiler ships no Linux arm64 hermesc, so the CI runner (an arm64 VM) publishes plain JS, which Hermes runs as is
-    EXPO_EXPORT_FLAGS: process.platform === 'linux' && process.arch === 'arm64' ? '--no-bytecode' : '',
+    // EAS_UPDATE_DEV=1 publishes a development bundle: React's DevTools hook is in it, which Buoy needs to count renders
+    EXPO_EXPORT_FLAGS: [
+      process.platform === 'linux' && process.arch === 'arm64' ? '--no-bytecode' : '',
+      process.env.EAS_UPDATE_DEV === '1' ? '--dev' : '',
+    ].filter(Boolean).join(' '),
   },
 });
 

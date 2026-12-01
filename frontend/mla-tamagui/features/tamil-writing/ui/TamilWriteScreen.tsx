@@ -1,11 +1,12 @@
 import { Logger } from '@lib/logging';
-import { CompactIconButton, FloatingSurface, ScreenHeader, useCompactColors } from '@lib/tamagui-design-system';
-import { ChevronLeft, ChevronRight, Eye, Play, RotateCcw, Trash2 } from '@lib/tamagui-design-system/icons';
+import { useSkinTheme } from '@lib/skin';
+import { CompactIconButton, FloatingSurface, PlacedText, ScreenHeader } from '@lib/skin/ui';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { TamilCourse } from '../domain/course';
 import { characterPosition } from '../domain/handwriting/catalog';
 import { getStrokeGuide } from '../domain/strokeGuide';
 import { assessStroke } from '../domain/strokeValidation';
@@ -19,15 +20,31 @@ const palette = [
   { label: 'Blue', color: '#267ef2' }, { label: 'Red', color: '#eb4f59' }, { label: 'Green', color: '#24a977' },
 ];
 
-export function TamilWriteScreen({ subjectId }: { subjectId: string }) {
-  const colors = useCompactColors();
+const subscribeNever = () => () => undefined;
+type TamilWriteScreenProps = { subjectId: string; lessonId?: string };
+
+export function TamilWriteScreen({ subjectId, lessonId }: TamilWriteScreenProps) {
+  // The static export runs without the reader’s appearance or lesson query.
+  const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
+  return <TamilWritingPad key={String(hydrated)} subjectId={subjectId} lessonId={hydrated ? lessonId : undefined} />;
+}
+
+function TamilWritingPad({ subjectId, lessonId }: TamilWriteScreenProps) {
+  const colors = useSkinTheme().compact;
   const { bottom } = useSafeAreaInsets();
   const recordAttempt = useTamilProgressStore((state) => state.recordAttempt);
   const subject = getWritingSubject(subjectId);
   const position = characterPosition(subjectId);
   const track = subjectPosition(subjectId);
-  const previous = position?.previous ?? (position ? undefined : track?.track.subjects[track.index - 1]);
-  const next = position?.next ?? (position ? undefined : track?.track.subjects[track.index + 1]);
+  const lesson = lessonId ? TamilCourse.getLesson(lessonId) : undefined;
+  const lessonIndex = lesson?.characterIds.indexOf(subjectId) ?? -1;
+  const currentLesson = lessonIndex >= 0 ? lesson : undefined;
+  const previous = currentLesson
+    ? currentLesson.characterIds[lessonIndex - 1]
+    : position ? position.previous?.id : track?.track.subjects[track.index - 1]?.id;
+  const next = currentLesson
+    ? currentLesson.characterIds[lessonIndex + 1]
+    : position ? position.next?.id : track?.track.subjects[track.index + 1]?.id;
   const guide = getStrokeGuide(subjectId);
   const [showTemplate, setShowTemplate] = useState(true);
   const [mode, setMode] = useState<'none' | 'guide' | 'demo'>('none');
@@ -52,7 +69,10 @@ export function TamilWriteScreen({ subjectId }: { subjectId: string }) {
   }, [demoStep, guide, mode]);
 
   function open(id: string) {
-    router.replace({ pathname: '/tamil/write/[subjectId]', params: { subjectId: id } });
+    router.replace({
+      pathname: '/tamil/write/[subjectId]',
+      params: currentLesson ? { subjectId: id, lessonId: currentLesson.id } : { subjectId: id },
+    });
   }
 
   function reset() {
@@ -98,7 +118,7 @@ export function TamilWriteScreen({ subjectId }: { subjectId: string }) {
   const completedGuides = mode !== 'none' ? guide?.strokes.slice(0, reference) : undefined;
   const started = ink.length > 0;
   const title = subject ? `${subject.glyph} · ${subject.transliteration}` : 'Nothing to write';
-  const back = () => backTo('/tamil/handwriting');
+  const back = () => backTo(currentLesson ? '/tamil/alphabet' : '/tamil/handwriting');
 
   return (
     <CourseLayout title={title} onBack={back} testID={subject ? 'TamilWriteScreen' : 'TamilWriteMissing'}
@@ -117,20 +137,20 @@ export function TamilWriteScreen({ subjectId }: { subjectId: string }) {
             }} onSizeChange={setSize} showGuide={showTemplate}
             completedGuides={completedGuides} activeGuide={activeGuide}
             outline={mode !== 'none' ? guide?.contours : undefined}
-            templateScale={subject.kind === 'word' ? 0.34 : 0.82} height="fill" testID="TamilWriteCanvas" />
+            templateScale={subject.kind === 'word' ? 0.34 : undefined} testID="TamilWriteCanvas" />
           <FloatingSurface style={styles.controls}>
             <View style={styles.row}>
-              <CompactIconButton icon={ChevronLeft} label="Previous character" disabled={!previous}
-                onPress={() => { if (previous) open(previous.id); }} />
-              {guide && <CompactIconButton icon={Play} label={mode === 'demo' ? 'Stop demo' : 'Play stroke demo'}
+              <CompactIconButton icon="chevron-left" label="Previous character" disabled={!previous}
+                onPress={() => { if (previous) open(previous); }} />
+              {guide && <CompactIconButton icon="play" label={mode === 'demo' ? 'Stop demo' : 'Play stroke demo'}
                 onPress={() => { setDemoStep(0); setMode(mode === 'demo' ? 'none' : 'demo'); }} />}
-              <CompactIconButton icon={Eye} label={showTemplate ? 'Hide template' : 'Show template'}
+              <CompactIconButton icon="eye" label={showTemplate ? 'Hide template' : 'Show template'}
                 testID="TamilWriteTemplate" onPress={() => setShowTemplate(!showTemplate)} />
-              <CompactIconButton icon={RotateCcw} label="Undo last stroke" disabled={!started}
+              <CompactIconButton icon="rotate-ccw" label="Undo last stroke" disabled={!started}
                 testID="TamilWriteUndo" onPress={() => { attempt.current = undefined; setInk((marks) => marks.slice(0, -1)); setFeedback(undefined); setSaved(false); }} />
-              <CompactIconButton icon={Trash2} label="Clear ink" disabled={!started} testID="TamilWriteClear" onPress={reset} />
-              <CompactIconButton icon={ChevronRight} label="Next character" disabled={!next}
-                onPress={() => { if (next) open(next.id); }} />
+              <CompactIconButton icon="trash-2" label="Clear ink" disabled={!started} testID="TamilWriteClear" onPress={reset} />
+              <CompactIconButton icon="chevron-right" label="Next character" disabled={!next}
+                onPress={() => { if (next) open(next); }} />
             </View>
             <View style={styles.row}>
               {palette.map((item) => (
@@ -140,22 +160,22 @@ export function TamilWriteScreen({ subjectId }: { subjectId: string }) {
               ))}
               <Pressable accessibilityRole="button" accessibilityLabel={`Pen width ${width}. Tap to change.`}
                 onPress={() => setWidth(width === 8 ? 12 : width === 12 ? 4 : 8)} style={styles.option}>
-                <Text style={{ color: colors.foreground }}>Pen {width}</Text>
+                <PlacedText style={{ color: colors.foreground }}>Pen {width}</PlacedText>
               </Pressable>
               {guide && <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === 'guide' }}
                 accessibilityLabel="Toggle stroke guide"
                 onPress={() => { setShowTemplate(true); setMode(mode === 'guide' ? 'none' : 'guide'); }} style={styles.option}>
-                <Text style={{ color: mode === 'guide' ? colors.gold : colors.foreground }}>Guide</Text>
+                <PlacedText style={{ color: mode === 'guide' ? colors.gold : colors.foreground }}>Guide</PlacedText>
               </Pressable>}
             </View>
           </FloatingSurface>
           <View style={styles.status}>
             {feedback
-              ? <Text testID="TamilWriteVerdict" accessibilityLiveRegion="polite" style={[styles.label, { color: colors.foreground }]}>{feedback}</Text>
-              : <Text testID="TamilWriteHint" style={[styles.label, { color: colors.muted }]}>
+              ? <PlacedText testID="TamilWriteVerdict" accessibilityLiveRegion="polite" style={[styles.label, { color: colors.foreground }]}>{feedback}</PlacedText>
+              : <PlacedText testID="TamilWriteHint" style={[styles.label, { color: colors.muted }]}>
                   {mode === 'guide' && activeGuide ? activeGuide.hint
                     : started ? `${ink.length} stroke${ink.length === 1 ? '' : 's'}` : 'Write it as large as you like.'}
-                </Text>}
+                </PlacedText>}
           </View>
           <View style={styles.actions}>
             <CourseButton label="Try again" disabled={!started || saved || pending} onPress={() => { void finish('again'); }} />
@@ -164,6 +184,21 @@ export function TamilWriteScreen({ subjectId }: { subjectId: string }) {
           </View>
         </View>
       )}
+    </CourseLayout>
+  );
+}
+
+export function TamilLessonPad({ lessonId }: { lessonId: string }) {
+  const first = TamilCourse.getLessonCharacters(lessonId)[0];
+  if (first) {
+    return <TamilWriteScreen key={first.id} subjectId={first.id} lessonId={lessonId} />;
+  }
+
+  const back = () => backTo('/tamil/alphabet');
+  return (
+    <CourseLayout title="Lesson not found" testID="TamilLessonMissing" onBack={back}
+      header={<ScreenHeader glass title="Lesson not found" onBack={back} testID="TamilLessonMissingHeader" />}>
+      <CourseMessage text="No lesson with that id." />
     </CourseLayout>
   );
 }

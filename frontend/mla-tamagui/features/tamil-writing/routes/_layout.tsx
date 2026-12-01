@@ -1,3 +1,4 @@
+import { SkinThemeBoundary } from '@lib/skin';
 import { Stack } from 'expo-router';
 
 import { TamilWritingContainer } from '../di/TamilWritingContainer';
@@ -5,7 +6,9 @@ import { TamilWritingContainer } from '../di/TamilWritingContainer';
 export default function TamilWritingLayout() {
   return (
     <TamilWritingContainer>
-      <Stack screenOptions={{ headerShown: false }} />
+      <SkinThemeBoundary>
+        <Stack screenOptions={{ headerShown: false }} />
+      </SkinThemeBoundary>
     </TamilWritingContainer>
   );
 }

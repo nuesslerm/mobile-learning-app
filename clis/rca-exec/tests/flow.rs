@@ -123,6 +123,34 @@ fn confinement_refuses_dotdot_and_a_symlink_out_while_a_sibling_inside_the_root_
 }
 
 #[test]
+fn edit_path_check_follows_links_but_keeps_writes_in_the_selected_checkout() {
+    // Given two sibling worktrees under one executor root.
+    let root = tempfile::tempdir().unwrap();
+    let checkout = root.path().join("checkout");
+    let sibling = root.path().join("sibling");
+    std::fs::create_dir(&checkout).unwrap();
+    std::fs::create_dir(&sibling).unwrap();
+    std::fs::write(checkout.join("existing"), "").unwrap();
+    symlink(&sibling, checkout.join("sibling-link")).unwrap();
+    symlink(checkout.join("missing-target"), checkout.join("dangling")).unwrap();
+    symlink(checkout.join("existing"), checkout.join("shortcut")).unwrap();
+    let ex = executor(root.path());
+    // When the auto-approval policy asks about an existing file or a planned write.
+    let check = |path: &Path| {
+        execute(&ex, "check", "checkout_path_check", &json!({"checkout":checkout,"path":path}), &mut |_, _| {}, &mut |_| {}).unwrap()
+    };
+    // Then only files and new leaves in this checkout qualify.
+    for path in ["existing", "new", "shortcut"] {
+        assert_eq!(check(&checkout.join(path)), json!({"within":true}), "{path}");
+    }
+    for path in ["", "absent/new", "sibling-link/new", "dangling", "../sibling/new"] {
+        assert_eq!(check(&checkout.join(path)), json!({"within":false}), "{path}");
+    }
+    assert_eq!(check(Path::new("new")), json!({"within":false}));
+    assert!(!checkout.join("new").exists());
+}
+
+#[test]
 fn run_command_streams_stdout_and_stderr_as_they_arrive_and_reports_the_exit_code() {
     // Given a command that prints, then waits for a file only the sink creates (once it has been handed the first chunk), then prints on stderr and exits 3
     let dir = tempfile::tempdir().unwrap();

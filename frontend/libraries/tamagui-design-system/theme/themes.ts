@@ -5,13 +5,13 @@
 // Each theme EXTENDS Tamagui's own theme for that mode rather than replacing
 // it. The preset palettes carry shadcn names (background, card, muted,
 // destructive, ...) while Tamagui's components -- and this package's own, e.g.
-// badge.tsx's `borderColor: '$borderColor'` -- resolve Tamagui's names
-// (`$background`, `$borderColor`, `$color1`..`$color12`). Replacing the
+// badge.tsx's `borderColor: 'border-color'` -- resolve Tamagui's names
+// (`background`, `border-color`, `color1`..`color12`). Replacing the
 // defaults left those lookups undefined, so the export rendered with
 // transparent backgrounds: `expo export` succeeded, every unit and flow test
 // passed, and the design system came out unthemed. The semantic names are
 // layered on top, and the ones with a Tamagui equivalent are mapped across.
-import { defaultConfig } from '@tamagui/config/v4';
+import { v4Themes } from './config/v4Defaults';
 
 import { PRESET_COLORS, type RawThemeColors } from './presetColors';
 import { PRESET_THEMES } from './presetThemes';
@@ -30,7 +30,7 @@ const TAMAGUI_EQUIVALENT: Record<string, string[]> = {
   foreground: ['color', 'color12'],
   card: ['color2', 'background025'],
   'card-foreground': ['color11'],
-  border: ['borderColor', 'color5'],
+  border: ['borderColor', 'border-color', 'color5'],
   input: ['borderColorFocus', 'color6'],
   ring: ['outlineColor'],
   primary: ['color9'],
@@ -42,8 +42,10 @@ const TAMAGUI_EQUIVALENT: Record<string, string[]> = {
 };
 
 function toTamaguiTheme(colors: RawThemeColors, mode: 'light' | 'dark'): TamaguiTheme {
-  const theme: TamaguiTheme = { ...(defaultConfig.themes[mode] as unknown as TamaguiTheme) };
+  const theme: TamaguiTheme = { ...(v4Themes[mode] as unknown as TamaguiTheme) };
   for (const [key, value] of Object.entries(colors)) {
+    // Tamagui 3 reads a bare name as a theme key first; `transparent` must stay the CSS keyword.
+    if (key === 'transparent') continue;
     const resolved = css(value);
     theme[key] = resolved;
     for (const alias of TAMAGUI_EQUIVALENT[key] ?? []) theme[alias] = resolved;

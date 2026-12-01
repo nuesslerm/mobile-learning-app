@@ -1,0 +1,89 @@
+//! `wf ci compiler-output <bundle>`: what Tamagui's compiler left in an iOS bundle exported without bytecode
+//! (`expo export --platform ios --no-bytecode`), counted as call sites in the JavaScript. A report, never a gate: the counts go to
+//! stdout as JSON, to the job's log as one event line (the run comment reads it) and to `CI_METRICS` as `ci.compiler.output`.
+use serde_json::json;
+use std::path::{Path, PathBuf};
+use wf_bucket::ci_metrics::{event, Gauges};
+use wf_kit::args::{parse_spec, Positional, Spec};
+
+const SPEC: Spec = Spec { values: &["skin"], positional: Positional::Exactly(1), ..Spec::NONE };
+
+/// The counts of one bundle. A stack the compiler could not flatten is still a call of `XStack` or `YStack`; a flattened
+/// element left a style built once (`._??(`) and, where it reads the theme, a view bound to it (`_withStableStyle(`).
+#[derive(Debug, PartialEq)]
+pub(crate) struct Output {
+    pub runtime_xstack: usize,
+    pub runtime_ystack: usize,
+    pub hoisted_styles: usize,
+    pub stable_style_views: usize,
+    pub bundle_bytes: usize,
+}
+
+pub(crate) fn count(js: &str) -> Output {
+    let of = |needle: &str| js.matches(needle).count();
+    Output {
+        runtime_xstack: of(".XStack,{"),
+        runtime_ystack: of(".YStack,{"),
+        hoisted_styles: of("._??("),
+        stable_style_views: of("_withStableStyle("),
+        bundle_bytes: js.len(),
+    }
+}
+
+/// The bundle of an export directory is its largest `.js` file; a file is taken as it is.
+fn bundle_of(path: &Path) -> Result<PathBuf, String> {
+    if path.is_file() {
+        return Ok(path.to_path_buf());
+    }
+    let mut found: Vec<(u64, PathBuf)> = Vec::new();
+    let mut pending = vec![path.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        for entry in std::fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?.flatten() {
+            let (at, meta) = (entry.path(), entry.metadata().map_err(|e| e.to_string())?);
+            if meta.is_dir() {
+                pending.push(at);
+            } else if at.extension().is_some_and(|x| x == "js") {
+                found.push((meta.len(), at));
+            }
+        }
+    }
+    found.into_iter().max_by_key(|(size, _)| *size).map(|(_, at)| at).ok_or_else(|| format!("{}: no .js file in the export", path.display()))
+}
+
+pub fn run(args: &[String]) -> Option<i32> {
+    let p = parse_spec(args, &SPEC)?;
+    let skin = p.val("skin").unwrap_or("tamagui").to_string();
+    let read = bundle_of(Path::new(&p.positional[0])).and_then(|at| match std::fs::read_to_string(&at) {
+        Ok(js) => Ok((at, js)),
+        Err(e) => Err(format!("{}: {e}", at.display())),
+    });
+    let (at, js) = match read {
+        Ok(found) => found,
+        Err(why) => {
+            println!("{}", json!({ "ok": false, "error": why, "next": "pass the directory of `expo export --platform ios --no-bytecode`, or its .js bundle" }));
+            return Some(1);
+        }
+    };
+    let out = count(&js);
+    let measures = [
+        ("runtime_xstack", out.runtime_xstack),
+        ("runtime_ystack", out.runtime_ystack),
+        ("hoisted_styles", out.hoisted_styles),
+        ("stable_style_views", out.stable_style_views),
+        ("bundle_bytes", out.bundle_bytes),
+    ];
+    let mut fields: Vec<(&str, String)> = vec![("skin", skin.clone())];
+    fields.extend(measures.iter().map(|(name, value)| (*name, value.to_string())));
+    event("info", "compiler.output", &fields);
+    let mut gauges = Gauges::new();
+    for (name, value) in measures {
+        gauges.set("ci.compiler.output", &skin, name, value as f64);
+    }
+    gauges.send();
+    println!(
+        "{}",
+        json!({ "ok": true, "skin": skin, "bundle": at.display().to_string(), "runtimeXStack": out.runtime_xstack, "runtimeYStack": out.runtime_ystack,
+            "hoistedStyles": out.hoisted_styles, "stableStyleViews": out.stable_style_views, "bundleBytes": out.bundle_bytes })
+    );
+    Some(0)
+}

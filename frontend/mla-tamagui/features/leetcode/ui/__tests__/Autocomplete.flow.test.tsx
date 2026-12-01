@@ -7,6 +7,7 @@ import {
   waitFor,
   type FlowCodeEditor,
   type FlowSession,
+  setStackHeadersRendered,
 } from '@lib/flow-test-harness';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -32,6 +33,7 @@ const gateway: LeetCodeGatewayPort = {
 
 // set before the screen mounts: a store write while a screen is still mounted is an update outside act
 beforeEach(() => {
+  setStackHeadersRendered(true);
   useRunnerSettingStore.setState({ runner: DEFAULT_RUNNER });
   useSymbolBarStore.setState({ railStyle: 'classic' });
   useAutocompleteSettingStore.setState({ autocomplete: DEFAULT_AUTOCOMPLETE });

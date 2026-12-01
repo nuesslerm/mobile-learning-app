@@ -134,7 +134,11 @@ pub(crate) fn sessions() -> Result<Vec<Value>, String> {
 
 /// The daemon a device driver posts to: the registered one, else (`start`, and unless `WF_BROWSER_NO_START`) a new one.
 pub(crate) fn device_daemon(start: bool) -> Res<String> {
-    let ctx = Ctx { slot: slot_id("mla-tamagui") };
+    let slot = std::env::var("WF_BROWSER_SLOT")
+        .ok()
+        .filter(|slot| !slot.is_empty())
+        .unwrap_or_else(|| slot_id("mla-tamagui"));
+    let ctx = Ctx { slot };
     if let Some(url) = daemon_url(&ctx.slot).filter(|u| healthy(u)) {
         return Ok(url);
     }
@@ -559,6 +563,7 @@ fn spec(verb: &str) -> Spec {
         "start-device" => (&["device", "screen-size", "frame", "color-scheme"], &["tailnet", "plain", "headless"], Positional::None),
         "stop-device" => (&["device"], &["all"], Positional::None),
         "list-devices" => (&[], &[], Positional::None),
+        "hierarchy" => (&["device"], &["interactive", "diff"], Positional::None),
         "check-taps" => (&["inputs"], &[], Positional::Exactly(1)),
         "tailnet-forward" => (&["host", "port", "local-port"], &[], Positional::None),
         "set-breakpoint" | "debug-eval" => (&["device"], &[], Positional::Exactly(1)),
@@ -602,7 +607,12 @@ fn verb(verb: &str, rest: &[String]) -> i32 {
         "list-devices" => Ok(list_devices()),
         "hierarchy" => {
             use harness_core::device::Device;
-            crate::driver::BrowserDevice::attach(name).hierarchy().map_err(|e| failed(e, "wf browser list-devices"))
+            if p.flag("interactive") || p.flag("diff") {
+                crate::driver::DaemonClient::new(name, false).call("inspectHierarchy", json!({ "interactive": p.flag("interactive"), "diff": p.flag("diff") }))
+            } else {
+                crate::driver::BrowserDevice::attach(name).hierarchy()
+            }
+            .map_err(|e| failed(e, "wf browser list-devices"))
         }
         "check-taps" => check_taps(&p),
         "set-breakpoint" => set_breakpoint(&name, &p),

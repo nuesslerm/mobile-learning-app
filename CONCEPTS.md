@@ -187,3 +187,9 @@ What makes it fail is scoping the search to source imports. A reference also hid
 A by-name exemption recorded in a convention rule's committed config, excluding a listed package from a check the rule would otherwise fail it on.
 
 The list is itself a reference surface. When a waived package is deleted, its waiver goes stale, and any test asserting the waiver list by name fails — so waivers belong in the stale-reference sweep alongside imports and dependency declarations.
+
+## Skin
+
+One complete look of the app: every component a screen may draw, behind one contract that screens are type-checked against. A build carries exactly one skin, chosen when the app is built, so the compiler of the design system sees each component and the other skin is not in the bundle.
+
+A skin is not a theme: a theme changes colours inside one skin, a skin changes which components are drawn. Every flow test runs once per skin, which is how two skins are shown to behave alike.

@@ -1,6 +1,6 @@
 //! `wf bucket serve` through the built binary: a directory served with bearer tokens, driven over loopback HTTP. The PAR adapter
 //! sends no Authorization header, so the cases with a token go through `cli-http` and the adapter shows what it gets today.
-use crate::support::{spawn_wf, wait_until, RunOpts, Spawned};
+use crate::support::{last_json, run_wf, spawn_wf, wait_until, RunOpts, Spawned};
 use blob_cache::adapters::OciParStore;
 use blob_cache::domain::Key;
 use blob_cache::ports::{BlobStore, StoreError};
@@ -199,9 +199,8 @@ fn given_a_token_file_that_is_missing_or_empty_when_serve_starts_then_it_fails_w
         // When serve starts, then it exits 1 with {ok: false}
         let words = args(&token);
         let refs: Vec<&str> = words.iter().map(String::as_str).collect();
-        let mut process = spawn_wf(&refs, &RunOpts::default());
-        assert_eq!(process.wait(Duration::from_secs(10)), Some(1));
-        let line: Value = serde_json::from_str(process.out().lines().find(|l| l.starts_with('{')).unwrap()).unwrap();
-        assert_eq!(line["ok"], false);
+        let result = run_wf(&refs, &RunOpts::default().timeout(Duration::from_secs(10)));
+        assert_eq!(result.exit_code, 1, "{result:?}");
+        assert_eq!(last_json(&result)["ok"], false);
     }
 }

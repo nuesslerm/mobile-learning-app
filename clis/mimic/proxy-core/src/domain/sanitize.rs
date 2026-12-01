@@ -1,8 +1,9 @@
 //! Keeps credentials off the disk. Every credential becomes a fixture value (`fx-access-token-1`), the same one wherever that
 //! credential appears, so a replay keeps the relationship between a grant, the token it bought and the request that carries it.
-use mimic_core::cassette::{Interaction, StepKind};
+use super::{conductor, interactions::CHANNEL_WS};
+use mimic_core::cassette::{Dir, Interaction, StepKind};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 pub const FIXTURE: &str = "fx-";
 /// A shorter value is only replaced where a key, header or query name says it is a credential: anywhere else it is too likely a coincidence.
@@ -542,20 +543,92 @@ pub struct Sanitised {
     pub fixtures: BTreeMap<String, usize>,
 }
 
+fn email_addresses(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|c: char| !c.is_ascii_alphanumeric() && !"._%+-@".contains(c))
+        .map(|word| word.trim_end_matches('.'))
+        .filter(|word| {
+            let Some((local, domain)) = word.split_once('@') else { return false };
+            let Some((host, suffix)) = domain.rsplit_once('.') else { return false };
+            !local.is_empty() && !host.is_empty() && !host.contains('@')
+                && suffix.len() >= 2 && suffix.bytes().all(|c| c.is_ascii_alphabetic())
+        })
+}
+
+fn conductor_keychain_fields(interaction: &Interaction) -> Vec<(usize, &'static str)> {
+    let mut requests = HashSet::new();
+    let mut fields = Vec::new();
+    for (at, step) in interaction.steps.iter().enumerate() {
+        if step.channel.as_deref() != Some(CHANNEL_WS) {
+            continue;
+        }
+        let envelope = &step.payload;
+        let Some(id) = envelope["id"].as_i64() else { continue };
+        match (step.dir, conductor::kind(envelope), envelope["cmd"].as_str()) {
+            (Dir::C2s, Some("invoke"), Some("get_keychain_setting")) => {
+                requests.insert(id);
+            }
+            (Dir::C2s, Some("invoke"), Some("set_keychain_setting")) => fields.push((at, "/args/value")),
+            (Dir::S2c, Some("response"), _) if requests.remove(&id) => fields.push((at, "/result")),
+            _ => {}
+        }
+    }
+    fields
+}
+
 /// Rewrites the interactions in place. On `Err` they are half rewritten and must be dropped, never written.
 pub fn sanitise(interactions: &mut [Interaction], policy: &Policy) -> Result<Sanitised, Leak> {
     encoded(interactions)?;
+    for interaction in interactions.iter_mut() {
+        let mut shell_requests = HashSet::new();
+        for step in interaction.steps.iter_mut().filter(|step| step.channel.as_deref() == Some(CHANNEL_WS)) {
+            if step.dir == Dir::C2s {
+                conductor::omit_diagnostics(&mut step.payload);
+                if let Some(id) = conductor::shell_environment_request_id(&step.payload) {
+                    shell_requests.insert(id);
+                }
+            } else if conductor::kind(&step.payload) == Some("response")
+                && shell_requests.remove(&step.payload["id"].as_i64().expect("numeric response ID"))
+            {
+                conductor::omit_shell_environment(&mut step.payload);
+            }
+        }
+    }
     let mut fx = Fixtures::default();
     for (_, value) in &policy.declared {
         fx.learn(value, "declared");
     }
     for it in interactions.iter() {
+        let is_conductor = it.steps.iter().any(|step| conductor::kind(&step.payload) == Some("invoke"));
         for step in &it.steps {
             learn(&step.payload, policy, &mut fx, 0);
+            if is_conductor {
+                let mut visible = String::new();
+                leaves(&step.payload, &mut visible);
+                for address in email_addresses(&visible) {
+                    fx.learn(address, "conductor-email");
+                }
+            }
+        }
+    }
+    let keychain: Vec<_> = interactions.iter().map(conductor_keychain_fields).collect();
+    for (it, fields) in interactions.iter().zip(&keychain) {
+        for (at, pointer) in fields {
+            match it.steps[*at].payload.pointer(pointer) {
+                Some(Value::String(value)) => fx.learn(value, "conductor-keychain"),
+                Some(Value::Null) | None => {}
+                _ => return Err(Leak::Shape { interaction: it.id.clone(), step: *at, shape: "unrecognised Conductor keychain value" }),
+            }
         }
     }
     let table = Table::of(&fx, &policy.masks);
-    for it in interactions.iter_mut() {
+    for (it, fields) in interactions.iter_mut().zip(keychain) {
+        for (at, pointer) in fields {
+            if let Some(Value::String(value)) = it.steps[at].payload.pointer_mut(pointer) {
+                if let Some(replacement) = fx.get(value) {
+                    value.clone_from(replacement);
+                }
+            }
+        }
         it.row = it.row.take().map(|row| table.swap(&row));
         table.rewrite(&mut it.input);
         for step in &mut it.steps {
@@ -574,7 +647,7 @@ mod tests {
     use super::*;
     use crate::domain::interactions::interactions;
     use crate::domain::traffic::Event;
-    use mimic_core::cassette::Dir;
+    use serde_json::json;
 
     fn headers(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
         pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
@@ -648,6 +721,86 @@ mod tests {
         let all = text(&its);
         assert!(!all.contains("eyJ") && !all.contains("abcdefgh12345678"), "{all}");
         assert!(all.contains("fx-jwt-1") && all.contains("Bearer fx-bearer-1"), "{all}");
+    }
+
+    #[test]
+    fn conductor_shell_environment_keeps_the_probe_shape_without_the_host_environment() {
+        // Given the shell probe prints unrelated environment values between the expected markers.
+        let frame = |direction, value: Value| Event::WsFrame {
+            connection: 1, direction, opcode: 1, data: value.to_string().into_bytes(),
+        };
+        let mut its = interactions(&[
+            Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+            frame(Dir::C2s, json!({"type":"invoke","id":1,"cmd":"execute_shell_command_cancellable",
+                "args":{"command":"printf _CONDUCTOR_SHELL_ENV_DELIMITER_; env; printf _CONDUCTOR_SHELL_ENV_DELIMITER_"}})),
+            frame(Dir::S2c, json!({"type":"response","id":1,"ok":true,"result":{
+                "stdout":"_CONDUCTOR_SHELL_ENV_DELIMITER_\nANY_CUSTOM_VARIABLE=absent-canary\n_CONDUCTOR_SHELL_ENV_DELIMITER_",
+                "stderr":"diagnostic contains absent-canary","code":0}})),
+        ]);
+        // When written as a fixture, unknown variables and shell diagnostics are absent.
+        sanitise(&mut its, &Policy::default()).unwrap();
+        assert!(!text(&its).contains("absent-canary"));
+        let result = &its[0].steps[2].payload["result"];
+        assert_eq!(result["code"], 0);
+        assert_eq!(result["stdout"], "_CONDUCTOR_SHELL_ENV_DELIMITER_\nPATH=/usr/bin:/bin\n_CONDUCTOR_SHELL_ENV_DELIMITER_\n");
+    }
+
+    #[test]
+    fn conductor_replaces_an_address_inside_shell_output() {
+        // Given a shell response that contains an address in otherwise ordinary text.
+        let frame = |direction, value: Value| Event::WsFrame {
+            connection: 1, direction, opcode: 1, data: value.to_string().into_bytes(),
+        };
+        let mut its = interactions(&[
+            Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+            frame(Dir::C2s, json!({"type":"invoke","id":1,"cmd":"execute_shell_command_cancellable","args":{}})),
+            frame(Dir::S2c, json!({"type":"response","id":1,"ok":true,"result":{"stdout":"Account: fixture@example.com.\n"}})),
+        ]);
+        // When it is sanitised, the text remains usable and the address is replaced.
+        sanitise(&mut its, &Policy::default()).unwrap();
+        assert!(!text(&its).contains("fixture@example.com"));
+        assert_eq!(its[0].steps[2].payload["result"]["stdout"], "Account: fx-conductor-email-1.\n");
+    }
+
+    #[test]
+    fn conductor_never_writes_application_log_payloads_into_a_cassette() {
+        // Given a log submission that contains data unrelated to fixture replay.
+        let mut its = interactions(&[
+            Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+            Event::WsFrame { connection: 1, direction: Dir::C2s, opcode: 1,
+                data: json!({"type":"invoke","id":1,"cmd":"submit_app_logs","args":{"records":["private log canary"]}})
+                    .to_string().into_bytes() },
+        ]);
+        // When the recording is sanitised, the command remains with an empty batch.
+        sanitise(&mut its, &Policy::default()).unwrap();
+        let saved = &its[0].steps[1].payload;
+        assert_eq!(saved["cmd"], "submit_app_logs");
+        assert_eq!(saved["args"]["records"], json!([]));
+        assert!(!text(&its).contains("private log canary"));
+    }
+
+    #[test]
+    fn conductor_sanitises_the_keychain_response_by_its_invoke_id() {
+        // Given a credential returned as a bare Conductor result and an ordinary reply.
+        let frame = |direction, value: Value| Event::WsFrame {
+            connection: 1, direction, opcode: 1, data: value.to_string().into_bytes(),
+        };
+        let mut its = interactions(&[
+            Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+            frame(Dir::C2s, json!({"type": "invoke", "id": 1, "cmd": "get_keychain_setting", "args": {"key": "conductor_api_token"}})),
+            frame(Dir::C2s, json!({"type": "invoke", "id": 2, "cmd": "get_history", "args": {}})),
+            frame(Dir::S2c, json!({"type": "response", "id": 2, "ok": true, "result": "fixture reply"})),
+            frame(Dir::S2c, json!({"type": "response", "id": 1, "ok": true, "result": "unmarked-fixture-canary"})),
+        ]);
+
+        // When the recorder sanitises the exchanges before writing.
+        sanitise(&mut its, &Policy::default()).unwrap();
+
+        // Then the bare credential is replaced and the unrelated reply keeps its text.
+        let saved = text(&its);
+        assert!(!saved.contains("unmarked-fixture-canary"), "{saved}");
+        assert!(saved.contains("fx-conductor-keychain-1"), "{saved}");
+        assert!(saved.contains("fixture reply"), "{saved}");
     }
 
     #[test]

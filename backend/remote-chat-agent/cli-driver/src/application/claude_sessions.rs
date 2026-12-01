@@ -2,7 +2,7 @@
 //! thread's turn first needs it, kept between turns, closed when no turn has run in it for the idle time, and replaced when it dies; a thread whose process is gone
 //! is resumed by its conversation id (`--resume`) on its next turn. A steer is a message with priority `now`, an interrupt a control request, and a permission the CLI
 //! asks for is handed out as an event and answered on the same process. A change of the thread's mode or model is a control request, not a restart.
-use super::ports::{Linker, SessionDriver};
+use super::ports::{CheckoutPathCheck, Linker, SessionDriver};
 use crate::domain::claude::{self, Inbound, Outcome, Question, Step, TaskFrame, TaskId, TaskStdout, ToolAsk, Translator};
 use crate::domain::{Driver, ExecEvent, TurnRequest, Verdict};
 use async_trait::async_trait;
@@ -31,6 +31,7 @@ struct Turn {
     seq: u64,
     run: String,
     tx: mpsc::Sender<ExecEvent>,
+    provider_events: bool,
     messages: Vec<String>,
     /// The steers no result has covered yet: the result of what a steer aborted does not end the turn.
     steers: Vec<String>,
@@ -62,6 +63,7 @@ struct Inner {
     failure: Option<String>,
     conversation: String,
     mode: String,
+    edits_allowed: bool,
     /// The process was launched in full access: the CLI enters that mode only then, so a thread that asks for it later needs a process started in it.
     bypass: bool,
     model: Option<String>,
@@ -73,7 +75,10 @@ struct Proc {
     thread: String,
     workspace: String,
     cwd: String,
+    fast: bool,
+    effort: Option<String>,
     send: Arc<dyn Fn(String) -> bool + Send + Sync>,
+    checkout_path_check: Option<CheckoutPathCheck>,
     kill: Arc<dyn Fn() + Send + Sync>,
     next: AtomicU64,
     inner: Mutex<Inner>,
@@ -137,6 +142,14 @@ impl ClaudeSessions {
         self.shared.interrupt_grace_ms.store(grace.as_millis() as u64, Ordering::SeqCst);
     }
 
+    pub fn can_allow_edits(&self, thread: &str, approval: &str) -> bool {
+        let Some(proc) = self.live(thread) else { return false };
+        let inner = proc.inner();
+        inner.mode == "default" && inner.asks.get(approval).is_some_and(|waiting| {
+            waiting.questions.is_none() && claude::edit_tool(&waiting.ask.tool)
+        })
+    }
+
     fn live(&self, thread: &str) -> Option<Arc<Proc>> {
         locked(&self.shared.procs).get(thread).cloned()
     }
@@ -165,7 +178,7 @@ impl ClaudeSessions {
         let args = claude::session_args(req, resume, &conversation);
         let link = linker.open(Driver::ClaudeAgent, Path::new(&req.cwd), &args).await.map_err(|e| format!("claude could not start: {e}"))?;
         let inner = Inner { last_active: Some(Instant::now()), conversation: conversation.clone(), mode: claude::permission_mode(req).to_string(), bypass: claude::permission_mode(req) == "bypassPermissions", model: req.model.clone(), ..Inner::default() };
-        let proc = Arc::new(Proc { thread: req.thread_id.clone(), workspace: workspace.to_string(), cwd: req.cwd.clone(), send: link.send, kill: link.running.kill, next: AtomicU64::new(0), inner: Mutex::new(inner), shared: Arc::clone(&self.shared) });
+        let proc = Arc::new(Proc { thread: req.thread_id.clone(), workspace: workspace.to_string(), cwd: req.cwd.clone(), fast: req.fast_mode == Some(true), effort: req.reasoning_effort.clone(), send: link.send, checkout_path_check: link.checkout_path_check, kill: link.running.kill, next: AtomicU64::new(0), inner: Mutex::new(inner), shared: Arc::clone(&self.shared) });
         tokio::spawn(Arc::clone(&proc).read(link.running.lines, link.running.finish));
         if let Err(why) = proc.request(claude::initialize).await {
             (proc.kill)();
@@ -182,10 +195,13 @@ impl Proc {
         locked(&self.inner)
     }
 
-    /// Whether the process can run a turn in `mode`: full access can be entered only by a process launched in it (unless a turn runs, which is refused later).
-    fn takes(&self, mode: &str) -> bool {
+    /// Launch settings can change only by resuming an idle conversation in a new process.
+    fn takes(&self, mode: &str, req: &TurnRequest) -> bool {
         let inner = self.inner();
-        mode != "bypassPermissions" || inner.bypass || inner.turn.is_some()
+        inner.turn.is_some()
+            || (self.fast == (req.fast_mode == Some(true))
+                && self.effort == req.reasoning_effort
+                && (mode != "bypassPermissions" || inner.bypass))
     }
 
     /// Whether the process is still to be used; it is counted as active from now, so the idle close cannot take it between this and the turn's start.
@@ -402,7 +418,21 @@ impl Proc {
                 }
             }
             // What a process says between turns belongs to no turn
-            let Some(tx) = inner.turn.as_ref().map(|turn| turn.tx.clone()) else { return };
+            let Some(turn) = inner.turn.as_ref() else { return };
+            let tx = turn.tx.clone();
+            let kind = frame["type"].as_str();
+            let native_frame = matches!(kind, Some("assistant"))
+                || (kind == Some("system") && frame["subtype"] == "init")
+                || (kind == Some("result") && ended.is_some());
+            if turn.provider_events && native_frame {
+                if let Some(session) = frame["session_id"].as_str() {
+                    events.push(ExecEvent::ProviderEvent {
+                        provider: Driver::ClaudeAgent.id().into(),
+                        thread_id: session.into(),
+                        event: frame.clone(),
+                    });
+                }
+            }
             let mut close = false;
             if let Some(outcome) = ended {
                 events.extend(outcome.error.map(ExecEvent::Error));
@@ -426,11 +456,25 @@ impl Proc {
         }
     }
 
+    fn edit_grant_turn(&self) -> Option<u64> {
+        let inner = self.inner();
+        inner.turn.as_ref().filter(|turn| inner.edits_allowed && inner.mode == "default" && !turn.stop_asked).map(|turn| turn.seq)
+    }
+
     async fn on_request(&self, id: &str, body: &Value) {
         let Some(ask) = claude::tool_ask(id, body) else {
             (self.send)(claude::refuse(id, body["subtype"].as_str().unwrap_or_default()));
             return;
         };
+        if let (Some(check), Some(path)) = (&self.checkout_path_check, ask.input["file_path"].as_str()) {
+            let turn = self.edit_grant_turn();
+            if let Some(seq) = turn.filter(|_| claude::edit_tool(&ask.tool)) {
+                if check(path.to_owned()).await && self.edit_grant_turn() == Some(seq) {
+                    (self.send)(claude::answer_tool(&ask, Verdict::Accept));
+                    return;
+                }
+            }
+        }
         let asked = {
             let mut inner = self.inner();
             match inner.turn.as_ref().map(|t| t.tx.clone()) {
@@ -497,19 +541,24 @@ impl SessionDriver for ClaudeSessions {
     }
 
     async fn turn(&self, workspace: &str, linker: &dyn Linker, req: &TurnRequest) -> Result<mpsc::Receiver<ExecEvent>, String> {
+        if req.reasoning_effort.as_deref().is_some_and(|level| {
+            !matches!(level, "low" | "medium" | "high" | "xhigh" | "max")
+        }) {
+            return Err("unsupported Claude effort level".into());
+        }
         let slot = self.slot(&req.thread_id);
         let _starting = slot.lock().await;
         self.await_stopped_turn(&req.thread_id).await;
         let mode = claude::permission_mode(req);
         let live = self.live(&req.thread_id);
-        let reusable = live.clone().filter(|p| p.cwd == req.cwd && p.workspace == workspace && p.takes(mode));
-        // A process that cannot take the mode is replaced by one that resumes its conversation; a running turn is left to the busy check below
+        let reusable = live.clone().filter(|p| p.cwd == req.cwd && p.workspace == workspace && p.takes(mode, req));
+        // Resume the conversation if the requested launch settings need a new process.
         let mut resumed = None;
         if let Some(stale) = live.filter(|p| reusable.as_ref().is_none_or(|r| !Arc::ptr_eq(p, r))) {
             if stale.cwd == req.cwd && stale.workspace == workspace && stale.inner().ended.is_none() {
                 resumed = Some(stale.inner().conversation.clone());
             }
-            stale.shut("the Claude Code process was replaced, its workspace or its mode changed");
+            stale.shut("the Claude Code process was replaced, its workspace or settings changed");
         }
         let again;
         let start = match resumed {
@@ -544,7 +593,7 @@ impl SessionDriver for ClaudeSessions {
             }
             inner.turns += 1;
             let seq = inner.turns;
-            inner.turn = Some(Turn { seq, run: req.run_id.clone(), tx: tx.clone(), messages: vec![message.clone()], steers: Vec::new(), stop_asked: false });
+            inner.turn = Some(Turn { seq, run: req.run_id.clone(), tx: tx.clone(), provider_events: req.provider_events, messages: vec![message.clone()], steers: Vec::new(), stop_asked: false });
             inner.translator.reset();
             inner.last_active = Some(Instant::now());
         }
@@ -595,15 +644,19 @@ impl SessionDriver for ClaudeSessions {
 
     fn answer(&self, thread: &str, approval: &str, verdict: Verdict) -> bool {
         let Some(proc) = self.live(thread) else { return false };
-        let waiting = {
-            let mut inner = proc.inner();
-            match inner.asks.get(approval) {
-                Some(w) if w.questions.is_none() => inner.asks.remove(approval),
-                _ => None,
-            }
-        };
-        let Some(waiting) = waiting else { return false };
-        (proc.send)(claude::answer_tool(&waiting.ask, verdict))
+        let mut inner = proc.inner();
+        let Some(waiting) = inner.asks.get(approval).filter(|waiting| waiting.questions.is_none())
+            else { return false };
+        let grants_edits = verdict == Verdict::AcceptEditsForSession;
+        if grants_edits && (inner.mode != "default" || !claude::edit_tool(&waiting.ask.tool)) {
+            return false;
+        }
+        let sent = (proc.send)(claude::answer_tool(&waiting.ask, verdict));
+        if sent {
+            inner.asks.remove(approval);
+            inner.edits_allowed |= grants_edits;
+        }
+        sent
     }
 
     fn answer_input(&self, thread: &str, request: &str, answer: Option<String>) -> bool {
@@ -670,7 +723,7 @@ mod tests {
     use serde_json::json;
 
     fn request(thread: &str, prompt: &str, resume: Option<&str>) -> TurnRequest {
-        TurnRequest { thread_id: thread.into(), run_id: "r".into(), instance_id: "claudeAgent".into(), model: None, cwd: "work".into(), prompt: prompt.into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), resume: resume.map(str::to_string), tools: None }
+        TurnRequest { thread_id: thread.into(), run_id: "r".into(), instance_id: "claudeAgent".into(), model: None, cwd: "work".into(), prompt: prompt.into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, goal_objective: None, resume_goal: false, goal_control: None, reasoning_effort: None, fast_mode: None, resume: resume.map(str::to_string), tools: None }
     }
 
     async fn drain(mut events: mpsc::Receiver<ExecEvent>) -> Vec<ExecEvent> {
@@ -760,6 +813,52 @@ mod tests {
         assert_eq!(linker.flags()[1][..4], ["--resume".to_string(), id.clone(), "--permission-mode".into(), "bypassPermissions".into()]);
         let modes: Vec<(usize, Value)> = linker.received().into_iter().filter(|(_, m)| m["request"]["subtype"] == "set_permission_mode").map(|(start, m)| (start, m["request"]["mode"].clone())).collect();
         assert_eq!(modes, vec![(2, json!("default"))]);
+    }
+
+    #[tokio::test]
+    async fn given_fast_mode_when_it_is_cleared_then_the_conversation_resumes_without_fast_settings() {
+        let (sessions, linker) = (ClaudeSessions::default(), claude_session());
+        let fast = TurnRequest { fast_mode: Some(true), ..request("t1", "first", None) };
+
+        let first = drain(sessions.turn("w1", linker.as_ref(), &fast).await.unwrap()).await;
+        let conversation = first_session(&first);
+        let same = drain(sessions.turn("w1", linker.as_ref(), &fast).await.unwrap()).await;
+        let normal = TurnRequest { fast_mode: Some(false), ..fast };
+        let resumed = drain(sessions.turn("w1", linker.as_ref(), &normal).await.unwrap()).await;
+
+        assert_eq!((same.last(), resumed.last()), (Some(&ExecEvent::Done), Some(&ExecEvent::Done)));
+        let flags = linker.flags();
+        let enabled = flags[0].windows(2).find(|pair| pair[0] == "--settings").expect("Fast launch settings");
+        assert_eq!(serde_json::from_str::<Value>(&enabled[1]).unwrap(), json!({"fastMode":true}));
+        assert_eq!(flags[1][..2], ["--resume", conversation.as_str()]);
+        assert!(!flags[1].iter().any(|arg| arg == "--settings"));
+        assert_eq!(linker.starts(), 2);
+    }
+
+    #[tokio::test]
+    async fn given_claude_effort_when_it_changes_then_the_same_conversation_resumes_at_the_selected_level() {
+        let (sessions, linker) = (ClaudeSessions::default(), claude_session());
+        let high = TurnRequest { reasoning_effort: Some("high".into()), ..request("t1", "first", None) };
+
+        let first = drain(sessions.turn("w1", linker.as_ref(), &high).await.unwrap()).await;
+        let conversation = first_session(&first);
+        drain(sessions.turn("w1", linker.as_ref(), &high).await.unwrap()).await;
+        let invalid = TurnRequest { reasoning_effort: Some("invalid".into()), ..high.clone() };
+        assert!(sessions.turn("w1", linker.as_ref(), &invalid).await.is_err());
+        assert_eq!((linker.starts(), linker.kills()), (1, 0));
+
+        let low = TurnRequest { reasoning_effort: Some("low".into()), ..high };
+        drain(sessions.turn("w1", linker.as_ref(), &low).await.unwrap()).await;
+        let unset = TurnRequest { reasoning_effort: None, ..low };
+        drain(sessions.turn("w1", linker.as_ref(), &unset).await.unwrap()).await;
+
+        let flags = linker.flags();
+        assert_eq!(flags.len(), 3);
+        assert!(flags[0].windows(2).any(|pair| pair == ["--effort", "high"]));
+        assert_eq!(flags[1][..2], ["--resume", conversation.as_str()]);
+        assert!(flags[1].windows(2).any(|pair| pair == ["--effort", "low"]));
+        assert_eq!(flags[2][..2], ["--resume", conversation.as_str()]);
+        assert!(!flags[2].iter().any(|arg| arg == "--effort"));
     }
 
     #[tokio::test]

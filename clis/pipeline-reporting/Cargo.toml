@@ -1,0 +1,16 @@
+[package]
+name = "pipeline-reporting"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Pure parsing and rendering for CI reports"
+
+[lib]
+doctest = false
+
+[dependencies]
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[package.metadata.arch]
+type = "cli-crate"

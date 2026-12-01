@@ -1,8 +1,11 @@
-import { defaultConfig } from '@tamagui/config/v4';
+import { shorthands } from '@tamagui/shorthands/v4';
 
-import { createTamagui } from '../primitives';
+// From core, not `../primitives`: Tamagui's compiler evaluates this file in Node, where component packages cannot load.
+import { createFont, createTamagui } from '@tamagui/core';
 
-import { fonts } from './fonts';
+import { v4Fonts, v4Media, v4Settings, v4Tokens } from './config/v4Defaults';
+
+import { fonts, pixels } from './fonts';
 import { themes } from './themes';
 import { tokens } from './tokens';
 
@@ -24,17 +27,50 @@ import { tokens } from './tokens';
  * groups merge with (rather than replace) the defaults because existing
  * components still reference the default numeric size/radius keys.
  */
+// Tamagui 3 spells a half step `0-5`, where the token files write `0.5`.
+type Dashed<K> = K extends `${infer Whole}.${infer Half}` ? `${Whole}-${Half}` : K;
+const keyed = <T extends Record<string | number, unknown>>(group: T) =>
+  Object.fromEntries(Object.entries(group).map(([key, value]) => [key.replace('.', '-'), value])) as {
+    [K in keyof T as Dashed<`${K & (string | number)}`>]: T[K];
+  };
+
+// Tamagui 2 spread its defaults (`$4`, `$1.5`) and then these files (`4`, `1.5`) into one object. JavaScript lists whole-number
+// keys first, so on a whole step the default was read last and won, and on any other shared key (`1.5` is 6 here, 4 there) the file won.
+const merged = <Own extends Record<string | number, unknown>, Defaults extends Record<string, unknown>>(own: Own, defaults: Defaults) => {
+  const files = keyed(own);
+  const notWhole = Object.fromEntries(Object.entries(files).filter(([key]) => !/^\d+$/.test(key)));
+  return { ...files, ...defaults, ...notWhole } as typeof files & Defaults;
+};
+
+// Tamagui 2 sized a control from one size token: its height, and the space, radius and font step of the same name.
+const controlSize = (step: '2' | '3' | '4' | '5' | '6') => ({
+  fontSize: step,
+  controlFontSize: step,
+  paddingInline: step,
+  paddingBlock: '0',
+  gap: step,
+  radius: step,
+  // Tamagui 3 adds the frame's 1px border on each side to this height.
+  px: { height: v4Tokens.size[step] - 2, icon: v4Fonts.body.size[step], square: v4Tokens.size[step] - 2 },
+});
+
 export const tamaguiConfig = createTamagui({
-  ...defaultConfig,
+  sizing: {
+    default: 'md',
+    // `md` is the size Tamagui 3's controls fall back to; it is the old default, step 4.
+    sizes: { md: controlSize('4'), '2': controlSize('2'), '3': controlSize('3'), '4': controlSize('4'), '5': controlSize('5'), '6': controlSize('6') },
+  },
+  media: v4Media,
+  shorthands,
+  settings: v4Settings,
   tokens: {
-    ...defaultConfig.tokens,
-    space: { ...defaultConfig.tokens.space, ...tokens.space },
-    size: { ...defaultConfig.tokens.size, ...tokens.size },
-    radius: { ...defaultConfig.tokens.radius, ...tokens.radius },
-    zIndex: { ...defaultConfig.tokens.zIndex, ...tokens.zIndex },
+    space: merged(tokens.space, v4Tokens.space),
+    size: merged(tokens.size, v4Tokens.size),
+    radius: merged(tokens.radius, v4Tokens.radius),
+    zIndex: merged(tokens.zIndex, v4Tokens.zIndex),
   },
   themes,
-  fonts: { ...defaultConfig.fonts, ...fonts },
+  fonts: { heading: createFont({ ...v4Fonts.heading, lineHeight: pixels(v4Fonts.heading.lineHeight) }), ...fonts },
 });
 
 /**

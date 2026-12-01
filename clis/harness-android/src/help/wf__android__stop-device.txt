@@ -1,15 +1,8 @@
-Usage: wf android stop-device [--name N] [--local] [--dry-run]
+Usage: wf android stop-device [--dry-run]
 
---local runs the script in this shell, on the daemon DEVICE_DOCKER_HOST names, instead of through `wf vm exec`.
-
-With WF_ANDROID_PROVIDER=emulator it kills the local emulator process instead.
-
-Stops the on-demand redroid gracefully (Android gets 30 s to write its state) and removes the container (--name, default
-WF_ANDROID_NAME, else rdl), reporting the VM's MemAvailable before and after on stderr. The /data volume is kept, so the
-next boot stays fast. Not lease-guarded: a crashed run's stale lease must never keep CI's teardown from freeing the VM.
+Kills the local emulator process.
 
 Options:
-  --name <container>     container name (default: WF_ANDROID_NAME, else rdl)
-  --dry-run              print the VM script in result.script instead of running it (was --print)
+  --dry-run              print the script in result.script instead of running it
 
 Result: {name, stopped: true}; with --dry-run {dryRun: true, script}

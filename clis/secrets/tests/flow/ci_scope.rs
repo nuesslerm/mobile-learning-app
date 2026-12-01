@@ -51,12 +51,11 @@ fn ci_reads_each_key_with_the_token_of_its_scope_and_refuses_what_ci_may_not_rea
     assert_eq!((deploy.exit_code, deploy.stdout.as_str()), (0, "deploy-value-cccc\n"), "{}", deploy.stderr);
     assert_eq!(deploy_calls, [listed(DEPLOY_TOKEN)]);
 
-    // When a vm key is asked for, by get, sync-env and the verify of a group that carries it
+    // When a vm key is asked for, by get and sync-env
     let vm_get = ci(&v, &["get", VM_KEY], &both());
     let vm_sync = ci(&v, &["sync-env", VM_KEY, "--reveal"], &both());
-    let vm_verify = ci(&v, &["verify", "--for", "vm-state-backup"], &both());
     // Then each fails naming the key, its scope and that CI cannot read it, and the vault was never asked
-    for r in [&vm_get, &vm_sync, &vm_verify] {
+    for r in [&vm_get, &vm_sync] {
         assert_eq!(r.exit_code, 1, "{}", r.stderr);
         assert!(r.stderr.contains(VM_KEY) && r.stderr.contains("scope vm") && r.stderr.contains("not readable in CI"), "{}", r.stderr);
     }
@@ -305,9 +304,9 @@ fn scope_check_of_the_repository_classifies_the_trigger_of_every_hosted_workflow
 
 #[test]
 fn scope_check_lets_a_deploy_job_verify_a_group_whose_vm_only_key_it_never_reads() {
-    // Given a deploy job that verifies the group of vm-ops-api (which carries VM_PROVISION_GITHUB_TOKEN for the VM), and one that names the key itself
+    // Given a deploy job that verifies the group of the VM host (which carries VM_PROVISION_GITHUB_TOKEN for the VM), and one that names the key itself
     let planted = Planted::new(
-        "name: probe\non: workflow_dispatch\njobs:\n  leg:\n    runs-on: ubuntu-latest\n    steps:\n      - run: wf secret verify --for vm-ops-api\n  greedy:\n    runs-on: ubuntu-latest\n    steps:\n      - run: wf secret get VM_PROVISION_GITHUB_TOKEN\n",
+        "name: probe\non: workflow_dispatch\njobs:\n  leg:\n    runs-on: ubuntu-latest\n    steps:\n      - run: wf secret verify --for vm-host\n  greedy:\n    runs-on: ubuntu-latest\n    steps:\n      - run: wf secret get VM_PROVISION_GITHUB_TOKEN\n",
         json!({ "probe.yml:leg": { "class": "deploy", "keys": [] }, "probe.yml:greedy": { "class": "deploy", "keys": [] } }),
     );
 

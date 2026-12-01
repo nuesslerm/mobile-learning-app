@@ -15,28 +15,29 @@ mod ci_concurrency;
 mod ci_proven;
 mod ci_resources;
 mod shard_weights;
+mod ci_compiler;
 mod ci_db_verb;
 mod ci_ledger;
 mod ci_live;
 mod ci_prune;
 mod ci_telemetry;
 mod ci_trend;
-mod ci_skeleton;
 mod ci_needs;
 mod ci_plan;
 mod ci_preflight;
 mod ci_tidy;
-mod ci_insights;
 mod ci_last_run;
-pub mod arch_rules;
-pub mod ast_globs;
-pub mod workspace_deps;
-pub mod cargo_inputs;
+use pipeline_reporting::{insights as ci_insights, sections as ci_skeleton};
+
+pub use pipeline_architecture::arch_rules;
+pub use pipeline_architecture::ast_globs;
+pub use pipeline_architecture::workspace_deps;
+pub use pipeline_architecture::cargo_inputs;
 pub mod copy_closure;
-pub mod core_purity;
+pub use pipeline_architecture::core_purity;
 pub mod docker_ignore;
-pub mod layout;
-pub mod library_paths;
+pub use pipeline_architecture::layout;
+pub use pipeline_architecture::library_paths;
 pub mod recorders;
 pub mod pushed;
 pub mod dead_refs;
@@ -56,12 +57,14 @@ mod nx;
 mod nx_ledger;
 mod nx_drift;
 mod test_plan;
+mod check_projects;
+mod task_config;
 pub mod test_metrics;
 pub mod test_publish;
 pub mod verify;
 pub mod workflow_hygiene;
-pub mod ts_packages;
-pub mod workspace_crossings;
+pub use pipeline_architecture::ts_packages;
+pub use pipeline_architecture::workspace_crossings;
 
 use wf_kit::args::{parse_spec, Positional, Spec};
 
@@ -89,7 +92,7 @@ pub fn run_test(rest: &[String]) -> Option<i32> {
 
 /// Every first word the router of `wf` routes, for the dead-reference scan in the thin binary (a flow test of `wf` keeps it equal to its table).
 pub const ROUTER_WORDS: &[&str] = &[
-    "check", "ship", "ask", "plan", "run", "flow", "test", "ci", "android", "ios", "browser", "vm", "secret", "repo", "bench", "knowledge", "content", "agent-config", "rca", "cache", "bucket", "lib", "t3", "exec", "mimic",
+    "check", "ship", "ask", "plan", "run", "flow", "test", "ci", "android", "ios", "browser", "vm", "secret", "repo", "bench", "knowledge", "content", "agent-config", "rca", "cache", "bucket", "lib", "rca-serve", "conductor-serve", "t3", "exec", "mimic",
     "help", "log", "worker", "browser-daemon", "mcp-guard", "build-sha",
 ];
 
@@ -110,7 +113,7 @@ fn check(rest: &[String]) -> Option<i32> {
         pushed::run(rest)
     } else if modes.flag("staged") {
         verify::staged(rest, |root| dead_refs::gate(root).or_else(|| arch_rules::gate(root)))
-    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("cargo-inputs") {
+    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("cargo-inputs") || modes.flag("task-config") {
         verify::budget(rest)
     } else {
         None

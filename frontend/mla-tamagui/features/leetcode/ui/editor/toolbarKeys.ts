@@ -10,22 +10,10 @@
  * WebView bundle.
  */
 
+
 import type { BuiltinKeyId } from '../../domain/index';
 import { Logger } from '@lib/logging';
-import type { LucideIcon } from 'lucide-react-native';
-import {
-  ArrowLeft,
-  ArrowLeftToLine,
-  ArrowRight,
-  ArrowRightToLine,
-  Braces,
-  Brackets,
-  CornerDownLeft,
-  Hash,
-  Parentheses,
-  RotateCcw,
-  RotateCw,
-} from '@lib/tamagui-design-system/icons';
+import type { IconName } from '@lib/skin';
 import type { Language } from '@lib/code-editor-api';
 import type { RefObject } from 'react';
 
@@ -54,7 +42,7 @@ export type BuiltinKeyDef = {
   /** Human-readable name shown on the configure screen. */
   name: string;
   /** Either an icon or a glyph label is shown on the key (never both). */
-  icon?: LucideIcon;
+  icon?: IconName;
   label?: string;
   run: (ctx: KeyActionContext) => void;
 };
@@ -79,7 +67,7 @@ function transformRun(make: (profile: LanguageProfile, unit: string) => (text: s
 export const BUILTIN_KEYS: Record<BuiltinKeyId, BuiltinKeyDef> = {
   Tab: {
     name: 'Indent',
-    icon: ArrowRightToLine,
+    icon: 'arrow-right-to-line',
     run: (ctx) => {
       Logger.info('toolbar.tab.run', {
         hasSelection: ctx.selection.start !== ctx.selection.end,
@@ -104,22 +92,22 @@ export const BUILTIN_KEYS: Record<BuiltinKeyId, BuiltinKeyDef> = {
   },
   Dedent: {
     name: 'Dedent',
-    icon: ArrowLeftToLine,
+    icon: 'arrow-left-to-line',
     run: transformRun((_profile, unit) => (text, sel) => dedent(text, sel, unit)),
   },
   Paren: {
     name: 'Parentheses',
-    icon: Parentheses,
+    icon: 'parentheses',
     run: pairRun('('),
   },
   Bracket: {
     name: 'Brackets',
-    icon: Brackets,
+    icon: 'brackets',
     run: pairRun('['),
   },
   Brace: {
     name: 'Braces',
-    icon: Braces,
+    icon: 'braces',
     run: pairRun('{'),
   },
   Quote: {
@@ -154,17 +142,17 @@ export const BUILTIN_KEYS: Record<BuiltinKeyId, BuiltinKeyDef> = {
   },
   Comment: {
     name: 'Toggle comment',
-    icon: Hash,
+    icon: 'hash',
     run: transformRun((profile) => (text, sel) => toggleComment(text, sel, profile)),
   },
   Newline: {
     name: 'New line (auto-indent)',
-    icon: CornerDownLeft,
+    icon: 'corner-down-left',
     run: transformRun((profile, unit) => (text, sel) => smartNewline(text, sel, profile, unit)),
   },
   Left: {
     name: 'Cursor left',
-    icon: ArrowLeft,
+    icon: 'arrow-left',
     run: (ctx) => {
       Logger.info('toolbar.left.run', {});
       ctx.editorRef.current?.applySelection(moveLeft(ctx.text, ctx.selection));
@@ -172,7 +160,7 @@ export const BUILTIN_KEYS: Record<BuiltinKeyId, BuiltinKeyDef> = {
   },
   Right: {
     name: 'Cursor right',
-    icon: ArrowRight,
+    icon: 'arrow-right',
     run: (ctx) => {
       Logger.info('toolbar.right.run', {});
       ctx.editorRef.current?.applySelection(moveRight(ctx.text, ctx.selection));
@@ -180,7 +168,7 @@ export const BUILTIN_KEYS: Record<BuiltinKeyId, BuiltinKeyDef> = {
   },
   Undo: {
     name: 'Undo',
-    icon: RotateCcw,
+    icon: 'rotate-ccw',
     run: (ctx) => {
       Logger.info('toolbar.undo.run', {});
       ctx.editorRef.current?.undo();
@@ -188,7 +176,7 @@ export const BUILTIN_KEYS: Record<BuiltinKeyId, BuiltinKeyDef> = {
   },
   Redo: {
     name: 'Redo',
-    icon: RotateCw,
+    icon: 'rotate-cw',
     run: (ctx) => {
       Logger.info('toolbar.redo.run', {});
       ctx.editorRef.current?.redo();

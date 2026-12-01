@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, StyleSheet } from 'react-native';
-import { useKeyboardFrame } from '@lib/tamagui-design-system';
+import { useKeyboardFrame } from '@lib/keyboard';
 import { CameraView } from 'expo-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  useAgentComponents,
-  type PairingScreenProps,
-} from '@lib/agent-ui-contracts';
+import { type PairingScreenProps } from '@lib/skin';
+import { PairingScreen } from '@lib/skin/ui';
 import type { PairingCameraPermission } from '../domain/ports';
 import { useCodingAgentPorts } from '../state/ports';
 import { parseT3PairingInvite } from '../domain/t3PairingInvite';
@@ -17,7 +15,6 @@ interface Props {
 }
 
 export function T3PairingScreen({ onBack, onPair }: Props) {
-  const { PairingScreen } = useAgentComponents();
   const { pairingCamera } = useCodingAgentPorts();
   const [permission, setPermission] = useState<PairingCameraPermission>();
 

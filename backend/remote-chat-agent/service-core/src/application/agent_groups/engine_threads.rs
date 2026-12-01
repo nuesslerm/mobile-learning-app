@@ -45,7 +45,7 @@ impl EngineThreads {
         };
         for stale in self.engine.start()? {
             let Some(latest) = self.engine.neutral_thread(&stale.thread_id)?.and_then(|view| view.thread.latest_turn) else { continue };
-            self.record(&stale.thread_id, Some(&latest.turn_id), ThreadEvent::TurnFinished { reason: agent_api_agent::FinishReason::Interrupted, cause: Some(agent_api_agent::FinishCause::Restart) }).map_err(|e| e.0)?;
+            self.record(&stale.thread_id, Some(&latest.turn_id), ThreadEvent::TurnFinished { reason: agent_api_agent::FinishReason::Interrupted, cause: Some(agent_api_agent::FinishCause::Restart), provider_completion: None }).map_err(|e| e.0)?;
             settled += 1;
             if let Some(hook) = &hook {
                 hook(&stale.thread_id);
@@ -127,9 +127,15 @@ impl ThreadEngine for EngineThreads {
         Ok(self.engine.neutral_threads().map_err(failed)?.iter().map(view).collect())
     }
 
-    fn history(&self, thread: &str, after_seq: u64, limit: usize) -> Result<Option<Page>, EngineError> {
+    fn history(&self, thread: &str, after_seq: u64, limit: usize, include_created_at: bool) -> Result<Option<Page>, EngineError> {
         let Some((events, last)) = self.engine.neutral_events(thread, i64::try_from(after_seq).unwrap_or(i64::MAX)).map_err(failed)? else { return Ok(None) };
-        let events: Vec<Wire> = events.iter().filter_map(wire).collect();
+        let events: Vec<Wire> = events.iter().filter_map(|event| {
+            let mut value = wire(event)?;
+            if include_created_at {
+                value.data.insert("created_at".into(), Value::String(event.created_at.clone()));
+            }
+            Some(value)
+        }).collect();
         Ok(Some(Page { more: events.len() > limit, events: events.into_iter().take(limit).collect(), last_seq: u64::try_from(last).unwrap_or(0) }))
     }
 
@@ -265,7 +271,7 @@ mod tests {
         let mut subscription = threads.follow("a", 0).unwrap().expect("a is a thread");
         let second = say(&threads, "a", "u1", "two");
         say(&threads, "b", "u2", "more of the other");
-        let third = threads.record("a", Some("u1"), ThreadEvent::TurnFinished { reason: FinishReason::Completed, cause: None }).unwrap();
+        let third = threads.record("a", Some("u1"), ThreadEvent::TurnFinished { reason: FinishReason::Completed, cause: None, provider_completion: None }).unwrap();
         // Then the replay is a's two events and the live ones are a's later two, all with the numbers the engine gave them and none of b's
         assert_eq!(subscription.replay.iter().map(|e| e.seq).collect::<Vec<_>>(), [started, first]);
         assert_eq!(subscription.last_seq, first);
@@ -293,7 +299,7 @@ mod tests {
         // Then neither replays anything, the first ends at the newest and the second is told the newest, and the unknown thread has no stream
         assert!(at_newest.replay.is_empty() && beyond.replay.is_empty());
         assert_eq!((at_newest.last_seq, beyond.last_seq), (started, started));
-        assert!(threads.follow("nope", 0).unwrap().is_none() && threads.history("nope", 0, 10).unwrap().is_none());
+        assert!(threads.follow("nope", 0).unwrap().is_none() && threads.history("nope", 0, 10, false).unwrap().is_none());
     }
 
     #[test]
@@ -308,7 +314,7 @@ mod tests {
         // When a turn starts and then ends
         let started = threads.record("a", Some("u1"), ThreadEvent::TurnStarted {}).unwrap();
         let running = threads.get("a").unwrap().unwrap();
-        let finished = threads.record("a", Some("u1"), ThreadEvent::TurnFinished { reason: FinishReason::Failed, cause: None }).unwrap();
+        let finished = threads.record("a", Some("u1"), ThreadEvent::TurnFinished { reason: FinishReason::Failed, cause: None, provider_completion: None }).unwrap();
         let idle = threads.get("a").unwrap().unwrap();
         // Then the view runs it with the start's seq as newest, and is idle again with the finish's
         assert_eq!((running.status, running.turn.as_deref(), running.last_seq), (Status::Running, Some("u1"), started));
@@ -331,7 +337,7 @@ mod tests {
         let settled = after.start().unwrap();
         // Then one turn was settled, the thread's events end with the turn's finish as interrupted, and the thread is idle and keeps counting
         assert_eq!(settled, 1);
-        let events = after.history("a", 0, 10).unwrap().unwrap().events;
+        let events = after.history("a", 0, 10, false).unwrap().unwrap().events;
         let last = events.last().unwrap();
         assert_eq!((last.kind.as_str(), last.data["reason"].clone(), last.turn.as_deref()), ("turn.finished", serde_json::json!("interrupted"), Some("u1")));
         // And the finish names the restart as its cause, which a user's stop never does
@@ -340,7 +346,7 @@ mod tests {
         let view = after.get("a").unwrap().unwrap();
         assert_eq!((view.status, view.turn, view.last_seq), (Status::Idle, None, last.seq));
         // And the thread that ran nothing had nothing to settle, and a second start settles nothing more
-        assert_eq!(after.history("quiet", 0, 10).unwrap().unwrap().events.len(), 0);
+        assert_eq!(after.history("quiet", 0, 10, false).unwrap().unwrap().events.len(), 0);
         assert_eq!(after.start().unwrap(), 0);
     }
 
@@ -352,15 +358,15 @@ mod tests {
         before.create(new("a")).unwrap();
         before.record("a", Some("u1"), ThreadEvent::TurnStarted {}).unwrap();
         let said = say(&before, "a", "u1", "hello");
-        let page = before.history("a", 0, 10).unwrap().unwrap();
+        let page = before.history("a", 0, 10, false).unwrap().unwrap();
         // When another engine opens the log
         let after = threads_over(store);
-        let reread = after.history("a", 0, 10).unwrap().unwrap();
+        let reread = after.history("a", 0, 10, false).unwrap().unwrap();
         // Then the history is the same, down to the fields of each event, and it ends at the newest
         assert_eq!(reread, page);
         assert_eq!((reread.events.len(), reread.last_seq, reread.more), (2, said, false));
         assert_eq!(reread.events[1].data["text"], serde_json::json!("hello"));
         // And a page smaller than the log says more follow
-        assert!(after.history("a", 0, 1).unwrap().unwrap().more);
+        assert!(after.history("a", 0, 1, false).unwrap().unwrap().more);
     }
 }

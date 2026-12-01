@@ -104,3 +104,39 @@ One entry per night, appended by the nightly audit session (the "Nightly audit c
 - Earlier fixes checked: none listed in the last 7 days.
 - Tracker: t3 pinned 0.1.9, latest 0.1.11. Run 45395025359 (2026-11-24 12:35 UTC) failed in "Check the pins" with a different cause: the `rca-core` registry error is gone (the runner now builds `wf`, joins the tailnet and runs the plan), and the step ends at the "The marker was refused" branch (exit 1) of the plan. Cause of the refusal not read from the plan output (it is in the step's JSON, not in the failed-log lines). Nothing landed.
 - Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-11-27 (covers the ticks of 2026-11-26 and 2026-11-27)
+
+- The tick of 2026-11-26 04:41 UTC was queued and delivered only together with the tick of 2026-11-27 (both arrived at 2026-11-27 04:42 UTC), so no entry was written on 2026-11-26. This entry reads the last two verdicts.
+- Verdicts: run 45605004655 (2026-11-25 11:30 UTC), `ok: false`, 530 findings, 46 hard (all `should-have-hit`), 484 `replayed-nothing`; run 45808306989 (2026-11-26 11:11 UTC, about 17 h old), `ok: false`, 756 findings, 113 hard (all `should-have-hit`), 643 `replayed-nothing`. Up from 18 hard on 2026-11-25 (240 findings) and growing two nights in a row. Largest waste both nights: `crate-t3-serve:replay-t3-core-core` (498 s; 564 s and 548 s), then `replay-t3-core-pull_requests` (167 s). Both audit jobs ran about 70 min.
+- Fixes landed: none. The cause of the `should-have-hit` misses is still not traced; the recurring stage is `crate-t3-serve:replay-t3-core-core`. `wf ci audit` cannot run here (no `bws`, no ledger credentials).
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: t3 pinned 0.1.9, latest 0.1.13 (four releases behind). The last track-contracts runs 45806423876 (2026-11-26), 45604322745 (2026-11-25) and 45395025359 (2026-11-24) all failed in "Check the pins" after about 3 min (the registry error is gone, see 2026-11-25; the cause past that point is not read). Nothing landed.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-11-28
+
+- Verdict: run 45987266598 (scheduled 2026-11-27 11:03 UTC, about 17 h old), `ok: false`, 610 findings, 49 hard (all `should-have-hit`), 561 `replayed-nothing`. Down from 113 hard on 2026-11-26. Largest waste: `crate-orca-serve:cargo-integration` (117 s, 105 s), `crate-t3-serve:cargo-flow` (108 s); the 500 s `crate-t3-serve:replay-t3-core-core` item is gone. The audit job ran 39 min.
+- Fixes landed: none. The cause of the `should-have-hit` misses is still not traced; `wf ci audit` cannot run here (no `bws`, no ledger credentials).
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker, cause found: run 45986472504 (2026-11-27 10:57 UTC) failed at the step "Compare each pin with the newest release" because the plan refused the default marker: `11 sets named: at most 8 per commit, so one trigger cannot hold the runner for a day`. Locally `wf mimic track plan` on `[track t3]` is `ok` with exactly 8 sets (t3 pinned 0.1.9, latest 0.1.13); so orca adds 3 sets and the default `[track t3 orca]` of `track-contracts.yml` exceeds the cap whenever both apps are behind. This is why every scheduled run since 2026-11-16 failed (the earlier `rca-core` registry error is fixed). Fix to decide: split the scheduled default into one marker per app, or raise the cap. Owner item for the workflow change; this session pushes the marker per app by hand (runbook, step 1): `[track t3]` now, `[track orca]` in a later tick. Orca drift could not be checked here (api.github.com answers 403 without `GITHUB_TOKEN`).
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-11-29
+
+- Verdict: run 46136258585 (scheduled 2026-11-28 10:40 UTC, about 18 h old), `ok: false`, 545 findings, 180 hard: 133 `should-have-hit`, 45 `rejected-write` (back after being absent since 2026-11-16), 6 `cancelled-while-running`, 2 `group-overlap`, 359 `replayed-nothing`. Up from 49 hard on 2026-11-28. Largest waste: `crate-pipeline:cargo-contract-nx_cache` (539 s), `crate-t3-serve:replay-t3-core-core` (531 s, 526 s).
+- Fixes landed: none. The cause of the `should-have-hit` misses and the `rejected-write` is still not traced; `wf ci audit` cannot run here (no `bws`, no ledger credentials).
+- Earlier fixes checked: the marker commit `[track t3]` (c11de23b) was the only action of the previous night; see the tracker line.
+- Tracker: the `[track t3]` marker worked past the plan (8 sets, within the cap): run 46109435568 (2026-11-28 04:51 UTC, `workflow_dispatch` on `dev`) ran 34 min; 5 record legs passed (agent-cues, agent-methods, agent-queries, agent-turns, scenarios) and 3 failed within a minute: `t3-v0.1.9-recorded-1`, `-2`, `-3` with `ENOENT: no such file or directory, open 'clis/*/cassettes/t3-recorded*/corpus.json'`, a glob read as a literal path by the record leg of the `recorded` sets. Fix needed in the record leg or the set definition (not done here; code outside the audit scope). Scheduled run 46135818896 (2026-11-28 10:34 UTC) failed again at the plan with the 8-set cap (default `[track t3 orca]`, see 2026-11-28). t3 pinned 0.1.9, latest 0.1.13; orca not pushed (api.github.com answers 403 here and orca legs failed on 2026-11-13). Nothing landed.
+- Owner items: the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-11-30 (tick delivered 19 h late; covers the verdicts of 2026-11-29 and 2026-11-30)
+
+- The tick of 2026-11-30 04:41 UTC reached this session at 23:36 UTC (18 h 55 min late); no tick came on 2026-11-29 (the 2026-11-29 entry above was written for the tick of that date's morning, so this is the third late delivery).
+- Verdicts: run 46262539938 (2026-11-29 12:29 UTC), `ok: false`, 479 findings, 174 hard (174 `should-have-hit`) plus 63 `key-drift` (the largest by waste: `e2e-skin-gallery:e2e-browser` 911 s and 892 s), 239 `replayed-nothing`, 3 `cancelled-while-running`; run 46413939040 (2026-11-30 11:56 UTC), `ok: false`, 533 findings, 258 hard: 245 `should-have-hit`, 6 `degraded` (new kind), 7 `group-overlap`, 271 `replayed-nothing`, 4 `cancelled-while-running`. Up from 180 hard on 2026-11-29. Largest waste: `e2e-skin-gallery:e2e-browser` (812 s, a new job from the skin work on `dev`), then `crate-t3-serve:replay-t3-core-core` (595 s). Both audit jobs ran 80 to 105 min.
+- Fixes landed: none. A new, repeated item is the `e2e-skin-gallery:e2e-browser` job (key-drift on 2026-11-29, should-have-hit on 2026-11-30): its cache key moves between runs; that is a candidate for the first fix once `wf ci audit` or the ledger is reachable (`wf ci audit` cannot run here: no `bws`, no ledger credentials). The cause of the cargo-stage misses is still not traced.
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: no change. t3 pinned 0.1.9, latest 0.1.13. Scheduled runs 46253032676 (2026-11-29) and 46412441369 (2026-11-30) failed again after about 3 min (the 8-set cap of the default `[track t3 orca]`, see 2026-11-28); the `corpus.json` glob bug of the `recorded` legs (see 2026-11-29) is unchanged. No marker pushed this tick (a second `[track t3]` would hit the same three failing legs). Nothing landed.
+- Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg; `bws`/vault credentials for this session, which would unblock `wf ci audit` and `wf vm stock` (the Hetzner stock clock has not run since 2026-11-24).
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).

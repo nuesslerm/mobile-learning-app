@@ -35,6 +35,9 @@ Commands:
   cache-misses [options]
                        Why each task of this run ran instead of replaying, and
                        the replay rate per stage.
+  compiler-output <export-dir|bundle.js>
+                       What Tamagui's compiler left in an iOS bundle: a report
+                       for the run comment and the CI database.
   db <merge|record|query>
                        The sealed CI database on the state ref.
   comment [options]    Comment on the pushed commit what failed in this CI run,

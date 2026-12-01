@@ -1,7 +1,8 @@
-import type { HeaderMenuSpec } from '@lib/tamagui-design-system';
-import { Code } from '@lib/tamagui-design-system/icons';
+import type { HeaderMenuSpec } from '@lib/skin';
 
-import { languageLabel, type EditorLanguage } from '../LanguagePicker';
+export type EditorLanguage = 'python3' | 'javascript';
+
+export const EDITOR_LANGUAGES: readonly EditorLanguage[] = ['python3', 'javascript'];
 
 const languages: readonly { label: string; language?: EditorLanguage }[] = [
   { label: 'C++' },
@@ -32,18 +33,19 @@ export function editorLanguageMenu(
   onUnavailable: (label: string) => void
 ): HeaderMenuSpec {
   return {
-    testID: 'ProblemEditorLanguageMenu',
+    testID: 'ProblemEditorLanguagePicker-Trigger',
     accessibilityLabel: 'Language',
-    icon: Code,
+    icon: 'code',
     label: languages.find(({ language }) => language === selected)?.label,
     items: languages.map(({ label, language }) => {
       const enabled = language !== undefined && available.includes(language);
       return {
         testID: language
-          ? `ProblemEditorLanguagePicker-${languageLabel(language)}`
+          ? `ProblemEditorLanguagePicker-${language === 'python3' ? 'Python' : label}`
           : `ProblemEditorLanguageUnavailable-${label}`,
         label,
         checked: enabled ? language === selected : undefined,
+        disabled: language !== undefined && !enabled,
         onPress: () => {
           if (!enabled) onUnavailable(label);
           else if (language !== selected) onChange(language);

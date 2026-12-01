@@ -68,8 +68,17 @@ impl Calls {
             }
             ExecEvent::Error(message) => vec![ThreadEvent::Error { code: CLI_ERROR.into(), message }],
             ExecEvent::Approval { id, tool, args } => vec![ThreadEvent::ApprovalRequested { approval: id, tool, args }],
-            ExecEvent::Input { id, prompt, options } => vec![ThreadEvent::InputRequested { request: id, prompt, options }],
-            ExecEvent::Done | ExecEvent::Session(_) => Vec::new(),
+            ExecEvent::Input { id, prompt, options } => vec![ThreadEvent::InputRequested {
+                request: id, prompt, options, questions: Vec::new(),
+            }],
+            ExecEvent::InputForm { id, questions } => {
+                let Some(first) = questions.first() else { return Vec::new() };
+                let prompt = first["question"].as_str().unwrap_or_default().into();
+                let options = first["options"].as_array().into_iter().flatten()
+                    .filter_map(|option| option["label"].as_str().map(str::to_owned)).collect();
+                vec![ThreadEvent::InputRequested { request: id, prompt, options, questions }]
+            }
+            ExecEvent::Done | ExecEvent::Session(_) | ExecEvent::ProviderEvent { .. } | ExecEvent::ProviderCompletion(_) => Vec::new(),
         }
     }
 }

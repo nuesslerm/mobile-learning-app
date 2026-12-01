@@ -1,0 +1,372 @@
+use mimic_core::json::canonical_string;
+use serde_json::{json, Value};
+
+const CHANNEL_ARG: &str = "__CHANNEL__:";
+const SHELL_ENV_DELIMITER: &str = "_CONDUCTOR_SHELL_ENV_DELIMITER_";
+
+pub fn kind(value: &Value) -> Option<&str> {
+    match value["type"].as_str()? {
+        kind @ ("invoke" | "response" | "channel") if value["id"].as_i64().is_some() => Some(kind),
+        "event" if value["event"].is_string() => Some("event"),
+        _ => None,
+    }
+}
+
+pub fn canonical_observed_json(value: &mut Value) {
+    match kind(value) {
+        Some("event") if value["event"] == "rpc_from_sidecar" => {
+            if let Some(line) = value.pointer_mut("/payload/line") {
+                canonical_json_string(line, |message| message["jsonrpc"] == "2.0"
+                    && message["method"] == "sessionEventNotification");
+            }
+        }
+        Some("response") => {
+            if let Some(rows) = value.get_mut("result").and_then(Value::as_array_mut) {
+                for row in rows {
+                    if row["role"] == "assistant" && row["transcript_rowid"].is_u64() {
+                        if let Some(content) = row.get_mut("content") {
+                            canonical_json_string(content, |message| {
+                                matches!(message["type"].as_str(), Some("system" | "assistant" | "result"))
+                                  && message["session_id"].is_string()
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn canonical_json_string(value: &mut Value, expected_shape: impl FnOnce(&Value) -> bool) {
+    if let Some(parsed) = value.as_str().and_then(|text| serde_json::from_str::<Value>(text).ok()) {
+        if expected_shape(&parsed) {
+            *value = Value::String(canonical_string(&parsed));
+        }
+    }
+}
+
+pub fn channel_id(value: &Value) -> Option<i64> {
+    if kind(value) == Some("channel") {
+        value["id"].as_i64()
+    } else {
+        None
+    }
+}
+
+fn visit_channels(value: &mut Value, visit: &mut impl FnMut(i64) -> i64) {
+    match value {
+        Value::String(text) => {
+            if let Some(id) = text.strip_prefix(CHANNEL_ARG).and_then(|id| id.parse().ok()) {
+                *text = format!("{CHANNEL_ARG}{}", visit(id));
+            }
+        }
+        Value::Object(fields) => {
+            let mut keys: Vec<_> = fields.keys().cloned().collect();
+            keys.sort_unstable();
+            for key in keys {
+                visit_channels(fields.get_mut(&key).expect("a key of this object"), visit);
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(|child| visit_channels(child, visit)),
+        _ => {}
+    }
+}
+
+pub fn canonical_channels(invoke: &mut Value) -> Vec<i64> {
+    if kind(invoke) != Some("invoke") {
+        return Vec::new();
+    }
+    let mut seen = Vec::new();
+    if let Some(args) = invoke.get_mut("args") {
+        visit_channels(args, &mut |id| match seen.iter().position(|other| *other == id) {
+            Some(at) => at as i64,
+            None => {
+                let at = seen.len();
+                seen.push(id);
+                at as i64
+            }
+        });
+    }
+    seen
+}
+
+pub fn channel_ids(invoke: &Value) -> Vec<i64> {
+    canonical_channels(&mut invoke.clone())
+}
+
+pub fn omit_diagnostics(value: &mut Value) {
+    if kind(value) != Some("invoke") {
+        return;
+    }
+    match value["cmd"].as_str() {
+        Some("submit_app_logs") => {
+            if let Some(records) = value.pointer_mut("/args/records") {
+                *records = Value::Array(Vec::new());
+            }
+        }
+        Some("set_sentry_user_context") => {
+            value["args"] = serde_json::json!({});
+        }
+        _ => {}
+    }
+}
+
+pub fn normalize_shell_environment_id(value: &mut Value) {
+    if kind(value) != Some("invoke") || value["cmd"] != "execute_shell_command_cancellable" {
+        return;
+    }
+    let Some(Value::String(id)) = value.pointer_mut("/args/id") else { return };
+    if id.strip_prefix("user-shell-env-").is_some_and(timestamp_ordinal) {
+        *id = "user-shell-env".into();
+    }
+}
+
+fn timestamp_ordinal(value: &str) -> bool {
+    value.split_once('-').is_some_and(|(timestamp, ordinal)| {
+        timestamp.len() == 13 && timestamp.bytes().all(|byte| byte.is_ascii_digit())
+            && !ordinal.is_empty() && ordinal.bytes().all(|byte| byte.is_ascii_digit())
+    })
+}
+
+pub fn normalize_cached_user_write(value: &mut Value) {
+    if kind(value) != Some("invoke") || value["cmd"] != "set_keychain_setting"
+        || value["args"]["key"] != "cached_user_data"
+    {
+        return;
+    }
+    let Some(Value::String(data)) = value.pointer_mut("/args/value") else { return };
+    let fixture = data.starts_with("fx-conductor-keychain-");
+    let cache = serde_json::from_str::<Value>(data).is_ok_and(|account| {
+        account["apiToken"].is_string() && account["userData"].is_object()
+    });
+    if fixture || cache {
+        *data = "cached-user-fixture".into();
+    }
+}
+
+fn sidecar_message(value: &Value, pointer: &str) -> Option<Value> {
+    let line = value.pointer(pointer)?.as_str()?;
+    let message: Value = serde_json::from_str(line).ok()?;
+    (message["jsonrpc"] == "2.0" && message["id"].is_i64()).then_some(message)
+}
+
+fn sidecar_request(value: &Value) -> Option<Value> {
+    if kind(value) != Some("invoke") || value["cmd"] != "rpc_to_sidecar" {
+        return None;
+    }
+    let message = sidecar_message(value, "/args/line")?;
+    message["method"].is_string().then_some(message)
+}
+
+fn sidecar_response(value: &Value) -> Option<Value> {
+    if kind(value) != Some("event") || value["event"] != "rpc_from_sidecar" {
+        return None;
+    }
+    let message = sidecar_message(value, "/payload/line")?;
+    (message.get("result").is_some() || message.get("error").is_some()).then_some(message)
+}
+
+pub fn sidecar_request_id(value: &Value) -> Option<i64> {
+    sidecar_request(value)?["id"].as_i64()
+}
+
+pub fn sidecar_reply_id(value: &Value) -> Option<i64> {
+    sidecar_response(value)?["id"].as_i64()
+}
+
+pub fn normalize_sidecar_request_id(value: &mut Value) {
+    if let Some(mut message) = sidecar_request(value) {
+        message["id"] = json!(0);
+        value["args"]["line"] = json!(canonical_string(&message));
+    }
+}
+
+fn sidecar_cancel(value: &Value) -> Option<Value> {
+    if kind(value) != Some("invoke") || value["cmd"] != "rpc_to_sidecar" {
+        return None;
+    }
+    let message: Value = serde_json::from_str(value["args"]["line"].as_str()?).ok()?;
+    (message["jsonrpc"] == "2.0" && message["method"] == "cancel"
+        && message["params"]["type"] == "cancel" && message["params"]["id"].is_string())
+        .then_some(message)
+}
+
+pub(super) fn cancel_target(value: &Value) -> Option<String> {
+    Some(sidecar_cancel(value)?["params"]["id"].as_str()?.to_owned())
+}
+
+pub(super) fn normalize_cancel_trace(value: &mut Value) {
+    let Some(mut message) = sidecar_cancel(value) else { return };
+    let Some(trace) = message["params"]["traceparent"].as_str() else { return };
+    let parts: Vec<_> = trace.split('-').collect();
+    if let ["00", trace_id, span_id, flags] = parts.as_slice() {
+        let hex = |part: &str, length| part.len() == length && part.bytes().all(|byte| byte.is_ascii_hexdigit());
+        if hex(trace_id, 32) && hex(span_id, 16) && hex(flags, 2) {
+            message["params"]["traceparent"] = json!(format!("00-<trace>-<span>-{flags}"));
+        }
+    }
+    value["args"]["line"] = json!(canonical_string(&message));
+}
+
+pub(super) fn inserted_chat(value: &Value) -> Option<&str> {
+    if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|execute"
+        || !value["args"]["query"].as_str()?.starts_with("INSERT INTO sessions (id, workspace_id, status,")
+    {
+        return None;
+    }
+    value["args"]["values"][0].as_str().filter(|id| super::bindings::is_uuid(id))
+}
+
+pub fn rebind_sidecar_reply(value: &mut Value, recorded: i64, live: i64) {
+    if let Some(mut message) = sidecar_response(value).filter(|message| message["id"] == recorded) {
+        if recorded != live {
+            message["id"] = json!(live);
+            value["payload"]["line"] = json!(message.to_string());
+        }
+    }
+}
+
+
+pub fn shell_environment_request_id(value: &Value) -> Option<i64> {
+    if kind(value) == Some("invoke") && value["cmd"] == "execute_shell_command_cancellable"
+        && value["args"]["command"].as_str()?.contains(SHELL_ENV_DELIMITER)
+    {
+        value["id"].as_i64()
+    } else {
+        None
+    }
+}
+
+pub fn omit_shell_environment(value: &mut Value) {
+    if let Some(stdout) = value.pointer_mut("/result/stdout") {
+        let has_markers = stdout.as_str().is_some_and(|text| text.matches(SHELL_ENV_DELIMITER).count() >= 2);
+        *stdout = if has_markers {
+            json!(format!("{SHELL_ENV_DELIMITER}\nPATH=/usr/bin:/bin\n{SHELL_ENV_DELIMITER}\n"))
+        } else {
+            json!("")
+        };
+    }
+    if let Some(stderr) = value.pointer_mut("/result/stderr") {
+        *stderr = json!("");
+    }
+}
+
+pub fn normalize_shell_exports(value: &mut Value) {
+    if kind(value) != Some("invoke")
+        || !matches!(value["cmd"].as_str(), Some("execute_shell_command" | "execute_shell_command_cancellable"))
+    {
+        return;
+    }
+    let Some(resource) = value["args"]["resourceCommand"].as_str().filter(|resource| !resource.is_empty()) else { return };
+    let worktree_list = resource.strip_prefix("cd \"")
+        .and_then(|command| command.strip_suffix("\" && git worktree list --porcelain"))
+        .is_some_and(|path| !path.is_empty() && !path.contains('"'));
+    let Some(command) = value["args"]["command"].as_str() else { return };
+    let mut body = command;
+    while let Some(export) = body.strip_prefix("export ") {
+        let Some((name, quoted)) = export.split_once("='") else { break };
+        let Some((literal, rest)) = quoted.split_once("' && ") else { break };
+        if literal.contains('\'') {
+            break;
+        }
+        let standard = matches!(name, "PATH" | "HOME" | "LANG" | "LC_ALL" | "LC_CTYPE");
+        let local_socket = name == "SSH_AUTH_SOCK" && worktree_list && rest == resource
+            && literal.strip_prefix("/private").unwrap_or(literal)
+                .strip_prefix("/var/run/com.apple.launchd.")
+                .and_then(|socket| socket.strip_suffix("/Listeners"))
+                .is_some_and(|login| !login.is_empty() && login.bytes().all(|byte| byte.is_ascii_alphanumeric()));
+        if !standard && !local_socket {
+            break;
+        }
+        body = rest;
+    }
+    if body != command && !body.is_empty() {
+        value["args"]["command"] = json!(body);
+    }
+    if value["cmd"] == "execute_shell_command_cancellable"
+        && value["args"]["id"].as_str().is_some_and(timestamp_ordinal)
+    {
+        value["args"]["id"] = json!("shell-resource");
+    }
+}
+
+pub(super) struct WorkspaceIdentity<'a> {
+    pub(super) name: &'a str,
+    pub(super) branch: &'a str,
+    path: &'a str,
+    parent: &'a str,
+}
+
+pub(super) struct WorkspaceRefProbe<'a> {
+    pub(super) repository: &'a str,
+    pub(super) branch: &'a str,
+    pub(super) origin: bool,
+}
+
+impl<'a> WorkspaceRefProbe<'a> {
+    pub(super) fn from_invoke(invoke: &'a Value) -> Option<Self> {
+        if kind(invoke) != Some("invoke") || invoke["cmd"] != "execute_shell_command" {
+            return None;
+        }
+        let command = invoke["args"]["resourceCommand"].as_str()?.strip_prefix("cd \"")?;
+        let (repository, reference) = command.split_once("\" && git -c core.quotePath=false show-ref --verify --quiet '")?;
+        let reference = reference.strip_suffix('\'')?;
+        let (origin, branch) = match reference.strip_prefix("refs/heads/") {
+            Some(branch) => (false, branch),
+            None => (true, reference.strip_prefix("refs/remotes/origin/")?),
+        };
+        let (name, suffix) = branch.split_once('/').unwrap_or((branch, ""));
+        if name.is_empty() || !name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+            || (branch.contains('/') && (suffix.is_empty() || !suffix.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())))
+        {
+            return None;
+        }
+        Some(Self { repository, branch, origin })
+    }
+
+    pub(super) fn mask(&self, invoke: &mut Value) -> Option<()> {
+        let suffix = format!("{}'", self.branch);
+        for field in ["resourceCommand", "command"] {
+            let prefix = invoke["args"][field].as_str()?.strip_suffix(&suffix)?;
+            invoke["args"][field] = json!(format!("{prefix}<generated-ref>'"));
+        }
+        Some(())
+    }
+}
+
+impl<'a> WorkspaceIdentity<'a> {
+    pub(super) fn from_insert(invoke: &'a Value) -> Option<Self> {
+        const COLUMNS: &str = "INSERT INTO workspaces (local_id, id, project_id, directory_name, workspace_name, active_session_id, branch, placeholder_branch_name, state, derived_status, initialization_parent_branch, intended_target_branch, hosting_server_url, workspace_path";
+        let remaining = invoke["args"]["query"].as_str()?.strip_prefix(COLUMNS)?;
+        if invoke["cmd"] != "plugin:sql|execute" || !remaining.trim_start().starts_with([',', ')']) {
+            return None;
+        }
+        let values = &invoke["args"]["values"];
+        let (name, branch, path) = (values[3].as_str()?, values[6].as_str()?, values[13].as_str()?);
+        let (prefix, suffix) = branch.split_once('/')?;
+        let (parent, directory) = path.rsplit_once('/')?;
+        let name_ok = !name.is_empty() && name.as_bytes().iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-');
+        let suffix_ok = !suffix.is_empty() && suffix.as_bytes().iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
+        (name_ok && suffix_ok && name == prefix && name == directory && values[7] == branch)
+            .then_some(Self { name, branch, path, parent })
+    }
+
+    pub(super) fn mask(&self, invoke: &mut Value) {
+        let values = &mut invoke["args"]["values"];
+        values[3] = json!("<workspace-name>");
+        values[6] = json!("<workspace-branch>");
+        values[7] = json!("<workspace-branch>");
+        values[13] = json!(format!("{}/<workspace-name>", self.parent));
+    }
+
+    pub(super) fn agrees_with(&self, other: &Self, bindings: &super::bindings::Bindings) -> bool {
+        bindings.text(self.name) == other.name && bindings.text(self.branch) == other.branch
+    }
+
+    pub(super) fn bind(&self, other: &Self, bindings: &mut super::bindings::Bindings) {
+        bindings.bind_whole(self.name, other.name);
+        bindings.bind(self.branch, other.branch);
+        bindings.bind(self.path, other.path);
+    }
+}

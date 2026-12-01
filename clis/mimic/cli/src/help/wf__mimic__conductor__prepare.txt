@@ -1,0 +1,8 @@
+Usage: wf mimic conductor prepare <fixture-dir> [--app <Conductor.app>]
+
+Verify the vendor signatures and SHA-256 pin for Conductor 0.101.2 on macOS.
+Prepare a private, locally signed copy with separate renderer and native data
+directories. Sign into a synthetic fixture account and import its test repository
+once before recording. Requires Python 3.11 or later, Node 22.12 or later, and pnpm.
+
+Output (schema mimic-conductor/1): {ok, version, fixture, sha256} or {ok, error}.

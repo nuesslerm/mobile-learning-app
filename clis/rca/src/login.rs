@@ -109,7 +109,7 @@ fn ask(verb: &str, method: &str, params: Value) -> i32 {
     };
     let (token, minted) = match bearer() {
         Ok(pair) => pair,
-        Err(why) => return failed(json!({"ok": false, "error": why, "code": "UNREACHABLE", "next": "bring the tailnet up (wf vm net up) and check the service (wf vm ops stats)"})),
+        Err(why) => return failed(json!({"ok": false, "error": why, "code": "UNREACHABLE", "next": "bring the tailnet up (wf vm net up) and check the service (wf vm logs remote-chat-agent)"})),
     };
     let answered = Socket::open(&token).and_then(|mut socket| socket.call(method, params).map_err(|(code, message)| format!("{code}: {message}")).map(|r| (r, socket)));
     if let Some(id) = minted {

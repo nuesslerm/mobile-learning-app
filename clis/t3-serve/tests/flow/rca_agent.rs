@@ -152,7 +152,7 @@ fn a_turn_is_created_started_and_followed_in_the_contracts_words_and_every_event
         ThreadEvent::FileChanged { path: "a.txt".into(), op: agent_api_agent::FileOp::Edit },
         ThreadEvent::Usage(Default::default()),
         ThreadEvent::message_delta(Role::Assistant, "Done: a.txt".into()),
-        ThreadEvent::TurnFinished { reason: FinishReason::Completed, cause: None },
+        ThreadEvent::TurnFinished { reason: FinishReason::Completed, cause: None, provider_completion: None },
     ];
     let count = events.len() + 1;
     let rca = turning(events);
@@ -278,8 +278,8 @@ fn the_groups_a_mapper_needs_are_those_of_the_methods_it_really_sends() {
         "thread.list" => vec![answer(request, json!({"threads": [view(BEFORE)]}))],
         "thread.get" => vec![answer(request, view(BEFORE).to_result())],
         "thread.create" => vec![answer(request, view(BEFORE).to_result())],
-        "turn.start" => vec![answer(request, json!({"thread": "t1", "turn": TURN})), event(TURN, BEFORE + 1, ThreadEvent::TurnFinished { reason: FinishReason::Completed, cause: None })],
-        "thread.subscribe" => vec![answer(request, json!({"topic": "thread/t1", "after_seq": BEFORE, "last_seq": BEFORE})), event(TURN, BEFORE + 1, ThreadEvent::TurnFinished { reason: FinishReason::Completed, cause: None })],
+        "turn.start" => vec![answer(request, json!({"thread": "t1", "turn": TURN})), event(TURN, BEFORE + 1, ThreadEvent::TurnFinished { reason: FinishReason::Completed, cause: None, provider_completion: None })],
+        "thread.subscribe" => vec![answer(request, json!({"topic": "thread/t1", "after_seq": BEFORE, "last_seq": BEFORE})), event(TURN, BEFORE + 1, ThreadEvent::TurnFinished { reason: FinishReason::Completed, cause: None, provider_completion: None })],
         "thread.history" => vec![answer(request, json!({"events": [], "last_seq": BEFORE, "more": false}))],
         "turn.interrupt" => vec![answer(request, json!({"thread": "t1", "turn": TURN}))],
         "file.list" => vec![answer(request, entries.clone())],

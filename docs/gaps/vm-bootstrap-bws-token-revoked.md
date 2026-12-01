@@ -5,7 +5,7 @@ paths:
   - "infra/oracle-cloud/main.tf"
   - "infra/oracle-cloud/cloud-init.sh.tftpl"
   - "infra/oracle-cloud/terraform.tfvars*"
-  - "infra/oracle-cloud/agent-shell/**"
+  - "a removed directory"
 opened: 2026-08-21
 last_verified: 2026-10-04
 links:

@@ -1,6 +1,7 @@
 import '@/lib/logger';
 
 import { drainAllBufferedSinks } from '@lib/logging/primitives';
+import { act } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 
 const levels = ['debug', 'info', 'warn', 'error'] as const;
@@ -16,9 +17,12 @@ afterEach(() => {
 
 // Error normalization may enqueue a task, even in a test using fake timers.
 const realSetTimeout = globalThis.setTimeout;
+// Inside act: a frame the app asked for (the keyboard's geometry after a focus change) can land during this pause.
 async function drainLines() {
-  await new Promise<void>((resolve) => realSetTimeout(resolve, 0));
-  await drainAllBufferedSinks();
+  await act(async () => {
+    await new Promise<void>((resolve) => realSetTimeout(resolve, 0));
+    await drainAllBufferedSinks();
+  });
 }
 
 export async function forgetLoggedLines() {

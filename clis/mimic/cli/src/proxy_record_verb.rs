@@ -1,6 +1,7 @@
 //! `wf mimic proxy record`: the loopback proxy as a recorder. It forwards what a client sends to the one upstream and, when the
 //! run ends, writes what crossed as a replayable cassette set. Nothing is written before the sanitiser has seen all of it.
-use super::proxy_verb::{listen_addr, serve_until, upstream_addr, upstream_public, Recorder};
+use super::proxy_session_verb::DeviceSession;
+use super::proxy_verb::{capture_listen, serve_until, upstream_addr, upstream_public, Recorder};
 use super::{fail, load_config, read_json, set_ref, tool, Done, Fail};
 use crate::adapters::forward::{Forward, Setup};
 use crate::adapters::proxy::{Options, Proxy, Sink};
@@ -9,7 +10,7 @@ use crate::adapters::{conn, FsStore};
 use mimic_core::cassette::Kind;
 use mimic_core::ports::Store;
 use mimic_core::rules::RuleSet;
-use mimic_proxy_core::application::record::{default_rules, policy_for, record, Meta, RULES_FILE};
+use mimic_proxy_core::application::record::{default_rules, policy_for, record_with_timing, Meta, RULES_FILE};
 use mimic_proxy_core::domain::host_policy::{gaps, HostPolicy};
 use mimic_proxy_core::domain::sanitize::Policy;
 use mimic_proxy_core::domain::traffic::Event;
@@ -17,9 +18,10 @@ use serde_json::json;
 use std::fs::OpenOptions;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 use wf_kit::args::Parsed;
 
 const NEXT: &str = "wf mimic proxy record --set <dir> --upstream http://127.0.0.1:<port>";
@@ -130,26 +132,27 @@ impl Listening {
 
 /// The explicit proxy of `--allow-host`: a CA of its own, whose certificate (never a key) goes to `--ca-out` for the test
 /// environment to trust.
-fn explicit(p: &Parsed, hosts: &str, listen: SocketAddr, sink: Sink, stop: Arc<AtomicBool>) -> Result<Listening, Fail> {
+fn explicit(p: &Parsed, hosts: &str, listen: SocketAddr, client_ip: Option<IpAddr>, sink: Sink, stop: Arc<AtomicBool>) -> Result<Listening, Fail> {
     let Some(ca_out) = p.val("ca-out") else {
         return Err(fail("--allow-host needs --ca-out <file>: where the test CA's certificate is written for the client to trust", EXPLICIT_NEXT));
     };
     let authority = Authority::new().map_err(|e| fail(format!("the test CA could not be made: {e}"), EXPLICIT_NEXT))?;
     std::fs::write(ca_out, authority.certificate_pem()).map_err(|e| fail(format!("{ca_out}: {e}"), "name a writable --ca-out file"))?;
     let upstream = upstream_config(p.val("upstream-ca").map(Path::new)).map_err(|e| fail(e, "name the PEM of the fixture server's CA with --upstream-ca"))?;
-    let policy = HostPolicy { approved: hosts.split(',').filter(|h| !h.is_empty()).map(String::from).collect(), offline: false };
-    let setup = Arc::new(Setup { policy, authority, upstream, sink, seen: Mutex::default(), options: Options { readable_bodies: true }, exchanges: AtomicU32::new(0), connections: AtomicU32::new(0) });
+    let policy = HostPolicy { approved: hosts.split(',').filter(|h| !h.is_empty()).map(String::from).collect(), refuse_unapproved: client_ip.is_some() };
+    let setup = Arc::new(Setup { client_ip, policy, authority, upstream, sink, seen: Mutex::default(), options: Options { readable_bodies: true }, exchanges: AtomicU32::new(0), connections: AtomicU32::new(0) });
     let forward = Forward::listen(listen, setup.clone(), stop).map_err(|e| fail(format!("the proxy did not listen on {listen}: {e}"), EXPLICIT_NEXT))?;
     Ok(Listening::Explicit(forward, setup))
 }
 
 pub fn record_verb(p: &Parsed) -> Done {
+    DeviceSession::validate(p)?;
     let Some(set_arg) = p.val("set") else { return Err(fail("--set <dir> is required", NEXT)) };
     let set = set_ref(set_arg);
     if set.dir.join("cassette.json").exists() {
         return Err(fail(format!("{} holds a recording of its own", set.dir.display()), "name another --set directory: a recording is never written over"));
     }
-    let listen = listen_addr(p.val("listen").unwrap_or("127.0.0.1:0"))?;
+    let (listen, client_ip) = capture_listen(p)?;
     let number = |name: &str| p.val(name).map(|v| v.parse::<u64>().map_err(|_| fail(format!("--{name} is not a number"), "wf mimic proxy record --help"))).transpose();
     let (duration, max_events) = (number("duration")?.filter(|d| *d > 0), number("max-events")?.unwrap_or(0));
     let rules = rules_of(p, &set.dir)?;
@@ -166,7 +169,8 @@ pub fn record_verb(p: &Parsed) -> Done {
             Some(Arc::new(Mutex::new(Recorder::new(file, 0, stop.clone()))))
         }
     };
-    let events: Arc<Mutex<Vec<Event>>> = Arc::default();
+    let events: Arc<Mutex<Vec<(Event, u64)>>> = Arc::default();
+    let started = Instant::now();
     let sink: Sink = {
         let (events, trace, stop) = (events.clone(), trace.clone(), stop.clone());
         Arc::new(move |event: Event| {
@@ -174,7 +178,7 @@ pub fn record_verb(p: &Parsed) -> Done {
                 trace.lock().unwrap_or_else(|e| e.into_inner()).record(event.clone());
             }
             let mut events = events.lock().unwrap_or_else(|e| e.into_inner());
-            events.push(event);
+            events.push((event, started.elapsed().as_millis() as u64));
             if max_events > 0 && events.len() as u64 >= max_events {
                 stop.store(true, Ordering::SeqCst);
             }
@@ -186,29 +190,50 @@ pub fn record_verb(p: &Parsed) -> Done {
             let proxy = Proxy::listen_with(listen, upstream, sink, stop.clone(), Options { readable_bodies: true }).map_err(|e| fail(format!("the proxy did not listen on {listen}: {e}"), NEXT))?;
             Listening::Reverse(proxy, upstream_public(upstream))
         }
-        (None, Some(hosts)) => explicit(p, hosts, listen, sink, stop.clone())?,
+        (None, Some(hosts)) => explicit(p, hosts, listen, client_ip, sink, stop.clone())?,
         _ => return Err(fail("name the server with --upstream <url>, or the hosts an explicit proxy may read with --allow-host <host,...>: one of the two", NEXT)),
     };
     let (bound, public) = (proxy.addr(), proxy.public());
     if let Some(trace) = &trace {
         trace.lock().unwrap_or_else(|e| e.into_inner()).header(&public, bound);
     }
+    let mut session = match &proxy {
+        Listening::Explicit(_, setup) => DeviceSession::start(p, bound, &setup.authority)?,
+        Listening::Reverse(..) => None,
+    };
+    let enrollment = match &proxy {
+        Listening::Explicit(_, setup) => Some(setup.authority.enrollment(bound)),
+        Listening::Reverse(..) => None,
+    };
     if let Some(ready) = p.val("ready") {
-        let note = json!({"listen": bound.to_string(), "upstream": public, "set": set.dir.display().to_string()});
+        let mut note = json!({"listen": bound.to_string(), "upstream": public, "set": set.dir.display().to_string()});
+        if let Some(enrollment) = &enrollment {
+            note["enrollment"] = enrollment.clone();
+        }
+        if let Some(session) = &session {
+            note["device_session"] = session.evidence();
+        }
         std::fs::write(ready, format!("{note}\n")).map_err(|e| fail(format!("{ready}: {e}"), "name a writable --ready file"))?;
     }
     eprintln!("mimic proxy record: listening on {bound}, forwarding to {public}, recording into {}", set.dir.display());
+    if let Some(enrollment) = &enrollment {
+        eprintln!("mimic proxy record: enrollment {enrollment}");
+    }
     serve_until(&stop, duration, &|| proxy.live());
     let gaps = match &proxy {
         Listening::Explicit(_, setup) => json!(gaps(&setup.policy, &setup.seen.lock().unwrap_or_else(|e| e.into_inner()))),
         Listening::Reverse(..) => json!({}),
     };
+    if let Some(session) = &mut session {
+        session.finish()?;
+    }
     drop(proxy);
     if let Some(trace) = &trace {
         trace.lock().unwrap_or_else(|e| e.into_inner()).footer();
     }
     let events = std::mem::take(&mut *events.lock().unwrap_or_else(|e| e.into_inner()));
-    let recorded = match record(&events, rules, &policy, meta) {
+    let (events, elapsed_ms): (Vec<_>, Vec<_>) = events.into_iter().unzip();
+    let recorded = match record_with_timing(&events, &elapsed_ms, rules, &policy, meta) {
         Ok(recorded) => recorded,
         Err(leak) => {
             let out = json!({
@@ -233,11 +258,18 @@ pub fn record_verb(p: &Parsed) -> Done {
     let cassette = &recorded.set.cassette;
     let count = |op: &str| cassette.interactions.iter().filter(|i| i.op.as_deref() == Some(op)).count();
     let ok = recorded.failures.is_empty();
-    let out = json!({
+    let mut out = json!({
         "ok": ok, "set": set.name, "kind": cassette.header.provenance.kind, "upstream": public, "listen": bound.to_string(),
         "interactions": cassette.interactions.len(), "http": count("http"), "ws": count("ws"), "upstream_connections": conn::dials(),
         "fixtures": recorded.sanitised.fixtures, "failures": recorded.failures, "gaps": gaps, "wrote": wrote, "warnings": [],
         "next": format!("wf mimic proxy replay {}", set.dir.display()),
     });
+    if let Some(enrollment) = enrollment {
+        out["enrollment"] = enrollment;
+    }
+    if let Some(session) = session {
+        out["device_session"] = session.evidence();
+        out["device_session"]["restored"] = json!(true);
+    }
     Ok((out, i32::from(!ok)))
 }

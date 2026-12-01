@@ -178,6 +178,76 @@ fn gate(pkgs: &[&str]) -> String {
 }
 
 #[test]
+fn staged_layer_checks_select_owners_consumers_and_shared_fallbacks() {
+    let w = Workspace::new();
+    let feature = "libraries/a/features/tamil";
+    w.put(&format!("{feature}/project.json"), &json!({
+        "name": "feature-tamil",
+        "metadata": { "layerChecks": { "sharedInputs": "unitShared" } },
+        "namedInputs": { "unitShared": ["{workspaceRoot}/test-setup.ts"] },
+        "targets": {
+            "lint": {},
+            "check:imports": {},
+            "lint:domain": { "inputs": ["{projectRoot}/domain/**/*"] },
+            "lint:data": { "inputs": ["{projectRoot}/data/**/*"] },
+            "lint:ui": { "inputs": ["{projectRoot}/ui/**/*"] },
+            "test:unit": {},
+            "test:unit:domain": { "inputs": ["{projectRoot}/domain/**/*"] },
+            "test:unit:data": { "inputs": ["{projectRoot}/data/**/*", "{projectRoot}/domain/**/*"] },
+            "test:unit:ui": { "inputs": ["{projectRoot}/ui/**/*", "{projectRoot}/domain/**/*"] }
+        }
+    }).to_string());
+    git(w.repo.path(), &["add", "."]);
+
+    // Given owners and unit inputs, when code or shared setup changes, then only the requested pairs run.
+    for (paths, expected) in [
+        (vec![format!("{feature}/ui/Practice.ts")], vec!["check:imports", "lint:ui", "test:unit:ui"]),
+        (vec![format!("{feature}/data/course.ts")], vec!["check:imports", "lint:data", "test:unit:data"]),
+        (vec![format!("{feature}/domain/exercise.ts")], vec!["check:imports", "lint:domain", "test:unit:data", "test:unit:domain", "test:unit:ui"]),
+        (vec![format!("{feature}/domain/old.ts"), format!("{feature}/ui/new.ts")], vec!["check:imports", "lint:domain", "lint:ui", "test:unit:data", "test:unit:domain", "test:unit:ui"]),
+        (vec![format!("{feature}/index.ts")], vec!["check:imports", "lint", "test:unit"]),
+        (vec!["test-setup.ts".to_string()], vec!["check:imports", "lint", "test:unit"]),
+    ] {
+        let args: Vec<&str> = ["--files"].into_iter().chain(paths.iter().map(String::as_str)).collect();
+        let result = w.staged(&args, json!([]), &[]);
+        assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
+        let mut calls: Vec<String> = w.nx_calls().iter()
+            .filter(|call| call["args"][4] == "feature-tamil")
+            .flat_map(|call| call["args"][2].as_str().unwrap().split(',').map(str::to_string))
+            .collect();
+        calls.sort();
+        assert_eq!(calls, expected, "{paths:?}");
+    }
+
+    // Given a prohibited import, when the feature-wide check fails, then the staged gate rejects the edit.
+    let path = format!("{feature}/domain/Invalid.ts");
+    let exits = json!([{ "match": "check:imports", "code": 3, "stderr": "domain-imports-nothing" }]);
+    let result = w.staged(&["--files", &path], exits, &[]);
+    assert_eq!(result.exit_code, 3);
+    assert!(result.stderr.contains("domain-imports-nothing"));
+}
+
+#[test]
+fn the_staged_gate_runs_the_standalone_feature_unit_target_only_for_feature_changes() {
+    let w = Workspace::new();
+    let feature = "libraries/a/features/tamil";
+    let manifest = format!("{feature}/project.json");
+    w.put(&manifest, r#"{"name":"feature-tamil","targets":{"test:unit":{}}}"#);
+    let lesson = format!("{feature}/ui/Practice.ts");
+    w.put(&lesson, "export {};\n");
+    w.put("libraries/a/shell.ts", "export {};\n");
+    git(w.repo.path(), &["add", "."]);
+
+    // Given a nested Nx project, when a lesson changes, then its unit target is scheduled.
+    assert_eq!(w.staged(&["--files", &lesson], json!([]), &[]).exit_code, 0);
+    assert!(w.calls().contains(&nx("test:unit", &["feature-tamil"])));
+
+    // When only the enclosing package changes, then the nested suite stays out.
+    assert_eq!(w.staged(&["--files", "libraries/a/shell.ts"], json!([]), &[]).exit_code, 0);
+    assert!(!w.calls().iter().any(|call| call.contains("feature-tamil")));
+}
+
+#[test]
 fn the_staged_gate_runs_through_nx() {
     let w = Workspace::new();
 
@@ -196,7 +266,7 @@ fn the_staged_gate_runs_through_nx() {
     assert!(r.stdout.contains("verify: nx lint over 1 projects: 1 of 2 tasks replayed from the cache\n"), "{}", r.stdout);
     assert!(r.stdout.contains("verify: nx typecheck,test:unit over 3 projects: 1 of 2 tasks replayed from the cache\n"), "{}", r.stdout);
 
-    // Given files in the git index, Then added and modified code is gated, and deletions and non-code are not
+    // Given modified and deleted code in the index, Then lint runs for both owning packages
     w.put("libraries/b/gone.ts", "old\n");
     w.put("notes.md", "# n\n");
     git(w.repo.path(), &["add", "-A"]);
@@ -206,8 +276,23 @@ fn the_staged_gate_runs_through_nx() {
     w.put("notes.md", "# changed\n");
     git(w.repo.path(), &["add", "-A"]);
     assert_eq!(w.staged(&[], json!([]), &[]).exit_code, 0);
-    assert_eq!(w.calls(), [LS.to_string(), lint(&["@lib/a"]), gate(&AFFECTED)]);
+    assert_eq!(w.calls(), [LS.to_string(), lint(&["@lib/a", "@lib/b"]), gate(&["@lib/a", "@cli/tool", "@app/svc", "@lib/b"])]);
     git(w.repo.path(), &["commit", "-qm", "staged"]);
+
+    // Given only a note staged, Then neither code from HEAD nor unstaged code runs lint or tests
+    w.put("libraries/a/x.ts", "export const x = 3;\n");
+    w.put("notes.md", "# docs only\n");
+    git(w.repo.path(), &["add", "notes.md"]);
+    assert_eq!(w.staged(&[], json!([]), &[]).exit_code, 0);
+    assert!(w.calls().is_empty());
+
+    // Given a rename across packages, Then both the source and destination owners are linted
+    w.put("libraries/a/café.mts", "export const moved = 1;\n");
+    git(w.repo.path(), &["add", "libraries/a/café.mts"]);
+    git(w.repo.path(), &["commit", "-qm", "add module"]);
+    git(w.repo.path(), &["mv", "libraries/a/café.mts", "libraries/b/café.mts"]);
+    assert_eq!(w.staged(&[], json!([]), &[]).exit_code, 0);
+    assert_eq!(w.calls(), [LS.to_string(), lint(&["@lib/a", "@lib/b"]), gate(&["@lib/a", "@cli/tool", "@app/svc", "@lib/b"])]);
 
     // Given a package nothing depends on, Then only it is typechecked and tested
     w.put("libraries/b/y.ts", "export {};\n");
@@ -230,13 +315,24 @@ fn the_staged_gate_runs_through_nx() {
     assert_eq!(r.exit_code, 2);
     assert!(r.stderr.contains("TS2322 broke"), "{}", r.stderr);
 
+    let manifest: Value = serde_json::from_str(include_str!("../../../../frontend/mla-tamagui/features/leetcode/project.json")).unwrap();
+    let bundle_targets: serde_json::Map<String, Value> = manifest["targets"].as_object().unwrap().iter()
+        .filter(|(target, _)| target.starts_with("check:bundle:"))
+        .map(|(target, config)| (target.clone(), json!({ "inputs": config["inputs"] }))).collect();
+    w.put("frontend/mla-tamagui/features/leetcode/project.json", &json!({
+        "name": "feature-leetcode",
+        "targets": bundle_targets,
+    }).to_string());
+    git(w.repo.path(), &["add", "frontend/mla-tamagui/features/leetcode/project.json"]);
+
     // Given a change to the editor bundle's inputs, Then its freshness check runs before the gate, and a stale bundle stops it
     w.put("frontend/libraries/logging/src/z.ts", "export {};\n");
-    let bundle = nx("check:editor-bundle", &["mla-tamagui"]);
+    let bundle = nx("check:bundle:editor", &["feature-leetcode"]);
     let lint_root = lint(&["root-ws"]);
-    assert_eq!(w.staged(&["--files", "frontend/libraries/logging/src/z.ts"], json!([]), &[]).exit_code, 0);
+    let result = w.staged(&["--files", "frontend/libraries/logging/src/z.ts"], json!([]), &[]);
+    assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
     assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), bundle.clone()]);
-    let stale = json!([{ "match": "check:editor-bundle", "code": 4 }]);
+    let stale = json!([{ "match": "check:bundle:editor", "code": 4 }]);
     assert_eq!(w.staged(&["--files", "frontend/libraries/logging/src/z.ts"], stale, &[]).exit_code, 4);
     assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), bundle.clone()]);
 
@@ -254,28 +350,33 @@ fn the_staged_gate_runs_through_nx() {
     // Given a change to the Pyodide runner's generated page or vendored files, Then its freshness check runs before the gate too, and a stale one stops it
     let page = "frontend/mla-tamagui/features/leetcode/data/pyodide/pyodidePage.ts";
     w.put(page, "export {};\n");
-    let pyodide = nx("check:pyodide", &["mla-tamagui"]);
+    let pyodide = nx("check:bundle:pyodide", &["feature-leetcode"]);
     assert_eq!(w.staged(&["--files", page], json!([]), &[]).exit_code, 0);
     assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), pyodide.clone()]);
-    let stale = json!([{ "match": "check:pyodide", "code": 4 }]);
+    let stale = json!([{ "match": "check:bundle:pyodide", "code": 4 }]);
     assert_eq!(w.staged(&["--files", page], stale, &[]).exit_code, 4);
     assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), pyodide.clone()]);
 
     // Given a change to the JavaScript runner's generated page or to the worker harness it carries, Then its freshness check runs before the gate too, and a stale one stops it
-    let js_runner = nx("check:js-runner", &["mla-tamagui"]);
+    let js_runner = nx("check:bundle:javascript", &["feature-leetcode"]);
     for source in [
         "frontend/mla-tamagui/features/leetcode/data/javascript/jsPage.ts",
         "frontend/mla-tamagui/features/leetcode/data/javascript/harness/values.ts",
-        "frontend/mla-tamagui/features/leetcode/data/runner/judgeProtocol.ts",
         "frontend/mla-tamagui/scripts/js-runner-build.mjs",
     ] {
         w.put(source, "export {};\n");
         assert_eq!(w.staged(&["--files", source], json!([]), &[]).exit_code, 0, "{source}");
         assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), js_runner.clone()], "{source}");
-        let stale = json!([{ "match": "check:js-runner", "code": 4 }]);
+        let stale = json!([{ "match": "check:bundle:javascript", "code": 4 }]);
         assert_eq!(w.staged(&["--files", source], stale, &[]).exit_code, 4, "{source}");
         assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), js_runner.clone()], "{source}");
     }
+
+    // Given the shared judge protocol changes, Then both judge bundles are checked.
+    let protocol = "frontend/mla-tamagui/features/leetcode/data/runner/judgeProtocol.ts";
+    w.put(protocol, "export {};\n");
+    assert_eq!(w.staged(&["--files", protocol], json!([]), &[]).exit_code, 0);
+    assert_eq!(w.calls(), [LS.to_string(), lint_root.clone(), nx("check:bundle:javascript,check:bundle:pyodide", &["feature-leetcode"])]);
 
     // Given a change under data/javascript/__tests__ only, Then the page is not rebuilt for it and its check does not run
     let test_file = "frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/judge.values.test.ts";
@@ -288,9 +389,7 @@ fn the_staged_gate_runs_through_nx() {
     w.put(rpc, "export {};\n");
     let r = w.staged(&["--files", rpc], json!([]), &[]);
     assert_eq!(r.exit_code, 0, "{}", r.stderr);
-    assert!(w.calls().contains(&pyodide), "{:?}", w.calls());
-    assert!(w.calls().contains(&bundle), "{:?}", w.calls());
-    assert!(w.calls().contains(&js_runner), "{:?}", w.calls());
+    assert_eq!(w.calls(), [LS.to_string(), lint_root, nx("check:bundle:editor,check:bundle:javascript,check:bundle:pyodide", &["feature-leetcode"])]);
 
     // Given a gated budget over its limit, Then lint ran, the gate did not, and the failure names the budget
     w.put("CLAUDE.md", &"x".repeat(10_000));

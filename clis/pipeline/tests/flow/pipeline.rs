@@ -130,6 +130,143 @@ fn entries<'a>(v: &'a Value, stage: &str) -> Vec<(&'a str, &'a str)> {
 }
 
 #[test]
+fn ci_keeps_layer_target_pairs_and_both_sides_of_moves() {
+    let w = Workspace::new("wf-flow-layer-plan-");
+    w.write("repo/frontend/app/package.json", r#"{"name":"app","dependencies":{"lib":"workspace:*"},"scripts":{"lint":"eslint","lint:affected":"eslint --ignore-pattern features/tamil/**"}}"#);
+    let feature = "repo/frontend/app/features/tamil";
+    w.write(&format!("{feature}/project.json"), &json!({
+        "name": "feature-tamil",
+        "metadata": { "layerChecks": { "sharedInputs": "unitShared" } },
+        "namedInputs": { "unitShared": [] },
+        "targets": {
+            "lint": {},
+            "check:imports": {},
+            "lint:domain": { "inputs": ["{projectRoot}/domain/**/*"] },
+            "lint:ui": { "inputs": ["{projectRoot}/ui/**/*"] },
+            "test:unit": {},
+            "test:unit:domain": { "inputs": ["{projectRoot}/domain/**/*"] },
+            "test:unit:ui": { "inputs": ["{projectRoot}/ui/**/*", "{projectRoot}/domain/**/*"] }
+        }
+    }).to_string());
+    w.write(&format!("{feature}/domain/Rules.ts"), "export const rules = [];");
+    w.write(&format!("{feature}/ui/Practice.ts"), "export const practice = [];");
+    w.commit("feature layers");
+
+    let feature_tasks = |v: &Value| {
+        let mut tasks: Vec<String> = v["stages"]["typecheck-lint-unit-tests"].as_array().unwrap().iter()
+            .filter(|t| t["package"] == "feature-tamil")
+            .map(|t| t["script"].as_str().unwrap().to_string()).collect();
+        tasks.sort();
+        tasks
+    };
+    // Given a UI-only change, when CI plans it, then no domain task appears.
+    w.write(&format!("{feature}/ui/Practice.ts"), "export const practice = [1];");
+    w.commit("UI edit");
+    let (plan, _) = w.plan("HEAD~1");
+    assert_eq!(feature_tasks(&plan), ["check:imports", "lint:ui", "test:unit:ui"]);
+    assert!(!entries(&plan, "typecheck-lint-unit-tests").contains(&("lint", "app")));
+    let stage = w.wf(&["test", "run", "--stage", "typecheck-lint-unit-tests", "--plan", &w.path("plan.json")], &[]);
+    assert!(stage.stderr.contains("test:unit:ui"), "{}", stage.stderr);
+    let invocations = std::fs::read_to_string(w.s.bin_dir.join("nx.log")).unwrap();
+    assert!(invocations.lines().any(|line| line.contains("-t test:unit:ui -p feature-tamil")), "{invocations}");
+    assert!(!invocations.lines().any(|line| line.contains("-t test:unit -p feature-tamil")), "{invocations}");
+
+    // When a file moves from domain to UI, then both owners and all consumers are selected.
+    w.git(&["mv", "frontend/app/features/tamil/domain/Rules.ts", "frontend/app/features/tamil/ui/Rules.ts"]);
+    w.commit("move rules");
+    assert_eq!(feature_tasks(&w.plan("HEAD~1").0), ["check:imports", "lint:domain", "lint:ui", "test:unit:domain", "test:unit:ui"]);
+
+    // When only the app shell changes, then the app's scoped lint runs.
+    w.write("repo/frontend/app/shell.ts", "export {}");
+    w.commit("shell edit");
+    let (plan, _) = w.plan("HEAD~1");
+    assert!(feature_tasks(&plan).is_empty());
+    assert!(plan["stages"]["typecheck-lint-unit-tests"].as_array().unwrap().iter()
+        .any(|task| task["package"] == "app" && task["script"] == "lint:affected"));
+}
+
+#[test]
+fn ci_plans_nested_layers_and_generated_bundle_inputs() {
+    let w = Workspace::new("wf-flow-leetcode-layers-");
+    let feature = "repo/frontend/app/features/leetcode";
+    w.write(&format!("{feature}/project.json"), &json!({
+        "name": "feature-leetcode",
+        "metadata": { "layerChecks": { "sharedInputs": "unitShared" } },
+        "namedInputs": { "unitShared": [] },
+        "targets": {
+            "lint": {},
+            "check:imports": {},
+            "lint:data": { "inputs": ["{projectRoot}/data/**/*"] },
+            "lint:domain": { "inputs": ["{projectRoot}/domain/**/*"] },
+            "lint:ui": { "inputs": ["{projectRoot}/ui/**/*"] },
+            "lint:plan-ui": { "inputs": ["{projectRoot}/plan/ui/**/*"] },
+            "test:unit": {},
+            "test:unit:domain": { "inputs": ["{projectRoot}/domain/**/*"] },
+            "test:unit:judge": { "inputs": ["{projectRoot}/data/**/*", "{workspaceRoot}/lib/python.py"] },
+            "test:unit:ui": { "inputs": ["{projectRoot}/ui/**/*"] },
+            "check:bundle:javascript": { "inputs": ["{projectRoot}/data/judgeProtocol.ts", "{workspaceRoot}/lib/bridge.ts"] },
+            "check:bundle:pyodide": { "inputs": ["{projectRoot}/data/judgeProtocol.ts", "{workspaceRoot}/lib/bridge.ts"] },
+            "check:bundle:editor": { "inputs": ["{workspaceRoot}/lib/bridge.ts"] }
+        }
+    }).to_string());
+    w.commit("standalone checks");
+
+    // Given local rings and external inputs, when each changes, then the plan contains its exact target pairs.
+    for (file, expected) in [
+        ("repo/frontend/app/features/leetcode/ui/Problem.tsx", vec!["check:imports", "lint:ui", "test:unit:ui"]),
+        ("repo/frontend/app/features/leetcode/plan/ui/Plan.tsx", vec!["check:imports", "lint:plan-ui"]),
+        ("repo/frontend/app/features/leetcode/data/judgeProtocol.ts", vec!["check:bundle:javascript", "check:bundle:pyodide", "check:imports", "lint:data", "test:unit:judge"]),
+        ("repo/lib/bridge.ts", vec!["check:bundle:editor", "check:bundle:javascript", "check:bundle:pyodide"]),
+        ("repo/lib/python.py", vec!["check:imports", "test:unit:judge"]),
+    ] {
+        w.write(file, "one edit");
+        w.commit(file);
+        let (plan, _) = w.plan("HEAD~1");
+        let mut scripts: Vec<_> = plan["stages"]["typecheck-lint-unit-tests"].as_array().unwrap().iter()
+            .filter(|task| task["package"] == "feature-leetcode")
+            .map(|task| task["script"].as_str().unwrap()).collect();
+        scripts.sort();
+        assert_eq!(scripts, expected, "{file}");
+    }
+
+    let run = w.wf(&["ci", "plan", "tests", "--all", "--json"], &[]);
+    assert_eq!(run.exit_code, 0, "{}", run.stderr);
+    let all: Value = serde_json::from_str(&run.stdout).unwrap();
+    let mut scripts: Vec<_> = all["stages"]["typecheck-lint-unit-tests"].as_array().unwrap().iter()
+        .filter(|task| task["package"] == "feature-leetcode")
+        .map(|task| task["script"].as_str().unwrap()).collect();
+    scripts.sort();
+    assert_eq!(scripts, ["check:bundle:editor", "check:bundle:javascript", "check:bundle:pyodide", "check:imports", "lint", "test:unit"]);
+}
+
+#[test]
+fn ci_plans_standalone_feature_units_for_feature_changes_and_full_runs() {
+    let w = Workspace::new("wf-flow-feature-plan-");
+    w.write("repo/frontend/app/features/tamil/project.json", r#"{"name":"feature-tamil","targets":{"test:unit":{}}}"#);
+    w.write("repo/frontend/app/features/leetcode/project.json", r#"{"name":"feature-leetcode","targets":{"test:unit":{}}}"#);
+    w.commit("feature metadata");
+
+    // Given two standalone features, when only Tamil changes, then CI picks only its unit target.
+    w.write("repo/frontend/app/features/tamil/ui/Practice.ts", "export {}");
+    w.commit("lesson edit");
+    let (changed, _) = w.plan("HEAD~1");
+    let feature_units = |plan: &Value| entries(plan, "typecheck-lint-unit-tests").into_iter()
+        .filter(|(kind, project)| *kind == "unit" && project.starts_with("feature-"))
+        .map(|(_, project)| project.to_string()).collect::<Vec<_>>();
+    assert_eq!(feature_units(&changed), ["feature-tamil"]);
+
+    // When CI plans all tests, then it picks each standalone unit target once.
+    let all = w.wf(&["ci", "plan", "tests", "--all", "--json"], &[]);
+    assert_eq!(all.exit_code, 0, "{}{}", all.stdout, all.stderr);
+    assert_eq!(feature_units(&serde_json::from_str(&all.stdout).unwrap()), ["feature-leetcode", "feature-tamil"]);
+
+    // When only the shell changes, then neither feature suite is selected.
+    w.write("repo/frontend/app/shell.ts", "export {}");
+    w.commit("shell edit");
+    assert!(feature_units(&w.plan("HEAD~1").0).is_empty());
+}
+
+#[test]
 fn ci_plans_the_stages_a_change_reaches_and_runs_each_planned_stage() {
     // Given a commit that changed only the library the app depends on
     let w = Workspace::new("wf-flow-plan-");
@@ -297,7 +434,7 @@ fn the_repos_android_tests_run_against_the_update_and_the_browser_ones_against_t
     // is against the dev Metro (the debugger probe is a browser test now)
     let names = |platform: &str, against: &str, focus: bool| rows.iter().filter(|r| r.1 == platform && r.2 == against && r.3 == focus).map(|r| r.0).collect::<Vec<_>>();
     for platform in ["android", "ios"] {
-        assert_eq!(names(platform, "update", true), ["leetcode-native", "tamil-native"], "{rows:?}");
+        assert_eq!(names(platform, "update", true), ["leetcode-native", "rca-native", "tamil-native"], "{rows:?}");
     }
     assert_eq!(names("android", "update", false), ["stop-probe"], "{rows:?}");
     assert!(rows.iter().all(|r| r.2 != "metro"), "a test is still against the dev Metro: {rows:?}");
@@ -398,7 +535,7 @@ fn a_red_test_stage_does_not_hide_the_e2e_jobs_but_still_blocks_the_deploy_but_n
     let text = std::fs::read_to_string(crate::support::repo_root().join(".github/workflows/pipeline.yml")).unwrap();
     let tests = ["core-tests", "integration-tests", "cli-e2e-tests"];
     // When the jobs that ship are read
-    for job in ["deploy", "clis"] {
+    for job in ["clis"] {
         let block = pipeline_job(&text, job);
         let cond = pipeline_line(&block, "if");
         let needs = pipeline_line(&block, "needs");
@@ -410,7 +547,7 @@ fn a_red_test_stage_does_not_hide_the_e2e_jobs_but_still_blocks_the_deploy_but_n
         assert!(!cond.contains("parity") && !needs.contains("parity"), "{job}");
     }
     // When the jobs that report e2e evidence are read
-    for job in ["eas-update", "browser-e2e-tests", "android-e2e-tests", "deployment-verification-tests"] {
+    for job in ["eas-update", "browser-e2e-tests", "android-e2e-tests"] {
         let cond = pipeline_line(&pipeline_job(&text, job), "if");
         // Then a red test stage no longer skips them
         for t in tests {
@@ -425,9 +562,6 @@ fn a_red_test_stage_does_not_hide_the_e2e_jobs_but_still_blocks_the_deploy_but_n
     for t in tests {
         assert!(!step_if.contains(&format!("needs.{t}.result")), "{step_if}");
     }
-    // And the one job that dials a deployed service still needs a successful deploy unless no leg was planned
-    let dvt = pipeline_line(&pipeline_job(&text, "deployment-verification-tests"), "if");
-    assert!(dvt.contains("needs.deploy.result == 'success' || needs.plan.outputs.legs == '[]'"), "{dvt}");
 }
 
 #[test]
@@ -951,20 +1085,23 @@ fn a_chain_a_change_reaches_is_planned_once_when_its_table_has_pending_rows() {
 }
 
 #[test]
-fn given_the_nx_cache_action_when_its_keys_are_read_then_a_lineage_is_one_workflows_and_a_cold_workflow_falls_back_to_any_entry_of_the_shard() {
-    // Given the nx-cache action, which three callers workflows share through pipeline.yml with the same stage and shard count
-    let text = std::fs::read_to_string(crate::support::repo_root().join(".github/actions/nx-cache/action.yml")).unwrap();
-    let keys: Vec<&str> = text.lines().map(str::trim).filter(|l| l.starts_with("key: nx-")).collect();
-    let stage = "nx-${{ inputs.stage }}-${{ runner.os }}-${{ runner.arch }}-";
-    let own = "${{ steps.lineage.outputs.workflow }}-";
-    // When the restore and save keys are read
-    // Then both name the workflow, so a sibling workflow's save does not become this one's newest entry
-    assert_eq!(keys.len(), 2, "{keys:?}");
-    assert!(keys.iter().all(|k| k.contains(&format!("{stage}{own}${{{{ github.run_id }}}}"))), "{keys:?}");
-    // And the restore tries the workflow's own entries first, then any workflow's, so the first run of a workflow still starts warm
-    let own_at = text.find(&format!("          {stage}{own}\n")).expect("own restore key");
-    let any_at = text.find(&format!("          {stage}\n")).expect("any restore key");
-    assert!(own_at < any_at);
-    // And the workflow name is reduced to key-safe characters, since a caller's name holds characters such as `+`
-    assert!(text.contains("tr -c 'A-Za-z0-9_-' '-'"));
+fn given_hosted_test_workflows_when_cache_steps_are_read_then_nx_uses_azure_and_pnpm_uses_github() {
+    let root = crate::support::repo_root().join(".github");
+    let read = |path: &str| std::fs::read_to_string(root.join(path)).unwrap();
+    // Given the production workflows that run Nx test stages
+    for path in ["pipeline.yml", "e2e-tests.yml", "ios-e2e-tests.yml"] {
+        // When their cache steps are read, Then each uses Azure for Nx without restoring an Nx archive
+        let workflow = read(&format!("workflows/{path}"));
+        assert!(workflow.contains("uses: ./.github/actions/azure-nx-cache"), "{path}");
+        assert!(!workflow.contains("uses: ./.github/actions/nx-cache"), "{path}");
+        assert!(!workflow.contains("path: .nx/cache"), "{path}");
+    }
+    // Along the nested calls, each browser and Android job grants the e2e workflow's permissions.
+    let workflow = read("workflows/pipeline.yml");
+    let permissions = "permissions:\n      actions: read\n      contents: read\n      id-token: write\n    uses: ./.github/workflows/e2e-tests.yml";
+    assert_eq!(workflow.matches(permissions).count(), 2);
+    // And the pnpm store still has its own GitHub Actions restore and save
+    let setup = read("actions/hosted-setup/action.yml");
+    assert!(setup.contains("actions/cache/restore@") && setup.contains("actions/cache/save@"));
+    assert_eq!(setup.matches("path: ${{ steps.pnpm-store.outputs.path }}").count(), 2);
 }

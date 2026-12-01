@@ -10,7 +10,7 @@ import notoSansTamil from '../../../assets/fonts/NotoSansTamil-Regular.ttf';
  * template printed in the platform's own Tamil font teaches a different shape
  * (ை in the browser's fallback reads as ெ there), and the marker rejects it.
  */
-const TAMIL_FONT_FAMILY = 'NotoSansTamil';
+export const TAMIL_FONT_FAMILY = 'NotoSansTamil';
 
 /** True once the bundled font is ready to draw with. */
 export function useTamilFont(): boolean {

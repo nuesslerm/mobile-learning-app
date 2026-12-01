@@ -3,7 +3,6 @@
 //! listener, the backend, vm-ops-api and the delivery sink are mock HTTP services.
 use crate::rig::*;
 use crate::support::{create_sh_stub, MockReply, MockServer, RunOpts, RunResult};
-use wf_vmops::testing::answers;
 use base64::Engine;
 use regex::Regex;
 use serde_json::{json, Value};
@@ -378,35 +377,6 @@ fn the_listener_refuses_to_start_half_configured_and_binds_its_tailnet_route_to_
 }
 
 #[test]
-fn the_listener_relays_a_file_credential_to_agent_shell_and_keeps_secrets_out_of_its_log() {
-    // Given a listener with a vm-ops-api to relay to, and one without its token
-    let c = Container::new();
-    let written = answers::credentials("codex", ".codex/auth.json", "{\"token\":\"abc\"}".len()).to_string();
-    let vm_ops = Recorder::start(move |_| ok(&written));
-    let l = c.up(&[("VM_OPS_API_AUTH_TOKEN", Some("ops-token")), ("VNC_AUTH_VM_OPS_API_URL", Some(&format!("http://127.0.0.1:{}", vm_ops.port)))]);
-
-    // When a codex login starts and its credential file appears
-    l.authed("/auth/start", json!({ "tool": "codex" }));
-    std::fs::create_dir_all(c.home.join(".codex")).unwrap();
-    std::fs::write(c.home.join(".codex/auth.json"), "{\"token\":\"abc\"}").unwrap();
-    l.wait_for("agent_shell_relay.succeeded", Duration::from_secs(15));
-    // Then it is relayed once to agent-shell with the bearer token, and neither the token nor the content reach the log
-    let seen = vm_ops.seen();
-    assert_eq!(seen.len(), 1);
-    assert_eq!((seen[0].method.as_str(), seen[0].url.as_str(), seen[0].headers["authorization"].as_str()), ("POST", "/agent-shell/credentials", "Bearer ops-token"));
-    assert_eq!(serde_json::from_str::<Value>(&seen[0].body).unwrap(), json!({ "tool": "codex", "content": base64::engine::general_purpose::STANDARD.encode("{\"token\":\"abc\"}") }));
-    let everything = Value::Array(l.logs()).to_string();
-    assert!(!everything.contains("ops-token") && !everything.contains("\\\"token\\\":\\\"abc\\\""));
-
-    // When a file login starts with no vm-ops-api token available
-    let other = Container::new();
-    let untokened = other.up(&[("VM_OPS_API_AUTH_TOKEN", Some(""))]);
-    untokened.authed("/auth/start", json!({ "tool": "codex" }));
-    // Then the missing token is logged (after the start has answered: a loaded runner logs it later) and nothing is sent
-    untokened.wait_for("agent_shell_relay.missing_token", Duration::from_secs(15));
-}
-
-#[test]
 fn a_login_command_start_is_answered_and_run_while_a_navigation_is_stuck_on_the_browser() {
     // Given a listener whose browser endpoint accepts connections and never answers, so a navigation holds the browser lock
     let stuck = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -596,32 +566,6 @@ fn the_listener_logs_a_tool_out_by_deleting_its_declared_files_revoking_and_endi
     assert!(std::fs::read_to_string(&users).unwrap().lines().all(|u| u == "abc") && !c.home.join(".config/gcloud").exists(), "gcloud ran as the login user and its config dir is gone");
     assert_eq!((unknown.status, no_secret.status), (404, 401));
     assert!(!l.logs().iter().any(|line| line.to_string().contains("tok-2")));
-}
-
-#[test]
-fn the_listener_relays_gcloud_only_once_its_validity_check_passes_not_when_an_empty_file_appears() {
-    // Given a listener with a vm-ops-api to relay to, and a gcloud whose account list is empty until a marker exists
-    let c = Container::new();
-    let users = c.dir.path().join("users.log");
-    c.stub("s6-setuidgid", &format!("echo \"$1\" >> \"{}\"; shift; exec \"$@\"", users.display()));
-    let marker = c.dir.path().join("logged-in");
-    c.stub("gcloud", &format!("[ -f \"{}\" ] && echo me@example.com", marker.display()));
-    let written = answers::credentials("gcloud", ".config/gcloud/credentials.db", 5).to_string();
-    let vm_ops = Recorder::start(move |_| ok(&written));
-    let l = c.up(&[("VM_OPS_API_AUTH_TOKEN", Some("ops-token")), ("VNC_AUTH_VM_OPS_API_URL", Some(&format!("http://127.0.0.1:{}", vm_ops.port)))]);
-    // When a gcloud login starts and an empty credentials.db appears (any gcloud command creates one)
-    l.authed("/auth/start", json!({ "tool": "gcloud" }));
-    std::fs::create_dir_all(c.home.join(".config/gcloud")).unwrap();
-    std::fs::write(c.home.join(".config/gcloud/credentials.db"), "EMPTY").unwrap();
-    std::thread::sleep(Duration::from_secs(5));
-    // Then nothing is relayed
-    assert!(vm_ops.seen().is_empty(), "an empty credential must never overwrite agent-shell's login");
-    // When the login really finishes
-    std::fs::write(&marker, "").unwrap();
-    l.wait_for("agent_shell_relay.succeeded", Duration::from_secs(15));
-    // Then it is relayed once, and the validity check ran as the login user, never as the listener's own
-    assert_eq!(vm_ops.seen().len(), 1);
-    assert!(std::fs::read_to_string(&users).unwrap().lines().all(|u| u == "abc"));
 }
 
 const VAULT_STUB: &str = r#"echo "$*" >> "$HOME/bws.log"

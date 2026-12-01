@@ -30,6 +30,7 @@ pub trait ToolExecutor: Send + Sync {
     /// The working tree's `git diff` against `base` (the index when none), limited to `path` when given.
     fn git_diff(&self, args: &GitDiff) -> ExecResult<String>;
     fn stat(&self, args: &Stat) -> ExecResult<StatResult>;
+    fn checkout_path_check(&self, args: &exec_fs::CheckoutPathCheck) -> bool;
     fn read_chunk(&self, args: &ReadChunk) -> ExecResult<ChunkResult>;
     /// Returns the bytes written.
     fn create_file(&self, args: &CreateFile) -> ExecResult<usize>;
@@ -121,6 +122,9 @@ pub fn execute_binary(ex: &dyn ToolExecutor, id: &str, tool: &str, args: &Value,
         exec_proc::CANCEL => Ok(to_value(&CancelResult { cancelled: Cancel::parse(args).id.is_some_and(|target| ex.cancel(&target)) })),
         exec_git::GIT_DIFF => Ok(to_value(&DiffResult { diff: ex.git_diff(&GitDiff::parse(args)?)? })),
         exec_fs::STAT => Ok(to_value(&ex.stat(&Stat::parse(args)?)?)),
+        exec_fs::CHECKOUT_PATH_CHECK => Ok(to_value(&exec_fs::CheckoutPathResult {
+            within: ex.checkout_path_check(&exec_fs::CheckoutPathCheck::parse(args)?),
+        })),
         exec_fs::READ_CHUNK => Ok(to_value(&ex.read_chunk(&ReadChunk::parse(args)?)?)),
         exec_fs::CREATE_FILE => Ok(to_value(&WriteResult { bytes: ex.create_file(&CreateFile::parse(args)?)? })),
         exec_fs::PUT_BLOB => {
@@ -248,6 +252,10 @@ mod tests {
         fn stat(&self, _: &Stat) -> ExecResult<StatResult> {
             self.note(exec_fs::STAT);
             Ok(StatResult { kind: exec_fs::EntryKind::File, size: 0, modified_ms: 0 })
+        }
+        fn checkout_path_check(&self, _: &exec_fs::CheckoutPathCheck) -> bool {
+            self.note(exec_fs::CHECKOUT_PATH_CHECK);
+            true
         }
         fn read_chunk(&self, _: &ReadChunk) -> ExecResult<ChunkResult> {
             self.note(exec_fs::READ_CHUNK);

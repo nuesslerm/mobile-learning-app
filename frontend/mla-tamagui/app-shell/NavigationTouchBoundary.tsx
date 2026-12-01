@@ -1,4 +1,4 @@
-import { MenuTouchCaptureContext } from '@lib/tamagui-design-system';
+import { MenuTouchCaptureContext } from '@lib/navigation';
 import { usePathname } from 'expo-router';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, View, type GestureResponderEvent } from 'react-native';

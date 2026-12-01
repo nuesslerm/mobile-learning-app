@@ -1,10 +1,10 @@
+import { useSkinTheme } from '@lib/skin';
+import { Row, Stack } from '@lib/skin/layout';
+import { Badge, IconButton, ListItem, PlacedText, Sheet, SheetHeader, SheetScroll, Text } from '@lib/skin/ui';
+import { View } from 'react-native';
 import { Logger } from '@lib/logging';
-import { Badge, IconButton, ListItem, Text } from '@lib/tamagui-design-system';
-import { Sheet, SheetHeader } from '@lib/tamagui-design-system/ui/sheet';
 import type { EditAlternative } from '@lib/voice-edit-dsl';
-import { X } from '@lib/tamagui-design-system/icons';
 import { useCallback } from 'react';
-import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
 
 import { compactVoiceError } from '../domain/voiceEditIdentity';
 
@@ -16,10 +16,10 @@ export type AlternativePickerProps = {
   testID?: string;
 };
 
-function confidenceVariant(pct: number, invalid: boolean) {
-  if (invalid) return 'destructive' as const;
+function confidenceTone(pct: number, invalid: boolean) {
+  if (invalid) return 'danger' as const;
   if (pct >= 80) return 'success' as const;
-  if (pct >= 50) return 'secondary' as const;
+  if (pct >= 50) return 'muted' as const;
   return 'warning' as const;
 }
 
@@ -40,11 +40,10 @@ function AlternativeRow({
   return (
     <ListItem
       testID={testID}
-      pressLog="off"
       onPress={() => onPress(alternative)}
     >
-      <XStack items="center" gap="$3">
-        <YStack flex={1} gap="$1" opacity={isInvalid ? 0.5 : 1}>
+      <Row align="center" gap="md">
+        <View style={{ flex: 1, gap: 2, opacity: isInvalid ? 0.5 : 1 }}>
           <Text variant="strong" testID={`${testID}-Label`}>
             {alternative.label}
           </Text>
@@ -56,20 +55,16 @@ function AlternativeRow({
           {isInvalid && alternative.invalidReason ? (
             <Text
               variant="small"
-              color="$red10"
+              tone="danger"
               testID={`${testID}-InvalidReason`}
             >
               {alternative.invalidReason}
             </Text>
           ) : null}
-        </YStack>
-        <Badge
-          variant={confidenceVariant(confidencePct, isInvalid)}
-          testID={`${testID}-Badge`}
-        >
-          {`${confidencePct}%`}
-        </Badge>
-      </XStack>
+        </View>
+        <Badge label={`${`${confidencePct}%`}`} tone={confidenceTone(confidencePct, isInvalid)}
+          testID={`${testID}-Badge`} />
+      </Row>
     </ListItem>
   );
 }
@@ -89,6 +84,7 @@ export function AlternativePicker({
   onDismiss,
   testID = 'AlternativePicker',
 }: AlternativePickerProps) {
+  const { colors } = useSkinTheme();
   const handleSelect = useCallback(
     (alt: EditAlternative) => {
       if (alt.valid === false) {
@@ -118,19 +114,13 @@ export function AlternativePicker({
   }, [onDismiss, testID]);
 
   return (
-    <Sheet
-      accessible={false}
-      open
-      onOpenChange={(next) => {
+    <Sheet accessible={false} open onOpenChange={(next) => {
         if (!next) handleClose();
-      }}
-      snapPoints={[90, 60]}
-      testID={testID}
-    >
+      }} snapPoints={[90, 60]} testID={testID}>
       <SheetHeader testID={`${testID}-Header`}>
-        <XStack items="center" gap="$3">
+        <Row align="center" gap="md">
           <Text
-            flex={1}
+            grow
             variant="muted"
             numberOfLines={2}
             testID={`${testID}-Transcript`}
@@ -139,24 +129,19 @@ export function AlternativePicker({
           </Text>
           <IconButton
             testID={`${testID}-Close`}
-            icon={X}
+            icon="x"
             variant="ghost"
-            aria-label="Close alternative picker"
+            accessibilityLabel="Close alternative picker"
             onPress={handleClose}
           />
-        </XStack>
+        </Row>
       </SheetHeader>
-      <Sheet.ScrollView testID={`${testID}-Content`}>
-        <YStack gap="$2.5" pb="$6">
+      <SheetScroll testID={`${testID}-Content`}>
+        <Stack gap={10} paddingBottom={32}>
           {alternatives.length === 0 ? (
-            <Text
-              variant="muted"
-              py="$10"
-              text="center"
-              testID={`${testID}-Empty`}
-            >
+            <PlacedText testID={`${testID}-Empty`} style={{ fontSize: 13, color: colors.textSecondary, paddingVertical: 60, textAlign: 'center' }}>
               No alternative interpretations were returned.
-            </Text>
+            </PlacedText>
           ) : (
             alternatives.map((alt, idx) => (
               <AlternativeRow
@@ -167,8 +152,8 @@ export function AlternativePicker({
               />
             ))
           )}
-        </YStack>
-      </Sheet.ScrollView>
+        </Stack>
+      </SheetScroll>
     </Sheet>
   );
 }

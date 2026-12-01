@@ -108,7 +108,7 @@ impl TranscriptResult {
     /// end are one row, a later plan replaces its turn's earlier one. Waiting requests, usage and the turn's own start and end are not rows.
     pub fn fold(thread: &str, events: &[Event]) -> TranscriptResult {
         let mut items: Vec<TranscriptItem> = Vec::new();
-        for event in events {
+        for event in crate::lifecycle::live_events(events) {
             let Ok(kind) = ThreadEvent::from_event(event) else { continue };
             let (seq, turn) = (event.seq, event.turn.clone());
             match kind {
@@ -200,7 +200,7 @@ mod tests {
             at(12, "u1", ThreadEvent::PlanUpdated { plan: "1. a".into() }),
             at(13, "u1", ThreadEvent::PlanUpdated { plan: "1. a\n2. b".into() }),
             at(14, "u1", ThreadEvent::Usage(crate::events::Usage { input_tokens: 1, output_tokens: 1, cache_read_tokens: None })),
-            at(15, "u1", ThreadEvent::TurnFinished { reason: FinishReason::Completed, cause: None }),
+            at(15, "u1", ThreadEvent::TurnFinished { reason: FinishReason::Completed, cause: None, provider_completion: None }),
             at(16, "u2", ThreadEvent::TurnStarted {}),
             at(17, "u2", ThreadEvent::message_delta(Role::Assistant, "Again".into())),
             at(18, "u2", ThreadEvent::Error { code: "RATE_LIMITED".into(), message: "slow down".into() }),

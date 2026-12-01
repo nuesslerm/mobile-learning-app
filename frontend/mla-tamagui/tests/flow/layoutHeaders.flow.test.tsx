@@ -5,8 +5,7 @@ import {
   setStackHeadersRendered,
   userEvent,
   waitFor,
-  within,
-} from '@lib/flow-test-harness';
+  within, flowSkin } from '@lib/flow-test-harness';
 import { useNativeHeaderStore } from '@lib/tamagui-design-system';
 import { Platform } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -31,7 +30,8 @@ const layouts = [
   ['/service-report', 'ServiceReportHeader', 'Service Report'],
 ] as const;
 
-describe('Layout headers', () => {
+// the ids are the design system header's; Orca's header has its own
+describe.runIf(flowSkin === 'tamagui')('Layout headers', () => {
   it.each(layouts)(
     'Given %s on web, When it mounts, Then the Tamagui header draws with its ids and Back goes back',
     async (route, testID) => {

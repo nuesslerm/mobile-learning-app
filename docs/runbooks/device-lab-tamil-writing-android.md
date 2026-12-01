@@ -1,9 +1,9 @@
 ---
 title: device-lab G2 native — Tamil writing on redroid (Android)
-verifies: Touch-driven Tamil handwriting on Android, including local guided tracing and self-check on freehand pads.
+verifies: Touch-driven Tamil handwriting on Android, including real strokes and self-check on the full-size pad.
 tier: agent-driven
 maxAgeDays: 30
-e2e: e2e/tamil-writing.lua
+e2e: e2e/tamil-native.lua
 ---
 
 # device-lab G2 native: Tamil writing on redroid
@@ -27,20 +27,18 @@ The driver script is `.agents/tmp/tamil9.sh` (scratch; its steps are the table b
 
 | # | Do | Expect |
 | --- | --- | --- |
-| 1 | Force-stop the app, `wf android open-link mla-tamagui://tamil/uyir-1`, swipe the page down (swipe at x=12, outside the canvas) | The stroke coach on அ |
-| 2 | Per stroke: `wf android draw-strokes-on --id TamilPracticeCanvasSurface --source guide`, swipe up, `assert-visible --id TamilPracticeStrokeScore` | The step advances; after the last stroke "NN% ON THE LINE", NN at least 80 |
-| 3 | `tap-on --id TamilPracticeNext` (the › sits above the card; scroll to the top first), repeat for the six letters of `uyir-1` | Six letters scored |
-| 4 | Force-stop, open `tamil/uyirmei-k`, steps 2 | Seventh letter scored |
-| 5 | Force-stop, open `tamil/write/uyir-a`, `draw-strokes-on --id TamilWriteCanvasSurface --source template`, `tap-on --id TamilWriteDone`, `assert-visible --id TamilWriteVerdict` | "Practice complete"; the ink stays visible |
-| 6 | Step 5 on `tamil/write/word-uyir-a`, `word-uyir-aa`, `word-uyir-i` | Each shows "Practice complete" |
-| 7 | `wf android stop-recording`; publish videos, screenshots, input log | One page |
+| 1 | Open `tamil/handwriting` and tap `TamilCharacter-uyir-a` | The full-size pad shows அ |
+| 2 | `wf android draw-strokes-on --id TamilWriteCanvasSurface --source template`, then tap `TamilWriteDone` | Visible ink and “Practice complete” |
+| 3 | Open `tamil/alphabet`, tap the first lesson and repeat step 2 | The same pad shows அ and saves its attempt |
+| 4 | Tap “Next character” and repeat step 2 for the rest of the lesson | ஆ இ ஈ உ ஊ each reach completion |
+| 5 | Open the existing `tamil/uyirmei-k` link and repeat step 2 | The full-size pad opens on க |
+| 6 | Repeat step 2 on `tamil/write/word-uyir-a`, `word-uyir-aa` and `word-uyir-i` | Each word shows “Practice complete” |
+| 7 | Stop the recording and publish the videos, screenshots and input log | One report links the artifacts |
 
 ## Gates
 
-1. Traced letters: all seven at least 80 percent ON THE LINE.
-2. Freehand letter: அ shows "Practice complete" after self-check.
-3. Words: அம்மா, ஆடு, இலை each show "Practice complete" after self-check.
-4. Input only: the input log holds touch strokes, taps and swipes.
+1. Letter and word pads show visible ink and “Practice complete” after actual touch input.
+2. The input log holds touch strokes and taps.
 
 ## Native differences from the browser run
 

@@ -2,6 +2,9 @@ name: iOS simulator learner suites
 on:
   workflow_call:
     inputs:
+      cache_drivers:
+        type: string
+        default: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions"}'
       update_branch:
         type: string
         default: e2e-ios
@@ -14,12 +17,17 @@ on:
       fresh:
         type: boolean
         required: true
+      driver:
+        type: string
+        default: appium
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN:
         required: false
 
 permissions:
+  actions: read
   contents: read
+  id-token: write
 
 jobs:
   simulator:
@@ -28,8 +36,9 @@ jobs:
     timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
-      WF_NATIVE_RUNTIME: xcode-27-iphone17-ios27.0-expo58.0.7
-      WF_IOS_XCTEST_DRIVER: '1'
+      WF_NATIVE_RUNTIME: xcode-27-iphone17-ios27.0-expo58.0.7-${{ inputs.driver == 'appium' && 'appium-wda16.17.5-preinstalled' || 'idb' }}
+      WF_IOS_DRIVER: ${{ inputs.driver }}
+      WF_IOS_XCTEST_DRIVER: ${{ inputs.driver == 'idb' && '1' || '0' }}
       WF_NATIVE_SAMPLE: ${{ inputs.sample }}
       WF_E2E_SHA: ${{ github.sha }}
       WF_EAS_UPDATE_BRANCH: ${{ inputs.update_branch }}
@@ -38,6 +47,7 @@ jobs:
       E2E_LEETCODE_BEARER: e2e-loopback-bearer
       WF_SITE: ci
       NX_DAEMON: 'false'
+      WF_BLOB_CACHE: ${{ (fromJSON(inputs.cache_drivers).nx.driver == 'blob' || fromJSON(inputs.cache_drivers).sccache == 'blob' || contains(vars.CACHE_BACKENDS || 'gha', 'blob')) && 'on' || 'off' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -46,12 +56,68 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22.22.0'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - name: Locate the pnpm store
+        id: pnpm-store
+        if: ${{ fromJSON(inputs.cache_drivers).pnpm == 'github-actions' }}
+        continue-on-error: true
+        env:
+          LOCK_HASH: ${{ hashFiles('pnpm-lock.yaml') }}
+        run: |
+          path=$(pnpm store path --silent)
+          arch=$(node -p process.arch)
+          # Keep the archive key that setup-node used.
+          prefix="node-cache-$RUNNER_OS-$arch-pnpm-"
+          test -n "$path"
+          test -n "$LOCK_HASH"
+          printf 'path=%s\nprefix=%s\nkey=%s%s\n' "$path" "$prefix" "$prefix" "$LOCK_HASH" >> "$GITHUB_OUTPUT"
+      - name: Restore the pnpm store
+        id: pnpm-cache
+        if: steps.pnpm-store.outputs.key != ''
+        timeout-minutes: 5
+        continue-on-error: true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: ${{ steps.pnpm-store.outputs.key }}
+          restore-keys: ${{ steps.pnpm-store.outputs.prefix }}
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - name: Check for a pnpm store saved during install
+        id: pnpm-save-check
+        if: ${{ inputs.sample == 1 && steps.pnpm-store.outputs.key != '' && steps.pnpm-cache.outputs.cache-hit != 'true' }}
+        timeout-minutes: 1
+        continue-on-error: true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: ${{ steps.pnpm-store.outputs.key }}
+          lookup-only: true
+      - name: Save the pnpm store
+        if: ${{ steps.pnpm-save-check.outcome != 'skipped' && steps.pnpm-save-check.outputs.cache-hit != 'true' }}
+        timeout-minutes: 5
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: ${{ steps.pnpm-store.outputs.key }}
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
+          mode: restore
+          stage: ios-e2e-tests
       - name: Build Darwin wf
         run: |
           cargo build --locked --manifest-path clis/Cargo.toml --profile deploy -p wf
           echo "$PWD/clis/target/deploy" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/sccache-cache
+        timeout-minutes: 5
+        continue-on-error: true
+        if: ${{ !cancelled() && inputs.sample == 1 && env.RUSTC_WRAPPER == 'sccache' }}
+        with:
+          driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
+          mode: save
+          stage: ios-e2e-tests
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ios-pointer
@@ -62,11 +128,15 @@ jobs:
         run: |
           printf '%s\n' "$PLAN" > "$RUNNER_TEMP/plan.json"
           echo "WF_EAS_POINTER_DIR=$RUNNER_TEMP/ios-pointer" >> "$GITHUB_ENV"
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: ./.github/actions/azure-nx-cache
+        continue-on-error: true
+        timeout-minutes: 4
         with:
-          path: .nx/cache
-          key: native-ios-nx-${{ runner.arch }}-${{ github.sha }}
-          restore-keys: native-ios-nx-${{ runner.arch }}-
+          driver: ${{ fromJSON(inputs.cache_drivers).nx.driver }}
+          sccache-driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
+          azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && !inputs.fresh }}
+          account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
+          identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
       - name: Check for cached journeys
         id: pick
         env:
@@ -76,8 +146,38 @@ jobs:
           if [[ "$FRESH" == true ]]; then flags+=(--fresh); fi
           wf test run --stage ios-e2e-tests --plan "$RUNNER_TEMP/plan.json" --probe "${flags[@]}" > "$RUNNER_TEMP/probe.json"
           echo "run=$(jq -er '.ran | length' "$RUNNER_TEMP/probe.json")" >> "$GITHUB_OUTPUT"
-      - name: Install simulator harness
-        if: steps.pick.outputs.run != '0'
+      - name: Start Appium for the simulator
+        if: steps.pick.outputs.run != '0' && inputs.driver == 'appium'
+        run: |
+          appium_dir="$RUNNER_TEMP/appium"
+          export APPIUM_HOME="$appium_dir/extensions"
+          npm install --prefix "$appium_dir" appium@3.9.1
+          "$appium_dir/node_modules/.bin/appium" driver install xcuitest@12.22.0
+          mkdir -p "$RUNNER_TEMP/test-runs"
+          wda_archive="$appium_dir/wda-simulator.zip"
+          curl -fsSL --retry 2 -o "$wda_archive" 'https://github.com/appium/appium-ios/releases/download/appium-webdriveragent@16.17.5/WebDriverAgentRunner-Build-Sim-arm64.zip'
+          printf '%s  %s\n' 6213563eba0147dd72595046d8c08e18b96fefe122540ef22faf6b5239d7b16b "$wda_archive" | shasum -a 256 -c -
+          unzip -q "$wda_archive" -d "$appium_dir"
+          wda_app="$appium_dir/WebDriverAgentRunner-Runner.app"
+          # The simulator release omits the outer signature resources. Sign only this disposable simulator bundle.
+          codesign --force --deep --sign - --preserve-metadata=entitlements "$wda_app"
+          codesign --verify --deep --strict "$wda_app"
+          # Reuse the booted simulator and start the pinned WDA without an in-session Xcode build.
+          caps=$(jq -cn --arg app "$wda_app" '{"appium:isHeadless":true,"appium:usePreinstalledWDA":true,"appium:prebuiltWDAPath":$app}')
+          env -u RUNNER_TRACKING_ID nohup "$appium_dir/node_modules/.bin/appium" --address 127.0.0.1 --port 4723 \
+            --default-capabilities "$caps" --log-no-colors --log-level warn \
+            > "$RUNNER_TEMP/test-runs/appium.log" 2>&1 < /dev/null &
+          echo "$!" > "$appium_dir/server.pid"
+          for _ in {1..30}; do
+            if curl --fail --silent --max-time 1 http://127.0.0.1:4723/status | jq -e '.value.ready' >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          tail -40 "$RUNNER_TEMP/test-runs/appium.log" >&2
+          exit 1
+      - name: Install idb simulator harness
+        if: steps.pick.outputs.run != '0' && inputs.driver == 'idb'
         run: |
           brew tap facebook/fb
           brew trust --formula facebook/fb/idb-companion
@@ -86,22 +186,25 @@ jobs:
           "$RUNNER_TEMP/idb/bin/pip" install fb-idb==1.1.7
           echo "$RUNNER_TEMP/idb/bin" >> "$GITHUB_PATH"
       - name: Build the native keyboard input harness
-        if: steps.pick.outputs.run != '0'
+        if: steps.pick.outputs.run != '0' && inputs.driver == 'idb'
         run: |
           runner=$(wf test prepare-ios --build-input | jq -er .xctestrun)
           echo "WF_IOS_INPUT_RUNNER=$runner" >> "$GITHUB_ENV"
-      - name: Start the LeetCode backend
+      # the desktop is the one the coding agent's paired case pairs the app with
+      - name: Start the LeetCode backend and a desktop to pair with
         if: steps.pick.outputs.run != '0'
-        run: wf test backends up --only leetcode-backend --leetcode-port 8789 --wait 240
+        run: wf test backends up --only leetcode-backend,agent-desktop --leetcode-port 8789 --wait 240
       - name: Install vault client for publishing evidence
         run: |
           release=bws-v2.1.0
-          curl -fsSL "https://github.com/bitwarden/sdk-sm/releases/download/$release/bws-aarch64-apple-darwin-2.1.0.zip" -o "$RUNNER_TEMP/bws.zip"
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 3 "https://github.com/bitwarden/sdk-sm/releases/download/$release/bws-aarch64-apple-darwin-2.1.0.zip" -o "$RUNNER_TEMP/bws.zip"
           unzip -o "$RUNNER_TEMP/bws.zip" -d "$RUNNER_TEMP/bws"
           echo "$RUNNER_TEMP/bws" >> "$GITHUB_PATH"
       - name: Boot the pinned simulator
         if: steps.pick.outputs.run != '0'
         run: |
+          # without this a prepare that failed is hidden by tee, and the next step fails on an empty device id
+          set -o pipefail
           wf test prepare-ios | tee "$RUNNER_TEMP/ios-device.json"
           echo "WF_IOS_UDID=$(jq -er .udid "$RUNNER_TEMP/ios-device.json")" >> "$GITHUB_ENV"
           echo "WF_NATIVE_DEVICE_INFO=$(jq -c . "$RUNNER_TEMP/ios-device.json")" >> "$GITHUB_ENV"
@@ -118,6 +221,17 @@ jobs:
           if [[ -f "$RUNNER_TEMP/ios-preflight/report.json" ]]; then
             wf test publish "$RUNNER_TEMP/ios-preflight"
           fi
+      - name: Renew Azure cache sign-in
+        if: ${{ steps.pick.outputs.run != '0' && !inputs.fresh && fromJSON(inputs.cache_drivers).nx.driver == 'azure' && github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
+        uses: ./.github/actions/azure-nx-cache
+        continue-on-error: true
+        timeout-minutes: 4
+        with:
+          driver: azure
+          sccache-driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
+          azure-enabled: 'true'
+          account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
+          identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
       - name: Run learner journeys
         env:
           FRESH: ${{ inputs.fresh }}
@@ -126,9 +240,19 @@ jobs:
           flags=()
           if [[ "$FRESH" == true ]]; then flags+=(--fresh); fi
           WF_PERFORMANCE_DB="$RUNNER_TEMP/harness-spans.sqlite" wf --performance test run --stage ios-e2e-tests --plan "$RUNNER_TEMP/plan.json" --out "$RUNNER_TEMP/e2e-runs" "${flags[@]}"
-      - name: Close XCTest automation
-        if: always() && env.WF_IOS_UDID != ''
-        run: wf test prepare-ios --stop-automation "$WF_IOS_UDID"
+      # says why a simulator shut down under a case; copied because an upload path outside the temp folder moves the artifact's root
+      - name: Keep the simulator service's log
+        if: ${{ !cancelled() && steps.pick.outputs.run != '0' }}
+        run: cp ~/Library/Logs/CoreSimulator/CoreSimulator.log "$RUNNER_TEMP/core-simulator.log"
+      - name: Close the simulator driver
+        if: always() && steps.pick.outputs.run != '0'
+        run: |
+          if [[ -n "$WF_IOS_UDID" ]]; then
+            wf test prepare-ios --stop-automation "$WF_IOS_UDID"
+          fi
+          if [[ "$WF_IOS_DRIVER" == appium && -f "$RUNNER_TEMP/appium/server.pid" ]]; then
+            kill -TERM "$(cat "$RUNNER_TEMP/appium/server.pid")"
+          fi
       - name: Upload simulator evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -136,6 +260,7 @@ jobs:
           name: test-runs-ios-e2e-sample-${{ inputs.sample }}
           path: |
             ${{ runner.temp }}/wf-xcui-*.log
+            ${{ runner.temp }}/core-simulator.log
             ${{ runner.temp }}/ios-device.json
             ${{ runner.temp }}/ios-preflight
             ${{ runner.temp }}/test-runs

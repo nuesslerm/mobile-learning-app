@@ -1,11 +1,7 @@
+import { KeyboardToolbarButton, KeyboardToolbarRail } from '@lib/skin/ui';
 import { toolbarItemKey } from '../../../domain/index';
 import type { Language } from '@lib/code-editor-api';
 import { Logger } from '@lib/logging';
-import {
-  KeyboardToolbarButton,
-  KeyboardToolbarRail,
-} from '@lib/tamagui-design-system';
-import { Settings2 } from '@lib/tamagui-design-system/icons';
 import React, { useMemo } from 'react';
 
 import { useEditorPreferencesStore } from '../../../state/editor/editorPreferencesStore';
@@ -81,7 +77,7 @@ export function SyntaxToolbar({
         testID="EditorSyntax-Configure"
         accessibilityLabel="Configure editor toolbar"
         label="Configure"
-        icon={Settings2}
+        icon="settings-2"
         tone="accent"
         onPress={() => {
           Logger.info('toolbar.configure_press', { itemCount: items.length });

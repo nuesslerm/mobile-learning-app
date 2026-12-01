@@ -1,0 +1,128 @@
+name: Native Conductor record and replay
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    name: native Conductor chat recordings
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
+      WF_USAGE: 'off'
+      WF_SITE: ci
+      WF_E2E_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22.22.0'
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - name: Build wf and Mimic
+        run: |
+          cargo build --locked --manifest-path clis/Cargo.toml --profile deploy -p wf -p wf-mimic
+          echo "$PWD/clis/target/deploy" >> "$GITHUB_PATH"
+          command -v ffmpeg >/dev/null || brew install ffmpeg
+      - name: Prepare a signed Conductor fixture
+        run: |
+          test "$(uname -m)" = arm64
+          root="$RUNNER_TEMP/native-conductor"
+          mkdir -p "$root/vendor"
+          curl -fsSL --retry 2 -o "$root/conductor.tar.gz" \
+            'https://cdn.crabnebula.app/asset/01M8CB8WB848TETSBSB0ZWNKVY'
+          printf '%s  %s\n' 48630bd92b5dff746f5ee31c0bde8af0406c427567d04fb1a762794561a5103b "$root/conductor.tar.gz" | shasum -a 256 -c -
+          tar -xzf "$root/conductor.tar.gz" -C "$root/vendor"
+          python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-seed.py "$root/seed" \
+            --app "$root/vendor/Conductor.app"
+      - name: Record and replay the stock chat window
+        run: |
+          root="$RUNNER_TEMP/native-conductor"
+          python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-replay.py \
+            "$root/seed/profile" "$root/seed/conductor-fixture" "$root/chat" > "$root/result.json"
+          jq -e '.ok and .recorded.ok and .offscreen.offscreen and (.offscreen.windowVisible == false)' "$root/chat/reference.json"
+          jq -e '.ok and .offscreen.offscreen and (.offscreen.windowVisible == false) and (.nativePort == null) and
+            (.replay == {mismatchCount: 0, upstreamConnections: 0})' "$root/chat/replay.json"
+          for source in "$root/seed/startup" "$root/chat/reference" "$root/chat/replay"; do
+            jq -e '.ok' "$source/report.json"
+            test -s "$source/run.mp4"
+          done
+          jq -se 'last | select(.ok and .replay) | {ok, replay}' "$root/result.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify native queue pause and resume
+        run: |
+          root="$RUNNER_TEMP/native-conductor"
+          python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-replay.py \
+            "$root/seed/profile" "$root/seed/conductor-fixture" "$root/queue" --queue-resume > "$root/queue.json"
+          jq -se 'last | select(.ok and (.queueResume == {interrupts: 1, queuedTurns: 1, sameThread: true}))' \
+            "$root/queue.json" >> "$GITHUB_STEP_SUMMARY"
+          jq -e '.ok and .recorded.ok and .offscreen.offscreen and (.offscreen.windowVisible == false)' "$root/queue/reference.json"
+          jq -e '.ok' "$root/queue/reference/report.json"
+          test -s "$root/queue/reference/run.mp4"
+      - name: Verify the pinned renderer through RCA
+        run: |
+          root="$RUNNER_TEMP/native-conductor"
+          cargo build --locked --manifest-path clis/Cargo.toml --profile deploy -p conductor-serve -p rca-exec
+          cargo build --locked --manifest-path backend/remote-chat-agent/Cargo.toml --profile deploy -p rca-service \
+            --target-dir "$RUNNER_TEMP/conductor-rca-build"
+          python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-mapper.py \
+            "$root/seed" "$PWD/clis/target/deploy" "$RUNNER_TEMP/conductor-rca-build/deploy/rca-service" \
+            "$root/mapper" > "$root/mapper.json"
+          jq -e 'select(.ok and .reopenedAfterGatewayRestart and .worktrees == 1 and .chats == 1 and .providerTurns == 1)' \
+            "$root/mapper.json" >> "$GITHUB_STEP_SUMMARY"
+          for phase in scripted reopened; do
+            jq -e '.ok and .offscreen.offscreen and (.offscreen.windowVisible == false) and (.nativePort == null)' \
+              "$root/mapper/$phase.json"
+            jq -e '.ok' "$root/mapper/$phase/report.json"
+            test -s "$root/mapper/$phase/run.mp4"
+          done
+      - name: Publish scoped reports and recordings
+        if: ${{ always() && !cancelled() }}
+        run: |
+          root="$RUNNER_TEMP/native-conductor"
+          for phase in startup reference replay queue-resume mapper-scripted mapper-reopened; do
+            case "$phase" in
+              startup) source="$root/seed/startup"; outcome="$root/seed/startup.json" ;;
+              queue-resume) source="$root/queue/reference"; outcome="$root/queue/reference.json" ;;
+              mapper-*) source="$root/mapper/${phase#mapper-}"; outcome="$source.json" ;;
+              *) source="$root/chat/$phase"; outcome="$root/chat/$phase.json" ;;
+            esac
+            if test -s "$outcome"; then
+              jq -c --arg phase "$phase" '{
+                phase: $phase, ok, exit, error, offscreen, reportProduced: (.report != null), replay
+              }' "$outcome"
+            fi
+            test -s "$source/report.json" || continue
+            clean="$root/reports/$phase"
+            mkdir -p "$clean"
+            recordings='[]'
+            if test -s "$source/run.mp4"; then
+              ffmpeg -nostdin -v error -i "$source/run.mp4" -map 0:v:0 -map_metadata -1 -c:v copy "$clean/run.mp4"
+              recordings='[{"path":"run.mp4","href":"run.mp4"}]'
+            fi
+            jq --arg phase "$phase" --argjson recordings "$recordings" '{
+              schema, ok, verdict, exitCode, platform, started, finished, startedMs, finishedMs, durationS, sha,
+              script: ("conductor-chat-" + $phase), device: "Conductor Desktop 0.101.2 offscreen fixture",
+              recordDir: ".", steps: [.steps[] | {kind, ms, n}], screenshots: [], recordings: $recordings,
+              message: (.message | if type == "string" then split(" -- broken:")[0] | split("; screenshot:")[0] else null end)
+            }' "$source/report.json" > "$clean/report.json"
+            jq -c '{script, ok, durationS, message, recordings: (.recordings | length)}' "$clean/report.json"
+            result="$root/reports/$phase-publish.json"
+            wf test publish "$clean" --no-record --out "$root/bundles" > "$result"
+            bundle=$(jq -er .bundle "$result")
+            if test "$recordings" != '[]'; then
+              jq -e '.readBack.ok' "$bundle"
+            fi
+            cmp "$clean/report.json" "$(dirname "$bundle")/report.json"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ always() && !cancelled() }}
+        with:
+          name: native-conductor-chat-recordings
+          path: ${{ runner.temp }}/native-conductor/bundles
+          retention-days: 10
+          if-no-files-found: warn

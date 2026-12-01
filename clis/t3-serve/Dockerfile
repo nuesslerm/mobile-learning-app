@@ -9,6 +9,8 @@ RUN apk add --no-cache ca-certificates
 # Dependencies first: cargo-chef compiles what the manifests and the lockfile name into an image layer, which `mode=max` exports and a recreated VM
 # imports; a source change then rebuilds the workspace crates alone.
 FROM docker.io/library/rust:1-bookworm AS chef
+COPY --chmod=755 clis/deploy/docker/cargo-sccache.sh /usr/local/bin/cargo-sccache
+RUN cargo-sccache --install
 RUN --mount=type=cache,id=cargo-registry-t3,target=/usr/local/cargo/registry \
     cargo install cargo-chef --locked --version 0.1.78
 WORKDIR /src
@@ -18,6 +20,7 @@ COPY .cargo/config.toml /src/.cargo/config.toml
 FROM chef AS planner
 COPY clis/Cargo.toml clis/Cargo.lock ./clis/
 COPY clis/wf-kit ./clis/wf-kit
+
 COPY clis/t3-serve ./clis/t3-serve
 # The wire contracts are copied one crate at a time: `wf` hashes the image from the crates its Dockerfile names, and a whole-directory COPY
 # would be dropped from the hash because that directory holds a workspace manifest. Their tests are not in the context (.dockerignore).
@@ -63,17 +66,30 @@ COPY --from=planner /recipe.json /recipe.json
 COPY --from=planner /skel /src/libraries/agent-api
 # No --locked: the recipe's lockfile is cut to this binary's packages; the build below checks the real one.
 RUN --mount=type=cache,id=cargo-registry-t3,target=/usr/local/cargo/registry \
-    cargo chef cook --release --recipe-path /recipe.json -p t3-serve
+    --mount=type=cache,id=sccache,target=/var/cache/sccache,sharing=locked \
+    --mount=type=secret,id=sccache-oidc \
+    --mount=type=secret,id=sccache-client,env=AZURE_CLIENT_ID \
+    --mount=type=secret,id=sccache-tenant,env=AZURE_TENANT_ID \
+    --mount=type=secret,id=sccache-account,env=SCCACHE_AZURE_STORAGE_ACCOUNT \
+    --mount=type=secret,id=sccache-container,env=SCCACHE_AZURE_BLOB_CONTAINER \
+    cargo-sccache chef cook --release --recipe-path /recipe.json -p t3-serve
 COPY --from=planner /src /src
 # Every source must be newer than the stub the cook layer compiled, or cargo keeps the stub.
 RUN --mount=type=cache,id=cargo-registry-t3,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=sccache,target=/var/cache/sccache,sharing=locked \
+    --mount=type=secret,id=sccache-oidc \
+    --mount=type=secret,id=sccache-client,env=AZURE_CLIENT_ID \
+    --mount=type=secret,id=sccache-tenant,env=AZURE_TENANT_ID \
+    --mount=type=secret,id=sccache-account,env=SCCACHE_AZURE_STORAGE_ACCOUNT \
+    --mount=type=secret,id=sccache-container,env=SCCACHE_AZURE_BLOB_CONTAINER \
     find /src/clis /src/libraries -not -path '/src/clis/target*' -name '*.rs' -exec touch {} + \
-    && cargo build --release --locked -p t3-serve --bin t3-serve \
+    && cargo-sccache build --release --locked -p t3-serve --bin t3-serve \
     && cp target/release/t3-serve /t3-serve
 
 FROM debian:bookworm-slim AS runtime
 COPY --from=aptcerts /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=builder /t3-serve /usr/local/bin/t3-serve
+RUN test -x /usr/local/bin/t3-serve
 ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
     T3_BIND=0.0.0.0 \
     T3_PORT=8797 \

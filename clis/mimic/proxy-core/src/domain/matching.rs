@@ -1,5 +1,6 @@
 //! Tells whether a live request is one the recording has. Two tiers: equal once credentials are masked, then equal once the
 //! set's rules have masked what varies between runs (ids a client makes up, timestamps).
+use super::conductor;
 use super::sanitize::without_machine_values;
 use mimic_core::json::{canonical, canonical_string};
 use mimic_core::rules::{Compiled, Normalizer, Rule, RuleSet, RulesError};
@@ -133,6 +134,11 @@ pub fn id_text(value: &Value) -> Option<String> {
 /// The id a client's envelope asks under: its own `id`, when it does not answer another request.
 pub fn request_id(envelope: &Value) -> Option<String> {
     let fields = envelope.as_object()?;
+    match envelope["type"].as_str() {
+        Some("invoke") => return envelope["id"].as_i64().map(|id| id.to_string()),
+        Some("response" | "channel" | "event") => return None,
+        _ => {}
+    }
     if fields.contains_key("requestId") {
         return None;
     }
@@ -141,21 +147,36 @@ pub fn request_id(envelope: &Value) -> Option<String> {
 
 /// The request an envelope belongs to: the `requestId` it names, else its `id`.
 pub fn reply_id(envelope: &Value) -> Option<String> {
+    match envelope["type"].as_str() {
+        Some("response") => return envelope["id"].as_i64().map(|id| id.to_string()),
+        Some("invoke" | "channel" | "event") => return None,
+        _ => {}
+    }
     let fields = envelope.as_object()?;
     fields.get("requestId").or_else(|| fields.get("id")).and_then(id_text)
 }
 
 pub fn tag(envelope: &Value) -> &str {
-    envelope["_tag"].as_str().unwrap_or_default()
+    envelope["_tag"].as_str().or_else(|| conductor::kind(envelope)).unwrap_or_default()
 }
 
-/// What a request asks for: the `tag` of an orchestration request or the `method` of a JSON-RPC one.
+/// The operation named by an orchestration, JSON-RPC or Conductor request.
 pub fn method(envelope: &Value) -> String {
+    if conductor::kind(envelope) == Some("invoke") {
+        return envelope["cmd"].as_str().unwrap_or_default().to_string();
+    }
     envelope["tag"].as_str().or_else(|| envelope["method"].as_str()).unwrap_or_default().to_string()
 }
 
 pub fn without_id(envelope: &Value) -> Value {
     let mut copy = envelope.clone();
+    conductor::canonical_channels(&mut copy);
+    conductor::omit_diagnostics(&mut copy);
+    conductor::normalize_shell_environment_id(&mut copy);
+    conductor::normalize_cached_user_write(&mut copy);
+    conductor::normalize_sidecar_request_id(&mut copy);
+    conductor::normalize_cancel_trace(&mut copy);
+    conductor::normalize_shell_exports(&mut copy);
     if let Some(fields) = copy.as_object_mut() {
         fields.remove("id");
     }
@@ -170,6 +191,112 @@ mod tests {
     fn keys() -> Keys {
         let secret: Vec<String> = SECRET_KEYS.iter().map(|s| s.to_string()).collect();
         Keys::new(&RuleSet::new(vec![Rule::UuidOrdinal]), &secret, Tolerance::default()).expect("rules compile")
+    }
+
+    #[test]
+    fn conductor_matches_the_same_git_command_with_fixture_shell_exports() {
+        // Given the renderer wraps a Git operation in its recorded and replay environments.
+        let request = |prefix: &str, resource: &str| json!({
+            "type": "invoke", "id": 1, "cmd": "execute_shell_command",
+            "args": {"command": format!("{prefix}{resource}"), "resourceCommand": resource, "shell": "/bin/zsh", "noRcs": true}
+        });
+        let resource = "cd '/fixture/workspace' && git worktree list";
+        let reference = request("export PATH='/home/tools' && export LANG='en_US.UTF-8' && ", resource);
+        let replay = request("export PATH='/usr/bin:/bin' && ", resource);
+
+        // When Mimic matches the two requests, Git arguments and other shell prefixes remain meaningful.
+        let key = |frame: &Value| keys().frame(&without_id(frame));
+        assert_eq!(key(&reference), key(&replay));
+        assert_ne!(key(&reference), key(&request("", "cd '/fixture/workspace' && git branch")));
+        assert_ne!(key(&reference), key(&request("export GIT_CONFIG='/fixture/gitconfig' && ", resource)));
+        assert_ne!(key(&reference), key(&request("echo unexpected && ", resource)));
+    }
+
+    #[test]
+    fn conductor_local_worktree_probe_matches_without_a_launchd_ssh_socket() {
+        // Given the recorded renderer exports a per-login socket before its local Git probe.
+        let request = |prefix: &str, resource: &str| json!({
+            "type": "invoke", "id": 1, "cmd": "execute_shell_command",
+            "args": {"command": format!("{prefix}{resource}"), "resourceCommand": resource, "shell": "/bin/zsh", "noRcs": true}
+        });
+        let socket = "export SSH_AUTH_SOCK='/var/run/com.apple.launchd.fixture/Listeners' && ";
+        let local = "cd \"/fixture/repo\" && git worktree list --porcelain";
+        let key = |frame: &Value| keys().frame(&without_id(frame));
+
+        // When the offline renderer runs without the login socket, it matches the same probe.
+        assert_eq!(key(&request(socket, local)), key(&request("", local)));
+
+        // Then the socket still matters for a fetch or a command that differs from the probe.
+        let fetch = "cd \"/fixture/repo\" && git fetch origin";
+        assert_ne!(key(&request(socket, fetch)), key(&request("", fetch)));
+        let wrapper = request(socket, local);
+        let mut modified = wrapper.clone();
+        modified["args"]["command"] = json!(format!("{socket}{local} && git fetch origin"));
+        assert_ne!(key(&modified), key(&wrapper));
+    }
+
+    #[test]
+    fn conductor_keeps_the_wrapped_resource_body_and_matches_the_runtime_shell_id() {
+        // Given identical resource commands wrapped in another shell command.
+        let request = |id: &str, preamble: &str, wrapped: &str| json!({
+            "type":"invoke", "id":1, "cmd":"execute_shell_command_cancellable",
+            "args": {"id":id, "command":format!("{preamble}{wrapped}"), "resourceCommand":"test -f fixture.txt", "shell":"zsh"}
+        });
+        let wrapped = "/bin/zsh -c 'test -f fixture.txt'";
+        let reference = request("1796000000000-2", "export PATH='/fixture/tools' && export HOME='/fixture/home' && ", wrapped);
+        let replay = request("1796000000300-5", "export PATH='/usr/bin:/bin' && ", wrapped);
+
+        // When the requests are keyed, a changed wrapper and caller-specified ID still differ.
+        let key = |frame: &Value| keys().frame(&without_id(frame));
+        assert_eq!(key(&reference), key(&replay));
+        assert_ne!(key(&reference), key(&request("1796000000300-5", "", "/bin/zsh -c 'test -d fixture.txt'")));
+        assert_ne!(key(&reference), key(&request("named-shell", "", wrapped)));
+    }
+
+    #[test]
+    fn conductor_matches_a_cache_write_to_its_redacted_recording() {
+        // Given the recorder replaced the whole private cache with a fixture value.
+        let write = |key: &str, value: &str| json!({
+            "type": "invoke", "id": 1, "cmd": "set_keychain_setting",
+            "args": {"key": key, "value": value}
+        });
+        let recorded = write("cached_user_data", "fx-conductor-keychain-2");
+        let live = write("cached_user_data", r#"{"apiToken":"fx-local","userData":{"id":"fixture"}}"#);
+
+        // When the client writes its cache, key and valid cache shape still matter.
+        let key = |frame: &Value| keys().frame(&without_id(frame));
+        assert_eq!(key(&recorded), key(&live));
+        assert_ne!(key(&recorded), key(&write("cached_user_data", "wrong shape")));
+        assert_ne!(key(&recorded), key(&write("conductor_api_token", "fx-conductor-keychain-2")));
+    }
+
+    #[test]
+    fn conductor_shell_environment_matches_across_runs() {
+        // Given the same shell probe runs with a new timestamp and ordinal.
+        let request = |id: &str, command: &str| json!({
+            "type": "invoke", "id": 1, "cmd": "execute_shell_command_cancellable",
+            "args": {"id": id, "command": command, "shell": "/bin/zsh"}
+        });
+        let first = request("user-shell-env-1796000000000-0", "printenv");
+        let second = request("user-shell-env-1796000000010-2", "printenv");
+
+        // When the probes are keyed, only their run-specific arguments are ignored.
+        let key = |frame: &Value| keys().frame(&without_id(frame));
+        assert_eq!(key(&first), key(&second));
+        assert_ne!(key(&first), key(&request("user-shell-env-1796000000010-2", "uname")));
+        assert_ne!(key(&first), key(&request("caller-owned-id", "printenv")));
+    }
+
+    #[test]
+    fn conductor_log_batches_match_without_their_runtime_records() {
+        // Given log submissions whose contents and invoke IDs changed.
+        let first = json!({"type":"invoke","id":1,"cmd":"submit_app_logs","args":{"records":["first"],"session":"fixture"}});
+        let second = json!({"type":"invoke","id":2,"cmd":"submit_app_logs","args":{"records":["second"],"session":"fixture"}});
+
+        // When they are keyed for replay, only the records and invoke ID are dynamic.
+        assert_eq!(keys().frame(&without_id(&first)), keys().frame(&without_id(&second)));
+        let other = json!({"type":"invoke","id":2,"cmd":"submit_app_logs","args":{"records":["second"],"session":"other"}});
+        assert_ne!(keys().frame(&without_id(&first)), keys().frame(&without_id(&other)));
     }
 
     #[test]

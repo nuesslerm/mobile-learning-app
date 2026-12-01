@@ -1,26 +1,20 @@
 import { Logger } from '@lib/logging';
-import {
-  Icon,
-  InsetGroup,
-  ListItem,
-  ScreenHeader,
-  Text,
-  ToggleGroup,
-  ToggleGroupItem,
-  View,
-} from '@lib/tamagui-design-system';
-import { MessageSquare, Sparkles, Zap } from '@lib/tamagui-design-system/icons';
+import { backTo } from '@lib/navigation';
+import { type IconName } from '@lib/skin';
+import { Row, Stack } from '@lib/skin/layout';
+import { Icon, InsetGroup, ListItem, ScreenHeader, ScreenScroll, Text, ToggleGroup } from '@lib/skin/ui';
 import * as React from 'react';
-import { ScrollView } from 'react-native';
-
-import { backTo } from '@lib/tamagui-design-system/lib/backTo';
 
 type CategoryId = 'push' | 'digest' | 'updates';
 
-const CATEGORIES: { id: CategoryId; label: string; icon: typeof Zap }[] = [
-  { id: 'push', label: 'Push notifications', icon: Zap },
-  { id: 'digest', label: 'Digest email', icon: MessageSquare },
-  { id: 'updates', label: 'Product updates', icon: Sparkles },
+const CATEGORIES: { id: CategoryId; label: string; icon: IconName }[] = [
+  { id: 'push', label: 'Push notifications', icon: 'zap' },
+  { id: 'digest', label: 'Digest email', icon: 'message-square' },
+  { id: 'updates', label: 'Product updates', icon: 'sparkles' },
+];
+const CHOICES = [
+  { value: 'off', label: 'Off' },
+  { value: 'on', label: 'On' },
 ];
 
 export function NotificationSettingsScreen() {
@@ -30,15 +24,8 @@ export function NotificationSettingsScreen() {
     updates: 'on',
   });
 
-  const setCategory = (id: CategoryId, value: string) => {
-    setPrefs((prev) => ({
-      ...prev,
-      [id]: value === 'on' ? 'on' : 'off',
-    }));
-  };
-
   return (
-    <View flex={1} bg="$background" testID="NotificationSettingsScreen">
+    <Stack fill surface="base" testID="NotificationSettingsScreen">
       <ScreenHeader
         glass
         testID="NotificationSettingsScreenHeader"
@@ -48,89 +35,33 @@ export function NotificationSettingsScreen() {
           backTo('/settings');
         }}
       />
-      <ScrollView
-        testID="NotificationSettingsScreen-ScrollView"
-        contentContainerStyle={{ paddingVertical: 16, gap: 12 }}
-      >
+      <ScreenScroll testID="NotificationSettingsScreen-ScrollView">
         <InsetGroup testID="NotificationSettingsScreen-Group">
           {CATEGORIES.map((category) => (
-            <ListItem
-              key={category.id}
-              variant="grouped"
-              pressLog="off"
-              testID={`NotificationSettingsScreen-Row-${category.id}`}
-            >
-              <View
-                flexDirection="row"
-                items="center"
-                justify="space-between"
-                gap="$3"
-                flex={1}
-                testID={`NotificationSettingsScreen-RowContent-${category.id}`}
-              >
-                <View
-                  flexDirection="row"
-                  items="center"
-                  gap="$3"
-                  flex={1}
-                  testID={`NotificationSettingsScreen-RowLeading-${category.id}`}
-                >
-                  <Icon
-                    as={category.icon}
-                    size={18}
-                    color="$color11"
-                    testID={`NotificationSettingsScreen-Icon-${category.id}`}
-                  />
-                  <Text
-                    testID={`NotificationSettingsScreen-Label-${category.id}`}
-                  >
-                    {category.label}
-                  </Text>
-                </View>
+            <ListItem key={category.id} variant="grouped" testID={`NotificationSettingsScreen-Row-${category.id}`}>
+              <Row align="center" distribute="between" gap="md" fill testID={`NotificationSettingsScreen-RowContent-${category.id}`}>
+                <Row align="center" gap="md" fill testID={`NotificationSettingsScreen-RowLeading-${category.id}`}>
+                  <Icon name={category.icon} size={18} tone="muted" testID={`NotificationSettingsScreen-Icon-${category.id}`} />
+                  <Text testID={`NotificationSettingsScreen-Label-${category.id}`}>{category.label}</Text>
+                </Row>
                 <ToggleGroup
-                  type="single"
                   size="sm"
+                  options={CHOICES}
                   value={prefs[category.id]}
                   onValueChange={(value) => {
-                    Logger.info('settings.notifications.categoryChanged', {
-                      category: category.id,
-                      value,
-                    });
-                    setCategory(category.id, value);
+                    Logger.info('settings.notifications.categoryChanged', { category: category.id, value });
+                    setPrefs((prev) => ({ ...prev, [category.id]: value === 'on' ? 'on' : 'off' }));
                   }}
                   testID={`NotificationSettingsScreen-Toggle-${category.id}`}
-                >
-                  <ToggleGroupItem
-                    value="off"
-                    testID={`NotificationSettingsScreen-Toggle-${category.id}-Off`}
-                  >
-                    <Text
-                      variant="small"
-                      testID={`NotificationSettingsScreen-Toggle-${category.id}-OffLabel`}
-                    >
-                      Off
-                    </Text>
-                  </ToggleGroupItem>
-                  <ToggleGroupItem
-                    value="on"
-                    testID={`NotificationSettingsScreen-Toggle-${category.id}-On`}
-                  >
-                    <Text
-                      variant="small"
-                      testID={`NotificationSettingsScreen-Toggle-${category.id}-OnLabel`}
-                    >
-                      On
-                    </Text>
-                  </ToggleGroupItem>
-                </ToggleGroup>
-              </View>
+                />
+              </Row>
             </ListItem>
           ))}
         </InsetGroup>
-        <Text variant="muted" mx="$4" testID="NotificationSettingsScreen-Note">
+        <Text variant="muted" marginX="lg" testID="NotificationSettingsScreen-Note">
           Local only — this screen is not connected to an account service.
         </Text>
-      </ScrollView>
-    </View>
+      </ScreenScroll>
+    </Stack>
   );
 }

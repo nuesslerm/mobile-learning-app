@@ -1,0 +1,41 @@
+{
+  "name": "@lib/navigation",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./headerEnv": "./src/core/headerEnv.ts",
+    "./createNativeHeaderStore": "./src/core/createNativeHeaderStore.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint -c ../../.oxlintrc.json --deny-warnings && depcruise src --config .dependency-cruiser.cjs --ignore-known",
+    "test": "vitest run",
+    "test:unit": "vitest run"
+  },
+  "dependencies": {
+    "@lib/logging": "workspace:*",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "zustand": "^5.0.14"
+  },
+  "peerDependencies": {
+    "expo-router": "~58.0.32",
+    "react": "catalog:",
+    "react-native": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.1",
+    "@types/react": "catalog:",
+    "@typescript/native": "catalog:",
+    "dependency-cruiser": "^17.4.3",
+    "expo-router": "~58.0.32",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "arch": {
+    "type": "hexagonal-library"
+  }
+}

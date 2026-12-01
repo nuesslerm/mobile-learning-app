@@ -1,18 +1,16 @@
+import { type WorkspaceTabInputHandle } from '@lib/skin';
+import { Button } from '@lib/skin/ui';
 import {
   lazy,
   Suspense,
   useEffect,
   useRef,
   useState,
-  type ComponentRef,
 } from 'react';
 import {
-  Button,
   Keyboard,
   Pressable,
   ScrollView,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
 import type { Pairing } from '../../domain/mobile';
@@ -25,8 +23,8 @@ import type {
 import { Logger } from '@lib/logging';
 
 import { TerminalMedia } from './TerminalMedia';
-import { Keyboard as KeyboardIcon, Monitor } from 'lucide-react-native';
 import { TabControl, useTabColors } from './TabControls';
+import { TabIcon, TabText as Text, TabInput as TextInput } from './tabParts';
 
 const TerminalScreen = lazy(() => import('./TerminalScreen'));
 
@@ -88,7 +86,7 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
     };
   }, [api, pair, layout, tab, revision]);
   const c = useTabColors();
-  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const input = useRef<WorkspaceTabInputHandle>(null);
   const [mediaError, setMediaError] = useState('');
   const [focused, setFocused] = useState(false);
   const [fit, setFit] = useState(true);
@@ -129,7 +127,7 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#191b26' }}>
+    <View style={{ flex: 1, backgroundColor: c.terminal.background }}>
       <View
         style={{ flex: 1 }}
         onLayout={(e) => {
@@ -154,10 +152,11 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
             cols={size.cols}
             rows={size.rows}
             fontSize={fontSize}
+            theme={c.terminal}
             dom={{
               useExpoDOMWebView: false,
               scrollEnabled: false,
-              style: { flex: 1, backgroundColor: '#191b26' },
+              style: { flex: 1, backgroundColor: c.terminal.background },
             }}
           />
         </Suspense>
@@ -167,7 +166,7 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
           <Text accessibilityRole="alert" style={{ color: 'white' }}>
             {error}
           </Text>
-          <Button title="Reconnect" onPress={() => retry((n) => n + 1)} />
+          <Button label="Reconnect" onPress={() => retry((n) => n + 1)} />
         </>
       )}
       <View
@@ -194,14 +193,14 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
               focused ? Keyboard.dismiss() : input.current?.focus()
             }
           >
-            <KeyboardIcon size={17} color={c.ink} />
+            <TabIcon name="keyboard" size={17} color={c.ink} />
           </TabControl>
           <TabControl
             terminal
             label="Fit terminal to screen"
             onPress={() => setFit((v) => !v)}
           >
-            <Monitor size={16} color={c.ink} />
+            <TabIcon name="monitor" size={16} color={c.ink} />
           </TabControl>
           <TabControl
             terminal
@@ -271,13 +270,13 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
               alignItems: 'center',
               gap: 8,
               borderWidth: focused ? 2 : 1,
-              borderColor: focused ? '#3875ff' : c.border,
+              borderColor: focused ? c.focus : c.border,
               borderRadius: 12,
               minHeight: 46,
               paddingHorizontal: 10,
             }}
           >
-            <KeyboardIcon size={16} color={c.muted} />
+            <TabIcon name="keyboard" size={16} color={c.muted} />
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 10, fontWeight: '600', color: c.muted }}>
                 Live input

@@ -1,0 +1,185 @@
+use crate::support::{MockReply, MockServer, SlotSandbox};
+use serde_json::{json, Value};
+
+#[test]
+fn ios_hierarchy_reports_the_empty_tree_from_a_cold_idb_companion() {
+    // Given the zero-sized placeholder returned on a fresh simulator.
+    let sandbox = SlotSandbox::new("wf-ios-empty-idb-");
+    sandbox.file(
+        "clis/wf-harness/src/ios/bridge.py",
+        r#"import json, sys
+for request in sys.stdin:
+    print(json.dumps({"value": [{"role": None, "type": None, "frame": {"width": 0, "height": 0}}]}), flush=True)
+"#,
+    );
+
+    // When the caller asks for the hierarchy.
+    let run = sandbox.run(&["ios", "hierarchy", "--device", "fixture-sim", "--driver", "idb"], &[]);
+
+    // Then the result explains the empty screen and points to the Appium driver.
+    assert_eq!(run.exit_code, 1, "{}{}", run.stdout, run.stderr);
+    let reply: Value = serde_json::from_str(run.stdout.trim()).unwrap();
+    assert_eq!(reply["ok"], false);
+    let error = reply["error"].as_str().unwrap();
+    assert!(error.contains("idb returned an empty accessibility tree"), "{error}");
+    assert!(error.contains("--driver appium"), "{error}");
+}
+
+#[test]
+fn appium_lists_and_taps_with_the_existing_ios_selectors() {
+    // Given a selected simulator whose Appium tree contains visible and hidden buttons.
+    let sandbox = SlotSandbox::new("wf-ios-appium-");
+    sandbox.file(
+        "clis/wf-harness/src/ios/appium.py",
+        include_str!("../../src/ios/appium.py"),
+    );
+    let service = MockServer::start(None);
+    let url = format!("http://127.0.0.1:{}", service.port);
+    let env = [
+        ("WF_IOS_APPIUM_URL", url.as_str()),
+        ("WF_IOS_DRIVER", "idb"),
+    ];
+    let xml = r#"<AppiumAUT><XCUIElementTypeButton name="demo" label="Demo" visible="true" x="5" y="10" width="40" height="20"/><XCUIElementTypeButton name="demo" label="Hidden" visible="false" x="5" y="10" width="40" height="20"/></AppiumAUT>"#;
+    service.routes(&[
+        (
+            "POST /session",
+            MockReply::json(200, json!({"value":{"sessionId":"fixture"}})),
+        ),
+        (
+            "GET /session/fixture/source",
+            MockReply::json(200, json!({"value":xml})),
+        ),
+        (
+            "GET /session/fixture/window/rect",
+            MockReply::json(200, json!({"value":{"width":100,"height":200}})),
+        ),
+        (
+            "POST /session/fixture/execute/sync",
+            MockReply::json(200, json!({"value":{"scale":3}})),
+        ),
+        (
+            "POST /session/fixture/actions",
+            MockReply::json(200, json!({"value":null})),
+        ),
+    ]);
+
+    // When the CLI lists the screen and taps the discovered test ID, then reads the screen again.
+    let options = ["--device", "fixture-sim", "--driver", "appium"];
+    let command = |words: &[&str]| {
+        let args = [["ios"].as_slice(), words, &options].concat();
+        let run = sandbox.run(&args, &env);
+        assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+        serde_json::from_str::<Value>(run.stdout.trim()).unwrap()["result"].clone()
+    };
+    let first = command(&["hierarchy"]);
+    let tap = command(&["tap-on", "--id", "demo"]);
+    let after = command(&["hierarchy"]);
+
+    // Then the shared selector picks the visible element and all commands share one session.
+    assert_eq!(first[0]["AXUniqueId"], "demo");
+    assert_eq!(tap["x"], json!(25.0));
+    assert_eq!(tap["y"], json!(20.0));
+    assert_eq!(after, first);
+    let requests = service.requests();
+    let mut starts = requests.iter().filter(|r| r.url == "/session");
+    let start: Value = serde_json::from_str(&starts.next().unwrap().body).unwrap();
+    assert!(starts.next().is_none());
+    assert_eq!(
+        start["capabilities"]["alwaysMatch"]["appium:wdaLaunchTimeout"],
+        150_000
+    );
+    let gesture = requests
+        .iter()
+        .find(|r| r.url.ends_with("/actions"))
+        .unwrap();
+    let payload: Value = serde_json::from_str(&gesture.body).unwrap();
+    assert_eq!(payload["actions"][0]["actions"][0]["x"], 25);
+}
+
+#[test]
+fn appium_sends_ios_shortcuts_as_keyboard_events() {
+    // Given a focused field and a visible keyboard on a selected Appium simulator.
+    let sandbox = SlotSandbox::new("wf-ios-appium-keys-");
+    sandbox.file(
+        "clis/wf-harness/src/ios/appium.py",
+        include_str!("../../src/ios/appium.py"),
+    );
+    let service = MockServer::start(None);
+    let url = format!("http://127.0.0.1:{}", service.port);
+    service.routes(&[
+        (
+            "POST /session",
+            MockReply::json(200, json!({"value":{"sessionId":"keyboard"}})),
+        ),
+        (
+            "POST /session/keyboard/execute/sync",
+            MockReply::json(200, json!({"value":true})),
+        ),
+    ]);
+
+    // When a script or caller asks to move the caret to the end.
+    let run = sandbox.run(
+        &[
+            "ios",
+            "press-key",
+            "Ctrl+End",
+            "--device",
+            "keyboard-sim",
+            "--driver",
+            "appium",
+        ],
+        &[("WF_IOS_APPIUM_URL", &url)],
+    );
+
+    // Then Appium receives the native key and command modifier instead of typed characters.
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    let requests = service.requests();
+    let event: Value = serde_json::from_str(&requests.last().unwrap().body).unwrap();
+    assert_eq!(
+        event,
+        json!({"script":"mobile: keys","args":[{"keys":[{"key":"XCUIKeyboardKeyDownArrow","modifierFlags":16}]}]})
+    );
+}
+
+#[test]
+fn a_timed_out_ios_run_finalizes_its_recording() {
+    // Given an iOS recorder that finalizes its file when it receives SIGINT.
+    let sandbox = SlotSandbox::new("wf-ios-stop-recording-");
+    sandbox.stub(
+        "xcrun",
+        r#"trap 'printf "%s" "saved recording" > "$6"; exit 0' INT
+printf "%s\n" "$$" > recorder.pid
+while :; do sleep 0.05; done"#,
+    );
+    let script = sandbox.file(
+        "stop.lua",
+        r#"for _ = 1, 100 do
+    local pid_file = io.open("recorder.pid")
+    if pid_file then
+        local recorder = pid_file:read("*number")
+        pid_file:close()
+        if recorder then
+            assert(os.execute("kill -TERM " .. recorder .. "; kill -TERM $PPID"))
+            sleep_ms(30000)
+        end
+    end
+    sleep_ms(50)
+end
+error("recorder never started")"#,
+    );
+
+    // When the timeout signals both the recorder and the test process.
+    let run = sandbox.run(
+        &["ios", "test", &script, "--device", "fixture-ios", "--test-output-dir", "result"],
+        &[],
+    );
+
+    // Then the stopped test has a report and its recorder has finished.
+    assert_eq!(run.exit_code, 124, "{}{}", run.stdout, run.stderr);
+    let result = sandbox.repo.join("result");
+    let report: Value =
+        serde_json::from_slice(&std::fs::read(result.join("report.json")).unwrap()).unwrap();
+    assert!(report["message"].as_str().unwrap().contains("SIGTERM received"));
+    assert_eq!(std::fs::read(result.join("run.mp4")).unwrap(), b"saved recording");
+    assert_eq!(report["recordings"].as_array().unwrap().len(), 1);
+}

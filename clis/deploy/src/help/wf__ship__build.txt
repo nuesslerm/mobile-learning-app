@@ -3,8 +3,7 @@ Usage: wf ship build [options] <app>
 Build the images of an app, and the sidecar images its compose pulls on the same
 tag, with the docker CLI against whatever DOCKER_HOST names, and push them to
 docker.io/nuesslerm. In CI that is the local
-daemon of the hosted runner (the build-image action). It never touches the VM
-or vm-ops-api. An image whose input hash (nx-<hash>) is already in the registry is
+daemon of the hosted runner (the build-image action). It touches no deployed service. An image whose input hash (nx-<hash>) is already in the registry is
 re-tagged for the commit, never rebuilt. Prints one JSON line:
 {"app","tag","commit","images":[{"image","ref","reused","pushed"}]}.
 DOCKERHUB_TOKEN (and DOCKERHUB_USERNAME, default nuesslerm) are read from the
@@ -13,7 +12,7 @@ A failed build (a registry 504 on a base image) is run again, up to 4 attempts
 with 15 s, 30 s, 45 s backoff; only the last attempt's failure fails the verb.
 
 Options:
-  --tag <tag>        Docker tag to push (required)
+  --tag <tag>        Docker tag for the image (required)
   --ref <ref>        Commit of this checkout to hash and label the images with
                      (default HEAD)
   --platform <p>     Target platform (default linux/arm64, what the VM runs)
@@ -24,9 +23,11 @@ Options:
                      no cache export, no re-tag of an image whose hash the
                      registry holds. The GitHub-hosted twin of the CI uses it
                      to time the builds without shipping (its images are x64)
-  --fresh            Rebuild every image with no layer cache and no reuse of an
-                     image of the same hash, and push it as usual (a commit tag
-                     `[cache:no]` sets it in CI)
+  --load             Load each built image into the selected Docker engine.
+                     Reports "loaded":true. Uses the local builder and cache.
+                     No Docker Hub login, registry cache, or push.
+  --fresh            Rebuild every image with no layer cache or hash reuse
+                     (a commit tag `[cache:no]` sets it in CI)
   --images           Print {"app","images":[...]} (empty for an app with no image)
                      and exit: no credential, no docker call
   -h, --help         display help for command

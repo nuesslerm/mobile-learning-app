@@ -106,8 +106,8 @@ pub const ACTIONS: &[Action] = &[
     },
     Action {
         name: GIT_COMPARE,
-        about: "How `head` differs from `base`: the merge base, commits ahead and behind, the commits of `head`, and the files it changed since the merge base.",
-        properties: &[WORKTREE, Property { name: "base", kind: "string", about: "The revision to compare against" }, Property { name: "head", kind: "string", about: "The revision compared" }, Property { name: "limit", kind: "integer", about: "At most this many commits (default 50)" }],
+        about: "How `head` differs from `base`: the merge base, commits ahead and behind, the commits of `head`, and the files it changed since the merge base (or directly between the revisions when requested).",
+        properties: &[WORKTREE, Property { name: "base", kind: "string", about: "The revision to compare against" }, Property { name: "head", kind: "string", about: "The revision compared" }, Property { name: "direct", kind: "boolean", about: "Compare file changes directly between the two revisions" }, Property { name: "limit", kind: "integer", about: "At most this many commits (default 50)" }],
         required: &["base", "head"],
     },
     Action { name: GIT_UPSTREAM, about: "The current branch's upstream and how far it is ahead and behind, the configured remotes, and the branch origin's HEAD points at.", properties: &[WORKTREE], required: &[] },
@@ -212,7 +212,7 @@ pub const ACTIONS: &[Action] = &[
     Action {
         name: GIT_CHECKPOINT,
         about: "Record the working tree as it is now (tracked and untracked files, not ignored ones) as a commit under `refs/rca/checkpoints/<thread>/<turn>`, built on a private index: the repository's index, branch, HEAD and files are never touched. Restore it with `git_discard` (`scope` all, `untracked`, `source` that ref).",
-        properties: &[WORKTREE, Property { name: "thread", kind: "string", about: "The thread the checkpoint belongs to: letters, digits, `.`, `_` and `-`" }, Property { name: "turn", kind: "string", about: "The turn that is about to start: letters, digits, `.`, `_` and `-`; a checkpoint of the same turn is replaced" }],
+        properties: &[WORKTREE, Property { name: "thread", kind: "string", about: "The thread the checkpoint belongs to: letters, digits, `.`, `_` and `-`" }, Property { name: "turn", kind: "string", about: "The turn that is about to start: letters, digits, `.`, `_` and `-`; a checkpoint of the same turn is replaced" }, Property { name: "alias", kind: "string", about: "Optional additional ref under refs/<client>-checkpoints/" }],
         required: &["thread", "turn"],
     },
     Action {
@@ -246,6 +246,19 @@ pub fn checkpoint_id<'a>(what: &str, value: &'a str) -> ExecResult<&'a str> {
     if bad {
         return Err(ExecError::invalid_args(format!("`{what}` must be at most {CHECKPOINT_ID_MAX} letters, digits, `.`, `_` or `-`, not starting with `-` or `.`")));
     }
+    Ok(value)
+}
+
+/// Client aliases live under a dedicated checkpoint namespace and cannot name ordinary Git refs.
+pub fn checkpoint_alias(value: &str) -> ExecResult<&str> {
+    let (namespace, name) = value
+        .strip_prefix("refs/")
+        .and_then(|path| path.split_once('/'))
+        .ok_or_else(|| ExecError::invalid_args("checkpoint alias must be under refs/<client>-checkpoints/"))?;
+    let client = namespace.strip_suffix("-checkpoints")
+        .ok_or_else(|| ExecError::invalid_args("checkpoint alias must be under refs/<client>-checkpoints/"))?;
+    checkpoint_id("client", client)?;
+    checkpoint_id("alias", name)?;
     Ok(value)
 }
 

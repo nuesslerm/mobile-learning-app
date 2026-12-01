@@ -2,6 +2,13 @@ name: Install wf
 description: >-
   A static (musl) `wf` built from clis/ with the deploy profile, installed once per clis/ tree into the runner tool cache
   beside the binaries it runs for `wf t3` and `wf exec`, and put on PATH. A job whose clis/ tree is already installed builds nothing.
+inputs:
+  compile-cache:
+    description: Set up sccache when the wf binaries need to be built
+    default: "false"
+  sccache-driver:
+    description: github-actions, disk, blob, or off
+    default: github-actions
 runs:
   using: composite
   steps:
@@ -16,6 +23,15 @@ runs:
       with:
         path: ${{ runner.tool_cache }}/clis/${{ steps.tree.outputs.tree }}
         key: wfbin-${{ runner.arch }}-${{ steps.tree.outputs.tree }}-${{ steps.tree.outputs.pin }}
+    - uses: ./.github/actions/sccache-cache
+      if: ${{ inputs.compile-cache == 'true' && steps.bins.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      env:
+        SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
+      with:
+        driver: ${{ inputs.sccache-driver }}
+        mode: restore
+        stage: wf-build
     - shell: bash
       env:
         CARGO_TARGET_DIR: ${{ github.workspace }}/../../wf-cargo-target
@@ -26,8 +42,8 @@ runs:
         rm -f node_modules/.bin/wf
         root=$RUNNER_TOOL_CACHE/clis; sudo=$([ "$(id -u)" = 0 ] || echo sudo)
         dir=$root/$tree
-        # wf runs `t3`, `exec` and `mimic` as the binaries beside it (clis/wf/src/external.rs); each is also its package's name
-        bins="t3-serve rca-exec wf-mimic wf"
+        # External commands use the binaries beside wf.
+        bins="t3-serve conductor-serve rca-serve rca-exec wf-mimic wf"
         complete=true; for bin in $bins; do [ -x "$dir/$bin" ] || complete=false; done
         if [ "$complete" = false ]; then
           target=$(uname -m)-unknown-linux-musl

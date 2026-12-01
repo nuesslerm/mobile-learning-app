@@ -1,0 +1,99 @@
+name: Azure compiler cache
+description: Configure a disk-first sccache using workload identity for Azure.
+inputs:
+  driver:
+    description: azure for Azure Blob Storage, or github-actions for the archive benchmark.
+    default: azure
+  install:
+    description: Install sccache on the runner. Docker builds only need the identity.
+    default: 'true'
+  account:
+    description: Azure Storage account for the compiler cache.
+    required: true
+  container:
+    description: Azure Blob container for compiler results.
+    required: true
+  identity:
+    description: JSON with clientId and tenantId for the workload identity.
+    required: true
+  prefix:
+    description: Run-specific Azure object prefix for the controlled benchmark.
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Install the passwordless sccache release
+      if: inputs.install == 'true'
+      shell: bash
+      run: |
+        version=v0.20.1
+        asset="sccache-$version-x86_64-unknown-linux-musl"
+        dir="$RUNNER_TEMP/sccache-azure-bin"
+        mkdir -p "$dir"
+        curl --fail --silent --show-error --location --max-time 60 --retry 1 \
+          "https://github.com/mozilla/sccache/releases/download/$version/$asset.tar.gz" -o "$dir/$asset.tar.gz"
+        printf '%s  %s\n' c9f6c5a3ae84d9da0956b28c357a365827bda33f3383647fc0b67484c74a5ea9 "$dir/$asset.tar.gz" | sha256sum --check --status
+        tar -xf "$dir/$asset.tar.gz" -C "$dir" --strip-components=1 "$asset/sccache"
+        "$dir/sccache" --version
+        echo "$dir" >> "$GITHUB_PATH"
+        {
+          echo "RUSTC_WRAPPER=sccache"
+          echo "CARGO_INCREMENTAL=0"
+          echo "SCCACHE_DIR=$RUNNER_TEMP/sccache-azure-disk"
+          echo "SCCACHE_CACHE_SIZE=2G"
+          echo "SCCACHE_SERVER_PORT=4228"
+        } >> "$GITHUB_ENV"
+    - name: Configure Azure workload identity
+      if: inputs.driver == 'azure'
+      continue-on-error: true
+      shell: bash
+      env:
+        STORAGE_ACCOUNT: ${{ inputs.account }}
+        STORAGE_CONTAINER: ${{ inputs.container }}
+        STORAGE_IDENTITY: ${{ inputs.identity }}
+        STORAGE_PREFIX: ${{ inputs.prefix }}
+      run: |
+        node --input-type=module <<'JS'
+        import {appendFile, writeFile} from 'node:fs/promises';
+        import {join} from 'node:path';
+        const env = process.env;
+        try {
+          const {clientId, tenantId} = JSON.parse(env.STORAGE_IDENTITY);
+          const id = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+          if (!id.test(clientId) || !id.test(tenantId) || !/^[a-z0-9]{3,24}$/.test(env.STORAGE_ACCOUNT)) {
+            throw new Error('Invalid storage configuration');
+          }
+          if (!/^[a-z0-9](?:[a-z0-9]|-(?!-)){1,61}[a-z0-9]$/.test(env.STORAGE_CONTAINER)) {
+            throw new Error('Invalid storage container');
+          }
+          const prefix = env.STORAGE_PREFIX || '';
+          if (prefix && !/^bench\/[0-9]+\/[0-9]+\/$/.test(prefix)) {
+            throw new Error('Invalid benchmark storage prefix');
+          }
+          const url = new URL(env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          url.searchParams.set('audience', 'api://AzureADTokenExchange');
+          const response = await fetch(url, {
+            headers: {Authorization: `Bearer ${env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}`},
+            signal: AbortSignal.timeout(10_000),
+          });
+          if (!response.ok) throw new Error('OIDC request failed');
+          const {value} = await response.json();
+          if (typeof value !== 'string' || !value.length) throw new Error('OIDC response has no token');
+          const tokenFile = join(env.RUNNER_TEMP, 'sccache-azure.oidc');
+          await writeFile(tokenFile, value, {mode: 0o600, flag: 'wx'});
+          await appendFile(env.GITHUB_ENV, [
+            `AZURE_CLIENT_ID=${clientId}`,
+            `AZURE_TENANT_ID=${tenantId}`,
+            `AZURE_FEDERATED_TOKEN_FILE=${tokenFile}`,
+            `SCCACHE_AZURE_STORAGE_ACCOUNT=${env.STORAGE_ACCOUNT}`,
+            `SCCACHE_AZURE_BLOB_CONTAINER=${env.STORAGE_CONTAINER}`,
+            `SCCACHE_AZURE_KEY_PREFIX=${prefix}`,
+            'SCCACHE_MULTILEVEL_CHAIN=disk,azure',
+            'SCCACHE_MULTILEVEL_WRITE_ERROR_POLICY=l0',
+            '',
+          ].join('\n'));
+        } catch {
+          process.stderr.write('::warning::Azure compiler cache authentication setup failed. Using disk.\n');
+          process.exitCode = 1;
+        }
+        JS

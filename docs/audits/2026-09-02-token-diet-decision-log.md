@@ -3460,7 +3460,7 @@ Open: `fork` is not done. A run that needs the repository itself (`/cheap` on co
 
 Findings: (1) 81 % of the stage seconds (58,338 of 71,899) sit in pushes that touch `clis/`; `cli-e2e-tests` and `flow-tests` alone are 60,233 s of them. (2) Pushes touching only `docs/` ran a real stage 2 times in 17. Both are catch-up, not ring leakage: the one inspected (`4e55c57`, a decision-log edit) deployed four services and ran cli-e2e because the running images and the published `wf` were behind after earlier cancelled runs, which the plan's input-hash rule does by design. (3) Backend pushes are few (9 of 74) and their stages follow the plan's package graph. Decision rule of the plan: no stage reran, more than once, on a change class the rings say it should ignore, so step 3 (ring-scoped levers for backend or the app) is not built. The standout is the CLI crate graph, where `wf-kit` sits at the bottom and every crate above it reruns its flow and e2e when it changes; that is the `wf-crate-split` question, not a ring-scoping one, and needs per-crate attribution of `cli-e2e-tests` (which crate's e2e ran on which change) before any change. Limits: one `gh` page (the proxy refuses page 2), so earlier runs are missing; job durations are wall time on a 2-core VM shared with other jobs.
 
-1 Nov, hexagonal-rings CI plan, step 2 (core purity): the workspace `tokio` in `backend/Cargo.toml` now enables only `macros`, `rt`, `sync` and `time`; each crate that does I/O (`service-kit` and the six `rs` crates) names `fs`, `io-util`, `net`, `process`, `rt-multi-thread` and `signal` itself. New `backend-core-io-violations` budget (`clis/pipeline/src/core_purity.rs`, in `wf check --budget`, so on every commit and in the staged gate) counts a core that depends on an I/O crate or builds tokio with an I/O feature, and the workspace tokio carrying one; limit 0, gated. Planted-violation unit tests in the module and a flow scenario in `clis/pipeline/tests/flow/check.rs`. The real repo reads 0. `cargo check --locked --workspace --all-targets` on `backend/` passes (1 m 13 s warm). Correction to the plan's context: `vm-ops-api`'s core does have unit tests (its `test:flow` runs `-p vm-ops-api-core`); what the plan got right is that no check kept the cores' tokio free of I/O. Still open: `remote-chat-agent`'s core domain reads the clock and makes UUIDs (`domain/ids.rs`), which this check does not see; recorded in the architecture doc's holes.
+1 Nov, hexagonal-rings CI plan, step 2 (core purity): the workspace `tokio` in `backend/Cargo.toml` now enables only `macros`, `rt`, `sync` and `time`; each crate that does I/O (`service-kit` and the six `rs` crates) names `fs`, `io-util`, `net`, `process`, `rt-multi-thread` and `signal` itself. New `backend-core-io-violations` budget (`clis/pipeline-architecture/src/core_purity.rs`, in `wf check --budget`, so on every commit and in the staged gate) counts a core that depends on an I/O crate or builds tokio with an I/O feature, and the workspace tokio carrying one; limit 0, gated. Planted-violation unit tests in the module and a flow scenario in `clis/pipeline/tests/flow/check.rs`. The real repo reads 0. `cargo check --locked --workspace --all-targets` on `backend/` passes (1 m 13 s warm). Correction to the plan's context: `vm-ops-api`'s core does have unit tests (its `test:flow` runs `-p vm-ops-api-core`); what the plan got right is that no check kept the cores' tokio free of I/O. Still open: `remote-chat-agent`'s core domain reads the clock and makes UUIDs (`domain/ids.rs`), which this check does not see; recorded in the architecture doc's holes.
 - Cleanup (user): each sync trashes (never permanently deletes) files in the Gem folder whose name starts with the Doc prefix and that no part replaced, e.g. the old `repomix-context.md`. Files of other names and other folders are untouched. Fake-Drive integration test covers both.
 
 
@@ -3842,3 +3842,723 @@ One T3 0.1.9 preview viewer per build, through the loopback recording proxy. The
 ### Workspace browser rotation on iOS
 
 One landscape rotation on the booted rca simulator took 0.41 seconds through the active XCTest session. The Expo accessibility tree measured 956 × 440 points and the desktop browser fixture remained visible. Keep the session operation for device rotation checks.
+
+## 2026-11-27 · Skin contract baseline, Tamagui 3 and extraction ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106))
+
+Baseline on `dev` at `6fa073f2`, Tamagui 2.7.7, extraction off. Later skin work is compared with these.
+
+| Measure | Value | How |
+|---|---|---|
+| Web export, all JS | 17,180,380 bytes | `wf test prepare --web`, then the byte total of `dist/_expo/**/*.js` |
+| LeetCode list `/`, warm render | 27 ms median (27, 27, 27, 30, 31) | flow harness in jsdom, `app.render(path, { prerender: false })`, 7 runs, first 2 dropped |
+| LeetCode editor `/leetcode/two-sum`, warm render | 69 ms median (58, 63, 69, 73, 117) | same |
+
+The render numbers are jsdom on a Mac, n=5 after warm-up: good for a before/after ratio on the same machine, not a device figure.
+
+Tamagui 3.3.3 (n=1 attempt). It typechecks and passes flow (938) and unit (1,683) tests, but 9 of 21 exported routes still moved elements against 2.7.7 after three fixes, so it did not land. Decision: stay on 2.7.7; the attempt is kept as a patch.
+
+Extraction on 2.7.7 (n=3 exports). With `components: ['tamagui']`, turning extraction on is a no-op: the same 17,180,380 bytes. Naming the modules the screens import from engages the compiler and the static render then fails with `ReferenceError: Cannot access 'h' before initialization`. Decision: extraction stays off.
+
+## 2026-11-27 · Skin layout spike ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), S5)
+
+Question: what does it cost to take `Row`, `Stack` and `Text` from the skin at run time instead of importing Tamagui's stacks? One screen converted, the Blind 75 list (`/blind75`: 76 rows, each a row and a text).
+
+| Measure | Before | After | Change |
+|---|---|---|---|
+| Warm render, median of 15, three runs | 81.2, 70.9, 72.7 ms | 76.1, 79.3, 75.7 ms | middle run 72.7 to 76.1 ms, +4.7% |
+| Warm render, 25th percentile | 66.5, 67.9, 68.6 ms | 70.1, 71.1, 70.7 ms | +4.3% |
+| Web export, all JS | 17,198,172 bytes | 17,203,755 bytes | +5,583 bytes |
+| Screen under the Tamagui skin | | | byte-identical screenshot, 0 of 62 elements moved |
+
+Method as in the baseline entry above (flow harness in jsdom on a Mac, first 2 of 17 renders dropped). Run-to-run spread is about 10%, as large as the effect, so the 4 to 5% is an upper estimate rather than a measurement. Extraction is off, so no compile-time optimisation was lost.
+
+Decision (rule 12 of the issue: up to 10% slower, continue): layout goes through the contract. `Row`, `Stack` and `Text` stay entries.
+
+## 2026-11-29 · Tamagui 3.3.3 and its compiler ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), U1, U2)
+
+Tamagui 3.3.3 landed with the compiler off (`3412a445`), then the compiler was turned on for iOS and Android. What the compiler does, read from `expo export --platform ios --no-bytecode` of the same tree (n=1 per setting; the counts are of call sites in the bundle):
+
+| Measure | Compiler off | Compiler on |
+|---|---|---|
+| `YStack` call sites left to the runtime | 238 | 81 |
+| `XStack` call sites left to the runtime | 223 | 80 |
+| Styles built once and hoisted | 0 | 302 |
+| Views bound to the theme at build time (`_withStableStyle`) | 0 | 64 |
+| iOS JavaScript, bytes | 16,661,892 | 16,699,479 (+0.2 %) |
+| Bundle time on a Mac | 22 s | 27 to 51 s |
+
+On the web the Metro plugin of 3.3.3 is not usable: it flattens an element to class names and drops the CSS for them (only the Vite plugin and the zero-runtime mode write it), and it ignores `disableExtraction`. A web bundle therefore keeps the plain transformer (`tamaguiPlatformTransformer.cjs` picks by platform): the web export has no flattened element and the gallery replays 72 of 72 under both skins. Web export, all JS: 15,569,555 bytes (the 27 Nov baseline of 17,180,380 was Tamagui 2 with ten more screens, so the two are not a like-for-like pair).
+
+Decision: compiler on for iOS and Android, off for the web until the Metro plugin writes its CSS. Not measured yet: render counts and JS thread time on a simulator (Buoy), which is item P1 of the issue.
+
+## 2026-11-29 · Pre-commit time for frontend commits
+
+Where the time went, measured on the Mac that commits through the Linux container (n=1 per row unless said):
+
+| What | Before | After |
+|---|---|---|
+| Hook on a design-system change, in the container | 224 s (`workflows` 224 s, `verify` 88 s) | 58 s; 6 s on an identical repeat |
+| App unit suite, any change in the app | 24 s, 1,697 tests in one task | app shell 6 s (16 tests) |
+| LeetCode's unit tests | part of the app's task | own task, 25 s (1,211 tests) |
+| Tamil's unit tests | part of the app's task | own task, 7 s (470 tests) |
+
+Two causes. (1) The container wrapper made a new worktree for every commit, so nothing replayed from the Nx cache and `crate-pipeline:cargo-flow`, which no frontend file is an input of, ran cold each time (3 m 42 s); the wrapper now keeps one worktree (`.context/zagreb-hook/hooks/pre-commit`, a local file). (2) The two features that live inside the app had no targets of their own, so the app's `test:unit` was 99 % LeetCode and ran for a Tamil or an app-shell edit; `feature-leetcode` and `feature-tamil-writing` now have a `test:unit` each and the app's excludes them. Typecheck was not the cost: 5 to 6 s per project, seven projects in parallel for a design-system change.
+
+Decision: keep both. Not done: splitting LeetCode further (its slowest files are the Pyodide and JavaScript judges, 6 s and 3.5 s), since one feature's tests now only run for that feature or what it depends on.
+
+### Markdown-only commits
+
+A production hook run for one Markdown file took 106.61 s on Linux. The pipeline flow job took 106.58 s and the staged checks took 37.12 s in parallel. With that job removed, the same Markdown path took 4.29 s with a warm build. A one-file dispatch benchmark using Lefthook with stubbed tools went from two tool calls to one (one trial each). The staged gate's flow test confirms that a Markdown-only index launches no lint, typecheck, or unit tasks, even when the working tree and previous commit contain code edits.
+
+Decision: run the pipeline flow suite in CI. Keep the staged document and repository checks. For code, lint the packages that own staged paths, including both owners of a cross-package rename. Extract the architecture checks into their own CLI crate while keeping the gate and CI planning in `pipeline`.
+
+In a second Linux hook run, one staged TypeScript file in `@lib/hook-runtime` linted one Nx project and passed in 8.44 s.
+
+## 2026-11-29 · What Tamagui's compiler buys at run time ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), P1)
+
+Two native debug builds of the same tree (`4150bdb2`), each with a development bundle inside (`FORCE_BUNDLING=1`; the second with `TAMAGUI_COMPILER=off`), each on one Buoy Sim Farm simulator (iPhone 17 Pro Max, iOS 27.0, stock profile), Buoy 7.0.103. Render numbers are one run per build from a cold start; frame rates are the median of 3 runs of 3 s on a settled screen.
+
+| Measure | Compiler on | Compiler off |
+|---|---|---|
+| Open Settings, then Appearance: renders / commits | 1,294 / 9 | 1,294 / 9 |
+| Same: render work | 145.1 ms | 148.8 ms |
+| Same: wasted renders | 275 | 275 |
+| Open the All Topics list: renders / commits | 3,284 / 13 | 3,284 / 12 |
+| Same: render work | 201.8 ms | 203.6 ms |
+| Same: wasted renders | 842 | 842 |
+| UI frames per second at rest, six screens | 58.5 to 59.3 | 58.7 to 59.3 |
+| JS frames per second at rest, six screens | 57.0 to 58.3 | 56.4 to 58.6 |
+| Janky frames | 0 | 0 |
+
+Decision: the compiler stays on, because it costs nothing that shows (the same pixels on 7 iOS routes, 0.2 % more JavaScript), but it is not a reason for further work: it changes no render count, and its 1 to 2.5 % less render work is inside the noise of one run. The render cost that is there is in the app's own tree: a quarter of the renders on the list are parent cascades and props that changed by identity only.
+
+What the measurement needs, found the hard way: Buoy's Bench does not run in Expo Go (a batch saves no runs), so it needs a native build; a debug build skips bundling, so the generated iOS project's bundle phase has to honour `FORCE_BUNDLING`; a batch needs `reloadBetweenCases: false` while the app mounts no resumer; copies of one farm template share a Buoy id, so one simulator per build; the farm's slim profile does not launch the app. Not measured: the LeetCode problem list and editor, which need a signed-in backend session on the simulator.
+
+## 2026-11-29 · Standalone feature unit coverage ([#107](https://github.com/nuesslerm/mobile-learning-app/issues/107), G1)
+
+One local full plan per version. The previous planner selected zero standalone feature unit targets. The updated planner selects two, one each for LeetCode and Tamil Writing. The changed-plan fixture selects only the edited feature and selects neither feature for an app-shell edit.
+
+One local Nx run of both targets with cache disabled took 22.5 s. Tamil Writing passed 470 tests in 17 files and LeetCode passed 1,213 tests in 106 files.
+
+Decision. Keep both targets in the full plan and select them by project ownership and dependencies for changed files. Measure cold and warm ring-scoped runs in the Tamil Writing pilot.
+
+## 2026-11-29 · Tamil Writing layer checks ([#107](https://github.com/nuesslerm/mobile-learning-app/issues/107), T1)
+
+One cold and one warm run per set of lint and unit targets selected for a `TamilTaskScreen.tsx` edit. Same checkout and pinned Node and pnpm. Cold runs bypassed the Nx cache, and warm runs used a seeded local cache. Durations include Nx startup and exclude app typecheck.
+
+| Tasks for the UI edit | Before | Layer-scoped |
+|---|---:|---:|
+| Lint and unit tasks selected | 3 | 4 |
+| Tamil Writing unit files scheduled | 17 | 1 |
+| Cold tasks executed | 3 | 4 |
+| Cold elapsed | 15.92 s | 11.17 s |
+| Warm tasks replayed | 3 of 3 | 4 of 4 |
+| Warm elapsed | 3.64 s | 4.65 s |
+
+The new tasks include a separate feature-wide import check. Moving from the full Tamil unit target to UI alone saved 16 unit files on this edit. A UI-only change in a disposable checkout kept the domain unit hash unchanged and replayed its result. All four scoped unit targets together passed the same 470 tests in 17 files as the full feature target.
+
+Decision. Keep the scoped setup for Tamil Writing. Use cold work and coverage as rollout criteria, with warm startup time recorded alongside them.
+
+## 2026-11-29 · Package split ranking ([#107](https://github.com/nuesslerm/mobile-learning-app/issues/107), R1)
+
+Three one-file edits per candidate went through the changed CI planner at `05cd4dc1`. Source counts use tracked TS, JS and Rust source paths, excluding test, fixture, declaration, story and named generated files. Hosted times are sums of successful Nx task durations on cold executions. Tasks can run in parallel.
+
+| Rank | Candidate | Source files / lines | Cold package tasks | Core and flow tasks selected |
+|---|---|---:|---:|---:|
+| 1 | `clis/pipeline` | 53 / 17,372 | 883.93 s | 12 for the staged gate and 9 for each of the two report edits |
+| 2 | App shell and app libraries | 107 / 4,112 | 315.97 s | 4 for each of three shell edits |
+| 3 | Coding agent | 149 / 14,767 | 130.34 s | 8 for each of three feature edits |
+
+The app timing combines executed typecheck, unit and flow tasks from [mobile run 46305180503](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46305180503) with an executed app lint task from [mobile run 46304629822](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46304629822). Coding-agent times are from the same 46305180503 run and count only its own tasks. Its changed plans also selected the app consumer every time. Pipeline times use [CLI run 46304629824](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46304629824).
+
+Both pipeline report edits avoided all three Nx contract groups and still selected the pipeline, deploy and wf flow suites. Extract the pure report parsing and rendering capability first. Its boundary can follow the existing JSON and string inputs, leaving GitHub requests, storage and command dispatch in their existing callers. An edit to the remaining pipeline should omit the extracted crate's own checks. An edit to the extracted crate should select it and downstream consumers.
+
+### LeetCode check selection
+
+One cold Linux run of the LeetCode unit target took 43.2 s for 1,213 tests across 106 files. The UI-only unit target took 2.5 s for 7 tests across 3 files on the same machine, with cache disabled for both runs. All seven scoped targets together covered the same 106 files and 1,213 tests.
+
+A UI-only edit selects the UI lint and unit targets plus the import check. A judge protocol edit selects the data, composition and judge unit suites and both judge bundle checks. A nested plan UI edit selects its own lint target and the import check. The full plan selects all three bundle checks, full lint, the import check and full unit coverage.
+
+The coverage check hashes the feature directories as workspace inputs. Adding an unassigned test after a warm pass reran the check and failed on the new file. Removing the file restored the passing result.
+
+## 2026-11-29 · iOS Appium driver trial ([#108](https://github.com/nuesslerm/mobile-learning-app/issues/108), A)
+
+One local run on a fresh iOS 27.0 iPhone 18 Pro Max simulator with Expo Go 58.0.7, Appium 3.9.1 and XCUITest driver 12.22.0. Learner startup took 42.2 s including the first WebDriverAgent session. The existing LeetCode search case took 19.2 s with that session already running and verified text input and navigation to the Two Sum problem. The existing Tamil tracing and typed-answer cases passed in 111.6 s and 92.2 s against the hosted native-suite update. The same LeetCode search case took 8.6 s with idb and its XCTest helper already running on a second fresh simulator of the same model. The Appium CLI smoke verified an accessibility listing before and after tapping an element by ID. The flow test confirmed the three CLI calls reused one session.
+
+Decision. Keep idb selectable and let the hosted learner suite qualify Appium. This measurement establishes local coverage for the startup and search paths. The runs provide one timing for each driver and cover startup, search, tracing and Unicode input. Full native-suite coverage remains to be verified.
+
+A second cold local session, after reinstalling the runner outside the checkout, hit Appium's 60 s WebDriverAgent launch deadline while Xcode was still building. One launch with a 150 s deadline returned 96 hierarchy elements in 76.1 s. Keep one cold launch attempt within the harness's 180 s session request, then reuse the session across commands.
+
+The LeetCode custom-input case exposed literal WebDriver shortcut characters in the field. An isolated iPhone simulator run verified native Command-Up and Command-Down against the caret, Command-A against the selected value, and a single keyboard HID event for Backspace. After routing keys through those Appium commands, the existing custom-input case passed in 42.5 s against the current hosted fixture. The idb control also passed the same fixture's Tamil typed-answer and tracing cases in 10.8 s and 11.6 s.
+
+The first hosted Appium session timed out after 184.6 s on a prepared simulator. The pinned simulator driver's startup branch was exercised with a device double and the workflow's exact default capability. For a booted simulator without a window, the default called shutdown and opened a window. Headless reused the booted simulator in 1.3 ms with no lifecycle calls. Appium 3.9.1 also accepted the server configuration and reported ready. Enable headless mode only on CI, where the runner owns the simulator. The next hosted run will measure the actual session.
+
+A fresh simulator run then exposed missing characters in the LeetCode and Tamil search fields. In one simulator session, identical typed queries arrived intact in zero of six attempts at 60 keys/s, two of six at 20 keys/s, and three of three at 5 keys/s. Three separate-key probes also delivered complete queries. The 5 keys/s run spent 8.8 s typing three queries, with a 3.58 s median. Use a 5 keys/s XCTest limit for Appium text, with the request deadline accounting for text length. The existing LeetCode and Tamil search journeys then passed against the hosted fixture in 25.1 s and 45.5 s, respectively.
+
+The first hosted headless session timed out after 182.9 s in the initial open-link command. The runner log shows Xcode discovering simulator runtimes during that command. On a fresh local iOS 27.0 simulator, Appium installed a checksum-pinned 5.7 MB WebDriverAgent 16.17.5 simulator archive and launched its runner without xcodebuild. The first hierarchy returned 88 elements in 14.7 s. The existing learner startup then passed in 11.4 s with a recording. Use the prebuilt simulator runner in CI and verify its archive and ad hoc simulator signature there.
+
+## 2026-11-29 · CI report crate extraction ([#107](https://github.com/nuesslerm/mobile-learning-app/issues/107), R2)
+
+Move pure report parsing, formatting and section rendering into `pipeline-reporting`. The `pipeline` crate owns command dispatch, GitHub requests and storage. From the same development baseline, `pipeline/src` dropped from 53 Rust files and 17,343 lines to 51 files and 16,702 lines. The new crate has 4 files and 649 lines, including 8 tests moved from the old crate. Together their unit suites still pass 105 tests with the same one ignored case.
+
+| One-file change | Core and flow tasks before | Core and flow tasks after |
+|---|---:|---:|
+| Pipeline verification gate | 12 | 12 |
+| Report insights parsing | 9 | 14 |
+
+The gate edit selects neither new crate task. The report edit selects its own Clippy and unit tasks, plus the consuming pipeline checks. The planner also selects three Nx contract tasks for that indirect dependency change. The same tasks were omitted when the parser lived directly in `pipeline`. Full selection adds the two new crate tasks and retains the pipeline targets.
+
+Decision. Keep the extracted boundary for independent report checks and apply no further split in this batch. Another extraction from `pipeline` should first demonstrate that its ordinary source changes do not expand the Nx contract check set.
+
+## 2026-11-29 · Azure Blob Storage for Nx task results
+
+A macOS integration probe used Nx 23.2.1 and the pinned Node and pnpm versions. One cold invocation ran the fixture task, uploaded a 220-byte result, and verified it was present in the private container. A second invocation with a separate, empty local Nx cache restored the declared output from Azure. The task's execution counter was still one. End-to-end times including Azure CLI token acquisition were 6.11 s for the seed and 3.47 s for the replay (one run each). Measured Blob requests for the task were 96.3 ms for upload and 171.5 ms for remote read. These runs establish remote replay and operating overhead on a fixture.
+
+Decision. Keep the GitHub Actions shard archive as the first cache level in CI while evaluating Azure hits and latency on trusted hosted jobs. The local Mac and Linux CI use separate prefixes with Azure-enforced create-only permissions. The hosted run will measure changes to actual CI replay.
+
+## 2026-11-30 · The skin chosen at build time ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), B1, decision 19)
+
+The owner decided that a build carries one skin, so that Tamagui's compiler sees a screen's elements and the other skin is not shipped. Measured on `expo export --platform ios --no-bytecode` of the same tree (`a01edc5b`), one export per value of `EXPO_PUBLIC_SKIN`, n=1 each; the first column is the bundle before the change (`ac2e4d6f`, both skins in one bundle, picked at run time).
+
+| Measure | Both skins, run time | Tamagui build | Orca build |
+|---|---|---|---|
+| iOS JavaScript, bytes | 16,729,116 | 13,768,994 | 16,597,799 |
+| Hoisted styles (boxes the compiler flattened) | 400 | 408 | 241 |
+| `_withStableStyle` (flattened with a theme value) | 88 | 88 | 57 |
+| Code of the other skin in the bundle | all of it | none | none of the Tamagui skin; the design system stays, for the screens not yet converted |
+
+Before the screens imported statically the first column's hoisted styles were 265: a component read from `useSkin()` at run time is out of the compiler's reach. What made it work: screens import their boxes from `@lib/skin/layout` and every other entry from `@lib/skin/ui`, the bundler resolves both to the build's skin, and the Tamagui skin's boxes are `styled()` stacks in a module that holds nothing else (the compiler evaluates the module a component is imported from, and one that loads the whole skin does not evaluate). A static box takes `fill` and `distribute`, since `grow` and `justify` are shorthands of the design system and a shorthand wins over a variant.
+
+Decision: keep it. A Tamagui build is 2,960,122 bytes (17.7 %) smaller than the bundle that carried both. Not measured yet: render work with Buoy on the new build (P1's two journeys), so this entry claims more flattened elements and a smaller bundle, not faster screens. The Orca build is large because its adapters import the icon package's whole barrel.
+
+
+## 2026-11-29 · Hosted Android EAS readiness ([#107](https://github.com/nuesslerm/mobile-learning-app/issues/107), H1)
+
+Both Android shards in [run 46313356273](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46313356273) were still waiting six minutes after the EAS job succeeded. One authenticated request from the workspace returned that job’s conclusion in 0.82 seconds. The reusable test workflow scoped its own token to Contents read, which left the Actions jobs endpoint unavailable to the readiness step. The existing flow probes cover one successful call without sleeping and 150 refused calls before timeout.
+
+Decision. Give the reusable test workflow Actions read access and check the effective job permission in its EAS wait flow tests. The permission lets the existing readiness check use the published artifact for the same run.
+
+### 2026-11-29 · Use Azure alone for hosted Nx task results
+
+The prior two-layer mobile run [46311941513](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46311941513) recorded 32 Azure hits and one Azure miss. The earlier executions of 26 of those hashes totalled 639.1 task-seconds. The November pnpm benchmark recorded 13–17 seconds per use in the benchmark and no gain in the observed hosted jobs. Use that as the comparison when checking the new pnpm restore and install steps.
+
+Decision. Keep GitHub Actions caching for the pnpm store. Remove GitHub Nx archives from the hosted test workflows and use the Azure cache before the E2E probes and throughout the test stages. Hosted macOS uses its own create-only namespace. Compare the first hosted runs by exact task hash and separate Azure hits from pnpm store restore results.
+
+Follow-up. In [run 46315059378](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46315059378), adding Actions read still left both shards waiting more than three minutes after publish. Replace the readiness poll with an Actions job dependency. Device setup now begins after publishing, which took 3m40s and 4m03s in the two earlier runs. The handoff makes zero Actions jobs API requests and removes the 25-minute polling window. A YAML flow check verifies that the Android job gets the publish result and downloads the run’s pointer when it succeeds.
+
+The first Azure-only [mobile run](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46315838397) showed four completed shards with no Nx tasks. All four restored a missing pnpm entry before installing dependencies. Filter the core matrix to shards that have work in an enabled stage, keeping the original shard indices and mirrored unit assignment. The first active shard saves the pnpm entry when the exact key misses.
+
+### 29 Nov 2026 · sccache reuse and pnpm installs
+
+The warm [mobile](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46316596553) and [CLI](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46316596436) core samples recorded 43 Azure Nx hits and 5 misses. All 12 core jobs restored the pnpm store. Three mobile shards with no planned Rust downloaded 1.15 GiB of sccache archives and spent 13 seconds across their restore steps. Three CLI shards with exact sccache archive restores still recorded 6 compiler hits and 887 misses. Their weekly archives included snapshots as small as 197 bytes and could not accept newly compiled entries at the same key.
+
+Decision. Gate core sccache steps on the plan's Rust flag, rotate core archive keys daily with a same-shard fallback, and save partial restores only after new compiles and within the existing cap. Local setup provisions sccache and uses the disk cache for bootstrap Cargo builds. Prefer the pnpm store for local and hosted installs. Local checks used one Cargo library build pair with separate cold and warm outputs (1.75 s and 0.30 s, one compiler hit after clearing the fixture's Cargo outputs), six cache key and save cases, and two pipeline flow checks. The Azure smoke test replayed one task with a new local Nx cache directory.
+
+Follow-up. The warm [mobile](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46318606991) and [CLI](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46318606935) wf-build jobs restored 303 MiB of sccache each before restoring a 23 MiB binary archive. Both recorded zero compiler requests. Check the binary cache first and restore sccache only for a build. Local staged checks and test stages using the Azure Nx bridge use disk sccache when the environment leaves the compiler wrapper unset.
+
+Report API usage. The [mobile](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46319815500) and [CLI](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46319815499) checkpoints reached the report job with the installation API quota exhausted. Cache health could not list jobs, though cache misses made it into the logs from the database. Across those two runs and the [backend checkpoint](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46319815519), eight successful jobs ran the failure-notification step. Each invocation could list jobs and fetch check-run annotations. Skip that call on successful jobs and skip the report job's early live update, since it writes the final report itself. The samples and CI database uploads still run on successful and unsuccessful jobs.
+
+Local install. The observer's local pnpm dependency refresh spent 64 s rebuilding the Rust CLI binaries before Nx replayed its task. The existing postinstall now chooses disk sccache when installed and the caller leaves `RUSTC_WRAPPER` unset. A local Rust fixture built twice through postinstall with separate Cargo outputs and one shared compiler cache (n=1 cold and warm, 1.48 s and 0.62 s). The second compile hit disk sccache. An explicit wrapper, an empty wrapper, a missing sccache binary, CI and Docker all passed their separate cases.
+
+Azure overlap. [CLI run 46321833001](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46321833001) stored task hash `13712189168253464887` at 23:22:28 UTC. [CLI run 46322286114](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46322286114) had already missed that hash and received an HTTP 403 when it finished at 23:29:55 UTC. An Azure CLI-authenticated duplicate request against an existing local cache entry returned `UnauthorizedBlobOverwrite` and kept the original ETag. Send conditional writes for Azure Nx even after recent misses. On a generic conditional Azure 403, preserve the first result when HEAD verifies it and retain the credential error when it is absent or unreadable. The regression failed before the adapter change and the complete blob-cache suite then passed 55 tests. The degraded-store fixture sends GETs without a body, matching real Nx requests and avoiding a macOS connection reset when the shim closes the socket.
+
+Cache fixture isolation. In [CLI run 46324426748](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46324426748/job/141540883084), three wf-bucket fixtures inherited the outer job’s Azure account and went cold after Azure CLI failed in their isolated home. Strip the provider selection in the shared test launcher alongside the other build-cache settings. A test can still set its own provider in its explicit environment. The disabled-store fixture failed before the change with an invalid ambient account, then all 78 wf-bucket flow tests passed with that same environment.
+
+
+Cache driver inputs. Select Nx, sccache and pnpm independently in the reusable workflows. Local wf reads its Nx and sccache drivers from the same JSON file format. Six runs of the CI config writer covered Azure success, rejected credentials, skipped login, an invalid account, disk, and blob. Each took under 60 ms on this Mac. With the old Azure account variable unset, the new config restored a previously stored 888-byte Nx entry in 100 ms over the bridge. A Cargo fixture with separate build outputs took 2.36 s cold and 0.47 s warm with one disk sccache hit. An isolated locked pnpm install reused one package and downloaded zero in 1.63 s. The pinned macOS sccache installer completed in 1.25 s. The iOS jobs share one archive key across samples, with sample 1 saving it.
+
+Fixture output. [CLI run 46325807503](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46325807503/job/141545152900) returned the expected exit code for a missing token file, then the test failed while reading the merged process streams. Read JSON from the completed subprocess's stdout so diagnostic output from stderr cannot interrupt it.
+
+Cache health fallback. In [backend run 46324426874](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46324426874/job/141542004513), GitHub rate limiting prevented the report from listing jobs. With the GitHub endpoint unavailable, the new fallback read that run's downloaded ledgers in 0.159 s and reported 6 of 7 Nx tasks replayed with an incomplete verdict. The same check found the original Azure credential failure in [CLI run 46322286114](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46322286114) and exited 1 in 0.122 s. Both cases used one local invocation with the original Actions artifacts. Judge recorded failures during a GitHub API outage and leave the verdict incomplete when the artifacts carry no failure.
+
+Weekly sccache turnover. [Integration shard 1](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46325807517/job/141545026107) restored the prior week's 1,315.6 MiB archive and recorded 582 compiler hits and 40 misses (93.6%). It uploaded a second 1,365.1 MiB copy under the same lockfile hash. The repository held 9.77 GiB of Actions archives, and the first [driver rollout wf build](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46327809318/job/141550563146) had no compiler archive fallback and recorded 367 misses. Keep an already warm same-lockfile fallback across all stages. Allow a changed lockfile or a cold fallback to seed a new archive. The real save step initially failed two of eight local cases and passed all eight after the change, at 132–156 ms each.
+
+TypeScript-only shards. Four shards in [mobile core run 46328818209](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46328818209) restored 1,448,047,409 bytes of sccache archives (1.35 GiB) with zero compiler requests. The pipeline's tool map lacked the three skin libraries and the Nx project that owns LeetCode's lint and unit suites. Register their TypeScript tool needs and recognize Nx project manifests in the existing tool-dependency guard. Replaying the recorded six-shard plan locally changed four Rust and sccache requests to zero, and all eight tool-planning flow tests passed.
+
+Local launcher rebuilds. On this Mac `wf-lazy cache --help` built the real thin command in 45.96 s without a compiler wrapper, 45.43 s with an empty disk sccache, and 20.57 s with a warm one passed explicitly. The same command took 15.02 s with the driver file active and no wrapper in the calling environment, recording 156 hits and zero misses. Each case cleared only its isolated Cargo output directory. The launcher honors the configured disk driver while preserving an explicit compiler wrapper. The new launcher flow test failed before the change, and all ten flow tests passed after it.
+
+Azure authentication on demand. A local `wf cache nx -- true` with the Azure driver enabled took 4.06 s and made one store request before any Nx task asked for it. Starting Azure authentication on the first remote request and using its fixed `g0` namespace reduced three equivalent invocations to 1.14–2.11 s, each with zero Azure requests. The real Azure CLI authenticated a separate read of the previously stored 888-byte result, and the bridge reported one request and one hit. A real Nx replay of `crate-blob-cache:cargo-unit` reported one local task hit and zero Azure requests. The regression showed that two lookups after an authentication failure fall through to Nx with one token attempt and a recorded credential error. All 80 bucket flow tests passed.
+
+The frontend Oxlint config belongs in Nx's architecture inputs. Replaying `4401d6f5` with and without that config edit isolated 12 non-lint hash changes. Eleven matched tasks in the [hosted run](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46286051170) spent 162.194 seconds in aggregate. The root typecheck still includes the file through its project fileset, leaving 161.066 seconds of historical task work that the narrower inputs could have avoided. A fresh-data local sample of 38 Nx task hashes preserved all 15 affected lint and import-check hashes as config-sensitive, kept feature test and typecheck hashes stable for a frontend config edit, and invalidated skin dependents when their source changed. Each of five hash commands ran once in 7.96–12.02 seconds. A separate replay of a shared skin change showed that 15 of 16 non-lint hash changes still followed source dependencies.
+
+Tamil Writing core tasks use the installed Node tools. The [hosted shard](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46337366724/job/141581495479) planned all nine optional tools, spent 63 seconds on the test-dependency step, and restored a 289 MiB sccache archive in four seconds for zero compiler requests. The isolated shard flow test reproduced the nine requested tools in 1.10 seconds, then returned zero tools and `rust=false` in 0.90 seconds after the mapping change (one run per state). All nine tool-planning flow tests passed in 5.36 seconds, including the scanner for newly introduced tool dependencies.
+
+The iOS job saves pnpm as soon as the install succeeds. A [hosted miss](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46341359750/job/141595610994) downloaded 1,397 packages and later failed in learner journeys. The pinned [setup-node action](https://github.com/actions/setup-node/blob/49933ea5288caeca8642d1e84afbd3f7d6820020/action.yml) only saves after job success. Explicit restore and save use its existing store path, architecture, and lockfile key. The pinned actions derive the archive version with the same algorithm and salt. The local macOS key step matched the existing archive in 0.559 seconds and declined to emit a key for missing lock metadata in 0.468 seconds (one run each). The flow check requires the save to sit between the successful install and the Darwin build.
+
+Recheck a cold iOS pnpm key right after install. The first writer published it at 06:13:28 UTC. A peer job looked it up at 06:13:08 UTC and later spent 32 seconds trying to save the same key. Check the exact key with a metadata lookup after a miss. An empty result still triggers the early save. The flow check failed before the recheck was added and passed with the new lookup. The pinned cache action packages the store before asking the service to reserve the write. [First writer](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46356631588/job/141644319959) · [Peer job](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46358319957/job/141650120538) · [Lookup input](https://github.com/actions/cache/blob/0057852bfaa89a56745cba8c7296529d2fc39830/restore/action.yml#L21-L27) · [Save implementation](https://github.com/actions/cache/blob/0057852bfaa89a56745cba8c7296529d2fc39830/dist/save-only/index.js#L430-L470)
+
+
+The [hosted iOS sample](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46365887182/job/141674420218) signed in in 2.59 seconds, and Azure returned three clean cache misses during the probe. After 15 minutes of simulator preparation, the next cache session lost credentials. Its three lookups each took about 20.55 seconds, and the passing Tamil result could not seed the cache. Under local build load, Azure CLI successfully obtained a Storage token in 15.93 seconds, past the bridge’s old 10-second deadline. Allow up to 25 seconds for token acquisition and sign in again immediately before uncached iOS journeys. A full early cache replay keeps one sign-in. With a 12-second minimum delay on the real local Azure CLI, the old bridge returned 404 and the new bridge retrieved an 888-byte cached result in 13.06 seconds. The Azure CLI diagnostic names a timeout or an out-of-window OIDC assertion when either is identifiable.
+
+
+The same local batch exposed an inherited sccache lock. The staged gate finished, but the layout gate waited 330 seconds until its blocked lock attempt was stopped. The running sccache server still had the old lock open. In a one-daemon fixture, the next nonblocking lock attempt returned 1 before the launcher passed `flock --close` and 0 after it. Keep the lock for the Cargo command’s lifetime and use a new lock filename so existing daemons can finish with their old descriptors.
+
+
+[Issue #111](https://github.com/nuesslerm/mobile-learning-app/issues/111) pilots Azure for one Linux integration shard. Three GitHub integration sccache archives occupied 2.84 GiB, including 1.45 GiB for shard 2. A local one-crate check ran sccache v0.20.1 in `disk,azure` mode against a loopback endpoint that refused Blob requests. It took 1.20 seconds for two builds with separate output directories. The first compiled and wrote one disk entry despite the Azure write refusal. The second hit disk. A GitHub OIDC fixture also verified the Azure audience and private token file. Keep the pilot scoped to shard 2 while measuring hosted hits and transfer. The first hosted plan contained only shard 1, so the follow-up adds a tagged readback check. Against a loopback Blob double, the exact check wrote 4,212 bytes and replayed the same object with a fresh disk cache in 2.42 seconds. The endpoint observed five GETs and four PUTs for the one cache result, so the compiler stats alone are insufficient for raw Azure request counts.
+
+
+The [Azure sccache pilot](https://github.com/nuesslerm/mobile-learning-app/issues/111) comparison runs the same T3 integration compile with GitHub Actions and Azure. One local execution of the four compile steps against a minimal Rust fixture took 9.24 seconds. Both seed steps recorded one cold miss, and both warm steps recorded one hit with empty Cargo targets. The mock Azure endpoint stored 4,410 bytes and saw five GETs and four PUTs across the two Azure phases. The request parser also passed a fixture with a duplicate log record and a request to the Nx container. Use the dedicated benchmark marker so the hosted comparison does not select the other cache benchmarks.
+
+Quota check. In the first [CLI cache refresh](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46318606935), shard 1 saved 837 MiB after 266 hits and 14 misses (95.0%) and shard 2 saved 66 MiB after 0 hits and 142 misses. The dev branch held 7.13 GiB of sccache archives against the repository’s 10 GiB shared cache. Keep a core fallback at 90% or higher cacheable compiler hits so sparse archives can still improve without reuploading ones that already serve most compiles. Nine local save-decision cases covered cold, exact and partial restores, the 90% boundary, zero compiles and the size cap.
+
+## 2026-11-29 · Browser device command isolation ([#109](https://github.com/nuesslerm/mobile-learning-app/issues/109))
+
+A local framed Chromium test read device B three times idle and three times after device A entered a 1.2 s wait. Before isolation, median hierarchy latency was 90.0 ms idle and 1209.8 ms contended. After isolation it was 118.7 ms idle and 77.7 ms contended. B completed while A was still waiting in zero of three before and three of three after. The small sample measures removal of the shared wait, and does not establish a difference in baseline read speed.
+
+Decision. Give each device a serial queue. Keep the HTTP endpoint and registry shared. The regression fixture also checks same-device ordering and daemon cleanup.
+
+## 2026-11-29 · Interactive browser hierarchy ([#109](https://github.com/nuesslerm/mobile-learning-app/issues/109))
+
+A single local framed Chromium read over four controls took 101 ms with the existing visible hierarchy and 109 ms with computed roles and names, including CLI startup. A visible diff for a spinner replaced by output took 97 ms. The fixture also checked that geometry-only changes emitted no diff and that a second device did not share the baseline.
+
+Decision. Keep both reads opt-in and scope the comparison baseline to the device and hierarchy mode.
+
+## 2026-11-29 · Browser failure evidence and selector taps ([#109](https://github.com/nuesslerm/mobile-learning-app/issues/109))
+
+The local Chromium fixture sent 160 loopback requests three times with capture disabled and three times with capture enabled. Median elapsed time was 34.6 ms disabled and 34.7 ms enabled. The enabled session retained its latest 128 rows and the second device saw none of its burst. A framed mouse tap at the same point took a median of 8 ms without a selector check and 9 ms with the check over three pairs. These small fixtures do not establish production overhead.
+
+Decision. Keep the bounded capture and the tap check. Preserve explicit point taps for callers that intend to interact with whatever is at that location.
+
+The first [hosted shard](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46319678063/job/141527092892) exposed partial clipping at the iPhone corner. The local regression fixes the clipped sample at (17, 13) and proves the verified center at (24, 18) reaches the button. The tap fixture still refused both app and shell overlays. A follow-up three-pair tap sample had an 8 ms median with and without the check.
+
+## 2026-11-30 · Browser tests over a desktop CDP connection ([#108](https://github.com/nuesslerm/mobile-learning-app/issues/108), B1)
+
+One test attached to an already-open Chrome fixture, found its existing control, tapped it in 137 ms and verified the changed page. The Lua run took 0.9 s and wrote a 1.56 s MP4. The browser daemon had no remaining session after the run, and Chrome still answered at its debugging endpoint. Keep the existing daemon attachment for desktop Lua runs. The CLI flow also verifies that an endpoint outside loopback is rejected before it opens a session.
+
+- 2026-11-30, Tamil native trace deadline (GitHub Actions run 46317586213). At the 180 s case limit, iOS passed 1 of 3 traces: 170.4 s for the pass with 74.0 s drawing and 42.3 s resolving visible assertions, then two deadline errors at 184.4 and 184.9 s including teardown. Android passed 3 of 3. Set the Tamil native per-case limit to 300 s to allow hosted simulator response time. Successful cases still finish as soon as their assertions pass.
+- 2026-11-30, iOS recording after timeout (GitHub Actions run 46317586213, sample 3). A LeetCode case timed out before Tamil, then the simulator reported an active recorder for 11 following cases. A local process-group SIGTERM reproduced a missing recording. Keep the recorder alive for teardown to finish it with SIGINT, while keeping it in the group for the timeout's hard kill. On a real local iOS simulator, the interrupted run and the next run each wrote a 59,297-byte video.
+
+## 2026-11-30 · Conductor Desktop fixture launcher
+
+A local smoke run on the pinned Conductor 0.101.2 app reached the blank fixture's sign-in screen in 1.9 s of browser harness time and published a bundle with a 2.76 s MP4. Both Conductor's CDP and native ports closed at exit. Keep preparation separate so a journey reuses the verified bundle and the fixture account without unpacking or signing the app again.
+
+## 2026-11-30 · Fresh iOS simulator accessibility
+
+T3 Code 2.3.0 on a newly provisioned iOS 27.0 simulator gave idb one zero-sized placeholder. The Appium read found 91 elements. A selector tap on Add environment took 2.39 s and the next read found 83 elements, including Address and Code. The recorded selector journey passed in 16.0 s. Keep both drivers and report the empty idb hierarchy explicitly.
+
+- 2026-11-30, explicit iOS CI driver (#108 A2). Before the change, the reusable workflow default selected Appium in 1 of 1 iOS jobs. An explicit caller input still selects Appium in 1 of 1 jobs, with the same pinned dependencies and no extra runners, probe, or setup step. The reusable idb option remains available for comparisons.
+
+## 2026-11-30 · Conductor Desktop workspace and chat journey
+
+The fixture created a worktree from the pinned branch and opened a second chat in 7.3 s of browser harness time. The 6.92 s recording masked the account menu. The same steps through the launcher with the fixture's renderer preparation passed in 4.1 s and produced a 4.24 s recording. Start recording after the fixture is visible and wait until the new chat control can receive a pointer event.
+
+- 2026-11-30, iOS Appium and idb input parity (#108 A2). On the same iOS 27.0 EAS build at 0ae3cebe, direct idb recorded all 14 cases and passed 11. Search lost a key and the custom-input shortcut hid the software keyboard. At a 70 ms key tap plus 130 ms between keys, with the keyboard restored after shortcuts, those two cases passed and recorded in 12.0 and 30.7 s. The Tamil trace now selects the character and asserts the visible count and completion, which both drivers expose. That trace passed and recorded in 21.1 s with direct idb and 93.1 s with Appium. Appium passed the pairing case in 83.8 s on a separate empty desktop fixture. The timings reflect local simulator runs. The complete idb run with the workflow’s XCTest input helper passed 14 of 14 learner cases and recorded all 14. Its tracing case took 32.5 s.
+
+- 2026-11-30, editor-settings browser tap (GitHub Actions run 46324100302, #107 checkpoint). The test reproduced on the published app snapshot locally at 0ae3cebe: the switch wrapper could not receive a tap intercepted by its own focusable checkbox (11.6 s to failure). Targeting the checkbox with role switch passed the whole journey in 14.1 s, with a recording and the existing golden match. The harness tap guard stays active.
+
+## 2026-11-30 · Conductor native desktop recording
+
+The synthetic history flow recorded and replayed a channel and its numeric invoke in 1.32 s across three focused flows. Closing the stock renderer by signalling Electron before its native child yielded one 230-step startup socket and one shutdown exchange, with no failed exchanges. The offline startup reached sign-in in 1.6 s with zero upstream dials and ten mismatches. Preserve SQL and sidecar request semantics while qualifying the fixture's startup sequence.
+
+## 2026-11-30 · Conductor desktop cassette privacy
+
+The signed-in reference opened the synthetic chat in 1.5 s and verified two recorded exchanges with no failures. A scan of the saved cassette and fixture files found no native credential values, email addresses, owner paths, or unmasked bearer tokens. Proxy core passed 37 tests. Keep the desktop log command envelope for replay and drop its runtime contents before serialization. Scan Conductor socket string values for account addresses.
+
+## 2026-11-30 · Conductor desktop replay IDs
+
+A synthetic account loopback reference reopened the fixture chat in 1.7 s. Matching the redacted account cache write and the shell probe's generated ID reduced the following replay from ten mismatches to seven. Proxy core passed 40 tests, including independent invoke and sidecar response IDs. The three focused Mimic flows passed in 1.09 s. Match the original SQL, shell command and sidecar parameters while rebinding protocol IDs.
+
+## 2026-11-30 · Conductor shell probe recording
+
+The extended synthetic reference reopened fixture history in 1.6 s and wrote two verified exchanges. Its shell probe response contained only the protocol markers and fixture PATH. The saved tape passed the scan for the injected canary, native credential values, inherited secret values, and owner paths. Proxy core passed 41 unit tests and the three focused Mimic flows passed in 1.06 s. Preserve the shell probe's exit status while replacing its environment dump before cassette write.
+
+- 2026-11-30, editor-settings moving Done (GitHub Actions run 46330048672, #107 checkpoint). After the switch was tapped, the keyboard moved the modal and the tap guard rejected a point on the sheet header. A local probe with one rejected tap reproduced the abort. The existing close loop now reselects Done when the guard rejects an undispatched tap, and still fails on persistent obstruction or any other error. The browser journey passed in 16.6 s with the probe and 14.6 s without it.
+
+## 2026-11-30 · Conductor loopback account fixture
+
+The packaged 0.101.2 launcher showed the stock sign-in screen in 2.5 s and the synthetic account in 2.1 s with the loopback account callback. Both runs produced local reports and recordings. The launcher rejected a non-loopback address and a fixture missing its synthetic token. Three focused Mimic flows passed in 1.19 s. Keep the account listener opt-in for the signed-out and existing-login reference by default.
+
+## 2026-11-30 · Restoring Conductor workspace paths for replay
+
+Restoring the two fixture roots in socket replies let the stock offline desktop show the two history messages in 13.3 s with zero upstream dials. That diagnostic reported seven Git requests whose resource commands matched and whose shell environment exports differed. The next paired run captured a reference in 13.8 s with the sealed cassette unchanged by path restoration. Its replay still had nine differences starting with a sidecar request. Keep path restoration explicit, match the full Git resource command, and preserve changes outside the fixture environment exports. Local proxy core passed 43 tests. Three focused Conductor flows passed in 1.16 s and four help flows passed in 2.76 s after syncing the CLI reference.
+
+## 2026-11-30 · Offscreen Electron fixture
+
+The pinned Conductor launcher's offscreen sign-in and synthetic Home journeys both passed in 2.4 s. Electron reported a hidden window and a 1400×800 offscreen paint in each case. The browser harness recorded the frames and dispatched one Home tap. Four CLI help flows passed in 2.69 s. Keep offscreen mode opt-in and reuse the CDP harness for visual evidence.
+
+## 2026-11-30 · Conductor offscreen history parity
+
+The pinned reference reopened the synthetic chat in 13.2 s and recorded two exchanges with a clean shutdown. Restoring the same renderer snapshot and two workspace paths let the offline renderer show the same prompt and reply in 13.7 s with zero mismatches, zero upstream dials, and no native process. The renderer was hidden in both runs. Normalizing the observed shell exports and generated cancellable IDs accounted for all four remaining request differences while retaining the wrapper body and resource command. Proxy core passed 44 tests and the three focused Conductor flows passed in 1.30 s.
+
+## 2026-11-30 · Conductor turn timing and live message identity
+
+Conductor 0.101.2 displayed the two completed items from one scripted turn in 24.4 s. The capture kept the 2.509 s gap and closed with two exchanges and no failures. A cassette rule masked the trace identifier, and the reference supplied the session-list read requested during replay. With the native server stopped, the same renderer journey passed in 25.7 s. Both items stayed hidden until Send, and the first was visible before the second. The proxy made zero upstream dials and reported two mismatches in the title update and the auxiliary title command. Keep the first session notification gated on the matched query, preserve the measured inter-item gap, and return the live message and turn IDs from recorded replies. Local proxy-core passed 47 tests and the three focused Conductor flows passed in 0.39 s.
+
+## 2026-11-30 · Conductor generated workspace identity
+
+The pinned Conductor 0.101.2 workspace reference took 14.0 s and created one worktree at the fixture commit with one starter chat and no messages. It recorded two exchanges and no failures. The offscreen replay took 13.7 s with the native server stopped, zero mismatches, and zero upstream dials. The previous best replay missed the composer in 40.1 s. Keep the generated name, placeholder branch, and checkout path linked to the matched workspace INSERT. The set normalizes the temporary script and log names and the heredoc delimiter while retaining the Git invocation and pinned commit. The core passed 48 unit tests. The recorder and Conductor flow selections passed seven and three tests respectively.
+
+## 2026-11-30 · Conductor mapper against the RCA agent API
+
+The local integration took 4.59 s against the disposable RCA service and real executor. The mapper created a worktree at the fixture HEAD and one chat, saved the RCA IDs in SQLite and returned the same turn on a duplicate submission after reopening the database. The scripted Codex executable logged one turn start. The resumed RCA subscription matched the events stored after the saved sequence, and the mapper projected the reply into a Conductor sidecar event and returned the prompt and answer in transcript rows. Six focused flow tests passed. Keep the RCA client and persisted cursor in the adapters and match reconnected submissions by their Conductor operation ID and inputs. The browser transport and cassette conformance remain the next checkpoint.
+
+## 2026-11-30 · Conductor loopback transport
+
+The two local integration tests against the disposable RCA service and real executor took 7.33 s together. The WebSocket test restarted the mapper after the first reply delta, resumed at the next delta without resubmitting the turn, reopened the finished history over the same socket, and observed one provider invocation after retrying the request. All 325 mapper flows passed in 89.90 s, including a real socket and shutdown forwarded to a native test fixture. Store turn tracking in the same transaction as the completed command and advance its cursor after delivery. Keep the cassette check as a separate wire conformance gate.
+
+## 2026-11-30 · Conductor guarded chat creation
+
+The pinned workspace cassette exposed a guarded session insert that reached native SQLite without an RCA thread. The matching flow reproduced the missing mapping before the fix. Afterwards eight focused flows passed in 0.47 s and two real RCA integration tests passed in 7.28 s. A derived cassette with the native URI bootstrap, workspace insert, and starter chat insert passed one socket exchange with zero drift and no allowlist against the pinned native companion, disposable RCA service and real executor. It verified one native row per insert, one RCA thread, and the checkout at the pinned commit. Disable the native binary manager in this disposable trial so it does not download a provider or inject progress notifications unrelated to the cassette.
+
+## 2026-11-30 · Conductor history identities after restart
+
+The gateway integration reproduced a reopened transcript that returned the synthesized `c-chat:3` for the user message sent as `c-message`. Read the original message and turn IDs from the mapper's persisted RCA turn association. After the fix, the reopened history used the same chat, user-message and turn IDs as live delivery. Both real RCA integration tests passed in 7.53 s and eight focused flows passed in 0.22 s. The captured provider history and stream still require wire conformance.
+
+## 2026-11-30 · Conductor stream opening order
+
+The real RCA loopback test first reproduced an agent turn-start notification ahead of the user message. Buffer the RCA start until the user message arrives and reuse the two source sequence positions in Conductor order. Read one event before the saved cursor on reconnect so the opening can be reconstructed when only its first frame was delivered. Both real RCA integrations passed in 8.32 s and nine focused flows passed in 0.19 s. The derived pinned stream check now receives the user message first and starts one scripted provider turn. It still reports a breaking exchange because the opening payload and later provider event shapes differ.
+
+## 2026-11-30 · Conductor Codex user-message configuration
+
+The loopback regression failed on the missing configuration before the fix. Persist the renderer-facing subset of Codex turn options alongside the turn mapping. After the fix, the two real RCA integrations passed in 7.95 s and nine focused flows passed in 0.21 s. The derived pinned stream check parsed the opening notification and matched all 15 configuration fields, with one scripted provider turn. Its full socket exchange still differs in the outer notification and later provider events.
+
+## 2026-11-30 · Conductor CLI installer and command inventory
+
+Two hosted shards exposed a missing command in the thin router's inventory and a missing binary in the hosted installer. Add the installer entry to the existing t3-serve package build. Cargo metadata confirms that the package emits both binaries. The installer shell passed its syntax check. The three wf binary unit tests passed in 0.01 s and all four surface flows passed within the full 46.22 s run. Three other local macOS flows failed in the reporting and Android harness tests.
+
+## 2026-11-30 · Preserve Codex assistant items for Conductor
+
+The pinned cassette paired `item.started` and `item.completed` by the provider item ID. RCA's neutral stream split the text into deltas and lost those boundaries. An opt-in turn now keeps the provider's thread and item events alongside the neutral stream. The two real RCA integrations passed in 9.05 s and nine focused flows passed in 0.21 s. The provider driver passed 73 unit tests, the RCA agent group 18, the engine contract three, and the agent API 33. The pinned native and disposable RCA check observed one scripted turn and matched all four assistant item frames, including IDs, phases and text. The full exchange still differs in notification IDs, checkpoints and completion metadata.
+
+The service architecture gate also caught an older outbox replay test importing the recorder's application defaults from the domain. Use the UUID ordinal rule that the test exercises. All 48 proxy-core unit tests still passed.
+
+## 2026-11-30 · Conductor turn checkpoints
+
+The gateway restart regression failed before the mapper emitted a checkpoint. RCA now takes the start and end snapshots with the executor and compares the two commit trees directly. The real integration checked that an existing dirty-worktree file was captured at the start and that the end diff contained only the file added during the turn. Both RCA integrations passed in 10.02 s and ten focused flows passed in 0.23 s. The agent API passed 33 tests, Git executor contract 16, agent group 18, and service core 70. The derived pinned check matched the order of all ten notification kinds, matched the four provider items and resolved two real Git refs. The replay still reports differences in notification IDs and completion metadata. The hosted Docker source-closure check exposed the missing HTTP crate in the T3 build context. Its local regression passed in 0.14 s after the copy was added.
+
+## 2026-11-30 · Conductor Codex completion metadata and usage
+
+The reconnect integration first failed because completion carried the RCA chat ID in place of the provider thread ID. After the fix, two integrations against the disposable RCA service and real executor passed in 9.67 s, including a gateway restart, a single provider invocation and all five nonzero token counters. Ten focused mapper flows passed in 0.43 s. The provider driver passed 74 unit tests, the agent group 18, the service core 70, and the agent API 33. The pinned cassette matched every field of the Codex completion event, including all requested and resolved settings and the five zero counters from the scripted reference. The checker assigned one UUID alias to the provider thread throughout the stream. Retain completion metadata on the durable terminal event. Notification identities and populated history still need full cassette conformance.
+
+The hosted backend checkpoint found a missing provider-event match arm in the service contract flow and a dropped direct comparison argument in the Git method spec. The focused local regressions passed six service flows in 1.29 s and five Git contract unit tests. The host's real Codex test target compiled locally without making a provider call.
+
+## 2026-11-30 · Conductor Codex history after restart
+
+Reopening the scripted turn in pinned Conductor 0.101.2 took 1.3 s and captured five history rows in two clean exchanges. The mapper's regression initially returned two rows. Reading the dated RCA history for opted-in turns restores the system row, both separate assistant items, and the result row with its saved usage format. The two local integrations passed in 8.48 s, including stable row identities and SQL pagination after reconnect. Ten focused mapper flows passed in 0.24 s. The agent group passed 18 unit tests, service core 70, and agent API 33. The six service contract flows passed in 1.20 s. The derived socket check preserved both assistant items, timestamps, result settings, and the three recorded history counters. Its remaining history differences are sender and row identities and the provider-session alias. Keep the existing transcript response for chats without the provider-event opt-in.
+
+## 2026-11-30 · Conductor cassette comparison
+
+The regression was red when only the order of keys inside a Conductor sidecar notification and transcript row changed. The checker now compares the embedded JSON in those recognized shapes by value. It still reports changed payloads. All 49 proxy-core unit tests passed in 0.01 s and the two proxy-check CLI flows passed in 1.23 s. In the full macOS Mimic run with GNU base64, 235 of 237 flows passed in 26.84 s. The two red cases concern missing local CLI credentials.
+
+The derived cassette matched a disposable RCA service, the real executor and pinned Conductor native companion with one clean socket exchange, zero allowlist entries and zero differences. It verified one workspace, one chat, one scripted turn, ten notifications and five populated history rows. The set uses explicit rules for generated IDs and the two checkpoint identities. Independent integration checks resolved the actual checkout and Git refs and verified the cursor and retry behavior. Changing one assistant history reply produced exactly one difference, at that row's content. Keep key canonicalization in the checker and identity rules in the fixture.
+
+## 2026-11-30 · Conductor workspace setup against RCA
+
+The gateway regression reproduced native shell exit 255 with Git's branch-already-exists error. RCA had already created the checkout when the native script reran the same worktree add. For the pinned setup command, use the completed RCA workspace result to match repository, path, branch, and commit. The native script now verifies the checkout and still reports the actual exit status. The unmatched revision in the integration still runs the native operation and fails. Both RCA integrations passed in 8.80 s, and ten focused mapper flows passed in 0.23 s.
+
+Against the pinned stock renderer, the scripted journey passed in 13.5 s without the setup error toast and the reopen passed in 1.2 s after the companion and gateway restarted. The fixture verified one checkout at the pinned commit, one chat, and one scripted turn. Keep the existing native process for local operations, restart it with the renderer, and include a visible setup-error check in the desktop journey.
+
+## 2026-11-30 · TLS WebSocket over the Mimic explicit proxy
+
+A TLS fixture client connected through CONNECT, upgraded to WebSocket, and received both the reply content and the terminal frame. After the fixture server stopped, replay delivered the same frames with zero upstream connections. The HTTP/2-only control initially appeared under rejected CA. Recording and replay now report the ALPN mismatch under `unsupported_alpn` without treating the approved host as unseen. Five explicit TLS flows passed in 0.97 s, all 49 proxy-core tests passed in 0.01 s, and four CLI help flows passed in 1.65 s. Keep the report field absent when there was no ALPN failure.
+
+## 2026-11-30 · Mimic proxy CA enrollment
+
+The HTTPS flow initially failed because the ready file offered no certificate download. The explicit listener now serves the public DER certificate and reports its SHA-256 fingerprint and trust instructions. A disposable client downloaded the same certificate that the verb exported as PEM. It exercised HTTPS and a TLS WebSocket during recording and replayed both after their upstreams stopped. Removing the CA from the client's trust bundle made a new HTTPS connection fail with an unknown issuer. The five TLS flow tests passed in 1.04 s, including foreign Host rejection, blind tunnelling and offline refusal. All 49 proxy-core unit tests passed in 0.01 s and four CLI help checks passed in 1.98 s. Keep enrollment on the explicit listener and use a new CA for every invocation.
+
+## 2026-11-30 · Mimic device-session recovery
+
+A fixture device began with a previously configured proxy and an unrelated trust root. Recording installed its own CA and set the new proxy address. SIGTERM restored both settings. A hard kill left the changed settings in place until a fresh process loaded the journal and restored them. A separate replay episode used a new CA and restored the saved state on its duration limit. Both CLI recovery flows passed in 2.13 s. The proxy suite passed 33 flows in 1.75 s and the help suite passed four checks in 2.17 s. The core passed 51 unit tests in 0.01 s, including a restore failure that keeps the journal for retry. The journal test passed in 0.03 s and confirmed the lock and target identity survive process exit as intended.
+
+On a fresh iPhone 18 Pro Max simulator running iOS 27.0, the harness installed a Mimic CA and removed exactly that fingerprint. The CLI reported the sequence absent, trusted, removed and absent after the restart. The Mac Wi-Fi proxy read matched before and after a rejected write without the explicit flag. The host write path requires macOS administrator privileges. Keep the simulator trust mutation selective and put the restorable proxy state on disk before touching either setting.
+
+## 2026-11-30 · Clean T3 mobile pairing
+
+Reinstalling the T3 Code 2.3.0 app left its pairing in the simulator keychain. Added a disposable-target keychain reset and verified that Appium initially found no environments. A fresh pairing and chat open against the pinned T3 0.1.9 server recorded six HTTP exchanges and one socket. The initial offline replay paired but could not open the socket because clearing the keychain changes the client's device hash. Keep the redaction rule for that field in the pairing set. The new record passed its mobile assertion in 10.4 s, and a full clean replay with the reference stopped passed in 10.3 s. It matched six HTTP and 22 socket requests with zero mismatches and upstream dials. Both pinned CLI fixture tests passed in 0.60 s, and the recorded cassette's pin, rules, and corpus checks passed.
+
+## 2026-11-30 · Replay absolute session expiry
+
+An old-cassette regression first failed because the proxy rejected the new `rebase_time` option. The replay now shifts only the named absolute JSON timestamps by the time between recording and replay. The HTTP test kept a two-minute window from a cassette dated 2000 and made zero upstream connections. The socket unit verified RFC 3339 text, Unix seconds and milliseconds inside nested fields. It also verified that request matching, creation time, relative expiry and the saved cassette stayed intact. All 52 proxy-core unit tests passed in 0.01 s, 35 proxy flows in 2.72 s, and four help flows in 1.76 s. Use the existing locked `time` dependency for RFC 3339 and opt in to the two named absolute expiry fields on the pinned T3 sets.
+
+## 2026-11-30 · Native reconnect comparison against RCA
+
+The integration minted a new bearer on a disposable RCA stack with a real executor and seeded the native capture's project, thread, and message. The native reconnect check reported the first gap at line 1 of the recording. The gateway advertises attachment uploads as false and the pinned server advertised true. A temporary copy changed an expected reply to `orchestration.subscribeThread`. The socket comparison reported the new marker. The integration passed in 123.0 s. Each check took 57.9 s while the checker waited for reference replies the gateway did not emit. Keep the original cassette and the derived negative control separate.
+
+## 2026-11-30 · Publish the native T3 simulator run
+
+Published local bundles for the existing native capture and offline replay with `wf test publish`. The 10.4 s record assertion produced `run-127f1e0aa58e80e2` (274,147 bytes). The 10.3 s offline replay assertion produced `run-f35dc4702c2f0235` (292,579 bytes). Both bundles passed report and video readback. The copies mask the machine name in the chat header, omit audio, and use relative report paths. The fixture chat title and seeded message remain visible. Keep the native videos distinct from the hosted protocol comparison reports.
+
+## 2026-11-30 · Restrict a phone proxy to one client
+
+Peer-scoped recording allowed the selected loopback client to enroll and record HTTPS, rejected an unrelated destination, and dropped an unexpected source connection before dialing upstream. CLI checks refused wildcard and public listener addresses and reverse mode with a client IP. All 37 proxy flows passed in 3.03 s, 52 proxy-core unit tests in 0.01 s, and four CLI help checks in 1.77 s. The Mac could bind its private interface, but connections through that address from the same Mac timed out with both Mimic and a plain TCP echo listener. Keep the loopback default and verify enrollment from the physical phone during the trial.
+
+## 2026-11-30 · Read back report-only integration bundles
+
+The hosted native reconnect artifacts contained both JSON reports and traces, but their bundle manifests reported zero checked files because the publisher expected a recording. The publisher now reads back the report and any trace for integration runs. Republishing both downloaded bundles locally took 0.24 s and checked two files per bundle. Three publication flows passed in 1.57 s, including native simulator evidence with its recording. Keep the recording requirement for device runs.
+
+## 2026-11-30 · Record and replay native T3 on the hosted macOS lane
+
+The source-built T3 Code 2.3.0 client used a new synthetic project and chat seeded through the pinned 0.1.9 server CLI. On two fresh local simulators, the recorded chat assertion took 11.5 s and offline replay took 11.8 s. The script stopped the reference and checked that its port was closed before replay, then required zero upstream connections and mismatches. Both published reports and videos passed bundle readback. Widened the video mask after frame inspection caught the bottom of the navigation label. The grouped capture runs on dev pushes that change its workflow, fixture, or reference pin.
+
+## 2026-11-30 · Build the Conductor and T3 mappers separately
+
+Built both Cargo packages and the `wf` router on macOS. One warm help call for each routed command took 0.17 s for Conductor and 0.19 s for T3. The first calls on the fresh debug build took 16.40 s and 1.54 s during concurrent builds. The local CI plan selected independent Conductor flow, integration, and Clippy targets. Keep the shared RCA client and build each mapper by its own package name.
+
+## 2026-11-30 · Reproduce the Conductor chat-window replay
+
+On macOS, the seed command took 17.16 s (n=1) to prepare the pinned app, verify offscreen sign-in, and create the synthetic repository. The combined journey from that seed, including `/clear`, took 59.26 s end to end (n=1). Its stock run took 15.4 s and its offline run took 15.0 s. Replay reported zero mismatches and zero upstream connections. Keep the seed generator beside the journey so replay can start after scratch-directory cleanup.
+
+One local run of the versioned fixture on macOS took 54.33 s end to end. The stock browser journey took 13.2 s and the offline browser journey took 12.9 s. Cassette file verification passed. Replay had zero mismatches and zero upstream connections. Keep the single fixture command for the stock capture and offline replay so both use independently copied profiles with the same starting repository.
+
+A local diagnostic run with the host SSH socket omitted from both launches took 120.20 s end to end (n=1, child stderr enabled). The stock browser journey took 18.5 s and the offline journey took 17.8 s. Cassette verification passed. Offline replay had zero mismatches and zero upstream connections. The first non-diagnostic trial took 108.72 s and timed out before the offline renderer became ready. Keep the socket isolation in the disposable fixture so matching for host-dependent shell commands stays exact.
+
+## 2026-11-30 · The finished skin refactor, static half ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), P2)
+
+Every screen now imports its skin statically and the lists of excused files are gone (`c34240b0`); measured on `05acf4d1` with `expo export --platform ios --no-bytecode`, one export per value of `EXPO_PUBLIC_SKIN`, n=1 each, the counts taken with the script of the 29 Nov entry (call sites in the bundle).
+
+| Measure | Tamagui build, 29 Nov (`a01edc5b`) | Tamagui build now | Orca build, 29 Nov | Orca build now |
+|---|---|---|---|---|
+| iOS JavaScript, bytes | 13,768,994 | 13,729,698 | 16,597,799 | 15,328,717 |
+| `XStack` / `YStack` call sites left to the runtime | not counted then | 70 / 70 | not counted then | 0 / 0 |
+| Styles built once and hoisted | 408 | 365 | 241 | 185 |
+| `_withStableStyle(` | 88 | 59 | 57 | 27 |
+| Design-system component code in the bundle | all of it | all of it | all of it | none (95 KB of Tamagui's core in 83 modules remain, pulled in by another dependency) |
+
+In the source, outside the skin packages: 0 `XStack` or `YStack`, 186 static `Row` and `Stack` sites (the compiler sees each), 93 plain views or pressables with a style written in the screen, and 2 callers of `useSkin()` (the gallery, which draws every entry of a skin it is handed).
+
+Reading: the hoisted count fell (408 to 365) because the LeetCode and Tamil screens' bespoke boxes are no longer Tamagui elements at all. A box with a border, a fixed size or a press handler became a React Native view with its style in the screen, so there is nothing for the compiler to flatten and nothing for Tamagui to resolve at run time either. The 70 + 70 stacks left to the runtime are inside the design system's own components and the Tamagui skin's adapters, not in screens. An Orca build lost 1,269,082 bytes (7.6 %) against 29 Nov, since no screen imports the design system any more.
+
+Decision: keep. Not measured: render work on a device (Buoy), which needs native debug builds and a machine that is not shared with other simulator work at the time; a plain view with an inline style allocates that style on every render, and whether that shows is for the runtime half to say.
+
+## 2026-11-30 · Keep the pinned T3 reference on its Node version
+
+The hosted CLI pins test flagged the native T3 workflow's Node 26.12.1. The pinned T3 source declares that exact version. The workflow now checks its Node runtime against the checked-out reference manifest and uses the existing reference-toolchain exemption. The repository pins check passed with zero mismatches and 15 declarations checked in 3.93 s on macOS (one run). Keep Nx on the repository's Node 22.22.0 and the reference build on its own engine.
+
+The same hosted recording run built the simulator app and then stopped before proxy readiness. In an isolated local bin directory, the same `wf mimic proxy record --help` invocation exited 1 with only the router installed and exited 0 after adding its `wf-mimic` sibling (one run per layout). Build both packages and probe the route before the app build. The focused pins flow passed in 1.82 s.
+
+## 2026-11-30 · The finished skin refactor, runtime half ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), P2)
+
+Buoy `measure_renders` on the head `c4b9407d`: yesterday's two native debug apps with a development bundle of the head swapped in (`expo export:embed --dev true`, `TAMAGUI_COMPILER=on|off`), one Sim Farm simulator per build (iPhone 17 Pro Max, iOS 27.0), the same sequence on each, n=1 per cell. The Mac had room for one simulator at a time, so the builds ran one after the other; the load average was about 25 during the compiler-on run and about 225 during the compiler-off run (other sessions' simulators), which makes the milliseconds of the two columns not comparable. Render counts do not depend on load.
+
+| Journey | Compiler on: renders / ms | Compiler off: renders / ms | P1, 29 Nov, on / off |
+|---|---|---|---|
+| Home, tap All Topics (first visit) | 3,003 / 169.8 | 2,990 / 178.8 | 3,284 / 201.8 and 3,284 / 203.6 |
+| Home, tap All Topics (second visit) | 3,762 / 187.9 | 3,762 / 195.0 | not measured |
+| Tap You, tap Appearance (after the two above) | 2,407 / 187.1 | 2,405 / 206.1 | not measured in this order |
+| Tap You, tap Appearance (fresh launch) | not measured | 1,361 / 170.1 | 1,294 / 145.1 and 1,294 / 148.8 |
+| Editor: open the console sheet | not measured | 410 / 80.5 | none |
+| Editor: close the console sheet by its handle | not measured | 100 / 11.2 | none |
+
+Reading. (1) The compiler changes no render count: on and off agree to within 13 renders, as in P1. (2) Opening the topic list takes 9 % fewer renders than on 29 Nov (3,284 to about 3,000) and, in the one pair measured under a similar load (compiler on, both days), 16 % less render time (201.8 to 169.8 ms); the screens it draws lost their Tamagui boxes to plain views and static `Row`/`Stack`. One run each: a direction, not a measurement of the gain. (3) Settings then Appearance from a fresh launch is 5 % more renders than on 29 Nov (1,294 to 1,361); its time here was taken under heavy load and says nothing. (4) The compiler-on column is 4 to 9 % faster than the compiler-off column, and that cannot be credited to the compiler, since the off run had about nine times the machine load. (5) Closing the console sheet re-renders 100 components in 11 ms, 12 of them only because the console's buttons get a new `look` object on every render.
+
+Decision: keep the build-time skin and the compiler on. Not done: a pair of runs under equal, low load (the claim in (4) needs it), frame rates (`run_benchmark_batch`), and a recording of the console sheet, which Buoy's recorder could not take on a farm simulator ("no booted simulator holds its install id").
+
+### 2026-11-30 — CLI shard 3 compiler archive rotation
+
+The same exact GitHub Actions archive left 176 compiler misses in each of two runs. The archive was built at 09:24 UTC and held 69 MiB on disk. Both later jobs ended with 184 MiB on disk and skipped saving because the exact key already existed. [First run](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46446550665/job/141947718121) · [Second run](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46448344277/job/141953908974)
+
+The local benchmark executed the composite action's key and save steps with a fixed clock and recorded compiler counts. Four key cases and four save cases passed in 0.48 s wall time with no model calls. The 104-hit, 176-miss fallback qualified for a save at 184 MiB. The healthy fallback, oversized archive, and exact-key case skipped the save. Enable 12-hour rotation on CLI core shard 3 with a 256 MiB save limit and measure the first save and warm restore in hosted CI.
+
+Hosted CLI shard 3 saved a 187,784,128-byte afternoon archive after restoring the daily fallback. The before-and-after inventory showed no sccache archive removals. A later runner restored the afternoon key exactly. Nx replayed the full shard, so the test step took 9 seconds versus 103 seconds in the seed run and made zero compiler requests. Keep measuring until a run with that archive also compiles, which will show how many compiler misses the fuller snapshot prevents. [Seed](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46451108884/job/141964552340) · [Warm restore](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46451739006/job/141965507665)
+
+### 2026-11-30 — Same-runner compiler cache comparison
+
+The first hosted comparison used different CPUs for the two warm compiles. The warm benchmark now tests both backends within each runner and reverses their order on the second runner. Each compile starts with an empty target at the same path. The Azure sample starts with an empty disk cache and the GitHub sample uses the restored archive. Each pair must have equal hit counts and zero misses. [First comparison](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46400090797)
+
+The local mock executed both seed paths, both warm orders, and rejection of a mismatched pair. All five cases passed in 0.49 seconds wall time with no model calls. The prior GitHub benchmark archive was 132,470,242 bytes. At 10,648,695,595 bytes of live archives, wait for cache space before seeding another archive.
+
+The paired benchmark now passes the seeded disk cache as a one-day workflow artifact. This keeps the seed outside the shared dependency cache. The five local shell cases passed in 1.05 seconds with no model calls. A separate round trip packed an actual sccache 0.20.1 directory, unpacked it into a fresh directory, and got one Rust cache hit and zero misses. Compare compile time within each pair and report artifact transfer and unpack time separately.
+
+### 2026-11-30 — Extend incremental compiler caching to backend shard 3
+
+The artifact benchmark passed all four jobs. Azure seeded 215 results and both warm samples read 215 with zero writes and zero compiler misses. On the same runner for each pair, disk first took 24.8 s for disk and 15.6 s for Azure, while Azure first took 29.0 s for Azure and 8.1 s for disk. The order effect limits speed conclusions. GitHub held 10,703,813,329 bytes of cache archives, including 914,056,535 bytes for integration shard 3. Use Azure for integration shards 2 and 3 and observe hosted compiler I/O before expanding further. [Paired benchmark](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46459122517)
+
+The local planning benchmark took 1.43 s wall time with zero model calls. Forcing the attachments, agent and proto packages produced three nonempty integration shards out of four. The 20 CI setup flow checks passed, including the selector check for shards 2 and 3 and the existing trust and cold-run guards.
+
+### 2026-11-30 — Fetch compiler benchmark dependencies before timing
+
+The first measured compile in each warm pair downloaded 159 Cargo packages and updated two registry indexes. The second compile downloaded none. Fetch the locked host dependencies before starting each runner's measurement and run both timed commands offline. The local shell fixture covered both seed paths, both warm orders, and the mismatched-pair rejection in 0.59 s with zero model calls. [Disk first](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46459122517/job/141991465940) · [Azure first](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46459122517/job/141991465996)
+
+The corrected hosted pairs each hit all 215 compiler results with zero misses. On the AMD runner, disk compiled in 13.4 s after a 9.0 s artifact restore and Azure compiled in 18.2 s. On the Intel runner, Azure compiled in 24.0 s, then disk compiled in 7.5 s after a 1.8 s artifact restore. Incremental Azure saves GitHub storage, and the samples show a warm compile penalty when the compiler is needed. [Offline benchmark](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46461710632)
+
+### 2026-11-30 — Use incremental sccache on backend integration shard 1
+
+Shard 3 passed the Azure checkpoint, wrote one compiler result, and replayed it from a fresh disk cache with zero repeat writes. Its integration task replayed through Nx. Shard 1 repeatedly restored its 812,063,010-byte GitHub archive without issuing a compiler request. Move shard 1 to Azure so Nx replays skip that archive transfer. The checkpoint plan took 1.45 s locally with zero model calls and scheduled integration shards 1 and 2. [Shard 3 checkpoint](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46460881047/job/141998654256) · [Shard 1 baseline](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46460881047/job/141998654276)
+
+### 2026-11-30 — Move the remaining backend integration compiler shard to Azure
+
+The last three shard 4 jobs each restored the 679,618,114-byte GitHub Actions archive, replayed all nine tasks through Nx and made zero compiler requests. An earlier shard 4 run recorded 1,399 compiler hits and 20 misses, so preserve incremental sccache for jobs that actually compile. Configure Azure for all four backend integration shards. The local checkpoint plan took 1.60 s with zero model calls and scheduled all four. [Latest warm shard 4](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46410620459/job/141821511780) · [Shard 4 with compiler work](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46407761178/job/141811967819)
+
+## 2026-11-30 · `wf flow run --skin` and the feature baselines ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), closing rule)
+
+A build carries one skin, so a baseline of a screen is a baseline under one skin. `wf flow run --skin tamagui|orca` runs the flow tests under that skin and compares with that skin's own goldens (`tests/goldens` for Tamagui, `tests/goldens-orca` for Orca). `tests/flow/featureBaselines.flow.test.tsx` opens fifteen screens, one per feature surface, and each test's last screen is its golden in light and dark.
+
+Measured on the Mac (n=1 per skin, load average about 9): the replay of both themes takes 43 s under Tamagui and 40 s under Orca, 15 of 15 matching in each theme. The goldens are 120 PNGs, 2.5 MB in the repository.
+
+What it replaced as a plan: recording every flow test's last screen per skin. The existing set under `tests/goldens` was found stale by more than this work (dark: 44 match, 222 differ, 584 missing) and is compared nowhere, so a full set per skin would have been about 1,700 more files nobody reviews.
+
+Decision: keep the fifteen. Not in CI: the hosted flow stage runs the test under both skins but does not paint; `pnpm --filter mla-tamagui run test:baselines` is the replay.
+
+## 2026-11-30 · The finished skin refactor, the equal-load pair ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), P2)
+
+The pair the runtime half left open. Two development bundles of the head `695a3834` (`expo export:embed --dev true`, `TAMAGUI_COMPILER=on|off`) in the same native debug shell, one Sim Farm simulator each (iPhone 17 Pro Max, iOS 27.0), both awake at once, Buoy `measure_renders` alternating between them so each cell of a row ran within a minute of its pair. Load average about 50 and falling (other sessions' simulators), n=1 per cell.
+
+| Journey | Compiler on: renders / ms | Compiler off: renders / ms | ms, on against off |
+|---|---|---|---|
+| Tap You, tap Appearance (fresh launch) | 1,363 / 138.4 | 1,361 / 148.4 | 6.7 % less |
+| Home, tap All Topics (first visit) | 3,758 / 205.4 | 3,758 / 211.9 | 3.1 % less |
+| Home, tap All Topics (second visit) | 4,526 / 237.3 | 4,526 / 237.1 | equal |
+
+Reading. (1) Render counts are the same with and without the compiler, to within 2 renders: the compiler flattens styled elements, it does not change what React renders. (2) Render time with the compiler on is 0 to 7 % less in a development bundle; with one run per cell the middle of that range is inside the noise, so the honest claim is "not slower, a few per cent faster at best". (3) The counts of All Topics here (3,758, then 4,526) are higher than in the runtime half (3,003, then 3,762) because the order differed: here the Settings journey ran first and its screens stayed mounted. Each return to Home by `navigate` with `replace` also leaves one more screen in the stack, which is why a second visit costs about 770 more renders in both builds; that is the measuring method, not a leak seen by a user.
+
+Decision: keep the compiler on and the build-time skin; the compiler's case rests on the static half (bundle size and flattened elements), not on render time. Not done: frame rates (`run_benchmark_batch`) and a release-mode pair, which a non-development bundle cannot give because it does not join Buoy.
+
+### 2026-11-30 — Select CI images from the commit's image map
+
+One local planner flow using the normal entry point took 1.15 s for the forced default, a different complete override, and an invalid config. The two inventory unit tests also passed. An ARM64 BuildKit fixture ran the image compiler wrapper with two separate Cargo outputs. The cold compile took 0.16 s and missed sccache. The second took 0.02 s and hit sccache. Keep the exhaustive map at deploy planning and keep the compiler cache inside BuildKit.
+
+The first selected hosted build wrote both image tags and measured 41 Azure sccache hits for T3 and 29 for Orca while cooking dependencies, with zero Azure write failures. The next commit had unchanged image inputs, and both build jobs re-tagged their registry images. Retain the executable check in the selected Docker build so a separate probe cannot build an image the map excludes. [First build](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46467318650) · [Unchanged build](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46468348712)
+
+### 2026-11-30 — Audit lint and cache configuration from the resolved Nx graph
+
+One repo-wide static audit under the pinned Node and pnpm took 5.00 s and checked 180 projects and 452 targets without running package tasks. Keep the audit on task metadata changes locally and on the first scheduled mobile core shard. The affected source gate skips its cache bridge when no package or project target needs it. Cargo cache-input validation shares the package inventory scan and skips scratch checkouts.
+
+Local staged samples (one per state) covered a T3 Rust source path and the device-frame UI TypeScript entry. The Rust gate took 106.20 s before and 36.79 s after, with zero Nx tasks in both passes. The TypeScript gate took 130.03 s before with three tasks executed and 30.23 s on the warm run after with all three replayed. Those two TypeScript timings include different cache states. A separately isolated lint test took 5.61 s cold, 2.10 s when it replayed, and 10.99 s after a shared lint configuration change invalidated the cached result.
+
+### 2026-11-30 — Resolve Playwright's cached OS packages before installing
+
+The warm backend checkpoint restored a Chromium archive with a newer `libasound2t64` and no matching `libasound2-data`. Raw dpkg unpacked the newer library before reporting the missing dependency, and all three mirror retries inherited the broken state. In a local Ubuntu 24.04 container, the old script failed in 5.30 s (one sample). The APT-based replay accepted the complete archive in 2.40 s and recovered safely through the fallback with a partial archive in 4.45 s (one sample each, including container startup). Keep the archive and let APT resolve its dependencies before unpacking. [Warm failure](https://github.com/nuesslerm/mobile-learning-app/actions/runs/46470811816/job/142033590447)
+
+## 2026-11-30 · The finished skin refactor, frame rates ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), P2)
+
+What the equal-load pair left open. `run_benchmark_batch` saved no runs because its saved settings reload the JS between cases (`reloadBetweenCases: true`), which an embedded bundle without Metro cannot do; only its warm-up run was kept. The perf monitor's own recording works without a reload: `startRecording`, the journey by `run_flow`, `stopRecording`, `savePending`. Same two builds of `695a3834` (development bundles, compiler on and off), one Sim Farm simulator each (iPhone 17 Pro Max, iOS 27.0, 60 Hz), both awake, the journeys alternating; n=1 per cell. The Mac's load average was 384 when the builds launched (another session's burst), so every figure is a floor for both columns alike.
+
+| Journey | Compiler on: JS / UI fps, jank frames JS / UI, lowest sample JS / UI | Compiler off |
+|---|---|---|
+| Home, tap All Topics, 3 s (window 9.2 s on, 7.9 s off) | 47.0 / 55.1, 10 / 4, 34 / 38 | 44.8 / 52.3, 10 / 4, 33 / 2 |
+| Editor: console sheet opened and closed twice, 1.5 s each (11.7 s, 11.8 s) | 58.3 / 59.4, 0 / 0, 54 / 50 | 59.0 / 59.7, 0 / 0, 54 / 58 |
+
+The averages include the first half second of each recording, in which the monitor reports 0 before its first sample, and the windows differ in length, so the All Topics averages are comparable only roughly; the jank counts are not affected. Render work inside the same recordings: All Topics 253 ms in 12 commits (on) and 237 ms in 13 (off); the console sheet 165 ms and 167 ms in 18 commits each.
+
+Reading. (1) The compiler changes no frame count that can be told from noise: the same 10 JS and 4 UI jank frames opening the topic list, none at all on the console sheet. (2) The console sheet opens and closes at the display's rate on both builds (decision 18): no jank frame in two opens and two closes, the lowest JS sample 54 fps. (3) The topic list is where frames are lost, on both builds alike: that is the app's own render cascade (3,758 renders, the equal-load entry above), not styling.
+
+Not measured: JS thread time by origin, which needs `@buoy-gg/js-top` in the app (not a dependency today; JS fps and JS jank frames stand in for it), and a release bundle, which does not join Buoy. Recorded on the compiler-on build with real touches (`wf ios test`): the console sheet opened and closed twice and the Topics sheet, `.agents/tmp/issue-106/p2/console-sheet-compiler-on.mp4` on the Mac.
+
+Decision: unchanged, the compiler stays on. For the next benchmark of an embedded bundle, record by hand as above or set `reloadBetweenCases` off before a batch.
+
+### 2026-11-30 — Validate Azure Terraform on dev
+
+Formatting, locked provider initialization, and validation passed in 8.36 seconds from a clean checkout with zero model calls. Run them in the existing plan job when the Azure Terraform root or the pipeline changes. Keep Azure authentication out of the hosted check.
+
+### 2026-11-30 — Inject the compiler cache settings from Terraform
+
+The local OIDC fixture exported an alternate storage container and a private token file in 0.13 seconds with zero model calls. The invalid-container sample exported no Azure settings. Use the same Terraform output for integration, the benchmark and Docker builds.
+
+The first hosted Terraform validation could install the signed AzAPI archive, but the platform-specific installed package checksum was missing. The Linux amd64 fixture reproduced the failure. Keep the provider version and include the signed checksums for Linux amd64 and arm64 alongside the Mac checksum.
+
+## 2026-11-30 · `wf ci compiler-output`: the compiler's output as a datapoint of every run ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106))
+
+Asked for by the owner after P2: something that shows when the compiler's output gets worse. Decided as a report, not a gate: `wf ci compiler-output <export-dir>` counts call sites in an iOS bundle exported without bytecode (stacks left to the runtime, `.XStack,{` and `.YStack,{`; hoisted styles, `._??(`; views bound to the theme, `_withStableStyle(`; bytes), prints them as JSON, logs one `compiler.output` line that the run comment shows under the job, and writes five readings to `CI_METRICS` as `ci.compiler.output{skin, measure}`. The `eas-update` job runs it after the publish, with `continue-on-error`.
+
+Measured on the Mac on the bundle of `d2df2242` (n=1): the verb takes 1.3 s on a 13.7 MB bundle and returns 70 + 70 stacks, 365 hoisted styles, 59 theme-bound views, 13,729,697 bytes, the figures of the static half above counted by hand. The export it needs is the cost: 22 to 51 s on a Mac in the earlier entries; on a hosted runner not measured yet, the first run's step time is the number to read.
+
+Why not a unit test of one file: the Metro plugin of Tamagui 3.3.3 lowers a module from a plan it computed for the whole build, so a fixture would test the plugin's internals and not our bundle. Why the counts and not the plugin's own diagnostics: the counts are what the 29 and 30 Nov entries already hold, so the series starts with history.
+
+Decision: ship as a report. To read the series: `wf ci db query "SELECT RUN_ID, NAME, VALUE FROM CI_METRICS WHERE METRIC = 'ci.compiler.output' ORDER BY TS"`. A gate with limits is the next step if a regression ever passes unseen.
+
+### 2026-11-30 — Verify and publish the Azure RCA release
+
+The local release fixture took 10.71 seconds with zero model calls. It rendered all three production Compose projects, checked the five image names and the Tailscale device, rejected a bad checksum, then exercised first boot, rollback, and an update. Run it alongside Terraform validation when Azure deployment inputs change. Publish the matching ARM64 archive only for the explicit Azure RCA image map.
+
+## 2026-11-30 · The cascades: the drawer's content ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106))
+
+Asked for by the owner after the compiler entry: where are the wasted renders and can they be cut. Buoy's top wasted entry on opening All Topics was a navigator `ForwardRef` re-rendered 117 times by `AppLayout`, whose `drawerContent`, `screenOptions` and `children` are built inline. Method: dev bundles of the working tree with the compiler on, one Sim Farm simulator (iPhone 17 Pro Max, iOS 27.0), the three journeys of the equal-load pair in the same order, `measure_renders` n=1; render counts do not depend on the load (it was 300 at the start of the last run), the milliseconds do.
+
+**Try 1, a wrong theory.** Stabilising the three props (`useMemo`, a module-level `drawerContent`) and moving the path read that sets the drawer's edge swipe into a leaf component, so that `AppLayout` no longer re-renders on a navigation: All Topics 3,750 renders (3,758 before), second visit 4,514 (4,526), Appearance 1,355 (1,363). No change: the navigator is also re-rendered by its own library on a navigation, and the entry only changed which parent it names. Reverted, not landed.
+
+**Try 2.** The same table named the real cost one level down: the drawer's content, `AppDrawerContent`, reads `usePathname()` and so renders again on every navigation, and with it six rows, the footer and their SVG icons (`Icon` 226, `Path` 315, `Circle` 174, `Svg` 138, `G` 138, about 1,100 of 4,514 renders), because a row's `onPress` was a new closure each time. Rows and footer are now `memo` with handlers that read the latest path and navigation through a ref (`app-shell/AppDrawerContent.tsx`):
+
+| Journey | Before: renders / wasted / ms | After: renders / wasted / ms |
+|---|---|---|
+| Tap You, tap Appearance (fresh launch) | 1,363 / 331 / 138.4 | 1,115 / 147 / 137.0 |
+| Home, tap All Topics (first visit) | 3,758 / 1,037 / 205.4 | 2,958 / 445 / 170.4 |
+| Home, tap All Topics (second visit) | 4,526 / 1,387 / 237.3 | 3,326 / 499 / 188.9 |
+
+That is 18 %, 21 % and 27 % fewer renders and 58 to 64 % fewer wasted ones; render work fell 1 % to 20 % (the milliseconds of the two columns ran under different load: about 50 before, over 300 after, so the time column is not a pair). Behaviour: the drawer opens from the menu button and its rows navigate (Settings, Tamil, on the device), the app drawer flow tests pass under both skins (Tamagui 18, Orca 6 of the 6 that run there), and the feature baselines (the open drawer is one) replay 15 of 15 under each skin.
+
+Left: 2,958 renders for one list is still the screen's own 1,324 mounts plus the navigator's (`SceneView` 49 renders, `BaseNavigationContainer` 8); the next candidates are the library rows (`LibraryProblemRow` 36, `DenseActionRow` 72, `MenuPanel` 76, each mounting) and the stack's `SceneView`. Not measured: frame rates after the change.
+
+Decision: land the drawer change. The React Compiler (it memoises this kind of closure everywhere) is the broader answer and is a separate experiment.
+
+## 2026-11-30 · Conductor offscreen shader disk cache
+
+The two-turn checkpoint-restore fixture took 10.6 s with the cache enabled. The browser and Git readback passed, then Chromium's disk-cache thread faulted and launcher teardown failed. With the GPU shader disk cache disabled, the same browser journey took 11.0 s, 10.3 s and 11.0 s. The rebuilt CLI passed the same journey in 10.7 s. The launcher, cassette and Git readback passed each time. The macOS crash-report list gained no Conductor entries in those runs.
+
+Decision. Disable the GPU shader disk cache for offscreen launch. Keep the existing renderer and native profiles, including the state required to reopen chats.
+
+## 2026-11-30 · Azure RCA release checksum write
+
+The workflow write-path guard reproduced the hosted checksum-path failure in 0.22 s. With the destination written explicitly under the staging directory, the focused flow passed in 0.02 s on the warm build. One shell probe wrote the expected checksum for a synthetic archive and kept the release asset name in the checksum record.
+
+Decision. Write the checksum to the existing release staging directory by its resolved path.
+
+### 2026-11-30 — Validate the local RCA Terraform root on dev
+
+Formatting, locked provider initialization into a fresh Terraform data directory, validation, and the mocked Docker topology test took 3.82 seconds on the Mac with zero model calls. Run those checks in the existing plan job when the local RCA root or pipeline changes.
+
+### 2026-11-30 — Load local RCA images with wf
+
+Fourteen build flow tests, including no-login local output and the existing registry path, ran in 7.19 seconds with zero model calls. The Mac then built and loaded the real Linux ARM64 T3 image through `wf ship build --load` and Terraform started that image. Keep the existing hosted build output and registry cache.
+
+### 2026-11-30 — Verify the isolated RCA test deploy workflow
+
+The Mac target's Terraform formatting, validation, and two mocked topology tests, plus payload syntax and actionlint, ran in 5.59 seconds with zero model calls. The same pinned release served the five RCA services over loopback SSH on OrbStack and through Azure Run Command. Keep the existing image release gate and run the test deploy jobs only for that release path.
+
+The readiness follow-up passed actionlint, shellcheck, payload syntax and both Terraform topology cases in 0.57 seconds with zero model calls. The first cold upgrade rolled back after OpenCode refused its connection. With bounded readiness checks, the Mac upgraded from `867ea73f` to the CI-published `53136db7` images and reported all five services healthy. Serialize each target's hosted deploys so one Azure job cannot deallocate a VM another job is checking.
+
+The first hosted run built all five images and passed four integration shards, then GitHub refused the separate CLI archive release with HTTP 403. The test jobs consume only container images. Route `[deploy:rca-test]` through the image and integration gates directly. Actionlint with shellcheck passed in 5.25 seconds with zero model calls.
+
+## 2026-12-01 · The finished skin refactor, JS thread time by origin ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106), P2)
+
+The last measure P2 listed and the frame-rate entry could not give. `@buoy-gg/js-top` is the Buoy tool that ranks what the JS thread spends its time on. It is not an app dependency, so this is a measurement build, not a change: the package was vetted first (same vendor and the same version, 7.0.103, as the 14 other `@buoy-gg` packages the app has; pure JavaScript with no native module; one dependency, `@buoy-gg/shared-ui`, already present; 195 KB unpacked; the same proprietary licence as its siblings; no install scripts), added with `pnpm add` in a scratch tree, built into two development bundles of the head (compiler on and off), and removed again: nothing of it is committed. Each build ran on a Sim Farm simulator (iPhone 17 Pro Max, iOS 27.0) in turn, the journey of the earlier entries (home, tap All Topics), `get_js_thread_top` sampling 8.5 s while `run_flow` waited 4 s and then tapped, so that the tool's trailing 5 s window holds the tap and the 3 s after it; n=1 per build for the aligned pair, the Mac's load average 6 to 64 across the runs.
+
+| Build | JS thread busy, trailing 5 s | React and native work ("unattributed") | `setInterval` | freezes |
+|---|---|---|---|---|
+| Compiler on | 8.9 % | 413.3 ms | 30.3 ms | 0 |
+| Compiler off | 9.3 % | 413.1 ms | 53.3 ms | 0 |
+
+Reading. (1) The compiler does not change what the JS thread does on this journey: 413 ms of React and native call-in work in both builds, to a tenth of a millisecond, which is also the order of the render work Buoy counted for the same journey (190 to 240 ms in 12 commits). (2) On the New Architecture the tool attributes timers, promises and animation frames but not React commits, so 88 to 93 % of the busy time is one row and the table cannot say which component it was; the render table of the earlier entries is the tool for that. (3) Three earlier samples that did not line up with the tap (3.3, 4.9, 7.2 and 0.7 % busy) are not in the table; they only show the thread idle most of the time and no freeze above 1 ms in any run.
+
+Decision: no dependency is added to the app. The measure is answered (it agrees with the render counts and the frame rates: the compiler is neutral at run time); the package would put a second proprietary tool into every preview bundle for a number that does not move. To repeat it, `pnpm add @buoy-gg/js-top@7.0.103` in a scratch tree and build as above.
+
+## 2026-12-01 · Conductor offscreen shutdown result
+
+The launcher regression exercised five simulated Electron exits in 0.139 s in one local run. The old launcher reported success after a simulated SIGBUS. The updated launcher rejects that exit after the same process cleanup, with no added wait or model calls.
+
+Decision. Require a clean Electron shutdown for a passing recording.
+
+## 2026-12-01 · Hosted Conductor chat recording
+
+One local run of the workflow's fixture and publication commands used the checksum-verified Conductor 0.101.2 archive and no model calls. The sign-in smoke took 4.3 seconds, the stock chat journey 14.9 seconds and the offline replay 17.6 seconds. Replay had zero mismatches and zero upstream connections with the native companion absent. All three reports and videos passed bundle readback.
+
+Decision. Reuse the stock chat fixture on the CLI pipeline's macOS runner. Run it when the launcher, fixture or recording workflow changes and publish the three scoped bundles.
+
+## 2026-12-01 · Scripted Conductor queue resume in CI
+
+One local run of the versioned native queue fixture took 13.5 seconds and used zero model calls. The provider observed one interrupt and one queued dispatch on the original thread. The idle stock reference and offline replay each took 15.2 seconds. Replay had zero mismatches and upstream connections. All three recordings and reports passed readback.
+
+Decision. Run the scripted queue resume case in the existing native Conductor job and reuse the disposable fixture and bundle publisher.
+
+## 2026-12-01 · Hosted Conductor startup diagnostics
+
+One replay of the publication step used a real failed browser report without its recording and a passing queue fixture with a recording. It took 0.33 seconds and used zero model calls. The failed run emitted the launcher verdict and assertion diagnostic and published its report. The passing run retained video readback.
+
+Decision. Preserve the report and structured startup outcome when a fixture fails before video publication. A successful native job still requires all of its recordings.
+
+### 2026-12-01 — Reuse the registered daemon for Conductor fixture runs
+
+The attached-browser mock failed in 1.22 s when it looked up the default slot and passed in 0.68 s when it reused the explicit fixture slot. Both samples used one case and zero model calls. The signed offscreen startup fixture reached its sign-in assertion in 2.5 s with daemon auto-start disabled and produced a recording. Keep the explicit slot lookup and require the Conductor launcher to use its existing daemon.
+
+### 2026-12-01 — Give the hosted Conductor sign-in assertion more time
+
+The hosted offscreen renderer displayed Sign up 24.7 s after the assertion began, beyond its 20 s limit. The limit is now 35 s. A fresh local fixture passed the same assertion in a 2.0 s startup run and wrote one recording with successful bundle readback. Each sample used one fixture and zero model calls. Keep the successful sign-in assertion as the startup gate.
+
+### 2026-12-01 — Use the scripted Codex seed for the stock Conductor replay
+
+A local reference took 14.9 seconds. Its offline replay took 14.6 seconds with the native companion absent, zero mismatches, and zero upstream connections. Both used one fixture and zero model calls. The previous local replay timed out reopening history while a recorded Codex download was still in progress. Both existing cases now use the same local executable, including the native queue resume case. Keep the existing history and slash menu assertions.
+
+## 2026-12-01 · Hosted Conductor renderer through RCA
+
+One local run of the workflow fixture used the pinned Conductor 0.101.2 seed and zero model calls. The create and stream journey took 19.4 seconds. Reopening after a renderer and gateway restart took 1.3 seconds. The fixture verified one workspace, one chat and one provider turn. The workflow publisher read back both recordings.
+
+Decision. Reuse the existing macOS job, synthetic seed and bundle publisher for mapper verification. Changes to the Conductor mapper also trigger the job.

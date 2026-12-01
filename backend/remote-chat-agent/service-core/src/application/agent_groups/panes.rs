@@ -252,7 +252,7 @@ mod tests {
     }
 
     fn finish(reason: FinishReason) -> ThreadEvent {
-        ThreadEvent::TurnFinished { reason, cause: None }
+        ThreadEvent::TurnFinished { reason, cause: None, provider_completion: None }
     }
 
     fn only(panes: &Panes, workspace: &str) -> PaneView {
@@ -299,7 +299,7 @@ mod tests {
         let stopped = only(&panes, "w1");
         assert_eq!((stopped.state, stopped.unread, stopped.clearable), (PaneState::Interrupted, false, true));
         // And a question and a permission request put the pane in the state that waits
-        panes.hear("a", &ThreadEvent::InputRequested { request: "r".into(), prompt: "which?".into(), options: vec![] });
+        panes.hear("a", &ThreadEvent::InputRequested { request: "r".into(), prompt: "which?".into(), options: vec![], questions: vec![] });
         assert_eq!(only(&panes, "w1").state, PaneState::Waiting);
         panes.hear("a", &ThreadEvent::ApprovalRequested { approval: "p".into(), tool: "bash".into(), args: serde_json::json!({}) });
         assert_eq!(only(&panes, "w1").state, PaneState::Blocked);

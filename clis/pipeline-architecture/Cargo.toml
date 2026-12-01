@@ -1,0 +1,21 @@
+[package]
+name = "pipeline-architecture"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Repository package layout, dependency boundaries, and rule checks"
+
+[lib]
+doctest = false
+
+[dependencies]
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
+serde_json = "1"
+toml = { version = "0.8", default-features = false, features = ["parse"] }
+wf-kit = { path = "../wf-kit" }
+
+[dev-dependencies]
+tempfile = "3"
+
+[package.metadata.arch]
+type = "cli-crate"

@@ -1,8 +1,11 @@
 //! `wf ci comment`: the run's report, on every run, most important first: the verdict with the wall time, what failed and why (read from
-//! each failed job's log), the counts, a table of the jobs with a time bar, the VM's own numbers during the run (reporting-service),
+//! each failed job's log), the counts, a table of the jobs with a time bar,
 //! then the cache, crate and e2e details; posted on the open PR and in the job summary, and, when a job failed, on the pushed commit.
 //! Each run (and runner) keeps its own comment.
-use crate::ci_skeleton::{pending, Lasts, Wait, CACHE, CACHE_HEALTH, CACHE_PROBLEMS, CHART, FIXED_COST, IDLE, JOBS, RUNNERS, SLOWEST_STEPS, TODO, VM, WHERE_TIME};
+use pipeline_reporting::html;
+pub(crate) use pipeline_reporting::{cell, epoch_of};
+
+use crate::ci_skeleton::{pending, Lasts, Wait, CACHE, CACHE_HEALTH, CACHE_PROBLEMS, CHART, FIXED_COST, IDLE, JOBS, RUNNERS, SLOWEST_STEPS, TODO, WHERE_TIME};
 use cli_http::{Request, Response};
 use regex::Regex;
 use serde_json::{json, Value};
@@ -35,8 +38,6 @@ pub(crate) struct Env {
     pub(crate) label: Option<String>,
     pub(crate) summary: Option<String>,
     pub(crate) results: Option<String>,
-    /// Where reporting-service answers (`WF_VM_STATS_URL`), for the VM's numbers during the run.
-    pub(crate) vm_url: String,
 }
 
 struct Failure {
@@ -79,7 +80,6 @@ impl Env {
             label: var("WF_CI_LABEL"),
             summary: var("GITHUB_STEP_SUMMARY"),
             results: var("WF_CI_RESULTS"),
-            vm_url: var("WF_VM_STATS_URL").unwrap_or_else(|| wf_vmops::host_summary::REPORTING_URL.to_string()),
         })
     }
 }
@@ -119,34 +119,8 @@ pub(crate) fn redact(line: &str, token: &str) -> String {
     out
 }
 
-fn html(line: &str) -> String {
-    line.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
-}
-
-pub(crate) fn cell(line: &str) -> String {
-    let line = match line.split_once("${{") {
-        Some((stem, _)) => stem.trim_end(),
-        None => line,
-    };
-    html(line).replace('|', "\\|")
-}
-
 pub(crate) fn epoch(value: &Value) -> Option<i64> {
     epoch_of(value.as_str()?)
-}
-
-/// Seconds since the epoch of an ISO 8601 UTC timestamp.
-pub(crate) fn epoch_of(stamp: &str) -> Option<i64> {
-    let (date, time) = stamp.split_once('T')?;
-    let mut date = date.split('-').map(|part| part.parse::<i64>().ok());
-    let (year, month, day) = (date.next()??, date.next()??, date.next()??);
-    let mut clock = time.trim_end_matches('Z').split(':').map(|part| part.split('.').next().and_then(|whole| whole.parse::<i64>().ok()));
-    let (hours, minutes, seconds) = (clock.next()??, clock.next()??, clock.next()??);
-    let year = if month <= 2 { year - 1 } else { year };
-    let (era, day_of_year) = (year.div_euclid(400), (153 * (if month > 2 { month - 3 } else { month + 9 }) + 2) / 5 + day - 1);
-    let year_of_era = year - era * 400;
-    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    Some((era * 146_097 + day_of_era - 719_468) * 86_400 + hours * 3600 + minutes * 60 + seconds)
 }
 
 fn took(job: &Value) -> String {
@@ -411,6 +385,7 @@ struct Stats {
     crates: Vec<(String, bool)>,
     layers: Option<(u64, u64)>,
     eas: Option<String>,
+    compiler: Option<String>,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -457,9 +432,27 @@ fn stats(log: &str) -> Stats {
     let eas = re(&EAS, r#""(exportS|uploadS|servedS)"\s*:\s*([0-9.]+)"#);
     let mut out = Stats { cache: cache_of(&lines), ..Stats::default() };
     let (mut nx, mut layers, mut times) = ((0u64, 0u64, false), (0u64, 0u64), Vec::<(String, String)>::new());
+    let mut nx_stages: Option<(u64, u64)> = None;
     for line in &lines {
         if let Some(c) = replayed.captures(line) {
             nx = (nx.0 + c[1].parse::<u64>().unwrap_or(0), nx.1 + c[2].parse::<u64>().unwrap_or(0), true);
+        }
+        if line.contains("source=ci-cache msg=\"nx.stage.summary\"") {
+            let fields = crate::ci_cache_health::fields(line);
+            let count = |key| crate::ci_cache_health::get(&fields, key).parse::<u64>();
+            if let (Ok(ran), Ok(replayed)) = (count("ran"), count("replayed")) {
+                let totals = nx_stages.get_or_insert((0, 0));
+                totals.0 += replayed;
+                totals.1 += ran + replayed;
+            }
+        }
+        if line.contains("source=ci-cache msg=\"compiler.output\"") {
+            let fields = crate::ci_cache_health::fields(line);
+            let get = |key| crate::ci_cache_health::get(&fields, key).to_string();
+            out.compiler = Some(format!(
+                "Tamagui compiler ({}): {} + {} stacks left to the runtime, {} hoisted styles, {} theme-bound views, {} bytes of iOS JS",
+                get("skin"), get("runtime_xstack"), get("runtime_ystack"), get("hoisted_styles"), get("stable_style_views"), get("bundle_bytes")
+            ));
         }
         if let Some(c) = krate.captures(line) {
             let (name, hit) = (c[1].to_string(), c.get(2).is_some_and(|m| m.as_str().contains("cache")));
@@ -477,7 +470,7 @@ fn stats(log: &str) -> Stats {
             times.push((c[1].to_string(), c[2].to_string()));
         }
     }
-    out.nx = nx.2.then_some((nx.0, nx.1));
+    out.nx = nx_stages.or_else(|| nx.2.then_some((nx.0, nx.1)));
     out.layers = (layers.1 > 0).then_some(layers);
     let find = |key: &str| times.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone());
     out.eas = (!times.is_empty()).then(|| format!("EAS export {} s, upload {} s, served {} s", find("exportS").unwrap_or("-".into()), find("uploadS").unwrap_or("-".into()), find("servedS").unwrap_or("-".into())));
@@ -538,6 +531,7 @@ fn notes(job: &Value, s: &Stats) -> String {
     notes.extend(s.nx.map(|(r, t)| format!("Nx replayed {r} of {t}")));
     notes.extend(s.layers.map(|(c, t)| format!("docker layers cached {c} of {t}")));
     notes.extend(s.eas.clone());
+    notes.extend(s.compiler.clone());
     notes.extend(slowest_step(job));
     notes.join("; ")
 }
@@ -635,12 +629,6 @@ fn units_table(env: &Env) -> (String, Vec<String>) {
     (out, named)
 }
 
-/// `HH:MM` (UTC) of an instant in milliseconds.
-fn clock(ms: i64) -> String {
-    let secs = ms.div_euclid(1000).rem_euclid(86_400);
-    format!("{:02}:{:02}", secs / 3600, secs % 3600 / 60)
-}
-
 fn flag(value: f64, orange: f64, red: f64) -> &'static str {
     if value >= red {
         "🔴"
@@ -649,81 +637,6 @@ fn flag(value: f64, orange: f64, red: f64) -> &'static str {
     } else {
         "🟢"
     }
-}
-
-/// The VM's own numbers over the run, from reporting-service: what the host was doing while the jobs ran (the average and the worst
-/// moment of each signal) and whether it stopped sampling. A line saying why it is missing when it cannot be read.
-fn vm_section(env: &Env, jobs: &[crate::ci_insights::JobTime], from_ms: i64, to_ms: i64, running: bool) -> String {
-    let heading = format!("\n{VM}\n\n");
-    let now = wf_kit::time::now_ms() as i64;
-    if (now - from_ms) / 1000 > 23 * 3600 {
-        return format!("{heading}*VM stats unavailable: the run is older than the stored history.*\n");
-    }
-    let window = "24h";
-    let series = match wf_vmops::host_summary::fetch_scoped(&env.vm_url, window, Some("host")) {
-        Ok(series) => series,
-        Err(reason) => return format!("{heading}*VM stats unavailable: {}*\n", cell(&cut(&reason, 160))),
-    };
-    let points = series["points"].as_array().cloned().unwrap_or_default();
-    let sum = wf_vmops::host_summary::summarize(&points, from_ms, to_ms, 180_000);
-    let samples = sum["samples"].as_u64().unwrap_or(0);
-    if samples == 0 {
-        return format!("{heading}{}\n", pending(running, "the first host samples", "no host samples were stored for the run"));
-    }
-    let sig = |name: &str| (sum["signals"][name]["avg"].as_f64(), sum["signals"][name]["peak"].as_f64(), sum["signals"][name]["atMs"].as_i64());
-    let total = sum["memoryTotal"].as_f64().unwrap_or(0.0);
-    let gb = |bytes: f64| format!("{:.1} GB", bytes / 1e9);
-    let mut out = format!("{heading}| | Average | Peak | At (UTC) |\n|---|---|---|---|\n");
-    let mut row = |label: &str, name: &str, show: &dyn Fn(f64) -> String, mark: &dyn Fn(f64) -> &'static str| {
-        if let (Some(avg), Some(peak), Some(at)) = sig(name) {
-            out.push_str(&format!("| {} {label} | {} | **{}** | {} |\n", mark(peak), show(avg), show(peak), clock(at)));
-        }
-    };
-    let pct = |v: f64| format!("{v:.0}%");
-    row("CPU busy (of 2 cores)", "cpu", &pct, &|v| flag(v, 70.0, 90.0));
-    row("CPU taken by the hypervisor", "cpu_steal", &pct, &|v| flag(v, 10.0, 30.0));
-    row("CPU waiting on disk", "cpu_iowait", &pct, &|v| flag(v, 10.0, 30.0));
-    row("CPU in the kernel (writeback, overlay, network)", "cpu_kernel", &pct, &|v| flag(v, 30.0, 50.0));
-    row("Memory in use", "memory_used", &|v| if total > 0.0 { format!("{} ({:.0}%)", gb(v), v * 100.0 / total) } else { gb(v) }, &|v| if total > 0.0 { flag(v * 100.0 / total, 75.0, 90.0) } else { "🟢" });
-    row("I/O wait", "psi_io", &pct, &|v| flag(v, 20.0, 50.0));
-    row("Memory pressure", "psi_memory", &pct, &|v| flag(v, 1.0, 10.0));
-    row("Load (1 min)", "load1", &|v| format!("{v:.1}"), &|v| flag(v, 4.0, 8.0));
-    row("Swap in use", "swap_used", &gb, &|v| flag(v, 1.0, 1e9));
-    row("Docker list call", "list_ms", &|v| format!("{v:.0} ms"), &|v| flag(v, 500.0, 5_000.0));
-    let gaps = sum["gaps"].as_array().cloned().unwrap_or_default();
-    match gaps.iter().max_by_key(|g| g["seconds"].as_i64().unwrap_or(0)) {
-        None => out.push_str(&format!("\n🟢 Sampled {samples} times, no gaps: the VM kept up.\n")),
-        Some(worst) => out.push_str(&format!(
-            "\n⚠️ **The VM stopped sampling {} time(s)**, longest {} min at {}: it stalled.\n",
-            gaps.len(),
-            worst["seconds"].as_i64().unwrap_or(0) / 60,
-            clock(worst["fromMs"].as_i64().unwrap_or(0))
-        )),
-    }
-    out.push_str(&job_resources(&points, jobs));
-    out.push_str(&container_table(env, from_ms, to_ms, (sig("cpu").0, sig("cpu_steal").0, sig("cpu_kernel").0)));
-    out.push_str(&vm_charts(&points, from_ms, to_ms, now));
-    out
-}
-
-/// What the host did during each job: the average and the worst CPU, I/O wait and memory of its window, so the job that hogged the VM is the row that stands out.
-fn job_resources(points: &[Value], jobs: &[crate::ci_insights::JobTime]) -> String {
-    let rows: Vec<String> = jobs
-        .iter()
-        .filter_map(|j| {
-            let (from, to) = (j.started? * 1000, j.ended? * 1000);
-            let sum = wf_vmops::host_summary::summarize(points, from, to.max(from + 1000), 180_000);
-            let sig = |name: &str, key: &str| sum["signals"][name][key].as_f64();
-            let total = sum["memoryTotal"].as_f64().unwrap_or(0.0);
-            let (cpu, io) = (sig("cpu", "avg")?, sig("psi_io", "peak")?);
-            let mem = sig("memory_used", "peak").filter(|_| total > 0.0).map_or("-".to_string(), |m| format!("{:.0}%", m * 100.0 / total));
-            Some(format!("| {} | {:.0}% / {:.0}% | {}{:.0}% | {mem} |\n", cell(&j.name), cpu, sig("cpu", "peak")?, flag(io, 20.0, 50.0), io))
-        })
-        .collect();
-    if rows.is_empty() {
-        return String::new();
-    }
-    format!("\n**Per job** (CPU average / peak · I/O wait peak · memory peak)\n\n| Job | CPU | I/O wait | Memory |\n|---|---|---|---|\n{}", rows.concat())
 }
 
 /// The runners' own numbers for a labelled pipeline (GitHub-hosted jobs are machines of their own, so the VM's history says nothing about
@@ -830,37 +743,6 @@ pub(crate) fn runner_block(rows: &[RunnerRow]) -> String {
     )
 }
 
-/// The containers that used the VM during the run, biggest disk writers first: who the I/O wait and the memory belong to.
-fn container_table(env: &Env, from_ms: i64, to_ms: i64, host: (Option<f64>, Option<f64>, Option<f64>)) -> String {
-    use crate::ci_insights::bytes;
-    let params = [("scope", "container".to_string()), ("metric", "cpu,memory,disk_read_bytes,disk_write_bytes".to_string()), ("since", (from_ms - 60_000).to_string())];
-    let Ok(series) = wf_vmops::host_summary::fetch_query(&env.vm_url, "24h", &params) else { return String::new() };
-    let usage = wf_vmops::host_summary::container_usage(series["points"].as_array().map(Vec::as_slice).unwrap_or_default(), from_ms - 60_000, from_ms, to_ms);
-    let rows: Vec<String> = usage
-        .iter()
-        .take(8)
-        .map(|u| {
-            let n = |key: &str| u[key].as_f64().unwrap_or(0.0);
-            format!("| {} | {} | {} | {:.0}% / {:.0}% | {} |\n", cell(u["container"].as_str().unwrap_or("?")), bytes(n("writtenBytes")), bytes(n("readBytes")), n("cpuAvg"), n("cpuPeak"), bytes(n("memoryPeak")))
-        })
-        .collect();
-    if rows.is_empty() {
-        return String::new();
-    }
-    // a container's CPU is in cores x 100 (docker's own figure), the host's is a share of its two cores
-    let containers: f64 = usage.iter().map(|u| u["cpuAvg"].as_f64().unwrap_or(0.0)).sum::<f64>() / 100.0;
-    let attribution = match host {
-        (Some(busy), steal, kernel) => {
-            let (busy_cores, steal_cores) = (busy / 100.0 * 2.0, steal.unwrap_or(0.0) / 100.0 * 2.0);
-            let left = (busy_cores - steal_cores - containers).max(0.0);
-            let kernel_note = kernel.map_or(String::new(), |k| format!(" The kernel's own share of the time was {:.2} cores (writeback, overlay and network work that no container's figure holds).", k / 100.0 * 2.0));
-            format!("\nAverage CPU, in cores of 2: the host was busy {busy_cores:.2} = containers {containers:.2} + the hypervisor {steal_cores:.2} + not in any container {left:.2} ({:.0}% of the busy time).{kernel_note}\n", left / busy_cores.max(0.01) * 100.0)
-        }
-        _ => String::new(),
-    };
-    format!("\n**Containers** (biggest disk writers first; CPU is cores x 100)\n\n| Container | Wrote | Read | CPU avg / peak | Memory peak |\n|---|---|---|---|---|\n{}{attribution}", rows.concat())
-}
-
 /// A Mermaid chart is drawn by GitHub from the text, in the comment and in the job summary.
 fn mermaid(body: &str) -> String {
     format!("\n```mermaid\n{body}```\n")
@@ -913,34 +795,6 @@ fn xy_chart(Look { init, kind, floor_max, thin }: Look, title: &str, unit: &str,
     let names = labels.iter().enumerate().map(|(i, l)| if i % every == 0 { format!("\"{l}\"") } else { format!("\"{}\"", "\u{200b}".repeat(i + 1)) }).collect::<Vec<_>>().join(", ");
     let plots: String = series.iter().map(|values| format!("    {kind} [{}]\n", values.iter().map(|v| format!("{v:.1}")).collect::<Vec<_>>().join(", "))).collect();
     mermaid(&format!("{init}xychart-beta\n    title \"{title}\"\n    x-axis [{names}]\n    y-axis \"{unit}\" 0 --> {top:.0}\n{plots}"))
-}
-
-/// The VM's history as charts: I/O wait during the run and over the last day (the signal that says a stall is coming), with CPU and
-/// memory under a fold, all from the stored samples; a series with fewer than two points has no chart.
-fn vm_charts(points: &[Value], from_ms: i64, to_ms: i64, now_ms: i64) -> String {
-    use wf_vmops::host_summary::buckets;
-    let chart = |title: &str, unit: &str, metric: &str, from: i64, to: i64, peak: bool, label: &dyn Fn(i64) -> String, floor: f64, scale: f64| {
-        let b = buckets(points, metric, from, to, 12);
-        if b.len() < 2 {
-            return String::new();
-        }
-        let labels: Vec<String> = b.iter().map(|b| label(b.start_ms)).collect();
-        let values: Vec<f64> = b.iter().map(|b| (if peak { b.max } else { b.avg }) / scale).collect();
-        bar_chart(title, unit, &labels, &values, floor, true)
-    };
-    let hour = |ms: i64| format!("{}h", &clock(ms)[..2]);
-    let mut out = String::new();
-    out.push_str(&chart("I/O wait during the run (peak per stretch)", "% of time stalled", "psi_io", from_ms, to_ms, true, &clock, 10.0, 1.0));
-    out.push_str(&chart("I/O wait over the last 24 h (peak per hour)", "% of time stalled", "psi_io", now_ms - 24 * 3_600_000, now_ms, true, &hour, 10.0, 1.0));
-    let mut more = String::new();
-    more.push_str(&chart("CPU busy during the run (average per stretch)", "%", "cpu", from_ms, to_ms, false, &clock, 10.0, 1.0));
-    more.push_str(&chart("Memory in use during the run (average per stretch)", "GB", "memory_used", from_ms, to_ms, false, &clock, 1.0, 1e9));
-    more.push_str(&chart("CPU busy over the last 24 h (average per hour)", "%", "cpu", now_ms - 24 * 3_600_000, now_ms, false, &hour, 10.0, 1.0));
-    more.push_str(&chart("Memory in use over the last 24 h (average per hour)", "GB", "memory_used", now_ms - 24 * 3_600_000, now_ms, false, &hour, 1.0, 1e9));
-    if !more.is_empty() {
-        out.push_str(&format!("\n<details><summary>More VM charts (CPU, memory)</summary>\n{more}\n</details>\n"));
-    }
-    out
 }
 
 /// The failed jobs first, each with the step that failed, how long it took, a link and the lines of its log that say why. Jobs that
@@ -1076,12 +930,6 @@ fn body(env: &Env, jobs: &[Value], logs: &[Result<String, String>], failures: &[
     out.push_str(&crate::ci_skeleton::blocks(&mut held, TODO, prev(&|l| &l.todo), &todo, wait("the run to finish", "no signal is amber or red")));
     if env.label.is_some() {
         out.push_str(&crate::ci_skeleton::summary_table(&mut held, RUNNERS, prev(&|l| &l.runners), &runner_section(env, running), "Runners as sampled:", wait("the first runner samples", "no runner samples were stored for this run")));
-    } else {
-        let window = started.map(|from| (from * 1000, if running { now } else { ended.unwrap_or(from) }.max(from) * 1000 + 60_000));
-        out.push_str(&match window {
-            Some((from_ms, to_ms)) => vm_section(env, &times, from_ms, to_ms, running),
-            None => slot(VM, String::new(), "the first job to start", "no job started"),
-        });
     }
     // the report job (it has the jobs' databases, or a sealed file) reads the database for why tasks ran and how each stage replayed over the last runs
     let reads_database = !running && (var("WF_CI_LEDGERS").is_some() || var("WF_CI_SEALED_FILE").is_some());
@@ -1190,12 +1038,13 @@ fn cache_rows(shown: &[(&Value, Stats)], facts: &[(String, crate::ci_insights::L
         .iter()
         .map(|(j, s)| {
             let name = text(j, "name");
-            let sccache = facts.iter().find(|(n, _)| *n == name).and_then(|(_, f)| f.sccache);
+            let facts = facts.iter().find(|(n, _)| *n == name).map(|(_, facts)| facts);
             crate::ci_insights::CacheFacts {
                 build: s.cache.map(|c| (c.hits, c.misses, c.puts, if c.gets == 0 { 0.0 } else { c.get_ms / c.gets as f64 })),
                 nx: s.nx,
                 layers: s.layers,
-                sccache,
+                sccache: facts.and_then(|f| f.sccache),
+                pnpm: facts.and_then(|f| f.pnpm),
                 name,
             }
         })
@@ -1408,6 +1257,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         "cache-health" => return crate::ci_cache_health::run(rest),
         "cache-misses" => return crate::ci_cache_misses::run(rest),
         "prune" => return crate::ci_prune::run(rest),
+        "compiler-output" => return crate::ci_compiler::run(rest),
         "db" => return crate::ci_db_verb::run(rest),
         "preflight" => return crate::ci_preflight::run(rest),
         "live" => return crate::ci_live::run(rest),

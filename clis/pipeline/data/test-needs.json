@@ -61,9 +61,6 @@
   "@backend/reporting-service": [
    "rust"
   ],
-  "@backend/vm-ops-api": [
-   "rust"
-  ],
   "@cli/harness-contracts": [],
   "@cli/harness-data": [],
   "@cli/harness-di": [],
@@ -72,9 +69,6 @@
   "@feature/coding-agent": [],
   "@feature/service-report": [],
   "@feature/settings": [],
-  "@infra/watchdog": [
-   "rust"
-  ],
   "@lib/app-config": [],
   "@lib/app-di": [],
   "@lib/browser-client": [],
@@ -85,10 +79,13 @@
   "@lib/hook-runtime": [],
   "@lib/lint-rules": [],
   "@lib/logging": [],
+  "@lib/orca-skin": [],
   "@lib/service-kit": [
    "rust"
   ],
+  "@lib/skin": [],
   "@lib/tamagui-design-system": [],
+  "@lib/tamagui-skin": [],
   "@lib/voice-edit-dsl": [],
   "@lib/webview-rpc": [],
   "@tooling/browser-harness": [],
@@ -182,6 +179,8 @@
    "opencode"
   ],
   "expo-hello-world-app-2-workspace": [],
+  "feature-leetcode": [],
+  "feature-tamil-writing": [],
   "harness-android": [
    "rust"
   ],
@@ -306,9 +305,6 @@
   "telemetry": [
    "rust"
   ],
-  "watchdog-core": [
-   "rust"
-  ],
   "wf": [
    "rust"
   ],
@@ -340,7 +336,7 @@
   "wf-testkit": [
    "rust"
   ],
-  "wf-vmops": [
+  "wf-tailnet": [
    "rust"
   ]
  }

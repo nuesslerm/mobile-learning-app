@@ -1,6 +1,6 @@
 import { outline, type TreeValue } from '@lib/code-editor-api';
 import { parseFor } from '@lib/code-editor-api/testing';
-import { createFakeAudioRecorder, createFakeVoiceEditTransport, screen, userEvent, waitFor, type FlowCodeEditor, type FlowSession } from '@lib/flow-test-harness';
+import { createFakeAudioRecorder, createFakeVoiceEditTransport, screen, userEvent, waitFor, type FlowCodeEditor, type FlowSession, setStackHeadersRendered } from '@lib/flow-test-harness';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { app } from '../../../../tests/flow/app';
@@ -26,6 +26,7 @@ const gateway: LeetCodeGatewayPort = {
 
 // set before the screen mounts: a store write while a screen is still mounted is an update outside act
 beforeEach(() => {
+  setStackHeadersRendered(true);
   useRunnerSettingStore.setState({ runner: 'backend' });
   useBlockViewSettingStore.setState({ blockView: DEFAULT_BLOCK_VIEW });
 });

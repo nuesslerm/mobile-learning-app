@@ -170,6 +170,15 @@ pub fn decide(model: &ReadModel, command: &Command, ctx: &Context) -> Decision {
             let at = (ctx.now)();
             single(model, command, "thread.unarchived", json!({ "threadId": thread_id, "updatedAt": at }), ctx)
         }
+        Body::NeutralRename { title } => {
+            let Some(thread) = model.threads.get(thread_id).filter(|thread| thread.deleted_at.is_none() && model.neutral.contains_key(thread_id)) else {
+                return reject("THREAD_NOT_FOUND", format!("no thread has the id {thread_id}"));
+            };
+            if thread.title == *title {
+                return Decision::Accepted(Vec::new());
+            }
+            single(model, command, "thread.meta-updated", json!({ "threadId": thread_id, "title": title, "updatedAt": (ctx.now)() }), ctx)
+        }
         Body::MetaUpdate { title, model_selection, cwd, branch, worktree_path } => {
             let mut patch = Map::new();
             patch.insert("threadId".into(), json!(thread_id));

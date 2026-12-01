@@ -27,10 +27,13 @@ export type ToggleGroupItemProps = TamaguiToggleGroupItemProps & {
 // app #1's toggleVariants heights (h-9 / h-8 / h-10) on the kept v4 size
 // scale: $3 is 36, $2.5 is 32, $3.5 is 40.
 const SIZE_HEIGHT = {
-  default: '$3',
-  sm: '$2.5',
-  lg: '$3.5',
+  default: '3',
+  sm: '2-5',
+  lg: '3-5',
 } as const;
+
+// an item is a <button> on the web, which draws the browser's own bevelled border unless it is told not to
+const BARE = { borderWidth: 0 } as const;
 
 type ToggleGroupContextValue = {
   value: string | string[] | undefined;
@@ -75,14 +78,14 @@ export function ToggleGroup({
       <TamaguiToggleGroup
         flexDirection="row"
         items="center"
-        rounded={segmented ? '$4' : '$md'}
+        rounded={segmented ? '4' : 'md'}
         overflow="hidden"
         flex={segmented ? 1 : undefined}
-        bg={segmented ? '$color3' : 'transparent'}
-        p={segmented ? '$1' : undefined}
-        gap={segmented ? '$1' : undefined}
+        bg={segmented ? 'color3' : 'transparent'}
+        p={segmented ? '1' : undefined}
+        gap={segmented ? '1' : undefined}
         borderWidth={1}
-        borderColor="$borderColor"
+        borderColor="border-color"
         {...props}
       >
         {children}
@@ -106,17 +109,16 @@ export function ToggleGroupItem({
   if (context.segmented) {
     return (
       <TamaguiToggleGroup.Item
-        unstyled
+        {...BARE}
         flex={1}
         flexDirection="row"
         items="center"
         justify="center"
-        gap="$1"
-        py="$2"
-        rounded="$3"
-        bg={isSelected ? '$color9' : 'transparent'}
-        pressStyle={{ opacity: 0.7 }}
-        disabledStyle={{ opacity: 0.5 }}
+        gap="1"
+        py="2"
+        rounded="3"
+        bg={isSelected ? 'color9' : 'transparent'}
+        opacity="press:0.7 disabled:0.5"
         value={value}
         {...props}
       >
@@ -127,17 +129,16 @@ export function ToggleGroupItem({
 
   return (
     <TamaguiToggleGroup.Item
-      unstyled
+      {...BARE}
       flex={1}
       flexDirection="row"
       items="center"
       justify="center"
-      gap="$1"
+      gap="1"
       height={SIZE_HEIGHT[context.size]}
-      px="$4"
-      bg={isSelected ? '$accent' : 'transparent'}
-      pressStyle={{ opacity: 0.7 }}
-      disabledStyle={{ opacity: 0.5 }}
+      px="4"
+      bg={isSelected ? 'accent' : 'transparent'}
+      opacity="press:0.7 disabled:0.5"
       value={value}
       {...props}
     >

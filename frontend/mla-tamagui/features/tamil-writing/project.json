@@ -1,8 +1,227 @@
 {
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "name": "feature-tamil-writing",
-  "arch": { "type": "hexagonal-feature" },
+  "arch": {
+    "type": "hexagonal-feature"
+  },
   "$comment": "The tamil-writing feature as its own Nx project inside the app, so the e2e tests that drive it are keyed by its files alone; the app shell is not one of its dependencies",
-  "implicitDependencies": ["!mla-tamagui"],
-  "targets": {}
+  "implicitDependencies": [
+    "!mla-tamagui"
+  ],
+  "metadata": {
+    "layerChecks": {
+      "sharedInputs": "unitShared"
+    }
+  },
+  "namedInputs": {
+    "unitShared": [
+      "{workspaceRoot}/frontend/mla-tamagui/vitest*.ts",
+      "{workspaceRoot}/frontend/mla-tamagui/babel.config.js",
+      "{workspaceRoot}/frontend/mla-tamagui/tsconfig.json",
+      "{workspaceRoot}/frontend/mla-tamagui/features/packages.mjs",
+      "{workspaceRoot}/frontend/mla-tamagui/package.json",
+      "{workspaceRoot}/tsconfig.json",
+      "{workspaceRoot}/nx.json",
+      "{workspaceRoot}/pnpm-lock.yaml",
+      "{workspaceRoot}/pnpm-workspace.yaml",
+      "toolchain"
+    ]
+  },
+  "targets": {
+    "test:unit": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run --passWithNoTests features/tamil-writing/",
+        "cwd": "frontend/mla-tamagui"
+      },
+      "dependsOn": [
+        {
+          "projects": [
+            "mla-tamagui"
+          ],
+          "target": "test:layer-coverage"
+        }
+      ]
+    },
+    "check:imports": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "default",
+        "archRules",
+        "^production",
+        "{workspaceRoot}/frontend/mla-tamagui/app/**/*",
+        "{workspaceRoot}/frontend/mla-tamagui/app-shell/**/*",
+        "{workspaceRoot}/frontend/mla-tamagui/lib/**/*",
+        "{workspaceRoot}/frontend/mla-tamagui/.dependency-cruiser*.cjs",
+        "{workspaceRoot}/frontend/mla-tamagui/.dependency-cruiser*.json",
+        "{workspaceRoot}/frontend/mla-tamagui/features/feature-map.cjs",
+        "{workspaceRoot}/frontend/mla-tamagui/tsconfig.json"
+      ],
+      "options": {
+        "command": "depcruise app app-shell lib features/tamil-writing --config .dependency-cruiser.cjs --ignore-known",
+        "cwd": "frontend/mla-tamagui"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "default",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../.oxlintrc.json --deny-warnings features/tamil-writing",
+        "cwd": "frontend/mla-tamagui"
+      }
+    },
+    "lint:domain": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/domain/**/*",
+        "sharedGlobals",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern features/tamil-writing/domain",
+        "cwd": "frontend/mla-tamagui"
+      }
+    },
+    "lint:data": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/data/**/*",
+        "sharedGlobals",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern features/tamil-writing/data",
+        "cwd": "frontend/mla-tamagui"
+      }
+    },
+    "lint:state": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/state/**/*",
+        "sharedGlobals",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern features/tamil-writing/state",
+        "cwd": "frontend/mla-tamagui"
+      }
+    },
+    "lint:ui": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/ui/**/*",
+        "sharedGlobals",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern features/tamil-writing/ui",
+        "cwd": "frontend/mla-tamagui"
+      }
+    },
+    "lint:di": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/di/**/*",
+        "sharedGlobals",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern features/tamil-writing/di",
+        "cwd": "frontend/mla-tamagui"
+      }
+    },
+    "lint:routes": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/routes/**/*",
+        "sharedGlobals",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern features/tamil-writing/routes",
+        "cwd": "frontend/mla-tamagui"
+      }
+    },
+    "lint:testing": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/testing/**/*",
+        "sharedGlobals",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern features/tamil-writing/testing",
+        "cwd": "frontend/mla-tamagui"
+      }
+    },
+    "test:unit:domain": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/domain/**/*",
+        "unitShared",
+        "^production"
+      ],
+      "options": {
+        "command": "vitest run --passWithNoTests features/tamil-writing/domain/",
+        "cwd": "frontend/mla-tamagui"
+      }
+    },
+    "test:unit:data": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/data/**/*",
+        "{projectRoot}/domain/**/*",
+        "{projectRoot}/testing/**/*",
+        "unitShared",
+        "^production"
+      ],
+      "options": {
+        "command": "vitest run --passWithNoTests features/tamil-writing/data/",
+        "cwd": "frontend/mla-tamagui"
+      }
+    },
+    "test:unit:state": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/state/**/*",
+        "{projectRoot}/domain/**/*",
+        "unitShared",
+        "^production"
+      ],
+      "options": {
+        "command": "vitest run --passWithNoTests features/tamil-writing/state/",
+        "cwd": "frontend/mla-tamagui"
+      }
+    },
+    "test:unit:ui": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/ui/**/*",
+        "{projectRoot}/domain/**/*",
+        "{projectRoot}/state/**/*",
+        "unitShared",
+        "^production"
+      ],
+      "options": {
+        "command": "vitest run --passWithNoTests features/tamil-writing/ui/",
+        "cwd": "frontend/mla-tamagui"
+      }
+    }
+  }
 }

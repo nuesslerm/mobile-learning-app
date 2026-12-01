@@ -15,7 +15,5 @@ mod pipeline;
 mod report;
 #[path = "flow/surface.rs"]
 mod surface;
-#[path = "flow/vm.rs"]
-mod vm;
 #[path = "flow/performance.rs"]
 mod performance;

@@ -35,6 +35,12 @@ pub struct TurnInput {
     pub prompt: String,
     pub runtime_mode: Option<String>,
     pub interaction_mode: Option<String>,
+    pub provider_events: bool,
+    pub goal_objective: Option<String>,
+    pub resume_goal: bool,
+    pub goal_control: Option<rca_cli_driver::domain::GoalControl>,
+    pub reasoning_effort: Option<String>,
+    pub fast_mode: Option<bool>,
 }
 
 /// What a turn needs to know of its thread before it exists as far as the engine goes: the model it defaults to, and whether it already runs one.
@@ -64,6 +70,7 @@ pub struct Prepared {
     /// What the person said, as the log records it.
     said: String,
     attachments: Vec<MessageAttachment>,
+    pub(crate) checkpoint_alias_prefix: Option<String>,
     merge: Option<(String, String)>,
 }
 
@@ -84,8 +91,26 @@ impl Prepared {
             let (_, name) = path.rsplit_once('/')?;
             Some(MessageAttachment { id: id.clone(), name: name.to_string() })
         }).collect();
+        self.note_workspace_files(paths);
+    }
+
+    pub fn note_workspace_files(&mut self, paths: &[String]) {
+        if paths.is_empty() {
+            return;
+        }
         let list: String = paths.iter().map(|p| format!("\n- {p}")).collect();
         self.request.prompt = format!("{}\n\nFiles attached to this message, in the workspace:{list}", self.request.prompt);
+    }
+
+    pub fn note_linked_directories(&mut self, paths: &[String]) {
+        if paths.is_empty() {
+            return;
+        }
+        let list: String = paths.iter().map(|path| format!("\n- {path}")).collect();
+        self.request.prompt = format!(
+            "<system_instruction>\nThe user has linked directories to this workspace. You may use them when the user's request involves files outside the primary workspace directory:{list}\n</system_instruction>\n\n{}",
+            self.request.prompt
+        );
     }
 
     /// Refuses the turn, naming the CLI, when the workspace's executor reports it missing. An executor that cannot answer the detection is not
@@ -102,7 +127,7 @@ impl Prepared {
 
     /// Acknowledges a recorded Claude turn after its checkpoint, before Claude answers its startup handshake.
     pub async fn launch(self) -> Result<String, Refusal> {
-        let Prepared { runner, thread, turn, driver, channel, workspace, claim, request, said, attachments, merge } = self;
+        let Prepared { runner, thread, turn, driver, channel, workspace, claim, request, said, attachments, checkpoint_alias_prefix, merge } = self;
         let recorded = (|| {
             for event in [ThreadEvent::TurnStarted {}, ThreadEvent::MessageDelta { role: Role::User, text: said, attachments }] {
                 runner.engine.record(&thread, Some(&turn), event)?;
@@ -117,8 +142,12 @@ impl Prepared {
             return Err(refusal);
         }
         runner.executors.bind(&thread, &workspace);
-        let task = TurnTask { runner: Arc::clone(&runner), channel, claim, thread: thread.clone(), turn: turn.clone(), driver };
-        crate::checkpoint::take(runner.executors.as_ref(), &task.channel, &workspace, &thread, &turn).await;
+        let alias = checkpoint_alias_prefix.as_ref().map(|prefix| format!("{prefix}-start"));
+        let checkpoint = crate::checkpoint::take(runner.executors.as_ref(), &channel, &workspace, &thread, &turn, alias.as_deref()).await;
+        let task = TurnTask {
+            runner: Arc::clone(&runner), channel, claim, thread: thread.clone(), turn: turn.clone(), driver,
+            workspace: workspace.clone(), checkpoint_alias_prefix, start_checkpoint: checkpoint.filter(|_| request.provider_events), provider_completion: None,
+        };
         let start = async move {
             if driver == Driver::ClaudeAgent && runner.in_flight().stopping(&task.thread) {
                 task.finish(false);
@@ -312,12 +341,18 @@ impl Runner {
             prompt: with_context(merge.as_ref(), &input.prompt),
             runtime_mode: input.runtime_mode.clone().unwrap_or_else(|| "full-access".into()),
             interaction_mode: input.interaction_mode.clone().unwrap_or_else(|| "default".into()),
+            provider_events: input.provider_events,
+            goal_objective: input.goal_objective,
+            resume_goal: input.resume_goal,
+            goal_control: input.goal_control,
+            reasoning_effort: input.reasoning_effort,
+            fast_mode: input.fast_mode,
             resume: self.engine.provider_session(thread, driver.id()).unwrap_or(None),
             // a live CLI is told of the tool server when its process starts
             tools: (driver == Driver::ClaudeAgent).then(|| ToolServer { url: self.mcp_url(thread), token: self.mcp_token(thread) }),
         };
         let claim = self.in_flight.claim(thread, &turn).ok_or_else(running)?;
-        Ok(Prepared { runner: Arc::clone(self), thread: thread.to_string(), turn, driver, channel, workspace: input.workspace, claim, request, said: input.prompt, attachments: Vec::new(), merge })
+        Ok(Prepared { runner: Arc::clone(self), thread: thread.to_string(), turn, driver, channel, workspace: input.workspace, claim, request, said: input.prompt, attachments: Vec::new(), checkpoint_alias_prefix: None, merge })
     }
 
     /// Asks the running turn of `thread` (the one `named`, when one is) to stop, and stops its CLI; the turn ends `interrupted`. None when there is none.
@@ -344,13 +379,15 @@ impl Runner {
 
     /// The running turn goes on with `prompt`, which its live session takes as it is. The engine decides first, so a refusal changes nothing; a turn the group
     /// does not run is refused for want of one. A session that does not take the steer leaves an error in the turn's log and refuses the call.
-    pub async fn steer(&self, thread: &str, turn: Option<String>, prompt: Option<String>, item: Option<String>) -> Result<(String, Vec<Event>), Refusal> {
+    pub async fn steer(&self, input: &agent_api_agent::queue::SteerParams) -> Result<(String, Vec<Event>), Refusal> {
+        let agent_api_agent::queue::SteerParams { thread, turn, prompt, item, client_message_id } = input;
+        let thread = thread.as_str();
         let events = {
             let edits = self.edit_holds();
             if item.as_deref().is_some_and(|item| edits.holds(thread, item)) {
                 return Err(Refusal::new(agent_api_agent::queue::code::ITEM_EDITING, "This queued message is being edited."));
             }
-            self.decide(thread, Command::Steer { turn: turn.clone(), prompt, item })?
+            self.decide(thread, Command::Steer { turn: turn.clone(), prompt: prompt.clone(), item: item.clone(), client_message_id: client_message_id.clone() })?
         };
         let said = events.first().and_then(|e| e.data.get("prompt")).and_then(|p| p.as_str()).unwrap_or_default().to_string();
         let running = self.in_flight.steer(thread, turn.as_deref()).ok_or_else(|| Refusal::new(code::NO_TURN, message::no_turn(thread, turn.as_deref())))?;
@@ -367,7 +404,7 @@ impl Runner {
         let stopped = events.first().and_then(|e| e.turn.clone());
         if self.interrupt(thread, stopped.as_deref()).is_none() {
             self.executors.unbind(thread);
-            self.engine.record(thread, stopped.as_deref(), ThreadEvent::TurnFinished { reason: FinishReason::Interrupted, cause: None })?;
+            self.engine.record(thread, stopped.as_deref(), ThreadEvent::TurnFinished { reason: FinishReason::Interrupted, cause: None, provider_completion: None })?;
             self.release_requests(thread);
         }
         Ok(events)
@@ -492,7 +529,7 @@ impl Runner {
         let view = self.thread(thread).map_err(|_| Started::Nothing)?;
         let workspace = item.workspace.clone().or_else(|| view.workspace.clone()).unwrap_or_default();
         let driver = item.driver.clone().or_else(|| view.driver.clone()).unwrap_or_default();
-        let input = TurnInput { workspace, driver, model: item.model.clone(), prompt: item.prompt.clone(), runtime_mode: item.runtime_mode.clone(), interaction_mode: item.interaction_mode.clone() };
+        let input = TurnInput { workspace, driver, model: item.model.clone(), prompt: item.prompt.clone(), runtime_mode: item.runtime_mode.clone(), interaction_mode: item.interaction_mode.clone(), provider_events: false, goal_objective: None, resume_goal: false, goal_control: None, reasoning_effort: None, fast_mode: None };
         let prepared = match self.prepare(thread, &Known::of(&view), Some(item.item.clone()), input) {
             Ok(prepared) => prepared,
             Err(refusal) if refusal.code == code::TURN_RUNNING => return Err(Started::Nothing),
@@ -519,7 +556,7 @@ impl Runner {
             ThreadEvent::TurnStarted {},
             ThreadEvent::message_delta(Role::User, item.prompt.clone()),
             ThreadEvent::Error { code: why.code.clone(), message: why.message.clone() },
-            ThreadEvent::TurnFinished { reason: FinishReason::Failed, cause: None },
+            ThreadEvent::TurnFinished { reason: FinishReason::Failed, cause: None, provider_completion: None },
         ] {
             self.engine.record(thread, turn, event)?;
         }

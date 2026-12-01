@@ -5,6 +5,23 @@ use super::results::Settle;
 use crate::wire;
 use agent_api_proto::{Event, ParseError};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+/// Transcript readers skip events from a turn that a later rollback dropped.
+pub fn live_events(events: &[Event]) -> impl Iterator<Item = &Event> {
+    let mut cutoffs = HashMap::new();
+    for event in events.iter().filter(|event| event.kind == "thread.rolled_back") {
+        if let Some(dropped) = event.data.get("dropped").and_then(serde_json::Value::as_array) {
+            for turn in dropped.iter().filter_map(serde_json::Value::as_str) {
+                cutoffs.insert(turn, event.seq);
+            }
+        }
+    }
+    events.iter().filter(move |event| {
+        event.turn.as_deref().and_then(|turn| cutoffs.get(turn)).is_none_or(|seq| event.seq > *seq)
+    })
+}
+
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
@@ -48,9 +65,27 @@ pub enum LifecycleEvent {
     /// The envelope's turn runs `retry_of`'s prompt again.
     #[serde(rename = "turn.retried")]
     Retried { retry_of: String, prompt: String },
+    #[serde(rename = "turn.provider_event")]
+    ProviderEvent { provider: String, thread_id: String, event: serde_json::Value },
+    #[serde(rename = "turn.checkpoint_created")]
+    CheckpointCreated {
+        phase: CheckpointPhase,
+        #[serde(rename = "ref")]
+        reference: String,
+        commit: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        changes: Option<Vec<serde_json::Value>>,
+    },
 }
 
-pub const KINDS: [&str; 12] = [
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CheckpointPhase {
+    Start,
+    End,
+}
+
+pub const KINDS: [&str; 14] = [
     "thread.archived",
     "thread.unarchived",
     "thread.deleted",
@@ -63,6 +98,8 @@ pub const KINDS: [&str; 12] = [
     "session.detached",
     "workflow.stopped",
     "turn.retried",
+    "turn.provider_event",
+    "turn.checkpoint_created",
 ];
 
 impl LifecycleEvent {
@@ -94,6 +131,8 @@ mod tests {
             LifecycleEvent::Detached { session: "s1".into(), reason: Some("stale".into()) },
             LifecycleEvent::WorkflowStopped { workflow: None },
             LifecycleEvent::Retried { retry_of: "u2".into(), prompt: "again".into() },
+            LifecycleEvent::ProviderEvent { provider: "codex".into(), thread_id: "p1".into(), event: serde_json::json!({"type":"turn.started"}) },
+            LifecycleEvent::CheckpointCreated { phase: CheckpointPhase::End, reference: "refs/rca/checkpoints/t/u-end".into(), commit: "abc".into(), changes: Some(Vec::new()) },
         ]
     }
 

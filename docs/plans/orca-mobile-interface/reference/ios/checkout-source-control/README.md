@@ -1,8 +1,8 @@
 # Checkout Source Control in Orca 0.0.68
 
-On the `rca` iPhone 18 Pro Max, long-pressing `native-fixture` on the connected desktop opened the checkout menu. Its first action, **Source Control**, opened the **Changes** tab with `dev` beneath the screen title. The tab initially displayed a loading indicator. Once settled, it showed the branch selector, push status, commit count, comparison with `main` and changed files with per-file line counts. [Checkout menu](menu.png) · [Loading](changes-loading.png) · [Changes](changes.png) · [Open recording](open.mp4)
+On the `rca` iPhone 18 Pro Max, long-pressing `native-fixture` on the connected desktop opened the checkout menu. Its first action, **Source Control**, opened the **Changes** tab with `dev` beneath the screen title. The tab initially displayed a loading indicator. Once settled, it showed the branch selector, push status, commit count, comparison with `main` and changed files with per-file line counts. [Checkout menu](menu.png) · [Loading](changes-loading.png) · [Changes](changes.png)
 
-Tapping the commit count opened a scrollable commit history. Each row showed a subject, short SHA, author and relative time. Its first row was the checkout read-state change at `582da1a`. The **Pull request** tab opened PR #103 with its open status, base and head, checks, review threads, approvals, merge conflicts, changed-file count, viewed count and description. These values came from the paired repository at capture time. [Commits](commits.png) · [Pull request](pull-request.png) · [Tab recording](tabs.mp4)
+Tapping the commit count opened a scrollable commit history. Each row showed a subject, short SHA, author and relative time. Its first row was the checkout read-state change at `582da1a`. The **Pull request** tab opened PR #103 with its open status, base and head, checks, review threads, approvals, merge conflicts, changed-file count, viewed count and description. These values came from the paired repository at capture time. [Commits](commits.png) · [Pull request](pull-request.png)
 
 ## Checkout identity
 
@@ -10,7 +10,7 @@ These captures document the installed client’s layout. At capture time the RCA
 
 After correcting the adapter, the paired T3 HTTP endpoint and native Orca RPC each returned the same first 100 commits as `git log` in `native-fixture`. Native branch comparison reported the selected HEAD. The T3 endpoint returned 50 commits per page and rejected a continuation after a HEAD change with HTTP 409. [Paired gateway results](checkout-history.json)
 
-On the same iPhone, the **Commits** screen then opened with “Pack offline Tamil lesson audio” (`f5b0c44`) at the top. The screen still displayed `dev` beneath the title for this detached checkout. The first row is verified against Git. The branch caption remains an open discrepancy. [Updated Commits screenshot](detached-commits.png) · [Recording](detached-commits.mp4)
+On the same iPhone, the **Commits** screen then opened with “Pack offline Tamil lesson audio” (`f5b0c44`) at the top. The screen still displayed `dev` beneath the title for this detached checkout. The first row is verified against Git. The branch caption remains an open discrepancy. [Updated Commits screenshot](detached-commits.png)
 
 ## Reproduce
 

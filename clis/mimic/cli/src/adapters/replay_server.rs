@@ -10,7 +10,7 @@ use mimic_proxy_core::domain::mismatch::Mismatch;
 use mimic_proxy_core::domain::ordering::{Out, Payload};
 use serde_json::json;
 use std::io::{self, Read, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -43,6 +43,7 @@ type Shared = Arc<Mutex<Replayer>>;
 
 /// A replay as an explicit proxy: approved hosts are answered from the cassette under a test CA, every other host is refused.
 pub struct Explicit {
+    pub client_ip: Option<IpAddr>,
     pub policy: HostPolicy,
     pub authority: Authority,
     pub seen: Mutex<Vec<Seen>>,
@@ -77,6 +78,7 @@ fn with<T>(replayer: &Shared, call: impl FnOnce(&mut Replayer) -> T) -> T {
 
 impl ReplayServer {
     pub fn listen(addr: SocketAddr, replayer: Shared, stop: Arc<AtomicBool>, explicit: Option<Arc<Explicit>>) -> io::Result<ReplayServer> {
+        let client_ip = explicit.as_ref().and_then(|config| config.client_ip);
         let listener = TcpListener::bind(addr)?;
         listener.set_nonblocking(true)?;
         let bound = listener.local_addr()?;
@@ -86,6 +88,7 @@ impl ReplayServer {
             std::thread::spawn(move || {
                 while !stop.load(Ordering::SeqCst) {
                     match listener.accept() {
+                        Ok((_, peer)) if client_ip.is_some_and(|ip| ip != peer.ip()) => continue,
                         Ok((client, _)) => {
                             let (replayer, stop, explicit) = (replayer.clone(), stop.clone(), explicit.clone());
                             live.fetch_add(1, Ordering::SeqCst);
@@ -139,10 +142,18 @@ fn serve(mut client: TcpStream, replayer: &Shared, stop: &AtomicBool, started: I
     let (head, rest) = read_head(&mut client)?;
     let (method, target) = start_line(&head.start);
     let Some(explicit) = explicit else { return answer(&head, rest, &mut client, &target, replayer, stop, started) };
+    if explicit.authority.serve_enrollment(&mut client, &head, &method, &target)? {
+        return Ok(());
+    }
     if method != "CONNECT" {
-        // a plain request names its host in the target: an approved one is answered as recorded, by that full address
-        let approved = absolute(&target).is_some_and(|(host, port, _)| explicit.policy.route(&host, port) == Route::Intercept);
-        return if approved { answer(&head, rest, &mut client, &target, replayer, stop, started) } else { client.write_all(FORBIDDEN) };
+        let Some((host, port, _)) = absolute(&target) else { return client.write_all(FORBIDDEN) };
+        let name = format!("{host}:{port}");
+        if explicit.policy.route(&host, port) != Route::Intercept {
+            explicit.saw(Seen::Refused(name));
+            return client.write_all(FORBIDDEN);
+        }
+        explicit.saw(Seen::Intercepted(name));
+        return answer(&head, rest, &mut client, &target, replayer, stop, started);
     }
     let Some((host, port)) = host_port(&target, 443) else { return client.write_all(FORBIDDEN) };
     let name = format!("{host}:{port}");
@@ -152,9 +163,12 @@ fn serve(mut client: TcpStream, replayer: &Shared, stop: &AtomicBool, started: I
     }
     client.write_all(ESTABLISHED)?;
     let mut inner = explicit.authority.accept(&host, client).map_err(io::Error::other)?;
-    let Ok((head, rest)) = read_head(&mut inner) else {
-        explicit.saw(Seen::RejectedCa(name));
-        return Ok(());
+    let (head, rest) = match read_head(&mut inner) {
+        Ok(request) => request,
+        Err(error) => {
+            explicit.saw(super::tls::client_handshake_gap(name, &error));
+            return Ok(());
+        }
     };
     explicit.saw(Seen::Intercepted(name.clone()));
     let (_, path) = start_line(&head.start);

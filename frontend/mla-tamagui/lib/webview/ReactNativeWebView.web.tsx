@@ -1,7 +1,6 @@
 import { Logger } from '@lib/logging';
-import { View } from '@lib/tamagui-design-system';
 import * as React from 'react';
-import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 const BRIDGE_FLAG = '__RN_WEBVIEW_BRIDGE__';
 const INJECT_FLAG = '__RN_WEBVIEW_INJECT__';

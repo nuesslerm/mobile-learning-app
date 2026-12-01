@@ -1,7 +1,7 @@
-import { Icon, View } from '@lib/tamagui-design-system';
-import { Move } from '@lib/tamagui-design-system/icons';
+import { useSkinTheme } from '@lib/skin';
+import { Icon } from '@lib/skin/ui';
 import React, { useCallback, useMemo, useRef } from 'react';
-import { View as NativeView, type AccessibilityActionEvent } from 'react-native';
+import { View, View as NativeView, type AccessibilityActionEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { CURSOR_ACTIONS, motionOfAction } from '../../../domain/editor/cursorActions';
@@ -24,6 +24,7 @@ const HINT = 'Drag sideways to move the caret by characters and words, up or dow
  * role and the actions as the platform names them.
  */
 export function CursorHandle({ editorRef, valueText }: Props) {
+  const { colors } = useSkinTheme();
   const dragRef = useRef<CaretDragSession | null>(null);
 
   // runOnJS(true): the session lives in JS and its calls cannot be worklets
@@ -68,8 +69,8 @@ export function CursorHandle({ editorRef, valueText }: Props) {
         accessibilityActions={CURSOR_ACTIONS}
         onAccessibilityAction={onAccessibilityAction}
       >
-        <View flex={1} items="center" justify="center" bg="$color3" borderRightWidth={1} borderColor="$borderColor">
-          <Icon as={Move} size={20} color="$color" />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bgRaised, borderRightWidth: 1, borderColor: colors.borderSubtle }}>
+          <Icon name="move" size={20} />
         </View>
       </NativeView>
     </GestureDetector>

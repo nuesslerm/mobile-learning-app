@@ -43,7 +43,7 @@ pub struct Failure {
     pub verdict: Option<&'static str>,
     pub met_after_ms: Option<u64>,
     pub next: Option<String>,
-    /// The CLI's exit code when it is not 1: 3 when another run holds the Android lease.
+    /// The CLI's exit code when it is not 1.
     pub code: Option<i32>,
 }
 
@@ -73,9 +73,6 @@ pub fn call(dev: &dyn Device, ctx: &Ctx, name: &str, args: &Args, cond: Option<C
         return Err(Failure::usage(format!("a condition must not act: {name}")));
     }
     crate::run_stop::check()?;
-    if cmd.guarded {
-        dev.guard().map_err(|error| Failure { error, code: Some(3), next: Some("wf android lease status; wait for your turn, or take it with wf android lease acquire".into()), ..Failure::default() })?;
-    }
     let run = Run { dev, ctx, cmd, args: &args, given, optional: ctx.optional || args.get("optional") == Some(&Value::Bool(true)) };
     // a wait's optional is its own miss; a condition that raises is a broken check, not a miss
     match run.go(cond) {
@@ -413,7 +410,13 @@ impl Run<'_> {
 
     /// A wait that ran out: evidence of the screen as it stood, then a further look to tell slow from broken.
     fn timed_out(&self, mode: &Mode, cond: Option<Cond>, timeout: u64, interval: u64, started: Instant, last: Option<Value>) -> Failure {
-        let evidence = self.evidence(Some(mode), last.as_ref());
+        let at = wf_kit::time::now_ms();
+        let mut timeline = self.dev.browser_activity();
+        if !timeline.is_empty() {
+            timeline.retain(|row| row["at"].as_i64().is_some_and(|time| time <= at));
+            timeline.push(json!({ "kind": "timeout", "at": at, "timeoutMs": timeout }));
+        }
+        let evidence = self.write_evidence(Some(mode), last.as_ref(), timeline);
         let mut f = Failure { error: format!("timed out after {timeout} ms"), evidence: Some(evidence), ..Failure::default() };
         if timeout > 0 && !crate::run_stop::requested() {
             let checks = self.ctx.checks.get();
@@ -430,6 +433,10 @@ impl Run<'_> {
     /// The screen as it stood: a screenshot, the hierarchy, the keyboard and the last warnings, plus the element of a
     /// selector wait or the last value of a condition.
     fn evidence(&self, mode: Option<&Mode>, last: Option<&Value>) -> Value {
+        self.write_evidence(mode, last, Vec::new())
+    }
+
+    fn write_evidence(&self, mode: Option<&Mode>, last: Option<&Value>, timeline: Vec<Value>) -> Value {
         let dev = self.dev;
         let dir = self.ctx.out_dir.clone().unwrap_or_else(std::env::temp_dir);
         let _ = std::fs::create_dir_all(&dir);
@@ -468,6 +475,9 @@ impl Run<'_> {
             }
             e["last_value"] = json!(v);
             e["checks"] = json!(self.ctx.checks.get());
+        }
+        if !timeline.is_empty() {
+            e["browserTimeline"] = json!(timeline);
         }
         let path = format!("{}.json", stem.display());
         if std::fs::write(&path, format!("{e}\n")).is_ok() {

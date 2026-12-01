@@ -74,17 +74,6 @@ if [[ -d /workspace ]]; then
     # entirely correct. Making passwd itself the source of truth fixes it for
     # every launch path, not just this one.
     usermod -d /workspace/home agent 2>/dev/null || true
-
-    # Tier 2 (KTD4/U4): replay the declarative dependency manifest, same
-    # split as agent-shell's entrypoint -- apt as root (this context), npm/mise
-    # via `runuser -u agent` so installed files land agent-owned rather than
-    # root-owned on a volume everything else here writes to as `agent`. Never
-    # allowed to fail the boot: a missing optional tool is strictly better
-    # than a container that won't start.
-    wf vm deps replay --managers apt \
-      || echo "[docker-entrypoint] WARNING: agent-deps replay (apt) reported a failure -- see the JSON result above" >&2
-    runuser -u agent -- env NPM_CONFIG_PREFIX=/workspace/tools/npm wf vm deps replay --managers npm,mise \
-      || echo "[docker-entrypoint] WARNING: agent-deps replay (npm,mise) reported a failure -- see the JSON result above" >&2
   fi
 fi
 

@@ -11,6 +11,8 @@ pub enum Decision {
     Accept,
     /// Accept this and every later tool of the same kind in the thread's session.
     AcceptForSession,
+    /// Accept file edits for this Claude conversation.
+    AcceptEditsForSession,
     Decline,
     /// Decline and end the turn.
     Cancel,
@@ -40,7 +42,20 @@ impl ApprovalAnswerParams {
     }
 }
 
-/// `input.answer`: the text a person gave to the `input.requested` event whose `request` id this is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum InputAnswer {
+    Text(String),
+    Form(Vec<String>),
+}
+
+impl Default for InputAnswer {
+    fn default() -> Self {
+        Self::Text(String::new())
+    }
+}
+
+/// `input.answer`: the answer a person gave to the `input.requested` event whose `request` id this is.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct InputAnswerParams {
@@ -48,7 +63,7 @@ pub struct InputAnswerParams {
     pub thread: String,
     #[serde(default)]
     pub request: String,
-    pub answer: String,
+    pub answer: InputAnswer,
 }
 
 impl InputAnswerParams {
@@ -109,8 +124,8 @@ mod tests {
     }
 
     #[test]
-    fn given_the_four_decisions_when_encoded_and_read_back_then_they_are_the_same_and_written_in_snake_case() {
-        for (decision, written) in [(Decision::Accept, "accept"), (Decision::AcceptForSession, "accept_for_session"), (Decision::Decline, "decline"), (Decision::Cancel, "cancel")] {
+    fn given_approval_decisions_when_encoded_and_read_back_then_they_are_the_same_and_written_in_snake_case() {
+        for (decision, written) in [(Decision::Accept, "accept"), (Decision::AcceptForSession, "accept_for_session"), (Decision::AcceptEditsForSession, "accept_edits_for_session"), (Decision::Decline, "decline"), (Decision::Cancel, "cancel")] {
             // Given an answer with the decision, When encoded and read back, Then it is the same and the decision is written in snake_case
             let params = ApprovalAnswerParams { thread: "t".into(), approval: "a".into(), decision };
             assert_eq!(params.to_value()["decision"], json!(written));

@@ -6,9 +6,10 @@ use serde_json::Value;
 #[derive(Default)]
 pub struct Bindings {
     pairs: Vec<(String, String)>,
+    whole_strings: Vec<(String, String)>,
 }
 
-fn is_uuid(text: &str) -> bool {
+pub(super) fn is_uuid(text: &str) -> bool {
     let bytes = text.as_bytes();
     bytes.len() == 36 && bytes.iter().enumerate().all(|(i, b)| if matches!(i, 8 | 13 | 18 | 23) { *b == b'-' } else { b.is_ascii_hexdigit() })
 }
@@ -24,10 +25,20 @@ fn nested(text: &str) -> Option<Value> {
 
 impl Bindings {
     pub fn new(known: Vec<(String, String)>) -> Bindings {
-        Bindings { pairs: known }
+        Bindings { pairs: known, ..Default::default() }
     }
 
-    fn bind(&mut self, recorded: &str, live: &str) {
+    pub fn is_empty(&self) -> bool {
+        self.pairs.is_empty() && self.whole_strings.is_empty()
+    }
+
+    pub(super) fn bind_whole(&mut self, recorded: &str, live: &str) {
+        if recorded != live && !self.whole_strings.iter().any(|(have, _)| have == recorded) {
+            self.whole_strings.push((recorded.to_string(), live.to_string()));
+        }
+    }
+
+    pub(super) fn bind(&mut self, recorded: &str, live: &str) {
         if recorded != live && !self.pairs.iter().any(|(have, _)| have == recorded) {
             self.pairs.push((recorded.to_string(), live.to_string()));
             self.pairs.sort_by_key(|(recorded, _)| std::cmp::Reverse(recorded.len()));
@@ -56,6 +67,9 @@ impl Bindings {
 
     /// A recorded request as the candidate must get it: every bound value replaced by the candidate's.
     pub fn text(&self, text: &str) -> String {
+        if let Some((_, live)) = self.whole_strings.iter().find(|(recorded, _)| recorded == text) {
+            return live.clone();
+        }
         self.pairs.iter().fold(text.to_string(), |out, (recorded, live)| out.replace(recorded.as_str(), live))
     }
 

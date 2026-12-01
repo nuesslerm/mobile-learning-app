@@ -1,0 +1,38 @@
+{
+  "name": "@lib/orca-skin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ui": "./src/adapters/ui.tsx",
+    "./layout": "./src/adapters/layout/boxes.tsx",
+    "./showcase": "./src/adapters/showcase.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "expo-router": "~58.0.32",
+    "lucide-react-native": "^1.17.0",
+    "react": "catalog:",
+    "react-native": "catalog:",
+    "react-native-reanimated": "4.7.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-svg": "15.16.0"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "typescript": "catalog:"
+  },
+  "dependencies": {
+    "@lib/skin": "workspace:*",
+    "lowlight": "3.3.0",
+    "react-native-markdown-display": "7.0.2"
+  },
+  "arch": {
+    "type": "component-library"
+  }
+}

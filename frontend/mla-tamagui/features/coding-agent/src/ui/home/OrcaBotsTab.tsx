@@ -1,7 +1,6 @@
-import { useAgentComponents } from '@lib/agent-ui-contracts';
+import { HomeEmptyState, HomeTabHeader } from '@lib/skin/ui';
 
 export function OrcaBotsTab({ computer }: { computer: string | null | undefined }) {
-  const { HomeTabHeader, HomeEmptyState } = useAgentComponents();
   return (
     <>
       <HomeTabHeader title="Bots" />

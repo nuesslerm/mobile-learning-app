@@ -1,23 +1,11 @@
 import { Logger } from '@lib/logging';
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  ScreenHeader,
-  SegmentedControl,
-  Spinner,
-  StackedBarChart,
-  Text,
-  View,
-  type StackedBarChartBar,
-  type StackedBarChartColor,
-  type StackedBarChartSegment,
-} from '@lib/tamagui-design-system';
-import { backTo } from '@lib/tamagui-design-system/lib/backTo';
+import { type ChartColor, type StackedBar, type StackedBarSegment } from '@lib/skin';
+import { Row, Stack } from '@lib/skin/layout';
+import { Card, CardContent, CardHeader, ScreenHeader, ScreenScroll, SegmentedControl, Spinner, StackedBarChart, Text } from '@lib/skin/ui';
+import { backTo } from '@lib/navigation';
 import { router } from 'expo-router';
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { ScrollView } from 'react-native';
-import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
+import { Pressable } from 'react-native';
 
 import type { ReportingResult } from '../domain/ports';
 import { useDashboardsPorts } from '../state/ports';
@@ -43,7 +31,7 @@ const MEASURE_LABEL: Record<Measure, string> = {
   notional: 'Notional cost',
 };
 
-const CHART_COLORS: StackedBarChartColor[] = [
+const CHART_COLORS: ChartColor[] = [
   'primary',
   'accent',
   'success',
@@ -55,7 +43,7 @@ const CHART_COLORS: StackedBarChartColor[] = [
 // The segment the chart hands back on press; the extra fields carry the
 // identity the drill-down and the run leaf need without leaking into the
 // legend key (where the unpriced suffix lives).
-type AgentSegment = StackedBarChartSegment & {
+type AgentSegment = StackedBarSegment & {
   slug?: string;
   unitId?: string;
   runId?: string;
@@ -71,7 +59,7 @@ type DrillState =
 
 type Crumb = { label: string; onPress?: () => void };
 
-function colorFor(index: number): StackedBarChartColor {
+function colorFor(index: number): ChartColor {
   return CHART_COLORS[index % CHART_COLORS.length];
 }
 
@@ -120,7 +108,7 @@ function runValue(
 function buildOverviewBars(
   plans: PlansResponse,
   measure: Measure,
-): StackedBarChartBar[] {
+): StackedBar[] {
   const slugIndex = new Map<string, number>();
   plans.plans.forEach((plan, index) => slugIndex.set(plan.slug, index));
   const byDay = new Map<string, { plan: PlanSummary; total: PlanDayTotal }[]>();
@@ -149,7 +137,7 @@ function buildOverviewBars(
   });
 }
 
-function buildPlanBars(detail: PlanDetail, measure: Measure): StackedBarChartBar[] {
+function buildPlanBars(detail: PlanDetail, measure: Measure): StackedBar[] {
   return detail.units.map((unit) => {
     const segments: AgentSegment[] = unit.runs.map((run, index) => {
       const value = runValue(run, measure);
@@ -177,7 +165,7 @@ function buildUnitBars(
   detail: PlanDetail,
   unitId: string,
   measure: Measure,
-): StackedBarChartBar[] {
+): StackedBar[] {
   const unit = detail.units.find((candidate) => candidate.id === unitId);
   if (unit === undefined) return [];
   return unit.runs.map((run, index) => {
@@ -286,16 +274,16 @@ export function AgentsDashboardScreen() {
   const renderOverview = () => {
     if (plansState.status === 'loading') {
       return (
-        <View items="center" py="$6" testID="AgentsDashboardScreen-Loading">
-          <Spinner testID="AgentsDashboardScreen-LoadingSpinner" />
-        </View>
+        <Stack align="center" paddingY={32} testID="AgentsDashboardScreen-Loading">
+          <Spinner />
+        </Stack>
       );
     }
     if (plansState.status === 'not-configured') {
       return (
         <Text
           variant="muted"
-          mx="$4"
+          marginX="lg"
           testID="AgentsDashboardScreen-NotConfigured"
         >
           Reporting service is not configured, so there is nothing to chart.
@@ -306,7 +294,7 @@ export function AgentsDashboardScreen() {
       return (
         <Text
           variant="muted"
-          mx="$4"
+          marginX="lg"
           testID="AgentsDashboardScreen-Unreachable"
         >
           Reporting service unreachable: {plansState.reason}. Charts are
@@ -315,7 +303,7 @@ export function AgentsDashboardScreen() {
       );
     }
     return (
-      <YStack gap="$3" px="$4" testID="AgentsDashboardScreen-Content">
+      <Stack gap="md" paddingX="lg" testID="AgentsDashboardScreen-Content">
         <Text variant="muted" testID="AgentsDashboardScreen-OverviewSummary">
           {overviewSummary(plansState.data)}
         </Text>
@@ -348,7 +336,7 @@ export function AgentsDashboardScreen() {
             />
           </CardContent>
         </Card>
-      </YStack>
+      </Stack>
     );
   };
 
@@ -357,20 +345,16 @@ export function AgentsDashboardScreen() {
   ) => {
     if (detailState.status === 'loading') {
       return (
-        <View
-          items="center"
-          py="$6"
-          testID="AgentsDashboardScreen-DetailLoading"
-        >
-          <Spinner testID="AgentsDashboardScreen-DetailLoadingSpinner" />
-        </View>
+        <Stack align="center" paddingY={32} testID="AgentsDashboardScreen-DetailLoading">
+          <Spinner />
+          </Stack>
       );
     }
     if (detailState.status === 'not-configured') {
       return (
         <Text
           variant="muted"
-          mx="$4"
+          marginX="lg"
           testID="AgentsDashboardScreen-DetailNotConfigured"
         >
           Reporting service is not configured, so there is nothing to chart.
@@ -381,7 +365,7 @@ export function AgentsDashboardScreen() {
       return (
         <Text
           variant="muted"
-          mx="$4"
+          marginX="lg"
           testID="AgentsDashboardScreen-DetailUnreachable"
         >
           Reporting service unreachable: {detailState.reason}. Charts are
@@ -390,7 +374,7 @@ export function AgentsDashboardScreen() {
       );
     }
     return (
-      <YStack gap="$3" px="$4" testID="AgentsDashboardScreen-DetailContent">
+      <Stack gap="md" paddingX="lg" testID="AgentsDashboardScreen-DetailContent">
         <Text variant="muted" testID="AgentsDashboardScreen-DetailSummary">
           {detailSummary(detailState.data)}
         </Text>
@@ -444,12 +428,12 @@ export function AgentsDashboardScreen() {
             )}
           </CardContent>
         </Card>
-      </YStack>
+      </Stack>
     );
   };
 
   return (
-    <View flex={1} bg="$background" testID="AgentsDashboardScreen">
+    <Stack fill surface="base" testID="AgentsDashboardScreen">
       <ScreenHeader
         glass
         testID="AgentsDashboardScreenHeader"
@@ -459,11 +443,8 @@ export function AgentsDashboardScreen() {
           backTo('/dashboards');
         }}
       />
-      <ScrollView
-        testID="AgentsDashboardScreen-ScrollView"
-        contentContainerStyle={{ paddingVertical: 16, gap: 12 }}
-      >
-        <View mx="$4" testID="AgentsMeasureSelector">
+      <ScreenScroll testID="AgentsDashboardScreen-ScrollView">
+        <Stack marginX="lg" testID="AgentsMeasureSelector">
           <SegmentedControl
             options={MEASURE_OPTIONS}
             value={measure}
@@ -473,17 +454,10 @@ export function AgentsDashboardScreen() {
               });
               setMeasure(value as Measure);
             }}
-            pressLog="off"
             testID="AgentsMeasureSelectorControl"
           />
-        </View>
-        <XStack
-          flexWrap="wrap"
-          items="center"
-          gap="$2"
-          px="$4"
-          testID="AgentsBreadcrumb"
-        >
+        </Stack>
+        <Row wrap align="center" gap="sm" paddingX="lg" testID="AgentsBreadcrumb">
           {crumbs.map((crumb, index) => (
             <Fragment key={`${crumb.label}-${index}`}>
               {index > 0 ? (
@@ -492,15 +466,11 @@ export function AgentsDashboardScreen() {
                 </Text>
               ) : null}
               {crumb.onPress ? (
-                <Text
-                  variant="muted"
-                  onPress={crumb.onPress}
-                  pressStyle={{ opacity: 0.7 }}
-                  cursor="pointer"
-                  testID={`AgentsBreadcrumb-${index}`}
-                >
-                  {crumb.label}
-                </Text>
+                <Pressable onPress={crumb.onPress} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+                  <Text variant="muted" testID={`AgentsBreadcrumb-${index}`}>
+                    {crumb.label}
+                  </Text>
+                </Pressable>
               ) : (
                 <Text variant="muted" testID={`AgentsBreadcrumb-${index}`}>
                   {crumb.label}
@@ -508,9 +478,9 @@ export function AgentsDashboardScreen() {
               )}
             </Fragment>
           ))}
-        </XStack>
+        </Row>
         {drill.level === 'overview' ? renderOverview() : renderDetail(drill)}
-      </ScrollView>
-    </View>
+      </ScreenScroll>
+    </Stack>
   );
 }

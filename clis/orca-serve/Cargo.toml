@@ -57,8 +57,8 @@ orca-map-schedules = { path = "map-schedules" }
 orca-map-browser = { path = "map-browser" }
 sha2 = "0.10"
 libc = "0.2"
-agent-api-client = { path = "../../libraries/agent-api/agent-api-client" }
-agent-api-proto = { path = "../../libraries/agent-api/agent-api-proto" }
+agent-api-client = { workspace = true }
+agent-api-proto = { workspace = true }
 agent-api-service = { path = "../../libraries/agent-api/agent-api-service" }
 agent-api-state = { path = "../../libraries/agent-api/agent-api-state" }
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -70,7 +70,7 @@ toml = { version = "0.8", default-features = false, features = ["parse"] }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 orca-serve = { path = ".", features = ["testing"] }
 agent-api-terminal = { path = "../../libraries/agent-api/agent-api-terminal" }
-exec-testkit = { path = "../../libraries/agent-api/exec-testkit" }
+exec-testkit = { workspace = true }
 mimic-core = { version = "0.1.2", registry = "mla" }
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 tempfile = "3"

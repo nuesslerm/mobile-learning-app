@@ -5,10 +5,8 @@
 // The version is this build's own, and an update is offered only when a check
 // found one.
 
-import {
-  HOME_SETTINGS_SEPARATOR_INSET_PLAIN,
-  useAgentComponents,
-} from '@lib/agent-ui-contracts';
+import { HOME_SETTINGS_SEPARATOR_INSET_PLAIN } from '@lib/skin';
+import { HomeSettingsGroup, HomeSettingsRow } from '@lib/skin/ui';
 import { useEffect, useState } from 'react';
 
 import { useAppInfo } from '../../state/useAppInfo';
@@ -51,7 +49,6 @@ function checkRowValue(
 
 /** The menu's middle group: what this build is, and whether a newer one exists. */
 export function OrcaAppUpdateSection() {
-  const { HomeSettingsGroup, HomeSettingsRow } = useAgentComponents();
   const { version } = useAppInfo();
   const { status, availableUpdateId, lastCheckedAt, check, install } = useAppUpdate();
   // Tick only when the relative label can age past just now.

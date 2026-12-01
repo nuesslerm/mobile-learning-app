@@ -15,7 +15,7 @@ import type { ScrollViewInstance, ScrollViewProps, TextStyle, ViewStyle } from '
 import { Platform, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useKeyboardFrame } from '../../lib/keyboard/useKeyboardFrame';
+import { useKeyboardFrame } from '@lib/keyboard';
 import { useOpenSheetStore } from '../../lib/openSheetStore';
 import { XStack, YStack } from '../../primitives';
 import { Icon, type IconProps } from '../../ui/icon';
@@ -302,9 +302,9 @@ export function KeyboardToolbarRail({
   if (!leading) {
     return (
       <YStack
-        bg="$color2"
+        bg="color2"
         borderTopWidth={1}
-        borderColor="$borderColor"
+        borderColor="border-color"
         testID={testID}
         style={style}
       >
@@ -313,7 +313,7 @@ export function KeyboardToolbarRail({
     );
   }
   return (
-    <YStack bg="$color2" borderTopWidth={1} borderColor="$borderColor" style={style}>
+    <YStack bg="color2" borderTopWidth={1} borderColor="border-color" style={style}>
       <XStack>
         <XStack testID={`${testID}Leading`} items="stretch">
           {leading}
@@ -342,10 +342,10 @@ export type KeyboardToolbarButtonProps = {
 };
 
 const TONE_COLOR = {
-  default: '$color',
-  accent: '$blue10',
-  success: '$green10',
-  danger: '$red10',
+  default: 'color',
+  accent: 'blue10',
+  success: 'green10',
+  danger: 'red10',
 } as const;
 
 export function KeyboardToolbarButton({
@@ -371,14 +371,13 @@ export function KeyboardToolbarButton({
       aria-label={accessibilityLabel}
       items="center"
       flex={stretch ? 1 : undefined}
-      gap="$1.5"
-      px={density === 'compact' ? "$2" : "$2.5"}
+      gap="1-5"
+      px={density === 'compact' ? "2" : "2-5"}
       height={density === 'compact' ? 36 : 38}
       justify="center"
-      rounded="$3"
-      bg="$color3"
+      rounded="3"
+      bg="color3 press:color5"
       opacity={disabled ? 0.4 : 1}
-      pressStyle={{ bg: '$color5' }}
       cursor={disabled ? 'default' : 'pointer'}
       style={style}
       onPress={disabled ? undefined : onPress}

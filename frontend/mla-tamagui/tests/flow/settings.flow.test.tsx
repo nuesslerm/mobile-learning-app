@@ -2,8 +2,7 @@ import {
   routerHarness,
   screen,
   userEvent,
-  waitFor,
-} from '@lib/flow-test-harness';
+  waitFor, flowSkin } from '@lib/flow-test-harness';
 import {
   useNativeHeaderStore,
   usePresetThemeStore,
@@ -54,7 +53,7 @@ describe('Settings flow (index and appearance screens)', () => {
     expect(router.calls()).toHaveLength(1);
   });
 
-  it('given the Appearance screen with preset tiles, when a preset tile is pressed, then the store holds that preset as the active theme', async () => {
+  it.runIf(flowSkin === 'tamagui')('given the Appearance screen with preset tiles, when a preset tile is pressed, then the store holds that preset as the active theme', async () => {
     await app.render('/settings/appearance');
 
     await userEvent.click(
@@ -64,7 +63,7 @@ describe('Settings flow (index and appearance screens)', () => {
     expect(usePresetThemeStore.getState().activeThemeId).toBe('forest-fresh');
   });
 
-  it('given themeMode is set to dark, when the Appearance screen renders, then the segmented control reports dark as selected', async () => {
+  it.runIf(flowSkin === 'tamagui')('given themeMode is set to dark, when the Appearance screen renders, then the segmented control reports dark as selected', async () => {
     usePresetThemeStore.setState({ themeMode: 'dark' });
 
     await app.render('/settings/appearance');
@@ -81,7 +80,7 @@ describe('Settings flow (index and appearance screens)', () => {
   });
 });
 
-describe('the Native headers row on the Appearance screen', () => {
+describe.runIf(flowSkin === 'tamagui')('the Native headers row on the Appearance screen', () => {
   beforeEach(() => {
     useNativeHeaderStore.setState({ enabled: true });
   });
@@ -122,5 +121,39 @@ describe('the Native headers row on the Appearance screen', () => {
 
     expect(hint.textContent).toContain('iOS system header');
     expect(hint.textContent).toContain("app's own header");
+  });
+});
+
+describe('the design named on the Appearance screen', () => {
+  it('given a build made for a skin, when the Appearance screen opens, then it names that design and offers no switch', async () => {
+    await app.render('/settings/appearance');
+
+    expect((await screen.findByTestId('AppearanceSettingsScreen-DesignName')).textContent).toBe(flowSkin === 'orca' ? 'Orca' : 'App');
+    expect(screen.queryByTestId('AppearanceSettingsScreen-DesignControl')).toBeNull();
+  });
+});
+
+describe(`Settings under the ${flowSkin} skin`, () => {
+  it('Given a build made for the skin, When Settings opens, Then its five rows are there and a row asks for its screen', async () => {
+    const router = routerHarness();
+
+    await app.render('/settings');
+
+    for (const { label } of ROWS) expect(screen.getByText(label)).toBeTruthy();
+    await userEvent.click(screen.getByTestId('SettingsRow-About'));
+    expect(router.lastPush()).toBe('/settings/about');
+  });
+
+  it.each([
+    ['appearance', 'AppearanceSettingsScreen-DesignName'],
+    ['profile', 'ProfileSettingsScreen-SignOutButton'],
+    ['notifications', 'NotificationSettingsScreen-Toggle-push'],
+    ['storage', 'StorageSettingsScreen-ClearCacheButton'],
+    ['about', 'AboutSettingsScreen-Repository'],
+  ])('Given a build made for the skin, When /settings/%s opens, Then the skin draws its controls', async (route, control) => {
+
+    await app.render(`/settings/${route}`);
+
+    expect(await screen.findByTestId(control)).toBeTruthy();
   });
 });

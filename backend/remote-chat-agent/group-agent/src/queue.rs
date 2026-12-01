@@ -168,7 +168,7 @@ impl AgentQueueGroup {
 
     async fn steer(&self, params: &Value) -> Answer {
         let p = SteerParams::parse(params)?;
-        let (turn, events) = self.runner.steer(&p.thread, p.turn, p.prompt, p.item).await?;
+        let (turn, events) = self.runner.steer(&p).await?;
         to_value(&SteerResult { seq: self.runner.seq_of(&p.thread, &events)?, thread: p.thread, turn })
     }
 }

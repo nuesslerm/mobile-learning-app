@@ -1588,11 +1588,11 @@ dependencies = [
  "tiny_http",
  "uuid",
  "wf-kit",
- "wf-vmops",
+ "wf-tailnet",
 ]
 
 [[package]]
-name = "wf-vmops"
+name = "wf-tailnet"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",

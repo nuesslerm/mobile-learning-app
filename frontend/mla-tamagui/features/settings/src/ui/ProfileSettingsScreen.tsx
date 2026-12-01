@@ -1,17 +1,8 @@
 import { Logger } from '@lib/logging';
-import {
-  Button,
-  Icon,
-  InsetGroup,
-  ScreenHeader,
-  Text,
-  View,
-} from '@lib/tamagui-design-system';
-import { LogOut, Pencil } from '@lib/tamagui-design-system/icons';
+import { backTo } from '@lib/navigation';
+import { Row, Stack } from '@lib/skin/layout';
+import { Button, Icon, InsetGroup, ScreenHeader, ScreenScroll, Text } from '@lib/skin/ui';
 import * as React from 'react';
-import { ScrollView } from 'react-native';
-
-import { backTo } from '@lib/tamagui-design-system/lib/backTo';
 
 export function ProfileSettingsScreen() {
   const [displayName, setDisplayName] = React.useState('Ada Lovelace');
@@ -23,7 +14,7 @@ export function ProfileSettingsScreen() {
   };
 
   return (
-    <View flex={1} bg="$background" testID="ProfileSettingsScreen">
+    <Stack fill surface="base" testID="ProfileSettingsScreen">
       <ScreenHeader
         glass
         testID="ProfileSettingsScreenHeader"
@@ -33,86 +24,33 @@ export function ProfileSettingsScreen() {
           backTo('/settings');
         }}
       />
-      <ScrollView
-        testID="ProfileSettingsScreen-ScrollView"
-        contentContainerStyle={{ paddingVertical: 16, gap: 12 }}
-      >
+      <ScreenScroll testID="ProfileSettingsScreen-ScrollView">
         <InsetGroup testID="ProfileSettingsScreen-Group">
-          <View
-            flexDirection="row"
-            items="center"
-            justify="space-between"
-            gap="$3"
-            px="$4"
-            py="$3"
-            testID="ProfileSettingsScreen-DisplayNameRow"
-          >
-            <View
-              flexDirection="row"
-              items="center"
-              gap="$3"
-              flex={1}
-              testID="ProfileSettingsScreen-DisplayNameLeading"
-            >
-              <Icon
-                as={Pencil}
-                size={18}
-                color="$color11"
-                testID="ProfileSettingsScreen-DisplayNameIcon"
-              />
-              <Text
-                color="$color11"
-                testID="ProfileSettingsScreen-DisplayNameLabel"
-              >
+          <Row align="center" distribute="between" gap="md" paddingX="lg" paddingY="md" testID="ProfileSettingsScreen-DisplayNameRow">
+            <Row align="center" gap="md" fill testID="ProfileSettingsScreen-DisplayNameLeading">
+              <Icon name="pencil" size={18} tone="muted" testID="ProfileSettingsScreen-DisplayNameIcon" />
+              <Text tone="muted" testID="ProfileSettingsScreen-DisplayNameLabel">
                 Display name
               </Text>
-            </View>
-            <Text testID="ProfileSettingsScreen-DisplayNameValue">
-              {displayName || 'Not set'}
-            </Text>
-          </View>
-          <View
-            flexDirection="row"
-            items="center"
-            justify="space-between"
-            gap="$3"
-            px="$4"
-            py="$3"
-            testID="ProfileSettingsScreen-AccountRow"
-          >
-            <View
-              flexDirection="row"
-              items="center"
-              gap="$3"
-              flex={1}
-              testID="ProfileSettingsScreen-AccountLeading"
-            >
-              <Text
-                color="$color11"
-                testID="ProfileSettingsScreen-AccountLabel"
-              >
+            </Row>
+            <Text testID="ProfileSettingsScreen-DisplayNameValue">{displayName || 'Not set'}</Text>
+          </Row>
+          <Row align="center" distribute="between" gap="md" paddingX="lg" paddingY="md" testID="ProfileSettingsScreen-AccountRow">
+            <Row align="center" gap="md" fill testID="ProfileSettingsScreen-AccountLeading">
+              <Text tone="muted" testID="ProfileSettingsScreen-AccountLabel">
                 Account
               </Text>
-            </View>
-            <Text testID="ProfileSettingsScreen-AccountValue">
-              {account || 'Not signed in'}
-            </Text>
-          </View>
-          <View p="$3" testID="ProfileSettingsScreen-SignOutRow">
-            <Button
-              variant="destructive"
-              icon={LogOut}
-              onPress={handleSignOut}
-              testID="ProfileSettingsScreen-SignOutButton"
-            >
-              Sign out
-            </Button>
-          </View>
+            </Row>
+            <Text testID="ProfileSettingsScreen-AccountValue">{account || 'Not signed in'}</Text>
+          </Row>
+          <Stack padding="md" testID="ProfileSettingsScreen-SignOutRow">
+            <Button tone="danger" size="regular" icon="log-out" label="Sign out" onPress={handleSignOut} testID="ProfileSettingsScreen-SignOutButton" />
+          </Stack>
         </InsetGroup>
-        <Text variant="muted" mx="$4" testID="ProfileSettingsScreen-Note">
+        <Text variant="muted" marginX="lg" testID="ProfileSettingsScreen-Note">
           Local only — this screen is not connected to an account service.
         </Text>
-      </ScrollView>
-    </View>
+      </ScreenScroll>
+    </Stack>
   );
 }

@@ -1,0 +1,37 @@
+{
+  "platform": "browser",
+  "step": 32,
+  "last_action": "open_link{link='http://127.0.0.1:52027/mla-tamagui/gallery?section=overlay-alert&scheme=light'}",
+  "warnings": [],
+  "summary": {
+    "url": "http://127.0.0.1:52027/mla-tamagui/gallery?section=overlay-alert&scheme=light",
+    "title": "",
+    "testids": [
+      "SkinGallery-overlay-alert",
+      "gallery-alert",
+      "gallery-alert-Title",
+      "gallery-alert-Description",
+      "gallery-alert-Cancel",
+      "gallery-alert-Confirm"
+    ],
+    "text": "Reset your code?\nThe editor goes back to the starter code. This cannot be undone.\nCancel\nReset"
+  },
+  "screen": {
+    "width": 1254,
+    "height": 2748
+  },
+  "timings": {
+    "since_start_ms": 81624,
+    "capture_ms": 98
+  },
+  "tolerance": {
+    "threshold": 0.1,
+    "max_ratio": 0.07999999999999996,
+    "ignore": []
+  },
+  "name": "gallery-tamagui-light-overlay-alert",
+  "image": {
+    "width": 360,
+    "height": 789
+  }
+}

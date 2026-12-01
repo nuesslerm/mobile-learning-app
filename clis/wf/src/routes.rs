@@ -34,6 +34,7 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
     ("bucket", wf_bucket::bucket_run),
     ("lib", wf_lib::run),
     ("rca-serve", external::mobile),
+    ("conductor-serve", external::conductor),
     ("t3", external::t3),
     ("exec", external::exec),
     ("mimic", external::mimic),
@@ -91,9 +92,6 @@ fn without(args: &[String], flag: &str) -> Option<Vec<String>> {
 /// `check`: `--staged`, `--budget` and `--deployed <sha>` are the verifier's own modes; `--health`, `--visual` and `--drift` are
 /// the other gates.
 fn check(rest: &[String]) -> Option<i32> {
-    if rest.iter().any(|a| a == "--health") {
-        return deploy::check(rest);
-    }
     if let Some(a) = without(rest, "--visual") {
         return visual::run(&a);
     }
@@ -108,21 +106,19 @@ fn check(rest: &[String]) -> Option<i32> {
     if rest == ["--arch"] {
         return Some(arch_rules::run(&wf_kit::root::repo_root()));
     }
-    let args = without(rest, "--deployed").unwrap_or_else(|| rest.to_vec());
+    let args = rest.to_vec();
     // The mode is the one whose option is on the line, wherever it stands.
-    let modes = probe(&args, &[&verify::STAGED, &pipeline::pushed::PUSHED, &deploy::verify_tier3::DRY_RUN, &verify::BUDGET, &deploy::verify_tier3::SPEC, &pipeline::layout::LAYOUT])?;
+    let modes = probe(&args, &[&verify::STAGED, &pipeline::pushed::PUSHED, &verify::BUDGET, &pipeline::layout::LAYOUT])?;
     if modes.flag("layout") {
         pipeline::layout::run(&args)
     } else if modes.flag("pushed") {
         pipeline::pushed::run(&args)
     } else if modes.flag("staged") {
         verify::staged(&args, |root| dead_refs::gate(root).or_else(|| arch_rules::gate(root)))
-    } else if modes.flag("dry-run") {
-        deploy::verify_tier3::dry_run(&args)
-    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("cargo-inputs") {
+    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("cargo-inputs") || modes.flag("task-config") {
         verify::budget(&args)
     } else {
-        deploy::verify_tier3::run(&args)
+        None
     }
 }
 

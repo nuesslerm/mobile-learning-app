@@ -4,10 +4,8 @@
 // Everything here is read from the app's own state: the transport it uses, the
 // connection it holds, the server it talks to and whether it holds a token.
 
-import {
-  HOME_SETTINGS_SEPARATOR_INSET_PLAIN,
-  useAgentComponents,
-} from '@lib/agent-ui-contracts';
+import { HOME_SETTINGS_SEPARATOR_INSET_PLAIN } from '@lib/skin';
+import { HomeSettingsGroup, HomeSettingsRow } from '@lib/skin/ui';
 import { appConfig } from '@lib/app-config';
 import { Logger } from '@lib/logging';
 import { useEffect, useState } from 'react';
@@ -32,7 +30,6 @@ function serverHost(): string {
 }
 
 export function TroubleshootSettingsScreen() {
-  const { HomeSettingsGroup, HomeSettingsRow } = useAgentComponents();
   const { tokenStore } = useCodingAgentPorts();
   const status = useGatewayStore((state) => state.status);
   const transport = useGatewayStore((state) => state.transport);

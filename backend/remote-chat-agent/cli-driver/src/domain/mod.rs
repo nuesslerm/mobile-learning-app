@@ -8,7 +8,7 @@ pub mod opencode;
 pub mod provider_env;
 pub mod translate;
 
-pub use driver::{Driver, ToolServer, TurnRequest, DRIVERS};
+pub use driver::{Driver, GoalControl, ToolServer, TurnRequest, DRIVERS};
 pub use login::{credential_files, driver_of_command, login_args, login_methods, read_prompt, LoginMethod, Prompt};
 pub use provider_env::{provider_env, GatewayRoute, PROVIDERS_ROOT};
 pub use translate::ExecEvent;

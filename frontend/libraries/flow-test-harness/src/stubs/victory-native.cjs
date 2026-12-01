@@ -7,12 +7,14 @@ const mark = (name) => {
   Mark.displayName = `Victory(${name})`;
   return Mark;
 };
+// the chart hands its children the scales that place a value on the canvas (a threshold's rule is drawn with one); here a value is its own place
+const scale = (value) => value;
 const CartesianChart = ({ children, data }) =>
   React.createElement(
     'div',
     { 'data-chart': 'CartesianChart', 'data-points': Array.isArray(data) ? data.length : 0 },
     typeof children === 'function'
-      ? children({ points: {}, chartBounds: { left: 0, right: 300, top: 0, bottom: 200 }, canvasSize: { width: 300, height: 200 } })
+      ? children({ points: {}, chartBounds: { left: 0, right: 300, top: 0, bottom: 200 }, canvasSize: { width: 300, height: 200 }, xScale: scale, yScale: scale })
       : children
   );
 const PolarChart = ({ children }) => React.createElement('div', { 'data-chart': 'PolarChart' }, children);

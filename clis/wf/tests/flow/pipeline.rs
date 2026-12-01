@@ -156,9 +156,6 @@ impl Workspace {
             // the pointer dir the test fills: an Android unit that forgot to never reads the state ref of the real origin
             ("WF_EAS_POINTER_DIR", self.path("eas-pointer")),
         ];
-        if !extra.iter().any(|(k, _)| *k == "WF_ANDROID_LEASE_DIR") {
-            envs.push(("WF_TEST_NO_LEASE", "1".to_string()));
-        }
         // the tailnet answers the backends' own names (no DNS in a test)
         envs.push(("WF_TEST_TAILNET_NAMES", "leetcode-backend-prod,remote-chat-agent-prod".to_string()));
         envs.extend(extra.iter().cloned());
@@ -286,16 +283,6 @@ fn focused_e2e_tests_run_unit_by_unit_through_their_harness() {
     let targets: Vec<(&str, &str)> = planned["tests"].as_array().unwrap().iter().filter(|b| b["name"] == "both").map(|b| (b["platform"].as_str().unwrap(), b["against"].as_str().unwrap())).collect();
     assert_eq!(targets, [("android", "update"), ("browser", "export")], "{planned}");
     std::fs::remove_file(w.path("e2e/both.lua")).unwrap();
-
-    // When the Android test runs under the device lease kept in a local directory, as on the VM
-    let mut leased_env = update.clone();
-    leased_env.push(("WF_ANDROID_LEASE_DIR", w.path("leases")));
-    let leased = w.wf(&["test", "run", "typing", "--out", &out], &leased_env);
-    // Then each harness run holds the lease this process took
-    assert_eq!(leased.exit_code, 0, "{}{}", leased.stdout, leased.stderr);
-    for u in Workspace::summary(&leased)["units"].as_array().unwrap() {
-        assert!(u["logTail"][1].as_str().is_some_and(|l| l.starts_with("lease: device-")), "{u}");
-    }
 
     // When the verbs that were retired run
     for (verb, says) in [("enqueue", "wf test run"), ("metrics", "wf test publish"), ("record", "test-report skill"), ("device", "wf test run")] {
@@ -723,7 +710,7 @@ fn android_units_load_the_update_ci_published() {
         ("the publish succeeded but the pointer is behind".into(), "success", old_update.clone(), vec![], format!("latest-dev.json names commit {behind}, but this push published {head}"), publish),
         ("no publish and the app changed since the update".into(), "skipped", old_update.clone(), vec![("STUB_AFFECTED", app_changed)], "the app changed since: mla-tamagui changed since".into(), publish),
         ("a dispatch (no eas-update job) and the app changed since the update".into(), "", old_update.clone(), vec![("STUB_AFFECTED", app_changed)], "this push published none (no eas-update job ran)".into(), publish),
-        ("an update without Android".into(), "success", no_android, vec![], "latest-dev.json names an update without Android: group g-1 from commit".into(), publish),
+        ("an update without Android".into(), "success", no_android, vec![], "latest-dev.json names an update without android: group g-1 from commit".into(), publish),
         ("an update that opens on another route".into(), "success", routed, vec![], "opens on \"/leetcode/two-sum\", not on /".into(), publish),
         ("a pointer with no commit".into(), "success", no_commit, vec![], "latest-dev.json names no usable update".into(), publish),
         ("a group that is no manifest id".into(), "success", bad_group, vec![], "latest-dev.json names no usable update".into(), publish),

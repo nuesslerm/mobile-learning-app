@@ -27,6 +27,7 @@ function deviceRunner(script: FakePageScript = {}): { host: FakePageHost; runner
 }
 
 async function renderEditor(options: { runner?: CodeRunnerPort; deviceRunner?: CodeRunnerPort; editorBridge?: EditorBridgePort } = {}): Promise<FlowSession> {
+  setStackHeadersRendered(true);
   const ports: LeetCodePortOverrides = {
     gateway: fakeGateway(),
     voice: createFakeVoiceEditTransport() as unknown as VoiceEditTransportPort,

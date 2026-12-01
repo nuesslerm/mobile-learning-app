@@ -96,8 +96,7 @@ function PieChart({
         height={radius * 2}
         items="center"
         justify="center"
-        py="$6"
-        rounded="$xl"
+        rounded="xl"
         testID={`${testID}-Empty`}
       >
         <Text variant="muted" testID={`${testID}-Empty-Text`}>
@@ -122,7 +121,7 @@ function PieChart({
 
   return (
     <View testID={testID}>
-      <XStack items="center" justify="center" gap="$6" py="$2" rounded="$xl">
+      <XStack items="center" justify="center" gap="6" py="2" rounded="xl">
         <Svg width={radius * 2} height={radius * 2}>
           <G transform={`translate(${radius} ${radius})`}>
             <Circle cx={0} cy={0} r={innerRadius} fill={centerColor} />
@@ -155,24 +154,24 @@ function PieChart({
             })}
           </G>
         </Svg>
-        <YStack gap="$2" testID={`${testID}-Legend`}>
+        <YStack gap="2" testID={`${testID}-Legend`}>
           {data.map((d, index) => {
             const row = (
               <XStack
                 items="center"
-                gap="$2"
+                gap="2"
                 testID={`${testID}-Legend-Item-${index}-Row`}
               >
                 <YStack
                   width={12}
                   height={12}
-                  rounded="$pill"
+                  rounded="pill"
                   style={{
-                    backgroundColor: tokenValue(
-                      theme,
-                      resolveTokenName(d.color)
-                    ),
-                  }}
+                                    backgroundColor: tokenValue(
+                                      theme,
+                                      resolveTokenName(d.color)
+                                    ),
+                                  }}
                   testID={`${testID}-Legend-Item-${index}-Swatch`}
                 />
                 <Text

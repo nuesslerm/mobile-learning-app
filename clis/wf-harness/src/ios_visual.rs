@@ -1,3 +1,4 @@
+use harness_core::device::Device;
 use harness_core::golden::{self, Outcome, Tolerance};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -9,7 +10,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     let args = parse_spec(
         args,
         &Spec {
-            values: &["device", "expect", "out", "ignore", "reference", "max-diff-ratio", "capture"],
+            values: &["device", "driver", "expect", "out", "ignore", "reference", "max-diff-ratio", "capture"],
             flags: &["update-goldens", "exact"],
             positional: Positional::Exactly(1),
             ..Spec::NONE
@@ -43,7 +44,8 @@ fn capture(args: &Parsed) -> Result<Outcome, String> {
     if (ratio.is_some() || args.val("capture").is_some()) && reference.is_none() {
         return Err("--max-diff-ratio and --capture require --reference".into());
     }
-    let max_ratio = ratio.map(parse_ratio).transpose()?;
+    // refused before the capture; compare_reference reads it again
+    ratio.map(parse_ratio).transpose()?;
     let (bytes, meta) = if let Some(path) = args.val("capture") {
         if args.val("device").is_some() || args.val("expect").is_some() {
             return Err("--capture replaces --device and --expect".into());
@@ -52,12 +54,23 @@ fn capture(args: &Parsed) -> Result<Outcome, String> {
     } else {
         let device = args.val("device").ok_or("give --device and --expect to capture the simulator")?;
         let expected_id = args.val("expect").ok_or("give --device and --expect to capture the simulator")?;
-        let tree: Vec<Value> = serde_json::from_slice(&idb(device, &["ui", "describe-all", "--json"])?)
-            .map_err(|err| format!("cannot read idb accessibility tree: {err}"))?;
-        if !tree.iter().any(|element| element["AXUniqueId"].as_str() == Some(expected_id)) {
-            return Err(format!("'{expected_id}' is missing from the simulator's accessibility tree"));
-        }
-        (idb(device, &["screenshot", "-"])?, json!({ "platform": "ios", "expectedTestID": expected_id }))
+        let screenshot = if let Some(driver) = crate::ios::appium_simulator(device, args.val("driver"))? {
+            let frame = tempfile::Builder::new().suffix(".png").tempfile().map_err(|error| error.to_string())?;
+            let path = frame.path().to_str().ok_or("invalid screenshot path")?;
+            let result = (|| {
+                has_expected(&driver.hierarchy()?, expected_id)?;
+                driver.take_screenshot(path)?;
+                std::fs::read(path).map_err(|error| error.to_string())
+            })();
+            driver.shutdown();
+            result?
+        } else {
+            let tree = serde_json::from_slice(&idb(device, &["ui", "describe-all", "--json"])?)
+                .map_err(|err| format!("cannot read idb accessibility tree: {err}"))?;
+            has_expected(&tree, expected_id)?;
+            idb(device, &["screenshot", "-"])?
+        };
+        (screenshot, json!({ "platform": "ios", "expectedTestID": expected_id }))
     };
     let img = golden::decode(&bytes)?;
     if img.width >= img.height {
@@ -69,7 +82,7 @@ fn capture(args: &Parsed) -> Result<Outcome, String> {
     let out = args.val("out").map(PathBuf::from).unwrap_or_else(|| root.join(".agents/tmp/runs").join(format!("ios-visual-{stamp}-{}", std::process::id())));
     if let Some(reference) = reference {
         let run = out.join(format!("{name}-{stamp}-{}", std::process::id()));
-        return compare_reference(args, name, reference, &run, &bytes, &img, meta, max_ratio);
+        return compare_reference(args, name, reference, &run, &bytes, &img, meta);
     }
     let mut ignore = vec![(0, 0, img.width, img.height * 7 / 100)];
     ignore.extend(ignore_rectangles(args, &img)?);
@@ -80,12 +93,22 @@ fn capture(args: &Parsed) -> Result<Outcome, String> {
     golden::check(name, &img, &baseline, &out.join(name), args.flag("update-goldens"), &tol, meta)
 }
 
+fn has_expected(tree: &Value, expected_id: &str) -> Result<(), String> {
+    let rows = tree.as_array().ok_or("invalid simulator accessibility tree")?;
+    if rows.iter().any(|row| row["visible"] != false && row["AXUniqueId"].as_str() == Some(expected_id)) {
+        Ok(())
+    } else {
+        Err(format!("'{expected_id}' is missing from the simulator's accessibility tree"))
+    }
+}
+
 fn parse_ratio(value: &str) -> Result<f64, String> {
     value.parse().ok().filter(|ratio| (0.0..=1.0).contains(ratio))
         .ok_or_else(|| "--max-diff-ratio expects a value from 0 to 1".into())
 }
 
-fn compare_reference(args: &Parsed, name: &str, reference: &Path, run: &Path, bytes: &[u8], native: &golden::Image, mut meta: Value, max_ratio: Option<f64>) -> Result<Outcome, String> {
+fn compare_reference(args: &Parsed, name: &str, reference: &Path, run: &Path, bytes: &[u8], native: &golden::Image, mut meta: Value) -> Result<Outcome, String> {
+    let max_ratio = args.val("max-diff-ratio").map(parse_ratio).transpose()?;
     let reference_image = golden::decode(&std::fs::read(reference).map_err(|e| format!("cannot read {}: {e}", reference.display()))?)?;
     let aspect_ratio = reference_image.width as f64 * native.height as f64 / (reference_image.height as f64 * native.width as f64);
     if !(0.99..=1.01).contains(&aspect_ratio) {

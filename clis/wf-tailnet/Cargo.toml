@@ -1,0 +1,35 @@
+[package]
+name = "wf-tailnet"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The tailnet as `wf` reaches it (the SOCKS route, the name resolver, `wf vm net resolve`) and BetterStack reads"
+
+# The test kit hides every secret the registry names from the binary it runs.
+[package.metadata.flow]
+inputs = ["../secrets/src/data/registry.json"]
+
+# The tests are one flow binary (tests/flow.rs) driving the thin binary below; the lib has no unit tests (plan D3).
+[lib]
+doctest = false
+
+# Serves only `wf vm net resolve`, which is all this crate's flow tests spawn.
+[[bin]]
+name = "wf-tailnet"
+path = "src/bin/wf-tailnet.rs"
+test = false
+
+[dependencies]
+wf-kit = { path = "../wf-kit" }
+secrets = { path = "../secrets" }
+rca-core = { version = "0.1", registry = "mla" }
+cli-http = { path = "../http" }
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[dev-dependencies]
+wf-testkit = { path = "../wf-testkit" }
+tempfile = "3"
+
+[package.metadata.arch]
+type = "cli-crate"

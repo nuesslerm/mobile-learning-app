@@ -18,9 +18,9 @@ Deviations from this plan, each with its reason:
 2. 162 flow tests, not 159: three were added, the three-deep `nx_cache` case (W0), the planner case
    `a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_it` (the rerun-table test of W6, built early) and
    `a_browser_run_told_to_publish_leaves_its_bundle_in_the_bucket_through_the_publisher_wf_sets` (W10). The per-crate counts come
-   from `census.tsv`, not from the plan's regex guess: wf-plan 23 (plan 21), deploy 14 (17), wf-vmops 2 (none), wf-harness 48 (47),
+   from `census.tsv`, not from the plan's regex guess: wf-plan 23 (plan 21), deploy 14 (17), wf-tailnet 2 (none), wf-harness 48 (47),
    wf-bench 5 (6), the ci crate 6 (about 7), wf 20 (17). Why: section 4 point 3 assigns a test to the lowest crate whose thin binary serves
-   every command it spawns; `vm exec` and `vm net resolve` are served only by `wf-vmops`, so its two cases live there.
+   every command it spawns; `vm exec` and `vm net resolve` are served only by `wf-tailnet`, so its two cases live there.
 3. The `vnc-auth-session` trigger paths are a fixed list, `DESKTOP_IMAGE_PATHS` in `clis/pipeline/src/legs.rs`, not derived from
    the listener's cargo closure at plan time (section 5, W12). A `deploy` flow test compares it with the Dockerfile's COPY lines
    and with the path closure of the listener's manifest. Why: the listener is its own workspace (own `Cargo.lock`), outside
@@ -103,7 +103,7 @@ entry of a crate: its handler functions (`fn(&[String]) -> Option<i32>`, the typ
 | `wf-secrets` (2,157, 11 files) | `secrets/` incl. `groups.json`, `Backend` port | secrets 7 | kit |
 | `wf-bucket` (about 700) | `cache.rs` 130 + `cache/` 261, `cache_runs` 76, `nx_drift::pins` (about 50, moved), the bucket helpers of `verify_tier3` (`OCI_BUCKET_BASE`, `put_par`, `read_public`, `content_type_for`) and `test_publish` (`existing_index`, `par_url`, `public_base`), about 180 | cache 3 | kit, secrets, blob-cache, cli-http |
 | `the ci crate` (about 950) | `ci_comment` 349, `test_publish` (about 234 after the bucket helpers leave), `test_metrics` 305, `test_goldens` 67, `run_test` (the `publish` and `goldens` arms of the `wf test` router) | ci_comment 3, publish/results/goldens cases of `pipeline`, `report::goldens`: about 7 | kit, secrets, bucket, cli-http |
-| `wf-vmops` (about 730) | `vmops` 200, `vm_exec` 308, `vm_sampler` 82, `tailnet_resolve` 97, plus `running_commit`, `RECOVER_APPS`, `ps` (from `deploy.rs`/`vm_ops.rs`), `android_lab::IMAGE`; feature `testing` = `FakeVm` (233) | none (FakeVm is used by 66 tests in 8 files) | kit, secrets |
+| `wf-tailnet` (about 730) | `vmops` 200, `vm_exec` 308, `vm_sampler` 82, `tailnet_resolve` 97, plus `running_commit`, `RECOVER_APPS`, `ps` (from `deploy.rs`/`vm_ops.rs`), `android_lab::IMAGE`; feature `testing` = `FakeVm` (233) | none (FakeVm is used by 66 tests in 8 files) | kit, secrets |
 | `wf-plan` (about 2,200) | `verify` 549 (pnpm graph, affected, gate, budget; `--staged`, `--budget`), `nx` 113, `nx_drift` 180, `test_plan` 407, the catalog half of `e2e_tests` (`E2eTest`, `parse_test`, `select`, `pick`, `plan`, `run_stage`, `repo`, `git`, `head_sha`, `unit_key`, `args_key`, about 300 of 477), `lock_closure` 264, the planning half of `deploy.rs` (legs, `affected_since`, `app_changed_since`, `expected_revisions`, about 300 of 375), the image table and `app_image` of `build_image` (about 60), `cm6` 48; `project.json` with today's contract inputs | nx_cache 7, pipeline plan/run-stage cases (about 6), check staged/budget (about 7), expected_revisions 1: about 21 | kit, secrets, bucket, vmops |
 | `deploy` (about 3,100) | `vm_ops` 224, `vm_logs` 390, `vm_recover` 291, `vm_drill` 176, `agent_deps` 240, `infra` 490, `tailscale` 450, `tailscale_up` 152, `report_run` 613, `report_health` 59 | vm 7, vm_drill 3, tailnet 4, agents `vm deps` 2, report health 1: about 17 | kit, secrets, vmops |
 | `rca` (3,311) | `dispatch` 243, `dispatch_batch` 188, `dispatch_run` 910, `cooldown_mirror` 65, `pricing_sync` 104, `runbook` 188, `worker_plan` 494, `worker_run` 1,119 | ask 8, worker 2 | kit, secrets, vmops, rca-core |
@@ -122,7 +122,7 @@ Layers (the DAG as text):
 ```
 L0  wf-kit
 L1  wf-secrets            (kit)
-L2  wf-bucket             (kit, secrets)          wf-vmops   (kit, secrets)
+L2  wf-bucket             (kit, secrets)          wf-tailnet   (kit, secrets)
 L3  the ci crate                 (kit, secrets, bucket)
     wf-plan               (kit, secrets, bucket, vmops)
     deploy, rca, wf-login   (kit, secrets, vmops [, rca-core | cdp])
@@ -130,7 +130,7 @@ L3  the ci crate                 (kit, secrets, bucket)
 L4  deploy               (kit, secrets, vmops, bucket, plan)
     wf-bench              (kit, harness)
 L5  wf                    (all)
-dev: wf-testkit in every crate with tests; wf-vmops[testing] in the crates that use FakeVm; wf-harness[testing] likewise
+dev: wf-testkit in every crate with tests; wf-tailnet[testing] in the crates that use FakeVm; wf-harness[testing] likewise
 ```
 
 Why this partition and not another (data from the static graph, all unverified by a build):
@@ -186,11 +186,11 @@ the family stays in one crate) and the kernel edges resolve as follows.
 | `test_plan -> deploy::expected_revisions` (landed in `cde8a6d6e`, `test_plan.rs:287`); `deploy -> build_image::app_image`, `lock_closure` | the planning half of `deploy.rs` and the image table move to `wf-plan` so plan does not depend on ship; `expected_revisions` reads the running commit through `vmops::running_commit` | W5, W6 |
 | `verify -> verify_tier3::{SPEC,run,validate}` (`verify.rs:468,528,537`) | mode probe and dispatch move to `routes::check` (about 15 lines); `verify_tier3` goes to ship | W6, W9 |
 | `verify -> cm6` re-exec `repo bundle --check` (`verify.rs:379`) | `cm6` (48 lines) goes to plan; the plan thin binary serves `repo bundle` | W6 |
-| `vm_exec -> android_lab::capture_code`; `vm_recover -> deploy::{RECOVER_APPS,ps}`; `deploy`/`verify_tier3 -> vm_ops::running_commit` | `capture_code` to kit; `RECOVER_APPS`, `ps`, `running_commit` (deploy has a private copy at `deploy.rs:131`, merge them) to `wf-vmops` | W5 |
-| `build_image -> android_lab::IMAGE` | constant to `wf-vmops` | W5 |
+| `vm_exec -> android_lab::capture_code`; `vm_recover -> deploy::{RECOVER_APPS,ps}`; `deploy`/`verify_tier3 -> vm_ops::running_commit` | `capture_code` to kit; `RECOVER_APPS`, `ps`, `running_commit` (deploy has a private copy at `deploy.rs:131`, merge them) to `wf-tailnet` | W5 |
+| `build_image -> android_lab::IMAGE` | constant to `wf-tailnet` | W5 |
 | `report_run <-> report_health`, `worker_plan <-> worker_run`, `browser_daemon <-> browser_launch`, `secrets` mod `<->` writers, `vnc` engine `<->` relay, `android_input <-> android_u2`, `app_bench` mod `<->` suites | stay inside one crate | none |
 | `worker_plan -> visual::run` (`worker_plan.rs:474`), `visual -> worker_plan::repo_root` (`visual.rs:871`) | the `wf rca worker visual` forward moves to `routes.rs`; `visual` uses `root::repo_root` (7 repo-root helpers differ: `worker_plan`'s returns `Err` for a non-git cwd, check before swapping) | W8 |
-| `auth -> vmops::tailnet_via` | login depends on `wf-vmops` | W12 |
+| `auth -> vmops::tailnet_via` | login depends on `wf-tailnet` | W12 |
 | `slot -> browser::{read_registry,registry_dir,registry_path}` | both in harness | none |
 | `app_bench -> dispatch_run` (`js_num` only) | kit | W1 |
 | `agent_proof -> dispatch_run::dispatch_read_only` | `agent_proof` stays in `wf` | none |
@@ -223,7 +223,7 @@ drives its own binary.
    excludes `tests/**` (`nx.json:62-66`), so a double kept under `tests/` would never rerun its dependants. Generic parts
    (`run_wf`, `spawn_wf`, `wait_until`, stubs, `MockServer`, `MockTailnet`, `MockHttps`, `pki`, `SlotSandbox`) live there;
    `rcgen`, `ureq` and `tiny_http` with `ssl-rustls` sit behind a `tls` feature so crates that need no TLS double skip them.
-   Doubles follow their port (arch doc rule "the package that owns a port ships its double"): `FakeVm` in `wf-vmops`
+   Doubles follow their port (arch doc rule "the package that owns a port ships its double"): `FakeVm` in `wf-tailnet`
    (feature `testing`), `MockDaemon`, `BrowserSession`, `have_browser` in `wf-harness` (feature `testing`).
 6. The binary under test is a parameter, not `env!`: each crate's `tests/flow/support/mod.rs` (about 30 lines) re-exports
    `wf_testkit::*` and defines `wf_binary()` as `WF_BIN` if set, else `env!("CARGO_BIN_EXE_wf-<name>")`, plus
@@ -267,7 +267,7 @@ What a change reruns (flow tests that rerun, HEAD estimate; today every row is 1
 | Change in | Reruns the flow tests of | Tests |
 | --- | --- | --- |
 | `wf-kit`, `wf-secrets`, `wf-testkit` | every crate with tests | 159 |
-| `wf-vmops` (client, exec, sampler, FakeVm) | vmops dependants: plan, vm, login, ask, harness, bench, ship, wf | 142 |
+| `wf-tailnet` (client, exec, sampler, FakeVm) | vmops dependants: plan, vm, login, ask, harness, bench, ship, wf | 142 |
 | `wf-bucket` (cache, bucket helpers) | bucket, ci, plan, ship, wf | 66 |
 | `wf-plan` (verify, test_plan, nx, deploy legs) | plan, ship, wf | 56 |
 | `wf-harness` (device, android, browser, run) | harness, bench, wf | 70 |
@@ -323,7 +323,7 @@ planner special-cases `wf`), so W6 lands with a no-op follow-up push to publish 
   everything, as today. Keep it about 1,000 lines, no help text, no HTTP, no vault, no process spawning beyond `proc`; add a
   `wf check --budget` entry capping it (proposal: 1,200 lines) and require three dependants for any addition. `wf-secrets`
   (17 users) and `wf-testkit` have the same property.
-- `wf-vmops` is hot and low: 142 of 159 tests rerun on a change (27 commits in 30 days touched `vmops` or `vm_exec`). It is
+- `wf-tailnet` is hot and low: 142 of 159 tests rerun on a change (27 commits in 30 days touched `vmops` or `vm_exec`). It is
   small (about 730 lines) and its callers are real: harness runs the Android lab on the VM through `vm_exec`, plan reads the
   running commit, ship builds on the VM. Splitting client from exec would spare plan, ask and login from `vm_exec` edits; not
   worth a crate now.
@@ -374,7 +374,7 @@ binary (`install-wf`).
 | W2 | Pilot: `wf-kit`, `wf-testkit`, `the ci crate` with `ci_comment` | new `clis/wf-kit/**`, `clis/wf-testkit/**`, `clis/pipeline/{Cargo.toml,src/{lib,ci_comment,help_table}.rs,src/help/wf__ci*.txt,src/bin/the ci crate.rs,tests/flow.rs,tests/flow/{ci_comment,support/mod}.rs}`; `clis/Cargo.toml`, `Cargo.lock`; `clis/wf/Cargo.toml`, `main.rs` (re-exports); `tests/flow/support/mod.rs` re-exports the test kit; `tests/flow/nx_cache.rs` sets | CI shows `crate-pipeline:cargo-flow` 3 passed and `crate-wf:cargo-flow` (census minus 3) passed; touching `clis/pipeline/src/ci_comment.rs` plans {the ci crate, wf} and touching `clis/wf-kit/src/args.rs` plans every crate with tests (new `nx_cache` cases); `WF_BIN=$(command -v wf) cargo test -p pipeline --test flow` passes; the measurements of section 7 are logged in `docs/audits/2026-09-02-token-diet-decision-log.md` and inside the stop rule |
 | W3 | `wf-secrets`; listener on path deps for kit and secrets | `git mv clis/wf/src/secrets clis/wf-secrets/src/secrets`; `tests/flow/secrets.rs`; `lefthook.yml:39`; `infra/oracle-cloud/main.tf:108`, `cloud-init.sh.tftpl:307-312`; `secrets/groups.rs:16`; `deploy.rs:72-86`, `Dockerfile:22-35`, `ship.rs:211,221`, `deploy_legs.rs:118-119`; `listener/{Cargo.toml,Cargo.lock,src/main.rs}` | `crate-wf-secrets:cargo-flow` 7 passed; a `terraform plan` of `infra/oracle-cloud` shows no change to the rendered `cloud-init` (the moved file is byte-identical); the vnc-auth-session image builds (leg runs in the next deploy) and the listener has no `#[path]` to kit or secrets and no stubs for `wf_err!` and `json_mode`; `secrets::the_value_revealing` passes in pre-commit |
 | W4 | `wf-bucket`; finish `the ci crate` | `cache.rs`, `cache/`, `cache_runs.rs`, `nx_drift::pins`, bucket helpers of `verify_tier3.rs` and `test_publish.rs` into `clis/wf-bucket`; `test_publish.rs`, `test_metrics.rs`, `test_goldens.rs`, `run_test` into `clis/the ci crate`; tests `cache.rs` and the publish/goldens cases | `crate-wf-bucket` 3 and `crate-pipeline` about 7 passed; `ship_eas`, `verify_tier3` import the bucket helpers from `wf-bucket`; touching `clis/wf-bucket/src/cache.rs` plans bucket, ci and wf (plan and ship join the set as they become crates) |
-| W5 | `wf-vmops` with `FakeVm` | `vmops.rs`, `vm_exec.rs`, `vm_sampler.rs`, `tailnet_resolve.rs`, `running_commit`, `RECOVER_APPS`, `ps`, `IMAGE`; `tests/flow/support/fake_vm.rs` to `wf-vmops/src/testing.rs`; merge the two `running_commit` copies | no test of FakeVm moved yet; every test using `FakeVm` still passes; `rg -e 'vm_ops::running_commit' -e 'deploy::RECOVER_APPS' -e 'deploy::ps' -e 'android_lab::IMAGE' -e 'android_lab::capture_code' clis` prints nothing |
+| W5 | `wf-tailnet` with `FakeVm` | `vmops.rs`, `vm_exec.rs`, `vm_sampler.rs`, `tailnet_resolve.rs`, `running_commit`, `RECOVER_APPS`, `ps`, `IMAGE`; `tests/flow/support/fake_vm.rs` to `wf-tailnet/src/testing.rs`; merge the two `running_commit` copies | no test of FakeVm moved yet; every test using `FakeVm` still passes; `rg -e 'vm_ops::running_commit' -e 'deploy::RECOVER_APPS' -e 'deploy::ps' -e 'android_lab::IMAGE' -e 'android_lab::capture_code' clis` prints nothing |
 | W6 | `wf-plan`: `nx_cache` leaves `wf` | `verify.rs`, `nx.rs`, `nx_drift.rs`, `test_plan.rs`, catalog half of `e2e_tests.rs`, `lock_closure.rs`, planning half of `deploy.rs`, image table of `build_image.rs`, `cm6.rs`; router half of `e2e_tests.rs` into `routes.rs`; `test_plan.rs:182`; `clis/pipeline/project.json` (contract inputs); `clis/wf/project.json` shrinks; `nx_cache.rs`, `pipeline.rs`, `check.rs` cases move; rerun-table test | `crate-wf-plan:cargo-flow` about 21 passed, `crate-wf` no longer runs `nx_cache` (7); a commit touching only `package.json` plans `wf-plan` (and its dependants) and not harness or ask; the rerun-table test passes for every crate that exists; measured `flow-tests` stage time of a docs-only vs `ci_comment`-only vs `wf-plan`-only commit logged |
 | W7 | `deploy` | `vm_ops`, `vm_logs`, `vm_recover`, `vm_drill`, `agent_deps`, `infra`, `tailscale`, `tailscale_up`, `report_run`, `report_health`; tests vm, vm_drill, tailnet, agents `vm deps`, report health; the help files of `vm`; `routes.rs` `vm`/`net` arms call the crate | `crate-deploy:cargo-flow` about 17 passed; `registry.json` notes for `vm_logs.rs` reworded or pushed; thin binary also mounts `secret` for `report_run`'s `secret doctor` |
 | W8 | `rca` | `dispatch*`, `cooldown_mirror`, `pricing_sync`, `runbook`, `worker_plan`, `worker_run`; tests ask, worker; `worker visual` forward to `routes.rs`; `visual.rs:871` repo root | `crate-wf-ask` 10 passed; `wf rca worker visual` still runs through `wf` |

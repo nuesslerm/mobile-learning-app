@@ -10,6 +10,14 @@ name: Pipeline
 on:
   workflow_call:
     inputs:
+      image_map:
+        description: Name of the JSON map in .github/image-maps. The commit tag [images:name] overrides it.
+        type: string
+        default: default
+      cache_drivers:
+        description: JSON selecting cache drivers. integration_sccache can opt integration_sccache_shards into Azure, and sccache_half_day_shard can shorten a core shard's archive rotation.
+        type: string
+        default: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions"}'
       runner:
         description: The runs-on of every job but deploy, as JSON
         type: string
@@ -74,13 +82,9 @@ env:
   npm_config_manage_package_manager_versions: "false"
   WF_VM_CI_PORT: "8081"
   BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
-  # Where the cache layers live. gha (default) is the GitHub Actions cache; blob is a store declared in BUILD_CACHE_READ_STORES and BUILD_CACHE_WRITE_STORES
-  # (the Oracle bucket is gone since 13 Nov, so none is declared); `gha,blob` uses both. The repository variable CACHE_BACKENDS sets it, no workflow edit.
-  # WF_BLOB_CACHE=off keeps the build-cache shim away from a store that does not exist. Layers on gha: sccache (wf-build and the three test stages), metro, nx and the reference trees' git objects.
-  # CACHE_PNPM=on brings the pnpm store back (docs/benchmarks/reports/2026-11-14-ci-cache-bench/evidence/2026-11-14-ci-cache-bench.md: it does not pay).
+  # CACHE_BACKENDS retains the switch for Metro and reference caches. Nx, sccache, and pnpm use cache_drivers.
   CACHE_BACKENDS: ${{ vars.CACHE_BACKENDS || 'gha' }}
-  CACHE_PNPM: ${{ vars.CACHE_PNPM || 'off' }}
-  WF_BLOB_CACHE: ${{ contains(vars.CACHE_BACKENDS || 'gha', 'blob') && 'on' || 'off' }}
+  WF_BLOB_CACHE: ${{ (fromJSON(inputs.cache_drivers).nx.driver == 'blob' || fromJSON(inputs.cache_drivers).sccache == 'blob' || contains(vars.CACHE_BACKENDS || 'gha', 'blob')) && 'on' || 'off' }}
 
 jobs:
   # This commit's wf, built once for each kind of machine that runs it: x64 for the jobs, arm64 for the deploy legs (the images the VM runs are arm64).
@@ -92,7 +96,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: ${{ fromJSON(inputs.deploy && '["x64","arm64"]' || '["x64"]') }}
+        arch: ${{ fromJSON((inputs.ship || inputs.deploy) && (inputs.stages == 'deploy' || inputs.stages == 'all') && '["x64","arm64"]' || '["x64"]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -106,25 +110,30 @@ jobs:
           apt-packages: build-essential musl-tools
           ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
           ts-secret: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}
-      - uses: ./.github/actions/sccache-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          mode: restore
-          stage: wf-build
       - name: This commit's wf
         timeout-minutes: 65
         uses: ./.github/actions/build-wf
         with:
           name: ${{ matrix.arch == 'arm64' && 'clis-arm' || 'clis' }}
           upload: true
+          compile-cache: ${{ contains(fromJSON('["github-actions","disk"]'), fromJSON(inputs.cache_drivers).sccache) }}
+          sccache-driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
+      # a latency is compared with one measured on the same CPU model: hosted runners are of several, and a handshake pinned at 5.6 ms on
+      # one measured 10.8 and 11.1 ms on another, over the limit of a baseline that was never that machine's (28 Nov, two runs of ten)
+      - name: The CPU model the latency baseline belongs to
+        id: cpu
+        if: inputs.stages == 'cli' && matrix.arch == 'x64'
+        run: |
+          model=$(awk -F': ' '/^model name/ { print $2; exit }' /proc/cpuinfo)
+          echo "CPU model: $model"
+          echo "slug=$(printf '%s' "$model" | tr -cs 'A-Za-z0-9' '-' | sed 's/^-//; s/-$//')" >> "$GITHUB_OUTPUT"
       - name: Restore the first passing RCA performance baseline
         id: perf-baseline
         if: inputs.stages == 'cli' && matrix.arch == 'x64'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .performance/history.sqlite
-          key: perf-rca-hosts-catalog-v1-ubuntu24-x64
+          key: perf-rca-hosts-catalog-v1-ubuntu24-x64-${{ steps.cpu.outputs.slug }}
       - name: Measure RCA through Orca and T3 and check latency budgets
         if: inputs.stages == 'cli' && matrix.arch == 'x64'
         timeout-minutes: 30
@@ -144,7 +153,7 @@ jobs:
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .performance/history.sqlite
-          key: perf-rca-hosts-catalog-v1-ubuntu24-x64
+          key: perf-rca-hosts-catalog-v1-ubuntu24-x64-${{ steps.cpu.outputs.slug }}
       - name: Render every call and its outcome
         if: always() && inputs.stages == 'cli' && matrix.arch == 'x64' && hashFiles('.performance/history.sqlite') != ''
         run: wf test run --performance --db .performance/history.sqlite --report .performance/report.html
@@ -161,8 +170,9 @@ jobs:
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
         continue-on-error: true
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.RUSTC_WRAPPER == 'sccache' }}
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
           mode: save
           stage: wf-build
       - name: Start the comment on the pull request
@@ -197,17 +207,21 @@ jobs:
       browser_e2e_tests: ${{ steps.plan.outputs.browser_e2e_tests }}
       android_e2e_tests: ${{ steps.plan.outputs.android_e2e_tests }}
       ios_e2e_tests: ${{ steps.plan.outputs.ios_e2e_tests }}
+      native_t3_recordings: ${{ steps.native_t3.outputs.run }}
+      native_conductor_recordings: ${{ steps.native_conductor.outputs.run }}
       native_samples: ${{ steps.plan.outputs.native_samples }}
       shards: ${{ steps.shards.outputs.list }}
       shard_count: ${{ steps.shards.outputs.count }}
       integration_shard_keys: ${{ steps.shardkeys.outputs.integration }}
       core_shard_keys: ${{ steps.shardkeys.outputs.core }}
+      core_run_shards: ${{ steps.shardkeys.outputs.core_runs }}
       cli_e2e_shard_keys: ${{ steps.shardkeys.outputs.cli_e2e }}
       integration_run_shards: ${{ steps.proven.outputs.integration_tests_run_shards || steps.shards.outputs.list }}
       integration_proof_keys: ${{ steps.proven.outputs.integration_tests_proof_keys || '[]' }}
       cli_e2e_run_shards: ${{ steps.proven.outputs.cli_e2e_tests_run_shards || steps.shards.outputs.list }}
       cli_e2e_proof_keys: ${{ steps.proven.outputs.cli_e2e_tests_proof_keys || '[]' }}
       legs: ${{ steps.legs.outputs.legs || steps.nolegs.outputs.legs }}
+      image_map: ${{ steps.legs.outputs.image_map }}
       eas_update: ${{ steps.legs.outputs.eas_update || steps.nolegs.outputs.eas_update }}
       fresh: ${{ steps.tags.outputs.fresh }}
       run_flow: ${{ steps.tags.outputs.run_flow }}
@@ -229,6 +243,34 @@ jobs:
           install: "false"
           ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
           ts-secret: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}
+      - name: Check native T3 recording inputs
+        id: native_t3
+        if: ${{ inputs.stages == 'deploy' && github.event_name == 'push' }}
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=$BEFORE
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
+          if git diff --quiet "$base" "$GITHUB_SHA" -- .github/workflows/native-t3-recordings.yml \
+            clis/mimic/cli/tests/fixtures/native-t3 tooling/t3-conformance/t3-pin.json; then
+            echo 'run=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Check native Conductor recording inputs
+        id: native_conductor
+        if: ${{ inputs.stages == 'core' && inputs.area == 'cli' && github.event_name == 'push' }}
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=$BEFORE
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
+          if git diff --quiet "$base" "$GITHUB_SHA" -- .github/workflows/native-conductor-recordings.yml \
+            clis/mimic/cli/src/conductor clis/mimic/cli/tests/fixtures/conductor clis/conductor-serve; then
+            echo 'run=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+          fi
       - name: Mark the start of the run for the concurrency record
         continue-on-error: true
         timeout-minutes: 2
@@ -266,12 +308,6 @@ jobs:
           if [ "$GITHUB_REF" != refs/heads/dev ] || [ "$tip" = "$GITHUB_SHA" ] || [ -z "$tip" ]; then v=true; else v=false; fi
           echo "commit $GITHUB_SHA, head of dev $tip: is_head=$v"
           echo "is_head=$v" >> "$GITHUB_OUTPUT"
-      # the guard runs while the plan is made; the last step collects it. The runner kills what still carries the step's tracking id when the step ends
-      - name: Start the storage guard
-        continue-on-error: true
-        run: |
-          env -u RUNNER_TRACKING_ID setsid nohup timeout 60 wf cache guard > "$RUNNER_TEMP/guard.json" 2> "$RUNNER_TEMP/guard.err" &
-          echo $! > "$RUNNER_TEMP/guard.pid"
       - name: Commit tags
         id: tags
         env:
@@ -315,6 +351,9 @@ jobs:
       # while other crates start at once, and no two shards of one run share a group (a shard with nothing to run has the key `none`; the index keeps those apart). The owner accepts that a newer pending job replaces an older pending one (it ends cancelled, never started); a running job is never cancelled.
       - name: Which crates each integration shard runs
         id: shardkeys
+        env:
+          RUN_FLOW: ${{ steps.tags.outputs.run_flow }}
+          RUN_UNIT: ${{ steps.tags.outputs.run_unit }}
         run: |
           # a leading empty key: an expression has no arithmetic, so the 1-based matrix.shard indexes the array directly
           echo "integration=$(wf ci plan shard-keys --stage integration-tests --count "${{ steps.shards.outputs.count }}" --plan "$RUNNER_TEMP/plan.json" | jq -c '[""] + .')" >> "$GITHUB_OUTPUT"
@@ -325,6 +364,9 @@ jobs:
           unit=$(wf ci plan shard-keys --stage typecheck-lint-unit-tests --count "$n" --plan "$RUNNER_TEMP/plan.json")
           core=$(jq -cn --argjson f "$flow" --argjson u "$unit" --argjson n "$n" '[range(0; $n) | "\($f[.])/\($u[$n - 1 - .])"] | .[]' | while read -r k; do printf '%s' "$k" | sha256sum | cut -c1-24; done | jq -R . | jq -sc '[""] + .')
           echo "core=$core" >> "$GITHUB_OUTPUT"
+          core_runs=$(jq -cn --argjson f "$flow" --argjson u "$unit" --argjson n "$n" --arg flow "$RUN_FLOW" --arg unit "$RUN_UNIT" '
+            [range(0; $n) | select(($flow == "true" and $f[.] != "none") or ($unit == "true" and $u[$n - 1 - .] != "none")) | . + 1]')
+          echo "core_runs=$core_runs" >> "$GITHUB_OUTPUT"
           echo "cli_e2e=$(wf ci plan shard-keys --stage cli-e2e-tests --count "$n" --plan "$RUNNER_TEMP/plan.json" | jq -c '[""] + .')" >> "$GITHUB_OUTPUT"
       # A shard whose crates, their dependencies and the shared test inputs are the ones a passing shard of an earlier run marked needs no runner (docs/solutions/ci/proven-work-skip.md):
       # the matrix of the job keeps the others. Best effort: a failed step leaves every shard to run.
@@ -337,7 +379,7 @@ jobs:
           COUNT: ${{ steps.shards.outputs.count }}
           FRESH: ${{ steps.tags.outputs.fresh }}
         run: |
-          fresh=(); [ "$FRESH" != true ] || fresh=(--fresh)
+          fresh=(); [ "${FRESH:-}" != true ] || fresh=(--fresh)
           for stage in integration-tests cli-e2e-tests; do
             wf ci proven --stage "$stage" --count "$COUNT" --plan "$RUNNER_TEMP/plan.json" --github-output "${fresh[@]}"
           done
@@ -357,25 +399,21 @@ jobs:
         timeout-minutes: 8
         env:
           FORCE_SHIP: ${{ steps.tags.outputs.force_ship }}
+          IMAGE_MAP: ${{ inputs.image_map }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          args=(--github-output)
+          pattern='\[images:([^]]*)\]'
+          if [[ "$COMMIT_MESSAGE" =~ $pattern ]]; then IMAGE_MAP="${BASH_REMATCH[1]}"; fi
+          if [[ ! "$IMAGE_MAP" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+            echo "::error::Image map name must contain only lowercase letters, digits and hyphens."
+            exit 1
+          fi
+          echo "Image map: $IMAGE_MAP"
+          echo "image_map=$IMAGE_MAP" >> "$GITHUB_OUTPUT"
+          args=(--github-output --image-map ".github/image-maps/$IMAGE_MAP.json")
           read -ra extra <<< "$FORCE_SHIP"
           args+=("${extra[@]}")
-          # no deploy job reads the running commits, and the VM that answered them is gone: each probe only times out
-          [ "${{ inputs.deploy }}" = true ] || args+=(--no-lookup)
           wf ci plan legs "${args[@]}"
-      - name: Collect the storage guard
-        if: ${{ always() }}
-        continue-on-error: true
-        run: |
-          pid=$(cat "$RUNNER_TEMP/guard.pid" 2>/dev/null || true)
-          for _ in 1 2 3 4 5; do if ! { [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; }; then break; fi; sleep 1; done
-          line=$(tail -n 1 "$RUNNER_TEMP/guard.json" 2>/dev/null || true)
-          if [ -z "$line" ]; then echo "wf: storage guard produced no line yet"; exit 0; fi
-          echo "wf: storage guard $line"
-          { echo "### Storage guard"; echo '```json'; echo "$line"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          action=$(printf '%s' "$line" | jq -r '.action // "unknown"' 2>/dev/null || echo unknown)
-          [ "$action" = none ] || echo "::warning title=storage guard::action $action"
       # Failing here fails the plan job, and every job needs it. continue-on-error keeps what the standalone preflight job had (the report shows which
       # checks a hosted runner cannot answer); drop that line to make a red preflight stop the run.
       - name: Collect the preflight
@@ -387,6 +425,59 @@ jobs:
           [ ! -f "$RUNNER_TEMP/preflight.out" ] || cat "$RUNNER_TEMP/preflight.out"
           rc=$(cat "$RUNNER_TEMP/preflight.rc" 2>/dev/null || echo missing)
           if [ "$rc" != 0 ]; then echo "::error title=preflight::wf ci preflight exited $rc"; exit 1; fi
+      - name: Check for Azure Terraform changes
+        id: azure_terraform
+        if: ${{ github.event_name == 'push' }}
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=$BEFORE
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
+          if ! git diff --quiet "$base" "$GITHUB_SHA" -- infra/azure infra/azure-rca clis/deploy/azure .github/image-maps/azure-rca.json .github/workflows/pipeline.yml; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        if: steps.azure_terraform.outputs.changed == 'true'
+        with:
+          terraform_version: '1.15.8'
+          terraform_wrapper: false
+      - name: Validate Azure Terraform
+        if: steps.azure_terraform.outputs.changed == 'true'
+        run: |
+          for root in infra/azure infra/azure-rca; do
+            terraform -chdir="$root" fmt -check
+            terraform -chdir="$root" init -backend=false -input=false -lockfile=readonly
+            terraform -chdir="$root" validate -no-color
+          done
+          python3 clis/deploy/azure/check_release.py
+      - name: Check for local RCA Terraform changes
+        id: local_rca_terraform
+        if: ${{ github.event_name == 'push' }}
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=$BEFORE
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
+          if ! git diff --quiet "$base" "$GITHUB_SHA" -- infra/local-rca infra/local-rca-deploy clis/deploy/azure/test_payload.py .github/workflows/pipeline.yml; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        if: steps.local_rca_terraform.outputs.changed == 'true' && steps.azure_terraform.outputs.changed != 'true'
+        with:
+          terraform_version: '1.15.8'
+          terraform_wrapper: false
+      - name: Validate local RCA Terraform
+        if: steps.local_rca_terraform.outputs.changed == 'true'
+        run: |
+          terraform -chdir=infra/local-rca fmt -check
+          terraform -chdir=infra/local-rca init -backend=false -input=false -lockfile=readonly
+          terraform -chdir=infra/local-rca validate -no-color
+          terraform -chdir=infra/local-rca test -no-color
+          terraform -chdir=infra/local-rca-deploy fmt -check
+          terraform -chdir=infra/local-rca-deploy init -backend=false -input=false -lockfile=readonly
+          terraform -chdir=infra/local-rca-deploy validate -no-color
+          terraform -chdir=infra/local-rca-deploy test -no-color
+          python3 clis/deploy/azure/test_payload.py "$GITHUB_SHA" | sh -n
       - uses: ./.github/actions/hosted-stats
         if: ${{ always() }}
         with:
@@ -399,7 +490,7 @@ jobs:
   core-tests:
     name: core-tests${{ needs.plan.outputs.shard_count > 1 && format(' ({0}/{1})', matrix.shard, needs.plan.outputs.shard_count) || '' }}
     needs: plan
-    if: ${{ ((needs.plan.outputs.flow_tests != '0' && needs.plan.outputs.run_flow == 'true') || (needs.plan.outputs.typecheck_lint_unit_tests != '0' && needs.plan.outputs.run_unit == 'true')) && (inputs.stages == 'all' || inputs.stages == 'core') }}
+    if: ${{ ((needs.plan.outputs.flow_tests != '0' && needs.plan.outputs.run_flow == 'true') || (needs.plan.outputs.typecheck_lint_unit_tests != '0' && needs.plan.outputs.run_unit == 'true')) && needs.plan.outputs.core_run_shards != '[]' && (inputs.stages == 'all' || inputs.stages == 'core') }}
     runs-on: ${{ fromJSON(inputs.runner) }}
     timeout-minutes: 30
     # checks: write for the guard's heartbeat check run; a job's permissions replace the workflow's, so the others stay listed
@@ -408,13 +499,14 @@ jobs:
       contents: read
       pull-requests: write
       checks: write
+      id-token: write
     concurrency:
       group: ${{ format('hosted-core-tests-{0}-{1}-{2}{3}', github.workflow, matrix.shard, fromJSON(needs.plan.outputs.core_shard_keys)[matrix.shard], needs.plan.outputs.fresh == 'true' && '-fresh' || '') }}
       cancel-in-progress: false
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+        shard: ${{ fromJSON(needs.plan.outputs.core_run_shards) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -422,11 +514,15 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-job
         with:
+          pnpm-cache-driver: ${{ fromJSON(inputs.cache_drivers).pnpm }}
           wf-source: artifact
           job: core-tests-${{ matrix.shard }}
-          save-pnpm: ${{ matrix.shard == 1 }}
+          save-pnpm: ${{ matrix.shard == fromJSON(needs.plan.outputs.core_run_shards)[0] }}
           # flow, typecheck, lint and unit tests reach nothing deployed; a kernel-mode tailnet join can cut a hosted runner off from GitHub (no log, no timeout)
           tailnet: 'false'
+      - name: Check package lint and cache configuration
+        if: ${{ (inputs.area == 'mobile' || inputs.area == 'all') && matrix.shard == fromJSON(needs.plan.outputs.core_run_shards)[0] }}
+        run: wf check --task-config
       - name: The test plan
         env:
           PLAN: ${{ needs.plan.outputs.plan }}
@@ -460,16 +556,22 @@ jobs:
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
         continue-on-error: true
+        if: ${{ steps.needs.outputs.rust == 'true' }}
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
           mode: restore
           stage: flow-tests
           shard: ${{ matrix.shard }}
-      - uses: ./.github/actions/nx-cache
-        timeout-minutes: 5
+          rotation: ${{ matrix.shard == fromJSON(inputs.cache_drivers).sccache_half_day_shard && 'half-day' || 'auto' }}
+      - uses: ./.github/actions/azure-nx-cache
         continue-on-error: true
+        timeout-minutes: 2
         with:
-          mode: restore
-          stage: core-tests-${{ matrix.shard }}of${{ needs.plan.outputs.shard_count }}
+          driver: ${{ fromJSON(inputs.cache_drivers).nx.driver }}
+          sccache-driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
+          azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' }}
+          account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
+          identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
       # A push that changes a crate every service builds runs everything cold (10 to 15 minutes, the slowest seen 14.8); a pass is cached, so the next push replays it. A cold run past the 20 minute step limit now fails
       - name: Flow, typecheck, lint and unit tests
         timeout-minutes: 20
@@ -492,7 +594,7 @@ jobs:
         # two tasks at a time per stage, two stages: four tasks on the 4 vCPUs
         run: |
           fresh=()
-          [ "$FRESH" != true ] || fresh=(--fresh)
+          [ "${FRESH:-}" != true ] || fresh=(--fresh)
           logs="$RUNNER_TEMP/stages"; mkdir -p "$logs"
           pids=(); names=(); tails=(); snaps=()
           cgroot="${CGROUP_ROOT:-/sys/fs/cgroup}"
@@ -527,6 +629,7 @@ jobs:
             : > "$logs/$name.log"
             tail -n +1 -f -s 0.2 "$logs/$name.log" 2>/dev/null &
             tails+=("$!")
+            # shellcheck disable=SC2016
             setsid timeout -k "$STAGE_KILL_S" "$STAGE_LIMIT_S" bash -c 'if [ -n "$STAGE_CGROUP" ]; then echo $$ | $SUDO_FOR_CGROUP tee "$STAGE_CGROUP/cgroup.procs" > /dev/null 2>&1 || true; fi; exec "$@"' stage "$@" > "$logs/$name.log" 2>&1 &
             pid=$!; pids+=("$pid"); names+=("$name")
             d=$((STAGE_LIMIT_S / 2 < 10 ? STAGE_LIMIT_S / 2 : 10))
@@ -598,21 +701,16 @@ jobs:
           [ "${#holders[@]}" -eq 0 ] || kill -KILL "${holders[@]}" 2>/dev/null || true
           sleep 1
           exit $rc
-      - uses: ./.github/actions/nx-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        if: ${{ !cancelled() }}
-        with:
-          mode: save
-          stage: core-tests-${{ matrix.shard }}of${{ needs.plan.outputs.shard_count }}
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
         continue-on-error: true
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.needs.outputs.rust == 'true' }}
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
           mode: save
           stage: flow-tests
           shard: ${{ matrix.shard }}
+          max-mb: ${{ matrix.shard == fromJSON(inputs.cache_drivers).sccache_half_day_shard && '256' || '1536' }}
       - name: Publish the flow run bundle
         if: always()
         timeout-minutes: 5
@@ -639,13 +737,139 @@ jobs:
           mode: upload
           job: core-tests-${{ matrix.shard }}
 
+  azure-rca-bundle:
+    name: Publish Azure RCA bundle
+    needs: [plan, deploy-build, integration-tests, wf-build]
+    if: ${{ !cancelled() && inputs.ship && github.ref == 'refs/heads/dev' && needs.plan.outputs.image_map == 'azure-rca' && !contains(github.event.head_commit.message, '[deploy:rca-test]') && needs.deploy-build.result == 'success' && needs.wf-build.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.integration-tests.result) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: clis-arm
+          path: ${{ runner.temp }}/azure-rca-clis
+      - name: Publish the commit-pinned ARM64 CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BWS_CI_DEPLOY_ACCESS_TOKEN: ''
+        run: |
+          tag="azure-rca-$GITHUB_SHA"
+          if release=$(gh release view "$tag" --json isDraft,assets 2>/dev/null); then
+            jq -e '(.isDraft | not) and ([.assets[].name] | sort == ["wf-linux-arm64.tar.gz","wf-linux-arm64.tar.gz.sha256"])' <<< "$release" > /dev/null
+            echo "Release already published: $tag"
+            exit 0
+          fi
+          stage="$RUNNER_TEMP/azure-rca-clis"
+          cd "$stage"
+          test -f wf
+          binaries=(wf)
+          for binary in t3-serve rca-exec wf-mimic; do
+            if [ -f "$binary" ]; then binaries+=("$binary"); fi
+          done
+          chmod 755 "${binaries[@]}"
+          file -b wf | grep -q 'ARM aarch64'
+          if grep -aEq -e '-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{30,}\.[A-Za-z0-9_-]{20,}|xox[bpas]-[A-Za-z0-9-]{20,}|sk-[A-Za-z0-9]{32,}' "${binaries[@]}"; then
+            echo "::error::a secret-shaped string is in the ARM64 binary"
+            exit 1
+          fi
+          tar -czf wf-linux-arm64.tar.gz "${binaries[@]}"
+          sha256sum wf-linux-arm64.tar.gz > "$stage/wf-linux-arm64.tar.gz.sha256"
+          gh release create "$tag" --prerelease --target "$GITHUB_SHA" --title "Azure RCA ${GITHUB_SHA:0:8}" \
+            --notes "ARM64 CLI for the five Azure RCA images tagged sha-${GITHUB_SHA:0:8}." \
+            wf-linux-arm64.tar.gz wf-linux-arm64.tar.gz.sha256
+
+  mac-rca-test:
+    name: Deploy and verify RCA on the Mac
+    needs: [plan, deploy-build, integration-tests]
+    if: ${{ !cancelled() && inputs.ship && github.ref == 'refs/heads/dev' && needs.plan.outputs.image_map == 'azure-rca' && contains(github.event.head_commit.message, '[deploy:rca-test]') && needs.deploy-build.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.integration-tests.result) && vars.RCA_MAC_TEST_SSH_KEY_ID != '' && vars.RCA_MAC_TEST_SSH_HOST != '' && vars.RCA_MAC_TEST_SSH_HOST_KEY != '' }}
+    concurrency:
+      group: rca-test-deploy-mac
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Join the private deploy network
+        uses: tailscale/github-action@99a8333667fff04fdd6cffb46dfd409f8329a7bf # v4.3.0
+        with:
+          oauth-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}
+          tags: tag:ci-gh-hosted
+      - name: Read the Mac test deploy key
+        uses: bitwarden/sm-action@f1de238fc00c738c56140796018be9084c2b5d21 # v2
+        with:
+          access_token: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
+          base_url: https://vault.bitwarden.eu
+          api_url: https://vault.bitwarden.eu/api
+          identity_url: https://vault.bitwarden.eu/identity
+          secrets: |
+            ${{ vars.RCA_MAC_TEST_SSH_KEY_ID }} > RCA_MAC_TEST_SSH_KEY
+      - name: Deploy and verify the pinned ARM64 commit
+        env:
+          RCA_TEST_HOST: ${{ vars.RCA_MAC_TEST_SSH_HOST }}
+          RCA_TEST_HOST_KEY: ${{ vars.RCA_MAC_TEST_SSH_HOST_KEY }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/rca-test-key"
+          hosts="$RUNNER_TEMP/rca-test-hosts"
+          printf '%s\n' "$RCA_MAC_TEST_SSH_KEY" > "$key"
+          printf '[%s]:2222 %s\n' "$RCA_TEST_HOST" "$RCA_TEST_HOST_KEY" > "$hosts"
+          ssh -F /dev/null -p 2222 -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" \
+            "root@$RCA_TEST_HOST" "deploy $GITHUB_SHA" | tee "$RUNNER_TEMP/rca-deploy.log"
+          grep '^{"ok":true' "$RUNNER_TEMP/rca-deploy.log" | jq -e --arg commit "$GITHUB_SHA" 'select(.commit == $commit)' >> "$GITHUB_STEP_SUMMARY"
+
+  azure-rca-test:
+    name: Deploy and verify RCA on Azure
+    needs: [plan, deploy-build, integration-tests]
+    if: ${{ !cancelled() && inputs.ship && github.ref == 'refs/heads/dev' && needs.plan.outputs.image_map == 'azure-rca' && contains(github.event.head_commit.message, '[deploy:rca-test]') && needs.deploy-build.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.integration-tests.result) && vars.AZURE_RCA_TEST_CLIENT_ID != '' }}
+    concurrency:
+      group: rca-test-deploy-azure
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_TEST_CLIENT: ${{ vars.AZURE_RCA_TEST_CLIENT_ID }}
+      AZURE_TEST_TENANT: ${{ vars.AZURE_RCA_TEST_TENANT_ID }}
+      AZURE_TEST_SUBSCRIPTION: ${{ vars.AZURE_RCA_TEST_SUBSCRIPTION_ID }}
+      AZURE_TEST_GROUP: ${{ vars.AZURE_RCA_TEST_RESOURCE_GROUP }}
+      AZURE_TEST_VM: ${{ vars.AZURE_RCA_TEST_VM_NAME }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Sign in with the Azure test VM deployment identity
+        run: |
+          token=$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api%3A%2F%2FAzureADTokenExchange" | jq -er .value)
+          az login --service-principal --username "$AZURE_TEST_CLIENT" --tenant "$AZURE_TEST_TENANT" --federated-token "$token" --allow-no-subscriptions --output none
+      - name: Start the Azure test VM
+        id: start
+        run: |
+          az vm start --subscription "$AZURE_TEST_SUBSCRIPTION" --resource-group "$AZURE_TEST_GROUP" --name "$AZURE_TEST_VM" --output none
+      - name: Deploy and verify the pinned ARM64 commit
+        run: |
+          payload="$RUNNER_TEMP/rca-test-release.sh"
+          python3 clis/deploy/azure/test_payload.py "$GITHUB_SHA" > "$payload"
+          az vm run-command invoke --subscription "$AZURE_TEST_SUBSCRIPTION" --resource-group "$AZURE_TEST_GROUP" --name "$AZURE_TEST_VM" \
+            --command-id RunShellScript --scripts "@$payload" --query 'value[].message' --output tsv > "$RUNNER_TEMP/rca-deploy.log"
+          cat "$RUNNER_TEMP/rca-deploy.log"
+          grep '^{"ok":true' "$RUNNER_TEMP/rca-deploy.log" | jq -e --arg commit "$GITHUB_SHA" 'select(.commit == $commit)' >> "$GITHUB_STEP_SUMMARY"
+      - name: Deallocate the Azure test VM
+        if: always() && steps.start.outcome != 'skipped'
+        run: |
+          az vm deallocate --subscription "$AZURE_TEST_SUBSCRIPTION" --resource-group "$AZURE_TEST_GROUP" --name "$AZURE_TEST_VM" --output none
+
   # This commit's wf, published as the `wf-latest` release once the tests passed, then installed on the VM's `clis` volume through vm-ops-api
   # (POST /clis/install), so no runner writes that volume. Only the named binaries leave the runner, the job holds a GITHUB_TOKEN with its vault
   # token blanked, and it stops if a secret-shaped string is in them.
   clis:
     name: clis
     needs: [plan, core-tests, integration-tests, cli-e2e-tests, wf-build]
-    if: ${{ (!cancelled() && inputs.ship && inputs.deploy && needs.wf-build.result == 'success' && needs.plan.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.core-tests.result) && contains(fromJSON('["success","skipped"]'), needs.integration-tests.result) && contains(fromJSON('["success","skipped"]'), needs.cli-e2e-tests.result)) && (inputs.stages == 'all' || inputs.stages == 'cli') }}
+    if: ${{ (!cancelled() && inputs.ship && inputs.deploy && needs.plan.outputs.image_map != 'azure-rca' && needs.wf-build.result == 'success' && needs.plan.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.core-tests.result) && contains(fromJSON('["success","skipped"]'), needs.integration-tests.result) && contains(fromJSON('["success","skipped"]'), needs.cli-e2e-tests.result)) && (inputs.stages == 'all' || inputs.stages == 'cli') }}
     # the install call below needs an arm64 wf and the tailnet, which the deploy runner joins
     runs-on: ${{ fromJSON(inputs.deploy_runner) }}
     timeout-minutes: 10
@@ -692,19 +916,19 @@ jobs:
           [ -n "$(ls "$out")" ] || { echo "nothing to publish"; exit 1; }
           gh release view wf-latest >/dev/null 2>&1 || gh release create wf-latest --prerelease --target dev --title "wf, newest dev build" --notes "Built by CI from dev: wf, t3-serve, rca-exec, wf-mimic for linux x64 and arm64, with sha256. Installed on the VM through vm-ops-api and in cloud sessions by .agents/setup.sh."
           gh release upload wf-latest "$out"/* --clobber
-      # vm-ops-api installs what was just published, if it is the build named by the sha256.
-      - name: Install the build on the VM
-        run: |
-          sha=$(cut -d' ' -f1 "$RUNNER_TEMP/out/wf-linux-arm64.tar.gz.sha256")
-          wf vm ops install-clis --sha256 "$sha"
 
   # The images are built and pushed under the commit's tag with the first wave: nothing serves them yet, so a red test later just leaves them unused.
   deploy-build:
     name: build (${{ matrix.app }})
     needs: [plan, wf-build]
-    if: ${{ (!cancelled() && inputs.deploy && needs.plan.outputs.is_head == 'true' && needs.plan.result == 'success' && needs.plan.outputs.legs != '[]' && needs.wf-build.result == 'success') && (inputs.stages == 'all' || inputs.stages == 'deploy') }}
+    if: ${{ (!cancelled() && (inputs.ship || inputs.deploy) && (needs.plan.outputs.is_head == 'true' || needs.plan.outputs.image_map == 'azure-rca') && needs.plan.result == 'success' && needs.plan.outputs.legs != '[]' && needs.wf-build.result == 'success') && (inputs.stages == 'all' || inputs.stages == 'deploy') }}
     runs-on: ${{ fromJSON(inputs.deploy_runner) }}
     timeout-minutes: 100
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+      id-token: write
     concurrency:
       group: ${{ format('hosted-deploy-build-{0}', matrix.app) }}
       cancel-in-progress: false
@@ -724,8 +948,7 @@ jobs:
           artifact: clis-arm
           job: build-${{ matrix.app }}
           install: "false"
-          ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
-          ts-secret: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}
+          tailnet: "false"
       # What the app builds: an imageless app has none and redeploys as before.
       - name: Which images does the app build?
         id: images
@@ -737,6 +960,13 @@ jobs:
           echo "count=$count" >> "$GITHUB_OUTPUT"
           echo "tag=sha-${GITHUB_SHA::8}" >> "$GITHUB_OUTPUT"
           echo "$APP builds $count image(s)"
+      - uses: ./.github/actions/sccache-azure
+        if: ${{ (matrix.app == 't3-serve' || matrix.app == 'orca-serve') && needs.plan.outputs.fresh != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
+        with:
+          install: 'false'
+          account: ${{ vars.AZURE_SCCACHE_CACHE_ACCOUNT }}
+          container: ${{ vars.AZURE_SCCACHE_CACHE_CONTAINER }}
+          identity: ${{ vars.AZURE_SCCACHE_CACHE_IDENTITY }}
       - name: Build and push the images
         id: image
         if: ${{ matrix.app != 'mla-tamagui' && steps.images.outputs.count != '0' }}
@@ -755,11 +985,7 @@ jobs:
           STEP: ${{ steps.image.outcome == 'failure' && 'building the images on the runner' || 'an earlier step (see the run)' }}
         run: |
           log="$RUNNER_TEMP/deploy.log"
-          jobid=$(grep -o 'jobId: [0-9a-f-]*' "$log" 2>/dev/null | head -1 | cut -d' ' -f2 || true)
           detail=""
-          if [ -n "$jobid" ]; then
-            detail=$(wf vm exec --status "$jobid" 2>&1 | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let o="";try{o=JSON.parse(s.slice(s.indexOf("{"))).output||""}catch{o=s}console.log(o.split("\n").filter(l=>/^#[0-9]+ ERROR|ERR_|error:|did not complete|exit code|ERROR:/i.test(l)).slice(-12).join("\n"))})' || true)
-          fi
           [ -n "$detail" ] || detail=$(grep -E '^wf:|^error|returned HTTP' "$log" 2>/dev/null | tail -6 | cut -c1-300 || true)
           [ -n "$detail" ] || detail="no error line captured; see the run"
           api="https://api.github.com/repos/${{ github.repository }}"
@@ -774,123 +1000,17 @@ jobs:
           mode: upload
           job: build-${{ matrix.app }}
 
-  # The redeploy is the step that cannot be undone: it waits for every check and test, and for the images.
-  # Overlapping runs: it deploys only a commit that is still the head of dev (the plan job's is_head), or older code would go over newer.
-  deploy:
-    name: deploy (${{ matrix.app }})
-    needs: [plan, core-tests, integration-tests, cli-e2e-tests, deploy-build, clis, wf-build]
-    # a red test deploys nothing; a stage the plan left empty is skipped, not failed
-    if: ${{ (!cancelled() && inputs.deploy && needs.plan.outputs.is_head == 'true' && needs.plan.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.core-tests.result) && contains(fromJSON('["success","skipped"]'), needs.integration-tests.result) && contains(fromJSON('["success","skipped"]'), needs.cli-e2e-tests.result) && needs.deploy-build.result == 'success' && (needs.clis.result == 'success' || needs.wf-build.result == 'success') && needs.plan.outputs.legs != '[]') && (inputs.stages == 'all' || inputs.stages == 'deploy') }}
-    runs-on: ${{ fromJSON(inputs.deploy_runner) }}
-    timeout-minutes: 100
-    concurrency:
-      group: ${{ format('hosted-deploy-{0}', matrix.app) }}
-      cancel-in-progress: false
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.legs) }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          clean: false
-          fetch-depth: 0
-      - uses: ./.github/actions/setup-job
-        with:
-          wf-source: artifact
-          artifact: clis-arm
-          job: deploy-${{ matrix.app }}
-          install: "false"
-          ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
-          ts-secret: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}
-      # What the app builds: an imageless app has none and redeploys as before.
-      - name: Which images does the app build?
-        id: images
-        if: ${{ matrix.app != 'mla-tamagui' }}
-        env:
-          APP: ${{ matrix.app }}
-        run: |
-          count=$(wf ship build "$APP" --images | jq '.images | length')
-          echo "count=$count" >> "$GITHUB_OUTPUT"
-          echo "tag=sha-${GITHUB_SHA::8}" >> "$GITHUB_OUTPUT"
-          echo "$APP builds $count image(s)"
-      # vm-ops-api is the first leg because the others redeploy through it, and its swap drops their in-flight requests: they build in parallel and
-      # wait here, just before the redeploy. On the VM it has already finished (one leg at a time); an app that is no leg of this run is no wait.
-      - name: Wait for the vm-ops-api leg to finish
-        if: ${{ matrix.app != 'vm-ops-api' && matrix.app != 'mla-tamagui' }}
-        timeout-minutes: 40
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          for _ in $(seq 1 240); do
-            state=$(curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" | jq -r '[.jobs[] | select(.name | endswith("deploy (vm-ops-api)")) | .status] | first // "absent"')
-            case "$state" in completed|absent) echo "vm-ops-api leg: $state"; break ;; esac
-            sleep 10
-          done
-      - name: Redeploy the pushed tag and wait until it serves the commit
-        id: redeploy
-        if: ${{ matrix.app != 'mla-tamagui' && steps.images.outputs.count != '0' }}
-        timeout-minutes: 30
-        env:
-          APP: ${{ matrix.app }}
-        run: |
-          set -o pipefail
-          wf ship --redeploy-only --smoke "$APP" --ref "$GITHUB_SHA" --tag "sha-${GITHUB_SHA::8}" --wait-serving 2>&1 | tee "$RUNNER_TEMP/deploy.log"
-      # The plan can run the previous push's wf, which can still list the retired mla-tamagui leg: it has no service to ship.
-      - name: Redeploy an app with no image and wait until it serves the commit
-        id: imageless
-        if: ${{ matrix.app != 'mla-tamagui' && steps.images.outputs.count == '0' }}
-        timeout-minutes: 30
-        env:
-          APP: ${{ matrix.app }}
-        run: |
-          set -o pipefail
-          wf ship "$APP" --ref "$GITHUB_SHA" --wait-serving 2>&1 | tee "$RUNNER_TEMP/deploy.log"
-      # CI pushes only the commit's tag; `latest`, which a recreated VM pulls, moves here once the leg serves, on the trunk only.
-      - name: Promote the verified images to latest
-        id: promote
-        if: ${{ inputs.ship && matrix.app == 'vm-ops-api' && github.ref == 'refs/heads/dev' && steps.redeploy.outcome == 'success' }}
-        timeout-minutes: 5
-        run: |
-          set -o pipefail
-          DOCKERHUB_TOKEN=$(wf secret get DOCKERHUB_TOKEN)
-          export DOCKERHUB_TOKEN
-          wf ship promote vm-ops-api --tag "sha-${GITHUB_SHA::8}" 2>&1 | tee -a "$RUNNER_TEMP/deploy.log"
-      - name: Report the failure on the PR
-        if: ${{ failure() }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          APP: ${{ matrix.app }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          STEP: ${{ steps.imageless.outcome == 'failure' && 'redeploying an app with no image' || steps.redeploy.outcome == 'failure' && 'redeploying the pushed tag' || steps.promote.outcome == 'failure' && 'promoting the images to latest' || 'an earlier step (see the run)' }}
-        run: |
-          log="$RUNNER_TEMP/deploy.log"
-          jobid=$(grep -o 'jobId: [0-9a-f-]*' "$log" 2>/dev/null | head -1 | cut -d' ' -f2 || true)
-          detail=""
-          if [ -n "$jobid" ]; then
-            detail=$(wf vm exec --status "$jobid" 2>&1 | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let o="";try{o=JSON.parse(s.slice(s.indexOf("{"))).output||""}catch{o=s}console.log(o.split("\n").filter(l=>/^#[0-9]+ ERROR|ERR_|error:|did not complete|exit code|ERROR:/i.test(l)).slice(-12).join("\n"))})' || true)
-          fi
-          [ -n "$detail" ] || detail=$(grep -E '^wf:|^error|returned HTTP' "$log" 2>/dev/null | tail -6 | cut -c1-300 || true)
-          [ -n "$detail" ] || detail="no error line captured; see the run"
-          api="https://api.github.com/repos/${{ github.repository }}"
-          pr=$(curl -s -H "Authorization: Bearer $GH_TOKEN" "$api/pulls?head=${{ github.repository_owner }}:${GITHUB_REF_NAME}&state=open" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s);console.log(a[0]?a[0].number:"")})')
-          [ -n "$pr" ] || exit 0
-          # shellcheck disable=SC2016
-          body=$(APP="$APP" STEP="$STEP" RUN_URL="$RUN_URL" SHA="$GITHUB_SHA" DETAIL="$detail" node -e 'console.log(JSON.stringify({body:`deploy (${process.env.APP}) failed in ${process.env.STEP} at ${process.env.SHA.slice(0,8)}: ${process.env.RUN_URL}\n\n\`\`\`\n${process.env.DETAIL}\n\`\`\``}))')
-          curl -s -o /dev/null -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$api/issues/$pr/comments" -d "$body"
-      - uses: ./.github/actions/hosted-stats
-        if: ${{ always() }}
-        with:
-          mode: upload
-          job: deploy-${{ matrix.app }}
-
   integration-tests:
     name: integration-tests${{ needs.plan.outputs.shard_count > 1 && format(' ({0}/{1})', matrix.shard, needs.plan.outputs.shard_count) || '' }}
     needs: [plan]
     if: ${{ (!cancelled() && needs.plan.result == 'success' && needs.plan.outputs.integration_tests != '0' && needs.plan.outputs.integration_run_shards != '[]' && needs.plan.outputs.run_service == 'true') && (inputs.stages == 'all' || inputs.stages == 'deploy') }}
     runs-on: ${{ fromJSON(inputs.runner) }}
     timeout-minutes: 40
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      pull-requests: write
     concurrency:
       group: ${{ format('hosted-integration-{0}-{1}-{2}', github.workflow, matrix.shard, fromJSON(needs.plan.outputs.integration_shard_keys)[matrix.shard]) }}
       cancel-in-progress: false
@@ -905,6 +1025,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-job
         with:
+          pnpm-cache-driver: ${{ fromJSON(inputs.cache_drivers).pnpm }}
           wf-source: artifact
           job: integration-tests-${{ matrix.shard }}
           ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
@@ -918,19 +1039,62 @@ jobs:
         env:
           PLAN: ${{ needs.plan.outputs.plan }}
         run: printf '%s' "$PLAN" > "$RUNNER_TEMP/plan.json"
+      - name: Select the integration compiler cache
+        env:
+          INTEGRATION_SCCACHE_AZURE: ${{ fromJSON(inputs.cache_drivers).integration_sccache == 'azure' && contains(fromJSON(inputs.cache_drivers).integration_sccache_shards || fromJSON('[2]'), matrix.shard) && github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' && runner.os == 'Linux' && runner.arch == 'X64' && 'true' || 'false' }}
+        run: echo "INTEGRATION_SCCACHE_AZURE=$INTEGRATION_SCCACHE_AZURE" >> "$GITHUB_ENV"
       - uses: ./.github/actions/sccache-cache
+        if: env.INTEGRATION_SCCACHE_AZURE != 'true'
         timeout-minutes: 5
         continue-on-error: true
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
           mode: restore
           stage: integration-tests
           shard: ${{ matrix.shard }}
-      - uses: ./.github/actions/nx-cache
-        timeout-minutes: 5
+      - uses: ./.github/actions/azure-nx-cache
         continue-on-error: true
+        timeout-minutes: 2
         with:
-          mode: restore
-          stage: integration-tests-${{ matrix.shard }}of${{ needs.plan.outputs.shard_count }}
+          driver: ${{ fromJSON(inputs.cache_drivers).nx.driver }}
+          sccache-driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
+          azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' }}
+          account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
+          identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
+      - uses: ./.github/actions/sccache-azure
+        if: env.INTEGRATION_SCCACHE_AZURE == 'true'
+        continue-on-error: true
+        timeout-minutes: 3
+        with:
+          account: ${{ vars.AZURE_SCCACHE_CACHE_ACCOUNT }}
+          container: ${{ vars.AZURE_SCCACHE_CACHE_CONTAINER }}
+          identity: ${{ vars.AZURE_SCCACHE_CACHE_IDENTITY }}
+      - name: Check the Azure compiler cache
+        if: ${{ env.INTEGRATION_SCCACHE_AZURE == 'true' && contains(github.event.head_commit.message, '[sccache-azure-checkpoint]') }}
+        timeout-minutes: 3
+        shell: bash
+        env:
+          PROBE_SHARD: ${{ matrix.shard }}
+        run: |
+          test "${SCCACHE_MULTILEVEL_CHAIN:-}" = disk,azure
+          probe=$(mktemp -d "$RUNNER_TEMP/sccache-check-XXXXXX")
+          mkdir "$probe/first" "$probe/second"
+          printf 'pub fn probe() -> &\x27static str { "%s-%s-%s" }\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$PROBE_SHARD" > "$probe/probe.rs"
+          compiler=(sccache rustc --crate-name pilot_probe --crate-type lib --emit=link "$probe/probe.rs")
+          azure='first(.stats.multi_level[] | select(.name | contains("azblob")))'
+          "${compiler[@]}" --out-dir "$probe/first"
+          for _ in {1..10}; do
+            if sccache --show-stats --stats-format json | jq -ce "$azure | select(.writes > 0)" > "$probe/write.json"; then break; fi
+            sleep 1
+          done
+          test -s "$probe/write.json"
+          cat "$probe/write.json"
+          (
+            export SCCACHE_DIR="$probe/fresh-disk" SCCACHE_SERVER_PORT=4229
+            trap 'sccache --stop-server >/dev/null 2>&1 || true' EXIT
+            "${compiler[@]}" --out-dir "$probe/second"
+            sccache --show-stats --stats-format json | jq -ce "$azure | select(.hits == 1 and .writes == 0)"
+          )
       # Each built binary run as a black box (vm-ops-api's suite, the services') with every dependency a fake, through the Nx cache;
       # a task writes its suites' run records (<suite>/report.json, trace.json) to its own folder under .agents/tmp/test-output, an Nx output the cache restores
       - name: Integration tests
@@ -939,18 +1103,18 @@ jobs:
           WF_TEST_OUTPUT_DIR: ${{ runner.temp }}/test-output
           WF_PERFORMANCE_DB: ${{ runner.temp }}/test-runs/integration-spans.sqlite
         run: wf --performance test run --stage integration-tests --plan "$RUNNER_TEMP/plan.json" --shard "${{ matrix.shard }}/${{ needs.plan.outputs.shard_count }}" ${{ needs.plan.outputs.fresh == 'true' && '--fresh' || '' }}
-      - uses: ./.github/actions/nx-cache
-        timeout-minutes: 5
+      - name: Report Azure compiler cache
+        if: ${{ !cancelled() && env.INTEGRATION_SCCACHE_AZURE == 'true' }}
         continue-on-error: true
-        if: ${{ !cancelled() }}
-        with:
-          mode: save
-          stage: integration-tests-${{ matrix.shard }}of${{ needs.plan.outputs.shard_count }}
+        run: |
+          sccache --show-stats --stats-format json | jq -c .
+          sccache --show-stats >> "$GITHUB_STEP_SUMMARY"
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
         continue-on-error: true
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.INTEGRATION_SCCACHE_AZURE != 'true' }}
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
           mode: save
           stage: integration-tests
           shard: ${{ matrix.shard }}
@@ -1012,6 +1176,11 @@ jobs:
     if: ${{ (!cancelled() && needs.plan.result == 'success' && needs.plan.outputs.cli_e2e_tests != '0' && needs.plan.outputs.cli_e2e_run_shards != '[]' && needs.plan.outputs.run_service == 'true') && (inputs.stages == 'all' || inputs.stages == 'cli') }}
     runs-on: ${{ fromJSON(inputs.runner) }}
     timeout-minutes: 65
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      pull-requests: write
     concurrency:
       group: ${{ format('hosted-cli-e2e-tests-{0}-{1}-{2}{3}', github.workflow, matrix.shard, fromJSON(needs.plan.outputs.cli_e2e_shard_keys)[matrix.shard], needs.plan.outputs.fresh == 'true' && '-fresh' || '') }}
       cancel-in-progress: false
@@ -1026,6 +1195,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-job
         with:
+          pnpm-cache-driver: ${{ fromJSON(inputs.cache_drivers).pnpm }}
           wf-source: artifact
           job: cli-e2e-tests-${{ matrix.shard }}
           tailnet: 'false'
@@ -1044,33 +1214,31 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
           mode: restore
           stage: cli-e2e-tests
           shard: ${{ matrix.shard }}
-      - uses: ./.github/actions/nx-cache
-        timeout-minutes: 5
+      - uses: ./.github/actions/azure-nx-cache
         continue-on-error: true
+        timeout-minutes: 2
         with:
-          mode: restore
-          stage: cli-e2e-tests-${{ matrix.shard }}of${{ needs.plan.outputs.shard_count }}
+          driver: ${{ fromJSON(inputs.cache_drivers).nx.driver }}
+          sccache-driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
+          azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' }}
+          account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
+          identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
       # A real Chromium and ffmpeg driven through each CLI binary, network peers on loopback, with the freshly built CLIs
       - name: CLI e2e tests
         timeout-minutes: 60
         env:
           WF_TEST_OUTPUT_DIR: ${{ runner.temp }}/test-output
         run: wf test run --stage cli-e2e-tests --plan "$RUNNER_TEMP/plan.json" --shard "${{ matrix.shard }}/${{ needs.plan.outputs.shard_count }}"
-      - uses: ./.github/actions/nx-cache
-        timeout-minutes: 5
-        continue-on-error: true
-        if: ${{ !cancelled() }}
-        with:
-          mode: save
-          stage: cli-e2e-tests-${{ matrix.shard }}of${{ needs.plan.outputs.shard_count }}
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
         continue-on-error: true
         if: ${{ !cancelled() }}
         with:
+          driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
           mode: save
           stage: cli-e2e-tests
           shard: ${{ matrix.shard }}
@@ -1091,45 +1259,6 @@ jobs:
         with:
           mode: upload
           job: cli-e2e-tests-${{ matrix.shard }}
-
-  deployment-verification-tests:
-    name: deployment-verification-tests
-    needs: [plan, core-tests, clis, deploy, cli-e2e-tests, eas-update]
-    # the one e2e job that dials a deployed service: with legs it needs a successful deploy (which already means the tests passed), a leg that was planned but did not run leaves a service at an older commit
-    if: ${{ (!cancelled() && needs.plan.outputs.is_head == 'true' && needs.plan.result == 'success' && (needs.deploy.result == 'success' || needs.plan.outputs.legs == '[]') && (needs.clis.result == 'success' || !inputs.ship) && (needs.plan.outputs.deployment_verification_tests != '0' || needs.plan.outputs.legs != '[]') && needs.plan.outputs.run_service == 'true' && (inputs.deploy || needs.plan.outputs.legs == '[]')) && (inputs.stages == 'all' || inputs.stages == 'deploy') }}
-    runs-on: ${{ fromJSON(inputs.runner) }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          clean: false
-          fetch-depth: 0
-      - uses: ./.github/actions/setup-job
-        with:
-          wf-source: artifact
-          job: deployment-verification-tests
-          ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
-          ts-secret: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_SECRET }}
-      - uses: ./.github/actions/install-test-deps
-        with:
-          rust: "true"
-      - name: The test plan
-        env:
-          PLAN: ${{ needs.plan.outputs.plan }}
-        run: printf '%s' "$PLAN" > "$RUNNER_TEMP/plan.json"
-      # The port this job's deploys went through is the narrow one: /health answers with the CI seed, and a route only the admin port serves is a 404.
-      - name: vm-ops-api's CI port answers health and refuses an admin route
-        timeout-minutes: 2
-        run: wf vm ops ci-port
-      # Each backend's test:verify:deployed runs against the deployed service over its real interface.
-      - name: Deployment verification tests
-        timeout-minutes: 15
-        run: wf test run --stage deployment-verification-tests --plan "$RUNNER_TEMP/plan.json" ${{ needs.plan.outputs.fresh == 'true' && '--fresh' || '' }}
-      - uses: ./.github/actions/hosted-stats
-        if: ${{ always() }}
-        with:
-          mode: upload
-          job: deployment-verification-tests
 
   # G4 of #83: the live Codex session (CodexSessions over the service's own process adapter) against the real `codex app-server`, two cheap turns with a close and a resume between them.
   # It holds the one secret that rotates on use, the second Codex login, so: a push to dev of the owner's repository only (never a pull request, a dispatch or a fork), one job at a time across every
@@ -1240,6 +1369,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-job
         with:
+          pnpm-cache-driver: ${{ fromJSON(inputs.cache_drivers).pnpm }}
           wf-source: artifact
           job: eas-update
           ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
@@ -1255,7 +1385,6 @@ jobs:
         timeout-minutes: 20
         env:
           EXPO_PUBLIC_DEVICE_LAB: "1"
-          WF_VM_SAMPLE_SECS: "5"
           WF_EAS_POINTER_DIR: ${{ runner.temp }}/eas-pointer
           WF_EAS_MAPS_DIR: ${{ runner.temp }}/eas-maps
           EXPO_PUBLIC_BETTERSTACK_TOKEN: ${{ vars.EXPO_PUBLIC_BETTERSTACK_TOKEN }}
@@ -1335,6 +1464,23 @@ jobs:
           EXPO_PUBLIC_DEVICE_LAB: "1"
           NX_DAEMON: "false"
         run: pnpm exec nx run mla-tamagui:export:eas --skip-nx-cache
+      # a report, never a gate: the iOS bundle once more without bytecode, where the compiler's call sites can be counted;
+      # the counts go to the run comment (the line this step logs) and to CI_METRICS as ci.compiler.output
+      - name: Report what the Tamagui compiler left in the iOS bundle
+        if: ${{ success() }}
+        continue-on-error: true
+        timeout-minutes: 10
+        working-directory: frontend/mla-tamagui
+        env:
+          EXPO_PUBLIC_DEVICE_LAB: "1"
+        run: |
+          pnpm exec expo export --platform ios --no-bytecode --output-dir "$RUNNER_TEMP/compiler-export" > "$RUNNER_TEMP/compiler-export.log" 2>&1 || { tail -20 "$RUNNER_TEMP/compiler-export.log"; exit 1; }
+          out=$(wf ci compiler-output "$RUNNER_TEMP/compiler-export")
+          echo "$out"
+          {
+            echo "### Tamagui compiler"
+            jq -r '"\(.runtimeXStack) + \(.runtimeYStack) stacks left to the runtime, \(.hoistedStyles) hoisted styles, \(.stableStyleViews) theme-bound views, \(.bundleBytes) bytes of iOS JS (\(.skin) skin)"' <<<"$out"
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: ./.github/actions/metro-cache
         if: ${{ inputs.ship && success() }}
         with:
@@ -1408,6 +1554,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-job
         with:
+          pnpm-cache-driver: ${{ fromJSON(inputs.cache_drivers).pnpm }}
           wf-source: artifact
           job: eas-update-e2e
           ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
@@ -1484,10 +1631,15 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2]
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
     uses: ./.github/workflows/e2e-tests.yml
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
     with:
+      cache_drivers: ${{ inputs.cache_drivers }}
       runner: ${{ inputs.runner }}
       platform: browser
       shard: ${{ matrix.shard }}
@@ -1499,7 +1651,7 @@ jobs:
 
   # The focused Android e2e tests, last: the device boots once, cold, and every test runs on it warm, one after another.
   android-e2e-tests:
-    needs: [plan, core-tests, clis, cli-e2e-tests]
+    needs: [plan, core-tests, clis, cli-e2e-tests, eas-update-e2e]
     if: ${{ (!cancelled() && inputs.e2e && (needs.plan.outputs.is_head == 'true' || needs.plan.outputs.native_samples == '[1,2,3]') && needs.plan.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.clis.result) && needs.plan.outputs.android_e2e_tests != '0' && needs.plan.outputs.run_android == 'true') && (inputs.stages == 'all' || inputs.stages == 'e2e') }}
     # two devices, each with its part of the tests (dealt over the stage's weights in shard-weights.json): the tests are 13 of the job's 24 minutes
     strategy:
@@ -1507,10 +1659,15 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.native_samples == '[1,2,3]' && '[1]' || '[1,2]') }}
         sample: ${{ fromJSON(needs.plan.outputs.native_samples) }}
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
     uses: ./.github/workflows/e2e-tests.yml
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
     with:
+      cache_drivers: ${{ inputs.cache_drivers }}
       runner: ${{ inputs.runner }}
       platform: android
       update_branch: ${{ needs.plan.outputs.native_samples == '[1,2,3]' && format('e2e-{0}', github.sha) || 'e2e' }}
@@ -1522,9 +1679,7 @@ jobs:
       plan: ${{ needs.plan.outputs.plan }}
       sha: ${{ github.sha }}
       base: ${{ github.event.before }}
-      # update units load this push's update, error when its publish failed, and after a skipped one load the pointer's only if it is this commit's app; `wait`: this job starts beside
-      # eas-update-e2e and waits for it just before its tests (the publish and the device's setup overlap)
-      eas_update: ${{ (inputs.ship && inputs.e2e) && 'wait' || '' }}
+      eas_update: ${{ inputs.ship && needs.eas-update-e2e.result || '' }}
 
   eas-update-ios:
     needs: [plan, wf-build]
@@ -1537,6 +1692,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-job
         with:
+          pnpm-cache-driver: ${{ fromJSON(inputs.cache_drivers).pnpm }}
           wf-source: artifact
           job: eas-update-ios
           ts-client-id: ${{ secrets.TS_HOSTED_OAUTH_CLIENT_ID }}
@@ -1565,21 +1721,41 @@ jobs:
       fail-fast: false
       matrix:
         sample: ${{ fromJSON(needs.plan.outputs.native_samples) }}
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
     uses: ./.github/workflows/ios-e2e-tests.yml
     secrets:
       BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
     with:
+      driver: appium
+      cache_drivers: ${{ inputs.cache_drivers }}
       update_branch: ${{ needs.plan.outputs.native_samples == '[1,2,3]' && format('e2e-ios-{0}', github.sha) || 'e2e-ios' }}
       plan: ${{ needs.plan.outputs.plan }}
       sample: ${{ matrix.sample }}
       fresh: ${{ needs.plan.outputs.fresh == 'true' || needs.plan.outputs.native_samples == '[1,2,3]' }}
+
+  native-t3-recordings:
+    needs: plan
+    if: ${{ needs.plan.outputs.native_t3_recordings == 'true' }}
+    uses: ./.github/workflows/native-t3-recordings.yml
+    permissions:
+      contents: read
+
+  native-conductor-recordings:
+    needs: plan
+    if: ${{ needs.plan.outputs.native_conductor_recordings == 'true' }}
+    uses: ./.github/workflows/native-conductor-recordings.yml
+    permissions:
+      contents: read
 
   # Every run reports where it is read (`wf ci comment`): a table of the jobs with their cache hits and latency, Nx replays, docker layers, EAS
   # seconds and the e2e units, in the job summary and as a comment on the open PR; a red run also gets the cause of each failure as a comment on
   # the pushed commit. A failure to report never turns the run's result into the report's; a cache that degraded, lost or refused a write does.
   report:
     name: report
-    needs: [wf-build, plan, core-tests, clis, deploy-build, deploy, integration-tests, cli-e2e-tests, deployment-verification-tests, codex-session-proof, eas-update, eas-promote, eas-update-e2e, browser-e2e-tests, android-e2e-tests, eas-update-ios, ios-e2e-tests]
+    needs: [wf-build, plan, core-tests, clis, deploy-build, integration-tests, cli-e2e-tests, codex-session-proof, eas-update, eas-promote, eas-update-e2e, browser-e2e-tests, android-e2e-tests, eas-update-ios, ios-e2e-tests, native-t3-recordings, native-conductor-recordings]
     if: ${{ always() }}
     runs-on: ${{ fromJSON(inputs.runner) }}
     timeout-minutes: 15
@@ -1691,6 +1867,7 @@ jobs:
       - name: Cache health
         timeout-minutes: 5
         env:
+          WF_CI_LEDGERS: ${{ runner.temp }}/ci-db
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_RUN_ID: ${{ github.run_id }}

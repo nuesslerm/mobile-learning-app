@@ -157,12 +157,12 @@ fn promote(s: &Ship, args: &[&str], env: &[(&str, &str)]) -> RunResult {
 
 #[test]
 fn promoting_an_app_points_latest_of_each_of_its_images_at_the_tag_registry_to_registry_without_printing_the_credential() {
-    // Given an app whose images are vm-ops-api-rs and watchdog and a stub docker
+    // Given an app whose images are remote-chat-agent, its stt sidecar and opencode-server, and a stub docker
     let s = Ship::new();
     fake_docker(&s);
 
     // When it is promoted on a tag
-    let r = promote(&s, &["vm-ops-api", "--tag", "sha-abc12345"], &[]);
+    let r = promote(&s, &["remote-chat-agent", "--tag", "sha-abc12345"], &[]);
 
     // Then each image's latest is created from the tag with imagetools, after a login on stdin, and nothing is built
     assert_eq!(r.exit_code, 0, "{}", r.stderr);
@@ -172,13 +172,14 @@ fn promoting_an_app_points_latest_of_each_of_its_images_at_the_tag_registry_to_r
     assert_eq!(
         created,
         [
-            "buildx imagetools create -t docker.io/nuesslerm/vm-ops-api-rs:latest docker.io/nuesslerm/vm-ops-api-rs:sha-abc12345",
-            "buildx imagetools create -t docker.io/nuesslerm/watchdog:latest docker.io/nuesslerm/watchdog:sha-abc12345",
+            "buildx imagetools create -t docker.io/nuesslerm/remote-chat-agent:latest docker.io/nuesslerm/remote-chat-agent:sha-abc12345",
+            "buildx imagetools create -t docker.io/nuesslerm/remote-chat-agent-stt:latest docker.io/nuesslerm/remote-chat-agent-stt:sha-abc12345",
+            "buildx imagetools create -t docker.io/nuesslerm/opencode-server:latest docker.io/nuesslerm/opencode-server:sha-abc12345",
         ]
     );
     assert!(log.iter().all(|c| !c.starts_with("buildx build")));
     let answer: serde_json::Value = serde_json::from_str(r.stdout.trim()).unwrap_or_else(|e| panic!("{e}: {}", r.stdout));
-    assert_eq!((answer["app"].as_str(), answer["tag"].as_str()), (Some("vm-ops-api"), Some("sha-abc12345")));
+    assert_eq!((answer["app"].as_str(), answer["tag"].as_str()), (Some("remote-chat-agent"), Some("sha-abc12345")));
 
     // and the credential is in no argument and in no output line
     assert!(log.iter().all(|c| !c.contains(TOKEN)));
@@ -189,10 +190,10 @@ fn promoting_an_app_points_latest_of_each_of_its_images_at_the_tag_registry_to_r
 fn a_promotion_without_a_tag_or_a_credential_or_for_an_app_without_images_calls_docker_never() {
     // Given each bad command line, Then it fails with its message before any docker call
     for (args, env_token, message) in [
-        (vec!["vm-ops-api"], true, "ship promote needs --tag <tag>"),
-        (vec!["vm-ops-api", "--tag", "a b"], true, "unsafe tag"),
+        (vec!["remote-chat-agent"], true, "ship promote needs --tag <tag>"),
+        (vec!["remote-chat-agent", "--tag", "a b"], true, "unsafe tag"),
         (vec!["nope", "--tag", "t1"], true, "nope builds no image"),
-        (vec!["vm-ops-api", "--tag", "t1"], false, "DOCKERHUB_TOKEN is not set"),
+        (vec!["remote-chat-agent", "--tag", "t1"], false, "DOCKERHUB_TOKEN is not set"),
     ] {
         let s = Ship::new();
         fake_docker(&s);
@@ -210,12 +211,12 @@ fn a_failed_promotion_fails_the_verb_and_leaves_the_later_images_alone() {
     fake_docker(&s);
 
     // When the app is promoted
-    let r = promote(&s, &["vm-ops-api", "--tag", "t1"], &[("DOCKER_FAIL_ON", "vm-ops-api-rs:latest")]);
+    let r = promote(&s, &["remote-chat-agent", "--tag", "t1"], &[("DOCKER_FAIL_ON", "remote-chat-agent:latest")]);
 
     // Then the exit code is 1 and the second image was not touched
     assert_eq!(r.exit_code, 1);
     assert!(r.stderr.contains("docker buildx imagetools failed"), "{}", r.stderr);
-    assert!(calls(&s).iter().all(|c| !c.contains("watchdog")));
+    assert!(calls(&s).iter().all(|c| !c.contains("opencode-server")));
 }
 
 #[test]
@@ -299,4 +300,45 @@ fn a_build_the_registry_never_answers_is_attempted_four_times_and_then_fails_wit
     assert_eq!(r.exit_code, 1);
     assert_eq!(calls(&s).iter().filter(|c| c.starts_with("buildx build")).count(), 4);
     assert!(r.stderr.contains("504 Gateway Time-out") && r.stderr.contains("docker buildx build failed with exit code 9"), "{}", r.stderr);
+}
+
+#[test]
+fn local_build_loads_the_app_image_without_a_registry_login_or_push() {
+    // Given a Docker daemon and no registry credentials
+    let s = Ship::new();
+    fake_docker(&s);
+
+    // When the app is built for that daemon's local image store
+    let r = s.wf(&["ship", "build", "t3-serve", "--tag", "local-test", "--load"], &[]);
+
+    // Then only a local build runs, and the result names the image it loaded
+    assert_eq!(r.exit_code, 0, "{}", r.stderr);
+    let log = calls(&s);
+    assert_eq!(log.len(), 1, "{log:?}");
+    let call = &log[0];
+    assert!(call.starts_with("buildx build ") && call.contains("--platform linux/arm64"), "{call}");
+    assert!(call.contains("-t docker.io/nuesslerm/t3-serve:local-test --load "), "{call}");
+    assert!(!call.contains("--push") && !call.contains("--cache-to") && !call.contains("--cache-from"), "{call}");
+    let answer: serde_json::Value = serde_json::from_str(r.stdout.trim()).unwrap();
+    let image = &answer["images"][0];
+    assert_eq!(image["ref"], "docker.io/nuesslerm/t3-serve:local-test");
+    assert_eq!(image["loaded"], true);
+    assert_eq!(image["pushed"], false);
+}
+
+#[test]
+fn local_build_rejects_conflicting_output_options_before_calling_docker() {
+    // Given incompatible build output options
+    for other in ["--no-push", "--cache-push"] {
+        let s = Ship::new();
+        fake_docker(&s);
+
+        // When the app is built
+        let r = s.wf(&["ship", "build", "t3-serve", "--tag", "local-test", "--load", other], &[]);
+
+        // Then the command identifies the conflict before using the daemon
+        assert_ne!(r.exit_code, 0, "{other}");
+        assert!(r.stderr.contains(&format!("--load cannot be combined with {other}")), "{}", r.stderr);
+        assert!(calls(&s).is_empty());
+    }
 }

@@ -148,36 +148,6 @@ ls:
   backend/service-kit/src/*:
     .dir: snake_case
     .rs: snake_case
-  backend/vm-ops-api/core/src:
-    .dir: regex:(src|domain|application|testing)
-    .rs: regex:(lib|testing)
-  backend/vm-ops-api/core/src/*:
-    .dir: snake_case
-    .rs: snake_case
-  backend/vm-ops-api/rs/src:
-    .dir: regex:(src|api|infrastructure)
-    .rs: regex:(lib|main|compose|ports)
-  backend/vm-ops-api/rs/src/*:
-    .dir: regex:(api|infrastructure)
-    .rs: snake_case
-  backend/vm-ops-api/rs/src/*/*:
-    .dir: snake_case
-    .rs: snake_case
-  backend/watchdog/core/src:
-    .dir: regex:(src|domain|application|testing)
-    .rs: regex:(lib|testing)
-  backend/watchdog/core/src/*:
-    .dir: snake_case
-    .rs: snake_case
-  backend/watchdog/rs/src:
-    .dir: regex:(src|api|infrastructure)
-    .rs: regex:(lib|main|compose|ports)
-  backend/watchdog/rs/src/*:
-    .dir: regex:(api|infrastructure)
-    .rs: snake_case
-  backend/watchdog/rs/src/*/*:
-    .dir: snake_case
-    .rs: snake_case
   clis/cdp/src:
     .dir: regex:src
     .rs: snake_case

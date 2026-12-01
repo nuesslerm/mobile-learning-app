@@ -1,0 +1,32 @@
+{
+  "platform": "browser",
+  "step": 106,
+  "last_action": "open_link{link='http://127.0.0.1:58217/mla-tamagui/gallery?section=more-controls&scheme=dark'}",
+  "warnings": [],
+  "summary": {
+    "url": "http://127.0.0.1:58217/mla-tamagui/gallery?section=more-controls&scheme=dark",
+    "title": "",
+    "testids": [
+      "SkinGallery-more-controls"
+    ],
+    "text": "Neutral\nAccent\nMuted\nOutline\nPassed\nSlow\nFailed\nArrays\nGraphs\nThinking\nOff\nDaily\nWeekly\nOff\nDaily\nWeekly\nOff\nDaily\nWeekly\nOff\nDaily\nWeekly"
+  },
+  "screen": {
+    "width": 1254,
+    "height": 2748
+  },
+  "timings": {
+    "since_start_ms": 266228,
+    "capture_ms": 117
+  },
+  "tolerance": {
+    "threshold": 0.1,
+    "max_ratio": 0.07999999999999996,
+    "ignore": []
+  },
+  "name": "gallery-orca-dark-more-controls",
+  "image": {
+    "width": 360,
+    "height": 789
+  }
+}

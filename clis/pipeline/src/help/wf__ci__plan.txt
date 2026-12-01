@@ -37,7 +37,7 @@ its jobs read to $GITHUB_OUTPUT.
                          platform, name, script, against, units[], why[]}]}, tests[]}; `why` says what picked it ("focused",
                          "changed", "depends on lib (pnpm)"). --github-output also appends
                          plan=<json> and <stage_with_underscores>=<count> to $GITHUB_OUTPUT
-  legs [--force] [--also <a,b>] [--since <sha>] [--github-output]
+  legs [--force] [--also <a,b>] [--since <sha>] [--image-map <file>] [--github-output]
                          print which services a push must deploy, each with why, and
                          whether it publishes an EAS Update: {"legs":[{"app","why":[...]}],
                          "easUpdate":{"publish","why":[...]}}. A service is planned when the hash of its
@@ -49,9 +49,10 @@ its jobs read to $GITHUB_OUTPUT.
                          the changed packages cannot be listed; a rotated backend token is not
                          seen, publish it with --force (--force: all legs and the update; --also <a,b>: those services too, changed or not;
                          --since <sha>: compare with that commit instead of what
-                         each service runs and the pointer names, asking vm-ops-api and the
-                         state ref nothing, so no tailnet name is checked either; --github-output:
-                         append legs= and eas_update= to $GITHUB_OUTPUT)
+                         the pointer names, asking the state ref nothing, so no tailnet name is checked either; --github-output:
+                         append legs= and eas_update= to $GITHUB_OUTPUT).
+                         --image-map accepts a complete JSON map of image names to deploy configs
+                         ({"app":"<app>"}) or false. Forced legs still respect this map.
   tags [--sha <commit>] [--services <a,b>] [--fresh] [--github-output]
                          the tags of the commit message (default HEAD): [ci:flow,unit,service,browser,android]
                          limits the test jobs, [services:changed] (default) plans what the push changed,

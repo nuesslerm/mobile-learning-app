@@ -9,10 +9,7 @@ use std::process::Command;
 use std::time::Duration;
 
 /// The services with a Cargo workspace of their own.
-const OWN_WORKSPACE: [&str; 6] = ["reporting-service", "leetcode-backend", "leetcode-auth-cookie-capture", "vm-ops-api", "watchdog", "remote-chat-agent"];
-
-/// The services built on service-kit and the telemetry crate.
-const RUST_SERVICES: [&str; 4] = ["remote-chat-agent", "leetcode-backend", "leetcode-auth-cookie-capture", "reporting-service"];
+const OWN_WORKSPACE: [&str; 4] = ["reporting-service", "leetcode-backend", "leetcode-auth-cookie-capture", "remote-chat-agent"];
 
 struct Repo {
     dir: tempfile::TempDir,
@@ -105,8 +102,6 @@ fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
     let none = repo.plan_after(|_| {});
     assert_eq!((apps(&repo.legs_after(|_| {})), none["easUpdate"].clone()), (Vec::<&str>::new(), json!({ "publish": false, "why": [] })));
 
-    let rust: Vec<&str> = RUST_SERVICES.to_vec();
-    let watchdog_and_rust: Vec<&str> = ["vm-ops-api"].into_iter().chain(RUST_SERVICES).collect();
     // these services have a workspace of their own (backend/<service>/Cargo.toml and Cargo.lock): the shared backend workspace manifest
     // and lockfile are not an input of their images
     // the last element: whether the push publishes an EAS Update, which carries what the app bundles; no leg ships the app, and the
@@ -154,18 +149,14 @@ fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
         ("the Orca server's compose project, beside its Dockerfile", "clis/orca-serve/docker-compose.prod.yml", vec!["orca-serve"], false),
         ("the agent API contracts the T3 and Orca servers build with", "libraries/agent-api/agent-api-workspace/src/edit.rs", vec!["remote-chat-agent", "t3-serve", "orca-serve"], false),
         ("a blank line in a service's own workspace manifest", "backend/reporting-service/Cargo.toml", vec![], false),
-        ("the kit every Rust service and the watchdog take from the registry", "backend/service-kit/src/lib.rs", vec![], false),
+        ("the kit every Rust service takes from the registry", "backend/service-kit/src/lib.rs", vec![], false),
         // the image hash reads the part of the workspace manifest a service's crates use, not the file: a blank line moves nothing
         ("a blank line in the shared backend workspace manifest", "backend/Cargo.toml", vec![], false),
         ("the telemetry crate every Rust image takes from the registry", "clis/telemetry/src/oneshot.rs", vec![], false),
-        ("the watchdog, which ships with vm-ops-api", "backend/watchdog/rs/src/main.rs", vec!["vm-ops-api"], false),
-        ("vm-ops-api's compose project", "infra/oracle-cloud/vm-ops-api/docker-compose.yml", vec!["vm-ops-api"], false),
-        ("vm-ops-api's code", "backend/vm-ops-api/rs/src/main.rs", vec!["vm-ops-api"], false),
-        ("the dashboard vm-ops-api embeds", "backend/vm-ops-api/rs/static/opencode-log/index.html", vec!["vm-ops-api"], false),
         ("the browser driver the desktop's listener compiles", "clis/cdp/src/lib.rs", vec!["vnc-auth-session"], false),
         ("the kit the desktop's listener builds on", "clis/wf-kit/src/time.rs", vec!["t3-serve", "orca-serve", "vnc-auth-session"], false),
         ("the secrets crate the desktop's listener builds on", "clis/secrets/src/secrets/mod.rs", vec!["vnc-auth-session"], false),
-        ("the VM crate the desktop's listener reaches the tailnet through", "clis/wf-vmops/src/vmops.rs", vec!["vnc-auth-session"], false),
+        ("the VM crate the desktop's listener reaches the tailnet through", "clis/wf-tailnet/src/vmops.rs", vec!["vnc-auth-session"], false),
         ("the login crate the desktop's listener is", "clis/wf-login/src/vnc/engine.rs", vec!["vnc-auth-session"], false),
         ("wf outside the listener, which no image holds", "clis/wf/src/main.rs", vec![], false),
         ("the mimic core's code, of which the Orca and T3 images copy only the manifest and stub the library, so no image rebuilds", "clis/mimic/core/src/differ.rs", vec![], false),
@@ -189,7 +180,6 @@ fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
         assert_eq!(apps(&legs), expected, "{what}: {file}: {legs:?}");
         assert_eq!(plan["easUpdate"]["publish"], update, "{what}: {file}: {}", plan["easUpdate"]);
     }
-    assert!(rust.iter().all(|s| watchdog_and_rust.contains(s)));
 
     // When a package the app bundles is patched anew (pnpm writes the new patch hash wherever the lockfile names it), Then
     // no leg ships and the update is published, saying which package moved
@@ -223,14 +213,13 @@ fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
     // When the lockfile of a service with its own workspace moves the same crate, Then that service alone ships
     for service in OWN_WORKSPACE {
         let legs = repo.legs_after(|dir| rechecksum(dir, &format!("backend/{service}/Cargo.lock"), "tokio"));
-        // The watchdog ships in vm-ops-api's leg
-        assert_eq!(apps(&legs), vec![if service == "watchdog" { "vm-ops-api" } else { service }]);
+        assert_eq!(apps(&legs), vec![service]);
     }
 
     // When a service's lockfile pins a new release of service-kit, Then that service alone ships
     for service in OWN_WORKSPACE.iter().copied() {
         let legs = repo.legs_after(|dir| rechecksum(dir, &format!("backend/{service}/Cargo.lock"), "service-kit"));
-        assert_eq!(apps(&legs), vec![if service == "watchdog" { "vm-ops-api" } else { service }]);
+        assert_eq!(apps(&legs), vec![service]);
     }
 
     // When pnpm cannot read the workspace (a broken pnpm-workspace.yaml: it exits 1 with nothing on stdout); the services need none of it
@@ -281,13 +270,48 @@ fn a_named_service_deploys_whatever_changed_and_an_unknown_name_deploys_nothing(
     // Given a base and a commit that touches no service's images
     let repo = Repo::copy();
 
-    // When the plan is asked with --also naming reporting-service, vm-ops-api and a name that is no service
-    let plan = repo.plan_with(&["--also", "reporting-service,vm-ops-api,no-such-service"], |_| {});
+    // When the plan is asked with --also naming reporting-service, remote-chat-agent and a name that is no service
+    let plan = repo.plan_with(&["--also", "reporting-service,remote-chat-agent,no-such-service"], |_| {});
 
-    // Then exactly the two real services are planned, vm-ops-api first, each because it was forced
+    // Then exactly the two real services are planned, remote-chat-agent first, each because it was forced
     let legs: Vec<(String, Vec<String>)> = plan["legs"].as_array().unwrap().iter().map(|l| (l["app"].as_str().unwrap().to_string(), l["why"].as_array().unwrap().iter().map(|w| w.as_str().unwrap().to_string()).collect())).collect();
-    assert_eq!(legs, [("vm-ops-api".to_string(), vec!["forced".to_string()]), ("reporting-service".to_string(), vec!["forced".to_string()])]);
+    assert_eq!(legs, [("remote-chat-agent".to_string(), vec!["forced".to_string()]), ("reporting-service".to_string(), vec!["forced".to_string()])]);
 
     // and without --also the same commit plans no leg
     assert!(repo.plan_after(|_| {})["legs"].as_array().unwrap().is_empty());
+}
+
+
+#[test]
+fn given_an_image_map_when_forced_then_the_plan_keeps_disabled_images_out() {
+    // Given the default image map and a complete override that changes both deploy legs
+    let root = repo_root();
+    let map = root.join(".github/image-maps/default.json");
+    let mut config: Value = serde_json::from_str(&std::fs::read_to_string(&map).unwrap()).unwrap();
+    config["t3-serve"] = json!(false);
+    config["orca-serve"] = json!(false);
+    config["reporting-service"] = json!({ "app": "reporting-service" });
+    let override_file = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(override_file.path(), config.to_string()).unwrap();
+
+    // When both maps go through the planner even with --force
+    let planned_apps = |path: &Path| {
+        let args = ["ci", "plan", "legs", "--force", "--image-map", path.to_str().unwrap()];
+        let result = run_wf(&args, &RunOpts::default().cwd(&root));
+        assert_eq!(result.exit_code, 0, "{}\n{}", result.stdout, result.stderr);
+        serde_json::from_str::<Value>(&result.stdout).unwrap()["legs"].as_array().unwrap().iter()
+            .map(|leg| leg["app"].as_str().unwrap().to_string()).collect::<Vec<_>>()
+    };
+
+    // Then only the explicitly enabled images' apps are planned for building and deployment
+    assert_eq!(planned_apps(&map), ["t3-serve", "orca-serve"]);
+    assert_eq!(planned_apps(override_file.path()), ["reporting-service"]);
+
+    // Given an invalid deploy config, the same planner refuses to produce a matrix
+    config["logger-cli"] = json!(true);
+    std::fs::write(override_file.path(), config.to_string()).unwrap();
+    let args = ["ci", "plan", "legs", "--force", "--image-map", override_file.path().to_str().unwrap()];
+    let result = run_wf(&args, &RunOpts::default().cwd(&root));
+    assert_ne!(result.exit_code, 0);
+    assert!(result.stderr.contains("image logger-cli needs false or an object"), "{}", result.stderr);
 }

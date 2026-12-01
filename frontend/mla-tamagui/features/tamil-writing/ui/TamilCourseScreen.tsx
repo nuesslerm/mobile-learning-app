@@ -1,11 +1,11 @@
 import { Logger } from '@lib/logging';
-import { Badge, Button, IconButton, InsetGroup, ListItem, Text, View } from '@lib/tamagui-design-system';
-import { CollapsingHeader } from '@lib/tamagui-design-system/composites/collapsing-header';
-import { Menu } from '@lib/tamagui-design-system/icons';
+import { useSkinTheme } from '@lib/skin';
+import { Row, Stack } from '@lib/skin/layout';
+import { Badge, Button, CollapsingHeader, IconButton, InsetGroup, ListItem, Text } from '@lib/skin/ui';
 import { router, useNavigation } from 'expo-router';
 import { Fragment, useCallback, useMemo } from 'react';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
 
 import { TamilCourse } from '../domain/course';
 import { lessonProgress, type LessonProgress } from '../domain/mastery';
@@ -14,16 +14,15 @@ import { useTamilProgressStore } from '../state/tamilProgressStore';
 
 import { MasteryBar } from './MasteryBar';
 
-const CONTENT_STYLE = { paddingBottom: 24 } as const;
 
 function progressBadge(progress: LessonProgress) {
   if (progress.mastered === progress.total && progress.total > 0) {
-    return { variant: 'success' as const, label: 'MASTERED' };
+    return { tone: 'success' as const, label: 'MASTERED' };
   }
   if (progress.started > 0) {
-    return { variant: 'warning' as const, label: 'IN PROGRESS' };
+    return { tone: 'warning' as const, label: 'IN PROGRESS' };
   }
-  return { variant: 'outline' as const, label: 'NEW' };
+  return { tone: 'outline' as const, label: 'NEW' };
 }
 
 function LessonRow({
@@ -40,61 +39,56 @@ function LessonRow({
       testID="TamilLessonRow"
       variant="grouped"
       showChevron
-      pressLog="off"
       onPress={() => {
         Logger.info('tamil.course.open_lesson', {
           lessonId: lesson.id,
           mastered: progress.mastered,
           total: progress.total,
         });
-        router.push(`/tamil/${lesson.id}`);
+        router.push({
+          pathname: '/tamil/write/[subjectId]',
+          params: { subjectId: lesson.characterIds[0], lessonId: lesson.id },
+        });
       }}
     >
-      <XStack items="center" gap="$3">
-        <Text variant="h3" testID="TamilLessonRowGlyph">
+      <Row align="center" gap="md">
+        <Text variant="heading" testID="TamilLessonRowGlyph">
           {lesson.title.slice(0, 1)}
         </Text>
-        <YStack flex={1} gap="$1">
+        <Stack fill gap="xs">
           <Text numberOfLines={1} testID="TamilLessonRowTitle">
             {lesson.title}
           </Text>
           <Text variant="muted" numberOfLines={1} testID="TamilLessonRowSubtitle">
             {lesson.subtitle}
           </Text>
-        </YStack>
-        <Badge variant={badge.variant} testID="TamilLessonRowBadge">
-          {badge.label}
-        </Badge>
-      </XStack>
-      <XStack items="center" gap="$3" mt="$1">
-        <View flex={1}>
+        </Stack>
+        <Badge label={badge.label} tone={badge.tone} testID="TamilLessonRowBadge" />
+      </Row>
+      <Row align="center" gap="md" marginTop="xs">
+        <Stack fill>
           <MasteryBar ratio={progress.ratio} testID="TamilLessonRowBar" />
-        </View>
-        <Text variant="small" color="$color11" testID="TamilLessonRowCount">
+        </Stack>
+        <Text variant="small" tone="muted" testID="TamilLessonRowCount">
           {progress.mastered}/{progress.total}
         </Text>
-      </XStack>
+      </Row>
     </ListItem>
   );
 }
 
-function HeroChip({
-  children,
-  testID,
-}: {
-  children: React.ReactNode;
-  testID: string;
-}) {
+function HeroChip({ children, testID }: { children: React.ReactNode; testID: string }) {
   return (
-    <YStack px="$2.5" py="$1" rounded="$10" bg="rgba(255,255,255,0.2)" testID={testID}>
-      <Text variant="small" color="white" testID={`${testID}Text`}>
+    <Stack paddingX={10} paddingY="xs" radius="pill" surface="onAccent" testID={testID}>
+      <Text variant="small" tone="onAccent" testID={`${testID}Text`}>
         {children}
       </Text>
-    </YStack>
+    </Stack>
   );
 }
 
 export function TamilCourseScreen(): React.ReactElement {
+  const { colors } = useSkinTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const characters = useTamilProgressStore((s) => s.characters);
@@ -123,128 +117,87 @@ export function TamilCourseScreen(): React.ReactElement {
     navigation.getParent()?.dispatch({ type: 'OPEN_DRAWER' });
   }, [navigation]);
 
+  const menuButton = (testID: string) => <IconButton icon="menu" variant="ghost" onPress={openDrawer} accessibilityLabel="Open menu" testID={testID} />;
+
+  // The hero is green in both skins: the colour is the course's, not a surface of the skin's scale.
   const expanded = (
-    <YStack bg="$green9" px="$4" pb="$5" pt={insets.top + 12} testID="TamilCourseHero">
-      <IconButton
-        icon={Menu}
-        variant="ghost"
-        onPress={openDrawer}
-        aria-label="Open menu"
-        testID="TamilCourseMenuButton"
-      />
-      <XStack items="center" gap="$2" mt="$2">
+    <View style={{ backgroundColor: colors.statusGreen, paddingHorizontal: 18, paddingBottom: 24, paddingTop: insets.top + 12 }} testID="TamilCourseHero">
+      {menuButton('TamilCourseMenuButton')}
+      <Row align="center" gap="sm" marginTop="sm">
         <HeroChip testID="TamilCourseHeroCount">{totalCharacters} LETTERS</HeroChip>
-        <HeroChip testID="TamilCourseHeroMastered">
-          {overall.mastered} MASTERED
-        </HeroChip>
-      </XStack>
-      <Text variant="h1" color="white" mt="$3" testID="TamilCourseHeroTitle">
+        <HeroChip testID="TamilCourseHeroMastered">{overall.mastered} MASTERED</HeroChip>
+      </Row>
+      <Text variant="title" tone="onAccent" marginTop="md" testID="TamilCourseHeroTitle">
         தமிழ் எழுத்து
       </Text>
-      <Text color="white" opacity={0.85} mt="$1" testID="TamilCourseHeroSubtitle">
+      <Text tone="onAccent" dimmed marginTop="xs" testID="TamilCourseHeroSubtitle">
         Trace every letter until your hand knows it. ✍️
       </Text>
-    </YStack>
+    </View>
   );
 
   const compact = (
-    <XStack
-      bg="$green9"
-      items="center"
-      gap="$2"
-      px="$4"
-      pb="$3"
-      pt={insets.top + 6}
+    <View
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: colors.statusGreen, paddingHorizontal: 18, paddingBottom: 13, paddingTop: insets.top + 6 }}
       testID="TamilCourseCompactBar"
     >
-      <IconButton
-        icon={Menu}
-        variant="ghost"
-        onPress={openDrawer}
-        aria-label="Open menu"
-        testID="TamilCourseMenuButtonCompact"
-      />
-      <Text
-        variant="large"
-        color="white"
-        flex={1}
-        numberOfLines={1}
-        testID="TamilCourseCompactTitle"
-      >
+      {menuButton('TamilCourseMenuButtonCompact')}
+      <Text variant="large" tone="onAccent" grow numberOfLines={1} testID="TamilCourseCompactTitle">
         தமிழ் எழுத்து
       </Text>
       <HeroChip testID="TamilCourseCompactCount">
         {overall.mastered}/{totalCharacters}
       </HeroChip>
-    </XStack>
+    </View>
   );
 
   return (
-    <View flex={1} bg="$background" testID="TamilCourseScreen">
-      <CollapsingHeader
-        expanded={expanded}
-        compact={compact}
-        contentContainerStyle={CONTENT_STYLE}
-        testID="TamilCourseHeader"
-        scrollViewTestID="TamilCourseScroll"
-      >
-        <YStack mx="$4" mt="$3" gap="$2" testID="TamilCourseOverall">
-          <XStack items="center" justify="space-between">
+    <Stack fill surface="base" testID="TamilCourseScreen">
+      <CollapsingHeader expanded={expanded} compact={compact} bottomPadding={24} testID="TamilCourseHeader" scrollViewTestID="TamilCourseScroll">
+        <Stack marginX="lg" marginTop="md" gap="sm" testID="TamilCourseOverall">
+          <Row align="center" distribute="between">
             <Text variant="strong" testID="TamilCourseOverallLabel">
               Course progress
             </Text>
             <Text variant="muted" testID="TamilCourseOverallValue">
               {Math.round(overall.ratio * 100)}%
             </Text>
-          </XStack>
+          </Row>
           <MasteryBar ratio={overall.ratio} testID="TamilCourseOverallBar" />
           <Button
-            variant="outline"
+            label="Write it large · letters and words"
+            size="regular"
             testID="TamilCourseTracks"
-            pressLog="off"
             onPress={() => {
               Logger.info('tamil.tracks.list_open', {});
               router.push('/tamil/tracks');
             }}
-          >
-            Write it large · letters and words
-          </Button>
+          />
           <Button
-            variant="default"
+            label="Write from memory"
+            size="regular"
+            emphasis="primary"
             testID="TamilCourseReview"
-            pressLog="off"
             onPress={() => {
               Logger.info('tamil.review.open', { scope: 'course' });
               router.push('/tamil/review');
             }}
-          >
-            Write from memory
-          </Button>
-        </YStack>
+          />
+        </Stack>
 
         {groups.map((group) => (
           <Fragment key={group.section}>
-            <Text
-              variant="h3"
-              mt="$5"
-              mb="$2"
-              mx="$4"
-              testID="TamilCourseSectionTitle"
-            >
+            <Text variant="heading" marginTop="xl" marginBottom="sm" marginX="lg" testID="TamilCourseSectionTitle">
               {group.title}
             </Text>
             <InsetGroup testID="TamilCourseLessons">
               {group.lessons.map((lesson) => (
-                <LessonRow
-                  key={lesson.id}
-                  lesson={lesson}
-                  progress={lessonProgress(lesson.characterIds, mastery)}
-                />
+                <LessonRow key={lesson.id} lesson={lesson} progress={lessonProgress(lesson.characterIds, mastery)} />
               ))}
             </InsetGroup>
           </Fragment>
         ))}
       </CollapsingHeader>
-    </View>
+    </Stack>
   );
 }

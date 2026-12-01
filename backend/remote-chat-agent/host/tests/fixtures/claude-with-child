@@ -1,0 +1,5 @@
+#!/bin/sh
+echo ready
+sleep 30 &
+printf "%s\n" "$!" > child.pid
+exit 0

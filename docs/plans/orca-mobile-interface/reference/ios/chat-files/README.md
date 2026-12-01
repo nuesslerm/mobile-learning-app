@@ -24,4 +24,4 @@ A leaf 🌿 from the paired checkout.
 
 The live projects.readFile response preserved all 57 bytes of hello.md. For large.txt the server returned the 1,048,575 complete UTF-8 bytes in its preview and reported byteLength=1048580 and truncated=true. Binary input produced ProjectReadFileError with failure=binary_file. An optional absent file produced exists=false. The executor integration test traced worktree.list plus file.readChunk for a successful read, without a separate file stat.
 
-[Reference runbook](orca-files.lua) · [Expo recording](expo.mp4) · [Dark web preview](web-preview.png) · [Web recording](web.mp4) · [iOS EAS Update](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/d9f674f7-45d7-4711-bce2-f146bd54d0c0)
+[Reference runbook](orca-files.lua) · [Dark web preview](web-preview.png) · [iOS EAS Update](https://expo.dev/accounts/nuesslerm/projects/mla-tamagui/updates/d9f674f7-45d7-4711-bce2-f146bd54d0c0)

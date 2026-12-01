@@ -1,0 +1,252 @@
+"""Run the pinned desktop fixture against a disposable RCA service and executor."""
+
+import argparse
+import contextlib
+import hashlib
+import json
+import os
+import re
+import secrets
+import select
+import shutil
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from urllib.parse import urlsplit
+
+HERE = Path(__file__).resolve().parent
+NATIVE_SHA256 = "cc7a9398cae89e819fda7485276b8e0c3382d2285460169790721d64558e56f7"
+ACCOUNT = {
+    "id": "fx-user-id-1", "name": "Fixture User", "email": "fx-fixture-email",
+    "avatar_url": None, "created_at": "2026-01-01T00:00:00Z", "github_installations": [],
+    "github_username": "fixture-user", "requires_tool_approvals": False,
+}
+
+
+class Account(BaseHTTPRequestHandler):
+    def log_message(self, *_args):
+        pass
+
+    def reply(self, status, body=None):
+        self.send_response(status)
+        self.send_header('Access-Control-Allow-Origin','*')
+        self.send_header('Access-Control-Allow-Headers','Accept, Conductor-Token, Content-Type, Authorization')
+        self.send_header('Access-Control-Allow-Methods','OPTIONS, GET')
+        if body is not None:
+            self.send_header('Content-Type','application/json')
+        self.end_headers()
+        if body is not None:
+            self.wfile.write(json.dumps(body).encode())
+
+    def do_OPTIONS(self):
+        self.reply(204)
+
+    def do_GET(self):
+        path=urlsplit(self.path).path
+        known=path=='/v1/me'
+        fixture=self.headers.get('Conductor-Token','').startswith('Bearer fx-')
+        if known and fixture:
+            self.reply(200, ACCOUNT)
+        else:
+            self.reply(404)
+
+
+def free_port():
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        return listener.getsockname()[1]
+
+def terminate(child):
+    if child.poll() is None:
+        child.terminate()
+        try:
+            child.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait()
+
+def ready(child, label, pattern):
+    end = time.monotonic() + 15
+    received = b""
+    while time.monotonic() < end:
+        reading, _, _ = select.select([child.stdout], [], [], end - time.monotonic())
+        if not reading:
+            break
+        chunk = os.read(child.stdout.fileno(), 65536)
+        if not chunk:
+            break
+        received += chunk
+        matched = re.search(pattern, received, re.M)
+        if matched:
+            return matched.group(1).decode()
+    raise RuntimeError(f"{label} readiness failed (exit status {child.poll()})")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("seed", type=Path)
+    parser.add_argument("binaries", type=Path)
+    parser.add_argument("service", type=Path)
+    parser.add_argument("out", type=Path)
+    args = parser.parse_args()
+    root, binaries, rca_service, output = (path.resolve() for path in (args.seed, args.binaries, args.service, args.out))
+    os.umask(0o077)
+    tokens = json.loads((root / "profile/native/secrets.json").read_text())
+    if not tokens.get("conductor_api_token", "").startswith("fx-"):
+        raise ValueError("The seed profile must use the synthetic fixture account")
+    resources = root / "profile/Conductor Fixture.app/Contents/Resources"
+    native_binary = resources / "conductor-native-server"
+    if hashlib.sha256(native_binary.read_bytes()).hexdigest() != NATIVE_SHA256:
+        raise ValueError("The native server does not match the pinned fixture")
+    output.mkdir()
+    with tempfile.TemporaryDirectory(prefix="conductor-mapper-") as tmp, contextlib.ExitStack() as stack:
+        folder = Path(tmp)
+        repo = folder / "conductor-fixture"
+        fixture = folder / "fixture"
+        subprocess.run(["cp", "-cR", str(root / "profile"), str(fixture)], check=True)
+        fixture.chmod(0o700)
+        worktrees = fixture / "renderer/conductor/workspaces/conductor-fixture"
+        worktrees.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "clone", "--shared", "--quiet", "-b", "fixture-target", str(root / "conductor-fixture"), str(repo)], check=True)
+
+        def cleanup():
+            proc = subprocess.run(["git", "-C", str(repo), "worktree", "list", "--porcelain"],
+                                  check=True, capture_output=True, text=True)
+            for ln in proc.stdout.splitlines():
+                if not ln.startswith("worktree "):
+                    continue
+                tree = Path(ln.removeprefix("worktree ")).resolve()
+                if tree != repo.resolve():
+                    assert tree.is_relative_to(worktrees.resolve())
+                    subprocess.run(["git", "-C", str(repo), "worktree", "remove", "--force", str(tree)], check=True)
+            assert subprocess.check_output(["git","-C",str(repo),"worktree","list","--porcelain"],text=True).count("worktree ") == 1
+
+        stack.callback(cleanup)
+        agent = folder / "agent"
+        agent.mkdir()
+        shutil.copy2(HERE / "queue-resume-agent/thread.json", agent)
+        shutil.copy2(HERE / "mapper-agent/codex", agent)
+        homes = {"service": folder / "service", "executor": folder / "executor", "native": fixture / "native"}
+        for label in ("service","executor"):
+            homes[label].mkdir()
+        native_db = homes["native"] / "conductor.db"
+        with contextlib.closing(sqlite3.connect(native_db)) as db, db:
+            assert db.execute("SELECT COUNT(*) FROM workspaces").fetchone() == (0,)
+            project, = db.execute("SELECT id FROM repos WHERE name='conductor-fixture'").fetchone()
+            db.execute("UPDATE repos SET root_path=?, remote_url=? WHERE id=?", (str(repo), str(root / "conductor-fixture"), project))
+            db.executemany("INSERT OR REPLACE INTO settings (key,value,created_at,value_changed_at,updated_at) VALUES (?, ?, datetime('now'), datetime('now'), datetime('now'))", [
+                ("codex_executable_path", str(agent / "codex")),
+                ("local_control_plane_enabled", "false"),
+            ])
+        env = {"PATH": os.environ["PATH"], "TMPDIR": str(folder), "WF_TEST_OUTPUT_DIR": str(folder)}
+
+        def start(label, binary, args, extra, *, pipe_input=False, pipe_output=True):
+            log = stack.enter_context((folder / f"{label}.log").open("wb"))
+            child = subprocess.Popen(
+                [str(binary), *args], cwd=folder,
+                env=env | {"HOME": str(homes.get(label, folder))} | extra,
+                stdin=subprocess.PIPE if pipe_input else subprocess.DEVNULL,
+                stdout=subprocess.PIPE if pipe_output else log, stderr=log, bufsize=0,
+            )
+            stack.callback(terminate, child)
+            return child
+
+        rca_port = free_port()
+        rca_url = f"http://127.0.0.1:{rca_port}"
+        shared_secret = secrets.token_hex(32)
+        svc_home = homes["service"]
+        provider_root = svc_home / "providers"
+        service = start("service", rca_service, [], {
+            "PORT": str(rca_port), "CHAT_AGENT_API_SECRET": shared_secret,
+            "RCA_EXEC_ROOT": str(svc_home), "RCA_PROVIDERS_ROOT": str(provider_root),
+        }, pipe_output=False)
+        deadline = time.monotonic() + 15
+        while True:
+            try:
+                with urllib.request.urlopen(rca_url + "/health", timeout=1) as response:
+                    if response.status == 200:
+                        break
+            except OSError:
+                if service.poll() is not None or time.monotonic() > deadline:
+                    raise
+                time.sleep(.05)
+        request = urllib.request.Request(rca_url + "/agent/v1/bearers", data=b'{"label":"Conductor cassette fixture"}',
+            headers={"x-bot-secret": shared_secret, "Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=5) as response:
+            bearer = json.load(response)["token"]
+        executor = start("executor", binaries / "rca-exec", [
+            "serve", "--rca-url", rca_url, "--workspace", "fixture-repo", "--root", str(repo),
+            "--worktree-base", str(worktrees), "--secret-env", "C1_FIXTURE_EXEC_SECRET",
+        ], {"C1_FIXTURE_EXEC_SECRET": shared_secret, "GIT_CONFIG_NOSYSTEM": "1", "PATH": os.pathsep.join((str(agent), env["PATH"]))})
+        ready(executor, "executor", rb'"event"\s*:\s*"(attached)"')
+        account_fixture = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Account))
+        account_thread = Thread(target=account_fixture.serve_forever, daemon=True)
+        account_thread.start()
+        stack.callback(account_fixture.shutdown)
+        account_addr = f"127.0.0.1:{account_fixture.server_port}"
+
+        native_token = secrets.token_hex(32)
+        native_settings = {f"CONDUCTOR_APP_{kind}_DIR": str(homes["native"]) for kind in ("DATA", "CONFIG", "LOG")}
+        native_settings.update(CONDUCTOR_APP_IDENTIFIER="com.conductor.app", CONDUCTOR_APP_VERSION="0.101.2",
+                               CONDUCTOR_RESOURCE_DIR=str(resources), CONDUCTOR_APP_ORIGIN=f"http://{account_addr}", CONDUCTOR_HONEYCOMB_LOGS_DISABLED="true", CONDUCTOR_ISOLATED_TEST_MODE="1", CONDUCTOR_BINARY_MANAGER="off")
+        def start_native(label):
+            child = start(label, native_binary, [], native_settings, pipe_input=True)
+            child.stdin.write(json.dumps({"protocol":"native-server-bootstrap-v1","bearerToken":native_token}).encode()+b"\n")
+            child.stdin.close()
+            port = ready(child,label,rb"^NATIVE_SERVER_PORT=(\d+)")
+            return child,port
+
+        state = folder / "mapper.sqlite"
+        gateway_args = ["--rca", f"127.0.0.1:{rca_port}",
+                        "--project", project, "--repository", "fixture-repo", "--state", str(state)]
+        gateway_env = {"CONDUCTOR_RCA_BEARER": bearer, "CONDUCTOR_NATIVE_BEARER": native_token}
+
+        def gateway_at(label, native_port):
+            gateway = start(label, binaries / "conductor-serve", ["serve", "--native", f"127.0.0.1:{native_port}",*gateway_args], gateway_env)
+            listener = ready(gateway, label, rb'"listen"\s*:\s*"([^"]+)"')
+            return gateway, listener
+
+        for label in ("scripted", "reopened"):
+            native, native_port = start_native("native-" + label)
+            gateway, listener = gateway_at("gateway-" + label, native_port)
+            args = [str(binaries / "wf"), "mimic", "conductor", "run", "mapper", str(fixture), str(HERE / f"mapper-{label}.lua"),
+                    "--listener", listener, "--account-listener", account_addr, "--offscreen", "--out", str(output / label)]
+            with (output / f"{label}.json").open("w") as report:
+                status = subprocess.run(args, stdout=report, timeout=150)
+            if status.returncode:
+                error = agent / "fixture-error.log"
+                if error.is_file():
+                    print(error.read_text(), file=sys.stderr, end="")
+                raise RuntimeError(f"{label} fixture failed (exit status {status.returncode})")
+            terminate(gateway)
+            terminate(native)
+            result = json.loads((output / f"{label}.json").read_text())
+            assert result["ok"] and result["nativePort"] is None
+            assert result["offscreen"]["offscreen"] and not result["offscreen"]["windowVisible"]
+
+        with contextlib.closing(sqlite3.connect(state)) as persisted:
+            writes = {kind:json.loads(result) for kind,result in persisted.execute("SELECT kind,result FROM commands")}
+            counts = dict(persisted.execute("SELECT kind, count(*) FROM commands GROUP BY kind"))
+        with contextlib.closing(sqlite3.connect(native_db)) as native_state:
+            workspace_rows = native_state.execute("SELECT workspace_path FROM workspaces").fetchall()
+            chat_ids = native_state.execute("SELECT id FROM sessions").fetchall()
+        assert counts == {"workspace":1,"chat":1,"turn":1}
+        assert len(workspace_rows) == len(chat_ids) == 1
+        assert chat_ids[0][0] == writes["chat"]["thread"]["id"] == writes["turn"]["thread"]
+        expected = subprocess.check_output(["git","-C",str(repo),"rev-parse","fixture-target"],text=True).strip()
+        actual = subprocess.check_output(["git","-C",workspace_rows[0][0],"rev-parse","HEAD"],text=True).strip()
+        assert expected == actual == writes["workspace"]["head"]
+        provider_turns = len((agent / "turns.log").read_text().splitlines())
+        assert provider_turns == 1
+        print(json.dumps({"ok":True,"worktrees":1,"chats":1,"providerTurns":provider_turns,"checkout":actual,"reopenedAfterGatewayRestart":True}),flush=True)
+
+
+if __name__ == "__main__":
+    main()

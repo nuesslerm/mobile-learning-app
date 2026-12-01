@@ -4,8 +4,7 @@ import {
   setStackHeadersRendered,
   userEvent,
   waitFor,
-  within,
-} from '@lib/flow-test-harness';
+  within, flowSkin } from '@lib/flow-test-harness';
 import { Platform } from 'react-native';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -23,7 +22,7 @@ function nativeBar() {
 }
 
 const screens = [
-  ['/tamil/uyir-1', 'TamilLessonHeader'],
+  ['/tamil/uyir-1', 'TamilWriteHeader'],
   ['/tamil/no-such-lesson', 'TamilLessonMissingHeader'],
   ['/tamil/review', 'TamilReviewHeader'],
   ['/tamil/tracks', 'TamilTracksHeader'],
@@ -32,7 +31,7 @@ const screens = [
   ['/tamil/write/no-such-subject', 'TamilWriteMissingHeader'],
 ] as const;
 
-describe('Tamil screens on the native header', () => {
+describe.runIf(flowSkin === 'tamagui')('Tamil screens on the native header', () => {
   it.each(screens)(
     'Given %s on the native bar, When the back item is pressed, Then the router went back and the classic header is absent',
     async (route, headerId) => {
@@ -49,31 +48,6 @@ describe('Tamil screens on the native header', () => {
       expect(routerHarness().calls()).toContainEqual(['back']);
     }
   );
-
-  it('Given the lesson on the native bar and its second letter, When the reset action is pressed, Then the lesson starts again at its first letter', async () => {
-    // Given the second letter of a lesson
-    nativeBar();
-    await app.render('/tamil/uyir-1');
-    await waitFor(() => screen.getByTestId('TamilPracticeNext'));
-    await userEvent.click(screen.getByTestId('TamilPracticeNext'));
-    await waitFor(() =>
-      expect(screen.getByTestId('TamilPracticePosition').textContent).toContain(
-        '2 of 6'
-      )
-    );
-
-    // When the reset action is pressed
-    await userEvent.click(
-      screen.getByTestId('NativeHeaderItem-Reset this lesson')
-    );
-
-    // Then the lesson is at its first letter
-    await waitFor(() =>
-      expect(screen.getByTestId('TamilPracticePosition').textContent).toContain(
-        '1 of 6'
-      )
-    );
-  });
 
   it('Given the write screen on the native bar, When it mounts, Then the capsule holds the glyph and transliteration and the label', async () => {
     // Given the native bar

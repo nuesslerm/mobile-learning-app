@@ -1,6 +1,7 @@
-import { fireEvent, renderScreen, waitFor } from '@lib/flow-test-harness';
+import { act, fireEvent, renderScreen, waitFor } from '@lib/flow-test-harness';
 import { Sheet } from '@lib/tamagui-design-system/ui/sheet';
 import { Keyboard, Platform, TextInput } from 'react-native';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -117,5 +118,99 @@ describe('Sheet platform branches', () => {
     fireEvent.click(handle);
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('Given a finger down on the handle, When the screen behind the sheet re-renders before it lifts, Then the same handle takes the press and the sheet is asked to close', async () => {
+    // Given an open sheet whose caller passes a new callback on every render, as a screen does
+    const closed = vi.fn();
+    const Scene = ({ tick }: { tick: number }) => (
+      <Sheet open onOpenChange={(open) => closed(open, tick)} handleLabel="Close console" testID="ConsoleSheet">
+        <></>
+      </Sheet>
+    );
+    const view = renderScreen(<Scene tick={1} />);
+    const handle = await waitFor(() => view.getByTestId('ConsoleSheetHandle'));
+
+    // When the screen re-renders while the finger is still down
+    view.rerender(<Scene tick={2} />);
+
+    // Then the handle was not replaced under the finger, and lifting it closes the sheet with the current callback
+    expect(view.getByTestId('ConsoleSheetHandle')).toBe(handle);
+    fireEvent.click(handle);
+    expect(closed).toHaveBeenCalledWith(false, 2);
+  });
+
+  describe('the way down', () => {
+    type SheetDouble = { hold: boolean; swipeDown: () => void; landed: () => void };
+    const sheetDouble = () => (globalThis as unknown as { __flowSheet: SheetDouble }).__flowSheet;
+    const sheetOnScreen = () => document.querySelector('[data-sheet="true"]');
+
+    // What a screen keeps under a sheet: hidden while the screen believes the sheet is open.
+    function Screen() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          {open ? null : <TextInput testID="BarUnderTheSheet" />}
+          <Sheet open={open} onOpenChange={setOpen} handleLabel="Close" testID="TheSheet">
+            <></>
+          </Sheet>
+        </>
+      );
+    }
+
+    afterEach(() => {
+      sheetDouble().hold = false;
+    });
+
+    it('Given an open sheet, When the person swipes it down, Then the screen has its bar back while the sheet is still on its way', async () => {
+      sheetDouble().hold = true;
+      const view = renderScreen(<Screen />);
+      await waitFor(() => expect(sheetOnScreen()).not.toBeNull());
+
+      act(() => sheetDouble().swipeDown());
+
+      expect(view.getByTestId('BarUnderTheSheet')).toBeTruthy();
+      expect(sheetOnScreen()).not.toBeNull();
+
+      act(() => sheetDouble().landed());
+      expect(sheetOnScreen()).toBeNull();
+    });
+
+    it('Given an open sheet, When its handle is tapped, Then the sheet is gone at once and the screen has its bar back', async () => {
+      sheetDouble().hold = true;
+      const view = renderScreen(<Screen />);
+      await waitFor(() => expect(sheetOnScreen()).not.toBeNull());
+
+      fireEvent.click(view.getByTestId('TheSheetHandle'));
+
+      expect(view.getByTestId('BarUnderTheSheet')).toBeTruthy();
+      expect(sheetOnScreen()).toBeNull();
+    });
+
+    it('Given a sheet on its way down, When the screen opens it again, Then it is open and the late landing of the first way down is not a close', async () => {
+      sheetDouble().hold = true;
+      const reopened = { open: true };
+      function Reopening() {
+        const [open, setOpen] = useState(true);
+        reopened.open = open;
+        return (
+          <>
+            <TextInput testID="Reopen" onFocus={() => setOpen(true)} />
+            <Sheet open={open} onOpenChange={setOpen} testID="TheSheet">
+              <></>
+            </Sheet>
+          </>
+        );
+      }
+      const view = renderScreen(<Reopening />);
+      await waitFor(() => expect(sheetOnScreen()).not.toBeNull());
+
+      act(() => sheetDouble().swipeDown());
+      expect(reopened.open).toBe(false);
+      act(() => view.getByTestId('Reopen').focus());
+
+      expect(reopened.open).toBe(true);
+      expect(sheetOnScreen()).not.toBeNull();
+    });
   });
 });

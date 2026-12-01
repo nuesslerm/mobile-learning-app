@@ -7,7 +7,6 @@ The **rca iPhone 18 Pro Max on iOS 27** ran installed Orca 0.0.68 and Expo Go ag
 | Quick sheet | [Chat text](orca-sheet.png) | [Chat text](expo-sheet.png) |
 | Full settings | [Default preview](orca-settings.png) | [Default preview](expo-settings.png) |
 | Font picker | [Options](orca-fonts.png) | [Options](expo-fonts.png) |
-| Interaction | [Settings recording](orca-settings.mp4) | [Change, return and reset](expo.mp4) |
 
 ## Native verification
 
@@ -23,4 +22,4 @@ Use the named rca simulator, light appearance and the paired fixture thread. Eac
 
 - In installed Orca, start on the paired host and run [open settings](orca-settings.lua), [open the font picker](orca-font.lua), then [change and restore spacing](orca-spacing.lua).
 - In Expo Go, configure 21 pt, Serif and Compact once. Relaunch at the linked update's paired Feed, run [open the chat sheet](expo-start.lua), [open settings and reveal Reset](expo-cold-settings.lua), then [verify the round trip](expo-round-trip.lua). The last run returns to the chat with default settings.
-- In the exported app on dark mobile web, start on the paired thread and run [the header and settings journey](web.lua). Open the settings URL, run [save Monospace](web-save.lua), reload the same route and run [verify the stored font and reset it](web-cold.lua). [Settings](web-settings.png) · [Cold reload](web-cold.png) · [Recording](web.mp4) · [Cold-reload recording](web-cold.mp4)
+- In the exported app on dark mobile web, start on the paired thread and run [the header and settings journey](web.lua). Open the settings URL, run [save Monospace](web-save.lua), reload the same route and run [verify the stored font and reset it](web-cold.lua). [Settings](web-settings.png) · [Cold reload](web-cold.png)

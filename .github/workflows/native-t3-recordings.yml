@@ -1,0 +1,102 @@
+name: Native T3 record and replay
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    name: native T3 recordings
+    runs-on: xcode-27
+    timeout-minutes: 80
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
+      WF_USAGE: 'off'
+      WF_E2E_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '26.12.1' # pins-exempt: the pinned T3 reference app toolchain, no Nx task runs on it
+      - name: Build wf and Mimic
+        run: |
+          cargo build --locked --manifest-path clis/Cargo.toml --profile deploy -p wf -p wf-mimic
+          "$PWD/clis/target/deploy/wf" mimic proxy record --help >/dev/null
+          echo "$PWD/clis/target/deploy" >> "$GITHUB_PATH"
+      - name: Build the pinned T3 simulator app
+        env:
+          APP_VARIANT: production
+          EXPO_NO_GIT_STATUS: '1'
+          T3CODE_MOBILE_UPDATES_ENABLED: '0'
+        run: |
+          git submodule update --init references/t3code
+          pin=$(jq -er .commit tooling/t3-conformance/t3-pin.json)
+          test "$(git -C references/t3code rev-parse HEAD)" = "$pin"
+          test "$(node --version)" = "v$(jq -er .engines.node references/t3code/package.json)"
+          npm install --prefix "$RUNNER_TEMP/native-t3-tools" pnpm@12.14.0
+          export PATH="$RUNNER_TEMP/native-t3-tools/node_modules/.bin:$PATH"
+          cd references/t3code
+          pnpm install --frozen-lockfile --filter=@t3tools/mobile...
+          cd -P apps/mobile
+          pnpm exec expo prebuild --platform ios --no-install
+          mobile_root=$(pwd -P)
+          cd ios
+          command -v pod >/dev/null || brew install cocoapods
+          pod install
+          build=$(mktemp -d "$RUNNER_TEMP/native-t3-build.XXXXXX")
+          xcodebuild -quiet -workspace T3Code.xcworkspace -scheme T3Code -configuration Release \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$build" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO PROJECT_ROOT="$mobile_root" build
+          app="$build/Build/Products/Release-iphonesimulator/T3Code.app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = com.t3tools.t3code
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")" = 2.3.0
+          codesign --verify --strict "$app"
+          echo "NATIVE_T3_APP=$app" >> "$GITHUB_ENV"
+      - name: Prepare the pinned reference and Appium
+        run: |
+          version=$(jq -er .version tooling/t3-conformance/t3-pin.json)
+          test "$version" = 0.1.9
+          reference="$RUNNER_TEMP/native-t3-reference"
+          mkdir -p "$reference"
+          curl -fsSL --retry 2 -o "$reference/t3.tar.gz" \
+            'https://github.com/pingdotgg/t3code/releases/download/v0.1.9/t3-0.1.9-darwin-arm64.tar.gz'
+          printf '%s  %s\n' 7d2eb8c0687b70ca03a9d35498381852d3792983589e82d1fb1831c08f0b2301 "$reference/t3.tar.gz" | shasum -a 256 -c -
+          tar -xzf "$reference/t3.tar.gz" -C "$reference" --strip-components=1
+          test "$("$reference/t3" --version)" = "t3 v$version"
+          echo "NATIVE_T3_REFERENCE=$reference/t3" >> "$GITHUB_ENV"
+          appium_dir="$RUNNER_TEMP/native-t3-appium"
+          export APPIUM_HOME="$appium_dir/extensions"
+          npm install --prefix "$appium_dir" appium@3.9.1
+          "$appium_dir/node_modules/.bin/appium" driver install xcuitest@12.22.0
+          echo "APPIUM_HOME=$APPIUM_HOME" >> "$GITHUB_ENV"
+          echo "NATIVE_T3_APPIUM=$appium_dir/node_modules/.bin/appium" >> "$GITHUB_ENV"
+      - name: Record and replay on fresh iOS simulators
+        run: |
+          command -v ffmpeg >/dev/null || brew install ffmpeg
+          source=$(wf test prepare-ios | jq -er .udid)
+          caps=$(jq -cn --arg app "$NATIVE_T3_APP" '{"appium:app":$app,"appium:isHeadless":true}')
+          "$NATIVE_T3_APPIUM" --address 127.0.0.1 --port 4723 \
+            --default-capabilities "$caps" --log-level error > "$RUNNER_TEMP/native-t3-appium.log" 2>&1 &
+          appium_pid=$!
+          trap 'kill -TERM "$appium_pid" 2>/dev/null || true; wait "$appium_pid" 2>/dev/null || true' EXIT
+          ready=false
+          for _ in {1..30}; do
+            if curl --fail --silent --max-time 1 http://127.0.0.1:4723/status | jq -e '.value.ready' >/dev/null; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" = true
+          python3 clis/mimic/cli/tests/fixtures/native-t3/record_and_replay.py \
+            "$(command -v wf)" "$NATIVE_T3_REFERENCE" "$source" "$RUNNER_TEMP/native-t3-bundles"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: native-t3-record-and-replay
+          path: ${{ runner.temp }}/native-t3-bundles
+          retention-days: 10
+          if-no-files-found: error

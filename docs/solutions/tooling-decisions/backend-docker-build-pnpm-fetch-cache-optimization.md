@@ -16,7 +16,7 @@ related_components:
   - backend/remote-chat-agent
   - backend/leetcode-backend
   - backend/leetcode-auth-cookie-capture
-  - infra/oracle-cloud/vm-ops-api
+  - a removed directory
 tags: [docker, pnpm-fetch, buildx, arm64, node-gyp, cache-mount, monorepo]
 ---
 
@@ -44,7 +44,7 @@ current state is given beside it.
 On 2026-07-30 all four backend apps (`backend/remote-chat-agent`, the
 since-deleted opencode Telegram bot, `backend/leetcode-backend`,
 `backend/leetcode-auth-cookie-capture`) plus the small ops helper image at
-`infra/oracle-cloud/vm-ops-api` built **from the repo root**, not the app's own
+a removed directory built **from the repo root**, not the app's own
 directory — every backend Dockerfile said so in its header comment, because pnpm had
 to resolve each app's `workspace:*` dependencies (the since-deleted TypeScript
 secrets CLI package, `@lib/logging`, `@app/*-contracts`, etc.) against the single
@@ -59,7 +59,7 @@ header comments, but for a different reason: the Rust workspace manifest lives i
 and `backend/Cargo.lock`, every workspace member, and the path crates under `clis/`
 (`clis/telemetry`, `libraries/rca-core`), because Cargo loads every member's manifest even
 for a `-p` build; no pnpm file is copied. `vm-ops-api` builds from the repo root like
-the others (`backend/vm-ops-api/Dockerfile`, `clis/deploy/src/build_image.rs:38-42`). Until
+the others (a removed directory, `clis/deploy/src/build_image.rs:38-42`). Until
 the Node service was retired (Oct 2026) its image built from its own directory
 (`build-and-push.sh` did `cd "$SCRIPT_DIR"` before building `.`) and its Dockerfile
 compiled the TypeScript with a standalone `npm install` of `typescript` rather than
@@ -180,7 +180,7 @@ tagged from, part of PR #175 — open and unmerged as of this writing; merged in
 No backend builder stage installs that toolchain now: the builders are
 `rust:1-bookworm` cargo builds with no Node dependency install, so the `ws`
 native-accelerator path is not exercised in any backend image. The toolchain itself
-survives, for the same packages, in `infra/oracle-cloud/agent-shell/Dockerfile:143-171`:
+survives, for the same packages, in a removed directory:
 that image runs on the arm64 VM and installs `python3`, `make` and `g++` as
 "node-gyp's build deps for the native modules this monorepo's pnpm install pulls in
 (bufferutil, utf-8-validate)", with plain `apt-get`, no apt cache mount, and a closing

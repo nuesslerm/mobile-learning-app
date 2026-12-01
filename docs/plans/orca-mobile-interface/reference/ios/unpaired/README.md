@@ -2,7 +2,7 @@
 
 These captures use the simulator named `rca` (iOS 27.0, 1320 × 2868 physical pixels), light appearance, English, and an empty host catalog. The reference is Orca mobile at `980c0024741812bd7ae934c0c22144d9926a784e`. Separate simulator bundle identifiers preserve the existing paired Orca installation.
 
-[Feed](feed.png) opens on a fresh install. The tab bar reaches [Agents](Agents.png), [Usage](Usage.png), [Automations](Automations.png), and [Settings](Settings.png). Returning to Feed and tapping **Pair desktop** opens the [pairing screen](pair-scan.png). The [recording](navigation.mp4) shows the transitions.
+[Feed](feed.png) opens on a fresh install. The tab bar reaches [Agents](Agents.png), [Usage](Usage.png), [Automations](Automations.png), and [Settings](Settings.png). Returning to Feed and tapping **Pair desktop** opens the [pairing screen](pair-scan.png).
 
 The [MLA Feed capture](mla-feed.png) renders the feature’s English unpaired Feed and its injected design-system components inside the same native Orca parent, with the same layout, tab bar and renderer. This isolates the component comparison. Verification of MLA’s app entry, independent navigation chrome, other locales, and connected journeys is pending.
 

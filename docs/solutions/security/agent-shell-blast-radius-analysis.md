@@ -4,7 +4,7 @@ date: 2026-08-26
 category: security
 tags: [security, agent-shell, blast-radius, vm-ops-api, exec-script, threat-model, tailscale]
 problem_type: knowledge
-module: infra/oracle-cloud/agent-shell
+module: a removed directory
 ---
 
 ## Context

@@ -277,6 +277,7 @@ pub enum Body {
     MessageAppend { message_id: String, delta: String, turn_id: Option<String> },
     /// A thread of the agent API: its `workspace`, `driver` and `model` are the defaults of its turns. Decided like `Create`.
     NeutralCreate { title: String, workspace: Option<String>, driver: Option<String>, model: Option<String> },
+    NeutralRename { title: String },
     /// One neutral event of the agent API (`{type, ...fields}`, `agent-api-agent`'s `ThreadEvent`) kept in the thread's log, so the engine's
     /// sequence is the one the agent API's `seq` is. The engine reads only `type` and `reason` of it, to follow the turns.
     NeutralEvent { turn_id: Option<String>, event: Value },
@@ -293,7 +294,7 @@ pub enum Body {
     QueueResume { item: Option<String> },
     /// The queue's first item leaves it to run as the turn of the same id.
     QueueStart { item: String },
-    Steer { turn: Option<String>, prompt: Option<String>, item: Option<String> },
+    Steer { turn: Option<String>, prompt: Option<String>, item: Option<String>, client_message_id: Option<String> },
     LifecycleArchive { archive: bool },
     LifecycleDelete { only_if_unused: bool },
     SettleSet { to: SettleTo, until_ms: Option<u64>, at_ms: Option<u64> },

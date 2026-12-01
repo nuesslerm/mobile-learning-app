@@ -1,5 +1,7 @@
 //! When a recorded reply may go out. A socket whose replies name the request they answer is replayed by request: a live request
 //! takes a recorded one and gets that one's replies, in recorded order, under the live id. Any other socket is a strict script.
+use super::bindings::Bindings;
+use super::conductor;
 use super::interactions::{CHANNEL_CLOSE, CHANNEL_WS};
 use super::matching::{envelopes, id_text, method, pick, reply_id, request_id, tag, without_id, Candidate, Key, Keys};
 use super::mismatch::{nearest, Mismatch};
@@ -7,7 +9,7 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use mimic_core::cassette::{Dir, Interaction, StepKind};
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 const PING: &str = "Ping";
 const PONG: &str = "Pong";
@@ -23,6 +25,7 @@ pub enum Payload {
 pub struct Asked {
     pub method: String,
     pub key: Key,
+    workspace_key: Option<Key>,
 }
 
 /// One recorded message, or the part of one that belongs to a single request.
@@ -43,6 +46,53 @@ pub struct Script {
     pub id: String,
     pub correlated: bool,
     pub units: Vec<Unit>,
+    push_delays: HashMap<usize, (usize, u64)>,
+    request_bindings: HashMap<usize, Vec<String>>,
+    workspace_preflights: Vec<WorkspacePreflight>,
+}
+
+struct WorkspacePreflight {
+    insert: usize,
+    probes: [(usize, Key); 4],
+}
+
+fn workspace_preflights(units: &[Unit], keys: &Keys) -> Vec<WorkspacePreflight> {
+    let mut boundary = 0;
+    units.iter().enumerate().filter_map(|(insert, unit)| {
+        unit.asked.as_ref()?.workspace_key.as_ref()?;
+        let Payload::Json(request) = &unit.payload else { return None };
+        let workspace = conductor::WorkspaceIdentity::from_insert(request)?;
+        let before = std::mem::replace(&mut boundary, insert + 1);
+        let mut probes: Vec<_> = (before..insert).rev().filter_map(|at| {
+            let unit = &units[at];
+            unit.asked.as_ref()?;
+            let Payload::Json(request) = &unit.payload else { return None };
+            Some((at, request, conductor::WorkspaceRefProbe::from_invoke(request)?))
+        }).take(4).collect();
+        probes.reverse();
+        let repository = probes.first()?.2.repository;
+        let mut recorded = Vec::new();
+        for (index, (at, request, probe)) in probes.into_iter().enumerate() {
+            let branch = if index < 2 { workspace.name } else { workspace.branch };
+            if probe.repository != repository || probe.branch != branch || probe.origin != (index % 2 == 1) {
+                return None;
+            }
+            let rid = units[at].rid.as_ref()?;
+            let response = units[at + 1..insert].iter().find(|unit| unit.dir == Dir::S2c && unit.rid.as_ref() == Some(rid))?;
+            let Payload::Json(response) = &response.payload else { return None };
+            if response["ok"] != true || response["result"]["code"] != 1 || response["result"]["stdout"] != "" || response["result"]["stderr"] != "" {
+                return None;
+            }
+            let mut masked = without_id(request);
+            probe.mask(&mut masked)?;
+            recorded.push((at, keys.frame(&masked)));
+        }
+        Some(WorkspacePreflight { insert, probes: recorded.try_into().ok()? })
+    }).collect()
+}
+
+fn unbound_push(unit: &Unit) -> bool {
+    unit.dir == Dir::S2c && unit.rid.is_none() && unit.close.is_none()
 }
 
 fn unit(step: usize, dir: Dir, payload: Payload) -> Unit {
@@ -54,7 +104,28 @@ impl Script {
         let frames: Vec<_> = it.steps.iter().enumerate().filter(|(_, s)| matches!(s.channel.as_deref(), Some(CHANNEL_WS) | Some(CHANNEL_CLOSE))).collect();
         let json_of = |dir: Dir| frames.iter().filter(move |(_, s)| s.dir == dir && s.kind == StepKind::Json && s.channel.as_deref() == Some(CHANNEL_WS)).flat_map(|(_, s)| envelopes(&s.payload));
         let asked: HashSet<String> = json_of(Dir::C2s).filter_map(request_id).collect();
-        let correlated = json_of(Dir::S2c).filter_map(reply_id).any(|id| asked.contains(&id));
+        let mut channels = HashMap::new();
+        let mut sidecars = HashMap::new();
+        for invoke in json_of(Dir::C2s) {
+            let Some(request) = request_id(invoke) else { continue };
+            for channel in conductor::channel_ids(invoke) {
+                channels.entry(channel).and_modify(|owner| *owner = None).or_insert_with(|| Some(request.clone()));
+            }
+            if let Some(sidecar) = conductor::sidecar_request_id(invoke) {
+                sidecars.entry(sidecar).and_modify(|owner| *owner = None).or_insert(Some(request));
+            }
+        }
+        let belongs = |reply: &Value| {
+            if let Some(channel) = conductor::channel_id(reply) {
+                return channels.get(&channel).cloned().flatten();
+            }
+            if let Some(sidecar) = conductor::sidecar_reply_id(reply) {
+                return sidecars.get(&sidecar).cloned().flatten();
+            }
+            reply_id(reply).filter(|id| asked.contains(id))
+        };
+        let correlated = json_of(Dir::S2c).any(|reply| belongs(reply).is_some());
+        let workspace_inserts: HashSet<_> = it.input["workspaceInserts"].as_array().into_iter().flatten().filter_map(Value::as_u64).collect();
         let mut units = Vec::new();
         for (n, step) in frames {
             if step.channel.as_deref() == Some(CHANNEL_CLOSE) {
@@ -66,20 +137,48 @@ impl Script {
             }
             match step.kind {
                 StepKind::Binary => units.push(unit(n, step.dir, Payload::Binary(STANDARD.decode(step.payload.as_str().unwrap_or_default()).unwrap_or_default()))),
-                StepKind::Json if correlated && step.dir == Dir::C2s => units.extend(envelopes(&step.payload).into_iter().filter(|e| tag(e) != PING).map(|e| asking(n, e, keys))),
-                StepKind::Json if correlated => units.extend(answering(n, &step.payload, &asked)),
+                StepKind::Json if correlated && step.dir == Dir::C2s => units.extend(envelopes(&step.payload).into_iter().filter(|e| tag(e) != PING).map(|e| asking(n, e, keys, workspace_inserts.contains(&(n as u64))))),
+                StepKind::Json if correlated => units.extend(answering(n, &step.payload, &belongs)),
                 StepKind::Json => units.push(Unit { key: Some(keys.frame(&step.payload)), ..unit(n, step.dir, Payload::Json(step.payload.clone())) }),
                 _ => units.push(unit(n, step.dir, Payload::Text(step.payload.as_str().unwrap_or_default().to_string()))),
             }
         }
-        Script { interaction, id: it.id.clone(), correlated, units }
+        let unit_at_step: HashMap<_, _> = units.iter().enumerate()
+            .filter(|(_, unit)| unit.asked.is_some() || unbound_push(unit))
+            .map(|(index, unit)| (unit.step as u64, index)).collect();
+        let push_delays = it.input["pushDelays"].as_array().into_iter().flatten().filter_map(|delay| {
+            let step = delay["step"].as_u64()?;
+            let after = delay["afterStep"].as_u64()?;
+            let ms = delay["ms"].as_u64()?;
+            let target = *unit_at_step.get(&step)?;
+            let source = *unit_at_step.get(&after)?;
+            if after >= step || !unbound_push(&units[target]) || (ms > 0) != unbound_push(&units[source]) { return None; }
+            Some((target, (source, ms)))
+        }).collect();
+        let mut request_bindings: HashMap<usize, Vec<String>> = HashMap::new();
+        for binding in it.input["requestBindings"].as_array().into_iter().flatten() {
+            let (Some(step), Some(path)) = (binding["step"].as_u64(), binding["path"].as_str()) else { continue };
+            if let Some(unit) = unit_at_step.get(&step).filter(|unit| units[**unit].asked.is_some()) {
+                request_bindings.entry(*unit).or_default().push(path.to_string());
+            }
+        }
+        let workspace_preflights = workspace_preflights(&units, keys);
+        Script { interaction, id: it.id.clone(), correlated, units, push_delays, request_bindings, workspace_preflights }
     }
 }
 
-fn asking(step: usize, envelope: &Value, keys: &Keys) -> Unit {
+fn workspace_key(envelope: &Value, keys: &Keys) -> Option<Key> {
+    let workspace = conductor::WorkspaceIdentity::from_insert(envelope)?;
+    let mut normalized = without_id(envelope);
+    workspace.mask(&mut normalized);
+    Some(keys.frame(&normalized))
+}
+
+fn asking(step: usize, envelope: &Value, keys: &Keys, allow_workspace_identity: bool) -> Unit {
     let base = Unit { tag: tag(envelope).to_string(), ..unit(step, Dir::C2s, Payload::Json(envelope.clone())) };
     if let Some(id) = request_id(envelope) {
-        return Unit { rid: Some(id), asked: Some(Asked { method: method(envelope), key: keys.frame(&without_id(envelope)) }), ..base };
+        let workspace_key = allow_workspace_identity.then(|| workspace_key(envelope, keys)).flatten();
+        return Unit { rid: Some(id), asked: Some(Asked { method: method(envelope), key: keys.frame(&without_id(envelope)), workspace_key }), ..base };
     }
     match reply_id(envelope) {
         Some(id) => Unit { rid: Some(id), ..base },
@@ -88,9 +187,8 @@ fn asking(step: usize, envelope: &Value, keys: &Keys) -> Unit {
 }
 
 /// A server message as one unit when all of it answers one request, else one unit per envelope.
-fn answering(step: usize, message: &Value, asked: &HashSet<String>) -> Vec<Unit> {
+fn answering(step: usize, message: &Value, rid: &impl Fn(&Value) -> Option<String>) -> Vec<Unit> {
     let kept: Vec<&Value> = envelopes(message).into_iter().filter(|e| tag(e) != PONG).collect();
-    let rid = |e: &Value| reply_id(e).filter(|id| asked.contains(id));
     let Some(first) = kept.first() else { return Vec::new() };
     let whole = kept.len() == envelopes(message).len();
     if whole && kept.iter().all(|e| rid(e) == rid(first)) {
@@ -99,10 +197,19 @@ fn answering(step: usize, message: &Value, asked: &HashSet<String>) -> Vec<Unit>
     kept.iter().map(|e| Unit { rid: rid(e), tag: tag(e).to_string(), ..unit(step, Dir::S2c, Payload::Json((*e).clone())) }).collect()
 }
 
-fn rebind(payload: &Payload, recorded: &str, live: &Value) -> Payload {
+fn rebind(payload: &Payload, recorded: &str, live: &Value, channels: &[(i64, i64)], sidecar: Option<(i64, i64)>) -> Payload {
     let Payload::Json(value) = payload else { return payload.clone() };
     let mut value = value.clone();
     let fix = |envelope: &mut Value| {
+        if let Some(id) = conductor::channel_id(envelope) {
+            if let Some((_, target)) = channels.iter().find(|(recorded, _)| *recorded == id) {
+                envelope["id"] = json!(target);
+            }
+            return;
+        }
+        if let Some((recorded, live)) = sidecar {
+            conductor::rebind_sidecar_reply(envelope, recorded, live);
+        }
         if let Some(fields) = envelope.as_object_mut() {
             for name in ["requestId", "id"] {
                 if fields.get(name).and_then(id_text).as_deref() == Some(recorded) {
@@ -137,6 +244,8 @@ struct Binding {
     script: usize,
     rid: String,
     live: Value,
+    channels: Vec<(i64, i64)>,
+    sidecar: Option<(i64, i64)>,
     asked_at: usize,
     units: Vec<usize>,
     next: usize,
@@ -154,13 +263,44 @@ pub struct Session {
     bindings: Vec<Binding>,
     satisfied: HashSet<usize>,
     used: HashSet<(usize, usize)>,
-    pushed: HashSet<usize>,
+    pushed: HashMap<usize, u64>,
+    request_values: Bindings,
+    workspace_requests: Bindings,
+    pending_workspaces: HashMap<(usize, usize), PendingWorkspace>,
     last_client_ms: u64,
+}
+
+#[derive(Default)]
+struct PendingWorkspace {
+    next: usize,
+    name: String,
+    branch: String,
+}
+
+impl PendingWorkspace {
+    fn expects(&self, probe: &conductor::WorkspaceRefProbe<'_>) -> bool {
+        probe.origin == (self.next % 2 == 1) && match self.next {
+            0 => !probe.branch.contains('/'),
+            1 => probe.branch == self.name,
+            2 => probe.branch.split_once('/').is_some_and(|(name, _)| name == self.name),
+            3 => probe.branch == self.branch,
+            _ => false,
+        }
+    }
+
+    fn accept(&mut self, probe: &conductor::WorkspaceRefProbe<'_>) {
+        match self.next {
+            0 => self.name = probe.branch.to_owned(),
+            2 => self.branch = probe.branch.to_owned(),
+            _ => {}
+        }
+        self.next += 1;
+    }
 }
 
 impl Session {
     pub fn new(script: usize, peers: Vec<usize>, label: String, now_ms: u64) -> Session {
-        Session { script, peers, label, matched: 0, reused: 0, cursor: 0, bindings: Vec::new(), satisfied: HashSet::new(), used: HashSet::new(), pushed: HashSet::new(), last_client_ms: now_ms }
+        Session { script, peers, label, matched: 0, reused: 0, cursor: 0, bindings: Vec::new(), satisfied: HashSet::new(), used: HashSet::new(), pushed: HashMap::new(), request_values: Bindings::default(), workspace_requests: Bindings::default(), pending_workspaces: HashMap::new(), last_client_ms: now_ms }
     }
 
     fn miss(&self, what: &str, reason: &str, received: &Value, near: Option<(&Script, &Unit, &Value)>) -> Out {
@@ -201,22 +341,93 @@ impl Session {
     }
 
     fn ask(&mut self, scripts: &[Script], envelope: &Value, keys: &Keys) -> Option<Out> {
-        let (wanted, key) = (method(envelope), keys.frame(&without_id(envelope)));
+        let wanted = method(envelope);
+        let mut normalized = without_id(envelope);
+        if !self.workspace_requests.is_empty() {
+            normalized = self.workspace_requests.value(&normalized);
+        }
+        let key = keys.frame(&normalized);
         let order: Vec<usize> = std::iter::once(self.script).chain(self.peers.iter().copied()).collect();
         let recorded: Vec<(usize, usize, &Asked)> = order
             .iter()
             .flat_map(|s| scripts[*s].units.iter().enumerate().filter_map(move |(u, unit)| unit.asked.as_ref().map(|a| (*s, u, a))))
             .filter(|(_, _, a)| a.method == wanted)
             .collect();
-        let candidates: Vec<Candidate> = recorded.iter().enumerate().map(|(at, (s, u, a))| Candidate { at, key: &a.key, used: self.used.contains(&(*s, *u)) }).collect();
-        let Some((at, reused)) = pick(&candidates, &key) else {
+        let workspace = conductor::WorkspaceIdentity::from_insert(envelope);
+        let inserted_chat = conductor::inserted_chat(envelope);
+        let cancel_target = conductor::cancel_target(envelope);
+        let probe = conductor::WorkspaceRefProbe::from_invoke(envelope);
+        let preflight_candidate = probe.as_ref().and_then(|probe| {
+            let mut masked = normalized.clone();
+            probe.mask(&mut masked)?;
+            let probe_key = keys.frame(&masked);
+            let empty = PendingWorkspace::default();
+            recorded.iter().enumerate().find_map(|(at, (s, u, _))| {
+                let preflight = scripts[*s].workspace_preflights.iter().find(|group| group.probes.iter().any(|(unit, _)| unit == u))?;
+                let pending = self.pending_workspaces.get(&(*s, preflight.insert)).unwrap_or(&empty);
+                let (expected, key) = preflight.probes.get(pending.next)?;
+                (*expected == *u && pending.expects(probe)
+                    && (key.strict == probe_key.strict || key.loose == probe_key.loose))
+                    .then_some((at, *s, preflight.insert))
+            })
+        });
+        let candidates: Vec<Candidate> = recorded.iter().enumerate().filter_map(|(at, (s, u, asked))| {
+            let used = self.used.contains(&(*s, *u));
+            let payload = &scripts[*s].units[*u].payload;
+            if scripts[*s].workspace_preflights.iter().any(|group| group.probes.iter().any(|(at, _)| at == u)) {
+                return None;
+            }
+            if !used && scripts[*s].workspace_preflights.iter().any(|group| group.insert == *u) {
+                let pending = self.pending_workspaces.get(&(*s, *u))?;
+                let workspace = workspace.as_ref()?;
+                if pending.next != 4 || pending.name != workspace.name || pending.branch != workspace.branch {
+                    return None;
+                }
+            }
+            if let Some(target) = &cancel_target {
+                let Payload::Json(request) = payload else { return None };
+                let recorded_target = conductor::cancel_target(request)?;
+                if self.request_values.text(&recorded_target) != *target {
+                    return None;
+                }
+            }
+            if let Some(chat) = inserted_chat.filter(|_| used) {
+                let Payload::Json(request) = payload else { return None };
+                if self.request_values.text(conductor::inserted_chat(request)?) != chat {
+                    return None;
+                }
+            }
+            if used && asked.workspace_key.is_some() {
+                let Payload::Json(request) = payload else { return None };
+                let recorded = conductor::WorkspaceIdentity::from_insert(request)?;
+                if !recorded.agrees_with(workspace.as_ref()?, &self.request_values) {
+                    return None;
+                }
+            }
+            Some(Candidate { at, key: &asked.key, used })
+        }).collect();
+        let exact = preflight_candidate.and_then(|_| candidates.iter()
+            .find(|candidate| !candidate.used && candidate.key.strict == key.strict));
+        let chosen = exact.map(|candidate| (candidate.at, false)).or_else(|| {
+            preflight_candidate.map(|(at, _, _)| (at, false))
+        }).or_else(|| pick(&candidates, &key)).or_else(|| {
+            let key = workspace_key(envelope, keys)?;
+            let alternatives: Vec<_> = candidates.iter().filter(|candidate| !candidate.used).filter_map(|candidate| {
+                Some(Candidate { at: candidate.at, key: recorded[candidate.at].2.workspace_key.as_ref()?, used: false })
+            }).collect();
+            pick(&alternatives, &key)
+        });
+        let Some((at, reused)) = chosen else {
             let what = if wanted.is_empty() { "<no method>" } else { wanted.as_str() };
             return Some(match recorded.first() {
                 Some((s, u, a)) => self.miss(what, "no recorded request of this method has this payload", &key.shown, Some((&scripts[*s], &scripts[*s].units[*u], &a.key.shown))),
                 None => self.miss(what, "the recording has no request of this method", &key.shown, None),
             });
         };
-        let (script, asked_at, _) = recorded[at];
+        if let (Some((_, script, insert)), Some(probe)) = (preflight_candidate.filter(|(candidate, _, _)| *candidate == at), probe.as_ref()) {
+            self.pending_workspaces.entry((script, insert)).or_default().accept(probe);
+        }
+        let (script, asked_at, asked) = recorded[at];
         let rid = scripts[script].units[asked_at].rid.clone().unwrap_or_default();
         let later = scripts[script].units.iter().enumerate().skip(asked_at + 1);
         let units = later.take_while(|(_, u)| !(u.asked.is_some() && u.rid.as_deref() == Some(rid.as_str()))).filter(|(_, u)| u.dir == Dir::S2c && u.rid.as_deref() == Some(rid.as_str())).map(|(i, _)| i).collect();
@@ -226,7 +437,30 @@ impl Session {
         }
         self.matched += 1;
         self.reused += u32::from(reused);
-        self.bindings.push(Binding { script, rid, live: envelope["id"].clone(), asked_at, units, next: 0 });
+        let (channels, sidecar) = match &scripts[script].units[asked_at].payload {
+            Payload::Json(recorded) => {
+                if let (Some(from), Some(to)) = (conductor::inserted_chat(recorded), inserted_chat) {
+                    self.request_values.bind(from, to);
+                }
+                if asked.workspace_key.is_some() {
+                    if let (Some(from), Some(to)) = (conductor::WorkspaceIdentity::from_insert(recorded), workspace) {
+                        from.bind(&to, &mut self.request_values);
+                        to.bind(&from, &mut self.workspace_requests);
+                    }
+                }
+                for path in scripts[script].request_bindings.get(&asked_at).into_iter().flatten() {
+                    if let (Some(from), Some(to)) = (recorded.pointer(path), envelope.pointer(path)) {
+                        self.request_values.learn(from, to);
+                    }
+                }
+                (
+                    conductor::channel_ids(recorded).into_iter().zip(conductor::channel_ids(envelope)).collect(),
+                    conductor::sidecar_request_id(recorded).zip(conductor::sidecar_request_id(envelope)),
+                )
+            },
+            _ => (Vec::new(), None),
+        };
+        self.bindings.push(Binding { script, rid, live: envelope["id"].clone(), channels, sidecar, asked_at, units, next: 0 });
         None
     }
 
@@ -264,23 +498,39 @@ impl Session {
                 let foreign = binding.script != self.script;
                 (foreign || self.open(own, Some(binding.asked_at), unit, quiet)).then_some(Next { foreign, unit, binding: Some(at) })
             });
-            let unasked = own.units.iter().enumerate().find(|(i, u)| u.dir == Dir::S2c && u.rid.is_none() && u.close.is_none() && !self.pushed.contains(i));
-            let pushed = unasked.filter(|(unit, _)| self.open(own, None, *unit, quiet)).map(|(unit, _)| Next { foreign: false, unit, binding: None });
+            let unasked = own.units.iter().enumerate().find(|(i, u)| unbound_push(u) && !self.pushed.contains_key(i));
+            let pushed = unasked.filter(|(unit, _)| {
+                self.open(own, None, *unit, quiet) && own.push_delays.get(unit).is_none_or(|(after, delay)| {
+                    if *delay == 0 {
+                        self.satisfied.contains(after)
+                    } else {
+                        self.pushed.get(after).is_some_and(|sent| now_ms.saturating_sub(*sent) >= *delay)
+                    }
+                })
+            }).map(|(unit, _)| Next { foreign: false, unit, binding: None });
             // two bindings of one recording tie on the unit: the one that asked first has the lower index and goes first
             let Some(Next { unit: next, binding, .. }) = answers.chain(pushed).min() else { break };
             match binding {
                 Some(at) => {
                     let binding = &mut self.bindings[at];
-                    out.push(Out::Send(rebind(&scripts[binding.script].units[next].payload, &binding.rid, &binding.live)));
+                    let payload = rebind(&scripts[binding.script].units[next].payload, &binding.rid, &binding.live, &binding.channels, binding.sidecar);
                     binding.next += 1;
+                    out.push(Out::Send(self.project(payload)));
                 }
                 None => {
-                    self.pushed.insert(next);
-                    out.push(Out::Send(own.units[next].payload.clone()));
+                    self.pushed.insert(next, now_ms);
+                    out.push(Out::Send(self.project(own.units[next].payload.clone())));
                 }
             }
         }
         out
+    }
+
+    fn project(&self, payload: Payload) -> Payload {
+        match payload {
+            Payload::Json(value) if !self.request_values.is_empty() => Payload::Json(self.request_values.value(&value)),
+            other => other,
+        }
     }
 
     fn scripted(&mut self, own: &Script, message: &Payload, keys: &Keys) -> Vec<Out> {
@@ -308,7 +558,7 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::interactions::interactions;
+    use crate::domain::interactions::{interactions, interactions_with_timing};
     use crate::domain::traffic::Event;
     use mimic_core::rules::{Rule, RuleSet};
 
@@ -338,6 +588,261 @@ mod tests {
 
     fn sent(out: &[Out]) -> Vec<Value> {
         out.iter().filter_map(|o| if let Out::Send(Payload::Json(v)) = o { Some(v.clone()) } else { None }).collect()
+    }
+
+    #[test]
+    fn workspace_creation_keeps_base_branch_and_replays_the_live_identity() {
+        // Given a workspace insert and a subsequent read with a generated directory, ref and path.
+        let insert = |id, name: &str, suffix, base| json!({
+            "type":"invoke","id":id,"cmd":"plugin:sql|execute","args":{
+                "query":"INSERT INTO workspaces (local_id, id, project_id, directory_name, workspace_name, active_session_id, branch, placeholder_branch_name, state, derived_status, initialization_parent_branch, intended_target_branch, hosting_server_url, workspace_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "values":["workspace","workspace","project",name,null,null,format!("{name}/{suffix}"),format!("{name}/{suffix}"),"creating","creating",base,base,"/",format!("/fixture/workspaces/{name}")]
+            }
+        });
+        let read = |id, path| json!({"type":"invoke","id":id,"cmd":"plugin:sql|select","args":{"query":"SELECT * FROM workspaces WHERE workspace_path = ?","values":[path]}});
+        let reply = |id, value| json!({"type":"response","id":id,"ok":true,"result":value});
+        let steps = [
+            Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+            frame(Dir::C2s, insert(1, "minnetonka", "voum3", "fixture-target")),
+            frame(Dir::S2c, reply(1, json!([1,1]))),
+            frame(Dir::C2s, read(2, "/fixture/workspaces/minnetonka")),
+            frame(Dir::S2c, reply(2, json!([{"directory_name":"minnetonka","branch":"minnetonka/voum3","workspace_path":"/fixture/workspaces/minnetonka","initialization_parent_branch":"fixture-target"}]))),
+        ];
+        let keys = Keys::new(&RuleSet::new(vec![]), &[], Default::default()).expect("rules");
+        let mut cassette = interactions(&steps).pop().expect("socket");
+        cassette.input["workspaceInserts"] = json!([1]);
+        let scripts = [Script::of(0, &cassette, &keys)];
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+
+        // When the client supplies a different generated name and ref in the right repository.
+        let mut inconsistent = insert(10, "thimphu", "pdni2", "fixture-target");
+        inconsistent["args"]["values"][7] = json!("elsewhere/pdni2");
+        assert!(matches!(live.client(&scripts, &Payload::Json(inconsistent), &keys, 90).as_slice(), [Out::Miss(_)]));
+        assert!(matches!(live.client(&scripts, &Payload::Json(insert(10, "thimphu", "pdni2", "other-target")), &keys, 90).as_slice(), [Out::Miss(_)]));
+        assert!(live.client(&scripts, &Payload::Json(insert(10, "thimphu", "pdni2", "fixture-target")), &keys, 100).is_empty());
+        live.due(&scripts, 100, 300);
+        assert!(live.client(&scripts, &Payload::Json(read(20, "/fixture/workspaces/thimphu")), &keys, 110).is_empty());
+
+        // Then the follow-up read uses the live identity and retains the pinned base.
+        assert_eq!(sent(&live.due(&scripts, 110, 300)), [reply(20, json!([{
+            "directory_name":"thimphu","branch":"thimphu/pdni2","workspace_path":"/fixture/workspaces/thimphu","initialization_parent_branch":"fixture-target"
+        }]))]);
+        assert!(live.client(&scripts, &Payload::Json(insert(30, "thimphu", "pdni2", "fixture-target")), &keys, 120).is_empty());
+        assert!(matches!(live.client(&scripts, &Payload::Json(insert(31, "wellington", "abcd1", "fixture-target")), &keys, 130).as_slice(), [Out::Miss(_)]));
+        assert!(matches!(live.client(&scripts, &Payload::Json(insert(32, "minnetonka", "voum3", "fixture-target")), &keys, 140).as_slice(), [Out::Miss(_)]));
+    }
+
+    #[test]
+    fn workspace_creation_replays_the_four_preflight_probes_for_the_same_live_identity() {
+        // Given a workspace was created after checking the short and qualified refs locally and on origin.
+        let probe = |id, repo, namespace, branch| {
+            let command = format!(r#"cd "{repo}" && git -c core.quotePath=false show-ref --verify --quiet '{namespace}{branch}'"#);
+            json!({"type":"invoke","id":id,"cmd":"execute_shell_command","args":{"command":command,"resourceCommand":command,"shell":"/bin/zsh","noRcs":true}})
+        };
+        let insert = |id, name: &str, branch: &str| json!({
+            "type":"invoke","id":id,"cmd":"plugin:sql|execute","args":{
+                "query":"INSERT INTO workspaces (local_id, id, project_id, directory_name, workspace_name, active_session_id, branch, placeholder_branch_name, state, derived_status, initialization_parent_branch, intended_target_branch, hosting_server_url, workspace_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "values":["workspace","workspace","project",name,null,null,branch,branch,"creating","creating","fixture-target","fixture-target","/",format!("/fixture/workspaces/{name}")]
+            }
+        });
+        let absent = |id| json!({"type":"response","id":id,"ok":true,"result":{"code":1,"stdout":"","stderr":""}});
+        let mut steps = vec![Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 }];
+        let repo = "/fixture/repo";
+        let namespaces = ["refs/heads/", "refs/remotes/origin/", "refs/heads/", "refs/remotes/origin/"];
+        let present = |id| json!({"type":"response","id":id,"ok":true,"result":{"code":0,"stdout":"","stderr":""}});
+        steps.push(frame(Dir::C2s, probe(0, repo, namespaces[0], "release")));
+        steps.push(frame(Dir::S2c, present(0)));
+        for (i, namespace) in namespaces.into_iter().enumerate() {
+            let id = i + 1;
+            let branch = if i < 2 { "bangkok" } else { "bangkok/600u4" };
+            steps.push(frame(Dir::C2s, probe(id, repo, namespace, branch)));
+            steps.push(frame(Dir::S2c, absent(id)));
+        }
+        steps.push(frame(Dir::C2s, insert(5, "bangkok", "bangkok/600u4")));
+        steps.push(frame(Dir::S2c, json!({"type":"response","id":5,"ok":true,"result":[1,1]})));
+        let keys = Keys::new(&RuleSet::new(vec![]), &[], Default::default()).expect("rules");
+        let cassette = interactions_with_timing(&steps, &vec![0; steps.len()]).pop().expect("socket");
+        let scripts = [Script::of(0, &cassette, &keys)];
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+        let ask = |live: &mut Session, request| live.client(&scripts, &Payload::Json(request), &keys, 100);
+
+        // When the renderer generates a different name in that repository.
+        assert!(ask(&mut live, probe(7, repo, namespaces[0], "release")).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 100, 300)), [present(7)]);
+        assert!(matches!(ask(&mut live, probe(6, "/fixture/other", namespaces[0], "thimphu")).as_slice(), [Out::Miss(_)]));
+        assert!(ask(&mut live, probe(10, repo, namespaces[0], "thimphu")).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 100, 300)), [absent(10)]);
+        assert!(matches!(ask(&mut live, probe(11, repo, namespaces[1], "elsewhere")).as_slice(), [Out::Miss(_)]));
+        assert!(matches!(ask(&mut live, insert(11, "thimphu", "thimphu/pdni2")).as_slice(), [Out::Miss(_)]));
+        for (i, branch) in ["thimphu", "thimphu/pdni2", "thimphu/pdni2"].into_iter().enumerate() {
+            let id = 12 + i;
+            assert!(ask(&mut live, probe(id, repo, namespaces[i + 1], branch)).is_empty());
+            assert_eq!(sent(&live.due(&scripts, 100, 300)), [absent(id)]);
+        }
+
+        // Then the only insert accepted is the one whose refs were just checked.
+        assert!(matches!(ask(&mut live, insert(20, "thimphu", "thimphu/other")).as_slice(), [Out::Miss(_)]));
+        assert!(ask(&mut live, insert(21, "thimphu", "thimphu/pdni2")).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 100, 300)), [json!({"type":"response","id":21,"ok":true,"result":[1,1]})]);
+        assert!(matches!(ask(&mut live, probe(22, repo, namespaces[0], "elsewhere")).as_slice(), [Out::Miss(_)]));
+    }
+
+    #[test]
+    fn replays_the_inserted_message_under_the_live_id() {
+        // Given an outbox insert followed by a read of the message it inserted.
+        let recorded = "24b71d45-3f93-4c97-9435-c76d41472a52";
+        let live_id = "cdbe0010-9f21-4634-ae7a-d38af363a4b2";
+        let ask = |id, cmd, query, message_id| {
+            json!({"type":"invoke","id":id,"cmd":cmd,"args":{"query":query,"values":[message_id]}})
+        };
+        let insert = |id, message_id| ask(id, "plugin:sql|execute", "INSERT OR IGNORE INTO session_messages_outbox", message_id);
+        let read = |id, message_id| ask(id, "plugin:sql|select", "SELECT * FROM session_messages_outbox WHERE message_id = ?", message_id);
+        let reply = |id, message_id| json!({"type":"response","id":id,"ok":true,"result":[{"message_id":message_id}]});
+        let steps = [
+            Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+            frame(Dir::C2s, insert(1, recorded)),
+            frame(Dir::S2c, json!({"type":"response","id":1,"ok":true,"result":[1,1]})),
+            frame(Dir::C2s, read(2, recorded)),
+            frame(Dir::S2c, reply(2, recorded)),
+        ];
+        let rules = RuleSet::new(vec![Rule::UuidOrdinal]);
+        let keys = Keys::new(&rules, &[], Default::default()).expect("rules");
+        let mut cassette = interactions(&steps).pop().expect("socket");
+        cassette.input["requestBindings"] = json!([{"step":1,"path":"/args/values/0"}]);
+        let scripts = [Script::of(0, &cassette, &keys)];
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+
+        // When a new client sends the same message with its own id and reads it back.
+        assert!(live.client(&scripts, &Payload::Json(insert(10, live_id)), &keys, 100).is_empty());
+        live.due(&scripts, 100, 300);
+        assert!(live.client(&scripts, &Payload::Json(read(20, live_id)), &keys, 110).is_empty());
+
+        // Then the response identifies the live message, as a real database would.
+        assert_eq!(sent(&live.due(&scripts, 110, 300)), [reply(20, live_id)]);
+    }
+
+    #[test]
+    fn cancels_the_chat_created_by_this_replay() {
+        // Given a recording that inserts a new chat and cancels it.
+        let recorded_id = "24b71d45-3f93-4c97-9435-c76d41472a52";
+        let live_id = "cdbe0010-9f21-4634-ae7a-d38af363a4b2";
+        let other_id = "ee42100c-1995-45a5-be3b-be06ce338b77";
+        let insert = |id, chat| json!({
+            "type": "invoke", "id": id, "cmd": "plugin:sql|execute",
+            "args": {"query": "INSERT INTO sessions (id, workspace_id, status, agent_type) VALUES (?, ?, 'idle', 'codex')", "values": [chat, "workspace"]}
+        });
+        let cancel = |id, chat, traceparent| {
+            let line = json!({"jsonrpc":"2.0", "method":"cancel", "params":{
+                "type":"cancel", "id":chat, "agentType":"codex", "cwd":"/fixture/workspace",
+                "traceparent":traceparent, "expectsTerminalResponse":false, "compressLogsAfterStop":true
+            }}).to_string();
+            json!({"type":"invoke", "id":id, "cmd":"rpc_to_sidecar", "args":{"agent":"codex","line":line}})
+        };
+        let reply = |id| json!({"type":"response", "id":id, "ok":true});
+        let (scripts, keys) = script(vec![
+            frame(Dir::C2s, insert(1, recorded_id)), frame(Dir::S2c, reply(1)),
+            frame(Dir::C2s, cancel(2, recorded_id, "00-15151515151515151515151515151515-4242424242424242-01")),
+            frame(Dir::S2c, reply(2)),
+        ]);
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+        let trace = "00-34343434343434343434343434343434-5656565656565656-01";
+
+        // When the renderer inserts and cancels its generated chat under a new trace.
+        assert!(matches!(live.client(&scripts, &Payload::Json(cancel(8, live_id, trace)), &keys, 90).as_slice(), [Out::Miss(_)]));
+        assert!(live.client(&scripts, &Payload::Json(insert(10, live_id)), &keys, 100).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 100, 300)), [reply(10)]);
+        assert!(live.client(&scripts, &Payload::Json(cancel(20, live_id, trace)), &keys, 110).is_empty());
+
+        // Then only the corresponding chat receives the recorded cancellation response.
+        assert_eq!(sent(&live.due(&scripts, 110, 300)), [reply(20)]);
+        assert!(matches!(live.client(&scripts, &Payload::Json(cancel(30, other_id, trace)), &keys, 120).as_slice(), [Out::Miss(_)]));
+        assert!(matches!(live.client(&scripts, &Payload::Json(cancel(31, recorded_id, trace)), &keys, 130).as_slice(), [Out::Miss(_)]));
+    }
+
+    #[test]
+    fn waits_between_recorded_turn_items_without_blocking_requested_replies() {
+        // Given two pushes separated by 2.5 seconds in the recording.
+        let first = json!({"type":"event","event":"rpc_from_sidecar","payload":{"line":"first item"}});
+        let second = json!({"type":"event","event":"rpc_from_sidecar","payload":{"line":"second item"}});
+        let response = |id| json!({"type":"response","id":id,"ok":true});
+        let invoke = |id, command| json!({"type":"invoke","id":id,"cmd":command,"args":{}});
+        let steps = [
+            Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+            frame(Dir::C2s, invoke(1, "start")), frame(Dir::S2c, response(1)),
+            frame(Dir::S2c, first.clone()), frame(Dir::S2c, second.clone()),
+            frame(Dir::C2s, invoke(2, "status")), frame(Dir::S2c, response(2)),
+        ];
+        let keys = Keys::new(&RuleSet::new(vec![]), &[], Default::default()).expect("rules");
+        let mut cassette = interactions(&steps).pop().expect("socket");
+        cassette.input["pushDelays"] = json!([
+            {"step":3,"afterStep":1,"ms":0},
+            {"step":4,"afterStep":3,"ms":2500},
+        ]);
+        let scripts = [Script::of(0, &cassette, &keys)];
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+
+        // When the renderer stays idle, neither push can precede its request.
+        assert!(live.due(&scripts, 3000, 300).is_empty());
+        live.client(&scripts, &Payload::Json(invoke(10, "start")), &keys, 3100);
+        assert_eq!(sent(&live.due(&scripts, 3100, 300)), [response(10), first]);
+        live.client(&scripts, &Payload::Json(invoke(20, "status")), &keys, 3105);
+        assert_eq!(sent(&live.due(&scripts, 3105, 300)), [response(20)]);
+
+        // Then the second push is only released at its recorded interval.
+        assert!(live.due(&scripts, 5599, 300).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 5600, 300)), [second]);
+    }
+
+    #[test]
+    fn conductor_replays_an_invoke_and_its_channel_under_live_ids() {
+        // Given Conductor's bootstrap recording with a subscription channel and a separate response.
+        let invoke = |id, channel: &str| json!({
+            "type": "invoke", "id": id, "cmd": "chat.history",
+            "args": {"chatId": "fixture-chat", "onMessage": channel},
+        });
+        let (scripts, keys) = script(vec![
+            frame(Dir::C2s, invoke(8, "__CHANNEL__:12")),
+            frame(Dir::S2c, json!({"type": "channel", "id": 12, "index": 0, "payload": {"text": "Fixture reply"}})),
+            frame(Dir::S2c, json!({"type": "response", "id": 8, "ok": true, "result": null})),
+        ]);
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+
+        // When the renderer asks for the same history with different invoke and channel IDs.
+        let out = live.client(&scripts, &Payload::Json(invoke(40, "__CHANNEL__:57")), &keys, 1);
+        assert!(out.is_empty(), "{out:?}");
+
+        // Then both frames use their respective live IDs and preserve the recorded order.
+        assert_eq!(sent(&live.due(&scripts, 1, 300)), vec![
+            json!({"type": "channel", "id": 57, "index": 0, "payload": {"text": "Fixture reply"}}),
+            json!({"type": "response", "id": 40, "ok": true, "result": null}),
+        ]);
+    }
+
+    #[test]
+    fn conductor_replays_a_sidecar_reply_with_the_live_inner_id() {
+        // Given a native invoke acknowledgement, a sidecar reply, and an unsolicited event.
+        let request = |outer, inner| json!({
+            "type": "invoke", "id": outer, "cmd": "rpc_to_sidecar",
+            "args": {"line": json!({"jsonrpc":"2.0", "id":inner, "method":"remoteControlStop", "params":{}}).to_string()},
+        });
+        let ack = |outer| json!({"type":"response", "id":outer, "ok":true, "result":null});
+        let event = |message: Value| json!({"type":"event", "event":"rpc_from_sidecar", "payload":{"line":message.to_string()}});
+        let reply = |inner| event(json!({"jsonrpc":"2.0", "id":inner, "result":{"stopped":true}}));
+        let unsolicited = event(json!({"jsonrpc":"2.0", "method":"notice", "params":{}}));
+        let (scripts, keys) = script(vec![
+            frame(Dir::C2s, request(2, 10)),
+            frame(Dir::S2c, ack(2)),
+            frame(Dir::S2c, reply(10)),
+            frame(Dir::S2c, unsolicited.clone()),
+        ]);
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+
+        // When replay receives the request under independent invoke and sidecar IDs.
+        let out = live.client(&scripts, &Payload::Json(request(40, 57)), &keys, 1);
+        assert!(out.is_empty(), "{out:?}");
+
+        // Then only the corresponding acknowledgement and response IDs change.
+        assert_eq!(sent(&live.due(&scripts, 1, 300)), [ack(40), reply(57), unsolicited]);
     }
 
     fn recorded() -> (Vec<Script>, Keys) {

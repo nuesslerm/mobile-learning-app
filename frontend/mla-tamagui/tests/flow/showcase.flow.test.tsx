@@ -4,8 +4,7 @@ import {
   createFlowApp,
   screen,
   userEvent,
-  waitFor,
-} from '@lib/flow-test-harness';
+  waitFor, flowSkin } from '@lib/flow-test-harness';
 import { useKeyboardStore } from '@lib/tamagui-design-system';
 import { Platform } from 'react-native';
 import { describe, expect, it } from 'vitest';
@@ -21,7 +20,7 @@ const pick = async (id: string) => {
   await userEvent.click(await screen.findByTestId(`ShowcaseItem-${id}`));
 };
 
-describe('Design system showcase', () => {
+describe.runIf(flowSkin === 'tamagui')('Design system showcase', () => {
   it('given the showcase route, when it renders, then the first item shows its Tamagui and Expo UI versions', async () => {
     await app.render('/showcase');
 

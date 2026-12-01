@@ -17,7 +17,7 @@ symptoms:
   - "The conclusion 'the claimed feature was never committed' is reported to the user, then contradicted when the user runs git fetch + git log HEAD..origin/<branch> and shows N unpulled commits that add exactly the missing code"
   - "After git reset --hard origin/<branch> (or an equivalent fast-forward), the previously 'missing' code is present"
 related_components:
-  - infra/oracle-cloud/vm-ops-api
+  - a removed directory
 tags: [git, stale-checkout, verification, handoff, fetch, branch-drift, grep-false-negative]
 ---
 

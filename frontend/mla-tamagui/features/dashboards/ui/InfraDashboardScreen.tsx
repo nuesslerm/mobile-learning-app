@@ -1,20 +1,11 @@
 import { Logger } from '@lib/logging';
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  ScreenHeader,
-  SegmentedControl,
-  Spinner,
-  Text,
-  TimeSeriesChart,
-  View,
-  type TimeSeries,
-} from '@lib/tamagui-design-system';
-import { backTo } from '@lib/tamagui-design-system/lib/backTo';
+import { type TimeSeriesChartProps } from '@lib/skin';
+import { Stack } from '@lib/skin/layout';
+import { Card, CardContent, CardHeader, ScreenHeader, ScreenScroll, SegmentedControl, Spinner, Text, TimeSeriesChart } from '@lib/skin/ui';
+
+type TimeSeries = TimeSeriesChartProps['series'][number];
+import { backTo } from '@lib/navigation';
 import { useEffect, useState } from 'react';
-import { ScrollView } from 'react-native';
-import { YStack } from '@lib/tamagui-design-system/primitives';
 
 import type { ReportingResult, SeriesWindow } from '../domain/ports';
 import { useDashboardsPorts } from '../state/ports';
@@ -238,7 +229,7 @@ export function InfraDashboardScreen() {
   }, [window]);
 
   return (
-    <View flex={1} bg="$background" testID="InfraDashboardScreen">
+    <Stack fill surface="base" testID="InfraDashboardScreen">
       <ScreenHeader
         glass
         testID="InfraDashboardScreenHeader"
@@ -248,11 +239,8 @@ export function InfraDashboardScreen() {
           backTo('/dashboards');
         }}
       />
-      <ScrollView
-        testID="InfraDashboardScreen-ScrollView"
-        contentContainerStyle={{ paddingVertical: 16, gap: 12 }}
-      >
-        <View mx="$4" testID="InfraWindowSelector">
+      <ScreenScroll testID="InfraDashboardScreen-ScrollView">
+        <Stack marginX="lg" testID="InfraWindowSelector">
           <SegmentedControl
             options={WINDOW_OPTIONS}
             value={window}
@@ -260,22 +248,17 @@ export function InfraDashboardScreen() {
               setState({ status: 'loading' });
               setWindow(value as SeriesWindow);
             }}
-            pressLog="off"
             testID="InfraWindowSelectorControl"
           />
-        </View>
+        </Stack>
         {state.status === 'loading' ? (
-          <View
-            items="center"
-            py="$6"
-            testID="InfraDashboardScreen-Loading"
-          >
-            <Spinner testID="InfraDashboardScreen-LoadingSpinner" />
-          </View>
+          <Stack align="center" paddingY={32} testID="InfraDashboardScreen-Loading">
+            <Spinner />
+          </Stack>
         ) : state.status === 'not-configured' ? (
           <Text
             variant="muted"
-            mx="$4"
+            marginX="lg"
             testID="InfraDashboardScreen-NotConfigured"
           >
             Reporting service is not configured, so there is nothing to chart.
@@ -283,14 +266,14 @@ export function InfraDashboardScreen() {
         ) : state.status === 'unreachable' ? (
           <Text
             variant="muted"
-            mx="$4"
+            marginX="lg"
             testID="InfraDashboardScreen-Unreachable"
           >
             Reporting service unreachable: {state.reason}. Charts are
             unavailable until it recovers.
           </Text>
         ) : (
-          <YStack gap="$3" px="$4" testID="InfraDashboardScreen-Content">
+          <Stack gap="md" paddingX="lg" testID="InfraDashboardScreen-Content">
             <Text
               variant="muted"
               testID="InfraDashboardScreen-Headroom"
@@ -356,7 +339,7 @@ export function InfraDashboardScreen() {
                       {container.name}
                     </Text>
                   </CardHeader>
-                  <CardContent gap="$3">
+                  <CardContent gap="md">
                     <TimeSeriesChart
                       series={[container.cpu]}
                       height={110}
@@ -379,9 +362,9 @@ export function InfraDashboardScreen() {
                 </Card>
               ))
             )}
-          </YStack>
+          </Stack>
         )}
-      </ScrollView>
-    </View>
+      </ScreenScroll>
+    </Stack>
   );
 }

@@ -130,27 +130,19 @@ fn ledger() -> Check {
 }
 
 /// `name=url` pairs: what the run reads from or deploys through, over the tailnet (`WF_PREFLIGHT_HEALTH` replaces the defaults).
-fn health_targets(env: &Env) -> Vec<(String, String, bool)> {
+fn health_targets() -> Vec<(String, String, bool)> {
     if let Some(list) = var("WF_PREFLIGHT_HEALTH") {
         return list.split(',').filter_map(|p| p.split_once('=')).map(|(n, u)| (n.to_string(), u.to_string(), true)).collect();
     }
     vec![
-        ("reporting-service".into(), format!("{}/health", env.vm_url), true),
-        ("remote-chat-agent".into(), wf_vmops::services::health_url("remote-chat-agent").unwrap_or_default().to_string(), false),
+        ("remote-chat-agent".into(), "http://remote-chat-agent-prod:8787/health".to_string(), false),
     ]
 }
 
-fn services(env: &Env) -> Vec<Check> {
+fn services() -> Vec<Check> {
     let mut out = Vec::new();
-    if var("WF_PREFLIGHT_HEALTH").is_none() {
-        out.push(match wf_vmops::vmops::send_routed("GET", "/health", None, HEALTH_TIMEOUT) {
-            Ok(reply) if (200..300).contains(&reply.status) => pass("vm-ops-api", "answers a signed /health"),
-            Ok(reply) => fail("vm-ops-api", format!("answered HTTP {}", reply.status), "wf vm ops status; every deploy leg goes through it"),
-            Err(why) => fail("vm-ops-api", crate::ci_comment::cut(&why, 200), "the tailnet or the VM is down; every deploy leg goes through vm-ops-api (wf vm net up)"),
-        });
-    }
-    for (name, url, required) in health_targets(env) {
-        let check = match cli_http::Request::get(&url).via(wf_vmops::vmops::tailnet_via()).timeout(HEALTH_TIMEOUT).send() {
+    for (name, url, required) in health_targets() {
+        let check = match cli_http::Request::get(&url).via(wf_tailnet::tailnet::via()).timeout(HEALTH_TIMEOUT).send() {
             Ok(r) if r.ok() => pass(name.clone(), "answers /health"),
             Ok(r) => fail(name.clone(), format!("answered HTTP {}", r.status), format!("wf vm logs {name}")),
             Err(why) => fail(name.clone(), crate::ci_comment::cut(&why, 200), "the service or the tailnet is down"),
@@ -183,7 +175,7 @@ fn run_checks(skip: &[&str]) -> Result<Vec<Check>, String> {
         ("secrets", Box::new(|| vec![secrets()])),
         ("build-cache", Box::new(|| vec![build_cache()])),
         ("ledger", Box::new(|| vec![ledger()])),
-        ("services", Box::new(|| services(&env))),
+        ("services", Box::new(services)),
         ("github", Box::new(|| vec![github(&env)])),
     ];
     let mut checks: Vec<Check> = Vec::new();

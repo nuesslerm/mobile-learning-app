@@ -35,6 +35,20 @@ impl Sessions {
     }
 }
 
+impl Sessions {
+    pub fn can_allow_edits(&self, thread: &str, approval: &str) -> bool {
+        self.claude.can_allow_edits(thread, approval)
+    }
+
+    pub fn form_len(&self, thread: &str, request: &str) -> Option<usize> {
+        self.codex.form_len(thread, request)
+    }
+
+    pub fn answer_form(&self, thread: &str, request: &str, answers: Vec<String>) -> bool {
+        self.codex.answer_form(thread, request, Some(answers))
+    }
+}
+
 #[async_trait]
 impl SessionDriver for Sessions {
     async fn start(&self, workspace: &str, linker: &dyn Linker, cwd: &Path) -> Result<(), String> {
@@ -64,7 +78,9 @@ impl SessionDriver for Sessions {
     }
 
     fn answer_input(&self, thread: &str, request: &str, answer: Option<String>) -> bool {
-        self.claude.answer_input(thread, request, answer.clone()) || self.opencode.answer_input(thread, request, answer)
+        self.claude.answer_input(thread, request, answer.clone())
+            || self.codex.answer_input(thread, request, answer.clone())
+            || self.opencode.answer_input(thread, request, answer)
     }
 
     fn alive(&self, thread: &str) -> bool {

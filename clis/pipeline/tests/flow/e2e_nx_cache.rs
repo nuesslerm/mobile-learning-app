@@ -7,33 +7,21 @@ fn read(path: &str) -> String {
 }
 
 #[test]
-fn the_e2e_workflow_restores_the_nx_cache_before_it_asks_which_tests_are_replayed_and_saves_it_after_the_run() {
-    // Given the e2e workflow
-    let text = read(".github/workflows/e2e-tests.yml");
-
-    // When the order of its steps is read
-    let restore = text.find("mode: restore\n          stage: ${{ inputs.platform }}-e2e-tests-").expect("an Nx restore of the platform's stage");
-    let pick = text.find("- name: Which e2e tests").expect("the pick step");
-    let run = text.find("- name: Run the e2e tests").expect("the run step");
-    let save = text.find("mode: save\n          stage: ${{ inputs.platform }}-e2e-tests-").expect("an Nx save of the platform's stage");
-
-    // Then the probe that decides which tests replay reads a restored cache, and the save comes after the run
-    assert!(restore < pick, "the restore must precede the replay probe");
-    assert!(run < save, "the save must follow the run");
-
-    // And both steps are the shared action, bounded, never failing the job, named by platform and shard so no two shards write one key
-    for at in [restore, save] {
-        let head = &text[text[..at].rfind("- uses: ./.github/actions/nx-cache").expect("the action is used")..at];
-        assert!(head.contains("timeout-minutes: 5") && head.contains("continue-on-error: true"), "{head}");
-        assert!(text[at..].lines().nth(1).unwrap().contains("e2e-tests-${{ inputs.shard || 1 }}of${{ inputs.shards || 1 }}"), "{}", &text[at..at + 200]);
+fn the_e2e_workflows_connect_to_azure_before_they_probe_for_cached_results() {
+    // Given the hosted E2E workflows
+    for (path, probe) in [("e2e-tests.yml", "Which e2e tests"), ("ios-e2e-tests.yml", "Check for cached journeys")] {
+        let text = read(&format!(".github/workflows/{path}"));
+        // When the login and replay probe steps are read
+        let login = text.find("- uses: ./.github/actions/azure-nx-cache").unwrap();
+        let probe = text.find(&format!("- name: {probe}")).unwrap();
+        // Then Azure is available at the probe, and fresh runs bypass the login
+        assert!(login < probe, "{path}");
+        let step = &text[login..probe];
+        assert!(step.contains("!inputs.fresh") && step.contains("continue-on-error: true"), "{step}");
+        if path == "e2e-tests.yml" {
+            assert!(step.contains("!inputs.flags"), "{step}");
+        }
     }
-
-    // And the save runs after a failed test too (the tests that passed are kept), but never for a cancelled job
-    let save_step = &text[text[..save].rfind("- uses: ./.github/actions/nx-cache").unwrap()..save];
-    assert!(save_step.contains("!cancelled()"), "{save_step}");
-
-    // And never for a run with test flags, whose pass would be stored under the hash of an unflagged run
-    assert!(save_step.contains("!inputs.flags"), "{save_step}");
 }
 
 /// The command of an e2e target the way the generator writes it, for a test `probe` on `platform` in a scratch workspace.

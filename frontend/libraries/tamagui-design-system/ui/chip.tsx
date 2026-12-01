@@ -21,14 +21,14 @@ export type ChipProps = {
   testID?: string;
 };
 
-const SIZE_PROPS: Record<ChipSize, { px: '$2.5' | '$3'; py: '$1' | '$1.5' }> = {
-  sm: { px: '$2.5', py: '$1' },
-  md: { px: '$3', py: '$1.5' },
+const SIZE_PROPS: Record<ChipSize, { px: '2-5' | '3'; py: '1' | '1-5' }> = {
+  sm: { px: '2-5', py: '1' },
+  md: { px: '3', py: '1-5' },
 };
 
-const LABEL_COLOR: Record<'on' | 'off', '$color1' | '$color'> = {
-  on: '$color1',
-  off: '$color',
+const LABEL_COLOR: Record<'on' | 'off', 'color1' | 'color'> = {
+  on: 'color1',
+  off: 'color',
 };
 
 /**
@@ -58,12 +58,12 @@ export function Chip({
     <XStack
       testID={testID}
       items="center"
-      gap="$1.5"
+      gap="1-5"
       rounded={9999}
       borderWidth={1}
-      borderColor="$borderColor"
-      bg={selected ? '$color9' : '$color3'}
-      pressStyle={{ opacity: 0.7 }}
+      borderColor="border-color"
+      bg={selected ? "color9" : "color3"}
+      opacity="press:0.7"
       cursor="pointer"
       {...SIZE_PROPS[size]}
       onPress={handlePress}
@@ -75,7 +75,7 @@ export function Chip({
           color={LABEL_COLOR[tone]}
         />
       ) : null}
-      <Text size={size === 'sm' ? '$1' : '$2'} color={LABEL_COLOR[tone]}>
+      <Text size={size === 'sm' ? '1' : '2'} color={LABEL_COLOR[tone]}>
         {label}
       </Text>
     </XStack>

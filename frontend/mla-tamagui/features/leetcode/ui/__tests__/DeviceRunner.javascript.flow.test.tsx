@@ -1,4 +1,4 @@
-import { createFakeAudioRecorder, createFakeVoiceEditTransport, screen, userEvent, waitFor, type FlowSession } from '@lib/flow-test-harness';
+import { createFakeAudioRecorder, createFakeVoiceEditTransport, screen, userEvent, waitFor, type FlowSession, setStackHeadersRendered } from '@lib/flow-test-harness';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { app } from '../../../../tests/flow/app';
@@ -35,6 +35,7 @@ function setup(javascript: FakePageScript = {}) {
 }
 
 async function renderEditor(gateway: LeetCodeGatewayPort, deviceRunner: LeetCodePortOverrides['deviceRunner'], search: Record<string, string> = { lang: 'javascript' }): Promise<FlowSession> {
+  setStackHeadersRendered(true);
   const ports: LeetCodePortOverrides = {
     gateway,
     voice: createFakeVoiceEditTransport() as unknown as VoiceEditTransportPort,

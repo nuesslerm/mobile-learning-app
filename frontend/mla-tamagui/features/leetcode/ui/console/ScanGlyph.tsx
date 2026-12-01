@@ -1,5 +1,5 @@
-import { useReducedMotion } from '@lib/tamagui-design-system';
-import { useTheme } from '@lib/tamagui-design-system/primitives';
+import { useSkinTheme } from '@lib/skin';
+import { useReducedMotion } from '@lib/skin/ui';
 import React from 'react';
 import { View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
@@ -12,10 +12,10 @@ const GLOW = [0.3, 0.2, 0.12, 0.06];
 
 /** A small window with a grid, two pulsing dots and a scan line sweeping down it; with reduced motion the line stops at 60% and the dots stay lit. */
 export function ScanGlyph() {
-  const theme = useTheme();
+  const { colors } = useSkinTheme();
   const reduced = useReducedMotion();
-  const amber = theme.warning?.val ?? '#f5a623';
-  const frame = theme.borderColor?.val ?? '#888';
+  const amber = colors.statusAmber;
+  const frame = colors.borderSubtle;
   const sweep = useSharedValue(0);
   const pulse = useSharedValue(1);
 

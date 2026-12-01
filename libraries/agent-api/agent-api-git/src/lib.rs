@@ -64,7 +64,7 @@ pub const SPECS: [Spec; 23] = [
     spec(REFS, exec_git::GIT_REFS, &["kind", "query", "limit"]),
     spec(HISTORY, exec_git::GIT_LOG, &["rev", "path", "limit", "skip"]),
     spec(DIFF, exec_git::GIT_DIFF, &["path", "base", "head", "staged"]),
-    spec(COMPARE, exec_git::GIT_COMPARE, &["base", "head", "limit"]),
+    spec(COMPARE, exec_git::GIT_COMPARE, &["base", "head", "limit", "direct"]),
     spec(STAGE, exec_git::GIT_STAGE, &["paths"]),
     spec(UNSTAGE, exec_git::GIT_UNSTAGE, &["paths"]),
     spec(DISCARD, exec_git::GIT_DISCARD, &["paths", "scope", "untracked", "source"]),

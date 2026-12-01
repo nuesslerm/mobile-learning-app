@@ -1,0 +1,61 @@
+{
+  "suite": "featurebaselines",
+  "step": "final-given-a-paired-desktop-with-threads-when-the-co-842920",
+  "scheme": "light",
+  "snapshot": "featurebaselines/final-given-a-paired-desktop-with-threads-when-the-co-842920.html",
+  "viewport": {
+    "width": 393,
+    "height": 852
+  },
+  "screen": {
+    "width": 393,
+    "height": 852,
+    "page_height": 852
+  },
+  "summary": {
+    "testids": [
+      "AppDrawer",
+      "AppDrawerTitle",
+      "DrawerItemHome",
+      "DrawerItemHomeLabel",
+      "DrawerItemShowcase",
+      "DrawerItemShowcaseLabel",
+      "DrawerItemCodingAgent",
+      "DrawerItemCodingAgentLabel",
+      "DrawerItemTamil",
+      "DrawerItemTamilLabel",
+      "DrawerItemSettings",
+      "DrawerItemSettingsLabel",
+      "DrawerItemDashboards",
+      "DrawerItemDashboardsLabel",
+      "AppDrawerFooter",
+      "AppDrawerAccount",
+      "AppDrawerCodingAgent",
+      "OrcaHome",
+      "skin-home-header",
+      "skin-unpaired-steps",
+      "skin-unpaired-step",
+      "skin-pair-desktop",
+      "skin-home-tab-bar",
+      "HomeTab-feed",
+      "HomeTab-bots",
+      "HomeTab-agents",
+      "HomeTab-usage",
+      "HomeTab-automations"
+    ],
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nFeed\nConnect your desktop\nPair with Orca on your computer to check on your agents, jump into any terminal, and drive work from your phone.\n1\nOpen Orca desktop\nGo to Settings → Mobile and generate a pairing QR code.\n2\nScan the code\nTap Pair desktop below, then point your camera at the QR code on yo"
+  },
+  "timings": {
+    "render_ms": 202
+  },
+  "name": "featurebaselines/final-given-a-paired-desktop-with-threads-when-the-co-842920.light",
+  "image": {
+    "width": 360,
+    "height": 780
+  },
+  "tolerance": {
+    "threshold": 0.1,
+    "max_ratio": 0.0001,
+    "ignore": []
+  }
+}

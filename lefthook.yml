@@ -1,5 +1,4 @@
-# Pre-commit is the docs/plans/greenfield/requirements.md §2.8 budget (<= 5 jobs: `wf check --staged`, secrets).
-# Every other check lives in the `post-land` hook: `pnpm run checks:post-land` (lefthook run post-land --all-files).
+# Pre-commit checks the pending commit. The pipeline flow suite runs in CI.
 # Lefthook configuration
 # https://lefthook.dev/configuration/
 #
@@ -24,7 +23,7 @@ pre-commit:
   parallel: true
   jobs:
     - name: verify
-      # ESLint per owning package, simplicity budget, wf bundle freshness, affected typecheck/test:unit (use-cases/verify/gate.ts); the flow suites run in CI.
+      # Lint per owning package, simplicity budget, bundle freshness, and affected typecheck/test:unit.
       # 8GB heap: type-aware linting of a huge staged set OOMs at Node's default; it is a limit, not a reservation.
       # Through the lazy launcher: it builds the `wf` of the checked-out tree (cargo's own freshness), so the gate is never an older build on PATH.
       run: NODE_OPTIONS=--max-old-space-size=8192 cargo run -q --locked --manifest-path clis/Cargo.toml -p wf-lazy -- check --staged
@@ -51,11 +50,6 @@ pre-commit:
       # clis/pipeline/data/layout-known.json fails, and so does a known entry that no longer occurs.
       glob: '{**/Cargo.toml,**/package.json,**/project.json,clis/pipeline/data/*.json,.ls-lint.yml,**/src/*,docs/solutions/architecture/package-shapes.md,backend/arch-rules/*.yml,clis/arch-rules/*.yml,frontend/feature-kit/*.cjs,frontend/mla-tamagui/features/*.cjs}'
       run: cargo run -q --locked --manifest-path clis/Cargo.toml -p wf-lazy -- check --layout --strict
-
-    - name: workflows
-      # The pipeline crate's flow tests read every workflow and action as text (no step writes into the checkout, the jobs the callers share, the tags). Always run, through Nx:
-      # `.github/**` is an input of the task, so an unchanged tree replays in about 2 s and a changed one runs (about 15 s); actionlint alone let a red workflow reach CI once.
-      run: pnpm exec nx run crate-pipeline:cargo-flow
 
 post-land:
   parallel: true

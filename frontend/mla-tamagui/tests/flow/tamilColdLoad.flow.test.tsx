@@ -35,7 +35,7 @@ describe('Tamil routes opened cold from the web export', () => {
   ])('given a cold load of /tamil/%s, when the browser hydrates the prerendered page, then React reports nothing and the lesson shows', async (lessonId, glyph) => {
     const caught = hydrationErrors();
     await app.render(`/tamil/${lessonId}`, { prerender: 'export' });
-    await waitFor(() => expect(screen.getByTestId('TamilPracticeGlyph').textContent).toBe(glyph));
+    await waitFor(() => expect(screen.getByTestId('TamilWriteCanvasGuideGlyph').textContent).toBe(glyph));
     caught.stop();
     expect(caught.seen).toEqual([]);
   });
@@ -50,6 +50,14 @@ describe('Tamil routes opened cold from the web export', () => {
       expect(caught.seen).toEqual([]);
     }
   );
+
+  it('given a cold link to the last letter of a lesson, when the pad hydrates, then the writing session stays within the lesson', async () => {
+    const caught = hydrationErrors();
+    await app.render('/tamil/write/uyir-uu', { prerender: 'export', search: { lessonId: 'uyir-1' } });
+    await waitFor(() => expect(screen.getByLabelText('Next character').getAttribute('aria-disabled')).toBe('true'));
+    caught.stop();
+    expect(caught.seen).toEqual([]);
+  });
 
   it('given a cold load of a track, when the browser hydrates the prerendered page, then React reports nothing and the tiles show', async () => {
     const caught = hydrationErrors();

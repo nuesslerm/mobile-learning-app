@@ -26,25 +26,11 @@ import {
   type SpanLine,
   type TestTierResult,
 } from '../domain';
-import {
-  Admonition,
-  Badge,
-  type BadgeProps,
-  BarChart,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  LineChart,
-  ListItem,
-  PieChart,
-  StatTile,
-  Text,
-  View,
-} from '@lib/tamagui-design-system';
-import { Clock, Server, TriangleAlert } from '@lib/tamagui-design-system/icons';
+import { type BadgeProps } from '@lib/skin';
+import { Stack } from '@lib/skin/layout';
+import { Admonition, Badge, BarChart, Button, Card, CardContent, CardHeader, LineChart, ListItem, PieChart, Spinner, StatTile, Text } from '@lib/skin/ui';
 import React from 'react';
-import { ActivityIndicator, Pressable, ScrollView } from 'react-native';
+import { Pressable, ScrollView } from 'react-native';
 
 import { useHealthReportHistory } from '../state/useHealthReportHistory';
 
@@ -54,15 +40,12 @@ import {
   type GoldenScreenshotViewerState,
 } from './GoldenScreenshotViewer';
 
-/**
- * Badge has no dedicated `warning` variant (see design-system/ui/badge.tsx) —
- * `secondary` is the closest existing token for a caution level that isn't
- * an outright error.
- */
-function levelBadgeVariant(level: string): BadgeProps['variant'] {
+type BadgeTone = NonNullable<BadgeProps['tone']>;
+
+function levelBadgeTone(level: string): BadgeTone {
   const normalized = level.toLowerCase();
-  if (normalized === 'error') return 'destructive';
-  if (normalized === 'warn' || normalized === 'warning') return 'secondary';
+  if (normalized === 'error') return 'danger';
+  if (normalized === 'warn' || normalized === 'warning') return 'muted';
   return 'outline';
 }
 
@@ -114,7 +97,7 @@ function buildErrorSnapshotDrill(report: HealthReport): DrillState {
       subtitle: `${e.errorCount} error-level row${e.errorCount === 1 ? '' : 's'} (last ${e.windowHours}h)`,
       badge: {
         label: String(e.errorCount),
-        variant: e.errorCount > 0 ? 'destructive' : 'success',
+        tone: e.errorCount > 0 ? 'danger' : 'success',
       },
       raw: {
         source: e.source,
@@ -146,7 +129,7 @@ function buildUptimeDrill(app: string, reports: HealthReport[]): DrillState {
       subtitle: entry.reachable ? 'up' : (entry.error ?? 'down'),
       badge: {
         label: entry.reachable ? 'up' : 'down',
-        variant: entry.reachable ? 'success' : 'destructive',
+        tone: entry.reachable ? 'success' : 'danger',
       },
       raw: {
         generatedAt: report.generatedAt,
@@ -169,7 +152,7 @@ function buildLogLevelDrill(level: string, lines: LogLine[]): DrillState {
       id: `${level}-${l.dt}-${index}`,
       title: l.module,
       subtitle: l.dt,
-      badge: { label: l.level, variant: levelBadgeVariant(l.level) },
+      badge: { label: l.level, tone: levelBadgeTone(l.level) },
       raw: { dt: l.dt, level: l.level, module: l.module, message: l.message },
     })),
   };
@@ -180,7 +163,7 @@ function logLineToDrillItem(line: LogLine, index: number): DrillItem {
     id: `log-${line.dt}-${index}`,
     title: line.module,
     subtitle: line.dt,
-    badge: { label: line.level, variant: levelBadgeVariant(line.level) },
+    badge: { label: line.level, tone: levelBadgeTone(line.level) },
     raw: {
       dt: line.dt,
       level: line.level,
@@ -199,11 +182,11 @@ function spanToDrillItem(span: SpanLine, index: number): DrillItem {
       span.statusCode !== undefined
         ? {
             label: String(span.statusCode),
-            variant:
+            tone:
               span.statusCode >= 500
-                ? 'destructive'
+                ? 'danger'
                 : span.statusCode >= 400
-                  ? 'secondary'
+                  ? 'muted'
                   : 'success',
           }
         : undefined,
@@ -217,11 +200,9 @@ function spanToDrillItem(span: SpanLine, index: number): DrillItem {
   };
 }
 
-function caseStatusBadgeVariant(
-  status: 'passed' | 'failed' | 'skipped'
-): BadgeProps['variant'] {
+function caseStatusBadgeTone(status: 'passed' | 'failed' | 'skipped'): BadgeTone {
   if (status === 'passed') return 'success';
-  if (status === 'failed') return 'destructive';
+  if (status === 'failed') return 'danger';
   return 'outline';
 }
 
@@ -235,7 +216,7 @@ function buildTestTierDrill(pkgName: string, tier: TestTierResult): DrillState {
           id: `${pkgName}-${tier.tier}-unavailable`,
           title: 'Unavailable in this environment',
           subtitle: tier.unavailableReason,
-          badge: { label: 'skipped', variant: 'outline' },
+          badge: { label: 'skipped', tone: 'outline' },
           raw: { reason: tier.unavailableReason },
         },
       ],
@@ -248,7 +229,7 @@ function buildTestTierDrill(pkgName: string, tier: TestTierResult): DrillState {
       id: `${pkgName}-${tier.tier}-${index}`,
       title: c.name,
       subtitle: c.suite,
-      badge: { label: c.status, variant: caseStatusBadgeVariant(c.status) },
+      badge: { label: c.status, tone: caseStatusBadgeTone(c.status) },
       raw: {
         suite: c.suite,
         name: c.name,
@@ -287,10 +268,10 @@ function ErrorTrendChart({
   if (points.length === 1) {
     const report = reports[0];
     return (
-      <View
-        bg="$color3"
-        gap="$2"
-        py="$2"
+      <Stack
+        surface="raised"
+        gap="sm"
+        paddingY="sm"
         testID="ServiceReportScreen-ErrorTrendChart"
       >
         <Pressable
@@ -303,12 +284,7 @@ function ErrorTrendChart({
           }
           testID="ServiceReportScreen-ErrorTrendChart-SinglePoint-Pressable"
         >
-          <Badge
-            variant={hasErrors ? 'destructive' : 'success'}
-            testID="ServiceReportScreen-ErrorTrendChart-SinglePoint"
-          >
-            {`${points[0].totalErrors} errors`}
-          </Badge>
+          <Badge label={`${points[0].totalErrors} errors`} tone={hasErrors ? 'danger' : 'success'} testID="ServiceReportScreen-ErrorTrendChart-SinglePoint" />
         </Pressable>
         <Text
           variant="muted"
@@ -317,7 +293,7 @@ function ErrorTrendChart({
           Total error count across last snapshot — trend needs at least 2 to
           draw a line
         </Text>
-      </View>
+      </Stack>
     );
   }
 
@@ -325,7 +301,7 @@ function ErrorTrendChart({
   const oldestFirstReports = [...reports].reverse();
 
   return (
-    <View bg="$color3" testID="ServiceReportScreen-ErrorTrendChart">
+    <Stack surface="raised" testID="ServiceReportScreen-ErrorTrendChart">
       <LineChart
         data={points.map((p, index) => ({
           value: p.totalErrors,
@@ -343,7 +319,7 @@ function ErrorTrendChart({
       >
         {caption}
       </Text>
-    </View>
+    </Stack>
   );
 }
 
@@ -362,7 +338,7 @@ function ServiceUptimeChart({
     );
   }
   return (
-    <View bg="$color3" testID="ServiceReportScreen-UptimeChart">
+    <Stack surface="raised" testID="ServiceReportScreen-UptimeChart">
       <BarChart
         data={summary.map((s) => ({
           label: serviceShortLabel(s.app),
@@ -377,7 +353,7 @@ function ServiceUptimeChart({
       <Text variant="muted" testID="ServiceReportScreen-UptimeChart-Caption">
         {`Uptime % across last ${summary[0]?.totalCount ?? 0} snapshot(s) per service — tap a bar for details`}
       </Text>
-    </View>
+    </Stack>
   );
 }
 
@@ -397,7 +373,7 @@ function LogLevelsChart({
     );
   }
   return (
-    <View bg="$color3" testID="ServiceReportScreen-LogLevelsChart">
+    <Stack surface="raised" testID="ServiceReportScreen-LogLevelsChart">
       <PieChart
         data={counts.map((c) => ({
           label: c.level,
@@ -412,7 +388,7 @@ function LogLevelsChart({
       <Text variant="muted" testID="ServiceReportScreen-LogLevelsChart-Caption">
         Recent log lines by level — tap a slice or legend row for details
       </Text>
-    </View>
+    </Stack>
   );
 }
 
@@ -428,7 +404,7 @@ function ServiceStatusGrid({
   onServicePress: (app: string) => void;
 }) {
   return (
-    <View gap="$2" testID="ServiceReportScreen-ServiceStatusGrid">
+    <Stack gap="sm" testID="ServiceReportScreen-ServiceStatusGrid">
       {report.services.map((service) => (
         <ListItem
           key={service.app}
@@ -437,9 +413,9 @@ function ServiceStatusGrid({
           }}
           testID={`ServiceReportScreen-ServiceRow-${service.app}`}
         >
-          <View testID={`ServiceReportScreen-ServiceRow-${service.app}-Row`}>
-            <View
-              gap="$0.5"
+          <Stack testID={`ServiceReportScreen-ServiceRow-${service.app}-Row`}>
+            <Stack
+              gap={2}
               testID={`ServiceReportScreen-ServiceRow-${service.app}-Info`}
             >
               <Text
@@ -465,17 +441,12 @@ function ServiceStatusGrid({
                   {service.error}
                 </Text>
               ) : null}
-            </View>
-            <Badge
-              variant={service.reachable ? 'success' : 'destructive'}
-              testID={`ServiceReportScreen-ServiceRow-${service.app}-Badge`}
-            >
-              {service.reachable ? 'up' : 'down'}
-            </Badge>
-          </View>
+            </Stack>
+            <Badge label={service.reachable ? 'up' : 'down'} tone={service.reachable ? 'success' : 'danger'} testID={`ServiceReportScreen-ServiceRow-${service.app}-Badge`} />
+          </Stack>
         </ListItem>
       ))}
-    </View>
+    </Stack>
   );
 }
 
@@ -495,7 +466,7 @@ function RecentLogsList({
   }
 
   return (
-    <View gap="$2" testID="ServiceReportScreen-RecentLogs-List">
+    <Stack gap="sm" testID="ServiceReportScreen-RecentLogs-List">
       {lines.map((line, index) => (
         <ListItem
           // eslint-disable-next-line react/no-array-index-key -- dt/module/message can repeat; index disambiguates
@@ -505,47 +476,42 @@ function RecentLogsList({
           }}
           testID={`ServiceReportScreen-RecentLogs-Row-${index}`}
         >
-          <View
-            gap="$1"
+          <Stack
+            gap="xs"
             testID={`ServiceReportScreen-RecentLogs-Row-${index}-Content`}
           >
-            <View
-              gap="$2"
+            <Stack
+              gap="sm"
               testID={`ServiceReportScreen-RecentLogs-Row-${index}-Header`}
             >
-              <View
-                gap="$2"
+              <Stack
+                gap="sm"
                 testID={`ServiceReportScreen-RecentLogs-Row-${index}-Meta`}
               >
-                <Badge
-                  variant={levelBadgeVariant(line.level)}
-                  testID={`ServiceReportScreen-RecentLogs-Row-${index}-LevelBadge`}
-                >
-                  {line.level}
-                </Badge>
+                <Badge label={line.level} tone={levelBadgeTone(line.level)} testID={`ServiceReportScreen-RecentLogs-Row-${index}-LevelBadge`} />
                 <Text
                   variant="strong"
                   testID={`ServiceReportScreen-RecentLogs-Row-${index}-Module`}
                 >
                   {line.module}
                 </Text>
-              </View>
+              </Stack>
               <Text
                 variant="muted"
                 testID={`ServiceReportScreen-RecentLogs-Row-${index}-Timestamp`}
               >
                 {line.dt}
               </Text>
-            </View>
+            </Stack>
             <Text
               testID={`ServiceReportScreen-RecentLogs-Row-${index}-Message`}
             >
               {line.message}
             </Text>
-          </View>
+          </Stack>
         </ListItem>
       ))}
-    </View>
+    </Stack>
   );
 }
 
@@ -565,7 +531,7 @@ function RecentTracesList({
   }
 
   return (
-    <View gap="$2" testID="ServiceReportScreen-RecentTraces-List">
+    <Stack gap="sm" testID="ServiceReportScreen-RecentTraces-List">
       {spans.map((span, index) => (
         <ListItem
           // eslint-disable-next-line react/no-array-index-key -- dt/service/name can repeat; index disambiguates
@@ -575,12 +541,12 @@ function RecentTracesList({
           }}
           testID={`ServiceReportScreen-RecentTraces-Row-${index}`}
         >
-          <View
-            gap="$2"
+          <Stack
+            gap="sm"
             testID={`ServiceReportScreen-RecentTraces-Row-${index}-Row`}
           >
-            <View
-              gap="$0.5"
+            <Stack
+              gap={2}
               testID={`ServiceReportScreen-RecentTraces-Row-${index}-Info`}
             >
               <Text
@@ -595,32 +561,27 @@ function RecentTracesList({
               >
                 {`${span.service} · ${span.dt}`}
               </Text>
-            </View>
-            <Badge
-              variant={
+            </Stack>
+            <Badge label={`${span.durationMs}ms`} tone={
                 span.statusCode !== undefined && span.statusCode >= 400
-                  ? 'destructive'
+                  ? 'danger'
                   : 'success'
-              }
-              testID={`ServiceReportScreen-RecentTraces-Row-${index}-Duration`}
-            >
-              {`${span.durationMs}ms`}
-            </Badge>
-          </View>
+              } testID={`ServiceReportScreen-RecentTraces-Row-${index}-Duration`} />
+          </Stack>
         </ListItem>
       ))}
-    </View>
+    </Stack>
   );
 }
 
 function TestTierSummary({ report }: { report: HealthReport }) {
   if (!report.tests || report.tests.length === 0) return null;
   return (
-    <View gap="$2" testID="ServiceReportScreen-TestTierSummary">
+    <Stack gap="sm" testID="ServiceReportScreen-TestTierSummary">
       {report.tests.map((pkg) => (
-        <View
+        <Stack
           key={pkg.pkgName}
-          gap="$1"
+          gap="xs"
           testID={`ServiceReportScreen-TestTierSummary-${pkg.pkgName}`}
         >
           <Text
@@ -630,7 +591,7 @@ function TestTierSummary({ report }: { report: HealthReport }) {
             {pkg.pkgName}
           </Text>
           {pkg.tiers.map((tier) => (
-            <View
+            <Stack
               key={tier.tier}
               testID={`ServiceReportScreen-TestTierSummary-${pkg.pkgName}-${tier.tier}`}
             >
@@ -640,17 +601,12 @@ function TestTierSummary({ report }: { report: HealthReport }) {
               >
                 {tier.tier}
               </Text>
-              <Badge
-                variant={tier.ranOk ? 'success' : 'destructive'}
-                testID={`ServiceReportScreen-TestTierSummary-${pkg.pkgName}-${tier.tier}-Badge`}
-              >
-                {`${tier.testsPassed ?? '?'}/${tier.testsTotal ?? '?'} tests`}
-              </Badge>
-            </View>
+              <Badge label={`${tier.testsPassed ?? '?'}/${tier.testsTotal ?? '?'} tests`} tone={tier.ranOk ? 'success' : 'danger'} testID={`ServiceReportScreen-TestTierSummary-${pkg.pkgName}-${tier.tier}-Badge`} />
+            </Stack>
           ))}
-        </View>
+        </Stack>
       ))}
-    </View>
+    </Stack>
   );
 }
 
@@ -686,7 +642,7 @@ function TestCoverageList({
   }
 
   return (
-    <View gap="$2" testID="ServiceReportScreen-TestCoverage-List">
+    <Stack gap="sm" testID="ServiceReportScreen-TestCoverage-List">
       {rows.map(({ pkgName, tier }) => (
         <ListItem
           key={`${pkgName}-${tier.tier}`}
@@ -695,11 +651,11 @@ function TestCoverageList({
           }}
           testID={`ServiceReportScreen-TestCoverage-Row-${pkgName}-${tier.tier}`}
         >
-          <View
+          <Stack
             testID={`ServiceReportScreen-TestCoverage-Row-${pkgName}-${tier.tier}-Row`}
           >
-            <View
-              gap="$0.5"
+            <Stack
+              gap={2}
               testID={`ServiceReportScreen-TestCoverage-Row-${pkgName}-${tier.tier}-Info`}
             >
               <Text
@@ -714,25 +670,20 @@ function TestCoverageList({
               >
                 {tier.tier}
               </Text>
-            </View>
-            <Badge
-              variant={
+            </Stack>
+            <Badge label={tier.unavailableReason
+                ? 'skipped'
+                : `${tier.testsPassed ?? '?'}/${tier.testsTotal ?? '?'}`} tone={
                 tier.unavailableReason
                   ? 'outline'
                   : tier.ranOk
                     ? 'success'
-                    : 'destructive'
-              }
-              testID={`ServiceReportScreen-TestCoverage-Row-${pkgName}-${tier.tier}-Badge`}
-            >
-              {tier.unavailableReason
-                ? 'skipped'
-                : `${tier.testsPassed ?? '?'}/${tier.testsTotal ?? '?'}`}
-            </Badge>
-          </View>
+                    : 'danger'
+              } testID={`ServiceReportScreen-TestCoverage-Row-${pkgName}-${tier.tier}-Badge`} />
+          </Stack>
         </ListItem>
       ))}
-    </View>
+    </Stack>
   );
 }
 
@@ -768,7 +719,7 @@ function GoldenScreenshotsList({
   }
 
   return (
-    <View gap="$2" testID="ServiceReportScreen-GoldenScreenshots-List">
+    <Stack gap="sm" testID="ServiceReportScreen-GoldenScreenshots-List">
       {rows.map(({ pkgName, testCase }) => (
         <ListItem
           key={`${pkgName}-${testCase.suite}-${testCase.name}`}
@@ -777,11 +728,11 @@ function GoldenScreenshotsList({
           }}
           testID={`ServiceReportScreen-GoldenScreenshots-Row-${pkgName}-${testCase.name}`}
         >
-          <View
+          <Stack
             testID={`ServiceReportScreen-GoldenScreenshots-Row-${pkgName}-${testCase.name}-Row`}
           >
-            <View
-              gap="$0.5"
+            <Stack
+              gap={2}
               testID={`ServiceReportScreen-GoldenScreenshots-Row-${pkgName}-${testCase.name}-Info`}
             >
               <Text
@@ -796,17 +747,12 @@ function GoldenScreenshotsList({
               >
                 {testCase.suite}
               </Text>
-            </View>
-            <Badge
-              variant={caseStatusBadgeVariant(testCase.status)}
-              testID={`ServiceReportScreen-GoldenScreenshots-Row-${pkgName}-${testCase.name}-Badge`}
-            >
-              {testCase.status}
-            </Badge>
-          </View>
+            </Stack>
+            <Badge label={testCase.status} tone={caseStatusBadgeTone(testCase.status)} testID={`ServiceReportScreen-GoldenScreenshots-Row-${pkgName}-${testCase.name}-Badge`} />
+          </Stack>
         </ListItem>
       ))}
-    </View>
+    </Stack>
   );
 }
 
@@ -819,15 +765,14 @@ function RefreshButton({
 }) {
   return (
     <Button
-      variant="secondary"
+      label="Refresh"
+      size="regular"
       testID={testID}
       onPress={() => {
         Logger.info('service_report.refresh_pressed');
         onPress();
       }}
-    >
-      Refresh
-    </Button>
+    />
   );
 }
 
@@ -878,7 +823,7 @@ function HealthReportDashboard({
   const latest = reports[0];
   if (!latest) {
     return (
-      <View gap="$4" p="$6" testID="ServiceReportScreen">
+      <Stack gap="lg" padding={32} testID="ServiceReportScreen">
         <Text variant="muted" testID="ServiceReportScreen-EmptyText">
           No health reports available yet.
         </Text>
@@ -886,7 +831,7 @@ function HealthReportDashboard({
           onPress={onRefresh}
           testID="ServiceReportScreen-RefreshButton"
         />
-      </View>
+      </Stack>
     );
   }
 
@@ -903,19 +848,19 @@ function HealthReportDashboard({
       contentContainerStyle={{ gap: 16, padding: 16 }}
       testID="ServiceReportScreen"
     >
-      <View testID="ServiceReportScreen-HeaderRow">
-        <Text variant="h2" testID="ServiceReportScreen-Heading">
+      <Stack testID="ServiceReportScreen-HeaderRow">
+        <Text variant="title" testID="ServiceReportScreen-Heading">
           Service health
         </Text>
         <RefreshButton
           onPress={onRefresh}
           testID="ServiceReportScreen-RefreshButton"
         />
-      </View>
+      </Stack>
 
       <Card testID="ServiceReportScreen-SummaryCard">
         <CardHeader>
-          <Text variant="h3" testID="ServiceReportScreen-SummaryCard-Title">
+          <Text variant="heading" testID="ServiceReportScreen-SummaryCard-Title">
             Latest snapshot
           </Text>
           <Text
@@ -925,41 +870,36 @@ function HealthReportDashboard({
             {`Generated ${latest.generatedAt}`}
           </Text>
         </CardHeader>
-        <CardContent gap="$3">
-          <View gap="$2" testID="ServiceReportScreen-SummaryCard-VmOpsRow">
+        <CardContent gap="md">
+          <Stack gap="sm" testID="ServiceReportScreen-SummaryCard-VmOpsRow">
             <Text testID="ServiceReportScreen-SummaryCard-VmOpsLabel">
               vm-ops-api:
             </Text>
-            <Badge
-              variant={latest.vmOps.reachable ? 'success' : 'destructive'}
-              testID="ServiceReportScreen-SummaryCard-VmOpsBadge"
-            >
-              {latest.vmOps.reachable ? 'reachable' : 'unreachable'}
-            </Badge>
-          </View>
-          <View gap="$3" testID="ServiceReportScreen-SummaryCard-StatRow">
+            <Badge label={latest.vmOps.reachable ? 'reachable' : 'unreachable'} tone={latest.vmOps.reachable ? 'success' : 'danger'} testID="ServiceReportScreen-SummaryCard-VmOpsBadge" />
+          </Stack>
+          <Stack gap="md" testID="ServiceReportScreen-SummaryCard-StatRow">
             <StatTile
-              icon={Server}
+              icon="server"
               value={`${counts.up}/${counts.total}`}
               label="services up"
             />
             <StatTile
-              icon={TriangleAlert}
+              icon="triangle-alert"
               value={String(totalRecentErrors)}
               label="errors (24h)"
             />
             <StatTile
-              icon={Clock}
+              icon="clock"
               value={String(reports.length)}
               label="snapshots"
             />
-          </View>
+          </Stack>
         </CardContent>
       </Card>
 
       <Card testID="ServiceReportScreen-ErrorTrendCard">
         <CardHeader>
-          <Text variant="h3" testID="ServiceReportScreen-ErrorTrendCard-Title">
+          <Text variant="heading" testID="ServiceReportScreen-ErrorTrendCard-Title">
             Error trend
           </Text>
         </CardHeader>
@@ -975,7 +915,7 @@ function HealthReportDashboard({
 
       <Card testID="ServiceReportScreen-UptimeCard">
         <CardHeader>
-          <Text variant="h3" testID="ServiceReportScreen-UptimeCard-Title">
+          <Text variant="heading" testID="ServiceReportScreen-UptimeCard-Title">
             Service uptime
           </Text>
         </CardHeader>
@@ -991,7 +931,7 @@ function HealthReportDashboard({
 
       <Card testID="ServiceReportScreen-LogLevelsCard">
         <CardHeader>
-          <Text variant="h3" testID="ServiceReportScreen-LogLevelsCard-Title">
+          <Text variant="heading" testID="ServiceReportScreen-LogLevelsCard-Title">
             Log levels
           </Text>
         </CardHeader>
@@ -1007,7 +947,7 @@ function HealthReportDashboard({
 
       <Card testID="ServiceReportScreen-ServicesCard">
         <CardHeader>
-          <Text variant="h3" testID="ServiceReportScreen-ServicesCard-Title">
+          <Text variant="heading" testID="ServiceReportScreen-ServicesCard-Title">
             Services
           </Text>
         </CardHeader>
@@ -1023,7 +963,7 @@ function HealthReportDashboard({
 
       <Card testID="ServiceReportScreen-RecentLogsCard">
         <CardHeader>
-          <Text variant="h3" testID="ServiceReportScreen-RecentLogsCard-Title">
+          <Text variant="heading" testID="ServiceReportScreen-RecentLogsCard-Title">
             Recent logs
           </Text>
         </CardHeader>
@@ -1040,7 +980,7 @@ function HealthReportDashboard({
       <Card testID="ServiceReportScreen-RecentTracesCard">
         <CardHeader>
           <Text
-            variant="h3"
+            variant="heading"
             testID="ServiceReportScreen-RecentTracesCard-Title"
           >
             Recent traces
@@ -1059,7 +999,7 @@ function HealthReportDashboard({
       {latest.tests && latest.tests.length > 0 ? (
         <Card testID="ServiceReportScreen-TestsCard">
           <CardHeader>
-            <Text variant="h3" testID="ServiceReportScreen-TestsCard-Title">
+            <Text variant="heading" testID="ServiceReportScreen-TestsCard-Title">
               Test tiers
             </Text>
           </CardHeader>
@@ -1072,7 +1012,7 @@ function HealthReportDashboard({
       <Card testID="ServiceReportScreen-GoldenScreenshotsCard">
         <CardHeader>
           <Text
-            variant="h3"
+            variant="heading"
             testID="ServiceReportScreen-GoldenScreenshotsCard-Title"
           >
             Golden screenshots
@@ -1098,7 +1038,7 @@ function HealthReportDashboard({
       <Card testID="ServiceReportScreen-TestCoverageCard">
         <CardHeader>
           <Text
-            variant="h3"
+            variant="heading"
             testID="ServiceReportScreen-TestCoverageCard-Title"
           >
             Test coverage
@@ -1145,50 +1085,42 @@ function ServiceReportScreen(): React.ReactElement {
 
   if (history.status === 'loading') {
     return (
-      <View gap="$3" p="$6" testID="ServiceReportScreen">
-        <ActivityIndicator testID="ServiceReportScreen-LoadingIndicator" />
+      <Stack gap="md" padding={32} testID="ServiceReportScreen">
+        <Stack testID="ServiceReportScreen-LoadingIndicator">
+          <Spinner accessibilityLabel="Loading" />
+        </Stack>
         <Text variant="muted" testID="ServiceReportScreen-LoadingText">
           Loading service health history…
         </Text>
-      </View>
+      </Stack>
     );
   }
 
   if (history.status === 'not-configured') {
     return (
-      <View gap="$4" p="$6" testID="ServiceReportScreen">
-        <Admonition
-          variant="info"
-          testID="ServiceReportScreen-NotConfiguredAdmonition"
-        >
-          <Admonition.Title>Not configured yet</Admonition.Title>
-          <Admonition.Body>{history.reason}</Admonition.Body>
+      <Stack gap="lg" padding={32} testID="ServiceReportScreen">
+        <Admonition variant="info" title="Not configured yet" testID="ServiceReportScreen-NotConfiguredAdmonition">
+          {history.reason}
         </Admonition>
         <RefreshButton
           onPress={history.refresh}
           testID="ServiceReportScreen-RefreshButton"
         />
-      </View>
+      </Stack>
     );
   }
 
   if (history.status === 'unreachable') {
     return (
-      <View gap="$4" p="$6" testID="ServiceReportScreen">
-        <Admonition
-          variant="error"
-          testID="ServiceReportScreen-UnreachableAdmonition"
-        >
-          <Admonition.Title>
-            Could not reach the health-reports endpoint
-          </Admonition.Title>
-          <Admonition.Body>{history.error}</Admonition.Body>
+      <Stack gap="lg" padding={32} testID="ServiceReportScreen">
+        <Admonition variant="error" title="Could not reach the health-reports endpoint" testID="ServiceReportScreen-UnreachableAdmonition">
+          {history.error}
         </Admonition>
         <RefreshButton
           onPress={history.refresh}
           testID="ServiceReportScreen-RefreshButton"
         />
-      </View>
+      </Stack>
     );
   }
 

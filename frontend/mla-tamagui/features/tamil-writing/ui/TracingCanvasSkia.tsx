@@ -1,4 +1,4 @@
-import { LoadSkiaWeb, WithSkiaWeb } from '@lib/tamagui-design-system/lib/skiaWeb';
+import { LoadSkiaWeb, WithSkiaWeb } from './skiaWeb';
 import {
   Canvas,
   Circle,
@@ -6,18 +6,20 @@ import {
   Skia,
   type SkPath,
 } from '@shopify/react-native-skia';
-import { Text, View } from '@lib/tamagui-design-system';
+import { useSkinTheme } from '@lib/skin';
+import { Stack } from '@lib/skin/layout';
+import { Text } from '@lib/skin/ui';
 import {
   type ComponentProps,
   createContext,
   useContext,
   useCallback,
+  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
-import { Platform, type LayoutChangeEvent } from 'react-native';
+import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { useTheme } from '@lib/tamagui-design-system/primitives';
 
 import type { GlyphContour } from '../domain/glyphGeometry';
 import {
@@ -33,14 +35,10 @@ import { GuideGlyph } from './GuideGlyph';
 import { traceGuideValue } from './traceGuideValue';
 import type { TracingCanvasProps } from './TracingCanvasSvg';
 
-const DEFAULT_HEIGHT = 300;
 const STROKE_WIDTH = 8;
 const GUIDE_WIDTH = 10;
 const ARROW = 11;
-// Tamil letters are wide -- ஔ and கௌ run nearly twice the width of அ -- so the
-// guide is sized off the pad's shorter side with room to spare. At 0.62 the
-// widest glyphs were clipped by the pad's own `overflow: hidden`.
-const GUIDE_SCALE = 0.45;
+const TEMPLATE_SCALE = 0.82;
 
 // The web path is a CanvasKit WASM bundle loaded by LoadSkiaWeb, the same way
 // the charts-spike probe does: kick the fetch off at module scope on the
@@ -56,11 +54,14 @@ if (Platform.OS === 'web' && typeof window !== 'undefined') {
   });
 }
 
-const FALLBACK = (
-  <Text p="$4" testID="TamilTracingCanvasLoading">
-    Loading Skia…
-  </Text>
-);
+function Fallback() {
+  return (
+    <Stack padding={18} testID="TamilTracingCanvasLoading">
+      <Text>Loading Skia…</Text>
+    </Stack>
+  );
+}
+const FALLBACK = <Fallback />;
 
 /** Never fires: the value flips once, when the client takes over rendering. */
 const subscribeNever = () => () => {};
@@ -144,18 +145,18 @@ function SkiaTracingCanvas(): React.ReactElement {
     completedGuides,
     activeGuide,
     outline,
-    height = DEFAULT_HEIGHT,
-    templateScale = GUIDE_SCALE,
+    templateScale = TEMPLATE_SCALE,
     testID = 'TamilTracingCanvas',
   } = props;
 
-  const theme = useTheme();
-  const inkColor = theme.blue9?.val ?? '#0091ff';
-  const guideColor = theme.green9?.val ?? '#30a46c';
+  const { colors } = useSkinTheme();
+  const inkColor = colors.accentBlue;
+  const guideColor = colors.statusGreen;
   const [size, setSize] = useState<CanvasSize>({
     width: 0,
-    height: height === 'fill' ? 0 : height,
+    height: 0,
   });
+  const pendingStroke = useRef<Stroke | null>(null);
   const [current, setCurrent] = useState<Stroke | null>(null);
 
   const handleLayout = useCallback(
@@ -171,18 +172,20 @@ function SkiaTracingCanvas(): React.ReactElement {
   );
 
   const beginStroke = useCallback((point: Point) => {
-    setCurrent([point]);
+    pendingStroke.current = [point];
+    setCurrent(pendingStroke.current);
   }, []);
 
   const extendStroke = useCallback((point: Point) => {
-    setCurrent((stroke) => (stroke ? appendPoint(stroke, point) : [point]));
+    pendingStroke.current = pendingStroke.current ? appendPoint(pendingStroke.current, point) : [point];
+    setCurrent(pendingStroke.current);
   }, []);
 
   const endStroke = useCallback(() => {
-    setCurrent((stroke) => {
-      if (stroke && stroke.length > 0) onStroke(stroke);
-      return null;
-    });
+    const completed = pendingStroke.current;
+    pendingStroke.current = null;
+    setCurrent(null);
+    if (completed?.length) onStroke(completed);
   }, [onStroke]);
 
   // runOnJS(true) keeps every callback on the JS thread: the stroke lives in
@@ -211,12 +214,7 @@ function SkiaTracingCanvas(): React.ReactElement {
   return (
     <View
       testID={testID}
-      {...(height === 'fill' ? { flex: 1 } : { height })}
-      rounded="$4"
-      overflow="hidden"
-      borderWidth={1}
-      borderColor="$borderColor"
-      bg="$color2"
+      style={[styles.pad, styles.fill, { borderColor: colors.borderSubtle, backgroundColor: colors.bgGroup }]}
       onLayout={handleLayout}
     >
       {showGuide && !outline ? (
@@ -231,24 +229,22 @@ function SkiaTracingCanvas(): React.ReactElement {
 
       <GestureDetector gesture={pan}>
         <View
-          flex={1}
+          style={styles.fill}
           testID={`${testID}Surface`}
           {...(Platform.OS === 'ios' && process.env.EXPO_PUBLIC_NATIVE_SUITE === '1' ? {
             accessible: true,
             accessibilityLabel: 'Tracing surface',
             accessibilityValue: { text: traceGuideValue(activePath) },
           } : {})}
-          data-active-guide={
-            activePath.length > 1 ? pointsToPath(activePath) : ''
-          }
-          data-ink-count={strokes.length}
+          // react-native-web writes dataSet as data-* attributes, which the browser tests read
+          {...{ dataSet: { 'active-guide': activePath.length > 1 ? pointsToPath(activePath) : '', 'ink-count': strokes.length } }}
         >
           <Canvas>
             {showGuide && outline ? (
               <TestablePath
                 testID={`${testID}Outline`}
                 path={makePath(outlinePath(outline, size))}
-                color={theme.color?.val ?? '#000'}
+                color={colors.textPrimary}
                 style="fill"
                 fillType="winding"
                 opacity={0.12}
@@ -364,3 +360,9 @@ function arrowPath(from: Point, tip: Point): string {
   if (!tipPoint || !left || !right) return '';
   return `M ${tipPoint[0]} ${tipPoint[1]} L ${left[0]} ${left[1]} L ${right[0]} ${right[1]} Z`;
 }
+
+// 9 points is the design system's radius 4.
+const styles = StyleSheet.create({
+  pad: { borderRadius: 9, overflow: 'hidden', borderWidth: 1 },
+  fill: { flex: 1 },
+});

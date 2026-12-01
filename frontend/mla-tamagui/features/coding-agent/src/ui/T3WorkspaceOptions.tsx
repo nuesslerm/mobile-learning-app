@@ -1,10 +1,7 @@
 import { Logger } from '@lib/logging';
 import { useEffect, useRef, useState } from 'react';
-import {
-  useAgentComponents,
-  type WorkspaceOptionGroup,
-  type WorkspaceOptionRow,
-} from '@lib/agent-ui-contracts';
+import { type WorkspaceOptionGroup, type WorkspaceOptionRow } from '@lib/skin';
+import { WorkspaceOptions } from '@lib/skin/ui';
 import type { Pairing } from '../domain/mobile';
 import type { T3MobilePort, T3Shell } from '../domain/t3Mobile';
 import type {
@@ -109,7 +106,6 @@ export function T3WorkspaceOptions({
   projects: T3Shell['projects'];
   onChanged: (settings: WorkspacePreferences) => void;
 }) {
-  const { WorkspaceOptions } = useAgentComponents();
   const [visible, setVisible] = useState(false);
   const [page, setPage] = useState<Page>();
   const [value, setValue] = useState<WorkspacePreferences>();

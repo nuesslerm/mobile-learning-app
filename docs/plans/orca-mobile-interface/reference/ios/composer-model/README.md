@@ -1,6 +1,6 @@
 # Model and permissions on the RCA iPhone
 
-Open the saved photo conversation and tap its model pill. Orca lists Default, MiniMax-M3 and MiniMax-M3.1-Flash. Its Default row explains that opencode chooses the model. Permissions opens a second page. Compare the [Orca capture](orca-model.png), [Expo Go capture](expo-model.png), [Expo permissions page](expo-permissions.png) and [Expo recording](open-model.mp4).
+Open the saved photo conversation and tap its model pill. Orca lists Default, MiniMax-M3 and MiniMax-M3.1-Flash. Its Default row explains that opencode chooses the model. Permissions opens a second page. Compare the [Orca capture](orca-model.png), [Expo Go capture](expo-model.png), and [Expo permissions page](expo-permissions.png).
 
 The Expo run used the same iPhone 18 Pro Max at 1320 × 2868 and a disposable copy of the paired T3 projection. The test selected MiniMax-M3, then Default, then Full access in the mobile UI. An independent authenticated shell request confirmed that the saved thread used the default model and full access. Reopening the published Expo update restored both choices. The original projected thread retained its gpt-5 and approval-required settings.
 

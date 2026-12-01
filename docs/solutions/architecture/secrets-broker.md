@@ -1,5 +1,5 @@
 ---
-module: backend/vm-ops-api
+module: a removed directory
 tags: [secrets, broker, bitwarden, oidc, tailscale, ci, github-actions, policy, audit]
 problem_type: architecture-decision
 last_updated: 2026-11-08
