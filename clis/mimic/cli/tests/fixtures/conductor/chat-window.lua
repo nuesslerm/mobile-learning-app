@@ -35,7 +35,11 @@ run_flow("Given a closed chat, when reopening it from history, then its tab retu
   local recent = {text = "^(just now|[0-9]+[mhd] ago)$"}
   device:tap_on({point = "71%,7.5%"}, {label = "Open closed chat history"})
   device:assert_visible(recent)
-  device:tap_on({css = "[data-wf-history-chat-ready]"}, {label = "Reopen the closed chat"})
+  local ready = {css = "[data-wf-history-chat-ready]"}
+  device:assert_visible(ready)
+  local bounds = device:get_element(ready).bounds
+  local center = string.format("%d,%d", math.floor((bounds.left + bounds.right) / 2), math.floor((bounds.top + bounds.bottom) / 2))
+  device:tap_on({point = center}, {label = "Reopen the closed chat"})
   device:assert_visible(second)
   device:assert_not_visible(recent)
   close_second_chat()
@@ -89,7 +93,10 @@ run_flow("Given an empty composer, when typing /goal, then the slash menu filter
   device:input_text("/")
   device:assert_visible(goalHelp)
   device:assert_visible(clearHelp)
-  device:input_text("goal")
+  device:press_key("Backspace")
+  device:assert_not_visible(goalHelp)
+  device:tap_on(composer)
+  device:input_text("/goal")
   device:assert_visible(goalHelp)
   device:assert_not_visible(clearHelp)
 end)
