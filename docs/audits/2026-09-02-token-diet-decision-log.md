@@ -4676,3 +4676,9 @@ One local mapper run took 36.6 seconds across two launches with zero provider tu
 A shell test of the hosted step ran all ten mocked cases in 0.71 seconds. A second run took 0.46 seconds and reached the last case while correctly failing the step for an early fixture exit and a missing recording. Both runs used zero model calls.
 
 Decision. Reuse the pinned fixture for Account and Agents settings. Keep the hosted job red when any case fails and run the independent cases so each produces its own result.
+
+## 2026-12-01 · Wait for the Conductor issue picker to take focus
+
+The hosted mapper stopped because it tried to type while the search field was visible and the keyboard was down. A 1.5-second synthetic focus delay reproduced the same error locally in 35.9 seconds. Waiting for the field to take focus passed the same trial through restart in 55.9 seconds with one scripted turn and zero live model calls. Stock capture and offline replay took 65.5 seconds with zero replay mismatches or upstream connections. All five phase recordings passed readback.
+
+Decision. Wait for actual focus before typing in the shared issue-picker journey. Keep the failed diagnostic alongside the passing recordings.
