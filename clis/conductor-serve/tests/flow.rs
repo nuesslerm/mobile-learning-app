@@ -79,7 +79,7 @@ mod mapping {
                 project: "project",
                 name: "checkout",
                 branch: "checkout/abcde",
-                base: "fixture-target",
+                base: Some("fixture-target"),
                 path: "/fixture/checkout",
             }),
             Ok(Mapped::Forward)
@@ -297,7 +297,7 @@ mod captured_requests {
                 project: "project",
                 name: "sanaa",
                 branch: "sanaa/a1b2c",
-                base: "fixture-target",
+                base: Some("fixture-target"),
                 path: "/fixture/workspaces/sanaa",
             })
         );

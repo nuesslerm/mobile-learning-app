@@ -102,6 +102,9 @@ impl Mapper<'_> {
                     prompt,
                     workspace_attachment_paths: attachment_paths,
                     provider_events: config.as_ref().map(|_| true),
+                    checkpoint_alias_prefix: config.as_ref().map(|_| {
+                        format!("refs/conductor-checkpoints/session-{chat}-turn-{turn}")
+                    }),
                     interaction_mode: config
                         .as_ref()
                         .and_then(|config| config["collaborationMode"].as_str())
@@ -207,6 +210,7 @@ impl Mapper<'_> {
                 fields.remove("reasoning_effort");
                 fields.remove("interaction_mode");
                 fields.remove("fast_mode");
+                fields.remove("checkpoint_alias_prefix");
             }
             json!({"user_message": context["user_message"]})
         } else {

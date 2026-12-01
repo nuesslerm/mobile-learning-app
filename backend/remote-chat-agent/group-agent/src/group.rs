@@ -117,6 +117,10 @@ impl AgentThreadsGroup {
 
     async fn start(&self, params: &Value) -> Answer {
         let p = StartParams::parse(params)?;
+        if let Some(prefix) = &p.checkpoint_alias_prefix {
+            exec_git::checkpoint_alias(&format!("{prefix}-start"))
+                .map_err(|why| Refusal::invalid(why.message))?;
+        }
         let ids = p.attachments.clone().unwrap_or_default();
         if !ids.is_empty() && self.staging.is_none() {
             return Err(Refusal::invalid("attachments are not served: this service lists no attachments group"));
@@ -131,6 +135,7 @@ impl AgentThreadsGroup {
             prepared.note_files(&ids, &staging.stage(&p.workspace, &ids).await?);
         }
         prepared.note_workspace_files(&p.workspace_attachment_paths);
+        prepared.checkpoint_alias_prefix = p.checkpoint_alias_prefix;
         let turn = prepared.launch().await?;
         to_value(&StartResult { thread: p.thread, turn })
     }

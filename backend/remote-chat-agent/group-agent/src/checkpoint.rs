@@ -23,11 +23,14 @@ fn aimed(executors: &dyn Executors, workspace: &str, mut args: Value) -> Option<
 
 /// Records the workspace's files before the turn's CLI runs. A workspace that is no repository, or an executor without the action, has no
 /// checkpoint and the turn runs all the same: only a rollback that restores files is the worse for it.
-pub async fn take(executors: &dyn Executors, channel: &Arc<dyn ExecutorChannel>, workspace: &str, thread: &str, turn: &str) -> Option<Checkpointed> {
-    let Some(args) = aimed(executors, workspace, json!({"thread": thread, "turn": turn})) else {
+pub async fn take(executors: &dyn Executors, channel: &Arc<dyn ExecutorChannel>, workspace: &str, thread: &str, turn: &str, alias: Option<&str>) -> Option<Checkpointed> {
+    let Some(mut args) = aimed(executors, workspace, json!({"thread": thread, "turn": turn})) else {
         tracing::info!(event = "agent_threads.checkpoint_skipped", thread = %thread, turn = %turn, reason = "workspace is a directory inside a repository");
         return None;
     };
+    if let Some(alias) = alias {
+        args["alias"] = json!(alias);
+    }
     match channel.call(exec_git::GIT_CHECKPOINT, args).await {
         Ok(answer) => match serde_json::from_value(answer.result) {
             Ok(checkpoint) => Some(checkpoint),

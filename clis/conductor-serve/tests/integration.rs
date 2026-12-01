@@ -74,7 +74,7 @@ fn real_rca_keeps_chat_transcripts_separate_across_mapper_restart() {
                     project: "c-project",
                     name: "fixture-checkout",
                     branch: "fixture-checkout",
-                    base: &head,
+                    base: Some(&head),
                     path: "/fixture/checkout"
                 })
                 .unwrap(),
@@ -410,9 +410,8 @@ fn gateway_resumes_projected_turn_after_restart_without_starting_it_again() {
     };
     let first = start();
     let mut socket = connect_gateway(&first);
-    send!(socket, sql(1, "plugin:sql|execute",
-        "INSERT INTO workspaces (local_id, id, project_id, directory_name, workspace_name, active_session_id, branch, placeholder_branch_name, state, derived_status, initialization_parent_branch, intended_target_branch, hosting_server_url, workspace_path, archive_commit, sandbox_provider, creator_user_id, organization_id, permission_level, restricted, access_level, remote_file_sync_enabled, creator_client_id, workspace_template_id, is_computer_admin, last_activity_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))",
-        json!(["c-workspace","c-workspace","c-project","checkout",null,null,"checkout",null,"initializing","inProgress",head,head,null,worktrees.join("checkout"),null,null,null,null,null,false,null,false,null,null,false,"2026-11-30T00:00:00Z"])));
+    let create_workspace = |id, values| sql(id, "plugin:sql|execute", "INSERT INTO workspaces (local_id, id, project_id, directory_name, workspace_name, active_session_id, branch, placeholder_branch_name, state, derived_status, initialization_parent_branch, intended_target_branch, hosting_server_url, workspace_path, archive_commit, sandbox_provider, creator_user_id, organization_id, permission_level, restricted, access_level, remote_file_sync_enabled, creator_client_id, workspace_template_id, is_computer_admin, last_activity_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))", values);
+    send!(socket, create_workspace(1, json!(["c-workspace","c-workspace","c-project","checkout",null,null,"checkout",null,"initializing","inProgress",head,head,null,worktrees.join("checkout"),null,null,null,null,null,false,null,false,null,null,false,"2026-11-30T00:00:00Z"])));
     assert_eq!(read!(socket)["ok"], true);
     let script = dirs.path().join("conductor-script-fixture.sh");
     let invoke = |id, resource: &str| {
@@ -443,6 +442,22 @@ CONDUCTOR_EOF_fixture",
     assert_eq!(read!(socket)["result"]["code"], 0);
     send!(socket, invoke(10, &run_script));
     assert_ne!(read!(socket)["result"]["code"], 0);
+    // Stock Fork to new workspace creates the branch before inserting the workspace.
+    repo.git(&["branch", "checkout-v2", "checkout"]);
+    send!(socket, create_workspace(14,
+        json!(["c-fork","c-fork","c-project","fork","Fork of checkout",null,"checkout-v2",null,"initializing","in-progress",null,head,null,worktrees.join("fork"),null,null,null,null,null,false,null,false,null,null,false,"2026-11-30T00:00:00Z"])));
+    let fork = read!(socket);
+    assert_eq!(fork["ok"], true, "{fork}");
+    let fork_script = format!(
+        "cat > \"{}\" << 'CONDUCTOR_EOF_fork'\nset -e\ncd \"{}\"\ngit worktree add '{}' 'checkout-v2'\nCONDUCTOR_EOF_fork",
+        script.display(), repo.path().display(), worktrees.join("fork").display()
+    );
+    send!(socket, invoke(15, &fork_script));
+    assert_eq!(read!(socket)["result"]["code"], 0);
+    send!(socket, invoke(16, &run_script));
+    assert_eq!(read!(socket)["result"]["code"], 0);
+    assert_eq!(repo.git(&["-C", worktrees.join("fork").to_str().unwrap(), "rev-parse", "HEAD"]), head);
+    assert_eq!(repo.git(&["worktree", "list", "--porcelain"]).matches("branch refs/heads/checkout-v2").count(), 1);
     send!(socket, sql(2, "plugin:sql|execute",
         "INSERT INTO sessions (id, workspace_id, status, claude_session_id, last_user_message_at, last_message_at, agent_type, model, acp_config, permission_mode, codex_thinking_level, agent_personality, fast_mode, claude_effort_level, feed_offset, created_at, updated_at)
          SELECT ?, ?, 'idle', NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, -1, ?, ?
@@ -512,6 +527,8 @@ CONDUCTOR_EOF_fixture",
     assert_eq!(started_checkpoint["type"], "checkpointCreated");
     assert_eq!(started_checkpoint["checkpointType"], "start");
     let start_ref = started_checkpoint["refPath"].as_str().unwrap();
+    assert_eq!(started_checkpoint["checkpointId"], "session-c-chat-turn-c-turn-start");
+    assert_eq!(start_ref, "refs/conductor-checkpoints/session-c-chat-turn-c-turn-start");
     assert_eq!(
         repo.git(&["show", &format!("{start_ref}:before.txt")]),
         "already present"
@@ -577,6 +594,19 @@ CONDUCTOR_EOF_fixture",
     let ended_checkpoint = &checkpoint["params"]["event"];
     assert_eq!(ended_checkpoint["checkpointType"], "end");
     let end_ref = ended_checkpoint["refPath"].as_str().unwrap();
+    assert_eq!(ended_checkpoint["checkpointId"], "session-c-chat-turn-c-turn-end");
+    assert_eq!(end_ref, "refs/conductor-checkpoints/session-c-chat-turn-c-turn-end");
+    let canonical = repo.git(&["for-each-ref", "--format=%(objectname)", "refs/rca/checkpoints/c-chat"]);
+    let ids: Vec<_> = canonical.lines().collect();
+    assert_eq!(ids.len(), 2);
+    assert!(ids.contains(&repo.git(&["rev-parse", start_ref]).as_str()));
+    assert!(ids.contains(&repo.git(&["rev-parse", end_ref]).as_str()));
+    let snapshot = repo.git(&["show", "-s", "--format=%B", end_ref]);
+    let index = repo.git(&["-C", worktrees.join("checkout").to_str().unwrap(), "write-tree"]);
+    let tree = repo.git(&["rev-parse", &format!("{end_ref}^{{tree}}")]);
+    for trailer in [format!("head {head}"), format!("index-tree {index}"), format!("worktree-tree {tree}")] {
+        assert!(snapshot.lines().any(|line| line == trailer), "{snapshot}");
+    }
     assert_ne!(start_ref, end_ref);
     assert_eq!(
         repo.git(&["show", &format!("{end_ref}:after.txt")]),

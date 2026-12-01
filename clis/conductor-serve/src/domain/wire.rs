@@ -67,9 +67,10 @@ impl TurnIdentity<'_> {
                 changes,
             } = checkpoint
             {
+                let id_for_renderer = reference.strip_prefix("refs/conductor-checkpoints/").unwrap_or(&commit);
                 let mut checkpoint = json!({
                     "type":"checkpointCreated","checkpointType":phase,"refPath":reference,
-                    "checkpointId":commit,"turnId":self.turn,"eventId":id
+                    "checkpointId":id_for_renderer,"turnId":self.turn,"eventId":id
                 });
                 if let Some(changes) = changes {
                     checkpoint["diff"] = json!(changes);

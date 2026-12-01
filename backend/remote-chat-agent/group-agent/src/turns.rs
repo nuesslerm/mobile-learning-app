@@ -116,6 +116,7 @@ pub struct TurnTask {
     pub turn: String,
     pub driver: Driver,
     pub workspace: String,
+    pub checkpoint_alias_prefix: Option<String>,
     pub start_checkpoint: Option<Checkpointed>,
     pub provider_completion: Option<serde_json::Value>,
 }
@@ -140,7 +141,7 @@ impl TurnTask {
     fn publish_checkpoint(&self, phase: CheckpointPhase, checkpoint: &Checkpointed, changes: Option<Vec<DiffFile>>) {
         self.record_lifecycle(LifecycleEvent::CheckpointCreated {
             phase,
-            reference: checkpoint.name.clone(),
+            reference: checkpoint.alias.as_ref().unwrap_or(&checkpoint.name).clone(),
             commit: checkpoint.commit.clone(),
             changes: changes.map(|files| files.into_iter().map(|file| serde_json::to_value(file).expect("file change serialises")).collect()),
         });
@@ -205,7 +206,8 @@ impl TurnTask {
         if let Some(start) = self.start_checkpoint.as_ref().filter(|_| !self.channel.is_closed()) {
             let executors = self.runner.executors().as_ref();
             let end_name = format!("{}-end", self.turn);
-            if let Some(end) = checkpoint::take(executors, &self.channel, &self.workspace, &self.thread, &end_name).await {
+            let alias = self.checkpoint_alias_prefix.as_ref().map(|prefix| format!("{prefix}-end"));
+            if let Some(end) = checkpoint::take(executors, &self.channel, &self.workspace, &self.thread, &end_name, alias.as_deref()).await {
                 let changes = checkpoint::changes(executors, &self.channel, &self.workspace, start, &end).await;
                 self.publish_checkpoint(CheckpointPhase::End, &end, changes);
             }

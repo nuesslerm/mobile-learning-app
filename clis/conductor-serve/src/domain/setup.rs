@@ -8,7 +8,7 @@ pub struct CheckoutScript<'a> {
     delimiter: &'a str,
     pub path: &'a str,
     pub branch: &'a str,
-    pub head: &'a str,
+    pub head: Option<&'a str>,
 }
 
 impl<'a> CheckoutScript<'a> {
@@ -31,18 +31,21 @@ impl<'a> CheckoutScript<'a> {
         if cd.strip_prefix("cd \"")?.strip_suffix('"')?.is_empty() {
             return None;
         }
-        let (path, tail) = lines
-            .next()?
-            .strip_prefix("git worktree add '")?
-            .split_once("' -b '")?;
-        let (branch, head) = tail.split_once("' '")?;
-        let head = head.strip_suffix('\'')?;
+        let (path, tail) = lines.next()?.strip_prefix("git worktree add '")?.split_once("' ")?;
+        let (branch, head) = if let Some(tail) = tail.strip_prefix("-b '") {
+            let (branch, head) = tail.split_once("' '")?;
+            let head = head.strip_suffix('\'')?;
+            if !commit_id(head) {
+                return None;
+            }
+            (branch, Some(head))
+        } else {
+            (tail.strip_prefix('\'')?.strip_suffix('\'')?, None)
+        };
         if !path.starts_with('/')
             || path.contains('\'')
             || branch.is_empty()
             || branch.contains('\'')
-            || !matches!(head.len(), 40 | 64)
-            || !head.bytes().all(|byte| byte.is_ascii_hexdigit())
             || lines.next()? != delimiter
             || lines.next().is_some()
         {
@@ -60,13 +63,15 @@ impl<'a> CheckoutScript<'a> {
         })
     }
 
-    pub fn verify_checkout(&self, invoke: &Value) -> Value {
+    pub fn verify_checkout(&self, invoke: &Value, head: &str) -> Option<Value> {
+        if !commit_id(head) {
+            return None;
+        }
         let Self {
             cd,
             delimiter,
             path,
             branch,
-            head,
             header,
             ..
         } = self;
@@ -85,6 +90,10 @@ impl<'a> CheckoutScript<'a> {
         let mut frame = invoke.clone();
         frame["args"]["command"] = format!("{}{resource}", self.prefix).into();
         frame["args"]["resourceCommand"] = resource.into();
-        frame
+        Some(frame)
     }
+}
+
+fn commit_id(head: &str) -> bool {
+    matches!(head.len(), 40 | 64) && head.bytes().all(|byte| byte.is_ascii_hexdigit())
 }

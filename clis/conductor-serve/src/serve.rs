@@ -150,13 +150,14 @@ impl Gateway {
         if matches!(operation, Operation::Native) {
             if let Some(script) = CheckoutScript::parse(frame) {
                 let store = Store::open(&self.settings.database)?;
-                if store.has_checkout(
+                if let Some(head) = store.checkout_head(
                     &self.settings.repository,
                     script.path,
                     script.branch,
                     script.head,
                 )? {
-                    return Ok(Action::ForwardSetup(script.verify_checkout(frame)));
+                    let verified = script.verify_checkout(frame, &head).ok_or("Invalid RCA checkout commit")?;
+                    return Ok(Action::ForwardSetup(verified));
                 }
             }
             return Ok(Action::Forward);

@@ -509,18 +509,18 @@ impl Repo {
 
     /// Commits the working tree as it is (untracked files too, ignored ones not) under the turn's checkpoint ref, on a private copy of the index:
     /// the repository's own index, HEAD, branch and files are never touched, and no hook runs.
-    pub fn checkpoint(&self, thread: &str, turn: &str) -> ExecResult<Checkpointed> {
+    pub fn checkpoint(&self, thread: &str, turn: &str, alias: Option<&str>) -> ExecResult<Checkpointed> {
         let name = exec_git::checkpoint_ref(thread, turn);
         let head = self.head_sha()?;
         let real = PathBuf::from(self.ok(&["rev-parse", "--path-format=absolute", "--git-path", "index"])?.trim());
         let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
         let private = real.with_file_name(format!("index.rca-checkpoint-{}-{nanos}", std::process::id()));
-        let done = self.snapshot(&name, head.as_deref(), &real, &private);
+        let done = self.snapshot(&name, alias, head.as_deref(), &real, &private);
         let _ = std::fs::remove_file(&private);
         done
     }
 
-    fn snapshot(&self, name: &str, head: Option<&str>, real: &Path, private: &Path) -> ExecResult<Checkpointed> {
+    fn snapshot(&self, name: &str, alias: Option<&str>, head: Option<&str>, real: &Path, private: &Path) -> ExecResult<Checkpointed> {
         if real.is_file() {
             std::fs::copy(real, private).map_err(|e| io("git checkpoint", e))?;
             // Git trusts an entry's stat data only when it is older than the index file: the copy keeps the original's time, or an edit of the same size made in the
@@ -535,14 +535,28 @@ impl Repo {
             let out = self.run_with(args, &opts)?;
             if out.ok() { Ok(out.text().trim().to_string()) } else { Err(fail(args, &out)) }
         };
+        let index = alias.map(|_| step(&["write-tree"])).transpose()?;
         step(&["add", "-A", "--", "."])?;
         let tree = step(&["write-tree"])?;
-        let message = format!("rca checkpoint {name}");
+        let mut message = format!("rca checkpoint {name}");
+        if let Some(index) = index {
+            let head = head.map(str::to_owned).unwrap_or_else(|| "0".repeat(tree.len()));
+            message.push_str(&format!("\nhead {head}\nindex-tree {index}\nworktree-tree {tree}"));
+        }
         let mut commit_args = vec!["commit-tree", tree.as_str(), "-m", message.as_str()];
         commit_args.extend(head.into_iter().flat_map(|h| ["-p", h]));
         let commit = step(&commit_args)?;
-        step(&["update-ref", name, &commit])?;
-        Ok(Checkpointed { name: name.to_string(), commit, head: head.map(str::to_string) })
+        if let Some(alias) = alias {
+            let input = format!("update {name} {commit}\ncreate {alias} {commit}\n");
+            let args = ["update-ref", "--stdin"];
+            let out = self.run_with(&args, &Opts { stdin: Some(input.as_bytes()), ..opts })?;
+            if !out.ok() {
+                return Err(fail(&args, &out));
+            }
+        } else {
+            step(&["update-ref", name, &commit])?;
+        }
+        Ok(Checkpointed { name: name.to_string(), commit, alias: alias.map(str::to_string), head: head.map(str::to_string) })
     }
 
     pub fn commit(&self, message: &str, amend: bool, all: bool, allow_empty: bool) -> ExecResult<CommitDone> {
@@ -928,7 +942,7 @@ impl Repo {
             GitCall::ConflictResolve { path, resolution, content } => to_value(&self.conflict_resolve(path, *resolution, content.as_deref(), confined)?),
             GitCall::Blob { rev, path, max_bytes } => to_value(&self.blob(rev.as_deref(), path, *max_bytes)?),
             GitCall::Watch { interval_ms, max_events } => to_value(&self.watch(Duration::from_millis(*interval_ms), *max_events, cancelled, events)?),
-            GitCall::Checkpoint { thread, turn } => to_value(&self.checkpoint(thread, turn)?),
+            GitCall::Checkpoint { thread, turn, alias } => to_value(&self.checkpoint(thread, turn, alias.as_deref())?),
             GitCall::Init { path, initial_branch, files, message } => to_value(&self.init(path, initial_branch.as_deref(), files, message)?),
         })
     }

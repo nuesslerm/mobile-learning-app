@@ -225,7 +225,7 @@ pub enum GitCall {
     Blob { rev: Option<String>, path: String, max_bytes: u64 },
     Watch { interval_ms: u64, max_events: Option<u64> },
     Init { path: String, initial_branch: Option<String>, files: Vec<InitFile>, message: String },
-    Checkpoint { thread: String, turn: String },
+    Checkpoint { thread: String, turn: String, alias: Option<String> },
     Ignored { limit: usize },
 }
 
@@ -396,7 +396,11 @@ impl GitOp {
                 let (thread, turn) = (string(a, "thread")?, string(a, "turn")?);
                 crate::checkpoint_id("thread", &thread)?;
                 crate::checkpoint_id("turn", &turn)?;
-                Ok(GitCall::Checkpoint { thread, turn })
+                let alias = opt_string(a, "alias")?;
+                if let Some(alias) = &alias {
+                    crate::checkpoint_alias(alias)?;
+                }
+                Ok(GitCall::Checkpoint { thread, turn, alias })
             },
             crate::GIT_IGNORED => |a| Ok(GitCall::Ignored { limit: limit(a, IGNORED_DEFAULT, IGNORED_MAX)? }),
             _ => return None,
@@ -711,6 +715,8 @@ pub struct Checkpointed {
     pub name: String,
     pub commit: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alias: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub head: Option<String>,
 }
 
@@ -928,7 +934,7 @@ mod tests {
         // Given a thread and a turn that are plain ids, and ones that could leave the ref, be read as an option or collide with a lock file
         let plain = parse(crate::GIT_CHECKPOINT, json!({"thread": "thread-1.a", "turn": "u_2"})).unwrap();
         // Then the call keeps them and the ref is under the checkpoint namespace
-        assert_eq!(plain.call, GitCall::Checkpoint { thread: "thread-1.a".into(), turn: "u_2".into() });
+        assert_eq!(plain.call, GitCall::Checkpoint { thread: "thread-1.a".into(), turn: "u_2".into(), alias: None });
         assert_eq!(crate::checkpoint_ref("thread-1.a", "u_2"), "refs/rca/checkpoints/thread-1.a/u_2");
         for bad in ["", "a/b", "..", "a..b", "-x", ".hidden", "x.lock", "a b", "a\u{0}b", &"x".repeat(129)] {
             for key in ["thread", "turn"] {

@@ -67,6 +67,7 @@ pub struct Prepared {
     /// What the person said, as the log records it.
     said: String,
     attachments: Vec<MessageAttachment>,
+    pub(crate) checkpoint_alias_prefix: Option<String>,
     merge: Option<(String, String)>,
 }
 
@@ -112,7 +113,7 @@ impl Prepared {
 
     /// Acknowledges a recorded Claude turn after its checkpoint, before Claude answers its startup handshake.
     pub async fn launch(self) -> Result<String, Refusal> {
-        let Prepared { runner, thread, turn, driver, channel, workspace, claim, request, said, attachments, merge } = self;
+        let Prepared { runner, thread, turn, driver, channel, workspace, claim, request, said, attachments, checkpoint_alias_prefix, merge } = self;
         let recorded = (|| {
             for event in [ThreadEvent::TurnStarted {}, ThreadEvent::MessageDelta { role: Role::User, text: said, attachments }] {
                 runner.engine.record(&thread, Some(&turn), event)?;
@@ -127,10 +128,11 @@ impl Prepared {
             return Err(refusal);
         }
         runner.executors.bind(&thread, &workspace);
-        let checkpoint = crate::checkpoint::take(runner.executors.as_ref(), &channel, &workspace, &thread, &turn).await;
+        let alias = checkpoint_alias_prefix.as_ref().map(|prefix| format!("{prefix}-start"));
+        let checkpoint = crate::checkpoint::take(runner.executors.as_ref(), &channel, &workspace, &thread, &turn, alias.as_deref()).await;
         let task = TurnTask {
             runner: Arc::clone(&runner), channel, claim, thread: thread.clone(), turn: turn.clone(), driver,
-            workspace: workspace.clone(), start_checkpoint: checkpoint.filter(|_| request.provider_events), provider_completion: None,
+            workspace: workspace.clone(), checkpoint_alias_prefix, start_checkpoint: checkpoint.filter(|_| request.provider_events), provider_completion: None,
         };
         let start = async move {
             if driver == Driver::ClaudeAgent && runner.in_flight().stopping(&task.thread) {
@@ -333,7 +335,7 @@ impl Runner {
             tools: (driver == Driver::ClaudeAgent).then(|| ToolServer { url: self.mcp_url(thread), token: self.mcp_token(thread) }),
         };
         let claim = self.in_flight.claim(thread, &turn).ok_or_else(running)?;
-        Ok(Prepared { runner: Arc::clone(self), thread: thread.to_string(), turn, driver, channel, workspace: input.workspace, claim, request, said: input.prompt, attachments: Vec::new(), merge })
+        Ok(Prepared { runner: Arc::clone(self), thread: thread.to_string(), turn, driver, channel, workspace: input.workspace, claim, request, said: input.prompt, attachments: Vec::new(), checkpoint_alias_prefix: None, merge })
     }
 
     /// Asks the running turn of `thread` (the one `named`, when one is) to stop, and stops its CLI; the turn ends `interrupted`. None when there is none.

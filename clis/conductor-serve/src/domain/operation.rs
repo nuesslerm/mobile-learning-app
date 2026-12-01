@@ -7,7 +7,7 @@ pub enum Operation<'a> {
         project: &'a str,
         name: &'a str,
         branch: &'a str,
-        base: &'a str,
+        base: Option<&'a str>,
         path: &'a str,
     },
     Chat {
@@ -62,7 +62,11 @@ pub fn classify(invoke: &Value) -> Result<Operation<'_>, &'static str> {
                         project: required(&values[2])?,
                         name: required(&values[3])?,
                         branch: required(&values[6])?,
-                        base: required(&values[11])?,
+                        base: if values[7].is_null() && values[10].is_null() {
+                            None
+                        } else {
+                            Some(required(&values[11])?)
+                        },
                         path: required(&values[13])?,
                     })
                 }
