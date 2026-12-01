@@ -19,8 +19,8 @@ run "rca_services_publish_only_loopback_endpoints" {
   }
 
   assert {
-    condition     = length(docker_container.opencode.ports) == 0
-    error_message = "The internal OpenCode service must have no host port."
+    condition     = length(docker_container.exec.ports) == 0
+    error_message = "The executor container (with OpenCode) must have no host port."
   }
 
   assert {

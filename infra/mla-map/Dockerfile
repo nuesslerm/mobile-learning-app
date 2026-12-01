@@ -22,12 +22,27 @@ COPY clis/Cargo.toml clis/Cargo.lock ./clis/
 COPY clis/wf-kit ./clis/wf-kit
 # The wire contracts are copied one crate at a time: `wf` hashes the image from the crates its Dockerfile names, and a whole-directory COPY
 # would be dropped from the hash because that directory holds a workspace manifest. Their tests are not in the context (.dockerignore).
-COPY clis/Cargo.toml clis/Cargo.lock ./clis/
 COPY clis/conductor-serve ./clis/conductor-serve
 COPY clis/http ./clis/http
 COPY clis/orca-serve ./clis/orca-serve
 COPY clis/t3-serve ./clis/t3-serve
-COPY clis/wf-kit ./clis/wf-kit
+COPY clis/orca-serve/core ./clis/orca-serve/core
+COPY clis/orca-serve/crypto ./clis/orca-serve/crypto
+COPY clis/orca-serve/map-accounts ./clis/orca-serve/map-accounts
+COPY clis/orca-serve/map-agent ./clis/orca-serve/map-agent
+COPY clis/orca-serve/map-browser ./clis/orca-serve/map-browser
+COPY clis/orca-serve/map-git ./clis/orca-serve/map-git
+COPY clis/orca-serve/map-hosted ./clis/orca-serve/map-hosted
+COPY clis/orca-serve/map-mobile ./clis/orca-serve/map-mobile
+COPY clis/orca-serve/map-schedules ./clis/orca-serve/map-schedules
+COPY clis/orca-serve/map-settings ./clis/orca-serve/map-settings
+COPY clis/orca-serve/map-state ./clis/orca-serve/map-state
+COPY clis/orca-serve/map-terminal ./clis/orca-serve/map-terminal
+COPY clis/orca-serve/map-workspace ./clis/orca-serve/map-workspace
+COPY clis/t3-serve/contracts ./clis/t3-serve/contracts
+COPY clis/t3-serve/core ./clis/t3-serve/core
+COPY clis/t3-serve/http ./clis/t3-serve/http
+COPY clis/t3-serve/store ./clis/t3-serve/store
 COPY libraries/agent-api/agent-api-accounts ./libraries/agent-api/agent-api-accounts
 COPY libraries/agent-api/agent-api-agent ./libraries/agent-api/agent-api-agent
 COPY libraries/agent-api/agent-api-attachments ./libraries/agent-api/agent-api-attachments

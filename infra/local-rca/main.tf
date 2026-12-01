@@ -8,9 +8,9 @@ locals {
     map = "/data"
   }
   services = {
-    rca      = "remote-chat-agent"
-    opencode = "opencode-server"
-    map      = "mla-map"
+    rca  = "remote-chat-agent"
+    exec = "rca-exec"
+    map  = "mla-map"
   }
   images = merge(
     { for key, image in docker_image.service : key => image.image_id },
@@ -54,7 +54,7 @@ resource "docker_container" "rca" {
     "RCA_DEFAULT_CWD=/workspace/home",
     "WORKTREE_BASE_DIR=/workspace/worktrees",
     "OPENCODE_CWD=/workspace/worktrees",
-    "OPENCODE_SERVER_URL=http://opencode:4096",
+    "OPENCODE_SERVER_URL=http://rca-exec:4096",
     "OPENCODE_SERVER_PASSWORD=${var.opencode_password}",
     "AGENT_PUBLIC_URL=http://127.0.0.1:${var.ports.rca}",
   ]
@@ -76,21 +76,24 @@ resource "docker_container" "rca" {
   }
 }
 
-resource "docker_container" "opencode" {
-  name       = "${var.name}-opencode"
-  image      = local.images.opencode
+# The executor and the agent CLIs (opencode, claude, codex) it drives share one container: the executor runs where the CLIs run.
+resource "docker_container" "exec" {
+  name       = "${var.name}-rca-exec"
+  image      = local.images.exec
   restart    = "unless-stopped"
   log_driver = "json-file"
   log_opts   = local.log_opts
 
   env = [
-    "HOME=/workspace/home",
+    "RCA_URL=http://rca-orchestrator:8787",
+    "CHAT_AGENT_API_SECRET=${var.rca_secret}",
+    "RCA_WORKSPACE=${var.workspace}",
     "OPENCODE_SERVER_PASSWORD=${var.opencode_password}",
   ]
 
   networks_advanced {
     name    = docker_network.rca.name
-    aliases = ["opencode"]
+    aliases = ["rca-exec"]
   }
 
   volumes {

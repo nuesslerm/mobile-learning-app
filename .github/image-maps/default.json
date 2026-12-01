@@ -8,6 +8,7 @@
   "t3-serve": {"app": "t3-serve"},
   "orca-serve": {"app": "orca-serve"},
   "mla-map": false,
+  "rca-exec": false,
   "logger-cli": false,
   "vnc-auth-capture": false
 }

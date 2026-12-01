@@ -25,7 +25,7 @@ exec 9>"$state/deploy.lock"
 flock -w 30 9
 
 tag="sha-$(printf '%.8s' "$commit")"
-for image in remote-chat-agent opencode-server mla-map; do
+for image in remote-chat-agent rca-exec mla-map; do
     docker pull --platform linux/arm64 "docker.io/nuesslerm/$image:$tag"
 done
 
@@ -55,7 +55,7 @@ fi
 
 jq --arg tag "$tag" --arg ports "${RCA_TEST_PORTS:-}" '(if $ports == "" then . else .ports = ($ports | fromjson) end) | .local_images = {
     rca: ("docker.io/nuesslerm/remote-chat-agent:" + $tag),
-    opencode: ("docker.io/nuesslerm/opencode-server:" + $tag),
+    exec: ("docker.io/nuesslerm/rca-exec:" + $tag),
     map: ("docker.io/nuesslerm/mla-map:" + $tag)
 }' "$candidate" > "$candidate.new"
 mv "$candidate.new" "$candidate"
@@ -73,7 +73,7 @@ rca_health() {
 
 opencode_health() {
     # shellcheck disable=SC2016
-    docker exec mla-rca-test-opencode sh -c 'curl -fsS --max-time 3 --user "opencode:$OPENCODE_SERVER_PASSWORD" http://127.0.0.1:4096/global/health' |
+    docker exec mla-rca-test-rca-exec sh -c 'curl -fsS --max-time 3 --user "opencode:$OPENCODE_SERVER_PASSWORD" http://127.0.0.1:4096/global/health' |
         jq -e '.healthy == true' >/dev/null
 }
 
@@ -123,4 +123,4 @@ if ! deploy; then
 fi
 
 mv "$candidate" "$active"
-jq -cn --arg commit "$commit" --arg tag "$tag" '{ok:true, commit:$commit, tag:$tag, services:["rca-orchestrator","opencode","map"]}'
+jq -cn --arg commit "$commit" --arg tag "$tag" '{ok:true, commit:$commit, tag:$tag, services:["rca-orchestrator","rca-exec","map"]}'

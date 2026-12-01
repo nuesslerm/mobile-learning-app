@@ -115,13 +115,13 @@ fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
         // the wire contracts (libraries/agent-api) are copied crate by crate; what .dockerignore leaves out of the context is in no image
         ("the agent.threads group's code, a crate of the agent service", "backend/remote-chat-agent/group-agent/src/group.rs", vec!["remote-chat-agent"], false),
         ("the workspace groups' code, a crate of the agent service", "backend/remote-chat-agent/group-workspace/src/worktrees.rs", vec!["remote-chat-agent"], false),
-        ("a wire contract crate's code, which the agent service builds with", "libraries/agent-api/exec-fs/src/lib.rs", vec!["remote-chat-agent", "t3-serve"], false),
+        ("a wire contract crate's code, which the agent service builds with", "libraries/agent-api/exec-fs/src/lib.rs", vec!["remote-chat-agent", "t3-serve", "mla-map", "rca-exec"], false),
         ("a wire contract crate's recorded exchanges, which only tests read", "libraries/agent-api/exec-fs/tests/fixtures/read_file.json", vec![], false),
         ("a wire contract crate's loader of those exchanges", "libraries/agent-api/exec-fs/src/testing.rs", vec![], false),
         ("the wire contracts' own workspace lockfile, which no image reads", "libraries/agent-api/Cargo.lock", vec![], false),
-        ("the agent.threads contract's code, which the agent service builds its action table with", "libraries/agent-api/agent-api-agent/src/events.rs", vec!["remote-chat-agent", "t3-serve", "orca-serve"], false),
-        ("the attachments contract's code, which the agent service, the T3 server and the Orca server build with", "libraries/agent-api/agent-api-attachments/src/lib.rs", vec!["remote-chat-agent", "t3-serve", "orca-serve"], false),
-        ("the catalog contract's code, which the agent service, the T3 server (its voice routes call the speech methods) and the Orca server build with", "libraries/agent-api/agent-api-catalog/src/lib.rs", vec!["remote-chat-agent", "t3-serve", "orca-serve"], false),
+        ("the agent.threads contract's code, which the agent service builds its action table with", "libraries/agent-api/agent-api-agent/src/events.rs", vec!["remote-chat-agent", "t3-serve", "orca-serve", "mla-map"], false),
+        ("the attachments contract's code, which the agent service, the T3 server and the Orca server build with", "libraries/agent-api/agent-api-attachments/src/lib.rs", vec!["remote-chat-agent", "t3-serve", "orca-serve", "mla-map"], false),
+        ("the catalog contract's code, which the agent service, the T3 server (its voice routes call the speech methods) and the Orca server build with", "libraries/agent-api/agent-api-catalog/src/lib.rs", vec!["remote-chat-agent", "t3-serve", "orca-serve", "mla-map"], false),
         ("the catalog group's code, a crate of the agent service", "backend/remote-chat-agent/group-catalog/src/service.rs", vec!["remote-chat-agent"], false),
         ("the voice edit DSL cassette, which the agent service's flow test replays and no image holds", "backend/remote-chat-agent/rs/tests/cassettes/voice-edit-dsl/interactions.jsonl", vec![], false),
         ("the Rust port's mimic driver, an example of the service core that the cassette test runs", "backend/remote-chat-agent/service-core/examples/mimic_voice_dsl.rs", vec![], false),
@@ -133,7 +133,7 @@ fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
         ("the voice edit DSL library the cassette pins, which the app bundles and the services never read", "frontend/libraries/voice-edit-dsl/src/validator.ts", vec![], true),
         ("the agent.threads contract's recorded exchanges", "libraries/agent-api/agent-api-agent/tests/fixtures/thread.get.json", vec![], false),
         ("the agent.threads contract's recorded events", "libraries/agent-api/agent-api-agent/tests/fixtures/thread-events.jsonl", vec![], false),
-        ("the agent API client, which the T3 and Orca servers build with", "libraries/agent-api/agent-api-client/src/client.rs", vec!["t3-serve", "orca-serve"], false),
+        ("the agent API client, which the T3 and Orca servers build with", "libraries/agent-api/agent-api-client/src/client.rs", vec!["t3-serve", "orca-serve", "mla-map"], false),
         ("the wire crate's integration test, which runs the wf-mimic binary and is no image's input", "libraries/agent-api/agent-api-proto/tests/integration.rs", vec![], false),
         ("the wire crate's example, the driver that test replays", "libraries/agent-api/agent-api-proto/examples/mimic_driver.rs", vec![], false),
         ("the test kit's code, which the agent service resolves as a dev-dependency and never builds", "libraries/agent-api/exec-testkit/src/cli.rs", vec![], false),
@@ -254,6 +254,12 @@ fn an_edit_under_the_git_contract_rebuilds_exactly_the_services_whose_dockerfile
         .filter(|a| std::fs::read_to_string(root.join(a["repoPath"].as_str().unwrap()).join("Dockerfile")).is_ok_and(|d| d.lines().any(|l| l.starts_with("COPY libraries/agent-api/agent-api-git "))))
         .map(|a| a["name"].as_str().unwrap().to_string())
         .collect();
+    // the test stack's images are no vm-apps.json app: their Dockerfiles sit in infra/
+    for (app, dir) in [("mla-map", "infra/mla-map"), ("rca-exec", "infra/rca-exec")] {
+        if std::fs::read_to_string(root.join(dir).join("Dockerfile")).is_ok_and(|d| d.lines().any(|l| l.starts_with("COPY libraries/agent-api/agent-api-git "))) {
+            copying.push(app.to_string());
+        }
+    }
     copying.sort();
     assert!(copying.len() > 1, "no service copies the crate: {copying:?}");
 

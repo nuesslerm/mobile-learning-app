@@ -14,7 +14,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[3]
 PROJECTS = ("mla-azure-rca", "mla-azure-t3", "mla-azure-orca")
-IMAGES = {"remote-chat-agent", "opencode-server", "remote-chat-agent-stt", "t3-serve", "orca-serve", "mla-map"}
+IMAGES = {"remote-chat-agent", "opencode-server", "remote-chat-agent-stt", "t3-serve", "orca-serve", "mla-map", "rca-exec"}
 
 
 def fake_command(command, args):
@@ -53,7 +53,7 @@ def fake_command(command, args):
         config = json.loads(rendered)
         services = config["services"]
         if project == PROJECTS[0]:
-            bundles = IMAGES - {"t3-serve", "orca-serve", "mla-map"}
+            bundles = IMAGES - {"t3-serve", "orca-serve", "mla-map", "rca-exec"}
             assert config["volumes"]["workspace"]["name"] == "agent-workspace"
             assert config["volumes"]["clis"]["name"] == "clis"
         else:
