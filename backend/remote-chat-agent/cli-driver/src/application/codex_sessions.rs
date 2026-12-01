@@ -346,8 +346,12 @@ impl Server {
                             cleanup = Some(commands);
                         }
                         let completion = t.completion.finish(thread);
-                        if t.provider_events && status == "completed" {
-                            events.push(completion);
+                        if t.provider_events {
+                            match status.as_str() {
+                                "completed" => events.push(completion),
+                                "failed" => events.extend(t.completion.failure(thread, &params["turn"]["error"])),
+                                _ => {}
+                            }
                         }
                         events.push(ExecEvent::Done);
                         t.tx = None;

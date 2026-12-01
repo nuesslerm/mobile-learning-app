@@ -401,6 +401,7 @@ pub struct Completion {
     usage: TokenCounts,
     model: Option<String>,
     effort: Option<String>,
+    terminal_error: Option<Value>,
 }
 
 impl Completion {
@@ -416,6 +417,7 @@ impl Completion {
             usage: TokenCounts::default(),
             model: None,
             effort: None,
+            terminal_error: None,
         }
     }
 
@@ -426,6 +428,7 @@ impl Completion {
             self.defaults["serviceTier"] = json!(fast.then_some("fast"));
         }
         self.usage = TokenCounts::default();
+        self.terminal_error = None;
     }
 
     pub fn observe(&mut self, method: &str, params: &Value) {
@@ -446,6 +449,9 @@ impl Completion {
                     *count = count.saturating_add(delta);
                 }
             }
+            "error" if params["willRetry"] == false && params["error"]["message"].is_string() => {
+                self.terminal_error = Some(params["error"].clone());
+            }
             "model/rerouted" => {
                 if let Some(model) = params["toModel"].as_str() {
                     self.model = Some(model.to_owned());
@@ -453,6 +459,16 @@ impl Completion {
             }
             _ => {}
         }
+    }
+
+    pub fn failure(&mut self, thread_id: &str, error: &Value) -> Option<ExecEvent> {
+        let early = self.terminal_error.take();
+        let error = if error["message"].is_string() { error } else { early.as_ref()? };
+        let mut payload = json!({"message":error["message"].as_str()?});
+        if let Some(info) = error.get("codexErrorInfo").filter(|info| !info.is_null()) {
+            payload["codexErrorInfo"] = info.clone();
+        }
+        Some(ExecEvent::ProviderCompletion(json!({"thread_id":thread_id,"error":payload})))
     }
 
     pub fn finish(&mut self, thread_id: &str) -> ExecEvent {
@@ -524,6 +540,21 @@ mod tests {
         let ExecEvent::ProviderCompletion(second) = completion.finish("thread") else { panic!("expected completion") };
         assert_eq!(second["usage"]["input_tokens"], 4);
         assert_eq!(second["settings"]["model"], "gpt-x");
+    }
+
+    #[test]
+    fn given_a_terminal_error_notice_when_completion_omits_it_then_the_error_is_retained_once() {
+        let mut completion = Completion::new(&Value::Null, true);
+        let error = json!({"message":"usage limit","codexErrorInfo":"usageLimitExceeded"});
+        completion.observe("error", &json!({"willRetry":true,"error":error}));
+        assert_eq!(completion.failure("thread", &Value::Null), None);
+        completion.observe("error", &json!({"willRetry":false,"error":error}));
+        assert_eq!(
+            completion.failure("thread", &Value::Null),
+            Some(ExecEvent::ProviderCompletion(json!({"thread_id":"thread","error":error}))),
+        );
+        completion.start(&req());
+        assert_eq!(completion.failure("thread", &Value::Null), None);
     }
 
     fn req() -> TurnRequest {

@@ -220,7 +220,11 @@ impl TurnTask {
         let reason = if end.interrupted { FinishReason::Interrupted } else if failed { FinishReason::Failed } else { FinishReason::Completed };
         // The executor is let go before the finish is recorded: whoever sees the thread idle may start a turn that binds it again
         self.runner.executors().unbind(&self.thread);
-        let provider_completion = (reason == FinishReason::Completed).then(|| self.provider_completion.take()).flatten();
+        let provider_completion = self.provider_completion.take().filter(|completion| match reason {
+            FinishReason::Completed => completion.get("error").is_none(),
+            FinishReason::Failed => completion.get("error").is_some(),
+            _ => false,
+        });
         self.record([ThreadEvent::TurnFinished { reason, cause: None, provider_completion }]);
         self.runner.release_requests(&self.thread);
         self.runner.start_next_later(&self.thread);

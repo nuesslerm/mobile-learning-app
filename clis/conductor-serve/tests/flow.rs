@@ -812,6 +812,27 @@ fn reconnect_after_turn_completion_replays_the_end_checkpoint() {
 }
 
 #[test]
+fn given_a_codex_failure_when_projecting_the_terminal_event_then_the_provider_error_is_visible() {
+    use agent_api_agent::{FinishReason, ThreadEvent};
+    use conductor_serve::domain::wire::TurnIdentity;
+    use serde_json::{json, Value};
+
+    let identity = TurnIdentity {
+        chat: "chat", turn: "ui-turn", user_message: "ui-message", config: None, provider_events: true,
+    };
+    let error = json!({"message":"Synthetic fixture failed.","codexErrorInfo":"other"});
+    let finished = ThreadEvent::TurnFinished {
+        reason: FinishReason::Failed,
+        cause: None,
+        provider_completion: Some(json!({"thread_id":"codex-thread","error":error})),
+    }.into_event("rca-chat", Some("rca-turn"), 3);
+    let frame = identity.project(&finished).unwrap().unwrap();
+    let line: Value = serde_json::from_str(frame["payload"]["line"].as_str().unwrap()).unwrap();
+    let raw = &line["params"]["event"]["rawPayload"];
+    assert_eq!(raw, &json!({"event":{"type":"turn.failed","error":error},"thread_id":"codex-thread"}));
+}
+
+#[test]
 fn claude_reply_keeps_its_native_payload_and_usage() {
     use agent_api_agent::lifecycle::LifecycleEvent;
     use conductor_serve::domain::wire::TurnIdentity;

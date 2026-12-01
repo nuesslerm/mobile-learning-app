@@ -119,7 +119,7 @@ pub fn event_rows(
                 }
             }
             "turn.finished" if !claude => {
-                let Some(completion) = event.data.get("provider_completion") else {
+                let Some(completion) = event.data.get("provider_completion").filter(|completion| completion.get("error").is_none()) else {
                     continue;
                 };
                 let mut result = codex_completion(Some(config), completion);

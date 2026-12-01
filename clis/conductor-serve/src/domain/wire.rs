@@ -178,9 +178,18 @@ impl TurnIdentity<'_> {
                 }
                 json!({"type":"turn.completed"})
             }
-            ThreadEvent::TurnFinished { reason, .. } => json!({
-                "type":"turn.failed","error":{"message":format!("RCA turn ended: {reason:?}")}
-            }),
+            ThreadEvent::TurnFinished { reason, provider_completion, .. } => {
+                if let Some(completion) = provider_completion.as_ref().filter(|_| self.provider_events) {
+                    if let (Some(provider_thread), Some(error)) = (
+                        completion["thread_id"].as_str(), completion.get("error"),
+                    ) {
+                        return Ok(Some(self.agent_notification(
+                            json!({"type":"turn.failed","error":error}), provider_thread, &id,
+                        )));
+                    }
+                }
+                json!({"type":"turn.failed","error":{"message":format!("RCA turn ended: {reason:?}")}})
+            }
             _ => return Ok(None),
         };
         Ok(Some(self.agent_notification(raw, thread, &id)))
