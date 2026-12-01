@@ -19,5 +19,7 @@ case "$commit" in
     *[!0-9a-f]*) echo "Expected a full lowercase commit SHA" >&2; exit 2 ;;
 esac
 
-git -C "$repo" fetch -q origin "$commit"
+# The repository is public: an anonymous HTTPS fetch needs neither an SSH agent nor a login keychain, which a forced command does not have.
+url=$(git -C "$repo" remote get-url origin | sed -E 's#^git@github.com:#https://github.com/#')
+git -C "$repo" fetch -q "$url" "$commit"
 git -C "$repo" show "$commit:infra/local-rca/deploy" | sh -s "$commit"

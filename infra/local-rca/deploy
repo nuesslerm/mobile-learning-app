@@ -3,7 +3,8 @@
 # every service to be healthy. Run by CI over SSH as a forced command (`deploy <40-char sha>`); a failed deploy re-applies the last good one.
 set -eu
 umask 077
-export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/share/mise/shims:$PATH"
+HOME="${HOME:-/root}"
+export HOME PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/share/mise/shims:$PATH"
 
 request="${SSH_ORIGINAL_COMMAND:-}"
 commit="${1:-${request#deploy }}"
@@ -34,7 +35,8 @@ if [ -n "${RCA_TEST_CONFIG_DIR:-}" ]; then
         cp "$RCA_TEST_CONFIG_DIR/$name" "$module/$name"
     done
 else
-    git -C "$repo" fetch -q origin "$commit"
+    url=$(git -C "$repo" remote get-url origin | sed -E 's#^git@github.com:#https://github.com/#')
+    git -C "$repo" fetch -q "$url" "$commit"
     for name in main.tf variables.tf versions.tf .terraform.lock.hcl; do
         git -C "$repo" show "$commit:infra/local-rca/$name" > "$module/$name"
     done
