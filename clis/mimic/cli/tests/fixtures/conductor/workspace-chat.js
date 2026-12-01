@@ -26,9 +26,10 @@
     );
     const workspaceChanged =
       location.pathname.includes("/workspace/") && location.pathname !== initialPath;
+    const createDialog = document.querySelector('[role="dialog"] button[aria-label="Create"]');
     button.toggleAttribute(
       "data-wf-chat-tap-ready",
-      workspaceChanged && !document.querySelector('[role="dialog"]') && button.contains(hit),
+      workspaceChanged && !createDialog && button.contains(hit),
     );
   }, 100);
   setInterval(() => {

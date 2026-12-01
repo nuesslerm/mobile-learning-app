@@ -8,10 +8,11 @@ device:assert_not_visible({css = selectedWorkspace})
 device:tap_on({css = "button[aria-label='Create workspace']"})
 device:tap_on({css = "button[aria-label='Target branch']"})
 device:tap_on({css = "[role='option'][data-value='fixture-target']"})
-device:tap_on({css = "[role='dialog'] button[aria-label='Create']"})
+local create = {css = "[role='dialog'] button[aria-label='Create']"}
+device:tap_on(create)
 local tabs = "[role='tablist']:has([aria-label^='Close chat'])"
 device:assert_visible({id = "composer-input"}, {timeout = 30000})
-device:assert_not_visible({css = "[role='dialog']"})
+device:assert_not_visible(create)
 -- Then a new chat opens in the same workspace and its composer is ready.
 device:tap_on({css = tabs .. " button[data-wf-chat-tap-ready]"})
 local first = "div.contents:has(> button[role='tab'][aria-label^='Close chat'])"

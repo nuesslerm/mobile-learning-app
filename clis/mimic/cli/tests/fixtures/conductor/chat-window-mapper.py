@@ -297,14 +297,25 @@ def main():
         for label in ("scripted", "reopened"):
             native, native_port = start_native("native-" + label)
             gateway, listener = gateway_at("gateway-" + label, native_port)
-            command = [str(binaries / "wf"), "mimic", "conductor", "run", "mapper", str(fixture), str(HERE / f"{workflow}-{label}.lua"),
+            verify_search = workflow == "mapper" and label == "reopened"
+            journey = "mapper-reopened-search.lua" if verify_search else f"{workflow}-{label}.lua"
+            command = [str(binaries / "wf"), "mimic", "conductor", "run", "mapper", str(fixture), str(HERE / journey),
                        "--listener", listener, "--account-listener", account_addr, "--offscreen",
                        "--prepare-js", str(prepare), "--out", str(output / label)]
             environment = {**os.environ, "WF_CONDUCTOR_FIXTURE_QUOTA": quota}
             if args.closed_transcript:
                 environment["WF_CONDUCTOR_FIXTURE_TRANSCRIPT"] = args.closed_transcript
             with (output / f"{label}.json").open("w") as report:
-                status = run_fixture(command, stdout=report, timeout=150, env=environment)
+                with contextlib.ExitStack() as keyboard:
+                    keys = None
+                    if verify_search:
+                        port_file = fixture / "renderer/Library/Application Support/com.conductor.app/electron/DevToolsActivePort"
+                        port_file.unlink(missing_ok=True)
+                        keys = subprocess.Popen(["node", str(HERE / "mapper-search-keys.mjs"), str(port_file)])
+                        keyboard.callback(terminate, keys)
+                    status = run_fixture(command, stdout=report, timeout=150, env=environment)
+                    if status.returncode == 0 and keys is not None and keys.wait(timeout=5) != 0:
+                        raise RuntimeError("The mapper search keyboard fixture failed")
             if status.returncode:
                 if args.closed_transcript:
                     with contextlib.closing(sqlite3.connect(native_db)) as db:

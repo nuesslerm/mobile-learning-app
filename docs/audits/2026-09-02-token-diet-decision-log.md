@@ -4644,3 +4644,15 @@ Decision. Use the same tab interactions in the stock and mapped journeys and pub
 One pinned mapper trial took 44.3 seconds through restart with two scripted turns and no live model calls. The destination provider read the exact source transcript from the checkout-relative attachment and used a separate provider thread. Both original RCA tabs and their separate replies survived restart. Both recordings passed readback.
 
 Decision. Reuse the transcript provider and open-tab state checks for the assistant-menu variant and publish both phases through the hosted RCA job.
+
+## 2026-12-01 · Verify search in the reopened RCA transcript
+
+One local mapper run per quota state took 46.4 seconds with quota available and 45.7 seconds with quota unavailable. Each run used one scripted provider turn and zero live model calls. The search flow took 3.6 seconds in the recorded trial. It opened search with Command-F, wrapped through all three matches with Enter, showed zero matches for a missing term, and left both messages visible after Escape. All four recordings passed readback.
+
+Decision. Add search to the two existing quota restart cases so hosted CI can verify it without launching a separate fixture.
+
+## 2026-12-01 · Wait for the workspace creation dialog specifically
+
+The hosted transcript-send recording showed the new workspace open with a legendary-city notification while the generic dialog check timed out. A local transcript-send trial with a persistent unrelated dialog passed both phases in 49.6 seconds with two scripted turns and zero live model calls. The recordings passed readback (`run-8f3ac63970f1008c`, `run-45bc6b79206da702`).
+
+Decision. Use the same Create control to submit and confirm dismissal. Wait for the new-chat button to receive a hit before clicking it.

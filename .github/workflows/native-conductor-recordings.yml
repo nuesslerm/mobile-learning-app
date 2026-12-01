@@ -93,6 +93,10 @@ jobs:
               options+=(--quota-unavailable)
             fi
             run_mapper "$destination" "${options[@]}"
+            jq -e --arg quota "$quota" '
+              select(any(.timing.byStep[]; .count == 1 and
+                (.step | startswith("Given reopened chat history, when searching for messages,")))) |
+              {transcriptSearch: true, quota: $quota}' "$destination/reopened/report.json" >> "$GITHUB_STEP_SUMMARY"
             jq -e --arg quota "$quota" 'select(.ok and .quota == $quota and .reopenedAfterGatewayRestart and
               .worktrees == 1 and .chats == 1 and .providerTurns == 1)' "$destination.json" >> "$GITHUB_STEP_SUMMARY"
           done
