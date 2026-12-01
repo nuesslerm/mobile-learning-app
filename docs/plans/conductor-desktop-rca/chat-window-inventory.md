@@ -203,6 +203,13 @@ The populated-chat search reference passed in 5.2 seconds (`run-123c2fc80d41328e
 
 With the same isolated launcher environment, the combined fresh-workspace journey passed against the native companion in 18.5 seconds (`run-a7e506bcc35d7d7e`) and offline in 17.8 seconds (`run-6080e3286c33ecc7`). This trial used a diagnostic launcher that exposed child stderr. Replay had zero mismatches and zero upstream connections with the native companion absent. An earlier combined trial timed out waiting for the replay renderer before browser assertions ran.
 
+## Mapper verification
+
+| Reference case | Mapper observation | Local offscreen recordings |
+| --- | --- | --- |
+| `tab-close`, `tab-history-reopen` | Closing the selected sibling restores the original tab and its draft. After restarting the renderer and gateway, history reopens the closed sibling, clears its hidden flag and close timestamp, and selects it. The same two native session IDs map to the same two RCA threads in one worktree. No provider turn is sent. | `run-a204ee5c88dbde36`, `run-c61d41af667ee7e3` |
+| `tab-reset` | Submitting `/clear` from the reopened idle tab selects a fresh composer and closes the previous session. Exactly one distinct native session and RCA thread are created. The worktree remains at the pinned checkout and RCA records zero provider turns. | `run-5b00fea37e8fe87f`, `run-9be55e781d629f82` |
+
 ## Pending reference cases
 
 | Test area | Actions and states to inventory | Fixture |
