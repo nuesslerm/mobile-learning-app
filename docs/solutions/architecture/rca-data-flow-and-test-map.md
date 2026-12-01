@@ -31,14 +31,16 @@ Two different things are called rca. Keep them apart:
 
 | Word | Meaning |
 | --- | --- |
-| service | `rca-service`. Threads, turns, history, approvals, the executor registry. It never runs a turn's CLI and never connects out to a mapper or an executor. |
-| executor | `rca-exec` (`clis/rca-exec`). Runs at the workspace host. Dials INTO the service. Runs commands, files, git, ptys, logins, mcp and hosted (gh/glab) actions. |
-| mapper | A phone-protocol server that is a client of the service: `t3-serve` (T3 app) and `orca-serve` (Orca app, `orca-map-*` crates). |
+| service | `rca-service`, deployed as the `rca-orchestrator` container. Threads, turns, history, approvals, the executor registry. It never runs a turn's CLI and never connects out to a mapper or an executor. |
+| executor | `rca-exec` (`clis/rca-exec`). Runs at the workspace host; in the test stack that is the `rca-exec` container, which also holds opencode, claude and codex. Dials INTO the service. Runs commands, files, git, ptys, logins, mcp and hosted (gh/glab) actions. |
+| mapper | A phone-protocol server that is a client of the service: `t3-serve` (T3 app), `orca-serve` (Orca app, `orca-map-*` crates) and `conductor-serve` (the Conductor desktop app). The test stack runs all three in one `mla-map` container. |
 | agent CLI | `claude`, `codex` or `opencode`, started by the executor on the service's instruction. |
 | workspace | A name for one project root, not a machine. One `rca-exec serve --workspace <id> --root <dir>` serves one workspace. |
 | cassette | A recorded session of a real reference server (T3 at v0.1.9, Orca at v1.4.259): the phone's calls and the real answers. |
 | replay | `wf-mimic` plays a cassette against our mapper over the real chain and labels each answer clean, allowlisted, drift or breaking. |
 | scripted CLI | The test double from `exec-testkit` that stands in for the agent CLI in every test that is not a real-agent test. |
+
+The test stack that CI deploys to the Mac and to Azure (`infra/local-rca`) is four containers: `rca-orchestrator`, `rca-exec`, `mla-map` and, on the Mac, a tagged tailnet node. `infra/local-rca/deploy` pulls the commit's images by SHA and applies the module; the Mac's CI key runs only `infra/local-rca/launch`, and Azure runs the same script through `az vm run-command`. The orchestrator calls opencode over HTTP at `rca-exec:4096`; the executor channel does not carry those calls.
 
 Other pieces: `libraries/agent-api` holds the contracts (`agent-api-*` for the phone-facing API, `exec-*` for the executor channel) and `agent-api-client`, the client the mappers use. `clis/rca-exec` is the executor binary. `clis/mimic` and the `mimic-*` crates are the record and replay machinery.
 
