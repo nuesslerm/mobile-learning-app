@@ -24,7 +24,7 @@ pub mod testing;
 mod wire;
 
 pub use events::{FileOp, FinishCause, FinishReason, MessageAttachment, OutputStream, Role, ThreadEvent, Usage};
-pub use params::{CreateParams, GetParams, HistoryParams, InterruptParams, ListParams, RenameParams, StartParams, SubscribeParams, TranscriptParams};
+pub use params::{GoalControl, CreateParams, GetParams, HistoryParams, InterruptParams, ListParams, RenameParams, StartParams, SubscribeParams, TranscriptParams};
 pub use results::{HistoryResult, InterruptResult, ListResult, StartResult, Status, SubscribeResult, ThreadView, TranscriptItem, TranscriptResult};
 
 pub const GROUP: GroupName = GroupName::new("agent.threads");

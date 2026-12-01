@@ -2,7 +2,7 @@ use super::history::{event_rows, transcript_rows};
 use super::ports::{Agent, Claim, State, Write};
 use crate::domain::operation::Operation;
 use agent_api_agent::{
-    CreateParams, HistoryParams, HistoryResult, InterruptParams, RenameParams, StartParams,
+    CreateParams, GoalControl, HistoryParams, HistoryResult, InterruptParams, RenameParams, StartParams,
     TranscriptParams, TranscriptResult,
     THREAD_CREATE, THREAD_HISTORY, THREAD_RENAME, THREAD_TRANSCRIPT, TURN_INTERRUPT, TURN_START,
 };
@@ -126,9 +126,11 @@ impl Mapper<'_> {
                 } else {
                     None
                 };
-                if matches!(goal_objective.as_deref(), Some("pause" | "clear")) {
-                    return Err("Conductor goal panel commands are not mapped yet".into());
-                }
+                let goal_control = match goal_objective.as_deref() {
+                    Some("pause") => Some(GoalControl::Pause),
+                    Some("clear") => Some(GoalControl::Clear),
+                    _ => None,
+                };
                 let resume_goal = goal_objective.as_deref() == Some("resume");
                 let params = StartParams {
                     thread,
@@ -137,7 +139,8 @@ impl Mapper<'_> {
                     model,
                     prompt,
                     workspace_attachment_paths: attachment_paths,
-                    goal_objective: goal_objective.filter(|_| !resume_goal),
+                    goal_objective: goal_objective.filter(|_| !resume_goal && goal_control.is_none()),
+                    goal_control,
                     resume_goal: resume_goal.then_some(true),
                     linked_directories,
                     runtime_mode: config.as_ref()

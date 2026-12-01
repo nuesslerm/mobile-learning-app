@@ -356,7 +356,7 @@ mod tests {
     use crate::domain::driver::ToolServer;
 
     fn req() -> TurnRequest {
-        TurnRequest { thread_id: "t".into(), run_id: "r".into(), instance_id: "claudeAgent".into(), model: None, cwd: ".".into(), prompt: "go".into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, goal_objective: None, resume_goal: false, reasoning_effort: None, fast_mode: None, resume: None, tools: None }
+        TurnRequest { thread_id: "t".into(), run_id: "r".into(), instance_id: "claudeAgent".into(), model: None, cwd: ".".into(), prompt: "go".into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, goal_objective: None, resume_goal: false, goal_control: None, reasoning_effort: None, fast_mode: None, resume: None, tools: None }
     }
 
     fn frame(t: &mut Translator, v: Value) -> Vec<Step> {

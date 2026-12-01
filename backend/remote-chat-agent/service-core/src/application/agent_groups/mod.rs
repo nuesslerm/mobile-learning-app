@@ -51,9 +51,10 @@ mod tests {
     use rca_exec_channel::testing::ScriptedChannel;
     use rca_exec_channel::{contract_actions, Registry};
 
-    /// The actions no method row calls: the commands the service runs at a workspace host (`run_command`, `cancel`), and the live processes of the CLIs, which
-    /// `HostLinker` starts and writes to through `session_open` and `session_send`.
-    const TOOLS: [&str; 4] = ["run_command", "cancel", "session_open", "session_send"];
+    /// Actions called by the CLI runtime outside the method's own exchange.
+    const CLI_ACTIONS: [&str; 5] = [
+        "run_command", "cancel", "session_open", "session_send", rca_exec_channel::CHECKOUT_PATH_CHECK,
+    ];
     use serde_json::{json, Value};
     use std::sync::Arc;
 
@@ -189,11 +190,10 @@ mod tests {
     /// The executor actions only the accounts group calls: the service root registers that group, so this registry lacks its rows (`rca-group-accounts` checks that its rows name each of these).
     const CALLED_BY_ROOT_GROUPS: [&str; 8] = ["login_start", "login_send", "login_status", "login_cancel", "logout", "cli_update", "codex_app_server_request", "claude_account_request"];
 
-    /// The actions that no row of `served` calls and that no MCP tool of `tools` reaches. A tool reaches an action only for the model of a CLI
-    /// turn, so the tools count while some row starts one.
-    fn unused<'a>(actions: impl Iterator<Item = &'a str>, served: &[Served], tools: &[&str]) -> Vec<&'a str> {
-        let a_model_calls_tools = served.iter().any(|s| s.uses == Uses::Cli);
-        actions.filter(|a| !CALLED_BY_ROOT_GROUPS.contains(a) && !served.iter().any(|s| s.actions.contains(a)) && !(a_model_calls_tools && tools.contains(a))).collect()
+    /// Actions unused by both the method exchanges and any CLI they start.
+    fn unused<'a>(actions: impl Iterator<Item = &'a str>, served: &[Served], cli_actions: &[&str]) -> Vec<&'a str> {
+        let has_cli = served.iter().any(|s| s.uses == Uses::Cli);
+        actions.filter(|a| !CALLED_BY_ROOT_GROUPS.contains(a) && !served.iter().any(|s| s.actions.contains(a)) && !(has_cli && cli_actions.contains(a))).collect()
     }
 
     /// The rows of the registered groups.
@@ -223,13 +223,13 @@ mod tests {
         // Given the actions the family crates define, and the rows of the registered groups
         let (actions, served): (Vec<&str>, _) = (contract_actions().map(|a| a.name).collect(), served_rows());
         // Then each is called by a served method or is an MCP tool
-        assert_eq!(unused(actions.iter().copied(), &served, &TOOLS), Vec::<&str>::new());
+        assert_eq!(unused(actions.iter().copied(), &served, &CLI_ACTIONS), Vec::<&str>::new());
         // And every action a row calls, and every MCP tool, is an action of the contract
         assert!(served.iter().flat_map(|s| s.actions).all(|a| actions.contains(a)));
-        assert!(TOOLS.iter().all(|t| actions.contains(t)));
+        assert!(CLI_ACTIONS.iter().all(|t| actions.contains(t)));
         assert!(CALLED_BY_ROOT_GROUPS.iter().all(|a| actions.contains(a)));
         // And an action added to a family crate that nothing uses is reported after them
-        assert_eq!(unused(actions.iter().copied().chain(["format_disk"]), &served, &TOOLS), ["format_disk"]);
+        assert_eq!(unused(actions.iter().copied().chain(["format_disk"]), &served, &CLI_ACTIONS), ["format_disk"]);
     }
 
     #[test]
@@ -237,10 +237,10 @@ mod tests {
         // Given the rows with the two methods that drive a CLI taken out, and the actions of the contract
         let (actions, served): (Vec<&str>, Vec<Served>) = (contract_actions().map(|a| a.name).collect(), served_rows().into_iter().filter(|s| s.uses != Uses::Cli).collect());
         // When the actions are checked
-        let reported = unused(actions.iter().copied(), &served, &TOOLS);
+        let reported = unused(actions.iter().copied(), &served, &CLI_ACTIONS);
         // Then they are the tools that no row calls itself: with a CLI turn they were used, with none no model calls them
         let called_by_a_row: Vec<&str> = served.iter().flat_map(|s| s.actions.iter().copied()).collect();
-        let mut only_a_tool_reaches: Vec<&str> = TOOLS.iter().copied().filter(|t| !called_by_a_row.contains(t)).collect();
+        let mut only_a_tool_reaches: Vec<&str> = CLI_ACTIONS.iter().copied().filter(|t| !called_by_a_row.contains(t)).collect();
         // and the one a row that starts a turn calls itself (the checkpoint), which this test took out with the rows
         only_a_tool_reaches.extend(served_rows().iter().filter(|s| s.uses == Uses::Cli).flat_map(|s| s.actions.iter().copied()).filter(|a| !called_by_a_row.contains(a)));
         only_a_tool_reaches.dedup();
@@ -261,7 +261,7 @@ mod tests {
         let uses: Vec<(&str, Uses)> = declared.iter().map(|s| (s.method.name(), s.uses)).collect();
         assert_eq!(uses.iter().filter(|(_, u)| *u == Uses::Cli).map(|(m, _)| *m).collect::<Vec<_>>(), ["turn.start", "turn.interrupt"]);
         assert_eq!(uses.iter().filter(|(_, u)| *u == Uses::Service).count(), 7);
-        assert_eq!(declared.iter().filter(|s| !s.actions.is_empty()).map(|s| (s.method.name(), s.actions.to_vec())).collect::<Vec<_>>(), [("turn.start", vec!["cli_detect", exec_git::GIT_CHECKPOINT, "checkout_path_check"])]);
+        assert_eq!(declared.iter().filter(|s| !s.actions.is_empty()).map(|s| (s.method.name(), s.actions.to_vec())).collect::<Vec<_>>(), [("turn.start", vec!["cli_detect", exec_git::GIT_CHECKPOINT])]);
     }
 
     #[test]

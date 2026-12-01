@@ -23,9 +23,7 @@ pub const SERVED: [Served; 9] = [
     Served::service(threads::THREAD_HISTORY, &[]),
     Served::service(threads::THREAD_TRANSCRIPT, &[]),
     // Every row that starts a turn takes the checkpoint (`checkpoint::take`); the recorded exchange of this one is the contract's evidence
-    Served::cli(threads::TURN_START, &[
-        rca_exec_channel::CLI_DETECT, exec_git::GIT_CHECKPOINT, rca_exec_channel::CHECKOUT_PATH_CHECK,
-    ]),
+    Served::cli(threads::TURN_START, &[rca_exec_channel::CLI_DETECT, exec_git::GIT_CHECKPOINT]),
     Served::cli(threads::TURN_INTERRUPT, &[]),
 ];
 
@@ -130,7 +128,11 @@ impl AgentThreadsGroup {
         self.thread(&p.thread)?;
         self.runner.await_stopped(&p.thread).await;
         let thread = self.thread(&p.thread)?;
-        let input = TurnInput { workspace: p.workspace.clone(), driver: p.driver.clone(), model: p.model.clone(), prompt: p.prompt.clone(), runtime_mode: p.runtime_mode.clone(), interaction_mode: p.interaction_mode.clone(), provider_events: p.provider_events.unwrap_or(false), goal_objective: p.goal_objective.clone(), resume_goal: p.resume_goal.unwrap_or(false), reasoning_effort: p.reasoning_effort.clone(), fast_mode: p.fast_mode };
+        let goal_control = p.goal_control.map(|control| match control {
+            threads::GoalControl::Pause => rca_cli_driver::domain::GoalControl::Pause,
+            threads::GoalControl::Clear => rca_cli_driver::domain::GoalControl::Clear,
+        });
+        let input = TurnInput { workspace: p.workspace.clone(), driver: p.driver.clone(), model: p.model.clone(), prompt: p.prompt.clone(), runtime_mode: p.runtime_mode.clone(), interaction_mode: p.interaction_mode.clone(), provider_events: p.provider_events.unwrap_or(false), goal_objective: p.goal_objective.clone(), resume_goal: p.resume_goal.unwrap_or(false), goal_control, reasoning_effort: p.reasoning_effort.clone(), fast_mode: p.fast_mode };
         let mut prepared = self.runner.prepare(&p.thread, &Known::of(&thread), None, input)?;
         prepared.require_cli().await?;
         if let Some(staging) = self.staging.as_ref().filter(|_| !ids.is_empty()) {

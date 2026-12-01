@@ -487,15 +487,20 @@ mod mapping {
     }
 
     #[test]
-    fn given_a_goal_panel_command_when_mapping_then_it_cannot_start_a_replacement_goal() {
-        let mut agent = FakeAgent::default();
-        let mut state = Memory::default();
-        let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
-        create(&mut mapper);
-        for prompt in ["/goal pause", "/goal clear"] {
-            assert!(mapper.handle(turn(prompt)).is_err(), "{prompt}");
+    fn given_a_goal_panel_command_when_replayed_then_rca_receives_one_provider_control() {
+        for command in ["pause", "clear"] {
+            let mut agent = FakeAgent::default();
+            let mut state = Memory::default();
+            let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
+            create(&mut mapper);
+            let prompt = format!("/goal {command}");
+            let result = mapper.handle(turn(&prompt)).unwrap();
+            assert_eq!(mapper.handle(turn(&prompt)), Ok(result));
+            let starts: Vec<_> = agent.calls.iter().filter(|(method, _)| method == "turn.start").collect();
+            assert_eq!(starts.len(), 1);
+            assert_eq!(starts[0].1["goal_control"], command);
+            assert!(starts[0].1.get("goal_objective").is_none());
         }
-        assert!(!agent.calls.iter().any(|(method, _)| method == "turn.start"));
     }
 
     #[test]

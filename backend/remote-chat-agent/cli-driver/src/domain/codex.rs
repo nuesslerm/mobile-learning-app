@@ -63,8 +63,12 @@ pub fn thread_goal_get(id: u64, thread: &str) -> String {
     line(json!({"id":id,"method":"thread/goal/get","params":{"threadId":thread}}))
 }
 
-pub fn thread_goal_set(id: u64, thread: &str, objective: Option<&str>) -> String {
-    let mut params = json!({"threadId":thread,"status":"active"});
+pub fn thread_goal_clear(id: u64, thread: &str) -> String {
+    line(json!({"id":id,"method":"thread/goal/clear","params":{"threadId":thread}}))
+}
+
+pub fn thread_goal_set(id: u64, thread: &str, status: &str, objective: Option<&str>) -> String {
+    let mut params = json!({"threadId":thread,"status":status});
     if let Some(objective) = objective {
         params["objective"] = json!(objective);
     }
@@ -541,6 +545,7 @@ pub fn provider_event(thread_id: &str, method: &str, params: &Value) -> Option<E
     let item = &params["item"];
     let event = match method {
         "turn/started" => json!({"type":"turn.started"}),
+        "thread/goal/cleared" => json!({"type":"thread.goal.cleared","threadId":thread_id}),
         "thread/goal/updated" if params["goal"].is_object() => {
             json!({"type":"thread.goal.updated","goal":params["goal"]})
         }
@@ -607,7 +612,7 @@ mod tests {
     }
 
     fn req() -> TurnRequest {
-        TurnRequest { thread_id: "t".into(), run_id: "r".into(), instance_id: "codex".into(), model: Some("gpt-x".into()), cwd: ".".into(), prompt: "go".into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, goal_objective: None, resume_goal: false, reasoning_effort: None, fast_mode: None, resume: None, tools: None }
+        TurnRequest { thread_id: "t".into(), run_id: "r".into(), instance_id: "codex".into(), model: Some("gpt-x".into()), cwd: ".".into(), prompt: "go".into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, goal_objective: None, resume_goal: false, goal_control: None, reasoning_effort: None, fast_mode: None, resume: None, tools: None }
     }
 
     fn feed(translator: &mut Translator, frames: &[Value]) -> Vec<Step> {
