@@ -15,9 +15,7 @@
 		// Everything that exists today keeps the access it has: members (the sandbox, phones), the VM nodes and the
 		// vnc spike reach every node on every port, as the old `*` to `*` grant let them. The CI tag is left out of
 		// `src` on purpose: a grant only allows, so a node can be kept out of an allow-all only by not naming its tag.
-		// Admin port 8080 of vm-ops-api and agent-shell (ssh, exec-script) are therefore open to these sources and
-		// closed to the CI tag. Narrowing 8080 to agent-shell alone needs agent-shell to get a tag of its own (every
-		// VM node shares the one tagged TS_VM_AUTH_KEY): see docs/plans/ci-scoped-vault-access/plan.md, Phase 3.
+		// Every other port of these nodes is therefore open to these sources and closed to the CI tag.
 		{
 			"src": ["autogroup:member", "tag:mobile-learning", "tag:vnc-spike"],
 			"dst": ["*"],
@@ -30,16 +28,12 @@
 			"ip":  ["tcp:2222"],
 		},
 
-		// A GitHub-hosted runner (`tag:ci-gh-hosted`) reaches the VM services only on the ports a CI job calls: vm-ops-api's CI port and its
-		// smoke twin, the health ports of the apps a deploy leg verifies and reporting-service. Not 8080
-		// (vm-ops-api admin: the generic exec-script), not 22 (agent-shell), nothing else. Anything not granted is denied.
+		// A GitHub-hosted runner (`tag:ci-gh-hosted`) reaches the services only on the health ports a CI job calls. Not 22, nothing else.
+		// Anything not granted is denied.
 		{
 			"src": ["tag:ci-gh-hosted"],
 			"dst": ["tag:mobile-learning"],
 			"ip": [
-				"tcp:8081",  // vm-ops-api CI port
-				"tcp:18998", // vm-ops-api smoke container, CI port
-				"tcp:18999", // an app's smoke container, its own health
 				"tcp:8787",  // remote-chat-agent
 				"tcp:8789",  // leetcode-backend
 				"tcp:8791",  // reporting-service
@@ -119,12 +113,12 @@
 	"tests": [
 		{
 			"src":    "tag:ci-gh-hosted",
-			"accept": ["tag:mobile-learning:8081", "tag:rca-mac-test:2222"],
-			"deny":   ["tag:mobile-learning:8080", "tag:mobile-learning:22", "tag:mobile-learning:5555", "tag:rca-mac-test:22", "tag:rca-mac-test:8080"],
+			"accept": ["tag:mobile-learning:8787", "tag:rca-mac-test:2222"],
+			"deny":   ["tag:mobile-learning:8080", "tag:mobile-learning:8081", "tag:mobile-learning:22", "tag:mobile-learning:5555", "tag:rca-mac-test:22", "tag:rca-mac-test:8080"],
 		},
 		{
 			"src":    "tag:mobile-learning",
-			"accept": ["tag:mobile-learning:8080", "tag:mobile-learning:8081", "tag:mobile-learning:22"],
+			"accept": ["tag:mobile-learning:8787", "tag:mobile-learning:22"],
 		},
 	],
 }
