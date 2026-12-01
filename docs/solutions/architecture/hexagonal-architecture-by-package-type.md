@@ -270,13 +270,19 @@ Test types are those of `docs/solutions/testing/verification-ladder.md`.
 
 A ring needs only the tests that fail when its own behavior breaks; a rule already covered by an inner ring's test is not tested again outside it.
 
-| Ring | Smallest set | Runs at pre-commit when | Runs at pre-push and in CI |
-| --- | --- | --- | --- |
-| domain | one unit test per rule and edge case | a `domain/` file changed | always for the package |
-| state (application) | one hook or use-case test per behavior, over port fakes | a `state/` file changed | when `state/` or `domain/` changed |
-| data (driven adapter) | one contract test per port, run against the fake and the real adapter | a `data/` file changed | when `data/` or `domain/` changed |
-| ui | one flow per route, never one per component | a `ui/` file changed | when `ui/`, `state/` or `domain/` changed |
-| di and routes | one wiring smoke: the composition root boots with the real adapters | a `di/` or `routes/` file changed | when any ring below changed |
+| Ring | Package types | Smallest set | Runs at pre-commit when | Runs at pre-push and in CI |
+| --- | --- | --- | --- | --- |
+| domain | TypeScript feature, Rust core | one unit test per rule and edge case (`#[cfg(test)]` beside a Rust function) | a `domain/` file changed | always for the package |
+| application | Rust core | one use-case test per behavior over the package's port fakes | arch rules only (ast-grep, ls-lint) | with the crate's tests when `application/` or `domain/` changed |
+| data | TypeScript feature | one contract test per port, run against the fake and the real adapter | a `data/` file changed | when `data/` or `domain/` changed |
+| state | TypeScript feature | one hook test per behavior, over port fakes | a `state/` file changed | when `state/` or `domain/` changed |
+| ui | TypeScript feature | one flow per route, never one per component | a `ui/` file changed | when `ui/`, `state/` or `domain/` changed |
+| di | TypeScript feature | one wiring smoke: the composition root boots with the real adapters | a `di/` file changed | when any ring below changed |
+| routes | TypeScript feature | covered by the ui flow of the route it mounts | a `routes/` file changed | when `ui/` or `di/` changed |
+| infrastructure | Rust service | one integration test per adapter against a loopback server, temp dir or stub binary | arch rules only | with the crate's tests when `infrastructure/` changed |
+| api | Rust service | one `oneshot` flow per route over core fakes | arch rules only | with the crate's tests when `api/` or the core changed |
+
+Rust rings run no tests at pre-commit: the staged gate runs the architecture rules (ast-grep, ls-lint) and the budget scan, and `wf test run --stage` runs each crate's tests at push through the Nx graph. A pipeline flow test fails when a ring of these package types has no row in this table.
 
 At pre-commit a change runs lint and unit tests of the layer it touched only. The layers that import it run at pre-push and in CI, so a domain edit does not rerun every consumer on each commit. The typecheck stays package-wide, so a type break in a consumer still fails the commit.
 

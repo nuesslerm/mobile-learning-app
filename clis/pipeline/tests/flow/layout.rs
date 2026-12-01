@@ -662,3 +662,24 @@ fn a_layer_scoped_feature_with_a_ring_that_has_no_lint_target_is_reported() {
     // Then only the ring without a lint target reading its own directory is reported
     assert_eq!(messages(&found, "layers"), [format!("{base}: ring domain has no lint:domain target reading {{projectRoot}}/domain/**/*")]);
 }
+
+#[test]
+fn the_test_table_names_every_ring_of_the_feature_and_service_types() {
+    // Given the rings the package types declare for TypeScript features and Rust cores and services
+    let manifest: Value = serde_json::from_str(MANIFEST).unwrap();
+    let doc = include_str!("../../../../docs/solutions/architecture/hexagonal-architecture-by-package-type.md");
+    let section = doc.split("### The smallest set per ring, and when it runs").nth(1).and_then(|rest| rest.split("\n### ").next().or(Some(rest))).unwrap().split("\n## ").next().unwrap();
+
+    // When each ring other than the doubles is looked up in the table
+    let mut missing = Vec::new();
+    for ty in ["hexagonal-feature", "rust-core", "rust-rs"] {
+        for ring in manifest["types"][ty]["rings"].as_object().unwrap().keys().filter(|ring| *ring != "testing") {
+            if !section.contains(&format!("| {ring} |")) {
+                missing.push(format!("{ty}/{ring}"));
+            }
+        }
+    }
+
+    // Then none is missing, so a new ring cannot ship without its smallest test set
+    assert!(missing.is_empty(), "rings with no row in the smallest-set table: {missing:?}");
+}
