@@ -6,8 +6,8 @@
  *
  * Boots startFakeWsAgentServer on 8787 (so the FlatList populates with
  * threads and the DispatchRunsSection footer mounts) and
- * startFakeOpencodeLogServer on 8091 (the HTTP gateway baked via
- * EXPO_PUBLIC_VM_OPS_API_BASE_URL). Opens /coding-agent, taps the
+ * startFakeOpencodeLogServer on 8091 (the app's EXPO_PUBLIC_AGENT_BASE_URL, the runs
+ * list; the socket comes from EXPO_PUBLIC_CODING_AGENT_WS_URL). Opens /coding-agent, taps the
  * finished row to navigate client-side into the run detail screen
  * (the static export does not serve a parameterized URL for /[runId],
  * so direct visits 404 -- routing through the in-app router avoids
@@ -235,7 +235,7 @@ try {
       }
 
       // ---- (1) When the dashboard link is tapped --------------------------
-      // Then the gateway records a GET on /opencode-log/api/runs/fx-run-finished
+      // Then the gateway records a GET on /runs/detail/fx-run-finished
       // and the run detail screen is otherwise unchanged (it stays read-only;
       // Linking.openURL never lands inside the iframe).
       await evalInApp(`(() => {
@@ -261,11 +261,11 @@ try {
           r &&
           r.method === 'GET' &&
           typeof r.url === 'string' &&
-          r.url.endsWith('/opencode-log/api/runs/fx-run-finished'),
+          r.url.endsWith('/runs/detail/fx-run-finished'),
       );
       if (detailCalls.length === 0) {
         fail(
-          `expected at least one GET /opencode-log/api/runs/fx-run-finished on the wire, ` +
+          `expected at least one GET /runs/detail/fx-run-finished on the wire, ` +
             `saw: ${JSON.stringify(received)}`,
         );
         return;
@@ -345,7 +345,7 @@ try {
           `ThreadComposer/ComposerSendButton was mounted; DispatchRunDashboardLink rendered ` +
           `with width=${Math.round(transcriptView.dashboardLinkWidth)}px (> ${DASHBOARD_LINK_MIN_WIDTH_PX}px); ` +
           `the opencode-log fake recorded ${detailCalls.length} GET ` +
-          `/opencode-log/api/runs/fx-run-finished call(s); navigating to ` +
+          `/runs/detail/fx-run-finished call(s); navigating to ` +
           `/coding-agent/runs/${MISSING_RUN_ID} surfaced DispatchRunError ` +
           `('${errorView.errorText.slice(0, 80)}') with a ` +
           `${Math.round(errorView.errorRect.width)}x${Math.round(errorView.errorRect.height)} ` +

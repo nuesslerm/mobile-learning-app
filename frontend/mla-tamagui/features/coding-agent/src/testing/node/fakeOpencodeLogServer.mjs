@@ -1,21 +1,18 @@
 // features/coding-agent/src/testing/node/fakeOpencodeLogServer.mjs
 //
-// A fake opencode-log HTTP server for e2e (port 8091) and local dev. Plain
+// A fake dispatch-runs HTTP server (the agent's `/runs/list` and `/runs/detail/<id>`) for e2e (port 8091) and local dev. Plain
 // Node ESM, no build step: serves the deterministic dispatch-runs fixtures
 // from `node/fixtures.json` (regenerated via export-fixtures.mjs when the
 // `dispatchRuns` key is missing). The running fixture gains two text lines
 // per request until it has 12 lines, then flips to `finished` like the
-// impl-side fixture gateway in contract.md. Status codes and bodies follow
-// vm-ops-api's opencode-log reads as an unsigned client sees them; its public
-// dashboard pages answer a stub page in place of the dashboard file. HTTP GET
-// `/__received` returns every received request as JSON.
+// impl-side fixture gateway in contract.md. HTTP GET `/__received` returns every
+// received request as JSON.
 
 import { createServer } from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Buffer } from 'node:buffer';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const FIXTURES_PATH = join(here, 'fixtures.json');
@@ -26,11 +23,7 @@ const FINISHED_COST = 0.0123;
 const FINISHED_DURATION_MS = 48210;
 const FINISHED_AT = '2026-09-06T10:00:48.210Z';
 const RUN_ID_RE = /^[A-Za-z0-9-]{1,100}$/;
-const RUN_PATH_PREFIX = '/opencode-log/api/runs/';
-const DASHBOARD_PREFIX = '/opencode-log/';
-const DASHBOARD_STUB = Buffer.from(
-  '<!doctype html><title>opencode-log</title><p>fake opencode-log dashboard</p>\n'
-);
+const RUN_PATH_PREFIX = '/runs/detail/';
 
 function loadFixtures() {
   let raw = readFixturesOrNull();
@@ -70,15 +63,6 @@ function makeRunningLine(index) {
 function matchesFilters(run, agent, q) {
   if (agent !== '' && run.agent !== agent) return false;
   return String(run.prompt || '').toLowerCase().includes(q.toLowerCase());
-}
-
-// `/opencode-log/api` matches the run-id pattern too, so it is a dashboard page.
-function isDashboardPath(pathname) {
-  if (pathname === '/opencode-log' || pathname === DASHBOARD_PREFIX) return true;
-  return (
-    pathname.startsWith(DASHBOARD_PREFIX) &&
-    RUN_ID_RE.test(pathname.slice(DASHBOARD_PREFIX.length))
-  );
 }
 
 function startedMs(run) {
@@ -141,7 +125,7 @@ class FakeOpencodeLogServer {
       return;
     }
 
-    if (pathname === '/opencode-log/api/runs') {
+    if (pathname === '/runs/list') {
       const agent = searchParams.get('agent') || '';
       const q = searchParams.get('q') || '';
       const metas = Array.from(this.runs.values())
@@ -164,16 +148,6 @@ class FakeOpencodeLogServer {
       return;
     }
 
-    if (isDashboardPath(pathname)) {
-      res.writeHead(200, {
-        'content-type': 'text/html; charset=utf-8',
-        'content-length': DASHBOARD_STUB.length,
-      });
-      res.end(DASHBOARD_STUB);
-      return;
-    }
-
-    // vm-ops-api answers every other path 401 to a request without its bearer.
     this.sendJson(res, 401, { error: 'unauthorized' });
   }
 

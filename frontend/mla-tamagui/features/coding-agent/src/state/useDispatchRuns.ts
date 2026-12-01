@@ -6,7 +6,7 @@
 // `details[runId]?.status === 'running'` (and once otherwise). The gateway
 // itself is resolved with `useMemo` against the transport — `'fixture'`
 // always binds to `createFixtureDispatchRunsGateway()`, anything else tries
-// `resolveVmOpsApiBaseUrl()` and falls back to undefined when the runtime
+// the agent base URL and falls back to undefined when the runtime
 // hasn't been configured, in which case `enabled` flips to false and the UI
 // hides the section. Every selector reads one field from the store so the
 // zustand v5 reference-equality check stays stable.
@@ -37,13 +37,12 @@ export type UseDispatchRunResult = {
   detail: DispatchRunDetail | undefined;
   status: DispatchRunsStatus;
   error?: string;
-  dashboardUrl: string | undefined;
 };
 
 // Without the base URL the section vanishes and a run screen stays empty: say why, once per mount.
 function logDisabled(): void {
   Logger.info('coding-agent.dispatch_runs.disabled', {
-    reason: 'vm-ops-api-base-url-unset',
+    reason: 'agent-base-url-unset',
   });
 }
 
@@ -76,7 +75,7 @@ export function useDispatchRuns(): UseDispatchRunsResult {
 }
 
 export function useDispatchRun(runId: string): UseDispatchRunResult {
-  const { gateway, dashboardUrl } = useCodingAgentPorts().dispatchRuns;
+  const { gateway } = useCodingAgentPorts().dispatchRuns;
   const detail = useDispatchRunsStore((state) => state.details[runId]);
   const status = useDispatchRunsStore((state) => state.status);
   const error = useDispatchRunsStore((state) => state.error);
@@ -104,6 +103,5 @@ export function useDispatchRun(runId: string): UseDispatchRunResult {
     detail,
     status,
     error,
-    dashboardUrl: dashboardUrl(runId),
   };
 }

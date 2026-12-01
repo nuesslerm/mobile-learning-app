@@ -2,8 +2,9 @@
 //! closed when no secret is configured, since a run writes into the working directory it is given.
 
 use super::{respond, Call};
-use crate::api::auth::{authorised_strict, unauthorized};
+use crate::api::auth::{authorised_strict, channel_authorised, unauthorized};
 use rca_service_core::domain::schema::{parse, Cli, NonEmpty};
+use rca_service_core::application::dispatch_runs;
 use rca_service_core::application::runs;
 use rca_service_core::application::log;
 use axum::response::Response;
@@ -126,6 +127,32 @@ pub async fn log(Call { app, req, .. }: Call) -> Response {
     }
     let limit = req.query_param("limit").and_then(|n| n.parse::<usize>().ok());
     respond(200, &json!({ "log": runs::run_log(app.files.as_ref(), &app.env.settings(), limit) }))
+}
+
+/// `GET /runs/list[?agent=a][&q=text]`: the newest one-shot runs for the app's runs list, newest first. The service secret as `X-Bot-Secret` or as `Authorization: Bearer`.
+pub async fn list(Call { app, req, .. }: Call) -> Response {
+    if !channel_authorised(&app, &req) {
+        return unauthorized();
+    }
+    let file = runs::dispatch_runs_file(&app.env.settings());
+    let (agent, q) = (req.query_param("agent").filter(|a| !a.is_empty()), req.query_param("q").filter(|q| !q.is_empty()));
+    let found = dispatch_runs::list(app.files.as_ref(), &file, app.opencode.now_ms() as i64, agent.as_deref(), q.as_deref());
+    respond(200, &json!({ "runs": found }))
+}
+
+/// `GET /runs/detail/<runId>`: one run with the lines of its turn, as the app's run screen parses them.
+pub async fn detail(Call { app, req, .. }: Call) -> Response {
+    if !channel_authorised(&app, &req) {
+        return unauthorized();
+    }
+    let Some(id) = req.path.rsplit('/').next().filter(|id| !id.is_empty()) else {
+        return respond(400, &json!({ "error": "run id is required", "code": "INVALID_REQUEST" }));
+    };
+    let file = runs::dispatch_runs_file(&app.env.settings());
+    match dispatch_runs::get(app.files.as_ref(), &file, app.opencode.now_ms() as i64, id) {
+        Some(run) => respond(200, &run),
+        None => respond(404, &json!({ "error": "unknown run", "code": "NOT_FOUND" })),
+    }
 }
 
 /// `POST /runs/cooldowns/clear` with `{ "pool": ... }`: warms a pool again in the shared ledger.

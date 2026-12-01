@@ -214,6 +214,8 @@ pub fn router_with_inventory(app: Arc<App>, mut registered: impl FnMut(&'static 
         "/hooks/v1/schedules/{id}/{token}" => post(schedules::webhook) [DefaultBodyLimit::max(schedules::BODY_LIMIT)];
         "/runs" => post(runs::post);
         "/runs/log" => get(runs::log);
+        "/runs/list" => get(runs::list);
+        "/runs/detail/{id}" => get(runs::detail);
         "/runs/sessions" => delete(runs::purge);
         "/runs/cooldowns/clear" => post(runs::clear_cooldown);
         "/api/control/stop" => post(control::stop);

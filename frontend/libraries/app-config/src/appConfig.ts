@@ -39,13 +39,6 @@ type EnvConfig = {
    */
   codingAgentWsUrl?: string;
   /**
-   * Base URL of vm-ops-api, the read-only dispatch-runs list (public GETs).
-   * The coding-agent dispatch-runs section calls `${vmOpsApiBaseUrl}/opencode-log/...`
-   * to list and view runs. Defaults to unset; override at publish time with
-   * EXPO_PUBLIC_VM_OPS_API_BASE_URL.
-   */
-  vmOpsApiBaseUrl?: string;
-  /**
    * Endpoint of the optional agentation-mcp server the host agentation feature
    * posts annotations to. When unset, annotations stay local (in-memory +
    * clipboard). Override at publish time with EXPO_PUBLIC_AGENTATION_ENDPOINT.
@@ -87,7 +80,6 @@ type EnvConfig = {
 const CONFIG: Record<AppEnv, EnvConfig> = {
   development: {
     agentBaseUrl: 'http://localhost:8787',
-    vmOpsApiBaseUrl: 'http://vm-ops-api-main:8080',
     leetcodeBackendBaseUrl: 'http://localhost:8789',
     // Not a secret: the seed a local backend starts with (VM_GATEWAY_AUTH_SEED=local-e2e-token). The override
     // below replaces it; overrides only seemed to vanish because Metro's cache ignored them (metro.config.js).
@@ -115,9 +107,6 @@ export const appConfig: EnvConfig = {
   } : {}),
   ...(process.env.EXPO_PUBLIC_CODING_AGENT_WS_URL ? {
     codingAgentWsUrl: process.env.EXPO_PUBLIC_CODING_AGENT_WS_URL
-  } : {}),
-  ...(process.env.EXPO_PUBLIC_VM_OPS_API_BASE_URL ? {
-    vmOpsApiBaseUrl: process.env.EXPO_PUBLIC_VM_OPS_API_BASE_URL
   } : {}),
   ...(process.env.EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL ? {
     leetcodeBackendBaseUrl: process.env.EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL
@@ -151,7 +140,6 @@ Logger.info('config.resolve', {
   agentBaseUrl: appConfig.agentBaseUrl ?? null,
   agentationEndpoint: appConfig.agentationEndpoint ?? null,
   codingAgentWsUrl: appConfig.codingAgentWsUrl ?? null,
-  vmOpsApiBaseUrl: appConfig.vmOpsApiBaseUrl ?? null,
   leetcodeBackendBaseUrl: appConfig.leetcodeBackendBaseUrl ?? null,
   reportingBaseUrl: appConfig.reportingBaseUrl ?? null
 });

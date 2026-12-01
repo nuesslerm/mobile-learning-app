@@ -63,3 +63,7 @@ Why the CLI runs at the host (owner decision, 18 Nov; `docs/plans/rca-client/arc
 ## Open
 
 - Provider logins (`provider.auth.*`) still run at the service, writing `/data/providers/<p>`; a turn uses the host's own login. Moving the login to the host needs a pty-driven login and a host-side credential probe (issue #83, R17 unit 3).
+
+## The app's runs list
+
+`POST /runs` records each one-shot run in `dispatch-runs.jsonl` beside the run log (a row at its start, one at its end with the lines of its turn in the shape the app's run screen parses; the newest 200 runs are kept). `GET /runs/list[?agent=&q=]` and `GET /runs/detail/<runId>` read it, with the service secret as `X-Bot-Secret` or `Authorization: Bearer`, which is the token the app already holds for the agent socket. The lines of a run appear when it ends, not while it runs: a run in progress shows in the list as running with no lines, and one that never wrote its end row (the service restarted) reads as finished after an hour. This replaced the `--live` tee to vm-ops-api's opencode-log (issue 115).

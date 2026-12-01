@@ -6,12 +6,12 @@
  * Boots two fake servers: startFakeWsAgentServer on 8787 (so
  * ThreadListScreen's FlatList mounts with rows -- DispatchRunsSection is the
  * FlatList footer, so it is only mounted once the threads populate) and
- * startFakeOpencodeLogServer on 8091 (the HTTP gateway baked via
- * EXPO_PUBLIC_VM_OPS_API_BASE_URL).
+ * startFakeOpencodeLogServer on 8091 (the app's EXPO_PUBLIC_AGENT_BASE_URL, the runs
+ * list; the socket comes from EXPO_PUBLIC_CODING_AGENT_WS_URL).
  *
  * Asserts geometry (> 40 px row height), text content (finished row carries
  * 'implementer' and '$0.0123', running row carries 'researcher'), the
- * fake server's recorded GET on /opencode-log/api/runs, and row-tap
+ * fake server's recorded GET on /runs/list, and row-tap
  * navigation. Exits 1 on any failure with a FAIL: line.
  */
 import { fail, withServedApp } from './lib/servedApp.mjs';
@@ -130,11 +130,11 @@ try {
           r &&
           r.method === 'GET' &&
           typeof r.url === 'string' &&
-          r.url.startsWith('/opencode-log/api/runs'),
+          r.url.startsWith('/runs/list'),
       );
       if (listCalls.length === 0) {
         fail(
-          `expected at least one GET /opencode-log/api/runs on the wire, ` +
+          `expected at least one GET /runs/list on the wire, ` +
             `saw: ${JSON.stringify(received)}`,
         );
         return;
@@ -183,7 +183,7 @@ try {
           `(height=${runsView.finishedHeight}px, text contains 'implementer' and ` +
           `'$0.0123') and running row (height=${runsView.runningHeight}px, text ` +
           `contains 'researcher'); the opencode-log fake recorded ${listCalls.length} ` +
-          `GET /opencode-log/api/runs call(s); tapping the finished row navigated ` +
+          `GET /runs/list call(s); tapping the finished row navigated ` +
           `to ${navigated.path}; no Minified-React-error/isReady page errors.`,
       );
     }

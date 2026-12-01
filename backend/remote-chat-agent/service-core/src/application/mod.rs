@@ -3,6 +3,7 @@
 
 pub mod agent_groups;
 pub mod attachments;
+pub mod dispatch_runs;
 pub mod edit_stats;
 pub mod environment;
 pub mod log;

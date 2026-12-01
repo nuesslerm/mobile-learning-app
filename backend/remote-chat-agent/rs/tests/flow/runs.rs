@@ -447,3 +447,48 @@ async fn given_sessions_of_two_callers_when_one_caller_purges_then_only_its_sess
     // And a purge with no caller is refused
     assert_eq!(svc.send(delete("/runs/sessions").secret()).await.status, StatusCode::BAD_REQUEST);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn given_finished_runs_when_the_app_lists_them_then_each_shows_its_model_and_outcome_and_its_detail_carries_the_lines_of_its_turn() {
+    // Given a run that used a tool and answered, and a run that failed on every model
+    let env = Env::new(&[("OPENCODE_LADDER_IGNORE_STATS", "1")]);
+    let repo = env.dir("repo");
+    std::fs::create_dir(repo.join(".git")).unwrap();
+    env.set("OPENCODE_DISPATCH_RUN_LOG", &env.home.join("runs.jsonl").to_string_lossy());
+    env.set("OPENCODE_POOL_LEDGER", &env.home.join("pools.json").to_string_lossy());
+    let svc = service(&env, Options::default());
+    let cwd = repo.to_string_lossy().into_owned();
+    svc.commands.answer(|r: &Run| (r.program == "git").then(|| r.ok("")).flatten());
+    svc.opencode.on_prompt(Arc::new(|p: &Prompt| vec![tool(&p.session, "bash", "call-1", json!({ "status": "completed", "input": { "command": "ls" }, "output": "a.txt" })), ev("message.part.updated", json!({ "sessionID": p.session, "part": { "id": "text-1", "type": "text", "text": "listed it", "time": { "start": 1, "end": 2 }, "messageID": "m", "sessionID": p.session } })), says(&p.session, "listed it"), idle(&p.session)]));
+    let served = svc.send(post("/runs").secret().json(json!({ "prompt": "list the files", "cwd": cwd, "shape": "document", "models": ["pp/m1"], "caller": "app-test", "agent": "plan" }))).await.json();
+    svc.opencode.on_prompt(Arc::new(|p: &Prompt| vec![fails(&p.session, "boom")]));
+    svc.send(post("/runs").secret().json(json!({ "prompt": "this one fails", "cwd": cwd, "shape": "document", "models": ["pp/m1"] }))).await;
+    assert_eq!(served["ok"], true);
+
+    // When the app asks for the list with the service secret as a bearer, and for the first run's detail
+    let listed = svc.send(get("/runs/list").header("authorization", &format!("Bearer {}", crate::harness::SECRET))).await;
+    let runs = listed.json()["runs"].as_array().unwrap().clone();
+    let first = runs.iter().find(|r| r["prompt"] == "list the files").unwrap().clone();
+    let detail = svc.send(get(&format!("/runs/detail/{}", first["runId"].as_str().unwrap())).secret()).await.json();
+
+    // Then the newest run is first and each carries who asked, its outcome and its state
+    assert_eq!((listed.status, runs.len(), runs[0]["prompt"].clone(), runs[0]["ok"].clone()), (StatusCode::OK, 2, json!("this one fails"), json!(false)));
+    assert_eq!((first["caller"].clone(), first["agent"].clone(), first["status"].clone(), first["ok"].clone(), first["model"].clone()), (json!("app-test"), json!("plan"), json!("finished"), json!(true), json!("pp/m1")));
+    assert!(first["durationMs"].as_i64().is_some() && first.get("lines").is_none(), "{first}");
+
+    // and the detail has the lines in the shape the run screen parses: the tool call with its input and output, then the answer
+    let lines: Vec<Value> = detail["lines"].as_array().unwrap().iter().map(|l| serde_json::from_str(l.as_str().unwrap()).unwrap()).collect();
+    assert!(lines.contains(&json!({ "type": "tool_use", "name": "bash", "input": { "command": "ls" }, "output": "a.txt" })), "{lines:?}");
+    assert!(lines.contains(&json!({ "type": "text", "text": "listed it" })), "{lines:?}");
+
+    // and the list filters by agent and by words of the prompt
+    let by_agent = svc.send(get("/runs/list?agent=plan").secret()).await.json();
+    let by_words = svc.send(get("/runs/list?q=FAILS").secret()).await.json();
+    assert_eq!((by_agent["runs"].as_array().unwrap().len(), by_words["runs"][0]["prompt"].clone()), (1, json!("this one fails")));
+
+    // and no credential, a wrong one, or an unknown run is refused
+    let anonymous = svc.send(get("/runs/list")).await;
+    let wrong = svc.send(get("/runs/list").header("authorization", "Bearer nope")).await;
+    let unknown = svc.send(get("/runs/detail/no-such-run").secret()).await;
+    assert_eq!((anonymous.status, wrong.status, unknown.status), (StatusCode::UNAUTHORIZED, StatusCode::UNAUTHORIZED, StatusCode::NOT_FOUND));
+}

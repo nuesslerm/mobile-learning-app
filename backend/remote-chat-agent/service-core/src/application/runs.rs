@@ -3,6 +3,7 @@
 //! the run log is `rca-core`, which `wf rca ask` shares; this module is the attempt (a turn against opencode, its tool calls folded
 //! into events), the two files, the diff of what a run wrote, and the result as JSON.
 
+use super::dispatch_runs;
 use super::opencode_client::Client;
 use crate::application::one_shot;
 use remote_chat_agent_core::application::ports::Commands;
@@ -228,6 +229,11 @@ fn read_run_log(fs: &dyn WorkspaceFiles, path: &Path) -> Vec<RunLogEntry> {
 /// The run log of runs that name no checkout: `OPENCODE_DISPATCH_RUN_LOG`, else one in the ask directory.
 fn default_run_log(settings: &Settings) -> PathBuf {
     settings.dispatch_run_log.clone().unwrap_or_else(|| settings.ask_root.join("runs.jsonl"))
+}
+
+/// The file the app's runs list reads, beside the run log of runs that name no checkout.
+pub fn dispatch_runs_file(settings: &Settings) -> PathBuf {
+    default_run_log(settings).with_file_name("dispatch-runs.jsonl")
 }
 
 fn session_id(id: &str) -> bool {
@@ -461,7 +467,11 @@ pub fn run(runtime: &Handle, client: &Client, commands: &dyn Commands, ledgers: 
         claude_session_id,
         run_started_at: client.now_ms() as i64,
     };
-    let setup = HostSetup { runtime, client, commands, fs: fs.as_ref(), prompt: request.prompt.clone(), cwd: cwd.clone(), pinned_cli: request.cli.clone(), agent_cli: settings.agent_cli.clone(), ledger: ledger_store, run_log_path, session: request.session.clone(), agent: request.agent.clone(), variant: request.variant.clone(), title: request.title.clone(), auto: request.auto, attach: request.attach.clone(), command: request.command.clone() };
+    let dispatch_file = dispatch_runs_file(&settings);
+    let caller = request.caller.clone().unwrap_or_else(|| "dispatch".into());
+    let began = dispatch_runs::Started { run_id: &input.run_id, prompt: &request.prompt, agent: request.agent.as_deref(), caller: &caller, claude_session_id: input.claude_session_id.as_deref(), started_ms: input.run_started_at };
+    dispatch_runs::started(fs.as_ref(), &dispatch_file, &began);
+    let setup = HostSetup { runtime, client, commands, fs: fs.as_ref(), prompt: request.prompt.clone(), cwd: cwd.clone(), pinned_cli: request.cli.clone(), agent_cli: settings.agent_cli.clone(), ledger: ledger_store, run_log_path: run_log_path.clone(), session: request.session.clone(), agent: request.agent.clone(), variant: request.variant.clone(), title: request.title.clone(), auto: request.auto, attach: request.attach.clone(), command: request.command.clone() };
     let mut host = hosts.open(setup);
     let outcome = run_once(&mut *host, &input, ladders);
     let mut result = result_json(&outcome, &*host);
@@ -475,6 +485,10 @@ pub fn run(runtime: &Handle, client: &Client, commands: &dyn Commands, ledgers: 
             object.insert("usage".into(), json!({ "input": usage.input, "output": usage.output, "reasoning": usage.reasoning, "cacheRead": usage.cache_read, "cacheWrite": usage.cache_write }));
         }
     }
+    let row = read_run_log(fs.as_ref(), &run_log_path).into_iter().rev().find(|entry| entry.run_id == input.run_id);
+    let events = answered.as_ref().and_then(|(index, _)| host.events(*index)).unwrap_or_default();
+    let tokens = row.as_ref().and_then(|r| r.tokens.as_ref()).map(|t| json!({ "total": t.total, "input": t.input, "output": t.output }));
+    dispatch_runs::finished(fs.as_ref(), &dispatch_file, &dispatch_runs::Finished { started: began, finished_ms: client.now_ms() as i64, ok: outcome.ok, model: row.as_ref().and_then(|r| r.model.clone()), tokens, cost: row.as_ref().and_then(|r| r.cost), events: &events });
     if let (Some(staged), Some(object)) = (staged.as_mut(), result.as_object_mut()) {
         object.insert("changes".into(), Value::Array(staged.changes()));
         staged.prune_generated();

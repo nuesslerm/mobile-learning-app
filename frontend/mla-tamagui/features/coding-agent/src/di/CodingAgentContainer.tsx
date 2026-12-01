@@ -51,7 +51,7 @@ export function createDefaultPorts(
     orchestration: overrides.orchestration ?? createWsOrchestration(tokenStore),
     dispatchRuns:
       overrides.dispatchRuns ??
-      createHttpDispatchRunsPort(appConfig.vmOpsApiBaseUrl),
+      createHttpDispatchRunsPort(appConfig.agentBaseUrl, tokenStore),
     preferences: overrides.preferences ?? devicePreferences,
     appUpdate: overrides.appUpdate ?? createExpoUpdatesAppUpdate(),
     appInfo: overrides.appInfo ?? createExpoConstantsAppInfo(),
