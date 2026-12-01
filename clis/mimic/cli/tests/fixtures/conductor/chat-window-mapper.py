@@ -203,6 +203,7 @@ def main():
     scenarios.add_argument("--workspace-fork", action="store_true")
     scenarios.add_argument("--claude-usage", action="store_true")
     scenarios.add_argument("--approval-settings", action="store_true")
+    scenarios.add_argument("--terminal-attachment", action="store_true")
     args = parser.parse_args()
     root, binaries, rca_service, output = (path.resolve() for path in (args.seed, args.binaries, args.service, args.out))
     os.umask(0o077)
@@ -256,6 +257,8 @@ def main():
                 shutil.copy2(resources / "bin" / name, support / name)
         if args.message_menus:
             (agent / "message-menus").touch()
+        if args.terminal_attachment:
+            (agent / "terminal-attachment").touch()
         if args.quota_unavailable:
             (agent / "quota-unavailable").touch()
         quota = "unavailable" if args.quota_unavailable else "available"
@@ -360,6 +363,8 @@ def main():
             workflow = "mapper-claude-usage"
         if args.approval_settings:
             workflow = "mapper-approval-settings"
+        if args.terminal_attachment:
+            workflow = "mapper-terminal-attachment"
         if workflow != "mapper":
             prepare = folder / "prepare.js"
             scripts = ["workspace-chat.js", "mapper-composer-ready.js"]
@@ -420,8 +425,9 @@ def main():
                     scripted_workspaces = workspaces
                 else:
                     assert workspaces == scripted_workspaces
-            if args.tab_drafts or args.assistant_fork or args.approval_settings:
-                tabs = open_tab_state(native_db, state, 2 if args.assistant_fork else 0)
+            if args.tab_drafts or args.assistant_fork or args.approval_settings or args.terminal_attachment:
+                turns = 2 if args.assistant_fork else int(args.terminal_attachment)
+                tabs = open_tab_state(native_db, state, turns)
                 if label == "scripted":
                     scripted_tabs = tabs
                 else:
@@ -435,6 +441,17 @@ def main():
                     ))
                 assert preferences == {"codex_tool_approval_policy": "default", "tool_approvals_enabled": "true"}
 
+        if args.terminal_attachment:
+            active, _ = scripted_tabs
+            with contextlib.closing(sqlite3.connect(state)) as db:
+                turn, = (json.loads(value) for value, in db.execute(
+                    "SELECT result FROM commands WHERE kind = 'turn'"))
+            assert turn["thread"] == active
+            assert (agent / "turns.log").read_text().splitlines() == ["turn/start"]
+            assert (agent / "terminal-snapshot.log").read_text().splitlines() == ["pwd"]
+            print(json.dumps({"ok": True, "terminalAttachment": True, "providerTurns": 1,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
         if args.approval_settings:
             assert not (agent / "turns.log").exists() and not (agent / "claude-user.log").exists()
             print(json.dumps({"ok": True, "approvalSettings": True, "providerSetupRoutes": True, "chats": 2, "providerTurns": 0,

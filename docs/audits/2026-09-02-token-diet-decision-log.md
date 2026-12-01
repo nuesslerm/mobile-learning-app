@@ -4688,3 +4688,9 @@ Decision. Wait for actual focus before typing in the shared issue-picker journey
 One local mapper run took 36.5 seconds across two launches with zero provider turns and zero live model calls. Configure Cursor and Configure OpenCode reached their own panels. Back returned through Default models to the exact unsent draft, and restart retained it. Both stock and both mapped recordings passed readback. The existing Claude usage test took 47.4 seconds and passed with one Codex and one Claude fixture turn.
 
 Decision. Reuse the synthetic organization and favorites fixture for the existing hosted settings case. Wait for the Configure control to become active before clicking.
+
+## 2026-12-01 · Verify the selected Conductor terminal command reaches RCA
+
+One local mapper run took 34.5 seconds across two launches with one scripted provider turn and zero live model calls. Codex read the inactive terminal's `pwd` snapshot from the supplied workspace-relative path and found the checkout line without the active terminal's Darwin output. Both recordings passed readback.
+
+Decision. Wait for the wrapped terminal output and select the finished command in the mention menu. Tap the composer's verified center before typing, then publish the exact attachment check through the existing hosted mapper job.

@@ -58,6 +58,21 @@ def transcript_reply(params, checkouts):
     return DESTINATION_REPLY
 
 
+def terminal_reply(params, checkout):
+    text = unquote("\n".join(item["text"] for item in params["input"] if item["type"] == "text"))
+    assert "Inspect this fixture terminal snapshot." in text
+    attachment, = [
+        path for path in (checkout / ".context/attachments").rglob("terminal-output-pwd*.txt")
+        if path.is_file() and path.resolve().is_relative_to(checkout)
+        and path.relative_to(checkout).as_posix() in text
+    ]
+    lines = attachment.read_text().splitlines()
+    assert any(line.startswith("/") and Path(line).resolve() == checkout for line in lines)
+    assert "Darwin" not in lines
+    (HOME / "terminal-snapshot.log").write_text("pwd\n")
+    return "Fixture read the terminal snapshot."
+
+
 def main():
     if "--version" in sys.argv:
         print("codex-cli 0.157.0")
@@ -95,6 +110,7 @@ def main():
     }
     transcript = (HOME / "closed-transcript").exists()
     message_menus = (HOME / "message-menus").exists()
+    terminal_attachment = (HOME / "terminal-attachment").exists()
     checkouts = {}
     for line in sys.stdin:
         request = json.loads(line)
@@ -112,7 +128,7 @@ def main():
             if transcript:
                 thread_id = str(uuid4()) if method == "thread/start" else params.get("threadId", THREAD_ID)
                 result["thread"].update(id=thread_id, sessionId=thread_id)
-            if transcript or message_menus:
+            if transcript or message_menus or terminal_attachment:
                 checkout = Path(params.get("cwd") or Path.cwd()).resolve()
                 workspace_root = (HOME.parent / "fixture/renderer/conductor/workspaces").resolve()
                 if checkout.is_relative_to(workspace_root) and (checkout / ".git").is_file():
@@ -122,6 +138,8 @@ def main():
             thread_id = params["threadId"]
             if transcript:
                 segments = [transcript_reply(params, checkouts)]
+            elif terminal_attachment:
+                segments = [terminal_reply(params, checkouts[thread_id])]
             elif message_menus:
                 assert thread_id == THREAD_ID
                 prior_turns = HOME / "turns.log"
