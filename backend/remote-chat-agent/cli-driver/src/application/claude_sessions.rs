@@ -31,6 +31,7 @@ struct Turn {
     seq: u64,
     run: String,
     tx: mpsc::Sender<ExecEvent>,
+    provider_events: bool,
     messages: Vec<String>,
     /// The steers no result has covered yet: the result of what a steer aborted does not end the turn.
     steers: Vec<String>,
@@ -402,7 +403,21 @@ impl Proc {
                 }
             }
             // What a process says between turns belongs to no turn
-            let Some(tx) = inner.turn.as_ref().map(|turn| turn.tx.clone()) else { return };
+            let Some(turn) = inner.turn.as_ref() else { return };
+            let tx = turn.tx.clone();
+            let kind = frame["type"].as_str();
+            let native_frame = matches!(kind, Some("assistant"))
+                || (kind == Some("system") && frame["subtype"] == "init")
+                || (kind == Some("result") && ended.is_some());
+            if turn.provider_events && native_frame {
+                if let Some(session) = frame["session_id"].as_str() {
+                    events.push(ExecEvent::ProviderEvent {
+                        provider: Driver::ClaudeAgent.id().into(),
+                        thread_id: session.into(),
+                        event: frame.clone(),
+                    });
+                }
+            }
             let mut close = false;
             if let Some(outcome) = ended {
                 events.extend(outcome.error.map(ExecEvent::Error));
@@ -544,7 +559,7 @@ impl SessionDriver for ClaudeSessions {
             }
             inner.turns += 1;
             let seq = inner.turns;
-            inner.turn = Some(Turn { seq, run: req.run_id.clone(), tx: tx.clone(), messages: vec![message.clone()], steers: Vec::new(), stop_asked: false });
+            inner.turn = Some(Turn { seq, run: req.run_id.clone(), tx: tx.clone(), provider_events: req.provider_events, messages: vec![message.clone()], steers: Vec::new(), stop_asked: false });
             inner.translator.reset();
             inner.last_active = Some(Instant::now());
         }

@@ -45,18 +45,23 @@ impl TurnIdentity<'_> {
             return Ok(None);
         };
         let id = format!("{}:{}", self.turn, event.seq);
+        let claude = self.config.filter(|config| config["provider"] == "claude");
         if event.kind == "turn.provider_event" {
-            let provider = LifecycleEvent::from_event(event).map_err(|e| e.to_string())?;
-            return match provider {
-                LifecycleEvent::ProviderEvent {
-                    provider,
-                    thread_id,
-                    event,
-                } if self.provider_events && provider == "codex" => {
-                    Ok(Some(self.agent_notification(event, &thread_id, &id)))
-                }
-                _ => Ok(None),
+            let LifecycleEvent::ProviderEvent {
+                provider,
+                thread_id,
+                event,
+            } = LifecycleEvent::from_event(event).map_err(|error| error.to_string())?
+            else {
+                return Ok(None);
             };
+            return Ok(match (self.provider_events, provider.as_str(), claude) {
+                (true, "codex", None) => Some(self.agent_notification(event, &thread_id, &id)),
+                (true, "claudeAgent", Some(config)) => {
+                    Some(self.raw_notification(claude_payload(event, config), &id))
+                }
+                _ => None,
+            });
         }
         if event.kind == "turn.checkpoint_created" {
             let checkpoint = LifecycleEvent::from_event(event).map_err(|e| e.to_string())?;
@@ -67,7 +72,9 @@ impl TurnIdentity<'_> {
                 changes,
             } = checkpoint
             {
-                let id_for_renderer = reference.strip_prefix("refs/conductor-checkpoints/").unwrap_or(&commit);
+                let id_for_renderer = reference
+                    .strip_prefix("refs/conductor-checkpoints/")
+                    .unwrap_or(&commit);
                 let mut checkpoint = json!({
                     "type":"checkpointCreated","checkpointType":phase,"refPath":reference,
                     "checkpointId":id_for_renderer,"turnId":self.turn,"eventId":id
@@ -116,6 +123,9 @@ impl TurnIdentity<'_> {
                 provider_completion,
                 ..
             } => {
+                if claude.is_some() && self.provider_events {
+                    return Ok(None);
+                }
                 if let Some(completion) = provider_completion
                     .as_ref()
                     .filter(|_| self.provider_events)
@@ -139,8 +149,12 @@ impl TurnIdentity<'_> {
     }
 
     fn agent_notification(&self, raw: Value, thread: &str, id: &str) -> Value {
+        self.raw_notification(json!({"event":raw,"thread_id":thread}), id)
+    }
+
+    fn raw_notification(&self, raw: Value, id: &str) -> Value {
         self.notification(json!({
-            "type":"agent","rawPayload":{"event":raw,"thread_id":thread},
+            "type":"agent","rawPayload":raw,
             "userMessageId":self.user_message,"turnId":self.turn,"eventId":id
         }))
     }
@@ -171,4 +185,56 @@ pub fn codex_completion(config: Option<&Value>, completion: &Value) -> Value {
         },
         "usage": completion["usage"],
     })
+}
+
+pub fn claude_payload(mut payload: Value, config: &Value) -> Value {
+    match payload["type"].as_str() {
+        Some("assistant") => {
+            if let Some(tokens) = claude_usage_tokens(&payload["message"]["usage"]) {
+                payload["conductor_sdk_metadata"] = json!({
+                    "usage":{"context":{"usedTokens":tokens}}
+                });
+            }
+        }
+        Some("result") => {
+            let model_usage = payload["modelUsage"]
+                .as_object()
+                .filter(|models| models.len() == 1)
+                .and_then(|models| models.iter().next());
+            let model = model_usage.map(|(model, _)| model);
+            let window = model_usage.and_then(|(_, usage)| usage["contextWindow"].as_u64());
+            let tokens = claude_usage_tokens(&payload["usage"]);
+            payload["conductor_sdk_metadata"] = json!({
+                "requestedModel":config["model"],
+                "requestedReasoningEffort":config["thinkingLevel"],
+                "requestedFastMode":config["fastMode"].as_bool().unwrap_or(false),
+                "requestedThinkingLevel":config["thinkingLevel"],
+                "model":model,
+                "serviceTier":payload["service_tier"],
+                "speed":payload["usage"]["speed"],
+                "isForeignResult":false,
+                "usage":{
+                    "costUsd":payload["total_cost_usd"],
+                    "tokens":tokens,
+                    "context":{"usedTokens":tokens,"windowTokens":window}
+                }
+            });
+        }
+        _ => {}
+    }
+    payload
+}
+
+fn claude_usage_tokens(usage: &Value) -> Option<u64> {
+    let input = usage["input_tokens"].as_u64()?;
+    Some(
+        [
+            "output_tokens",
+            "cache_read_input_tokens",
+            "cache_creation_input_tokens",
+        ]
+        .into_iter()
+        .filter_map(|field| usage[field].as_u64())
+        .fold(input, u64::saturating_add),
+    )
 }

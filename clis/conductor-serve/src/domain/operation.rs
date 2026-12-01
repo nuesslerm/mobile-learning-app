@@ -188,7 +188,21 @@ fn sidecar(args: &Value, invoke_id: i64) -> Result<Operation<'static>, &'static 
         prompt: required(&params["prompt"])?.to_owned(),
         attachment_paths,
         model: options["model"].as_str().map(str::to_owned),
-        config: (agent == "codex").then(|| codex_config(options)),
+        config: match agent {
+            "codex" => Some(codex_config(options)),
+            "claude" => Some(claude_config(options)),
+            _ => None,
+        },
+    })
+}
+
+fn claude_config(options: &Value) -> Value {
+    let agent = &options["agentParams"];
+    json!({
+        "provider": "claude",
+        "model": options["model"].as_str(),
+        "thinkingLevel": agent["effortLevel"].as_str(),
+        "fastMode": options["fastMode"].as_bool().or_else(|| agent["fastMode"].as_bool()).unwrap_or(false)
     })
 }
 

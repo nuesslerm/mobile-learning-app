@@ -299,13 +299,13 @@ impl State for Store {
         rows.map(|row| {
             let (rca_turn, turn, user_message, raw) = row.map_err(text)?;
             let presentation = turn_presentation(raw.as_deref())?;
-            let codex_config = presentation.config.filter(|_| presentation.provider_events);
+            let provider_config = presentation.config.filter(|_| presentation.provider_events);
             Ok((
                 rca_turn,
                 HistoryIdentity {
                     turn,
                     user_message,
-                    codex_config,
+                    provider_config,
                 },
             ))
         })

@@ -175,7 +175,7 @@ impl Mapper<'_> {
                 let identities = self.state.history_identities(chat)?;
                 let rows = if identities
                     .values()
-                    .any(|identity| identity.codex_config.is_some())
+                    .any(|identity| identity.provider_config.is_some())
                 {
                     let events = self.history_events(&thread)?;
                     event_rows(chat, &thread, &identities, &events)?

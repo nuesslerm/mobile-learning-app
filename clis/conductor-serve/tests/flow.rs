@@ -75,7 +75,7 @@ mod mapping {
             Ok(self.turns.iter().map(|&turn| (turn.into(), HistoryIdentity {
                 turn: turn.into(),
                 user_message: format!("{turn}-prompt"),
-                codex_config: Some(json!({})),
+                provider_config: Some(json!({})),
             })).collect())
         }
     }
@@ -514,8 +514,10 @@ mod captured_requests {
         claude["params"]["agentType"] = json!("claude");
         claude["params"]["options"]["model"] = json!("sonnet-4-6");
         assert!(matches!(classify(&request(claude)), Ok(Operation::Turn {
-            driver, model, config: None, ..
-        }) if driver == "claudeAgent" && model.as_deref() == Some("sonnet-4-6")));
+            driver, model, config: Some(config), ..
+        }) if driver == "claudeAgent"
+            && model.as_deref() == Some("sonnet-4-6")
+            && config["provider"] == "claude"));
 
         let mut malformed = query;
         malformed["params"]["options"]["userMessageId"] = Value::Null;
@@ -691,4 +693,41 @@ fn reconnect_after_turn_completion_replays_the_end_checkpoint() {
         .filter(|event| event.seq > turn.seq)
         .collect();
     assert_eq!(remaining, [checkpoint_notice]);
+}
+
+#[test]
+fn claude_reply_keeps_its_native_payload_and_usage() {
+    use agent_api_agent::lifecycle::LifecycleEvent;
+    use conductor_serve::domain::wire::TurnIdentity;
+    use serde_json::{json, Value};
+
+    let config = json!({"provider":"claude","model":"sonnet-4-6","thinkingLevel":"medium"});
+    let identity = TurnIdentity {
+        chat: "claude-chat",
+        turn: "ui-turn",
+        user_message: "ui-prompt",
+        config: Some(&config),
+        provider_events: true,
+    };
+    let raw = json!({
+        "type":"result","subtype":"success","session_id":"fixture-session","is_error":false,
+        "usage":{"input_tokens":30000,"cache_read_input_tokens":5500,"output_tokens":500},
+        "modelUsage":{"claude-sonnet-4-6":{"contextWindow":200000}},
+        "total_cost_usd":0.0001
+    });
+    let event = LifecycleEvent::ProviderEvent {
+        provider: "claudeAgent".into(),
+        thread_id: "fixture-session".into(),
+        event: raw.clone(),
+    }.into_event("rca-chat", Some("rca-turn"), 9);
+    let frame = identity.project(&event).unwrap().expect("Claude result event");
+    let line: Value = serde_json::from_str(frame["payload"]["line"].as_str().unwrap()).unwrap();
+    let payload = &line["params"]["event"]["rawPayload"];
+    assert_eq!(line["params"]["id"], "claude-chat");
+    assert_eq!(payload["type"], "result");
+    assert_eq!(payload["session_id"], raw["session_id"]);
+    assert_eq!(payload["usage"], raw["usage"]);
+    assert_eq!(payload["conductor_sdk_metadata"]["requestedReasoningEffort"], "medium");
+    assert_eq!(payload["conductor_sdk_metadata"]["usage"]["context"]["usedTokens"], 36000);
+    assert_eq!(payload["conductor_sdk_metadata"]["usage"]["context"]["windowTokens"], 200000);
 }

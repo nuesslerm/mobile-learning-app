@@ -1,5 +1,5 @@
 use super::ports::HistoryIdentity;
-use crate::domain::wire::codex_completion;
+use crate::domain::wire::{claude_payload, codex_completion};
 use agent_api_agent::{lifecycle::{live_events, LifecycleEvent}, Role, ThreadEvent, TranscriptItem, TranscriptResult};
 use agent_api_proto::Event;
 use serde_json::{json, Value};
@@ -26,7 +26,7 @@ pub fn event_rows(
     events: &[Event],
 ) -> Result<Vec<Value>, String> {
     let mut provider_rows = Vec::new();
-    let mut codex_replies = HashSet::new();
+    let mut provider_replies = HashSet::new();
     let mut codex_sessions = HashMap::new();
     let mut command_output = HashMap::<_, String>::new();
     let times: HashMap<u64, &Value> = events
@@ -37,9 +37,13 @@ pub fn event_rows(
         let Some(turn) = event.turn.as_deref() else {
             continue;
         };
-        let Some(identity) = identities.get(turn).filter(|it| it.codex_config.is_some()) else {
+        let Some(identity) = identities.get(turn) else {
             continue;
         };
+        let Some(config) = &identity.provider_config else {
+            continue;
+        };
+        let claude = config["provider"] == "claude";
         let content = match event.kind.as_str() {
             "turn.provider_event" => {
                 let provider_event =
@@ -52,25 +56,31 @@ pub fn event_rows(
                 else {
                     continue;
                 };
-                if provider != "codex" {
+                if claude && provider == "claudeAgent" {
+                    if payload["type"] == "assistant" {
+                        provider_replies.insert(turn);
+                    }
+                    claude_payload(payload, config)
+                } else if !claude && provider == "codex" {
+                    match payload["type"].as_str() {
+                        Some("thread.started") => {
+                            codex_sessions.insert(turn, thread_id.clone());
+                            json!({"type":"system","session_id":thread_id})
+                        }
+                        Some("item.completed") if payload["item"]["type"] == "agentMessage" => {
+                            let text = payload["item"]["text"]
+                                .as_str()
+                                .ok_or("Codex assistant item has no text")?;
+                            provider_replies.insert(turn);
+                            assistant(&thread_id, text)
+                        }
+                        _ => continue,
+                    }
+                } else {
                     continue;
                 }
-                match payload["type"].as_str() {
-                    Some("thread.started") => {
-                        codex_sessions.insert(turn, thread_id.clone());
-                        json!({"type":"system","session_id":thread_id})
-                    }
-                    Some("item.completed") if payload["item"]["type"] == "agentMessage" => {
-                        let text = payload["item"]["text"]
-                            .as_str()
-                            .ok_or("Codex assistant item has no text")?;
-                        codex_replies.insert(turn);
-                        assistant(&thread_id, text)
-                    }
-                    _ => continue,
-                }
             }
-            "tool.started" | "tool.output" | "tool.finished" => {
+            "tool.started" | "tool.output" | "tool.finished" if !claude => {
                 let session = codex_sessions.get(turn).map_or(thread, String::as_str);
                 match ThreadEvent::from_event(event).map_err(|error| error.to_string())? {
                     ThreadEvent::ToolStarted { call, tool, args } if tool == "command" => {
@@ -99,11 +109,11 @@ pub fn event_rows(
                     _ => continue,
                 }
             }
-            "turn.finished" => {
+            "turn.finished" if !claude => {
                 let Some(completion) = event.data.get("provider_completion") else {
                     continue;
                 };
-                let mut result = codex_completion(identity.codex_config.as_ref(), completion);
+                let mut result = codex_completion(Some(config), completion);
                 result["type"] = json!("result");
                 result["session_id"] = completion["thread_id"].clone();
                 result["usage"] = json!({
@@ -138,7 +148,7 @@ pub fn event_rows(
         if *role == Role::Assistant
             && turn
                 .as_deref()
-                .is_some_and(|turn| codex_replies.contains(turn))
+                .is_some_and(|turn| provider_replies.contains(turn))
         {
             continue;
         }
@@ -193,7 +203,7 @@ fn transcript_row(
     };
     let mut row = row(chat, *seq, role, turn, user_message, content);
     if let Some(config) = identity
-        .and_then(|it| it.codex_config.as_ref())
+        .and_then(|it| it.provider_config.as_ref())
         .filter(|_| *role == Role::User)
     {
         row["model"] = config["model"].clone();
