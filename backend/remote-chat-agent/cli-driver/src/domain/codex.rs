@@ -59,8 +59,16 @@ pub fn thread_rollback(id: u64, thread: &str, count: usize) -> String {
     line(json!({"id":id,"method":"thread/rollback","params":{"threadId":thread,"numTurns":count}}))
 }
 
-pub fn thread_goal_set(id: u64, thread: &str, objective: &str) -> String {
-    line(json!({"id":id,"method":"thread/goal/set","params":{"threadId":thread,"objective":objective,"status":"active"}}))
+pub fn thread_goal_get(id: u64, thread: &str) -> String {
+    line(json!({"id":id,"method":"thread/goal/get","params":{"threadId":thread}}))
+}
+
+pub fn thread_goal_set(id: u64, thread: &str, objective: Option<&str>) -> String {
+    let mut params = json!({"threadId":thread,"status":"active"});
+    if let Some(objective) = objective {
+        params["objective"] = json!(objective);
+    }
+    line(json!({"id":id,"method":"thread/goal/set","params":params}))
 }
 
 pub fn thread_unarchive(id: u64, thread: &str) -> String {
@@ -599,7 +607,7 @@ mod tests {
     }
 
     fn req() -> TurnRequest {
-        TurnRequest { thread_id: "t".into(), run_id: "r".into(), instance_id: "codex".into(), model: Some("gpt-x".into()), cwd: ".".into(), prompt: "go".into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, goal_objective: None, reasoning_effort: None, fast_mode: None, resume: None, tools: None }
+        TurnRequest { thread_id: "t".into(), run_id: "r".into(), instance_id: "codex".into(), model: Some("gpt-x".into()), cwd: ".".into(), prompt: "go".into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, goal_objective: None, resume_goal: false, reasoning_effort: None, fast_mode: None, resume: None, tools: None }
     }
 
     fn feed(translator: &mut Translator, frames: &[Value]) -> Vec<Step> {

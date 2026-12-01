@@ -472,12 +472,27 @@ mod mapping {
     }
 
     #[test]
+    fn given_goal_resume_when_the_mapper_reconnects_then_it_starts_one_turn_without_a_new_objective() {
+        let mut agent = FakeAgent::default();
+        let mut state = Memory::default();
+        let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
+        create(&mut mapper);
+        let result = mapper.handle(turn("/goal resume")).unwrap();
+        let mut reconnected = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
+        assert_eq!(reconnected.handle(turn("/goal resume")), Ok(result));
+        let starts: Vec<_> = agent.calls.iter().filter(|(method, _)| method == "turn.start").collect();
+        assert_eq!(starts.len(), 1);
+        assert_eq!(starts[0].1["resume_goal"], true);
+        assert!(starts[0].1.get("goal_objective").is_none());
+    }
+
+    #[test]
     fn given_a_goal_panel_command_when_mapping_then_it_cannot_start_a_replacement_goal() {
         let mut agent = FakeAgent::default();
         let mut state = Memory::default();
         let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
         create(&mut mapper);
-        for prompt in ["/goal pause", "/goal resume", "/goal clear"] {
+        for prompt in ["/goal pause", "/goal clear"] {
             assert!(mapper.handle(turn(prompt)).is_err(), "{prompt}");
         }
         assert!(!agent.calls.iter().any(|(method, _)| method == "turn.start"));

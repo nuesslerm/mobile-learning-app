@@ -409,10 +409,12 @@ impl Server {
         }
     }
 
-    async fn submit_goal(self: Arc<Self>, thread: String, objective: String, tx: mpsc::Sender<ExecEvent>, provider_events: bool) {
-        let outcome = self.request(|id| codex::thread_goal_set(id, &thread, &objective)).await;
+    async fn submit_goal(self: Arc<Self>, thread: String, objective: String, resume: bool, tx: mpsc::Sender<ExecEvent>, provider_events: bool) {
+        let replacement = (!resume).then_some(objective.as_str());
+        let outcome = self.request(|id| codex::thread_goal_set(id, &thread, replacement)).await;
         let event = match outcome {
-            Ok(result) if result["goal"]["objective"] == objective && result["goal"]["status"] == "active" => {
+            Ok(result) if result["goal"]["objective"] == objective && result["goal"]["status"] == "active"
+                && result["goal"]["threadId"] == thread => {
                 if provider_events {
                     codex::provider_event(&thread, "thread/goal/updated", &result)
                 } else {
@@ -538,8 +540,21 @@ impl SessionDriver for CodexSessions {
     }
 
     async fn turn(&self, workspace: &str, linker: &dyn Linker, req: &TurnRequest) -> Result<mpsc::Receiver<ExecEvent>, String> {
+        if req.resume_goal && req.resume.is_none() && self.live(&req.thread_id).is_none() {
+            return Err("The conversation has no Codex goal to resume".into());
+        }
         let server = self.server(workspace, linker, Path::new(&req.cwd)).await?;
         let (codex, fresh) = self.thread_of(&server, req).await?;
+        let objective = if req.resume_goal {
+            let result = server.request(|id| codex::thread_goal_get(id, &codex)).await
+                .map_err(|why| format!("Codex could not read the paused goal: {why}"))?;
+            let goal = &result["goal"];
+            Some(goal["objective"].as_str()
+                .filter(|text| !text.trim().is_empty() && goal["threadId"] == codex && goal["status"] == "paused")
+                .ok_or("The conversation has no paused Codex goal to resume")?.to_owned())
+        } else {
+            req.goal_objective.clone()
+        };
         let (tx, rx) = mpsc::channel(256);
         {
             let mut inner = server.inner();
@@ -554,7 +569,7 @@ impl SessionDriver for CodexSessions {
             thread.commands.clear();
             thread.translator.reset();
             thread.provider_events = req.provider_events;
-            thread.goal_submission = req.goal_objective.as_ref().map(|_| GoalSubmission::default());
+            thread.goal_submission = objective.as_ref().map(|_| GoalSubmission::default());
             thread.completion.start(req);
             inner.last_active = Some(Instant::now());
         }
@@ -587,8 +602,8 @@ impl SessionDriver for CodexSessions {
         if let Some(turn) = stop {
             server.send_interrupt(&codex, &turn);
         }
-        if let Some(objective) = &req.goal_objective {
-            tokio::spawn(server.submit_goal(codex, objective.clone(), tx, req.provider_events));
+        if let Some(objective) = objective {
+            tokio::spawn(server.submit_goal(codex, objective, req.resume_goal, tx, req.provider_events));
         }
         Ok(rx)
     }
@@ -677,7 +692,7 @@ mod tests {
     use crate::testing::{app_server, reply, say, started};
 
     fn request(thread: &str, prompt: &str, resume: Option<&str>) -> TurnRequest {
-        TurnRequest { thread_id: thread.into(), run_id: "r".into(), instance_id: "codex".into(), model: None, cwd: "work".into(), prompt: prompt.into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, goal_objective: None, reasoning_effort: None, fast_mode: None, resume: resume.map(str::to_string), tools: None }
+        TurnRequest { thread_id: thread.into(), run_id: "r".into(), instance_id: "codex".into(), model: None, cwd: "work".into(), prompt: prompt.into(), runtime_mode: "full-access".into(), interaction_mode: "default".into(), provider_events: false, goal_objective: None, resume_goal: false, reasoning_effort: None, fast_mode: None, resume: resume.map(str::to_string), tools: None }
     }
 
     async fn drain(mut events: mpsc::Receiver<ExecEvent>) -> Vec<ExecEvent> {
@@ -753,6 +768,48 @@ mod tests {
         assert!(matches!(events[events.len()-3], ExecEvent::ProviderEvent { .. }));
         assert!(matches!(events[events.len()-2], ExecEvent::ProviderCompletion(_)));
         assert_eq!(events.last(), Some(&ExecEvent::Done));
+    }
+
+    #[tokio::test]
+    async fn only_a_paused_goal_resumes_on_its_original_codex_thread() {
+        for status in ["paused", "active", "missing"] {
+            let sessions = CodexSessions::default();
+            let linker = ScriptedLinker::reacting(move |_, m| {
+                let id = &m["id"];
+                match m["method"].as_str() {
+                    Some("initialize") => vec![reply(id, json!({}))],
+                    Some("thread/resume") => vec![reply(id, json!({"thread":{"id":"th-paused"}}))],
+                    Some("thread/goal/get") => {
+                        let goal = (status != "missing").then(|| json!({
+                            "threadId":"th-paused","objective":"original","status":status
+                        }));
+                        vec![reply(id, json!({"goal":goal}))]
+                    }
+                    Some("turn/start") => vec![reply(id, json!({"turn":{"id":"continuation"}})),
+                        crate::testing::finish("th-paused", "continuation", "completed")],
+                    Some("thread/goal/set") => vec![reply(id, json!({
+                        "goal":{"threadId":"th-paused","objective":"original","status":"active"}
+                    }))],
+                    _ => vec![],
+                }
+            });
+            let req = TurnRequest { resume_goal: true, provider_events: true,
+                ..request("t1", "/goal resume", Some("th-paused")) };
+            let result = sessions.turn("w1", linker.as_ref(), &req).await;
+            if status != "paused" {
+                assert!(result.unwrap_err().contains("no paused Codex goal"));
+                assert!(linker.received_of("turn/start").is_empty());
+                assert!(linker.received_of("thread/goal/set").is_empty());
+                continue;
+            }
+            let events = drain(result.unwrap()).await;
+            let order: Vec<_> = methods(&linker).into_iter().map(|(_, m)| m).collect();
+            assert_eq!(order, ["initialize", "initialized", "thread/resume", "thread/goal/get", "turn/start", "thread/goal/set"]);
+            assert_eq!(linker.received_of("thread/goal/set")[0].1["params"], json!({"threadId":"th-paused","status":"active"}));
+            assert!(events.iter().any(|e| matches!(e, ExecEvent::ProviderEvent { event, .. }
+                if event["type"] == "thread.goal.updated" && event["goal"]["objective"] == "original")));
+            assert_eq!(events.last(), Some(&ExecEvent::Done));
+        }
     }
 
     #[tokio::test]

@@ -126,9 +126,10 @@ impl Mapper<'_> {
                 } else {
                     None
                 };
-                if matches!(goal_objective.as_deref(), Some("pause" | "resume" | "clear")) {
+                if matches!(goal_objective.as_deref(), Some("pause" | "clear")) {
                     return Err("Conductor goal panel commands are not mapped yet".into());
                 }
+                let resume_goal = goal_objective.as_deref() == Some("resume");
                 let params = StartParams {
                     thread,
                     workspace,
@@ -136,7 +137,8 @@ impl Mapper<'_> {
                     model,
                     prompt,
                     workspace_attachment_paths: attachment_paths,
-                    goal_objective,
+                    goal_objective: goal_objective.filter(|_| !resume_goal),
+                    resume_goal: resume_goal.then_some(true),
                     linked_directories,
                     runtime_mode: config.as_ref()
                         .filter(|value| value["provider"] == "claude" && value["requiresToolApprovals"] == true)

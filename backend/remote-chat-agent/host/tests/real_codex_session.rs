@@ -51,6 +51,7 @@ fn request(prompt: &str, resume: Option<&str>, cwd: &Path) -> TurnRequest {
         interaction_mode: "default".into(),
         provider_events: false,
         goal_objective: None,
+        resume_goal: false,
         reasoning_effort: None,
         fast_mode: None,
         resume: resume.map(str::to_string),
