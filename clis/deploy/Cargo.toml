@@ -3,7 +3,7 @@ name = "deploy"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "`wf vm` (logs and the tailnet), `wf ship` (build, push and redeploy a service; `ship eas` publishes the app as an EAS Update; `ship retire`, `--status`, `--changed`, `--wait-serving`) `wf check --deployed`, the verification of a deployed commit, and `wf check --health`"
+description = "`wf vm` (logs and the tailnet) and `wf ship` (`ship build` and `ship promote` for images, `ship eas` for the app as an EAS Update)"
 
 # The test kit hides every registry secret from the binary; ship.rs compares the desktop leg's Dockerfile and its listener's crate manifests
 # with the leg's trigger paths and runs the app's publish script. The repo copy the leg plans read is pipeline's contract, not listed here.
@@ -15,7 +15,7 @@ inputs = ["../secrets/src/data/registry.json", "../vnc-auth-capture/Dockerfile",
 test = false
 doctest = false
 
-# Serves `wf ship`, `wf check --deployed|--health`, `wf vm` and `wf secret`, which the health report runs again through the executable.
+# Serves `wf ship`, `wf vm`, `wf ci` and `wf secret`.
 [[bin]]
 name = "deploy"
 path = "src/bin/deploy.rs"

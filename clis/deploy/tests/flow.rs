@@ -1,6 +1,6 @@
-//! The flow tests of `wf ship`, `wf check --deployed|--health` and `wf vm`: they enter through the thin `deploy` binary's argv, with
-//! git, pnpm, oci, gh, bws, terraform, tailscale, apt, npm and mise replaced by stubs, and vm-ops-api, the bucket, the Expo servers,
-//! ClickHouse and ORDS by fakes behind a fake tailnet.
+//! The flow tests of `wf ship` and `wf vm`: they enter through the thin `deploy` binary's argv, with
+//! git, pnpm, docker, gh, bws, tailscale and npm replaced by stubs, and the bucket, the Expo servers and ClickHouse by fakes behind a
+//! fake tailnet.
 #[path = "flow/support/mod.rs"]
 mod support;
 

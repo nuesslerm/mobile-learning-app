@@ -136,7 +136,6 @@ jobs:
       WF_SITE: ci
       # the runner has the SDK emulator as a local process, which reaches the runner's host at 10.0.2.2
       WF_ANDROID_SERIAL: emulator-5554
-      WF_ANDROID_PROVIDER: emulator
       WF_ANDROID_STUB_HOST: 10.0.2.2
       # the leetcode token the EAS Update of branch e2e baked in (pipeline.yml eas-update); the backend started here takes it
       E2E_LEETCODE_BEARER: e2e-loopback-bearer
@@ -339,21 +338,16 @@ jobs:
           mode: save
           save: ${{ inputs.shard == 1 }}
       - name: Bring the device up
-        # The device holds about 1.3 GB under test; it runs only for this job, and only when an Android test runs
-        # (docs/gaps/vm-memory-saturation.md).
+        # The device runs only for this job, and only when an Android test runs.
         if: inputs.platform == 'android' && steps.pick.outputs.any == 'true'
-        run: wf android start-device --expo-go --local
+        run: wf android start-device --expo-go
       # goal p0: the one device boots healthy; no test runs on a device that is not (the app's cold start follows this)
       - name: The device is healthy
         if: inputs.platform == 'android' && steps.pick.outputs.any == 'true'
         shell: bash
         run: |
-          wf android list-devices --local | tee "$RUNNER_TEMP/list-devices.json" | jq '.result.devices[0]' > "$RUNNER_TEMP/device-features.json"
-          if [ "$WF_ANDROID_PROVIDER" = emulator ]; then
-            jq -e '.boot.completed == true and .boot.activityService == true' "$RUNNER_TEMP/device-features.json"
-          else
-            jq -e '.boot.completed == true and .boot.activityService == true and .restartProven == true and .disabledTotal >= 40' "$RUNNER_TEMP/device-features.json"
-          fi
+          wf android list-devices | tee "$RUNNER_TEMP/list-devices.json" | jq '.result.devices[0]' > "$RUNNER_TEMP/device-features.json"
+          jq -e '.boot.completed == true and .boot.activityService == true' "$RUNNER_TEMP/device-features.json"
       - name: Run the e2e tests
         if: steps.pick.outputs.any == 'true' || steps.pick.outputs.replay > 0
         # bash with pipefail: the step fails when wf test run does, not when tee does
@@ -405,7 +399,7 @@ jobs:
           shard: ${{ inputs.shard }}
       - name: Take the device down
         if: always() && inputs.platform == 'android' && steps.pick.outputs.any == 'true'
-        run: wf android stop-device --local
+        run: wf android stop-device
       # its Chromium would otherwise hold memory through the Android job that runs next
       - name: Stop the browser daemon
         if: always() && inputs.platform == 'browser' && steps.pick.outputs.any == 'true'
