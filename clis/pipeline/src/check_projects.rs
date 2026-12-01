@@ -55,7 +55,7 @@ pub(crate) fn discover(root: &Path) -> Result<Vec<CheckProject>, String> {
     Ok(projects)
 }
 
-/// The paths a `vitest run <paths>` target tests, repo-relative: the layer that target owns.
+/// The paths a `vitest run <paths>` target tests, repo-relative: the layer that target owns. A target without such a command owns whatever its inputs match.
 fn command_scopes(config: &Value) -> Option<Vec<String>> {
     let command = config["options"]["command"].as_str()?;
     let cwd = config["options"]["cwd"].as_str().unwrap_or(".").trim_end_matches('/');
@@ -94,7 +94,7 @@ impl CheckProject {
     }
 
     fn owns_test_path(&self, target: &str, path: &str) -> bool {
-        self.own_scopes.get(target).is_some_and(|scopes| scopes.iter().any(|scope| path.starts_with(scope.as_str())))
+        self.own_scopes.get(target).map_or(true, |scopes| scopes.iter().any(|scope| path.starts_with(scope.as_str())))
     }
 
     fn matching_inputs(&self, prefix: &str, path: &str) -> bool {
