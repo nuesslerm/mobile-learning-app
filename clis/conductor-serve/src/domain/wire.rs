@@ -61,6 +61,13 @@ pub fn sidecar_request(id: i64, method: &str, params: Value) -> Value {
     json!({"type":"event","event":"rpc_from_sidecar","payload":{"line":line}})
 }
 
+pub fn plan_state(chat: &str, plan: Option<&str>) -> Value {
+    let line = json!({"jsonrpc":"2.0","method":"sessionStateNotification","params":{
+        "type":"session_state_notification","id":chat,"updatedLiveState":{"proposedPlan":plan}
+    }}).to_string();
+    json!({"type":"event","event":"rpc_from_sidecar","payload":{"line":line}})
+}
+
 pub fn steered_message(event: &Event) -> Option<(&str, &str)> {
     if event.kind != "turn.steered" {
         return None;

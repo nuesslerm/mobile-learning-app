@@ -1,5 +1,5 @@
 use super::state::{Track, TurnPresentation};
-use crate::domain::wire::{command_approval, question_request, NotificationOrder, TurnIdentity};
+use crate::domain::wire::{command_approval, plan_state, question_request, NotificationOrder, TurnIdentity};
 use agent_api_agent::{SubscribeParams, THREAD_SUBSCRIBE};
 use agent_api_client::{Client, Config, Subscribe};
 use agent_api_proto::thread_topic;
@@ -91,6 +91,11 @@ fn read(
                     event.data["approval"].as_str().and_then(|approval| {
                         let args = &event.data["args"];
                         let tool = event.data["tool"].as_str()?;
+                        if tool == "ExitPlanMode" && approval.starts_with("codex-plan:") {
+                            let plan = args["plan"].as_str()?;
+                            return Some(RequestUpdate::Opened { key: approval.into(), method: "exitPlanMode",
+                                params: serde_json::json!({"sessionId":track.chat,"toolInput":{"plan":plan}}) });
+                        }
                         let params = if presentation.config.as_ref().is_some_and(|config| config["provider"] == "claude") {
                             serde_json::json!({
                                 "sessionId":track.chat,"toolUseId":approval,"toolName":tool,"toolInput":args
@@ -120,6 +125,9 @@ fn read(
                 Some(frames) => Vec::from(frames),
                 None => identity.project(&event)?.into_iter().collect(),
             };
+            if matches!(&request, Some(RequestUpdate::Answered(key)) if key.starts_with("codex-plan:")) {
+                frames.push(plan_state(&track.chat, None));
+            }
             if finished {
                 frames.extend(completed_status.take().into_iter().flatten());
             }

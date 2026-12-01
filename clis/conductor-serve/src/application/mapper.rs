@@ -219,10 +219,10 @@ impl Mapper<'_> {
                 self.write(Write::InputReply, &key, method, params, Value::Null)?;
                 Ok(Mapped::Reply(Value::Null))
             }
-            Operation::ApprovalReply { id, decision } => {
+            Operation::ApprovalReply { id, decision, plan } => {
                 let key = id.to_string();
                 let target = self.state.request_target(id)?
-                    .filter(|target| !target.question)
+                    .filter(|target| !target.question && plan == target.plan)
                     .ok_or("Unknown Conductor approval")?;
                 if !target.pending && self.state.result(Write::ApprovalReply, &key)?.is_none() {
                     return Err("Conductor approval is no longer pending".into());

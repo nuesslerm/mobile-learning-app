@@ -301,6 +301,10 @@ async fn relay(
                     match delivery.request {
                         Some(stream::RequestUpdate::Opened { key, method, params }) => {
                             if let Some(frame) = store.open_request(&delivery.track, delivery.seq, &key, method, &params)? {
+                                if method == "exitPlanMode" {
+                                    let plan = params["toolInput"]["plan"].as_str().ok_or("Missing Codex proposal")?;
+                                    send(&mut socket, crate::domain::wire::plan_state(&delivery.track.chat, Some(plan))).await?;
+                                }
                                 send(&mut socket, frame).await?;
                             }
                         }

@@ -34,6 +34,7 @@ struct Thread {
     provider_events: bool,
     // A fast turn's completion waits for the goal acknowledgement.
     goal_submission: Option<GoalSubmission>,
+    plan: Option<PlanContinuation>,
     completion: codex::Completion,
     /// An interrupt was asked for before the server named the turn.
     stop_asked: bool,
@@ -44,6 +45,12 @@ struct Thread {
 #[derive(Default)]
 struct GoalSubmission {
     completion: Option<Value>,
+}
+
+struct PlanContinuation {
+    request: TurnRequest,
+    proposal: Option<(String, String)>,
+    waiting: bool,
 }
 
 struct Waiting {
@@ -180,7 +187,7 @@ impl CodexSessions {
                 (id, true, started)
             }
         };
-        locked(&server.inner).threads.entry(codex.clone()).or_insert_with(|| Thread { rca: req.thread_id.clone(), tx: None, turn: None, translator: Translator::default(), provider_events: false, goal_submission: None, completion: codex::Completion::new(&profile, fresh), stop_asked: false, cleanup_on_stop: false, commands: HashSet::new() });
+        locked(&server.inner).threads.entry(codex.clone()).or_insert_with(|| Thread { rca: req.thread_id.clone(), tx: None, turn: None, translator: Translator::default(), provider_events: false, goal_submission: None, plan: None, completion: codex::Completion::new(&profile, fresh), stop_asked: false, cleanup_on_stop: false, commands: HashSet::new() });
         locked(&self.shared.live).insert(req.thread_id.clone(), Live { server: Arc::clone(server), codex: codex.clone() });
         Ok((codex, fresh))
     }
@@ -360,6 +367,16 @@ impl Server {
                 t.commands.extend(params["item"]["id"].as_str().map(str::to_string));
             }
             let mut events = Vec::new();
+            if let Some(plan) = &mut t.plan {
+                let item = &params["item"];
+                if method == "item/completed" && item["type"] == "plan" {
+                    if let (Some(turn), Some(id), Some(text)) =
+                        (turn, item["id"].as_str(), item["text"].as_str().filter(|s| !s.trim().is_empty()))
+                    {
+                        plan.proposal = Some((format!("codex-plan:{turn}:{id}"), text.into()));
+                    }
+                }
+            }
             t.completion.observe(method, params);
             if t.provider_events {
                 if method == "turn/plan/updated" {
@@ -380,6 +397,15 @@ impl Server {
                         }
                     }
                     Step::Ended(status) => {
+                        if let Some(plan) = t.plan.as_mut().filter(|_| status == "completed" && !t.cleanup_on_stop) {
+                            if let Some((id, proposal)) = &plan.proposal {
+                                t.turn = None;
+                                plan.waiting = true;
+                                events.push(ExecEvent::Approval { id: id.clone(), tool: "ExitPlanMode".into(), args: serde_json::json!({"plan":proposal}) });
+                                continue;
+                            }
+                        }
+                        t.plan = None;
                         let commands = std::mem::take(&mut t.commands);
                         if status == "interrupted" && t.cleanup_on_stop && !commands.is_empty() {
                             cleanup = Some(commands);
@@ -620,6 +646,8 @@ impl SessionDriver for CodexSessions {
             thread.translator.reset();
             thread.provider_events = req.provider_events;
             thread.goal_submission = (objective.is_some() || req.goal_control.is_some()).then(GoalSubmission::default);
+            thread.plan = (req.provider_events && req.interaction_mode == "plan" && thread.goal_submission.is_none())
+                .then(|| PlanContinuation { request: req.clone(), proposal: None, waiting: false });
             thread.completion.start(req);
             inner.last_active = Some(Instant::now());
         }
@@ -655,7 +683,7 @@ impl SessionDriver for CodexSessions {
             let mut inner = server.inner();
             match (inner.threads.get_mut(&codex), &started) {
                 (Some(thread), Ok(result)) => {
-                    if let Some(id) = result["turn"]["id"].as_str() {
+                    if let Some(id) = result["turn"]["id"].as_str().filter(|_| !thread.plan.as_ref().is_some_and(|plan| plan.waiting)) {
                         thread.turn.get_or_insert_with(|| id.to_string());
                     }
                     thread.stop_asked.then(|| thread.turn.clone()).flatten()
@@ -663,6 +691,7 @@ impl SessionDriver for CodexSessions {
                 (Some(thread), Err(_)) => {
                     thread.tx = None;
                     thread.goal_submission = None;
+                    thread.plan = None;
                     None
                 }
                 (None, _) => None,
@@ -686,6 +715,11 @@ impl SessionDriver for CodexSessions {
 
     fn interrupt(&self, thread: &str) -> bool {
         let Some((server, codex)) = self.live(thread) else { return false };
+        let pending_plan = server.inner().threads.get(&codex)
+            .and_then(|t| t.plan.as_ref().filter(|plan| plan.waiting)?.proposal.as_ref().map(|(id, _)| id.clone()));
+        if let Some(id) = pending_plan {
+            return self.answer(thread, &id, Verdict::Cancel);
+        }
         let turn = {
             let mut inner = server.inner();
             let Some(t) = inner.threads.get_mut(&codex).filter(|t| t.tx.is_some()) else { return false };
@@ -710,7 +744,49 @@ impl SessionDriver for CodexSessions {
     }
 
     fn answer(&self, thread: &str, approval: &str, verdict: Verdict) -> bool {
-        let Some((server, _)) = self.live(thread) else { return false };
+        let Some((server, codex)) = self.live(thread) else { return false };
+        if approval.starts_with("codex-plan:") {
+            let pending = {
+                let mut inner = server.inner();
+                let Some(t) = inner.threads.get_mut(&codex) else { return false };
+                let matches = t.plan.as_ref().filter(|plan| plan.waiting).and_then(|plan| plan.proposal.as_ref())
+                    .is_some_and(|(id, _)| id == approval);
+                if !matches || !matches!(verdict, Verdict::Accept | Verdict::Decline | Verdict::Cancel) {
+                    return false;
+                }
+                let Some(tx) = t.tx.clone() else { return false };
+                let mut plan = t.plan.take().expect("matched a pending plan");
+                let (_, proposal) = plan.proposal.take().expect("matched the proposal");
+                if verdict == Verdict::Accept {
+                    plan.request.prompt = format!("PLEASE IMPLEMENT THIS PLAN:\n{proposal}");
+                    plan.request.interaction_mode = "default".into();
+                    t.stop_asked = false;
+                    t.translator.reset();
+                    Some((tx, plan.request))
+                } else {
+                    t.tx = None;
+                    let completion = t.completion.finish(&codex);
+                    inner.last_active = Some(Instant::now());
+                    tokio::spawn(async move {
+                        if verdict == Verdict::Decline { let _ = tx.send(completion).await; }
+                        let _ = tx.send(ExecEvent::Done).await;
+                    });
+                    None
+                }
+            };
+            if let Some((tx, request)) = pending {
+                tokio::spawn(async move {
+                    if let Err(why) = server.request(|n| codex::turn_start(n, &codex, &request)).await {
+                        if let Some(t) = server.inner().threads.get_mut(&codex) {
+                            t.tx = None;
+                        }
+                        let _ = tx.send(ExecEvent::Error(format!("Codex could not start the approved plan: {why}"))).await;
+                        let _ = tx.send(ExecEvent::Done).await;
+                    }
+                });
+            }
+            return true;
+        }
         let waiting = {
             let mut inner = server.inner();
             match inner.asks.get(approval) {

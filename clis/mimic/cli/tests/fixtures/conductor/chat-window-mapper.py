@@ -143,7 +143,7 @@ def tab_state(database):
         return active, closed_tabs
 
 
-def open_tab_state(database, state, provider_turns):
+def open_tab_state(database, state, provider_turns, approval_replies=0):
     with contextlib.closing(sqlite3.connect(database)) as db:
         active, = (value for value, in db.execute("SELECT active_session_id FROM workspaces"))
         chats = {chat for chat, in db.execute("SELECT id FROM sessions WHERE NOT is_hidden AND closed_at IS NULL")}
@@ -154,6 +154,8 @@ def open_tab_state(database, state, provider_turns):
         expected = {"workspace": 1, "chat": 2}
         if provider_turns:
             expected["turn"] = provider_turns
+        if approval_replies:
+            expected["approval-reply"] = approval_replies
         assert dict(db.execute("SELECT kind, count(*) FROM commands GROUP BY kind")) == expected
         mapped = {json.loads(result)["thread"]["id"] for result, in db.execute(
             "SELECT result FROM commands WHERE kind = 'chat'")}
@@ -207,6 +209,7 @@ def main():
     scenarios.add_argument("--file-tree", action="store_true")
     scenarios.add_argument("--file-mentions", action="store_true")
     scenarios.add_argument("--task-list", action="store_true")
+    scenarios.add_argument("--plan-approval", action="store_true")
     args = parser.parse_args()
     root, binaries, rca_service, output = (path.resolve() for path in (args.seed, args.binaries, args.service, args.out))
     os.umask(0o077)
@@ -266,6 +269,8 @@ def main():
             (agent / "file-tree").touch()
         if args.task_list:
             (agent / "task-list").touch()
+        if args.plan_approval:
+            (agent / "plan-approval").touch()
         if args.quota_unavailable:
             (agent / "quota-unavailable").touch()
         quota = "unavailable" if args.quota_unavailable else "available"
@@ -378,6 +383,8 @@ def main():
             workflow = "mapper-file-mentions"
         if args.task_list:
             workflow = "mapper-task-list"
+        if args.plan_approval:
+            workflow = "mapper-plan-approval"
         if workflow != "mapper":
             prepare = folder / "prepare.js"
             scripts = ["workspace-chat.js", "mapper-composer-ready.js"]
@@ -444,9 +451,9 @@ def main():
                 else:
                     assert workspaces == scripted_workspaces
             if (args.tab_drafts or args.assistant_fork or args.approval_settings or args.terminal_attachment
-                    or args.file_tree or args.file_mentions or args.task_list):
-                turns = 3 if args.file_tree else 2 if args.assistant_fork else int(args.terminal_attachment or args.task_list)
-                tabs = open_tab_state(native_db, state, turns)
+                    or args.file_tree or args.file_mentions or args.task_list or args.plan_approval):
+                turns = 3 if args.file_tree else 2 if args.assistant_fork else int(args.terminal_attachment or args.task_list or args.plan_approval)
+                tabs = open_tab_state(native_db, state, turns, int(args.plan_approval))
                 if label == "scripted":
                     scripted_tabs = tabs
                 else:
@@ -472,6 +479,23 @@ def main():
                     ))
                 assert preferences == {"codex_tool_approval_policy": "default", "tool_approvals_enabled": "true"}
 
+        if args.plan_approval:
+            active, _ = scripted_tabs
+            with contextlib.closing(sqlite3.connect(state)) as db:
+                assert db.execute("SELECT chat,finished FROM tracks").fetchall() == [(active, 1)]
+                assert db.execute("SELECT method,params FROM approvals").fetchall() == [("exitPlanMode", None)]
+            receipts = [json.loads(line) for line in (agent / "plan-inputs.log").read_text().splitlines()]
+            assert [receipt["mode"] for receipt in receipts] == ["plan", "default"]
+            assert receipts[0]["thread"] == receipts[1]["thread"]
+            workspaces, _ = workspace_chat_state(native_db)
+            (_, path), = workspaces
+            workspace = Path(path).resolve(strict=True)
+            assert workspace.is_relative_to(worktrees.resolve())
+            plan, = (workspace / ".context/plans").glob("*.md")
+            assert plan.read_text().strip() == "# Verify fixture plan\n\n1. Inspect input.\n2. Verify output."
+            print(json.dumps({"ok": True, "planApproval": True, "providerTurns": 2,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
         if args.file_mentions:
             assert not (agent / "turns.log").exists() and not (agent / "fixture-error.log").exists()
             print(json.dumps({"ok": True, "fileMentions": True, "providerTurns": 0,

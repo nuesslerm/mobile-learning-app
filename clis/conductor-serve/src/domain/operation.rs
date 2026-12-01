@@ -33,6 +33,7 @@ pub enum Operation<'a> {
     ApprovalReply {
         id: i64,
         decision: Decision,
+        plan: bool,
     },
     Cancel {
         chat: String,
@@ -161,6 +162,9 @@ fn sidecar(args: &Value, invoke_id: i64) -> Result<Operation<'static>, &'static 
             return Err("Invalid Conductor approval reply");
         }
         let result = &rpc["result"];
+        if let Some(approved) = result["approved"].as_bool() {
+            return Ok(Operation::ApprovalReply { id, decision: if approved { Decision::Accept } else { Decision::Decline }, plan: true });
+        }
         if let Some(cancelled) = result["cancelled"].as_bool() {
             let answers = if cancelled {
                 None
@@ -176,7 +180,7 @@ fn sidecar(args: &Value, invoke_id: i64) -> Result<Operation<'static>, &'static 
             Some("allow_edits_for_session") => Decision::AcceptEditsForSession,
             _ => return Err("Unsupported Conductor approval decision"),
         };
-        return Ok(Operation::ApprovalReply { id, decision });
+        return Ok(Operation::ApprovalReply { id, decision, plan: false });
     }
     if rpc["method"] == "steer" {
         let params = &rpc["params"];

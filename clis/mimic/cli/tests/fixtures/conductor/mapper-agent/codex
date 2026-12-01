@@ -15,6 +15,7 @@ SOURCE_REPLY = "Fixture warm-up complete."
 DESTINATION_PROMPT = "Read attached transcript."
 DESTINATION_REPLY = "Fixture read the closed transcript."
 CHECKPOINT_TEXT = "Synthetic checkout state from the source turn.\n"
+PLAN = "# Verify fixture plan\n\n1. Inspect input.\n2. Verify output."
 
 
 def send(**message):
@@ -138,6 +139,7 @@ def main():
     terminal_attachment = (HOME / "terminal-attachment").exists()
     file_tree = (HOME / "file-tree").exists()
     task_list = (HOME / "task-list").exists()
+    plan_approval = (HOME / "plan-approval").exists()
     checkouts = {}
     for line in sys.stdin:
         request = json.loads(line)
@@ -163,7 +165,25 @@ def main():
             send(id=request_id, result=result)
         elif method == "turn/start":
             thread_id = params["threadId"]
-            if transcript:
+            if plan_approval:
+                mode = params["collaborationMode"]["mode"]
+                inputs = [item["text"] for item in params["input"] if item["type"] == "text"]
+                with (HOME / "plan-inputs.log").open("a") as log:
+                    log.write(json.dumps({"mode":mode,"thread":thread_id}) + "\n")
+                if mode == "plan":
+                    assert inputs == ["Prepare a synthetic review plan."]
+                    turn_id = str(uuid4())
+                    started = turn(turn_id, "inProgress")
+                    send(id=request_id, result={"turn": started})
+                    event("turn/started", threadId=thread_id, turn=started)
+                    proposal = {"type":"plan","id":"fixture-plan","text":PLAN}
+                    event("item/started", threadId=thread_id, turnId=turn_id, item={**proposal,"text":""})
+                    event("item/completed", threadId=thread_id, turnId=turn_id, item=proposal)
+                    event("turn/completed", threadId=thread_id, turn=turn(turn_id, "completed", [proposal]))
+                    continue
+                assert mode == "default" and inputs == [f"PLEASE IMPLEMENT THIS PLAN:\n{PLAN}"]
+                segments = ["Executed fixture plan."]
+            elif transcript:
                 segments = [transcript_reply(params, checkouts)]
             elif file_tree:
                 segments = [file_tree_reply(params, checkouts[thread_id])]

@@ -4720,3 +4720,9 @@ The earlier hosted job hit its 30-minute cap before upload. Its setup and stock 
 One combined local run took 36.1 seconds across two launches with zero provider turns or live model calls. The unmatched query stayed literal in its own draft. The valid mention opened the fixture README. After moving the file and restarting, the original mention reported the missing target. Both recordings passed report and video readback.
 
 Decision. Reuse the synthetic workspace and the existing renderer connection. Keep the negative case in the same journey by moving only the disposable README between launches.
+
+## 2026-12-01 · Verify Conductor Codex plan approval through RCA
+
+The local journey took 31.3 seconds across two launches with two scripted provider turns and zero live model calls. The provider received the exact initial Plan prompt and one default-mode continuation with the approved Markdown on the same thread. The mapper recorded one turn and one approval. The plan file, proposal and implementation were present after restart. Both reports and videos passed readback. The 85 provider-driver unit tests and 29 mapper flow tests passed, including pending proposal replay.
+
+Decision. Reuse RCA’s approval routing and keep both provider calls in a single mapped turn. The renderer saves the plan through its normal path. Send the original provider Markdown after the approval.

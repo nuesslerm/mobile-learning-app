@@ -80,10 +80,10 @@ mod mapping {
         fn request_target(&self, id: i64) -> Result<Option<conductor_serve::application::ports::RequestTarget>, String> {
             Ok(match id {
                 -1 => Some(conductor_serve::application::ports::RequestTarget {
-                    thread: "rca-chat".into(), request: "approval".into(), pending: true, question: false, question_count: None,
+                    thread: "rca-chat".into(), request: "approval".into(), pending: true, question: false, plan: false, question_count: None,
                 }),
                 -3 => Some(conductor_serve::application::ports::RequestTarget {
-                    thread: "rca-chat".into(), request: "question".into(), pending: true, question: true, question_count: Some(2),
+                    thread: "rca-chat".into(), request: "question".into(), pending: true, question: true, plan: false, question_count: Some(2),
                 }),
                 _ => None,
             })
@@ -196,7 +196,7 @@ mod mapping {
         let mut agent = FakeAgent::default();
         let mut state = Memory::default();
         let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
-        let reply = |id, decision| Operation::ApprovalReply { id, decision };
+        let reply = |id, decision| Operation::ApprovalReply { id, decision, plan: false };
         assert!(mapper.handle(reply(-2, Decision::Decline)).is_err());
         for _ in 0..2 {
             assert_eq!(mapper.handle(reply(-1, Decision::Decline)), Ok(Mapped::Reply(Value::Null)));
@@ -1042,6 +1042,38 @@ fn given_a_pending_tool_approval_when_reopening_the_gateway_then_the_request_kee
     store.delivered(&track, 4, true).unwrap();
     assert!(store.pending_requests().unwrap().is_empty());
     assert!(!store.request_target(id).unwrap().unwrap().pending);
+}
+
+#[test]
+fn given_a_codex_proposal_when_reconnecting_then_the_plan_and_original_approval_are_replayed() {
+    use conductor_serve::adapters::state::{Store, Track};
+    use conductor_serve::application::ports::State;
+    use conductor_serve::domain::{operation::{classify, Operation}, wire::plan_state};
+    use serde_json::{json, Value};
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("mapper.sqlite");
+    let track = Track { chat: "chat".into(), turn: "ui-turn".into(), user_message: "user".into(),
+        thread: "rca-chat".into(), rca_turn: "rca-turn".into() };
+    let proposal = "# Fixture plan\n\nCheck the output.";
+    let request = json!({"sessionId":"chat","toolInput":{"plan":proposal}});
+    let key = "codex-plan:provider-turn:plan-item";
+    let frame = {
+        let mut store = Store::open(&path).unwrap();
+        store.track(&track).unwrap();
+        store.open_request(&track, 3, key, "exitPlanMode", &request).unwrap().unwrap()
+    };
+    let mut store = Store::open(&path).unwrap();
+    assert_eq!(store.pending_requests().unwrap(), [plan_state("chat", Some(proposal)), frame.clone()]);
+    let rpc: Value = serde_json::from_str(frame["payload"]["line"].as_str().unwrap()).unwrap();
+    let id = rpc["id"].as_i64().unwrap();
+    let line = json!({"jsonrpc":"2.0","id":id,"result":{"approved":true,"planFilePath":"/fixture/.context/plans/fixture.md"}});
+    let reply = json!({"type":"invoke","id":44,"cmd":"rpc_to_sidecar","args":{"line":line.to_string()}});
+    assert!(matches!(classify(&reply), Ok(Operation::ApprovalReply { plan: true, .. })));
+    let target = store.request_target(id).unwrap().unwrap();
+    assert_eq!((target.request.as_str(), target.thread.as_str(), target.plan, target.pending), (key, "rca-chat", true, true));
+    store.delivered(&track, 4, true).unwrap();
+    assert!(store.pending_requests().unwrap().is_empty());
 }
 
 #[test]

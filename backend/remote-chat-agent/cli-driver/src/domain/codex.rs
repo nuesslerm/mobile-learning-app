@@ -574,6 +574,10 @@ pub fn provider_event(thread_id: &str, method: &str, params: &Value) -> Option<E
         "thread/goal/updated" if params["goal"].is_object() => {
             json!({"type":"thread.goal.updated","goal":params["goal"]})
         }
+        "item/started" | "item/completed" if item["type"] == "plan" => {
+            let event_type = if method == "item/started" { "item.started" } else { "item.completed" };
+            json!({"type":event_type,"item":{"type":"plan","id":item["id"].as_str()?,"text":item["text"].as_str()?}})
+        }
         "item/started" | "item/completed" if item["type"] == "agentMessage" => {
             let event_type = if method == "item/started" { "item.started" } else { "item.completed" };
             json!({

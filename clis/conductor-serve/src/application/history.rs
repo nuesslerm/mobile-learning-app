@@ -89,6 +89,14 @@ pub fn event_rows(
                             provider_replies.insert(turn);
                             assistant(&thread_id, text)
                         }
+                        Some("item.completed") if payload["item"]["type"] == "plan" => {
+                            let item = &payload["item"];
+                            let (Some(id), Some(plan)) = (item["id"].as_str(), item["text"].as_str()) else { continue; };
+                            provider_replies.insert(turn);
+                            content_message(&thread_id, "assistant", json!({
+                                "type":"tool_use","id":format!("{id}_plan"),"name":"ExitPlanMode","input":{"plan":plan}
+                            }))
+                        }
                         Some("item.started" | "item.completed") if payload["item"]["type"] == "todo_list" => {
                             let Some(message) = task_list_message(&thread_id, &payload) else {
                                 continue;

@@ -1,5 +1,5 @@
 use crate::application::ports::{RequestTarget, Claim, HistoryIdentity, State, Write};
-use crate::domain::wire::sidecar_request;
+use crate::domain::wire::{plan_state, sidecar_request};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -142,11 +142,16 @@ impl Store {
             "SELECT id,method,params FROM approvals WHERE params IS NOT NULL ORDER BY id",
         ).map_err(text)?;
         let rows = query.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))).map_err(text)?;
-        rows.map(|row| {
+        let mut frames = Vec::new();
+        for row in rows {
             let (id, method, raw) = row.map_err(text)?;
-            let params = serde_json::from_str(&raw).map_err(text)?;
-            Ok(sidecar_request(-id, &method, params))
-        }).collect()
+            let params: Value = serde_json::from_str(&raw).map_err(text)?;
+            if method == "exitPlanMode" {
+                frames.push(plan_state(field(&params, "sessionId")?, Some(field(&params["toolInput"], "plan")?)));
+            }
+            frames.push(sidecar_request(-id, &method, params));
+        }
+        Ok(frames)
     }
 
     pub fn close_request(&self, track: &Track, approval: &str) -> Result<(), String> {
@@ -344,10 +349,12 @@ impl State for Store {
     fn request_target(&self, id: i64) -> Result<Option<RequestTarget>, String> {
         self.0.query_row(
             "SELECT tracks.thread, approvals.approval, approvals.params IS NOT NULL AND tracks.finished = 0,
-                    approvals.method = 'askUserQuestion', json_array_length(approvals.params, '$.questions')
+                    approvals.method = 'askUserQuestion', json_array_length(approvals.params, '$.questions'),
+                    approvals.method = 'exitPlanMode'
              FROM approvals JOIN tracks ON tracks.chat = approvals.chat AND tracks.turn = approvals.turn
              WHERE approvals.id = -?1", [id], |row| Ok(RequestTarget {
                 thread: row.get(0)?, request: row.get(1)?, pending: row.get(2)?, question: row.get(3)?, question_count: row.get(4)?,
+                plan: row.get(5)?,
             }),
         ).optional().map_err(text)
     }
