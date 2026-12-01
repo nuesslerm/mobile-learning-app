@@ -61,7 +61,7 @@ fn both_device_clis_and_the_lua_binder_offer_the_same_commands_from_one_table() 
         (vec!["browser", "swipe", "--help"], "Usage: wf browser swipe <start> <end>"),
         (vec!["android", "swipe", "--help"], "Usage: wf android swipe <start> <end>"),
         (vec!["browser", "start-device", "--device", "a", "--help"], "Usage: wf browser start-device --device N"),
-        (vec!["android", "start-device", "--name", "a", "--help"], "Usage: wf android start-device [--name N]"),
+        (vec!["android", "start-device", "--expo-go", "--help"], "Usage: wf android start-device [--expo-go]"),
     ] {
         let r = run_wf(&args, &RunOpts::default().clean_env());
         assert!(r.exit_code == 0 && r.stdout.starts_with(usage), "{args:?}: {}{}", r.stdout, r.stderr);
