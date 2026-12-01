@@ -1,4 +1,4 @@
-//! The help text of `wf ship` and of `wf vm logs` and `wf vm net` (`net resolve` is in `clis/wf-vmops`), hand-maintained under `help/`; `clis/wf/tests/flow/surface.rs` checks it against the binary.
+//! The help text of `wf ship` and of `wf vm logs` and `wf vm net` (`net resolve` is in `clis/wf-tailnet`), hand-maintained under `help/`; `clis/wf/tests/flow/surface.rs` checks it against the binary.
 //! `(command path, bare invocation prints the help to stderr and exits 1, help text)`.
 pub const HELP: &[(&str, bool, &str)] = &[
     ("ship", false, include_str!("help/wf__ship.txt")),

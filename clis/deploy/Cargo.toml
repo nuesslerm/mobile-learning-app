@@ -24,7 +24,7 @@ test = false
 [dependencies]
 wf-kit = { path = "../wf-kit" }
 secrets = { path = "../secrets" }
-wf-vmops = { path = "../wf-vmops" }
+wf-tailnet = { path = "../wf-tailnet" }
 wf-bucket = { path = "../wf-bucket" }
 hex = "0.4"
 pipeline = { path = "../pipeline" }

@@ -20,7 +20,7 @@ const BROWSER: [&str; 4] = ["app-routes", "editor-typing", "tamil-writing", "voi
 const ANDROID: [&str; 1] = ["tamil-native"];
 const HARNESS: [&str; 5] = ["@cli/harness-contracts", "@cli/harness-data", "@cli/harness-use-cases", "@cli/harness-di", "@tooling/device-frame-ui"];
 const SERVICES: [&str; 4] = ["@app/leetcode-auth-cookie-capture", "@app/leetcode-backend", "@app/remote-chat-agent", "@backend/reporting-service"];
-const CRATES: [&str; 17] = ["agent-config-sync", "cdp", "cli-http", "harness-flow", "knowledge", "rca-core", "rca-ladder", "wf", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "secrets", "deploy", "wf-vmops"];
+const CRATES: [&str; 17] = ["agent-config-sync", "cdp", "cli-http", "harness-flow", "knowledge", "rca-core", "rca-ladder", "wf", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "secrets", "deploy", "wf-tailnet"];
 
 struct Workspace {
     dir: tempfile::TempDir,
@@ -440,12 +440,12 @@ fn nx_reruns_a_package_or_crate_task_exactly_when_its_sources_or_a_dependency_s_
     }
     let flow_cases: Vec<(&str, &str, BTreeSet<String>)> = vec![
         ("the crate every service takes from the registry: no service flow test reruns", "backend/service-kit/src/heartbeat.rs", flow(&[], &[])),
-        ("a crate the CLIs build, and the agent service reaches through its own dependencies", "clis/http/src/lib.rs", flow(&["@app/remote-chat-agent"], &["cli-http", "agent-config-sync", "cdp", "harness-flow", "knowledge", "wf", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "secrets", "deploy", "wf-vmops"])),
+        ("a crate the CLIs build, and the agent service reaches through its own dependencies", "clis/http/src/lib.rs", flow(&["@app/remote-chat-agent"], &["cli-http", "agent-config-sync", "cdp", "harness-flow", "knowledge", "wf", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "secrets", "deploy", "wf-tailnet"])),
         ("a library a CLI and a service take from the registry", "libraries/rca-core/src/file_store.rs", flow(&[], &["rca-core", "rca-ladder"])),
         ("one crate's flow test", "clis/cdp/tests/flow.rs", flow(&[], &["cdp"])),
         ("a wf crate with a flow test of its own", "clis/pipeline/src/ci_comment.rs", flow(&[], &["pipeline", "deploy", "wf"])),
         ("the bucket crate the publisher and the planner build on","clis/wf-bucket/src/cache_runs.rs", flow(&["@app/remote-chat-agent"], &["harness-flow", "wf-bucket", "wf-bench", "wf-harness", "pipeline", "deploy", "wf"])),
-        ("the VM crate every caller of vm-ops-api builds", "clis/wf-vmops/src/vm_exec.rs", flow(&[], &["harness-flow", "wf-vmops", "rca", "wf-bench", "wf-harness", "wf-login", "pipeline", "deploy", "wf"])),
+        ("the VM crate every caller of vm-ops-api builds", "clis/wf-tailnet/src/vm_exec.rs", flow(&[], &["harness-flow", "wf-tailnet", "rca", "wf-bench", "wf-harness", "wf-login", "pipeline", "deploy", "wf"])),
         ("the planner crate", "clis/pipeline/src/legs.rs", flow(&[], &["pipeline", "deploy", "wf"])),
         ("the crate of `wf ship` and `wf check --deployed`", "clis/deploy/src/ship_eas.rs", flow(&[], &["deploy", "wf"])),
         ("the crate of the `wf vm` verbs", "clis/deploy/src/vm_ops.rs", flow(&[], &["deploy", "wf"])),
@@ -453,9 +453,9 @@ fn nx_reruns_a_package_or_crate_task_exactly_when_its_sources_or_a_dependency_s_
         ("the crate of `wf rca ask` and the worker", "clis/rca/src/dispatch.rs", flow(&[], &["rca", "wf-bench", "wf"])),
         ("the device harness crate", "clis/harness-core/src/device/lua.rs", flow(&[], &["harness-flow", "wf-harness", "wf-bench", "pipeline", "deploy", "wf"])),
         ("the crate of `wf bench`", "clis/wf-bench/src/bench.rs", flow(&[], &["wf-bench", "wf"])),
-        ("the secrets crate every wf crate that reads a value builds", "clis/secrets/src/secrets/util.rs", flow(&["@app/remote-chat-agent"], &["agent-config-sync", "harness-flow", "secrets", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "deploy", "wf-vmops", "wf"])),
-        ("the kit every wf crate builds, and rca-exec, whose binary the agent service's flow tests run", "clis/wf-kit/src/args.rs", flow(&["@app/remote-chat-agent"], &["harness-flow", "knowledge", "agent-config-sync", "secrets", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "deploy", "wf-vmops", "wf"])),
-        ("a double the flow tests share (in src, so its users rerun)", "clis/wf-testkit/src/stubs.rs", flow(&["@app/remote-chat-agent"], &["agent-config-sync", "harness-flow", "knowledge", "secrets", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "deploy", "wf-vmops", "wf"])),
+        ("the secrets crate every wf crate that reads a value builds", "clis/secrets/src/secrets/util.rs", flow(&["@app/remote-chat-agent"], &["agent-config-sync", "harness-flow", "secrets", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "deploy", "wf-tailnet", "wf"])),
+        ("the kit every wf crate builds, and rca-exec, whose binary the agent service's flow tests run", "clis/wf-kit/src/args.rs", flow(&["@app/remote-chat-agent"], &["harness-flow", "knowledge", "agent-config-sync", "secrets", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "deploy", "wf-tailnet", "wf"])),
+        ("a double the flow tests share (in src, so its users rerun)", "clis/wf-testkit/src/stubs.rs", flow(&["@app/remote-chat-agent"], &["agent-config-sync", "harness-flow", "knowledge", "secrets", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "deploy", "wf-tailnet", "wf"])),
         ("the flow test of a crate inside a service", "backend/leetcode-backend/rs/tests/flow.rs", flow(&["@app/leetcode-backend"], &[])),
         ("the CLIs' lockfile, which an edit that does not parse makes the whole file (the agent service's flow tests run rca-exec from it)", "clis/Cargo.lock", flow(&["@app/remote-chat-agent"], &CRATES.iter().copied().filter(|c| *c != "rca-core" && *c != "rca-ladder").collect::<Vec<_>>())),
         ("the libraries' lockfile", "libraries/Cargo.lock", flow(&[], &["rca-core", "rca-ladder"])),
@@ -591,8 +591,8 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
         (got != want).then(|| format!("{file}\n  got      {got:?}\n  expected {want:?}"))
     };
     let wrong: Vec<String> = [
-        by_crate("clis/secrets/src/secrets/util.rs", &["secrets", "agent-config-sync", "rca", "wf-bucket", "wf-lib", "wf-login", "deploy", "wf-vmops", "wf", "pipeline", "wf-harness", "harness-flow", "wf-bench", "wf-mimic", "orca-map-mobile"]),
-        by_crate("clis/wf-vmops/src/vm_exec.rs", &["wf-vmops", "rca", "wf-bench", "wf-harness", "wf-login", "pipeline", "deploy", "wf", "harness-flow"]),
+        by_crate("clis/secrets/src/secrets/util.rs", &["secrets", "agent-config-sync", "rca", "wf-bucket", "wf-lib", "wf-login", "deploy", "wf-tailnet", "wf", "pipeline", "wf-harness", "harness-flow", "wf-bench", "wf-mimic", "orca-map-mobile"]),
+        by_crate("clis/wf-tailnet/src/vm_exec.rs", &["wf-tailnet", "rca", "wf-bench", "wf-harness", "wf-login", "pipeline", "deploy", "wf", "harness-flow"]),
         by_crate("clis/wf-bucket/src/cache_runs.rs", &["wf-bucket", "pipeline", "deploy", "wf", "wf-harness", "harness-flow", "wf-bench", "wf-mimic", "orca-map-mobile"]),
     ].into_iter().flatten().collect();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));

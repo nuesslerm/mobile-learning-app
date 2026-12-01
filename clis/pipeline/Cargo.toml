@@ -34,7 +34,7 @@ wf-kit = { path = "../wf-kit" }
 wf-bucket = { path = "../wf-bucket" }
 mimic-plan-core = { path = "../mimic/plan" }
 blob-cache = { path = "../blob-cache" }
-wf-vmops = { path = "../wf-vmops" }
+wf-tailnet = { path = "../wf-tailnet" }
 libc = "0.2"
 harness-core = { path = "../harness-core" }
 harness-flow = { path = "../harness-flow" }

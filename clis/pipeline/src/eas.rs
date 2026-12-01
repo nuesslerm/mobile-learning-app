@@ -37,7 +37,7 @@ pub const NO_POINTER: &str = "is not in refs/wf/state yet";
 /// dials exactly those names, so such an update is stale although the app's code is not.
 pub fn moved_hosts(pointer: &serde_json::Value) -> Vec<String> {
     let baked = pointer["hosts"].as_array().into_iter().flatten().filter_map(serde_json::Value::as_str);
-    baked.filter_map(|h| wf_vmops::tailnet_resolve::drifted(h).map(|now| format!("the tailnet name {h} the update baked in is now {now}"))).collect()
+    baked.filter_map(|h| wf_tailnet::tailnet_resolve::drifted(h).map(|now| format!("the tailnet name {h} the update baked in is now {now}"))).collect()
 }
 
 pub fn pointer_dir() -> Option<String> {

@@ -28,7 +28,7 @@
         "crate-knowledge": 18,
         "crate-wf-lib": 16,
         "@feature/service-report": 13,
-        "crate-wf-vmops": 13,
+        "crate-wf-tailnet": 13,
         "@feature/settings": 10
       }
     },
@@ -43,7 +43,7 @@
         "crate-harness-browser": 65,
         "crate-orca-map-terminal": 65,
         "crate-rca-exec": 63,
-        "crate-wf-vmops": 60,
+        "crate-wf-tailnet": 60,
         "crate-harness-android": 58,
         "crate-wf-lib": 56,
         "crate-t3-core": 54,

@@ -1,5 +1,5 @@
 [package]
-name = "wf-vmops"
+name = "wf-tailnet"
 version = "0.1.0"
 edition = "2021"
 publish = false
@@ -15,8 +15,8 @@ doctest = false
 
 # Serves only `wf vm net resolve`, which is all this crate's flow tests spawn.
 [[bin]]
-name = "wf-vmops"
-path = "src/bin/wf-vmops.rs"
+name = "wf-tailnet"
+path = "src/bin/wf-tailnet.rs"
 test = false
 
 [dependencies]

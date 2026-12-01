@@ -31,12 +31,12 @@ COPY clis/wf-kit ./clis/wf-kit
 COPY clis/wf-login ./clis/wf-login
 COPY clis/secrets ./clis/secrets
 COPY clis/wf-testkit ./clis/wf-testkit
-COPY clis/wf-vmops ./clis/wf-vmops
+COPY clis/wf-tailnet ./clis/wf-tailnet
 COPY clis/secrets/src/data/registry.json ./clis/secrets/src/data/registry.json
 COPY clis/vnc-auth-capture/listener/Cargo.toml clis/vnc-auth-capture/listener/Cargo.lock ./clis/vnc-auth-capture/listener/
 COPY clis/vnc-auth-capture/listener/src ./clis/vnc-auth-capture/listener/src
 # Outside the workspace, so not in the recipe: a manifest and an empty file per source keep the dependency layer off their code.
-RUN find /src/clis/cdp /src/clis/http /src/clis/wf-kit /src/clis/wf-login /src/clis/secrets /src/clis/wf-testkit /src/clis/wf-vmops \( -name Cargo.toml -o -name '*.rs' \) -exec sh -c 'for f; do mkdir -p "/skeleton${f%/*}"; case "$f" in *.rs) : > "/skeleton$f" ;; *) cp "$f" "/skeleton$f" ;; esac; done' sh {} +
+RUN find /src/clis/cdp /src/clis/http /src/clis/wf-kit /src/clis/wf-login /src/clis/secrets /src/clis/wf-testkit /src/clis/wf-tailnet \( -name Cargo.toml -o -name '*.rs' \) -exec sh -c 'for f; do mkdir -p "/skeleton${f%/*}"; case "$f" in *.rs) : > "/skeleton$f" ;; *) cp "$f" "/skeleton$f" ;; esac; done' sh {} +
 WORKDIR /src/clis/vnc-auth-capture/listener
 RUN --mount=type=cache,id=cargo-registry-vnc-auth-capture,target=/usr/local/cargo/registry \
     cargo chef prepare --recipe-path /recipe.json

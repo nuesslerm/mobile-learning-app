@@ -10,7 +10,7 @@ doctest = false
 
 [dependencies]
 wf-kit = { path = "../wf-kit" }
-wf-vmops = { path = "../wf-vmops" }
+wf-tailnet = { path = "../wf-tailnet" }
 wf-bucket = { path = "../wf-bucket" }
 cdp = { path = "../cdp" }
 rca-core = { version = "0.1", registry = "mla" }

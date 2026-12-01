@@ -156,7 +156,7 @@ fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
         ("the browser driver the desktop's listener compiles", "clis/cdp/src/lib.rs", vec!["vnc-auth-session"], false),
         ("the kit the desktop's listener builds on", "clis/wf-kit/src/time.rs", vec!["t3-serve", "orca-serve", "vnc-auth-session"], false),
         ("the secrets crate the desktop's listener builds on", "clis/secrets/src/secrets/mod.rs", vec!["vnc-auth-session"], false),
-        ("the VM crate the desktop's listener reaches the tailnet through", "clis/wf-vmops/src/vmops.rs", vec!["vnc-auth-session"], false),
+        ("the VM crate the desktop's listener reaches the tailnet through", "clis/wf-tailnet/src/vmops.rs", vec!["vnc-auth-session"], false),
         ("the login crate the desktop's listener is", "clis/wf-login/src/vnc/engine.rs", vec!["vnc-auth-session"], false),
         ("wf outside the listener, which no image holds", "clis/wf/src/main.rs", vec![], false),
         ("the mimic core's code, of which the Orca and T3 images copy only the manifest and stub the library, so no image rebuilds", "clis/mimic/core/src/differ.rs", vec![], false),

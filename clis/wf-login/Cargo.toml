@@ -23,7 +23,7 @@ test = false
 [dependencies]
 wf-kit = { path = "../wf-kit" }
 secrets = { path = "../secrets" }
-wf-vmops = { path = "../wf-vmops" }
+wf-tailnet = { path = "../wf-tailnet" }
 cdp = { path = "../cdp" }
 cli-http = { path = "../http" }
 telemetry = { version = "0.1", registry = "mla", features = ["oneshot"] }

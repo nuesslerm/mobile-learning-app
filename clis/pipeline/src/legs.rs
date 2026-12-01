@@ -21,7 +21,7 @@ pub(crate) const DESKTOP_IMAGE_PATHS: [&str; 8] = [
     "clis/wf-login",
     "clis/secrets",
     "clis/wf-testkit",
-    "clis/wf-vmops",
+    "clis/wf-tailnet",
     "clis/secrets/src/data/registry.json",
 ];
 

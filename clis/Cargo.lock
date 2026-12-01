@@ -733,8 +733,8 @@ dependencies = [
  "tempfile",
  "wf-bucket",
  "wf-kit",
+ "wf-tailnet",
  "wf-testkit",
- "wf-vmops",
 ]
 
 [[package]]
@@ -1140,7 +1140,7 @@ dependencies = [
  "tempfile",
  "wf-bucket",
  "wf-kit",
- "wf-vmops",
+ "wf-tailnet",
 ]
 
 [[package]]
@@ -2165,8 +2165,8 @@ dependencies = [
  "wf-bucket",
  "wf-harness",
  "wf-kit",
+ "wf-tailnet",
  "wf-testkit",
- "wf-vmops",
  "yaml-rust2",
 ]
 
@@ -2366,8 +2366,8 @@ dependencies = [
  "tracing",
  "tungstenite 0.30.0",
  "wf-kit",
+ "wf-tailnet",
  "wf-testkit",
- "wf-vmops",
 ]
 
 [[package]]
@@ -3710,8 +3710,8 @@ dependencies = [
  "wf-kit",
  "wf-lib",
  "wf-login",
+ "wf-tailnet",
  "wf-testkit",
- "wf-vmops",
 ]
 
 [[package]]
@@ -3833,8 +3833,8 @@ dependencies = [
  "ureq",
  "uuid",
  "wf-kit",
+ "wf-tailnet",
  "wf-testkit",
- "wf-vmops",
 ]
 
 [[package]]
@@ -3870,6 +3870,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "wf-tailnet"
+version = "0.1.0"
+dependencies = [
+ "cli-http",
+ "rca-core",
+ "regex",
+ "secrets",
+ "serde_json",
+ "tempfile",
+ "wf-kit",
+ "wf-testkit",
+]
+
+[[package]]
 name = "wf-testkit"
 version = "0.1.0"
 dependencies = [
@@ -3883,20 +3897,6 @@ dependencies = [
  "sha2",
  "tempfile",
  "tiny_http",
-]
-
-[[package]]
-name = "wf-vmops"
-version = "0.1.0"
-dependencies = [
- "cli-http",
- "rca-core",
- "regex",
- "secrets",
- "serde_json",
- "tempfile",
- "wf-kit",
- "wf-testkit",
 ]
 
 [[package]]

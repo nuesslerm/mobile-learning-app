@@ -24,7 +24,7 @@ test = false
 tracing = "0.1"
 wf-kit = { path = "../wf-kit" }
 secrets = { path = "../secrets" }
-wf-vmops = { path = "../wf-vmops" }
+wf-tailnet = { path = "../wf-tailnet" }
 rca-core = { version = "0.1", registry = "mla" }
 rca-ladder = { version = "0.1", registry = "mla" }
 base64 = "0.22"

@@ -4,7 +4,7 @@ date: 2026-10-25
 category: workflow
 tags: [deploy, ci, deploy, vm-ops-api, smoke-test, fail-fast, docker-hub]
 problem_type: workflow_issue
-module: clis/deploy, clis/wf-vmops, a removed directory
+module: clis/deploy, clis/wf-tailnet, a removed directory
 ---
 
 ## Context

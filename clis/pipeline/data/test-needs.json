@@ -336,7 +336,7 @@
   "wf-testkit": [
    "rust"
   ],
-  "wf-vmops": [
+  "wf-tailnet": [
    "rust"
   ]
  }

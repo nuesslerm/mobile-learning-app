@@ -14,14 +14,14 @@ fn wf_error(message: impl Into<String>) -> Fail {
     Fail(message.into(), 1, false)
 }
 
-pub(crate) use wf_vmops::betterstack::{rows_source, Config};
+pub(crate) use wf_tailnet::betterstack::{rows_source, Config};
 
 pub(crate) fn load_config(source: &str) -> Result<Config, Fail> {
-    wf_vmops::betterstack::load_config(source).map_err(wf_error)
+    wf_tailnet::betterstack::load_config(source).map_err(wf_error)
 }
 
 pub(crate) fn query(cfg: &Config, sql: &str) -> Result<Vec<Vec<String>>, Fail> {
-    wf_vmops::betterstack::query(cfg, sql).map_err(wf_error)
+    wf_tailnet::betterstack::query(cfg, sql).map_err(wf_error)
 }
 
 /// `--since 5m` into a ClickHouse INTERVAL; a bare `m` would silently widen the window, so units are spelled out.

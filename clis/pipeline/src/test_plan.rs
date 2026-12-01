@@ -1289,8 +1289,8 @@ mod tests {
         let own = changed(&["clis/rca/src/lib.rs"]);
         assert!(compare_selected(&own, "changed", "clis/rca"));
         assert!(compare_selected(&Scope::All, "all", "clis/rca"));
-        assert!(!compare_selected(&changed(&["clis/wf-vmops/src/host_summary.rs"]), "changed", "clis/rca"), "another crate's file is not the crate's own change");
-        assert!(!compare_selected(&own, "depends on wf-vmops (cargo)", "clis/rca"));
+        assert!(!compare_selected(&changed(&["clis/wf-tailnet/src/host_summary.rs"]), "changed", "clis/rca"), "another crate's file is not the crate's own change");
+        assert!(!compare_selected(&own, "depends on wf-tailnet (cargo)", "clis/rca"));
         assert!(!compare_selected(&own, "the Nx graph or its inputs changed (the cache's contract suite)", "clis/rca"));
     }
 }
@@ -1333,7 +1333,7 @@ mod shard_tests {
     fn given_a_flow_stage_that_loads_one_machine_when_typecheck_is_dealt_then_the_machines_flow_heavy_part_gets_the_lighter_typecheck_and_every_unit_runs_once() {
         // Given a plan whose flow stage has crate-deploy (302 s, alone on its shard) and light crates, and many typecheck units
         let flow: Vec<Value> = ["crate-deploy", "crate-orca-serve", "crate-rca"].iter().map(|c| flow_test(c.trim_start_matches("crate-"))).collect();
-        let unit: Vec<Value> = ["wf", "cdp", "harness-browser", "rca-exec", "wf-vmops", "harness-core", "orca-serve", "pipeline"].iter().map(|c| unit_test(c)).collect();
+        let unit: Vec<Value> = ["wf", "cdp", "harness-browser", "rca-exec", "wf-tailnet", "harness-core", "orca-serve", "pipeline"].iter().map(|c| unit_test(c)).collect();
         let plan = json!({"stages": {"flow-tests": flow, "typecheck-lint-unit-tests": unit}});
         // When typecheck is dealt to three shards, as core-tests runs it mirrored against the flow shards
         let parts: Vec<Vec<Value>> = (1..=3).map(|i| shard_in_plan("typecheck-lint-unit-tests", &plan, i, 3)).collect();

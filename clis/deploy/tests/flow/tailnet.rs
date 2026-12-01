@@ -1,5 +1,5 @@
 //! `wf vm net`: the tailnet's device records, the VM's auth key (its expiry and its rotation into the vault), and joining this
-//! machine to the tailnet (`net resolve` is in `clis/wf-vmops`). The Tailscale admin API is a fake; `bws`, `tailscale` and
+//! machine to the tailnet (`net resolve` is in `clis/wf-tailnet`). The Tailscale admin API is a fake; `bws`, `tailscale` and
 //! `tailscaled` are stubs keeping state in files.
 use crate::support::{create_sh_stub, iso_from_ms, now_ms, run_wf, MockReply, MockServer, RunOpts, RunResult};
 use serde_json::{json, Value};

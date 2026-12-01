@@ -27,7 +27,7 @@ wf-login = { path = "../wf-login" }
 pipeline = { path = "../pipeline" }
 secrets = { path = "../secrets" }
 deploy = { path = "../deploy" }
-wf-vmops = { path = "../wf-vmops" }
+wf-tailnet = { path = "../wf-tailnet" }
 serde_json = { version = "1", features = ["preserve_order"] }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
 agent-config-sync = { path = "../agent-config-sync" }

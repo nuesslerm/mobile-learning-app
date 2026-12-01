@@ -30,7 +30,7 @@ that crate's test.
 | wf-secrets | 7 | 7 | ok | ok | 7 |
 | wf-bucket | 3 | 3 | ok | ok | 6 |
 | the ci crate | 6 | 6 | ok | ok | 3 |
-| wf-vmops | 2 | 2 | ok | ok | 4 |
+| wf-tailnet | 2 | 2 | ok | ok | 4 |
 | wf-plan | 23 | 23 | ok | ok | 354 (the `nx_cache` tests copy the repo and run Nx) |
 | deploy | 14 | 14 | ok | ok | 12 |
 | rca | 10 | 10 | ok | ok | 10 |
@@ -78,7 +78,7 @@ transitive path dependency changes (`^rustProduction`: no `tests/`, no `benches/
 
 Replay. The 1,295 non-merge commits of `git log --since='30 days ago'` (read only). All predate the split, so a path under `clis/wf/`
 is mapped to the crate that holds the file of the same name now (294 of the 304 files of that directory at HEAD; `tests/flow/support/*`
-to `wf-testkit`, `fake_vm.rs` to `wf-vmops`, `browser_session.rs` and `mock_daemon.rs` to `wf-harness`). The same conventions as the plan:
+to `wf-testkit`, `fake_vm.rs` to `wf-tailnet`, `browser_session.rs` and `mock_daemon.rs` to `wf-harness`). The same conventions as the plan:
 `help_table.rs`, `main.rs` and `routes.rs` count as `wf` only; a module split over crates (`usage`, `e2e_tests`, `test_publish`,
 `verify_tier3`) reruns every crate that holds a piece; every edit of the old `clis/wf/Cargo.toml`, `tests/flow.rs` or the old support is
 global (pessimistic, as there). 200 files the window touched no longer exist at HEAD (deleted or renamed modules, 754 touches), so
@@ -116,7 +116,7 @@ What a change in each crate reruns, from the real graph (plan section 5 in brack
 | Change in | Reruns the flow tests of | Tests |
 | --- | --- | --- |
 | `wf-kit`, `wf-secrets`, `wf-testkit` | every crate with tests | 162 [159] |
-| `wf-vmops` | plan, vm, ask, harness, bench, login, ship, vmops, wf | 146 [142] |
+| `wf-tailnet` | plan, vm, ask, harness, bench, login, ship, vmops, wf | 146 [142] |
 | `wf-bucket` | bucket, ci, plan, ship, wf | 70 [66] |
 | `wf-harness` | harness, bench, wf | 73 [70] |
 | `wf-plan` | plan, ship, wf | 61 [56] |
@@ -130,7 +130,7 @@ What a change in each crate reruns, from the real graph (plan section 5 in brack
 | `cdp` / `telemetry` / `agent-config-sync` | harness, bench, login, wf / login, wf / wf | 79 / 26 / 20 |
 
 The differences from the plan are the three tests added since and the real assignment of tests (`wf-plan` 23 against the plan's 21).
-`wf-vmops` has a dev-dependency on itself (its `testing` feature), and so has `wf-harness`; the `nx_cache` suite, which runs Nx on a copy
+`wf-tailnet` has a dev-dependency on itself (its `testing` feature), and so has `wf-harness`; the `nx_cache` suite, which runs Nx on a copy
 of the repo, passes with both.
 
 ## What was not run

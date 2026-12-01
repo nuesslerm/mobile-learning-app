@@ -38,7 +38,7 @@ fn net(rest: &[String]) -> Option<i32> {
         // Any other action reaches the handler, which names the one it supports.
         ("auth-key", Some(_)) => tailscale::run(rest),
         ("device", _) => tailscale::run(&words(&["devices"], tail)),
-        ("resolve", _) => wf_vmops::tailnet_resolve::run(tail),
+        ("resolve", _) => wf_tailnet::tailnet_resolve::run(tail),
         _ => None,
     }
 }
