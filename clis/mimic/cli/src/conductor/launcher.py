@@ -214,17 +214,20 @@ def endpoint(port_file, opener):
 
 
 def prepare_renderer(app, daemon, cdp, expression, opener):
-    def call(method, **args):
+    def call(method, *, timeout=5, **args):
         body = json.dumps({"method": method, "args": {"name": "conductor-prepare", **args}}).encode()
         request = urllib.request.Request(f"{daemon}/call", data=body,
                                          headers={"Content-Type": "application/json"})
-        with opener.open(request, timeout=5) as response:
+        with opener.open(request, timeout=timeout) as response:
             reply = json.load(response)
         if not reply.get("ok"):
             raise ValueError(f"Renderer preparation failed during {method}")
         return reply["result"]
 
-    call("open", cdpEndpoint=cdp, requireLoopback=True)
+    try:
+        call("open", timeout=35, cdpEndpoint=cdp, requireLoopback=True)
+    except TimeoutError as error:
+        raise ValueError("Renderer CDP attach did not answer within 35 seconds") from error
     wait_for(app, "Renderer preparation", lambda:
              True if call("eval", expression=expression).get("result") == "true" else None)
 

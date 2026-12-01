@@ -4596,3 +4596,9 @@ Decision. Use the same signed fixture seed and RCA binaries for both cases and k
 The hosted recording showed workspace initialization still in progress when the mapped composer first appeared. The harness rejected the tap before sending a prompt. With the workspace and hit checks, the pinned local quota runs passed in 32.4 seconds and 28.3 seconds. Their reopened phases passed in 1.9 seconds and 1.7 seconds. Each case still had one provider turn and used zero model calls.
 
 Decision. Wait for workspace initialization and click the composer center that passed the hit test.
+
+## 2026-12-01 · Give Conductor fixture cancellation time to clean up
+
+The pinned stock reference passed in 20.3 seconds and offline replay passed in 20.4 seconds with zero mismatches, upstream connections or model calls. A separate offscreen fixture timed out at 22 seconds, reported interruption and left zero fixture processes. The slow-attach regression reproduced the original client timeout with a simulated delayed browser daemon.
+
+Decision. Let browser preparation finish attaching before evaluating the page. Send the fixture launcher a termination signal on timeout and wait for it before deleting the disposable profile.

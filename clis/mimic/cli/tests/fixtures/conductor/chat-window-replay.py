@@ -14,6 +14,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock, Thread
 from urllib.parse import urlsplit
 
+from fixture_process import run_fixture
+
 
 HERE = Path(__file__).resolve().parent
 ACCOUNT = {
@@ -257,7 +259,7 @@ def run(mode, args, cassette):
         environment = os.environ.copy()
         environment.pop("SSH_AUTH_SOCK", None)
         with (args.out / f"{mode}.json").open("w") as report:
-            subprocess.run(command, check=True, stdout=report, timeout=150, env=environment)
+            run_fixture(command, stdout=report, timeout=150, env=environment).check_returncode()
         if args.queue_resume:
             verify_queue_delivery(fixture)
         if mode == "replay" and server.checkout is None:

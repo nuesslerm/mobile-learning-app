@@ -21,6 +21,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from urllib.parse import urlsplit
 
+from fixture_process import run_fixture
+
 HERE = Path(__file__).resolve().parent
 NATIVE_SHA256 = "cc7a9398cae89e819fda7485276b8e0c3382d2285460169790721d64558e56f7"
 ACCOUNT = {
@@ -226,8 +228,8 @@ def main():
                        "--listener", listener, "--account-listener", account_addr, "--offscreen",
                        "--prepare-js", str(HERE / "mapper-composer-ready.js"), "--out", str(output / label)]
             with (output / f"{label}.json").open("w") as report:
-                status = subprocess.run(command, stdout=report, timeout=150,
-                                        env={**os.environ, "WF_CONDUCTOR_FIXTURE_QUOTA": quota})
+                status = run_fixture(command, stdout=report, timeout=150,
+                                     env={**os.environ, "WF_CONDUCTOR_FIXTURE_QUOTA": quota})
             if status.returncode:
                 error = agent / "fixture-error.log"
                 if error.is_file():

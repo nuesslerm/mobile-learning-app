@@ -149,6 +149,74 @@ for before_shutdown, after_shutdown, clean in cases:
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
 }
 
+#[test]
+fn conductor_preparation_waits_for_a_slow_browser_attach() {
+    let result = Command::new("python3")
+        .args(["-c", r#"
+import io
+import json
+import sys
+from unittest.mock import Mock
+
+launcher = sys.argv[1]
+sys.argv = ["launcher.py", "wf", "wf-mimic", ""]
+module = {"__name__": "conductor_launcher_test"}
+exec(launcher, module)
+
+class FixtureOpener:
+    def __init__(self):
+        self.methods = []
+
+    def open(self, request, timeout):
+        method = json.loads(request.data)["method"]
+        self.methods.append(method)
+        if method == "open" and timeout < 10:
+            raise TimeoutError("simulated slow CDP attach")
+        return io.BytesIO(b'{"ok":true,"result":{"result":"true"}}')
+
+app = Mock()
+app.poll.return_value = None
+opener = FixtureOpener()
+module["prepare_renderer"](app, "http://127.0.0.1:8000", "http://127.0.0.1:8001", "true", opener)
+assert opener.methods == ["open", "eval"], opener.methods
+"#])
+        .arg(include_str!("../../src/conductor/launcher.py"))
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
+#[test]
+fn conductor_fixture_timeout_waits_for_launcher_cleanup() {
+    let result = Command::new("python3")
+        .args(["-c", r#"
+import subprocess
+import sys
+from unittest.mock import call, MagicMock, patch
+
+module = {}
+exec(sys.argv[1], module)
+child = MagicMock()
+child.__enter__.return_value = child
+child.poll.return_value = None
+timeout = subprocess.TimeoutExpired(["wf"], 1)
+child.wait.side_effect = [timeout, 143]
+with patch.object(subprocess, "Popen", return_value=child):
+    try:
+        module["run_fixture"](["wf"], timeout=1)
+    except subprocess.TimeoutExpired as error:
+        assert error is timeout
+    else:
+        raise AssertionError("Expected the original timeout")
+assert child.method_calls == [call.wait(timeout=1), call.poll(),
+                              call.terminate(), call.wait(timeout=30)]
+"#])
+        .arg(include_str!("../fixtures/conductor/fixture_process.py"))
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
 fn bridge(directory: &std::path::Path) -> std::path::PathBuf {
     let script = directory.join("wf-conductor-native");
     std::fs::write(&script, include_str!("../../src/conductor/native.py")).unwrap();
