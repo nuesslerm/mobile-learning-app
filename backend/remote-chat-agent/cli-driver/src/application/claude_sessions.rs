@@ -75,6 +75,7 @@ struct Proc {
     workspace: String,
     cwd: String,
     fast: bool,
+    effort: Option<String>,
     send: Arc<dyn Fn(String) -> bool + Send + Sync>,
     kill: Arc<dyn Fn() + Send + Sync>,
     next: AtomicU64,
@@ -167,7 +168,7 @@ impl ClaudeSessions {
         let args = claude::session_args(req, resume, &conversation);
         let link = linker.open(Driver::ClaudeAgent, Path::new(&req.cwd), &args).await.map_err(|e| format!("claude could not start: {e}"))?;
         let inner = Inner { last_active: Some(Instant::now()), conversation: conversation.clone(), mode: claude::permission_mode(req).to_string(), bypass: claude::permission_mode(req) == "bypassPermissions", model: req.model.clone(), ..Inner::default() };
-        let proc = Arc::new(Proc { thread: req.thread_id.clone(), workspace: workspace.to_string(), cwd: req.cwd.clone(), fast: req.fast_mode == Some(true), send: link.send, kill: link.running.kill, next: AtomicU64::new(0), inner: Mutex::new(inner), shared: Arc::clone(&self.shared) });
+        let proc = Arc::new(Proc { thread: req.thread_id.clone(), workspace: workspace.to_string(), cwd: req.cwd.clone(), fast: req.fast_mode == Some(true), effort: req.reasoning_effort.clone(), send: link.send, kill: link.running.kill, next: AtomicU64::new(0), inner: Mutex::new(inner), shared: Arc::clone(&self.shared) });
         tokio::spawn(Arc::clone(&proc).read(link.running.lines, link.running.finish));
         if let Err(why) = proc.request(claude::initialize).await {
             (proc.kill)();
@@ -184,10 +185,13 @@ impl Proc {
         locked(&self.inner)
     }
 
-    /// Full access and Fast are launch settings. A busy process is left to the running-turn check.
-    fn takes(&self, mode: &str, fast: bool) -> bool {
+    /// Launch settings can change only by resuming an idle conversation in a new process.
+    fn takes(&self, mode: &str, req: &TurnRequest) -> bool {
         let inner = self.inner();
-        inner.turn.is_some() || (self.fast == fast && (mode != "bypassPermissions" || inner.bypass))
+        inner.turn.is_some()
+            || (self.fast == (req.fast_mode == Some(true))
+                && self.effort == req.reasoning_effort
+                && (mode != "bypassPermissions" || inner.bypass))
     }
 
     /// Whether the process is still to be used; it is counted as active from now, so the idle close cannot take it between this and the turn's start.
@@ -513,12 +517,17 @@ impl SessionDriver for ClaudeSessions {
     }
 
     async fn turn(&self, workspace: &str, linker: &dyn Linker, req: &TurnRequest) -> Result<mpsc::Receiver<ExecEvent>, String> {
+        if req.reasoning_effort.as_deref().is_some_and(|level| {
+            !matches!(level, "low" | "medium" | "high" | "xhigh" | "max")
+        }) {
+            return Err("unsupported Claude effort level".into());
+        }
         let slot = self.slot(&req.thread_id);
         let _starting = slot.lock().await;
         self.await_stopped_turn(&req.thread_id).await;
         let mode = claude::permission_mode(req);
         let live = self.live(&req.thread_id);
-        let reusable = live.clone().filter(|p| p.cwd == req.cwd && p.workspace == workspace && p.takes(mode, req.fast_mode == Some(true)));
+        let reusable = live.clone().filter(|p| p.cwd == req.cwd && p.workspace == workspace && p.takes(mode, req));
         // Resume the conversation if the requested launch settings need a new process.
         let mut resumed = None;
         if let Some(stale) = live.filter(|p| reusable.as_ref().is_none_or(|r| !Arc::ptr_eq(p, r))) {
@@ -796,6 +805,32 @@ mod tests {
         assert_eq!(flags[1][..2], ["--resume", conversation.as_str()]);
         assert!(!flags[1].iter().any(|arg| arg == "--settings"));
         assert_eq!(linker.starts(), 2);
+    }
+
+    #[tokio::test]
+    async fn given_claude_effort_when_it_changes_then_the_same_conversation_resumes_at_the_selected_level() {
+        let (sessions, linker) = (ClaudeSessions::default(), claude_session());
+        let high = TurnRequest { reasoning_effort: Some("high".into()), ..request("t1", "first", None) };
+
+        let first = drain(sessions.turn("w1", linker.as_ref(), &high).await.unwrap()).await;
+        let conversation = first_session(&first);
+        drain(sessions.turn("w1", linker.as_ref(), &high).await.unwrap()).await;
+        let invalid = TurnRequest { reasoning_effort: Some("invalid".into()), ..high.clone() };
+        assert!(sessions.turn("w1", linker.as_ref(), &invalid).await.is_err());
+        assert_eq!((linker.starts(), linker.kills()), (1, 0));
+
+        let low = TurnRequest { reasoning_effort: Some("low".into()), ..high };
+        drain(sessions.turn("w1", linker.as_ref(), &low).await.unwrap()).await;
+        let unset = TurnRequest { reasoning_effort: None, ..low };
+        drain(sessions.turn("w1", linker.as_ref(), &unset).await.unwrap()).await;
+
+        let flags = linker.flags();
+        assert_eq!(flags.len(), 3);
+        assert!(flags[0].windows(2).any(|pair| pair == ["--effort", "high"]));
+        assert_eq!(flags[1][..2], ["--resume", conversation.as_str()]);
+        assert!(flags[1].windows(2).any(|pair| pair == ["--effort", "low"]));
+        assert_eq!(flags[2][..2], ["--resume", conversation.as_str()]);
+        assert!(!flags[2].iter().any(|arg| arg == "--effort"));
     }
 
     #[tokio::test]

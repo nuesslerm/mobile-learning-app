@@ -161,7 +161,7 @@
         "ok": false,
         "error": {
           "code": "INVALID_ARGS",
-          "message": "claude takes no flag \"--dangerously-skip-permissions\" in a session (it takes --session-id, --resume, --permission-mode, --model, --mcp-config, --settings)"
+          "message": "claude takes no flag \"--dangerously-skip-permissions\" in a session (it takes --session-id, --resume, --permission-mode, --model, --mcp-config, --settings, --effort)"
         }
       }
     },

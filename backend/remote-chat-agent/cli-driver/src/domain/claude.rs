@@ -64,6 +64,9 @@ pub fn session_args(req: &TurnRequest, resume: bool, conversation: &str) -> Vec<
     if let Some(model) = &req.model {
         args.extend(["--model".to_string(), model.clone()]);
     }
+    if let Some(effort) = &req.reasoning_effort {
+        args.extend(["--effort".into(), effort.clone()]);
+    }
     if req.fast_mode == Some(true) {
         args.extend(["--settings".into(), json!({"fastMode":true}).to_string()]);
     }
