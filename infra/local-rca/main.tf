@@ -11,7 +11,6 @@ locals {
   services = {
     rca      = "remote-chat-agent"
     opencode = "opencode-server"
-    stt      = "remote-chat-agent-stt"
     t3       = "t3-serve"
     orca     = "orca-serve"
   }
@@ -59,7 +58,6 @@ resource "docker_container" "rca" {
     "OPENCODE_CWD=/workspace/worktrees",
     "OPENCODE_SERVER_URL=http://opencode:4096",
     "OPENCODE_SERVER_PASSWORD=${var.opencode_password}",
-    "STT_URL=http://stt:8790/transcribe",
     "AGENT_PUBLIC_URL=http://127.0.0.1:${var.ports.rca}",
   ]
 
@@ -103,21 +101,6 @@ resource "docker_container" "opencode" {
   }
 
   depends_on = [docker_container.rca]
-}
-
-resource "docker_container" "stt" {
-  name       = "${var.name}-stt"
-  image      = local.images.stt
-  restart    = "unless-stopped"
-  log_driver = "json-file"
-  log_opts   = local.log_opts
-
-  env = ["PORT=8790"]
-
-  networks_advanced {
-    name    = docker_network.rca.name
-    aliases = ["stt"]
-  }
 }
 
 resource "docker_container" "t3" {

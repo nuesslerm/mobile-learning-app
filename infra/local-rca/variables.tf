@@ -10,7 +10,7 @@ variable "name" {
 }
 
 variable "image_tags" {
-  description = "Tag overrides keyed by remote-chat-agent, opencode-server, remote-chat-agent-stt, t3-serve and orca-serve."
+  description = "Tag overrides keyed by remote-chat-agent, opencode-server, t3-serve and orca-serve."
   type        = map(string)
   default     = {}
 }
@@ -53,12 +53,12 @@ variable "ports" {
 }
 
 variable "local_images" {
-  description = "Already-loaded images keyed by rca, opencode, stt, t3 or orca."
+  description = "Already-loaded images keyed by rca, opencode, t3 or orca."
   type        = map(string)
   default     = {}
 
   validation {
-    condition     = alltrue([for name in keys(var.local_images) : contains(["rca", "opencode", "stt", "t3", "orca"], name)])
+    condition     = alltrue([for name in keys(var.local_images) : contains(["rca", "opencode", "t3", "orca"], name)])
     error_message = "Use an RCA service key for each image override."
   }
 }
