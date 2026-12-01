@@ -1,6 +1,6 @@
 use super::ports::HistoryIdentity;
 use crate::domain::wire::codex_completion;
-use agent_api_agent::{lifecycle::LifecycleEvent, Role, TranscriptItem, TranscriptResult};
+use agent_api_agent::{lifecycle::LifecycleEvent, Role, ThreadEvent, TranscriptItem, TranscriptResult};
 use agent_api_proto::Event;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -27,6 +27,8 @@ pub fn event_rows(
 ) -> Result<Vec<Value>, String> {
     let mut provider_rows = Vec::new();
     let mut codex_replies = HashSet::new();
+    let mut codex_sessions = HashMap::new();
+    let mut command_output = HashMap::<_, String>::new();
     let times: HashMap<u64, &Value> = events
         .iter()
         .filter_map(|event| Some((event.seq, event.data.get("created_at")?)))
@@ -54,13 +56,45 @@ pub fn event_rows(
                     continue;
                 }
                 match payload["type"].as_str() {
-                    Some("thread.started") => json!({"type":"system","session_id":thread_id}),
+                    Some("thread.started") => {
+                        codex_sessions.insert(turn, thread_id.clone());
+                        json!({"type":"system","session_id":thread_id})
+                    }
                     Some("item.completed") if payload["item"]["type"] == "agentMessage" => {
                         let text = payload["item"]["text"]
                             .as_str()
                             .ok_or("Codex assistant item has no text")?;
                         codex_replies.insert(turn);
                         assistant(&thread_id, text)
+                    }
+                    _ => continue,
+                }
+            }
+            "tool.started" | "tool.output" | "tool.finished" => {
+                let session = codex_sessions.get(turn).map_or(thread, String::as_str);
+                match ThreadEvent::from_event(event).map_err(|error| error.to_string())? {
+                    ThreadEvent::ToolStarted { call, tool, args } if tool == "command" => {
+                        let Some(command) = args["command"].as_str() else {
+                            continue;
+                        };
+                        command_output.insert((turn, call.clone()), String::new());
+                        content_message(session, "assistant", json!({
+                            "type":"tool_use","id":call,"name":"Bash","input":{"command":command}
+                        }))
+                    }
+                    ThreadEvent::ToolOutput { call, data, .. } => {
+                        if let Some(output) = command_output.get_mut(&(turn, call)) {
+                            output.push_str(&data);
+                        }
+                        continue;
+                    }
+                    ThreadEvent::ToolFinished { call, ok, .. } => {
+                        let Some(output) = command_output.remove(&(turn, call.clone())) else {
+                            continue;
+                        };
+                        content_message(session, "user", json!({
+                            "type":"tool_result","tool_use_id":call,"content":output,"is_error":!ok
+                        }))
                     }
                     _ => continue,
                 }
@@ -126,9 +160,13 @@ pub fn event_rows(
 }
 
 fn assistant(thread: &str, text: &str) -> Value {
+    content_message(thread, "assistant", json!({"type":"text","text":text}))
+}
+
+fn content_message(session: &str, role: &str, item: Value) -> Value {
     json!({
-        "type":"assistant","session_id":thread,
-        "message":{"role":"assistant","content":[{"type":"text","text":text}]}
+        "type":role,"session_id":session,
+        "message":{"role":role,"content":[item]}
     })
 }
 

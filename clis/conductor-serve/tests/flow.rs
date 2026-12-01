@@ -12,6 +12,7 @@ mod mapping {
     struct FakeAgent {
         calls: Vec<(String, Value)>,
         lost_turn_reply: bool,
+        history: Value,
     }
 
     impl Agent for FakeAgent {
@@ -19,6 +20,7 @@ mod mapping {
             self.calls.push((method.name().into(), params));
             match method.name() {
                 "worktree.create" => Ok(json!({"workspace":"rca-workspace"})),
+                "thread.history" => Ok(self.history.clone()),
                 "thread.create" => Ok(json!({"thread":{"id":"rca-chat"}})),
                 "turn.start" if self.lost_turn_reply => Err("socket dropped after write".into()),
                 "turn.start" => Ok(json!({"thread":"rca-chat","turn":"rca-turn"})),
@@ -104,6 +106,102 @@ mod mapping {
             model: None,
             config: None,
         }
+    }
+
+    #[test]
+    fn reopened_codex_transcript_contains_the_command_and_its_ordered_result() {
+        use agent_api_agent::{
+            lifecycle::LifecycleEvent, HistoryResult, OutputStream, ThreadEvent,
+        };
+        // Given a Codex turn with a failed command and output on both streams.
+        let agent_session = LifecycleEvent::ProviderEvent {
+            provider: "codex".into(),
+            thread_id: "provider-session".into(),
+            event: json!({"type":"thread.started"}),
+        }
+        .into_event("rca-chat", Some("rca-turn"), 1);
+        let events = [
+            agent_session,
+            ThreadEvent::ToolStarted {
+                call: "command-1".into(),
+                tool: "command".into(),
+                args: json!({"command":"printf fixture"}),
+            }
+            .into_event("rca-chat", Some("rca-turn"), 2),
+            ThreadEvent::ToolOutput {
+                call: "command-1".into(),
+                stream: OutputStream::Stdout,
+                data: "fixture ".into(),
+            }
+            .into_event("rca-chat", Some("rca-turn"), 3),
+            ThreadEvent::ToolOutput {
+                call: "command-1".into(),
+                stream: OutputStream::Stderr,
+                data: "result".into(),
+            }
+            .into_event("rca-chat", Some("rca-turn"), 4),
+            ThreadEvent::ToolFinished {
+                call: "command-1".into(),
+                ok: false,
+                result: json!({}),
+            }
+            .into_event("rca-chat", Some("rca-turn"), 5),
+        ];
+        let mut agent = FakeAgent {
+            history: serde_json::to_value(HistoryResult::new(&events, 5, false)).unwrap(),
+            ..Default::default()
+        };
+        let temp = tempfile::tempdir().unwrap();
+        let mut state =
+            conductor_serve::adapters::state::Store::open(&temp.path().join("mapper.sqlite"))
+                .unwrap();
+        let mut mapper = Mapper {
+            agent: &mut agent,
+            state: &mut state,
+            project: "project",
+            repository: "fixture-repo",
+        };
+        create(&mut mapper);
+        let mut started = turn("Fixture prompt");
+        let Operation::Turn { config, .. } = &mut started else {
+            unreachable!("the turn fixture returns a Turn");
+        };
+        *config = Some(json!({}));
+        mapper.handle(started).unwrap();
+
+        // When the renderer asks for stored history through the mapper.
+        let Mapped::Reply(Value::Array(rows)) = mapper
+            .handle(Operation::History {
+                chat: "chat",
+                limit: 10,
+                offset: 0,
+            })
+            .unwrap()
+        else {
+            panic!("expected persisted transcript rows");
+        };
+        // Then the command and result arrive as the same two ordered rows as native chat history.
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[1]["transcript_rowid"], 2);
+        assert_eq!(rows[2]["transcript_rowid"], 5);
+        let decode =
+            |row: &Value| serde_json::from_str::<Value>(row["content"].as_str().unwrap()).unwrap();
+        assert_eq!(
+            decode(&rows[1]),
+            json!({
+                "type":"assistant","session_id":"provider-session","message":{"role":"assistant","content":[
+                    {"type":"tool_use","id":"command-1","name":"Bash","input":{"command":"printf fixture"}}
+                ]}
+            })
+        );
+        assert_eq!(
+            decode(&rows[2]),
+            json!({
+                "type":"user","session_id":"provider-session","message":{"role":"user","content":[
+                    {"type":"tool_result","tool_use_id":"command-1","content":"fixture result","is_error":true}
+                ]}
+            })
+        );
     }
 
     #[test]

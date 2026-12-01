@@ -210,6 +210,7 @@ With the same isolated launcher environment, the combined fresh-workspace journe
 | `tab-close`, `tab-history-reopen` | Closing the selected sibling restores the original tab and its draft. After restarting the renderer and gateway, history reopens the closed sibling, clears its hidden flag and close timestamp, and selects it. The same two native session IDs map to the same two RCA threads in one worktree. No provider turn is sent. | `run-a204ee5c88dbde36`, `run-c61d41af667ee7e3` |
 | `tab-reset` | Submitting `/clear` from the reopened idle tab selects a fresh composer and closes the previous session. Exactly one distinct native session and RCA thread are created. The worktree remains at the pinned checkout and RCA records zero provider turns. | `run-5b00fea37e8fe87f`, `run-9be55e781d629f82` |
 | `tab-rename` | Renaming from the chat tab’s context menu updates the same native session and RCA thread. The title survives a renderer and gateway restart. The RCA log contains one title write and no provider turn. The two tabs still share the pinned worktree. | `run-4fe3081873a2fbc9`, `run-bf0cb8726fd3e075` |
+| `transcript-copy-tool-output` | Full export includes the prompt, reply, command and its output. Concise includes the prompt and reply. Both formats match the stock checks before and after restart, use the fixture clipboard bridge and start no new RCA turn. | `run-790fa9653737cc2e`, `run-8d4d3b8f8e8feae9` |
 
 ## Pending reference cases
 
