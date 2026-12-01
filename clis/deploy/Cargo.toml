@@ -3,7 +3,7 @@ name = "deploy"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "`wf vm` (the machine's health, logs, recovery, drills, dependency manifest, Oracle credentials, Terraform and tailnet), `wf ship` (build, push and redeploy a service on the VM; `ship eas` publishes the app as an EAS Update; `ship retire`, `--status`, `--changed`, `--wait-serving`) `wf check --deployed`, the verification of a deployed commit, and `wf check --health`"
+description = "`wf vm` (logs and the tailnet), `wf ship` (build, push and redeploy a service; `ship eas` publishes the app as an EAS Update; `ship retire`, `--status`, `--changed`, `--wait-serving`) `wf check --deployed`, the verification of a deployed commit, and `wf check --health`"
 
 # The test kit hides every registry secret from the binary; ship.rs compares the desktop leg's Dockerfile and its listener's crate manifests
 # with the leg's trigger paths and runs the app's publish script. The repo copy the leg plans read is pipeline's contract, not listed here.
@@ -26,7 +26,6 @@ wf-kit = { path = "../wf-kit" }
 secrets = { path = "../secrets" }
 wf-vmops = { path = "../wf-vmops" }
 wf-bucket = { path = "../wf-bucket" }
-blob-cache = { path = "../blob-cache" }
 hex = "0.4"
 pipeline = { path = "../pipeline" }
 rca-core = { version = "0.1", registry = "mla" }

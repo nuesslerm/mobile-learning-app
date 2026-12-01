@@ -102,13 +102,7 @@ impl Client {
     }
 
     /// The status the API answers, whatever it is, for probes that expect a refusal.
-    fn status(&mut self, method: &str, path: &str) -> Res<i64> {
-        let token = self.token()?;
-        let headers = [format!("Authorization: Bearer {token}")];
-        call_api(method, &format!("{}{path}", api()), &headers, None).map(|(status, _)| status)
-    }
-
-    fn call_with(&mut self, method: &str, path: &str, json_body: Option<&str>) -> Res<Value> {
+        fn call_with(&mut self, method: &str, path: &str, json_body: Option<&str>) -> Res<Value> {
         let token = self.token()?;
         let mut headers = vec![format!("Authorization: Bearer {token}")];
         if json_body.is_some() {
@@ -319,43 +313,11 @@ fn devices_retire(stale: f64, apply: bool, force: bool, names: &[String], replac
 /// Tagged nodes that live on a recreated VM, as opposed to the sandbox and other agent hosts.
 const OFF_VM_PREFIXES: [&str; 1] = ["sandbox-agent"];
 
-/// After the VM is destroyed and before its replacement boots, delete every record its nodes left behind, whatever
-/// their age: a record still inside the staleness window would otherwise hold the bare hostname and push the new
-/// node to a `-1` name that vm-gateway cannot reach.
-pub fn retire_vm_records() -> Result<Vec<String>, String> {
-    let run = || -> Res<Vec<String>> {
-        let mut c = Client::new()?;
-        let mut gone = Vec::new();
-        for d in vm_records(&list_devices(&mut c)?) {
-            c.call("DELETE", &format!("/device/{}", d.id))?;
-            gone.push(d.name.clone());
-        }
-        Ok(gone)
-    };
-    run().map_err(|Fail(m)| m)
-}
-
 /// Every tagged node record that belongs to the VM, whatever its age: the selection of `retire_vm_records` and of `device retire --replaced-vm`.
 fn vm_records(devices: &[Device]) -> Vec<&Device> {
     devices.iter().filter(|d| !d.tags.is_empty() && !OFF_VM_PREFIXES.iter().any(|p| d.name.starts_with(p))).collect()
 }
 
-const PROBE_DEVICE: &str = "wf-preflight-no-such-device";
-
-/// Proof, without a side effect, that the credentials can list devices and delete them: a DELETE of an id that cannot exist must
-/// answer not-found, while a read-only client is refused with 403 (a 404 only comes after the scope check).
-pub fn check_api_access() -> Result<usize, String> {
-    let run = || -> Res<usize> {
-        let mut c = Client::new()?;
-        let count = list_devices(&mut c)?.len();
-        match c.status("DELETE", &format!("/device/{PROBE_DEVICE}"))? {
-            404 => Ok(count),
-            401 | 403 => Err(Fail("the OAuth client can list devices but may not delete them: it lacks the write scope `devices:core` (it has only `devices:core:read`), so the retire after the VM is destroyed would be refused. Regenerate the client with `devices:core` write.".into())),
-            other => Err(Fail(format!("the delete probe of a device that cannot exist answered {other}, not 404, so the write scope is unproven."))),
-        }
-    };
-    run().map_err(|Fail(m)| m)
-}
 
 fn auth_key_status(warn_days: f64) -> Res<i32> {
     let mut c = Client::new()?;

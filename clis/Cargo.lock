@@ -723,7 +723,6 @@ name = "deploy"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
- "blob-cache",
  "cli-http",
  "hex",
  "pipeline",

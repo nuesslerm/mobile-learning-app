@@ -52,7 +52,7 @@ FROM docker.io/${IMAGE_NAMESPACE:-nuesslerm}/agent-base:${AGENT_BASE_TAG}
 # unlike the tools IT manages (which persist per-container under
 # MISE_DATA_DIR=/workspace/tools/mise on the shared volume). The `mise`
 # manager `wf vm deps replay`/`wf vm deps install mise
-# <tool>` already shell out to (clis/deploy/src/agent_deps.rs)
+# <tool>` already shell out to
 # assumes a bare `mise` on PATH and does not bootstrap it -- without this,
 # every `mise install`/`mise which` call in that flow fails with `spawn
 # mise ENOENT`. A real Dockerfile RUN step,

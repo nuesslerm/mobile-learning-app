@@ -11,7 +11,7 @@ pub fn is_verb(text: &str) -> bool {
     VERBS.contains(&text)
 }
 
-/// The script agent-shell runs for `verb` (one of `VERBS`): the same guard and scratch as `wf vm state` (`clis/deploy/src/vm_state.rs`), with the
+/// The script agent-shell runs for `verb` (one of `VERBS`): the same guard and scratch as `wf vm state`, with the
 /// plan read from the downloaded `vm-apps.json` (`--apps-file`) instead of passed in.
 pub fn script(verb: &str) -> String {
     format!(

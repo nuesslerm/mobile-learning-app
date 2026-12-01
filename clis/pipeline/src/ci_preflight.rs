@@ -175,7 +175,7 @@ fn run_checks(skip: &[&str]) -> Result<Vec<Check>, String> {
         ("secrets", Box::new(|| vec![secrets()])),
         ("build-cache", Box::new(|| vec![build_cache()])),
         ("ledger", Box::new(|| vec![ledger()])),
-        ("services", Box::new(|| services())),
+        ("services", Box::new(services)),
         ("github", Box::new(|| vec![github(&env)])),
     ];
     let mut checks: Vec<Check> = Vec::new();

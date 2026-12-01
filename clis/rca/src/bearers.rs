@@ -54,11 +54,11 @@ fn ask(verb: &str, method: &str, path: &str, body: Option<Value>, expected: u16,
             let next = match answered.status {
                 401 => "the service refused the service secret: CHAT_AGENT_API_SECRET must be the running service's",
                 404 => "wf rca bearers list shows the ids that exist",
-                _ => "see the service's log (wf vm ops logs remote-chat-agent)",
+                _ => "see the service's log (wf vm logs remote-chat-agent)",
             };
             fail(verb, json!({"ok": false, "error": reason, "status": answered.status, "code": answered.body["code"], "next": next}))
         }
-        Err(why) => fail(verb, json!({"ok": false, "error": why, "next": "bring the tailnet up (wf vm net up) and check the service (wf vm ops stats)"})),
+        Err(why) => fail(verb, json!({"ok": false, "error": why, "next": "bring the tailnet up (wf vm net up) and check the service (wf vm logs remote-chat-agent)"})),
     }
 }
 

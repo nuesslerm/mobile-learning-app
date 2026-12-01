@@ -14,7 +14,7 @@ Every test in this repo is one of these types, and a report names the type that 
 
 | Type | What it covers | Doubled | Example |
 | --- | --- | --- | --- |
-| Unit | One piece of business logic (a domain rule or a use case), no I/O | Every port it uses | wf's free-tier check: an A1 VM at 2 OCPU / 12 GB passes, 3 OCPU is refused (`clis/deploy/src/infra.rs`, `free_tier`) |
+| Unit | One piece of business logic (a domain rule or a use case), no I/O | Every port it uses | wf's free-tier check: an A1 VM at 2 OCPU / 12 GB passes, 3 OCPU is refused |
 | Flow | The whole service or app, in-process, through its main entry point: the router, `main`, the CLI binary, a mounted route | Only the outside world: network, vault, LeetCode, opencode, adb | `backend/leetcode-backend/rs/tests/flow.rs`: the real router with its auth and rate limit, a submit journey, LeetCode doubled |
 | Integration | The real service, started as it runs in production (its binary or process) | The traffic to the services around it, mocked: fake servers, stub binaries on `PATH`, mock upstreams | `backend/vm-ops-api/integration/`: the real vm-ops-api process over real HTTP, with its Docker Engine and its `docker` and `wf` binaries doubled (a fake Engine on a Unix socket and stubs on `PATH`) |
 | Deployment verification | A deployed service on the VM, with its real dependencies, through its public interface | Nothing | remote-chat-agent's `test:verify:deployed`: POST /api/chat to the deployed agent, expect an SSE stream with no error |

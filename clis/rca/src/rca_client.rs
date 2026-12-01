@@ -32,7 +32,7 @@ pub fn send(method: &str, path: &str, body: Option<&Value>, timeout: Duration) -
     if let Some(body) = body {
         request = request.json(body);
     }
-    let response = request.send().map_err(|e| format!("the rca service at {host}:{port} is unreachable: {e} (the tailnet: `wf vm net up`; the service: `wf vm ops stats`, container remote-chat-agent)"))?;
+    let response = request.send().map_err(|e| format!("the rca service at {host}:{port} is unreachable: {e} (the tailnet: `wf vm net up`; the service: `wf vm logs remote-chat-agent`)"))?;
     let body = serde_json::from_str(&response.text()).unwrap_or(Value::Null);
     Ok(Answered { status: response.status, body })
 }

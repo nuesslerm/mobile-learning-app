@@ -60,8 +60,6 @@ pub const CATALOG: &[Metric] = &[
     m("ci.test.duration_s", "s", "stage", "unit::test", "wf test run"),
     m("ci.shard.predicted_s", "s", "stage", "shard", "wf ci plan shard-weights --report"),
     m("ci.shard.actual_s", "s", "stage", "shard", "wf ci plan shard-weights --report"),
-    m("ci.vmstate.ok", "flag", "app", "verb", "wf vm state"),
-    m("ci.vmstate.age_seconds", "s", "app", "all", "wf vm state"),
 ];
 
 pub fn lookup(name: &str) -> Option<&'static Metric> {

@@ -852,7 +852,7 @@ become, a pattern `DEBUG_MODE` extends to any other app.
 
 ## 11. `wf vm terraform` — narrow Terraform operations
 
-`wf vm terraform` (`clis/deploy/src/infra.rs`) keeps a fixed,
+`wf vm terraform` keeps a fixed,
 argv-only menu, safe to pre-approve as a Bash allow-rule. An instance reboot
 has no command of its own: `wf vm recover` soft-reboots, then hard-resets, when
 vm-ops-api stays dark.
