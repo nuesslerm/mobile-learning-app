@@ -1,5 +1,5 @@
 //! Doubles of the ports: a blob store in memory (that can be made to fail), a clock and counting ids.
-use crate::ports::{BlobStore, Clock, Ids, Put};
+use crate::application::ports::{BlobStore, Clock, Ids, Put};
 use agent_api_attachments::AttachmentView;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};

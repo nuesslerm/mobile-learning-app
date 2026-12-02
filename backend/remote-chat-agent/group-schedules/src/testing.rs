@@ -1,6 +1,6 @@
 //! Doubles of the ports: schedules in memory (that can be made to fail), a clock that moves when told, counting ids, and a trigger that records what
 //! it was asked to start and ends each turn when told.
-use crate::ports::{Clock, Ids, Refusal, RunRequest, ScheduleStore, Started, Stored, TurnTrigger};
+use crate::application::ports::{Clock, Ids, Refusal, RunRequest, ScheduleStore, Started, Stored, TurnTrigger};
 use async_trait::async_trait;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};

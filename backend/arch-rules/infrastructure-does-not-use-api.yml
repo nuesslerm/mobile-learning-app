@@ -6,7 +6,10 @@ files:
   # BEGIN generated:ast-grep-files
   - "**/leetcode-auth-cookie-capture/rs/src/infrastructure/**/*.rs"
   - "**/leetcode-backend/rs/src/infrastructure/**/*.rs"
+  - "**/remote-chat-agent/host/src/infrastructure/**/*.rs"
+  - "**/remote-chat-agent/opencode/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/rs/src/infrastructure/**/*.rs"
+  - "**/remote-chat-agent/speech/src/infrastructure/**/*.rs"
   - "**/reporting-service/rs/src/infrastructure/**/*.rs"
   # END generated:ast-grep-files
 rule:

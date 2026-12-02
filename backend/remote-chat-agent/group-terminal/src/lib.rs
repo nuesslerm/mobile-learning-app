@@ -3,14 +3,10 @@
 //! again from the offset it reached whenever the executor's channel is replaced; a reader older than the tail is handed a snapshot. Terminals
 //! the service lost (a restart) are adopted from the executor's own list. A workspace can be put to sleep: its shells are closed and what starts
 //! them again (name, title, cwd, size) is kept by a `SleepStore`, which the service gives a file so the sleep outlives a restart.
-mod group;
-mod meta;
-mod sleep;
-mod terminal;
 
-pub use group::{TerminalGroup, SERVED};
-pub use sleep::{MemorySleep, SleepStore};
-pub use terminal::Clock;
+mod application;
 
-#[cfg(test)]
-mod tests;
+pub use application::group::{TerminalGroup, SERVED};
+pub use application::sleep::{MemorySleep, SleepStore};
+pub use application::terminal::Clock;
+

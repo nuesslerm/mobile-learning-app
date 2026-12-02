@@ -85,26 +85,30 @@
       "ecosystem": "rust",
       "pure": false,
       "ringRoots": ["src"],
-      "rings": {},
+      "rings": { "domain": [], "infrastructure": ["domain"], "testing": ["domain", "infrastructure"] },
       "requiredFiles": ["lib.rs"],
-      "allowedRoot": ["*.rs"],
+      "requiredAnyOf": [["infrastructure"]],
+      "allowedRoot": ["lib.rs", "testing.rs"],
       "mayDependOn": ["rust-contract", "rust-core"],
       "mayDevDependOn": ["rust-testkit"],
     "lsLint": [
-      {"path": "src", "rules": {".dir": "regex:src", ".rs": "snake_case", ".rs@modules": "regex:(lib{modules})"}}
+      {"path": "src", "rules": {".dir": "regex:(src|domain|infrastructure|testing)", ".rs": "regex:(lib|domain|testing)"}},
+      {"path": "src/*", "rules": {".dir": "snake_case", ".rs": "snake_case"}}
     ]
     },
     "rust-group": {
       "ecosystem": "rust",
       "pure": true,
       "ringRoots": ["src"],
-      "rings": {},
+      "rings": { "domain": [], "application": ["domain"], "testing": ["domain", "application"] },
       "requiredFiles": ["lib.rs"],
-      "allowedRoot": ["*.rs"],
+      "requiredAnyOf": [["domain", "application"]],
+      "allowedRoot": ["lib.rs", "testing.rs"],
       "mayDependOn": ["rust-contract", "rust-core"],
       "mayDevDependOn": ["rust-testkit"],
     "lsLint": [
-      {"path": "src", "rules": {".dir": "regex:src", ".rs": "snake_case", ".rs@modules": "regex:(lib{modules})"}}
+      {"path": "src", "rules": {".dir": "regex:(src|domain|application|testing)", ".rs": "regex:(lib|domain|testing)"}},
+      {"path": "src/*", "rules": {".dir": "snake_case", ".rs": "snake_case"}}
     ]
     },
     "library": {

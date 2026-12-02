@@ -2,17 +2,11 @@
 //! method is answered by the executor that owns the workspace the params name (`rca-exec-channel`), relayed unchanged with its own error codes;
 //! the service holds no workspace and touches no path. What the service keeps is which executor owns which workspace and where it lies (the
 //! executor's root, a directory below it, a worktree under its base), and the progress of each worktree's setup.
-mod edit;
-mod files;
-mod relay;
-mod setup;
-mod workspaces;
-mod worktrees;
 
-pub use edit::{FilesEditGroup, EDIT_SERVED};
-pub use files::{FilesGroup, FILES_SERVED};
-pub use workspaces::{WorkspaceGroup, WORKSPACE_PENDING, WORKSPACE_SERVED};
-pub use worktrees::{WorktreesGroup, WORKTREES_PENDING, WORKTREES_SERVED};
+mod application;
 
-#[cfg(test)]
-mod tests;
+pub use application::edit::{FilesEditGroup, EDIT_SERVED};
+pub use application::files::{FilesGroup, FILES_SERVED};
+pub use application::workspaces::{WorkspaceGroup, WORKSPACE_PENDING, WORKSPACE_SERVED};
+pub use application::worktrees::{WorktreesGroup, WORKTREES_PENDING, WORKTREES_SERVED};
+

@@ -1,5 +1,5 @@
 //! A clock the test sets.
-use crate::ports::{Clock, Speech};
+use crate::application::ports::{Clock, Speech};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 pub struct SetClock(pub AtomicU64);
