@@ -119,7 +119,7 @@ criteria:
 
 # Coverage debt and browser consolidation
 
-> Superseded 2026-10-21 by `docs/solutions/architecture/hexagonal-architecture-by-package-type.md`: m1 greps the deleted `clis/convention-lint` and `clis/workflow-cli` and runs `pnpm run test-tier-layer:check`, which no longer exists, and c1's five package categories are replaced by that doc's 16 package types.
+> Superseded 2026-10-21 by `docs/solutions/architecture/hexagonal-architecture-by-package-type.md`: m1 greps the deleted `clis/convention-lint` and `clis/workflow-cli` and runs `pnpm run test-tier-layer:check`, which no longer exists, and c1's five package categories are replaced by that doc's package types.
 
 ## Why this goal exists
 
