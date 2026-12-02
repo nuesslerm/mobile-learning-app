@@ -246,7 +246,7 @@ fn nx_runs_an_e2e_test_exactly_when_its_feature_code_test_case_or_the_app_shell_
         ("the Android warm-up every Android test starts with", "e2e/warm-app.lua", set(&[]), all_a.clone()),
         ("an Android golden", "docs/runbooks/goldens/android/editor-two-sum-result.json", set(&[]), all_a.clone()),
         ("a browser golden", "docs/runbooks/goldens/browser/web-home.json", all_b.clone(), set(&[])),
-        ("the app shell", "frontend/mla-tamagui/app-shell/AppDrawerContent.tsx", all_b.clone(), all_a.clone()),
+        ("the app shell", "frontend/mla-tamagui/app/_layout.tsx", all_b.clone(), all_a.clone()),
         ("a library every feature imports", "frontend/libraries/tamagui-design-system/src/ui/composites/collapsing-header.tsx", all_b.clone(), all_a.clone()),
         ("a library the app tooling imports outside the features", "libraries/browser-client/src/index.mjs", set(&["app-routes"]), set(&[])),
         // a service has its own deployment verification tests (owner, 18 Oct), and the lockfile counts only through the packages the code imports
@@ -1269,7 +1269,7 @@ fn a_task_reruns_when_a_file_its_test_reads_outside_the_project_changes_and_not_
     // When a flow run left golden screenshots in the app, Then no task reruns
     w.with_edit("frontend/mla-tamagui/.flow-goldens/light/snapshots/a/final.png", || assert_eq!(drifted_by(&w), set(&[])));
     // When the app's own source changes, Then the export and the tests that load it rerun
-    w.with_edit("frontend/mla-tamagui/app-shell/AppDrawerContent.tsx", || {
+    w.with_edit("frontend/mla-tamagui/app/_layout.tsx", || {
         let changed = drifted_by(&w);
         assert!(changed.contains("mla-tamagui:export:web") && changed.contains("mla-tamagui:test:unit"), "{changed:?}");
     });
