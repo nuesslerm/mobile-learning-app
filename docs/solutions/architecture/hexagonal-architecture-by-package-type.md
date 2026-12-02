@@ -152,7 +152,7 @@ The `e2e/*.lua` files are test cases, not packages; wf's device harness runs the
 ### Adapter library (`rust-lib` with `infrastructure`, or `ts-lib` with `adapters`)
 
 - Flat modules over one outside system; no product rules. The consumer defines its own port over it. cli-http gets no `Transport` trait until a named flow test needs one: wf's use cases are tested over port fakes, and its adapters against loopback fakes (`testing.rs` (removed)).
-- Tests are integration tests against a fake of the outside system (cdp: a fake Chromium; `@lib/browser-client`: a fake `WF_BIN` and a node:http server).
+- Tests are contract tests against a fake of the outside system (cdp: a fake Chromium; `@lib/browser-client`: a fake `WF_BIN` and a node:http server).
 
 ### App (`ts-app`)
 
@@ -247,14 +247,17 @@ Pre-commit gap: `wf check --staged` runs the `lint` of the package that owns eac
 
 ## Tests per ring
 
-Test types are those of `docs/solutions/testing/verification-ladder.md`.
+Test types are those of `docs/solutions/testing/verification-ladder.md`. "Replaced by a stand-in" names what the test swaps out so it does not touch the real thing; "nothing" means the ring is tested against its real code.
 
-| Ring | Test type | Doubled | Example |
+| Ring | Test type | Replaced by a stand-in | Example |
 | --- | --- | --- | --- |
 | domain | unit | nothing | tamil-writing's glyph rules; `#[cfg(test)]` beside a Rust domain function |
 | application | unit | the package's own port fakes | a leetcode-backend use case over `FakeLeetcode` and `FixedClock` (`backend/leetcode-backend/core/src/testing.rs`) |
-| driven adapter | flow when the transport is an object passed in; integration when it is a loopback server or a stub binary on `PATH` (`verification-ladder.md:44`); a contract test when one generic test runs against the fake and the real adapter | the transport: an injected `fetchImpl` or storage stub, a temp dir, a loopback server, a stub binary | `@lib/browser-client` against a fake `WF_BIN` and an HTTP server (integration) |
+| driven adapter | contract: one generic test runs against the stand-in and against the real adapter over a loopback server, a temp dir or a stub binary on `PATH`; flow when the transport is an object passed in. Both run in-process, so by `verification-ladder.md` neither is an integration test | the transport: an injected `fetchImpl` or storage stub, a temp dir, a loopback server, a stub binary | `@lib/browser-client` against a fake `WF_BIN` and an HTTP server (contract) |
+| the built binary or image | integration: the real service started as it runs in production (its binary, process or image), with only the traffic to the services around it replaced; this is where the adapters are shown to reach their real dependencies the expected way | the services around it | `tests/blackbox` of the agent service; a package's `test:integration` script |
 | composition root and driving adapters | flow | ports only, plus native modules the harness stubs | a route through `createFlowApp` with `overrides`; a service's `api::app` driven with `oneshot` over core fakes |
+| ui (`ts-lib`, `ts-tool` pages) | one flow per exported screen or component family | ports only | a skin's screens rendered through `createFlowApp` |
+| app and lib (`ts-app`) | one flow per route in `tests/` over each feature's `testing/` fakes; `lib/` shims by unit test | ports only, plus native modules the harness stubs | `frontend/mla-tamagui/tests/flow` |
 | testing | a double passes the same contract test as the real adapter; a golden fixture is parsed by both zod and serde | nothing | `exec-testkit`'s fakes against the `agent-api-*` contract tests |
 | the whole system | deployment verification, browser or Android e2e, runbook | nothing | `test:verify:deployed`; `e2e/editor-typing.lua` |
 
@@ -262,12 +265,14 @@ Test types are those of `docs/solutions/testing/verification-ladder.md`.
 
 A test lives in the ring it tests, so a staged path maps to one ring and the gate runs that ring's tests only (issue 117, A1). No test sits at a package root outside a ring.
 
-| Package type | Unit | Flow | Contract or integration | Doubles |
+| Package type | Unit | Flow | Contract (adapters) | Stand-ins |
 | --- | --- | --- | --- | --- |
 | `ts-feature`, `ts-lib`, `ts-tool` | `<ring>/__tests__/*.test.ts` for `domain`, `state`, `core` | `ui/__tests__/*.flow.test.tsx`: one per route; a wiring smoke in `di/__tests__/` | `data/__tests__/` or `adapters/__tests__/`: one contract test per port against the fake and the real adapter | `testing/` |
 | `ts-app` | none | `tests/`: every feature route mounted through `createFlowApp`; the one root test folder allowed | none | none; it uses each feature's `testing/` |
-| `rust-service`, `rust-lib` | `#[cfg(test)] mod tests` beside the code in `domain/` and `application/` | `tests/flow/`: the `api` ring, `oneshot` over core fakes | `tests/integration/`: the `infrastructure` ring against a loopback server, temp dir or stub binary | `testing/` (feature `testing`) |
-| `rust-cli` | `#[cfg(test)]` beside the code in `domain/` | `tests/flow/`: the `bin` ring, one flow per command through argv with `wf-testkit` | `tests/integration/`: the `infrastructure` ring | `testing/` |
+| `rust-service`, `rust-lib` | `#[cfg(test)] mod tests` beside the code in `domain/` and `application/` | `tests/flow/`: the `api` ring, `oneshot` over core fakes | `tests/contract/`: the `infrastructure` ring against a loopback server, temp dir or stub binary | `testing/` (feature `testing`) |
+| `rust-cli` | `#[cfg(test)]` beside the code in `domain/` | `tests/flow/`: the `bin` ring, one flow per command through argv with `wf-testkit` | `tests/contract/`: the `infrastructure` ring | `testing/` |
+
+Integration tests are not in a ring: a package runs its `test:integration` script (a black-box suite that starts the real binary, process or image) at push and in CI, never at pre-commit. Existing files named `tests/integration*.rs` run in-process against the crate's API, so they are contract tests under this table and are to be renamed `tests/contract*` (issue 117, G1).
 
 Scoped runs: TypeScript `vitest run <package>/<ring>/` (`test:unit:<ring>`); Rust `cargo test -p <crate> --lib <ring>::` for unit tests, `--test flow` and `--test integration` for the other two. Target check: `wf check --layout` fails a test file outside a ring (a planted-violation flow test).
 
@@ -284,12 +289,12 @@ A ring needs only the tests that fail when its own behavior breaks; a rule alrea
 | ui | TypeScript feature | one flow per route, never one per component | a `ui/` file changed | when `ui/`, `state/` or `domain/` changed |
 | di | TypeScript feature | one wiring smoke: the composition root boots with the real adapters | a `di/` file changed | when any ring below changed |
 | routes | TypeScript feature | covered by the ui flow of the route it mounts | a `routes/` file changed | when `ui/` or `di/` changed |
-| adapters | TypeScript library | one integration test per adapter, as for `infrastructure` | arch rules only | with the crate's or package's tests when `adapters/` changed |
+| adapters | TypeScript library | one contract test per adapter, as for `infrastructure` | arch rules only | with the crate's or package's tests when `adapters/` changed |
 | bin | Rust | one thin-binary flow per command (a CLI spawns its `src/bin` through argv) or the service's assembly function | arch rules only | with the crate's tests |
 | core | TypeScript library | unit tests as for `domain`: one per rule and edge case | a `core/` file changed | with the package's tests |
 | ports | TypeScript library | types only, no tests; a port is exercised through the adapter contract test | arch rules only | with the package's tests |
 | testing | every ring package | no tests of its own; a double is exercised by the rings that use it, and by one contract test against the real adapter | the ring's arch rule only | with the package's tests |
-| infrastructure | Rust | one integration test per adapter against a loopback server, temp dir or stub binary | arch rules only | with the crate's tests when `infrastructure/` changed |
+| infrastructure | Rust | one contract test per adapter against a loopback server, temp dir or stub binary | arch rules only | with the crate's tests when `infrastructure/` changed |
 | api | Rust service | one `oneshot` flow per route over core fakes | arch rules only | with the crate's tests when `api/` or the core changed |
 
 The Rust `infrastructure`, `api` and `bin` rings run no tests at pre-commit: the staged gate runs the architecture rules (ast-grep, ls-lint) and the budget scan, plus `cargo test --lib` filtered to the `domain::` and `application::` rings of each crate with a staged file in them (`rust_ring_gate`); `wf test run --stage` runs each crate's tests at push through the Nx graph. A pipeline flow test fails when a ring of these package types has no row in this table.
