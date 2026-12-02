@@ -260,12 +260,12 @@ fn staged_layer_checks_run_only_the_touched_layers_and_fall_back_on_shared_files
     }).to_string());
     git(w.repo.path(), &["add", "."]);
 
-    // Given a layer's own test scope, when its code changes, then only that layer's lint and tests run (consumers run in the push gate); shared setup runs everything.
+    // Given a layer's own test scope, when its code changes, then only that layer's lint and tests run, plus the contract tests (data) of the layers that import it; the other consumers run in the push gate; shared setup runs everything.
     for (paths, expected) in [
         (vec![format!("{feature}/ui/Practice.ts")], vec!["check:imports", "lint:ui", "test:unit:ui"]),
         (vec![format!("{feature}/data/course.ts")], vec!["check:imports", "lint:data", "test:unit:data"]),
-        (vec![format!("{feature}/domain/exercise.ts")], vec!["check:imports", "lint:domain", "test:unit:domain"]),
-        (vec![format!("{feature}/domain/old.ts"), format!("{feature}/ui/new.ts")], vec!["check:imports", "lint:domain", "lint:ui", "test:unit:domain", "test:unit:ui"]),
+        (vec![format!("{feature}/domain/exercise.ts")], vec!["check:imports", "lint:domain", "test:unit:data", "test:unit:domain"]),
+        (vec![format!("{feature}/domain/old.ts"), format!("{feature}/ui/new.ts")], vec!["check:imports", "lint:domain", "lint:ui", "test:unit:data", "test:unit:domain", "test:unit:ui"]),
         (vec![format!("{feature}/index.ts")], vec!["check:imports", "lint", "test:unit"]),
         (vec!["test-setup.ts".to_string()], vec!["check:imports", "lint", "test:unit"]),
     ] {

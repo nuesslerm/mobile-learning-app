@@ -147,7 +147,9 @@ pub(crate) fn select<'a>(files: Option<&[String]>, packages: &[Package], project
                     "lint"
                 }
                 other if other.starts_with("test:unit:") => {
-                    if !scoped || !changed.iter().any(|file| matches_inputs(inputs, &project.dir, file) && project.owns_test_path(target, file)) {
+                    // a ring's own tests, and the contract tests (data, adapters) of the rings that import a changed ring: their inputs name it
+                    let contract = matches!(other.strip_prefix("test:unit:"), Some("data" | "adapters"));
+                    if !scoped || !changed.iter().any(|file| matches_inputs(inputs, &project.dir, file) && (contract || project.owns_test_path(target, file))) {
                         continue;
                     }
                     "test:unit"

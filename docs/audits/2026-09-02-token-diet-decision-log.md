@@ -4726,3 +4726,9 @@ Decision. Reuse the synthetic workspace and the existing renderer connection. Ke
 The local journey took 31.3 seconds across two launches with two scripted provider turns and zero live model calls. The provider received the exact initial Plan prompt and one default-mode continuation with the approved Markdown on the same thread. The mapper recorded one turn and one approval. The plan file, proposal and implementation were present after restart. Both reports and videos passed readback. The 85 provider-driver unit tests and 29 mapper flow tests passed, including pending proposal replay.
 
 Decision. Reuse RCA’s approval routing and keep both provider calls in a single mapped turn. The renderer saves the plan through its normal path. Send the original provider Markdown after the approval.
+
+## 2026-12-02 · Ring-scoped pre-commit: the inner Rust rings and the dependents' contract tests (issue 117, H3 and A1b)
+
+Measured on `frontend/mla-tamagui/features/leetcode/domain/blind75.json` with `wf check --staged --files`: the gate took 19 s of the 60 s budget (33 s wall clock, uncached tasks included) after it began to run the `data` contract tests that import the changed domain ring beside the domain tests. A staged `.rs` file in a crate's `domain/` or `application/` ring now runs `cargo test --lib -- domain:: application::` for that crate only (`mimic/plan`, 7 unit tests, 19 s gate).
+
+Decision. Keep both: the contract rings (`data`, `adapters`) of a changed ring's dependents run at pre-commit, the UI and wiring rings of dependents stay with the push gate. The Rust outer rings (`infrastructure`, `api`, `bin`) stay at push.
