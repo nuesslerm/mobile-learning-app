@@ -4,6 +4,7 @@
 //! goes through `ModelApi`; the providers' own accounts (limits, a reset credit, a CLI's update) are asked at the executor through `ProviderAccounts`. The ports are this crate's; the service implements them and `testing` doubles them.
 
 mod application;
+mod domain;
 
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;

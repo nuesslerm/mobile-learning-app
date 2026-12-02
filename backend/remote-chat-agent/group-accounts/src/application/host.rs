@@ -2,7 +2,7 @@
 //! `HostDirs` learns which providers hold a login from `cli_detect` and ends one with the executor's `logout`; `HostLogin` runs a login as the
 //! executor's `login_start`, `login_status`, `login_send` and `login_cancel`, polled into the lines and the end a `LoginRun` has. The choice of the
 //! default provider stays with the service (`selection`).
-use crate::application::limits::{claude_limits, codex_limits};
+use crate::domain::limits::{claude_limits, codex_limits};
 use crate::application::ports::{AccountError, LoginRun, ProviderAccounts, ProviderDirs, ProviderLogin};
 use agent_api_accounts::{Limits, ResetOutcome, Updated};
 use async_trait::async_trait;

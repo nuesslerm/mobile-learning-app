@@ -1,6 +1,6 @@
 //! What the groups share to run a thread's turns: the CLI of a turn and its executor, the turns in flight and the requests a turn waits on.
 //! Starting a turn, steering, stopping one and starting the queue's next prompt are all here.
-use crate::application::neutral::CLI_START_FAILED;
+use crate::domain::neutral::CLI_START_FAILED;
 use crate::application::port::{Command, ThreadEngine};
 use crate::application::queue::EditHolds;
 use crate::application::refusal::Refusal;
@@ -392,7 +392,7 @@ impl Runner {
         let said = events.first().and_then(|e| e.data.get("prompt")).and_then(|p| p.as_str()).unwrap_or_default().to_string();
         let running = self.in_flight.steer(thread, turn.as_deref()).ok_or_else(|| Refusal::new(code::NO_TURN, message::no_turn(thread, turn.as_deref())))?;
         if let Err(why) = self.sessions.steer(thread, &said).await {
-            self.engine.record(thread, Some(&running), ThreadEvent::Error { code: crate::application::neutral::CLI_ERROR.into(), message: why.clone() })?;
+            self.engine.record(thread, Some(&running), ThreadEvent::Error { code: crate::domain::neutral::CLI_ERROR.into(), message: why.clone() })?;
             return Err(Refusal::new(code::NO_TURN, why));
         }
         Ok((running, events))

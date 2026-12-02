@@ -1,7 +1,7 @@
 //! One terminal as the service keeps it: its metadata and the tail of its output, numbered by the pty's byte offset, fed by a pump that
 //! attaches to the executor's pty and attaches again, from the offset it reached, whenever the executor's channel is replaced. The tail is
 //! bounded and never persisted: a reader older than it is handed a snapshot.
-use crate::application::meta::MetaLog;
+use crate::domain::meta::MetaLog;
 use agent_api_proto::Event;
 use agent_api_terminal::{self as api, Status, TerminalInfo, CHUNK, RETAIN};
 use exec_proto::Code;

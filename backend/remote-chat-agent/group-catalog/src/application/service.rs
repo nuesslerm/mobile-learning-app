@@ -1,6 +1,6 @@
 //! The use cases of the group over the executors and the table of the drivers.
 use crate::application::ports::{Clock, Refusal, Speech};
-use crate::application::table;
+use crate::domain::table;
 use agent_api_catalog::{code, message, skill_dirs, Command, CommandKind, CommandsParams, CommandsResult, DetectParams, DetectResult, DetectedAgent, DetectedTool, Model, ModelsParams, ModelsResult, Scope, SessionsParams, SessionsResult, VaultSession, SkillsParams, SkillsResult, SpeechStatusResult, SpeechTranscribeParams, SpeechTranscribeResult, DRIVERS, TOOLS};
 use agent_api_proto::code as proto_code;
 use exec_proto::Code;

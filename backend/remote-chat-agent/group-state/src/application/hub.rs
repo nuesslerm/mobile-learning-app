@@ -1,45 +1,10 @@
-//! The write path and the change log of the state groups. Each scope has a stream numbered by a count of its own that starts from the hub's
-//! base (the service's start time in microseconds), so a `seq` of an earlier run is older than any tail and gets a reset; the last `keep` events
-//! are kept, so a caller that lost the stream resumes by `seq`, and one older than that gets a reset.
-use agent_api_proto::Event;
-use agent_api_state::watch::{changed_event, SubscribeResult};
+//! The write path of the state groups: every write goes through the hub, so the change log of a scope sees exactly the writes the store kept.
+use crate::application::ports::StateStore;
+use crate::domain::change_log::{ChangeLog, Since, KEEP};
+use agent_api_state::watch::SubscribeResult;
 use serde_json::{Map, Value};
-use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};
 use tokio::sync::watch;
-
-/// Events kept per scope.
-pub const KEEP: usize = 256;
-
-/// Where the values live: the adapter keeps them across restarts.
-pub trait StateStore: Send + Sync {
-    fn get(&self, scope: &str, key: &str) -> Option<Value>;
-    /// Every value of the scope, by key.
-    fn scope(&self, scope: &str) -> Map<String, Value>;
-    fn set(&self, scope: &str, key: &str, value: Value) -> Result<(), String>;
-}
-
-struct Stream {
-    seq: u64,
-    events: VecDeque<Event>,
-    changed: watch::Sender<u64>,
-}
-
-impl Stream {
-    fn new(base: u64) -> Stream {
-        Stream { seq: base, events: VecDeque::new(), changed: watch::channel(base).0 }
-    }
-
-    fn oldest(&self) -> u64 {
-        self.events.front().map_or(self.seq + 1, |e| e.seq)
-    }
-}
-
-/// Events after a `seq`, or that they are no longer all kept.
-pub(crate) struct Since {
-    pub events: Vec<Event>,
-    pub lost: bool,
-}
 
 /// A subscription as opened: what to answer, where the stream continues from, and the wake-ups of the scope.
 pub(crate) struct Opened {
@@ -50,9 +15,7 @@ pub(crate) struct Opened {
 
 pub struct StateHub {
     store: Arc<dyn StateStore>,
-    keep: usize,
-    base: u64,
-    streams: Mutex<HashMap<String, Stream>>,
+    log: Mutex<ChangeLog>,
 }
 
 impl StateHub {
@@ -72,11 +35,11 @@ impl StateHub {
     }
 
     pub fn starting_at(store: Arc<dyn StateStore>, keep: usize, base: u64) -> StateHub {
-        StateHub { store, keep: keep.max(1), base, streams: Mutex::default() }
+        StateHub { store, log: Mutex::new(ChangeLog::new(keep, base)) }
     }
 
-    fn streams(&self) -> MutexGuard<'_, HashMap<String, Stream>> {
-        self.streams.lock().unwrap_or_else(|p| p.into_inner())
+    fn log(&self) -> MutexGuard<'_, ChangeLog> {
+        self.log.lock().unwrap_or_else(|p| p.into_inner())
     }
 
     pub(crate) fn get(&self, scope: &str, key: &str) -> Option<Value> {
@@ -85,51 +48,37 @@ impl StateHub {
 
     /// Keeps the value and, only when the store kept it, numbers its change on the scope's stream.
     pub(crate) fn set(&self, scope: &str, key: &str, value: Value) -> Result<(), String> {
-        let mut streams = self.streams();
-        self.write_locked(&mut streams, scope, key, value)
+        let mut log = self.log();
+        self.write_locked(&mut log, scope, key, value)
     }
 
     pub(crate) fn compare_and_set(&self, scope: &str, key: &str, expected: &Value, next: Value) -> Result<Value, String> {
-        let mut streams = self.streams();
+        let mut log = self.log();
         let current = self.store.get(scope, key).unwrap_or(Value::Null);
         if &current != expected {
             return Ok(serde_json::json!({"applied": false, "value": current}));
         }
         if current != next {
-            self.write_locked(&mut streams, scope, key, next)?;
+            self.write_locked(&mut log, scope, key, next)?;
         }
         Ok(serde_json::json!({"applied": true}))
     }
 
-    fn write_locked(&self, streams: &mut HashMap<String, Stream>, scope: &str, key: &str, value: Value) -> Result<(), String> {
+    fn write_locked(&self, log: &mut ChangeLog, scope: &str, key: &str, value: Value) -> Result<(), String> {
         self.store.set(scope, key, value.clone())?;
-        let stream = streams.entry(scope.to_string()).or_insert_with(|| Stream::new(self.base));
-        stream.seq += 1;
-        stream.events.push_back(changed_event(stream.seq, scope, key, &value));
-        if stream.events.len() > self.keep {
-            stream.events.pop_front();
-        }
-        stream.changed.send_replace(stream.seq);
+        log.record(scope, key, &value);
         Ok(())
     }
 
-    /// A caller with no `after_seq`, one older than the tail and one ahead of the stream or from an earlier run (the service restarted) each get the scope's values;
-    /// a caller within the tail gets none, its missed events follow.
+    /// A caller that must start over, or has no `after_seq`, gets the scope's values; a caller that resumes gets none, its missed events follow.
     pub(crate) fn open(&self, scope: &str, after_seq: Option<u64>) -> Opened {
-        let mut streams = self.streams();
-        let stream = streams.entry(scope.to_string()).or_insert_with(|| Stream::new(self.base));
-        let reset = after_seq.is_some_and(|after| after > stream.seq || after + 1 < stream.oldest());
-        let resumed = after_seq.filter(|_| !reset);
-        let values = if resumed.is_some() { Map::new() } else { self.store.scope(scope) };
-        let result = SubscribeResult { scope: scope.to_string(), values, seq: stream.seq, reset };
-        Opened { result, from: resumed.unwrap_or(stream.seq), changes: stream.changed.subscribe() }
+        let mut log = self.log();
+        let position = log.open(scope, after_seq);
+        let values = if position.resumed { Map::new() } else { self.store.scope(scope) };
+        Opened { result: SubscribeResult { scope: scope.to_string(), values, seq: position.seq, reset: position.reset }, from: position.from, changes: position.changes }
     }
 
     pub(crate) fn since(&self, scope: &str, after: u64) -> Since {
-        let streams = self.streams();
-        match streams.get(scope) {
-            Some(stream) => Since { events: stream.events.iter().filter(|e| e.seq > after).cloned().collect(), lost: after + 1 < stream.oldest() },
-            None => Since { events: Vec::new(), lost: false },
-        }
+        self.log().since(scope, after)
     }
 }

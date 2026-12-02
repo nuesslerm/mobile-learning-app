@@ -1,7 +1,7 @@
 //! The `terminal` group: each method is answered with the executor that owns the workspace (`pty_*` actions of `exec-pty`), and the output of a
 //! terminal is served from the tail the service keeps (`terminal.rs`). The service holds no shell and no path: a terminal's cwd is placed in
 //! its workspace and then confined by the executor.
-use crate::application::meta::MetaLog;
+use crate::domain::meta::MetaLog;
 use crate::application::sleep::{MemorySleep, SleepStore};
 use crate::application::terminal::{lock, Clock, Start, Terminal};
 use agent_api_proto::{code, GroupName, Response};

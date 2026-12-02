@@ -1,6 +1,6 @@
 //! The turns in flight: which thread runs which turn, whether it was asked to stop or to go on with another prompt, and the task that follows a CLI into the log.
 use crate::application::checkpoint;
-use crate::application::neutral::{Calls, EXECUTOR_GONE};
+use crate::domain::neutral::{Calls, EXECUTOR_GONE};
 use crate::application::runner::Runner;
 use agent_api_agent::{lifecycle::{events::CheckpointPhase, LifecycleEvent}, FinishReason, ThreadEvent};
 use exec_git::vcs::{Checkpointed, DiffFile};

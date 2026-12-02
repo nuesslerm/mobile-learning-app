@@ -5,6 +5,7 @@
 //! them again (name, title, cwd, size) is kept by a `SleepStore`, which the service gives a file so the sleep outlives a restart.
 
 mod application;
+mod domain;
 
 pub use application::group::{TerminalGroup, SERVED};
 pub use application::sleep::{MemorySleep, SleepStore};

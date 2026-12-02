@@ -3,7 +3,6 @@ pub mod gateway;
 pub mod group;
 pub mod host;
 pub mod lifecycle;
-pub mod neutral;
 pub mod port;
 pub mod queue;
 pub mod refusal;
