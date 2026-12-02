@@ -17,7 +17,7 @@ related_components: [frontend, service_layer, tooling, testing_framework]
 
 # Hexagonal architecture by package type
 
-This is the repo's one architecture doc: the dependency rule, the shape of each package type, what holds today and how it is checked (with the command), the target, and which test covers which ring. The work that moves every package from today to the target is issue 117 (sections H to K); the older plan `docs/plans/hexagonal-architecture/spec.md` numbers 16 package kinds, which this doc no longer does. An owner decision recorded in that issue or plan can change a target here. Where an older doc or plan disagrees with this one, this one wins.
+This is the repo's one architecture doc: the dependency rule, the shape of each package type, what holds today and how it is checked (with the command), the target, and which test covers which ring. The work that moves every package from today to the target is issue 117 (sections E to I); the older plan `docs/plans/hexagonal-architecture/spec.md` numbers 16 package kinds, which this doc no longer does. An owner decision recorded in that issue or plan can change a target here. Where an older doc or plan disagrees with this one, this one wins.
 
 ## The dependency rule
 
@@ -28,7 +28,7 @@ Every dependency points inward.
 - **The composition root is the only module that names a concrete adapter.** It reads configuration once, builds the adapters and hands them in. It builds the graph; the entry point runs it (leetcode: `di/LeetCodeContainer.tsx` builds, `routes/_layout.tsx` mounts).
 - **The package that owns a port ships its double**, in its own testing module. There are no `-mocks` or `-impl` sibling packages.
 - **A package has only the rings it needs.** A package with no I/O has no ports; a package that is all I/O has no core.
-- **Every package is a ring package, and every ring package has a `testing` ring.** No Rust crate or TypeScript library is a flat bag of files: even a one-ring package names its ring (`domain/`, `application/`, `infrastructure/`). `testing/` holds the package's doubles, fixtures and golden files, exists as soon as the package has one, and is imported by no production ring. Decision, owner, 2 Dec 2026; the move from today is issue 117, sections H and I.
+- **Every package is a ring package, and every ring package has a `testing` ring.** No Rust crate or TypeScript library is a flat bag of files: even a one-ring package names its ring (`domain/`, `application/`, `infrastructure/`). `testing/` holds the package's doubles, fixtures and golden files, exists as soon as the package has one, and is imported by no production ring. Decision, owner, 2 Dec 2026; the move from today is issue 117, sections E and H.
 - **No DI framework.** A TypeScript port is a type and its adapter a factory function (`createLiveLeetCodeGateway(baseUrl)`), not a class. A Rust port is a trait. Wiring is plain code.
 
 ## Vocabulary
@@ -113,7 +113,7 @@ Between packages one rule replaces a dependency list per type: a package imports
 
 Glue (a script that only sequences other programs) is not a package: its decision goes into wf (root rule: capability goes in a `clis/*` package) or into a `ts-tool`. There is no TypeScript service type (empty since vm-ops-api moved to Rust, `docs/plans/vm-ops-api-rs/plan.md`).
 
-Today the manifest holds 14 types (10 Rust, 4 TypeScript); issue 117 section H0 moves it to these eight. Mapping: `rust-core` and `rust-rs` become `rust-service`; `rust-single-hexagon` and `cli-crate` become `rust-cli` (the old `adapters` ring is `infrastructure`); `rust-flat-core`, `rust-group`, `rust-contract`, `rust-flat-adapter`, `library` and `rust-testkit` become `rust-lib`; `hexagonal-feature` and `presentation-feature` become `ts-feature`; `hexagonal-library` and `component-library` become `ts-lib`; `ts-tool`, `ts-app` and `config` are new.
+Today the manifest holds 14 types (10 Rust, 4 TypeScript); issue 117 section E0 moves it to these eight. Mapping: `rust-core` and `rust-rs` become `rust-service`; `rust-single-hexagon` and `cli-crate` become `rust-cli` (the old `adapters` ring is `infrastructure`); `rust-flat-core`, `rust-group`, `rust-contract`, `rust-flat-adapter`, `library` and `rust-testkit` become `rust-lib`; `hexagonal-feature` and `presentation-feature` become `ts-feature`; `hexagonal-library` and `component-library` become `ts-lib`; `ts-tool`, `ts-app` and `config` are new.
 
 Decision on the 13 capability-group crates, 2 Dec 2026: they stay separate `rust-lib` crates carrying only `application/`, not modules of `service-core`. Measured the same day: 13 crates, about 14,100 lines, each depending on `rca-agent-core`, `rca-exec-channel` and its own `agent-api-*` and `exec-*` crates. Merging them would make every group edit rebuild and retest all of them, which the crate-split decision (D1) and the sub-minute pre-commit goal of issue 117 rule out. The same holds for `host`, `opencode` and `speech`. Other choice: merge into `service-core/application/<group>/`; the cost is the rebuild above.
 
