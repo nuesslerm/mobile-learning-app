@@ -100,7 +100,6 @@
         "crate-orca-serve/replay-orca-map-settings": 105,
         "crate-orca-serve/replay-orca-map-workspace": 97,
         "crate-orca-serve/replay-orca-core": 83,
-        "@app/remote-chat-agent": 81,
         "crate-t3-serve": 73,
         "crate-agent-api-proto": 52,
         "crate-t3-serve/replay-t3-core-workspace": 50,
