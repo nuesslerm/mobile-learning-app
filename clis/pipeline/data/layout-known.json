@@ -187,12 +187,6 @@
     },
     {
       "pass": "tests",
-      "package": "clis/wf-kit",
-      "message": "ring domain has no unit test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
       "package": "frontend/libraries/app-config",
       "message": "ring adapters has no contract test",
       "reason": "no test of the kind its ring needs yet: issue 117, G1"
@@ -279,18 +273,6 @@
       "pass": "tests",
       "package": "frontend/mla-tamagui/features/tamil-writing",
       "message": "ring di has no flow test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
-      "package": "libraries/rca-core/plugins/ladder",
-      "message": "ring domain has no unit test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
-      "package": "libraries/rca-core",
-      "message": "ring domain has no unit test",
       "reason": "no test of the kind its ring needs yet: issue 117, G1"
     },
     {

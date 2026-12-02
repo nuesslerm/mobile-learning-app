@@ -208,3 +208,66 @@ pub fn parse_ledger(text: &str) -> Ledger {
 pub fn serialize_ledger(ledger: &Ledger) -> String {
     format!("{}\n", serde_json::to_string_pretty(ledger).expect("ledger serializes"))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const HOUR: i64 = 3_600_000;
+
+    #[test]
+    fn given_a_pool_that_never_capped_when_it_caps_then_it_is_cold_for_five_hours_with_a_cap_source() {
+        let ledger = mark_cold(&Ledger::new(), "p", 1_000 * HOUR);
+        let entry = &ledger["p"];
+        assert_eq!((entry.learned_reset_ms, entry.cold_source.as_deref()), (INITIAL_RESET_MS, Some("cap")));
+        assert_eq!(cold_pools(&ledger, 1_000 * HOUR + 4 * HOUR), BTreeSet::from(["p".to_string()]));
+        assert!(cold_pools(&ledger, 1_000 * HOUR + 6 * HOUR).is_empty());
+    }
+
+    #[test]
+    fn given_a_pool_that_caps_again_while_cold_when_marked_then_the_window_is_kept_and_after_recovery_it_grows_a_quarter() {
+        let first = mark_cold(&Ledger::new(), "p", 0);
+        let while_cold = mark_cold(&first, "p", HOUR);
+        assert_eq!(while_cold["p"].learned_reset_ms, INITIAL_RESET_MS);
+        let after = mark_cold(&first, "p", 10 * HOUR);
+        assert_eq!(after["p"].learned_reset_ms, INITIAL_RESET_MS * 5 / 4);
+    }
+
+    #[test]
+    fn given_a_cold_pool_that_answers_ok_when_observed_then_it_is_warm_and_the_outage_length_is_learned() {
+        let ledger = observe_ok(&mark_cold(&Ledger::new(), "p", 0), "p", 2 * HOUR);
+        assert_eq!(ledger["p"].learned_reset_ms, 2 * HOUR);
+        assert!(cold_pools(&ledger, 2 * HOUR).is_empty());
+        assert_eq!(observe_ok(&Ledger::new(), "other", 5), Ledger::new(), "an unknown pool teaches nothing");
+    }
+
+    #[test]
+    fn given_two_timeouts_within_half_an_hour_when_recorded_then_the_pool_cools_and_one_alone_does_not() {
+        let first = record_timeout(&Ledger::new(), "p", 0, None);
+        assert!(cold_pools(&first, 1).is_empty());
+        let second = record_timeout(&first, "p", 10 * 60 * 1000, None);
+        assert!(cold_pools(&second, 11 * 60 * 1000).contains("p"));
+        assert_eq!(second["p"].cold_source.as_deref(), Some("timeout"));
+    }
+
+    #[test]
+    fn given_a_reset_hint_when_the_cold_window_is_asked_then_only_daily_aims_at_the_next_utc_midnight() {
+        assert_eq!(cold_window_for_reset_hint(None, 0), INITIAL_RESET_MS);
+        assert_eq!(cold_window_for_reset_hint(Some("daily"), 20 * HOUR), 4 * HOUR);
+    }
+
+    #[test]
+    fn given_the_class_of_a_failed_attempt_when_the_ledger_learns_then_a_cap_cools_a_slow_failure_teaches_nothing_and_a_crash_counts_as_a_timeout() {
+        let empty = Ledger::new();
+        assert!(next_ledger(&empty, "p", Some("cap"), 0, 9_000.0, None).contains_key("p"));
+        assert_eq!(next_ledger(&empty, "p", Some("bad-output"), 0, 9_000.0, None), empty);
+        assert!(next_ledger(&empty, "p", Some("crash"), 0, 100.0, None)["p"].consecutive_timeouts == Some(1));
+    }
+
+    #[test]
+    fn given_a_ledger_when_it_is_serialized_and_read_back_then_it_is_equal_and_garbage_reads_as_empty() {
+        let ledger = mark_cold(&Ledger::new(), "p", 0);
+        assert_eq!(parse_ledger(&serialize_ledger(&ledger)), ledger);
+        assert!(parse_ledger("not json").is_empty());
+    }
+}

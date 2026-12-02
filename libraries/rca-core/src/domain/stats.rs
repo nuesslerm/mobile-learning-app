@@ -342,3 +342,38 @@ pub fn js_json_pretty(v: &serde_json::Value) -> String {
     go(v, 0, &mut out);
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_values_when_a_percentile_is_taken_then_it_indexes_the_sorted_list_and_an_empty_list_is_zero() {
+        assert_eq!(percentile(&[4.0, 1.0, 3.0, 2.0], 50.0), 3.0);
+        assert_eq!(percentile(&[4.0, 1.0, 3.0, 2.0], 100.0), 4.0);
+        assert_eq!(percentile(&[], 90.0), 0.0);
+    }
+
+    #[test]
+    fn given_a_relative_span_when_since_is_parsed_then_it_counts_back_from_now() {
+        let now = 10 * 86_400_000;
+        assert_eq!(parse_since(Some("2d"), now), Some(8 * 86_400_000));
+        assert_eq!(parse_since(Some("3h"), now), Some(now - 3 * 3_600_000));
+        assert_eq!(parse_since(Some("30m"), now), Some(now - 30 * 60_000));
+    }
+
+    #[test]
+    fn given_a_bare_date_when_since_is_parsed_then_it_is_midnight_utc_and_an_empty_spec_is_none() {
+        assert_eq!(parse_since(Some("1970-01-02"), 0), Some(86_400_000));
+        assert_eq!(parse_since(None, 0), None);
+        assert_eq!(parse_since(Some(""), 0), None);
+    }
+
+    #[test]
+    fn given_numbers_when_formatted_then_they_round_like_to_fixed_in_javascript() {
+        assert_eq!(to_fixed(2.5, 0), "3");
+        assert_eq!(to_fixed(1.005, 2), "1.00");
+        assert_eq!(to_fixed(-0.0004, 3), "-0.000");
+        assert_eq!(to_fixed(12.3456, 3), "12.346");
+    }
+}

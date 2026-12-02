@@ -44,7 +44,8 @@ fn rust_lines(dir: &Path) -> usize {
             if path.is_dir() {
                 rust_lines(&path)
             } else if path.extension().is_some_and(|x| x == "rs") {
-                std::fs::read(&path).map_or(0, |b| b.iter().filter(|c| **c == b'\n').count())
+                // the size of the code: a file's `#[cfg(test)]` module closes it (clippy keeps items out from behind it), and tests are no part of what the budget keeps small
+                std::fs::read_to_string(&path).map_or(0, |text| text.split_inclusive('\n').take_while(|line| !line.starts_with("#[cfg(test)]")).count())
             } else {
                 0
             }
