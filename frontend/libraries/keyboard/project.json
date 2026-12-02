@@ -70,6 +70,19 @@
         "command": "vitest run --passWithNoTests src/adapters/",
         "cwd": "frontend/libraries/keyboard"
       }
+    },
+    "test:unit:core": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/core/**/*",
+        "unitShared",
+        "^production"
+      ],
+      "options": {
+        "command": "vitest run --passWithNoTests src/core/",
+        "cwd": "frontend/libraries/keyboard"
+      }
     }
   }
 }

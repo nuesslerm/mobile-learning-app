@@ -222,6 +222,20 @@
         "command": "vitest run --passWithNoTests features/tamil-writing/ui/",
         "cwd": "frontend/mla-tamagui"
       }
+    },
+    "test:unit:di": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/di/**/*",
+        "{projectRoot}/domain/**/*",
+        "unitShared",
+        "^production"
+      ],
+      "options": {
+        "command": "vitest run --passWithNoTests features/tamil-writing/di/",
+        "cwd": "frontend/mla-tamagui"
+      }
     }
   }
 }

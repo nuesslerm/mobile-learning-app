@@ -57,6 +57,19 @@
         "command": "oxlint -c ../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/adapters",
         "cwd": "frontend/libraries/navigation"
       }
+    },
+    "test:unit:adapters": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/adapters/**/*",
+        "unitShared",
+        "^production"
+      ],
+      "options": {
+        "command": "vitest run --passWithNoTests src/adapters/",
+        "cwd": "frontend/libraries/navigation"
+      }
     }
   }
 }

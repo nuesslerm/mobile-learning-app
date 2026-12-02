@@ -232,6 +232,9 @@ importers:
       react-device-frameset:
         specifier: 'catalog:'
         version: 1.3.4(react@19.3.0)
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.0(react@19.3.0)
     devDependencies:
       '@types/react':
         specifier: 'catalog:'
@@ -242,9 +245,15 @@ importers:
       '@typescript/native':
         specifier: 'catalog:'
         version: typescript@7.0.2
+      jsdom:
+        specifier: ^30.0.1
+        version: 30.0.1(@noble/hashes@1.8.0)
       oxlint:
         specifier: 'catalog:'
         version: 1.87.0(oxlint-tsgolint@7.0.2003)
+      vitest:
+        specifier: 'catalog:'
+        version: 3.2.6(@types/debug@4.1.13)(@types/node@22.19.19)(jiti@2.7.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(lightningcss@1.32.0)(supports-color@7.2.0)(terser@5.48.0)(tsx@4.22.4)(yaml@2.9.0)
 
   clis/vnc-auth-capture: {}
 
@@ -634,6 +643,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
+      vitest:
+        specifier: 'catalog:'
+        version: 3.2.6(@types/debug@4.1.13)(@types/node@22.19.19)(jiti@2.7.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(lightningcss@1.32.0)(supports-color@7.2.0)(terser@5.48.0)(tsx@4.22.4)(yaml@2.9.0)
 
   frontend/libraries/remote-chat-agent-contracts:
     dependencies:
@@ -672,6 +684,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
+      vitest:
+        specifier: 'catalog:'
+        version: 3.2.6(@types/debug@4.1.13)(@types/node@22.19.19)(jiti@2.7.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(lightningcss@1.32.0)(supports-color@7.2.0)(terser@5.48.0)(tsx@4.22.4)(yaml@2.9.0)
 
   frontend/libraries/tamagui-design-system:
     dependencies:
@@ -860,6 +875,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
+      vitest:
+        specifier: 'catalog:'
+        version: 3.2.6(@types/debug@4.1.13)(@types/node@22.19.19)(jiti@2.7.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(lightningcss@1.32.0)(supports-color@7.2.0)(terser@5.48.0)(tsx@4.22.4)(yaml@2.9.0)
 
   frontend/libraries/voice-edit-dsl:
     dependencies:
@@ -1390,6 +1408,12 @@ importers:
       '@lib/lint-rules':
         specifier: workspace:*
         version: link:../../../libraries/lint-rules
+      '@lib/orca-skin':
+        specifier: workspace:*
+        version: link:../../../libraries/orca-skin
+      '@lib/tamagui-skin':
+        specifier: workspace:*
+        version: link:../../../libraries/tamagui-skin
       '@typescript/native':
         specifier: 'catalog:'
         version: typescript@7.0.2

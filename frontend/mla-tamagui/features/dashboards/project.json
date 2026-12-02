@@ -190,6 +190,20 @@
         "command": "oxlint -c ../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern features/dashboards/routes",
         "cwd": "frontend/mla-tamagui"
       }
+    },
+    "test:unit:di": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/di/**/*",
+        "{projectRoot}/domain/**/*",
+        "unitShared",
+        "^production"
+      ],
+      "options": {
+        "command": "vitest run --passWithNoTests features/dashboards/di/",
+        "cwd": "frontend/mla-tamagui"
+      }
     }
   },
   "namedInputs": {

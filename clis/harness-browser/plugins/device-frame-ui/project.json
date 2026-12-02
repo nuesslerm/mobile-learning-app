@@ -44,6 +44,32 @@
         "command": "oxlint -c ../../../../frontend/.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/adapters",
         "cwd": "clis/harness-browser/plugins/device-frame-ui"
       }
+    },
+    "test:unit:core": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/core/**/*",
+        "unitShared",
+        "^production"
+      ],
+      "options": {
+        "command": "vitest run --passWithNoTests src/core/",
+        "cwd": "clis/harness-browser/plugins/device-frame-ui"
+      }
+    },
+    "test:unit:adapters": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/adapters/**/*",
+        "unitShared",
+        "^production"
+      ],
+      "options": {
+        "command": "vitest run --passWithNoTests src/adapters/",
+        "cwd": "clis/harness-browser/plugins/device-frame-ui"
+      }
     }
   }
 }

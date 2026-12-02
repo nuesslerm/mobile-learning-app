@@ -44,6 +44,19 @@
         "command": "oxlint -c ../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/core",
         "cwd": "frontend/libraries/skin"
       }
+    },
+    "test:unit:core": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/core/**/*",
+        "unitShared",
+        "^production"
+      ],
+      "options": {
+        "command": "vitest run --passWithNoTests src/core/",
+        "cwd": "frontend/libraries/skin"
+      }
     }
   }
 }
