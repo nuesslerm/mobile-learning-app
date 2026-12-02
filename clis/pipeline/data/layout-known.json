@@ -31,30 +31,6 @@
     },
     {
       "pass": "tests",
-      "package": "clis/harness-flow",
-      "message": "ring infrastructure has no contract test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
-      "package": "clis/orca-serve/map-browser",
-      "message": "ring infrastructure has no contract test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
-      "package": "clis/orca-serve/map-hosted",
-      "message": "ring infrastructure has no contract test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
-      "package": "clis/orca-serve/map-mobile",
-      "message": "ring infrastructure has no contract test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
       "package": "frontend/libraries/app-config",
       "message": "ring adapters has no contract test",
       "reason": "no test of the kind its ring needs yet: issue 117, G1"

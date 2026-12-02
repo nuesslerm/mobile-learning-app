@@ -103,3 +103,39 @@ pub fn comment(t: &Target, params: &Value) -> Result<Value, Failure> {
         "isBot": c["is_bot"] == true,
     }}))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_a_comment_request_when_checked_then_repo_iid_and_body_are_required() {
+        let ok = json!({ "repo": "r", "iid": 3, "body": "hi" });
+        assert!(check_comment(&ok).is_ok());
+        for missing in ["repo", "iid", "body"] {
+            let mut bad = ok.clone();
+            bad.as_object_mut().unwrap().remove(missing);
+            assert!(check_comment(&bad).is_err(), "{missing}");
+        }
+    }
+
+    #[test]
+    fn given_a_named_project_ref_when_checked_then_host_and_path_are_required_and_a_non_object_is_a_type_error() {
+        let base = json!({ "repo": "r", "iid": 1, "body": "b" });
+        let with = |project: Value| {
+            let mut v = base.clone();
+            v["projectRef"] = project;
+            check_comment(&v)
+        };
+        assert!(with(json!({ "host": "gitlab.example", "path": "g/p" })).is_ok());
+        assert!(with(Value::Null).is_ok());
+        assert!(with(json!({ "host": "gitlab.example" })).is_err());
+        assert!(with(json!("g/p")).unwrap_err().message.contains("expected object"));
+    }
+
+    #[test]
+    fn given_a_merge_request_number_when_read_then_it_must_be_a_positive_integer_named_iid() {
+        assert_eq!(iid(&json!({ "iid": 7 })).unwrap(), 7);
+        assert!(iid(&json!({})).is_err());
+    }
+}

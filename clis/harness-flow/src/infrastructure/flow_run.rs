@@ -127,3 +127,28 @@ pub fn summary(report: &Path, code: i32) -> Value {
         "debug": report.with_file_name("debug.jsonl").display().to_string(),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_a_missing_report_when_summarized_then_the_exit_code_decides_the_verdict_and_the_report_paths_sit_beside_it() {
+        let summary = summary(Path::new("/tmp/nowhere/report.json"), 1);
+        assert_eq!((summary["verdict"].clone(), summary["exitCode"].clone()), (json!("fail"), json!(1)));
+        assert_eq!(summary["report"], "/tmp/nowhere/index.html");
+        assert_eq!(summary["debug"], "/tmp/nowhere/debug.jsonl");
+        assert_eq!(super::summary(Path::new("/tmp/nowhere/report.json"), 0)["verdict"], "pass");
+    }
+
+    #[test]
+    fn given_a_report_when_summarized_then_its_verdict_and_counts_are_carried() {
+        let dir = std::env::temp_dir().join(format!("flow-run-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let report = dir.join("report.json");
+        std::fs::write(&report, r#"{"verdict":"fail","summary":{"total":9,"failed":2,"files":3},"durationMs":120}"#).unwrap();
+        let got = summary(&report, 0);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!((got["verdict"].clone(), got["tests"].clone(), got["failed"].clone(), got["files"].clone()), (json!("fail"), json!(9), json!(2), json!(3)));
+    }
+}

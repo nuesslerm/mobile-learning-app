@@ -156,3 +156,84 @@ impl Subscription for Stream {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use orca_core::{AgentError, ServiceStatus};
+    use std::sync::Mutex;
+
+    /// The service answers every frame request with the one image it was given.
+    struct Camera {
+        data: String,
+        asked: Mutex<Vec<Value>>,
+    }
+
+    impl AgentApi for Camera {
+        fn status(&self) -> Result<ServiceStatus, AgentError> {
+            Err(AgentError::Failed("no status in this double".into()))
+        }
+        fn state_get(&self, _scope: &str, _key: &str) -> Result<Option<Value>, AgentError> {
+            Ok(None)
+        }
+        fn request(&self, _method: &'static str, params: Value) -> Result<Value, AgentError> {
+            self.asked.lock().unwrap().push(params);
+            Ok(json!({ "data": self.data }))
+        }
+    }
+
+    fn stream(image: &[u8], ack: bool) -> Stream {
+        let camera = Camera { data: STANDARD.encode(image), asked: Mutex::new(Vec::new()) };
+        Stream {
+            agent: Arc::new(camera),
+            page: Page { workspace: "w".into(), key: "w:p".into(), named: None },
+            id: "browser-screencast:c-1".into(),
+            ready: Some(json!({ "type": "ready" })),
+            navigation: Value::Null,
+            args: json!({ "width": 10, "height": 20 }),
+            ack,
+            pending: None,
+            seq: 0,
+            stopped: false,
+            interval: Duration::from_millis(0),
+            next: Instant::now(),
+        }
+    }
+
+    #[test]
+    fn given_a_new_stream_when_polled_then_the_ready_event_comes_first_and_the_frame_after() {
+        let mut stream = stream(&[0xff, 0xd8, 1, 2], false);
+        assert!(matches!(stream.poll_out().as_slice(), [Out::Text(t)] if t.contains("\"ready\"")));
+        let frames = stream.poll_out();
+        let [Out::Binary(bytes)] = frames.as_slice() else { panic!("one binary frame expected: {frames:?}") };
+        assert_eq!(&bytes[..4], &[0x62, 1, 1, 1]);
+        assert!(bytes.ends_with(&[0xff, 0xd8, 1, 2]), "the jpeg follows its metadata unchanged");
+    }
+
+    #[test]
+    fn given_a_stream_that_wants_acknowledgements_when_a_frame_is_pending_then_nothing_is_sent_until_it_is_acknowledged() {
+        let mut stream = stream(&[0xff, 0xd8], true);
+        stream.poll_out();
+        assert_eq!(stream.poll_out().len(), 1);
+        assert!(stream.poll_out().is_empty(), "frame 0 is not acknowledged yet");
+        assert!(!stream.acknowledge(5), "an unknown seq acknowledges nothing");
+        assert!(stream.acknowledge(0));
+        assert_eq!(stream.poll_out().len(), 1);
+    }
+
+    #[test]
+    fn given_an_image_that_is_not_a_jpeg_when_a_frame_is_taken_then_an_error_event_is_sent_and_the_stream_stops() {
+        let mut stream = stream(b"PNG...", false);
+        stream.poll_out();
+        assert!(matches!(stream.poll_out().as_slice(), [Out::Text(t)] if t.contains("Expected JPEG browser image")));
+        assert!(stream.poll_out().is_empty());
+    }
+
+    #[test]
+    fn given_an_ended_stream_when_polled_then_it_sends_no_more_frames() {
+        let mut stream = stream(&[0xff, 0xd8], false);
+        stream.poll_out();
+        stream.end();
+        assert!(stream.poll_out().is_empty());
+    }
+}

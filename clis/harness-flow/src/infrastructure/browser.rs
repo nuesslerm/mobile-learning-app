@@ -87,3 +87,15 @@ impl VisualBrowser {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::tailnet_socks_arg;
+
+    #[test]
+    fn given_a_socks_port_when_the_chromium_argument_is_built_then_it_points_at_localhost_and_an_empty_or_missing_port_adds_none() {
+        assert_eq!(tailnet_socks_arg(Some("1055")), Some("--proxy-server=socks5://localhost:1055".to_string()));
+        assert_eq!(tailnet_socks_arg(Some("")), None);
+        assert_eq!(tailnet_socks_arg(None), None);
+    }
+}

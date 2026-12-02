@@ -154,3 +154,45 @@ pub fn run(args: &[String]) -> Option<i32> {
     println!("{summary}");
     Some(if ok { 0 } else { 1 })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("flow-goldens-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn given_snapshot_folders_when_listed_then_suites_and_files_come_in_name_order_and_only_html_counts() {
+        let root = scratch("snap");
+        for (suite, file) in [("b", "z.html"), ("b", "a.html"), ("a", "one.html"), ("a", "note.txt")] {
+            std::fs::create_dir_all(root.join(suite)).unwrap();
+            std::fs::write(root.join(suite).join(file), "").unwrap();
+        }
+        let listed: Vec<(String, String)> = snapshots(&root).unwrap().into_iter().map(|(s, f, _)| (s, f)).collect();
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(listed, [("a".into(), "one".into()), ("b".into(), "a".into()), ("b".into(), "z".into())]);
+    }
+
+    #[test]
+    fn given_goldens_when_a_snapshot_no_longer_produces_one_then_only_that_schemes_orphans_are_reported() {
+        let goldens = scratch("gold");
+        std::fs::create_dir_all(goldens.join("suite")).unwrap();
+        let kept = goldens.join("suite/kept.light.png");
+        for name in ["kept.light.png", "gone.light.png", "gone.dark.png"] {
+            std::fs::write(goldens.join("suite").join(name), "").unwrap();
+        }
+        let orphans = unused(&goldens, "light", std::slice::from_ref(&kept));
+        std::fs::remove_dir_all(&goldens).unwrap();
+        assert_eq!(orphans, [goldens.join("suite/gone.light.png")]);
+    }
+
+    #[test]
+    fn given_a_missing_folder_when_snapshots_are_listed_then_the_error_names_it() {
+        assert!(snapshots(Path::new("/nonexistent/flow-goldens")).unwrap_err().starts_with("cannot read /nonexistent"));
+    }
+}
