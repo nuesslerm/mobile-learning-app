@@ -20,7 +20,20 @@ fn repo() -> tempfile::TempDir {
 fn manifest_with(generated: Value) -> String {
     let mut manifest: Value = serde_json::from_str(MANIFEST).unwrap();
     manifest["generated"] = generated;
+    // the fixtures of the other passes hold no tests: only the tests pass keeps the rings' required kinds
+    for spec in manifest["types"].as_object_mut().unwrap().values_mut() {
+        spec.as_object_mut().unwrap().remove("ringTests");
+    }
     manifest.to_string()
+}
+
+/// A repository whose manifest keeps `ringTests`.
+fn repo_with_ring_tests() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let mut manifest: Value = serde_json::from_str(MANIFEST).unwrap();
+    manifest["generated"] = serde_json::json!([]);
+    put(dir.path(), "clis/pipeline/data/package-types.json", &manifest.to_string());
+    dir
 }
 
 fn crate_at(root: &Path, dir: &str, name: &str, ty: Option<&str>, deps: &str, files: &[&str]) {
@@ -177,6 +190,32 @@ fn a_test_file_beside_the_rings_instead_of_inside_one_is_a_placement_finding() {
     let placement = messages(&found, "placement");
     assert!(placement.iter().any(|m| m.starts_with("frontend/libraries/loose:") && m.contains("tests is not part of type ts-lib")), "{placement:?}");
     assert!(!placement.iter().any(|m| m.starts_with("frontend/libraries/tidy:")), "{placement:?}");
+}
+
+fn tested_lib(root: &Path, dir: &str, with_test: bool) {
+    put(root, &format!("{dir}/package.json"), "{\"name\":\"@lib/rings\",\"arch\":{\"type\":\"ts-lib\"}}");
+    put(root, &format!("{dir}/src/index.ts"), "");
+    put(root, &format!("{dir}/src/core/rule.ts"), "");
+    put(root, &format!("{dir}/src/adapters/store.ts"), "");
+    if with_test {
+        put(root, &format!("{dir}/src/core/__tests__/rule.test.ts"), "");
+    }
+}
+
+#[test]
+fn a_ring_with_no_test_of_the_kind_its_type_requires_is_a_tests_finding() {
+    // Given a library whose core has its unit test and one whose core has none, both with an adapters ring that holds no contract test
+    let dir = repo_with_ring_tests();
+    let root = dir.path();
+    tested_lib(root, "frontend/libraries/covered", true);
+    tested_lib(root, "frontend/libraries/bare", false);
+    // When the check runs
+    let found = report(&run(root, &[]));
+    // Then each ring without its kind of test is named, and the ring that has one is not
+    let tests = messages(&found, "tests");
+    assert!(tests.iter().any(|m| m.starts_with("frontend/libraries/bare:") && m.contains("ring core has no unit test")), "{tests:?}");
+    assert!(tests.iter().any(|m| m.starts_with("frontend/libraries/covered:") && m.contains("ring adapters has no contract test")), "{tests:?}");
+    assert!(!tests.iter().any(|m| m.starts_with("frontend/libraries/covered:") && m.contains("ring core")), "{tests:?}");
 }
 
 const RINGS: [&str; 5] = ["domain", "state", "ui", "di", "routes"];
@@ -371,6 +410,35 @@ fn a_known_entry_that_no_longer_occurs_must_be_removed() {
     run(root, &["--write-known"]);
     assert_eq!(known_entries(root).len(), 0);
     assert_eq!(run(root, &["--strict"]).exit_code, 0);
+}
+
+#[test]
+fn a_new_kind_of_finding_is_recorded_once_and_then_only_shrinks() {
+    // Given a committed known file that has only a membership entry, so the tests pass is new at HEAD
+    let dir = repo();
+    let root = dir.path();
+    crate_at(root, "libraries/old", "old", None, "", &["lib.rs"]);
+    run(root, &["--write-known"]);
+    git(root, &["init", "-q"]);
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "-q", "-m", "base"]);
+    // When a typed library with no test is added and the known file is regenerated, Then the commit that introduces the kind may record it
+    put(root, "frontend/libraries/bare/package.json", "{\"name\":\"@lib/bare\",\"arch\":{\"type\":\"ts-lib\"}}");
+    put(root, "frontend/libraries/bare/src/index.ts", "");
+    put(root, "frontend/libraries/bare/src/core/rule.ts", "");
+    let mut manifest: Value = serde_json::from_str(MANIFEST).unwrap();
+    manifest["generated"] = serde_json::json!([]);
+    put(root, "clis/pipeline/data/package-types.json", &manifest.to_string());
+    run(root, &["--write-known"]);
+    assert_eq!(run(root, &["--strict"]).exit_code, 0);
+    // When that is committed and another ring without a test appears, Then the second addition is refused
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "-q", "-m", "baseline"]);
+    put(root, "frontend/libraries/bare/src/adapters/store.ts", "");
+    run(root, &["--write-known"]);
+    let r = run(root, &["--strict"]);
+    assert_eq!(r.exit_code, 1);
+    assert!(messages(&report(&r), "known").iter().any(|m| m.starts_with("frontend/libraries/bare:") && m.contains("only shrinks")), "{}", r.stdout);
 }
 
 #[test]

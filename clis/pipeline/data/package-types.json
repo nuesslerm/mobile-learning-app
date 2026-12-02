@@ -24,6 +24,7 @@
       "pure": false,
       "ringRoots": ["src"],
       "rings": { "domain": [], "application": ["domain"], "infrastructure": ["application", "domain"], "api": ["application", "domain"], "testing": ["domain", "application"] },
+      "ringTests": { "domain": "unit", "application": "unit", "infrastructure": "contract", "api": "flow", "bin": "flow" },
       "requiredFiles": ["lib.rs|main.rs"],
       "requiredAnyOf": [["domain", "application", "api", "infrastructure"]],
       "allowedRoot": ["lib.rs", "main.rs", "compose.rs", "ports.rs", "testing.rs"],
@@ -40,6 +41,7 @@
       "pure": false,
       "ringRoots": ["src"],
       "rings": { "domain": [], "application": ["domain"], "infrastructure": ["application", "domain"], "testing": ["domain", "application", "infrastructure"] },
+      "ringTests": { "domain": "unit", "application": "unit", "infrastructure": "contract" },
       "requiredFiles": ["lib.rs"],
       "requiredAnyOf": [["domain", "application", "infrastructure", "testing"]],
       "allowedRoot": ["lib.rs", "testing.rs", "bin"],
@@ -56,6 +58,7 @@
       "pure": false,
       "ringRoots": ["src"],
       "rings": { "domain": [], "infrastructure": ["domain"], "testing": ["domain", "infrastructure"] },
+      "ringTests": { "domain": "unit", "infrastructure": "contract", "bin": "flow" },
       "requiredFiles": ["lib.rs|main.rs"],
       "allowedRoot": ["*"],
       "mayDependOn": ["rust-cli", "rust-lib", "rust-service"],
@@ -74,6 +77,7 @@
         "routes": ["di", "ui"],
         "testing": ["domain", "data", "state", "ui", "di", "routes"]
       },
+      "ringTests": { "domain": "unit", "state": "unit", "data": "contract", "ui": "flow", "di": "flow" },
       "requiredFiles": ["index.ts|index.tsx"],
       "requiredAnyOf": [["domain", "data", "state", "ui", "di", "routes"]],
       "allowedRoot": ["index.ts", "index.tsx", "__tests__", "__mocks__", "project.json"],
@@ -91,6 +95,7 @@
         "ui": ["core", "ports"],
         "testing": ["core", "ports", "adapters", "ui"]
       },
+      "ringTests": { "core": "unit", "adapters": "contract", "ui": "flow" },
       "requiredFiles": ["index.ts|index.tsx|index.mjs"],
       "requiredAnyOf": [["ports", "core", "adapters", "ui"]],
       "allowedRoot": ["index.ts", "index.tsx", "index.mjs", "index.d.mts"],
@@ -107,6 +112,7 @@
         "adapters": ["core"],
         "testing": ["core", "adapters"]
       },
+      "ringTests": { "core": "unit", "adapters": "contract" },
       "requiredFiles": ["index.ts|index.mjs"],
       "requiredAnyOf": [["core", "adapters"]],
       "allowedRoot": ["index.ts", "index.mjs", "index.d.mts"],

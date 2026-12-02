@@ -188,6 +188,61 @@ fn layer_targets(root: &Path, p: &Package, spec: &Json, out: &mut Vec<Finding>) 
     }
 }
 
+/// The files under `dir` (not into `node_modules`, `target` or fixtures) whose text or name says `want`.
+fn walk_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        if SKIP.contains(&name.as_str()) || name.starts_with('.') {
+            continue;
+        }
+        if path.is_dir() {
+            walk_files(&path, out);
+        } else {
+            out.push(path);
+        }
+    }
+}
+
+/// Whether a ring holds a test of the kind its type requires (`ringTests` in the manifest): a `*.test.*` file in a TypeScript ring; in a Rust ring a `#[test]` for `unit`, and for
+/// `contract` and `flow` a `#[test]` or a file or folder of the crate's `tests/` named for the kind (`contract*`, the older `integration*`, `flow*`).
+fn ring_has_test(base: &Path, ring_dir: &Path, ecosystem: &str, ring: &str, kind: &str) -> bool {
+    let mut files = Vec::new();
+    if ring_dir.is_dir() {
+        walk_files(ring_dir, &mut files);
+    } else {
+        files.push(base.join(format!("src/{ring}.rs")));
+    }
+    if ecosystem == "ts" {
+        return files.iter().any(|f| f.file_name().is_some_and(|n| n.to_string_lossy().contains(".test.")));
+    }
+    let in_ring = files.iter().any(|f| std::fs::read_to_string(f).is_ok_and(|t| t.contains("#[test]") || t.contains("#[tokio::test")));
+    if in_ring || kind == "unit" {
+        return in_ring;
+    }
+    let names: &[&str] = if kind == "flow" { &["flow"] } else { &["contract", "integration"] };
+    std::fs::read_dir(base.join("tests")).into_iter().flatten().flatten().any(|e| names.iter().any(|n| e.file_name().to_string_lossy().starts_with(n)))
+}
+
+/// A ring of a typed package holds a test of the kind the manifest requires of it (`ringTests`): the layers each have their kind of test (issue 117, B1 and G1).
+fn ring_tests(root: &Path, p: &Package, spec: &Json, out: &mut Vec<Finding>) {
+    let Some(required) = spec["ringTests"].as_object() else { return };
+    let base = root.join(&p.dir);
+    let Some(ring_root) = ring_root(&base, spec) else { return };
+    let at = base.join(&ring_root);
+    let ecosystem = spec["ecosystem"].as_str().unwrap_or("");
+    for (ring, kind) in required {
+        let kind = kind.as_str().unwrap_or("");
+        let dir = at.join(ring);
+        if !dir.is_dir() && !at.join(format!("{ring}.rs")).is_file() {
+            continue;
+        }
+        if !ring_has_test(&base, &dir, ecosystem, ring, kind) {
+            out.push(Finding { pass: "tests", dir: p.dir.clone(), message: format!("ring {ring} has no {kind} test") });
+        }
+    }
+}
+
 /// A boolean of the package's type (`pure`, `io`, `devOnly`, `noConsumerDeps`) that the package's own `[package.metadata.arch]` table may set too: one type holds crates that differ in it.
 fn flag(p: &Package, types: &Json, name: &str) -> bool {
     p.options[name].as_bool() == Some(true) || p.ty.as_deref().and_then(|t| types.get(t)).is_some_and(|spec| spec[name].as_bool() == Some(true))
@@ -436,6 +491,7 @@ fn default_reason(pass: &str) -> &'static str {
         "membership" => "not yet typed: opts in with its section H item",
         "placement" => "layout predates its type: fixed or retyped in a later H item",
         "edges" => "edge predates its type: decided in H6",
+        "tests" => "no test of the kind its ring needs yet: issue 117, G1",
         _ => "recorded when the known file was created",
     }
 }
@@ -450,8 +506,10 @@ fn apply_known(root: &Path, found: Vec<Finding>, write_known: bool) -> (Vec<Find
         let mut entries: Vec<&Finding> = found.iter().collect();
         entries.sort_by_key(|f| key(f));
         let list: Vec<Json> = entries.iter().map(|f| json!({ "pass": f.pass, "package": f.dir, "message": f.message, "reason": reasons.get(key(f).as_str()).copied().unwrap_or_else(|| default_reason(f.pass)) })).collect();
-        let note = "Findings of `wf check --layout` that exist today. The file only shrinks: an entry that no longer occurs must be removed, and an entry added since HEAD fails the check. `wf check --layout --write-known` rewrites it from the current findings.";
-        let text = serde_json::to_string_pretty(&json!({ "version": 1, "note": note, "known": list })).unwrap_or_default();
+        let note = "Findings of `wf check --layout` that exist today. The file only shrinks: an entry that no longer occurs must be removed, and an entry added since HEAD fails the check, except that the commit introducing a new kind of finding (`passes`) records what exists once. `wf check --layout --write-known` rewrites it from the current findings.";
+        let mut passes: BTreeSet<String> = list.iter().filter_map(|e| e["pass"].as_str().map(str::to_string)).collect();
+        passes.extend(strings(&doc["passes"]));
+        let text = serde_json::to_string_pretty(&json!({ "version": 1, "note": note, "passes": passes, "known": list })).unwrap_or_default();
         let _ = std::fs::write(root.join(KNOWN), text + "\n");
         return (Vec::new(), found.len());
     }
@@ -468,6 +526,8 @@ fn apply_known(root: &Path, found: Vec<Finding>, write_known: bool) -> (Vec<Find
     }
     let head = committed_known(root);
     let at_head: BTreeSet<String> = head.iter().flat_map(|d| known_keys(d).into_iter().map(|(k, _)| k)).collect();
+    // a kind of finding is baselined once: the commit that introduces its pass may record what exists, every later one only shrinks the list
+    let established: BTreeSet<String> = head.iter().flat_map(|d| strings(&d["passes"]).into_iter().chain(known_keys(d).into_iter().filter_map(|(k, _)| k.split('|').next().map(str::to_string)))).collect();
     for (k, reason) in &known {
         let mut parts = k.splitn(3, '|');
         let (pass, dir, message) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""), parts.next().unwrap_or(""));
@@ -477,7 +537,7 @@ fn apply_known(root: &Path, found: Vec<Finding>, write_known: bool) -> (Vec<Find
         } else if reason.trim().is_empty() {
             add(format!("the known {pass} entry \"{message}\" has no reason"));
         }
-        if head.is_some() && !at_head.contains(k) {
+        if head.is_some() && !at_head.contains(k) && established.contains(pass) {
             add(format!("the known {pass} entry \"{message}\" is new since HEAD; {KNOWN} only shrinks, fix the finding instead"));
         }
     }
@@ -504,6 +564,7 @@ pub fn check_with(root: &Path, write: bool, write_known: bool) -> Report {
             Some(t) => {
                 placement(root, p, t, &types[t], &mut found);
                 layer_targets(root, p, &types[t], &mut found);
+                ring_tests(root, p, &types[t], &mut found);
             }
         }
     }
@@ -520,7 +581,7 @@ pub fn check_with(root: &Path, write: bool, write_known: bool) -> Report {
         slot.1 += usize::from(!broken.contains(p.dir.as_str()));
     }
     let passing = typed.iter().filter(|p| !broken.contains(p.dir.as_str())).count();
-    let mut by_pass: BTreeMap<&str, usize> = ["membership", "placement", "edges", "drift"].into_iter().map(|p| (p, 0)).collect();
+    let mut by_pass: BTreeMap<&str, usize> = ["membership", "placement", "edges", "tests", "drift"].into_iter().map(|p| (p, 0)).collect();
     for f in &found {
         *by_pass.entry(f.pass).or_default() += 1;
     }

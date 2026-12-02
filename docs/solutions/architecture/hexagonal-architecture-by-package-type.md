@@ -254,7 +254,7 @@ Test types are those of `docs/solutions/testing/verification-ladder.md`. "Replac
 | domain | unit | nothing | tamil-writing's glyph rules; `#[cfg(test)]` beside a Rust domain function |
 | application | unit | the package's own port fakes | a leetcode-backend use case over `FakeLeetcode` and `FixedClock` (`backend/leetcode-backend/core/src/testing.rs`) |
 | driven adapter | contract: one generic test runs against the stand-in and against the real adapter over a loopback server, a temp dir or a stub binary on `PATH`; flow when the transport is an object passed in. Both run in-process, so by `verification-ladder.md` neither is an integration test | the transport: an injected `fetchImpl` or storage stub, a temp dir, a loopback server, a stub binary | `@lib/browser-client` against a fake `WF_BIN` and an HTTP server (contract) |
-| the built binary or image | integration: the real service started as it runs in production (its binary, process or image), with only the traffic to the services around it replaced; this is where the adapters are shown to reach their real dependencies the expected way | the services around it | `tests/blackbox` of the agent service; a package's `test:integration` script |
+| the built binary or image | integration: the real service started as it runs in production (its binary, process or image), with only the traffic to the services around it replaced; this is where the adapters are shown to reach their dependencies the expected way, a real one or a fake faithful enough to prove the mechanics | the services around it | `tests/blackbox` of the agent service; a package's `test:integration` script |
 | composition root and driving adapters | flow | ports only, plus native modules the harness stubs | a route through `createFlowApp` with `overrides`; a service's `api::app` driven with `oneshot` over core fakes |
 | ui (`ts-lib`, `ts-tool` pages) | one flow per exported screen or component family | ports only | a skin's screens rendered through `createFlowApp` |
 | app and lib (`ts-app`) | one flow per route in `tests/` over each feature's `testing/` fakes; `lib/` shims by unit test | ports only, plus native modules the harness stubs | `frontend/mla-tamagui/tests/flow` |
@@ -305,6 +305,27 @@ At pre-commit a change runs lint and unit tests of the layer it touched, plus th
 - A flow test boots the real composition root; its only injection is at ports. Frontend: `overrides: { '<key>': Partial<Ports> }` read by the composition root. Rust: the assembly function `main` calls, with core fakes and config passed as a struct. wf: each crate's flow tests spawn its thin binary through argv (the crate-split decision D1; the in-process `run(argv, world, io)` of the older spec is dropped), with the outside world doubled by `wf-testkit` and by the doubles of the crate that owns the port. Target for small tools: the entry function with fake adapter parameters.
 - Doubles live with the port's owner, never in a production ring and never as an env switch in production code.
 - No `vi.mock` of a project module in a flow test (oxlint rejects it, `frontend/.oxlintrc.json:126-134`). The target adds oxlint bans on `vi.spyOn` in flow tests and on `vi.mock` in library tests; neither is checked today.
+
+## Which rings still lack their tests, and the check that holds the line
+
+Each package type names the kind of test its rings need (`ringTests` in `clis/pipeline/data/package-types.json`, the same kinds as the tables above: `unit`, `contract`, `flow`). `wf check --layout` has a `tests` pass: a ring directory that exists and holds no test of its kind is a finding. TypeScript: a `*.test.*` file anywhere in the ring. Rust: a `#[test]` in the ring for `unit`; for `contract` and `flow` a `#[test]` in the ring or a file or folder of the crate's `tests/` named `contract*` (the older `integration*` counts) or `flow*`. The findings that exist today are recorded in `clis/pipeline/data/layout-known.json` (58 entries, 2 Dec 2026); the file only shrinks, so a new ring without its test fails the check and a test that lands removes its entry. The commit that introduced the pass was allowed to record the existing gaps once (`passes` in the known file).
+
+What the check cannot see: that a test is a good one, or that a flow or integration journey exists. It proves that no layer has no test of its kind; the journeys are the integration and e2e tiers above, which sit outside the rings.
+
+Gaps recorded on 2 Dec 2026 (ring, missing kind, packages):
+
+| Ring | Missing | Count | Packages |
+| --- | --- | --- | --- |
+| `adapters` | contract | 6 | `clis/harness-browser/plugins/device-frame-ui`, `app-config`, `navigation`, `orca-skin`, `tamagui-skin`, `tooling/browser-harness` |
+| `application` | unit | 1 | `backend/leetcode-auth-cookie-capture/core` |
+| `bin` | flow | 1 | `clis/electron-run` |
+| `core` | unit | 7 | `clis/harness-browser/plugins/device-frame-ui`, `keyboard`, `orca-skin`, `skin`, `tamagui-skin`, `webview-rpc`, `tooling/mimic-drivers` |
+| `data` | contract | 1 | `features/dashboards` |
+| `di` | flow | 2 | `features/dashboards`, `features/tamil-writing` |
+| `domain` | unit | 20 | `backend/remote-chat-agent/group-catalog`, `backend/remote-chat-agent/group-gateway`, `backend/remote-chat-agent/group-schedules`, `backend/remote-chat-agent/group-terminal`, `clis/agent-config-sync`, `clis/blob-cache`, `clis/conductor-serve`, `clis/deploy`, `clis/harness-browser`, `clis/harness-core`, `clis/orca-serve/core`, `clis/orca-serve/crypto`, `clis/orca-serve/map-agent`, `clis/orca-serve/map-git`, `clis/orca-serve/map-mobile`, `clis/pipeline-architecture`, `clis/rca-serve/core`, `clis/wf-kit`, `libraries/rca-core`, `libraries/rca-core/plugins/ladder` |
+| `infrastructure` | contract | 17 | `clis/deploy`, `clis/electron-run`, `clis/harness-flow`, `clis/http`, `clis/lib`, `clis/orca-serve/map-accounts`, `clis/orca-serve/map-browser`, `clis/orca-serve/map-hosted`, `clis/orca-serve/map-mobile`, `clis/orca-serve/map-schedules`, `clis/orca-serve/map-state`, `clis/orca-serve/map-terminal`, `clis/rca`, `clis/rca-serve`, `clis/t3-serve/http`, `clis/wf-bench`, `clis/wf-harness` |
+| `state` | unit | 2 | `features/dashboards`, `features/shell` |
+| `ui` | flow | 1 | `features/settings` |
 
 ## Retired
 
