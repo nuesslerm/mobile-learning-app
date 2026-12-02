@@ -29,8 +29,8 @@ async function violations(preset: string, variant: 'clean' | 'dirty', config: un
 
 const CASES: { preset: string; config: unknown; rules: string[]; entries?: string[] }[] = [
   {
-    preset: 'hexagonalFeature',
-    config: presets.hexagonalFeature({ root: 'src' }),
+    preset: 'tsFeature',
+    config: presets.tsFeature({ root: 'src' }),
     rules: [
       'data-imports-domain',
       'domain-imports-nothing',
@@ -47,14 +47,9 @@ const CASES: { preset: string; config: unknown; rules: string[]; entries?: strin
     ],
   },
   {
-    preset: 'hexagonalFeatureWidgets',
-    config: presets.hexagonalFeature({ root: 'src', widgets: ['widget'], subFeatures: ['sub'] }),
+    preset: 'tsFeatureWidgets',
+    config: presets.tsFeature({ root: 'src', widgets: ['widget'], subFeatures: ['sub'] }),
     rules: ['module-in-a-ring', 'state-imports-domain', 'ui-imports-domain-state'],
-  },
-  {
-    preset: 'presentationFeature',
-    config: presets.presentationFeature({ root: 'src' }),
-    rules: ['presentation-has-no-ring-beyond-ui', 'routes-imports-ui', 'state-imports-nothing', 'ui-imports-state'],
   },
   {
     preset: 'contractsPackage',

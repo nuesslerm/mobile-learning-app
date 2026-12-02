@@ -1,3 +1,3 @@
-const { presentationFeature } = require('../../../feature-kit/depcruise.presets.cjs');
+const { tsFeature } = require('../../../feature-kit/depcruise.presets.cjs');
 
-module.exports = presentationFeature({ root: 'src', appPrefix: '../../' });
+module.exports = tsFeature({ root: 'src', appPrefix: '../../' });

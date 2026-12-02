@@ -1,6 +1,6 @@
 {
   "name": "@lib/code-editor-api",
-  "arch": { "type": "hexagonal-library" },
+  "arch": { "type": "ts-lib" },
   "version": "0.0.1",
   "private": true,
   "description": "One typed, revision-stamped editing contract for the code editor: a pure core, rpc adapters over @lib/webview-rpc, a fake editor and the contract suite.",

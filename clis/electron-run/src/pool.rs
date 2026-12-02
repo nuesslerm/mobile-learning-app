@@ -30,7 +30,7 @@ fn plist_path(slot: u32) -> String {
 
 pub fn plist(slot: u32) -> String {
     format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict>\n<key>Label</key><string>{l}</string>\n<key>UserName</key><string>{u}</string>\n<key>ProgramArguments</key><array><string>/bin/sh</string><string>/Users/{u}/run.sh</string></array>\n<key>WorkingDirectory</key><string>/Users/{u}</string>\n<key>StandardOutPath</key><string>/Users/{u}/run.log</string>\n<key>StandardErrorPath</key><string>/Users/{u}/run.log</string>\n<key>RunAtLoad</key><true/>\n<key>LimitLoadToSessionType</key><string>Background</string>\n</dict></plist>\n",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict>\n<key>Label</key><string>{l}</string>\n<key>UserName</key><string>{u}</string>\n<key>ProgramArguments</key><array><string>/bin/sh</string><string>/Users/{u}/run.sh</string></array>\n<key>WorkingDirectory</key><string>/Users/{u}</string>\n<key>StandardOutPath</key><string>/Users/{u}/run.log</string>\n<key>StandardErrorPath</key><string>/Users/{u}/run.log</string>\n<key>RunAtLoad</key><true/>\n</dict></plist>\n",
         l = label(slot),
         u = user(slot)
     )

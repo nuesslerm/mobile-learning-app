@@ -2,9 +2,9 @@
 // The region below is generated from each feature's `arch` key by `wf check --layout --write`; a new feature directory needs no script edit.
 // BEGIN generated:feature-map
 const FEATURES = {
-  dashboards: { type: 'hexagonal-feature' },
-  leetcode: { type: 'hexagonal-feature', subFeatures: ['plan'] },
-  'tamil-writing': { type: 'hexagonal-feature' },
+  dashboards: { type: 'ts-feature' },
+  leetcode: { type: 'ts-feature', subFeatures: ['plan'] },
+  'tamil-writing': { type: 'ts-feature' },
 };
 const PACKAGES = ['coding-agent', 'settings'];
 // END generated:feature-map

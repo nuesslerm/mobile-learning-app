@@ -162,35 +162,35 @@ describe('the steps over random text', () => {
   };
 
   it('given random texts, when the caret is stepped by words from one end to the other, then every step is strictly monotone and never inside a surrogate pair', () => {
+    const violations: string[] = [];
     for (const text of texts(300)) {
       let forward = 0;
       while (forward < text.length) {
         const next = stepWords(text, forward, 1);
-        expect(next).toBeGreaterThan(forward);
-        expect(insidePair(text, next)).toBe(false);
-        forward = next;
+        if (!(next > forward) || insidePair(text, next)) violations.push(`forward ${JSON.stringify(text)} ${forward} -> ${next}`);
+        forward = Math.max(next, forward + 1);
       }
       let backward = text.length;
       while (backward > 0) {
         const next = stepWords(text, backward, -1);
-        expect(next).toBeLessThan(backward);
-        expect(insidePair(text, next)).toBe(false);
-        backward = next;
+        if (!(next < backward) || insidePair(text, next)) violations.push(`backward ${JSON.stringify(text)} ${backward} -> ${next}`);
+        backward = Math.min(next, backward - 1);
       }
     }
+    expect(violations).toEqual([]);
   });
 
   it('given random texts, when the caret is stepped by characters or lines, then it never lands inside a surrogate pair and stays in the text', () => {
+    const violations: string[] = [];
     for (const text of texts(300)) {
       for (let pos = 0; pos <= text.length; pos += 1) {
         for (const count of [-2, -1, 1, 2]) {
           for (const next of [stepChars(text, pos, count), stepLines(text, pos, count)]) {
-            expect(insidePair(text, next)).toBe(false);
-            expect(next).toBeGreaterThanOrEqual(0);
-            expect(next).toBeLessThanOrEqual(text.length);
+            if (insidePair(text, next) || next < 0 || next > text.length) violations.push(`${JSON.stringify(text)} ${pos} ${count} -> ${next}`);
           }
         }
       }
     }
+    expect(violations).toEqual([]);
   });
 });

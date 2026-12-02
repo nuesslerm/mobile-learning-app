@@ -33,6 +33,6 @@
     "react-native-markdown-display": "7.0.2"
   },
   "arch": {
-    "type": "component-library"
+    "type": "ts-lib"
   }
 }

@@ -31,6 +31,6 @@
     "vitest": "catalog:"
   },
   "arch": {
-    "type": "hexagonal-library"
+    "type": "ts-lib"
   }
 }

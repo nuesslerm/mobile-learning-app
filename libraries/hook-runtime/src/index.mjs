@@ -5,7 +5,7 @@
  * same mistake: they caught their own internal errors and exited 0. Claude Code
  * routes an exit-0 hook's stderr to the debug log ONLY, never the transcript,
  * so a permanently broken guard and a guard that keeps passing produce
- * identical evidence from inside a session. `agent-approve-guard` has this in
+ * identical evidence from inside a session. the approve guard has this in
  * its own history — a swallowed ENXIO silently disabled every guard rule for
  * every Bash/Edit/Write call, with nothing surfaced anywhere.
  *
@@ -71,7 +71,7 @@ export function block(message) {
  * Reads fd 0 rather than '/dev/stdin': a sandboxed container can back a piped
  * stdin with an anonymous pipe that has no /dev/stdin device node, so
  * readFileSync on the path throws ENXIO while the pipe itself has data ready.
- * That exact failure silently disabled agent-approve-guard once.
+ * That exact failure silently disabled the approve guard once.
  *
  * A read or parse failure is NOT_ENFORCING, never PROCEED: Claude Code always
  * sends valid JSON, so failing here means the hook is not guarding and that has

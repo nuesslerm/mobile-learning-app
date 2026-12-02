@@ -13,10 +13,8 @@ const EXTERNAL = [...NON_SOURCE_NPM, 'npm-no-pkg', 'npm-unknown', 'unknown'];
 // The ring names and edges of each feature type; generated from clis/pipeline/data/package-types.json by `wf check --layout --write`.
 // BEGIN generated:rings
 const RINGS = {
-  'hexagonal-feature': { domain: [], data: ['domain'], state: ['domain'], ui: ['domain', 'state'], di: ['domain', 'data', 'state'], routes: ['di', 'ui'] },
-  'presentation-feature': { state: [], ui: ['state'], routes: ['ui'] },
-  'component-library': { ports: [], core: ['ports'], adapters: ['core', 'ports'] },
-  'hexagonal-library': { ports: [], core: ['ports'], adapters: ['core', 'ports'] },
+  'ts-feature': { domain: [], data: ['domain'], state: ['domain'], ui: ['domain', 'state'], di: ['domain', 'data', 'state'], routes: ['di', 'ui'] },
+  'ts-lib': { ports: [], core: ['ports'], adapters: ['core', 'ports'], ui: ['core', 'ports'] },
 };
 // END generated:rings
 
@@ -58,11 +56,11 @@ function ringRules(root, rings, extra = {}, testsFree = true) {
 }
 
 /** @param {{ root: string, appPrefix?: string, widgets?: string[], subFeatures?: string[] }} o root: 'src' or 'features/<name>'; appPrefix: where `app/`, `app-shell/`, `lib/` sit relative to the cruise cwd; widgets: self-contained directories that count as ui; subFeatures: directories that repeat the ring names inside themselves */
-function hexagonalFeature({ root = 'src', appPrefix = '', widgets = [], subFeatures = [] } = {}) {
+function tsFeature({ root = 'src', appPrefix = '', widgets = [], subFeatures = [] } = {}) {
   const extra = { widgets, subFeatures };
   const inApp = root.startsWith('features/');
   const own = inApp ? root.split('/')[1] : '';
-  const rings = RINGS['hexagonal-feature'];
+  const rings = RINGS['ts-feature'];
   const production = { pathNot: TESTS };
   const notTesting = Object.keys(rings);
   return {
@@ -108,17 +106,6 @@ function hexagonalFeature({ root = 'src', appPrefix = '', widgets = [], subFeatu
     ],
     options: options(),
   };
-}
-
-/** `ui/`, `routes/` and an optional `state/`: no domain, data, di or ports. */
-function presentationFeature({ root = 'src', appPrefix = '' } = {}) {
-  const base = hexagonalFeature({ root, appPrefix });
-  const keep = new Set(['no-circular', 'feature-is-a-leaf', 'feature-does-not-import-the-shell', 'only-di-reads-app-di']);
-  const extra = [
-    rule('presentation-has-no-ring-beyond-ui', 'a presentation feature has ui/, routes/ and state/ only', { path: `^${root}/` }, { path: `^${root}/${dirs(['domain', 'data', 'di'])}/` }),
-    ...ringRules(root, RINGS['presentation-feature']),
-  ];
-  return { forbidden: [...base.forbidden.filter((r) => keep.has(r.name)), ...extra], options: options() };
 }
 
 /** A flat `src/` of schemas: zod is the only dependency. */
@@ -214,4 +201,4 @@ function harness({ src = 'src' } = {}) {
   };
 }
 
-module.exports = { hexagonalFeature, presentationFeature, contractsPackage, appShell, pure, hexagonal, component, harness };
+module.exports = { tsFeature, contractsPackage, appShell, pure, hexagonal, component, harness };

@@ -113,7 +113,7 @@ Between packages one rule replaces a dependency list per type: a package imports
 
 Glue (a script that only sequences other programs) is not a package: its decision goes into wf (root rule: capability goes in a `clis/*` package) or into a `ts-tool`. There is no TypeScript service type (empty since vm-ops-api moved to Rust, `docs/plans/vm-ops-api-rs/plan.md`).
 
-Today the manifest holds 14 types (10 Rust, 4 TypeScript); issue 117 section E0 moves it to these eight. Mapping: `rust-core` and `rust-rs` become `rust-service`; `rust-single-hexagon` and `cli-crate` become `rust-cli` (the old `adapters` ring is `infrastructure`); `rust-flat-core`, `rust-group`, `rust-contract`, `rust-flat-adapter`, `library` and `rust-testkit` become `rust-lib`; `hexagonal-feature` and `presentation-feature` become `ts-feature`; `hexagonal-library` and `component-library` become `ts-lib`; `ts-tool`, `ts-app` and `config` are new.
+Today the manifest holds 12 types: the 10 Rust ones below, and the TypeScript ones already collapsed to `ts-feature` and `ts-lib` (2 Dec 2026); issue 117 section E0 moves the rest to these eight. Mapping: `rust-core` and `rust-rs` become `rust-service`; `rust-single-hexagon` and `cli-crate` become `rust-cli` (the old `adapters` ring is `infrastructure`); `rust-flat-core`, `rust-group`, `rust-contract`, `rust-flat-adapter`, `library` and `rust-testkit` become `rust-lib`; `hexagonal-feature` and `presentation-feature` become `ts-feature`; `hexagonal-library` and `component-library` become `ts-lib`; `ts-tool`, `ts-app` and `config` are new.
 
 Decision on the 13 capability-group crates, 2 Dec 2026: they stay separate `rust-lib` crates carrying only `application/`, not modules of `service-core`. Measured the same day: 13 crates, about 14,100 lines, each depending on `rca-agent-core`, `rca-exec-channel` and its own `agent-api-*` and `exec-*` crates. Merging them would make every group edit rebuild and retest all of them, which the crate-split decision (D1) and the sub-minute pre-commit goal of issue 117 rule out. The same holds for `host`, `opencode` and `speech`. Other choice: merge into `service-core/application/<group>/`; the cost is the rebuild above.
 
@@ -286,7 +286,8 @@ A ring needs only the tests that fail when its own behavior breaks; a rule alrea
 | routes | TypeScript feature | covered by the ui flow of the route it mounts | a `routes/` file changed | when `ui/` or `di/` changed |
 | adapters | TypeScript library | one integration test per adapter, as for `infrastructure` | arch rules only | with the crate's or package's tests when `adapters/` changed |
 | bin | Rust | one thin-binary flow per command (a CLI spawns its `src/bin` through argv) or the service's assembly function | arch rules only | with the crate's tests |
-| core, ports | TypeScript library | `core`: unit tests as for `domain`; `ports`: types only, no tests | a `core/` file changed | with the package's tests |
+| core | TypeScript library | unit tests as for `domain`: one per rule and edge case | a `core/` file changed | with the package's tests |
+| ports | TypeScript library | types only, no tests; a port is exercised through the adapter contract test | arch rules only | with the package's tests |
 | testing | every ring package | no tests of its own; a double is exercised by the rings that use it, and by one contract test against the real adapter | the ring's arch rule only | with the package's tests |
 | infrastructure | Rust | one integration test per adapter against a loopback server, temp dir or stub binary | arch rules only | with the crate's tests when `infrastructure/` changed |
 | api | Rust service | one `oneshot` flow per route over core fakes | arch rules only | with the crate's tests when `api/` or the core changed |

@@ -1,7 +1,7 @@
 {
   "name": "@feature/coding-agent",
   "arch": {
-    "type": "hexagonal-feature"
+    "type": "ts-feature"
   },
   "version": "0.0.0",
   "private": true,

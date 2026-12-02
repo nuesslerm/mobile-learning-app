@@ -37,6 +37,6 @@
     "@lib/tamagui-design-system": "workspace:*"
   },
   "arch": {
-    "type": "component-library"
+    "type": "ts-lib"
   }
 }

@@ -1,7 +1,7 @@
 {
   "name": "@feature/settings",
   "arch": {
-    "type": "presentation-feature"
+    "type": "ts-feature"
   },
   "version": "0.0.0",
   "private": true,
