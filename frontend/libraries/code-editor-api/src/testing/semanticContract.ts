@@ -276,6 +276,10 @@ const sampleOf = (op: SemanticStepOp, node: Range): Step => {
       return { op, node, header: 'for i in range(2)' };
     case 'insertSnippet':
       return { op, at: { before: node }, text: 'x' };
+    case 'renameSymbol':
+      return { op, at: node.from, to: 'renamed' };
+    case 'extractNode':
+      return { op, node, name: 'extracted' };
     case 'reindentBlock':
     case 'unwrapNode':
     case 'deleteNode':

@@ -14,6 +14,8 @@ const MAX_COMPLETIONS = 200;
 const COMPLETION_LABEL = /^[\w$]{1,64}$/;
 const MAX_TREE_BUDGET_MS = 1000;
 const MAX_HEADER = 200;
+const MAX_NAME = 80;
+const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const MAX_SNIPPET = 4000;
 const MAX_REINDENT = 8;
 const LABEL = /^[a-z0-9][a-z0-9.-]{0,31}$/;
@@ -71,8 +73,17 @@ function parseSemanticStep(value: Record<string, unknown>, op: SemanticStepOp, p
     if (text.trim() === '' || text.length > MAX_SNIPPET) return bad(`${path}.text`, `a snippet is 1 to ${MAX_SNIPPET} characters and not blank`);
     return { ok: true, value: { op, at: at.value, text } };
   }
+  if (op === 'renameSymbol') {
+    if (!isInt(value.at)) return bad(`${path}.at`, 'at is a non-negative integer');
+    if (typeof value.to !== 'string' || value.to.length > MAX_NAME || !IDENTIFIER.test(value.to)) return bad(`${path}.to`, `to is an identifier of at most ${MAX_NAME} characters`);
+    return { ok: true, value: { op, at: value.at, to: value.to, ...guard } };
+  }
   const node = parseTarget(value.node, `${path}.node`);
   if (!node.ok) return node;
+  if (op === 'extractNode') {
+    if (typeof value.name !== 'string' || value.name.length > MAX_NAME || !IDENTIFIER.test(value.name)) return bad(`${path}.name`, `name is an identifier of at most ${MAX_NAME} characters`);
+    return { ok: true, value: { op, node: node.value, name: value.name, ...guard } };
+  }
   if (op === 'reindentBlock') {
     const by = value.by;
     if (by !== undefined && !(typeof by === 'number' && Number.isInteger(by) && Math.abs(by) <= MAX_REINDENT)) return bad(`${path}.by`, `by is an integer from -${MAX_REINDENT} to ${MAX_REINDENT}`);

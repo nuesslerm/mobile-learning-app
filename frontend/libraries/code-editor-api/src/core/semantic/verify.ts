@@ -9,6 +9,8 @@ export type Expectation = {
   /** ranges of the base document the step removes: the nodes wholly inside them are left out of the comparison */
   readonly removed?: readonly Range[];
   /** where the nodes the step writes must sit: the root, the block that starts at this position of the base document, or anywhere ('any': a re-indent that may leave its block); and what they must look like, comments apart */
+  /** the step rewrites text inside statements (a name), so what it writes is no statement and the whole outline must keep its shape */
+  readonly inline?: true;
   readonly writes?: { readonly parent: 'root' | 'any' | Pos; readonly shapes?: readonly Shape[] };
 };
 
@@ -93,10 +95,11 @@ const refuse = (range: Range, message: string): Verified => ({ ok: false, error:
 export function verifyStructure({ language, base, result, changes, written, expectations }: VerifyInput): Verified {
   const after = outline(language, result);
   const removed = expectations.flatMap((expectation) => expectation?.removed ?? []);
-  const outside = mismatch(language, prune(after, written.flatMap((range) => (range ? [range] : []))), shapeOf(language, prune(outline(language, base), removed)));
+  const lines = written.map((range, step) => (expectations[step]?.inline ? null : range));
+  const outside = mismatch(language, prune(after, lines.flatMap((range) => (range ? [range] : []))), shapeOf(language, prune(outline(language, base), removed)));
   if (outside) return refuse(outside, 'the edit changes the structure of the code outside the lines it was meant to touch');
 
-  for (const [step, range] of written.entries()) {
+  for (const [step, range] of lines.entries()) {
     if (!range) continue;
     const writes = expectations[step]?.writes;
     if (!writes) return refuse(range, 'the edit writes text that no step vouched for');

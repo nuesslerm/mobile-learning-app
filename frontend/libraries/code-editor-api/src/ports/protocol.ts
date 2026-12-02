@@ -23,7 +23,7 @@ export type Point =
   | { readonly at: Pos; readonly assoc: Assoc }
   | { readonly step: number; readonly edge?: 'start' | 'end'; readonly offset?: number }; // new: edge defaults to 'start'
 
-export const SEMANTIC_STEP_OPS = ['moveNode', 'wrapNode', 'unwrapNode', 'deleteNode', 'duplicateNode', 'insertSnippet', 'reindentBlock'] as const; // whole-line edits of syntax nodes: an engine announces one only when its host can parse another text
+export const SEMANTIC_STEP_OPS = ['moveNode', 'wrapNode', 'unwrapNode', 'deleteNode', 'duplicateNode', 'insertSnippet', 'reindentBlock', 'renameSymbol', 'extractNode'] as const; // whole-line edits of syntax nodes: an engine announces one only when its host can parse another text
 export type SemanticStepOp = (typeof SEMANTIC_STEP_OPS)[number];
 // where a node or a snippet goes: beside a reference run of statements, or inside the owner of a block (`block` picks among the blocks of a compound, through its clauses)
 export type Destination =
@@ -41,7 +41,9 @@ export type Step =
   | { readonly op: 'wrapNode'; readonly node: Target; readonly header: string; readonly expect?: string } // header: the line without its colon or brace, `for i in range(n)`
   | { readonly op: 'unwrapNode' | 'deleteNode' | 'duplicateNode'; readonly node: Target; readonly expect?: string }
   | { readonly op: 'insertSnippet'; readonly at: Destination; readonly text: string }
-  | { readonly op: 'reindentBlock'; readonly node: Target; readonly by?: number }; // by in indent units; omitted = normalise
+  | { readonly op: 'reindentBlock'; readonly node: Target; readonly by?: number } // by in indent units; omitted = normalise
+  | { readonly op: 'renameSymbol'; readonly at: Pos; readonly to: string; readonly expect?: string } // every identifier of the document spelled like the one at `at` (strings and comments excluded); expect: the name it must have
+  | { readonly op: 'extractNode'; readonly node: Target; readonly name: string; readonly expect?: string }; // the run's lines become a call of a new function `name`, which is written at the end of the document
 export type StepOp = Step['op'];
 export type SemanticStep = Extract<Step, { readonly op: SemanticStepOp }>;
 
@@ -120,7 +122,7 @@ export const CORE_REQUEST_NAMES = ['hello', 'read', 'apply', 'history', 'load', 
 export const OPTIONAL_REQUEST_NAMES = ['tree'] as const satisfies readonly RequestName[]; // announced in hello only by an engine whose host can answer them
 export const REQUEST_NAMES = [...CORE_REQUEST_NAMES, ...OPTIONAL_REQUEST_NAMES] as const satisfies readonly RequestName[]; // every name a page serves
 
-export type NotANodeReason = 'no-statement' | 'shares-line' | 'not-in-block' | 'damaged' | 'not-unwrappable';
+export type NotANodeReason = 'no-statement' | 'shares-line' | 'not-in-block' | 'damaged' | 'not-unwrappable' | 'not-an-identifier';
 export type WouldNotParseReason = 'syntax' | 'structure';
 export type EditorError =
   | { readonly code: 'not-ready'; readonly message: string }
