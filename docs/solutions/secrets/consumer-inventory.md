@@ -25,7 +25,7 @@ Source: `grep -rnE "BWS_|bws |wf secret (get|sync-env|verify)|secrets\.[A-Z_]+|s
 | `.github/workflows/tailscale-auth-key-expiry.yml` | `BWS_CI_DEPLOY_ACCESS_TOKEN` | GH secret | `check-ts-key-expiry` |
 | `.github/workflows/repomix-gemini-context.yml` (L73) | `GCLOUD_DRIVE_CREDENTIALS_DB_B64` | `wf secret get` writes a credentials file on the runner | `gem-sync` (the broker runs the upload; the credential never reaches the runner) |
 | `backend/*/docker-entrypoint.sh`, `backend/*/.env.defaults` | per-service secrets via generated `.env` | `wf secret sync-env --for <app>` | service injection, scoped by `registry.json` / `groups.json` |
-| `clis/secrets/src/secrets/backend.rs` | three Bitwarden tokens: deploy read, deploy edit, `BWS_CI_DEPLOY_ACCESS_TOKEN` | resolved from env or keychain | Bitwarden adapter moves behind the broker's `SecretStore` port; `wf` keeps only the local `macos` keychain backend |
+| `clis/secrets/src/infrastructure/secrets/backend.rs` | three Bitwarden tokens: deploy read, deploy edit, `BWS_CI_DEPLOY_ACCESS_TOKEN` | resolved from env or keychain | Bitwarden adapter moves behind the broker's `SecretStore` port; `wf` keeps only the local `macos` keychain backend |
 
 ## Findings that shape the design
 - Three distinct Bitwarden credentials exist (deploy read, deploy edit, CI read). The broker should hold one read credential and one edit credential, and the edit one is reachable only from `rotate-*` operations.

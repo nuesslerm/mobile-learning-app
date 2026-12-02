@@ -1,0 +1,220 @@
+//! Static checks of the resolved Nx targets used by the local gate and CI.
+use serde_json::{json, Map, Value};
+use std::path::Path;
+use std::process::Command;
+
+pub(crate) const EXCEPTIONS: &str = "clis/pipeline/data/task-config-exceptions.json";
+
+fn read(path: &Path) -> Result<Value, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+fn graph(root: &Path) -> Result<Value, String> {
+    let file = tempfile::Builder::new().suffix(".json").tempfile().map_err(|e| e.to_string())?;
+    let output = Command::new(crate::infrastructure::nx::bin(root)?)
+        .args(["graph", "--file"])
+        .arg(file.path())
+        .current_dir(root)
+        .env("NX_DAEMON", "false")
+        .env("NX_NO_CLOUD", "true")
+        .env("NX_ISOLATE_PLUGINS", "false")
+        .output()
+        .map_err(|e| format!("cannot read Nx project graph: {e}"))?;
+    if !output.status.success() {
+        return Err(format!("Nx project graph failed: {}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr)));
+    }
+    read(file.path())
+}
+
+pub(crate) fn relevant(file: &str) -> bool {
+    crate::infrastructure::test_plan::shapes_the_nx_graph(file) || matches!(file, EXCEPTIONS | "pnpm-workspace.yaml")
+        || file.rsplit('/').next().is_some_and(|name| name.starts_with(".oxlintrc"))
+}
+
+fn managed(target: &str) -> bool {
+    matches!(target, "lint" | "check:imports" | "typecheck" | "test:unit" | "test:flow" | "test:integration")
+        || (target.starts_with("cargo-") && target != "cargo-verify-deployed")
+        || ["lint:", "test:unit:", "e2e-", "replay-"].iter().any(|prefix| target.starts_with(prefix))
+}
+
+fn path_input(path: &str) -> bool {
+    let path = path.strip_prefix('!').unwrap_or(path);
+    path.starts_with("{workspaceRoot}/") || path.starts_with("{projectRoot}/")
+}
+
+fn inputs_valid(inputs: &Value, named: &Value, defaults: &Value) -> bool {
+    inputs.as_array().is_some_and(|inputs| !inputs.is_empty() && inputs.iter().all(|input| {
+        if let Some(name) = input.as_str() {
+            let local = name.strip_prefix('^').unwrap_or(name);
+            path_input(name) || named.get(local).is_some() || defaults.get(local).is_some()
+        } else if let Some(file) = input.get("fileset") {
+            file.as_str().is_some_and(path_input)
+        } else {
+            input.as_object().is_some_and(|obj| {
+                obj.keys().any(|key| matches!(key.as_str(), "input" | "env" | "runtime" | "externalDependencies" | "dependentTasksOutputFiles"))
+            })
+        }
+    }))
+}
+
+fn has_source_input(inputs: &Value, dir: &str, named: &Value, defaults: &Value, depth: usize) -> bool {
+    depth < 16 && inputs.as_array().is_some_and(|inputs| inputs.iter().any(|input| {
+        let Some(name) = input.as_str().or_else(|| input["fileset"].as_str()) else { return false };
+        if name.starts_with("{projectRoot}/") {
+            return true;
+        }
+        if let Some(path) = name.strip_prefix("{workspaceRoot}/") {
+            return dir == "." || path.strip_prefix(dir).is_some_and(|path| path.starts_with('/'));
+        }
+        named.get(name).or_else(|| defaults.get(name)).is_some_and(|inputs| has_source_input(inputs, dir, named, defaults, depth + 1))
+    }))
+}
+
+fn dependency_valid(dependency: &Value, own: &Map<String, Value>, nodes: &Map<String, Value>) -> bool {
+    if let Some(name) = dependency.as_str() {
+        return name.strip_prefix('^').is_some_and(|name| !name.is_empty()) || own.contains_key(name);
+    }
+    let Some(target) = dependency.get("target").and_then(Value::as_str) else { return false };
+    match dependency.get("projects") {
+        None => dependency["dependencies"] == true || own.contains_key(target),
+        Some(Value::Array(projects)) => projects.iter().all(|name| {
+            name.as_str().and_then(|name| nodes.get(name)).and_then(|node| node["data"]["targets"].get(target)).is_some()
+        }),
+        Some(Value::String(projects)) => matches!(projects.as_str(), "self" | "dependencies"),
+        _ => false,
+    }
+}
+
+fn audit(graph: &Value, defaults: &Value, exceptions: &Value, packages: &[crate::infrastructure::verify::Package], cargo_projects: &[String]) -> Result<Value, String> {
+    let nodes = graph["graph"]["nodes"].as_object().filter(|nodes| !nodes.is_empty()).ok_or("Nx graph contains no projects")?;
+    let exceptions = exceptions.as_object().ok_or("task config exceptions must be a project-to-reason object")?;
+    let mut findings = Vec::new();
+    for package in packages {
+        if !nodes.values().any(|node| node["data"]["root"] == package.dir) {
+            findings.push(format!("{}: workspace package at {} has no Nx project", package.name, package.dir));
+        }
+    }
+    for project in cargo_projects {
+        if !nodes.get(project).is_some_and(|node| node["data"]["targets"].get("cargo-clippy").is_some()) {
+            findings.push(format!("{project}: Cargo package needs an Nx cargo-clippy target"));
+        }
+    }
+    let mut checked = 0;
+    let empty = Map::new();
+    for (project, node) in nodes {
+        let data = &node["data"];
+        let targets = data["targets"].as_object().unwrap_or(&empty);
+        let unlinted = !targets.contains_key("lint") && !targets.contains_key("cargo-clippy");
+        let has_tag = |tag: &str| data["tags"].as_array().is_some_and(|tags| tags.iter().any(|item| item == tag));
+        let dir = data["root"].as_str().unwrap_or(".");
+        let generated = (dir.starts_with("e2e/") && has_tag("e2e"))
+            || (project.starts_with("cargo-") && has_tag("rust") && targets.is_empty());
+        if unlinted && !generated && !exceptions.contains_key(project) {
+            findings.push(format!("{project}: no lint or cargo-clippy target. Add the target or document which lint covers the package."));
+        }
+        for (target, config) in targets {
+            let cache = config["cache"] == true;
+            if !cache && !managed(target) {
+                continue;
+            }
+            checked += 1;
+            let mut problem = |reason: &str| findings.push(format!("{project}:{target}: {reason}"));
+            if !cache {
+                problem("set cache: true for this check");
+            }
+            let inputs = &config["inputs"];
+            let named = &data["namedInputs"];
+            if !inputs_valid(inputs, named, defaults) {
+                problem("declare valid cache inputs");
+            } else if (target == "lint" || target.starts_with("lint:") || target == "cargo-clippy")
+                && !has_source_input(inputs, dir, named, defaults, 0)
+            {
+                problem("include the project's linted files in the cache inputs");
+            }
+            if config.get("outputs").is_some_and(|outputs| !outputs.as_array().is_some_and(|outputs| outputs.iter().all(|output| {
+                output.as_str().is_some_and(|path| path_input(path) && !path.starts_with('!') && !path.split('/').any(|part| part == ".."))
+            }))) {
+                problem("declare cache outputs under {projectRoot} or {workspaceRoot}");
+            }
+            if config.get("dependsOn").is_some_and(|deps| !deps.as_array().is_some_and(|deps| deps.iter().all(|dep| dependency_valid(dep, targets, nodes)))) {
+                problem("dependsOn names a missing or invalid task");
+            }
+            if target == "cargo-clippy" && !config["inputs"].as_array().is_some_and(|inputs| inputs.iter().any(|input| input["externalDependencies"] == json!([]))) {
+                problem("Rust lint inputs must exclude npm dependencies");
+            }
+        }
+    }
+    for (project, reason) in exceptions {
+        let targets = &nodes.get(project).unwrap_or(&Value::Null)["data"]["targets"];
+        if !nodes.contains_key(project) || targets.get("lint").is_some() || targets.get("cargo-clippy").is_some() {
+            findings.push(format!("{project}: remove the stale lint exception"));
+        }
+        if reason.as_str().is_none_or(|reason| reason.trim().is_empty()) {
+            findings.push(format!("{project}: explain the lint exception"));
+        }
+    }
+    Ok(json!({ "ok": findings.is_empty(), "projects": nodes.len(), "tasks": checked, "findings": findings }))
+}
+
+pub(crate) fn run(root: &Path) -> i32 {
+    let report = (|| {
+        let defaults = read(&root.join("nx.json"))?;
+        let exceptions = read(&root.join(EXCEPTIONS))?;
+        let packages = crate::infrastructure::verify::workspace_packages(root)?;
+        let cargo_projects = crate::infrastructure::test_plan::cargo_lint_projects(root, &packages)?;
+        audit(&graph(root)?, &defaults["namedInputs"], &exceptions, &packages, &cargo_projects)
+    })().unwrap_or_else(|error: String| json!({ "ok": false, "findings": [error] }));
+    println!("{report}");
+    i32::from(report["ok"] != true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_the_task_graph_when_a_package_loses_lint_or_invalidates_cache_config_then_the_report_names_it() {
+        // Given a lint target with an inherited input and a dependency on a local task
+        let mut graph = json!({"graph":{"nodes":{"pkg":{"data":{"root":"pkg","targets":{
+            "lint":{"cache":true,"inputs":["default"],"dependsOn":["prepare"]},
+            "prepare":{"outputs":[]}
+        }}}}}});
+        let defaults = json!({"default":["{projectRoot}/**/*"]});
+        let exceptions = json!({});
+        let new = [crate::infrastructure::verify::Package { name: "new".into(), dir: "new".into(), deps: vec![] }];
+
+        // When the lint target is valid, the check passes
+        assert_eq!(audit(&graph, &defaults, &exceptions, &[], &[]).unwrap()["ok"], true);
+
+        // When another package is absent from the graph and lint metadata is malformed
+        let lint = &mut graph["graph"]["nodes"]["pkg"]["data"]["targets"]["lint"];
+        lint["inputs"] = json!(["missing"]);
+        lint["outputs"] = json!(["../outside"]);
+        lint["dependsOn"] = json!(["missing"]);
+        lint["cache"] = json!(false);
+        let report = audit(&graph, &defaults, &exceptions, &new, &["crate-new".into()]).unwrap();
+
+        // Then the report names the package and each broken part of the lint target
+        assert_eq!(report["findings"].as_array().unwrap().len(), 6);
+        assert_eq!(report["ok"], false);
+        assert!(report["findings"].to_string().contains("pkg:lint"));
+        assert!(report["findings"].to_string().contains("new: workspace package"));
+        assert!(report["findings"].to_string().contains("crate-new: Cargo package"));
+
+        graph["graph"]["nodes"]["pkg"]["data"]["targets"].as_object_mut().unwrap().remove("lint");
+        assert_eq!(audit(&graph, &defaults, &exceptions, &[], &[]).unwrap()["ok"], false);
+        assert_eq!(audit(&graph, &defaults, &json!({"pkg":"lint runs through its owner"}), &[], &[]).unwrap()["ok"], true);
+    }
+
+    #[test]
+    fn given_a_staged_source_edit_when_checking_for_task_metadata_changes_then_no_static_audit_is_needed() {
+        // Given source, package metadata and shared config, only the metadata can alter the task setup.
+        assert!(!relevant("clis/t3-serve/src/lib.rs"));
+        assert!(!relevant("frontend/libraries/logging/src/types.ts"));
+        assert!(!relevant("docs/solutions/ci/cache-layers.md"));
+        assert!(relevant("frontend/libraries/logging/package.json"));
+        assert!(relevant("frontend/.oxlintrc.json"));
+        assert!(relevant("nx.json"));
+    }
+}

@@ -1,7 +1,7 @@
 //! In-memory doubles of every port, and a deterministic entropy source.
-use crate::boxes::KeyPair;
-use crate::entropy::Entropy;
-use crate::ports::{Device, DeviceRegistry, KeyPairStore, StoreError};
+use crate::domain::boxes::KeyPair;
+use crate::domain::entropy::Entropy;
+use crate::domain::ports::{Device, DeviceRegistry, KeyPairStore, StoreError};
 use std::sync::Mutex;
 
 /// Fills each request with the next bytes of a repeating pattern, so every nonce and key is predictable.

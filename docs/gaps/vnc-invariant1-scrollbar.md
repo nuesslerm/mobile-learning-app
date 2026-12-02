@@ -2,7 +2,7 @@
 status: blocked
 area: vnc-auth
 paths:
-  - "clis/wf-login/src/vnc/desktop.rs"
+  - "clis/wf-login/src/infrastructure/vnc/desktop.rs"
   - "clis/cdp/src/infrastructure/attached.rs"
   - "clis/cdp/src/infrastructure/measure_launch.js"
   - "clis/vnc-auth-capture/docker/custom-cont-init.d/20-kiosk-chromium.sh"
@@ -30,7 +30,7 @@ code.
 ## Why blocked
 
 The re-run has no entry point. The login browser is now one headless Chromium with no display server
-(`clis/wf-login/src/vnc/desktop.rs:1-4`); its 393x852 is the emulated viewport `VIEWPORT` (`clis/wf-login/src/vnc/desktop.rs:20`),
+(`clis/wf-login/src/infrastructure/vnc/desktop.rs:1-4`); its 393x852 is the emulated viewport `VIEWPORT` (`clis/wf-login/src/infrastructure/vnc/desktop.rs:20`),
 applied over CDP, and the `Launcher` there exposes no invariants method. The Rust port gave `Launcher` a
 `check_launch_invariants` method and ran the pass on every navigation (9b03b119d); both were removed when the login
 browser became headless Chromium (7dbaa9b63), so the pass waits on `docs/gaps/vnc-launch-url-skips-invariants.md` to give
@@ -38,7 +38,7 @@ it a caller again.
 
 The re-run could not exercise the scrollbar case anyway, for two reasons. The same commit (7dbaa9b63) launches the
 login Chromium with `--hide-scrollbars` (`OWN_FLAGS`, `clis/vnc-auth-capture/docker/custom-cont-init.d/20-kiosk-chromium.sh:21`),
-and the 393x852 viewport is applied by `emulate_phone` with `mobile: true` (`clis/wf-login/src/vnc/desktop.rs` ->
+and the 393x852 viewport is applied by `emulate_phone` with `mobile: true` (`clis/wf-login/src/infrastructure/vnc/desktop.rs` ->
 `clis/cdp/src/infrastructure/attached.rs`, `Emulation.setDeviceMetricsOverride`), which makes Chromium use overlay scrollbars that take no
 width. Measured on 19 Oct with Chromium 1194 on a 5000 px `width=device-width` page at a 393x852 override,
 `innerWidth - documentElement.clientWidth` is 0 with `mobile: true` whether or not the flag is set; with `mobile: false` it is
@@ -66,7 +66,7 @@ to the layout width (`clis/cdp/src/infrastructure/attached.rs:513-514`), passes 
 (`attached.rs:515-519`), and uses raw equality only for the `overflow` label (`attached.rs:520-529`). No test pins it:
 `clis/cdp/tests/flow.rs` never calls `check_launch_invariants`, and its only scrollbar assertion (`flow.rs:126-129`) checks
 that `emulate_mobile` pins the gutter with `mobile: true`, not invariant 1. Nothing calls the method either: it appears only
-at its definition (`attached.rs:502`), and none of the `Launcher`'s public methods in `clis/wf-login/src/vnc/desktop.rs`
+at its definition (`attached.rs:502`), and none of the `Launcher`'s public methods in `clis/wf-login/src/infrastructure/vnc/desktop.rs`
 (`desktop.rs:202-294`) runs the invariants. The login browser still cannot produce a scrollbar: it starts with
 `--hide-scrollbars` (`clis/vnc-auth-capture/docker/custom-cont-init.d/20-kiosk-chromium.sh:21`), and
 `apply_mobile_emulation` (`desktop.rs:105-106`, called at 119 and 176) goes through `emulate_phone`, which hard-codes

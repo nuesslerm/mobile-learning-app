@@ -3,12 +3,12 @@
 //! through that workspace's executor. Their results are the executor's (`exec-fs`, `exec-git`): the service relays them unchanged, and an
 //! executor's failure with its own code. A workspace is the executor's root, a directory under it, or a worktree under the executor's worktree
 //! base; paths are always relative to the workspace.
+mod domain;
+
 use agent_api_proto::{text, GroupName, Method, ParamError};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-pub mod edit;
-pub mod worktrees;
 
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -313,3 +313,5 @@ mod tests {
         assert_eq!(workspace_param(&json!({"workspace": ""})).unwrap_err().0, "workspace is required");
     }
 }
+
+pub use domain::{edit, worktrees};

@@ -2,27 +2,25 @@
 //! conversationCommand), `agent.launch`, `agent.launchReplay` and `nativeChat.*`. An Orca chat session is an rca thread (the session id is the
 //! thread id), a send is a turn, a cancel a forced stop (it holds the queue), and the phone's journal is the thread's events folded (`fold`); the journal cursor is
 //! the thread's `seq`. Nothing here touches a disk or a process.
-mod agent;
-mod attach;
-mod catalog;
-mod fold;
-mod ids;
-mod interrupted;
-mod journal;
-mod launch;
-mod native_stream;
-mod ops;
-mod queued;
-mod skills;
-mod respond;
-mod rewind;
-mod session;
-mod status_stream;
-mod stream;
-mod vault;
-mod clipboard;
-mod speech;
 
+mod domain;
+mod infrastructure;
+
+use infrastructure::attach;
+use infrastructure::catalog;
+use infrastructure::session;
+use infrastructure::clipboard;
+use infrastructure::interrupted;
+use infrastructure::launch;
+use infrastructure::native_stream;
+use infrastructure::queued;
+use infrastructure::respond;
+use infrastructure::rewind;
+use infrastructure::skills;
+use infrastructure::speech;
+use infrastructure::status_stream;
+use infrastructure::stream;
+use infrastructure::vault;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
@@ -33,9 +31,9 @@ use orca_core::wire::{self, string_field, Failure};
 use orca_core::{Area, Ctx, Kind, Method, NotOffered, Subscription};
 use serde_json::{json, Value};
 
-pub use attach::max_bytes;
-pub use catalog::drivers_served;
-pub use session::{agent_of, driver_of};
+pub use infrastructure::attach::max_bytes;
+pub use infrastructure::catalog::drivers_served;
+pub use infrastructure::session::{agent_of, driver_of};
 
 pub const AGENT_SESSION_CREATE: &str = "agentSession.create";
 pub const AGENT_SESSION_SEND: &str = "agentSession.send";

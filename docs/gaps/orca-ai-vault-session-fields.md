@@ -2,7 +2,7 @@
 status: open
 area: rca-parity
 paths:
-  - "clis/orca-serve/map-agent/src/vault.rs"
+  - "clis/orca-serve/map-agent/src/infrastructure/vault.rs"
   - "libraries/agent-api/exec-fs/src/**"
 opened: 2026-11-20
 last_verified: 2026-11-20

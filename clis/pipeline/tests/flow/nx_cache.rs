@@ -4,7 +4,7 @@
 //! they ran to a log (a replay prints the same output, so the log, not the output, says what ran). Each case edits one file,
 //! runs the stage through `wf test run --stage`, compares what ran with what must, and puts the file back.
 use crate::support::{node_path, repo_root, run_wf, RunOpts, RunResult};
-use blob_cache::adapters::DirStore;
+use blob_cache::infrastructure::DirStore;
 use blob_cache::domain::{Budget, Degraded, Generation, Key};
 use blob_cache::ports::{BlobStore, PutOutcome, StoreError};
 use blob_cache::{Cache, NxServer, Served, Writes};

@@ -158,7 +158,7 @@ fn given_an_rca_t3_invite_when_redeemed_then_the_session_can_get_an_rpc_ticket()
         let request: Value =
             serde_json::from_str(socket.read().unwrap().to_text().unwrap()).unwrap();
         assert_eq!(request["method"], "service.status");
-        let groups: Vec<_> = t3_serve::adapters::rca::needed_groups()
+        let groups: Vec<_> = t3_serve::infrastructure::rca::needed_groups()
             .into_iter()
             .map(|group| group.as_str())
             .collect();

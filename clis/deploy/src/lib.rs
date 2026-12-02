@@ -1,15 +1,12 @@
 //! `wf ship` (build and push images, promote a tag, publish the app as an EAS Update) and `wf vm` (BetterStack logs and the tailnet's
 //! devices and auth key). A change here reruns `wf` only.
-mod build_image;
-mod ci_build;
-mod help_table;
-mod ship;
-pub mod ship_eas;
-mod tailscale;
-mod tailscale_up;
-mod vm_logs;
-pub use help_table::HELP;
-pub use ship::run;
+mod domain;
+mod infrastructure;
+
+use infrastructure::tailscale;
+use infrastructure::vm_logs;
+pub use infrastructure::help_table::HELP;
+pub use infrastructure::ship::run;
 
 /// What the thin binary mounts: `ship`, `ci` (`ci plan legs`), `check` (`--deployed` and `--health`), `vm`, and `secret`, which the health report runs again
 /// through the executable.
@@ -43,3 +40,4 @@ fn net(rest: &[String]) -> Option<i32> {
     }
 }
 
+pub use infrastructure::{ship_eas};

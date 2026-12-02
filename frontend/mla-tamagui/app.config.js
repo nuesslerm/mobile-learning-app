@@ -11,7 +11,7 @@ const ANDROID_PACKAGE = 'com.nuesslerm.mla_tamagui';
  * different design system, so the two can be compared side by side.
  *
  * `slug` and `experiments.baseUrl` must match wf's frontend app table
- * (`clis/deploy/src/ship_eas.rs`): a wrong slug yields an
+ * (`clis/deploy/src/infrastructure/ship_eas.rs`): a wrong slug yields an
  * exp:// link that opens nothing, and a wrong baseUrl yields a deploy that
  * 404s on every asset, both silently.
  *

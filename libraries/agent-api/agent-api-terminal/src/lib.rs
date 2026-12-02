@@ -3,11 +3,12 @@
 //! `seq` is the offset after their last byte, so a caller that lost the stream attaches again with `after_offset`. The service keeps a bounded,
 //! non-persisted tail of each stream; an attach older than the tail is answered by a `terminal.snapshot` with `reset: true` instead of the bytes
 //! it missed. Output travels as base64 in `data`.
+mod domain;
+
 use agent_api_proto::{text, Event, GroupName, Method, ParamError};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
-pub mod b64;
 
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -506,3 +507,5 @@ mod tests {
         assert_eq!(serde_json::to_value(OpenResult { terminal: info(), opened: true }).unwrap()["opened"], json!(true));
     }
 }
+
+pub use domain::{b64};

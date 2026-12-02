@@ -1,7 +1,7 @@
 //! `wf bucket serve` through the built binary: a directory served with bearer tokens, driven over loopback HTTP. The PAR adapter
 //! sends no Authorization header, so the cases with a token go through `cli-http` and the adapter shows what it gets today.
 use crate::support::{last_json, run_wf, spawn_wf, wait_until, RunOpts, Spawned};
-use blob_cache::adapters::OciParStore;
+use blob_cache::infrastructure::OciParStore;
 use blob_cache::domain::Key;
 use blob_cache::ports::{BlobStore, StoreError};
 use cli_http::{Request, Response};

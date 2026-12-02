@@ -1,5 +1,5 @@
 //! `wf secret login listener` for the login-browser image: the listener of the wf-login crate, built alone with the crates it builds
-//! on. The vnc-auth-session leg (clis/pipeline/src/legs.rs) and the image's builder stage list the directories of that cargo closure.
+//! on. The vnc-auth-session leg (clis/pipeline/src/infrastructure/legs.rs) and the image's builder stage list the directories of that cargo closure.
 use wf_kit::{args, env_file};
 
 fn main() {

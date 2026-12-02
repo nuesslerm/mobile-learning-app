@@ -1,13 +1,7 @@
 //! Repository architecture checks and the layout command.
-pub mod arch_rules;
-pub mod ast_globs;
-pub mod cargo_inputs;
-pub mod core_purity;
-pub mod layout;
-pub mod library_paths;
-pub mod ts_packages;
-pub mod workspace_crossings;
-pub mod workspace_deps;
+
+mod domain;
+mod infrastructure;
 
 /// The files Git knows under `root` (tracked, or new and not ignored) that match `pathspecs`, as absolute paths; None when `root` is not a Git work tree.
 /// Walking the disk instead also visits every ignored scratch tree (screenshots, agent worktrees), which dominates the pre-commit budget scan.
@@ -62,3 +56,7 @@ mod tests {
         assert!(git_files(dir.path(), &["."]).is_none());
     }
 }
+
+pub use domain::{ast_globs};
+
+pub use infrastructure::{arch_rules, cargo_inputs, core_purity, layout, library_paths, ts_packages, workspace_crossings, workspace_deps};

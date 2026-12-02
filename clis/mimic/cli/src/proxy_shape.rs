@@ -7,7 +7,7 @@ use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
-/// The words of the routes the observed server serves, from `clis/t3-serve/http/src/http.rs` (`route_name`) and the well-known paths
+/// The words of the routes the observed server serves, from `clis/t3-serve/http/src/infrastructure/http.rs` (`route_name`) and the well-known paths
 /// beside it. A path segment that is not one of them is a value the phone chose (a thread id, a ticket, a file name), so it is masked.
 const ROUTE_WORDS: &[&str] = &[
     "acceleration",
@@ -117,7 +117,7 @@ const QUERY_WORDS: &[&str] = &[
     "x-t3-orchestration-protocol",
 ];
 
-/// The envelope tags of the orchestration socket, from `clis/t3-serve/contracts/src/rpc.rs`: what a client sends (Request, Ack,
+/// The envelope tags of the orchestration socket, from `clis/t3-serve/contracts/src/domain/rpc.rs`: what a client sends (Request, Ack,
 /// Interrupt, Ping, Eof) and what the server sends (Chunk, Exit, Defect, ClientProtocolError, Pong).
 const TAGS: &[&str] = &["Ack", "Chunk", "ClientProtocolError", "Defect", "Eof", "Exit", "Interrupt", "Ping", "Pong", "Request"];
 

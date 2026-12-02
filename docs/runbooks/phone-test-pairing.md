@@ -6,7 +6,7 @@ tier: runbook
 
 # phone-test-pairing
 
-Phase 8 of the plan issue (`#78`) is the owner's: the phone test against `t3-serve` and `orca-serve` with the **App Store** builds. This page is the pairing part. An agent wrote it from the code (`clis/t3-serve/src/verbs.rs`, `clis/orca-serve/src/verbs.rs`, the compose files and the registry entries); **no agent has run these steps on a phone**, so every step that happens inside the apps is marked as unverified.
+Phase 8 of the plan issue (`#78`) is the owner's: the phone test against `t3-serve` and `orca-serve` with the **App Store** builds. This page is the pairing part. An agent wrote it from the code (`clis/t3-serve/src/infrastructure/verbs.rs`, `clis/orca-serve/src/infrastructure/verbs.rs`, the compose files and the registry entries); **no agent has run these steps on a phone**, so every step that happens inside the apps is marked as unverified.
 
 A pairing link is a credential (a one-time code or a device token). Do not paste it into a chat, an issue or a log; open it on the phone and delete the message afterwards.
 

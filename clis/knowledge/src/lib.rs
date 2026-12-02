@@ -1,11 +1,11 @@
 //! `wf knowledge rank|index|stale`: the docs/gaps and docs/solutions ledger. Anything the port cannot reproduce byte for
 //! byte (YAML errors, odd flags, locale-sensitive sorts, impossible dates) goes to the TypeScript before any output.
-mod help_table;
-mod gem_split;
-mod gem_drive;
-mod knowledge_gemini;
 
-pub use help_table::HELP;
+mod domain;
+mod infrastructure;
+
+use infrastructure::knowledge_gemini;
+pub use infrastructure::help_table::HELP;
 
 use wf_kit::args::{parse_spec, Positional, Spec};
 use regex::Regex;

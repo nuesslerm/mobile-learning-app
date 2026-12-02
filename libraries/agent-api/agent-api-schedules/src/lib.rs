@@ -4,13 +4,14 @@
 //!
 //! A schedule starts its turns through the agent group (`thread.create` when it names no thread, then `turn.start`), so a turn it starts is
 //! one any mapper can follow with `thread.subscribe`. Its runs are events on the `schedules` stream, numbered by a count of its own.
+mod domain;
+
 use agent_api_proto::{GroupName, Method, ParamError};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{json, Value};
 
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
-pub mod watch;
 
 pub const GROUP: GroupName = GroupName::new("schedules");
 
@@ -470,3 +471,5 @@ mod tests {
         assert_eq!(webhook_path("s1"), "/hooks/v1/schedules/s1");
     }
 }
+
+pub use domain::{watch};

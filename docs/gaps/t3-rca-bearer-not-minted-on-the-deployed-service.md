@@ -2,7 +2,7 @@
 status: open
 area: rca-parity
 paths:
-  - "clis/t3-serve/src/wiring.rs"
+  - "clis/t3-serve/src/infrastructure/wiring.rs"
   - "clis/secrets/src/data/registry.json"
   - "backend/remote-chat-agent/rs/src/api/routes/bearers.rs"
 opened: 2026-11-04

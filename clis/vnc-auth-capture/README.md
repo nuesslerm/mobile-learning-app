@@ -21,13 +21,13 @@ The image does not carry `wf`. Its listener is `vnc-auth-listener` (`listener/`)
 that depends on `clis/wf-login` and `clis/wf-kit` by path and so builds the crates of their cargo closure
 (`clis/secrets` for the vault, `clis/wf-tailnet` for the tailnet, `clis/cdp`, `clis/http`, `libraries/rca-core` and the
 shared `clis/telemetry`), with its own lockfile, in the Dockerfile's `listener` stage. A change to the rest of wf neither
-rebuilds nor redeploys this image: the vnc-auth-session leg in `clis/pipeline/src/legs.rs` triggers on this package
+rebuilds nor redeploys this image: the vnc-auth-session leg in `clis/pipeline/src/infrastructure/legs.rs` triggers on this package
 and on exactly the directories that stage copies, and the flow test
 `ship::the_ship_plan_deploys_what_changed_since_each_service_s_running_commit` keeps the Dockerfile, that leg and
 the listener's cargo closure equal. Run the listener flow tests against this build with
 `VNC_AUTH_LISTENER_BIN=<path to vnc-auth-listener> cargo test -p wf-login --test flow auth::the_listener`.
 
-## Layout (`clis/wf-login/src/vnc/`)
+## Layout (`clis/wf-login/src/infrastructure/vnc/`)
 
 | Module | What |
 |---|---|
@@ -67,7 +67,7 @@ when deploying the auth-session container:
 - [ ] **Credential files `0600`** + dedicated ownership on the shared volume.
 - [ ] **CDP stays on loopback.** The desktop's Chromium exposes
       `--remote-debugging-port` so the listener can drive the window a human is
-      watching (see `clis/wf-login/src/vnc/desktop.rs`). Anyone who can reach that
+      watching (see `clis/wf-login/src/infrastructure/vnc/desktop.rs`). Anyone who can reach that
       port can drive a logged-in browser, so it must never be published, proxied,
       or bound beyond `127.0.0.1` — only processes inside this container should
       see it.

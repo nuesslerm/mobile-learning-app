@@ -7,11 +7,11 @@ use std::collections::BTreeMap;
 
 /// `(row kind, file, const)` of each list `t3 serve` answers from.
 pub const T3_TABLES: [(&str, &str, &str); 3] = [
-    ("rpc", "clis/t3-serve/contracts/src/rpc.rs", "IMPLEMENTED_RPCS"),
+    ("rpc", "clis/t3-serve/contracts/src/domain/rpc.rs", "IMPLEMENTED_RPCS"),
     ("command", "clis/t3-serve/core/src/domain/decider.rs", "SUPPORTED"),
     ("mutation", "clis/t3-serve/core/src/domain/command.rs", "PROJECT_TYPES"),
 ];
-pub const T3_ROUTES: &str = "clis/t3-serve/http/src/http.rs";
+pub const T3_ROUTES: &str = "clis/t3-serve/http/src/infrastructure/http.rs";
 
 /// The strings of `const <name>: [&str; N] = [...]` in Rust source.
 pub fn const_list(text: &str, name: &str) -> Option<Vec<String>> {

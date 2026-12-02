@@ -163,24 +163,6 @@
       "package": "clis/rca-exec",
       "message": "src/verbs.rs is not part of type rust-single-hexagon; allowed: lib.rs, domain, domain.rs, adapters, adapters.rs, bin, bin.rs",
       "reason": "layout predates its type: fixed or retyped in a later H item"
-    },
-    {
-      "pass": "placement",
-      "package": "libraries/agent-api/agent-api-agent",
-      "message": "src/lifecycle is not part of type rust-contract; allowed: *.rs, testing",
-      "reason": "layout predates its type: fixed or retyped in a later H item"
-    },
-    {
-      "pass": "placement",
-      "package": "libraries/agent-api/agent-api-agent",
-      "message": "src/queue is not part of type rust-contract; allowed: *.rs, testing",
-      "reason": "layout predates its type: fixed or retyped in a later H item"
-    },
-    {
-      "pass": "placement",
-      "package": "libraries/agent-api/agent-api-agent",
-      "message": "src/requests is not part of type rust-contract; allowed: *.rs, testing",
-      "reason": "layout predates its type: fixed or retyped in a later H item"
     }
   ]
 }

@@ -3,7 +3,7 @@ status: open
 area: wf-browser
 paths:
   - "clis/cdp/src/infrastructure/attached.rs"
-  - "clis/harness-browser/src/browser_daemon.rs"
+  - "clis/harness-browser/src/infrastructure/browser_daemon.rs"
 opened: 2026-10-12
 last_verified: 2026-10-20
 links: []
@@ -28,7 +28,7 @@ I swiped the static export's problem list with the swipe verb (then `--from 200,
 
 Out of date above:
 
-- "does nothing ... with `--no-record`": a `--no-record` test session (today `wf browser test --no-record`) opens in device-frame mode (clis/harness-browser/src/driver.rs:117-128, no --plain), and there a non-recording swipe scrolls the list 0 to 385 px. The failure reproduces only in a plain session (`wf browser start-device --plain`) that is not recording.
+- "does nothing ... with `--no-record`": a `--no-record` test session (today `wf browser test --no-record`) opens in device-frame mode (clis/harness-browser/src/infrastructure/driver.rs:117-128, no --plain), and there a non-recording swipe scrolls the list 0 to 385 px. The failure reproduces only in a plain session (`wf browser start-device --plain`) that is not recording.
 - "an agent debugging with `--no-record` sees a list that will not move": only in a plain-mode session.
 - "the headless page produces no frames while nobody captures them": headless device-frame sessions scroll without any capture, so the cause is specific to the plain render mode.
 - "add a black-box test": wf-blackbox was replaced by the single flow binary (051aa19dd). The test belongs in clis/wf-harness/tests/flow/browser.rs, whose swipe case (`an_attached_session_taps_types_drags_strokes_and_swipes_like_a_user`) uses a mouse wheel on an attached Chromium, not touch.

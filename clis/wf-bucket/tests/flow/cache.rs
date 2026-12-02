@@ -1,7 +1,7 @@
 //! The operator verbs of `wf cache` (`status`, `gc`, `purge`): through the built binary, over a stub `oci` first on PATH and a
 //! stateful loopback bucket behind a PAR URL. No cloud is reached.
 use crate::support::{create_stub, last_json, run_wf, RunOpts, RunResult};
-use blob_cache::adapters::OciParStore;
+use blob_cache::infrastructure::OciParStore;
 use blob_cache::domain::{Budget, Generation, Key, Kind};
 use blob_cache::{Cache, Writes};
 use cli_http::Via;

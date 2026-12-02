@@ -124,7 +124,7 @@ fn given_the_methods_a_mapper_uses_when_the_startup_groups_are_derived_then_each
     // Given the methods the workspace and agent mappers declare
     let wanted: Vec<&str> = orca_map_workspace::USES.iter().chain(orca_map_agent::USES).chain(orca_map_terminal::USES).chain(orca_map_git::USES).chain(orca_map_accounts::USES).chain(orca_map_state::USES).chain(orca_map_hosted::USES).chain(orca_map_schedules::USES).chain(orca_map_browser::USES).map(|m| m.group().as_str()).filter(|g| *g != "workspace").collect();
     // When the startup check's groups are derived
-    let needed = orca_serve::adapters::rca::needed_groups();
+    let needed = orca_serve::infrastructure::rca::needed_groups();
     // Then every one of them is required, and the unlisted group is not
     assert!(wanted.iter().all(|g| needed.contains(g)), "{wanted:?} not in {needed:?}");
     assert!(wanted.contains(&"git") && wanted.contains(&"workspace.worktrees") && wanted.contains(&"agent.threads") && wanted.contains(&"agent.queue") && wanted.contains(&"agent.requests") && wanted.contains(&"attachments") && wanted.contains(&"accounts") && wanted.contains(&"git.ai") && wanted.contains(&"state"), "the mappers use git, worktree, agent and attachment methods: {wanted:?}");

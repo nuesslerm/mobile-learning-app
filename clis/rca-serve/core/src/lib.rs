@@ -1,4 +1,5 @@
-pub mod pairing;
+mod domain;
+
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -230,3 +231,5 @@ mod tests {
         );
     }
 }
+
+pub use domain::{pairing};

@@ -13,17 +13,14 @@
 //! A method takes `workspace` and forwards the params the executor action it names lists (snake_case, times in milliseconds); results and
 //! refusals are the executor's own, so a refusal's code is the executor's and its message says which of `NOT_INSTALLED` and `NOT_SIGNED_IN`
 //! applies (`code_of`).
+mod domain;
+
 use agent_api_proto::{text, Event, GroupName, Method, ParamError};
 use serde_json::{json, Map, Value};
 
 #[cfg(feature = "testing")]
 pub mod testing;
 
-pub mod auth;
-pub mod clone;
-pub mod issue;
-pub mod pr;
-pub mod project;
 
 pub const GROUP_PR: GroupName = GroupName::new("hosted.pr");
 pub const GROUP_ISSUE: GroupName = GroupName::new("hosted.issue");
@@ -228,3 +225,5 @@ mod fixture_tests {
         }
     }
 }
+
+pub use domain::{auth, clone, issue, pr, project};

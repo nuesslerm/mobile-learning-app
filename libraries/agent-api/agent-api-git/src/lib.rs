@@ -3,10 +3,11 @@
 //! repository and no path; results and refusals are the executor's own. `git.subscribe` streams the status: the answer says where the numbering
 //! of events stands, and each `git.status` event carries the whole status (a caller that lost the stream subscribes again and is sent the
 //! current status first).
+mod domain;
+
 use agent_api_proto::{text, Event, GroupName, Method, ParamError};
 use serde_json::{json, Map, Value};
 
-pub mod ai;
 #[cfg(feature = "testing")]
 pub mod testing;
 
@@ -177,3 +178,5 @@ mod tests {
         assert_eq!((event.seq, event.kind.as_str(), event.data["status"]["branch"].clone()), (3, "git.status", json!("main")));
     }
 }
+
+pub use domain::{ai};

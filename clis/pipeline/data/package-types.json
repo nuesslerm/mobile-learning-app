@@ -72,13 +72,14 @@
       "ecosystem": "rust",
       "pure": true,
       "ringRoots": ["src"],
-      "rings": {},
+      "rings": { "domain": [], "testing": ["domain"] },
       "requiredFiles": ["lib.rs"],
-      "allowedRoot": ["*.rs", "testing"],
+      "requiredAnyOf": [["domain"]],
+      "allowedRoot": ["lib.rs", "testing.rs"],
       "mayDependOn": ["rust-contract"],
       "mayDevDependOn": ["rust-testkit"],
     "lsLint": [
-      {"path": "src", "rules": {".dir": "regex:(src|testing)", ".rs": "snake_case"}},
+      {"path": "src", "rules": {".dir": "regex:(src|domain|testing)", ".rs": "regex:(lib|testing)"}},
       {"path": "src/*", "rules": {".dir": "snake_case", ".rs": "snake_case"}}
     ]
     },
@@ -134,7 +135,7 @@
       "ecosystem": "rust",
       "pure": false,
       "ringRoots": ["src"],
-      "rings": {},
+      "rings": { "domain": [], "infrastructure": ["domain"], "testing": ["domain", "infrastructure"] },
       "requiredFiles": ["lib.rs|main.rs"],
       "allowedRoot": ["*"],
       "mayDependOn": ["cli-crate", "library", "rust-contract", "rust-core", "rust-group", "rust-flat-adapter", "rust-single-hexagon"],

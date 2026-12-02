@@ -4,7 +4,7 @@ area: wf-browser
 paths:
   - "clis/wf-kit/src/infrastructure/args.rs"
   - "clis/wf-kit/src/domain/help.rs"
-  - "clis/harness-browser/src/browser.rs"
+  - "clis/harness-browser/src/infrastructure/browser.rs"
 opened: 2026-10-09
 last_verified: 2026-10-20
 links: []
@@ -35,7 +35,7 @@ Ran the wf binary built from HEAD 982839ee9. The navigate verb with `--name phon
 Out of date above:
 
 - "`wf ship mla-tamagui --bogus` prints `Usage: wf ship mla-tamagui`": it now prints `Usage: wf ship [ARG]...`, so ship drops its sub-word too and no longer works as the counter-example.
-- "`parse_spec` names the clap command from the program name alone" (Why blocked): since 927cef342 (2026-10-09 16:16, before this gap was recorded at 22:04), clis/wf-kit/src/infrastructure/args.rs:120 names the command with help::command_path(argv) (clis/wf-kit/src/domain/help.rs:80-88). That is the longest argv prefix with a help-table entry. Browser subcommands other than `run` have no entry (clis/harness-browser/src/help/ has only wf__browser.txt and wf__browser__run.txt), so they fall back to `wf browser`. help.rs belongs in the gap's paths.
+- "`parse_spec` names the clap command from the program name alone" (Why blocked): since 927cef342 (2026-10-09 16:16, before this gap was recorded at 22:04), clis/wf-kit/src/infrastructure/args.rs:120 names the command with help::command_path(argv) (clis/wf-kit/src/domain/help.rs:80-88). That is the longest argv prefix with a help-table entry. Browser subcommands other than `run` have no entry (clis/harness-browser/src/infrastructure/help/ has only wf__browser.txt and wf__browser__run.txt), so they fall back to `wf browser`. help.rs belongs in the gap's paths.
 - "a black-box case in `option-errors.integration.test.ts`" (What unblocks it): that file was deleted in 78392dc4e (2026-10-10, TypeScript wf black-box suite removed). The case now belongs in the Rust flow binary, in clis/wf-harness/tests/flow/browser.rs or next to the analogous `wf android list-devices --bogus` case at clis/wf/tests/flow/surface.rs:208.
 - "Give `parse_spec` the command words": a second fix exists now. Either pass the dispatched words (`browser <cmd>`) to the bin_name, or add help-table entries for each browser subcommand so command_path finds them.
 

@@ -8,4 +8,10 @@ mod infrastructure;
 pub use telemetry;
 pub use telemetry::redact;
 
-pub use infrastructure::{blackbox, e2e, heartbeat, rate_limit, secrets, shutdown, trace};
+#[cfg(feature = "blackbox")]
+pub use infrastructure::{blackbox};
+#[cfg(feature = "e2e")]
+pub use infrastructure::{e2e};
+pub use infrastructure::{heartbeat, secrets, shutdown, trace};
+#[cfg(feature = "rate-limit")]
+pub use infrastructure::{rate_limit};

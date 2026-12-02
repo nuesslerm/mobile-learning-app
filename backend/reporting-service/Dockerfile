@@ -19,7 +19,7 @@ COPY .cargo/config.toml /src/.cargo/config.toml
 FROM chef AS planner
 # This service is its own Cargo workspace (backend/reporting-service/Cargo.toml and Cargo.lock): no sibling service is copied, and a
 # dependency change in another service cannot move this image. The manifest and lockfile are copied as files, not as a directory, so
-# the image hash reads them (clis/pipeline/src/image_hash.rs).
+# the image hash reads them (clis/pipeline/src/infrastructure/image_hash.rs).
 COPY backend/reporting-service/Cargo.toml backend/reporting-service/Cargo.lock ./backend/reporting-service/
 COPY backend/reporting-service/core ./backend/reporting-service/core
 COPY backend/reporting-service/rs ./backend/reporting-service/rs

@@ -2,7 +2,7 @@
 status: open
 area: rca-parity
 paths:
-  - "clis/orca-serve/src/wiring.rs"
+  - "clis/orca-serve/src/infrastructure/wiring.rs"
   - "clis/orca-serve/tests/deployed_verification.rs"
   - "clis/secrets/src/data/registry.json"
 opened: 2026-11-05

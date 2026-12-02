@@ -31,7 +31,7 @@ fn appium_lists_and_taps_with_the_existing_ios_selectors() {
     let sandbox = SlotSandbox::new("wf-ios-appium-");
     sandbox.file(
         "clis/wf-harness/src/ios/appium.py",
-        include_str!("../../src/ios/appium.py"),
+        include_str!("../../src/infrastructure/ios/appium.py"),
     );
     let service = MockServer::start(None);
     let url = format!("http://127.0.0.1:{}", service.port);
@@ -102,7 +102,7 @@ fn appium_sends_ios_shortcuts_as_keyboard_events() {
     let sandbox = SlotSandbox::new("wf-ios-appium-keys-");
     sandbox.file(
         "clis/wf-harness/src/ios/appium.py",
-        include_str!("../../src/ios/appium.py"),
+        include_str!("../../src/infrastructure/ios/appium.py"),
     );
     let service = MockServer::start(None);
     let url = format!("http://127.0.0.1:{}", service.port);

@@ -4,7 +4,7 @@ area: browser-harness
 paths:
   - "clis/cdp/src/infrastructure/record.rs"
   - "clis/cdp/src/infrastructure/js/indicators.js"
-  - "clis/harness-core/src/video_check.rs"
+  - "clis/harness-core/src/infrastructure/video_check.rs"
 opened: 2026-10-19
 last_verified: 2026-10-20
 links: []

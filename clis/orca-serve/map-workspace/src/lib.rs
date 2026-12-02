@@ -1,25 +1,24 @@
 //! Orca's workspace and file rows over rca: `files.*` (list, search, read, preview, chunk, directory, stat, create), `folderWorkspace.list` and
 //! `mobileRelay.projectSections`. An Orca repo or worktree is an rca workspace (`repo.list`), a file is read through the executor of that
 //! workspace (`file.*`), and nothing here touches a disk. The rows that open an editor, diff or markdown tab write the server-kept layout (`layout`).
-mod activity;
-mod agent;
-mod artifacts;
-mod catalog;
-mod files;
-pub mod layout;
-mod repos;
-mod ssh;
-mod worktrees;
-pub mod natural;
-mod target;
 
+mod domain;
+mod infrastructure;
+
+use infrastructure::artifacts;
+use domain::files;
+use infrastructure::worktrees;
+use infrastructure::activity;
+use infrastructure::catalog;
+use infrastructure::repos;
+use domain::ssh;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
-pub use artifacts::{Grants, GRANT_TTL};
-pub use files::{image_mime, previewable_limit};
-pub use target::{resolve, targets, Target};
-pub use worktrees::{checkout_of, git_checkout, GitCheckout};
+pub use infrastructure::artifacts::{Grants, GRANT_TTL};
+pub use domain::files::{image_mime, previewable_limit};
+pub use domain::target::{resolve, targets, Target};
+pub use infrastructure::worktrees::{checkout_of, git_checkout, GitCheckout};
 /// `file.read` of the agent API, for a mapping crate that reads a whole small file of a workspace.
 pub use agent_api_workspace::FILE_READ;
 /// `file.stat` and `file.readChunk` of the agent API, for a mapping crate that reads a working file of any size in pieces.
@@ -241,3 +240,5 @@ impl Area for WorkspaceArea {
         }
     }
 }
+
+pub use domain::{layout, natural};

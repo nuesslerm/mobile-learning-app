@@ -1,11 +1,12 @@
 //! Orca methods that say what this host is and let the phone say what it is: `status.get`, `host.platform`, `runtime.clientCapabilities.update`
 //! and the `runtime.clientEvents` stream. The values mirror `references/orca/src/main/runtime/rpc/methods` at the pinned commit.
-mod client_events;
-mod pairing;
-mod status;
-mod trackers;
 
-pub use pairing::PairingArea;
+mod domain;
+
+use domain::client_events;
+use domain::status;
+use domain::trackers;
+pub use domain::pairing::PairingArea;
 
 use orca_core::wire::{self, Failure};
 use orca_core::{Area, Ctx, Kind, Method, Subscription};

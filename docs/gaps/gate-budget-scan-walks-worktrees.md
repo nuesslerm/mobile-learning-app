@@ -2,7 +2,7 @@
 status: open
 area: ci
 paths:
-  - "clis/pipeline/src/verify.rs"
+  - "clis/pipeline/src/infrastructure/verify.rs"
 opened: 2026-11-23
 last_verified: 2026-11-23
 links: []

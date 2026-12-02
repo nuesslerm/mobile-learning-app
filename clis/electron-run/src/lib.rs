@@ -1,1 +1,4 @@
-pub mod pool;
+
+mod infrastructure;
+
+pub use infrastructure::{pool};

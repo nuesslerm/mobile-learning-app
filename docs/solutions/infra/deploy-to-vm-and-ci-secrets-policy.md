@@ -23,7 +23,7 @@ runner, `linux/arm64`) and pushes them to Docker Hub, then runs
 pull+restart with the compose file and `.env.defaults` fetched from that ref. Nothing else builds
 a production image: `vm-ops-api` has no build route and `wf ship` has no build option (a hand
 build is `docker buildx` in agent-shell's own docker, never into a production tag). The images
-a leg builds: `IMAGES` in `clis/pipeline/src/image_hash.rs`.
+a leg builds: `IMAGES` in `clis/pipeline/src/infrastructure/image_hash.rs`.
 The GitHub Actions build-images/deploy-* workflows are gone: they emulated
 arm64 under QEMU and could not be dispatched from an agent session. Full endpoint reference: `infra/oracle-cloud/README.md` section 10.
 
@@ -207,7 +207,7 @@ deploy (committed non-secret base, then vault secrets, then `.env.local` overrid
 
 Where each secret comes from: its registry description (`wf secret list`).
 
-Manage entries via `wf secret list|get|set|delete|env` (`clis/secrets/src/secrets/`). If a task needs a secret that
+Manage entries via `wf secret list|get|set|delete|env` (`clis/secrets/src/infrastructure/secrets/`). If a task needs a secret that
 isn't registered yet, add the registry entry and wiring, then ask the user to run
 `wf secret set <KEY>` with the real value — never fabricate a value or fall back to writing it
 into a `.env` file.

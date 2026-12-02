@@ -1,9 +1,10 @@
 //! The driving adapter: a small blocking HTTP/1.1 server over std sockets (one thread per connection) that turns requests into
 //! `Service` calls, and carries `/ws` once the core's gate lets a socket through. Framing of the socket is tungstenite's; the
 //! RPC session is the core's `Connection`, polled between reads.
-mod http;
-mod socket;
 
+mod infrastructure;
+
+use infrastructure::http;
 use std::io;
 use std::net::{SocketAddr, TcpListener, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, Ordering};

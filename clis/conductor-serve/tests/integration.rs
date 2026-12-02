@@ -6,7 +6,7 @@ use agent_api_proto::thread_topic;
 use exec_testkit::{RcaExec, RcaService, Run, Script, ScriptedCli, TempRepo};
 use serde_json::Value;
 use std::time::Duration;
-use conductor_serve::adapters::{rca::Rca, state::Store};
+use conductor_serve::infrastructure::{rca::Rca, state::Store};
 use conductor_serve::application::{
     mapper::{Mapped, Mapper},
     ports::{State, Write},

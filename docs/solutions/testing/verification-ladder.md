@@ -81,7 +81,7 @@ A test says what happens, not what is written. Not "the registry has a `check` f
 
 ## `units.jsonl` `tier` → gate
 
-A unit's `tier` is REQUIRED (`TIERS` in `clis/rca/src/worker_plan.rs` = `unit, contract, flow, integration, e2e, visual`); a missing or unknown tier fails the plan. The per-tier gate templates the planner fills:
+A unit's `tier` is REQUIRED (`TIERS` in `clis/rca/src/infrastructure/worker_plan.rs` = `unit, contract, flow, integration, e2e, visual`); a missing or unknown tier fails the plan. The per-tier gate templates the planner fills:
 
 - `unit` / `contract` / `flow` → vitest glob. `e2e` / `visual` never carry a vitest gate.
 - `integration` → the package's `test:integration` script, scoped to the test file; CI's `integration-tests` stage runs the whole script through the Nx cache, after the deploy, and a new suite is written in Rust.
@@ -103,4 +103,4 @@ Every tier but a browser e2e test runs on the VM in a session worktree (`/worksp
 - Cheap-flow planner: `.agents/skills/cf-plan/SKILL.md` — how to choose a tier; half-done work gates at `unit`/`flow`, a finished UI unit gates at `visual`.
 - Cheap-flow worker: `.agents/skills/cf-plan/SKILL.md` (Run the plan) — manifest reads the `tiers:` line.
 - Evidence handling: `docs/archive/README.md` — evidence referenced again is published with a link, not pasted inline.
-- Doctrine source: `docs/archive/README.md`; tier enum: `clis/rca/src/worker_plan.rs`.
+- Doctrine source: `docs/archive/README.md`; tier enum: `clis/rca/src/infrastructure/worker_plan.rs`.

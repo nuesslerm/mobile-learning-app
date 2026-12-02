@@ -11,21 +11,16 @@
 //! - **Events** (`events`) are the thirteen neutral ones, on the envelope of `agent-api-proto` (`{event: {seq, thread, turn, type, ...}}`);
 //!   `seq` is the thread's engine sequence, and `thread.subscribe {thread, after_seq}` replays what a client missed before it follows.
 //!   Not here: the `reset` event of a stream that cannot replay (a proposed addition, plan decision 7).
+mod domain;
+
 use agent_api_proto::{GroupName, Method};
 
-pub mod events;
-pub mod lifecycle;
-pub mod params;
-pub mod queue;
-pub mod requests;
-pub mod results;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
-mod wire;
 
-pub use events::{FileOp, FinishCause, FinishReason, MessageAttachment, OutputStream, Role, ThreadEvent, Usage};
-pub use params::{GoalControl, CreateParams, GetParams, HistoryParams, InterruptParams, ListParams, RenameParams, StartParams, SubscribeParams, TranscriptParams};
-pub use results::{HistoryResult, InterruptResult, ListResult, StartResult, Status, SubscribeResult, ThreadView, TranscriptItem, TranscriptResult};
+pub use domain::events::{FileOp, FinishCause, FinishReason, MessageAttachment, OutputStream, Role, ThreadEvent, Usage};
+pub use domain::params::{GoalControl, CreateParams, GetParams, HistoryParams, InterruptParams, ListParams, RenameParams, StartParams, SubscribeParams, TranscriptParams};
+pub use domain::results::{HistoryResult, InterruptResult, ListResult, StartResult, Status, SubscribeResult, ThreadView, TranscriptItem, TranscriptResult};
 
 pub const GROUP: GroupName = GroupName::new("agent.threads");
 
@@ -216,3 +211,5 @@ mod tests {
         assert_eq!(sorted.len(), METHODS.len());
     }
 }
+
+pub use domain::{events, lifecycle, params, queue, requests, results};

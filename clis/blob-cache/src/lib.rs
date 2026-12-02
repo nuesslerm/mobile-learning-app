@@ -2,20 +2,15 @@
 //! `domain` is pure; `ports` is what it needs from outside; `adapters` implement the ports; `Cache` is the use case that ties a
 //! budget, a breaker and a generation to a store, so a store that fails or runs out makes a run cold, never red.
 
-pub mod adapters;
-pub mod admin;
-pub mod app_build;
-mod cache;
-pub mod domain;
-pub mod nx_server;
-pub mod pnpm;
-pub mod ports;
-pub mod sccache_server;
-pub mod storage_guard;
-pub mod storage_policy;
-pub mod stores;
 
-pub use cache::{Cache, Put, Skip, Writes};
-pub use nx_server::{NxServer, Served};
-pub use stores::Stores;
-pub use sccache_server::SccacheServer;
+pub mod infrastructure;
+pub mod domain;
+
+pub use infrastructure::cache::{Cache, Put, Skip, Writes};
+pub use infrastructure::nx_server::{NxServer, Served};
+pub use infrastructure::stores::Stores;
+pub use infrastructure::sccache_server::SccacheServer;
+
+pub use domain::{admin, ports, storage_policy};
+
+pub use infrastructure::{app_build, nx_server, pnpm, sccache_server, storage_guard, stores};

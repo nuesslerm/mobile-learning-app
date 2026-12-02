@@ -296,7 +296,7 @@ mod mapping {
             ..Default::default()
         };
         let temp = tempfile::tempdir().unwrap();
-        let mut state = conductor_serve::adapters::state::Store::open(&temp.path().join("mapper.sqlite")).unwrap();
+        let mut state = conductor_serve::infrastructure::state::Store::open(&temp.path().join("mapper.sqlite")).unwrap();
         let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "fixture-repo" };
         create(&mut mapper);
         let mut started = turn("Show tasks.");
@@ -370,7 +370,7 @@ mod mapping {
         };
         let temp = tempfile::tempdir().unwrap();
         let mut state =
-            conductor_serve::adapters::state::Store::open(&temp.path().join("mapper.sqlite"))
+            conductor_serve::infrastructure::state::Store::open(&temp.path().join("mapper.sqlite"))
                 .unwrap();
         let mut mapper = Mapper {
             agent: &mut agent,
@@ -1004,7 +1004,7 @@ fn reconnect_after_turn_completion_replays_the_end_checkpoint() {
 
 #[test]
 fn given_a_pending_tool_approval_when_reopening_the_gateway_then_the_request_keeps_its_route() {
-    use conductor_serve::adapters::state::{Store, Track};
+    use conductor_serve::infrastructure::state::{Store, Track};
     use conductor_serve::application::ports::State;
     use conductor_serve::domain::{operation::{classify, Operation}, wire::command_approval};
     use serde_json::{json, Value};
@@ -1046,7 +1046,7 @@ fn given_a_pending_tool_approval_when_reopening_the_gateway_then_the_request_kee
 
 #[test]
 fn given_a_codex_proposal_when_reconnecting_then_the_plan_and_original_approval_are_replayed() {
-    use conductor_serve::adapters::state::{Store, Track};
+    use conductor_serve::infrastructure::state::{Store, Track};
     use conductor_serve::application::ports::State;
     use conductor_serve::domain::{operation::{classify, Operation}, wire::plan_state};
     use serde_json::{json, Value};

@@ -2,6 +2,14 @@
 //! one or a few `git.*` requests to the executor that owns it (and `git.diff` reads the working tree's side through `file.stat` and `file.readChunk`):
 //! nothing here runs git or touches a disk; `git.remoteCommitUrl` reads origin's URL from the hosted group's `pr.remotes`. The rows whose answer
 //! needs what rca does not hold is not mapped and stays pending: `git.discoverCommitMessageModels` (one configured model, no list).
+mod domain;
+
+use domain::ai;
+use domain::compare;
+use domain::diff;
+use domain::read;
+use domain::sync;
+use domain::write;
 use agent_api_git::ai::{GENERATE_COMMIT_MESSAGE, GENERATE_PULL_REQUEST_FIELDS};
 use agent_api_git::{BLOB, CHECKOUT, COMMIT, COMPARE, CONFLICT_RESOLVE, DISCARD, FAST_FORWARD, FETCH, HISTORY, MERGE, PULL, PUSH, REBASE, REFS, STAGE, STATUS, UNSTAGE, UPSTREAM_STATUS};
 use agent_api_proto::Method as AgentMethod;
@@ -10,12 +18,6 @@ use orca_core::wire::{Failure, METHOD_NOT_FOUND, RUNTIME_ERROR};
 use orca_core::{Area, AgentApi, AgentError, Ctx, Kind, Method};
 use serde_json::{json, Map, Value};
 
-mod ai;
-mod compare;
-mod diff;
-mod read;
-mod sync;
-mod write;
 
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;

@@ -5,7 +5,7 @@
 use std::sync::OnceLock;
 use std::time::Duration;
 
-const REGISTRY: &str = include_str!("../data/registry.json");
+const REGISTRY: &str = include_str!("../../data/registry.json");
 
 /// The environment variable of every registry entry.
 pub fn env_vars() -> &'static [String] {

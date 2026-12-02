@@ -3,7 +3,8 @@
 //! written in and its call site; the resource carries the source. A failing ingest never fails a request.
 
 use crate::infrastructure::redact::{key_is_sensitive, Redactor, REDACTED};
-use crate::{otlp, Destination, Source};
+use super::otlp;
+use crate::{Destination, Source};
 use serde_json::{json, Value};
 use std::collections::hash_map::RandomState;
 use std::fmt::{Debug, Write as _};

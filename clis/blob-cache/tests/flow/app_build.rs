@@ -1,7 +1,7 @@
 //! The app build state as one restore-latest object: restored into an empty directory only, saved only when the guard allows, the
 //! directory has content and its fingerprint is not the saved one, and a bucket that holds nothing is a cold start, never a failure.
 use super::pnpm::{fill_store, snapshot, Bucket, Scratch};
-use blob_cache::adapters::TarGz;
+use blob_cache::infrastructure::TarGz;
 use blob_cache::app_build::{restore, save, SaveFacts};
 use blob_cache::domain::{Budget, Generation, Key, Kind};
 use blob_cache::pnpm::{Outcome, Reason};

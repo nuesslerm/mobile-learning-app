@@ -2,8 +2,8 @@
 status: open
 area: runbooks
 paths:
-  - "clis/rca/src/runbook.rs"
-  - "clis/rca/src/dispatch_run.rs"
+  - "clis/rca/src/infrastructure/runbook.rs"
+  - "clis/rca/src/infrastructure/dispatch_run.rs"
   - "docs/archive/README.md"
 opened: 2026-09-06
 last_verified: 2026-10-20
@@ -16,17 +16,17 @@ links: []
 When recorded, every attempt ended `rejected` with no `steps.json`:
 - opencode driver: `opencode run` exits 1 after 5-11 minutes with no error line in
   `~/.local/share/opencode/log/opencode.log`. When this was recorded the attempt was classified `reason: other`
-  and nothing rotated. The Rust `dispatch_runbook` (`clis/rca/src/dispatch_run.rs`) now maps an exit-1 `other`
+  and nothing rotated. The Rust `dispatch_runbook` (`clis/rca/src/infrastructure/dispatch_run.rs`) now maps an exit-1 `other`
   to `bad-output`, which is not fatal, so a VM run rotates through the four opencode rungs of the `runbook`
   ladder (deepseek-v4.1-flash, MiniMax-M3, kimi-for-coding, k3); whether each rung exits 1 the same way has not
   been re-verified on the VM. Under the Rust driver, an opencode lane that fails on every rung exits 1 with
-  `wf: opencode dispatch failed after ...` instead of a `rejected` verdict (`clis/rca/src/runbook.rs`); only the
+  `wf: opencode dispatch failed after ...` instead of a `rejected` verdict (`clis/rca/src/infrastructure/runbook.rs`); only the
   claude lane's `Not logged in` reply still ends `rejected`.
 - claude driver (`--runbook-cli claude`): `Not logged in · Please run /login` (the VM worktree's Claude Code has no credential).
 The sandbox twin `coding-agent-live-opencode.md` passed for $0.05, so the runbook itself is sound.
 
 Both runbooks have since moved to `docs/archive/README.md`, and `wf rca ask --runbook` reads only `docs/runbooks/`
-(`clis/rca/src/runbook.rs`), so the title command now fails with `ENOENT: no such file or directory` before any
+(`clis/rca/src/infrastructure/runbook.rs`), so the title command now fails with `ENOENT: no such file or directory` before any
 dispatch. Reproducing the gap needs the runbook back under `docs/runbooks/`.
 
 ## Why blocked
@@ -41,7 +41,7 @@ dispatch (`caller: "runbook"`, `live: false` in `dispatch_runbook`) does not log
 ## What unblocks it
 
 Any one of: surface per-attempt raw opencode stdout/stderr in the error `dispatch_runbook`
-(`clis/rca/src/dispatch_run.rs`) returns; wire the runbook dispatch into the opencode-log store; let the
+(`clis/rca/src/infrastructure/dispatch_run.rs`) returns; wire the runbook dispatch into the opencode-log store; let the
 VM-side runbook dispatch fall through to the `runbook` ladder's last rung, `claude-sonnet-5`, which
 `dispatch_runbook` leaves out because its pool is claude-max (it already rotates the four opencode rungs on any
 non-fatal failure); or a human `wf secret login claude` on the VM for the claude lane. Each one first needs the

@@ -1,13 +1,12 @@
 //! `wf secret login`: logging a tool in here, the capture verbs that drive the shared desktop's listener, and the listener itself
 //! (`wf secret login listener`), which the login-browser image builds alone as `vnc-auth-listener`. A change reruns the crates above it,
 //! which is `wf` only, and ships the desktop's deploy leg.
-mod auth;
-mod help_table;
-mod link;
-mod vnc;
 
-pub use help_table::HELP;
-pub use vnc::run_listener;
+mod infrastructure;
+
+use infrastructure::auth;
+pub use infrastructure::help_table::HELP;
+pub use infrastructure::vnc::run_listener;
 
 /// What the thin binary mounts: `wf secret login`, the only part of `secret` this crate serves.
 pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[("secret", secret)];

@@ -3,73 +3,26 @@
 //! and what a run leaves for people to read (`wf ci comment` on the pushed commit, the run bundles `wf test publish` uploads with the
 //! metrics row it posts, which `wf test results` reads back).
 //! A change here reruns the crates that plan or ship from it.
-mod ci_actions;
-mod ci_audit;
-mod ci_cache_health;
-mod ci_cache_misses;
-mod ci_comment;
-mod ci_timings;
-mod ci_tests;
-mod ci_units;
-mod ci_concurrency;
-mod ci_proven;
-mod ci_resources;
-mod shard_weights;
-mod ci_compiler;
-mod ci_db_verb;
-mod ci_ledger;
-mod ci_live;
-mod ci_prune;
-mod ci_telemetry;
-mod ci_trend;
-mod ci_needs;
-mod ci_plan;
-mod ci_preflight;
-mod ci_tidy;
-mod ci_last_run;
+mod domain;
+mod infrastructure;
+
+use infrastructure::nx_drift;
 use pipeline_reporting::{insights as ci_insights, sections as ci_skeleton};
 
 pub use pipeline_architecture::arch_rules;
 pub use pipeline_architecture::ast_globs;
 pub use pipeline_architecture::workspace_deps;
 pub use pipeline_architecture::cargo_inputs;
-pub mod copy_closure;
 pub use pipeline_architecture::core_purity;
-pub mod docker_ignore;
 pub use pipeline_architecture::layout;
 pub use pipeline_architecture::library_paths;
-pub mod recorders;
-pub mod pushed;
-pub mod dead_refs;
-pub mod device_run;
-pub mod e2e_backends;
-pub mod e2e_run;
-pub mod export_site;
-pub mod test_results;
-pub mod visual;
-pub mod eas;
-pub mod e2e_tests;
-mod help_table;
-pub mod image_hash;
-pub mod legs;
-pub mod lock_closure;
-mod nx;
-mod nx_ledger;
-mod nx_drift;
-mod test_plan;
-mod check_projects;
-mod task_config;
-pub mod test_metrics;
-pub mod test_publish;
-pub mod verify;
-pub mod workflow_hygiene;
 pub use pipeline_architecture::ts_packages;
 pub use pipeline_architecture::workspace_crossings;
 
 use wf_kit::args::{parse_spec, Positional, Spec};
 
-pub use ci_comment::run as ci;
-pub use help_table::HELP;
+pub use infrastructure::ci_comment::run as ci;
+pub use infrastructure::help_table::HELP;
 
 /// What the thin binary mounts: the commands this crate's flow tests spawn
 /// through the executable.
@@ -130,3 +83,7 @@ fn publish_verb(rest: &[String]) -> Option<i32> {
         }
     }
 }
+
+pub use domain::{docker_ignore};
+
+pub use infrastructure::{copy_closure, dead_refs, device_run, e2e_backends, e2e_run, e2e_tests, eas, export_site, image_hash, legs, lock_closure, pushed, recorders, test_metrics, test_publish, test_results, verify, visual, workflow_hygiene};

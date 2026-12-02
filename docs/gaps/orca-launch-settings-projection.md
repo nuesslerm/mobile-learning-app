@@ -3,7 +3,7 @@ status: open
 area: rca-parity
 paths:
   - "clis/orca-serve/map-state/src/**"
-  - "clis/orca-serve/map-agent/src/session.rs"
+  - "clis/orca-serve/map-agent/src/infrastructure/session.rs"
 opened: 2026-11-20
 last_verified: 2026-11-20
 links:

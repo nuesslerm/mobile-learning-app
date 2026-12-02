@@ -45,11 +45,11 @@ values by design).
 
 - **Assuming `sync-env`'s default behavior mirrored `list`'s.** `wf secret list`
   already shows masked values (`list_statuses`, behind `cmd_list` in
-  `clis/secrets/src/secrets/mod.rs`, fills a `masked` field per entry with `mask()`) —
+  `clis/secrets/src/infrastructure/secrets/mod.rs`, fills a `masked` field per entry with `mask()`) —
   it was reasonable to assume `sync-env` followed the same convention. It didn't:
   `sync-env`'s CLI handler (then TypeScript; today `cmd_sync_env` in
-  `clis/secrets/src/secrets/mod.rs`, with the resolve step in
-  `clis/secrets/src/secrets/sync_env.rs`) had exactly two paths — write real values
+  `clis/secrets/src/infrastructure/secrets/mod.rs`, with the resolve step in
+  `clis/secrets/src/infrastructure/secrets/sync_env.rs`) had exactly two paths — write real values
   to `--out <file>`, or print real values to stdout — no masked/preview mode
   existed at all.
 - **Treating "just checking a command" as risk-free.** Unlike `wf secret get <KEY>`
@@ -67,7 +67,7 @@ output for automation:
 
 | Command | Default stdout behavior | Change |
 |---|---|---|
-| `list` | Already masked (`s.masked`, `mask()` in `clis/secrets/src/secrets/util.rs`) | None — already safe |
+| `list` | Already masked (`s.masked`, `mask()` in `clis/secrets/src/infrastructure/secrets/util.rs`) | None — already safe |
 | `get <KEY>` | Prints the real single value — by design, since `$(wf secret get X)` command substitution is the primary, repo-wide usage pattern | None — narrowing this would break real scripts |
 | `env` | Prints all real values — by design, documented as "eval-safe" (`eval "$(wf secret env)"` is the only way to use it) | None — the eval contract requires real values on stdout |
 | `sync-env` | Printed all real values for a whole app group when `--out` was omitted, with **no real caller in this repo relying on that path** | **Redact by default; require `--out` or an explicit `--reveal` flag for real values** |
@@ -82,9 +82,9 @@ path can't break any existing automation, only the ad hoc "let me see what this
 does" case that caused the incident.
 
 Extracted the existing `mask()` helper from the `list` command into one shared
-helper (today `mask()` in `clis/secrets/src/secrets/util.rs`), then changed the
+helper (today `mask()` in `clis/secrets/src/infrastructure/secrets/util.rs`), then changed the
 `sync-env` CLI handler (then TypeScript; today `cmd_sync_env` in
-`clis/secrets/src/secrets/mod.rs`) from:
+`clis/secrets/src/infrastructure/secrets/mod.rs`) from:
 
 ```ts
 if (opts.out) {
@@ -162,7 +162,7 @@ touching the one path (`--out`) that was always the genuinely safe one.
   has `--out` or `--reveal` — a bare `sync-env --for <app>` with neither is now a
   code-review flag, not just a runtime redaction.
 - Added one shared masking implementation, today `mask()` in
-  `clis/secrets/src/secrets/util.rs` — reuse it rather than reimplementing ad hoc
+  `clis/secrets/src/infrastructure/secrets/util.rs` — reuse it rather than reimplementing ad hoc
   truncation/asterisk logic in a new command.
 - **Regression coverage now exists at the CLI-process level, not just the
   use-case level.** The `sync-env` flow tests in

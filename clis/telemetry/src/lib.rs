@@ -64,4 +64,10 @@ macro_rules! init {
     };
 }
 
-pub use infrastructure::{callsite, cli, oneshot, redact};
+#[cfg(feature = "callsite")]
+pub use infrastructure::{callsite};
+#[cfg(feature = "cli")]
+pub use infrastructure::{cli};
+#[cfg(feature = "oneshot")]
+pub use infrastructure::{oneshot};
+pub use infrastructure::{redact};

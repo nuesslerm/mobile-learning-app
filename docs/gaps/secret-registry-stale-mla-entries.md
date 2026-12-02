@@ -28,12 +28,12 @@ cite a file under it).
 `EXPO_PUBLIC_BETTERSTACK_TOKEN` and `BETTERSTACK_INGEST_HOST` still name the removed app's REST
 forwarder as their consumer, and nothing replaced it (`frontend/mla-tamagui/lib/logger.ts` has no
 BetterStack forwarder). `EXPO_PUBLIC_BETTERSTACK_TOKEN` is still a key of six deploy groups in
-`clis/secrets/src/secrets/groups.json` (leetcode-backend, remote-chat-agent, leetcode-auth-cookie-capture,
+`clis/secrets/src/infrastructure/secrets/groups.json` (leetcode-backend, remote-chat-agent, leetcode-auth-cookie-capture,
 vm-gateway, vnc-auth-session, agent-shell) and is passed, with `EXPO_PUBLIC_BETTERSTACK_HOST`, into
 three compose files (`backend/leetcode-backend/docker-compose.prod.yml`,
 `backend/remote-chat-agent/docker-compose.prod.yml`,
 `backend/leetcode-auth-cookie-capture/docker-compose.capture.yml`), although nothing reads it. `CH_MOBILE_*` still have a live reader (`wf vm logs --source mobile`,
-`clis/deploy/src/vm_logs.rs`), but they describe the BetterStack source "Mobile Learning App", whose
+`clis/deploy/src/infrastructure/vm_logs.rs`), but they describe the BetterStack source "Mobile Learning App", whose
 only writer was that forwarder, so the source now receives nothing.
 `EXPO_PUBLIC_BETTERSTACK_OTLP_TOKEN` is still described as read by the removed app's logging OTel
 bridge once U12 ships, and no code or deploy group outside the registry reads it (only archived
@@ -43,8 +43,8 @@ registry entry is gone (`VM_PROVISION_GITHUB_TOKEN` is the one GitHub credential
 `EXPO_TOKEN` still cites `pnpm --filter mobile-learning-app run publish:eas` and the deleted
 eas-simulator skill, but its consumer
 survives as `pnpm --filter mla-tamagui run publish:eas`, which `wf ship eas`
-(`clis/deploy/src/ship_eas.rs`) runs. The prose is inlined into the `wf` binary
-(`include_str!` in `clis/secrets/src/secrets/registry.rs`), so a rebuild keeps it.
+(`clis/deploy/src/infrastructure/ship_eas.rs`) runs. The prose is inlined into the `wf` binary
+(`include_str!` in `clis/secrets/src/infrastructure/secrets/registry.rs`), so a rebuild keeps it.
 
 ## Why blocked
 

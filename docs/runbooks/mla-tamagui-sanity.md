@@ -27,7 +27,7 @@ pnpm --filter mla-tamagui run test:e2e
 It runs by hand, never in CI, against a local export of the app: it exports the web bundle once (an existing
 `dist/` is reused), starts the leetcode backend on :8789, serves the export on loopback and runs each
 check of `frontend/mla-tamagui/e2e/run-all.mjs` through the `@lib/browser-client` SDK (`libraries/browser-client/`), which drives the
-`wf browser` daemon (`clis/harness-browser/src/browser_daemon.rs`) in a real device frame with the mock keyboard. No Metro is
+`wf browser` daemon (`clis/harness-browser/src/infrastructure/browser_daemon.rs`) in a real device frame with the mock keyboard. No Metro is
 involved. CI's browser evidence is the `e2e/*.lua` tests on `wf test prepare --web`.
 
 The suite and each `verify:<name>` script serve whatever `dist/` is on disk, so after a source change run
