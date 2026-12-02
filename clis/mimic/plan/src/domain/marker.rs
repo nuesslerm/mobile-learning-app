@@ -148,3 +148,59 @@ fn unknown(name: &str, known: &[String]) -> String {
     let more = if known.len() > shown.len() { format!(", and {} more", known.len() - shown.len()) } else { String::new() };
     format!("unknown set {name:?}: no directory of that name holds a mimic.toml (sets: {}{more})", shown.join(", "))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{parse, resolve, Action, DEFAULT_CHUNK_MINUTES};
+    use std::path::PathBuf;
+
+    #[test]
+    fn given_a_message_without_a_marker_when_parsed_then_it_starts_nothing() {
+        // Given prose that mentions a marker mid-line, When it is parsed, Then there is no marker
+        assert_eq!(parse("fix: the text [record orca] is mid-line\n"), Ok(None));
+    }
+
+    #[test]
+    fn given_a_record_marker_with_a_set_when_parsed_then_it_gets_the_default_chunk_and_no_fresh() {
+        // Given a record marker on its own line
+        let marker = parse("update\n\n[record orca-v1]\n").unwrap().unwrap();
+
+        // Then the action, the set and the defaults are read
+        assert_eq!((marker.action, marker.sets, marker.chunk, marker.fresh), (Action::Record, vec!["orca-v1".to_string()], DEFAULT_CHUNK_MINUTES, false));
+    }
+
+    #[test]
+    fn given_a_record_marker_with_chunk_and_fresh_when_parsed_then_both_are_read() {
+        let marker = parse("[record a b chunk=25 fresh]").unwrap().unwrap();
+
+        assert_eq!((marker.sets.len(), marker.chunk, marker.fresh), (2, 25, true));
+    }
+
+    #[test]
+    fn given_a_chunk_outside_one_to_sixty_when_parsed_then_the_marker_is_refused() {
+        assert!(parse("[record a chunk=61]").unwrap_err().contains("outside 1..=60"));
+        assert!(parse("[record a chunk=0]").unwrap_err().contains("outside 1..=60"));
+    }
+
+    #[test]
+    fn given_words_that_belong_to_the_other_action_when_parsed_then_each_is_refused() {
+        assert!(parse("[record a rows=x.y]").unwrap_err().contains("rows= belongs to [replay"));
+        assert!(parse("[replay a fresh]").unwrap_err().contains("belongs to [record"));
+        assert!(parse("[replay a chunk=5]").unwrap_err().contains("belongs to [record"));
+    }
+
+    #[test]
+    fn given_two_markers_or_no_set_when_parsed_then_the_commit_is_refused() {
+        assert!(parse("[record a]\n[replay b]").unwrap_err().contains("one per commit"));
+        assert!(parse("[replay ]").unwrap_err().contains("names no set"));
+    }
+
+    #[test]
+    fn given_a_bare_name_that_two_sets_share_when_resolved_then_it_asks_for_the_path() {
+        let all = vec![PathBuf::from("a/orca"), PathBuf::from("b/orca"), PathBuf::from("c/t3")];
+
+        assert_eq!(resolve(&all, "t3"), Ok(PathBuf::from("c/t3")));
+        assert!(resolve(&all, "orca").unwrap_err().contains("write the path from the repository root"));
+        assert!(resolve(&all, "missing").unwrap_err().contains("unknown set"));
+    }
+}
