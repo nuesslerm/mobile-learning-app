@@ -1117,3 +1117,14 @@ pub(crate) fn run(slug: &str, units: Vec<Unit>, repo_dir: PathBuf, site: &str, m
     }
     code
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_a_plan_and_a_unit_when_their_refs_are_named_then_leases_and_failures_live_under_their_own_namespaces() {
+        assert_eq!(lease_ref("plan-a", "u1"), "refs/leases/plan-a/u1");
+        assert_eq!(failed_ref("plan-a", "u1"), "refs/failed/plan-a/u1");
+    }
+}

@@ -314,3 +314,29 @@ pub fn runs(agent: &dyn AgentApi, params: &Value, request_id: &str) -> Result<Va
     }
     Ok(json!({"runs": rows}))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn given_an_owner_fence_when_checked_then_only_this_host_or_none_is_offered() {
+        assert!(own_host_only(&json!({})).is_ok());
+        assert!(own_host_only(&json!({ "expectedOwner": { "selector": { "kind": "self" } } })).is_ok());
+        assert!(own_host_only(&json!({ "expectedOwner": { "selector": { "kind": "ssh" } } })).unwrap_err().message.contains("owner ssh is not offered"));
+    }
+
+    #[test]
+    fn given_the_phones_fields_when_one_that_rca_cannot_honour_is_set_then_the_whole_request_is_refused_and_empty_values_pass() {
+        assert!(refuse_unsupported(&json!({ "precheck": "", "reuseSession": false, "baseBranch": null, "name": "x" })).is_ok());
+        assert!(refuse_unsupported(&json!({ "baseBranch": "main" })).is_err());
+        assert!(refuse_unsupported(&json!({ "precheck": "  " })).is_ok(), "blank text is unset");
+    }
+
+    #[test]
+    fn given_params_when_the_id_is_read_then_a_missing_or_empty_one_is_refused() {
+        assert_eq!(id_of(&json!({ "id": "a1" })).unwrap(), "a1");
+        assert!(id_of(&json!({})).is_err());
+    }
+}

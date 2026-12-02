@@ -37,3 +37,15 @@ impl Checkout for GitRef {
         named(&tree, file_name).into_iter().map(|p| git(&self.root, &["show", &format!("{}:{p}", self.rev)]).map(|t| (p, t))).collect()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::named;
+
+    #[test]
+    fn given_a_list_of_tracked_paths_when_a_file_name_is_asked_then_only_files_with_exactly_that_name_match_at_any_depth() {
+        let listed = "Cargo.toml\nsub/Cargo.toml\nsub/MyCargo.toml\nCargo.toml.bak\nsub/deeper/Cargo.toml";
+        assert_eq!(named(listed, "Cargo.toml"), ["Cargo.toml", "sub/Cargo.toml", "sub/deeper/Cargo.toml"]);
+        assert!(named("", "Cargo.toml").is_empty());
+    }
+}

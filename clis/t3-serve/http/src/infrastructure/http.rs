@@ -597,3 +597,21 @@ pub fn handle(mut stream: TcpStream, svc: &Service, stop: &AtomicBool) {
         _ => respond(&mut stream, 404, &json!({"code": "not_found", "message": "No such route."})),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_percent_escapes_and_plus_signs_when_decoded_then_plus_is_a_space_and_broken_escapes_stay_as_written() {
+        assert_eq!(percent_decode("a+b%20c%C3%A9"), "a b c\u{e9}");
+        assert_eq!(percent_decode("100%"), "100%");
+        assert_eq!(percent_decode("%zz"), "%zz");
+    }
+
+    #[test]
+    fn given_a_query_string_when_split_into_pairs_then_empty_parts_are_skipped_and_a_key_without_a_value_has_an_empty_one() {
+        assert_eq!(pairs("a=1&&b=x%20y&flag"), [("a".into(), "1".into()), ("b".into(), "x y".into()), ("flag".into(), String::new())]);
+        assert!(pairs("").is_empty());
+    }
+}

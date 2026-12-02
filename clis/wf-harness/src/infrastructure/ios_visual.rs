@@ -183,3 +183,31 @@ fn idb(device: &str, args: &[&str]) -> Result<Vec<u8>, String> {
     }
     Ok(output.stdout)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn given_the_accessibility_tree_when_an_id_is_expected_then_a_visible_row_with_it_passes_and_a_hidden_or_missing_one_fails() {
+        let tree = json!([{ "AXUniqueId": "home", "visible": true }, { "AXUniqueId": "ghost", "visible": false }]);
+        assert!(has_expected(&tree, "home").is_ok());
+        assert!(has_expected(&tree, "ghost").unwrap_err().contains("is missing"));
+        assert!(has_expected(&json!({}), "home").unwrap_err().contains("invalid simulator accessibility tree"));
+    }
+
+    #[test]
+    fn given_a_diff_ratio_when_parsed_then_only_zero_to_one_is_accepted() {
+        assert_eq!(parse_ratio("0.25"), Ok(0.25));
+        assert!(parse_ratio("1.5").is_err() && parse_ratio("-0.1").is_err() && parse_ratio("x").is_err());
+    }
+
+    #[test]
+    fn given_an_ignore_rectangle_when_parsed_then_it_must_be_ordered_and_inside_the_screenshot() {
+        assert_eq!(rect("1,2,10,20", 100, 100), Ok((1, 2, 10, 20)));
+        for bad in ["10,2,1,20", "1,2,101,20", "1,2,3", "a,b,c,d"] {
+            assert!(rect(bad, 100, 100).unwrap_err().contains("invalid --ignore rectangle"), "{bad}");
+        }
+    }
+}

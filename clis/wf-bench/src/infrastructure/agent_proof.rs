@@ -214,3 +214,34 @@ pub fn run(args: &[String]) -> Option<i32> {
     println!("{v}");
     Some(if run.passed { 0 } else { 1 })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_an_answer_with_a_fenced_block_when_the_script_is_extracted_then_only_the_first_block_is_kept() {
+        let answer = "Here you go:\n```lua\nprint(1)\n```\nand\n```lua\nprint(2)\n```";
+        assert_eq!(extract_script(answer), "print(1)\n");
+    }
+
+    #[test]
+    fn given_an_answer_with_no_fence_when_the_script_is_extracted_then_the_whole_trimmed_answer_is_the_script() {
+        assert_eq!(extract_script("  print(1)  \n"), "print(1)\n");
+    }
+
+    #[test]
+    fn given_claude_json_when_parsed_then_the_answer_cost_tokens_and_the_model_that_wrote_most_are_read() {
+        let stdout = r#"{"result":"ok","total_cost_usd":0.5,"usage":{"input_tokens":10,"output_tokens":5},
+            "modelUsage":{"helper":{"outputTokens":1},"sonnet-x":{"outputTokens":9}}}"#;
+        let agent = parse_claude(stdout).unwrap();
+        assert_eq!((agent.answer.as_str(), agent.model.as_str(), agent.cost_usd, agent.tokens), ("ok", "sonnet-x", Some(0.5), Some(15.0)));
+    }
+
+    #[test]
+    fn given_claude_output_that_failed_or_is_not_json_when_parsed_then_the_error_says_which() {
+        assert!(parse_claude("not json").err().unwrap().starts_with("claude printed no JSON"));
+        assert_eq!(parse_claude(r#"{"is_error":true,"result":"boom"}"#).err().unwrap(), "claude failed: boom");
+        assert_eq!(parse_claude(r#"{"x":1}"#).err().unwrap(), "claude JSON has no result");
+    }
+}

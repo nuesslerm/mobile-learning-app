@@ -13,12 +13,6 @@
     },
     {
       "pass": "tests",
-      "package": "clis/deploy",
-      "message": "ring infrastructure has no contract test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
       "package": "clis/electron-run",
       "message": "ring bin has no flow test",
       "reason": "no test of the kind its ring needs yet: issue 117, G1"
@@ -43,12 +37,6 @@
     },
     {
       "pass": "tests",
-      "package": "clis/lib",
-      "message": "ring infrastructure has no contract test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
       "package": "clis/orca-serve/map-browser",
       "message": "ring infrastructure has no contract test",
       "reason": "no test of the kind its ring needs yet: issue 117, G1"
@@ -62,42 +50,6 @@
     {
       "pass": "tests",
       "package": "clis/orca-serve/map-mobile",
-      "message": "ring infrastructure has no contract test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
-      "package": "clis/orca-serve/map-schedules",
-      "message": "ring infrastructure has no contract test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
-      "package": "clis/rca-serve",
-      "message": "ring infrastructure has no contract test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
-      "package": "clis/rca",
-      "message": "ring infrastructure has no contract test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
-      "package": "clis/t3-serve/http",
-      "message": "ring infrastructure has no contract test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
-      "package": "clis/wf-bench",
-      "message": "ring infrastructure has no contract test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
-      "package": "clis/wf-harness",
       "message": "ring infrastructure has no contract test",
       "reason": "no test of the kind its ring needs yet: issue 117, G1"
     },

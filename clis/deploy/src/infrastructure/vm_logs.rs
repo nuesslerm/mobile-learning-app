@@ -274,3 +274,36 @@ pub fn run(args: &[String]) -> Option<i32> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_a_duration_when_since_is_parsed_then_it_becomes_a_clickhouse_interval_and_a_bad_one_is_refused_with_the_examples() {
+        assert_eq!(parse_since(" 5m ").unwrap(), "INTERVAL 5 MINUTE");
+        assert_eq!(parse_since("2d").unwrap(), "INTERVAL 2 DAY");
+        assert!(parse_since("soon").unwrap_err().contains("expected a duration like"));
+    }
+
+    #[test]
+    fn given_a_level_when_the_filter_is_built_then_it_admits_that_level_and_the_louder_ones_only() {
+        assert_eq!(level_filter(None).unwrap(), "");
+        let warn = level_filter(Some("warn")).unwrap();
+        assert!(warn.contains("'warn', 'error'") && !warn.contains("'info'"));
+        assert!(level_filter(Some("loud")).unwrap_err().contains("debug|info|warn|error"));
+    }
+
+    #[test]
+    fn given_text_with_a_quote_when_escaped_then_the_quote_cannot_end_the_sql_string() {
+        assert_eq!(quote_escape("it's"), "it\\'s");
+    }
+
+    #[test]
+    fn given_numeric_text_when_converted_then_it_follows_string_of_number_in_javascript() {
+        assert_eq!(js_number(" 42 "), "42");
+        assert_eq!(js_number(""), "0");
+        assert_eq!(js_number("1.5"), "1.5");
+        assert_eq!(js_number("abc"), "NaN");
+    }
+}

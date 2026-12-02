@@ -86,3 +86,15 @@ impl CredentialStore for SqlDevices {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::hash;
+
+    #[test]
+    fn given_a_token_when_hashed_then_it_is_the_sha256_hex_and_the_same_every_time() {
+        assert_eq!(hash("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        assert_eq!(hash("abc"), hash("abc"));
+        assert_ne!(hash("abc"), hash("abd"));
+    }
+}
