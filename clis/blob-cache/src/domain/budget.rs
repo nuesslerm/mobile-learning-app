@@ -121,3 +121,64 @@ impl Meter {
         self.bytes
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{json, Value};
+
+    const COMMITTED: &str = include_str!("../../data/budget.json");
+
+    fn edited(change: impl FnOnce(&mut Value)) -> String {
+        let mut value: Value = serde_json::from_str(COMMITTED).unwrap();
+        change(&mut value);
+        value.to_string()
+    }
+
+    #[test]
+    fn given_the_committed_budget_when_it_is_parsed_then_every_kind_has_a_row() {
+        let budget = Budget::committed();
+        assert!(Kind::ALL.iter().all(|kind| budget.ttl_days(*kind) > 0 && budget.max_entry_bytes(*kind) > 0));
+    }
+
+    #[test]
+    fn given_a_budget_without_a_row_for_a_kind_when_it_is_parsed_then_it_is_refused_naming_the_kind() {
+        let text = edited(|v| {
+            v["kinds"].as_object_mut().unwrap().remove("metro");
+        });
+        assert_eq!(Budget::parse(&text).unwrap_err(), "budget has no row for kind metro");
+    }
+
+    #[test]
+    fn given_a_budget_with_a_row_for_an_unknown_kind_when_it_is_parsed_then_it_is_refused() {
+        let text = edited(|v| v["kinds"]["bogus"] = json!({ "ttlDays": 1, "maxEntryBytes": 1 }));
+        assert_eq!(Budget::parse(&text).unwrap_err(), "budget has a row for unknown kind bogus");
+    }
+
+    #[test]
+    fn given_a_kind_with_its_own_per_run_limits_when_its_run_budget_is_asked_then_those_replace_the_shared_ones() {
+        let budget = Budget::committed();
+        assert_eq!(budget.for_kind_run(Kind::Sccache).requests_per_run, 5000);
+        assert_eq!(budget.for_kind_run(Kind::Pnpm).requests_per_run, budget.requests_per_run);
+    }
+
+    #[test]
+    fn given_a_run_of_one_large_entry_when_its_budget_is_asked_then_the_byte_limit_covers_the_entry_and_a_sidecar() {
+        let budget = Budget::committed();
+        assert!(budget.for_one_entry_of(Kind::Pnpm).bytes_per_run >= budget.max_entry_bytes(Kind::Pnpm) + 1024 * 1024);
+    }
+
+    #[test]
+    fn given_a_meter_when_a_request_would_pass_a_limit_then_it_is_refused_and_nothing_is_charged() {
+        let mut meter = Meter::new(&Budget::parse(&edited(|v| {
+            v["requestsPerRun"] = json!(2);
+            v["bytesPerRun"] = json!(100);
+        }))
+        .unwrap());
+        assert!(meter.admit(1, 60).is_ok());
+        assert!(meter.admit(1, 60).is_err(), "the second request would send 120 of 100 bytes");
+        assert_eq!((meter.requests(), meter.bytes()), (1, 60));
+        meter.received(50);
+        assert!(meter.admit(1, 1).is_err(), "bytes that came back count against the limit");
+    }
+}

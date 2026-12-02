@@ -196,3 +196,37 @@ impl Reroute {
         self.provider == provider && Rule::any().model(&self.from).matches(&Facts { provider, route: "", model: Some(model), thread: "" })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_the_agent_drivers_when_their_provider_is_asked_then_claude_calls_anthropic_and_codex_calls_openai() {
+        assert_eq!(provider_for_driver("claudeAgent", None).map(|p| p.id), Some("anthropic"));
+        assert_eq!(provider_for_driver("codex", Some("gpt-5")).map(|p| p.id), Some("openai"));
+    }
+
+    #[test]
+    fn given_an_opencode_model_when_its_provider_is_asked_then_the_prefix_before_the_slash_picks_it() {
+        assert_eq!(provider_for_driver("opencode", Some("kimi/k2")).map(|p| p.id), Some("kimi"));
+        assert_eq!(provider_for_driver("opencode", Some("openrouter/x/y")).map(|p| p.id), Some("openrouter"));
+    }
+
+    #[test]
+    fn given_an_opencode_model_without_a_known_prefix_or_a_slash_when_its_provider_is_asked_then_none_is_routed() {
+        assert!(provider_for_driver("opencode", Some("nowhere/x")).is_none());
+        assert!(provider_for_driver("opencode", Some("plain")).is_none());
+        assert!(provider_for_driver("opencode", None).is_none());
+        assert!(provider_for_driver("unknown", Some("a/b")).is_none());
+    }
+
+    #[test]
+    fn given_the_provider_table_when_it_is_read_then_ids_are_unique_and_every_upstream_is_https() {
+        let mut ids: Vec<&str> = PROVIDERS.iter().map(|p| p.id).collect();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), PROVIDERS.len());
+        assert!(PROVIDERS.iter().all(|p| p.upstream.starts_with("https://")));
+    }
+}

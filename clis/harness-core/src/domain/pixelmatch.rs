@@ -124,3 +124,42 @@ pub fn diff_mask(img1: &[u8], img2: &[u8], width: usize, height: usize, threshol
     }
     mask
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn flat(width: usize, height: usize, rgba: [u8; 4]) -> Vec<u8> {
+        rgba.iter().copied().cycle().take(width * height * 4).collect()
+    }
+
+    #[test]
+    fn given_two_identical_images_when_they_are_matched_then_no_pixel_differs() {
+        let image = flat(8, 8, [10, 20, 30, 255]);
+        assert_eq!(pixelmatch(&image, &image.clone(), 8, 8, 0.1), 0);
+    }
+
+    #[test]
+    fn given_one_pixel_changed_to_a_very_different_colour_when_they_are_matched_then_exactly_that_pixel_is_reported() {
+        let a = flat(8, 8, [255, 255, 255, 255]);
+        let mut b = a.clone();
+        let at = (3 * 8 + 4) * 4;
+        b[at..at + 4].copy_from_slice(&[0, 0, 0, 255]);
+        let mask = diff_mask(&a, &b, 8, 8, 0.1);
+        assert_eq!(mask.iter().filter(|d| **d).count(), 1);
+        assert!(mask[3 * 8 + 4]);
+    }
+
+    #[test]
+    fn given_a_colour_change_below_the_threshold_when_they_are_matched_then_it_is_not_a_difference() {
+        let a = flat(4, 4, [100, 100, 100, 255]);
+        let mut b = a.clone();
+        b[0] = 101;
+        assert_eq!(pixelmatch(&a, &b, 4, 4, 0.5), 0);
+    }
+
+    #[test]
+    fn given_an_empty_image_when_it_is_matched_then_the_mask_is_empty() {
+        assert!(diff_mask(&[], &[], 0, 0, 0.1).is_empty());
+    }
+}
