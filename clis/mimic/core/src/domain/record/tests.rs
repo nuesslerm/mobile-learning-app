@@ -1,6 +1,6 @@
 //! Given a corpus and a reference that keeps state, When it is recorded under a plan, Then the cases run in the groups and chunks the plan
 //! names, a killed recording resumes without asking again what it has, and the second run is the stability study of a sample.
-use super::{BTreeMap, Case, Checkpoint, CheckpointEntry, DoubleRun, Driver, MemCheckpoint, Meta, Observed, Plan, Progress, Recording, Request, RuleSet, TAG_FRESH, TAG_WRITE, UseCaseError, cases, entry, groups, has, kind, record_planned, request, sampled};
+use super::{BTreeMap, Case, CheckpointEntry, DoubleRun, Driver, MemCheckpoint, Meta, Observed, Plan, Progress, Recording, Request, RuleSet, TAG_FRESH, TAG_WRITE, UseCaseError, record_planned};
 use crate::domain::cassette::{Dir, Kind, Outcome, Status, Step, StepKind, ToolInfo};
 use crate::domain::ports::{DriverError, Hello};
 use crate::testing::driver_info;

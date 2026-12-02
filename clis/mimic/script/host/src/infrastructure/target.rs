@@ -201,7 +201,7 @@ impl Launch for UrlLaunch {
 
 #[cfg(test)]
 mod tests {
-    use crate::credential_of;
+    use super::credential_of;
 
     #[test]
     fn given_pairing_output_when_read_then_the_first_credential_key_wins() {

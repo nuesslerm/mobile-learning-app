@@ -37,7 +37,7 @@ pub fn make_repo(path: &Path) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use crate::make_repo;
+    use crate::infrastructure::git::make_repo;
     use std::process::Command;
 
     fn head(path: &std::path::Path) -> String {

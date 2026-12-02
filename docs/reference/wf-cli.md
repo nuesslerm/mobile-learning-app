@@ -4417,8 +4417,8 @@ Commands:
   fetch [options] <run-id|latest>  Download a published run into this checkout
   import [options] <format> <legacy-dir>  Convert legacy CLI fixtures into an imported set
   export [options] <format> <set>  Rebuild the legacy files of an imported set and check their hashes
-  conductor prepare <fixture-dir>  Prepare a private copy of pinned Conductor Desktop
-  conductor run <mode> <fixture-dir> <script.lua>  Drive the fixture through the browser harness
+  electron conductor prepare <fixture-dir>  Prepare a private copy of pinned Conductor Desktop
+  electron conductor run <mode> <fixture-dir> <script.lua>  Drive the fixture through the browser harness
   proxy [options] --upstream <url> --out <file>  Observe the native T3 mobile app against its own server
   proxy record [options] --set <dir> --upstream <url>  Record a client against its server as a replayable cassette set
   proxy replay [options] <set>  Answer an unmodified client from a cassette set, with no server
@@ -5323,7 +5323,20 @@ Options:
 ### `wf mimic conductor prepare`
 
 ```text
-Usage: wf mimic conductor prepare <fixture-dir> [--app <Conductor.app>]
+Usage: wf mimic electron conductor prepare <fixture-dir> [--app <Conductor.app>]
+
+Verify the vendor signatures and SHA-256 pin for Conductor 0.101.2 on macOS.
+Prepare a private, locally signed copy with separate renderer and native data
+directories. Sign into a synthetic fixture account and import its test repository
+once before recording. Requires Python 3.11 or later, Node 22.12 or later, and pnpm.
+
+Output (schema mimic-conductor/1): {ok, version, fixture, sha256} or {ok, error}.
+```
+
+### `wf mimic electron conductor prepare`
+
+```text
+Usage: wf mimic electron conductor prepare <fixture-dir> [--app <Conductor.app>]
 
 Verify the vendor signatures and SHA-256 pin for Conductor 0.101.2 on macOS.
 Prepare a private, locally signed copy with separate renderer and native data
@@ -5336,7 +5349,37 @@ Output (schema mimic-conductor/1): {ok, version, fixture, sha256} or {ok, error}
 ### `wf mimic conductor run`
 
 ```text
-Usage: wf mimic conductor run <reference|replay|mapper> <fixture-dir> <script.lua>
+Usage: wf mimic electron conductor run <reference|replay|mapper> <fixture-dir> <script.lua>
+       --out <new-dir> [--publish] [--offscreen] [--prepare-js <file>]
+       [--set <cassette-dir>] [--listener 127.0.0.1:<port>]
+       [--account-listener 127.0.0.1:<port>]
+       [--record-set <cassette-dir>] [--mask <value=stand-in,...>]
+       [--reply-path <fixture-path=local-path,...>]
+
+Run one browser harness script against the fixture renderer. Reference starts the
+vendor native server. Replay starts Mimic from the required --set. Mapper sends
+the renderer to the required --listener for a running local adapter. --publish
+publishes the browser report and recording for the synthetic fixture.
+--offscreen keeps the Electron window hidden while the browser harness drives
+and records the renderer. The result includes its paint evidence.
+--prepare-js evaluates the fixture script in the renderer before recording.
+The expression returns true when ready and false while the fixture loads.
+Reference mode with --record-set routes native traffic through Mimic. The
+profile path and additional --mask values are replaced in the cassette and
+normalised the same way during replay. A newly prepared fixture can send its
+account API calls to --account-listener. Use this option with an account stub and
+synthetic account values in the disposable profile. During replay, --reply-path restores
+selected workspace paths in socket replies for local file reads. Use --mask for
+matching those local paths in requests. The saved cassette keeps the fixture paths.
+
+Output (schema mimic-conductor/1): {ok, mode, cdpEndpoint, proxyListener,
+  nativePort, accountListener?, report, exit, offscreen?, bundle?, replay?, recorded?, error?}. The private fixture persists.
+```
+
+### `wf mimic electron conductor run`
+
+```text
+Usage: wf mimic electron conductor run <reference|replay|mapper> <fixture-dir> <script.lua>
        --out <new-dir> [--publish] [--offscreen] [--prepare-js <file>]
        [--set <cassette-dir>] [--listener 127.0.0.1:<port>]
        [--account-listener 127.0.0.1:<port>]

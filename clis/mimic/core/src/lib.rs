@@ -8,4 +8,4 @@ mod domain;
 #[cfg(feature = "testing")]
 pub mod testing;
 
-pub use domain::{allowlist, cassette, corpus, crawl, differ, fixtures, gaps, import, json, ports, presets, record, record_tests, rng, rules, stabilize, stabilize_tests, t3_golden, usecase, wire};
+pub use domain::{allowlist, cassette, corpus, crawl, differ, fixtures, gaps, import, json, ports, presets, record, rng, rules, stabilize, t3_golden, usecase, wire};

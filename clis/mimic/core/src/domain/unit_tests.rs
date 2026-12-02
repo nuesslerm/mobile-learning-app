@@ -11,7 +11,7 @@ fn entry(path: &str, pin: Option<&str>) -> Entry {
 }
 
 mod rules {
-    use super::{Dir, Interaction, Rule, RuleSet, Step, StepKind, json, presets};
+    use super::{Rule, RuleSet, json, presets};
 
     #[test]
     fn given_uuids_when_masked_then_ordinals_follow_first_appearance_and_repeat_for_the_same_uuid() {

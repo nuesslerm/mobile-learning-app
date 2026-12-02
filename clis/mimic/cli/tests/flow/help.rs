@@ -21,7 +21,8 @@ fn every_command_prints_its_committed_help_and_a_bare_group_prints_it_to_stderr(
         let r = mimic_args(&words(path));
         // Then the committed text comes out on stdout with exit 0
         assert_eq!((r.code, r.json.as_str().unwrap()), (0, *text), "wf {path}");
-        assert!(text.starts_with(&format!("Usage: wf {path}")), "{path}");
+        // a row that is an alias prints the text of its canonical command, which names the longer path
+        assert!(text.starts_with(&format!("Usage: wf {path}")) || text.starts_with(&format!("Usage: wf {}", path.replacen("mimic ", "mimic electron ", 1))), "{path}");
         // When a bare group runs without a sub-word
         if *bare {
             let r = mimic_args(&[]);
