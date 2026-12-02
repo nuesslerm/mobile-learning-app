@@ -208,7 +208,7 @@ mod tests {
     }
 
     impl Fake {
-        fn new(id: &str, number: Option<u32>) -> Box<dyn Subscription> {
+        fn boxed(id: &str, number: Option<u32>) -> Box<dyn Subscription> {
             Box::new(Fake { id: id.into(), number, polls: 0 })
         }
     }
@@ -234,8 +234,8 @@ mod tests {
 
     fn two() -> Subscriptions {
         let mut subs = Subscriptions::default();
-        subs.add("r1", Fake::new("git:a", Some(7)));
-        subs.add("r2", Fake::new("git:a:child", None));
+        subs.add("r1", Fake::boxed("git:a", Some(7)));
+        subs.add("r2", Fake::boxed("git:a:child", None));
         subs
     }
 
@@ -261,7 +261,7 @@ mod tests {
     #[test]
     fn given_a_prefix_when_streams_are_cancelled_then_the_stream_and_its_colon_children_end_but_a_longer_sibling_does_not() {
         let mut subs = two();
-        subs.add("r3", Fake::new("git:ab", None));
+        subs.add("r3", Fake::boxed("git:ab", None));
         assert_eq!(subs.cancel_prefix("git:a"), 2);
         subs.flush();
         assert_eq!(subs.len(), 1);
