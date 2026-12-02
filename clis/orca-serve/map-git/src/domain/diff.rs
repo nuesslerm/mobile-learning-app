@@ -312,3 +312,56 @@ pub(crate) fn working(repo: &Repo, p: &WorkingParams, request_id: &str) -> Resul
     }
     Ok(result)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn given_file_names_when_the_preview_type_is_asked_then_images_and_pdfs_have_one_and_everything_else_none() {
+        assert_eq!(preview_mime("assets/Logo.PNG"), Some("image/png"));
+        assert_eq!(preview_mime("a\\b\\scan.pdf"), Some("application/pdf"));
+        assert_eq!((preview_mime("src/main.rs"), preview_mime(".png"), preview_mime("png")), (None, None, None));
+    }
+
+    #[test]
+    fn given_text_when_its_lines_are_counted_then_empty_is_zero_and_a_huge_file_stops_at_the_limit() {
+        assert_eq!(lines_up_to(""), (0, false));
+        assert_eq!(lines_up_to("a\nb"), (2, false));
+        assert_eq!(lines_up_to(&"\n".repeat(MAX_LINES + 5)), (MAX_LINES + 1, true));
+    }
+
+    #[test]
+    fn given_a_path_when_it_must_be_relative_then_absolute_drive_and_dotted_paths_are_refused() {
+        assert_eq!(relative("a\\b/c/").unwrap(), "a/b/c");
+        for bad in ["", "/etc/passwd", "C:\\x", "a/../b", "./a", "a//b"] {
+            assert_eq!(relative(bad).unwrap_err().message, "invalid_relative_path", "{bad}");
+        }
+    }
+
+    #[test]
+    fn given_an_object_id_when_it_is_read_then_only_a_full_hex_sha1_or_sha256_is_accepted() {
+        assert!(full_id(Some(&json!("a".repeat(40)))).is_ok());
+        assert!(full_id(Some(&json!("b".repeat(64)))).is_ok());
+        assert_eq!(full_id(Some(&json!("abc123"))).unwrap_err().message, "Expected a full git object id");
+        assert!(full_id(None).is_err());
+        assert!(full_id(Some(&json!(7))).is_err());
+    }
+
+    #[test]
+    fn given_an_old_path_when_it_is_read_then_empty_means_none_and_a_non_string_is_refused() {
+        assert_eq!(old_path(&json!({})).unwrap(), None);
+        assert_eq!(old_path(&json!({ "oldPath": "" })).unwrap(), None);
+        assert_eq!(old_path(&json!({ "oldPath": "a.txt" })).unwrap(), Some("a.txt".into()));
+        assert!(old_path(&json!({ "oldPath": 3 })).is_err());
+    }
+
+    #[test]
+    fn given_the_working_diff_params_when_they_are_read_then_staged_is_required_and_compare_against_head_defaults_to_false() {
+        let ok = working_params(&json!({ "worktree": "w", "filePath": "a.rs", "staged": true })).unwrap();
+        assert_eq!((ok.file_path.as_str(), ok.staged, ok.against_head), ("a.rs", true, false));
+        assert!(working_params(&json!({ "worktree": "w", "filePath": "a.rs" })).is_err());
+        assert!(working_params(&json!({ "filePath": "a.rs", "staged": false })).is_err());
+    }
+}

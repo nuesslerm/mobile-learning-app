@@ -13,12 +13,6 @@
     },
     {
       "pass": "tests",
-      "package": "clis/conductor-serve",
-      "message": "ring domain has no unit test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
       "package": "clis/deploy",
       "message": "ring infrastructure has no contract test",
       "reason": "no test of the kind its ring needs yet: issue 117, G1"
@@ -67,20 +61,8 @@
     },
     {
       "pass": "tests",
-      "package": "clis/orca-serve/core",
-      "message": "ring domain has no unit test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
       "package": "clis/orca-serve/map-accounts",
       "message": "ring infrastructure has no contract test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
-      "package": "clis/orca-serve/map-agent",
-      "message": "ring domain has no unit test",
       "reason": "no test of the kind its ring needs yet: issue 117, G1"
     },
     {
@@ -91,20 +73,8 @@
     },
     {
       "pass": "tests",
-      "package": "clis/orca-serve/map-git",
-      "message": "ring domain has no unit test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
       "package": "clis/orca-serve/map-hosted",
       "message": "ring infrastructure has no contract test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
-      "package": "clis/orca-serve/map-mobile",
-      "message": "ring domain has no unit test",
       "reason": "no test of the kind its ring needs yet: issue 117, G1"
     },
     {
@@ -129,12 +99,6 @@
       "pass": "tests",
       "package": "clis/orca-serve/map-terminal",
       "message": "ring infrastructure has no contract test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
-      "package": "clis/pipeline-architecture",
-      "message": "ring domain has no unit test",
       "reason": "no test of the kind its ring needs yet: issue 117, G1"
     },
     {

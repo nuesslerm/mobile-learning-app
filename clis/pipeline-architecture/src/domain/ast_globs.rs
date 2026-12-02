@@ -73,3 +73,33 @@ pub(crate) fn render(root: &Path, entry: &Json, types: &Json, packages: &[Typed]
     }
     globs.iter().map(|g| format!("  - \"{g}\"\n")).collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn given_a_type_or_an_own_flag_when_purity_is_asked_then_either_makes_a_package_pure() {
+        let types = json!({ "core": { "pure": true }, "lib": { "pure": false } });
+        assert!(is_pure(Some("core"), &json!({}), &types));
+        assert!(is_pure(Some("lib"), &json!({ "pure": true }), &types));
+        assert!(!is_pure(Some("lib"), &json!({}), &types));
+        assert!(!is_pure(None, &json!({}), &types));
+    }
+
+    #[test]
+    fn given_rust_packages_when_an_entry_asks_for_a_ring_then_only_packages_that_have_the_ring_get_a_glob_in_sorted_order() {
+        let root = std::env::temp_dir().join(format!("ast-globs-{}", std::process::id()));
+        for dir in ["backend/b/src/domain", "backend/a/src/domain", "backend/c/src/api"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        let types = json!({ "svc": { "ecosystem": "rust", "rings": { "domain": [], "api": [] } } });
+        let options = json!({});
+        let packages: Vec<Typed> = ["backend/b", "backend/a", "backend/c"].into_iter().map(|dir| Typed { dir, ty: Some("svc"), options: &options }).collect();
+        let entry = json!({ "file": "backend/arch-rules/x.yml", "types": ["svc"], "rings": ["domain"] });
+        let globs = render(&root, &entry, &types, &packages);
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(globs, "  - \"**/a/src/domain/**/*.rs\"\n  - \"**/b/src/domain/**/*.rs\"\n");
+    }
+}

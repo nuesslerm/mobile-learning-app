@@ -325,3 +325,43 @@ fn index(value: &Value) -> Result<usize, &'static str> {
         .and_then(|n| usize::try_from(n).ok())
         .ok_or("Invalid Conductor history pagination")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sql(query: &str, values: Value) -> Value {
+        json!({ "type": "invoke", "id": 1, "cmd": "plugin:sql|execute", "args": { "db": "sqlite:conductor.db", "query": query, "values": values } })
+    }
+
+    #[test]
+    fn given_something_that_is_not_an_invoke_envelope_when_classified_then_it_is_refused() {
+        assert_eq!(classify(&json!({ "type": "other", "id": 1 })), Err("Expected a Conductor invoke envelope"));
+        assert_eq!(classify(&json!({ "type": "invoke", "id": "x" })), Err("Expected a Conductor invoke envelope"));
+        assert_eq!(classify(&json!({ "type": "invoke", "id": 1 })), Err("Expected a Conductor command"));
+    }
+
+    #[test]
+    fn given_a_command_the_mapper_does_not_own_when_classified_then_it_is_native() {
+        assert_eq!(classify(&json!({ "type": "invoke", "id": 1, "cmd": "get_window_state" })), Ok(Operation::Native));
+        assert_eq!(classify(&sql("SELECT 1", json!([]))), Ok(Operation::Native));
+    }
+
+    #[test]
+    fn given_the_rename_statement_when_classified_then_the_chat_and_title_come_from_its_values_in_order() {
+        let invoke = sql("UPDATE   sessions SET title = ? WHERE id = ?", json!(["New title", "chat-1"]));
+        assert_eq!(classify(&invoke), Ok(Operation::RenameChat { chat: "chat-1", title: "New title" }));
+    }
+
+    #[test]
+    fn given_a_delete_or_archive_of_a_workspace_or_chat_when_classified_then_the_lifecycle_is_refused_whatever_the_case() {
+        for query in ["delete from Workspaces where id = ?", "DELETE FROM sessions WHERE id = ?", "UPDATE sessions SET archived_at = ? WHERE id = ?"] {
+            assert_eq!(classify(&sql(query, json!(["x"]))), Err("Unsupported Conductor workspace or chat lifecycle operation"), "{query}");
+        }
+    }
+
+    #[test]
+    fn given_a_statement_with_a_missing_value_when_classified_then_it_is_refused_not_guessed() {
+        assert!(classify(&sql("UPDATE sessions SET title = ? WHERE id = ?", json!(["only one"]))).is_err());
+    }
+}

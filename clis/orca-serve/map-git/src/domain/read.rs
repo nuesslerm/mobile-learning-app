@@ -200,3 +200,29 @@ pub(crate) fn remote_commit_url(repo: &Repo, params: &Value) -> Result<Value, Fa
     let origin = remotes.iter().find(|r| r["name"] == "origin").and_then(|r| r["url"].as_str());
     Ok(origin.and_then(|url| orca_map_hosted::hosted_commit_url(url, sha)).map_or(Value::Null, Value::from))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn given_a_status_column_when_it_is_named_then_added_deleted_renamed_and_copied_are_distinct_and_the_rest_is_modified() {
+        assert_eq!(["A", "D", "R", "C", "M", "T"].map(file_status), ["added", "deleted", "renamed", "copied", "modified", "modified"]);
+    }
+
+    #[test]
+    fn given_an_unmerged_pair_when_it_is_named_then_it_says_who_changed_the_file() {
+        assert_eq!(conflict_kind("A", "U"), "added_by_us");
+        assert_eq!(conflict_kind("U", "D"), "deleted_by_them");
+        assert_eq!(conflict_kind("U", "U"), "both_modified");
+    }
+
+    #[test]
+    fn given_a_status_when_its_operation_and_upstream_are_read_then_unknown_and_no_upstream_are_the_fallbacks() {
+        assert_eq!(operation_of(&json!({ "operation": "rebase" })), "rebase");
+        assert_eq!(operation_of(&json!({ "operation": "bisect" })), "unknown");
+        assert_eq!(upstream_of(&json!({ "upstream": "origin/dev", "ahead": 2, "behind": 1 })), json!({ "hasUpstream": true, "upstreamName": "origin/dev", "ahead": 2, "behind": 1 }));
+        assert_eq!(upstream_of(&json!({})), json!({ "hasUpstream": false, "ahead": 0, "behind": 0 }));
+    }
+}

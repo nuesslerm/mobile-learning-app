@@ -172,3 +172,35 @@ pub(crate) fn parse(raw: Value) -> Result<Manifest, String> {
     }
     Ok(Manifest { raw, build_id: build, assets, catalogs })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_locale_tags_when_checked_then_two_or_three_letters_and_short_alphanumeric_groups_are_locales() {
+        for ok in ["en", "ta", "fil", "zh-Hans", "pt-BR", "de-1996"] {
+            assert!(is_ui_locale(ok), "{ok}");
+        }
+        for bad in ["e", "english", "en_US", "en-", "en-x", "12", &"a".repeat(33)] {
+            assert!(!is_ui_locale(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn given_hex_strings_when_checked_then_only_64_lowercase_hex_digits_are_a_sha256() {
+        assert!(is_sha256(&"a0".repeat(32)));
+        assert!(!is_sha256(&"A0".repeat(32)));
+        assert!(!is_sha256(&"a0".repeat(31)));
+    }
+
+    #[test]
+    fn given_asset_paths_when_checked_then_portable_names_pass_and_dots_devices_and_odd_characters_fail() {
+        for ok in ["index.html", "assets/app.3f.js", "a/b_c-d.txt"] {
+            assert!(is_asset_path(ok), "{ok}");
+        }
+        for bad in ["", "../x", "a/./b", "a//b", "con.txt", "a/nul", "trailing.", "sp ace.js", "ü.js"] {
+            assert!(!is_asset_path(bad), "{bad}");
+        }
+    }
+}

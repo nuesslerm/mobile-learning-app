@@ -39,3 +39,27 @@ pub(crate) fn state_set(agent: &dyn AgentApi, key: &str, value: Value) -> Result
 pub(crate) fn state_get(agent: &dyn AgentApi, key: &str) -> Result<Option<Value>, Failure> {
     agent.state_get(SCOPE, key).map_err(refusal)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn refused(code: &str) -> AgentError {
+        AgentError::Refused { code: code.into(), message: "why".into() }
+    }
+
+    #[test]
+    fn given_a_refusal_code_of_the_service_when_it_is_mapped_then_the_phone_sees_the_selector_runtime_or_invalid_failure() {
+        assert_eq!(refusal(refused("UNKNOWN_WORKSPACE")).code, "selector_not_found");
+        assert_eq!(refusal(refused("INVALID_PARAMS")).message, "why");
+        assert_eq!(refusal(refused("something else")).message, "why");
+    }
+
+    #[test]
+    fn given_a_service_that_did_not_answer_when_it_is_mapped_then_the_runtime_is_unavailable_and_no_code_is_carried() {
+        let failed = AgentError::Failed("socket closed".into());
+        assert_eq!(refused_code(&failed), None);
+        assert_eq!(refusal(failed).code, "runtime_unavailable");
+        assert_eq!(refused_code(&refused("X")), Some("X"));
+    }
+}

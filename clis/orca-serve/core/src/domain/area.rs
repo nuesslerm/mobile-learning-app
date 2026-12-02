@@ -196,3 +196,88 @@ pub trait Area: Send + Sync {
         Err(Failure::new(wire::METHOD_NOT_FOUND, format!("Unknown method: {method}")))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Fake {
+        id: String,
+        number: Option<u32>,
+        polls: u32,
+    }
+
+    impl Fake {
+        fn new(id: &str, number: Option<u32>) -> Box<dyn Subscription> {
+            Box::new(Fake { id: id.into(), number, polls: 0 })
+        }
+    }
+
+    impl Subscription for Fake {
+        fn id(&self) -> &str {
+            &self.id
+        }
+        fn poll(&mut self) -> Vec<Value> {
+            self.polls += 1;
+            vec![serde_json::json!({ "poll": self.polls })]
+        }
+        fn end(&mut self) -> Vec<Value> {
+            vec![serde_json::json!("end")]
+        }
+        fn number(&self) -> Option<u32> {
+            self.number
+        }
+        fn on_binary(&mut self, frame: &[u8]) -> Vec<Out> {
+            vec![Out::Binary(frame.to_vec())]
+        }
+    }
+
+    fn two() -> Subscriptions {
+        let mut subs = Subscriptions::default();
+        subs.add("r1", Fake::new("git:a", Some(7)));
+        subs.add("r2", Fake::new("git:a:child", None));
+        subs
+    }
+
+    #[test]
+    fn given_open_streams_when_they_are_flushed_then_each_yields_its_events_tagged_with_its_request() {
+        let mut subs = two();
+        let out = subs.flush();
+        assert_eq!(out.iter().map(|(r, _)| r.as_str()).collect::<Vec<_>>(), ["r1", "r2"]);
+        assert_eq!(subs.len(), 2);
+    }
+
+    #[test]
+    fn given_a_cancelled_stream_when_flushed_then_it_sends_its_closing_frames_once_and_is_dropped() {
+        let mut subs = two();
+        assert!(subs.cancel("git:a"));
+        assert!(!subs.cancel("git:a"), "it is already ending");
+        let out = subs.flush();
+        assert_eq!(out[0], ("r1".to_string(), Out::Text("\"end\"".into())));
+        assert_eq!(subs.len(), 1);
+        assert!(!subs.cancel_request("r1"));
+    }
+
+    #[test]
+    fn given_a_prefix_when_streams_are_cancelled_then_the_stream_and_its_colon_children_end_but_a_longer_sibling_does_not() {
+        let mut subs = two();
+        subs.add("r3", Fake::new("git:ab", None));
+        assert_eq!(subs.cancel_prefix("git:a"), 2);
+        subs.flush();
+        assert_eq!(subs.len(), 1);
+    }
+
+    #[test]
+    fn given_a_binary_frame_when_it_is_routed_then_only_the_stream_with_that_number_gets_it() {
+        let mut subs = two();
+        assert_eq!(subs.route_binary(7, &[1, 2]), vec![("r1".to_string(), Out::Binary(vec![1, 2]))]);
+        assert!(subs.route_binary(9, &[1]).is_empty());
+    }
+
+    #[test]
+    fn given_open_streams_when_the_connection_ends_then_all_are_closed_and_none_remain() {
+        let mut subs = two();
+        subs.end_all();
+        assert!(subs.is_empty());
+    }
+}
