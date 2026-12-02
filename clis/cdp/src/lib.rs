@@ -328,6 +328,8 @@ impl Cdp {
     }
 }
 
+pub use infrastructure::{attached, launch, record, tiled};
+
 #[cfg(test)]
 mod tests {
     use super::parse_message;
@@ -344,5 +346,3 @@ mod tests {
         assert!(parse_message(r#"{"a":"#).is_none());
     }
 }
-
-pub use infrastructure::{attached, launch, record, tiled};

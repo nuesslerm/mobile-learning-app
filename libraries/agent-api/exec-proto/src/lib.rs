@@ -220,6 +220,8 @@ pub fn subscribe_frame(frame: &SubscribeFrame) -> String {
     json!({"id": frame.id, "seq": frame.seq, "event": frame.event}).to_string()
 }
 
+pub use domain::{args};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -288,5 +290,3 @@ mod tests {
         assert_eq!(Request::parse("{").unwrap_err().code, Code::InvalidArgs);
     }
 }
-
-pub use domain::{args};

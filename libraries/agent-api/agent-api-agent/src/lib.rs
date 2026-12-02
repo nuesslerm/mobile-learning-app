@@ -83,6 +83,8 @@ pub mod message {
     }
 }
 
+pub use domain::{events, lifecycle, params, queue, requests, results};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -211,5 +213,3 @@ mod tests {
         assert_eq!(sorted.len(), METHODS.len());
     }
 }
-
-pub use domain::{events, lifecycle, params, queue, requests, results};

@@ -22,6 +22,10 @@ pub fn git_files(root: &std::path::Path, pathspecs: &[&str]) -> Option<Vec<std::
     Some(files)
 }
 
+pub use infrastructure::{arch_rules, cargo_inputs, core_purity, layout, library_paths, ts_packages, workspace_crossings, workspace_deps};
+
+pub use domain::ast_globs;
+
 #[cfg(test)]
 mod tests {
     use super::git_files;
@@ -56,7 +60,3 @@ mod tests {
         assert!(git_files(dir.path(), &["."]).is_none());
     }
 }
-
-pub use domain::{ast_globs};
-
-pub use infrastructure::{arch_rules, cargo_inputs, core_purity, layout, library_paths, ts_packages, workspace_crossings, workspace_deps};

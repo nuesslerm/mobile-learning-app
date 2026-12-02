@@ -39,6 +39,8 @@ pub fn status_request(id: impl Into<Value>) -> Request {
     Request::new(id, STATUS, json!({}))
 }
 
+pub use domain::{activity, logs, notifications, panes};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -65,5 +67,3 @@ mod tests {
         assert_eq!(CLIENT_ACTIVITY.group(), activity::GROUP);
     }
 }
-
-pub use domain::{activity, logs, notifications, panes};

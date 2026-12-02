@@ -357,6 +357,8 @@ pub struct RunNowResult {
     pub run: RunView,
 }
 
+pub use domain::{watch};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -471,5 +473,3 @@ mod tests {
         assert_eq!(webhook_path("s1"), "/hooks/v1/schedules/s1");
     }
 }
-
-pub use domain::{watch};

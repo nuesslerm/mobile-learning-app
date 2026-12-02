@@ -158,6 +158,8 @@ impl AgentApi {
     }
 }
 
+pub use domain::{bearers, connection};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -324,5 +326,3 @@ mod tests {
         assert!(AgentApi::new(vec![]).is_ok_and(|api| api.listed().is_empty()));
     }
 }
-
-pub use domain::{bearers, connection};

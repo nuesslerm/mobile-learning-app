@@ -420,6 +420,8 @@ pub fn remove_event(seq: u64, workspace: &str, terminal: &str) -> Event {
     stream_event(kind::REMOVE, seq, workspace, terminal, json!({}))
 }
 
+pub use domain::{b64};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -507,5 +509,3 @@ mod tests {
         assert_eq!(serde_json::to_value(OpenResult { terminal: info(), opened: true }).unwrap()["opened"], json!(true));
     }
 }
-
-pub use domain::{b64};

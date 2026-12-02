@@ -61,6 +61,8 @@ pub fn set_result() -> Value {
     json!({})
 }
 
+pub use domain::{watch};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -85,5 +87,3 @@ mod tests {
         assert_eq!(METHODS, [GET, SET, COMPARE_AND_SET]);
     }
 }
-
-pub use domain::{watch};

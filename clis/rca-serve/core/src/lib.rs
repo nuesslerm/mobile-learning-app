@@ -179,6 +179,8 @@ pub fn submit(agent: &dyn Agent, thread: &str, id: &str, prompt: &str) -> Result
     Ok(receipt)
 }
 
+pub use domain::{pairing};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -231,5 +233,3 @@ mod tests {
         );
     }
 }
-
-pub use domain::{pairing};

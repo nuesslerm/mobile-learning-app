@@ -206,6 +206,8 @@ impl FileParams {
     }
 }
 
+pub use domain::{edit, worktrees};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -313,5 +315,3 @@ mod tests {
         assert_eq!(workspace_param(&json!({"workspace": ""})).unwrap_err().0, "workspace is required");
     }
 }
-
-pub use domain::{edit, worktrees};

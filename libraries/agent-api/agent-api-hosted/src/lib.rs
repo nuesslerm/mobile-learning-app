@@ -146,6 +146,8 @@ pub fn all_specs() -> Vec<Spec> {
     pr::SPECS.iter().chain(issue::SPECS).chain(project::SPECS).chain(clone::SPECS).chain(auth::SPECS).copied().collect()
 }
 
+pub use domain::{auth, clone, issue, pr, project};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -225,5 +227,3 @@ mod fixture_tests {
         }
     }
 }
-
-pub use domain::{auth, clone, issue, pr, project};

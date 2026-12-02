@@ -62,6 +62,8 @@ pub fn executor_args(spec: &Spec, params: &Value) -> Value {
     Value::Object(args)
 }
 
+pub use domain::{sessions, watch};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -90,5 +92,3 @@ mod tests {
         assert_eq!(workspace_param(&json!({})).unwrap_err().0, "workspace is required");
     }
 }
-
-pub use domain::{sessions, watch};

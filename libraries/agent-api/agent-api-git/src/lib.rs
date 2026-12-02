@@ -136,6 +136,8 @@ pub fn status_event(seq: u64, workspace: &str, status: &Value) -> Event {
     Event { seq, thread: None, turn: None, kind: kind::STATUS.to_string(), data }
 }
 
+pub use domain::{ai};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -178,5 +180,3 @@ mod tests {
         assert_eq!((event.seq, event.kind.as_str(), event.data["status"]["branch"].clone()), (3, "git.status", json!("main")));
     }
 }
-
-pub use domain::{ai};

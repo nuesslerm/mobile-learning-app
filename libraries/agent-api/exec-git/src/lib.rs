@@ -440,6 +440,8 @@ pub struct SetupResult {
     pub cancelled: bool,
 }
 
+pub use domain::{vcs};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -527,5 +529,3 @@ mod tests {
         assert_eq!(started, r#"{"kind":"setup.started","steps":2}"#);
     }
 }
-
-pub use domain::{vcs};

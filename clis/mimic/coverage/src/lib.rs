@@ -294,6 +294,8 @@ pub fn run(req: &Request, tree: &dyn Tree, history: &dyn History, traces: &dyn T
     Outcome { ok, report, writes }
 }
 
+pub use domain::{coverage, evidence, graph, lex, mapper, methods, oracle, orca, ports, resolve, scan, t3, track, track_report};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -331,5 +333,3 @@ mod tests {
         assert!(check.report["error"].as_str().unwrap().contains("t3-methods.json is missing"), "{}", check.report);
     }
 }
-
-pub use domain::{coverage, evidence, graph, lex, mapper, methods, oracle, orca, ports, resolve, scan, t3, track, track_report};
