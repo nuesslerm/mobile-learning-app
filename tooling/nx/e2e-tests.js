@@ -20,12 +20,12 @@ const HARNESS = {
     'clis/harness-core/src/infrastructure/golden.rs',
     'clis/harness-core/src/domain/pixelmatch.rs',
   ],
-  android: ['e2e/support/native-ready.lua', 'clis/wf-harness/ios_simulator.py', '.github/workflows/e2e-tests.yml', 'clis/harness-android/src/*.rs', 'clis/harness-android/src/*.json', 'clis/harness-android/assets/**'],
+  android: ['e2e/support/native-ready.lua', 'clis/wf-harness/ios_simulator.py', '.github/workflows/e2e-tests.yml', 'clis/harness-android/src/**/*.rs', 'clis/harness-android/src/*.json', 'clis/harness-android/assets/**'],
   ios: ['e2e/support/native-ready.lua', 'clis/wf-harness/ios_simulator.py', 'clis/wf-harness/src/infrastructure/ios*', 'clis/wf-harness/src/infrastructure/ios/**', '.github/workflows/ios-e2e-tests.yml'],
   browser: [
-    'clis/harness-browser/src/*.rs',
-    'clis/harness-browser/src/*.js',
-    'clis/harness-browser/src/*.json',
+    'clis/harness-browser/src/**/*.rs',
+    'clis/harness-browser/src/**/*.js',
+    'clis/harness-browser/src/**/*.json',
     'clis/cdp/src/**',
     // serve the export the page loads from: its rewrites decide which html a route gets, the listener each response's headers
     'clis/pipeline/src/infrastructure/export_site.rs',
@@ -81,8 +81,8 @@ function project(root, file, fields) {
       ...[...HARNESS.shared, ...(HARNESS[platform] ?? [])].map((glob) => ({ fileset: `{workspaceRoot}/${glob}` })),
       // the feature code it drives and what that code imports: libraries, and npm packages at their locked (patched) version
       ...(platform === 'ios' || platform === 'android' ? [
-        { fileset: '{workspaceRoot}/clis/pipeline/src/e2e_run.rs' },
-        { fileset: '{workspaceRoot}/clis/pipeline/src/device_run.rs' },
+        { fileset: '{workspaceRoot}/clis/pipeline/src/infrastructure/e2e_run.rs' },
+        { fileset: '{workspaceRoot}/clis/pipeline/src/infrastructure/device_run.rs' },
         { fileset: '{workspaceRoot}/e2e/support/native-learner.lua' },
         ...(test === 'leetcode-native' ? [{ fileset: '{workspaceRoot}/e2e/support/native-editor.lua' }] : []),
         { env: 'WF_NATIVE_RUNTIME' },

@@ -48,7 +48,7 @@ def report(database, destination, root):
         operations.append([run, name, len(times), times[math.ceil(.5 * len(times)) - 1] if times else None, p95, budget])
     payload = dict(runs=runs, operations=operations, calls=calls, inventory=[[e, *i] for e, i in sorted(inventory.items())], checks=checks, requirements=requirements, notes=notes)
     packed = gzip.compress(json.dumps(payload, separators=(",", ":")).encode(), compresslevel=6, mtime=0)
-    template = (root / "clis/wf-kit/src/performance_report.html").read_text()
+    template = (root / "clis/wf-kit/src/infrastructure/performance_report.html").read_text()
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(template.replace("__DATA__", base64.b64encode(packed).decode()))
     return dict(report=str(destination), runs=len(runs), spans=len(calls), operations=len({o[1] for o in operations}), endpoints=len(inventory))

@@ -6,7 +6,7 @@ fn ios_hierarchy_reports_the_empty_tree_from_a_cold_idb_companion() {
     // Given the zero-sized placeholder returned on a fresh simulator.
     let sandbox = SlotSandbox::new("wf-ios-empty-idb-");
     sandbox.file(
-        "clis/wf-harness/src/ios/bridge.py",
+        "clis/wf-harness/src/infrastructure/ios/bridge.py",
         r#"import json, sys
 for request in sys.stdin:
     print(json.dumps({"value": [{"role": None, "type": None, "frame": {"width": 0, "height": 0}}]}), flush=True)
@@ -30,7 +30,7 @@ fn appium_lists_and_taps_with_the_existing_ios_selectors() {
     // Given a selected simulator whose Appium tree contains visible and hidden buttons.
     let sandbox = SlotSandbox::new("wf-ios-appium-");
     sandbox.file(
-        "clis/wf-harness/src/ios/appium.py",
+        "clis/wf-harness/src/infrastructure/ios/appium.py",
         include_str!("../../src/infrastructure/ios/appium.py"),
     );
     let service = MockServer::start(None);
@@ -101,7 +101,7 @@ fn appium_sends_ios_shortcuts_as_keyboard_events() {
     // Given a focused field and a visible keyboard on a selected Appium simulator.
     let sandbox = SlotSandbox::new("wf-ios-appium-keys-");
     sandbox.file(
-        "clis/wf-harness/src/ios/appium.py",
+        "clis/wf-harness/src/infrastructure/ios/appium.py",
         include_str!("../../src/infrastructure/ios/appium.py"),
     );
     let service = MockServer::start(None);

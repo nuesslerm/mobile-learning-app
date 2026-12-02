@@ -1266,19 +1266,19 @@ mod tests {
     #[test]
     fn given_a_change_to_modules_that_do_not_touch_nx_when_planned_then_the_nx_contract_suite_is_left_out_and_a_change_to_the_ones_that_do_runs_it() {
         let dir = "clis/pipeline";
-        assert!(!contract_selected(&changed(&["clis/pipeline/src/ci_comment.rs", "clis/pipeline/src/help/wf__ci.txt", "clis/pipeline/tests/flow/ci_comment.rs"]), "changed", dir));
-        assert!(contract_selected(&changed(&["clis/pipeline/src/ci_comment.rs", "clis/pipeline/src/nx.rs"]), "changed", dir));
-        assert!(contract_selected(&changed(&["clis/pipeline/src/test_plan.rs"]), "changed", dir));
+        assert!(!contract_selected(&changed(&["clis/pipeline/src/infrastructure/ci_comment.rs", "clis/pipeline/src/infrastructure/help/wf__ci.txt", "clis/pipeline/tests/flow/ci_comment.rs"]), "changed", dir));
+        assert!(contract_selected(&changed(&["clis/pipeline/src/infrastructure/ci_comment.rs", "clis/pipeline/src/infrastructure/nx.rs"]), "changed", dir));
+        assert!(contract_selected(&changed(&["clis/pipeline/src/infrastructure/test_plan.rs"]), "changed", dir));
         assert!(contract_selected(&changed(&["clis/pipeline/tests/flow/nx_cache.rs"]), "changed", dir));
         assert!(contract_selected(&changed(&["clis/pipeline/Cargo.toml"]), "changed", dir), "a manifest moves what the suite builds");
-        for other in ["clis/pipeline/src/legs.rs", "clis/pipeline/src/image_hash.rs", "clis/pipeline/src/brand_new_module.rs", "clis/pipeline/tests/flow/pipeline.rs"] {
+        for other in ["clis/pipeline/src/infrastructure/legs.rs", "clis/pipeline/src/infrastructure/image_hash.rs", "clis/pipeline/src/brand_new_module.rs", "clis/pipeline/tests/flow/pipeline.rs"] {
             assert!(!contract_selected(&changed(&[other]), "changed", dir), "{other} does not touch Nx");
         }
     }
 
     #[test]
     fn given_a_crate_reached_by_a_dependency_the_graph_or_a_full_plan_when_planned_then_the_nx_contract_suite_runs() {
-        let report_only = changed(&["clis/pipeline/src/ci_comment.rs"]);
+        let report_only = changed(&["clis/pipeline/src/infrastructure/ci_comment.rs"]);
         assert!(contract_selected(&report_only, "depends on wf-bucket (cargo)", "clis/pipeline"));
         assert!(contract_selected(&report_only, "the Nx graph or its inputs changed (the cache's contract suite)", "clis/pipeline"));
         assert!(contract_selected(&Scope::All, "all", "clis/pipeline"));

@@ -185,7 +185,7 @@ fn a_developer_reads_secrets_from_the_vault_lists_them_masked_and_writes_env_fil
     assert_eq!((none.exit_code, none.stdout.as_str()), (0, ""));
 
     // When the env file of an app whose required keys come from the groups file is written, previewed, revealed, and asked for with keys the vault lacks
-    let groups: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(repo_root().join("clis/secrets/src/secrets/groups.json")).unwrap()).unwrap();
+    let groups: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(repo_root().join("clis/secrets/src/infrastructure/secrets/groups.json")).unwrap()).unwrap();
     let group = groups.iter().find(|g| !g["required"].as_array().unwrap().is_empty()).unwrap();
     let app = group["app"].as_str().unwrap();
     let required: Vec<&str> = group["required"].as_array().unwrap().iter().map(|k| k.as_str().unwrap()).collect();
@@ -270,7 +270,7 @@ fn a_developer_reads_secrets_from_the_vault_lists_them_masked_and_writes_env_fil
 #[test]
 fn every_app_group_gets_its_required_then_its_optional_keys_in_order() {
     // Given every registered key in the vault (the OTLP host left out: wf's own logger refuses a made-up host)
-    let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/secrets/groups.json")).unwrap();
+    let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/infrastructure/secrets/groups.json")).unwrap();
     let groups: Vec<(String, Value)> = serde_json::from_str::<Vec<Value>>(&source).unwrap().into_iter().map(|g| (g["app"].as_str().unwrap().to_string(), g)).collect();
     let entries = registry();
     let skipped = "BETTERSTACK_OTLP_HOST";
@@ -296,7 +296,7 @@ fn every_app_group_gets_its_required_then_its_optional_keys_in_order() {
 #[test]
 fn the_retired_metro_runner_has_no_key_group_and_no_group_carries_a_key_the_registry_says_ships_to_none() {
     // Given the key groups, and the registry entries that say they are orphaned or in no deploy group
-    let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/secrets/groups.json")).unwrap();
+    let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/infrastructure/secrets/groups.json")).unwrap();
     let groups: Vec<Value> = serde_json::from_str(&source).unwrap();
     let carried: BTreeSet<&str> = groups.iter().flat_map(|g| ["required", "optional"].into_iter().flat_map(|f| g[f].as_array().into_iter().flatten().filter_map(Value::as_str))).collect();
     let ships_to_none = Regex::new(r"(?i)^ORPHANED|in NO `sync-env --for`").unwrap();

@@ -305,6 +305,6 @@ mod tests {
         let leaked: Vec<&&str> = data.iter().filter(|p| packed(p)).collect();
         assert!(leaked.is_empty(), "packed although generated or recorded: {leaked:?}");
         // and source is still packed
-        assert!(packed("clis/knowledge/src/knowledge_gemini.rs"));
+        assert!(packed("clis/knowledge/src/infrastructure/knowledge_gemini.rs"));
     }
 }

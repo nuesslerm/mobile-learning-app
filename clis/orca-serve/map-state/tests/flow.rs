@@ -53,7 +53,7 @@ impl Rig {
 }
 
 fn defaults(key: &str) -> serde_json::Map<String, Value> {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/src/defaults.json");
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/src/infrastructure/defaults.json");
     let all: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     all[key].as_object().unwrap().clone()
 }
@@ -193,8 +193,8 @@ fn given_the_orca_pin_when_the_kept_copy_of_its_defaults_is_checked_then_it_is_t
     let dir = env!("CARGO_MANIFEST_DIR");
     let read = |path: String| serde_json::from_str::<Value>(&std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"))).unwrap();
     let pin = read(format!("{dir}/../../../tooling/orca-conformance/orca-pin.json"));
-    let provenance = read(format!("{dir}/src/defaults.provenance.json"));
-    let digest = format!("{:x}", Sha256::digest(std::fs::read(format!("{dir}/src/defaults.json")).unwrap()));
+    let provenance = read(format!("{dir}/src/infrastructure/defaults.provenance.json"));
+    let digest = format!("{:x}", Sha256::digest(std::fs::read(format!("{dir}/src/infrastructure/defaults.json")).unwrap()));
     // When the copy is compared with them
     // Then it was taken at the pinned commit and has not been edited since: after a pin move, copy the defaults from the new tree and record its commit and digest
     assert_eq!(provenance["orcaCommit"], pin["commit"], "the Orca pin moved: src/defaults.json was copied at another commit");

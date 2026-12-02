@@ -142,7 +142,7 @@ fn from_catalog(root: &Path, names: &mut Names) {
 
 /// The scope table of the contracts: the methods the server answers for real.
 fn from_contracts(root: &Path, names: &mut Names) {
-    let path = root.join("clis/t3-serve/contracts/src/rpc.rs");
+    let path = root.join("clis/t3-serve/contracts/src/domain/rpc.rs");
     let Ok(text) = std::fs::read_to_string(&path) else { return };
     let Some((_, rest)) = text.split_once("IMPLEMENTED_RPCS") else { return };
     let Some((block, _)) = rest.split_once('[').and_then(|(_, rest)| rest.split_once(']').map(|(block, _)| (block, ()))) else { return };

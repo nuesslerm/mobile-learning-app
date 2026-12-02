@@ -184,7 +184,7 @@ def main():
     args = parser.parse_args()
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     root = Path(os.environ["WF_PERFORMANCE_ROOT"])
-    sys.path.insert(0, str(root / "clis/wf-kit/src"))
+    sys.path.insert(0, str(root / "clis/wf-kit/src/infrastructure"))
     if args.report:
         from performance_report import report
         print(json.dumps(report(args.db, args.report, root)))

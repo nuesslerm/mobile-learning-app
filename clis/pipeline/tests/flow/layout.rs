@@ -241,26 +241,26 @@ fn ls_lint(root: &Path) -> String {
 
 #[test]
 fn the_ls_lint_keys_of_every_typed_package_come_from_the_manifest() {
-    // Given a service, a contract crate and a flat adapter that lists its modules, and a stale generated region
+    // Given a service, a contract crate and two flat adapters, and a stale generated region
     let dir = ls_repo();
     let root = dir.path();
     service(root);
-    crate_at(root, "libraries/wire", "wire", Some("rust-contract"), "", &["lib.rs"]);
-    put(root, "backend/svc/group-x/Cargo.toml", "[package]\nname = \"group-x\"\n[package.metadata.arch]\ntype = \"rust-flat-adapter\"\nmodules = [\"alpha\", \"beta\"]\n");
-    put(root, "backend/svc/group-x/src/lib.rs", "");
-    crate_at(root, "backend/svc/group-y", "group-y", Some("rust-flat-adapter"), "", &["lib.rs"]);
+    crate_at(root, "libraries/wire", "wire", Some("rust-contract"), "", &["lib.rs", "domain/mod.rs"]);
+    crate_at(root, "backend/svc/group-x", "group-x", Some("rust-flat-adapter"), "", &["lib.rs", "infrastructure/mod.rs"]);
+    crate_at(root, "backend/svc/group-y", "group-y", Some("rust-flat-adapter"), "", &["lib.rs", "infrastructure/mod.rs"]);
     // When the check reports and then rewrites the region
     let before = report(&run(root, &[]));
     run(root, &["--write"]);
     let text = ls_lint(root);
     let after = report(&run(root, &["--strict"]));
-    // Then the stale region was drift, each package got keys of its type, modules became a regex, and the hand-written key stayed
+    // Then the stale region was drift, each package got keys of its type, and the hand-written key stayed
     assert_eq!(messages(&before, "drift").len(), 1, "{before}");
     assert!(text.contains("  backend/svc/core/src:\n    .dir: regex:(src|domain|application|testing)\n    .rs: regex:(lib|testing)\n"), "{text}");
     assert!(text.contains("  backend/svc/rs/src/*/*:\n    .dir: snake_case"), "{text}");
-    assert!(text.contains("  libraries/wire/src:\n    .dir: regex:(src|testing)"), "{text}");
-    assert!(text.contains("  backend/svc/group-x/src:\n    .dir: regex:src\n    .rs: regex:(lib|alpha|beta)\n"), "{text}");
-    assert!(text.contains("  backend/svc/group-y/src:\n    .dir: regex:src\n    .rs: snake_case\n"), "{text}");
+    assert!(text.contains("  libraries/wire/src:\n    .dir: regex:(src|domain|testing)"), "{text}");
+    for group in ["group-x", "group-y"] {
+        assert!(text.contains(&format!("  backend/svc/{group}/src:\n    .dir: regex:(src|domain|infrastructure|testing)\n    .rs: regex:(lib|domain|testing)\n")), "{text}");
+    }
     assert!(text.contains("  hand/written:\n    .rs: snake_case\n"), "{text}");
     assert_eq!(after["findings"].as_array().unwrap().len(), 0, "{after}");
 }
@@ -348,7 +348,7 @@ fn a_known_entry_that_no_longer_occurs_must_be_removed() {
     let root = dir.path();
     crate_at(root, "libraries/old", "old", None, "", &["lib.rs"]);
     run(root, &["--write-known"]);
-    crate_at(root, "libraries/old", "old", Some("rust-contract"), "", &["lib.rs"]);
+    crate_at(root, "libraries/old", "old", Some("rust-contract"), "", &["lib.rs", "domain/mod.rs"]);
     // When the check runs strictly
     let r = run(root, &["--strict"]);
     // Then the stale entry is a finding, and rewriting the known file empties it

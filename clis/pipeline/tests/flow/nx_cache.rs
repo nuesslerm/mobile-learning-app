@@ -256,17 +256,17 @@ fn nx_runs_an_e2e_test_exactly_when_its_feature_code_test_case_or_the_app_shell_
         ("a patch file alone (pnpm records its hash in the lockfile)", "patches/sonner-native@0.26.4.patch", set(&[]), set(&[])),
         ("the rest of wf (owner, 18 Oct)", "clis/wf/src/main.rs", set(&[]), set(&[])),
         // the device harness reruns the tests it drives (A5, 20 Oct): each platform's driver its own, the shared Lua API both
-        ("the Android driver", "clis/harness-android/src/driver.rs", set(&[]), all_a.clone()),
-        ("the browser driver", "clis/harness-browser/src/browser_launch.rs", all_b.clone(), set(&[])),
-        ("the Lua API both drivers serve", "clis/harness-core/src/device/lua.rs", all_b.clone(), all_a.clone()),
-        ("the command dispatcher both drivers serve", "clis/harness-core/src/device/commands.rs", all_b.clone(), all_a.clone()),
-        ("the browser's page finder", "clis/harness-browser/src/browser_find.js", all_b.clone(), set(&[])),
-        ("the server of the web export the browser tests load", "clis/pipeline/src/export_site.rs", all_b.clone(), set(&[])),
-        ("the HTTP listener that server answers through", "clis/harness-core/src/staticd.rs", all_b.clone(), set(&[])),
+        ("the Android driver", "clis/harness-android/src/infrastructure/driver.rs", set(&[]), all_a.clone()),
+        ("the browser driver", "clis/harness-browser/src/infrastructure/browser_launch.rs", all_b.clone(), set(&[])),
+        ("the Lua API both drivers serve", "clis/harness-core/src/infrastructure/device/lua.rs", all_b.clone(), all_a.clone()),
+        ("the command dispatcher both drivers serve", "clis/harness-core/src/infrastructure/device/commands.rs", all_b.clone(), all_a.clone()),
+        ("the browser's page finder", "clis/harness-browser/src/infrastructure/browser_find.js", all_b.clone(), set(&[])),
+        ("the server of the web export the browser tests load", "clis/pipeline/src/infrastructure/export_site.rs", all_b.clone(), set(&[])),
+        ("the HTTP listener that server answers through", "clis/harness-core/src/infrastructure/staticd.rs", all_b.clone(), set(&[])),
         // the stage runner only starts browser units and hands each its base; a native unit also gets the update it loads from it
-        ("the runner that picks each unit's target", "clis/pipeline/src/e2e_run.rs", set(&[]), all_a.clone()),
-        ("the resolver of the update an Android unit loads", "clis/pipeline/src/device_run.rs", set(&[]), all_a.clone()),
-        ("the CDP crate the browser driver runs on", "clis/cdp/src/attached.rs", all_b.clone(), set(&[])),
+        ("the runner that picks each unit's target", "clis/pipeline/src/infrastructure/e2e_run.rs", set(&[]), all_a.clone()),
+        ("the resolver of the update an Android unit loads", "clis/pipeline/src/infrastructure/device_run.rs", set(&[]), all_a.clone()),
+        ("the CDP crate the browser driver runs on", "clis/cdp/src/infrastructure/attached.rs", all_b.clone(), set(&[])),
         ("a feature's unit test", "frontend/mla-tamagui/features/leetcode/auth/__tests__/webBridgeClient.test.ts", set(&[]), set(&[])),
         ("a doc", "docs/plans/nx-cache/plan.md", set(&[]), set(&[])),
         ("a service no test calls", "backend/leetcode-backend/rs/src/main.rs", set(&[]), set(&[])),
@@ -393,7 +393,7 @@ fn a_crate_with_an_e2e_binary_is_planned_in_the_cli_e2e_stage_and_its_flow_binar
     w.commit("The copy");
     assert!(crate::support::git_command().args(["add", "-A"]).current_dir(w.dir.path()).status().unwrap().success());
     let base = w.commit("The copy, tracked");
-    let source = "clis/wf-bench/src/bench.rs";
+    let source = "clis/wf-bench/src/infrastructure/bench.rs";
     w.with_edit(source, || {
         assert!(crate::support::git_command().args(["add", source]).current_dir(w.dir.path()).status().unwrap().success());
         let sha = w.commit("Change the bench");
@@ -439,23 +439,23 @@ fn nx_reruns_a_package_or_crate_task_exactly_when_its_sources_or_a_dependency_s_
         w.with_edit(file, || assert_eq!(w.run_stage("typecheck-lint-unit-tests", &packages, &[]).1, expected, "{what}: {file}"));
     }
     let flow_cases: Vec<(&str, &str, BTreeSet<String>)> = vec![
-        ("the crate every service takes from the registry: no service flow test reruns", "backend/service-kit/src/heartbeat.rs", flow(&[], &[])),
+        ("the crate every service takes from the registry: no service flow test reruns", "backend/service-kit/src/infrastructure/heartbeat.rs", flow(&[], &[])),
         ("a crate the CLIs build, and the agent service reaches through its own dependencies", "clis/http/src/lib.rs", flow(&["@app/remote-chat-agent"], &["cli-http", "agent-config-sync", "cdp", "harness-flow", "knowledge", "wf", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "secrets", "deploy", "wf-tailnet"])),
         ("a library a CLI and a service take from the registry", "libraries/rca-core/src/file_store.rs", flow(&[], &["rca-core", "rca-ladder"])),
         ("one crate's flow test", "clis/cdp/tests/flow.rs", flow(&[], &["cdp"])),
-        ("a wf crate with a flow test of its own", "clis/pipeline/src/ci_comment.rs", flow(&[], &["pipeline", "deploy", "wf"])),
-        ("the bucket crate the publisher and the planner build on","clis/wf-bucket/src/cache_runs.rs", flow(&["@app/remote-chat-agent"], &["harness-flow", "wf-bucket", "wf-bench", "wf-harness", "pipeline", "deploy", "wf"])),
+        ("a wf crate with a flow test of its own", "clis/pipeline/src/infrastructure/ci_comment.rs", flow(&[], &["pipeline", "deploy", "wf"])),
+        ("the bucket crate the publisher and the planner build on","clis/wf-bucket/src/infrastructure/cache_runs.rs", flow(&["@app/remote-chat-agent"], &["harness-flow", "wf-bucket", "wf-bench", "wf-harness", "pipeline", "deploy", "wf"])),
         ("the VM crate every caller of vm-ops-api builds", "clis/wf-tailnet/src/vm_exec.rs", flow(&[], &["harness-flow", "wf-tailnet", "rca", "wf-bench", "wf-harness", "wf-login", "pipeline", "deploy", "wf"])),
-        ("the planner crate", "clis/pipeline/src/legs.rs", flow(&[], &["pipeline", "deploy", "wf"])),
-        ("the crate of `wf ship` and `wf check --deployed`", "clis/deploy/src/ship_eas.rs", flow(&[], &["deploy", "wf"])),
+        ("the planner crate", "clis/pipeline/src/infrastructure/legs.rs", flow(&[], &["pipeline", "deploy", "wf"])),
+        ("the crate of `wf ship` and `wf check --deployed`", "clis/deploy/src/infrastructure/ship_eas.rs", flow(&[], &["deploy", "wf"])),
         ("the crate of the `wf vm` verbs", "clis/deploy/src/vm_ops.rs", flow(&[], &["deploy", "wf"])),
-        ("the crate of `wf secret login` and the desktop's listener", "clis/wf-login/src/vnc/engine.rs", flow(&[], &["wf-login", "wf"])),
-        ("the crate of `wf rca ask` and the worker", "clis/rca/src/dispatch.rs", flow(&[], &["rca", "wf-bench", "wf"])),
-        ("the device harness crate", "clis/harness-core/src/device/lua.rs", flow(&[], &["harness-flow", "wf-harness", "wf-bench", "pipeline", "deploy", "wf"])),
-        ("the crate of `wf bench`", "clis/wf-bench/src/bench.rs", flow(&[], &["wf-bench", "wf"])),
-        ("the secrets crate every wf crate that reads a value builds", "clis/secrets/src/secrets/util.rs", flow(&["@app/remote-chat-agent"], &["agent-config-sync", "harness-flow", "secrets", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "deploy", "wf-tailnet", "wf"])),
-        ("the kit every wf crate builds, and rca-exec, whose binary the agent service's flow tests run", "clis/wf-kit/src/args.rs", flow(&["@app/remote-chat-agent"], &["harness-flow", "knowledge", "agent-config-sync", "secrets", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "deploy", "wf-tailnet", "wf"])),
-        ("a double the flow tests share (in src, so its users rerun)", "clis/wf-testkit/src/stubs.rs", flow(&["@app/remote-chat-agent"], &["agent-config-sync", "harness-flow", "knowledge", "secrets", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "deploy", "wf-tailnet", "wf"])),
+        ("the crate of `wf secret login` and the desktop's listener", "clis/wf-login/src/infrastructure/vnc/engine.rs", flow(&[], &["wf-login", "wf"])),
+        ("the crate of `wf rca ask` and the worker", "clis/rca/src/infrastructure/dispatch.rs", flow(&[], &["rca", "wf-bench", "wf"])),
+        ("the device harness crate", "clis/harness-core/src/infrastructure/device/lua.rs", flow(&[], &["harness-flow", "wf-harness", "wf-bench", "pipeline", "deploy", "wf"])),
+        ("the crate of `wf bench`", "clis/wf-bench/src/infrastructure/bench.rs", flow(&[], &["wf-bench", "wf"])),
+        ("the secrets crate every wf crate that reads a value builds", "clis/secrets/src/infrastructure/secrets/util.rs", flow(&["@app/remote-chat-agent"], &["agent-config-sync", "harness-flow", "secrets", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "deploy", "wf-tailnet", "wf"])),
+        ("the kit every wf crate builds, and rca-exec, whose binary the agent service's flow tests run", "clis/wf-kit/src/infrastructure/args.rs", flow(&["@app/remote-chat-agent"], &["harness-flow", "knowledge", "agent-config-sync", "secrets", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "deploy", "wf-tailnet", "wf"])),
+        ("a double the flow tests share (in src, so its users rerun)", "clis/wf-testkit/src/testing/stubs.rs", flow(&["@app/remote-chat-agent"], &["agent-config-sync", "harness-flow", "knowledge", "secrets", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "deploy", "wf-tailnet", "wf"])),
         ("the flow test of a crate inside a service", "backend/leetcode-backend/rs/tests/flow.rs", flow(&["@app/leetcode-backend"], &[])),
         ("the CLIs' lockfile, which an edit that does not parse makes the whole file (the agent service's flow tests run rca-exec from it)", "clis/Cargo.lock", flow(&["@app/remote-chat-agent"], &CRATES.iter().copied().filter(|c| *c != "rca-core" && *c != "rca-ladder").collect::<Vec<_>>())),
         ("the libraries' lockfile", "libraries/Cargo.lock", flow(&[], &["rca-core", "rca-ladder"])),
@@ -581,38 +581,38 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
     let (builds_kit, builds_testkit) = (crates_that_build("wf-kit"), crates_that_build("wf-testkit"));
     // Which dependency the plan names as the reason depends on the graph's order (rca-serve reaches the kit through t3-serve), so the crates are compared
     let crate_of = |plan: BTreeSet<String>| -> BTreeSet<String> { plan.into_iter().filter_map(|entry| entry.split(' ').next().map(str::to_string)).collect() };
-    assert_eq!(crate_of(planned("clis/wf-kit/src/args.rs")), crate_of(with(dependants("wf-kit", &builds_kit.iter().map(String::as_str).collect::<Vec<_>>()), &flow_runners_of("wf-kit").iter().map(String::as_str).collect::<Vec<_>>())));
+    assert_eq!(crate_of(planned("clis/wf-kit/src/infrastructure/args.rs")), crate_of(with(dependants("wf-kit", &builds_kit.iter().map(String::as_str).collect::<Vec<_>>()), &flow_runners_of("wf-kit").iter().map(String::as_str).collect::<Vec<_>>())));
     // The crates that build the shared doubles, and the ones whose flow tests run a binary built from them
     let expected: BTreeSet<String> = builds_testkit.iter().cloned().chain(flow_runners_of("wf-testkit").into_iter().filter_map(|entry| entry.split(' ').next().map(str::to_string))).collect();
-    assert_eq!(crate_of(planned("clis/wf-testkit/src/stubs.rs")), expected);
+    assert_eq!(crate_of(planned("clis/wf-testkit/src/testing/stubs.rs")), expected);
     // The crates the plan names for the secrets, VM and bucket crates: compared by crate, as which dependency is named as the reason depends on the graph's order
     let by_crate = |file: &str, names: &[&str]| -> Option<String> {
         let (got, want) = (crate_of(planned(file)), names.iter().map(|n| n.to_string()).collect::<BTreeSet<_>>());
         (got != want).then(|| format!("{file}\n  got      {got:?}\n  expected {want:?}"))
     };
     let wrong: Vec<String> = [
-        by_crate("clis/secrets/src/secrets/util.rs", &["secrets", "agent-config-sync", "rca", "wf-bucket", "wf-lib", "wf-login", "deploy", "wf-tailnet", "wf", "pipeline", "wf-harness", "harness-flow", "wf-bench", "wf-mimic", "orca-map-mobile"]),
+        by_crate("clis/secrets/src/infrastructure/secrets/util.rs", &["secrets", "agent-config-sync", "rca", "wf-bucket", "wf-lib", "wf-login", "deploy", "wf-tailnet", "wf", "pipeline", "wf-harness", "harness-flow", "wf-bench", "wf-mimic", "orca-map-mobile"]),
         by_crate("clis/wf-tailnet/src/vm_exec.rs", &["wf-tailnet", "rca", "wf-bench", "wf-harness", "wf-login", "pipeline", "deploy", "wf", "harness-flow"]),
-        by_crate("clis/wf-bucket/src/cache_runs.rs", &["wf-bucket", "pipeline", "deploy", "wf", "wf-harness", "harness-flow", "wf-bench", "wf-mimic", "orca-map-mobile"]),
+        by_crate("clis/wf-bucket/src/infrastructure/cache_runs.rs", &["wf-bucket", "pipeline", "deploy", "wf", "wf-harness", "harness-flow", "wf-bench", "wf-mimic", "orca-map-mobile"]),
     ].into_iter().flatten().collect();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     // When a file of the VM crate changes, Then its tests are planned, and the planner's, the `wf vm` crate's and wf's, which build it
     // When a file of the bucket crate changes, Then the crates that build it are planned with it
     // When a file of the ci crate, the planner, the `wf vm` crate or the ask crate changes, Then its tests are planned, and wf's, which builds it
-    assert_eq!(planned("clis/pipeline/src/ci_comment.rs"), with(dependants("pipeline", &["deploy", "wf"]), &["pipeline changed"]));
-    assert_eq!(planned("clis/pipeline/src/legs.rs"), with(dependants("pipeline", &["deploy", "wf"]), &["pipeline changed"]));
-    assert_eq!(planned("clis/deploy/src/ship_eas.rs"), with(dependants("deploy", &["wf"]), &["deploy changed"]));
+    assert_eq!(planned("clis/pipeline/src/infrastructure/ci_comment.rs"), with(dependants("pipeline", &["deploy", "wf"]), &["pipeline changed"]));
+    assert_eq!(planned("clis/pipeline/src/infrastructure/legs.rs"), with(dependants("pipeline", &["deploy", "wf"]), &["pipeline changed"]));
+    assert_eq!(planned("clis/deploy/src/infrastructure/ship_eas.rs"), with(dependants("deploy", &["wf"]), &["deploy changed"]));
     assert_eq!(planned("clis/deploy/src/vm_ops.rs"), with(dependants("deploy", &["wf"]), &["deploy changed"]));
-    assert_eq!(planned("clis/wf-login/src/vnc/engine.rs"), with(dependants("wf-login", &["wf"]), &["wf-login changed"]));
-    assert_eq!(planned("clis/rca/src/dispatch.rs"), with(dependants("rca", &["wf-bench", "wf"]), &["rca changed"]));
-    assert_eq!(planned("clis/harness-core/src/device/lua.rs"), with(dependants("wf-harness", &["wf-bench"]), &["wf-harness depends on harness-core (cargo)", "harness-flow depends on harness-core (cargo)", "wf depends on harness-flow (cargo)", "pipeline depends on harness-core (cargo)", "deploy depends on pipeline (cargo)"]));
-    assert_eq!(planned("clis/wf-bench/src/bench.rs"), with(dependants("wf-bench", &["wf"]), &["wf-bench changed"]));
+    assert_eq!(planned("clis/wf-login/src/infrastructure/vnc/engine.rs"), with(dependants("wf-login", &["wf"]), &["wf-login changed"]));
+    assert_eq!(planned("clis/rca/src/infrastructure/dispatch.rs"), with(dependants("rca", &["wf-bench", "wf"]), &["rca changed"]));
+    assert_eq!(planned("clis/harness-core/src/infrastructure/device/lua.rs"), with(dependants("wf-harness", &["wf-bench"]), &["wf-harness depends on harness-core (cargo)", "harness-flow depends on harness-core (cargo)", "wf depends on harness-flow (cargo)", "pipeline depends on harness-core (cargo)", "deploy depends on pipeline (cargo)"]));
+    assert_eq!(planned("clis/wf-bench/src/infrastructure/bench.rs"), with(dependants("wf-bench", &["wf"]), &["wf-bench changed"]));
     // When a file of wf itself changes, Then only wf's tests are planned
     assert_eq!(planned("clis/wf/src/main.rs"), set(&["wf changed"]));
     // When a file of a crate wf runs as a separate binary changes, Then that crate's tests are planned and those of rca-serve, which builds it: wf does not
-    assert_eq!(planned("clis/t3-serve/src/verbs.rs"), set(&["t3-serve changed", "rca-serve depends on t3-serve (cargo)"]));
+    assert_eq!(planned("clis/t3-serve/src/infrastructure/verbs.rs"), set(&["t3-serve changed", "rca-serve depends on t3-serve (cargo)"]));
     // wf-mimic builds rca-exec (its GitHub Projects recording verb runs the hosted project actions), so a change there plans wf-mimic and the crates whose flow tests run it
-    assert_eq!(planned("clis/rca-exec/src/verbs.rs"), set(&["rca-exec changed", "wf-mimic depends on rca-exec (cargo)", "orca-map-mobile its flow tests run wf-mimic"]));
+    assert_eq!(planned("clis/rca-exec/src/infrastructure/verbs.rs"), set(&["rca-exec changed", "wf-mimic depends on rca-exec (cargo)", "orca-map-mobile its flow tests run wf-mimic"]));
     // When a file that shapes the Nx graph changes, Then the planner's tests, which hold the cache's contract, are planned, and the ship
     // crate's and wf's through their dependency: the Nx cache replays them, as the contract inputs are the planner's own
     assert_eq!(planned("tooling/nx/e2e-tests.js"), set(&["pipeline the Nx graph or its inputs changed (the cache's contract suite)", "deploy depends on pipeline (cargo)", "wf depends on pipeline (cargo)"]));
@@ -651,9 +651,9 @@ fn a_crate_with_e2e_groups_plans_one_entry_per_group_for_a_change_of_its_own_and
 
     // When a file of the crate changes, Then every group is an entry of its own, run as its own Nx task
     let every: BTreeSet<String> = RCA_GROUPS.iter().map(|g| format!("{g} cargo-e2e-{g}")).collect();
-    assert_eq!(planned("clis/rca/src/worker_run.rs"), every);
+    assert_eq!(planned("clis/rca/src/infrastructure/worker_run.rs"), every);
     // When only a crate it builds on changes, Then no live-model group is planned
-    assert_eq!(planned("clis/wf-kit/src/args.rs"), set(&[]));
+    assert_eq!(planned("clis/wf-kit/src/infrastructure/args.rs"), set(&[]));
 }
 
 #[test]
@@ -680,14 +680,14 @@ fn nx_reruns_an_e2e_group_exactly_when_its_test_file_or_what_every_group_reads_c
         ("the helpers every group imports", "clis/rca/tests/e2e/compare_support.rs", every.clone()),
         ("the module list of the suite", "clis/rca/tests/e2e.rs", every.clone()),
         ("the support the suite shares with the flow tests", "clis/rca/tests/flow/support/mod.rs", every.clone()),
-        ("the source the asks go through", "clis/rca/src/dispatch_run.rs", every.clone()),
-        ("the rca client every ask calls", "clis/rca/src/rca_client.rs", every.clone()),
-        ("the worker, which no ask runs", "clis/rca/src/worker_run.rs", ran(&[])),
-        ("the batch mode, which no group drives", "clis/rca/src/dispatch_batch.rs", ran(&[])),
-        ("the pricing sync", "clis/rca/src/pricing_sync.rs", ran(&[])),
+        ("the source the asks go through", "clis/rca/src/infrastructure/dispatch_run.rs", every.clone()),
+        ("the rca client every ask calls", "clis/rca/src/infrastructure/rca_client.rs", every.clone()),
+        ("the worker, which no ask runs", "clis/rca/src/infrastructure/worker_run.rs", ran(&[])),
+        ("the batch mode, which no group drives", "clis/rca/src/infrastructure/dispatch_batch.rs", ran(&[])),
+        ("the pricing sync", "clis/rca/src/infrastructure/pricing_sync.rs", ran(&[])),
         ("a flow test of the crate", "clis/rca/tests/flow/ask.rs", ran(&[])),
         ("the lockfile", "clis/Cargo.lock", every.clone()),
-        ("a crate it builds on", "clis/wf-kit/src/args.rs", every.clone()),
+        ("a crate it builds on", "clis/wf-kit/src/infrastructure/args.rs", every.clone()),
         ("the read-only agent every group's checkout holds", ".opencode/agents/read-only.md", every.clone()),
         ("the opencode version the service pins", "backend/remote-chat-agent/opencode-server/Dockerfile", every.clone()),
         ("a doc", "docs/plans/nx-cache/plan.md", ran(&[])),
@@ -752,8 +752,8 @@ fn nx_reruns_the_t3_serve_chain_exactly_when_a_file_the_chain_builds_or_reads_ch
 
     // When a file the binary is built from or the chain runs on changes, Then the task hashes differently
     let rerun = [
-        "clis/t3-serve/contracts/src/payload.rs",
-        "clis/t3-serve/contracts/src/scopes.rs",
+        "clis/t3-serve/contracts/src/domain/payload.rs",
+        "clis/t3-serve/contracts/src/domain/scopes.rs",
         "clis/t3-serve/http/src/lib.rs",
         "clis/t3-serve/src/lib.rs",
         "clis/t3-serve/tests/integration.rs",
@@ -804,7 +804,7 @@ fn nx_reruns_only_the_replay_of_the_mapping_crate_that_changed() {
     assert_eq!(moved("clis/orca-serve/map-workspace/src/lib.rs"), ["replay-orca-map-git", "replay-orca-map-terminal", "replay-orca-map-workspace"]);
     // And an edit of a cassette moves every replay, and the candidate's wiring does too
     assert_eq!(moved("clis/orca-serve/cassettes/orca-v1.4.259-recorded/known-gaps.json").len(), 5);
-    assert_eq!(moved("clis/orca-serve/src/wiring.rs").len(), 5);
+    assert_eq!(moved("clis/orca-serve/src/infrastructure/wiring.rs").len(), 5);
     assert_eq!(moved("clis/orca-serve/core/src/lib.rs").len(), 5);
 }
 
