@@ -100,7 +100,7 @@ describe('rpc server', () => {
   it('given a transport that cannot send, when a request is answered, then onError hears of it', async () => {
     const t = pair();
     const errors: unknown[] = [];
-    const broken = { ...t.transport, send: () => Promise.reject(new Error('gone')) } as RpcTransport;
+    const broken = { ...t.transport, send: () => { throw new Error('gone'); } } as RpcTransport;
     createRpcServer(broken, { x: () => 1 }, { onError: (e) => errors.push(e) });
 
     t.receive(request(1, 'x'));

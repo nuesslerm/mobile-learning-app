@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const router = vi.hoisted(() => ({ canGoBack: vi.fn(), back: vi.fn(), replace: vi.fn() }));
-vi.mock('expo-router', () => ({ router }));
-
+import { router } from '../../testing/expoRouter';
 import { backTo } from '../backTo';
 
 describe('backTo', () => {

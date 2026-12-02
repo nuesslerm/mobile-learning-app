@@ -1,11 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@lib/logging', () => {
-  const Logger: Record<string, unknown> = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
-  Logger.withError = () => Logger;
-  return { Logger };
-});
-
 const KEYS = ['EXPO_PUBLIC_APP_ENV', 'EXPO_PUBLIC_AGENT_BASE_URL', 'EXPO_PUBLIC_REPORTING_BASE_URL', 'EXPO_PUBLIC_INITIAL_ROUTE'];
 
 async function load(env: Record<string, string>) {

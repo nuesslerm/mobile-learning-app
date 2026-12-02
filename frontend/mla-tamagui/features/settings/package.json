@@ -29,8 +29,6 @@
     "@typescript/native": "catalog:",
     "@lib/lint-rules": "workspace:*",
     "@lib/flow-test-harness": "workspace:*",
-    "@lib/orca-skin": "workspace:*",
-    "@lib/tamagui-skin": "workspace:*",
     "dependency-cruiser": "^17.4.3",
     "oxlint": "catalog:"
   },

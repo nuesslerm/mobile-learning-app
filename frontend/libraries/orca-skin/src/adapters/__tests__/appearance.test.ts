@@ -1,7 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('@lib/skin', () => ({ useAppearancePreference: () => ({ preference: 'system', select: () => undefined }) }));
-vi.mock('react-native', () => ({ Appearance: { getColorScheme: () => 'light', addChangeListener: () => ({ remove: () => undefined }) }, Platform: { OS: 'ios' }, useColorScheme: () => 'light' }));
+import { describe, expect, it } from 'vitest';
 
 import { homePalettes } from '../appearance';
 

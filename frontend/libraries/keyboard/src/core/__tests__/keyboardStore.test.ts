@@ -1,6 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('@lib/logging', () => ({ Logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { useKeyboardStore } from '../keyboardStore';
 

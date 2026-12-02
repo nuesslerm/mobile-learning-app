@@ -24,6 +24,9 @@
   "harness-core": {
    "ffmpeg": "video_check spawns ffmpeg but no unit test runs it"
   },
+  "harness-flow": {
+   "playwright": "the unit tests of flow_goldens.rs read goldens from a temp folder; the Chromium launch beside them is run by the harness flow tests"
+  },
   "mimic-coverage-core": {
    "references": "reads the reference tree of the root it is given, tests build a temp tree"
   },
