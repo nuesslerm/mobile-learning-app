@@ -153,6 +153,32 @@ fn feature(root: &Path, dir: &str, name: &str, deps: &str, rings: &[&str]) {
     }
 }
 
+/// A TypeScript library with a core ring whose tests sit in `core/__tests__`, and one more `tests/` folder beside `src` when asked.
+fn library(root: &Path, dir: &str, loose_tests: bool) {
+    put(root, &format!("{dir}/package.json"), "{\"name\":\"@lib/tidy\",\"arch\":{\"type\":\"ts-lib\"}}");
+    put(root, &format!("{dir}/src/index.ts"), "");
+    put(root, &format!("{dir}/src/core/rule.ts"), "");
+    put(root, &format!("{dir}/src/core/__tests__/rule.test.ts"), "");
+    if loose_tests {
+        put(root, &format!("{dir}/src/tests/rule.test.ts"), "");
+    }
+}
+
+#[test]
+fn a_test_file_beside_the_rings_instead_of_inside_one_is_a_placement_finding() {
+    // Given a library whose tests sit in its core ring, and one with a tests folder next to its rings
+    let dir = repo();
+    let root = dir.path();
+    library(root, "frontend/libraries/tidy", false);
+    library(root, "frontend/libraries/loose", true);
+    // When the check runs
+    let found = report(&run(root, &[]));
+    // Then only the library with the loose folder is reported, and the finding names the folder
+    let placement = messages(&found, "placement");
+    assert!(placement.iter().any(|m| m.starts_with("frontend/libraries/loose:") && m.contains("tests is not part of type ts-lib")), "{placement:?}");
+    assert!(!placement.iter().any(|m| m.starts_with("frontend/libraries/tidy:")), "{placement:?}");
+}
+
 const RINGS: [&str; 5] = ["domain", "state", "ui", "di", "routes"];
 
 #[test]
