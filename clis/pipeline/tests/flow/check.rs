@@ -88,6 +88,7 @@ impl Workspace {
         executable(&w.stub.path().join("bin/node"), &node_stub(&node));
         executable(&w.stub.path().join("bin/nx"), &nx_stub(&node));
         executable(&w.stub.path().join("bin/wf"), &wf_stub(&node));
+        executable(&w.stub.path().join("bin/cargo"), &wf_stub(&node).replace("tool: 'wf'", "tool: 'cargo'"));
         w
     }
 
@@ -175,6 +176,29 @@ fn lint(pkgs: &[&str]) -> String {
 
 fn gate(pkgs: &[&str]) -> String {
     nx("typecheck,test:unit", pkgs)
+}
+
+#[test]
+fn a_staged_domain_or_application_file_runs_that_crates_unit_tests_for_those_rings_only() {
+    let w = Workspace::new();
+    w.put("backend/svc/core/Cargo.toml", "[package]\nname = \"svc-core\"\n");
+    w.put("backend/svc/core/src/domain/rule.rs", "");
+    w.put("backend/svc/core/src/application/use_case.rs", "");
+    w.put("backend/svc/rs/Cargo.toml", "[package]\nname = \"svc-rs\"\n");
+    w.put("backend/svc/rs/src/api/route.rs", "");
+    git(w.repo.path(), &["add", "."]);
+
+    // Given staged files in a core's domain and application rings and in a binary crate's api ring, when the gate runs
+    let result = w.staged(&["--files", "backend/svc/core/src/domain/rule.rs", "backend/svc/core/src/application/use_case.rs", "backend/svc/rs/src/api/route.rs"], json!([]), &[]);
+
+    // Then one cargo test runs the core's two inner rings, and the outer ring runs none
+    assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
+    let cargo: Vec<Vec<String>> = std::fs::read_to_string(w.stub.path().join("calls.log")).unwrap_or_default().lines()
+        .map(|l| serde_json::from_str::<Value>(l).unwrap()).filter(|c| c["tool"] == "cargo")
+        .map(|c| c["args"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).collect()).collect();
+    assert_eq!(cargo.len(), 1, "{cargo:?}");
+    assert!(cargo[0].last().is_some_and(|last| last == "domain::" || last == "application::") && cargo[0].contains(&"domain::".to_string()) && cargo[0].contains(&"application::".to_string()), "{cargo:?}");
+    assert!(cargo[0].iter().any(|a| a.ends_with("backend/svc/core/Cargo.toml")), "{cargo:?}");
 }
 
 #[test]

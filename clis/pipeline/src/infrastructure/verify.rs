@@ -586,6 +586,33 @@ pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     code
 }
 
+/// A staged `.rs` file in a crate's `domain/` or `application/` ring runs that crate's unit tests for the touched rings only
+/// (`cargo test --lib -- domain:: application::`): the outer rings are tested at push and in CI, as the doc's table says.
+fn rust_ring_gate(root: &Path, files: &[String]) -> i32 {
+    let mut crates: std::collections::BTreeMap<String, std::collections::BTreeSet<&str>> = std::collections::BTreeMap::new();
+    for file in files {
+        let Some((dir, rest)) = file.split_once("/src/") else { continue };
+        let Some(ring) = ["domain", "application"].into_iter().find(|ring| rest.starts_with(&format!("{ring}/")) && rest.ends_with(".rs")) else { continue };
+        if root.join(dir).join("Cargo.toml").is_file() {
+            crates.entry(dir.to_string()).or_default().insert(ring);
+        }
+    }
+    for (dir, rings) in crates {
+        let filters: Vec<String> = rings.iter().map(|ring| format!("{ring}::")).collect();
+        println!("verify: cargo test --lib {dir} {}", filters.join(" "));
+        let status = Command::new("cargo").args(["test", "--quiet", "--manifest-path"]).arg(root.join(&dir).join("Cargo.toml")).args(["--lib", "--"]).args(&filters).current_dir(root).status();
+        match status {
+            Ok(status) if status.success() => {}
+            Ok(status) => return status.code().unwrap_or(1),
+            Err(error) => {
+                wf_kit::wf_err!("wf: cargo test {dir}: {error}");
+                return 1;
+            }
+        }
+    }
+    0
+}
+
 fn staged_gate(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     let p = parse_spec(args, &STAGED)?;
     let files_arg: Option<Vec<String>> = p.flag("files").then(|| p.values("files").into_iter().map(str::to_string).collect());
@@ -656,6 +683,10 @@ fn staged_gate(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     let fixtures = fixture_gate(&root, &files);
     if fixtures != 0 {
         return Some(fixtures);
+    }
+    let rust = rust_ring_gate(&root, &files);
+    if rust != 0 {
+        return Some(rust);
     }
     if let Some(g) = &gate {
         let bundle_code = run_project_checks(g, &root, &checks, &["check:bundle"]);
