@@ -140,3 +140,13 @@ One entry per night, appended by the nightly audit session (the "Nightly audit c
 - Tracker: no change. t3 pinned 0.1.9, latest 0.1.13. Scheduled runs 46253032676 (2026-11-29) and 46412441369 (2026-11-30) failed again after about 3 min (the 8-set cap of the default `[track t3 orca]`, see 2026-11-28); the `corpus.json` glob bug of the `recorded` legs (see 2026-11-29) is unchanged. No marker pushed this tick (a second `[track t3]` would hit the same three failing legs). Nothing landed.
 - Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg; `bws`/vault credentials for this session, which would unblock `wf ci audit` and `wf vm stock` (the Hetzner stock clock has not run since 2026-11-24).
 - Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-02
+
+- No tick reached this session on 2026-12-01 morning's verdict window beyond the "nothing new" pass (no log entry then: the newest verdict was run 46413939040, already logged on 2026-11-30).
+- Verdict: run 46728508791 (scheduled 2026-12-01 19:37 UTC, about 9 h old), `ok: false`, 399 findings, 212 hard: 201 `should-have-hit`, 10 `group-overlap`, 3 `cancelled-while-running`, 1 `degraded`, 184 `replayed-nothing`. Hard findings down from 258 (2026-11-30), but the top of the list is now one job: `e2e-skin-gallery:e2e-browser` with 1062 s, 1055 s and 908 s of waste (it was 812 s on 2026-11-30 and a `key-drift` item on 2026-11-29): the job re-runs although the cache held its result, three nights in a row. The audit job ran 1 h 44 min.
+- Fixes landed: none. First candidate fix when the ledger is reachable: the cache inputs of `e2e-skin-gallery:e2e-browser` (a key that moves between runs). `wf ci audit` cannot run here (no `bws`, no ledger credentials).
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: no change. t3 pinned 0.1.9, latest 0.1.13; the scheduled run 46726812301 (2026-12-01 19:29 UTC) failed again after 4.5 min (the 8-set cap of the default `[track t3 orca]`, see 2026-11-28). Nothing landed.
+- Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
