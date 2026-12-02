@@ -5,10 +5,11 @@
 //! - `Client::call` returns a request's result, or an `Error` whose code is the service's own, or one of `error::code::ALL`.
 //! - `Client::subscribe` keeps a stream (`Subscribe`) that `Client::next_event` delivers once and in order, across socket drops.
 //! - ws:// only: there is no TLS here, the service is reached over loopback or the tailnet.
-pub mod client;
-mod connection;
-pub mod error;
 
-pub use client::{Backoff, Client, Config, Subscribe};
-pub use connection::SOCKET_PATH;
-pub use error::{code, Error};
+mod infrastructure;
+
+pub use infrastructure::client::{Backoff, Client, Config, Subscribe};
+pub use infrastructure::connection::SOCKET_PATH;
+pub use infrastructure::error::{code, Error};
+
+pub use infrastructure::{client, error};

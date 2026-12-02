@@ -2,14 +2,26 @@ id: layer-imports-are-explicit
 language: rust
 severity: error
 message: "A module of a layer names what it imports. A glob import (`use x::*`), a `self::` path and a `#[path]` module hide which layer a name comes from, so the direction rules cannot see it."
-note: "The globs are generated from package-types.json (`wf check --layout --write`): every ring directory of every typed Rust package. A glob inside a test module is allowed."
+note: "The globs are generated from package-types.json (`wf check --layout --write`): every ring directory of every typed Rust package. A glob inside a test module (a `mod` named tests, test or testing) is allowed."
 files:
   # BEGIN generated:ast-grep-files
+  - "**/clis/cdp/src/infrastructure/**/*.rs"
+  - "**/clis/http/src/infrastructure/**/*.rs"
+  - "**/clis/mimic/core/src/domain/**/*.rs"
+  - "**/clis/mimic/coverage/src/domain/**/*.rs"
+  - "**/clis/mimic/plan/src/domain/**/*.rs"
   - "**/clis/mimic/proxy-core/src/application/**/*.rs"
   - "**/clis/mimic/proxy-core/src/domain/**/*.rs"
+  - "**/clis/mimic/script/core/src/domain/**/*.rs"
+  - "**/clis/orca-serve/core/src/domain/**/*.rs"
   - "**/clis/rca-exec/src/adapters/**/*.rs"
   - "**/clis/rca-exec/src/bin/**/*.rs"
+  - "**/clis/t3-serve/core/src/application/**/*.rs"
   - "**/clis/t3-serve/core/src/domain/**/*.rs"
+  - "**/clis/telemetry/src/infrastructure/**/*.rs"
+  - "**/clis/wf-kit/src/domain/**/*.rs"
+  - "**/clis/wf-kit/src/infrastructure/**/*.rs"
+  - "**/clis/wf-testkit/src/testing/**/*.rs"
   - "**/leetcode-auth-cookie-capture/core/src/application/**/*.rs"
   - "**/leetcode-auth-cookie-capture/core/src/domain/**/*.rs"
   - "**/leetcode-auth-cookie-capture/rs/src/api/**/*.rs"
@@ -17,11 +29,16 @@ files:
   - "**/leetcode-backend/core/src/application/**/*.rs"
   - "**/leetcode-backend/rs/src/api/**/*.rs"
   - "**/leetcode-backend/rs/src/infrastructure/**/*.rs"
+  - "**/libraries/agent-api/agent-api-client/src/infrastructure/**/*.rs"
+  - "**/libraries/agent-api/exec-testkit/src/testing/**/*.rs"
+  - "**/libraries/rca-core/src/domain/**/*.rs"
+  - "**/remote-chat-agent/agent-core/src/domain/**/*.rs"
   - "**/remote-chat-agent/cli-driver/src/application/**/*.rs"
   - "**/remote-chat-agent/cli-driver/src/domain/**/*.rs"
   - "**/remote-chat-agent/core/src/application/**/*.rs"
   - "**/remote-chat-agent/core/src/domain/**/*.rs"
   - "**/remote-chat-agent/core/src/testing/**/*.rs"
+  - "**/remote-chat-agent/exec-channel/src/domain/**/*.rs"
   - "**/remote-chat-agent/group-accounts/src/application/**/*.rs"
   - "**/remote-chat-agent/group-agent/src/application/**/*.rs"
   - "**/remote-chat-agent/group-attachments/src/application/**/*.rs"
@@ -46,6 +63,7 @@ files:
   - "**/reporting-service/core/src/domain/**/*.rs"
   - "**/reporting-service/rs/src/api/**/*.rs"
   - "**/reporting-service/rs/src/infrastructure/**/*.rs"
+  - "**/service-kit/src/infrastructure/**/*.rs"
   # END generated:ast-grep-files
 rule:
   any:
@@ -57,4 +75,4 @@ rule:
       regex: '^self::'
     - kind: attribute_item
       regex: '^#\[path\b'
-  not: { inside: { kind: mod_item, stopBy: end, has: { field: name, regex: '(^|_)tests?$' } } }
+  not: { inside: { kind: mod_item, stopBy: end, has: { field: name, regex: '(^|_)(tests?|testing)$' } } }

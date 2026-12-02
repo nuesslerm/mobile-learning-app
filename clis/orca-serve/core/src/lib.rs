@@ -1,18 +1,15 @@
 //! The pure core of `orca-serve`: no I/O. The phone's wire (`references/orca/src/main/runtime/rpc`), the `Area` trait each `orca-map-*`
 //! crate implements, the table the composition root assembles from them, and the dispatcher of one authenticated connection.
-pub mod area;
-pub mod connection;
-pub mod ports;
-pub mod table;
-pub mod wire;
+
+mod domain;
 
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
-pub use area::{Area, Ctx, Kind, Method, NotOffered, Subscription, Subscriptions};
-pub use connection::{Connection, Host};
-pub use ports::{AgentApi, AgentError, EventStream, HostInfo, Principals, ServiceStatus, StreamEvent};
-pub use wire::Failure;
+pub use domain::area::{Area, Ctx, Kind, Method, NotOffered, Subscription, Subscriptions};
+pub use domain::connection::{Connection, Host};
+pub use domain::ports::{AgentApi, AgentError, EventStream, HostInfo, Principals, ServiceStatus, StreamEvent};
+pub use domain::wire::Failure;
 
 static KEPT_STATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -21,3 +18,5 @@ static KEPT_STATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 pub fn kept_state_turn() -> std::sync::MutexGuard<'static, ()> {
     KEPT_STATE.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
+
+pub use domain::{area, connection, ports, table, wire};

@@ -31,9 +31,9 @@ Keys reach a job in one of five ways:
 - A step runs `wf secret get <KEY>` (the BetterStack pair in `eas-update` and the browser export, `GCLOUD_DRIVE_CREDENTIALS_DB_B64` in the Gem sync).
 - A step reads the runner's own environment (`VM_GATEWAY_AUTH_SEED` in `eas-update` and the browser export).
 - `bitwarden/sm-action` fetches keys by id with the CI-read token (the three `tailscale-*` workflows, which run on `ubuntu-latest`, so that token already reaches GitHub-hosted runners today).
-- Test code calls `wf secret get` itself (`backend/service-kit/src/e2e.rs`, `clis/orca-serve/tests/deployed_verification.rs`, `clis/rca/tests/e2e/compare.rs`).
+- Test code calls `wf secret get` itself (`backend/service-kit/src/infrastructure/e2e.rs`, `clis/orca-serve/tests/deployed_verification.rs`, `clis/rca/tests/e2e/compare.rs`).
 
-`wf test run` strips `BWS_*`, `GITHUB_TOKEN`, `GH_TOKEN` and every registered env var from the processes of its fixtures (`clis/wf-testkit/src/run.rs:95-115`), and sets `WF_USAGE=off` for them, so a fixture's own `wf` reads nothing. The deployed-verification suites above are the exception that matters, because they ask the vault by name.
+`wf test run` strips `BWS_*`, `GITHUB_TOKEN`, `GH_TOKEN` and every registered env var from the processes of its fixtures (`clis/wf-testkit/src/testing/run.rs:95-115`), and sets `WF_USAGE=off` for them, so a fixture's own `wf` reads nothing. The deployed-verification suites above are the exception that matters, because they ask the vault by name.
 
 ## Verbs that resolve keys
 

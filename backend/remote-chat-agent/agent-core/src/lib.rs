@@ -3,16 +3,16 @@
 //! composition root registers the groups on an `AgentApi`, which finds the group that serves a request's method and has it answer. This
 //! crate names no group, so adding one changes no line of it. `service.status` lists a group only when every method of it is served
 //! (`pending` is empty); the service group's own answer is built from that listing.
+mod domain;
+
 use agent_api_proto::{code, GroupName, Method, Request, Response};
 use async_trait::async_trait;
 use serde_json::Value;
 use std::sync::Arc;
 
-pub mod bearers;
-pub mod connection;
 
-pub use bearers::{bearer_token, token_digest, Bearer, DeviceBearers, Minted};
-pub use connection::{Connection, EventSink, Following, Job};
+pub use domain::bearers::{bearer_token, token_digest, Bearer, DeviceBearers, Minted};
+pub use domain::connection::{Connection, EventSink, Following, Job};
 
 /// What a method needs of the service beyond the executor actions it names. It decides whether the MCP tools count as used.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -324,3 +324,5 @@ mod tests {
         assert!(AgentApi::new(vec![]).is_ok_and(|api| api.listed().is_empty()));
     }
 }
+
+pub use domain::{bearers, connection};

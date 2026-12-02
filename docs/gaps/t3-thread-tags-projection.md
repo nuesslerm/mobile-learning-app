@@ -2,7 +2,7 @@
 status: open
 area: rca-parity
 paths:
-  - "clis/t3-serve/core/src/usecases/forward.rs"
+  - "clis/t3-serve/core/src/application/usecases/forward.rs"
   - "clis/t3-serve/core/src/domain/decider.rs"
 opened: 2026-11-20
 last_verified: 2026-11-20

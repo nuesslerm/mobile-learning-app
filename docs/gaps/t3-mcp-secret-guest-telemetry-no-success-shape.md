@@ -2,7 +2,7 @@
 status: open
 area: rca-parity
 paths:
-  - "clis/t3-serve/core/src/usecases/queries.rs"
+  - "clis/t3-serve/core/src/application/usecases/queries.rs"
   - "docs/plans/rca-parity/coverage/t3-decisions.json"
   - "clis/rca-exec/src/adapters/mcp.rs"
   - "clis/rca-exec/src/adapters/sampling.rs"

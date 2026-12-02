@@ -15,9 +15,9 @@ const NAVIGATION_WAIT: Duration = Duration::from_secs(30);
 const LOAD_WAIT: Duration = Duration::from_secs(10);
 const BINDING_WRAPPER: &str = "(() => { for (const n of ['__mcpOpenedUrl', '__mcpFocusChange']) { const raw = window[n]; if (typeof raw !== 'function') continue; window[n] = (p) => raw(typeof p === 'string' ? p : JSON.stringify(p)); } })();";
 const FOCUS_SCRIPT: &str = "(() => { const isEditable = (el) => { if (!el) return false; const tag = (el.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'textarea') return true; if (el.getAttribute('contenteditable') === 'true') return true; return el.getAttribute('role') === 'textbox'; }; const report = (p) => { const fn = window.__mcpFocusChange; if (typeof fn === 'function') fn(p); }; document.addEventListener('focusin', (e) => report({ type: 'in', editable: isEditable(e.target) }), true); document.addEventListener('focusout', () => report({ type: 'out' }), true); document.addEventListener('mousedown', (e) => { const t = e.target; if (t && t.closest && !t.closest('input, textarea, select, [contenteditable=\"true\"], [role=textbox]')) e.preventDefault(); }, true); })();";
-const FAKE_MIC: &str = include_str!("../../cdp/src/js/fake_mic.js");
-const FAKE_CAMERA: &str = include_str!("../../cdp/src/js/fake_camera.js");
-const OPENED_URLS: &str = include_str!("../../cdp/src/js/opened_urls.js");
+const FAKE_MIC: &str = include_str!("../../cdp/src/infrastructure/js/fake_mic.js");
+const FAKE_CAMERA: &str = include_str!("../../cdp/src/infrastructure/js/fake_camera.js");
+const OPENED_URLS: &str = include_str!("../../cdp/src/infrastructure/js/opened_urls.js");
 
 pub struct Device {
     spec: Value,

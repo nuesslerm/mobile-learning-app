@@ -827,10 +827,10 @@ fn nx_reruns_only_the_replays_of_the_t3_features_whose_files_changed() {
         tasks
     };
     // When the terminal usecase changes, Then the terminal replay and the feature without files (core) rerun, and no other
-    assert_eq!(moved("clis/t3-serve/core/src/usecases/terminal.rs"), ["replay-t3-core-core", "replay-t3-core-terminal"]);
+    assert_eq!(moved("clis/t3-serve/core/src/application/usecases/terminal.rs"), ["replay-t3-core-core", "replay-t3-core-terminal"]);
     // And a file two features name moves both, and a file no feature names moves every one
-    assert_eq!(moved("clis/t3-serve/core/src/usecases/pr_checkout.rs"), ["replay-t3-core-core", "replay-t3-core-pull_requests", "replay-t3-core-vcs"]);
-    assert_eq!(moved("clis/t3-serve/core/src/rpc/mod.rs").len(), 4);
+    assert_eq!(moved("clis/t3-serve/core/src/application/usecases/pr_checkout.rs"), ["replay-t3-core-core", "replay-t3-core-pull_requests", "replay-t3-core-vcs"]);
+    assert_eq!(moved("clis/t3-serve/core/src/application/rpc/mod.rs").len(), 4);
 }
 
 #[test]

@@ -3,7 +3,7 @@ status: open
 area: vnc-auth
 paths:
   - "clis/wf-login/src/vnc/desktop.rs"
-  - "clis/cdp/src/attached.rs"
+  - "clis/cdp/src/infrastructure/attached.rs"
   - "clis/wf-login/src/vnc/engine.rs"
   - "clis/wf-login/src/auth.rs"
   - "`relay.rs` (removed)"
@@ -45,7 +45,7 @@ When this was observed, the launcher treated a successful CDP call as a successf
 TypeScript browser session's `getPage` picked a target by session name, not the one composited to the
 framebuffer. The TypeScript launcher then gained a `location.href` check, and the Rust `navigate_inner` keeps
 it, but on a mismatch it only logs `vnc_auth.desktop_launcher.navigate_target_mismatch`, then logs `navigated`
-and returns Ok. In the Rust port, `Attached::attach` (`clis/cdp/src/attached.rs`) takes the first non-devtools
+and returns Ok. In the Rust port, `Attached::attach` (`clis/cdp/src/infrastructure/attached.rs`) takes the first non-devtools
 `page` target from `Target.getTargets`. The launcher and the viewer that streams frames to the human each attach
 this way on their own, so with more than one page open nothing ties either choice to the tab the browser was
 spawned at, or the two choices to each other. The session engine ends a login only when a client posts
@@ -68,13 +68,13 @@ The six-site sweep with a non-zero `checked` and a present `fabRect` in every ro
 Its `fabRect` measured the `#vnc-open-url-host` element and its `data-fab-*` attributes, which only the newtab
 extension injected; commit 7dbaa9b63 deleted that extension, and the headless wrapper
 (`clis/vnc-auth-capture/docker/custom-cont-init.d/20-kiosk-chromium.sh`) drops every `--load-extension=*`
-flag, so `Attached::check_launch_invariants` (`clis/cdp/src/attached.rs`) always reports `fabRect: "missing"`.
+flag, so `Attached::check_launch_invariants` (`clis/cdp/src/infrastructure/attached.rs`) always reports `fabRect: "missing"`.
 Nothing in `clis/` calls it either. A kept sweep needs a new caller for `check_launch_invariants` and must not
 check `fabRect`.
 
 ## Re-checked 2026-10-19
 
-Nothing here is fixed, and no test pins a fix. `Attached::attach` (`clis/cdp/src/attached.rs:221-231`) still takes the
+Nothing here is fixed, and no test pins a fix. `Attached::attach` (`clis/cdp/src/infrastructure/attached.rs:221-231`) still takes the
 first non-devtools page, the launcher (`clis/wf-login/src/vnc/desktop.rs:118`) and the viewer (`desktop.rs:251`) still attach
 on their own, and `with_view` drops and re-attaches after any error (`desktop.rs:254-256`), so with a second page target
 open, such as an OAuth popup, the human can end up watching a different tab partway through a session. `navigate_inner`

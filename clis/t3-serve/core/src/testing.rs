@@ -1,5 +1,5 @@
 //! Doubles of every port: an in-memory store, a clock that moves when told, ids from a counter, a log that remembers.
-use crate::ports::*;
+use crate::application::ports::*;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex};
@@ -275,10 +275,10 @@ pub struct ScriptedAgent {
     /// What `setup_events` answers by worktree root: the events the setup has made so far (none when nothing ran there).
     pub setups: Mutex<HashMap<String, SetupBatch>>,
     /// What `terminal_events` answers by terminal name: the events its stream has made so far (a snapshot first), none when it has none.
-    pub terminal_streams: Mutex<HashMap<String, Vec<crate::ports::TerminalEvent>>>,
+    pub terminal_streams: Mutex<HashMap<String, Vec<crate::application::ports::TerminalEvent>>>,
     /// The offsets `terminal_events` was asked after, by terminal name, and what `terminals` answers.
     pub terminal_asks: Mutex<Vec<(String, Option<u64>)>>,
-    pub terminal_list: Mutex<Vec<crate::ports::TerminalSummary>>,
+    pub terminal_list: Mutex<Vec<crate::application::ports::TerminalSummary>>,
     /// The statuses `git_follow` sends, in order, by repository root; it then asks the sink again with `None` until the sink stops.
     pub git_statuses: Mutex<HashMap<String, Vec<serde_json::Value>>>,
     /// The states `auth_follow` sends by session, in order; it stops after one that has ended, else asks the sink again with null.
@@ -337,7 +337,7 @@ impl AgentApi for ScriptedAgent {
                 if shown == root || shown.starts_with(&format!("{root}/")) {
                     Ok(serde_json::json!({"path": shown, "entries": []}))
                 } else {
-                    Err(AgentError::Refused { code: crate::ports::agent_codes::PATH_OUTSIDE_ROOT.into(), message: format!("{path} is outside the root") })
+                    Err(AgentError::Refused { code: crate::application::ports::agent_codes::PATH_OUTSIDE_ROOT.into(), message: format!("{path} is outside the root") })
                 }
             }
             _ => Ok(serde_json::json!({})),
@@ -470,21 +470,21 @@ impl AgentApi for ScriptedAgent {
         Ok(SetupBatch { ran: batch.ran, events: batch.events.into_iter().filter(|e| e.seq > after_seq).collect() })
     }
 
-    fn terminal_events(&self, _root: &str, terminal: &str, after_offset: Option<u64>, _: std::time::Duration) -> Result<crate::ports::TerminalBatch, AgentError> {
-        use crate::ports::TerminalEvent;
+    fn terminal_events(&self, _root: &str, terminal: &str, after_offset: Option<u64>, _: std::time::Duration) -> Result<crate::application::ports::TerminalBatch, AgentError> {
+        use crate::application::ports::TerminalEvent;
         self.called("terminal.attach");
         self.terminal_asks.lock().unwrap().push((terminal.to_string(), after_offset));
         let streams = self.terminal_streams.lock().unwrap();
-        let Some(events) = streams.get(terminal) else { return Ok(crate::ports::TerminalBatch::default()) };
+        let Some(events) = streams.get(terminal) else { return Ok(crate::application::ports::TerminalBatch::default()) };
         // A reader with an offset gets what moved the stream past it; one with none gets the snapshot and what came after it
         let events = match after_offset {
             None => events.iter().skip_while(|e| !matches!(e, TerminalEvent::Snapshot { .. })).take_while(|e| !matches!(e, TerminalEvent::Closed)).cloned().chain(events.iter().filter(|e| matches!(e, TerminalEvent::Closed)).cloned()).collect(),
             Some(after) => events.iter().filter(|e| e.end().is_none_or(|end| end > after) && !matches!(e, TerminalEvent::Snapshot { .. })).cloned().collect(),
         };
-        Ok(crate::ports::TerminalBatch { found: true, events })
+        Ok(crate::application::ports::TerminalBatch { found: true, events })
     }
 
-    fn terminals(&self) -> Result<Vec<crate::ports::TerminalSummary>, AgentError> {
+    fn terminals(&self) -> Result<Vec<crate::application::ports::TerminalSummary>, AgentError> {
         self.called("terminal.list");
         Ok(self.terminal_list.lock().unwrap().clone())
     }

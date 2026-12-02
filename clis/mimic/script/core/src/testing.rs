@@ -1,7 +1,7 @@
 //! In-memory doubles of the ports. They share one `FakeClock` handle so a frame can be scheduled to arrive some milliseconds after a send,
 //! and a test can read what the interpreter sent and how long it slept. Clones of a double are handles on the same state.
-use crate::vars::js_string;
-use crate::ports::{Clock, Event, HttpCall, HttpReply, Phone, PhoneEvent, Target, Transport, TransportError};
+use crate::domain::vars::js_string;
+use crate::domain::ports::{Clock, Event, HttpCall, HttpReply, Phone, PhoneEvent, Target, Transport, TransportError};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use mimic_core::cassette::{Dir, Step, StepKind};

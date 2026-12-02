@@ -41,13 +41,14 @@
       "pure": true,
       "edgeAs": "rust-core",
       "ringRoots": ["src"],
-      "rings": { "domain": [] },
+      "rings": { "domain": [], "testing": ["domain"] },
       "requiredFiles": ["lib.rs"],
-      "allowedRoot": ["*.rs", "testing"],
+      "requiredAnyOf": [["domain"]],
+      "allowedRoot": ["lib.rs", "testing.rs"],
       "mayDependOn": ["rust-core", "rust-flat-core", "rust-contract"],
       "mayDevDependOn": ["rust-testkit"],
     "lsLint": [
-      {"path": "src", "rules": {".dir": "snake_case", ".rs": "snake_case"}},
+      {"path": "src", "rules": {".dir": "regex:(src|domain|testing)", ".rs": "regex:(lib|testing)"}},
       {"path": "src/*", "rules": {".dir": "snake_case", ".rs": "snake_case"}}
     ]
     },
@@ -117,13 +118,14 @@
       "io": true,
       "noConsumerDeps": true,
       "ringRoots": ["src"],
-      "rings": {},
+      "rings": { "domain": [], "infrastructure": ["domain"], "testing": ["domain", "infrastructure"] },
       "requiredFiles": ["lib.rs"],
-      "allowedRoot": ["*"],
+      "requiredAnyOf": [["domain", "infrastructure"]],
+      "allowedRoot": ["lib.rs", "testing.rs", "bin"],
       "mayDependOn": ["rust-contract", "library"],
       "mayDevDependOn": ["rust-testkit"],
     "lsLint": [
-      {"path": "src", "rules": {".dir": "regex:src", ".rs": "snake_case"}},
+      {"path": "src", "rules": {".dir": "regex:(src|domain|infrastructure|testing|bin)", ".rs": "regex:(lib|testing)"}},
       {"path": "src/*", "rules": {".dir": "snake_case", ".rs": "snake_case"}},
       {"path": "src/bin", "rules": {".dir": "kebab-case", ".rs": "kebab-case"}}
     ]
@@ -159,13 +161,14 @@
       "pure": false,
       "devOnly": true,
       "ringRoots": ["src"],
-      "rings": {},
+      "rings": { "testing": [] },
       "requiredFiles": ["lib.rs"],
-      "allowedRoot": ["*.rs", "bin"],
+      "requiredAnyOf": [["testing"]],
+      "allowedRoot": ["lib.rs", "bin"],
       "mayDependOn": ["rust-contract", "rust-testkit"],
       "mayDevDependOn": [],
     "lsLint": [
-      {"path": "src", "rules": {".dir": "regex:(src|bin)", ".rs": "snake_case"}},
+      {"path": "src", "rules": {".dir": "regex:(src|testing|bin)", ".rs": "regex:lib"}},
       {"path": "src/*", "rules": {".dir": "snake_case", ".rs": "snake_case"}},
       {"path": "src/bin", "rules": {".dir": "kebab-case", ".rs": "kebab-case"}}
     ]

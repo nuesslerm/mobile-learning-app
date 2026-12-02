@@ -1,11 +1,8 @@
 //! A Chrome DevTools Protocol client: a tungstenite WebSocket to the browser, JSON-RPC request/response matching with events
 //! queued. No async runtime; DevTools endpoints are loopback.
-pub mod tiled;
-mod accessibility;
-mod activity;
-pub mod attached;
-pub mod launch;
-pub mod record;
+mod infrastructure;
+use infrastructure::activity;
+
 use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig};
 use base64::engine::DecodePaddingMode;
 use serde_json::{json, Value};
@@ -347,3 +344,5 @@ mod tests {
         assert!(parse_message(r#"{"a":"#).is_none());
     }
 }
+
+pub use infrastructure::{attached, launch, record, tiled};

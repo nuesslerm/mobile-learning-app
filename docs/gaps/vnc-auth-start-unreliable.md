@@ -79,7 +79,7 @@ Every built-in tool but `leetcode` is a `loginCmd` tool (`clis/wf-login/src/vnc/
 `Engine::start` calls `run_login` on the request path (`engine.rs:117-118`), which takes the desktop lock
 (`desktop.rs:213-214`) only to read `config.user`, a constant `abc` (`desktop.rs:35`). `navigate` holds that lock
 for the whole navigation (`desktop.rs:221-227`), up to 30 s for a cold browser start (`desktop.rs:94-103`) and
-then up to 30 s for the page to load (`clis/cdp/src/attached.rs:264`), and `/auth/launch-url` runs one before it
+then up to 30 s for the page to load (`clis/cdp/src/infrastructure/attached.rs:264`), and `/auth/launch-url` runs one before it
 answers (`listener.rs:147`). So a `claude` start sent while a cold `leetcode` start or a `/auth/launch-url` call
 is navigating can outlast the 30 s timeout of the `wf secret login --remote` client (`clis/http/src/lib.rs:59`,
 `clis/wf-login/src/auth.rs:148`), which then prints "Failed to start a remote login session". Recovery from a dead

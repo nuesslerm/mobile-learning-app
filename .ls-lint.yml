@@ -41,8 +41,8 @@ ls:
     .dir: snake_case
     .rs: snake_case
   backend/remote-chat-agent/agent-core/src:
-    .dir: snake_case
-    .rs: snake_case
+    .dir: regex:(src|domain|testing)
+    .rs: regex:(lib|testing)
   backend/remote-chat-agent/agent-core/src/*:
     .dir: snake_case
     .rs: snake_case
@@ -59,8 +59,8 @@ ls:
     .dir: snake_case
     .rs: snake_case
   backend/remote-chat-agent/exec-channel/src:
-    .dir: snake_case
-    .rs: snake_case
+    .dir: regex:(src|domain|testing)
+    .rs: regex:(lib|testing)
   backend/remote-chat-agent/exec-channel/src/*:
     .dir: snake_case
     .rs: snake_case
@@ -191,38 +191,38 @@ ls:
     .dir: snake_case
     .rs: snake_case
   backend/service-kit/src:
-    .dir: regex:src
-    .rs: snake_case
+    .dir: regex:(src|domain|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   backend/service-kit/src/*:
     .dir: snake_case
     .rs: snake_case
   clis/cdp/src:
-    .dir: regex:src
-    .rs: snake_case
+    .dir: regex:(src|domain|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   clis/cdp/src/*:
     .dir: snake_case
     .rs: snake_case
   clis/http/src:
-    .dir: regex:src
-    .rs: snake_case
+    .dir: regex:(src|domain|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   clis/http/src/*:
     .dir: snake_case
     .rs: snake_case
   clis/mimic/core/src:
-    .dir: snake_case
-    .rs: snake_case
+    .dir: regex:(src|domain|testing)
+    .rs: regex:(lib|testing)
   clis/mimic/core/src/*:
     .dir: snake_case
     .rs: snake_case
   clis/mimic/coverage/src:
-    .dir: snake_case
-    .rs: snake_case
+    .dir: regex:(src|domain|testing)
+    .rs: regex:(lib|testing)
   clis/mimic/coverage/src/*:
     .dir: snake_case
     .rs: snake_case
   clis/mimic/plan/src:
-    .dir: snake_case
-    .rs: snake_case
+    .dir: regex:(src|domain|testing)
+    .rs: regex:(lib|testing)
   clis/mimic/plan/src/*:
     .dir: snake_case
     .rs: snake_case
@@ -233,14 +233,14 @@ ls:
     .dir: snake_case
     .rs: snake_case
   clis/mimic/script/core/src:
-    .dir: snake_case
-    .rs: snake_case
+    .dir: regex:(src|domain|testing)
+    .rs: regex:(lib|testing)
   clis/mimic/script/core/src/*:
     .dir: snake_case
     .rs: snake_case
   clis/orca-serve/core/src:
-    .dir: snake_case
-    .rs: snake_case
+    .dir: regex:(src|domain|testing)
+    .rs: regex:(lib|testing)
   clis/orca-serve/core/src/*:
     .dir: snake_case
     .rs: snake_case
@@ -260,14 +260,14 @@ ls:
     .dir: snake_case
     .rs: snake_case
   clis/t3-serve/core/src:
-    .dir: snake_case
-    .rs: snake_case
+    .dir: regex:(src|domain|application|testing)
+    .rs: regex:(lib|testing)
   clis/t3-serve/core/src/*:
     .dir: snake_case
     .rs: snake_case
   clis/telemetry/src:
-    .dir: regex:src
-    .rs: snake_case
+    .dir: regex:(src|domain|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   clis/telemetry/src/*:
     .dir: snake_case
     .rs: snake_case
@@ -275,14 +275,14 @@ ls:
     .dir: kebab-case
     .rs: kebab-case
   clis/wf-kit/src:
-    .dir: regex:src
-    .rs: snake_case
+    .dir: regex:(src|domain|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   clis/wf-kit/src/*:
     .dir: snake_case
     .rs: snake_case
   clis/wf-testkit/src:
-    .dir: regex:(src|bin)
-    .rs: snake_case
+    .dir: regex:(src|testing|bin)
+    .rs: regex:lib
   clis/wf-testkit/src/*:
     .dir: snake_case
     .rs: snake_case
@@ -317,8 +317,8 @@ ls:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/agent-api-client/src:
-    .dir: regex:src
-    .rs: snake_case
+    .dir: regex:(src|domain|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/agent-api-client/src/*:
     .dir: snake_case
     .rs: snake_case
@@ -425,8 +425,8 @@ ls:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/exec-testkit/src:
-    .dir: regex:(src|bin)
-    .rs: snake_case
+    .dir: regex:(src|testing|bin)
+    .rs: regex:lib
   libraries/agent-api/exec-testkit/src/*:
     .dir: snake_case
     .rs: snake_case
@@ -434,8 +434,8 @@ ls:
     .dir: kebab-case
     .rs: kebab-case
   libraries/rca-core/src:
-    .dir: snake_case
-    .rs: snake_case
+    .dir: regex:(src|domain|testing)
+    .rs: regex:(lib|testing)
   libraries/rca-core/src/*:
     .dir: snake_case
     .rs: snake_case

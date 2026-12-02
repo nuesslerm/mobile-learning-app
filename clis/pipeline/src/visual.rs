@@ -23,8 +23,8 @@ const USAGE: &str = "usage:
        with --sha also records the result at verify/<sha>.tier2.json for `wf check --deployed <sha>`
   --acceptance: a changed route over the diff threshold fails only if both vision judges agree";
 
-const COLLECTOR: &str = include_str!("../../cdp/src/js/visual_collector.js");
-const PROBE: &str = include_str!("../../cdp/src/js/visual_probe.js");
+const COLLECTOR: &str = include_str!("../../cdp/src/infrastructure/js/visual_collector.js");
+const PROBE: &str = include_str!("../../cdp/src/infrastructure/js/visual_probe.js");
 const LADDER_FILE: &str = "libraries/rca-core/plugins/ladder/data/model-ladders.json";
 const BUCKET_ENV: &str = "GOLDEN_SCREENSHOTS_BUCKET_URL_PREFIX";
 const APP_ROOT: &str = "frontend/mla-tamagui";

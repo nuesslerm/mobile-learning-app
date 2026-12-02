@@ -2,7 +2,7 @@
 status: open
 area: wf-browser
 paths:
-  - "clis/cdp/src/attached.rs"
+  - "clis/cdp/src/infrastructure/attached.rs"
   - "clis/harness-browser/src/browser_daemon.rs"
 opened: 2026-10-12
 last_verified: 2026-10-20
@@ -46,7 +46,7 @@ the pan, then applies no scroll. A drag from the left edge did reach the app's o
 so the touches land; what is missing is the compositor scroll. This is the cause of the open editor-typing.lua part-1
 failure at the Done swipe locally (CI's run passes it), and it contradicts the device-frame result above, so the frame
 production theory needs re-testing; `Input.synthesizeScrollGesture` with `gestureSourceType: touch` is the CDP call to
-try in `swipe` (clis/cdp/src/attached.rs) before re-timing the touch events.
+try in `swipe` (clis/cdp/src/infrastructure/attached.rs) before re-timing the touch events.
 
 ## Cause found and fixed 2026-10-21 (harness API H7)
 
@@ -55,7 +55,7 @@ The browser window, not the frame production. A headless Chromium's window is 50
 and the compositor scrolls only inside the real window: a touch drag at y 580 (the editor's action row) reached the page as
 `touchstart`/`touchmove`/`pointercancel` but moved no scroller, and `Input.synthesizeScrollGesture` there answered
 "Position out of bounds". After `Browser.setWindowBounds` to the emulated 418x916 the same drag scrolled the row 127 px.
-`Attached::set_metrics` (clis/cdp/src/attached.rs) now grows the window to cover the viewport (`cover_window`, best-effort
+`Attached::set_metrics` (clis/cdp/src/infrastructure/attached.rs) now grows the window to cover the viewport (`cover_window`, best-effort
 for an attached browser that cannot resize). `wf browser scroll-until-visible --element-id EditorAction-Done --from-id
 EditorActionToolbar --direction RIGHT` against `expo start --web` passed 3 runs of 3 with one swipe each, and the finder flow
 test (`clis/wf-harness/tests/flow/browser.rs`, the row 400 px down) fails without the fix and passes with it. Why CI's runs

@@ -2,8 +2,8 @@
 status: open
 area: browser-harness
 paths:
-  - "clis/cdp/src/record.rs"
-  - "clis/cdp/src/js/indicators.js"
+  - "clis/cdp/src/infrastructure/record.rs"
+  - "clis/cdp/src/infrastructure/js/indicators.js"
   - "clis/harness-core/src/video_check.rs"
 opened: 2026-10-19
 last_verified: 2026-10-20
@@ -29,5 +29,5 @@ The gap still holds: the recorder and video-check are unchanged since it opened.
 Out of date above:
 
 - "When the screencast delivers no frame": the recorder does not use the screencast. It polls `Page.captureScreenshot` about every 60 ms with a 5 s per-capture wait (record.rs:1-3, :15-18, :73). The miss happens when no capture lands in the window, for example because one capture blocks under CPU load.
-- "The dot lingers for lingerMs ... no frame inside that window": the window that decides is video-check's fixed 300 ms (`WINDOW_MS`, video_check.rs:6, :106), not the tap's lingerMs of 1800 ms plus 400 ms fade (clis/cdp/src/attached.rs:754). A capture gap over 300 ms after a tap fails the check even while the dot is still on screen.
+- "The dot lingers for lingerMs ... no frame inside that window": the window that decides is video-check's fixed 300 ms (`WINDOW_MS`, video_check.rs:6, :106), not the tap's lingerMs of 1800 ms plus 400 ms fade (clis/cdp/src/infrastructure/attached.rs:754). A capture gap over 300 ms after a tap fails the check even while the dot is still on screen.
 - "(or waits for the next screencast frame)": there is no screencast to wait for. The fix is to take a `Page.captureScreenshot` once the indicator is drawn, or to widen or align video-check's window with the capture timestamps.

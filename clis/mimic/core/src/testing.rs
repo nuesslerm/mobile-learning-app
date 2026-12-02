@@ -1,8 +1,8 @@
 //! In-memory doubles of every port, for the flow tests of this crate and of the thin crate: `MemStore`, `ScriptedDriver`, `ToyDriver`,
 //! `FixedClock`, `FakeWire`.
-use crate::cassette::{Dir, DriverInfo, Effect, Outcome, Status, Step, StepKind};
-use crate::ports::{CassetteSet, Clock, Driver, DriverError, Hello, Observed, Request, Rng, Store, StoreError};
-use crate::rng::SplitMix64;
+use crate::domain::cassette::{Dir, DriverInfo, Effect, Outcome, Status, Step, StepKind};
+use crate::domain::ports::{CassetteSet, Clock, Driver, DriverError, Hello, Observed, Request, Rng, Store, StoreError};
+use crate::domain::rng::SplitMix64;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
@@ -166,26 +166,26 @@ impl<R: Rng, C: Clock> Driver for ToyDriver<R, C> {
 #[derive(Default)]
 pub struct FakeWire {
     pub url: String,
-    pub log: Vec<crate::wire::WireEvent>,
+    pub log: Vec<crate::domain::wire::WireEvent>,
 }
 
-impl crate::wire::Wire for FakeWire {
+impl crate::domain::wire::Wire for FakeWire {
     fn url(&self) -> String {
         self.url.clone()
     }
     fn mark(&self) -> usize {
         self.log.len()
     }
-    fn since(&self, mark: usize) -> Vec<crate::wire::WireEvent> {
+    fn since(&self, mark: usize) -> Vec<crate::domain::wire::WireEvent> {
         self.log.iter().skip(mark).cloned().collect()
     }
 }
 
 /// A crawler that answers a fixed report (or failure): the double of the `Crawler` port.
-pub struct ScriptedCrawler(pub Result<crate::crawl::Report, crate::crawl::CrawlError>);
+pub struct ScriptedCrawler(pub Result<crate::domain::crawl::Report, crate::domain::crawl::CrawlError>);
 
-impl crate::crawl::Crawler for ScriptedCrawler {
-    fn crawl(&mut self) -> Result<crate::crawl::Report, crate::crawl::CrawlError> {
+impl crate::domain::crawl::Crawler for ScriptedCrawler {
+    fn crawl(&mut self) -> Result<crate::domain::crawl::Report, crate::domain::crawl::CrawlError> {
         self.0.clone()
     }
 }

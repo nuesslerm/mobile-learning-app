@@ -5,6 +5,7 @@ message: An application module may not use the infrastructure or api layer; reac
 files:
   # BEGIN generated:ast-grep-files
   - "**/clis/mimic/proxy-core/src/application/**/*.rs"
+  - "**/clis/t3-serve/core/src/application/**/*.rs"
   - "**/leetcode-auth-cookie-capture/core/src/application/**/*.rs"
   - "**/leetcode-backend/core/src/application/**/*.rs"
   - "**/remote-chat-agent/cli-driver/src/application/**/*.rs"

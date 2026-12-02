@@ -167,7 +167,7 @@ touching the one path (`--out`) that was always the genuinely safe one.
 - **Regression coverage now exists at the CLI-process level, not just the
   use-case level.** The `sync-env` flow tests in
   `clis/secrets/tests/flow/secrets.rs` spawn the real, built `secrets` binary (the thin `wf secret` binary, via
-  `run_wf` in `clis/wf-testkit/src/run.rs`) with a fake secret value
+  `run_wf` in `clis/wf-testkit/src/testing/run.rs`) with a fake secret value
   served by a stub `bws` on `PATH` (the Bitwarden backend's CLI), so no real
   macOS Keychain or Bitwarden access happens. The tests assert all three
   `sync-env` branches: no flags → stdout redacted, `--reveal` → stdout has

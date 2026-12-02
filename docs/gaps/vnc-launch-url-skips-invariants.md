@@ -5,7 +5,7 @@ paths:
   - "clis/wf-login/src/vnc/engine.rs"
   - "clis/wf-login/src/vnc/desktop.rs"
   - "clis/wf-login/src/vnc/listener.rs"
-  - "clis/cdp/src/attached.rs"
+  - "clis/cdp/src/infrastructure/attached.rs"
 opened: 2026-10-04
 last_verified: 2026-10-20
 links: []
@@ -21,7 +21,7 @@ The `/auth/launch-url` route (`clis/wf-login/src/vnc/listener.rs:142`) wires str
 (the Gap 61 `reportLaunchInvariants` call, already present in f6746cb78), and the Rust port (9b03b119d) kept the pass in
 `navigate_inner`, so both paths ran it. When the login browser became a headless Chromium (7dbaa9b63), the pass was
 removed from both, so neither `Engine::start()` (`clis/wf-login/src/vnc/engine.rs:83`) nor the launch-url route runs it, and
-`check_launch_invariants` (`clis/cdp/src/attached.rs:502`) has no caller.
+`check_launch_invariants` (`clis/cdp/src/infrastructure/attached.rs:502`) has no caller.
 
 ## Why blocked
 
@@ -37,8 +37,8 @@ takes the `run_login` branch (`clis/wf-login/src/vnc/engine.rs:117`) and never c
 too, run after the CLI's browser page opens; 9b03b119d ran it in `Engine::start()` for every descriptor.
 
 First drop or replace the fullscreen check in `check_launch_invariants`, which reads the X server's EWMH state
-(`clis/cdp/src/attached.rs:544`), and the fab-present/fab-no-overlap checks, which measure `#vnc-open-url-host` from the
-newtab extension that 7dbaa9b63 removed (`clis/cdp/src/attached.rs:614`). The headless-Chromium container has no X server
+(`clis/cdp/src/infrastructure/attached.rs:544`), and the fab-present/fab-no-overlap checks, which measure `#vnc-open-url-host` from the
+newtab extension that 7dbaa9b63 removed (`clis/cdp/src/infrastructure/attached.rs:614`). The headless-Chromium container has no X server
 and no extension, so left in, fab-present fails on every navigation and fab-no-overlap passes without checking anything.
 
 Verify: one `wf secret login launch-url <allow-listed url>` and one `wf secret login gcloud`, then
@@ -51,7 +51,7 @@ Nothing is fixed, and no test pins any part of it. The `/auth/launch-url` route 
 navigates, compares `location.href`, logs `vnc_auth.desktop_launcher.navigated` and dismisses the cookie banner, with no
 invariants pass. `Engine::start()` (`clis/wf-login/src/vnc/engine.rs:83`) runs none on either branch: `run_login`
 (`engine.rs:118`) for claude, codex, opencode, gemini and gcloud, and `navigate` (`engine.rs:123`) for leetcode.
-`check_launch_invariants` (`clis/cdp/src/attached.rs:502`) still has no caller and still holds the EWMH fullscreen check
+`check_launch_invariants` (`clis/cdp/src/infrastructure/attached.rs:502`) still has no caller and still holds the EWMH fullscreen check
 (`attached.rs:545`) and the fab-present check on `#vnc-open-url-host` (`attached.rs:615`), an element no tracked source
 creates any more, so wiring it back in unchanged would fail every headless navigation. The one test that sends the real
 listener an accepted launch-url (`clis/wf-login/tests/flow/auth.rs:769`; the refusals at `auth.rs:604` never reach `navigate`)
@@ -60,4 +60,4 @@ asserts only the 200 and `ok: true`, and nothing under `clis/wf*` emits a `vnc_a
 
 ## Re-checked 2026-10-20
 
-Nothing has changed since the 19 Oct re-check. check_launch_invariants (clis/cdp/src/attached.rs:502) still has no caller in clis/ and still carries the X-server EWMH fullscreen check (:544) and the #vnc-open-url-host fab checks (:614-625). Neither /auth/launch-url (listener.rs:147) nor either branch of Engine::start (engine.rs:118, :123) runs an invariants pass. No test, CI run or deployed log line shows a vnc_auth.launch_invariants entry.
+Nothing has changed since the 19 Oct re-check. check_launch_invariants (clis/cdp/src/infrastructure/attached.rs:502) still has no caller in clis/ and still carries the X-server EWMH fullscreen check (:544) and the #vnc-open-url-host fab checks (:614-625). Neither /auth/launch-url (listener.rs:147) nor either branch of Engine::start (engine.rs:118, :123) runs an invariants pass. No test, CI run or deployed log line shows a vnc_auth.launch_invariants entry.

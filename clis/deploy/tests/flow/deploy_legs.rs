@@ -142,7 +142,7 @@ fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
         // the shared libraries are registry dependencies: an edit with no released version is in no image, only a service's lockfile moves it
         ("a library the agent service and the desktop's listener take from the registry", "libraries/rca-core/src/file_store.rs", vec![], false),
         ("a service's crate", "backend/reporting-service/rs/src/main.rs", vec!["reporting-service"], false),
-        ("the T3 server's code, which builds from the clis workspace", "clis/t3-serve/core/src/usecases/peers.rs", vec!["t3-serve"], false),
+        ("the T3 server's code, which builds from the clis workspace", "clis/t3-serve/core/src/application/usecases/peers.rs", vec!["t3-serve"], false),
         ("the T3 server's compose project, beside its Dockerfile", "clis/t3-serve/docker-compose.prod.yml", vec!["t3-serve"], false),
         ("the Orca server's code, which builds from the clis workspace", "clis/orca-serve/map-mobile/src/lib.rs", vec!["orca-serve"], false),
         ("the Orca agent-session mapper, which the Orca image builds from the clis workspace", "clis/orca-serve/map-agent/src/fold.rs", vec!["orca-serve"], false),

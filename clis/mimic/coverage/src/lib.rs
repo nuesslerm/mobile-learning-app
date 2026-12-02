@@ -1,20 +1,8 @@
 //! The pure core of `wf mimic`: the reference scans of the pinned T3 Code and Orca sources, the coverage table built from the
 //! scan, the decisions file, the evidence of the chain runs and the mapper's own tables, and the checks on it. It reads the world
 //! only through its ports (`Tree`, `History`, `Traces`, `Upstream`); the `wf-mimic` crate implements them.
-pub mod coverage;
-pub mod evidence;
-pub mod graph;
-pub mod lex;
-pub mod mapper;
-pub mod methods;
-pub mod orca;
-pub mod oracle;
-pub mod ports;
-pub mod resolve;
-pub mod scan;
-pub mod t3;
-pub mod track;
-pub mod track_report;
+mod domain;
+
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
@@ -343,3 +331,5 @@ mod tests {
         assert!(check.report["error"].as_str().unwrap().contains("t3-methods.json is missing"), "{}", check.report);
     }
 }
+
+pub use domain::{coverage, evidence, graph, lex, mapper, methods, oracle, orca, ports, resolve, scan, t3, track, track_report};

@@ -4,13 +4,19 @@ severity: error
 message: An infrastructure module may not use the api layer; the api calls infrastructure, never the reverse.
 files:
   # BEGIN generated:ast-grep-files
+  - "**/clis/cdp/src/infrastructure/**/*.rs"
+  - "**/clis/http/src/infrastructure/**/*.rs"
+  - "**/clis/telemetry/src/infrastructure/**/*.rs"
+  - "**/clis/wf-kit/src/infrastructure/**/*.rs"
   - "**/leetcode-auth-cookie-capture/rs/src/infrastructure/**/*.rs"
   - "**/leetcode-backend/rs/src/infrastructure/**/*.rs"
+  - "**/libraries/agent-api/agent-api-client/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/host/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/opencode/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/rs/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/speech/src/infrastructure/**/*.rs"
   - "**/reporting-service/rs/src/infrastructure/**/*.rs"
+  - "**/service-kit/src/infrastructure/**/*.rs"
   # END generated:ast-grep-files
 rule:
   matches: names-api

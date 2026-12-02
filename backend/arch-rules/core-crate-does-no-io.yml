@@ -6,6 +6,7 @@ note: "The globs are generated from package-types.json (`wf check --layout --wri
 files:
   # BEGIN generated:ast-grep-files
   - "**/clis/mimic/proxy-core/src/**/*.rs"
+  - "**/clis/t3-serve/core/src/**/*.rs"
   - "**/leetcode-auth-cookie-capture/core/src/**/*.rs"
   - "**/leetcode-backend/core/src/**/*.rs"
   - "**/remote-chat-agent/cli-driver/src/**/*.rs"

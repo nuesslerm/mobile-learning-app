@@ -1,5 +1,5 @@
 //! In-memory doubles of the core's ports.
-use crate::ports::{Evidence, History, Traces, Tree, Upstream};
+use crate::domain::ports::{Evidence, History, Traces, Tree, Upstream};
 use std::collections::BTreeMap;
 
 #[derive(Default, Clone)]

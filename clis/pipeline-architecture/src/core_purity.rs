@@ -146,9 +146,16 @@ pub(crate) fn registry_dirs(root: &Path) -> Vec<std::path::PathBuf> {
         let ignored: BTreeSet<std::path::PathBuf> = ignored_crates(&yml).iter().flat_map(named).map(|dir| identity(&dir)).collect();
         crates.extend(rule_globs(&yml).iter().filter_map(|g| crate_dirs_of(g)).flat_map(|segments| named(&segments)).filter(|dir| !ignored.contains(&identity(dir))));
     }
+    crates.retain(|dir| !has_outer_ring(dir));
     crates.sort();
     crates.dedup();
     crates
+}
+
+/// A crate with an outer ring (infrastructure, api, adapters, bin or a `main.rs`) is mixed: only its inner rings are pure, so its manifest is not held to the core rule.
+fn has_outer_ring(dir: &Path) -> bool {
+    let src = dir.join("src");
+    ["infrastructure", "api", "adapters", "bin"].iter().any(|ring| src.join(ring).is_dir()) || src.join("main.rs").is_file()
 }
 
 /// How many findings the crates that the purity rules' globs name have: each manifest held to the rule of a core (no I/O crate, no I/O tokio
@@ -239,6 +246,25 @@ mod tests {
         assert_eq!(names, ["wire"]);
         assert_eq!(list_globs(yml, "ignores").len(), 3);
         assert_eq!(list_globs(yml, "files"), ["**/libraries/agent-api/*/src/**/*.rs"]);
+    }
+
+    #[test]
+    fn given_a_crate_with_a_pure_ring_and_an_infrastructure_ring_when_the_registry_is_read_then_it_is_not_a_pure_crate() {
+        // Given a rule naming a pure crate and a mixed crate whose domain ring the rule globs but whose infrastructure ring does I/O
+        let root = tempfile::tempdir().unwrap();
+        for name in ["pure", "mixed"] {
+            let dir = root.path().join("libraries").join(name);
+            std::fs::create_dir_all(dir.join("src/domain")).unwrap();
+            std::fs::write(dir.join("Cargo.toml"), "[package]\nname = \"x\"\n").unwrap();
+        }
+        std::fs::create_dir_all(root.path().join("libraries/mixed/src/infrastructure")).unwrap();
+        let rules = root.path().join(RULES_DIRS[0]);
+        std::fs::create_dir_all(&rules).unwrap();
+        std::fs::write(rules.join("x.yml"), "id: x\nfiles:\n  - \"**/libraries/*/src/domain/**/*.rs\"\nrule:\n  matches: does-io\n").unwrap();
+        // When the registry is read
+        let names: Vec<String> = registry_dirs(root.path()).iter().map(|d| d.file_name().unwrap().to_string_lossy().into_owned()).collect();
+        // Then only the crate with no outer ring is in it, so the mixed crate's manifest may name an I/O crate for its infrastructure
+        assert_eq!(names, ["pure"]);
     }
 
     #[test]

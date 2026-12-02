@@ -23,15 +23,15 @@ The table below is generated from the manifest: edit the manifest, then run `wf 
 | Type | Ecosystem | Pure | Rings (may import) | Required | At the root | Forbidden | May depend on | May dev-depend on |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `rust-core` | rust | yes | domain; application -> domain; testing -> domain, application | `lib.rs`, `domain or application` | `lib.rs`, `testing.rs` | `api`, `infrastructure`, `main.rs` | `rust-core`, `rust-contract`, `rust-group` | `rust-testkit` |
-| `rust-flat-core` | rust | yes | domain | `lib.rs` | `*.rs`, `testing` | none | `rust-core`, `rust-flat-core`, `rust-contract` | `rust-testkit` |
+| `rust-flat-core` | rust | yes | domain; testing -> domain | `lib.rs`, `domain` | `lib.rs`, `testing.rs` | none | `rust-core`, `rust-flat-core`, `rust-contract` | `rust-testkit` |
 | `rust-rs` | rust | no | api; infrastructure | `lib.rs`, `main.rs` | `lib.rs`, `main.rs`, `compose.rs`, `ports.rs` | `domain`, `application` | `rust-core`, `rust-contract`, `rust-group`, `rust-flat-adapter`, `rust-single-hexagon`, `library` | `rust-testkit` |
 | `rust-contract` | rust | yes | none | `lib.rs` | `*.rs`, `testing` | none | `rust-contract` | `rust-testkit` |
 | `rust-flat-adapter` | rust | no | domain; infrastructure -> domain; testing -> domain, infrastructure | `lib.rs`, `infrastructure` | `lib.rs`, `testing.rs` | none | `rust-contract`, `rust-core` | `rust-testkit` |
 | `rust-group` | rust | yes | domain; application -> domain; testing -> domain, application | `lib.rs`, `domain or application` | `lib.rs`, `testing.rs` | none | `rust-contract`, `rust-core` | `rust-testkit` |
-| `library` | rust | no | none | `lib.rs` | `*` | none | `rust-contract`, `library` | `rust-testkit` |
+| `library` | rust | no | domain; infrastructure -> domain; testing -> domain, infrastructure | `lib.rs`, `domain or infrastructure` | `lib.rs`, `testing.rs`, `bin` | none | `rust-contract`, `library` | `rust-testkit` |
 | `cli-crate` | rust | no | none | `lib.rs or main.rs` | `*` | none | `cli-crate`, `library`, `rust-contract`, `rust-core`, `rust-group`, `rust-flat-adapter`, `rust-single-hexagon` | `rust-testkit` |
 | `rust-single-hexagon` | rust | no | domain; adapters -> domain; bin -> domain, adapters | `lib.rs`, `domain or domain.rs`, `adapters`, `bin` | `lib.rs` | none | `rust-contract`, `library` | `rust-testkit` |
-| `rust-testkit` | rust | no | none | `lib.rs` | `*.rs`, `bin` | none | `rust-contract`, `rust-testkit` | none |
+| `rust-testkit` | rust | no | testing | `lib.rs`, `testing` | `lib.rs`, `bin` | none | `rust-contract`, `rust-testkit` | none |
 | `ts-feature` | ts | no | domain; data -> domain; state -> domain; ui -> domain, state; di -> domain, data, state; routes -> di, ui; testing -> domain, data, state, ui, di, routes | `index.ts or index.tsx`, `domain or data or state or ui or di or routes` | `index.ts`, `index.tsx`, `__tests__`, `__mocks__`, `project.json` | none | `ts-lib` | none |
 | `ts-lib` | ts | no | ports; core -> ports; adapters -> core, ports; ui -> core, ports; testing -> core, ports, adapters, ui | `index.ts`, `ports or core or adapters or ui` | `index.ts` | none | `ts-lib` | none |
 <!-- END generated:shape-table -->

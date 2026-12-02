@@ -12,7 +12,6 @@ files:
   - "**/mimic/plan/src/**/*.rs"
   - "**/mimic/script/core/src/**/*.rs"
   - "**/orca-serve/core/src/**/*.rs"
-  - "**/t3-serve/core/src/**/*.rs"
   # END generated:ast-grep-files
 ignores:
   - "**/libraries/rca-core/src/file_store.rs"
