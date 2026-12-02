@@ -555,7 +555,7 @@ fn given_the_cassette_when_the_typescript_library_changes_without_a_new_recordin
     }
     let config = std::fs::read_to_string(set.join("mimic.toml")).unwrap();
     let pin = config.lines().find(|l| l.starts_with("pin_tree")).expect("the set pins a tree");
-    std::fs::write(set.join("mimic.toml"), config.replace(pin, "pin_tree = \"../library/src\"")).unwrap();
+    std::fs::write(set.join("mimic.toml"), config.replace(pin, "pin_tree = \"../library/src/core/dsl\"")).unwrap();
     assert!(Command::new("git").arg("init").arg("--quiet").arg(repo.path()).status().unwrap().success());
     let at = set.display().to_string();
     let pin_check = |report: &Value| report["sets"][0]["checks"].as_array().unwrap().iter().find(|c| c["name"] == "pin_hash").unwrap()["status"].clone();
@@ -565,7 +565,7 @@ fn given_the_cassette_when_the_typescript_library_changes_without_a_new_recordin
     assert_eq!((code, pin_check(&fresh)), (0, json!("ok")), "{fresh}");
 
     // When a rule of the library changes and the set is not recorded again, Then verify names the pin
-    let validator = repo.path().join("library/src/use-cases/validator.ts");
+    let validator = repo.path().join("library/src/core/dsl/use-cases/validator.ts");
     let original = std::fs::read_to_string(&validator).unwrap();
     std::fs::write(&validator, format!("{original}\n// planted\n")).unwrap();
     let (code, stale) = mimic(&["verify", &at]);

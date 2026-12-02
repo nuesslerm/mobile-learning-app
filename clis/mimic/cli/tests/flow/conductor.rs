@@ -247,7 +247,7 @@ with patch.object(subprocess, "Popen", return_value=child):
 assert child.method_calls == [call.wait(timeout=1), call.poll(),
                               call.terminate(), call.wait(timeout=30)]
 "#])
-        .arg(include_str!("../fixtures/electron/fixture_process.py"))
+        .arg(include_str!("../../../../conductor-serve/tests/fixtures/conductor/fixture_process.py"))
         .output()
         .unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
