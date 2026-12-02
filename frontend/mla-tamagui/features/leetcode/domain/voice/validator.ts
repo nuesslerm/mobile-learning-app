@@ -1,4 +1,4 @@
-import type { EditCommand, EditAlternative } from '../contracts/schema';
+import type { EditCommand, EditAlternative } from './commands';
 import { clampCommand, commandSpan, snapCommand } from './executor';
 import { resolveLineCommands, type OffsetCommand } from './lineCommands';
 

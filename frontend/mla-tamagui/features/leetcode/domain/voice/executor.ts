@@ -1,4 +1,4 @@
-import type { EditCommand } from '../contracts/schema';
+import type { EditCommand } from './commands';
 import { resolveLineCommands, type OffsetCommand } from './lineCommands';
 
 export interface ApplyResult {

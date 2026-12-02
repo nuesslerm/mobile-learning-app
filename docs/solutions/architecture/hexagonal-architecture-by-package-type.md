@@ -163,7 +163,7 @@ The `e2e/*.lua` files are test cases, not packages; wf's device harness runs the
 ### Feature (`ts-feature`)
 
 Target rings:
-- `domain/`: entities, zod schemas, pure rules, bundled catalogues, and `domain/ports.ts` with one `<Feature>Ports` object. Imports only `domain/`, zod, contracts packages, `@lib/voice-edit-dsl` and `@lib/logging`.
+- `domain/`: entities, zod schemas, pure rules, bundled catalogues, and `domain/ports.ts` with one `<Feature>Ports` object. Imports only `domain/`, zod, contracts packages and `@lib/logging`.
 - `data/`: adapters, each a factory `create<Tech><Port>(config, io?)` with an injectable `fetch`, `WebSocket` or storage. Imports `domain/` only. Network globals appear nowhere else.
 - `state/`: use-case hooks and stores, plus `state/ports.tsx` (the context and `use<Feature>Ports()`, which throws outside its provider). Imports `domain/` only. A store may persist through zustand `persist` and AsyncStorage, which the flow harness stubs (`frontend/libraries/flow-test-harness/src/vitest/flowTestConfig.ts:67-68`).
 - `ui/`: imports `state/` and `domain/`. A native view (WebView, Skia) is ui. Device services (clipboard, Linking, expo-updates) are called where used. The harness has no stub for them: in a flow test they run through react-native-web or the module's own web build. One becomes a port only when a test must drive or observe it.

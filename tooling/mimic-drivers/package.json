@@ -37,7 +37,6 @@
           "{workspaceRoot}/tooling/t3-conformance/t3-pin.json",
           "{workspaceRoot}/clis/orca-serve/map-mobile/fixtures/**",
           "{workspaceRoot}/clis/orca-serve/crypto/vectors/**",
-          "{workspaceRoot}/frontend/libraries/voice-edit-dsl/**",
           "{workspaceRoot}/backend/remote-chat-agent/service/tests/cassettes/**"
         ]
       }

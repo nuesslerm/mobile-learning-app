@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { applyCommands } from '../dsl/use-cases/executor';
-import type { EditCommand } from '../dsl/contracts/schema';
+import { applyCommands } from '../executor';
+import type { EditCommand } from '../commands';
 
 const sample = 'function sum(arr) {\n  let total = 0;\n  return total;\n}';
 

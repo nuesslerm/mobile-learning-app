@@ -1,4 +1,4 @@
-//! The voice-edit DSL's server half (`@lib/voice-edit-dsl`): the command and alternative schemas, the lenient JSON the planner's
+//! The voice-edit DSL's server half (the phone half is the leetcode feature's `domain/voice`): the command and alternative schemas, the lenient JSON the planner's
 //! replies need, the field-name drift the models show, the size limits, the validation of an alternative against the code it edits,
 //! and the pass body a python block header is given. Offsets are UTF-16 code units, as the client counts them, so the code is held
 //! as `u16`s wherever an offset is read.

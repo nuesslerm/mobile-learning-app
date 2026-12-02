@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { applyCommands } from '../dsl/use-cases/executor';
+import { applyCommands } from '../executor';
 import {
   buildStepRealizeRequest,
   linesProduced,
   planAnchor,
   splitBlock,
   type PlanStep,
-} from '../dsl/use-cases/planSteps';
+} from '../planSteps';
 
 const STUB =
   'class Solution:\n    def isPalindrome(self, s: str) -> bool:\n        ';
@@ -48,7 +48,7 @@ describe('planAnchor', () => {
   it('anchors after the nearest realised earlier step, at its endLine', () => {
     // Given a step realised on lines 3-4
     const steps: PlanStep[] = [
-      { id: '1', text: 'a', status: 'realized', lines: { startLine: 3, endLine: 4 } },
+      { id: '1', text: 'a', status: 'realized', lines: { startLine: 3, endLine: 4 }, origin: 'voice' },
     ];
     // When the next step is anchored
     // Then it inserts after line 4, ignoring the stub line
@@ -61,8 +61,8 @@ describe('planAnchor', () => {
   it('a realised step without lines does not anchor; the next realised one does', () => {
     // Given the nearest earlier realised step has no line range and an older one does
     const steps: PlanStep[] = [
-      { id: '1', text: 'a', status: 'realized', lines: { startLine: 3, endLine: 3 } },
-      { id: '2', text: 'b', status: 'realized', lines: null },
+      { id: '1', text: 'a', status: 'realized', lines: { startLine: 3, endLine: 3 }, origin: 'voice' },
+      { id: '2', text: 'b', status: 'realized', lines: null, origin: 'voice' },
     ];
     // When the third step is anchored
     // Then it falls back to the older realised step's endLine
@@ -89,6 +89,7 @@ describe('buildStepRealizeRequest', () => {
     const anchor = planAnchor(SOLVED, [], 0);
     const step: PlanStep = {
       id: '1',
+      origin: 'voice',
       text: 'return true if the string is a palindrome',
       status: 'pending',
       lines: null,
@@ -108,6 +109,7 @@ describe('buildStepRealizeRequest', () => {
     // Given a replaceStub anchor on the stub line
     const step: PlanStep = {
       id: '1',
+      origin: 'voice',
       text: 'keep only alphanumeric characters',
       status: 'pending',
       lines: null,

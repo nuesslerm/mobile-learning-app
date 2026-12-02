@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { applyCommands } from '../dsl/use-cases/executor';
+import { applyCommands } from '../executor';
 import {
   numberLines,
   resolveLineCommand,
-} from '../dsl/use-cases/lineCommands';
-import { validateCommands } from '../dsl/use-cases/validator';
+} from '../lineCommands';
+import { validateCommands } from '../validator';
 
 const code =
   'class Solution:\n    def f(self, s: str) -> bool:\n        left = 0\n        right = len(s) - 1\n        while left < right:\n            pass';
@@ -109,32 +109,5 @@ describe('line-anchored commands', () => {
 
   it('numbers lines the way the v2 prompt shows them', () => {
     expect(numberLines('a\nb')).toBe('1| a\n2| b');
-  });
-});
-
-describe('normalizeVoiceEditResponse', () => {
-  it('folds newText on insertAfterLine (and text on replaceLines) to the schema field', async () => {
-    // Given a model reply that swapped the two block field names
-    const { normalizeVoiceEditResponse } =
-      await import('../dsl/use-cases/normalizeResponse');
-    const raw = {
-      transcript: 't',
-      alternatives: [
-        {
-          id: 'a',
-          commands: [
-            { type: 'insertAfterLine', line: 3, newText: '        left = 0' },
-            { type: 'replaceLines', startLine: 1, endLine: 1, text: 'x' },
-          ],
-        },
-      ],
-    };
-    // When normalised
-    const fixed = normalizeVoiceEditResponse(raw) as typeof raw;
-    // Then both commands carry the schema's field names
-    expect(fixed.alternatives[0]!.commands).toEqual([
-      { type: 'insertAfterLine', line: 3, text: '        left = 0' },
-      { type: 'replaceLines', startLine: 1, endLine: 1, newText: 'x' },
-    ]);
   });
 });

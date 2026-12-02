@@ -181,7 +181,7 @@
     {
       // the core of a pure or hexagonal library is deterministic: no process, no ambient globals, no node I/O (node:path and node:crypto are pure)
       "files": [
-        "libraries/{gesture-geometry,voice-edit-dsl,remote-chat-agent-contracts}/src/**",
+        "libraries/{gesture-geometry,remote-chat-agent-contracts}/src/**",
         "libraries/*/src/core/**"
       ],
       "rules": {

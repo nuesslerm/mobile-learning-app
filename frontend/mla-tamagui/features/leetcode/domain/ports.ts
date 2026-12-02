@@ -8,11 +8,8 @@ import type { LibraryContentPort, LibraryCoverPort, LibraryStoragePort } from '.
 import type { LeetCodeFlags } from './featureFlags';
 import type { RunResponse, TestCase } from './run/execution';
 import type { Harness, NodeType } from './models';
-import type {
-  ClientEditStat,
-  EditSource,
-  VoiceEditResponse,
-} from '@lib/voice-edit-dsl';
+import type { ClientEditStat, EditSource } from './voice/editStats';
+import type { VoiceEditResponse } from './voice/commands';
 
 // Moved from data/webBridgeClient.ts (was a local type).
 export type UserStatusResult = { isSignedIn: boolean; username: string | null };

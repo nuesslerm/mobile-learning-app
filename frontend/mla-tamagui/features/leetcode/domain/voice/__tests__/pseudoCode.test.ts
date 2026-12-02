@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { editSourceSchema } from '../dsl/contracts/editStats';
-import { applyCommands } from '../dsl/use-cases/executor';
+import { editSourceSchema } from '../editStats';
+import { applyCommands } from '../executor';
 import {
   buildPseudoNote,
   buildRealizeRequest,
   parsePseudoCommand,
   pseudoLines,
   restrictAlternativeToLines,
-} from '../dsl/use-cases/pseudoCode';
+} from '../pseudoCode';
 
 const STUB =
   'class Solution:\n    def isPalindrome(self, s: str) -> bool:\n        ';
@@ -72,7 +72,7 @@ describe('buildPseudoNote', () => {
     expect(cmd?.kind).toBe('note');
     const after = applyCommands(
       STUB,
-      (cmd as { alternative: { commands: never[] } }).alternative.commands
+      (cmd as unknown as { alternative: { commands: never[] } }).alternative.commands
     ).text;
     expect(after).toBe(ONE_NOTE);
   });

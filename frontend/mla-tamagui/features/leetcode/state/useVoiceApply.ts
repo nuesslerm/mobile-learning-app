@@ -1,5 +1,5 @@
 import { Logger } from '@lib/logging';
-import type { EditAlternative } from '@lib/voice-edit-dsl';
+import type { EditAlternative } from '../domain/voice/commands';
 import { useCallback } from 'react';
 
 import { planVoiceEdit, type EditBasis, type EditOutcome, type EditRefusal, type EditTarget } from '../domain/editor/voiceEditPlan';

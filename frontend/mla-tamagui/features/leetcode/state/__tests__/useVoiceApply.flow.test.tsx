@@ -2,7 +2,7 @@ import { createEditorClient } from '@lib/code-editor-api';
 import { createFakeEditor } from '@lib/code-editor-api/testing';
 import { DependencyOverridesProvider } from '@lib/app-di';
 import { act, createFakeAudioRecorder, FlowProviders, renderHook, waitFor } from '@lib/flow-test-harness';
-import type { EditAlternative } from '@lib/voice-edit-dsl';
+import type { EditAlternative } from '../../domain/voice/commands';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 

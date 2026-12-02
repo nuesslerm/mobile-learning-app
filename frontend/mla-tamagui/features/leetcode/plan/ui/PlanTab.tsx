@@ -2,7 +2,7 @@ import { useSkinTheme } from '@lib/skin';
 import { useKeyboardFrame } from '@lib/keyboard';
 import { Row } from '@lib/skin/layout';
 import { Badge, Button, IconButton, PlacedInput, PlacedText, Text } from '@lib/skin/ui';
-import type { PlanStep } from '@lib/voice-edit-dsl';
+import type { PlanStep } from '../../domain/voice/planSteps';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 

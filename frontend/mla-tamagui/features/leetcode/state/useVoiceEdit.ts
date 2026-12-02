@@ -1,14 +1,9 @@
 // Off by default, the code stays wired: see domain/featureFlags.ts.
 import { Logger } from '@lib/logging';
-import {
-  parseLocalEdit,
-  editSizeLimitsFor,
-  validateAlternative,
-  type ClientEditStat,
-  type EditAlternative,
-  type EditSource,
-  type VoiceEditResponse,
-} from '@lib/voice-edit-dsl';
+import { parseLocalEdit } from '../domain/voice/localEdits';
+import { editSizeLimitsFor, validateAlternative } from '../domain/voice/validator';
+import { type ClientEditStat, type EditSource } from '../domain/voice/editStats';
+import { type EditAlternative, type VoiceEditResponse } from '../domain/voice/commands';
 import { useCallback, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 

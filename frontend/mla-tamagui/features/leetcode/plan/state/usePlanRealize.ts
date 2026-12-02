@@ -1,18 +1,14 @@
 // Off by default, the code stays wired: see domain/featureFlags.ts.
 import { Logger } from '@lib/logging';
-import {
-  buildStepRealizeRequest,
-  linesProduced,
-  planAnchor,
-  restrictAlternativeToLines,
-  validateAlternative,
-  type EditAlternative,
-} from '@lib/voice-edit-dsl';
+import { buildStepRealizeRequest, linesProduced, planAnchor } from '../../domain/voice/planSteps';
+import { restrictAlternativeToLines } from '../../domain/voice/pseudoCode';
+import { validateAlternative } from '../../domain/voice/validator';
+import { type EditAlternative } from '../../domain/voice/commands';
 import { useCallback, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { VoiceEditTransportError } from '../../domain/ports';
-import type { ClientEditStat } from '@lib/voice-edit-dsl';
+import type { ClientEditStat } from '../../domain/voice/editStats';
 import type { EditBasis, EditOutcome } from '../../domain/editor/voiceEditPlan';
 import { useLeetCodePorts } from '../../state/ports';
 import { usePlanStore } from '../state/planStore';

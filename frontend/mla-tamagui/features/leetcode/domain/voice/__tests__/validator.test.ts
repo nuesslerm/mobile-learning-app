@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_EDIT_SIZE_LIMITS, editSizeLimitsFor, validateCommands } from '../dsl/use-cases/validator';
-import type { EditCommand } from '../dsl/contracts/schema';
+import { DEFAULT_EDIT_SIZE_LIMITS, editSizeLimitsFor, validateCommands } from '../validator';
+import type { EditCommand } from '../commands';
 
 const text = 'hello world';
 

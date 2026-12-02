@@ -1,6 +1,6 @@
 import { Logger } from '@lib/logging';
-import type { PlanStep, PlanStepOrigin } from '@lib/voice-edit-dsl';
-import { splitBlock } from '@lib/voice-edit-dsl';
+import type { PlanStep, PlanStepOrigin } from '../../domain/voice/planSteps';
+import { splitBlock } from '../../domain/voice/planSteps';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { z } from 'zod';
 import { create } from 'zustand';

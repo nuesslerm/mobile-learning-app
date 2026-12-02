@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
-import { applyCommands } from '../dsl/use-cases/executor';
-import { parseLocalEdit, soundKey } from '../dsl/use-cases/localEdits';
+import { applyCommands } from '../executor';
+import { parseLocalEdit, soundKey } from '../localEdits';
 
 const code = 'class Solution:\n    def f(self, s):\n        left, right = 0, 1\n        while left < right:\n            left += 1\n';
 

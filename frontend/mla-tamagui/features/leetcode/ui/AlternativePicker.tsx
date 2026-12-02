@@ -3,7 +3,7 @@ import { Row, Stack } from '@lib/skin/layout';
 import { Badge, IconButton, ListItem, PlacedText, Sheet, SheetHeader, SheetScroll, Text } from '@lib/skin/ui';
 import { View } from 'react-native';
 import { Logger } from '@lib/logging';
-import type { EditAlternative } from '@lib/voice-edit-dsl';
+import type { EditAlternative } from '../domain/voice/commands';
 import { useCallback } from 'react';
 
 import { compactVoiceError } from '../domain/voiceEditIdentity';

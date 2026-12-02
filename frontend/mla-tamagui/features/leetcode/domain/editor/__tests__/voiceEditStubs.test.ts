@@ -1,13 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  applyCommands,
-  editSizeLimitsFor,
-  parseLocalEdit,
-  validateAlternative,
-  voiceEditResponseSchema,
-  type VoiceEditResponse,
-} from '@lib/voice-edit-dsl';
+import { applyCommands } from '../../voice/executor';
+import { editSizeLimitsFor, validateAlternative } from '../../voice/validator';
+import { parseLocalEdit } from '../../voice/localEdits';
+import { voiceEditResponseSchema } from '../../../data/voiceEditSchema.generated';
+import { type VoiceEditResponse } from '../../voice/commands';
 import { describe, expect, it } from 'vitest';
 
 import { ProblemCatalog } from '../../problemCatalog';

@@ -1,4 +1,4 @@
-import type { EditAlternative } from '../contracts/schema';
+import type { EditAlternative } from './commands';
 
 /**
  * Edits that can be resolved from the transcript alone, without an LLM.

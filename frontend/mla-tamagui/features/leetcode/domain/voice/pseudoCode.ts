@@ -1,4 +1,4 @@
-import type { EditAlternative, EditCommand } from '../contracts/schema';
+import type { EditAlternative, EditCommand } from './commands';
 
 import { lineStarts, resolveLineCommands } from './lineCommands';
 

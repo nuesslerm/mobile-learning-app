@@ -1,9 +1,8 @@
 use crate::doubles::{ev, fails, idle, says, Posted, Prompt, Run, Script};
 use crate::harness::{eventually, post, service, Env, Form, Options, Service};
 use axum::http::StatusCode;
+use rca_service_core::domain::voice_dsl as dsl;
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
@@ -442,152 +441,51 @@ async fn given_a_recording_when_it_is_transcribed_or_planned_in_one_request_then
     assert_eq!(no_binary.json()["message"], "whisper.cpp is not built: no binary at /nowhere/whisper-cli. Set WHISPER_CPP_BINARY to the whisper.cpp binary.");
 }
 
-// The TypeScript voice-edit DSL is the reference of the Rust port: `wf mimic` recorded what it answers into a cassette, and replays that
-// against `examples/mimic_voice_dsl.rs`, the port behind a `mimic-driver/1` process. The binary comes from WF_MIMIC_BIN, or is built from `clis`.
-const SET: &str = "tests/cassettes/voice-edit-dsl";
+// The answers the TypeScript voice-edit library gave before it was retired, for generated inputs (validate, block completion, JSON repair,
+// size limits, normalisation): too many cases to plan one by one, and the only reference the Rust port was ever held to.
+const ANSWERS: &str = include_str!("../fixtures/voice-edit-dsl/answers.jsonl");
+const WHOLE_SOLUTION: &str = "write a two pointer solution";
 
-fn root() -> &'static Path {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
+fn limits(l: dsl::EditSizeLimits) -> Value {
+    json!({"maxInsertedLines": l.max_inserted_lines, "maxInsertedLinesTotal": l.max_inserted_lines_total})
 }
 
-fn cargo_json(args: &[&str], dir: &Path) -> Vec<Value> {
-    let out = Command::new(env!("CARGO")).args(args).arg("--message-format=json").current_dir(dir).output().unwrap();
-    assert!(out.status.success(), "cargo {args:?}: {}", String::from_utf8_lossy(&out.stderr));
-    String::from_utf8_lossy(&out.stdout).lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).collect()
-}
-
-/// The port's driver: the example is built here (`cargo test` builds none), and cargo names the executable.
-fn candidate() -> PathBuf {
-    let built = cargo_json(&["build", "-p", "rca-service-core", "--example", "mimic_voice_dsl"], root());
-    built.iter().find_map(|m| m["executable"].as_str().map(PathBuf::from)).expect("cargo names the example's executable")
-}
-
-/// `wf-mimic` built from the clis workspace into a build directory of its own, behind a lock so two test binaries do not build at once.
-fn mimic_bin() -> PathBuf {
-    if let Some(bin) = std::env::var_os("WF_MIMIC_BIN") {
-        return PathBuf::from(bin);
-    }
-    let target = std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from).unwrap_or_else(|| std::env::current_exe().unwrap().ancestors().nth(3).unwrap().to_path_buf());
-    let build_dir = target.join("wf-mimic-build");
-    std::fs::create_dir_all(&build_dir).unwrap();
-    let lock = std::fs::File::create(build_dir.join(".build.lock")).unwrap();
-    lock.lock().unwrap();
-    let manifest = root().join("../../../clis/Cargo.toml");
-    let status = Command::new(env!("CARGO")).args(["build", "--locked", "--quiet", "-p", "wf-mimic", "--bin", "wf-mimic", "--manifest-path"]).arg(manifest).arg("--target-dir").arg(&build_dir).status().unwrap();
-    assert!(status.success(), "building wf-mimic failed");
-    build_dir.join("debug").join("wf-mimic")
-}
-
-fn mimic(args: &[&str]) -> (i32, Value) {
-    let bin = mimic_bin();
-    let out = Command::new(&bin).arg("mimic").args(args).stdin(Stdio::null()).output().unwrap_or_else(|e| panic!("{} could not start: {e}", bin.display()));
-    let text = String::from_utf8_lossy(&out.stdout);
-    (out.status.code().unwrap_or(-1), serde_json::from_str(&text).unwrap_or_else(|e| panic!("wf-mimic {args:?} printed no JSON ({e}): {text}")))
-}
-
-/// A `mimic.toml` naming the port's driver (and the same driver with a planted defect) as candidates of the set.
-fn candidates(dir: &Path) -> String {
-    let exe = candidate().display().to_string();
-    let file = dir.join("candidates.toml");
-    std::fs::write(&file, format!("[candidate.port]\ncommand = [{exe:?}]\n\n[candidate.defective]\ncommand = [{exe:?}, \"--tweak\"]\n")).unwrap();
-    file.display().to_string()
-}
-
-fn recorded() -> usize {
-    std::fs::read_to_string(root().join(SET).join("interactions.jsonl")).unwrap().lines().count()
-}
-
-#[test]
-fn given_the_typescript_librarys_cassette_when_the_voice_edit_port_replays_it_then_every_recorded_answer_matches() {
-    // Given the cassette of what the TypeScript library answers for generated inputs: too many cases to plan one by one
-    let dir = tempfile::tempdir().unwrap();
-    let candidates = candidates(dir.path());
-    let set = root().join(SET).display().to_string();
-
-    // When the port replays every recorded input, Then each case is clean, whatever the cassette holds
-    let (code, replay) = mimic(&["replay", &set, "--target", &candidates, "--candidate", "port"]);
-    assert_eq!((code, replay["severity"].clone()), (0, json!("none")), "{replay}");
-    assert_eq!((replay["summary"]["total"].as_u64(), replay["summary"]["clean"].as_u64()), (Some(recorded() as u64), Some(recorded() as u64)), "{replay}");
-
-    // And a port with a planted defect is found, which shows the replay reached it
-    let (code, defective) = mimic(&["replay", &set, "--target", &candidates, "--candidate", "defective"]);
-    assert_eq!((code, defective["severity"].clone()), (1, json!("breaking")), "{defective}");
-
-    // And for a generated property case it breaks, the report names the smallest stored input of its shrink ladder that still breaks
-    let inputs: std::collections::BTreeMap<String, usize> = std::fs::read_to_string(root().join(SET).join("interactions.jsonl"))
-        .unwrap()
-        .lines()
-        .map(|l| serde_json::from_str::<Value>(l).unwrap())
-        .map(|i| (i["id"].as_str().unwrap().to_string(), i["input"].to_string().len()))
-        .collect();
-    let shrunk = defective["shrunk"].as_array().unwrap();
-    assert!(!shrunk.is_empty(), "the planted defect reached no property case: {defective}");
-    for s in shrunk {
-        let (case, minimal) = (s["case"].as_str().unwrap(), s["minimal"].as_str().unwrap());
-        assert!(inputs[minimal] <= inputs[case], "{minimal} is not a shrink of {case}");
-        assert_eq!(s["input"].to_string().len(), inputs[minimal]);
-    }
-}
-
-#[test]
-fn given_the_cassette_when_the_typescript_library_changes_without_a_new_recording_then_verify_fails_until_it_is_reverted() {
-    // Given the set beside a copy of the library it was recorded from, in a git repository of its own
-    let repo = tempfile::tempdir().unwrap();
-    let library = root().join("../../../frontend/libraries/voice-edit-dsl");
-    let listed = Command::new("git").args(["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).current_dir(&library).output().unwrap();
-    for name in String::from_utf8_lossy(&listed.stdout).split('\0').filter(|n| !n.is_empty()) {
-        let to = repo.path().join("library").join(name);
-        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
-        std::fs::copy(library.join(name), to).unwrap();
-    }
-    let set = repo.path().join("set");
-    std::fs::create_dir_all(&set).unwrap();
-    for entry in std::fs::read_dir(root().join(SET)).unwrap().flatten() {
-        let (from, to) = (entry.path(), set.join(entry.file_name()));
-        if from.is_dir() {
-            std::fs::create_dir_all(&to).unwrap();
-            for case in std::fs::read_dir(&from).unwrap().flatten() {
-                std::fs::copy(case.path(), to.join(case.file_name())).unwrap();
+fn port_answer(op: &str, input: &Value) -> Result<Value, String> {
+    let text = |key: &str| input[key].as_str().ok_or_else(|| format!("{op}: input.{key} is not a string")).map(str::to_string);
+    Ok(match op {
+        "dsl.validate" => {
+            let commands = input["commands"].as_array().ok_or("dsl.validate: input.commands is not a list")?;
+            let commands: Vec<dsl::Command> = commands.iter().map(dsl::parse_command).collect::<Result<_, _>>()?;
+            let size = if input["whole"].as_bool() == Some(true) { dsl::edit_size_limits_for(Some(WHOLE_SOLUTION)) } else { dsl::DEFAULT_EDIT_SIZE_LIMITS };
+            let got = dsl::validate_commands(&text("code")?, &commands, size);
+            let mut out = serde_json::Map::new();
+            out.insert("valid".into(), json!(got.valid));
+            if let Some(reason) = got.reason {
+                out.insert("reason".into(), json!(reason));
             }
-        } else {
-            std::fs::copy(from, to).unwrap();
+            if let Some(index) = got.failed_command_index {
+                out.insert("failedCommandIndex".into(), json!(index));
+            }
+            Value::Object(out)
         }
-    }
-    let config = std::fs::read_to_string(set.join("mimic.toml")).unwrap();
-    let pin = config.lines().find(|l| l.starts_with("pin_tree")).expect("the set pins a tree");
-    std::fs::write(set.join("mimic.toml"), config.replace(pin, "pin_tree = \"../library/src/core/dsl\"")).unwrap();
-    assert!(Command::new("git").arg("init").arg("--quiet").arg(repo.path()).status().unwrap().success());
-    let at = set.display().to_string();
-    let pin_check = |report: &Value| report["sets"][0]["checks"].as_array().unwrap().iter().find(|c| c["name"] == "pin_hash").unwrap()["status"].clone();
-
-    // When nothing changed, Then the pin is current
-    let (code, fresh) = mimic(&["verify", &at]);
-    assert_eq!((code, pin_check(&fresh)), (0, json!("ok")), "{fresh}");
-
-    // When a rule of the library changes and the set is not recorded again, Then verify names the pin
-    let validator = repo.path().join("library/src/core/dsl/use-cases/validator.ts");
-    let original = std::fs::read_to_string(&validator).unwrap();
-    std::fs::write(&validator, format!("{original}\n// planted\n")).unwrap();
-    let (code, stale) = mimic(&["verify", &at]);
-    assert_eq!((code, pin_check(&stale)), (1, json!("stale")), "{stale}");
-
-    // And reverting the change makes the recorded set current again
-    std::fs::write(&validator, original).unwrap();
-    let (code, reverted) = mimic(&["verify", &at]);
-    assert_eq!((code, pin_check(&reverted)), (0, json!("ok")), "{reverted}");
-
-    // And a change to the library's own tests or tooling, which the port does not follow, leaves the recording current
-    let test_file = repo.path().join("library/tests").join(format!("{}.test.ts", "planted"));
-    std::fs::create_dir_all(test_file.parent().unwrap()).unwrap();
-    std::fs::write(&test_file, "// a unit test\n").unwrap();
-    std::fs::write(repo.path().join("library/vitest.config.ts"), "// planted\n").unwrap();
-    let (code, tests_only) = mimic(&["verify", &at]);
-    assert_eq!((code, pin_check(&tests_only)), (0, json!("ok")), "{tests_only}");
+        "dsl.blocks" => dsl::complete_block_bodies(&dsl::parse_alternative(&input["alternative"])?, &text("code")?, &text("language")?).to_json(),
+        "dsl.repair" => json!(dsl::repair_json_control_chars(&text("text")?)),
+        "dsl.limits" => limits(dsl::edit_size_limits_for(Some(&text("transcript")?))),
+        "dsl.normalize" => dsl::normalize_response(input["input"].clone()),
+        _ => return Err(format!("unknown op {op}")),
+    })
 }
 
 #[test]
-fn given_the_committed_cassette_when_it_is_verified_against_the_library_in_this_tree_then_it_is_current() {
-    // Given the set and the library as they are in this tree, When verify reads the pin, Then the recording is of this library
-    let (code, report) = mimic(&["verify", &root().join(SET).display().to_string()]);
-    assert_eq!((code, report["ok"].clone()), (0, json!(true)), "{report}");
+fn given_the_recorded_answers_of_the_retired_typescript_library_when_the_voice_edit_port_answers_the_same_inputs_then_every_answer_matches() {
+    // Given what the library answered for each generated input
+    let recorded: Vec<Value> = ANSWERS.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+
+    // When the port answers the same inputs, Then it differs from the record in none
+    let differing: Vec<String> = recorded
+        .iter()
+        .filter(|case| port_answer(case["op"].as_str().unwrap(), &case["input"]).as_ref().ok() != Some(&case["steps"][0]["payload"]))
+        .map(|case| case["id"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!((recorded.len(), differing), (1505, Vec::new()));
 }

@@ -1,4 +1,4 @@
-import type { EditCommand } from '../contracts/schema';
+import type { EditCommand } from './commands';
 
 export type LineCommand = Extract<EditCommand, { type: 'insertAfterLine' | 'replaceLines' | 'deleteLines' }>;
 export type OffsetCommand = Exclude<EditCommand, LineCommand>;

@@ -9,7 +9,7 @@ import { Logger } from '@lib/logging';
 import { toast } from 'sonner-native';
 
 import { useUnsavedChangesRequestStore } from '../state/unsavedChangesRequestStore';
-import type { EditAlternative } from '@lib/voice-edit-dsl';
+import type { EditAlternative } from '../domain/voice/commands';
 import { router, useFocusEffect } from 'expo-router';
 import React from 'react';
 import { BackHandler, Platform, Pressable, View, type LayoutChangeEvent, type ScrollViewInstance, useColorScheme, type TextInput } from 'react-native';

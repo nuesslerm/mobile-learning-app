@@ -24,7 +24,6 @@ packages:
   - frontend/libraries/logging
   - frontend/libraries/remote-chat-agent-contracts
   - frontend/libraries/tamagui-design-system
-  - frontend/libraries/voice-edit-dsl
   - frontend/libraries/webview-rpc
   - tooling/*
 

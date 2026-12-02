@@ -14,9 +14,8 @@ import { cases, spike } from './adapters/orca/schema.ts'
 import { refreshCorpus, writeCorpus } from './adapters/corpus/index.ts'
 import { crawl } from './adapters/crawl/index.ts'
 import { writeAgentCues, writeAgentMethods, writeAgentQueries, writeAgentReal, writeAgentTurns, writeScenarios } from './adapters/scenarios/index.ts'
-import { voiceEditDsl } from './adapters/voice-edit-dsl/index.ts'
 
-const TARGETS = { 'orca-lib': orcaLib, 'voice-edit-dsl': voiceEditDsl }
+const TARGETS = { 'orca-lib': orcaLib }
 
 const [verb, name, namespace, flag] = process.argv.slice(2)
 if (verb === 'crawl' && (name === 'orca' || name === 't3')) {

@@ -3,10 +3,7 @@ import type { LibrarySnapshot } from '../domain/library/library';
 import type { RunResponse } from '../domain';
 import { createWebViewEditorBridge } from './editor/cm6/webViewEditorBridge';
 import { createGatewayCodeRunner } from './gatewayCodeRunner';
-import type {
-  EditAlternative,
-  VoiceEditResponse,
-} from '@lib/voice-edit-dsl';
+import type { EditAlternative, VoiceEditResponse } from '../domain/voice/commands';
 
 import type {
   AudioRecordingPort,
