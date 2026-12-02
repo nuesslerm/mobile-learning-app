@@ -1,6 +1,7 @@
 export { renderScreen, FlowProviders, type RenderScreenOptions } from './adapters/render';
 export { renderRoute, type RenderRouteOptions } from './adapters/route';
 export { createFlowApp, type FlowApp } from './adapters/flowApp';
+export { createRenderProfile, type RenderProfile } from './adapters/profiler';
 export { hydrationErrors } from './adapters/hydration';
 export { setLiquidGlass, resetLiquidGlass } from './adapters/glass';
 export { setReducedMotion, resetReducedMotion } from './adapters/reducedMotion';
