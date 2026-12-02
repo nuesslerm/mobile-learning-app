@@ -1,7 +1,8 @@
 //! Gauges to a Better Stack metrics source over OTLP/HTTP (JSON), one request per batch. A reading is stamped when the batch is
 //! sent, a moment after the sweep that took it.
 
-use crate::{otlp, Destination, MetricsSink, Reading};
+use crate::infrastructure::otlp;
+use crate::{Destination, MetricsSink, Reading};
 use serde_json::{json, Value};
 use std::time::SystemTime;
 
