@@ -97,6 +97,20 @@
       "mayDependOn": ["ts-lib"],
       "mayDevDependOn": ["config"]
     },
+    "ts-app": {
+      "ecosystem": "ts",
+      "pure": false,
+      "ringRoots": ["."],
+      "rings": {
+        "app": ["lib"],
+        "lib": []
+      },
+      "requiredFiles": [],
+      "requiredAnyOf": [["app", "lib"]],
+      "allowedRoot": ["*"],
+      "mayDependOn": ["ts-feature", "ts-lib"],
+      "mayDevDependOn": ["config"]
+    },
     "config": {
       "ecosystem": "ts",
       "pure": false,

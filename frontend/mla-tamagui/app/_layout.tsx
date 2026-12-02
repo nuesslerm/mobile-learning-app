@@ -4,7 +4,7 @@
 // simply being quiet. App #1 carries the same comment for the same reason.
 import '../lib/logger';
 // Second, so a throw while the imports below evaluate is still logged as app.crash.
-import '../app-shell/crashHandlerBoot';
+import '@lib/app-platform/crashHandlerBoot';
 
 import { appConfig } from '@lib/app-config';
 import { useHeaderHeightStore } from '@lib/navigation';
@@ -16,17 +16,17 @@ import { FadeIn, FadeOut } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Toaster } from 'sonner-native';
 import { FullWindowOverlay } from 'react-native-screens';
-import { buoyEnabled } from '../app-shell/buoyEnabled';
-import { SkinRoot } from '../app-shell/skin/SkinRoot';
+import { buoyEnabled } from '@lib/app-platform';
 
 import { DeviceRunnerRoot, editorPageSource, PreparedEditorPages } from '@/features/leetcode';
 
 import {
   NativeChromeBridge,
+  NavigationTouchBoundary,
+  RouteLogger,
+  SkinRoot,
   useNavigationTheme,
-} from '../app-shell/NativeChromeBridge';
-import { NavigationTouchBoundary } from '../app-shell/NavigationTouchBoundary';
-import { RouteLogger } from '../app-shell/RouteLogger';
+} from '@feature/shell';
 
 // A require, not an import: production inlines the flag and Platform.OS, so a flagless or native build (the CI's EAS
 // Update bakes the flag in for its seed) folds this branch away and the lab's web-only Alert never reaches the bundle.
@@ -54,10 +54,10 @@ if (process.env.EXPO_PUBLIC_DEVICE_LAB === '1' && Platform.OS === 'web') {
 // Reanimated on web only runs predefined entering/exiting animations; sonner's custom worklets log a warning.
 const WEB_TOAST_ANIMATION = { enter: FadeIn.duration(200), exit: FadeOut.duration(200) };
 const PreviewTools = buoyEnabled
-  ? (require('../app-shell/BuoyPreviewTools') as typeof import('../app-shell/BuoyPreviewTools')).BuoyPreviewTools
+  ? (require('@feature/shell/BuoyPreviewTools') as typeof import('@feature/shell/BuoyPreviewTools')).BuoyPreviewTools
   : null;
 const BuoyRouterStore = PreviewTools
-  ? (require('../app-shell/buoyRouterStore') as typeof import('../app-shell/buoyRouterStore')).BuoyRouterStore
+  ? (require('@lib/app-platform/buoyRouterStore') as typeof import('@lib/app-platform/buoyRouterStore')).BuoyRouterStore
   : null;
 
 function BuoyDevTools() {

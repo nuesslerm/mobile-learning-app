@@ -79,7 +79,7 @@ const CASES: { preset: string; config: unknown; rules: string[]; entries?: strin
   {
     preset: 'appShell',
     config: presets.appShell(),
-    entries: ['app', 'app-shell', 'lib', 'features', 'components'],
+    entries: ['app', 'lib', 'features', 'components'],
     rules: ['features-do-not-import-the-shell', 'lib-only-for-the-shell', 'shell-uses-feature-barrels-only'],
   },
 ];

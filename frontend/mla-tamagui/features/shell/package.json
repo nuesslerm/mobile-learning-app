@@ -1,0 +1,91 @@
+{
+  "name": "@feature/shell",
+  "arch": {
+    "type": "ts-feature"
+  },
+  "version": "0.0.0",
+  "private": true,
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json",
+    "./BuoyPreviewTools": "./src/ui/BuoyPreviewTools.tsx",
+    "./labSkins": "./src/ui/skin/labSkins.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint -c ../../../.oxlintrc.json --deny-warnings && depcruise src --config .dependency-cruiser.cjs --ignore-known",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@lib/logging": "workspace:*",
+    "@lib/navigation": "workspace:*",
+    "@lib/skin": "workspace:*",
+    "@lib/orca-skin": "workspace:*",
+    "@lib/tamagui-skin": "workspace:*",
+    "@buoy-gg/core": "7.0.103",
+    "@buoy-gg/license": "7.0.103",
+    "@buoy-gg/shared-ui": "7.0.103",
+    "expo-router": "~58.0.32",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1",
+    "react-native-reanimated": "4.7.1",
+    "react-native-gesture-handler": "~3.3.0"
+  },
+  "devDependencies": {
+    "@typescript/native": "catalog:",
+    "@lib/lint-rules": "workspace:*",
+    "@lib/flow-test-harness": "workspace:*",
+    "dependency-cruiser": "^17.4.3",
+    "oxlint": "catalog:"
+  },
+  "peerDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "prettier": "catalog:",
+    "prettier-plugin-tailwindcss": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-native": "catalog:",
+    "react-native-css-interop": "catalog:",
+    "tailwindcss": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "typescript": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
+    },
+    "prettier": {
+      "optional": true
+    },
+    "prettier-plugin-tailwindcss": {
+      "optional": true
+    },
+    "@types/react": {
+      "optional": true
+    },
+    "@types/react-dom": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    },
+    "react-native-css-interop": {
+      "optional": true
+    },
+    "tailwindcss": {
+      "optional": true
+    }
+  }
+}

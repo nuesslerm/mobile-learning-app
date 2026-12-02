@@ -1,4 +1,4 @@
-import { useResolvedScheme } from '@/app-shell/NativeChromeBridge';
+import { useResolvedScheme } from '@feature/shell';
 import { SkinThemeBoundary } from '@lib/skin';
 import { Stack } from 'expo-router';
 import { useDrawerProgress } from 'expo-router/drawer';

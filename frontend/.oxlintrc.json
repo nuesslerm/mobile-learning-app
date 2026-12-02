@@ -97,7 +97,7 @@
     },
     {
       // one skin contract (issue #106): a screen takes components from @lib/skin, so either skin can draw it
-      "files": ["mla-tamagui/{app,app-shell,lib,features}/**/*.{ts,tsx}", "**/libraries/skin/**/*.{ts,tsx}"],
+      "files": ["mla-tamagui/{app,lib,features}/**/*.{ts,tsx}", "**/libraries/skin/**/*.{ts,tsx}"],
       "rules": {
         "mobile-learn/only-root-names-a-skin": "error",
         "mobile-learn/no-design-system-outside-a-skin": "error",
@@ -106,7 +106,7 @@
     },
     {
       // the lab gallery shows both skins, a feature's test harness stands in for the root, and one test compares the two skins
-      "files": ["mla-tamagui/app-shell/skin/labSkins.ts", "**/testing/SkinHarness.tsx", "mla-tamagui/tests/flow/skins.flow.test.tsx"],
+      "files": ["**/features/shell/src/ui/skin/labSkins.ts", "**/testing/SkinHarness.tsx", "mla-tamagui/tests/flow/skins.flow.test.tsx"],
       "rules": { "mobile-learn/only-root-names-a-skin": "off" }
     },
     {
@@ -153,8 +153,7 @@
       "files": [
         "mla-tamagui/features/*/{domain,state,ui,di,routes}/**",
         "mla-tamagui/features/*/src/{domain,state,ui,di,routes}/**",
-        "mla-tamagui/app/**",
-        "mla-tamagui/app-shell/**"
+        "mla-tamagui/app/**"
       ],
       "rules": {
         "no-restricted-globals": [

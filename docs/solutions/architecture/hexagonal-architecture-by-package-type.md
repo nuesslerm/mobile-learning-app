@@ -157,7 +157,7 @@ The `e2e/*.lua` files are test cases, not packages; wf's device harness runs the
 ### App (`ts-app`)
 
 - `app/`: expo-router. `_layout.tsx` files compose providers, install the logger and crash handler, and wire library ports to `lib/` adapters. Every other route file is a one-line re-export of a feature's `routes/*` module. `lib/`: platform shims, imported only by `app/`. The app reaches a feature only through its barrel, `routes/*` or `testing`; nothing under `features/` imports the app. The app holds no screen and no component: shell UI is `features/shell` (a presentation feature).
-- Today: the app also has an `app-shell/` folder of 12 files (the drawer, native chrome bridge, navigation touch boundary, route logger, crash handler, run id, Buoy tools, skin) and a `lib/logger.ts` that imports it. The drawer, bridge, boundary, route logger and skin import only libraries (`@lib/skin`, `@lib/navigation`, `@lib/logging`) and Expo, so they move to `features/shell` without importing another feature. Nothing checks the app: its `lint` is oxlint only (`frontend/mla-tamagui/package.json:12`), and the thin-route lint rule was removed (`docs/plans/after-device-lab/spec.md:42`).
+- Done 2 Dec 2026: the former `app-shell/` folder is gone. The drawer, native chrome bridge, navigation touch boundary, route logger, skin root and Buoy tools live in `frontend/mla-tamagui/features/shell` (`ts-feature`, rings `ui` and `state`), and the crash handler, run id, Buoy policy and Buoy router store live in `frontend/libraries/app-platform` (`ts-lib`, ring `adapters`). `frontend/mla-tamagui` is a `ts-app` with only `app/` and `lib/` of its own.
 - Target check: a dependency-cruiser `ts-app` preset in the app's `lint`.
 
 ### Feature (`ts-feature`)

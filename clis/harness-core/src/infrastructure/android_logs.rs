@@ -8,7 +8,7 @@ use sourcemap::SourceMap;
 use std::collections::{BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
-/// The launch-URL query the app reads its run id from (`frontend/mla-tamagui/app-shell/runId.ts`).
+/// The launch-URL query the app reads its run id from (`frontend/libraries/app-platform/src/adapters/runId.ts`).
 pub const RUN_QUERY: &str = "wfRun";
 /// The env var the harness sets for the run, which `open_link` reads.
 const RUN_ENV: &str = "WF_APP_RUN_ID";

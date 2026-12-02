@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   useNativeChromeSync,
   useNavigationTheme,
-} from '../../app-shell/NativeChromeBridge';
+} from '@feature/shell';
 
 import { appWithRoot } from './appWithRoot';
 

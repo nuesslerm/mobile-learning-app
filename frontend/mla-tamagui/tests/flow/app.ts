@@ -3,7 +3,7 @@ import type { ComponentType } from 'react';
 
 import { createFlowApp } from '@lib/flow-test-harness';
 
-import { SkinRoot } from '../../app-shell/skin/SkinRoot';
+import { SkinRoot } from '@feature/shell';
 
 export const app = createFlowApp({
   routes: import.meta.glob<{ default: ComponentType }>('../../app/**/*.tsx'),

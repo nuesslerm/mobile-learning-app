@@ -114,7 +114,7 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   ) {
     return {
       type: 'sourceFile',
-      filePath: path.join(__dirname, 'app-shell/buoyRouterStore.tsx'),
+      filePath: require.resolve('@lib/app-platform/buoyRouterStore'),
     };
   }
   // The skin is chosen when the app is built: screens import their components from @lib/skin/ui, which is that skin's.

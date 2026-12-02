@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // The comparison is written out so the bundler drops the require, and with it the other skin, from every other build.
 const LAB_SKINS =
   process.env.EXPO_PUBLIC_DEVICE_LAB === '1'
-    ? (require('../app-shell/skin/labSkins') as typeof import('../app-shell/skin/labSkins')).LAB_SKINS
+    ? (require('@feature/shell/labSkins') as typeof import('@feature/shell/labSkins')).LAB_SKINS
     : null;
 
 /** The build's skin, or in a lab build the one `skin=tamagui|orca` names. */

@@ -15,6 +15,7 @@ const EXTERNAL = [...NON_SOURCE_NPM, 'npm-no-pkg', 'npm-unknown', 'unknown'];
 const RINGS = {
   'ts-feature': { domain: [], data: ['domain'], state: ['domain'], ui: ['domain', 'state'], di: ['domain', 'data', 'state'], routes: ['di', 'ui'] },
   'ts-lib': { ports: [], core: ['ports'], adapters: ['core', 'ports'], ui: ['core', 'ports'] },
+  'ts-app': { app: ['lib'], lib: [] },
   'config': {  },
 };
 // END generated:rings
@@ -56,7 +57,7 @@ function ringRules(root, rings, extra = {}, testsFree = true) {
   });
 }
 
-/** @param {{ root: string, appPrefix?: string, widgets?: string[], subFeatures?: string[] }} o root: 'src' or 'features/<name>'; appPrefix: where `app/`, `app-shell/`, `lib/` sit relative to the cruise cwd; widgets: self-contained directories that count as ui; subFeatures: directories that repeat the ring names inside themselves */
+/** @param {{ root: string, appPrefix?: string, widgets?: string[], subFeatures?: string[] }} o root: 'src' or 'features/<name>'; appPrefix: where `app/` and `lib/` sit relative to the cruise cwd; widgets: self-contained directories that count as ui; subFeatures: directories that repeat the ring names inside themselves */
 function tsFeature({ root = 'src', appPrefix = '', widgets = [], subFeatures = [] } = {}) {
   const extra = { widgets, subFeatures };
   const inApp = root.startsWith('features/');
@@ -99,9 +100,9 @@ function tsFeature({ root = 'src', appPrefix = '', widgets = [], subFeatures = [
       ),
       rule(
         'feature-does-not-import-the-shell',
-        'nothing under a feature imports app/, app-shell/ or lib/ of the shell',
+        'nothing under a feature imports app/ or lib/ of the shell',
         { path: `^${root}/` },
-        { path: `^${appPrefix.replace(/\./g, '\\.')}(app|app-shell|lib)/` },
+        { path: `^${appPrefix.replace(/\./g, '\\.')}(app|lib)/` },
       ),
       noCircular(),
     ],
@@ -121,14 +122,14 @@ function contractsPackage({ root = 'src' } = {}) {
   };
 }
 
-/** The shell: `app/`, `app-shell/`, `lib/` reach features only through a barrel, `routes/*` or `testing`. */
-function appShell({ shell = ['app', 'app-shell'], lib = 'lib' } = {}) {
+/** The shell: `app/` and `lib/` reach features only through a barrel, `routes/*` or `testing`. */
+function appShell({ shell = ['app'], lib = 'lib' } = {}) {
   const shellDirs = dirs(shell);
   return {
     forbidden: [
       rule('shell-uses-feature-barrels-only', 'a feature is reached through its barrel, routes/* or testing', { path: `^${dirs([...shell, lib])}/` }, { path: '^features/[^/]+/(domain|data|state|ui|di)/' }),
       rule('features-do-not-import-the-shell', 'nothing under features/ imports the shell', { path: '^features/' }, { path: `^${dirs([...shell, lib])}/` }),
-      rule('lib-only-for-the-shell', 'lib/ is imported only by app/ and app-shell/', { path: `^(?!${shellDirs}/|${lib}/)`, pathNot: ['^node_modules/', '^features/', '^tests/', ...TESTS] }, { path: `^${lib}/` }),
+      rule('lib-only-for-the-shell', 'lib/ is imported only by app/', { path: `^(?!${shellDirs}/|${lib}/)`, pathNot: ['^node_modules/', '^features/', '^tests/', ...TESTS] }, { path: `^${lib}/` }),
       noCircular(),
     ],
     options: options(),
