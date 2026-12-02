@@ -177,13 +177,14 @@ function hexagonal({ core = ['core'], ports = ['ports'], adapters = ['adapters']
 }
 
 /** theme -> primitives, icons -> ui -> composites; lib is a leaf. */
-function component({ src = 'src' } = {}) {
+function component({ src = 'src', where = {} } = {}) {
   const rings = { theme: ['lib'], primitives: ['theme', 'lib'], icons: ['lib'], ui: ['theme', 'primitives', 'icons', 'lib'], composites: ['theme', 'primitives', 'icons', 'ui', 'lib'], lib: [] };
   return {
     forbidden: [
       ...Object.entries(rings).map(([ring, may]) => {
         const banned = Object.keys(rings).filter((o) => o !== ring && !may.includes(o));
-        return rule(`${ring}-imports-${may.length ? may.join('-') : 'nothing'}`, `${ring} may import ${may.join(', ') || 'no other layer'}`, { path: `^${pfx(src)}${ring}(/|\\.tsx?$)`, pathNot: TESTS }, { path: `^${pfx(src)}${dirs(banned)}(/|\\.tsx?$)` });
+        const at = (name) => where[name] ?? name;
+        return rule(`${ring}-imports-${may.length ? may.join('-') : 'nothing'}`, `${ring} may import ${may.join(', ') || 'no other layer'}`, { path: `^${pfx(src)}${at(ring)}(/|\\.tsx?$)`, pathNot: TESTS }, { path: `^${pfx(src)}${dirs(banned.map(at))}(/|\\.tsx?$)` });
       }),
       rule('library-does-not-import-the-app', 'no library imports frontend/mla-tamagui', { path: `^${pfx(src)}` }, { path: '(^|/)mla-tamagui/' }),
       noCircular(),

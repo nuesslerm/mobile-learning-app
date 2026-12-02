@@ -128,7 +128,7 @@ expect(editor.diffRanges()).toEqual(['return [1, 2]']); // CodeMirror's .cm-diff
 
 ### Golden capture is an extension
 
-The final screen of every test is written as a golden snapshot by `src/vitest/goldens.ts`, which `flowTestConfig` adds to `setupFiles` only when `FLOW_GOLDENS_OUT` is set (`wf flow run` sets it). A plain `vitest run` with a package's flow config skips it and runs about twice as fast on editor screens (the capture waits a second for the editor to go quiet). Explicit `session.screenshot(name)` calls still write.
+The final screen of every test is written as a golden snapshot by `src/adapters/vitest/goldens.ts`, which `flowTestConfig` adds to `setupFiles` only when `FLOW_GOLDENS_OUT` is set (`wf flow run` sets it). A plain `vitest run` with a package's flow config skips it and runs about twice as fast on editor screens (the capture waits a second for the editor to go quiet). Explicit `session.screenshot(name)` calls still write.
 
 ### Rendering like the web export
 
@@ -138,7 +138,7 @@ lifecycle of the static web export. Pass `{ prerender: false }` only to isolate
 a client-render question. With this default, the blank-editor bug (the frame's
 only `ready` arriving before any listener, fixed in 297214d) fails a test
 without anyone having predicted it. Two jsdom gaps are closed in
-`src/vitest/frames.ts`: `iframe[srcdoc]` is loaded, and cross-frame messages
+`src/adapters/vitest/frames.ts`: `iframe[srcdoc]` is loaded, and cross-frame messages
 carry their `source`.
 
 For a dynamic route that is not enough: the default server-renders with the path's own params, but the export holds one
@@ -191,7 +191,7 @@ Every run through `flowTestConfig` (`test:flow`, `test:goldens`, `test:flow:debu
 - per test (`tests[]`): `file`, `name` (the full Given/When/Then name), `verdict`, `durationMs`, `errors[] { message,
   stack, frames[] }` at source lines, `goldens[] { step, snapshot, golden, goldenExists, actual, expected, diff }` when
   `FLOW_GOLDENS=1` (the PNG paths are where `wf flow goldens` writes them), `stops[]` from `breakAt`/`logAt`, and
-  `warnings[]` (the test's stderr, capped at 50). A warning fails its test (`src/vitest/warningGate.ts`, installed by the setup): a flow run passes with none, as a device harness run does.
+  `warnings[]` (the test's stderr, capped at 50). A warning fails its test (`src/adapters/vitest/warningGate.ts`, installed by the setup): a flow run passes with none, as a device harness run does.
 
 Every path is relative to `root`. `flowTestConfig({ report: { dir, goldensDir } })` moves the report or the committed goldens.
 
@@ -216,7 +216,7 @@ The harness holds only stubs and its driver API. It never ships a feature's doub
 ### A double (in the port owner's `testing` entry)
 
 - **Where.** A feature's doubles live in its `testing/` (a package feature exports it as `./testing`);
-  a library's in `src/testing/`, exported as `./testing`. `src/doubles/` here still holds leetcode's
+  a library's in `src/testing/`, exported as `./testing`. `src/adapters/doubles/` here still holds leetcode's
   `fakeAudioRecorder.ts` and `fakeVoiceEditTransport.ts`; they are debt and move to leetcode's `testing/`
   (`docs/plans/hexagonal-architecture/spec.md`, Phase 5). Add no new double here.
 - **Typed against the port.** The double imports the port type from the owner's `domain/ports.ts`, so
@@ -242,9 +242,9 @@ The harness holds only stubs and its driver API. It never ships a feature's doub
 `requestPermission()` answers with `promptAnswer` (allow by default) and moves `recorder.permission` to `'granted'` or
 `'denied'`; `start()` before that rejects as a phone does.
 
-### A stub (`src/stubs/<package>.cjs`, or `.mjs` for default-only exports)
+### A stub (`src/adapters/stubs/<package>.cjs`, or `.mjs` for default-only exports)
 
-- **Add it once**, as an alias in `flowTestAliases()` (`src/vitest/flowTestConfig.ts`),
+- **Add it once**, as an alias in `flowTestAliases()` (`src/adapters/vitest/flowTestConfig.ts`),
   so every package gets it. Never alias per package.
 - **Shape rule.** The module object is the default export, with named exports as
   own properties. Vite's CJS interop can hand `import X from` the whole module,

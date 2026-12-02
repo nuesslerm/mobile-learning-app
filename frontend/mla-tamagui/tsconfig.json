@@ -21,10 +21,28 @@
         "../libraries/logging/src/*"
       ],
       "@lib/tamagui-design-system": [
-        "../libraries/tamagui-design-system/index.ts"
+        "../libraries/tamagui-design-system/src/index.ts"
       ],
-      "@lib/tamagui-design-system/*": [
-        "../libraries/tamagui-design-system/*"
+      "@lib/tamagui-design-system/icons": [
+        "../libraries/tamagui-design-system/src/core/icons.ts"
+      ],
+      "@lib/tamagui-design-system/primitives": [
+        "../libraries/tamagui-design-system/src/core/primitives.tsx"
+      ],
+      "@lib/tamagui-design-system/ui/*": [
+        "../libraries/tamagui-design-system/src/ui/ui/*"
+      ],
+      "@lib/tamagui-design-system/composites/*": [
+        "../libraries/tamagui-design-system/src/ui/composites/*"
+      ],
+      "@lib/tamagui-design-system/theme": [
+        "../libraries/tamagui-design-system/src/core/theme/index.ts"
+      ],
+      "@lib/tamagui-design-system/theme/*": [
+        "../libraries/tamagui-design-system/src/core/theme/*"
+      ],
+      "@lib/tamagui-design-system/lib/*": [
+        "../libraries/tamagui-design-system/src/core/lib/*"
       ],
       "@lib/voice-edit-dsl": [
         "../libraries/voice-edit-dsl/src/index.ts"

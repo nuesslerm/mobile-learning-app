@@ -1,5 +1,6 @@
 {
   "name": "@lib/flow-test-harness",
+  "arch": { "type": "ts-lib" },
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -7,8 +8,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./vitest": "./src/vitest/flowTestConfig.ts",
-    "./setup": "./src/vitest/setup.ts"
+    "./vitest": "./src/adapters/vitest/flowTestConfig.ts",
+    "./setup": "./src/adapters/vitest/setup.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

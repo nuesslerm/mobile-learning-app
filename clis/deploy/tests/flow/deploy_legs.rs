@@ -108,7 +108,7 @@ fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
     // retired Metro runner's files plan nothing
     let cases: Vec<(&str, &str, Vec<&str>, bool)> = vec![
         ("an in-app feature's code", "frontend/mla-tamagui/features/tamil-writing/data/tamilCourse.ts", vec![], true),
-        ("a library the app imports", "frontend/libraries/tamagui-design-system/composites/collapsing-header.tsx", vec![], true),
+        ("a library the app imports", "frontend/libraries/tamagui-design-system/src/ui/composites/collapsing-header.tsx", vec![], true),
         ("the Metro server's compose project", "infra/oracle-cloud/metro-runner/docker-compose.prod.yml", vec![], false),
         ("one service's code", "backend/leetcode-backend/rs/src/main.rs", vec!["leetcode-backend"], false),
         ("the agent service's code", "backend/remote-chat-agent/rs/src/api/app.rs", vec!["remote-chat-agent"], false),
