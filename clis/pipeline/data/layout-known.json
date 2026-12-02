@@ -13,31 +13,13 @@
     },
     {
       "pass": "tests",
-      "package": "backend/remote-chat-agent/group-catalog",
-      "message": "ring domain has no unit test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
       "package": "backend/remote-chat-agent/group-gateway",
       "message": "ring domain has no unit test",
       "reason": "no test of the kind its ring needs yet: issue 117, G1"
     },
     {
       "pass": "tests",
-      "package": "backend/remote-chat-agent/group-schedules",
-      "message": "ring domain has no unit test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
       "package": "backend/remote-chat-agent/group-terminal",
-      "message": "ring domain has no unit test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
-      "package": "clis/agent-config-sync",
       "message": "ring domain has no unit test",
       "reason": "no test of the kind its ring needs yet: issue 117, G1"
     },
@@ -50,12 +32,6 @@
     {
       "pass": "tests",
       "package": "clis/conductor-serve",
-      "message": "ring domain has no unit test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
-      "package": "clis/deploy",
       "message": "ring domain has no unit test",
       "reason": "no test of the kind its ring needs yet: issue 117, G1"
     },

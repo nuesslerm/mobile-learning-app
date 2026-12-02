@@ -120,3 +120,39 @@ pub fn render(prompt: &str, request: &Request) -> String {
 fn is_placeholder(path: &str) -> bool {
     path == "request" || ["body", "query", "headers"].iter().any(|root| path == *root || path.starts_with(&format!("{root}.")))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_an_interval_when_the_next_run_is_asked_then_it_counts_on_from_the_given_time() {
+        assert_eq!(next_run(&Schedule::Interval { every_ms: 5_000 }, 1_000), Some(6_000));
+    }
+
+    #[test]
+    fn given_a_webhook_when_the_next_run_is_asked_then_the_clock_never_makes_it_due() {
+        assert_eq!(next_run(&Schedule::Webhook {}, 1_000), None);
+    }
+
+    #[test]
+    fn given_a_fixed_time_when_the_day_is_still_ahead_then_the_next_run_is_that_time_today_in_utc() {
+        // 1970-01-01 00:00 UTC is a Thursday (4); 09:30 the same day is 34_200_000 ms
+        let schedule = Schedule::FixedTime { time_of_day: "09:30".into(), weekdays: None, utc_offset_minutes: None };
+        assert_eq!(next_run(&schedule, 0), Some(34_200_000));
+    }
+
+    #[test]
+    fn given_a_fixed_time_that_has_passed_when_the_next_run_is_asked_then_it_is_the_next_listed_weekday() {
+        // Thursday 09:30 has passed at 10:00, and only Fridays (5) are listed
+        let schedule = Schedule::FixedTime { time_of_day: "09:30".into(), weekdays: Some(vec![5]), utc_offset_minutes: None };
+        assert_eq!(next_run(&schedule, 36_000_000), Some(86_400_000 + 34_200_000));
+    }
+
+    #[test]
+    fn given_two_digests_when_compared_then_equal_ones_match_and_any_difference_or_length_does_not() {
+        assert!(digests_equal("abc", "abc"));
+        assert!(!digests_equal("abc", "abd"));
+        assert!(!digests_equal("abc", "abcd"));
+    }
+}

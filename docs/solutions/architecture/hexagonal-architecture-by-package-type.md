@@ -308,24 +308,11 @@ At pre-commit a change runs lint and unit tests of the layer it touched, plus th
 
 ## Which rings still lack their tests, and the check that holds the line
 
-Each package type names the kind of test its rings need (`ringTests` in `clis/pipeline/data/package-types.json`, the same kinds as the tables above: `unit`, `contract`, `flow`). `wf check --layout` has a `tests` pass: a ring directory that exists and holds no test of its kind is a finding. TypeScript: a `*.test.*` file anywhere in the ring. Rust: a `#[test]` in the ring for `unit`; for `contract` and `flow` a `#[test]` in the ring or a file or folder of the crate's `tests/` named `contract*` (the older `integration*` counts) or `flow*`. The findings that exist today are recorded in `clis/pipeline/data/layout-known.json` (58 entries, 2 Dec 2026); the file only shrinks, so a new ring without its test fails the check and a test that lands removes its entry. The commit that introduced the pass was allowed to record the existing gaps once (`passes` in the known file).
+Each package type names the kind of test its rings need (`ringTests` in `clis/pipeline/data/package-types.json`, the same kinds as the tables above: `unit`, `contract`, `flow`). `wf check --layout` has a `tests` pass: a ring directory that exists and holds no test of its kind is a finding. TypeScript: a `*.test.*` file anywhere in the ring. Rust: a `#[test]` in the ring for `unit`; for `contract` and `flow` a `#[test]` in the ring or a file or folder of the crate's `tests/` named `contract*` (the older `integration*` counts) or `flow*`. The findings that existed when the pass was introduced (58, 2 Dec 2026) are recorded in `clis/pipeline/data/layout-known.json`; the file only shrinks, so a new ring without its test fails the check and a test that lands removes its entry. The commit that introduced the pass was allowed to record the existing gaps once (`passes` in the known file).
 
 What the check cannot see: that a test is a good one, or that a flow or integration journey exists. It proves that no layer has no test of its kind; the journeys are the integration and e2e tiers above, which sit outside the rings.
 
-Gaps recorded on 2 Dec 2026 (ring, missing kind, packages):
-
-| Ring | Missing | Count | Packages |
-| --- | --- | --- | --- |
-| `adapters` | contract | 6 | `clis/harness-browser/plugins/device-frame-ui`, `app-config`, `navigation`, `orca-skin`, `tamagui-skin`, `tooling/browser-harness` |
-| `application` | unit | 1 | `backend/leetcode-auth-cookie-capture/core` |
-| `bin` | flow | 1 | `clis/electron-run` |
-| `core` | unit | 7 | `clis/harness-browser/plugins/device-frame-ui`, `keyboard`, `orca-skin`, `skin`, `tamagui-skin`, `webview-rpc`, `tooling/mimic-drivers` |
-| `data` | contract | 1 | `features/dashboards` |
-| `di` | flow | 2 | `features/dashboards`, `features/tamil-writing` |
-| `domain` | unit | 20 | `backend/remote-chat-agent/group-catalog`, `backend/remote-chat-agent/group-gateway`, `backend/remote-chat-agent/group-schedules`, `backend/remote-chat-agent/group-terminal`, `clis/agent-config-sync`, `clis/blob-cache`, `clis/conductor-serve`, `clis/deploy`, `clis/harness-browser`, `clis/harness-core`, `clis/orca-serve/core`, `clis/orca-serve/crypto`, `clis/orca-serve/map-agent`, `clis/orca-serve/map-git`, `clis/orca-serve/map-mobile`, `clis/pipeline-architecture`, `clis/rca-serve/core`, `clis/wf-kit`, `libraries/rca-core`, `libraries/rca-core/plugins/ladder` |
-| `infrastructure` | contract | 17 | `clis/deploy`, `clis/electron-run`, `clis/harness-flow`, `clis/http`, `clis/lib`, `clis/orca-serve/map-accounts`, `clis/orca-serve/map-browser`, `clis/orca-serve/map-hosted`, `clis/orca-serve/map-mobile`, `clis/orca-serve/map-schedules`, `clis/orca-serve/map-state`, `clis/orca-serve/map-terminal`, `clis/rca`, `clis/rca-serve`, `clis/t3-serve/http`, `clis/wf-bench`, `clis/wf-harness` |
-| `state` | unit | 2 | `features/dashboards`, `features/shell` |
-| `ui` | flow | 1 | `features/settings` |
+The gaps still open are the `tests` entries of `clis/pipeline/data/layout-known.json` (listed by package in issue 117, G1, with a box each); adding a test in the ring and running `wf check --layout --write-known` removes its entry.
 
 ## Retired
 

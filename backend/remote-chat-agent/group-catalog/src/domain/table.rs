@@ -61,3 +61,33 @@ pub fn program(driver: &str) -> &'static str {
         _ => "opencode",
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_each_driver_when_its_program_is_asked_then_the_agent_cli_is_named_and_the_rest_fall_back_to_opencode() {
+        assert_eq!((program("claudeAgent"), program("codex"), program("anything")), ("claude", "codex", "opencode"));
+    }
+
+    #[test]
+    fn given_the_claude_driver_when_its_catalog_is_asked_then_exactly_one_model_is_the_default_and_full_access_is_the_default_mode() {
+        let catalog = for_driver("claudeAgent");
+        assert_eq!(catalog.models.iter().filter(|m| m.is_default).count(), 1);
+        assert_eq!((catalog.default_runtime_mode.as_str(), catalog.default_interaction_mode.as_str()), ("full-access", "default"));
+    }
+
+    #[test]
+    fn given_a_driver_with_no_listed_models_when_its_catalog_is_asked_then_one_default_entry_stands_for_the_cli_choice() {
+        let catalog = for_driver("opencode");
+        assert_eq!(catalog.models.len(), 1);
+        assert_eq!(catalog.models[0].id, "default");
+    }
+
+    #[test]
+    fn given_an_opencode_model_list_when_it_is_configured_then_blank_malformed_and_duplicate_entries_are_dropped() {
+        let ids: Vec<String> = configured_opencode_models(Some("a/b, a/b, nope, /x, c/ , d/e f, g/h")).into_iter().map(|m| m.id).collect();
+        assert_eq!(ids, ["a/b", "g/h"]);
+    }
+}

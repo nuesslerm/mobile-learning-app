@@ -17,3 +17,25 @@ pub fn check(git_ref: &str, tag: Option<&str>) -> Result<(), String> {
         _ => Ok(()),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::check;
+
+    #[test]
+    fn given_a_plain_ref_and_tag_when_checked_then_they_are_safe() {
+        assert_eq!(check("refs/heads/dev", Some("v1.2.3-rc.1")), Ok(()));
+        assert_eq!(check("abc123", None), Ok(()));
+    }
+
+    #[test]
+    fn given_a_ref_with_a_shell_character_when_checked_then_it_is_refused_and_quoted() {
+        assert_eq!(check("dev; rm -rf /", None), Err("unsafe ref: \"dev; rm -rf /\"".to_string()));
+    }
+
+    #[test]
+    fn given_a_tag_that_is_too_long_or_holds_a_slash_when_checked_then_it_is_refused() {
+        assert!(check("dev", Some(&"a".repeat(129))).is_err());
+        assert_eq!(check("dev", Some("a/b")), Err("unsafe tag: \"a/b\"".to_string()));
+    }
+}
