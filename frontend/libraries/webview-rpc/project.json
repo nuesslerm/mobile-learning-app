@@ -58,6 +58,19 @@
         "cwd": "frontend/libraries/webview-rpc"
       }
     },
+    "test:unit:adapters": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/adapters/**/*",
+        "unitShared",
+        "^production"
+      ],
+      "options": {
+        "command": "vitest run --passWithNoTests src/adapters/",
+        "cwd": "frontend/libraries/webview-rpc"
+      }
+    },
     "lint:testing": {
       "executor": "nx:run-commands",
       "cache": true,
