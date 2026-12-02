@@ -1,3 +1,3 @@
-const { contractsPackage } = require('../../feature-kit/depcruise.presets.cjs');
+const { pure } = require('../../feature-kit/depcruise.presets.cjs');
 
-module.exports = contractsPackage({ root: 'src' });
+module.exports = pure({ allow: ['zod'] });

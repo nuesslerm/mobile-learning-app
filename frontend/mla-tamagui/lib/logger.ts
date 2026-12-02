@@ -85,6 +85,6 @@ if (betterStackToken && betterStackHost) {
 
 const rootLogLayer = new LogLayer({ transport: transports });
 rootLogLayer.setLevel('debug');
-configureLogger({ root: () => rootLogLayer });
+configureLogger({ root: () => rootLogLayer, scrub: { env: process.env } });
 
 Logger.info('app.boot', { source: 'AppShell' });

@@ -1,5 +1,6 @@
 {
   "name": "@app/remote-chat-agent-contracts",
+  "arch": { "type": "ts-lib" },
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -11,8 +12,8 @@
       "default": "./dist/src/index.js"
     },
     "./orchestration": {
-      "types": "./src/orchestration/index.ts",
-      "default": "./src/orchestration/index.ts"
+      "types": "./src/core/orchestration/index.ts",
+      "default": "./src/core/orchestration/index.ts"
     }
   },
   "scripts": {

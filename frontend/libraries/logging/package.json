@@ -1,5 +1,6 @@
 {
   "name": "@lib/logging",
+  "arch": { "type": "ts-lib" },
   "version": "0.0.1",
   "private": true,
   "description": "Structured logging with secret scrubbing, buffered console output and BetterStack forwarding.",
@@ -9,10 +10,10 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./logger": "./src/logger/index.ts",
-    "./plugins": "./src/plugins/index.ts",
-    "./primitives": "./src/primitives/index.ts",
-    "./pipeline": "./src/pipeline/index.ts",
+    "./logger": "./src/core/logger/index.ts",
+    "./plugins": "./src/core/plugins/index.ts",
+    "./primitives": "./src/adapters/primitives.ts",
+    "./pipeline": "./src/adapters/pipeline.ts",
     "./package.json": "./package.json"
   },
   "files": [
