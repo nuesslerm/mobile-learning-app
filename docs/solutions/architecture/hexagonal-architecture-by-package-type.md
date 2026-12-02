@@ -141,13 +141,13 @@ The `e2e/*.lua` files are test cases, not packages; wf's device harness runs the
 
 - `src/core/` holds the rules (domain and application merged) and takes its ports as parameters (`decide(payload, { rules, condition, approval, repoRelative })`). It imports only the core, `node:path`, `node:url` and `node:crypto`; never another node built-in (`node:fs` or bare `fs`), React, or the `process`/`window`/`document`/`location` globals, directly or through `globalThis`. `src/adapters/` implements the parameters. `src/ui/` exists only for a page. Entry files at the `src/` root are the composition roots. Rule: entry → {ui, adapters} → core.
 - Rust variant (agent-config-sync): pure modules never import the shell (`fsx`, `sync`, `cli`); a temp checkout is the double.
-- Today: the seams exist (`libraries/hook-runtime/src/dispatch.mjs` takes `run`), but I/O sits inside the guard module (`libraries/hook-runtime/src/guard.mjs`), and the browser harness is six packages, one per layer plus the page, whose walls `shamefullyHoist` (`pnpm-workspace.yaml:120`) makes porous. No check.
+- Today: the seams exist (`libraries/hook-runtime/src/dispatch.mjs` takes `run`), but I/O sits inside the guard module (`libraries/hook-runtime/src/adapters/guard.mjs`), and the browser harness is six packages, one per layer plus the page, whose walls `shamefullyHoist` (`pnpm-workspace.yaml:120`) makes porous. No check.
 - Target checks: an oxlint override for `src/core/` and `src/ui/` run by each tool's `lint` (bare built-ins such as `fs` and `globalThis.process` included), ls-lint whitelists.
 
 ### Core library (`rust-lib` with `domain` and `application`)
 
 - Pure modules, port traits, fakes behind a feature. An adapter that several consumers share is its own adapter crate (a shared adapter), not a feature of the core.
-- Today: rca-core's port is `RunHost` (`libraries/rca-core/plugins/ladder/src/infrastructure/run.rs:49`), and since 15 Nov 2026 the core does no I/O: its run-log file left it (only the ladder plugin's flow tests used it, as `libraries/rca-core/plugins/ladder/tests/flow/run_log_file.rs`), and the plugin's own `FileLedgerStore` is the one file store left; the core-does-no-io rule guards rca-core.
+- Today: rca-core's port is `RunHost` (`libraries/rca-core/plugins/ladder/src/domain/run.rs:49`), and since 15 Nov 2026 the core does no I/O: its run-log file left it (only the ladder plugin's flow tests used it, as `libraries/rca-core/plugins/ladder/tests/flow/run_log_file.rs`), and the plugin's own `FileLedgerStore` is the one file store left; the core-does-no-io rule guards rca-core.
 
 ### Adapter library (`rust-lib` with `infrastructure`, or `ts-lib` with `adapters`)
 

@@ -4,10 +4,10 @@ import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { dispatch, merge, STEPS, stepsFor } from '../src/dispatch.mjs';
+import { dispatch, merge, STEPS, stepsFor } from '../../dispatch.mjs';
 
-const repoRoot = resolve(import.meta.dirname, '../../..');
-const DISPATCH = resolve(import.meta.dirname, '../src/dispatch.mjs');
+const repoRoot = resolve(import.meta.dirname, '../../../../..');
+const DISPATCH = resolve(import.meta.dirname, '../../dispatch.mjs');
 const ok = (stdout = '', stderr = '') => ({ run: 'x', status: 0, stdout, stderr });
 
 describe('given the dispatcher step table', () => {

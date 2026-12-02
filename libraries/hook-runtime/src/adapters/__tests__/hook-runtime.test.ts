@@ -9,7 +9,7 @@ import { join } from 'node:path';
  * That is the same "tested a copy, not the thing" trap this repo has hit
  * before.
  */
-const RUNTIME = join(import.meta.dirname, '../src/index.mjs');
+const RUNTIME = join(import.meta.dirname, '../../index.mjs');
 
 function runScript(
   body: string,

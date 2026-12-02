@@ -2,7 +2,7 @@
 //! pool through ORDS auto-REST, so every caller of the ladder sees the same caps. The transport is the caller's: it owns the
 //! credentials and the HTTP client, this adapter owns the rows.
 use crate::domain::pool_ledger::{Entry, Ledger};
-use crate::infrastructure::store::CooldownStore;
+use crate::domain::store::CooldownStore;
 use rca_core::time::iso;
 use serde_json::{json, Value};
 use std::cell::RefCell;

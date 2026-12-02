@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-const HOOK = resolve(import.meta.dirname, '../../../.agents/hooks/rtk-rewrite.sh');
+const HOOK = resolve(import.meta.dirname, '../../../../../.agents/hooks/rtk-rewrite.sh');
 
 // A stand-in for `rtk rewrite`: cargo has a rule that asks (exit 3), ls and grep a plain rewrite (exit 0), the rest and anything
 // piped or redirected none (exit 1), which is how the real registry answers. The hook only needs the exit code and the text.

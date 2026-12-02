@@ -460,6 +460,12 @@ ls:
   libraries/rca-core/src/*:
     .dir: snake_case
     .rs: snake_case
+  libraries/rca-core/plugins/ladder/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  libraries/rca-core/plugins/ladder/src/*:
+    .dir: snake_case
+    .rs: snake_case
   # END generated:ls-lint
   backend/*/exec-channel/src:
     .dir: regex:src
@@ -477,7 +483,7 @@ ls:
     .dir: regex:src
     .rs: regex:(lib|proc|exec|file_store|files|docs|runs|tests)
   libraries/hook-runtime/src:
-    .dir: kebab-case
+    .dir: kebab-case | regex:__tests__
     .mjs: kebab-case
     .mts: kebab-case
     .json: kebab-case

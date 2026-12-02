@@ -54,7 +54,7 @@ This retirement is scoped to a package's own CLI entrypoint, not every compiled 
 
 ## Agent Approve Guard
 
-The PreToolUse hook gating every Bash/Edit/Write tool call against the repo-committed deny list (`libraries/hook-runtime/src/deny.json`, read by `guard.mjs`), denying calls that match a deny rule.
+The PreToolUse hook gating every Bash/Edit/Write tool call against the repo-committed deny list (`libraries/hook-runtime/src/deny.json`, read by `src/adapters/guard.mjs`), denying calls that match a deny rule.
 
 When its deny list is invalid, the Guard does not fail the same way for every tool: it fails closed on Bash (refusing all command execution, since a silently-disabled guard there is a real risk), but never on Edit/Write, because editing is the only path available to repair a broken config — including the deny list itself. A Guard that failed closed uniformly could wall off its own fix and deadlock the session.
 

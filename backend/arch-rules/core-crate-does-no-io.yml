@@ -72,6 +72,8 @@ files:
   - "**/libraries/agent-api/exec-proto/src/lib.rs"
   - "**/libraries/agent-api/exec-pty/src/domain/**/*.rs"
   - "**/libraries/agent-api/exec-pty/src/lib.rs"
+  - "**/libraries/rca-core/plugins/ladder/src/domain/**/*.rs"
+  - "**/libraries/rca-core/plugins/ladder/src/lib.rs"
   - "**/libraries/rca-core/src/domain/**/*.rs"
   - "**/libraries/rca-core/src/lib.rs"
   - "**/remote-chat-agent/agent-core/src/domain/**/*.rs"

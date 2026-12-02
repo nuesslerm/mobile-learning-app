@@ -1,5 +1,6 @@
 //! The pool ledger file (`plugins/cooldowns/fileStore.ts`), the ladder's cooldown store on disk.
 use crate::domain::pool_ledger::{parse_ledger, serialize_ledger, Ledger};
+use crate::domain::store::CooldownStore;
 use std::path::PathBuf;
 
 /// A missing or corrupt file reads as empty. Writes go through a tmp file and a rename, so a crash never truncates it.
@@ -23,5 +24,15 @@ impl FileLedgerStore {
         }
         std::fs::write(&tmp, serialize_ledger(ledger))?;
         std::fs::rename(tmp, &self.path)
+    }
+}
+
+impl CooldownStore for FileLedgerStore {
+    fn read(&self) -> Ledger {
+        FileLedgerStore::read(self)
+    }
+
+    fn write(&self, ledger: &Ledger) -> std::io::Result<()> {
+        FileLedgerStore::write(self, ledger)
     }
 }

@@ -22,7 +22,7 @@
 // completes on the PreToolUse critical path.
 //
 // Receives the full original command string via GUARD_COMMAND (see
-// libraries/hook-runtime/src/guard.mjs runCondition).
+// libraries/hook-runtime/src/adapters/guard.mjs runCondition).
 
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';

@@ -3,8 +3,7 @@
 //! Behaviour is pinned by `tests/flow/golden/rca-ladder.json`, whose outputs the TypeScript implementation produced.
 
 mod domain;
-mod infrastructure;
+pub mod testing;
 
-pub use domain::{pool_ledger};
-
-pub use infrastructure::{file_store, ladder, ords_store, run, store};
+pub use domain::{ladder, ords_store, pool_ledger, run, store};
+pub use testing::file_store;

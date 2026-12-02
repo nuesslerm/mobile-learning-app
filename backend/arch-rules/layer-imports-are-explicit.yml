@@ -116,6 +116,8 @@ files:
   - "**/libraries/agent-api/exec-proto/src/domain/**/*.rs"
   - "**/libraries/agent-api/exec-pty/src/domain/**/*.rs"
   - "**/libraries/agent-api/exec-testkit/src/testing/**/*.rs"
+  - "**/libraries/rca-core/plugins/ladder/src/domain/**/*.rs"
+  - "**/libraries/rca-core/plugins/ladder/src/testing/**/*.rs"
   - "**/libraries/rca-core/src/domain/**/*.rs"
   - "**/remote-chat-agent/agent-core/src/domain/**/*.rs"
   - "**/remote-chat-agent/cli-driver/src/application/**/*.rs"

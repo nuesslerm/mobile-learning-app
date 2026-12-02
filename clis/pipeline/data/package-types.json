@@ -97,6 +97,21 @@
       "mayDependOn": ["ts-lib"],
       "mayDevDependOn": ["config"]
     },
+    "ts-tool": {
+      "ecosystem": "ts",
+      "pure": false,
+      "ringRoots": ["src"],
+      "rings": {
+        "core": [],
+        "adapters": ["core"],
+        "testing": ["core", "adapters"]
+      },
+      "requiredFiles": ["index.ts|index.mjs"],
+      "requiredAnyOf": [["core", "adapters"]],
+      "allowedRoot": ["index.ts", "index.mjs", "index.d.mts"],
+      "mayDependOn": ["ts-lib"],
+      "mayDevDependOn": ["config"]
+    },
     "ts-app": {
       "ecosystem": "ts",
       "pure": false,

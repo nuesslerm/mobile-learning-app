@@ -2,7 +2,7 @@
 //! `runWithPlugins` (`plugins/runWithPlugins.ts`, `use-cases/oneShotPlugins.ts`). The caller supplies the process
 //! attempt and the stores through [`RunHost`]; everything else is decided here, in the same order the TypeScript's
 //! plugin hooks fire.
-use crate::infrastructure::ladder::{next_rung_index, Attempt, LadderFile, Verdict};
+use crate::domain::ladder::{next_rung_index, Attempt, LadderFile, Verdict};
 use rca_core::opencode::{OpencodeTokens, ToolEvent};
 use crate::domain::pool_ledger::{cold_pools, next_ledger, Ledger};
 use rca_core::run_log::RunLogAttempt;
@@ -146,7 +146,7 @@ fn build_row(
 ) -> Map<String, Value> {
     let ok = ok_model.is_some();
     let last = state.attempts.last();
-    let pool = last.map(|a| crate::infrastructure::ladder::pool_of(ladders, &a.model)).filter(|p| !p.is_empty());
+    let pool = last.map(|a| crate::domain::ladder::pool_of(ladders, &a.model)).filter(|p| !p.is_empty());
     let reason = last.map(|a| a.reason.clone()).unwrap_or_else(|| if ok { "ok".into() } else { "ladder-exhausted".into() });
     let out = state.last_output.as_ref();
     let mut m = Map::new();
@@ -204,7 +204,7 @@ fn build_row(
 
 /// Runs the ladder to the first accepted attempt, a fatal failure or the end of the rungs.
 pub fn run_once(host: &mut dyn RunHost, input: &RunInput, ladders: &LadderFile) -> RunOutcome {
-    let pool_of_model = |m: &str| crate::infrastructure::ladder::pool_of(ladders, m).to_string();
+    let pool_of_model = |m: &str| crate::domain::ladder::pool_of(ladders, m).to_string();
     let reset_hint_of = |pool: &str| ladders.pools.get(pool).and_then(|p| p.reset_hint.clone());
 
     let mut tried: Vec<AttemptRecord> = Vec::new();

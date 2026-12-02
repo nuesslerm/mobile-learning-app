@@ -10,7 +10,7 @@ import {
   normalizeToolName,
   runHooksFor,
   toToolInput,
-} from '../src/opencode-adapter.mjs';
+} from '../opencode-adapter.mjs';
 
 describe('given matcherMatches / normalizeToolName', () => {
   it('when opencode reports lowercase tool names, then Claude-style matchers still match exactly (anchored, case-insensitive)', () => {

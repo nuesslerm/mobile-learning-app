@@ -27,6 +27,7 @@ The table below is generated from the manifest: edit the manifest, then run `wf 
 | `rust-cli` | rust | no | domain; infrastructure -> domain; testing -> domain, infrastructure | `lib.rs or main.rs` | `*` | none | `rust-cli`, `rust-lib`, `rust-service` | `rust-lib` |
 | `ts-feature` | ts | no | domain; data -> domain; state -> domain; ui -> domain, state; di -> domain, data, state; routes -> di, ui; testing -> domain, data, state, ui, di, routes | `index.ts or index.tsx`, `domain or data or state or ui or di or routes` | `index.ts`, `index.tsx`, `__tests__`, `__mocks__`, `project.json` | none | `ts-lib` | `config` |
 | `ts-lib` | ts | no | ports; core -> ports; adapters -> core, ports; ui -> core, ports; testing -> core, ports, adapters, ui | `index.ts or index.tsx or index.mjs`, `ports or core or adapters or ui` | `index.ts`, `index.tsx`, `index.mjs`, `index.d.mts` | none | `ts-lib` | `config` |
+| `ts-tool` | ts | no | core; adapters -> core; testing -> core, adapters | `index.ts or index.mjs`, `core or adapters` | `index.ts`, `index.mjs`, `index.d.mts` | none | `ts-lib` | `config` |
 | `ts-app` | ts | no | app -> lib; lib | `app or lib` | `*` | none | `ts-feature`, `ts-lib` | `config` |
 | `config` | ts | no | none | none | `*` | none | none | none |
 <!-- END generated:shape-table -->

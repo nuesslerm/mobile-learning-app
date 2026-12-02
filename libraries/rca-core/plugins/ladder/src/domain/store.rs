@@ -10,13 +10,3 @@ pub trait CooldownStore {
         None
     }
 }
-
-impl CooldownStore for crate::infrastructure::file_store::FileLedgerStore {
-    fn read(&self) -> Ledger {
-        crate::infrastructure::file_store::FileLedgerStore::read(self)
-    }
-
-    fn write(&self, ledger: &Ledger) -> std::io::Result<()> {
-        crate::infrastructure::file_store::FileLedgerStore::write(self, ledger)
-    }
-}
