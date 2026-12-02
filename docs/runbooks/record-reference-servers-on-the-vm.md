@@ -157,7 +157,7 @@ state present: `node tooling/mimic-drivers/src/cli.ts scenarios <orca|t3>` reads
 then itself with the captured id, then a list readback; the stories (repo, worktree, files, git, terminal, settings and host state for Orca; thread and
 project lifecycles and one scripted turn for T3) only choose methods and their order, every payload is the crawl's. `scenarios.json` lists each endpoint as
 `populated` (with the scenarios that ask it) or `empty-only` with a reason (`stateless`, `unresolved-entity`, `unreadable-schema`, `streaming`,
-`not-recorded`); `tooling/mimic-drivers/test/scenarios.test.ts` fails when the committed files lag the generator, when an entity-naming method has no
+`not-recorded`); `tooling/mimic-drivers/src/adapters/__tests__/scenarios.test.ts` fails when the committed files lag the generator, when an entity-naming method has no
 scenario, or when the crawl lacks a payload a scenario needs.
 
 Each scenario is one `script` case, so one fresh server, user data and HOME. Orca `setup: [{"git":"main"}]` makes a real one-commit repository (fixed

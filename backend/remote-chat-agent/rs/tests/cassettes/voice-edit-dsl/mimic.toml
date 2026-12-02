@@ -1,5 +1,5 @@
 # What the TypeScript voice-edit DSL answers for validated, repaired, completed and normalised inputs: the reference of the Rust port
-# (rca_service_core::domain::voice_dsl) that tests/flow/voice.rs replays. The pin is the git tree of the library's src (its own tests and tooling do not move it), so an edit to the code
+# (rca_service_core::domain::voice_dsl) that tests/flow/voice.rs replays. The pin is the git tree of the library's src/core/dsl (its own tests and tooling do not move it), so an edit to the code
 # makes `wf mimic verify` fail until the set is re-recorded: wf mimic record backend/remote-chat-agent/rs/tests/cassettes/voice-edit-dsl
 rules = "rules.json"
 corpus = "corpus.json"
@@ -10,7 +10,7 @@ name = "voice-edit-dsl"
 version = "1.0.0"
 command = ["node", "../../../../../../tooling/mimic-drivers/src/cli.ts", "serve", "voice-edit-dsl"]
 env = { NODE_NO_WARNINGS = "1" }
-pin_tree = "../../../../../../frontend/libraries/voice-edit-dsl/src"
+pin_tree = "../../../../../../frontend/libraries/voice-edit-dsl/src/core/dsl"
 
 # The library at HEAD answering its own recording: what a hosted replay runs. The Rust port is replayed by tests/flow/voice.rs.
 [candidate.voice-edit-dsl]
