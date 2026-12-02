@@ -183,3 +183,20 @@ error("recorder never started")"#,
     assert_eq!(std::fs::read(result.join("run.mp4")).unwrap(), b"saved recording");
     assert_eq!(report["recordings"].as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn given_the_ios_simulator_entry_when_it_names_a_source_folder_then_that_folder_exists_in_the_crate() {
+    // Given the Python entry the CI step `wf test prepare-ios --stop-automation` runs, which adds crate folders to its import path
+    let crate_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let text = std::fs::read_to_string(crate_dir.join("ios_simulator.py")).unwrap();
+
+    // When every quoted `src/...` path in it is looked up
+    let missing: Vec<&str> = text
+        .split('"')
+        .filter(|s| s.starts_with("src/") && !s.contains(' '))
+        .filter(|s| !crate_dir.join(s).exists())
+        .collect();
+
+    // Then none is missing: a moved folder fails here and not on the simulator runner after the tests passed
+    assert_eq!(missing, Vec::<&str>::new());
+}

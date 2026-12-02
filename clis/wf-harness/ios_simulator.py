@@ -391,7 +391,7 @@ def main():
     if args.verb == "prepare":
         if args.clear_keychain and not args.fresh:
             parser.error("--clear-keychain requires a disposable --fresh simulator")
-        sys.path.insert(0, str(Path(__file__).resolve().parent / "src/ios"))
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "src/infrastructure/ios"))
         if args.orientation:
             if not args.device:
                 parser.error("--orientation requires --device UDID")
@@ -410,7 +410,7 @@ def main():
             print(json.dumps({"stopped": args.stop_automation}))
             return
         elif args.build_input:
-            bridge = Path(__file__).parent / "src/ios/bridge.py"
+            bridge = Path(__file__).parent / "src/infrastructure/ios/bridge.py"
             return subprocess.call([sys.executable, bridge, "--build-input"])
         if args.fresh:
             if not args.apps_from:
