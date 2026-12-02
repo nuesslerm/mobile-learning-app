@@ -1,5 +1,5 @@
-import type { ShellState, ShellInstance } from '@cli/harness-contracts';
-import { readParams } from '@cli/harness-data';
+import type { ShellState, ShellInstance } from '../core/contracts';
+import { readParams } from './params';
 import {
   setColorScheme,
   setDevice,
@@ -8,7 +8,7 @@ import {
   sendKey,
   drainKeyQueue,
   getStatus,
-} from '@cli/harness-use-cases';
+} from '../core/shell';
 
 export function buildShellContainer(
   onStateChange?: (state: ShellState) => void

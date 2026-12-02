@@ -10,7 +10,7 @@ import {
   type DeviceSpec,
   type FrameStyle,
   type KeyboardLayoutStrategy,
-} from '@cli/harness-contracts';
+} from '@tooling/browser-harness/contracts';
 import type { Ref } from 'react';
 import {
   DeviceFrameset,

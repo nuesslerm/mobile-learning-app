@@ -1,4 +1,4 @@
-import type { ShellInstance } from '@cli/harness-contracts';
+import type { ShellInstance } from '../core/contracts';
 
 declare global {
   interface Window {

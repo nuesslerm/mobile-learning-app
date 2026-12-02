@@ -61,11 +61,7 @@
   "@backend/reporting-service": [
    "rust"
   ],
-  "@cli/harness-contracts": [],
-  "@cli/harness-data": [],
-  "@cli/harness-di": [],
   "@tooling/device-frame-ui": [],
-  "@cli/harness-use-cases": [],
   "@feature/coding-agent": [],
   "@feature/settings": [],
   "@lib/app-config": [],

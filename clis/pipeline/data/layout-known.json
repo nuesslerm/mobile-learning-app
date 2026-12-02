@@ -10,36 +10,6 @@
     },
     {
       "pass": "membership",
-      "package": "tooling/browser-harness/contracts",
-      "message": "declares no type (add [package.metadata.arch] type, or an arch key)",
-      "reason": "not yet typed: opts in with its section H item"
-    },
-    {
-      "pass": "membership",
-      "package": "tooling/browser-harness/data",
-      "message": "declares no type (add [package.metadata.arch] type, or an arch key)",
-      "reason": "not yet typed: opts in with its section H item"
-    },
-    {
-      "pass": "membership",
-      "package": "tooling/browser-harness/di",
-      "message": "declares no type (add [package.metadata.arch] type, or an arch key)",
-      "reason": "not yet typed: opts in with its section H item"
-    },
-    {
-      "pass": "membership",
-      "package": "tooling/browser-harness/use-cases",
-      "message": "declares no type (add [package.metadata.arch] type, or an arch key)",
-      "reason": "not yet typed: opts in with its section H item"
-    },
-    {
-      "pass": "membership",
-      "package": "tooling/browser-harness",
-      "message": "declares no type (add [package.metadata.arch] type, or an arch key)",
-      "reason": "not yet typed: opts in with its section H item"
-    },
-    {
-      "pass": "membership",
       "package": "tooling/mimic-drivers",
       "message": "declares no type (add [package.metadata.arch] type, or an arch key)",
       "reason": "not yet typed: opts in with its section H item"

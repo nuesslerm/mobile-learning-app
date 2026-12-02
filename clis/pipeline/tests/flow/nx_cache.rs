@@ -18,7 +18,7 @@ use std::time::Duration;
 
 const BROWSER: [&str; 4] = ["app-routes", "editor-typing", "tamil-writing", "voice-edit"];
 const ANDROID: [&str; 1] = ["tamil-native"];
-const HARNESS: [&str; 5] = ["@cli/harness-contracts", "@cli/harness-data", "@cli/harness-use-cases", "@cli/harness-di", "@tooling/device-frame-ui"];
+const HARNESS: [&str; 2] = ["@tooling/browser-harness", "@tooling/device-frame-ui"];
 const SERVICES: [&str; 4] = ["@app/leetcode-auth-cookie-capture", "@app/leetcode-backend", "@app/remote-chat-agent", "@backend/reporting-service"];
 const CRATES: [&str; 17] = ["agent-config-sync", "cdp", "cli-http", "harness-flow", "knowledge", "rca-core", "rca-ladder", "wf", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "secrets", "deploy", "wf-tailnet"];
 
@@ -429,9 +429,9 @@ fn nx_reruns_a_package_or_crate_task_exactly_when_its_sources_or_a_dependency_s_
     assert_eq!(w.run_stage("flow-tests", &flows, &[]).1, ran(&[]));
 
     let typecheck_cases: Vec<(&str, &str, BTreeSet<String>)> = vec![
-        ("a library everything depends on", "tooling/browser-harness/contracts/src/index.ts", pkg(&HARNESS, &["typecheck", "test:unit"]).union(&pkg(&["@cli/harness-contracts"], &["lint"])).cloned().collect()),
+        ("a library everything depends on", "tooling/browser-harness/src/core/contracts.ts", pkg(&HARNESS, &["typecheck", "test:unit"]).union(&pkg(&["@tooling/browser-harness"], &["lint"])).cloned().collect()),
         ("the browser shell frame UI", "clis/harness-browser/plugins/device-frame-ui/src/adapters/App.tsx", pkg(&["@tooling/device-frame-ui"], &["typecheck", "lint", "test:unit"])),
-        ("a library's own test", "tooling/browser-harness/contracts/src/added.test.ts", pkg(&["@cli/harness-contracts"], &["typecheck", "lint", "test:unit"])),
+        ("a library's own test", "tooling/browser-harness/src/core/added.test.ts", pkg(&["@tooling/browser-harness"], &["typecheck", "lint", "test:unit"])),
         ("an unrelated library", "frontend/libraries/gesture-geometry/src/index.ts", ran(&[])),
         ("a doc", "docs/plans/nx-cache/plan.md", ran(&[])),
     ];
@@ -460,7 +460,7 @@ fn nx_reruns_a_package_or_crate_task_exactly_when_its_sources_or_a_dependency_s_
         ("the CLIs' lockfile, which an edit that does not parse makes the whole file (the agent service's flow tests run rca-exec from it)", "clis/Cargo.lock", flow(&["@app/remote-chat-agent"], &CRATES.iter().copied().filter(|c| *c != "rca-core" && *c != "rca-ladder").collect::<Vec<_>>())),
         ("the libraries' lockfile", "libraries/Cargo.lock", flow(&[], &["rca-core", "rca-ladder"])),
         ("the lockfile of the service-kit workspace: no service builds from it", "backend/Cargo.lock", flow(&[], &[])),
-        ("a TypeScript library", "tooling/browser-harness/contracts/src/index.ts", ran(&[])),
+        ("a TypeScript library", "tooling/browser-harness/src/core/contracts.ts", ran(&[])),
         ("an Nx plugin (pipeline's flow tests hold this contract, its dependants' hashes do not)", "tooling/nx/e2e-tests.js", flow(&[], &["pipeline"])),
         ("a doc", "docs/plans/nx-cache/plan.md", ran(&[])),
     ];

@@ -7,7 +7,7 @@ import {
   type DeviceOrientation,
   type FrameStyle,
   type ShellState,
-} from '@cli/harness-contracts';
+} from '../core/contracts';
 
 function resolveDevice(raw: string | null): ShellState['device'] {
   if (raw && isDevicePreset(raw)) return raw;

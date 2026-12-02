@@ -4,9 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@cli/harness-contracts": "workspace:*",
-    "@cli/harness-data": "workspace:*",
-    "@cli/harness-di": "workspace:*",
+    "@tooling/browser-harness": "workspace:*",
     "react": "catalog:",
     "react-device-frameset": "catalog:"
   },

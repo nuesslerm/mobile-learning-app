@@ -99,6 +99,7 @@
     },
     "ts-tool": {
       "ecosystem": "ts",
+      "edgeAs": "ts-lib",
       "pure": false,
       "ringRoots": ["src"],
       "rings": {

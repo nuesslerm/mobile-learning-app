@@ -5,7 +5,7 @@ import {
   type DevicePreset,
   type ColorScheme,
   type ShellState,
-} from '@cli/harness-contracts';
+} from './contracts';
 
 export function setDevice(
   state: ShellState,

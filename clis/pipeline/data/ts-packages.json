@@ -9,11 +9,7 @@
     "libraries/browser-client",
     "libraries/hook-runtime",
     "tooling/browser-harness",
-    "tooling/browser-harness/contracts",
-    "tooling/browser-harness/data",
-    "tooling/browser-harness/di",
     "clis/harness-browser/plugins/device-frame-ui",
-    "tooling/browser-harness/use-cases",
     "tooling/mimic-drivers"
   ]
 }

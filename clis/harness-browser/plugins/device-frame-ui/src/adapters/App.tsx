@@ -3,9 +3,9 @@ import {
   resolveKeyboardStrategy,
   type ShellState,
   type ShellInstance,
-} from '@cli/harness-contracts';
-import { registerShell } from '@cli/harness-data';
-import { buildShellContainer } from '@cli/harness-di';
+} from '@tooling/browser-harness/contracts';
+import { registerShell } from '@tooling/browser-harness/data';
+import { buildShellContainer } from '@tooling/browser-harness/di';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
