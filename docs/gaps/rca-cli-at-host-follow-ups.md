@@ -3,8 +3,8 @@ status: open
 area: rca
 paths:
   - "backend/remote-chat-agent/group-agent/src/application/host.rs"
-  - "backend/remote-chat-agent/rs/src/infrastructure/mcp_address.rs"
-  - "backend/remote-chat-agent/rs/src/api/routes/exec_remote.rs"
+  - "backend/remote-chat-agent/service/src/infrastructure/mcp_address.rs"
+  - "backend/remote-chat-agent/service/src/api/routes/exec_remote.rs"
   - "backend/remote-chat-agent/service-core/src/application/agent_groups/mod.rs"
 opened: 2026-11-18
 last_verified: 2026-11-18

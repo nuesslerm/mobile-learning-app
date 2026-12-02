@@ -110,8 +110,8 @@ fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
         ("an in-app feature's code", "frontend/mla-tamagui/features/tamil-writing/data/tamilCourse.ts", vec![], true),
         ("a library the app imports", "frontend/libraries/tamagui-design-system/src/ui/composites/collapsing-header.tsx", vec![], true),
         ("the Metro server's compose project", "infra/oracle-cloud/metro-runner/docker-compose.prod.yml", vec![], false),
-        ("one service's code", "backend/leetcode-backend/rs/src/main.rs", vec!["leetcode-backend"], false),
-        ("the agent service's code", "backend/remote-chat-agent/rs/src/api/app.rs", vec!["remote-chat-agent"], false),
+        ("one service's code", "backend/leetcode-backend/service/src/main.rs", vec!["leetcode-backend"], false),
+        ("the agent service's code", "backend/remote-chat-agent/service/src/api/app.rs", vec!["remote-chat-agent"], false),
         // the wire contracts (libraries/agent-api) are copied crate by crate; what .dockerignore leaves out of the context is in no image
         ("the agent.threads group's code, a crate of the agent service", "backend/remote-chat-agent/group-agent/src/application/group.rs", vec!["remote-chat-agent"], false),
         ("the workspace groups' code, a crate of the agent service", "backend/remote-chat-agent/group-workspace/src/application/worktrees.rs", vec!["remote-chat-agent"], false),
@@ -123,10 +123,10 @@ fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
         ("the attachments contract's code, which the agent service, the T3 server and the Orca server build with", "libraries/agent-api/agent-api-attachments/src/lib.rs", vec!["remote-chat-agent", "t3-serve", "orca-serve", "mla-map"], false),
         ("the catalog contract's code, which the agent service, the T3 server (its voice routes call the speech methods) and the Orca server build with", "libraries/agent-api/agent-api-catalog/src/lib.rs", vec!["remote-chat-agent", "t3-serve", "orca-serve", "mla-map"], false),
         ("the catalog group's code, a crate of the agent service", "backend/remote-chat-agent/group-catalog/src/application/service.rs", vec!["remote-chat-agent"], false),
-        ("the voice edit DSL cassette, which the agent service's flow test replays and no image holds", "backend/remote-chat-agent/rs/tests/cassettes/voice-edit-dsl/interactions.jsonl", vec![], false),
+        ("the voice edit DSL cassette, which the agent service's flow test replays and no image holds", "backend/remote-chat-agent/service/tests/cassettes/voice-edit-dsl/interactions.jsonl", vec![], false),
         ("the Rust port's mimic driver, an example of the service core that the cassette test runs", "backend/remote-chat-agent/service-core/examples/mimic_voice_dsl.rs", vec![], false),
         ("the Orca mobile bundle's mimic driver, an example of map-mobile that wf-mimic replays", "clis/orca-serve/map-mobile/examples/mimic_orca_bundle.rs", vec![], false),
-        ("the agent service's integration test, which replays the DSL cassette through wf-mimic and is no image's input", "backend/remote-chat-agent/rs/tests/integration.rs", vec![], false),
+        ("the agent service's integration test, which replays the DSL cassette through wf-mimic and is no image's input", "backend/remote-chat-agent/service/tests/integration.rs", vec![], false),
         ("the Orca chain's integration test of the mobile bundle replay", "clis/orca-serve/tests/integration/mimic_x2.rs", vec![], false),
         ("the Orca oracle's integration test of the dual-target replay", "clis/orca-serve/tests/integration/mimic_x6.rs", vec![], false),
         ("the Orca oracle's cassette", "clis/orca-serve/cassettes/orca-v1.4.259-files/cassette.json", vec![], false),
@@ -141,7 +141,7 @@ fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
         ("the test kit's manifest, which the images copy to resolve the dev-dependency", "libraries/agent-api/exec-testkit/Cargo.toml", vec!["remote-chat-agent", "t3-serve", "orca-serve"], false),
         // the shared libraries are registry dependencies: an edit with no released version is in no image, only a service's lockfile moves it
         ("a library the agent service and the desktop's listener take from the registry", "libraries/rca-core/src/file_store.rs", vec![], false),
-        ("a service's crate", "backend/reporting-service/rs/src/main.rs", vec!["reporting-service"], false),
+        ("a service's crate", "backend/reporting-service/service/src/main.rs", vec!["reporting-service"], false),
         ("the T3 server's code, which builds from the clis workspace", "clis/t3-serve/core/src/application/usecases/peers.rs", vec!["t3-serve"], false),
         ("the T3 server's compose project, beside its Dockerfile", "clis/t3-serve/docker-compose.prod.yml", vec!["t3-serve"], false),
         ("the Orca server's code, which builds from the clis workspace", "clis/orca-serve/map-mobile/src/lib.rs", vec!["orca-serve"], false),
@@ -203,7 +203,7 @@ fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
         assert_eq!(r.exit_code, 0, "{}\n{}", r.stdout, r.stderr);
         std::fs::read_to_string(&out).unwrap()
     };
-    let (app, backend) = (gh("frontend/mla-tamagui/features/tamil-writing/data/tamilCourse.ts"), gh("backend/leetcode-backend/rs/src/main.rs"));
+    let (app, backend) = (gh("frontend/mla-tamagui/features/tamil-writing/data/tamilCourse.ts"), gh("backend/leetcode-backend/service/src/main.rs"));
     // Then the eas-update job's condition is a line of its own beside the legs
     assert!(app.lines().any(|l| l == "eas_update=true") && app.lines().any(|l| l.starts_with("legs=")), "{app}");
     assert!(backend.lines().any(|l| l == "eas_update=false") && backend.contains("leetcode-backend"), "{backend}");

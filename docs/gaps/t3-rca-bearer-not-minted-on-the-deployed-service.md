@@ -4,7 +4,7 @@ area: rca-parity
 paths:
   - "clis/t3-serve/src/infrastructure/wiring.rs"
   - "clis/secrets/src/data/registry.json"
-  - "backend/remote-chat-agent/rs/src/api/routes/bearers.rs"
+  - "backend/remote-chat-agent/service/src/api/routes/bearers.rs"
 opened: 2026-11-04
 last_verified: 2026-11-04
 links:

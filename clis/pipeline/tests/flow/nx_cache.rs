@@ -250,7 +250,7 @@ fn nx_runs_an_e2e_test_exactly_when_its_feature_code_test_case_or_the_app_shell_
         ("a library every feature imports", "frontend/libraries/tamagui-design-system/src/ui/composites/collapsing-header.tsx", all_b.clone(), all_a.clone()),
         ("a library the app tooling imports outside the features", "libraries/browser-client/src/index.mjs", set(&["app-routes"]), set(&[])),
         // a service has its own deployment verification tests (owner, 18 Oct), and the lockfile counts only through the packages the code imports
-        ("the backend a test calls", "backend/remote-chat-agent/rs/src/api/app.rs", set(&[]), set(&[])),
+        ("the backend a test calls", "backend/remote-chat-agent/service/src/api/app.rs", set(&[]), set(&[])),
         ("a crate that backend builds", "libraries/rca-core/src/file_store.rs", set(&[]), set(&[])),
         ("the lockfile, no package changed", "pnpm-lock.yaml", set(&[]), set(&[])),
         ("a patch file alone (pnpm records its hash in the lockfile)", "patches/sonner-native@0.26.4.patch", set(&[]), set(&[])),
@@ -269,7 +269,7 @@ fn nx_runs_an_e2e_test_exactly_when_its_feature_code_test_case_or_the_app_shell_
         ("the CDP crate the browser driver runs on", "clis/cdp/src/infrastructure/attached.rs", all_b.clone(), set(&[])),
         ("a feature's unit test", "frontend/mla-tamagui/features/leetcode/auth/__tests__/webBridgeClient.test.ts", set(&[]), set(&[])),
         ("a doc", "docs/plans/nx-cache/plan.md", set(&[]), set(&[])),
-        ("a service no test calls", "backend/leetcode-backend/rs/src/main.rs", set(&[]), set(&[])),
+        ("a service no test calls", "backend/leetcode-backend/service/src/main.rs", set(&[]), set(&[])),
     ];
     for (what, file, browser, android) in cases {
         // When one file changes, Then exactly the tests that read it run, on each harness
@@ -456,7 +456,7 @@ fn nx_reruns_a_package_or_crate_task_exactly_when_its_sources_or_a_dependency_s_
         ("the secrets crate every wf crate that reads a value builds", "clis/secrets/src/infrastructure/secrets/util.rs", flow(&["@app/remote-chat-agent"], &["agent-config-sync", "harness-flow", "secrets", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "deploy", "wf-tailnet", "wf"])),
         ("the kit every wf crate builds, and rca-exec, whose binary the agent service's flow tests run", "clis/wf-kit/src/infrastructure/args.rs", flow(&["@app/remote-chat-agent"], &["harness-flow", "knowledge", "agent-config-sync", "secrets", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "deploy", "wf-tailnet", "wf"])),
         ("a double the flow tests share (in src, so its users rerun)", "clis/wf-testkit/src/testing/stubs.rs", flow(&["@app/remote-chat-agent"], &["agent-config-sync", "harness-flow", "knowledge", "secrets", "rca", "wf-bench", "wf-bucket", "wf-harness", "wf-login", "pipeline", "deploy", "wf-tailnet", "wf"])),
-        ("the flow test of a crate inside a service", "backend/leetcode-backend/rs/tests/flow.rs", flow(&["@app/leetcode-backend"], &[])),
+        ("the flow test of a crate inside a service", "backend/leetcode-backend/service/tests/flow.rs", flow(&["@app/leetcode-backend"], &[])),
         ("the CLIs' lockfile, which an edit that does not parse makes the whole file (the agent service's flow tests run rca-exec from it)", "clis/Cargo.lock", flow(&["@app/remote-chat-agent"], &CRATES.iter().copied().filter(|c| *c != "rca-core" && *c != "rca-ladder").collect::<Vec<_>>())),
         ("the libraries' lockfile", "libraries/Cargo.lock", flow(&[], &["rca-core", "rca-ladder"])),
         ("the lockfile of the service-kit workspace: no service builds from it", "backend/Cargo.lock", flow(&[], &[])),

@@ -1,7 +1,7 @@
 /**
  * Resolves WHERE the service under test lives, so a suite never hardcodes it.
  *
- * The service is the Rust binary `rca-service` (backend/remote-chat-agent/rs).
+ * The service is the Rust binary `rca-service` (backend/remote-chat-agent/service).
  * Three targets, in resolution order:
  *
  *   existing  REMOTE_CHAT_AGENT_BASE_URL is set — talk to an already-running

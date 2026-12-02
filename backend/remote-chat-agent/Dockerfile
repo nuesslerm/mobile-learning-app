@@ -4,7 +4,7 @@
 # manifest lives in backend/ and the crate reads files from beside it. Built natively for the image's architecture by
 # the deploy leg of CI (`wf ship build remote-chat-agent --tag <tag>`).
 #
-# The service is one Rust binary (backend/remote-chat-agent/rs, crate `rca-service`), not a Node process. What the
+# The service is one Rust binary (backend/remote-chat-agent/service, crate `rca-service`), not a Node process. What the
 # runtime image carries is what that binary spawns:
 #   - git and gh: the agent clones public repos anonymously and creates worktrees on demand; the service holds no GitHub
 #     credential, so gh is unauthenticated.
@@ -57,7 +57,7 @@ COPY backend/remote-chat-agent/render ./backend/remote-chat-agent/render
 COPY backend/remote-chat-agent/opencode ./backend/remote-chat-agent/opencode
 COPY backend/remote-chat-agent/speech ./backend/remote-chat-agent/speech
 COPY backend/remote-chat-agent/host ./backend/remote-chat-agent/host
-COPY backend/remote-chat-agent/rs ./backend/remote-chat-agent/rs
+COPY backend/remote-chat-agent/service ./backend/remote-chat-agent/service
 COPY libraries/agent-api/agent-api-proto ./libraries/agent-api/agent-api-proto
 COPY libraries/agent-api/agent-api-service ./libraries/agent-api/agent-api-service
 COPY libraries/agent-api/agent-api-state ./libraries/agent-api/agent-api-state

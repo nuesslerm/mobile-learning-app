@@ -17,8 +17,8 @@
 /libraries/agent-api/*/src/testing.rs
 /libraries/agent-api/*/src/testing
 # The agent service's replayed cassettes, its integration test and the Rust port's driver (an example of its service core) are read by tests only
-/backend/remote-chat-agent/rs/tests/cassettes
-/backend/remote-chat-agent/rs/tests/integration.rs
+/backend/remote-chat-agent/service/tests/cassettes
+/backend/remote-chat-agent/service/tests/integration.rs
 /backend/remote-chat-agent/service-core/examples
 # The Orca crates' mimic drivers (examples) and the integration test that replays them are read by tests only
 /clis/orca-serve/*/examples

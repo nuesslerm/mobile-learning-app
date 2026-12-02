@@ -41,7 +41,7 @@ by a per-token key on the opencode path. This is a standing constraint, not a
 preference to re-weigh per change.
 
 The deployed `backend/remote-chat-agent` is the Rust service `rca-service`
-(`backend/remote-chat-agent/rs`), and it serves opencode alone: it reaches the
+(`backend/remote-chat-agent/service`), and it serves opencode alone: it reaches the
 opencode server over HTTP, never spawns it and never reads an Anthropic
 credential, so the constraint holds by construction. The startup check
 (`rs/src/startup.rs`) refuses to start, by name, when `AGENT_CLI` names a backend

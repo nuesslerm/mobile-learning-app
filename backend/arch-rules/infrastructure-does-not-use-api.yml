@@ -45,14 +45,14 @@ files:
   - "**/clis/wf-login/src/infrastructure/**/*.rs"
   - "**/clis/wf-tailnet/src/infrastructure/**/*.rs"
   - "**/clis/wf/src/infrastructure/**/*.rs"
-  - "**/leetcode-auth-cookie-capture/rs/src/infrastructure/**/*.rs"
-  - "**/leetcode-backend/rs/src/infrastructure/**/*.rs"
+  - "**/leetcode-auth-cookie-capture/service/src/infrastructure/**/*.rs"
+  - "**/leetcode-backend/service/src/infrastructure/**/*.rs"
   - "**/libraries/agent-api/agent-api-client/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/host/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/opencode/src/infrastructure/**/*.rs"
-  - "**/remote-chat-agent/rs/src/infrastructure/**/*.rs"
+  - "**/remote-chat-agent/service/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/speech/src/infrastructure/**/*.rs"
-  - "**/reporting-service/rs/src/infrastructure/**/*.rs"
+  - "**/reporting-service/service/src/infrastructure/**/*.rs"
   - "**/service-kit/src/infrastructure/**/*.rs"
   # END generated:ast-grep-files
 rule:

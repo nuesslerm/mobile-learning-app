@@ -37,7 +37,7 @@
           "{workspaceRoot}/clis/orca-serve/map-mobile/fixtures/**",
           "{workspaceRoot}/clis/orca-serve/crypto/vectors/**",
           "{workspaceRoot}/frontend/libraries/voice-edit-dsl/**",
-          "{workspaceRoot}/backend/remote-chat-agent/rs/tests/cassettes/**"
+          "{workspaceRoot}/backend/remote-chat-agent/service/tests/cassettes/**"
         ]
       }
     }

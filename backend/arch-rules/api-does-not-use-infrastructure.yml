@@ -4,10 +4,10 @@ severity: error
 message: An api module may not use the infrastructure layer directly; main.rs wires the adapters in and api talks to application ports.
 files:
   # BEGIN generated:ast-grep-files
-  - "**/leetcode-auth-cookie-capture/rs/src/api/**/*.rs"
-  - "**/leetcode-backend/rs/src/api/**/*.rs"
-  - "**/remote-chat-agent/rs/src/api/**/*.rs"
-  - "**/reporting-service/rs/src/api/**/*.rs"
+  - "**/leetcode-auth-cookie-capture/service/src/api/**/*.rs"
+  - "**/leetcode-backend/service/src/api/**/*.rs"
+  - "**/remote-chat-agent/service/src/api/**/*.rs"
+  - "**/reporting-service/service/src/api/**/*.rs"
   # END generated:ast-grep-files
 rule:
   matches: names-infrastructure

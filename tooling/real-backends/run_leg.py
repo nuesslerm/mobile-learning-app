@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """One real agent CLI through rca-service and rca-exec: installs the pinned CLI (checked against tooling/mimic-drivers/provision/real-agents-pin.json), reads its one credential
-from the vault in memory, and runs that backend's ignored flow test (backend/remote-chat-agent/rs/tests/flow/real_backends.rs) with the credential in the environment of
+from the vault in memory, and runs that backend's ignored flow test (backend/remote-chat-agent/service/tests/flow/real_backends.rs) with the credential in the environment of
 that test alone. The report is the test's verdict with every credential value scrubbed.
 
 Each run writes {leg, ok, ...} to REAL_BACKEND_OUT: the test's stable result (methods answered, final_state, never the reply; the test writes it to RCA_REAL_RESULT_OUT)

@@ -1,5 +1,5 @@
 // Ops over the TypeScript voice-edit DSL (frontend/libraries/voice-edit-dsl), the reference of the Rust port in
-// backend/remote-chat-agent/rs. The library is bundled from its source at the tree the cassette's pin names.
+// backend/remote-chat-agent/service. The library is bundled from its source at the tree the cassette's pin names.
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { bundleModule } from '../bundle.ts'

@@ -25,7 +25,7 @@ One slice is recorded since 21 Nov: the user-owned `hosted_project_*` actions (8
 ## Why blocked
 
 Recording needs a real GitHub and GitLab account and a test repository, and a development session would borrow a person's ambient sign-in. The
-deployed check (`backend/remote-chat-agent/rs/tests/deployed_verification.rs`, run by `test:verify:deployed` with `WF_DEPLOYED=1` and `WF_HOSTED_TEST_REPO`) is read-only and runs only where
+deployed check (`backend/remote-chat-agent/service/tests/deployed_verification.rs`, run by `test:verify:deployed` with `WF_DEPLOYED=1` and `WF_HOSTED_TEST_REPO`) is read-only and runs only where
 a test repository and a signed-in CLI exist.
 
 ## What unblocks it

@@ -25,12 +25,12 @@ const fn image(name: &'static str, dockerfile: &'static str, context: &'static s
 
 /// The images `wf ship build` builds, in the order it lists them.
 pub const IMAGES: &[Image] = &[
-    image("remote-chat-agent", "backend/remote-chat-agent/Dockerfile", ".", &["backend/remote-chat-agent/rs"]),
+    image("remote-chat-agent", "backend/remote-chat-agent/Dockerfile", ".", &["backend/remote-chat-agent/service"]),
     image("remote-chat-agent-stt", "backend/remote-chat-agent/stt/Dockerfile", "backend/remote-chat-agent/stt", &[]),
     image("opencode-server", "backend/remote-chat-agent/opencode-server/Dockerfile", ".", &[]),
-    image("leetcode-backend", "backend/leetcode-backend/Dockerfile", ".", &["backend/leetcode-backend/rs"]),
-    image("leetcode-auth-cookie-capture", "backend/leetcode-auth-cookie-capture/Dockerfile", ".", &["backend/leetcode-auth-cookie-capture/rs"]),
-    image("reporting-service", "backend/reporting-service/Dockerfile", ".", &["backend/reporting-service/rs"]),
+    image("leetcode-backend", "backend/leetcode-backend/Dockerfile", ".", &["backend/leetcode-backend/service"]),
+    image("leetcode-auth-cookie-capture", "backend/leetcode-auth-cookie-capture/Dockerfile", ".", &["backend/leetcode-auth-cookie-capture/service"]),
+    image("reporting-service", "backend/reporting-service/Dockerfile", ".", &["backend/reporting-service/service"]),
     image("t3-serve", "clis/t3-serve/Dockerfile", ".", &["clis/t3-serve"]),
     image("orca-serve", "clis/orca-serve/Dockerfile", ".", &["clis/orca-serve"]),
     image("rca-exec", "infra/rca-exec/Dockerfile", ".", &["clis/rca-exec"]),

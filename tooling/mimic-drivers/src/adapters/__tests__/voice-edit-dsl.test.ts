@@ -11,7 +11,7 @@ import { packageDir, repoRoot, toolchainLockHash } from '../lock.ts'
 
 type Interaction = { id: string; op: string; input: any; tags?: string[]; steps: { payload: any }[] }
 
-const cassette = join(repoRoot, 'backend/remote-chat-agent/rs/tests/cassettes/voice-edit-dsl/interactions.jsonl')
+const cassette = join(repoRoot, 'backend/remote-chat-agent/service/tests/cassettes/voice-edit-dsl/interactions.jsonl')
 const all: Interaction[] = readFileSync(cassette, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
 // the property cases (and their shrink ladders) were generated after the old file was retired: it never held them
 const rows = all.filter((r) => !r.tags?.includes('property'))

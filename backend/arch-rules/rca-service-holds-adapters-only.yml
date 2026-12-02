@@ -3,7 +3,7 @@ language: rust
 severity: error
 message: "The service crate (rs) holds adapters (infrastructure), the front door (api) and main. A rule or a use case belongs to a core crate (service-core, core), so rs declares no domain or application module and names none."
 files:
-  - "**/remote-chat-agent/rs/src/**/*.rs"
+  - "**/remote-chat-agent/service/src/**/*.rs"
 rule:
   any:
     - kind: mod_item

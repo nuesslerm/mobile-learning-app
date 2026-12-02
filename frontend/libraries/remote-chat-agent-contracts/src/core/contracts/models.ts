@@ -1,7 +1,7 @@
 // frontend/libraries/remote-chat-agent-contracts/src/core/contracts/models.ts
 //
 // `GET /api/models` and `GET /api/models/recent` — model list + recency
-// proxy. See `backend/remote-chat-agent/rs/src/api/routes/inventory.rs`.
+// proxy. See `backend/remote-chat-agent/service/src/api/routes/inventory.rs`.
 import { z } from 'zod';
 
 export const ModelSchema = z.object({

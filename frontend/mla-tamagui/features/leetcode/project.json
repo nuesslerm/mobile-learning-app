@@ -250,7 +250,7 @@
         "{projectRoot}/domain/**/*",
         "{projectRoot}/testing/**/*",
         "{workspaceRoot}/frontend/mla-tamagui/scripts/js-runner-build.mjs",
-        "{workspaceRoot}/backend/leetcode-backend/rs/harness/python.py",
+        "{workspaceRoot}/backend/leetcode-backend/service/harness/python.py",
         "{workspaceRoot}/frontend/libraries/code-editor-api/**/*",
         "{workspaceRoot}/frontend/libraries/logging/**/*",
         "{workspaceRoot}/frontend/libraries/voice-edit-dsl/**/*",

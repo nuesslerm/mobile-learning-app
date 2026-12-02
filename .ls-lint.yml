@@ -19,13 +19,13 @@ ls:
   backend/leetcode-auth-cookie-capture/core/src/*/*:
     .dir: snake_case
     .rs: snake_case
-  backend/leetcode-auth-cookie-capture/rs/src:
+  backend/leetcode-auth-cookie-capture/service/src:
     .dir: regex:(src|domain|application|infrastructure|api|testing)
     .rs: regex:(lib|main|compose|ports|testing)
-  backend/leetcode-auth-cookie-capture/rs/src/*:
+  backend/leetcode-auth-cookie-capture/service/src/*:
     .dir: snake_case
     .rs: snake_case
-  backend/leetcode-auth-cookie-capture/rs/src/*/*:
+  backend/leetcode-auth-cookie-capture/service/src/*/*:
     .dir: snake_case
     .rs: snake_case
   backend/leetcode-backend/core/src:
@@ -37,13 +37,13 @@ ls:
   backend/leetcode-backend/core/src/*/*:
     .dir: snake_case
     .rs: snake_case
-  backend/leetcode-backend/rs/src:
+  backend/leetcode-backend/service/src:
     .dir: regex:(src|domain|application|infrastructure|api|testing)
     .rs: regex:(lib|main|compose|ports|testing)
-  backend/leetcode-backend/rs/src/*:
+  backend/leetcode-backend/service/src/*:
     .dir: snake_case
     .rs: snake_case
-  backend/leetcode-backend/rs/src/*/*:
+  backend/leetcode-backend/service/src/*/*:
     .dir: snake_case
     .rs: snake_case
   backend/remote-chat-agent/agent-core/src:
@@ -172,13 +172,13 @@ ls:
   backend/remote-chat-agent/render/src/*:
     .dir: snake_case
     .rs: snake_case
-  backend/remote-chat-agent/rs/src:
+  backend/remote-chat-agent/service/src:
     .dir: regex:(src|domain|application|infrastructure|api|testing)
     .rs: regex:(lib|main|compose|ports|testing)
-  backend/remote-chat-agent/rs/src/*:
+  backend/remote-chat-agent/service/src/*:
     .dir: snake_case
     .rs: snake_case
-  backend/remote-chat-agent/rs/src/*/*:
+  backend/remote-chat-agent/service/src/*/*:
     .dir: snake_case
     .rs: snake_case
   backend/remote-chat-agent/service-core/src:
@@ -205,13 +205,13 @@ ls:
   backend/reporting-service/core/src/*/*:
     .dir: snake_case
     .rs: snake_case
-  backend/reporting-service/rs/src:
+  backend/reporting-service/service/src:
     .dir: regex:(src|domain|application|infrastructure|api|testing)
     .rs: regex:(lib|main|compose|ports|testing)
-  backend/reporting-service/rs/src/*:
+  backend/reporting-service/service/src/*:
     .dir: snake_case
     .rs: snake_case
-  backend/reporting-service/rs/src/*/*:
+  backend/reporting-service/service/src/*/*:
     .dir: snake_case
     .rs: snake_case
   backend/service-kit/src:

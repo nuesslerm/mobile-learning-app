@@ -5,7 +5,7 @@ paths:
   - "backend/remote-chat-agent/cli-driver/src/domain/claude.rs"
   - "backend/remote-chat-agent/cli-driver/src/application/claude_sessions.rs"
   - "libraries/agent-api/exec-testkit/src/bin/scripted-cli.rs"
-  - "backend/remote-chat-agent/rs/tests/flow/real_backends.rs"
+  - "backend/remote-chat-agent/service/tests/flow/real_backends.rs"
 opened: 2026-11-22
 last_verified: 2026-11-22
 links:

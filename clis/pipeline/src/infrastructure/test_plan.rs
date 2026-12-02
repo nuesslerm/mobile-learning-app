@@ -1206,7 +1206,7 @@ mod tests {
         // Given tests of the app, the root workspace, a cli crate, a backend crate and a library, and an e2e test
         let mut plan = json!({"stages": {"flow-tests": [
             {"package": "mla-tamagui", "dir": "frontend/mla-tamagui"}, {"package": "root", "dir": "."},
-            {"crate": "pipeline", "dir": "clis/pipeline"}, {"crate": "rca", "dir": "backend/remote-chat-agent/rs"}, {"crate": "agent-api-hosted", "dir": "libraries/agent-api/agent-api-hosted"},
+            {"crate": "pipeline", "dir": "clis/pipeline"}, {"crate": "rca", "dir": "backend/remote-chat-agent/service"}, {"crate": "agent-api-hosted", "dir": "libraries/agent-api/agent-api-hosted"},
             {"name": "e2e-thing"}]}});
 
         // When each area is kept in a copy of the plan

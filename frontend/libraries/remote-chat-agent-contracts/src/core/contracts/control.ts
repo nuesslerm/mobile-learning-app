@@ -1,7 +1,7 @@
 // frontend/libraries/remote-chat-agent-contracts/src/core/contracts/control.ts
 //
 // `POST /api/control/stop|queue|steer` — see
-// `backend/remote-chat-agent/rs/src/api/routes/control.rs`.
+// `backend/remote-chat-agent/service/src/api/routes/control.rs`.
 import { z } from 'zod';
 
 export const ControlActionSchema = z.enum(['stop', 'queue', 'steer']);
