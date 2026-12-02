@@ -573,3 +573,32 @@ pub(crate) fn workspace_statuses(v: Option<&Value>) -> Value {
         json!(out)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn given_plugin_panel_keys_when_checked_then_publisher_id_and_panel_must_each_be_lowercase_words() {
+        assert!(is_plugin_panel_tab_key("plugin:acme.notes/panel-1"));
+        for bad in ["plugin:acme/notes", "plugin:Acme.notes/p", "plugin:acme.notes/", "plugin:a.b.c/p", "tab:acme.notes/p", &format!("plugin:{}.x/p", "a".repeat(65))] {
+            assert!(!is_plugin_panel_tab_key(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn given_a_value_when_it_is_a_right_sidebar_tab_then_static_tabs_and_plugin_panels_count_and_other_types_do_not() {
+        assert!(is_right_sidebar_tab(&json!("explorer")));
+        assert!(is_right_sidebar_tab(&json!("plugin:acme.notes/p")));
+        assert!(!is_right_sidebar_tab(&json!("nope")));
+        assert!(!is_right_sidebar_tab(&json!(3)));
+    }
+
+    #[test]
+    fn given_a_stored_tab_when_it_is_not_a_valid_tab_then_the_default_is_used() {
+        assert_eq!(right_sidebar_tab(Some(&json!("search")), &json!("explorer")), json!("search"));
+        assert_eq!(right_sidebar_tab(Some(&json!("junk")), &json!("explorer")), json!("explorer"));
+        assert_eq!(right_sidebar_tab(None, &json!("explorer")), json!("explorer"));
+    }
+}

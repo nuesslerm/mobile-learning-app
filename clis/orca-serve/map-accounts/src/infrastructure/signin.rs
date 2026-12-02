@@ -211,3 +211,30 @@ impl SignIns {
         self.with(owner, id, |f| Ok(f.status(accounts)))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn given_a_provider_and_a_url_when_checked_then_only_that_providers_https_sign_in_hosts_count() {
+        assert!(is_sign_in_page("claude", "https://claude.ai/login?x=1"));
+        assert!(is_sign_in_page("codex", "https://auth.openai.com/oauth#frag"));
+        assert!(!is_sign_in_page("codex", "https://claude.ai/login"));
+        assert!(!is_sign_in_page("claude", "http://claude.ai/login"), "not https");
+        assert!(!is_sign_in_page("claude", "https://claude.ai.evil.example/x"));
+    }
+
+    #[test]
+    fn given_the_phases_when_asked_which_are_settled_then_only_signed_in_failed_and_cancelled_are() {
+        assert!(["signedIn", "failed", "cancelled"].into_iter().all(settled));
+        assert!(!["starting", "waiting", "verifying"].into_iter().any(settled));
+    }
+
+    #[test]
+    fn given_a_provider_when_the_prompt_is_built_then_codex_shows_its_code_and_claude_asks_for_one() {
+        assert_eq!(prompt("codex", "u", &json!("ABCD")), json!({ "url": "u", "userCode": "ABCD", "needsCode": false }));
+        assert_eq!(prompt("claude", "u", &json!("ignored")), json!({ "url": "u", "userCode": null, "needsCode": true }));
+    }
+}

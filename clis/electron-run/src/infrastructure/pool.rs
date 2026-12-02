@@ -160,3 +160,25 @@ pub fn status() -> String {
     let users: Vec<String> = (1..=POOL).map(|s| format!("{{\"user\":\"{}\",\"exists\":{},\"rules\":{},\"listener_port\":{}}}", user(s), user_exists(&user(s)), Path::new(&rules_path(s)).exists(), listener_port(s))).collect();
     format!("{{\"pool\":[{}],\"sudoers\":{}}}", users.join(","), Path::new(SUDOERS).exists())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_an_owner_when_the_sudoers_file_is_written_then_it_allows_the_pool_users_and_each_slots_pf_and_launchd_commands_only() {
+        let text = sudoers("markus");
+        assert!(text.starts_with("# Managed by electron-run setup."));
+        assert!(text.contains(&format!("markus ALL=({}) NOPASSWD: ALL", (1..=POOL).map(user).collect::<Vec<_>>().join(","))));
+        assert_eq!(text.matches("/sbin/pfctl -a").count(), 2 * POOL as usize, "two pfctl commands per slot");
+        assert_eq!(text.matches("launchctl bootstrap system").count(), POOL as usize);
+        assert!(!text.contains("NOPASSWD: ALL\nmarkus ALL=(root) NOPASSWD: ALL"), "root is never granted everything");
+    }
+
+    #[test]
+    fn given_a_slot_when_its_names_are_asked_then_the_user_and_label_carry_the_slot_number() {
+        assert!(user(3).ends_with('3') || user(3).contains('3'));
+        assert!(label(3).contains('3'));
+        assert_ne!(user(1), user(2));
+    }
+}

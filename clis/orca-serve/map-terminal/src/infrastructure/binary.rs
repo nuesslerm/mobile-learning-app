@@ -347,3 +347,43 @@ impl Subscription for Binary {
         out
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_a_frame_when_it_is_encoded_and_decoded_then_opcode_stream_seq_and_payload_survive_including_a_seq_above_32_bits() {
+        let seq = (7u64 << 32) | 9;
+        let bytes = encode(3, 42, seq, b"hi");
+        let frame = decode(&bytes).unwrap();
+        assert_eq!((frame.opcode, frame.stream, frame.seq, frame.payload), (3, 42, seq, &b"hi"[..]));
+    }
+
+    #[test]
+    fn given_bytes_that_are_short_or_of_another_kind_or_version_when_decoded_then_none_is_returned() {
+        let good = encode(1, 1, 1, b"");
+        assert!(decode(&good[..HEADER - 1]).is_none());
+        let mut other_kind = good.clone();
+        other_kind[0] ^= 1;
+        assert!(decode(&other_kind).is_none());
+        let mut other_version = good;
+        other_version[1] += 1;
+        assert!(decode(&other_version).is_none());
+    }
+
+    #[test]
+    fn given_text_longer_than_a_chunk_when_it_is_split_then_every_cut_is_on_a_character_boundary_and_nothing_is_lost() {
+        let text = "é".repeat(CHUNK_BYTES);
+        let parts = chunks(&text);
+        assert!(parts.len() > 1 && parts.iter().all(|p| p.len() <= CHUNK_BYTES));
+        assert_eq!(parts.concat(), text);
+        assert!(chunks("").is_empty());
+    }
+
+    #[test]
+    fn given_a_snapshot_when_framed_then_it_is_a_start_one_chunk_per_part_and_an_end() {
+        let frames = snapshot_frames(5, Shape { cols: Some(80), rows: Some(24), seq: 11, truncated: false, by_budget: false }, "hello");
+        assert_eq!(frames.len(), 3);
+    }
+}

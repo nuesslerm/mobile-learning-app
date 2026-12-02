@@ -25,12 +25,6 @@
     },
     {
       "pass": "tests",
-      "package": "clis/electron-run",
-      "message": "ring infrastructure has no contract test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
       "package": "clis/harness-browser/plugins/device-frame-ui",
       "message": "ring adapters has no contract test",
       "reason": "no test of the kind its ring needs yet: issue 117, G1"
@@ -49,19 +43,7 @@
     },
     {
       "pass": "tests",
-      "package": "clis/http",
-      "message": "ring infrastructure has no contract test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
       "package": "clis/lib",
-      "message": "ring infrastructure has no contract test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
-      "package": "clis/orca-serve/map-accounts",
       "message": "ring infrastructure has no contract test",
       "reason": "no test of the kind its ring needs yet: issue 117, G1"
     },
@@ -86,18 +68,6 @@
     {
       "pass": "tests",
       "package": "clis/orca-serve/map-schedules",
-      "message": "ring infrastructure has no contract test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
-      "package": "clis/orca-serve/map-state",
-      "message": "ring infrastructure has no contract test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
-      "package": "clis/orca-serve/map-terminal",
       "message": "ring infrastructure has no contract test",
       "reason": "no test of the kind its ring needs yet: issue 117, G1"
     },

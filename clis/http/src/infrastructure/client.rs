@@ -269,3 +269,33 @@ pub fn form_encode(s: &str) -> String {
 pub fn decode_uri_component(s: &str) -> String {
     percent_decode_str(s).decode_utf8_lossy().into_owned()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_text_with_reserved_characters_when_encoded_as_a_component_then_it_matches_what_javascript_leaves_alone() {
+        assert_eq!(encode_uri_component("a b&c=d/é"), "a%20b%26c%3Dd%2F%C3%A9");
+        assert_eq!(encode_uri_component("-_.!~*'()"), "-_.!~*'()");
+    }
+
+    #[test]
+    fn given_a_value_when_form_encoded_then_a_space_is_a_plus_as_in_url_search_params() {
+        assert_eq!(form_encode("a b+c"), "a+b%2Bc");
+    }
+
+    #[test]
+    fn given_escapes_when_decoded_then_valid_ones_are_read_and_a_broken_one_is_kept_as_written() {
+        assert_eq!(decode_uri_component("a%20b%C3%A9"), "a b\u{e9}");
+        assert_eq!(decode_uri_component("100%"), "100%");
+        assert_eq!(decode_uri_component("%ff"), "\u{fffd}");
+    }
+
+    #[test]
+    fn given_nothing_listening_when_a_local_address_is_asked_then_it_does_not_answer_and_fetches_nothing() {
+        let url = "http://127.0.0.1:9/";
+        assert!(!answers(url, Duration::from_millis(200)));
+        assert_eq!(fetch_local(url, Duration::from_millis(200)), None);
+    }
+}

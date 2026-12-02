@@ -75,3 +75,27 @@ pub fn limits_of(summary: &Value, provider: &str) -> Value {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn given_a_provider_missing_from_the_summary_when_its_limits_are_asked_then_the_entry_is_unavailable() {
+        assert_eq!(limits_of(&json!({ "providers": [] }), "codex")["status"], "unavailable");
+    }
+
+    #[test]
+    fn given_a_provider_whose_limits_failed_when_asked_then_the_error_is_carried() {
+        let summary = json!({ "providers": [{ "provider": "claudeAgent", "limits_error": "no login" }] });
+        let entry = limits_of(&summary, "claude");
+        assert_eq!((entry["status"].clone(), entry["error"].clone(), entry["provider"].clone()), (json!("error"), json!("no login"), json!("claude")));
+    }
+
+    #[test]
+    fn given_a_window_when_mapped_then_the_host_field_names_are_used_and_a_non_object_is_null() {
+        assert_eq!(window(&json!({ "used_percent": 12, "window_minutes": 300, "resets_at_ms": 5 }))["usedPercent"], 12);
+        assert_eq!(window(&json!("x")), Value::Null);
+    }
+}
