@@ -99,7 +99,7 @@ pub fn assert_inferred(line: &Value, service: &str) {
 
 #[cfg(test)]
 mod tests {
-    use crate::{assert_revision, expected_in};
+    use super::{assert_revision, expected_in};
     use serde_json::json;
 
     const PUSHED: &str = "ef90df980456dfb6cf479933f56393be15458446";
