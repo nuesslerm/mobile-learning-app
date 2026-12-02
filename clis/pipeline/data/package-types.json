@@ -166,7 +166,7 @@
       {"path": "src/bin", "rules": {".dir": "kebab-case", ".rs": "kebab-case"}}
     ]
     },
-    "hexagonal-feature": {
+    "ts-feature": {
       "ecosystem": "ts",
       "pure": false,
       "ringRoots": ["src", "."],
@@ -180,39 +180,12 @@
         "testing": ["domain", "data", "state", "ui", "di", "routes"]
       },
       "requiredFiles": ["index.ts|index.tsx"],
-      "requiredAnyOf": [["domain"], ["state"], ["ui"], ["di"], ["routes"]],
+      "requiredAnyOf": [["domain", "data", "state", "ui", "di", "routes"]],
       "allowedRoot": ["index.ts", "index.tsx", "__tests__", "__mocks__", "project.json"],
-      "mayDependOn": ["component-library", "hexagonal-library"],
+      "mayDependOn": ["ts-lib"],
       "mayDevDependOn": []
     },
-    "presentation-feature": {
-      "ecosystem": "ts",
-      "pure": false,
-      "ringRoots": ["src", "."],
-      "rings": { "state": [], "ui": ["state"], "routes": ["ui"] },
-      "requiredFiles": ["index.ts|index.tsx"],
-      "requiredAnyOf": [["ui"], ["routes"]],
-      "allowedRoot": ["index.ts", "index.tsx", "__tests__", "__mocks__", "project.json"],
-      "forbiddenDirs": ["domain", "data", "di"],
-      "mayDependOn": ["component-library", "hexagonal-library"],
-      "mayDevDependOn": []
-    },
-    "component-library": {
-      "ecosystem": "ts",
-      "pure": false,
-      "ringRoots": ["src"],
-      "rings": {
-        "ports": [],
-        "core": ["ports"],
-        "adapters": ["core", "ports"]
-      },
-      "requiredFiles": ["index.ts"],
-      "requiredAnyOf": [["core"]],
-      "allowedRoot": ["index.ts"],
-      "mayDependOn": ["component-library"],
-      "mayDevDependOn": []
-    },
-    "hexagonal-library": {
+    "ts-lib": {
       "ecosystem": "ts",
       "pure": false,
       "ringRoots": ["src"],
@@ -220,12 +193,13 @@
         "ports": [],
         "core": ["ports"],
         "adapters": ["core", "ports"],
-        "testing": ["core", "ports", "adapters"]
+        "ui": ["core", "ports"],
+        "testing": ["core", "ports", "adapters", "ui"]
       },
       "requiredFiles": ["index.ts"],
-      "requiredAnyOf": [["core"]],
+      "requiredAnyOf": [["ports", "core", "adapters", "ui"]],
       "allowedRoot": ["index.ts"],
-      "mayDependOn": ["hexagonal-library"],
+      "mayDependOn": ["ts-lib"],
       "mayDevDependOn": []
     }
   }
