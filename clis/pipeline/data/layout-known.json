@@ -13,12 +13,6 @@
     },
     {
       "pass": "tests",
-      "package": "backend/remote-chat-agent/group-terminal",
-      "message": "ring domain has no unit test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
       "package": "clis/conductor-serve",
       "message": "ring domain has no unit test",
       "reason": "no test of the kind its ring needs yet: issue 117, G1"
@@ -55,12 +49,6 @@
     },
     {
       "pass": "tests",
-      "package": "clis/harness-browser",
-      "message": "ring domain has no unit test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
       "package": "clis/harness-flow",
       "message": "ring infrastructure has no contract test",
       "reason": "no test of the kind its ring needs yet: issue 117, G1"
@@ -80,12 +68,6 @@
     {
       "pass": "tests",
       "package": "clis/orca-serve/core",
-      "message": "ring domain has no unit test",
-      "reason": "no test of the kind its ring needs yet: issue 117, G1"
-    },
-    {
-      "pass": "tests",
-      "package": "clis/orca-serve/crypto",
       "message": "ring domain has no unit test",
       "reason": "no test of the kind its ring needs yet: issue 117, G1"
     },

@@ -88,3 +88,44 @@ impl PairingOffer {
         bytes.try_into().ok()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::ports::Device;
+
+    fn offer() -> PairingOffer {
+        PairingOffer::direct("wss://host.example/ws", &Device { id: "dev-1".into(), token: "tok".into() }, &[7u8; 32])
+    }
+
+    #[test]
+    fn given_a_direct_offer_when_it_is_written_as_a_link_and_read_back_then_it_is_the_same_offer() {
+        let link = offer().to_uri();
+        assert!(link.starts_with("orca://pair?code="));
+        assert_eq!(PairingOffer::parse(&link), Ok(offer()));
+    }
+
+    #[test]
+    fn given_the_bare_code_with_spaces_around_it_when_parsed_then_it_is_accepted_as_the_paste_box_does() {
+        let link = offer().to_uri();
+        let code = link.trim_start_matches("orca://pair?code=");
+        assert_eq!(PairingOffer::parse(&format!("  {code}\n")), Ok(offer()));
+    }
+
+    #[test]
+    fn given_input_that_is_not_an_offer_when_parsed_then_the_refusal_says_why() {
+        assert_eq!(PairingOffer::parse("https://example.com/x"), Err(OfferRefusal::NotAPairingLink));
+        assert_eq!(PairingOffer::parse("!!not base64!!"), Err(OfferRefusal::BadCode));
+        let empty_token = PairingOffer { device_token: String::new(), ..offer() };
+        assert_eq!(PairingOffer::parse(&empty_token.to_uri()), Err(OfferRefusal::BadOffer));
+        let old = PairingOffer { v: 1, ..offer() };
+        assert_eq!(PairingOffer::parse(&old.to_uri()), Err(OfferRefusal::BadOffer));
+    }
+
+    #[test]
+    fn given_an_offer_when_the_host_key_is_read_then_it_is_the_32_bytes_it_was_made_from() {
+        assert_eq!(offer().host_public(), Some([7u8; 32]));
+        let short = PairingOffer { public_key_b64: "AAAA".into(), ..offer() };
+        assert_eq!(short.host_public(), None);
+    }
+}

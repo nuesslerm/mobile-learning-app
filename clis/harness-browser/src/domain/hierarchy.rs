@@ -56,3 +56,44 @@ pub(crate) fn diff(scope: &str, before: Option<&[Value]>, after: &[Value]) -> Va
         .collect();
     json!({ "platform": "browser", "scope": scope, "baseline": true, "added": additions, "removed": removed, "changed": changes })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(frame: &str, role: &str, name: &str) -> Value {
+        json!({ "frame": frame, "role": role, "name": name })
+    }
+
+    #[test]
+    fn given_no_baseline_when_the_hierarchy_is_diffed_then_nothing_is_reported_and_the_baseline_flag_is_false() {
+        let diff = diff("page", None, &[row("main", "button", "Save")]);
+        assert_eq!((diff["baseline"].clone(), diff["added"].clone()), (json!(false), json!([])));
+    }
+
+    #[test]
+    fn given_a_baseline_when_a_row_appears_disappears_and_is_renamed_then_each_is_reported_in_its_own_list() {
+        let before = [row("main", "button", "Save"), row("main", "link", "Help"), row("main", "heading", "Title")];
+        let after = [row("main", "button", "Save"), row("main", "heading", "Title"), row("main", "textbox", "Name")];
+        let diff = diff("page", Some(&before), &after);
+        assert_eq!(diff["added"], json!([row("main", "textbox", "Name")]));
+        assert_eq!(diff["removed"], json!([row("main", "link", "Help")]));
+        assert_eq!(diff["changed"], json!([]));
+    }
+
+    #[test]
+    fn given_a_row_with_an_id_when_its_label_changes_then_it_is_one_changed_row_and_not_an_add_and_a_remove() {
+        let before = [json!({ "frame": "main", "role": "button", "id": "save", "name": "Save" })];
+        let after = [json!({ "frame": "main", "role": "button", "id": "save", "name": "Saved" })];
+        let diff = diff("page", Some(&before), &after);
+        assert_eq!((diff["added"].clone(), diff["removed"].clone()), (json!([]), json!([])));
+        assert_eq!(diff["changed"][0]["after"]["name"], "Saved");
+    }
+
+    #[test]
+    fn given_two_identical_rows_when_one_is_dropped_then_exactly_one_is_reported_removed() {
+        let before = [row("main", "button", "Ok"), row("main", "button", "Ok")];
+        let after = [row("main", "button", "Ok")];
+        assert_eq!(diff("page", Some(&before), &after)["removed"].as_array().unwrap().len(), 1);
+    }
+}

@@ -70,3 +70,39 @@ impl MetaLog {
         Since { events: log.events.iter().filter(|e| e.seq > after).cloned().collect(), lost: after + 1 < oldest }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_three_removals_when_the_stream_is_read_then_they_are_numbered_from_one_and_since_returns_only_the_later_ones() {
+        let log = MetaLog::new("w");
+        for terminal in ["a", "b", "c"] {
+            log.remove(terminal);
+        }
+        assert_eq!(log.seq(), 3);
+        let since = log.since(1);
+        assert_eq!(since.events.iter().map(|e| e.seq).collect::<Vec<_>>(), [2, 3]);
+        assert!(!since.lost);
+    }
+
+    #[test]
+    fn given_more_events_than_the_tail_keeps_when_an_old_seq_asks_then_the_stream_says_it_lost_events() {
+        let log = MetaLog::new("w");
+        for n in 0..(KEEP + 10) {
+            log.remove(&format!("t{n}"));
+        }
+        assert!(log.since(2).lost);
+        assert!(!log.since(log.seq() - 5).lost);
+        assert_eq!(log.since(0).events.len(), KEEP);
+    }
+
+    #[test]
+    fn given_a_watcher_when_a_change_is_recorded_then_it_is_woken_with_the_new_seq() {
+        let log = MetaLog::new("w");
+        let watcher = log.watch();
+        log.remove("a");
+        assert_eq!(*watcher.borrow(), 1);
+    }
+}
