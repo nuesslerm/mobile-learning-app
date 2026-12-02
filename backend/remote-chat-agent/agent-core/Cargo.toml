@@ -30,4 +30,6 @@ rca-agent-core = { path = ".", features = ["testing"] }
 tokio.workspace = true
 
 [package.metadata.arch]
-type = "rust-flat-core"
+type = "rust-lib"
+flat = true
+pure = true

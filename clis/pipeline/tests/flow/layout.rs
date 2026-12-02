@@ -24,7 +24,11 @@ fn manifest_with(generated: Value) -> String {
 }
 
 fn crate_at(root: &Path, dir: &str, name: &str, ty: Option<&str>, deps: &str, files: &[&str]) {
-    let arch = ty.map(|t| format!("[package.metadata.arch]\ntype = \"{t}\"\n")).unwrap_or_default();
+    let arch = ty.map(|t| {
+        let mut parts = t.split('+');
+        let flags: String = parts.clone().skip(1).map(|flag| format!("{flag} = true\n")).collect();
+        format!("[package.metadata.arch]\ntype = \"{}\"\n{flags}", parts.next().unwrap_or(t))
+    }).unwrap_or_default();
     put(root, &format!("{dir}/Cargo.toml"), &format!("[package]\nname = \"{name}\"\n{arch}{deps}"));
     for file in files {
         put(root, &format!("{dir}/src/{file}"), "");
@@ -33,8 +37,8 @@ fn crate_at(root: &Path, dir: &str, name: &str, ty: Option<&str>, deps: &str, fi
 
 /// A service: a core with a domain and a use-case ring, and the rs crate over it.
 fn service(root: &Path) {
-    crate_at(root, "backend/svc/core", "svc-core", Some("rust-core"), "", &["lib.rs", "domain/mod.rs", "application/mod.rs"]);
-    crate_at(root, "backend/svc/rs", "svc-rs", Some("rust-rs"), "[dependencies]\nsvc-core = { path = \"../core\" }\n", &["lib.rs", "main.rs", "api/mod.rs", "infrastructure/mod.rs"]);
+    crate_at(root, "backend/svc/core", "svc-core", Some("rust-service+pure"), "", &["lib.rs", "domain/mod.rs", "application/mod.rs"]);
+    crate_at(root, "backend/svc/rs", "svc-rs", Some("rust-service"), "[dependencies]\nsvc-core = { path = \"../core\" }\n", &["lib.rs", "main.rs", "api/mod.rs", "infrastructure/mod.rs"]);
 }
 
 fn run(root: &Path, extra: &[&str]) -> RunResult {
@@ -69,7 +73,7 @@ fn a_well_formed_service_passes_every_pass() {
 fn a_core_without_a_ring_is_reported_and_only_strict_fails() {
     // Given a core that has neither a domain nor an application ring
     let dir = repo();
-    crate_at(dir.path(), "backend/svc/core", "svc-core", Some("rust-core"), "", &["lib.rs"]);
+    crate_at(dir.path(), "backend/svc/core", "svc-core", Some("rust-service+pure"), "", &["lib.rs"]);
     // When the check runs without and with --strict
     let report_only = run(dir.path(), &[]);
     let strict = run(dir.path(), &["--strict"]);
@@ -82,32 +86,16 @@ fn a_core_without_a_ring_is_reported_and_only_strict_fails() {
 }
 
 #[test]
-fn a_directory_the_type_does_not_know_and_a_forbidden_ring_are_reported() {
-    // Given an rs crate with a stray ring directory and a core with an api ring
+fn a_directory_or_file_the_type_does_not_know_is_reported() {
+    // Given an rs crate with a stray ring directory
     let dir = repo();
     service(dir.path());
     put(dir.path(), "backend/svc/rs/src/misc/mod.rs", "");
-    put(dir.path(), "backend/svc/core/src/api/mod.rs", "");
     // When the check runs
     let found = report(&run(dir.path(), &[]));
-    // Then each is a placement finding on its own package
+    // Then it is a placement finding on its own package
     let placement = messages(&found, "placement");
-    assert!(placement.iter().any(|m| m.starts_with("backend/svc/rs:") && m.contains("src/misc is not part of type rust-rs")), "{placement:?}");
-    assert!(placement.iter().any(|m| m.starts_with("backend/svc/core:") && m.contains("forbids src/api")), "{placement:?}");
-}
-
-#[test]
-fn a_core_that_depends_on_the_rs_crate_breaks_the_edge_rule() {
-    // Given a core that names the rs crate built on it
-    let dir = repo();
-    service(dir.path());
-    crate_at(dir.path(), "backend/svc/core", "svc-core", Some("rust-core"), "[dependencies]\nsvc-rs = { path = \"../rs\" }\n", &["lib.rs", "domain/mod.rs"]);
-    // When the check runs
-    let found = report(&run(dir.path(), &[]));
-    // Then the edge is reported against the core, with the types it may depend on
-    let edges = messages(&found, "edges");
-    assert_eq!(edges.len(), 1, "{edges:?}");
-    assert!(edges[0].contains("backend/svc/core: depends on svc-rs (rust-rs)") && edges[0].contains("may depend on [rust-core, rust-contract, rust-group]"), "{edges:?}");
+    assert!(placement.iter().any(|m| m.starts_with("backend/svc/rs:") && m.contains("src/misc is not part of type rust-service")), "{placement:?}");
 }
 
 #[test]
@@ -115,23 +103,23 @@ fn a_testkit_is_reachable_through_dev_and_optional_dependencies_only() {
     // Given a testkit, a crate that dev-depends on it, one that holds it behind a feature, and one that depends on it outright
     let dir = repo();
     let root = dir.path();
-    crate_at(root, "libraries/kit", "kit", Some("rust-testkit"), "", &["lib.rs"]);
-    crate_at(root, "libraries/a", "a", Some("rust-contract"), "[dev-dependencies]\nkit = { path = \"../kit\" }\n", &["lib.rs"]);
-    crate_at(root, "libraries/b", "b", Some("rust-contract"), "[dependencies]\nkit = { path = \"../kit\", optional = true }\n", &["lib.rs"]);
+    crate_at(root, "libraries/kit", "kit", Some("rust-lib+devOnly"), "", &["lib.rs"]);
+    crate_at(root, "libraries/a", "a", Some("rust-lib+pure+kernel"), "[dev-dependencies]\nkit = { path = \"../kit\" }\n", &["lib.rs"]);
+    crate_at(root, "libraries/b", "b", Some("rust-lib+pure+kernel"), "[dependencies]\nkit = { path = \"../kit\", optional = true }\n", &["lib.rs"]);
     crate_at(root, "libraries/c", "c", None, "[dependencies]\nkit = { path = \"../kit\" }\n", &["lib.rs"]);
     // When the check runs
     let found = report(&run(root, &[]));
     // Then only the outright dependency is reported, even from a package with no type
     let edges = messages(&found, "edges");
     assert_eq!(edges.len(), 1, "{edges:?}");
-    assert!(edges[0].starts_with("libraries/c: depends on kit (rust-testkit), which is reachable only through dev-dependencies"), "{edges:?}");
+    assert!(edges[0].starts_with("libraries/c: depends on kit (rust-lib), which is reachable only through dev-dependencies"), "{edges:?}");
 }
 
 #[test]
 fn a_pure_crate_naming_an_io_crate_is_reported() {
     // Given a contract crate that depends on an HTTP client
     let dir = repo();
-    crate_at(dir.path(), "libraries/wire", "wire", Some("rust-contract"), "[dependencies]\nreqwest = \"0.12\"\n", &["lib.rs"]);
+    crate_at(dir.path(), "libraries/wire", "wire", Some("rust-lib+pure+kernel"), "[dependencies]\nreqwest = \"0.12\"\n", &["lib.rs"]);
     // When the check runs
     let found = report(&run(dir.path(), &[]));
     // Then the dependency is reported
@@ -245,9 +233,9 @@ fn the_ls_lint_keys_of_every_typed_package_come_from_the_manifest() {
     let dir = ls_repo();
     let root = dir.path();
     service(root);
-    crate_at(root, "libraries/wire", "wire", Some("rust-contract"), "", &["lib.rs", "domain/mod.rs"]);
-    crate_at(root, "backend/svc/group-x", "group-x", Some("rust-flat-adapter"), "", &["lib.rs", "infrastructure/mod.rs"]);
-    crate_at(root, "backend/svc/group-y", "group-y", Some("rust-flat-adapter"), "", &["lib.rs", "infrastructure/mod.rs"]);
+    crate_at(root, "libraries/wire", "wire", Some("rust-lib+pure+kernel"), "", &["lib.rs", "domain/mod.rs"]);
+    crate_at(root, "backend/svc/group-x", "group-x", Some("rust-lib+io"), "", &["lib.rs", "infrastructure/mod.rs"]);
+    crate_at(root, "backend/svc/group-y", "group-y", Some("rust-lib+io"), "", &["lib.rs", "infrastructure/mod.rs"]);
     // When the check reports and then rewrites the region
     let before = report(&run(root, &[]));
     run(root, &["--write"]);
@@ -255,11 +243,11 @@ fn the_ls_lint_keys_of_every_typed_package_come_from_the_manifest() {
     let after = report(&run(root, &["--strict"]));
     // Then the stale region was drift, each package got keys of its type, and the hand-written key stayed
     assert_eq!(messages(&before, "drift").len(), 1, "{before}");
-    assert!(text.contains("  backend/svc/core/src:\n    .dir: regex:(src|domain|application|testing)\n    .rs: regex:(lib|testing)\n"), "{text}");
+    assert!(text.contains("  backend/svc/core/src:\n    .dir: regex:(src|domain|application|infrastructure|api|testing)\n    .rs: regex:(lib|main|compose|ports|testing)\n"), "{text}");
     assert!(text.contains("  backend/svc/rs/src/*/*:\n    .dir: snake_case"), "{text}");
-    assert!(text.contains("  libraries/wire/src:\n    .dir: regex:(src|domain|testing)"), "{text}");
+    assert!(text.contains("  libraries/wire/src:\n    .dir: regex:(src|domain|application|infrastructure|testing|bin)"), "{text}");
     for group in ["group-x", "group-y"] {
-        assert!(text.contains(&format!("  backend/svc/{group}/src:\n    .dir: regex:(src|domain|infrastructure|testing)\n    .rs: regex:(lib|domain|testing)\n")), "{text}");
+        assert!(text.contains(&format!("  backend/svc/{group}/src:\n    .dir: regex:(src|domain|application|infrastructure|testing|bin)\n    .rs: regex:(lib|testing)\n")), "{text}");
     }
     assert!(text.contains("  hand/written:\n    .rs: snake_case\n"), "{text}");
     assert_eq!(after["findings"].as_array().unwrap().len(), 0, "{after}");
@@ -272,7 +260,7 @@ fn a_package_added_without_regenerating_is_ls_lint_drift() {
     let root = dir.path();
     service(root);
     run(root, &["--write"]);
-    crate_at(root, "libraries/wire", "wire", Some("rust-contract"), "", &["lib.rs"]);
+    crate_at(root, "libraries/wire", "wire", Some("rust-lib+pure+kernel"), "", &["lib.rs"]);
     // When the check runs strictly
     let r = run(root, &["--strict"]);
     // Then the stale region fails the run and names the command that fixes it
@@ -288,13 +276,13 @@ fn a_hand_edited_generated_key_is_overwritten_not_kept() {
     let root = dir.path();
     service(root);
     run(root, &["--write"]);
-    std::fs::write(root.join(".ls-lint.yml"), ls_lint(root).replace(".rs: regex:(lib|testing)", ".rs: snake_case")).unwrap();
+    std::fs::write(root.join(".ls-lint.yml"), ls_lint(root).replace(".rs: regex:(lib|main|compose|ports|testing)", ".rs: snake_case")).unwrap();
     // When the check runs and then rewrites
     let stale = messages(&report(&run(root, &[])), "drift");
     run(root, &["--write"]);
     // Then the loosening was drift and the rewrite restores the manifest's rule
     assert_eq!(stale.len(), 1, "{stale:?}");
-    assert!(ls_lint(root).contains(".rs: regex:(lib|testing)"));
+    assert!(ls_lint(root).contains(".rs: regex:(lib|main|compose|ports|testing)"));
 }
 
 #[test]
@@ -302,8 +290,8 @@ fn a_key_is_generated_only_for_a_directory_the_package_has() {
     // Given two testkits, one with a src/bin directory and one without
     let dir = ls_repo();
     let root = dir.path();
-    crate_at(root, "libraries/kit-a", "kit-a", Some("rust-testkit"), "", &["lib.rs", "bin/tool.rs"]);
-    crate_at(root, "libraries/kit-b", "kit-b", Some("rust-testkit"), "", &["lib.rs"]);
+    crate_at(root, "libraries/kit-a", "kit-a", Some("rust-lib+devOnly"), "", &["lib.rs", "bin/tool.rs"]);
+    crate_at(root, "libraries/kit-b", "kit-b", Some("rust-lib+devOnly"), "", &["lib.rs"]);
     // When the region is generated
     run(root, &["--write"]);
     // Then only the first gets a src/bin key, so no key names a path that does not exist
@@ -348,7 +336,7 @@ fn a_known_entry_that_no_longer_occurs_must_be_removed() {
     let root = dir.path();
     crate_at(root, "libraries/old", "old", None, "", &["lib.rs"]);
     run(root, &["--write-known"]);
-    crate_at(root, "libraries/old", "old", Some("rust-contract"), "", &["lib.rs", "domain/mod.rs"]);
+    crate_at(root, "libraries/old", "old", Some("rust-lib+pure+kernel"), "", &["lib.rs", "domain/mod.rs"]);
     // When the check runs strictly
     let r = run(root, &["--strict"]);
     // Then the stale entry is a finding, and rewriting the known file empties it
@@ -399,10 +387,10 @@ fn a_known_missing_required_file_is_recorded_and_a_planted_one_fails() {
     // Given a rs crate missing main.rs that is recorded as known, then a core missing lib.rs planted
     let dir = repo();
     let root = dir.path();
-    crate_at(root, "backend/svc/rs", "svc-rs", Some("rust-rs"), "", &["lib.rs", "api/mod.rs", "infrastructure/mod.rs"]);
+    crate_at(root, "backend/svc/rs", "svc-rs", Some("rust-service"), "", &["lib.rs", "api/mod.rs", "infrastructure/mod.rs"]);
     run(root, &["--write-known"]);
     let known = run(root, &["--strict"]);
-    crate_at(root, "backend/svc/core", "svc-core", Some("rust-core"), "", &["domain/mod.rs"]);
+    crate_at(root, "backend/svc/core", "svc-core", Some("rust-service+pure"), "", &["domain/mod.rs"]);
     // When the check runs strictly again
     let planted = run(root, &["--strict"]);
     // Then only the planted missing lib.rs fails
@@ -502,77 +490,20 @@ fn dep(path: &str, name: &str) -> String {
 }
 
 #[test]
-fn a_group_depends_on_contracts_and_cores_never_on_another_group_an_adapter_or_the_rs_crate() {
-    // Given a contract, a core, a flat adapter and an rs crate, and three groups: one on the contract and the core, one on another group, one on all the rest
-    let dir = repo();
-    let root = dir.path();
-    crate_at(root, "libraries/proto", "proto", Some("rust-contract"), "", &["lib.rs"]);
-    crate_at(root, "backend/rca/core", "rca-core-x", Some("rust-core"), "", &["lib.rs", "domain/mod.rs"]);
-    crate_at(root, "backend/rca/adapter", "rca-adapter", Some("rust-flat-adapter"), "", &["lib.rs"]);
-    crate_at(root, "backend/rca/rs", "rca-rs", Some("rust-rs"), "", &["lib.rs", "main.rs", "api/mod.rs", "infrastructure/mod.rs"]);
-    crate_at(root, "backend/rca/group-ok", "group-ok", Some("rust-group"), &format!("[dependencies]\n{}{}", dep("../../../libraries/proto", "proto"), dep("../core", "rca-core-x")), &["lib.rs"]);
-    crate_at(root, "backend/rca/group-twin", "group-twin", Some("rust-group"), &format!("[dependencies]\n{}", dep("../group-ok", "group-ok")), &["lib.rs"]);
-    crate_at(root, "backend/rca/group-bad", "group-bad", Some("rust-group"), &format!("[dependencies]\n{}{}", dep("../adapter", "rca-adapter"), dep("../rs", "rca-rs")), &["lib.rs"]);
-    // When the check runs
-    let edges = messages(&report(&run(root, &[])), "edges");
-    // Then the group on another group, on an adapter and on the rs crate are named, and the first group is not
-    assert_eq!(edges.len(), 3, "{edges:?}");
-    assert!(edges.iter().any(|e| e.starts_with("backend/rca/group-twin: depends on group-ok (rust-group)")), "{edges:?}");
-    assert!(edges.iter().any(|e| e.starts_with("backend/rca/group-bad: depends on rca-adapter (rust-flat-adapter)")), "{edges:?}");
-    assert!(edges.iter().any(|e| e.starts_with("backend/rca/group-bad: depends on rca-rs (rust-rs)")), "{edges:?}");
-}
-
-#[test]
-fn a_core_and_an_rs_crate_may_name_a_group_and_a_flat_adapter_may_not_name_an_adapter() {
-    // Given a group, a core and an rs crate that depend on it, and a flat adapter that depends on a second flat adapter
-    let dir = repo();
-    let root = dir.path();
-    crate_at(root, "backend/rca/group-a", "group-a", Some("rust-group"), "", &["lib.rs"]);
-    crate_at(root, "backend/rca/core", "rca-core-x", Some("rust-core"), &format!("[dependencies]\n{}", dep("../group-a", "group-a")), &["lib.rs", "domain/mod.rs"]);
-    crate_at(root, "backend/rca/rs", "rca-rs", Some("rust-rs"), &format!("[dependencies]\n{}", dep("../group-a", "group-a")), &["lib.rs", "main.rs", "api/mod.rs", "infrastructure/mod.rs"]);
-    crate_at(root, "backend/rca/host", "rca-host", Some("rust-flat-adapter"), &format!("[dependencies]\n{}", dep("../speech", "rca-speech")), &["lib.rs"]);
-    crate_at(root, "backend/rca/speech", "rca-speech", Some("rust-flat-adapter"), "", &["lib.rs"]);
-    // When the check runs
-    let edges = messages(&report(&run(root, &[])), "edges");
-    // Then only the adapter on the adapter is named
-    assert_eq!(edges.len(), 1, "{edges:?}");
-    assert!(edges[0].starts_with("backend/rca/host: depends on rca-speech (rust-flat-adapter)"), "{edges:?}");
-}
-
-#[test]
-fn a_contract_names_only_contracts_and_a_single_hexagon_names_no_crate_beside_contracts_and_libraries() {
-    // Given a contract on a core, a contract on a contract, a single hexagon on a core and one on a contract
-    let dir = repo();
-    let root = dir.path();
-    crate_at(root, "libraries/a", "a", Some("rust-contract"), "", &["lib.rs"]);
-    crate_at(root, "libraries/b", "b", Some("rust-contract"), &format!("[dependencies]\n{}", dep("../a", "a")), &["lib.rs"]);
-    crate_at(root, "backend/c/core", "c-core", Some("rust-core"), "", &["lib.rs", "domain/mod.rs"]);
-    crate_at(root, "libraries/d", "d", Some("rust-contract"), &format!("[dependencies]\n{}", dep("../../backend/c/core", "c-core")), &["lib.rs"]);
-    crate_at(root, "clis/e", "e", Some("rust-single-hexagon"), &format!("[dependencies]\n{}", dep("../../backend/c/core", "c-core")), &["lib.rs", "domain.rs", "adapters/mod.rs", "bin/mod.rs"]);
-    crate_at(root, "clis/f", "f", Some("rust-single-hexagon"), &format!("[dependencies]\n{}", dep("../../libraries/a", "a")), &["lib.rs", "domain.rs", "adapters/mod.rs", "bin/mod.rs"]);
-    // When the check runs
-    let edges = messages(&report(&run(root, &[])), "edges");
-    // Then the contract on the core and the hexagon on the core are the two findings
-    assert_eq!(edges.len(), 2, "{edges:?}");
-    assert!(edges.iter().any(|e| e.starts_with("libraries/d: depends on c-core (rust-core)")), "{edges:?}");
-    assert!(edges.iter().any(|e| e.starts_with("clis/e: depends on c-core (rust-core)")), "{edges:?}");
-}
-
-#[test]
 fn a_pure_package_naming_a_library_is_reported_and_a_cli_crate_naming_one_is_not() {
     // Given an adapter library, a pure core and a pure group that depend on it, and a cli crate and an rs crate that do
     let dir = repo();
     let root = dir.path();
-    crate_at(root, "libraries/kit", "kit", Some("library"), "", &["lib.rs"]);
-    crate_at(root, "backend/s/core", "s-core", Some("rust-core"), &format!("[dependencies]\n{}", dep("../../../libraries/kit", "kit")), &["lib.rs", "domain/mod.rs"]);
-    crate_at(root, "backend/s/group-a", "group-a", Some("rust-group"), &format!("[dependencies]\n{}", dep("../../../libraries/kit", "kit")), &["lib.rs"]);
-    crate_at(root, "clis/tool", "tool", Some("cli-crate"), &format!("[dependencies]\n{}", dep("../../libraries/kit", "kit")), &["main.rs"]);
-    crate_at(root, "backend/s/rs", "s-rs", Some("rust-rs"), &format!("[dependencies]\n{}", dep("../../../libraries/kit", "kit")), &["lib.rs", "main.rs", "api/mod.rs", "infrastructure/mod.rs"]);
+    crate_at(root, "libraries/kit", "kit", Some("rust-lib+io+noConsumerDeps"), "", &["lib.rs"]);
+    crate_at(root, "backend/s/core", "s-core", Some("rust-service+pure"), &format!("[dependencies]\n{}", dep("../../../libraries/kit", "kit")), &["lib.rs", "domain/mod.rs"]);
+    crate_at(root, "backend/s/group-a", "group-a", Some("rust-lib+pure"), &format!("[dependencies]\n{}", dep("../../../libraries/kit", "kit")), &["lib.rs"]);
+    crate_at(root, "clis/tool", "tool", Some("rust-cli"), &format!("[dependencies]\n{}", dep("../../libraries/kit", "kit")), &["main.rs"]);
+    crate_at(root, "backend/s/rs", "s-rs", Some("rust-service"), &format!("[dependencies]\n{}", dep("../../../libraries/kit", "kit")), &["lib.rs", "main.rs", "api/mod.rs", "infrastructure/mod.rs"]);
     // When the check runs
     let edges = messages(&report(&run(root, &[])), "edges");
     // Then only the core and the group are named, as pure packages that do I/O through the library
     assert_eq!(edges.len(), 2, "{edges:?}");
-    assert!(edges.iter().all(|e| e.contains("a pure package depends on kit (library), which does I/O")), "{edges:?}");
+    assert!(edges.iter().all(|e| e.contains("a pure package depends on kit (rust-lib), which does I/O")), "{edges:?}");
 }
 
 #[test]
@@ -580,9 +511,9 @@ fn a_library_dev_depending_on_its_consumer_is_reported_and_a_contract_below_it_i
     // Given a library, a contract below it, a cli crate that consumes it, and the library's dev-dependencies on the consumer and on the contract
     let dir = repo();
     let root = dir.path();
-    crate_at(root, "libraries/proto", "proto", Some("rust-contract"), "", &["lib.rs"]);
-    crate_at(root, "libraries/kit", "kit", Some("library"), &format!("[dependencies]\n{}[dev-dependencies]\n{}{}", dep("../proto", "proto"), dep("../../clis/tool", "tool"), dep("../proto", "proto")), &["lib.rs"]);
-    crate_at(root, "clis/tool", "tool", Some("cli-crate"), &format!("[dependencies]\n{}", dep("../../libraries/kit", "kit")), &["main.rs"]);
+    crate_at(root, "libraries/proto", "proto", Some("rust-lib+pure+kernel"), "", &["lib.rs"]);
+    crate_at(root, "libraries/kit", "kit", Some("rust-lib+io+noConsumerDeps"), &format!("[dependencies]\n{}[dev-dependencies]\n{}{}", dep("../proto", "proto"), dep("../../clis/tool", "tool"), dep("../proto", "proto")), &["lib.rs"]);
+    crate_at(root, "clis/tool", "tool", Some("rust-cli"), &format!("[dependencies]\n{}", dep("../../libraries/kit", "kit")), &["main.rs"]);
     // When the check runs
     let edges = messages(&report(&run(root, &[])), "edges");
     // Then the consumer is the one finding, and the contract below the library passes
@@ -595,14 +526,14 @@ fn a_testkit_named_as_a_normal_dependency_by_a_cli_crate_is_reported_and_as_a_de
     // Given a testkit, a cli crate that dev-depends on it and another that names it outright
     let dir = repo();
     let root = dir.path();
-    crate_at(root, "clis/kit", "kit", Some("rust-testkit"), "", &["lib.rs"]);
-    crate_at(root, "clis/a", "a", Some("cli-crate"), &format!("[dev-dependencies]\n{}", dep("../kit", "kit")), &["main.rs"]);
-    crate_at(root, "clis/b", "b", Some("cli-crate"), &format!("[dependencies]\n{}", dep("../kit", "kit")), &["main.rs"]);
+    crate_at(root, "clis/kit", "kit", Some("rust-lib+devOnly"), "", &["lib.rs"]);
+    crate_at(root, "clis/a", "a", Some("rust-cli"), &format!("[dev-dependencies]\n{}", dep("../kit", "kit")), &["main.rs"]);
+    crate_at(root, "clis/b", "b", Some("rust-cli"), &format!("[dependencies]\n{}", dep("../kit", "kit")), &["main.rs"]);
     // When the check runs
     let edges = messages(&report(&run(root, &[])), "edges");
     // Then only the outright dependency is reported
     assert_eq!(edges.len(), 1, "{edges:?}");
-    assert!(edges[0].starts_with("clis/b: depends on kit (rust-testkit), which is reachable only through dev-dependencies"), "{edges:?}");
+    assert!(edges[0].starts_with("clis/b: depends on kit (rust-lib), which is reachable only through dev-dependencies"), "{edges:?}");
 }
 
 #[test]
@@ -623,10 +554,10 @@ fn the_shape_table_lists_every_type_of_the_manifest_and_follows_an_edit_of_it() 
     for ty in manifest["types"].as_object().unwrap().keys() {
         assert!(table.contains(&format!("| `{ty}` |")), "{ty} missing: {table}");
     }
-    assert!(table.contains("| `rust-core` | rust | yes | domain; application -> domain;"), "{table}");
+    assert!(table.contains("| `rust-service` | rust | no | domain; application -> domain; infrastructure -> application, domain; api -> application, domain; testing -> domain, application |"), "{table}");
     assert!(messages(&report(&run(root, &[])), "drift").is_empty());
     // And when a type's forbidden directory is added in the manifest, the doc is stale until regenerated
-    manifest["types"]["cli-crate"]["forbiddenDirs"] = serde_json::json!(["planted_dir"]);
+    manifest["types"]["rust-cli"]["forbiddenDirs"] = serde_json::json!(["planted_dir"]);
     put(root, "clis/pipeline/data/package-types.json", &manifest.to_string());
     assert_eq!(messages(&report(&run(root, &[])), "drift").len(), 1);
     run(root, &["--write"]);
@@ -672,7 +603,7 @@ fn the_test_table_names_every_ring_of_the_feature_and_service_types() {
 
     // When each ring other than the doubles is looked up in the table
     let mut missing = Vec::new();
-    for ty in ["ts-feature", "ts-lib", "rust-core", "rust-rs"] {
+    for ty in ["ts-feature", "ts-lib", "rust-service", "rust-lib", "rust-cli"] {
         for ring in manifest["types"][ty]["rings"].as_object().unwrap().keys().filter(|ring| *ring != "testing") {
             if !section.contains(&format!("| {ring} |")) {
                 missing.push(format!("{ty}/{ring}"));

@@ -55,4 +55,4 @@ shared = ["tests/e2e/compare_support.rs", "tests/e2e/rca.rs", "tests/flow/suppor
 src = ["src/lib.rs", "src/bin/**", "src/infrastructure/dispatch.rs", "src/infrastructure/dispatch_run.rs", "src/infrastructure/rca_client.rs", "src/domain/run_format.rs", "src/infrastructure/help_table.rs", "src/help/**"]
 
 [package.metadata.arch]
-type = "cli-crate"
+type = "rust-cli"

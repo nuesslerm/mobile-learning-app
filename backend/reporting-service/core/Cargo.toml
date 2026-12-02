@@ -19,4 +19,5 @@ tracing.workspace = true
 tokio = { workspace = true, features = ["rt", "time", "sync", "macros"] }
 
 [package.metadata.arch]
-type = "rust-core"
+type = "rust-service"
+pure = true

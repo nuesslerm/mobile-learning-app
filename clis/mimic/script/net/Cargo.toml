@@ -22,4 +22,4 @@ mimic-script-core = { version = "0.1.6", registry = "mla", features = ["testing"
 flate2 = "1"
 
 [package.metadata.arch]
-type = "cli-crate"
+type = "rust-cli"

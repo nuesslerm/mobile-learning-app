@@ -25,4 +25,6 @@ agent-api-proto = { path = "../agent-api-proto", features = ["testing"] }
 uses = ["wf-mimic"]
 
 [package.metadata.arch]
-type = "rust-contract"
+type = "rust-lib"
+kernel = true
+pure = true

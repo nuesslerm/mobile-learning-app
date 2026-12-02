@@ -54,4 +54,4 @@ serde = "1"
 exec-testkit = { path = "../../libraries/agent-api/exec-testkit" }
 
 [package.metadata.arch]
-type = "cli-crate"
+type = "rust-cli"

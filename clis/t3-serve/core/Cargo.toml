@@ -22,8 +22,8 @@ hex = "0.4"
 base64 = "0.22"
 
 [package.metadata.arch]
-type = "rust-core"
-
+type = "rust-service"
+pure = true
 # The rows of the recorded sets by feature, and the usecase files that can move them (from the crate dir): a change confined to the files of some
 # features replays those features and `core`, a change to any other file of the crate (or to a crate it depends on) replays every feature.
 # `core` has no files: it holds what the shared router, the decider and the engine answer, so it replays on every change to the crate.

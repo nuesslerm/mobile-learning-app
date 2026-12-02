@@ -40,4 +40,4 @@ wf-harness = { path = "../wf-harness", features = ["testing"] }
 tempfile = "3"
 
 [package.metadata.arch]
-type = "cli-crate"
+type = "rust-cli"

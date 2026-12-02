@@ -70,4 +70,4 @@ wf-testkit = { path = "../../wf-testkit", features = ["tls"] }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
 
 [package.metadata.arch]
-type = "cli-crate"
+type = "rust-cli"

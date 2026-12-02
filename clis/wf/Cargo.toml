@@ -42,4 +42,4 @@ tempfile = "3"
 
 
 [package.metadata.arch]
-type = "cli-crate"
+type = "rust-cli"

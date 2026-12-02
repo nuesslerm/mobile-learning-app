@@ -188,13 +188,18 @@ fn layer_targets(root: &Path, p: &Package, spec: &Json, out: &mut Vec<Finding>) 
     }
 }
 
+/// A boolean of the package's type (`pure`, `io`, `devOnly`, `noConsumerDeps`) that the package's own `[package.metadata.arch]` table may set too: one type holds crates that differ in it.
+fn flag(p: &Package, types: &Json, name: &str) -> bool {
+    p.options[name].as_bool() == Some(true) || p.ty.as_deref().and_then(|t| types.get(t)).is_some_and(|spec| spec[name].as_bool() == Some(true))
+}
+
 fn edges(packages: &[Package], types: &Json, out: &mut Vec<Finding>) {
     let by_name: BTreeMap<&str, &Package> = packages.iter().map(|p| (p.name.as_str(), p)).collect();
     for from in packages {
         for (dep, kind) in &from.deps {
             let Some(to) = by_name.get(dep.as_str()).filter(|t| t.dir != from.dir) else { continue };
             let Some(to_ty) = to.ty.as_deref().filter(|t| types.get(*t).is_some()) else { continue };
-            let dev_only = types[to_ty]["devOnly"].as_bool() == Some(true);
+            let dev_only = flag(to, types, "devOnly");
             let how = if *kind == Kind::Dev { "dev-depends on" } else { "depends on" };
             let mut add = |message: String| out.push(Finding { pass: "edges", dir: from.dir.clone(), message });
             if dev_only && *kind == Kind::Normal {
@@ -209,7 +214,7 @@ fn edges(packages: &[Package], types: &Json, out: &mut Vec<Finding>) {
             if *kind == Kind::Dev {
                 allowed.extend(strings(&from_ty.1["mayDevDependOn"]));
             }
-            if *kind != Kind::Dev && types[to_ty]["io"].as_bool() == Some(true) && crate::domain::ast_globs::is_pure(from.ty.as_deref(), &from.options, types) {
+            if *kind != Kind::Dev && flag(to, types, "io") && crate::domain::ast_globs::is_pure(from.ty.as_deref(), &from.options, types) {
                 add(format!("a pure package depends on {} ({to_ty}), which does I/O", to.name));
                 continue;
             }
@@ -242,7 +247,7 @@ fn reach<'a>(by_name: &BTreeMap<&'a str, &'a Package>) -> BTreeMap<&'a str, BTre
 fn consumers(packages: &[Package], types: &Json, out: &mut Vec<Finding>) {
     let by_name: BTreeMap<&str, &Package> = packages.iter().map(|p| (p.name.as_str(), p)).collect();
     let reached = reach(&by_name);
-    for lib in packages.iter().filter(|p| p.ty.as_deref().and_then(|t| types.get(t)).is_some_and(|s| s["noConsumerDeps"].as_bool() == Some(true))) {
+    for lib in packages.iter().filter(|p| flag(p, types, "noConsumerDeps")) {
         let named: BTreeSet<&str> = lib.deps.iter().map(|(d, _)| d.as_str()).filter(|d| *d != lib.name && reached.get(d).is_some_and(|through| through.contains(lib.name.as_str()))).collect();
         for consumer in named {
             out.push(Finding { pass: "edges", dir: lib.dir.clone(), message: format!("depends on {consumer}, which consumes it") });

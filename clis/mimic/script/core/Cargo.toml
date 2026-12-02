@@ -28,4 +28,6 @@ mimic-script-core = { path = ".", features = ["testing"] }
 inputs = ["../../../t3-serve/cassettes/**", "../../../orca-serve/cassettes/**"]
 
 [package.metadata.arch]
-type = "rust-flat-core"
+type = "rust-lib"
+flat = true
+pure = true

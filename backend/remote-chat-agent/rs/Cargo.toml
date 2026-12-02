@@ -136,4 +136,4 @@ tokio-tungstenite = { version = "0.29", default-features = false, features = ["h
 tower = { workspace = true, features = ["util"] }
 
 [package.metadata.arch]
-type = "rust-rs"
+type = "rust-service"

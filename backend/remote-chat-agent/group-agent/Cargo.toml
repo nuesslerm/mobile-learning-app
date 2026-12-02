@@ -38,4 +38,5 @@ rca-exec-channel = { path = "../exec-channel", features = ["testing"] }
 agent-api-agent = { path = "../../../libraries/agent-api/agent-api-agent", features = ["testing"] }
 
 [package.metadata.arch]
-type = "rust-group"
+type = "rust-lib"
+pure = true

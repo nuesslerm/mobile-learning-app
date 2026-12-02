@@ -34,4 +34,4 @@ tempfile.workspace = true
 tower = { workspace = true, features = ["util"] }
 
 [package.metadata.arch]
-type = "rust-rs"
+type = "rust-service"

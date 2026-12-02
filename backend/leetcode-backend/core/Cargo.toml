@@ -20,4 +20,5 @@ thiserror.workspace = true
 
 
 [package.metadata.arch]
-type = "rust-core"
+type = "rust-service"
+pure = true

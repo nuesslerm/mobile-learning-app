@@ -23,4 +23,5 @@ time = { version = "0.3", features = ["formatting", "parsing"] }
 mimic-proxy-core = { path = ".", features = ["testing"] }
 
 [package.metadata.arch]
-type = "rust-core"
+type = "rust-service"
+pure = true

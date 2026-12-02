@@ -13,4 +13,4 @@ regex = { version = "1", default-features = false, features = ["std", "perf", "u
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [package.metadata.arch]
-type = "cli-crate"
+type = "rust-cli"

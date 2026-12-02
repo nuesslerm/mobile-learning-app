@@ -31,4 +31,4 @@ nix = { version = "0.31", default-features = false, features = ["user"] }
 clap = { version = "4", default-features = false, features = ["std", "error-context", "usage"] }
 
 [package.metadata.arch]
-type = "cli-crate"
+type = "rust-cli"

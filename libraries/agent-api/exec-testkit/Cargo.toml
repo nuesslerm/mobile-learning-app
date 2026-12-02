@@ -19,4 +19,5 @@ tempfile = "3"
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 
 [package.metadata.arch]
-type = "rust-testkit"
+type = "rust-lib"
+devOnly = true

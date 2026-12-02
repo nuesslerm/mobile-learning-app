@@ -49,4 +49,6 @@ tempfile = "3"
 telemetry = { path = ".", features = ["oneshot", "callsite", "metrics", "testing"] }
 
 [package.metadata.arch]
-type = "library"
+type = "rust-lib"
+noConsumerDeps = true
+io = true

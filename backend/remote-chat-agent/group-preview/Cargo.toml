@@ -31,4 +31,5 @@ agent-api-preview = { path = "../../../libraries/agent-api/agent-api-preview", f
 rca-exec-channel = { path = "../exec-channel", features = ["testing"] }
 
 [package.metadata.arch]
-type = "rust-group"
+type = "rust-lib"
+pure = true

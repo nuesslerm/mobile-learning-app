@@ -20,13 +20,14 @@ pub(crate) fn is_pure(ty: Option<&str>, options: &Json, types: &Json) -> bool {
     ty.and_then(|t| types.get(t)).is_some_and(|s| s["pure"].as_bool() == Some(true)) || options["pure"].as_bool() == Some(true)
 }
 
-/// The glob lines of one rule file. An entry names the packages it covers by `types` (and `pureOverride` adds every package that opts in
+/// The glob lines of one rule file. An entry names the packages it covers by `types` or by an `option` of their arch table set to true (and `pureOverride` adds every package that opts in
 /// as pure) and what it covers in them by `rings`: `["domain"]` is `src/domain/**/*.rs`, `"*"` is every ring of the type, and the
 /// entry's `ringFiles` adds `src/<ring>.rs` where that file exists. Without `rings` it covers the whole `src`.
 pub(crate) fn render(root: &Path, entry: &Json, types: &Json, packages: &[Typed]) -> String {
     let wanted = strings(&entry["types"]);
     let pure_override = entry["pureOverride"].as_bool() == Some(true);
     let ring_files = entry["ringFiles"].as_bool() == Some(true);
+    let skip = strings(&entry["skipRings"]);
     let all_rings = entry["rings"].as_str() == Some("*");
     let rings = strings(&entry["rings"]);
     // ast-grep matches a glob against the path from the directory of its sgconfig.yml (`backend/` for `backend/arch-rules`), so a package
@@ -36,7 +37,8 @@ pub(crate) fn render(root: &Path, entry: &Json, types: &Json, packages: &[Typed]
     for p in packages {
         let shown = p.dir.strip_prefix(base).map(|r| r.trim_start_matches('/')).filter(|_| !base.is_empty()).unwrap_or(p.dir);
         let Some(ty) = p.ty.filter(|t| types.get(*t).is_some_and(|s| s["ecosystem"] == "rust")) else { continue };
-        let by_type = wanted.iter().any(|t| t == ty);
+        let by_option = entry["option"].as_str().is_some_and(|name| p.options[name].as_bool() == Some(true));
+        let by_type = wanted.iter().any(|t| t == ty) || by_option;
         let selected = if rings.is_empty() && !all_rings { by_type || (pure_override && p.options["pure"].as_bool() == Some(true)) } else { wanted.is_empty() || by_type };
         if !selected {
             continue;
@@ -46,7 +48,16 @@ pub(crate) fn render(root: &Path, entry: &Json, types: &Json, packages: &[Typed]
             continue;
         }
         if rings.is_empty() && !all_rings {
-            globs.insert(format!("**/{shown}/src/**/*.rs"));
+            if skip.is_empty() {
+                globs.insert(format!("**/{shown}/src/**/*.rs"));
+                continue;
+            }
+            for root_file in ["lib.rs", "ports.rs"].into_iter().filter(|f| src.join(f).is_file()) {
+                globs.insert(format!("**/{shown}/src/{root_file}"));
+            }
+            for ring in types[ty]["rings"].as_object().into_iter().flat_map(|r| r.keys()).filter(|r| !skip.contains(r) && src.join(r).is_dir()) {
+                globs.insert(format!("**/{shown}/src/{ring}/**/*.rs"));
+            }
             continue;
         }
         let own: Vec<String> = types[ty]["rings"].as_object().map(|r| r.keys().cloned().collect()).unwrap_or_default();

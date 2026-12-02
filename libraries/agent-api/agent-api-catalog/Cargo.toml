@@ -22,4 +22,6 @@ exec-fs = { path = "../exec-fs" }
 exec-proc = { path = "../exec-proc" }
 
 [package.metadata.arch]
-type = "rust-contract"
+type = "rust-lib"
+kernel = true
+pure = true

@@ -17,4 +17,6 @@ exec-git = { path = "../exec-git" }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [package.metadata.arch]
-type = "rust-contract"
+type = "rust-lib"
+kernel = true
+pure = true

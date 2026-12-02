@@ -75,4 +75,5 @@ remote-chat-agent-core = { path = "../core", features = ["testing"] }
 tokio.workspace = true
 
 [package.metadata.arch]
-type = "rust-core"
+type = "rust-service"
+pure = true

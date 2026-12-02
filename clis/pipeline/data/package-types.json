@@ -12,167 +12,54 @@
     { "file": "backend/arch-rules/api-does-no-io.yml", "region": "ast-grep-files", "rings": ["api"] },
     { "file": "backend/arch-rules/infrastructure-does-not-use-api.yml", "region": "ast-grep-files", "rings": ["infrastructure"] },
     { "file": "backend/arch-rules/inner-rings-do-no-io.yml", "region": "ast-grep-files", "rings": ["domain", "application"], "ringFiles": true },
-    { "file": "backend/arch-rules/no-trait-in-layer.yml", "region": "ast-grep-files", "rings": ["domain", "api"], "types": ["rust-core", "rust-rs"] },
+    { "file": "backend/arch-rules/no-trait-in-layer.yml", "region": "ast-grep-files", "rings": ["domain", "api"], "types": ["rust-service"] },
     { "file": "backend/arch-rules/layer-imports-are-explicit.yml", "region": "ast-grep-files", "rings": "*" },
-    { "file": "backend/arch-rules/contract-crate-does-no-io.yml", "region": "ast-grep-files", "types": ["rust-contract"] },
-    { "file": "backend/arch-rules/core-crate-does-no-io.yml", "region": "ast-grep-files", "types": ["rust-core", "rust-group"], "pureOverride": true },
-    { "file": "clis/arch-rules/core-does-no-io.yml", "region": "ast-grep-files", "types": ["rust-flat-core"] }
+    { "file": "backend/arch-rules/contract-crate-does-no-io.yml", "region": "ast-grep-files", "option": "kernel" },
+    { "file": "backend/arch-rules/core-crate-does-no-io.yml", "region": "ast-grep-files", "pureOverride": true, "skipRings": ["testing"] },
+    { "file": "clis/arch-rules/core-does-no-io.yml", "region": "ast-grep-files", "option": "flat" }
   ],
   "types": {
-    "rust-core": {
-      "ecosystem": "rust",
-      "pure": true,
-      "ringRoots": ["src"],
-      "rings": { "domain": [], "application": ["domain"], "testing": ["domain", "application"] },
-      "requiredFiles": ["lib.rs"],
-      "requiredAnyOf": [["domain", "application"]],
-      "allowedRoot": ["lib.rs", "testing.rs"],
-      "forbiddenFiles": ["main.rs"],
-      "forbiddenDirs": ["api", "infrastructure"],
-      "mayDependOn": ["rust-core", "rust-contract", "rust-group"],
-      "mayDevDependOn": ["rust-testkit"],
-    "lsLint": [
-      {"path": "src", "rules": {".dir": "regex:(src|domain|application|testing)", ".rs": "regex:(lib|testing)"}},
-      {"path": "src/*", "rules": {".dir": "snake_case", ".rs": "snake_case"}}
-    ]
-    },
-    "rust-flat-core": {
-      "ecosystem": "rust",
-      "pure": true,
-      "edgeAs": "rust-core",
-      "ringRoots": ["src"],
-      "rings": { "domain": [], "testing": ["domain"] },
-      "requiredFiles": ["lib.rs"],
-      "requiredAnyOf": [["domain"]],
-      "allowedRoot": ["lib.rs", "testing.rs"],
-      "mayDependOn": ["rust-core", "rust-flat-core", "rust-contract"],
-      "mayDevDependOn": ["rust-testkit"],
-    "lsLint": [
-      {"path": "src", "rules": {".dir": "regex:(src|domain|testing)", ".rs": "regex:(lib|testing)"}},
-      {"path": "src/*", "rules": {".dir": "snake_case", ".rs": "snake_case"}}
-    ]
-    },
-    "rust-rs": {
+    "rust-service": {
       "ecosystem": "rust",
       "pure": false,
       "ringRoots": ["src"],
-      "rings": { "api": [], "infrastructure": [] },
-      "requiredFiles": ["lib.rs", "main.rs"],
-      "allowedRoot": ["lib.rs", "main.rs", "compose.rs", "ports.rs"],
-      "forbiddenDirs": ["domain", "application"],
-      "mayDependOn": ["rust-core", "rust-contract", "rust-group", "rust-flat-adapter", "rust-single-hexagon", "library"],
-      "mayDevDependOn": ["rust-testkit"],
+      "rings": { "domain": [], "application": ["domain"], "infrastructure": ["application", "domain"], "api": ["application", "domain"], "testing": ["domain", "application"] },
+      "requiredFiles": ["lib.rs|main.rs"],
+      "requiredAnyOf": [["domain", "application", "api", "infrastructure"]],
+      "allowedRoot": ["lib.rs", "main.rs", "compose.rs", "ports.rs", "testing.rs"],
+      "mayDependOn": ["rust-service", "rust-lib"],
+      "mayDevDependOn": ["rust-lib"],
     "lsLint": [
-      {"path": "src", "rules": {".dir": "regex:(src|api|infrastructure)", ".rs": "regex:(lib|main|compose|ports)"}},
-      {"path": "src/*", "rules": {".dir": "regex:(api|infrastructure)", ".rs": "snake_case"}},
+      {"path": "src", "rules": {".dir": "regex:(src|domain|application|infrastructure|api|testing)", ".rs": "regex:(lib|main|compose|ports|testing)"}},
+      {"path": "src/*", "rules": {".dir": "snake_case", ".rs": "snake_case"}},
       {"path": "src/*/*", "rules": {".dir": "snake_case", ".rs": "snake_case"}}
     ]
     },
-    "rust-contract": {
-      "ecosystem": "rust",
-      "pure": true,
-      "ringRoots": ["src"],
-      "rings": { "domain": [], "testing": ["domain"] },
-      "requiredFiles": ["lib.rs"],
-      "requiredAnyOf": [["domain"]],
-      "allowedRoot": ["lib.rs", "testing.rs"],
-      "mayDependOn": ["rust-contract"],
-      "mayDevDependOn": ["rust-testkit"],
-    "lsLint": [
-      {"path": "src", "rules": {".dir": "regex:(src|domain|testing)", ".rs": "regex:(lib|testing)"}},
-      {"path": "src/*", "rules": {".dir": "snake_case", ".rs": "snake_case"}}
-    ]
-    },
-    "rust-flat-adapter": {
+    "rust-lib": {
       "ecosystem": "rust",
       "pure": false,
       "ringRoots": ["src"],
-      "rings": { "domain": [], "infrastructure": ["domain"], "testing": ["domain", "infrastructure"] },
+      "rings": { "domain": [], "application": ["domain"], "infrastructure": ["application", "domain"], "testing": ["domain", "application", "infrastructure"] },
       "requiredFiles": ["lib.rs"],
-      "requiredAnyOf": [["infrastructure"]],
-      "allowedRoot": ["lib.rs", "testing.rs"],
-      "mayDependOn": ["rust-contract", "rust-core"],
-      "mayDevDependOn": ["rust-testkit"],
-    "lsLint": [
-      {"path": "src", "rules": {".dir": "regex:(src|domain|infrastructure|testing)", ".rs": "regex:(lib|domain|testing)"}},
-      {"path": "src/*", "rules": {".dir": "snake_case", ".rs": "snake_case"}}
-    ]
-    },
-    "rust-group": {
-      "ecosystem": "rust",
-      "pure": true,
-      "ringRoots": ["src"],
-      "rings": { "domain": [], "application": ["domain"], "testing": ["domain", "application"] },
-      "requiredFiles": ["lib.rs"],
-      "requiredAnyOf": [["domain", "application"]],
-      "allowedRoot": ["lib.rs", "testing.rs"],
-      "mayDependOn": ["rust-contract", "rust-core"],
-      "mayDevDependOn": ["rust-testkit"],
-    "lsLint": [
-      {"path": "src", "rules": {".dir": "regex:(src|domain|application|testing)", ".rs": "regex:(lib|domain|testing)"}},
-      {"path": "src/*", "rules": {".dir": "snake_case", ".rs": "snake_case"}}
-    ]
-    },
-    "library": {
-      "ecosystem": "rust",
-      "pure": false,
-      "io": true,
-      "noConsumerDeps": true,
-      "ringRoots": ["src"],
-      "rings": { "domain": [], "infrastructure": ["domain"], "testing": ["domain", "infrastructure"] },
-      "requiredFiles": ["lib.rs"],
-      "requiredAnyOf": [["domain", "infrastructure"]],
+      "requiredAnyOf": [["domain", "application", "infrastructure", "testing"]],
       "allowedRoot": ["lib.rs", "testing.rs", "bin"],
-      "mayDependOn": ["rust-contract", "library"],
-      "mayDevDependOn": ["rust-testkit"],
+      "mayDependOn": ["rust-lib", "rust-service"],
+      "mayDevDependOn": ["rust-lib"],
     "lsLint": [
-      {"path": "src", "rules": {".dir": "regex:(src|domain|infrastructure|testing|bin)", ".rs": "regex:(lib|testing)"}},
+      {"path": "src", "rules": {".dir": "regex:(src|domain|application|infrastructure|testing|bin)", ".rs": "regex:(lib|testing)"}},
       {"path": "src/*", "rules": {".dir": "snake_case", ".rs": "snake_case"}},
       {"path": "src/bin", "rules": {".dir": "kebab-case", ".rs": "kebab-case"}}
     ]
     },
-    "cli-crate": {
+    "rust-cli": {
       "ecosystem": "rust",
       "pure": false,
       "ringRoots": ["src"],
       "rings": { "domain": [], "infrastructure": ["domain"], "testing": ["domain", "infrastructure"] },
       "requiredFiles": ["lib.rs|main.rs"],
       "allowedRoot": ["*"],
-      "mayDependOn": ["cli-crate", "library", "rust-contract", "rust-core", "rust-group", "rust-flat-adapter", "rust-single-hexagon"],
-      "mayDevDependOn": ["rust-testkit"]
-    },
-    "rust-single-hexagon": {
-      "ecosystem": "rust",
-      "pure": false,
-      "ringRoots": ["src"],
-      "rings": { "domain": [], "adapters": ["domain"], "bin": ["domain", "adapters"] },
-      "requiredFiles": ["lib.rs"],
-      "requiredAnyOf": [["domain", "domain.rs"], ["adapters"], ["bin"]],
-      "allowedRoot": ["lib.rs"],
-      "mayDependOn": ["rust-contract", "library"],
-      "mayDevDependOn": ["rust-testkit"],
-    "lsLint": [
-      {"path": "src", "rules": {".dir": "regex:(src|domain|adapters|bin)", ".rs": "snake_case"}},
-      {"path": "src/*", "rules": {".dir": "snake_case", ".rs": "snake_case"}},
-      {"path": "src/bin", "rules": {".dir": "kebab-case", ".rs": "kebab-case"}}
-    ]
-    },
-    "rust-testkit": {
-      "ecosystem": "rust",
-      "pure": false,
-      "devOnly": true,
-      "ringRoots": ["src"],
-      "rings": { "testing": [] },
-      "requiredFiles": ["lib.rs"],
-      "requiredAnyOf": [["testing"]],
-      "allowedRoot": ["lib.rs", "bin"],
-      "mayDependOn": ["rust-contract", "rust-testkit"],
-      "mayDevDependOn": [],
-    "lsLint": [
-      {"path": "src", "rules": {".dir": "regex:(src|testing|bin)", ".rs": "regex:lib"}},
-      {"path": "src/*", "rules": {".dir": "snake_case", ".rs": "snake_case"}},
-      {"path": "src/bin", "rules": {".dir": "kebab-case", ".rs": "kebab-case"}}
-    ]
+      "mayDependOn": ["rust-cli", "rust-lib", "rust-service"],
+      "mayDevDependOn": ["rust-lib"]
     },
     "ts-feature": {
       "ecosystem": "ts",

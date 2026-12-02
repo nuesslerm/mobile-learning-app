@@ -16,4 +16,4 @@ sha2 = "0.10"
 tiny_http = "0.12"
 
 [package.metadata.arch]
-type = "cli-crate"
+type = "rust-cli"

@@ -23,4 +23,6 @@ agent-api-agent = { path = "../agent-api-agent", features = ["testing"] }
 agent-api-proto = { path = "../agent-api-proto", features = ["testing"] }
 
 [package.metadata.arch]
-type = "library"
+type = "rust-lib"
+noConsumerDeps = true
+io = true
