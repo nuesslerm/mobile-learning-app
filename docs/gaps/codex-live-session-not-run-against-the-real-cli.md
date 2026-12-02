@@ -5,7 +5,7 @@ paths:
   - "backend/remote-chat-agent/cli-driver/src/domain/codex.rs"
   - "backend/remote-chat-agent/cli-driver/src/application/codex_sessions.rs"
   - "backend/remote-chat-agent/group-agent/src/application/host.rs"
-  - "clis/rca-exec/src/adapters/sessions.rs"
+  - "clis/rca-exec/src/infrastructure/sessions.rs"
 opened: 2026-11-22
 last_verified: 2026-11-22
 links:

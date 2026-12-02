@@ -3,7 +3,7 @@
 use exec_preview::{Listed, PreviewInfo, State, MAX_RUNNING, PREVIEW_LIST, PREVIEW_START, PREVIEW_STOP};
 use exec_proto::{Code, ExecResult, Stream};
 use exec_testkit::devserver::{ask, command, free_port};
-use rca_exec::adapters::local_executor::LocalExecutor;
+use rca_exec::infrastructure::local_executor::LocalExecutor;
 use rca_exec::domain::execute;
 use serde_json::{json, Value};
 use std::path::Path;

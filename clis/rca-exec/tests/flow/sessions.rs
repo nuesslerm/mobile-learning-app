@@ -2,7 +2,7 @@
 //! the lines, stopped by a cancel, and ended when it exits even if something it left behind still holds its output. The scripted CLIs are authored
 //! doubles; the recorded exchanges of both actions are replayed in `contracts.rs`.
 use exec_proto::{Code, ExecError, Stream};
-use rca_exec::adapters::local_executor::LocalExecutor;
+use rca_exec::infrastructure::local_executor::LocalExecutor;
 use rca_exec::domain::ToolExecutor;
 use exec_proc::{SessionOpen, SessionSend};
 use serde_json::Value;

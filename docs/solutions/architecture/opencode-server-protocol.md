@@ -27,7 +27,7 @@ Sources, tagged on every fact below:
 
 ## How the executor speaks it
 
-The service's driver (`OpencodeSessions`, `backend/remote-chat-agent/cli-driver`) and the executor's bridge (`clis/rca-exec/src/adapters/opencode_bridge.rs`) split the work so that the credential never leaves the machine the CLI runs on:
+The service's driver (`OpencodeSessions`, `backend/remote-chat-agent/cli-driver`) and the executor's bridge (`clis/rca-exec/src/infrastructure/opencode_bridge.rs`) split the work so that the credential never leaves the machine the CLI runs on:
 
 - `session_open` with program `opencode` starts `opencode serve --hostname 127.0.0.1 --port 0` in the workspace, with a password the executor drew from `/dev/urandom` (`OPENCODE_SERVER_USERNAME=rca`, `OPENCODE_SERVER_PASSWORD`) and a parent-death signal. Nothing the server prints goes to the service; the executor reads the `listening on` line, opens `GET /global/event` itself and says `{"ready":true}` once the stream answers.
 - `session_send` takes one line, `{"id","method","path","body"}`, for a route of `exec_proc::SESSION_HTTP_ROUTES` (`/session`, `/permission`, `/question`, `/global/health`, `/config` read-only, `/agent`), makes the request with the credential and answers on the session's output with `{"id","status","body"}`. Every frame of the event stream goes out as `{"event": <frame>}` (the heartbeat dropped), the end of the stream as `{"closed": why}`. Every text that leaves is scrubbed of the password.

@@ -4,7 +4,7 @@
 use super::{accept, until_result, Seen};
 use base64::Engine;
 use exec_proto::{Code, ExecError};
-use rca_exec::adapters::local_executor::LocalExecutor;
+use rca_exec::infrastructure::local_executor::LocalExecutor;
 use rca_exec::domain::execute;
 use serde_json::{json, Value};
 use std::net::TcpListener;

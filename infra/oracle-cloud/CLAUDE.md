@@ -22,7 +22,7 @@ One universal mechanism to perform an interactive browser login for any coding
 CLI (claude, codex, opencode, gemini) or site login (leetcode), capture the
 credential, and — when the agent is headless — surface the login to a human via
 Telegram through a real kiosk-mode login browser on a bare virtual screen that the listener's own phone-sized viewer streams as JPEG frames,
-fronted by `tailscale serve` (tailnet-only). The code is the Rust `wf` (`clis/wf-login/src/vnc/`); `clis/vnc-auth-capture`
+fronted by `tailscale serve` (tailnet-only). The code is the Rust `wf` (`clis/wf-login/src/infrastructure/vnc/`); `clis/vnc-auth-capture`
 holds the image. Local: `wf secret login <tool>` (native browser). Remote: the
 auth-session listener (`wf secret login listener`'s code, built alone as `vnc-auth-listener`
 from `clis/vnc-auth-capture/listener`, so the image carries no `wf`) in its container

@@ -5,7 +5,7 @@ use exec_hosted::testing::{fixtures, Exchange, Fixture};
 use exec_hosted::{ACTIONS, AUTH_LOGIN_CANCEL, AUTH_LOGIN_START, AUTH_LOGIN_WAIT, OUTPUT_CAP, PR_COMMENT, PR_DIFF, PR_COMMENTS, PR_LABELS, PR_LIST, PR_REVIEWS, PR_THREADS, PR_VIEW, PR_FILE_VIEWED, REPO_CLONE, REPO_PUBLISH, REPO_REMOTES};
 use exec_proto::{Code, ExecResult, Stream};
 use exec_testkit::{HostedClis, Rule, TempRepo};
-use rca_exec::adapters::local_executor::LocalExecutor;
+use rca_exec::infrastructure::local_executor::LocalExecutor;
 use rca_exec::domain::{execute, ToolExecutor};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};

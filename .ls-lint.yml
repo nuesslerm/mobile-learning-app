@@ -154,6 +154,12 @@ ls:
   backend/remote-chat-agent/opencode/src/*:
     .dir: snake_case
     .rs: snake_case
+  backend/remote-chat-agent/render/src:
+    .dir: regex:(src|domain|testing)
+    .rs: regex:(lib|testing)
+  backend/remote-chat-agent/render/src/*:
+    .dir: snake_case
+    .rs: snake_case
   backend/remote-chat-agent/rs/src:
     .dir: regex:(src|api|infrastructure)
     .rs: regex:(lib|main|compose|ports)
@@ -244,15 +250,6 @@ ls:
   clis/orca-serve/core/src/*:
     .dir: snake_case
     .rs: snake_case
-  clis/rca-exec/src:
-    .dir: regex:(src|domain|adapters|bin)
-    .rs: snake_case
-  clis/rca-exec/src/*:
-    .dir: snake_case
-    .rs: snake_case
-  clis/rca-exec/src/bin:
-    .dir: kebab-case
-    .rs: kebab-case
   clis/t3-serve/contracts/src:
     .dir: regex:(src|domain|testing)
     .rs: regex:(lib|testing)

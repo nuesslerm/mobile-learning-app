@@ -4,55 +4,7 @@
   "known": [
     {
       "pass": "membership",
-      "package": "backend/remote-chat-agent/render",
-      "message": "declares no type (add [package.metadata.arch] type, or an arch key)",
-      "reason": "not yet typed: opts in with its section H item"
-    },
-    {
-      "pass": "membership",
-      "package": "clis/agent-config-sync",
-      "message": "declares no type (add [package.metadata.arch] type, or an arch key)",
-      "reason": "not yet typed: opts in with its section H item"
-    },
-    {
-      "pass": "membership",
-      "package": "clis/vnc-auth-capture",
-      "message": "declares no type (add [package.metadata.arch] type, or an arch key)",
-      "reason": "not yet typed: opts in with its section H item"
-    },
-    {
-      "pass": "membership",
-      "package": "frontend/feature-kit",
-      "message": "declares no type (add [package.metadata.arch] type, or an arch key)",
-      "reason": "not yet typed: opts in with its section H item"
-    },
-    {
-      "pass": "membership",
-      "package": "frontend/libraries/app-config",
-      "message": "declares no type (add [package.metadata.arch] type, or an arch key)",
-      "reason": "not yet typed: opts in with its section H item"
-    },
-    {
-      "pass": "membership",
-      "package": "frontend/libraries/app-di",
-      "message": "declares no type (add [package.metadata.arch] type, or an arch key)",
-      "reason": "not yet typed: opts in with its section H item"
-    },
-    {
-      "pass": "membership",
       "package": "frontend/libraries/flow-test-harness",
-      "message": "declares no type (add [package.metadata.arch] type, or an arch key)",
-      "reason": "not yet typed: opts in with its section H item"
-    },
-    {
-      "pass": "membership",
-      "package": "frontend/libraries/gesture-geometry",
-      "message": "declares no type (add [package.metadata.arch] type, or an arch key)",
-      "reason": "not yet typed: opts in with its section H item"
-    },
-    {
-      "pass": "membership",
-      "package": "frontend/libraries/lint-rules",
       "message": "declares no type (add [package.metadata.arch] type, or an arch key)",
       "reason": "not yet typed: opts in with its section H item"
     },
@@ -139,30 +91,6 @@
       "package": "tooling/mimic-drivers",
       "message": "declares no type (add [package.metadata.arch] type, or an arch key)",
       "reason": "not yet typed: opts in with its section H item"
-    },
-    {
-      "pass": "placement",
-      "package": "clis/rca-exec",
-      "message": "src/help is not part of type rust-single-hexagon; allowed: lib.rs, domain, domain.rs, adapters, adapters.rs, bin, bin.rs",
-      "reason": "layout predates its type: fixed or retyped in a later H item"
-    },
-    {
-      "pass": "placement",
-      "package": "clis/rca-exec",
-      "message": "src/help_table.rs is not part of type rust-single-hexagon; allowed: lib.rs, domain, domain.rs, adapters, adapters.rs, bin, bin.rs",
-      "reason": "layout predates its type: fixed or retyped in a later H item"
-    },
-    {
-      "pass": "placement",
-      "package": "clis/rca-exec",
-      "message": "src/hosted is not part of type rust-single-hexagon; allowed: lib.rs, domain, domain.rs, adapters, adapters.rs, bin, bin.rs",
-      "reason": "layout predates its type: fixed or retyped in a later H item"
-    },
-    {
-      "pass": "placement",
-      "package": "clis/rca-exec",
-      "message": "src/verbs.rs is not part of type rust-single-hexagon; allowed: lib.rs, domain, domain.rs, adapters, adapters.rs, bin, bin.rs",
-      "reason": "layout predates its type: fixed or retyped in a later H item"
     }
   ]
 }

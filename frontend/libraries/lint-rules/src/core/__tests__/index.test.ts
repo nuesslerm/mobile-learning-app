@@ -1,0 +1,18 @@
+import { describe, it, expect } from 'vitest';
+import rules from '../rules/index.js';
+
+describe('eslint-plugin ("./src/index.ts")', () => {
+  const ruleKeys = [
+    'no-direct-screen-header',
+    'no-hermes-unsupported-api',
+    'no-unhandled-catch',
+    'no-design-system-outside-a-skin',
+    'no-react-native-controls',
+    'only-root-names-a-skin',
+  ];
+  const eslintPluginRuleKeys = Object.keys(rules);
+
+  it('exports all available rules', () => {
+    expect([...eslintPluginRuleKeys].sort()).toEqual([...ruleKeys].sort());
+  });
+});

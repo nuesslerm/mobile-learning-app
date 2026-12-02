@@ -1,7 +1,7 @@
 //! `cli_detect` and `skill_scan` on real directories and real processes: which programs the executor runs and how, and which skill files it
 //! reads and which it never does. The recorded exchanges of both actions are replayed in `contracts.rs`.
 use exec_proto::{Code, ExecError};
-use rca_exec::adapters::local_executor::LocalExecutor;
+use rca_exec::infrastructure::local_executor::LocalExecutor;
 use rca_exec::domain::execute;
 use serde_json::{json, Value};
 use std::os::unix::fs::{symlink, PermissionsExt};

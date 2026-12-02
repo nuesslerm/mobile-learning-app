@@ -2,7 +2,7 @@
 status: open
 area: rca-parity
 paths:
-  - "clis/rca-exec/src/adapters/provider_account.rs"
+  - "clis/rca-exec/src/infrastructure/provider_account.rs"
   - "libraries/agent-api/exec-proc/**"
   - "backend/remote-chat-agent/group-accounts/src/**"
   - "libraries/agent-api/agent-api-accounts/**"

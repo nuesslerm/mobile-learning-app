@@ -1,5 +1,6 @@
 {
   "name": "@lib/lint-rules",
+  "arch": { "type": "ts-lib" },
   "version": "1.0.0",
   "description": "Internal oxlint JS-plugin rules for the mobile-learning apps",
   "type": "module",

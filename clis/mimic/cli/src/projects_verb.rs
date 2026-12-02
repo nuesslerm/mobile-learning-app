@@ -8,7 +8,7 @@ use mimic_core::cassette::{Cassette, Dir, DriverInfo, Effect, Header, Interactio
 use mimic_core::json::sha256_label;
 use mimic_core::ports::{CassetteSet, Store};
 use mimic_core::rules::RuleSet;
-use rca_exec::adapters::local_executor::LocalExecutor;
+use rca_exec::infrastructure::local_executor::LocalExecutor;
 use rca_exec::domain::execute;
 use serde_json::{json, Map, Value};
 use std::os::unix::fs::PermissionsExt;

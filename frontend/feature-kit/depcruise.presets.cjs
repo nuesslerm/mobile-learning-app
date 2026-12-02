@@ -15,6 +15,7 @@ const EXTERNAL = [...NON_SOURCE_NPM, 'npm-no-pkg', 'npm-unknown', 'unknown'];
 const RINGS = {
   'ts-feature': { domain: [], data: ['domain'], state: ['domain'], ui: ['domain', 'state'], di: ['domain', 'data', 'state'], routes: ['di', 'ui'] },
   'ts-lib': { ports: [], core: ['ports'], adapters: ['core', 'ports'], ui: ['core', 'ports'] },
+  'config': {  },
 };
 // END generated:rings
 

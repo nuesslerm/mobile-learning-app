@@ -3,8 +3,8 @@
 use super::{accept, gone, wait_for, Seen};
 use exec_pty::{PtyAttach, PtyAttached, PtyClose, PtyEvent, PtyOpen, PtyResize, PtyWrite};
 use exec_proto::Code;
-use rca_exec::adapters::exec_channel::ExecChannel;
-use rca_exec::adapters::local_executor::LocalExecutor;
+use rca_exec::infrastructure::exec_channel::ExecChannel;
+use rca_exec::infrastructure::local_executor::LocalExecutor;
 use rca_exec::domain::ToolExecutor;
 use serde_json::{json, Value};
 use std::collections::HashMap;

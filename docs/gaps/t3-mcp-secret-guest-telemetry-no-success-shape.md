@@ -4,8 +4,8 @@ area: rca-parity
 paths:
   - "clis/t3-serve/core/src/application/usecases/queries.rs"
   - "docs/plans/rca-parity/coverage/t3-decisions.json"
-  - "clis/rca-exec/src/adapters/mcp.rs"
-  - "clis/rca-exec/src/adapters/sampling.rs"
+  - "clis/rca-exec/src/infrastructure/mcp.rs"
+  - "clis/rca-exec/src/infrastructure/sampling.rs"
 opened: 2026-11-20
 last_verified: 2026-11-21
 links:

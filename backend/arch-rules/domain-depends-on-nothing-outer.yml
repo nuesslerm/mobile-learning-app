@@ -5,6 +5,7 @@ message: A domain module may not use the application, infrastructure, api or ada
 note: Dependencies point inward only (api -> application -> domain; infrastructure -> application). See docs/plans/rust-services/standard-crates.md.
 files:
   # BEGIN generated:ast-grep-files
+  - "**/clis/agent-config-sync/src/domain/**/*.rs"
   - "**/clis/blob-cache/src/domain/**/*.rs"
   - "**/clis/conductor-serve/src/domain/**/*.rs"
   - "**/clis/deploy/src/domain/**/*.rs"
@@ -31,7 +32,7 @@ files:
   - "**/clis/pipeline-architecture/src/domain/**/*.rs"
   - "**/clis/pipeline-reporting/src/domain/**/*.rs"
   - "**/clis/pipeline/src/domain/**/*.rs"
-  - "**/clis/rca-exec/src/domain.rs"
+  - "**/clis/rca-exec/src/domain/**/*.rs"
   - "**/clis/rca-serve/core/src/domain/**/*.rs"
   - "**/clis/rca/src/domain/**/*.rs"
   - "**/clis/t3-serve/contracts/src/domain/**/*.rs"
@@ -68,6 +69,7 @@ files:
   - "**/remote-chat-agent/exec-channel/src/domain/**/*.rs"
   - "**/remote-chat-agent/group-gateway/src/domain.rs"
   - "**/remote-chat-agent/group-schedules/src/domain.rs"
+  - "**/remote-chat-agent/render/src/domain/**/*.rs"
   - "**/remote-chat-agent/service-core/src/domain/**/*.rs"
   - "**/reporting-service/core/src/domain/**/*.rs"
   # END generated:ast-grep-files

@@ -1,7 +1,7 @@
 [
   {
     "type": "dependency",
-    "from": "src/appConfig.ts",
+    "from": "src/adapters/appConfig.ts",
     "to": "../logging/src/index.ts",
     "unresolvedTo": "@lib/logging",
     "dependencyTypes": [
@@ -18,7 +18,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/devRuntimeConfig.ts",
+    "from": "src/core/devRuntimeConfig.ts",
     "to": "../logging/src/index.ts",
     "unresolvedTo": "@lib/logging",
     "dependencyTypes": [
@@ -35,7 +35,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/nativeLaunchArgs.ts",
+    "from": "src/core/nativeLaunchArgs.ts",
     "to": "../logging/src/index.ts",
     "unresolvedTo": "@lib/logging",
     "dependencyTypes": [
@@ -52,7 +52,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/appConfig.ts",
+    "from": "src/adapters/appConfig.ts",
     "to": "../../../node_modules/.pnpm/expo-router@58.0.32_dffe09abffe86b86eb428a32a4ec5600/node_modules/expo-router/build/index.js",
     "unresolvedTo": "expo-router",
     "dependencyTypes": [
@@ -67,7 +67,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/devRuntimeConfig.ts",
+    "from": "src/core/devRuntimeConfig.ts",
     "to": "../../../node_modules/.pnpm/expo-router@58.0.32_dffe09abffe86b86eb428a32a4ec5600/node_modules/expo-router/build/index.js",
     "unresolvedTo": "expo-router",
     "dependencyTypes": [
@@ -82,7 +82,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/nativeLaunchArgs.ts",
+    "from": "src/core/nativeLaunchArgs.ts",
     "to": "expo-native-launch-arguments",
     "unresolvedTo": "expo-native-launch-arguments",
     "dependencyTypes": [

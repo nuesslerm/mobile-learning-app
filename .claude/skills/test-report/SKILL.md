@@ -38,7 +38,7 @@ One Artifact (HTML, title "Test runs <date>"):
 - Media never hot-links the bucket. Publish once with capabilities `{"assets": {}}`, upload every screenshot and recording
   with `asset: true` (`file_paths`, up to 25 per call), reference each by the `/_blob/<id>` url the upload returns, and keep
   the bucket URL as a link beside it.
-- The same design language as the harness report pages (`clis/harness-core/src/run_report.rs`): colour tokens on `:root` with a dark
+- The same design language as the harness report pages (`clis/harness-core/src/infrastructure/run_report.rs`): colour tokens on `:root` with a dark
   set under `prefers-color-scheme: dark` (pass green, fail/error red, muted grey, one accent); a verdict band at the top
   (passed/failed/errored counts, the date, the sha range); chips for harness and verdict; a row of tiles (runs, wall time,
   steps, screenshots, recordings, debug hits, warnings); a summary table; then one card per run, failed and errored first.

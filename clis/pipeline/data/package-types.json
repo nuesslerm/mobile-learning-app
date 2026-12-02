@@ -191,7 +191,7 @@
       "requiredAnyOf": [["domain", "data", "state", "ui", "di", "routes"]],
       "allowedRoot": ["index.ts", "index.tsx", "__tests__", "__mocks__", "project.json"],
       "mayDependOn": ["ts-lib"],
-      "mayDevDependOn": []
+      "mayDevDependOn": ["config"]
     },
     "ts-lib": {
       "ecosystem": "ts",
@@ -204,10 +204,20 @@
         "ui": ["core", "ports"],
         "testing": ["core", "ports", "adapters", "ui"]
       },
-      "requiredFiles": ["index.ts"],
+      "requiredFiles": ["index.ts|index.tsx|index.mjs"],
       "requiredAnyOf": [["ports", "core", "adapters", "ui"]],
-      "allowedRoot": ["index.ts"],
+      "allowedRoot": ["index.ts", "index.tsx", "index.mjs", "index.d.mts"],
       "mayDependOn": ["ts-lib"],
+      "mayDevDependOn": ["config"]
+    },
+    "config": {
+      "ecosystem": "ts",
+      "pure": false,
+      "ringRoots": ["."],
+      "rings": {},
+      "requiredFiles": [],
+      "allowedRoot": ["*"],
+      "mayDependOn": [],
       "mayDevDependOn": []
     }
   }

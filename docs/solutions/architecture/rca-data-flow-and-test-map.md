@@ -377,4 +377,4 @@ wf check --dead-refs
 - Section 4 (CI map): the `stages`, `area`, `shards`, `deploy` and `e2e` inputs of the six `ci-hosted-*.yml` callers, the `needs` of `pipeline.yml`, and the `on:` block of every workflow named above.
 - Section 5 (lookup): rerun the planner for the changed paths and read which stage and job each entry lands in.
 - Section 6: when a hole is closed, delete its line in the same commit as the fix.
-- Section 2: the entry points named in the walk (`rs/src/lib.rs` `agent_api()`, `group-agent/src/application/runner.rs`, `cli-driver/src/domain/driver.rs`, `clis/rca-exec/src/adapters/exec_channel.rs`, `clis/t3-serve/src/infrastructure/rca.rs`) are where a drift shows first.
+- Section 2: the entry points named in the walk (`rs/src/lib.rs` `agent_api()`, `group-agent/src/application/runner.rs`, `cli-driver/src/domain/driver.rs`, `clis/rca-exec/src/infrastructure/exec_channel.rs`, `clis/t3-serve/src/infrastructure/rca.rs`) are where a drift shows first.

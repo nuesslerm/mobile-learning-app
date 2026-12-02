@@ -15,5 +15,5 @@
     "resolveFullPaths": true
   },
   "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist", "tests"]
+  "exclude": ["src/**/__tests__/**", "node_modules", "dist", "tests"]
 }

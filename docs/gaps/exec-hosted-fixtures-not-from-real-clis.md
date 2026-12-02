@@ -3,7 +3,7 @@ status: open
 area: rca-parity
 paths:
   - "libraries/agent-api/exec-hosted/tests/cassettes/exec-hosted/**"
-  - "clis/rca-exec/src/hosted/**"
+  - "clis/rca-exec/src/domain/hosted/**"
 opened: 2026-11-04
 last_verified: 2026-11-21
 links:

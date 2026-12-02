@@ -3,7 +3,7 @@ status: open
 area: rca-parity
 paths:
   - "clis/orca-serve/map-workspace/src/infrastructure/artifacts.rs"
-  - "clis/rca-exec/src/adapters/artifacts.rs"
+  - "clis/rca-exec/src/infrastructure/artifacts.rs"
   - "docs/plans/rca-parity/coverage/orca-decisions.json"
 opened: 2026-11-21
 last_verified: 2026-11-21

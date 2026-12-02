@@ -1,5 +1,6 @@
 {
   "name": "@lib/feature-kit",
+  "arch": { "type": "config" },
   "version": "0.0.0",
   "private": true,
   "scripts": {

@@ -4,7 +4,7 @@ area: remote-chat-agent
 paths:
   - "backend/remote-chat-agent/cli-driver/src/domain/opencode.rs"
   - "backend/remote-chat-agent/cli-driver/src/application/opencode_sessions.rs"
-  - "clis/rca-exec/src/adapters/opencode_bridge.rs"
+  - "clis/rca-exec/src/infrastructure/opencode_bridge.rs"
   - "libraries/agent-api/exec-testkit/src/testing/opencode_live.rs"
 opened: 2026-11-22
 last_verified: 2026-11-22

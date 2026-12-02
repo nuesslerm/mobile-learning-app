@@ -619,7 +619,7 @@ fn a_change_in_a_wf_crate_plans_the_flow_tests_of_exactly_the_crates_that_build_
     // When a file of a crate the remote chat agent's flow tests build or run changes, outside the service's own package, Then the service's flow
     // suite is planned: the executor binary it runs, the library its group crate depends on, and the scripted CLI it builds in another workspace
     // (a file no case above edited: an edit the checkout already holds is no change)
-    for file in ["clis/rca-exec/src/domain.rs", "libraries/agent-api/agent-api-agent/src/events.rs", "libraries/agent-api/exec-testkit/src/cli.rs"] {
+    for file in ["clis/rca-exec/src/domain/mod.rs", "libraries/agent-api/agent-api-agent/src/domain/events.rs", "libraries/agent-api/exec-testkit/src/testing/cli.rs"] {
         let packages: Vec<String> = plan_of(file)["stages"]["flow-tests"].as_array().unwrap().iter().filter_map(|t| t["package"].as_str().map(str::to_string)).collect();
         assert_eq!(packages, ["@app/remote-chat-agent"], "{file}");
     }

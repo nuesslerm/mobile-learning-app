@@ -6,16 +6,16 @@ publish = false
 
 [lib]
 name = "agent_config_sync"
-path = "src-rs/lib.rs"
+path = "src/lib.rs"
 
 [[bin]]
 name = "agent-config-sync"
-path = "src-rs/main.rs"
+path = "src/main.rs"
 
 # Serves only `wf agent-config`, with the verb word in front like the router, for wf-lazy; `agent-config-sync` above takes the words after it.
 [[bin]]
 name = "agent-config"
-path = "src-rs/bin/agent-config.rs"
+path = "src/bin/agent-config.rs"
 
 [dependencies]
 secrets = { path = "../secrets" }
@@ -29,3 +29,6 @@ regex = { version = "1", default-features = false, features = ["std", "perf", "u
 toml = { version = "0.8", default-features = false, features = ["parse"] }
 nix = { version = "0.31", default-features = false, features = ["user"] }
 clap = { version = "4", default-features = false, features = ["std", "error-context", "usage"] }
+
+[package.metadata.arch]
+type = "cli-crate"
