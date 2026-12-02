@@ -41,7 +41,7 @@ fn linked_crates() -> Vec<PathBuf> {
 /// its committed text.
 fn help_table() -> Vec<HelpEntry> {
     let row = Regex::new(r#"^ {4}\(("[^"]*"), (true|false), include_str!\("help/([^"]+)"\)\),$"#).unwrap();
-    let source = |dir: &PathBuf| ["src", "src-rs"].into_iter().map(|d| dir.join(d)).find(|d| d.join("help_table.rs").is_file());
+    let source = |dir: &PathBuf| ["src", "src/infrastructure"].into_iter().map(|d| dir.join(d)).find(|d| d.join("help_table.rs").is_file());
     let mut crates: Vec<PathBuf> = linked_crates().into_iter().filter(|dir| source(dir).is_some()).collect();
     crates.sort();
     crates

@@ -130,7 +130,7 @@ fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
         ("the Orca chain's integration test of the mobile bundle replay", "clis/orca-serve/tests/integration/mimic_x2.rs", vec![], false),
         ("the Orca oracle's integration test of the dual-target replay", "clis/orca-serve/tests/integration/mimic_x6.rs", vec![], false),
         ("the Orca oracle's cassette", "clis/orca-serve/cassettes/orca-v1.4.259-files/cassette.json", vec![], false),
-        ("the voice edit DSL library the cassette pins, which the app bundles and the services never read", "frontend/libraries/voice-edit-dsl/src/validator.ts", vec![], true),
+        ("the voice edit DSL library the cassette pins, which the app bundles and the services never read", "frontend/libraries/voice-edit-dsl/src/core/dsl/use-cases/validator.ts", vec![], true),
         ("the agent.threads contract's recorded exchanges", "libraries/agent-api/agent-api-agent/tests/fixtures/thread.get.json", vec![], false),
         ("the agent.threads contract's recorded events", "libraries/agent-api/agent-api-agent/tests/fixtures/thread-events.jsonl", vec![], false),
         ("the agent API client, which the T3 and Orca servers build with", "libraries/agent-api/agent-api-client/src/infrastructure/client.rs", vec!["t3-serve", "orca-serve", "mla-map"], false),
@@ -138,23 +138,23 @@ fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
         ("the wire crate's example, the driver that test replays", "libraries/agent-api/agent-api-proto/examples/mimic_driver.rs", vec![], false),
         ("the test kit's code, which the agent service resolves as a dev-dependency and never builds", "libraries/agent-api/exec-testkit/src/testing/cli.rs", vec![], false),
         ("the test kit's recordings", "libraries/agent-api/exec-testkit/cassettes/exec-recordings/interactions.jsonl", vec![], false),
-        ("the test kit's manifest, which the images copy to resolve the dev-dependency", "libraries/agent-api/exec-testkit/Cargo.toml", vec!["remote-chat-agent", "t3-serve", "orca-serve"], false),
+        ("the test kit's manifest, which the images (rca-exec's too) copy to resolve the dev-dependency", "libraries/agent-api/exec-testkit/Cargo.toml", vec!["remote-chat-agent", "t3-serve", "orca-serve", "mla-map", "rca-exec"], false),
         // the shared libraries are registry dependencies: an edit with no released version is in no image, only a service's lockfile moves it
         ("a library the agent service and the desktop's listener take from the registry", "libraries/rca-core/src/file_store.rs", vec![], false),
         ("a service's crate", "backend/reporting-service/service/src/main.rs", vec!["reporting-service"], false),
-        ("the T3 server's code, which builds from the clis workspace", "clis/t3-serve/core/src/application/usecases/peers.rs", vec!["t3-serve"], false),
-        ("the T3 server's compose project, beside its Dockerfile", "clis/t3-serve/docker-compose.prod.yml", vec!["t3-serve"], false),
-        ("the Orca server's code, which builds from the clis workspace", "clis/orca-serve/map-mobile/src/lib.rs", vec!["orca-serve"], false),
-        ("the Orca agent-session mapper, which the Orca image builds from the clis workspace", "clis/orca-serve/map-agent/src/infrastructure/fold.rs", vec!["orca-serve"], false),
-        ("the Orca server's compose project, beside its Dockerfile", "clis/orca-serve/docker-compose.prod.yml", vec!["orca-serve"], false),
-        ("the agent API contracts the T3 and Orca servers build with", "libraries/agent-api/agent-api-workspace/src/domain/edit.rs", vec!["remote-chat-agent", "t3-serve", "orca-serve"], false),
+        ("the T3 server's code, which builds from the clis workspace", "clis/t3-serve/core/src/application/usecases/peers.rs", vec!["t3-serve", "mla-map"], false),
+        ("the T3 server's compose project, beside its Dockerfile", "clis/t3-serve/docker-compose.prod.yml", vec!["t3-serve", "mla-map"], false),
+        ("the Orca server's code, which builds from the clis workspace", "clis/orca-serve/map-mobile/src/lib.rs", vec!["orca-serve", "mla-map"], false),
+        ("the Orca agent-session mapper, which the Orca image builds from the clis workspace", "clis/orca-serve/map-agent/src/infrastructure/fold.rs", vec!["orca-serve", "mla-map"], false),
+        ("the Orca server's compose project, beside its Dockerfile", "clis/orca-serve/docker-compose.prod.yml", vec!["orca-serve", "mla-map"], false),
+        ("the agent API contracts the T3 and Orca servers build with", "libraries/agent-api/agent-api-workspace/src/domain/edit.rs", vec!["remote-chat-agent", "t3-serve", "orca-serve", "mla-map"], false),
         ("a blank line in a service's own workspace manifest", "backend/reporting-service/Cargo.toml", vec![], false),
         ("the kit every Rust service takes from the registry", "backend/service-kit/src/lib.rs", vec![], false),
         // the image hash reads the part of the workspace manifest a service's crates use, not the file: a blank line moves nothing
         ("a blank line in the shared backend workspace manifest", "backend/Cargo.toml", vec![], false),
         ("the telemetry crate every Rust image takes from the registry", "clis/telemetry/src/infrastructure/oneshot.rs", vec![], false),
-        ("the browser driver the desktop's listener compiles", "clis/cdp/src/lib.rs", vec!["vnc-auth-session"], false),
-        ("the kit the desktop's listener builds on", "clis/wf-kit/src/infrastructure/time.rs", vec!["t3-serve", "orca-serve", "vnc-auth-session"], false),
+        ("the browser driver the desktop's listener compiles", "clis/cdp/src/lib.rs", vec!["rca-exec", "vnc-auth-session"], false),
+        ("the kit the desktop's listener builds on", "clis/wf-kit/src/infrastructure/time.rs", vec!["t3-serve", "orca-serve", "mla-map", "rca-exec", "vnc-auth-session"], false),
         ("the secrets crate the desktop's listener builds on", "clis/secrets/src/infrastructure/secrets/mod.rs", vec!["vnc-auth-session"], false),
         ("the VM crate the desktop's listener reaches the tailnet through", "clis/wf-tailnet/src/vmops.rs", vec!["vnc-auth-session"], false),
         ("the login crate the desktop's listener is", "clis/wf-login/src/infrastructure/vnc/engine.rs", vec!["vnc-auth-session"], false),
@@ -173,13 +173,19 @@ fn a_push_ships_exactly_the_legs_built_from_what_it_changed() {
         ("a markdown file inside the app", "frontend/mla-tamagui/AGENTS.md", vec![], false),
         ("the workspace file that sets how packages install", "pnpm-workspace.yaml", vec![], true),
     ];
+    let mut wrong = Vec::new();
     for (what, file, expected, update) in cases {
         // When one file changes, Then exactly the legs built from it ship, and the update is published when the app bundles it
         let plan = repo.plan_after(|dir| append(dir, file));
         let legs: Vec<(String, Vec<String>)> = plan["legs"].as_array().unwrap().iter().map(|l| (l["app"].as_str().unwrap().to_string(), l["why"].as_array().unwrap().iter().map(|w| w.as_str().unwrap().to_string()).collect())).collect();
-        assert_eq!(apps(&legs), expected, "{what}: {file}: {legs:?}");
-        assert_eq!(plan["easUpdate"]["publish"], update, "{what}: {file}: {}", plan["easUpdate"]);
+        if apps(&legs) != expected {
+            wrong.push(format!("{what}: {file}: expected {expected:?}, shipped {:?}", apps(&legs)));
+        }
+        if plan["easUpdate"]["publish"] != update {
+            wrong.push(format!("{what}: {file}: the update publish flag was {}, expected {update}", plan["easUpdate"]));
+        }
     }
+    assert!(wrong.is_empty(), "every case is checked before the test fails:\n{}", wrong.join("\n"));
 
     // When a package the app bundles is patched anew (pnpm writes the new patch hash wherever the lockfile names it), Then
     // no leg ships and the update is published, saying which package moved
