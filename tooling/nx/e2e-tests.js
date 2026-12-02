@@ -54,9 +54,9 @@ const list = (value) =>
 // `features: leetcode` names a feature under the app: an in-app one (its own project, see its project.json) or a package
 function featureProject(root, name) {
   const dir = join(root, APP, 'features', name);
-  if (existsSync(join(dir, 'project.json'))) return `feature-${name}`;
   if (existsSync(join(dir, 'package.json')))
     return JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).name;
+  if (existsSync(join(dir, 'project.json'))) return `feature-${name}`;
   throw new Error(
     `e2e feature "${name}" has no project.json or package.json in ${APP}/features/${name}`
   );

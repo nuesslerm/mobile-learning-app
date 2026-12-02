@@ -28,7 +28,7 @@ pub(crate) fn discover(root: &Path) -> Result<Vec<CheckProject>, String> {
     let mut projects = Vec::new();
     for file in String::from_utf8_lossy(&listed.stdout).split_terminator('\0') {
         let Some((dir, _)) = file.rsplit_once('/') else { continue };
-        if dir.starts_with("references/") || root.join(dir).join("package.json").is_file() {
+        if dir.starts_with("references/") {
             continue;
         }
         let text = match std::fs::read_to_string(root.join(file)) {
@@ -37,6 +37,10 @@ pub(crate) fn discover(root: &Path) -> Result<Vec<CheckProject>, String> {
             Err(error) => return Err(format!("{file}: {error}")),
         };
         let manifest: Value = serde_json::from_str(&text).map_err(|e| format!("{file}: {e}"))?;
+        // A package keeps its own targets in package.json; its project.json is read only when it opts into layer-scoped checks.
+        if root.join(dir).join("package.json").is_file() && !manifest["metadata"]["layerChecks"].is_object() {
+            continue;
+        }
         let name = manifest["name"].as_str().ok_or_else(|| format!("{file}: no Nx project name"))?;
         let strings = |v: &Value| v.as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect::<Vec<_>>();
         let targets = manifest["targets"].as_object().into_iter().flatten()

@@ -1,0 +1,49 @@
+{
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "name": "@lib/lint-rules",
+  "metadata": {
+    "layerChecks": {
+      "sharedInputs": "unitShared"
+    }
+  },
+  "namedInputs": {
+    "unitShared": [
+      "{projectRoot}/vitest*.ts",
+      "{projectRoot}/tsconfig*.json",
+      "{projectRoot}/package.json",
+      "{workspaceRoot}/tsconfig.json",
+      "{workspaceRoot}/nx.json",
+      "{workspaceRoot}/pnpm-lock.yaml",
+      "{workspaceRoot}/pnpm-workspace.yaml",
+      "toolchain"
+    ]
+  },
+  "targets": {
+    "lint:core": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/core/**/*",
+        "sharedGlobals",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/core",
+        "cwd": "frontend/libraries/lint-rules"
+      }
+    },
+    "test:unit:core": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/core/**/*",
+        "unitShared",
+        "^production"
+      ],
+      "options": {
+        "command": "vitest run --passWithNoTests src/core/",
+        "cwd": "frontend/libraries/lint-rules"
+      }
+    }
+  }
+}

@@ -178,6 +178,43 @@ fn gate(pkgs: &[&str]) -> String {
 }
 
 #[test]
+fn a_package_that_opts_into_layer_checks_runs_only_the_touched_ring_at_pre_commit() {
+    let w = Workspace::new();
+    let package = "frontend/libraries/pkg";
+    w.put(&format!("{package}/package.json"), &json!({ "name": "@feature/pkg" }).to_string());
+    w.put(&format!("{package}/project.json"), &json!({
+        "name": "@feature/pkg",
+        "metadata": { "layerChecks": { "sharedInputs": "unitShared" } },
+        "namedInputs": { "unitShared": ["{projectRoot}/vitest.config.ts"] },
+        "targets": {
+            "lint": {},
+            "test:unit": {},
+            "lint:domain": { "inputs": ["{projectRoot}/src/domain/**/*"] },
+            "lint:ui": { "inputs": ["{projectRoot}/src/ui/**/*"] },
+            "test:unit:domain": { "inputs": ["{projectRoot}/src/domain/**/*"], "options": { "command": "vitest run src/domain/", "cwd": package } },
+            "test:unit:ui": { "inputs": ["{projectRoot}/src/ui/**/*", "{projectRoot}/src/domain/**/*"], "options": { "command": "vitest run src/ui/", "cwd": package } }
+        }
+    }).to_string());
+    git(w.repo.path(), &["add", "."]);
+
+    // Given a package with its own package.json and a project.json that opts into layer checks, when one ring changes, then only that ring's lint and tests run; a file outside the rings runs the whole package
+    for (path, expected) in [
+        (format!("{package}/src/ui/Screen.ts"), vec!["lint:ui", "test:unit:ui"]),
+        (format!("{package}/src/domain/rule.ts"), vec!["lint:domain", "test:unit:domain"]),
+        (format!("{package}/vitest.config.ts"), vec!["lint", "test:unit"]),
+    ] {
+        let result = w.staged(&["--files", &path], json!([]), &[]);
+        assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
+        let mut calls: Vec<String> = w.nx_calls().iter()
+            .filter(|call| call["args"][4] == "@feature/pkg")
+            .flat_map(|call| call["args"][2].as_str().unwrap().split(',').map(str::to_string))
+            .collect();
+        calls.sort();
+        assert_eq!(calls, expected, "{path}");
+    }
+}
+
+#[test]
 fn staged_layer_checks_run_only_the_touched_layers_and_fall_back_on_shared_files() {
     let w = Workspace::new();
     let feature = "libraries/a/features/tamil";

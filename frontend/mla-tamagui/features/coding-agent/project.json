@@ -1,0 +1,166 @@
+{
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "name": "@feature/coding-agent",
+  "metadata": {
+    "layerChecks": {
+      "sharedInputs": "unitShared"
+    }
+  },
+  "namedInputs": {
+    "unitShared": [
+      "{projectRoot}/vitest*.ts",
+      "{projectRoot}/tsconfig*.json",
+      "{projectRoot}/package.json",
+      "{workspaceRoot}/tsconfig.json",
+      "{workspaceRoot}/nx.json",
+      "{workspaceRoot}/pnpm-lock.yaml",
+      "{workspaceRoot}/pnpm-workspace.yaml",
+      "toolchain"
+    ]
+  },
+  "targets": {
+    "lint:ui": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/ui/**/*",
+        "sharedGlobals",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/ui",
+        "cwd": "frontend/mla-tamagui/features/coding-agent"
+      }
+    },
+    "test:unit:ui": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/ui/**/*",
+        "unitShared",
+        "^production"
+      ],
+      "options": {
+        "command": "vitest run --passWithNoTests src/ui/",
+        "cwd": "frontend/mla-tamagui/features/coding-agent"
+      }
+    },
+    "lint:domain": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/domain/**/*",
+        "sharedGlobals",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/domain",
+        "cwd": "frontend/mla-tamagui/features/coding-agent"
+      }
+    },
+    "test:unit:domain": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/domain/**/*",
+        "unitShared",
+        "^production"
+      ],
+      "options": {
+        "command": "vitest run --passWithNoTests src/domain/",
+        "cwd": "frontend/mla-tamagui/features/coding-agent"
+      }
+    },
+    "lint:data": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/data/**/*",
+        "sharedGlobals",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/data",
+        "cwd": "frontend/mla-tamagui/features/coding-agent"
+      }
+    },
+    "test:unit:data": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/data/**/*",
+        "unitShared",
+        "^production"
+      ],
+      "options": {
+        "command": "vitest run --passWithNoTests src/data/",
+        "cwd": "frontend/mla-tamagui/features/coding-agent"
+      }
+    },
+    "lint:state": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/state/**/*",
+        "sharedGlobals",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/state",
+        "cwd": "frontend/mla-tamagui/features/coding-agent"
+      }
+    },
+    "test:unit:state": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/state/**/*",
+        "unitShared",
+        "^production"
+      ],
+      "options": {
+        "command": "vitest run --passWithNoTests src/state/",
+        "cwd": "frontend/mla-tamagui/features/coding-agent"
+      }
+    },
+    "lint:di": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/di/**/*",
+        "sharedGlobals",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/di",
+        "cwd": "frontend/mla-tamagui/features/coding-agent"
+      }
+    },
+    "lint:routes": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/routes/**/*",
+        "sharedGlobals",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/routes",
+        "cwd": "frontend/mla-tamagui/features/coding-agent"
+      }
+    },
+    "lint:testing": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/testing/**/*",
+        "sharedGlobals",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/testing",
+        "cwd": "frontend/mla-tamagui/features/coding-agent"
+      }
+    }
+  }
+}
