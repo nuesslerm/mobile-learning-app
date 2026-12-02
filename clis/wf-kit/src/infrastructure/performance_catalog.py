@@ -70,7 +70,8 @@ def check(db, run, baseline, entries):
                 else:
                     before, now = (dict(json.loads(value)).get("ok", 0) for value in (row[1], outcomes))
                     fewer_successes = now < before
-        limit = reference + max(5., reference * .5) if reference is not None else None
+        # the floor is the jitter of a shared runner on a call of a few milliseconds measured as the median of SAMPLES: 5 ms failed a 5.8 ms handshake at 11.1 ms (2 Dec)
+        limit = reference + max(8., reference * .5) if reference is not None else None
         if probe and (len(samples) != SAMPLES or any(not outcome for _, outcome in samples)):
             verdict = "Incomplete"
         elif fewer_successes:

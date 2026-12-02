@@ -78,8 +78,8 @@ def measure(run, ms, outcomes, baseline=None):
     return passed, db.execute('SELECT verdict FROM catalog WHERE run_id=?',(run,)).fetchone()[0]
 assert measure('base',2,['ok']*5) == (True,'No comparable baseline')
 assert measure('same',6,['ok']*5,'base') == (True,'Within limit')
-assert measure('slow',8,['ok']*5,'base') == (False,'Exceeded')
-assert measure('different',8,['refused']*5,'base') == (False,'Fewer successful calls')
+assert measure('slow',11,['ok']*5,'base') == (False,'Exceeded')
+assert measure('different',11,['refused']*5,'base') == (False,'Fewer successful calls')
 assert measure('missing',2,['ok']*4,'base') == (False,'Incomplete')
 "#).arg(source).output().unwrap();
     assert!(checked.status.success(), "{}", String::from_utf8_lossy(&checked.stderr));

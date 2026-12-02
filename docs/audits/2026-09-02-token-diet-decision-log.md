@@ -4738,3 +4738,9 @@ Decision. Keep both: the contract rings (`data`, `adapters`) of a changed ring's
 Measured with the lefthook gate on the commits that carried the work, all Nx tasks uncached because each commit changed the packages it touches: `rust-service`/`rust-cli`/`rust-lib` merge 34.6 s total (gate 24 s); app-shell move 68.7 s (gate 57 s of the 60 s budget, 4 projects typechecked and tested); logging and contracts 77.2 s; flow-test-harness and design system 66.3 s; browser-client, hook-runtime and ladder 42.4 s; browser-harness collapse 58.9 s; library tests moved into rings 56.4 s. Each batch touched between 4 and 60 packages at once, which is the worst case for the gate, so these are upper bounds; a one-ring edit measured 19 s the same day.
 
 Decision. Keep per-ring targets for every typed package. A batch that rewrites several packages sits near the budget and is expected to; a single-ring edit stays far below it. Re-measure on the next single-ring change in a migrated package.
+
+## 2026-12-02 · The performance gate's absolute headroom is 8 ms, not 5 ms
+
+`cli_build` on f64ace27 failed the catalog gate for `orca.transport.e2ee.handshake`: median 11.13 ms over 5 samples against a limit of 10.82 ms (a baseline of about 5.8 ms plus the 5 ms floor); no file of that path had changed and the three commits before passed. The gate takes the median of 5 samples of a call of a few milliseconds on a shared runner, where 5 ms is within the runner's own jitter. The floor is now 8 ms (`clis/wf-kit/src/infrastructure/performance_catalog.py`); the relative headroom stays 50 percent, and the gate's own flow test moved its slow case from 8 ms to 11 ms so it still names a real slowdown against a 2 ms baseline.
+
+Decision. Keep the floor at 8 ms. Re-measure on the next five hosted runs; if a metric over 20 ms ever trips the relative limit alone, that is a regression, not jitter.
