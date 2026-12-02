@@ -1,4 +1,4 @@
-dofile("clis/mimic/cli/tests/fixtures/conductor/workspace-chat.lua")
+dofile("clis/conductor-serve/tests/fixtures/conductor/workspace-chat.lua")
 
 local function send(prompt, reply)
   local ready = {css = "[data-testid='composer-input'][data-wf-composer-ready]"}

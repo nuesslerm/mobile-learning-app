@@ -1,4 +1,4 @@
-dofile("clis/mimic/cli/tests/fixtures/conductor/workspace-chat.lua")
+dofile("clis/conductor-serve/tests/fixtures/conductor/workspace-chat.lua")
 
 run_flow("Given two completed Codex turns, when inspecting both message menus, then each menu matches its place in the transcript", function()
   local ready = {css = "[data-testid='composer-input'][data-wf-composer-ready]"}
@@ -13,5 +13,5 @@ run_flow("Given two completed Codex turns, when inspecting both message menus, t
     device:assert_visible({text = "^Fixture checkpoint state " .. index .. " recorded[.]$"}, {timeout = 20000})
     device:assert_visible({css = "[aria-label^='Send message']"})
   end
-  dofile("clis/mimic/cli/tests/fixtures/conductor/mapper-message-menus.lua")()
+  dofile("clis/conductor-serve/tests/fixtures/conductor/mapper-message-menus.lua")()
 end)

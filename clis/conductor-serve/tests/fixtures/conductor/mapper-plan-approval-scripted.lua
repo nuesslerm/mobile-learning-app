@@ -1,4 +1,4 @@
-dofile("clis/mimic/cli/tests/fixtures/conductor/workspace-chat.lua")
+dofile("clis/conductor-serve/tests/fixtures/conductor/workspace-chat.lua")
 
 run_flow("Given an RCA Codex chat in Plan mode, when approving a returned plan, then the scripted implementation appears", function()
   device:assert_not_visible({text = "Waiting for workspace"}, {timeout = 30000})

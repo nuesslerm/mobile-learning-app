@@ -6,5 +6,5 @@ run_flow("Given an unsent draft in the second tab, when reopening after restart,
     device:tap_on({text = "conductor-fixture"})
   end
   device:tap_on({css = workspace})
-  dofile("clis/mimic/cli/tests/fixtures/conductor/mapper-tab-drafts.lua")(false)
+  dofile("clis/conductor-serve/tests/fixtures/conductor/mapper-tab-drafts.lua")(false)
 end)

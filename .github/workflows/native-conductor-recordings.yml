@@ -39,12 +39,12 @@ jobs:
             'https://cdn.crabnebula.app/asset/01M8CB8WB848TETSBSB0ZWNKVY'
           printf '%s  %s\n' 48630bd92b5dff746f5ee31c0bde8af0406c427567d04fb1a762794561a5103b "$root/conductor.tar.gz" | shasum -a 256 -c -
           tar -xzf "$root/conductor.tar.gz" -C "$root/vendor"
-          python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-seed.py "$root/seed" \
+          python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-seed.py "$root/seed" \
             --app "$root/vendor/Conductor.app"
       - name: Record and replay the stock chat window
         run: |
           root="$RUNNER_TEMP/native-conductor"
-          python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-replay.py \
+          python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-replay.py \
             "$root/seed/profile" "$root/seed/conductor-fixture" "$root/chat" > "$root/result.json"
           jq -e '.ok and .recorded.ok and .offscreen.offscreen and (.offscreen.windowVisible == false)' "$root/chat/reference.json"
           jq -e '.ok and .offscreen.offscreen and (.offscreen.windowVisible == false) and (.nativePort == null) and
@@ -58,7 +58,7 @@ jobs:
         if: ${{ !cancelled() && steps.fixture.conclusion == 'success' }}
         run: |
           root="$RUNNER_TEMP/native-conductor"
-          python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-replay.py \
+          python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-replay.py \
             "$root/seed/profile" "$root/seed/conductor-fixture" "$root/queue" --queue-resume > "$root/queue.json"
           jq -se 'last | select(.ok and (.queueResume == {interrupts: 1, queuedTurns: 1, sameThread: true}))' \
             "$root/queue.json" >> "$GITHUB_STEP_SUMMARY"
@@ -77,7 +77,7 @@ jobs:
             local name="$1" expectation="$2"
             shift 2
             local destination="$root/$name"
-            python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-mapper.py \
+            python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-mapper.py \
               "$root/seed" "$PWD/clis/target/deploy" "$RUNNER_TEMP/conductor-rca-build/deploy/rca-service" \
               "$destination" "$@" > "$destination.json" || return
             local phase

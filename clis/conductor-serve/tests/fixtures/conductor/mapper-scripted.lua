@@ -24,9 +24,9 @@ device:assert_not_visible({text = "Fixture stream: second segment."})
 device:assert_visible({text = "Fixture stream: second segment."}, {timeout = 30000})
 device:assert_not_visible({text = "View logs"})
 device:assert_not_visible({text = "Something failed while creating your workspace"})
-dofile("clis/mimic/cli/tests/fixtures/conductor/mapper-context-usage.lua")
+dofile("clis/conductor-serve/tests/fixtures/conductor/mapper-context-usage.lua")
 
-local disconnected_issue_picker = dofile("clis/mimic/cli/tests/fixtures/conductor/disconnected-issue-picker.lua")
+local disconnected_issue_picker = dofile("clis/conductor-serve/tests/fixtures/conductor/disconnected-issue-picker.lua")
 local draft = "Keep this fixture draft."
 tap_composer()
 device:input_text(draft)

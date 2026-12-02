@@ -1,4 +1,4 @@
-dofile("clis/mimic/cli/tests/fixtures/conductor/workspace-chat.lua")
+dofile("clis/conductor-serve/tests/fixtures/conductor/workspace-chat.lua")
 
 local tabs = "[role='tablist']:has([aria-label^='Close chat'])"
 local chat = "div.contents:has(> button[role='tab'][aria-label^='Close chat'])"

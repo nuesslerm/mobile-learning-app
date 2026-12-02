@@ -1,4 +1,4 @@
-dofile("clis/mimic/cli/tests/fixtures/conductor/workspace-chat.lua")
+dofile("clis/conductor-serve/tests/fixtures/conductor/workspace-chat.lua")
 
 local tabs = "[role='tablist']:has([aria-label^='Close chat'])"
 local tabGroup = "div.contents:has(> button[role='tab'][aria-label^='Close chat'])"
@@ -26,7 +26,7 @@ local function close_second_chat()
   device:assert_visible(composer)
 end
 
-local disconnected_issue_picker = dofile("clis/mimic/cli/tests/fixtures/conductor/disconnected-issue-picker.lua")
+local disconnected_issue_picker = dofile("clis/conductor-serve/tests/fixtures/conductor/disconnected-issue-picker.lua")
 disconnected_issue_picker(draft)
 
 run_flow("Given the second chat is active, when closing it, then the first composer remains", close_second_chat)

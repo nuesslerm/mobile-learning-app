@@ -1,11 +1,11 @@
-dofile("clis/mimic/cli/tests/fixtures/conductor/workspace-chat.lua")
+dofile("clis/conductor-serve/tests/fixtures/conductor/workspace-chat.lua")
 
 local tabs = "[role='tablist']:has([aria-label^='Close chat'])"
 local group = "div.contents:has(> button[role='tab'][aria-label^='Close chat'])"
 local first = tabs .. " " .. group .. ":has(~ div.contents > button[role='tab']) > button[role='tab']"
 local second = tabs .. " " .. group .. " ~ " .. group .. " > button[role='tab']"
 local third = tabs .. " " .. group .. " ~ " .. group .. " ~ " .. group .. " > button[role='tab']"
-local check_usage = dofile("clis/mimic/cli/tests/fixtures/conductor/mapper-claude-usage.lua")
+local check_usage = dofile("clis/conductor-serve/tests/fixtures/conductor/mapper-claude-usage.lua")
 
 local function select_sonnet()
   device:tap_on({text = "GPT-5[.]6 Sol.*"})

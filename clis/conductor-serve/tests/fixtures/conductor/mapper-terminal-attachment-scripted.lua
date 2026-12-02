@@ -1,4 +1,4 @@
-dofile("clis/mimic/cli/tests/fixtures/conductor/workspace-chat.lua")
+dofile("clis/conductor-serve/tests/fixtures/conductor/workspace-chat.lua")
 
 run_flow("Given two terminals with distinct output, when attaching pwd from the inactive terminal and sending, then Codex reads the selected snapshot", function()
   device:assert_not_visible({text = "Waiting for workspace"}, {timeout = 30000})

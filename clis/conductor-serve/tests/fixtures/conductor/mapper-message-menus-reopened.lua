@@ -10,5 +10,5 @@ run_flow("Given two completed turns before restart, when reopening their workspa
     device:assert_visible({text = prompt})
     device:assert_visible({text = "^Fixture checkpoint state " .. index .. " recorded[.]$"})
   end
-  dofile("clis/mimic/cli/tests/fixtures/conductor/mapper-message-menus.lua")()
+  dofile("clis/conductor-serve/tests/fixtures/conductor/mapper-message-menus.lua")()
 end)

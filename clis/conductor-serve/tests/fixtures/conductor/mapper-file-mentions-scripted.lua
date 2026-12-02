@@ -1,4 +1,4 @@
-dofile("clis/mimic/cli/tests/fixtures/conductor/workspace-chat.lua")
+dofile("clis/conductor-serve/tests/fixtures/conductor/workspace-chat.lua")
 
 run_flow("Given two empty chats, when searching for a missing and a valid filename, then the unmatched text stays literal and the README opens", function()
   device:assert_not_visible({text = "^Waiting for workspace$"}, {timeout = 30000})

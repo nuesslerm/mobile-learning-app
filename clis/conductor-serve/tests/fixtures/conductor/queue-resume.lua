@@ -1,4 +1,4 @@
-dofile("clis/mimic/cli/tests/fixtures/conductor/workspace-chat.lua")
+dofile("clis/conductor-serve/tests/fixtures/conductor/workspace-chat.lua")
 
 run_flow("Given a held Codex turn with a queued follow-up, when stopping and resuming the queue, then the queued message runs once after Resume", function()
   device:assert_not_visible({text = "Waiting for workspace"}, {timeout = 30000})

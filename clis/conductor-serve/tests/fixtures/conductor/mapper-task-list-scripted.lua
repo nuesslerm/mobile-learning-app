@@ -1,4 +1,4 @@
-dofile("clis/mimic/cli/tests/fixtures/conductor/workspace-chat.lua")
+dofile("clis/conductor-serve/tests/fixtures/conductor/workspace-chat.lua")
 
 run_flow("Given a Codex turn with two plan updates, when opening both cards, then each displays its own ordered tasks", function()
   device:assert_not_visible({text = "^Waiting for workspace$"}, {timeout = 30000})

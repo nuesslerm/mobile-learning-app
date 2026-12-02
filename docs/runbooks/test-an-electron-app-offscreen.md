@@ -86,8 +86,8 @@ The launcher reports the paint evidence under `offscreen` and saves `report.json
 From the repository root on the Mac, prepare a synthetic account and repository from the pinned app. The seed command verifies the sign-in entry point before adding a local Git repository and a synthetic account token. Both commands need new output directories.
 
 ~~~sh
-python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-seed.py "$out/seed"
-python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-replay.py \
+python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-seed.py "$out/seed"
+python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-replay.py \
   "$out/seed/profile" "$out/seed/conductor-fixture" "$out/chat-window"
 ~~~
 
@@ -116,12 +116,12 @@ Send a scripted turn that changes a synthetic file. Wait for Git to confirm the 
 
 ## Run the stock desktop against RCA
 
-Use the same Conductor 0.101.2 pin and synthetic account as the reference capture. In the private fixture, import the scratch repository as `conductor-fixture` and give it a `fixture-target` branch at the recorded commit. Start from an empty workspace list. The [scripted journey](../../clis/mimic/cli/tests/fixtures/conductor/mapper-scripted.lua) creates one workspace with its starter chat, observes the two scripted replies separately, and checks for the workspace setup error. The [reopen journey](../../clis/mimic/cli/tests/fixtures/conductor/mapper-reopened.lua) reopens that conversation after restart.
+Use the same Conductor 0.101.2 pin and synthetic account as the reference capture. In the private fixture, import the scratch repository as `conductor-fixture` and give it a `fixture-target` branch at the recorded commit. Start from an empty workspace list. The [scripted journey](../../clis/conductor-serve/tests/fixtures/conductor/mapper-scripted.lua) creates one workspace with its starter chat, observes the two scripted replies separately, and checks for the workspace setup error. The [reopen journey](../../clis/conductor-serve/tests/fixtures/conductor/mapper-reopened.lua) reopens that conversation after restart.
 
 1. Start a disposable RCA service and attach the real `rca-exec` on the Mac to the scratch repository. Set its `--worktree-base` to the same Conductor workspace parent directory under the fixture renderer profile. Put the scripted Codex executable first on the executor's path for this journey. Verify the executor attached before launching the renderer.
 2. Start the pinned native companion with private data, config and log directories. Set `CONDUCTOR_APP_ORIGIN` to the URL of the same loopback account stub passed to `--account-listener`. Pass the `native-server-bootstrap-v1` bearer on stdin and use its announced port. Keep both bearers in the process environment and out of reports. The mapper forwards local desktop operations to this companion, and RCA owns creation of the Git checkout. The companion verifies the existing checkout during the desktop's setup step.
 3. Point the renderer at the gateway with the commands below. Keep the RCA store, gateway SQLite state, renderer profile, native data and scratch checkout between the scripted and reopen runs. Restart the native process and gateway with the same stores. The companion exits normally when the renderer disconnects, so start it again before reconnecting.
-4. Confirm one RCA checkout at the fixture commit, one mapped chat, one provider turn, and the prompt and both replies after restart. Run the [real-agent scenario](../../clis/mimic/cli/tests/fixtures/conductor/mapper-real.lua) separately in a fresh fixture with an authorized Codex login. It asks for a fixed synthetic marker and checks that the assistant's reply appears in the renderer.
+4. Confirm one RCA checkout at the fixture commit, one mapped chat, one provider turn, and the prompt and both replies after restart. Run the [real-agent scenario](../../clis/conductor-serve/tests/fixtures/conductor/mapper-real.lua) separately in a fresh fixture with an authorized Codex login. It asks for a fixed synthetic marker and checks that the assistant's reply appears in the renderer.
 
 ~~~sh
 # native and rca are loopback host:port addresses. The gateway prints its listen address.
@@ -130,7 +130,7 @@ wf conductor-serve serve --native "$native" --rca "$rca" \
 ~~~
 
 ~~~sh
-journeys=clis/mimic/cli/tests/fixtures/conductor
+journeys=clis/conductor-serve/tests/fixtures/conductor
 wf mimic electron conductor run mapper "$fixture" "$journeys/mapper-scripted.lua" \
   --listener "$gateway" --account-listener "$account" --offscreen \
   --prepare-js "$journeys/workspace-chat.js" --out "$out/mapper-scripted"

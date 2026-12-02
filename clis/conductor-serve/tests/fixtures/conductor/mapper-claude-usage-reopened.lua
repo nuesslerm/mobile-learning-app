@@ -1,4 +1,4 @@
-local check_usage = dofile("clis/mimic/cli/tests/fixtures/conductor/mapper-claude-usage.lua")
+local check_usage = dofile("clis/conductor-serve/tests/fixtures/conductor/mapper-claude-usage.lua")
 local tabs = "[role='tablist']:has([aria-label^='Close chat'])"
 local group = "div.contents:has(> button[role='tab'][aria-label^='Close chat'])"
 local first = tabs .. " " .. group .. ":has(~ div.contents ~ div.contents > button[role='tab']) > button[role='tab']"

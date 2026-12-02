@@ -305,7 +305,7 @@ The `d1ff19056` assistant-menu fork passed hosted CI. [18 reports and recordings
 - **Do:** Show the final folder tree first. Move the 64 Conductor files (`clis/mimic/cli/tests/flow/conductor.rs`, `tests/fixtures/conductor/*`, the `src/conductor/*` profile, patch and native helpers, and their help text) so the Conductor cassettes, fixtures, journeys and cassette-generating tests sit under `clis/conductor-serve`, as `clis/t3-serve` and `clis/orca-serve` keep theirs. `clis/mimic/cli` keeps the generic Electron launcher and takes the Conductor profile through a documented extension point. Keep `wf mimic conductor` working or alias it to the new home.
 - **Proof:** `clis/mimic/cli` tests pass with no Conductor fixture left. The moved tests pass from `clis/conductor-serve`, locally and in hosted CI, with the same cassettes and zero changed replays.
 - **Needs:** None. Can run in parallel with C4 and C5.
-- **State:** Not started.
+- **State (2 Dec):** The 52 cassette-generating scripts of `fixtures/conductor` moved to `clis/conductor-serve/tests/fixtures/conductor` (journeys, workflows and docs follow); the launcher fixture stays in `clis/mimic/cli/tests/fixtures/electron`. The profile helpers (`src/conductor/*`) and `flow/conductor.rs` stay in `clis/mimic/cli` until the launcher takes the profile through an extension point.
 
 ### C11. Run Electron desktop tests in containers
 

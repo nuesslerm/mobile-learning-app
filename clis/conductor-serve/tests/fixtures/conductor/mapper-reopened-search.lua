@@ -1,4 +1,4 @@
-dofile("clis/mimic/cli/tests/fixtures/conductor/mapper-reopened.lua")
+dofile("clis/conductor-serve/tests/fixtures/conductor/mapper-reopened.lua")
 
 run_flow("Given reopened chat history, when searching for messages, then Enter wraps, missing terms show zero, and Escape preserves the transcript", function()
   local search = {css = "input[placeholder='Find in messages and thinking']"}

@@ -1,4 +1,4 @@
-local settings = dofile("clis/mimic/cli/tests/fixtures/conductor/mapper-approval-settings.lua")
+local settings = dofile("clis/conductor-serve/tests/fixtures/conductor/mapper-approval-settings.lua")
 
 run_flow("Given two original chats and saved approval settings, when reopening after restart, then the unsent draft and preferences persist", function()
   device:assert_visible({text = "conductor-fixture"}, {timeout = 30000})

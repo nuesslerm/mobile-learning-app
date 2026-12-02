@@ -1,5 +1,5 @@
-dofile("clis/mimic/cli/tests/fixtures/conductor/workspace-chat.lua")
-local settings = dofile("clis/mimic/cli/tests/fixtures/conductor/mapper-approval-settings.lua")
+dofile("clis/conductor-serve/tests/fixtures/conductor/workspace-chat.lua")
+local settings = dofile("clis/conductor-serve/tests/fixtures/conductor/mapper-approval-settings.lua")
 
 run_flow("Given a Codex draft, when inspecting Agents settings, then each provider shows its stock controls and Back restores the draft", function()
   device:assert_not_visible({text = "Waiting for workspace"}, {timeout = 30000})
