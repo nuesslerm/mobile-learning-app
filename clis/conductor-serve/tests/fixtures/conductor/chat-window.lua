@@ -45,4 +45,5 @@ dofile("clis/conductor-serve/tests/fixtures/conductor/slash-command-filter.lua")
 dofile("clis/conductor-serve/tests/fixtures/conductor/tab-reset.lua")
 
 dofile("clis/conductor-serve/tests/fixtures/conductor/send-stream.lua")
+dofile("clis/conductor-serve/tests/fixtures/conductor/mapper-context-usage.lua")
 dofile("clis/conductor-serve/tests/fixtures/conductor/stream-history.lua")

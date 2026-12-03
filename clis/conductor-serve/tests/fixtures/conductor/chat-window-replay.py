@@ -316,6 +316,8 @@ def run(mode, args, cassette, attempt=None):
         driver = []
         window = ["--offscreen"]
         environment = os.environ.copy()
+        if stream_turn:
+            environment["WF_CONDUCTOR_FIXTURE_QUOTA"] = "unavailable"
         if attempt:
             environment = {name: os.environ[name] for name in
                            ("PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL", "DEVELOPER_DIR",
