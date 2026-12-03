@@ -35,6 +35,115 @@ fn save(work: &Working, sealed_file: &Option<String>, message: &str) -> Result<V
     }
 }
 
+const DASHBOARD_RUNS: &str = "
+    WITH recent AS (
+        SELECT RUN_ID, WALL_S, RUNNER_S, QUEUE_S_TOTAL, PEAK_JOBS,
+               CASE WORKFLOW
+                 WHEN 'mobile_build+publish+release-testing' THEN 'mobile-build'
+                 WHEN 'mobile_core+lint+pre-release-testing' THEN 'mobile-core'
+                 WHEN 'backend_core+lint+pre-release-testing' THEN 'backend-core'
+                 WHEN 'backend_build+deploy+release-testing' THEN 'backend-build'
+                 WHEN 'cli_core+lint+pre-release-testing' THEN 'cli-core'
+                 WHEN 'cli_build+publish+release-testing' THEN 'cli-build'
+               END AS workflow
+        FROM CI_RUN_PROFILE
+        WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
+        ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 300
+    ), cache AS (
+        SELECT e.RUN_ID, SUM(e.OUTCOME = 'ok') AS hits, COUNT(*) AS attempts
+        FROM recent JOIN CI_CACHE_EVENTS e USING (RUN_ID)
+        WHERE e.PHASE = 'restore' AND e.OUTCOME IN ('ok', 'miss', 'timeout', 'error')
+        GROUP BY e.RUN_ID
+    ), dates AS (
+        SELECT j.RUN_ID, MIN(j.STARTED) AS started
+        FROM recent JOIN CI_JOBS j USING (RUN_ID)
+        WHERE j.STARTED > 0 GROUP BY j.RUN_ID
+    )
+    SELECT RUN_ID AS runId, workflow, strftime('%Y-%m-%dT%H:%M:%fZ', started, 'unixepoch') AS recordedAt,
+           WALL_S AS wallSeconds, RUNNER_S AS runnerSeconds,
+           QUEUE_S_TOTAL AS queueSeconds, PEAK_JOBS AS peakJobs,
+           hits AS cacheHits, attempts AS cacheAttempts
+    FROM recent LEFT JOIN cache USING (RUN_ID) LEFT JOIN dates USING (RUN_ID)
+    ORDER BY CAST(RUN_ID AS INTEGER) DESC";
+
+const DASHBOARD_FRAMES: &str = "
+    WITH points AS (
+        SELECT strftime('%Y-%m-%dT%H:%M:%fZ', RECORDED_AT) AS recordedAt,
+               CASE WHEN CI_RUN <> '' AND CI_RUN NOT GLOB '*[^0-9]*' THEN CI_RUN END AS runId,
+               CASE WHEN SOURCE = 'ci' THEN 'redroid' ELSE 'ios-simulator' END AS lane,
+               VERSION AS journeyVersion, 'tamil-review' AS journey,
+               METRIC AS metric, MEDIAN AS value, SAMPLE_COUNT AS sampleCount,
+               ROW_NUMBER() OVER (PARTITION BY SOURCE, VERSION, METRIC ORDER BY RECORDED_AT DESC) AS point
+        FROM APP_FRAME_METRICS
+        WHERE JOURNEY = 'tamil-review' AND (
+            (SOURCE = 'ci' AND PLATFORM = 'android'
+              AND METRIC IN ('android.frames', 'android.jankyPct', 'android.frameP95Ms', 'android.frameP99Ms'))
+            OR (SOURCE = 'local' AND PLATFORM = 'ios'
+              AND SAMPLE_COUNT >= 3 AND METRIC IN ('ios.capturedFrames', 'ios.captureGapP95Ms'))
+        )
+    )
+    SELECT recordedAt, runId, lane, journey, journeyVersion, metric, value, sampleCount
+    FROM points WHERE point <= 90 AND recordedAt IS NOT NULL
+    ORDER BY recordedAt DESC LIMIT 1200";
+
+const DASHBOARD_REACT: &str = "
+    SELECT RUN_ID AS runId, strftime('%Y-%m-%dT%H:%M:%fZ', RECORDED_AT) AS recordedAt,
+           SKIN AS skin, INTERACTION AS interaction, COMMITS AS commits
+    FROM APP_REACT_METRICS
+    WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
+      AND strftime('%Y-%m-%dT%H:%M:%fZ', RECORDED_AT) IS NOT NULL
+      AND SKIN IN ('tamagui', 'orca') AND INTERACTION IN ('open', 'reveal')
+    ORDER BY RECORDED_AT DESC LIMIT 600";
+
+fn record_react(path: &str) -> Result<Value, String> {
+    let source = std::fs::read(path).map_err(|error| error.to_string())?;
+    let report: Value = serde_json::from_slice(&source).map_err(|error| error.to_string())?;
+    let run = std::env::var("GITHUB_RUN_ID").map_err(|_| "GITHUB_RUN_ID is required")?;
+    if run.is_empty() || !run.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err("GITHUB_RUN_ID must be numeric".into());
+    }
+    let skin = report["skin"].as_str().filter(|skin| matches!(*skin, "tamagui" | "orca")).ok_or("unsupported React skin")?;
+    let interactions = report["interactions"].as_array().filter(|rows| rows.len() == 2).ok_or("two interactions are required")?;
+    if report["schemaVersion"] != 1 || report["journey"] != "tamil-review" {
+        return Err("unsupported React performance report".into());
+    }
+    let path = ci_db::local_path().ok_or("a job-local CI database is required")?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    let mut conn = ci_db::Connection::open(path).map_err(|error| error.to_string())?;
+    ci_db::ensure_ledger(&conn)?;
+    let tx = conn.transaction().map_err(|error| error.to_string())?;
+    for (row, interaction) in interactions.iter().zip(["open", "reveal"]) {
+        let count = row["commits"].as_i64().filter(|count| *count > 0).ok_or("missing screen commits")?;
+        if row["interaction"] != interaction || !row["componentRenders"].is_object() {
+            return Err("invalid React interaction row".into());
+        }
+        tx.execute(
+            "INSERT OR IGNORE INTO APP_REACT_METRICS VALUES (?1, datetime('now'), ?2, ?3, ?4, ?5)",
+            (&run, skin, interaction, count, row["componentRenders"].to_string()),
+        ).map_err(|error| error.to_string())?;
+    }
+    tx.commit().map_err(|error| error.to_string())?;
+    Ok(json!({ "ok": true, "skin": skin }))
+}
+
+fn dashboard(work: Working) -> Result<Value, String> {
+    let conn = work.connect()?;
+    ci_db::ensure_ledger(&conn)?;
+    Ok(json!({
+        "ok": true,
+        "schemaVersion": 1,
+        "runs": ci_db::query(&conn, DASHBOARD_RUNS)?,
+        "frames": ci_db::query(&conn, DASHBOARD_FRAMES)?,
+        "react": ci_db::query(&conn, DASHBOARD_REACT)?,
+        "suggestions": ci_db::query(&conn, "SELECT RUN_ID AS runId, BASELINE_RUN_ID AS baselineRunId, SUGGESTION AS text
+            FROM CI_DASHBOARD_SUGGESTIONS WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
+              AND BASELINE_RUN_ID <> '' AND BASELINE_RUN_ID NOT GLOB '*[^0-9]*'
+            ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 12")?,
+    }))
+}
+
 pub fn run(args: &[String]) -> Option<i32> {
     let (verb, rest) = args.split_first()?;
     let mut rest = rest.to_vec();
@@ -104,6 +213,33 @@ pub fn run(args: &[String]) -> Option<i32> {
                 Err(e) => fail(e, "the tables are TEST_RESULTS, WF_USAGE and HEALTH_REPORTS"),
             }
         }
+        "dashboard" if rest.is_empty() => {
+            match working(&sealed_file).and_then(dashboard) {
+                Ok(snapshot) => {
+                    println!("{snapshot}");
+                    0
+                }
+                Err(e) => fail(e, "check CI_DB_KEY and that the state ref is reachable"),
+            }
+        }
+        "record-react" if rest.len() == 1 => {
+            match record_react(&rest[0]) {
+                Ok(recorded) => {
+                    println!("{recorded}");
+                    0
+                }
+                Err(e) => fail(e, "check the React performance report and job-local CI database"),
+            }
+        }
+        "suggest" if rest.len() == 1 => {
+            match working(&sealed_file).and_then(|work| crate::infrastructure::ci_dashboard_suggest::record(work, &rest[0])) {
+                Ok(result) => {
+                    println!("{result}");
+                    0
+                }
+                Err(e) => fail(e, "check the OpenCode route and CI ledger"),
+            }
+        }
         "query" => {
             let Some(statement) = rest.first() else { return Some(fail("query wants one SQL statement", "wf ci db query 'SELECT COUNT(*) FROM CI_JOBS'")) };
             match working(&sealed_file).and_then(|work| ci_db::query(&work.connect()?, statement)) {
@@ -116,4 +252,34 @@ pub fn run(args: &[String]) -> Option<i32> {
         }
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_private_ledger_values_when_dashboard_is_exported_then_only_public_measurements_are_present() {
+        let work = Working::from_sealed([1; 32], None).unwrap();
+        let conn = work.connect().unwrap();
+        ci_db::ensure_ledger(&conn).unwrap();
+        conn.execute_batch(
+            "INSERT INTO APP_REACT_METRICS VALUES ('123','2026-12-03T00:00:00Z','orca','reveal',5,'private-component');
+             INSERT INTO APP_FRAME_METRICS VALUES
+               ('private-key','2026-12-03T00:00:00Z','private-sha',NULL,'local','ios','private-device','tamil-review',2,
+                'ios.captureGapP95Ms','ms',3,35,34,36,'private-samples',NULL,'private-build'),
+               ('private-control','2026-12-03T00:01:00Z','private-sha',NULL,'local','ios','private-device','tamil-review',2,
+                'ios.captureGapP95Ms','ms',1,37,37,37,'private-samples',NULL,'private-build'),
+               ('private-memory','2026-12-03T00:00:00Z','private-sha',NULL,'local','ios','private-device','tamil-review',2,
+                'ios.loopGrowthBytes','bytes',3,1,1,1,'private-samples','private-memory','private-build');",
+        ).unwrap();
+        drop(conn);
+        let reopened = Working::from_sealed([1; 32], Some(work.sealed().unwrap())).unwrap();
+        let snapshot = dashboard(reopened).unwrap();
+        assert_eq!(snapshot["frames"].as_array().unwrap().len(), 1);
+        assert_eq!(snapshot["frames"][0]["value"], 35.0);
+        assert_eq!(snapshot["react"][0]["commits"], 5);
+        assert!(!snapshot.to_string().contains("private-"));
+        assert!(!snapshot.to_string().contains("GrowthBytes"));
+    }
 }

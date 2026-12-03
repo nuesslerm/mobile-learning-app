@@ -1,7 +1,7 @@
 //! `wf ci live`: updates the one comment a CI run keeps on its pull request, which is the run's report as it stands (the same text `wf ci
 //! comment` leaves when the run ends): every job that starts or finishes brings it up to date, so the pull request shows where the CI is,
 //! with the stats of the stages done, without opening Actions. This run's comment is edited in place and the CI comments of older heads are pruned (`ci_comment::sync_live`).
-use crate::infrastructure::ci_comment::{open_pr, redact, report, sync_live, var, Env};
+use crate::infrastructure::ci_comment::{open_pr, redact, report, update_dashboard_comment, var, Env};
 use serde_json::{json, Value};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -15,7 +15,7 @@ fn attempt() -> Result<Value, String> {
     if let Some(head) = head.as_deref().filter(|h| *h != env.sha) {
         return Ok(json!({ "ok": true, "posted": false, "reason": format!("superseded: head moved to {}", head.chars().take(7).collect::<String>()) }));
     }
-    let (action, id) = sync_live(&env, pr, head.as_deref(), &report(&env)?.body)?;
+    let (action, id) = update_dashboard_comment(&env, pr, head.as_deref(), |env| report(env).map(|report| report.body))?;
     Ok(json!({ "ok": true, "posted": true, "action": action, "commentId": id }))
 }
 
