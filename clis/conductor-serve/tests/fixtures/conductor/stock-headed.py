@@ -1,6 +1,7 @@
 """Measure whether the pinned stock app exposes its sign-in page to our harness on a fresh hosted Mac."""
 import json
 import os
+import plistlib
 from pathlib import Path
 import re
 import signal
@@ -21,12 +22,27 @@ def renderer_ready(endpoint):
         return False
 
 
+def database_locations(profile, app_data):
+    locations = {}
+    for location, directory in (("requestedProfile", profile), ("macApplicationSupport", app_data)):
+        try:
+            with (directory / "conductor.db").open("rb") as database:
+                locations[location] = database.read(16) == b"SQLite format 3\x00"
+        except FileNotFoundError:
+            locations[location] = False
+    return locations
+
+
 def main(root):
     output = root / "headed"
     output.mkdir()
     status = {"flow": "desktop-startup", "driver": "lua", "headed": True, "ok": False}
     app = root / "vendor/Conductor.app/Contents/MacOS/Conductor"
     profile = root / "stock-profile"
+    with (app.parents[1] / "Info.plist").open("rb") as info:
+        bundle_id = plistlib.load(info)["CFBundleIdentifier"]
+    app_data = Path.home() / "Library/Application Support" / bundle_id
+    status["databaseLocations"] = {"beforeLaunch": database_locations(profile, app_data)}
     diagnostics = Path.home() / "Library/Logs/DiagnosticReports"
     existing_crashes = set(diagnostics.glob("conductor-native-server*.ips"))
     launch_log = root / "stock-stderr.log"
@@ -51,6 +67,7 @@ def main(root):
         status["stage"] = "observe-sign-in"
         subprocess.run(["wf", "browser", "test", Path(__file__).with_name("desktop-startup.lua"),
                         "--cdp-endpoint", endpoint, "--test-output-dir", output], timeout=70, check=True)
+        status["databaseLocations"]["afterSignInObservation"] = database_locations(profile, app_data)
         status["ok"] = json.loads((output / "report.json").read_text())["ok"] and (output / "run.mp4").stat().st_size > 0
         if not status["ok"]:
             raise RuntimeError("Missing sign-in evidence")
