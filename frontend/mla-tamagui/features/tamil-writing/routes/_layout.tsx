@@ -1,9 +1,10 @@
+import { profiledRoute } from '@lib/app-platform';
 import { SkinThemeBoundary } from '@lib/skin';
 
 import { TamilWritingContainer } from '../di/TamilWritingContainer';
 import { TamilStack } from '../ui/TamilStack';
 
-export default function TamilWritingLayout() {
+function TamilWritingLayout() {
   return (
     <TamilWritingContainer>
       <SkinThemeBoundary>
@@ -12,3 +13,5 @@ export default function TamilWritingLayout() {
     </TamilWritingContainer>
   );
 }
+
+export default profiledRoute('tamil-writing/_layout', TamilWritingLayout);

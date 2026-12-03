@@ -1,5 +1,8 @@
+import { profiledRoute } from '@lib/app-platform';
 import { AgentsDashboardScreen } from '../ui/AgentsDashboardScreen';
 
-export default function AgentsDashboardRoute() {
+function AgentsDashboardRoute() {
   return <AgentsDashboardScreen />;
 }
+
+export default profiledRoute('dashboards/agents', AgentsDashboardRoute);

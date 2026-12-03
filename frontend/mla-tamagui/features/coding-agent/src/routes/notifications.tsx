@@ -1,1 +1,4 @@
-export { NotificationsSettingsScreen as default } from '../ui/settings/NotificationsSettingsScreen';
+import { profiledRoute } from '@lib/app-platform';
+import { NotificationsSettingsScreen } from '../ui/settings/NotificationsSettingsScreen';
+
+export default profiledRoute('coding-agent/notifications', NotificationsSettingsScreen);

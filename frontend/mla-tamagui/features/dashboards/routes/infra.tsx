@@ -1,5 +1,8 @@
+import { profiledRoute } from '@lib/app-platform';
 import { InfraDashboardScreen } from '../ui/InfraDashboardScreen';
 
-export default function InfraDashboardRoute() {
+function InfraDashboardRoute() {
   return <InfraDashboardScreen />;
 }
+
+export default profiledRoute('dashboards/infra', InfraDashboardRoute);

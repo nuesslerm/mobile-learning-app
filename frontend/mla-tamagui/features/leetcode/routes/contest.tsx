@@ -1,3 +1,4 @@
+import { profiledRoute } from '@lib/app-platform';
 import { useSkinTheme } from '@lib/skin';
 import { CompactIconButton, Icon, PlacedText } from '@lib/skin/ui';
 import { backOrReplace, useRouteNavigation } from '../ui/useRouteAction';
@@ -33,7 +34,7 @@ function ContestClock({ color }: { color: string }) {
   return <PlacedText style={[styles.metadata, { color }]}>{seconds ? `●  Starts in ${Math.floor(seconds / 86400)}d ${time}` : 'Contest started'}</PlacedText>;
 }
 
-export default function WeeklyContestRoute() {
+function WeeklyContestRoute() {
   const { leave, pushRoute } = useRouteNavigation();
   const colors = useSkinTheme().compact;
   const { top, bottom } = useSafeAreaInsets();
@@ -82,3 +83,5 @@ const styles = StyleSheet.create({
   paragraph: { marginTop: 12, fontSize: 16.5 },
   prize: { flexDirection: 'row', gap: 9, paddingHorizontal: 18, marginTop: 20 },
 });
+
+export default profiledRoute('leetcode/contest', WeeklyContestRoute);

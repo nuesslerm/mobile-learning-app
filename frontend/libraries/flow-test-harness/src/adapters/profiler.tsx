@@ -1,39 +1,24 @@
-import { Profiler, type ReactNode } from 'react';
+import { subscribeRenderCommits } from '@lib/app-platform';
 
 export type RenderProfile = {
-  /** Wraps a tree so every React commit under it is recorded. */
-  wrap(children: ReactNode): ReactNode;
-  commits(): number;
-  mounts(): number;
-  updates(): number;
-  /** Summed `actualDuration` of every commit, in ms. */
-  actualMs(): number;
+  /** React commits under the profiled route or feature root `id` since the last reset. */
+  commits(id: string): number;
+  mounts(id: string): number;
   /** Forget what was recorded so far, to measure one interaction. */
   reset(): void;
+  stop(): void;
 };
 
-export function createRenderProfile(id = 'flow-route'): RenderProfile {
-  let phases: string[] = [];
-  let ms = 0;
+/** Listens to the Profiler that every route and feature root carries (`profiledRoute`), so a test counts commits by id. */
+export function createRenderProfile(): RenderProfile {
+  let phases: { id: string; phase: string }[] = [];
+  const unsubscribe = subscribeRenderCommits(({ id, phase }) => phases.push({ id, phase }));
   return {
-    wrap: (children) => (
-      <Profiler
-        id={id}
-        onRender={(_id, phase, actualDuration) => {
-          phases.push(phase);
-          ms += actualDuration;
-        }}
-      >
-        {children}
-      </Profiler>
-    ),
-    commits: () => phases.length,
-    mounts: () => phases.filter((p) => p === 'mount').length,
-    updates: () => phases.filter((p) => p !== 'mount').length,
-    actualMs: () => ms,
+    commits: (id) => phases.filter((p) => p.id === id).length,
+    mounts: (id) => phases.filter((p) => p.id === id && p.phase === 'mount').length,
     reset: () => {
       phases = [];
-      ms = 0;
     },
+    stop: unsubscribe,
   };
 }

@@ -19,6 +19,7 @@
     "test:flow": "vitest run --passWithNoTests --config vitest.flow.config.ts --configLoader runner"
   },
   "dependencies": {
+    "@lib/app-platform": "workspace:*",
     "@lib/logging": "workspace:*",
     "@lib/navigation": "workspace:*",
     "@lib/skin": "workspace:*",

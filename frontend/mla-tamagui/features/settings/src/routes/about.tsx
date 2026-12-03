@@ -1,5 +1,8 @@
+import { profiledRoute } from '@lib/app-platform';
 import { AboutSettingsScreen } from '../ui/AboutSettingsScreen';
 
-export default function AboutSettingsRoute() {
+function AboutSettingsRoute() {
   return <AboutSettingsScreen />;
 }
+
+export default profiledRoute('settings/about', AboutSettingsRoute);

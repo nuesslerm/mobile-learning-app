@@ -1,8 +1,9 @@
+import { profiledRoute } from '@lib/app-platform';
 import { LeetCodeLiveContainer } from '../di/LeetCodeContainer';
 import { LeetCodeFixtureOverrides } from '../di/fixtureOverrides';
 import { LibraryHomeScreen } from '../ui/library/LibraryHomeScreen';
 
-export default function AlgorithmsLibraryRoute() {
+function AlgorithmsLibraryRoute() {
   return (
     <LeetCodeFixtureOverrides>
       <LeetCodeLiveContainer>
@@ -11,3 +12,5 @@ export default function AlgorithmsLibraryRoute() {
     </LeetCodeFixtureOverrides>
   );
 }
+
+export default profiledRoute('leetcode/library', AlgorithmsLibraryRoute);

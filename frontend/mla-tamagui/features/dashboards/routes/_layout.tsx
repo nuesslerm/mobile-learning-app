@@ -1,11 +1,14 @@
+import { profiledRoute } from '@lib/app-platform';
 import { Stack } from 'expo-router';
 
 import { DashboardsContainer } from '../di/DashboardsContainer';
 
-export default function DashboardsLayout() {
+function DashboardsLayout() {
   return (
     <DashboardsContainer>
       <Stack screenOptions={{ headerShown: false }} />
     </DashboardsContainer>
   );
 }
+
+export default profiledRoute('dashboards/_layout', DashboardsLayout);

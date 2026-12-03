@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@lib/app-di": "workspace:*",
+    "@lib/app-platform": "workspace:*",
     "@lib/code-editor-api": "workspace:*",
     "@lib/gesture-geometry": "workspace:*",
     "@lib/tamagui-design-system": "workspace:*",

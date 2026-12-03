@@ -24,6 +24,7 @@
     "@app/remote-chat-agent-contracts": "workspace:*",
     "@lib/app-config": "workspace:*",
     "@lib/app-di": "workspace:*",
+    "@lib/app-platform": "workspace:*",
     "@lib/keyboard": "workspace:*",
     "@lib/logging": "workspace:*",
     "@lib/navigation": "workspace:*",

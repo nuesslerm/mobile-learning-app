@@ -1,1 +1,4 @@
-export { AboutSettingsScreen as default } from '../ui/settings/AboutSettingsScreen';
+import { profiledRoute } from '@lib/app-platform';
+import { AboutSettingsScreen } from '../ui/settings/AboutSettingsScreen';
+
+export default profiledRoute('coding-agent/about', AboutSettingsScreen);

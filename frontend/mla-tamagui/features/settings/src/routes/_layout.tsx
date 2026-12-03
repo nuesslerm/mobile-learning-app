@@ -1,12 +1,15 @@
+import { profiledRoute } from '@lib/app-platform';
 import { SkinThemeBoundary } from '@lib/skin';
 import { Stack } from 'expo-router';
 
 export const unstable_settings = { anchor: 'index' };
 
-export default function SettingsLayout() {
+function SettingsLayout() {
   return (
     <SkinThemeBoundary>
       <Stack screenOptions={{ headerShown: false }} />
     </SkinThemeBoundary>
   );
 }
+
+export default profiledRoute('settings/_layout', SettingsLayout);

@@ -1,3 +1,4 @@
+import { profiledRoute } from '@lib/app-platform';
 import { ActiveSkinThemeProvider, AppearancePreferenceContextProvider, SkinGallery, SkinProvider, SkinThemeBoundary, type AppearancePreferenceValue } from '@lib/skin';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -27,7 +28,7 @@ function GallerySkin({ name, children }: { name?: string; children: ReactNode })
  * Every entry of the skin contract: `/gallery` lists the sections, `/gallery?section=<name>` shows one.
  * `scheme=light|dark` pins the appearance, so one device can show both.
  */
-export default function GalleryRoute() {
+function GalleryRoute() {
   const { section, scheme, skin } = useLocalSearchParams<{ section?: string; scheme?: string; skin?: string }>();
   const { top, bottom } = useSafeAreaInsets();
   // drawn on the client only: its sheets and viewers are portals, which a static render cannot draw
@@ -49,3 +50,5 @@ export default function GalleryRoute() {
     </GallerySkin>
   );
 }
+
+export default profiledRoute('shell/gallery', GalleryRoute);

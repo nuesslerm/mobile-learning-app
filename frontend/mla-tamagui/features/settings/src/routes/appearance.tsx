@@ -1,5 +1,8 @@
+import { profiledRoute } from '@lib/app-platform';
 import { AppearanceSettingsScreen } from '../ui/AppearanceSettingsScreen';
 
-export default function AppearanceSettingsRoute() {
+function AppearanceSettingsRoute() {
   return <AppearanceSettingsScreen />;
 }
+
+export default profiledRoute('settings/appearance', AppearanceSettingsRoute);

@@ -2,6 +2,7 @@ export { renderScreen, FlowProviders, type RenderScreenOptions } from './adapter
 export { renderRoute, type RenderRouteOptions } from './adapters/route';
 export { createFlowApp, type FlowApp } from './adapters/flowApp';
 export { createRenderProfile, type RenderProfile } from './adapters/profiler';
+export { defineRouteBudgets, type RouteBudget } from './adapters/routeBudgets';
 export { startLeakProbe, type LeakProbe } from './adapters/leakProbe';
 export { hydrationErrors } from './adapters/hydration';
 export { setLiquidGlass, resetLiquidGlass } from './adapters/glass';

@@ -388,6 +388,9 @@ importers:
       '@lib/app-di':
         specifier: workspace:*
         version: link:../app-di
+      '@lib/app-platform':
+        specifier: workspace:*
+        version: link:../app-platform
       '@lib/code-editor-api':
         specifier: workspace:*
         version: link:../code-editor-api
@@ -1201,6 +1204,9 @@ importers:
       '@lib/app-di':
         specifier: workspace:*
         version: link:../../../libraries/app-di
+      '@lib/app-platform':
+        specifier: workspace:*
+        version: link:../../../libraries/app-platform
       '@lib/keyboard':
         specifier: workspace:*
         version: link:../../../libraries/keyboard
@@ -1337,6 +1343,9 @@ importers:
 
   frontend/mla-tamagui/features/settings:
     dependencies:
+      '@lib/app-platform':
+        specifier: workspace:*
+        version: link:../../../libraries/app-platform
       '@lib/logging':
         specifier: workspace:*
         version: link:../../../libraries/logging

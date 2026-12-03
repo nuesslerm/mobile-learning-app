@@ -9,15 +9,12 @@ import {
 } from '@testing-library/react';
 import type { ComponentType, ReactNode } from 'react';
 
-import type { RenderProfile } from './profiler';
 import { createSession, type FlowSession } from './interactions/session';
 import { FlowProviders } from './render';
 import { prerenderRoute, renderRoute, type ServerPage } from './route';
 
 type FlowRenderOptions = {
   overrides?: Record<string, object>;
-  /** Records every commit under the route, for render-budget tests. */
-  profile?: RenderProfile;
   theme?: 'light' | 'dark';
   search?: Record<string, string>;
   /**
@@ -207,7 +204,7 @@ export function createFlowApp(cfg: CreateFlowAppConfig): FlowApp {
       ]);
       const Wrapper = ({ children }: { children: ReactNode }) => (
         <DependencyOverridesProvider overrides={opts.overrides ?? {}}>
-          {withRoot(opts.profile ? opts.profile.wrap(children) : children)}
+          {withRoot(children)}
         </DependencyOverridesProvider>
       );
       const routeOpts = {
