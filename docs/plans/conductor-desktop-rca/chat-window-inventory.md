@@ -362,6 +362,18 @@ Nine rows have matching local and GitHub-hosted evidence across stock, offline r
 
 The first hosted reports are stock `run-1332431700669341`, replay `run-4524dcd502523ceb`, scripted mapper `run-e19f031aced1f779`, and tab-drafts mapper `run-69b2dd984d191ba6` and `run-8ab65b75d794b002`. The [hosted job](https://github.com/nuesslerm/mobile-learning-app/actions/runs/47021708724/job/143966163294) recorded zero replay mismatches and zero upstream connections. Hosted stock and offline evidence for sending a streamed response and reopening populated history still needs to be matched to those rows.
 
+### Pinned native handler symbols
+
+The [native handler index](stock-native-handler-symbols.txt) records 107 distinct handlers from Conductor 0.101.2. The binary SHA-256 matches the Conductor fixture pin in `clis/mimic/cli/src/conductor/profile.py`. Regenerate the symbol list from the pinned native binary with:
+
+```sh
+nm -j "$native" | rustfilt |
+  rg -o 'conductor_native_server::[a-zA-Z0-9_:]+::__native_cmd_[a-zA-Z0-9_]+' |
+  LC_ALL=C sort -u
+```
+
+The paired workspace-chat inventory and ten credited guarded discovery cassettes observed 35 commands. All 35 match a handler in this index, with `plugin:sql|<name>` matched to the `sql` module's handler. This sample has no unmatched recorded command or unanswered request. The other 72 indexed handlers still need runtime evidence. Renderer and main-process references, schema coverage and mapper status for unobserved inputs remain open under F3.
+
 ### Recorded native commands
 
 The [workspace-chat command inventory](workspace-chat-command-inventory.json) covers the agent's verified workspace creation and second-chat journey on the GitHub-hosted Mac. Its source is `agent/cassette/interactions.jsonl` in the [paired recordings](https://github.com/nuesslerm/mobile-learning-app/actions/runs/47071846610/artifacts/15711538035). Regenerate it with `wf conductor-serve inspect-cassette --interactions agent/cassette/interactions.jsonl`.
