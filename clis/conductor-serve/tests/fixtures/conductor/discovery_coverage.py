@@ -131,14 +131,24 @@ def compare_sessions(root, expected_seeds):
         seeds[state] = {
             "stop": session.get("stop", "incomplete"),
             "segments": len(segments),
+            "verifiedInputs": sum(segment["newTransitions"] + segment["repeatedTransitions"]
+                                  for segment in segments if "repeatedTransitions" in segment),
             "newTransitions": sum(segment.get("newTransitions", 0) for segment in segments),
             "untriedControls": sum(not outcomes for actions in screens.values() for outcomes in actions.values()),
             "newCommands": sorted({cmd for segment in segments for cmd in segment.get("newCommands", [])}),
+            "exhaustedScreens": [],
             "unclassifiedAttempts": [],
         }
         for segment in segments:
             recording = {"seed": state, "run": session["run"], "artifact": segment["artifact"],
                          "attempt": segment["attempt"], "cassette": segment.get("cassette")}
+            screen = segment.get("exhaustedStartingScreen")
+            if (screen in screens and segment.get("stop") == "reset" and segment.get("contentHash")
+                    and not segment.get("route") and not segment.get("error")):
+                seeds[state]["exhaustedScreens"].append({
+                    **recording, "screen": screen, "recordedActions": screens[screen],
+                })
+                continue
             if not segment.get("route") or not segment.get("contentHash"):
                 seeds[state]["unclassifiedAttempts"].append(recording)
                 continue
