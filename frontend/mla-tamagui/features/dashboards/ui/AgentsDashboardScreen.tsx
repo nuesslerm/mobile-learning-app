@@ -4,11 +4,11 @@ import { Row, Stack } from '@lib/skin/layout';
 import { Card, CardContent, CardHeader, ScreenHeader, ScreenScroll, SegmentedControl, Spinner, StackedBarChart, Text } from '@lib/skin/ui';
 import { backTo } from '@lib/navigation';
 import { router } from 'expo-router';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Pressable } from 'react-native';
 
 import type { ReportingResult } from '../domain/ports';
-import { useDashboardsPorts } from '../state/ports';
+import { usePlanDetail, usePlans } from '../state/reportingQueries';
 import type {
   PlanDayTotal,
   PlanDetail,
@@ -51,6 +51,7 @@ type AgentSegment = StackedBarSegment & {
 
 type PlansState = { status: 'loading' } | ReportingResult<PlansResponse>;
 type DetailState = { status: 'loading' } | ReportingResult<PlanDetail>;
+const LOADING = { status: 'loading' } as const;
 
 type DrillState =
   | { level: 'overview' }
@@ -195,42 +196,11 @@ function detailSummary(detail: PlanDetail): string {
 
 export function AgentsDashboardScreen() {
   const [measure, setMeasure] = useState<Measure>('tokens');
-  const [plansState, setPlansState] = useState<PlansState>({
-    status: 'loading',
-  });
-  const [detailState, setDetailState] = useState<DetailState>({
-    status: 'loading',
-  });
   const [drill, setDrill] = useState<DrillState>({ level: 'overview' });
 
   const drillSlug = drill.level === 'overview' ? null : drill.slug;
-
-  const { reportingGateway } = useDashboardsPorts();
-
-  useEffect(() => {
-    const gateway = reportingGateway;
-    let cancelled = false;
-    void gateway.getPlans().then((result) => {
-      if (cancelled) return;
-      setPlansState(result);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (drillSlug === null) return;
-    const gateway = reportingGateway;
-    let cancelled = false;
-    void gateway.getPlanDetail(drillSlug).then((result) => {
-      if (cancelled) return;
-      setDetailState(result);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [drillSlug]);
+  const plansState: PlansState = usePlans() ?? LOADING;
+  const detailState: DetailState = usePlanDetail(drillSlug) ?? LOADING;
 
   const overviewBars = useMemo(
     () =>
@@ -323,7 +293,6 @@ export function AgentsDashboardScreen() {
                   day: bar.label,
                   slug: agentSegment.slug,
                 }).info('dashboards.agents.drill_into_plan');
-                setDetailState({ status: 'loading' });
                 setDrill({
                   level: 'plan',
                   day: bar.label,

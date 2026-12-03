@@ -5,15 +5,24 @@ import { Row, Stack } from '@lib/skin/layout';
 import { backTo } from '@lib/navigation';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
-import { useEffect, useState } from 'react';
 
-import { useDashboardsPorts } from '../state/ports';
+import type { ReportingResult } from '../domain/ports';
+import type { MetricsCurrentResponse } from '../domain/reportingSchema';
+import { useMetricsCurrent } from '../state/reportingQueries';
 
 type DataAgeState =
   | { status: 'loading' }
   | { status: 'not-configured' }
   | { status: 'unreachable'; reason: string }
   | { status: 'ready'; ageMs: number };
+
+function dataAgeOf(metrics?: { result: ReportingResult<MetricsCurrentResponse>; at: number }): DataAgeState {
+  if (!metrics) return { status: 'loading' };
+  const { result, at } = metrics;
+  if (result.status !== 'ready') return result;
+  const latestTs = result.data.samples.reduce((max, sample) => Math.max(max, sample.ts), 0);
+  return { status: 'ready', ageMs: latestTs > 0 ? at - latestTs : 0 };
+}
 
 function formatAge(ms: number): string {
   const seconds = Math.max(0, Math.round(ms / 1000));
@@ -60,33 +69,7 @@ function DashboardRow({ icon, label, href, testID }: { icon: IconName; label: st
 }
 
 export function DashboardsIndexScreen() {
-  const [dataAge, setDataAge] = useState<DataAgeState>({ status: 'loading' });
-  const { reportingGateway } = useDashboardsPorts();
-
-  useEffect(() => {
-    const gateway = reportingGateway;
-    let cancelled = false;
-    void gateway.getMetricsCurrent().then((result) => {
-      if (cancelled) return;
-      if (result.status === 'ready') {
-        const latestTs = result.data.samples.reduce(
-          (max, sample) => Math.max(max, sample.ts),
-          0
-        );
-        setDataAge({
-          status: 'ready',
-          ageMs: latestTs > 0 ? Date.now() - latestTs : 0,
-        });
-      } else if (result.status === 'not-configured') {
-        setDataAge({ status: 'not-configured' });
-      } else {
-        setDataAge({ status: 'unreachable', reason: result.reason });
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [reportingGateway]);
+  const dataAge = dataAgeOf(useMetricsCurrent());
 
   return (
     <Stack fill surface="base" testID="DashboardsIndexScreen">

@@ -5,10 +5,10 @@ import { Card, CardContent, CardHeader, ScreenHeader, ScreenScroll, SegmentedCon
 
 type TimeSeries = TimeSeriesChartProps['series'][number];
 import { backTo } from '@lib/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import type { ReportingResult, SeriesWindow } from '../domain/ports';
-import { useDashboardsPorts } from '../state/ports';
+import { useInfraMetrics } from '../state/reportingQueries';
 import type {
   HeadroomResourceReport,
   MetricSample,
@@ -208,25 +208,8 @@ function resolveState(
 
 export function InfraDashboardScreen() {
   const [window, setWindow] = useState<SeriesWindow>('24h');
-  const [state, setState] = useState<InfraState>({ status: 'loading' });
-
-  const { reportingGateway } = useDashboardsPorts();
-
-  useEffect(() => {
-    const gateway = reportingGateway;
-    let cancelled = false;
-    void Promise.all([
-      gateway.getMetricsSeries(window),
-      gateway.getMetricsCurrent(),
-      gateway.getHeadroom(),
-    ]).then(([series, current, headroom]) => {
-      if (cancelled) return;
-      setState(resolveState(series, current, headroom));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [window]);
+  const metrics = useInfraMetrics(window);
+  const state: InfraState = metrics ? resolveState(...metrics) : { status: 'loading' };
 
   return (
     <Stack fill surface="base" testID="InfraDashboardScreen">
@@ -245,7 +228,6 @@ export function InfraDashboardScreen() {
             options={WINDOW_OPTIONS}
             value={window}
             onChange={(value) => {
-              setState({ status: 'loading' });
               setWindow(value as SeriesWindow);
             }}
             testID="InfraWindowSelectorControl"
