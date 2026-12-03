@@ -262,8 +262,7 @@
     {
       // RATCHET (only shrinks): existing JSX refs bound to React callbacks with dependencies
       "files": [
-        "libraries/tamagui-design-system/src/ui/composites/marquee-label.tsx",
-        "libraries/tamagui-design-system/src/ui/ui/sheet.tsx"
+        "libraries/tamagui-design-system/src/ui/composites/marquee-label.tsx"
       ],
       "rules": { "mobile-learn/no-dependent-ref-callback": "off" }
     }

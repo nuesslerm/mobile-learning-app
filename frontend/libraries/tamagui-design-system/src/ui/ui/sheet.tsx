@@ -5,6 +5,7 @@ import BottomSheet, {
   type BottomSheetBackdropProps,
   type BottomSheetBackgroundProps,
 } from '@gorhom/bottom-sheet';
+import { useLifetime, useOnUnmount } from '@lib/effects';
 import { Logger } from '@lib/logging';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable, type GlassColorScheme } from 'expo-glass-effect';
 import type { ComponentRef, ReactNode } from 'react';
@@ -128,31 +129,18 @@ function renderBackdrop(props: BottomSheetBackdropProps, opacity?: number) {
 }
 
 /**
- * Publishes "a sheet is up" for the whole app, for as long as `open` is true.
+ * Says "a sheet is up" to the whole app for as long as it is rendered: render it only while the sheet is open.
  * The keyboard toolbar rail reads this and unmounts; see openSheetStore for why
- * a z-index cannot do that job.
+ * a z-index cannot do that job. `onUp` runs first, as the sheet comes up.
  */
-export function usePublishSheetOpen(open: boolean) {
-  const attached = useRef<unknown>(null);
-  const close = useRef<(() => void) | undefined>(undefined);
-  const release = useCallback(() => {
-    close.current?.();
-    close.current = undefined;
-  }, []);
-  return useCallback((surface: unknown) => {
-    attached.current = surface;
-    if (!open) {
-      release();
-    } else if (!surface) {
-      queueMicrotask(() => {
-        if (!attached.current) release();
-      });
-    } else if (!close.current) {
-      const presence = useOpenSheetStore.getState();
-      presence.open();
-      close.current = presence.close;
-    }
-  }, [open, release]);
+export function SheetIsUp({ onUp }: { onUp?: () => void }) {
+  useLifetime(() => {
+    onUp?.();
+    const presence = useOpenSheetStore.getState();
+    presence.open();
+    return presence.close;
+  });
+  return null;
 }
 
 function dismissKeyboard(content: ComponentRef<typeof View> | null) {
@@ -280,31 +268,12 @@ export function Sheet({
     setPhase('closing');
     dismiss();
   }, [dismiss]);
-  const publishSheet = usePublishSheetOpen(open);
-  const appliedIndex = useRef<number | null>(null);
-  const bindSheet = useCallback((sheet: BottomSheet | null) => {
-    ref.current = sheet;
-    publishSheet(sheet);
-    if (!sheet) {
-      queueMicrotask(() => {
-        if (!ref.current) {
-          appliedIndex.current = null;
-          clearTimeout(landing.current);
-        }
-      });
-      return;
-    }
-    const previous = appliedIndex.current;
-    if (previous === index) return;
-    appliedIndex.current = index;
-    if (open) {
-      clearTimeout(landing.current);
-      if (previous === null || previous < 0) dismissKeyboard(contentRef.current);
-      sheet.snapToIndex(index);
-    } else {
-      sheet.close();
-    }
-  }, [open, index, publishSheet]);
+  // The library follows `index` by itself (it comes up as it mounts and moves when the prop does): nothing is snapped by hand.
+  useOnUnmount(() => clearTimeout(landing.current));
+  const comeUp = () => {
+    clearTimeout(landing.current);
+    dismissKeyboard(contentRef.current);
+  };
 
   // The sheet's bottom edge goes up to the keyboard's top (`bottomInset`). Opening a sheet puts the keyboard away, so a keyboard that
   // rises while one is open is for a field in it. gorhom's own lift is not relied on: it only acts for its own input, and on the CI
@@ -381,7 +350,7 @@ export function Sheet({
 
   return (
     <BottomSheet
-      ref={bindSheet}
+      ref={ref}
       accessible={accessible}
       index={index}
       snapPoints={points}
@@ -431,6 +400,7 @@ export function Sheet({
     >
       <View ref={contentRef} testID={testID} style={[styles.frame, contentStyle]}>
         {children}
+        {open ? <SheetIsUp onUp={comeUp} /> : null}
       </View>
     </BottomSheet>
   );
