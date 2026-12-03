@@ -6,6 +6,12 @@ use conductor_serve::serve::{self, Settings};
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const USAGE: &str = "wf conductor-serve serve --native <loopback:port> --rca <loopback:port> --project <id> --repository <workspace> --state <file> [--listen <loopback:port>]";
+const INVENTORY: &str = "wf conductor-serve inspect-cassette --interactions <interactions.jsonl>";
+const CASSETTE: Spec = Spec {
+    values: &["interactions"],
+    positional: Positional::None,
+    ..Spec::NONE
+};
 const CHECK_SCHEMA: &str = "wf conductor-serve check-schema --database <fixture-conductor.db> [--inventory]";
 const SCHEMA: Spec = Spec {
     values: &["database"],
@@ -31,29 +37,40 @@ async fn main() -> std::process::ExitCode {
         .first()
         .is_some_and(|s| matches!(s.as_str(), "help" | "--help" | "-h"))
     {
-        println!("{USAGE}\n{CHECK_SCHEMA}\nSet CONDUCTOR_RCA_BEARER for RCA. CONDUCTOR_NATIVE_BEARER optionally supplies the native fixture authorization.");
+        println!("{USAGE}\n{CHECK_SCHEMA}\n{INVENTORY}\nSet CONDUCTOR_RCA_BEARER for RCA. CONDUCTOR_NATIVE_BEARER optionally supplies the native fixture authorization.");
         return std::process::ExitCode::SUCCESS;
     }
     wf_kit::help::register(
         &[&[
             ("conductor-serve serve", false, USAGE),
+            ("conductor-serve inspect-cassette", false, INVENTORY),
             ("conductor-serve check-schema", false, CHECK_SCHEMA),
         ]],
         wf_kit::help::Hooks::NONE,
     );
-    let check_schema = args.first().is_some_and(|s| s == "check-schema");
-    let result = if check_schema {
-        check(&args[1..])
-    } else {
-        start(args).await
+    let (result, usage) = match args.first().map(String::as_str) {
+        Some("inspect-cassette") => (inspect(&args[1..]), INVENTORY),
+        Some("check-schema") => (check(&args[1..]), CHECK_SCHEMA),
+        _ => (start(args).await, USAGE),
     };
     match result {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
-            println!("{}", json!({"ok":false,"error":error,"next":if check_schema { CHECK_SCHEMA } else { USAGE }}));
+            println!("{}", json!({"ok":false,"error":error,"next":usage}));
             std::process::ExitCode::FAILURE
         }
     }
+}
+
+fn inspect(args: &[String]) -> Result<(), String> {
+    if matches!(args, [flag] if matches!(flag.as_str(), "help" | "--help" | "-h")) {
+        println!("{INVENTORY}");
+        return Ok(());
+    }
+    let parsed = parse_spec(args, &CASSETTE).ok_or("Invalid inspect-cassette arguments")?;
+    let path = parsed.val("interactions").filter(|s| !s.is_empty()).ok_or("Missing --interactions")?;
+    println!("{}", conductor_serve::infrastructure::cassette::inventory(std::path::Path::new(path))?);
+    Ok(())
 }
 
 fn check(args: &[String]) -> Result<(), String> {

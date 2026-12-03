@@ -1,0 +1,309 @@
+{
+  "ok": true,
+  "schema": "conductor-cassette-inventory/1",
+  "commands": [
+    {
+      "command": "configure_app_logger_external_logging_disabled",
+      "invokes": 8,
+      "successfulReplies": 8,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 8
+      }
+    },
+    {
+      "command": "configure_app_logger_persistence",
+      "invokes": 2,
+      "successfulReplies": 2,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 2
+      }
+    },
+    {
+      "command": "configure_http_proxy",
+      "invokes": 3,
+      "successfulReplies": 3,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 3
+      }
+    },
+    {
+      "command": "configure_sentry_external_logging_disabled",
+      "invokes": 8,
+      "successfulReplies": 8,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 8
+      }
+    },
+    {
+      "command": "configure_sidecar_inspect",
+      "invokes": 1,
+      "successfulReplies": 1,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 1
+      }
+    },
+    {
+      "command": "configure_sidecar_internal_user",
+      "invokes": 1,
+      "successfulReplies": 1,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 1
+      }
+    },
+    {
+      "command": "configure_verbose_logging",
+      "invokes": 3,
+      "successfulReplies": 3,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 3
+      }
+    },
+    {
+      "command": "ensure_app_logger_started",
+      "invokes": 2,
+      "successfulReplies": 2,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 2
+      }
+    },
+    {
+      "command": "ensure_sidecar_started",
+      "invokes": 1,
+      "successfulReplies": 1,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 1
+      }
+    },
+    {
+      "command": "execute_shell_command",
+      "invokes": 134,
+      "successfulReplies": 134,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "conditionalCheckout": 1,
+        "delegated": 133
+      }
+    },
+    {
+      "command": "execute_shell_command_cancellable",
+      "invokes": 14,
+      "successfulReplies": 14,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 14
+      }
+    },
+    {
+      "command": "fuzzy_filter_files",
+      "invokes": 1,
+      "successfulReplies": 0,
+      "errorReplies": 1,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 1
+      }
+    },
+    {
+      "command": "get_agent_binary_state",
+      "invokes": 1,
+      "successfulReplies": 1,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 1
+      }
+    },
+    {
+      "command": "get_binary_verification_errors",
+      "invokes": 1,
+      "successfulReplies": 1,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 1
+      }
+    },
+    {
+      "command": "get_db_uri",
+      "invokes": 3,
+      "successfulReplies": 3,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 3
+      }
+    },
+    {
+      "command": "get_db_version_warning",
+      "invokes": 1,
+      "successfulReplies": 1,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 1
+      }
+    },
+    {
+      "command": "get_installation_id",
+      "invokes": 1,
+      "successfulReplies": 1,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 1
+      }
+    },
+    {
+      "command": "get_keychain_setting",
+      "invokes": 59,
+      "successfulReplies": 59,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 59
+      }
+    },
+    {
+      "command": "is_local_control_plane_eligible",
+      "invokes": 1,
+      "successfulReplies": 1,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 1
+      }
+    },
+    {
+      "command": "is_local_control_plane_stopped",
+      "invokes": 1,
+      "successfulReplies": 1,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 1
+      }
+    },
+    {
+      "command": "is_running_under_rosetta",
+      "invokes": 1,
+      "successfulReplies": 1,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 1
+      }
+    },
+    {
+      "command": "list_file_tree",
+      "invokes": 2,
+      "successfulReplies": 2,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 2
+      }
+    },
+    {
+      "command": "plugin:sql|execute",
+      "invokes": 26,
+      "successfulReplies": 26,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 20,
+        "mapped": 3,
+        "unsupported": 3
+      }
+    },
+    {
+      "command": "plugin:sql|load",
+      "invokes": 1,
+      "successfulReplies": 1,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 1
+      }
+    },
+    {
+      "command": "plugin:sql|select",
+      "invokes": 115,
+      "successfulReplies": 115,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 115
+      }
+    },
+    {
+      "command": "read_availability_records",
+      "invokes": 3,
+      "successfulReplies": 3,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 3
+      }
+    },
+    {
+      "command": "rpc_to_sidecar",
+      "invokes": 27,
+      "successfulReplies": 27,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 27
+      }
+    },
+    {
+      "command": "set_keychain_setting",
+      "invokes": 1,
+      "successfulReplies": 1,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 1
+      }
+    },
+    {
+      "command": "set_sentry_user_context",
+      "invokes": 1,
+      "successfulReplies": 1,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 1
+      }
+    },
+    {
+      "command": "submit_app_logs",
+      "invokes": 44,
+      "successfulReplies": 44,
+      "errorReplies": 0,
+      "unanswered": 0,
+      "mapperShapes": {
+        "delegated": 44
+      }
+    }
+  ]
+}

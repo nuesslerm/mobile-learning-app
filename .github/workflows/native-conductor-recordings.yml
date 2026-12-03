@@ -305,6 +305,25 @@ jobs:
           path: ${{ runner.temp }}/native-conductor/native-schema.json
           if-no-files-found: error
           retention-days: 10
+      - name: Compare recorded commands with the desktop mapper
+        id: commands
+        if: ${{ !cancelled() && matrix.journey == 'chat-recordings' && steps.fixture.conclusion == 'success' }}
+        run: |
+          root="$RUNNER_TEMP/native-conductor"
+          cargo build --locked --manifest-path clis/Cargo.toml --profile deploy -p conductor-serve
+          mkdir -p "$root/commands"
+          for journey in chat queue; do
+            wf mimic verify "$root/$journey/cassette"
+            wf conductor-serve inspect-cassette --interactions "$root/$journey/cassette/interactions.jsonl" > "$root/commands/$journey.json"
+            jq -ce --arg journey "$journey" 'select(.ok and (.commands|length > 0)) | {journey:$journey,commands:(.commands|length),invokes:([.commands[].invokes]|add)}' "$root/commands/$journey.json" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() && steps.commands.conclusion == 'success' }}
+        with:
+          name: native-conductor-recorded-commands-0.101.2
+          path: ${{ runner.temp }}/native-conductor/commands/
+          if-no-files-found: error
+          retention-days: 10
       - name: Verify the pinned renderer through RCA
         if: ${{ !cancelled() && matrix.journey == 'chat-recordings' && steps.fixture.conclusion == 'success' }}
         timeout-minutes: 35

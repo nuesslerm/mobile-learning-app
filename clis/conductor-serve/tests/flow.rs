@@ -1133,3 +1133,32 @@ fn claude_reply_keeps_its_native_payload_and_usage() {
     assert_eq!(payload["conductor_sdk_metadata"]["usage"]["context"]["usedTokens"], 36000);
     assert_eq!(payload["conductor_sdk_metadata"]["usage"]["context"]["windowTokens"], 200000);
 }
+
+#[test]
+fn given_two_recorded_sockets_when_inspected_then_replies_count_only_for_their_own_command() {
+    use serde_json::{json, Value};
+    use std::{io::Write, process::Command};
+
+    // Given one successful command, an unanswered request and a rejected request reusing its ID on another socket.
+    let send = |id, cmd| json!({"dir":"c2s","payload":{"type":"invoke","id":id,"cmd":cmd,"args":{"marker":"private-fixture-value"}}});
+    let reply = |id, ok| json!({"dir":"s2c","payload":{"type":"response","id":id,"ok":ok}});
+    let mut file = tempfile::NamedTempFile::new().unwrap();
+    for steps in [vec![send(1,"first"), send(2,"pending"), reply(1,true)], vec![send(2,"other"),reply(2,false)]] {
+        writeln!(file, "{}", json!({"op":"ws","steps":steps})).unwrap();
+    }
+
+    // When the public CLI inventories the capture.
+    let output = Command::new(env!("CARGO_BIN_EXE_conductor-serve"))
+        .args(["inspect-cassette","--interactions"]).arg(file.path()).output().unwrap();
+    assert!(output.status.success());
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+
+    // Then only command names, outcomes and classifier counts are exposed.
+    let commands = report["commands"].as_array().unwrap();
+    assert_eq!(commands.len(), 3);
+    assert_eq!((&commands[0]["command"], &commands[0]["successfulReplies"]), (&json!("first"), &json!(1)));
+    assert_eq!((&commands[1]["command"], &commands[1]["errorReplies"]), (&json!("other"), &json!(1)));
+    assert_eq!((&commands[2]["command"], &commands[2]["unanswered"]), (&json!("pending"), &json!(1)));
+    assert_eq!(commands[2]["mapperShapes"]["delegated"], 1);
+    assert!(!report.to_string().contains("private-fixture-value"));
+}
