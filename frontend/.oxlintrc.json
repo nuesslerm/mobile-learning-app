@@ -248,7 +248,6 @@
       "files": [
         "libraries/app-platform/src/adapters/buoyRouterStore.tsx",
         "libraries/flow-test-harness/src/adapters/__tests__/prerender.test.tsx",
-        "libraries/keyboard/src/adapters/useKeyboardFrame.ts",
         "libraries/orca-skin/src/adapters/BottomSheet.tsx",
         "libraries/orca-skin/src/adapters/ChatCodeBlock.tsx",
         "libraries/orca-skin/src/adapters/ChatImages.tsx",
