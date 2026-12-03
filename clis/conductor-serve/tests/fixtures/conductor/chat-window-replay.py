@@ -237,6 +237,8 @@ def workspace_outcome(database, repository, worktrees, pinned_commit):
 
 def run(mode, args, cassette, attempt=None):
     terminal_history = getattr(args, "terminal_history", False)
+    stock_queue_scope = getattr(args, "stock_queue_scope", False)
+    queue_resume = args.queue_resume or stock_queue_scope
     composer = bool(attempt and attempt["flow"] == "composer-discovery")
     with fixture_directory(prefix="c3-chat-") as temporary, contextlib.ExitStack() as stack:
         trial = Path(temporary)
@@ -263,8 +265,8 @@ def run(mode, args, cassette, attempt=None):
                     git(repository, "worktree", "remove", "--force", str(path))
 
         stack.callback(cleanup)
-        stream_turn = attempt is None and not args.queue_resume and not terminal_history
-        seed_profile(fixture, repository, args.repository, args.queue_resume or composer, stream_turn=stream_turn)
+        stream_turn = attempt is None and not queue_resume and not terminal_history
+        seed_profile(fixture, repository, args.repository, queue_resume or composer, stream_turn=stream_turn)
         state_context = FixtureState(fixture / "native/conductor.db", repository, worktrees, pinned_commit, git)
         if attempt and ("discovery" in attempt or composer):
             origin = attempt.get("checkpointOrigin", {})
@@ -300,6 +302,8 @@ def run(mode, args, cassette, attempt=None):
         prepare = trial / "prepare.js"
         prepare.write_text(expression)
         script = HERE / ("queue-resume.lua" if args.queue_resume else "chat-window.lua")
+        if stock_queue_scope:
+            script = HERE / "queue-tab-scope.lua"
         if terminal_history:
             script = HERE / "terminal-history.lua"
         driver = []
@@ -365,7 +369,7 @@ def run(mode, args, cassette, attempt=None):
                 raise RuntimeError("Offline stream replay invoked the fixture provider")
         if terminal_history and (fixture / "native/fixture-agent/turns.jsonl").exists():
             raise RuntimeError("The terminal history journey invoked the fixture provider")
-        if args.queue_resume:
+        if queue_resume:
             if mode == "reference":
                 verify_queue_delivery(fixture / "native/fixture-agent/turns.jsonl")
             elif (fixture / "native/fixture-agent/turns.jsonl").exists():
@@ -709,6 +713,7 @@ def main():
     modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
     modes.add_argument("--terminal-history", action="store_true", help="capture terminal output retained across panel hide and reopen")
     modes.add_argument("--queue-resume", action="store_true", help="record the native queued follow-up scenario")
+    modes.add_argument("--stock-queue-scope", action="store_true", help="record native queue isolation across two chat tabs")
     modes.add_argument("--composer-discovery", action="store_true", help="explore typing, slash commands, send and stop")
     modes.add_argument("--discover", type=Path, help="continue discovery from a verified paired attempt directory")
     parser.add_argument("--seed-state", choices=DISCOVERY_SEEDS, default="empty", help="starting desktop state for discovery")
@@ -745,7 +750,7 @@ def main():
     cassette = args.out / "cassette"
     run("reference", args, cassette)
     subprocess.run(["wf", "mimic", "verify", cassette, "--files"], check=True)
-    if args.terminal_history:
+    if args.terminal_history or args.stock_queue_scope:
         return
     replay = run("replay", args, cassette)
     if not replay["ok"] or replay["nativePort"] is not None or replay["replay"] != {"mismatchCount": 0, "upstreamConnections": 0}:

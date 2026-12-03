@@ -5100,3 +5100,7 @@ At a restored Settings screen, the original driver stopped on the first rejected
 ### 2026-12-04 — Keep Escape available after a rejected picker input
 
 In the regression fixture, the earlier driver tried a second picker option and failed in 0.36 s. With Escape retained after a rejection, the fixture verifies both planner-selected dismissal and fallback dismissal after two invalid decisions. The two recovery tests ran in 1.08 s, including three 0.35 s post-input settles, with zero model calls. Keep the existing per-screen retry cap and prefer Escape over another picker tap after repeated planner failures.
+
+### 2026-12-04 — Verify native queue delivery across chat tabs
+
+On the pinned stock fixture the shared baseline passed 17 inputs in 14.2 s, and the two-tab variant passed 20 inputs in 21.6 s with zero model calls. The provider observed one interrupt and one follow-up dispatched to the original thread in both runs. The variant showed the draft only in the sibling tab and the recovered reply only in the original tab. Its 715 matched native replies and four unanswered shell-operation calls were recorded, and its sanitized video bundle passed readback. Keep the two-tab variant as a separate stock recording so the original replay retains its input sequence.

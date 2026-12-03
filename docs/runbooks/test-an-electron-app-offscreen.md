@@ -120,6 +120,8 @@ The headed stock job publishes its sign-in video and `status.json` in `native-co
 
 The `native-conductor-chat-recordings` artifact contains the startup, stock reference, offline replay and native queue resume reports and recordings. The queue fixture uses a scripted Codex provider to verify that Stop interrupts the active turn and Resume dispatches one follow-up to the original thread. The same Lua journey then runs offline. Its `queue-resume-replay` bundle shows the paused queue and the response after Resume; the fixture checks for zero replay mismatches, upstream connections and provider turns during replay. The job summary records the replay mismatch and upstream connection counts. The artifact includes allowlisted report fields and video streams. The vendor bundle, fixture profile and raw cassette stay on the runner.
 
+Run `chat-window-replay.py <seed> <repository> <out> --stock-queue-scope` on the guarded Mac fixture to record the two-tab variant. While the original chat holds a queued follow-up, the journey switches to its sibling and types an unsent draft. Stop and Resume then restore the original chat's reply, while the sibling retains only its draft. The command verifies native provider delivery and cassette integrity.
+
 ## Verify a stock fork from a checkpoint
 
 Copy the checkpoint helpers from the same signed Conductor bundle used to prepare the disposable profile. They belong in the fixture's renderer support directory.
