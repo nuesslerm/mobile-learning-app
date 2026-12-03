@@ -7,12 +7,11 @@
 
 import { HOME_SETTINGS_SEPARATOR_INSET_PLAIN } from '@lib/skin';
 import { HomeSettingsGroup, HomeSettingsRow } from '@lib/skin/ui';
-import { useEffect, useState } from 'react';
 
 import { useAppInfo } from '../../state/useAppInfo';
 import { useAppUpdate, type AppUpdateStatus } from '../../state/useAppUpdate';
 
-const RELATIVE_TIME_TICK_MS = 60_000;
+import { useUpdateClock } from '../../state/useUpdateClock';
 
 function checkRowValue(
   status: AppUpdateStatus,
@@ -51,14 +50,7 @@ function checkRowValue(
 export function OrcaAppUpdateSection() {
   const { version } = useAppInfo();
   const { status, availableUpdateId, lastCheckedAt, check, install } = useAppUpdate();
-  // Tick only when the relative label can age past just now.
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    const tick = setInterval(() => setNow(Date.now()), RELATIVE_TIME_TICK_MS);
-    return () => clearInterval(tick);
-  }, []);
-
+  const now = useUpdateClock();
   const checkValue = checkRowValue(status, lastCheckedAt, now);
   return (
     <HomeSettingsGroup separatorInset={HOME_SETTINGS_SEPARATOR_INSET_PLAIN}>

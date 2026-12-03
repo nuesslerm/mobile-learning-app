@@ -2,7 +2,10 @@
 //
 // The app's own identity, as the settings screens show it.
 
-import { useEffect, useState } from 'react';
+import { Logger } from '@lib/logging';
+import { queryOptions, useQuery } from '@tanstack/react-query';
+
+import type { AppInfoPort } from '../domain/ports';
 
 import { useCodingAgentPorts } from './ports';
 
@@ -13,21 +16,26 @@ export interface AppInfo {
   build: string | null;
 }
 
+const EMPTY_INFO: AppInfo = { version: null, build: null };
+
+function appInfoQuery(port: AppInfoPort) {
+  return queryOptions({
+    queryKey: ['coding-agent', 'app-info'],
+    queryFn: async () => {
+      try {
+        const [version, build] = await Promise.all([port.version(), port.build()]);
+        return { version, build };
+      } catch (error) {
+        Logger.withError(error).warn('coding-agent.settings.app_info_failed');
+        throw error;
+      }
+    },
+    staleTime: Infinity,
+    networkMode: 'always',
+  });
+}
+
 export function useAppInfo(): AppInfo {
   const { appInfo } = useCodingAgentPorts();
-  const [info, setInfo] = useState<AppInfo>({ version: null, build: null });
-
-  useEffect(() => {
-    let active = true;
-    void Promise.all([appInfo.version(), appInfo.build()]).then(([version, build]) => {
-      if (active) {
-        setInfo({ version, build });
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [appInfo]);
-
-  return info;
+  return useQuery(appInfoQuery(appInfo)).data ?? EMPTY_INFO;
 }
