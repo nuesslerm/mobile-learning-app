@@ -5052,3 +5052,7 @@ A stock desktop queue cassette recorded “aborted by user” only after the can
 ### 2026-12-03 — Scan shipped RPC definitions through Mimic
 
 One local invocation per app scanned a shipped server and compared one existing cassette through the full `wf` entry point. Conductor 0.101.2 took 0.82 s for 107 definitions and 32 recorded names. Orca 1.4.259 took 1.04 s for 886 definitions and 309 recorded names. T3 0.1.9 took 2.13 s for 218 definitions and six recorded names. Every recorded name in those samples matched a definition. The extracted sets matched all 107 pinned Conductor symbols and the 886 Orca and 218 T3 RPC names in the source-based inventories. These are counts from the release scan and the input recordings. Existing source-based coverage includes additional operation types.
+
+### 2026-12-03 — Find remaining Conductor commands across parallel recordings
+
+A local `--find-cmds` pass over 13 verified segments from the three hosted seeds took 0.13 s. It found 35 of 107 indexed names with zero unmatched recorded names. The old flag returned byte-identical JSON. Compare terminal history and other remaining command families against targeted UI journeys before allocating another broad run. For `electron-run`, the eight flow tests took 0.29 s and included invalid-slot and refused-stop cases. Privileged launch and cleanup on two isolated macOS users still require runtime evidence.

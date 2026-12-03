@@ -372,12 +372,12 @@ The basic command shows what one recording captured.
 wf conductor-serve inspect-cassette --interactions /path/to/cassette/interactions.jsonl
 ```
 
-**Optional coverage comparison.** Add `--stock-symbols` only when you want to compare the recording with the full stock command list. This helps answer questions such as “Did our recording ever request a file watch?”
+**Optional coverage comparison.** Add `--find-cmds` only when you want to compare the recording with the full stock command list. This helps answer questions such as “Did our recording ever request a file watch?”
 
 ```sh
 wf conductor-serve inspect-cassette \
   --interactions /path/to/cassette/interactions.jsonl \
-  --stock-symbols docs/plans/conductor-desktop-rca/stock-native-handler-symbols.txt
+  --find-cmds docs/plans/conductor-desktop-rca/stock-native-handler-symbols.txt
 ```
 
 - `observedHandlers` lists indexed commands that appeared in the recording.

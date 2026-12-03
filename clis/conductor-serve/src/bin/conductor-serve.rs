@@ -6,9 +6,9 @@ use conductor_serve::serve::{self, Settings};
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const USAGE: &str = "wf conductor-serve serve --native <loopback:port> --rca <loopback:port> --project <id> --repository <workspace> --state <file> [--listen <loopback:port>]";
-const INVENTORY: &str = "wf conductor-serve inspect-cassette --interactions <interactions.jsonl> [--baseline <inventory.json>] [--stock-symbols <symbols.txt>]";
+const INVENTORY: &str = "wf conductor-serve inspect-cassette --interactions <interactions.jsonl> [--baseline <inventory.json>] [--find-cmds <commands.txt>]";
 const CASSETTE: Spec = Spec {
-    values: &["interactions", "baseline", "stock-symbols"],
+    values: &["interactions", "baseline", "find-cmds", "stock-symbols"],
     positional: Positional::None,
     ..Spec::NONE
 };
@@ -70,7 +70,7 @@ fn inspect(args: &[String]) -> Result<(), String> {
     let parsed = parse_spec(args, &CASSETTE).ok_or("Invalid inspect-cassette arguments")?;
     let path = parsed.val("interactions").filter(|s| !s.is_empty()).ok_or("Missing --interactions")?;
     let baseline = parsed.val("baseline").map(std::path::Path::new);
-    let stock_symbols = parsed.val("stock-symbols").map(std::path::Path::new);
+    let stock_symbols = parsed.val("find-cmds").or_else(|| parsed.val("stock-symbols")).map(std::path::Path::new);
     println!("{}", conductor_serve::infrastructure::cassette::inventory(
         std::path::Path::new(path), baseline, stock_symbols,
     )?);

@@ -1221,7 +1221,7 @@ fn given_stock_symbols_when_inspecting_a_cassette_then_only_observed_shapes_rece
 
     let inspect = || Command::new(env!("CARGO_BIN_EXE_conductor-serve"))
         .args(["inspect-cassette", "--interactions"]).arg(&interactions)
-        .arg("--stock-symbols").arg(&symbols).output().unwrap();
+        .arg("--find-cmds").arg(&symbols).output().unwrap();
     let output = inspect();
     assert!(output.status.success());
     let report: Value = serde_json::from_slice(&output.stdout).unwrap();
