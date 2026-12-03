@@ -342,3 +342,15 @@ With the same isolated launcher environment, the combined fresh-workspace journe
 The named Lua key adapter rejected Escape during discovery. The search reference uses trusted DevTools Protocol key events for Command-F and Escape. The combined chat-window case dismisses its popovers through clicks.
 
 [Keyboard shortcuts](https://www.conductor.build/docs/reference/keyboard-shortcuts) · [Agent controls](https://www.conductor.build/docs/reference/agent-behavior) · [Agent modes and goals](https://www.conductor.build/docs/concepts/agent-modes) · [Checkpoints](https://www.conductor.build/docs/reference/checkpoints) · [Slash commands](https://www.conductor.build/docs/reference/slash-commands) · [Todos](https://www.conductor.build/docs/reference/todos)
+
+## Local and hosted parity evidence
+
+Three rows have matching local and GitHub-hosted evidence across stock, offline replay and the RCA mapper. This audit covers 3 of 79 core rows (3.8%) and 3 of 182 total rows (1.6%). The acceptance threshold is 79 core rows and at least 146 total. The [local evidence archive](issue-108-evidence-archive.md) records the producing runs. The [hosted bundle](https://github.com/nuesslerm/mobile-learning-app/actions/runs/47021708724/artifacts/15680544811) contains the reports and recordings below.
+
+| Row | Local stock and offline replay | Local RCA mapper | Hosted evidence |
+| --- | --- | --- | --- |
+| `workspace-create` | `run-1230d1b374e577fb`, `run-7d31896067f2caec` verified one checkout and one starter chat. | `run-3f10bfc816768541` created one workspace and chat. | The stock and replay journeys created the fixture workspace. The scripted mapper checked the RCA worktree and chat. |
+| `tab-create` | `run-c4a80059ac4dc483`, `run-5cfe2c3f33d4c702` verified exactly one additional chat. | `run-f2986a203961bf14`, `run-b937e2a131ebd5b6` verified both thread IDs survived restart. | Stock and replay opened a second chat. The tab-drafts mapper phases checked both IDs and zero provider turns. |
+| `tab-switch` | `run-66c3f4c9346db1fd`, `run-701b2ae704e5ce47` switched away from the second tab and back to verify its unsent draft. | The same tab-drafts mapper pair verified composer isolation and restored the active tab. | Stock, replay and the tab-drafts mapper checked the empty first composer and the second tab's draft. |
+
+The hosted reports are stock `run-1332431700669341`, replay `run-4524dcd502523ceb`, scripted mapper `run-e19f031aced1f779`, and tab-drafts mapper `run-69b2dd984d191ba6` and `run-8ab65b75d794b002`. The [hosted job](https://github.com/nuesslerm/mobile-learning-app/actions/runs/47021708724/job/143966163294) recorded zero replay mismatches and zero upstream connections. Hosted stock and offline evidence for sending a streamed response and reopening populated history still needs to be matched to those rows.
