@@ -4,13 +4,11 @@ import {
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
   useAudioRecorder,
-  useAudioRecorderState,
 } from 'expo-audio';
 import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useRef,
   type ReactNode,
@@ -52,10 +50,6 @@ const AudioRecordingContext = createContext<AudioRecordingPort | null>(null);
  */
 export function ExpoAudioRecorderProvider({ children }: { children: ReactNode }) {
   const recorder = useAudioRecorder(RECORDING_OPTIONS);
-  const recorderState = useAudioRecorderState(
-    recorder,
-    METERING_UPDATE_INTERVAL_MS
-  );
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startedAtRef = useRef(0);
   const stateRef = useRef<AudioState>({ isRecording: false, durationMs: 0, level: 0 });
@@ -74,14 +68,24 @@ export function ExpoAudioRecorderProvider({ children }: { children: ReactNode })
     [notify]
   );
 
-  // Metering arrives via useAudioRecorderState's own polling rather than an
-  // event this adapter subscribes to directly, so react to its value changing.
-  useEffect(() => {
-    if (!stateRef.current.isRecording || recorderState.metering === undefined) return;
-    patch({ level: meteringToAmplitude(recorderState.metering) });
-  }, [recorderState.metering, patch]);
-
   const port = useMemo<AudioRecordingPort>(() => {
+    const stopSampling = () => {
+      if (timerRef.current === null) return;
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    };
+
+    const startSampling = () => {
+      if (timerRef.current !== null || !stateRef.current.isRecording || listenersRef.current.size === 0) return;
+      timerRef.current = setInterval(() => {
+        const { metering } = recorder.getStatus();
+        patch({
+          durationMs: Date.now() - startedAtRef.current,
+          level: metering === undefined ? stateRef.current.level : meteringToAmplitude(metering),
+        });
+      }, METERING_UPDATE_INTERVAL_MS);
+    };
+
     const requestPermission = async (): Promise<boolean> => {
       const perm = await requestRecordingPermissionsAsync();
       Logger.withMetadata({ granted: perm.granted, canAskAgain: perm.canAskAgain }).info(
@@ -101,14 +105,12 @@ export function ExpoAudioRecorderProvider({ children }: { children: ReactNode })
       startedAtRef.current = Date.now();
       patch({ isRecording: true, durationMs: 0, level: 0 });
 
-      timerRef.current = setInterval(() => {
-        patch({ durationMs: Date.now() - startedAtRef.current });
-      }, 100);
+      startSampling();
     };
 
     const stop = async (): Promise<VoiceRecording | null> => {
       await recorder.stop();
-      if (timerRef.current) clearInterval(timerRef.current);
+      stopSampling();
       const uri = recorder.uri;
       const durationMs = Date.now() - startedAtRef.current;
       patch({ isRecording: false, durationMs: 0, level: 0 });
@@ -139,8 +141,10 @@ export function ExpoAudioRecorderProvider({ children }: { children: ReactNode })
     const subscribe = (listener: (s: AudioState) => void): (() => void) => {
       listenersRef.current.add(listener);
       listener(stateRef.current);
+      startSampling();
       return () => {
         listenersRef.current.delete(listener);
+        if (listenersRef.current.size === 0) stopSampling();
       };
     };
 

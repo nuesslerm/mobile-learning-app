@@ -309,18 +309,12 @@
         "mla-tamagui/features/coding-agent/src/ui/workspaceTabs/TerminalScreen.tsx",
         "mla-tamagui/features/coding-agent/src/ui/workspaceTabs/TerminalTab.tsx",
         "mla-tamagui/features/coding-agent/src/ui/workspaceTabs/WorkspaceTabsScreen.tsx",
-        "mla-tamagui/features/leetcode/data/ExpoAudioRecorderAdapter.tsx",
-        "mla-tamagui/features/leetcode/data/runner/DeviceRunnerProvider.tsx",
         "mla-tamagui/features/leetcode/plan/state/useLiveTranscript.ts",
         "mla-tamagui/features/leetcode/plan/ui/PlanTab.tsx",
-        "mla-tamagui/features/leetcode/state/blocks/useBlockModel.ts",
-        "mla-tamagui/features/leetcode/ui/AnimatedWaveform.tsx",
         "mla-tamagui/features/leetcode/ui/ProblemEditorScreen.tsx",
         "mla-tamagui/features/leetcode/ui/ReorderableList.tsx",
         "mla-tamagui/features/leetcode/ui/blocks/BlockView.tsx",
-        "mla-tamagui/features/leetcode/ui/console/ScanGlyph.tsx",
-        "mla-tamagui/features/leetcode/ui/editor/EditorInput.tsx",
-        "mla-tamagui/features/leetcode/ui/editor/EditorPage.tsx"
+        "mla-tamagui/features/leetcode/ui/editor/EditorInput.tsx"
       ],
       "rules": { "mobile-learn/no-react-effect-hooks": "off" }
     }

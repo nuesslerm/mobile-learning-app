@@ -11,7 +11,7 @@ module.exports = {
   ...AnimatedNS,
   default: AnimatedNS,
   Animated: passthrough,
-  useSharedValue: val, useAnimatedStyle: (fn) => (typeof fn === 'function' ? fn() : {}), useDerivedValue: (fn) => val(fn()),
+  useSharedValue: val, useTimestamp: () => val(0), useAnimatedStyle: (fn) => (typeof fn === 'function' ? fn() : {}), useDerivedValue: (fn) => val(fn()),
   useAnimatedScrollHandler: () => noop, useAnimatedReaction: noop, useFrameCallback: noop, useAnimatedRef: () => ({ current: null }),
   withTiming: (v) => v, withSpring: (v) => v, withDelay: (_d, v) => v, withSequence: (...a) => a[a.length - 1], withRepeat: (v) => v,
   runOnJS: (fn) => fn, runOnUI: (fn) => fn, interpolate: (v) => v, Extrapolation: { CLAMP: 'clamp' }, Easing: new Proxy({}, { get: () => (x) => x }),

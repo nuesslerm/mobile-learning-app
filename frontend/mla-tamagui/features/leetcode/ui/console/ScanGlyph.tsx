@@ -2,11 +2,13 @@ import { useSkinTheme } from '@lib/skin';
 import { useReducedMotion } from '@lib/skin/ui';
 import React from 'react';
 import { View } from 'react-native';
-import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useTimestamp } from 'react-native-reanimated';
 
 const WIDTH = 96;
 const HEIGHT = 60;
 const FROZEN_AT = 0.6;
+const SWEEP_MS = 1400;
+const ease = Easing.inOut(Easing.quad);
 const GRID_LINES = [0.25, 0.5, 0.75];
 const GLOW = [0.3, 0.2, 0.12, 0.06];
 
@@ -16,19 +18,16 @@ export function ScanGlyph() {
   const reduced = useReducedMotion();
   const amber = colors.statusAmber;
   const frame = colors.borderSubtle;
-  const sweep = useSharedValue(0);
-  const pulse = useSharedValue(1);
-
-  React.useEffect(() => {
-    cancelAnimation(sweep);
-    cancelAnimation(pulse);
-    if (reduced) return;
-    sweep.value = withRepeat(withTiming(1, { duration: 1400 }), -1, false);
-    pulse.value = withRepeat(withTiming(0.3, { duration: 700 }), -1, true);
-  }, [reduced, sweep, pulse]);
-
-  const scanStyle = useAnimatedStyle(() => ({ transform: [{ translateY: (reduced ? FROZEN_AT : sweep.value) * HEIGHT }] }));
-  const dotStyle = useAnimatedStyle(() => ({ opacity: reduced ? 1 : pulse.value }));
+  const timestamp = useTimestamp(!reduced);
+  const scanStyle = useAnimatedStyle(() => {
+    const phase = (timestamp.value % SWEEP_MS) / SWEEP_MS;
+    return { transform: [{ translateY: (reduced ? FROZEN_AT : ease(phase)) * HEIGHT }] };
+  });
+  const dotStyle = useAnimatedStyle(() => {
+    const phase = (timestamp.value % SWEEP_MS) / SWEEP_MS;
+    const pulse = 1 - Math.abs(phase * 2 - 1);
+    return { opacity: reduced ? 1 : 1 - 0.7 * ease(pulse) };
+  });
 
   return (
     <View testID="ConsoleScanGlyph" style={{ width: WIDTH, height: HEIGHT + 14, alignItems: 'center' }}>

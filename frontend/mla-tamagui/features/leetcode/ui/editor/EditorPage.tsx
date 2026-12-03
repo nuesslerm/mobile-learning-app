@@ -1,5 +1,5 @@
 import { Logger } from '@lib/logging';
-import { createContext, useCallback, useContext, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { createContext, useCallback, useContext, useId, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { Platform, StyleSheet, UIManager, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Portal, PortalHost, PortalProvider } from 'react-native-teleport';
@@ -139,10 +139,16 @@ export function EditorPage(props: PageProps) {
   const { source, nativeRef } = props;
   const resident = props.canvas && pages && ('uri' in source && 'uri' in pages.source
     ? source.uri === pages.source.uri : 'html' in source && 'html' in pages.source && source.html === pages.source.html);
-  useLayoutEffect(() => {
-    if (resident && pages) return pages.attach({ host, props: latest });
-  }, [host, resident, pages]);
+  const releaseHost = useRef<(() => void) | undefined>(undefined);
+  const bindResidentHost = useCallback((view: ComponentRef<typeof View> | null) => {
+    releaseHost.current?.();
+    releaseHost.current = view && pages ? pages.attach({ host, props: latest }) : undefined;
+  }, [host, pages]);
   const bind = useCallback((view: WebView | null) => { nativeRef.current = view; }, [nativeRef]);
-  if (resident) return <PortalHost name={host} style={fill} />;
+  if (resident) return (
+    <View ref={bindResidentHost} collapsable={false} style={fill}>
+      <PortalHost name={host} style={fill} />
+    </View>
+  );
   return <PhysicalPage {...props} bind={bind} onStart={props.onLoadStart} />;
 }
