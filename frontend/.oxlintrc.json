@@ -266,7 +266,6 @@
         "libraries/tamagui-design-system/src/ui/composites/marquee-label.tsx",
         "libraries/tamagui-design-system/src/ui/ui/sheet.tsx",
         "mla-tamagui/app/_layout.tsx",
-        "mla-tamagui/features/coding-agent/src/ui/T3PairingScreen.tsx",
         "mla-tamagui/features/leetcode/ui/ProblemEditorScreen.tsx",
         "mla-tamagui/features/leetcode/ui/editor/EditorInput.tsx",
         "mla-tamagui/features/leetcode/ui/editor/EditorPage.tsx"

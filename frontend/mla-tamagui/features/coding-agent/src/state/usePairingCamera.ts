@@ -15,13 +15,15 @@ function cameraPermissionQuery(camera: PairingCameraPort) {
       }
     },
     networkMode: 'always',
+    // the learner may have granted the camera in Settings and come back
+    refetchOnWindowFocus: 'always',
   });
 }
 
 export function usePairingCamera(camera: PairingCameraPort) {
   const client = useQueryClient();
   const options = cameraPermissionQuery(camera);
-  const { data: permission, refetch } = useQuery(options);
+  const { data: permission } = useQuery(options);
   const { mutateAsync: request } = useMutation({
     networkMode: 'always',
     mutationFn: () => camera.request(),
@@ -30,5 +32,5 @@ export function usePairingCamera(camera: PairingCameraPort) {
       client.setQueryData(options.queryKey, value);
     },
   });
-  return { permission, refetch, request };
+  return { permission, request };
 }

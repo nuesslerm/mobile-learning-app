@@ -1,5 +1,6 @@
-import { useCallback, useRef, useState, type ComponentRef } from 'react';
-import { AppState, Linking, StyleSheet, View } from 'react-native';
+import { useOnUnmount } from '@lib/effects';
+import { useCallback, useRef, useState } from 'react';
+import { Linking, StyleSheet, View } from 'react-native';
 import { useKeyboardFrame } from '@lib/keyboard';
 import { CameraView } from 'expo-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,7 +17,7 @@ interface Props {
 
 export function T3PairingScreen({ onBack, onPair }: Props) {
   const { pairingCamera } = useCodingAgentPorts();
-  const { permission, refetch, request } = usePairingCamera(pairingCamera);
+  const { permission, request } = usePairingCamera(pairingCamera);
 
   const [pasteVisible, setPasteVisible] = useState(false);
   const [status, setStatus] =
@@ -25,18 +26,11 @@ export function T3PairingScreen({ onBack, onPair }: Props) {
   const active = useRef<AbortController | null>(null);
   const keyboard = useKeyboardFrame();
   const { top, bottom } = useSafeAreaInsets();
-  const appState = useRef<ReturnType<typeof AppState.addEventListener> | null>(null);
   const abortPairing = useCallback(() => {
     active.current?.abort();
     active.current = null;
   }, []);
-  const bindPairingScreen = useCallback((view: ComponentRef<typeof View> | null) => {
-    appState.current?.remove();
-    appState.current = view ? AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refetch();
-    }) : null;
-    if (!view) abortPairing();
-  }, [abortPairing, refetch]);
+  useOnUnmount(abortPairing);
 
   async function submit(value: string) {
     setPasteVisible(false);
@@ -71,7 +65,7 @@ export function T3PairingScreen({ onBack, onPair }: Props) {
     }
   }
   return (
-    <View ref={bindPairingScreen} collapsable={false} style={styles.screen}>
+    <View collapsable={false} style={styles.screen}>
       <PairingScreen
         permission={
           !permission
