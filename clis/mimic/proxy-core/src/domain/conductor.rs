@@ -344,11 +344,26 @@ impl<'a> WorkspaceRefProbe<'a> {
         };
         let (name, suffix) = branch.split_once('/').unwrap_or((branch, ""));
         if name.is_empty() || !name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-            || (branch.contains('/') && (suffix.is_empty() || !suffix.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())))
+            || (branch.contains('/') && (suffix.is_empty() || !suffix.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')))
         {
             return None;
         }
         Some(Self { repository, branch, origin })
+    }
+
+    pub(super) fn bind_renamed_ref(&self, invoke: &mut Value, bindings: &super::bindings::Bindings) {
+        let Some((name, suffix)) = self.branch.split_once('/') else { return };
+        let recorded_name = bindings.text(name);
+        if recorded_name == name || bindings.text(self.repository).rsplit('/').next() != Some(recorded_name.as_str()) {
+            return;
+        }
+        let live_tail = format!("{}'", self.branch);
+        let recorded_tail = format!("{recorded_name}/{suffix}'");
+        for field in ["resourceCommand", "command"] {
+            if let Some(prefix) = invoke["args"][field].as_str().and_then(|command| command.strip_suffix(&live_tail)) {
+                invoke["args"][field] = json!(format!("{prefix}{recorded_tail}"));
+            }
+        }
     }
 
     pub(super) fn mask(&self, invoke: &mut Value) -> Option<()> {

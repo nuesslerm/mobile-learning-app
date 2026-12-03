@@ -290,7 +290,8 @@ impl PendingWorkspace {
         probe.origin == (self.next % 2 == 1) && match self.next {
             0 => !probe.branch.contains('/'),
             1 => probe.branch == self.name,
-            2 => probe.branch.split_once('/').is_some_and(|(name, _)| name == self.name),
+            2 => probe.branch.split_once('/').is_some_and(|(name, suffix)|
+                name == self.name && suffix.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())),
             3 => probe.branch == self.branch,
             _ => false,
         }
@@ -350,11 +351,15 @@ impl Session {
 
     fn ask(&mut self, scripts: &[Script], envelope: &Value, keys: &Keys) -> Option<Out> {
         let wanted = method(envelope);
+        let probe = conductor::WorkspaceRefProbe::from_invoke(envelope);
         let normalized = if self.workspace_requests.is_empty() {
             without_id(envelope)
         } else {
             let mut bound = self.workspace_requests.value(envelope);
             conductor::bind_query_workspace_name(&mut bound, &self.workspace_requests);
+            if let Some(probe) = &probe {
+                probe.bind_renamed_ref(&mut bound, &self.workspace_requests);
+            }
             without_id(&bound)
         };
         let key = keys.frame(&normalized);
@@ -367,7 +372,6 @@ impl Session {
         let workspace = conductor::WorkspaceIdentity::from_insert(envelope);
         let inserted_chat = conductor::inserted_chat(envelope);
         let cancel_target = conductor::cancel_target(envelope);
-        let probe = conductor::WorkspaceRefProbe::from_invoke(envelope);
         let preflight_candidate = probe.as_ref().and_then(|probe| {
             let mut masked = normalized.clone();
             probe.mask(&mut masked)?;
@@ -618,6 +622,11 @@ mod tests {
                 "prompt":prompt,"options":{"conductorEnv":{"CONDUCTOR_WORKSPACE_NAME":name}}}});
             json!({"type":"invoke","id":id,"cmd":"rpc_to_sidecar","args":{"line":line.to_string()}})
         };
+        let show_ref = |id, directory: &str, reference: &str| {
+            let command = format!("cd \"{directory}\" && git -c core.quotePath=false show-ref --verify --quiet '{reference}'");
+            json!({"type":"invoke","id":id,"cmd":"execute_shell_command",
+                "args":{"resourceCommand":command,"command":command}})
+        };
         let steps = [
             Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
             frame(Dir::C2s, insert(1, "minnetonka", "voum3", "fixture-target")),
@@ -626,6 +635,8 @@ mod tests {
             frame(Dir::S2c, reply(2, json!([{"directory_name":"minnetonka","branch":"minnetonka/voum3","workspace_path":"/fixture/workspaces/minnetonka","initialization_parent_branch":"fixture-target"}]))),
             frame(Dir::C2s, query(3, "minnetonka", "Keep minnetonka in the prompt")),
             frame(Dir::S2c, reply(3, json!(null))),
+            frame(Dir::C2s, show_ref(4, "/fixture/workspaces/minnetonka", "refs/heads/minnetonka/held-turn")),
+            frame(Dir::S2c, reply(4, json!({"code":1,"stdout":"","stderr":""}))),
         ];
         let keys = Keys::new(&RuleSet::new(vec![]), &[], Default::default()).expect("rules");
         let mut cassette = interactions(&steps).pop().expect("socket");
@@ -653,6 +664,14 @@ mod tests {
         let same_turn = query(27, "thimphu", "Keep minnetonka in the prompt");
         assert!(live.client(&scripts, &Payload::Json(same_turn), &keys, 113).is_empty());
         assert_eq!(sent(&live.due(&scripts, 113, 300)), [reply(27, json!(null))]);
+        let same_ref = show_ref(26, "/fixture/workspaces/thimphu", "refs/heads/thimphu/held-turn");
+        assert!(live.client(&scripts, &Payload::Json(same_ref), &keys, 114).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 114, 300)), [reply(26, json!({"code":1,"stdout":"","stderr":""}))]);
+        let changed_suffix = show_ref(25, "/fixture/workspaces/thimphu", "refs/heads/thimphu/other-turn");
+        let other_path = show_ref(24, "/fixture/else/thimphu", "refs/heads/thimphu/held-turn");
+        for wrong in [changed_suffix, other_path] {
+            assert!(matches!(live.client(&scripts, &Payload::Json(wrong), &keys, 115).as_slice(), [Out::Miss(_)]));
+        }
         assert!(live.client(&scripts, &Payload::Json(insert(30, "thimphu", "pdni2", "fixture-target")), &keys, 120).is_empty());
         assert!(matches!(live.client(&scripts, &Payload::Json(insert(31, "wellington", "abcd1", "fixture-target")), &keys, 130).as_slice(), [Out::Miss(_)]));
         assert!(matches!(live.client(&scripts, &Payload::Json(insert(32, "minnetonka", "voum3", "fixture-target")), &keys, 140).as_slice(), [Out::Miss(_)]));
