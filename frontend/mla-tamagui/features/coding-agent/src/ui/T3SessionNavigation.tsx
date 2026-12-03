@@ -1,14 +1,15 @@
 import { useCodingAgentPorts } from '../state/ports';
-import type { WorkspaceTab } from '../domain/workspaceTabs/tabs';
+import { useChatResourceTabs, useSessionContext } from '../state/sessionQueries';
 import { workspaceTabRoute, chatRoute, type CheckoutRow } from '../domain/workspaceCatalog';
 import { SessionHeader, SessionTabsSheet } from '@lib/skin/ui';
 import { AvailabilityNotice } from './AvailabilityNotice';
 import { Logger } from '@lib/logging';
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { router } from 'expo-router';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Pairing } from '../domain/mobile';
-import { WorktreeMissing, type SessionContext, type T3Conversation, type T3MobilePort } from '../domain/t3Mobile';
+import type { T3Conversation, T3MobilePort } from '../domain/t3Mobile';
 
 export function T3SessionNavigation({
   session,
@@ -21,7 +22,9 @@ export function T3SessionNavigation({
   connected,
   onBack,
   onReconnect,
-  onMissingChange,
+  currentCheckout,
+  missing,
+  focused,
 }: {
   session?: T3Conversation;
   api: T3MobilePort;
@@ -33,71 +36,36 @@ export function T3SessionNavigation({
   connected: boolean;
   onBack: () => void;
   onReconnect: () => void;
-  onMissingChange: (missing: boolean) => void;
+  currentCheckout?: CheckoutRow;
+  missing: boolean;
+  focused: boolean;
 }) {
   const { top, bottom } = useSafeAreaInsets();
-  const [context, setContext] = useState<SessionContext>();
-  const [missing, setMissing] = useState(false);
-  const [resolved, setResolved] = useState<{ thread: string; checkoutId?: string; pair: Pairing; row: CheckoutRow }>();
-  useFocusEffect(useCallback(() => {
-    setMissing(false);
-    if (!pair || !connected) return;
-    const request = new AbortController();
-    api.threadCheckout(pair, id, checkoutId, request.signal).then(row => {
-      if (!request.signal.aborted) { setResolved({ thread: id, checkoutId, pair, row }); onMissingChange(false); }
-    }).catch(cause => {
-      if (request.signal.aborted) return;
-      setResolved(undefined);
-      setMissing(cause instanceof WorktreeMissing);
-      if (cause instanceof WorktreeMissing) onMissingChange(true);
-      Logger.withError(cause).warn('coding_agent.t3.chat_header_checkout_failed');
-    });
-    return () => request.abort();
-  }, [api, pair, connected, id, checkoutId, onMissingChange]));
-  const currentCheckout = resolved && resolved.thread === id && resolved.checkoutId === checkoutId && resolved.pair === pair
-    ? resolved.row : undefined;
-  const [error, setError] = useState('');
+  const [actionError, setError] = useState('');
   const [open, setOpen] = useState(false);
-  const [revision, setRevision] = useState(0);
   const { workspaceTabs } = useCodingAgentPorts();
-  const [resources, setResources] = useState<WorkspaceTab[]>([]);
+  const contextQuery = useSessionContext(api, pair, id, connected);
+  const context = contextQuery.data;
   const resourceCheckout = currentCheckout?.id;
-  useFocusEffect(useCallback(() => {
-    let current = true;
-    setResources([]);
-    if (workspaceTabs && pair && connected && resourceCheckout) {
-      workspaceTabs.layout(pair, resourceCheckout).then(layout => {
-        if (current) setResources(layout.tabs);
-      }).catch(cause => {
-        if (current) Logger.withError(cause).warn('coding_agent.chat_resource_tabs_failed');
-      });
-    }
-    return () => { current = false; };
-  }, [workspaceTabs, pair, connected, resourceCheckout, revision]));
+  const resourceQuery = useChatResourceTabs(workspaceTabs, pair, resourceCheckout, connected && focused);
+  const resources = resourceQuery.data ?? [];
+  const error = actionError || (contextQuery.isError && !contextQuery.isFetching ? 'Could not load workspace tabs.' : '');
   const selection = useRef(0);
-  useEffect(() => () => { selection.current += 1; }, [session]);
+  const currentSession = useRef(session);
+  currentSession.current = session;
+  const invalidateSelection = useCallback((view: ComponentRef<typeof View> | null) => {
+    if (!view) selection.current += 1;
+  }, []);
   const dismiss = () => {
     selection.current += 1;
     setOpen(false);
   };
-  const refresh = () => setRevision((value) => value + 1);
-  useEffect(() => {
+  function refresh() {
+    setError('');
     if (!pair || !connected) return;
-    const controller = new AbortController();
-    api.sessionContext(pair, id, controller.signal).then(
-      (result) => {
-        if (controller.signal.aborted) return;
-        setContext(result);
-        setError('');
-      },
-      () => {
-        if (controller.signal.aborted) return;
-        Logger.warn('coding_agent.t3.session_context_failed');
-        setError('Could not load workspace tabs.');
-      }
-    );
-    return () => controller.abort();
-  }, [api, pair, id, connected, revision]);
+    void contextQuery.refetch();
+    if (workspaceTabs && resourceCheckout && focused) void resourceQuery.refetch();
+  }
 
   const tabs = context?.sessions ?? [];
   const sessions = tabs.some((tab) => tab.id === id)
@@ -106,15 +74,16 @@ export function T3SessionNavigation({
   const workspace = currentCheckout?.name ?? checkout ?? context?.workspace ?? 'Terminal';
   async function selectTab(next: string) {
     const request = ++selection.current;
+    const isCurrent = () => request === selection.current && session === currentSession.current;
     if (workspaceTabs && pair && resourceCheckout && resources.some(tab => tab.id === next)) {
       try {
         await workspaceTabs.layout(pair, resourceCheckout, { action: 'select', id: next });
-        if (request !== selection.current) return;
+        if (!isCurrent()) return;
         dismiss();
         router.replace(workspaceTabRoute(resourceCheckout, workspace));
       } catch (cause) {
         Logger.withError(cause).warn('coding_agent.open_resource_tab_failed');
-        if (request === selection.current) setError('Could not open the selected tab.');
+        if (isCurrent()) setError('Could not open the selected tab.');
       }
       return;
     }
@@ -127,18 +96,18 @@ export function T3SessionNavigation({
         await session.openTab(next);
       } catch (cause) {
         Logger.withError(cause).warn('coding_agent.t3.open_tab_failed');
-        if (request === selection.current) setError('Could not open the selected tab.');
+        if (isCurrent()) setError('Could not open the selected tab.');
         return;
       }
     }
-    if (request !== selection.current) return;
+    if (!isCurrent()) return;
     dismiss();
     if (next !== id)
       router.replace(chatRoute(next, checkout, checkoutId));
   }
 
   return (
-    <>
+    <View ref={invalidateSelection}>
       <SessionHeader
         files={session}
         onOpenTextSettings={() => router.push('/coding-agent/native-chat-settings')}
@@ -175,6 +144,6 @@ export function T3SessionNavigation({
           onSelect={(next) => { void selectTab(next); }}
         />
       )}
-    </>
+    </View>
   );
 }

@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, ChatSurface, Composer, HostWorkspaceList, PairedDesktops, ScreenHeader, Text } from '@lib/skin/ui';
-import type { T3MobilePort } from '../domain/t3Mobile';
+import { WorktreeMissing, type T3MobilePort } from '../domain/t3Mobile';
 import { useCodingAgentPorts } from '../state/ports';
 import { ChatKeyboardArea } from './ChatKeyboardArea';
 import { T3SessionNavigation } from './T3SessionNavigation';
@@ -17,6 +17,8 @@ import { OrcaHome } from './OrcaHome';
 import { UnpairedFeed } from './UnpairedFeed';
 import { T3PairingScreen } from './T3PairingScreen';
 import { useT3Mobile } from '../state/useT3Mobile';
+import { useThreadCheckout } from '../state/sessionQueries';
+import { useRouteFocus } from '../state/useRouteFocus';
 
 export function T3MobileScreen({ threadId }: { threadId?: string }) {
   const { t3Mobile } = useCodingAgentPorts();
@@ -35,7 +37,9 @@ function Session({ api, threadId }: { api: T3MobilePort; threadId?: string }) {
   const { workspaceTabs } = useCodingAgentPorts();
   const hostOpen = host === '1' && !threadId;
   const state = useT3Mobile(api, hostOpen, threadId, checkoutId);
-  const [checkoutMissing, setCheckoutMissing] = useState(false);
+  const focused = useRouteFocus();
+  const resolvedCheckout = useThreadCheckout(api, state.pair, threadId, checkoutId, focused && state.connected);
+  const checkoutMissing = resolvedCheckout.error instanceof WorktreeMissing && !resolvedCheckout.isFetching;
   const [pairing, setPairing] = useState(false);
   const goBack = () =>
     router.canGoBack() ? router.back() : router.replace('/coding-agent');
@@ -138,7 +142,9 @@ function Session({ api, threadId }: { api: T3MobilePort; threadId?: string }) {
           connected={state.connected}
           onBack={goBack}
           onReconnect={state.retry}
-          onMissingChange={setCheckoutMissing}
+          currentCheckout={resolvedCheckout.isError ? undefined : resolvedCheckout.data}
+          missing={checkoutMissing}
+          focused={focused}
         />
       ) : (
         <ScreenHeader
