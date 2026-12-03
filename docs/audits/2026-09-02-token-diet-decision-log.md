@@ -4874,3 +4874,7 @@ Discovery used to start its command inventory empty even after both baseline cas
 ## 2026-12-03 · Reuse the planning job’s coverage lookup on the empty seed (#108)
 
 Ubuntu now hands the empty-seed Mac the same artifact run IDs it used to check feasibility. This removes one listing request on a resumed run and preserves historical screen transitions when an expired original pair needs fresh feasibility. Four local workflow cases took 0.17 s. A first run made zero Mac history requests, both resumed and replacement-pair cases downloaded only the latest index containing its ancestor, and a different seed made its own scoped lookup. Workflow lint passed.
+
+## 2026-12-03 · Associate repeated discovery routes with the feasibility recording (#108)
+
+Discovery previously imported the paired agent's transitions and commands, but its route index omitted the recording that produced them. Replaying that exact route therefore created another first-recording pointer. The baseline receipt now carries the route and the artifact paths for the video, input trace and verified cassette. A local orchestration check used the recorded agent decisions and two verified cassettes from hosted run 47033776435 with simulated successful feasibility outcomes. Both the initial and resumed seed resolved all three paths to the original capture in 0.83 s.

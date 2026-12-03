@@ -483,6 +483,15 @@ def discover(args):
         baseline = {"fixtureKey": os.getenv("DISCOVERY_FIXTURE_KEY"), "run": os.getenv("GITHUB_RUN_ID"),
                     "flow": comparison["flow"], "recordedCommands": comparison.get("recordedCommands", []),
                     "attempts": {k: v["attempt"] for k, v in comparison["attempts"].items()}}
+        agent = comparison["attempts"]["agent"]
+        if "decisions" in agent:
+            report = json.loads((paired / agent["decisions"]).read_text())
+            recording = {"run": baseline["run"], "attempt": agent["attempt"], "artifact": "workspace-chat-attempts",
+                         "video": agent["video"], "trace": agent["trace"], "cassette": agent["cassette"]}
+            baseline["routes"] = {}
+            summarize_route(report["actions"], screens, baseline["routes"], recording)
+    for route, recording in baseline.get("routes", {}).items():
+        routes.setdefault(route, recording)
     commands.update(baseline.get("recordedCommands", []))
     (root / "baseline.json").write_text(json.dumps(baseline, indent=2))
     save_coverage(coverage, screens, source_runs, routes=routes, commands=commands)
