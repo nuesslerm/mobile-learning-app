@@ -51,11 +51,13 @@ def read_coverage(path):
     return data["screens"]
 
 
-def save_coverage(path, screens, source_runs=()):
+def save_coverage(path, screens, source_runs=(), *, routes=None, commands=()):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps({"schema": "desktop-discovery/1", "screens": screens, "sourceRuns": sorted(source_runs)}, sort_keys=True))
+    index = {"schema": "desktop-discovery/1", "screens": screens, "sourceRuns": sorted(source_runs),
+             "routes": routes or {}, "commands": sorted(commands)}
+    temporary.write_text(json.dumps(index, sort_keys=True))
     temporary.replace(path)
 
 
@@ -89,3 +91,18 @@ def merge_coverage(screens, other):
             previous = known.setdefault(name, {})
             for target, recording in outcomes.items():
                 previous.setdefault(target, recording)
+
+
+def summarize_route(actions, screens, routes, recording):
+    steps = [(a["screen"], a["target"], a["nextScreen"]) for a in actions if "nextScreen" in a]
+    fresh = {(state, name, target) for state, name, target in steps
+             if target not in screens.get(state, {}).get(name, {})}
+    summary = {"newTransitions": len(fresh), "repeatedTransitions": len(steps) - len(fresh)}
+    if steps:
+        key = sha256(json.dumps(steps, separators=(",", ":")).encode()).hexdigest()
+        summary["route"] = key
+        if key in routes:
+            summary["previousRecording"] = routes[key]
+        else:
+            routes[key] = recording
+    return summary

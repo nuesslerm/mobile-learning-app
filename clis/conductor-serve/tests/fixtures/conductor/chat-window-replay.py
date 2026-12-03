@@ -17,7 +17,7 @@ from threading import Lock, Thread
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from discovery_coverage import merge_coverage, read_coverage, save_coverage
+from discovery_coverage import merge_coverage, read_coverage, save_coverage, summarize_route
 from fixture_process import run_fixture
 
 
@@ -408,11 +408,17 @@ def discover(args):
     root = args.out
     coverage = root / "coverage.json"
     screens = {}
+    routes = {}
+    commands = set()
     source_runs = set()
     for previous in sorted(args.prior.glob("*/coverage.json")):
         merge_coverage(screens, read_coverage(previous))
         source_runs.add(previous.parent.name)
-        source_runs.update(json.loads(previous.read_text()).get("sourceRuns", []))
+        index = json.loads(previous.read_text())
+        source_runs.update(index.get("sourceRuns", []))
+        commands.update(index.get("commands", []))
+        for route, recording in index.get("routes", {}).items():
+            routes.setdefault(route, recording)
     saved_baseline = args.prior / "baseline.json"
     if saved_baseline.exists():
         baseline = json.loads(saved_baseline.read_text())
@@ -426,7 +432,7 @@ def discover(args):
         baseline = {"fixtureKey": os.getenv("DISCOVERY_FIXTURE_KEY"), "run": os.getenv("GITHUB_RUN_ID"),
                     "flow": comparison["flow"], "attempts": {k: v["attempt"] for k, v in comparison["attempts"].items()}}
     (root / "baseline.json").write_text(json.dumps(baseline, indent=2))
-    save_coverage(coverage, screens, source_runs)
+    save_coverage(coverage, screens, source_runs, routes=routes, commands=commands)
     task = json.loads((HERE / "workspace-chat.task.json").read_text())
     task.update(driver="agent", hostedRun=os.getenv("GITHUB_RUN_ID"), seed={
         "repository": "conductor-fixture", "branch": "fixture-target",
@@ -450,7 +456,7 @@ def discover(args):
         except (RuntimeError, ValueError, OSError, sqlite3.Error, subprocess.SubprocessError) as error:
             segment["error"] = type(error).__name__
         try:
-            count, _ = archive_recording(args.out, root / "verified" / identifier / "cassette")
+            count, captured_commands = archive_recording(args.out, root / "verified" / identifier / "cassette")
             segment.update(interactions=count, cassette=f"verified/{identifier}/cassette")
             report_dir = args.out / "reference"
             report = json.loads((report_dir / "report.json").read_text())
@@ -460,10 +466,13 @@ def discover(args):
             if any("tap" in action or "press" in action for action in report["actions"]):
                 if not (report_dir / "run.inputs.jsonl").stat().st_size:
                     raise ValueError("Missing discovery trace")
-            previous = read_coverage(coverage)
+            recording = {"run": task["hostedRun"], "attempt": identifier, "artifact": segment["artifact"]}
+            segment.update(summarize_route(report["actions"], screens, routes, recording))
+            segment["newCommands"] = sorted(captured_commands - commands)
+            commands.update(captured_commands)
             merge_coverage(screens, read_coverage(report_dir / "coverage.json"))
-            changed = previous != screens
-            save_coverage(coverage, screens, source_runs)
+            changed = segment["newTransitions"] or segment["newCommands"]
+            save_coverage(coverage, screens, source_runs, routes=routes, commands=commands)
             empty_segments = 0 if changed else empty_segments + 1
         except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
             segment["recordingError"] = type(error).__name__

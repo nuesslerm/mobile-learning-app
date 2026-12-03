@@ -4826,3 +4826,7 @@ On a local Chromium tab strip with two icon-only buttons, discovery previously r
 ## 2026-12-03 · Revisit navigation hubs while discovery is making progress (#108)
 
 A headless Chromium fixture exposed five journeys behind one menu. With the same deterministic choice of first available action, the old driver returned Home three times and reset with two journeys untouched. Counting repeated actions since the last new transition let the driver complete all five in one segment (15 taps, 6.96 s of video). The driver excludes an action from routing after two repeats without progress and restores its eligibility when it records a new transition.
+
+## 2026-12-03 · Compare verified desktop journeys across sessions (#108)
+
+An orchestration integration probe reused the Files → Changes browser recording in five segments across two sessions. All five two-exchange cassettes passed Mimic verification. The first segment reported two new transitions. The next four reported two repeated transitions each, linked to the same original attempt across the session restart, and exhausted both sessions after two consecutive repeats. The launcher was simulated. The whole probe took under one second. Route identity excludes attempt IDs, timing and transient browser refs. A verified cassette can contribute new native command names even when the visible route repeats.
