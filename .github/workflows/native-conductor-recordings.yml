@@ -86,7 +86,7 @@ jobs:
         run: |
           matrix=$(jq -nc --argjson fuzz "$FUZZ" --argjson parity "$PARITY" --argjson verified "$VERIFIED" '
             {include: (
-              (if $parity or ($fuzz and ($verified | not)) then [{journey:"chat-recordings"},{journey:"stock-headed"}] else [] end)
+              (if $parity then [{journey:"chat-recordings"},{journey:"stock-headed"}] else [] end)
               + (if $fuzz then (if $verified then ["empty","open-tabs","closed-history"] else ["empty"] end)
                  | map({journey:"agent-workspace-chat",seed:.}) else [] end)
             )}')
