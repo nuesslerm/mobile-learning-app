@@ -442,6 +442,7 @@ def compare_workspace_attempts(args):
             if (args.out / path).is_file():
                 entry[label] = f"{kind}/{path}"
     if len(commands) == 2:
+        summary["recordedCommands"] = sorted(commands["agent"] | commands["lua"])
         summary["additionalAgentCommands"] = sorted(commands["agent"] - commands["lua"])
         try:
             summary["exchangeComparison"] = compare_recordings(root / "verified-cassettes")
@@ -480,7 +481,9 @@ def discover(args):
             raise ValueError("Discovery requires a verified workspace-chat pair")
         merge_coverage(screens, read_coverage(paired / "agent/reference/coverage.json"))
         baseline = {"fixtureKey": os.getenv("DISCOVERY_FIXTURE_KEY"), "run": os.getenv("GITHUB_RUN_ID"),
-                    "flow": comparison["flow"], "attempts": {k: v["attempt"] for k, v in comparison["attempts"].items()}}
+                    "flow": comparison["flow"], "recordedCommands": comparison.get("recordedCommands", []),
+                    "attempts": {k: v["attempt"] for k, v in comparison["attempts"].items()}}
+    commands.update(baseline.get("recordedCommands", []))
     (root / "baseline.json").write_text(json.dumps(baseline, indent=2))
     save_coverage(coverage, screens, source_runs, routes=routes, commands=commands)
     task = json.loads((HERE / "workspace-chat.task.json").read_text())

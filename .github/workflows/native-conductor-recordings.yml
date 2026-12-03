@@ -50,6 +50,17 @@ jobs:
             if baseline=$(jq -ce --arg key "$BASELINE_KEY" 'select(.fixtureKey == $key and .flow == "workspace-chat" and
                 (.attempts.lua | type == "string" and length > 0) and (.attempts.agent | type == "string" and length > 0))' \
                 "$RUNNER_TEMP/$run/baseline.json"); then
+              if ! jq -e 'has("recordedCommands")' <<<"$baseline" >/dev/null; then
+                pair_run=$(jq -er '.run | tostring | select(test("^[0-9]+$"))' <<<"$baseline")
+                paired="$RUNNER_TEMP/paired-$pair_run"
+                available=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$pair_run/artifacts?per_page=100" \
+                  --jq '.artifacts[] | select(.name == "workspace-chat-cassettes" and (.expired | not)) | .id')
+                if test -z "$available"; then continue; fi
+                gh run download "$pair_run" -n workspace-chat-cassettes -D "$paired"
+                names=$(jq -n '[inputs.steps[]?.payload | objects | select(.type == "invoke") | .cmd | strings] | unique' \
+                  "$paired/lua/cassette/interactions.jsonl" "$paired/agent/cassette/interactions.jsonl")
+                baseline=$(jq -c --argjson names "$names" '. + {recordedCommands:$names}' <<<"$baseline")
+              fi
               echo "baseline=$baseline" >> "$GITHUB_OUTPUT"
               break
             fi
