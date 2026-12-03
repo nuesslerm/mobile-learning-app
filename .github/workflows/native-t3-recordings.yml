@@ -80,13 +80,26 @@ jobs:
           export APPIUM_HOME="$appium_dir/extensions"
           npm install --prefix "$appium_dir" appium@3.9.1
           "$appium_dir/node_modules/.bin/appium" driver install xcuitest@12.22.0
-          echo "APPIUM_HOME=$APPIUM_HOME" >> "$GITHUB_ENV"
-          echo "NATIVE_T3_APPIUM=$appium_dir/node_modules/.bin/appium" >> "$GITHUB_ENV"
+          wda_archive="$appium_dir/wda-simulator.zip"
+          curl -fsSL --retry 2 -o "$wda_archive" 'https://github.com/appium/appium-ios/releases/download/appium-webdriveragent@16.17.5/WebDriverAgentRunner-Build-Sim-arm64.zip'
+          printf '%s  %s\n' 6213563eba0147dd72595046d8c08e18b96fefe122540ef22faf6b5239d7b16b "$wda_archive" | shasum -a 256 -c -
+          unzip -q "$wda_archive" -d "$appium_dir"
+          wda_app="$appium_dir/WebDriverAgentRunner-Runner.app"
+          # The simulator release omits the outer signature resources. Sign only this disposable simulator bundle.
+          codesign --force --deep --sign - --preserve-metadata=entitlements "$wda_app"
+          codesign --verify --deep --strict "$wda_app"
+          {
+            echo "NATIVE_T3_WDA=$wda_app"
+            echo "APPIUM_HOME=$APPIUM_HOME"
+            echo "NATIVE_T3_APPIUM=$appium_dir/node_modules/.bin/appium"
+          } >> "$GITHUB_ENV"
       - name: Record and replay on fresh iOS simulators
+        id: record
         run: |
           command -v ffmpeg >/dev/null || brew install ffmpeg
           source=$(wf test prepare-ios | jq -er .udid)
-          caps=$(jq -cn --arg app "$NATIVE_T3_APP" '{"appium:app":$app,"appium:isHeadless":true}')
+          caps=$(jq -cn --arg app "$NATIVE_T3_APP" --arg wda "$NATIVE_T3_WDA" \
+            '{"appium:app":$app,"appium:isHeadless":true,"appium:usePreinstalledWDA":true,"appium:prebuiltWDAPath":$wda}')
           "$NATIVE_T3_APPIUM" --address 127.0.0.1 --port 4723 \
             --default-capabilities "$caps" --log-level error > "$RUNNER_TEMP/native-t3-appium.log" 2>&1 &
           appium_pid=$!
@@ -103,8 +116,9 @@ jobs:
           python3 clis/mimic/cli/tests/fixtures/native-t3/record_and_replay.py \
             "$(command -v wf)" "$NATIVE_T3_REFERENCE" "$source" "$RUNNER_TEMP/native-t3-bundles"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() && steps.record.outcome != 'skipped' }}
         with:
           name: native-t3-record-and-replay
           path: ${{ runner.temp }}/native-t3-bundles
           retention-days: 10
-          if-no-files-found: error
+          if-no-files-found: ${{ steps.record.outcome == 'success' && 'error' || 'ignore' }}

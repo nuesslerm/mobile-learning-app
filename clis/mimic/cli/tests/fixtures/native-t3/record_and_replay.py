@@ -1,5 +1,6 @@
 """Record and replay a synthetic native T3 chat through the simulator harness."""
 
+from contextlib import ExitStack, contextmanager
 import json
 import os
 from pathlib import Path
@@ -19,14 +20,22 @@ REPO = HERE.parents[5]
 CONFIG = REPO / "docs/plans/orca-mobile-interface/reference/t3/native-pair-and-open"
 
 
-def run(args, env, cwd=REPO):
+def run(args, env, cwd=REPO, *, startup_error=False):
     try:
         result = subprocess.run(args, env=env, cwd=cwd, capture_output=True, text=True, timeout=230)
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"{Path(args[0]).name} timed out") from None
     if result.returncode:
         command = " ".join(str(part) for part in args[:3]) if len(args) >= 3 else str(args[0])
-        raise RuntimeError(f"{command} exited {result.returncode}")
+        detail = ""
+        if startup_error:
+            try:
+                error = json_line(result.stdout).get("error")
+                if isinstance(error, str):
+                    detail = ": " + error.partition("\n")[0][:800]
+            except (ValueError, IndexError):
+                pass
+        raise RuntimeError(f"{command} exited {result.returncode}{detail}")
     return result.stdout
 
 
@@ -105,32 +114,38 @@ def seed(t3, scratch):
         raise
 
 
-def drive(wf, source, name, address, code, output, env):
+@contextmanager
+def ready_simulator(wf, source, name, env):
     prepared = json_line(run([wf, "test", "prepare-ios", "--fresh", name, "--apps-from", source,
                               "--clear-keychain", "--scheme", f"t3code={BUNDLE}"], env))
     device = prepared["udid"]
     assert prepared["created"] and prepared["clearedKeychain"]
 
     def ios(verb, *args):
-        return json_line(run([wf, "ios", verb, *args, "--driver", "appium", "--device", device], env))
+        return json_line(run([wf, "ios", verb, *args, "--driver", "appium", "--device", device], env,
+                             startup_error=verb == "open-link"))
 
     try:
-        ios("open-link", "t3code://", "--relaunch")
+        ios("open-link", "t3code://")
         ios("assert-visible", "No environments connected")
-        ios("tap-on", "Add environment")
-        for label, value in (("Address", address), ("Code", code)):
-            ios("tap-on", label)
-            ios("input-text", value, "--replace", "--label", f"fixture {label.lower()}")
-        button = next(row for row in ios("hierarchy")["result"]
-                      if row["type"] == "XCUIElementTypeButton" and row["AXLabel"] == "Add environment"
-                      and row["visible"] and row["enabled"])
-        frame = button["frame"]
-        ios("tap-on", "--point", f'{frame["x"] + frame["width"] / 2},{frame["y"] + frame["height"] / 2}')
-        ios("assert-visible", "Environments, 1")
-        run([wf, "ios", "test", HERE / "open-chat.lua", "--driver", "appium", "--device", device,
-             "--test-output-dir", output], env)
+        yield device, ios
     finally:
         run([wf, "test", "prepare-ios", "--stop-automation", device], env)
+
+
+def drive(wf, device, ios, address, code, output, env):
+    ios("tap-on", "Add environment")
+    for label, value in (("Address", address), ("Code", code)):
+        ios("tap-on", label)
+        ios("input-text", value, "--replace", "--label", f"fixture {label.lower()}")
+    button = next(row for row in ios("hierarchy")["result"]
+                  if row["type"] == "XCUIElementTypeButton" and row["AXLabel"] == "Add environment"
+                  and row["visible"] and row["enabled"])
+    frame = button["frame"]
+    ios("tap-on", "--point", f'{frame["x"] + frame["width"] / 2},{frame["y"] + frame["height"] / 2}')
+    ios("assert-visible", "Environments, 1")
+    run([wf, "ios", "test", HERE / "open-chat.lua", "--driver", "appium", "--device", device,
+         "--test-output-dir", output], env)
 
 
 def publish(wf, raw, output, env):
@@ -167,19 +182,23 @@ def main(wf, t3, simulator, output):
         pin = Path("tooling/t3-conformance/t3-pin.json")
         (scratch / pin).parent.mkdir(parents=True)
         (scratch / pin).write_bytes((REPO / pin).read_bytes())
-        ref, url, token = seed(t3, scratch)
-        try:
+        with ExitStack() as cleanup:
             for phase in ("record", "replay"):
-                ready = scratch / f"{phase}.json"
-                mask = f"{scratch}=/fixture/reference"
-                mode = ["record", "--set", cassette, "--upstream", url, "--preset", "t3"] if phase == "record" else ["replay", cassette]
-                proxy = start([wf, "mimic", "proxy", *mode, "--mask", mask, "--ready", ready, "--duration", "300"], scratch, phase, env)
-                try:
-                    address = wait(lambda: json.loads(ready.read_text())["listen"], proxy)
-                    drive(wf, simulator, f"mimic-native-{phase}-{scratch.name[-8:]}", address,
-                          token if phase == "record" else "TESTPAIR109X", scratch / phase, env)
-                finally:
-                    stop(proxy)
+                name = f"mimic-native-{phase}-{scratch.name[-8:]}"
+                with ready_simulator(wf, simulator, name, env) as (device, ios):
+                    if phase == "record":
+                        ref, url, token = seed(t3, scratch)
+                        cleanup.callback(stop, ref)
+                    ready = scratch / f"{phase}.json"
+                    mask = f"{scratch}=/fixture/reference"
+                    mode = ["record", "--set", cassette, "--upstream", url, "--preset", "t3"] if phase == "record" else ["replay", cassette]
+                    proxy = start([wf, "mimic", "proxy", *mode, "--mask", mask, "--ready", ready, "--duration", "300"], scratch, phase, env)
+                    try:
+                        address = wait(lambda: json.loads(ready.read_text())["listen"], proxy)
+                        drive(wf, device, ios, address,
+                              token if phase == "record" else "TESTPAIR109X", scratch / phase, env)
+                    finally:
+                        stop(proxy)
                 result = json_line((scratch / f"{phase}.log").read_text())
                 assert result["ok"]
                 if phase == "record":
@@ -196,8 +215,6 @@ def main(wf, t3, simulator, output):
                 else:
                     assert result["mismatch_count"] == result["upstream_connections"] == 0
                 publish(wf, scratch / phase, output, env)
-        finally:
-            stop(ref)
 
 
 if __name__ == "__main__":
