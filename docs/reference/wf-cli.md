@@ -3395,7 +3395,20 @@ Collect native frame timing and memory growth on a local iOS simulator or Androi
 
 ```text
 wf perf frames --platform ios|android --device <id> --url <base> [--runs <n>] [--record <mode>] [--json]
+wf perf frames --platform ios|android --device <id> --url <base> --journey tamil-review [--baseline <report.json>] [--out <dir>] [--runs <n>] --json
 ```
+
+Tamil Review uses the same Lua journey on both platforms. It discards one warmup, measures scrolling, and samples memory after each of five review cycles. Save the JSON report and pass it as `--baseline` on a subsequent run to see median deltas. Keep the simulator or redroid settings and build mode fixed between runs. The comparison is report-only.
+
+On the local Mac, run `wf test prepare-ios --fresh wf-perf-tamil-review --expo-go` and use the returned UDID. If idb returns an empty accessibility tree, use the harness's XCTest driver:
+
+```sh
+export WF_IOS_INPUT_RUNNER="$(wf test prepare-ios --build-input | jq -er .xctestrun)"
+export WF_IOS_XCTEST_DRIVER=1
+wf test prepare-ios --device "$UDID"
+```
+
+The iOS journey measures captured-frame cadence using the harness recording and `ffprobe`. Use `--out` with a fresh directory to retain the recording and its report. Linux CI's `redroid-performance` job collects Android `gfxinfo` timing using the update from the same workflow and publishes the JSON as an artifact.
 
 ## bench
 

@@ -1,6 +1,6 @@
 //! The `frames` suite: dropped frames and memory growth of the app running on a local iOS Simulator or Android
 //! emulator. Android reads `dumpsys gfxinfo` and `dumpsys meminfo`; iOS records Instruments' Animation Hitches
-//! with `xctrace` and reads the app's physical footprint with `vmmap`. The scenario scrolls each route and then
+//! with `xctrace` and reads the app's physical footprint from the host kernel. The scenario scrolls each route and then
 //! opens two routes in turn, so the footprint growth across the cycles is a leak signal.
 use super::domain::summarize;
 use serde_json::{json, Map, Value};
@@ -64,23 +64,20 @@ pub fn parse_meminfo_pss_kb(text: &str) -> Res<f64> {
     Err("meminfo has no TOTAL row for the app".into())
 }
 
-/// `vmmap -summary <pid>`: `Physical footprint:  123.4M` in bytes.
-pub fn parse_footprint_bytes(text: &str) -> Res<f64> {
-    for line in text.lines() {
-        if let Some(rest) = line.trim().strip_prefix("Physical footprint:") {
-            let t = rest.trim();
-            let (digits, unit) = t.split_at(t.find(|c: char| c.is_ascii_alphabetic()).unwrap_or(t.len()));
-            let n: f64 = digits.trim().parse().map_err(|_| format!("unreadable footprint: {t}"))?;
-            let scale = match unit.trim().chars().next() {
-                Some('K') => 1024.0,
-                Some('M') => 1024.0 * 1024.0,
-                Some('G') => 1024.0 * 1024.0 * 1024.0,
-                _ => 1.0,
-            };
-            return Ok(n * scale);
-        }
+#[cfg(target_os = "macos")]
+fn physical_footprint(pid: i32) -> Res<f64> {
+    let mut usage = std::mem::MaybeUninit::<libc::rusage_info_v2>::uninit();
+    // RUSAGE_INFO_V2 writes exactly a rusage_info_v2 on success.
+    let result = unsafe { libc::proc_pid_rusage(pid, libc::RUSAGE_INFO_V2, usage.as_mut_ptr().cast()) };
+    if result != 0 {
+        return Err(format!("cannot read physical footprint for pid {pid}: {}", std::io::Error::last_os_error()));
     }
-    Err("vmmap has no Physical footprint line".into())
+    Ok(unsafe { usage.assume_init() }.ri_phys_footprint as f64)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn physical_footprint(_: i32) -> Res<f64> {
+    Err("iOS Simulator footprint requires macOS".into())
 }
 
 /// `xctrace export` of the hitches table: every `<duration>` is one hitch in nanoseconds.
@@ -166,6 +163,16 @@ struct Ios {
     app: String,
     url: String,
     recording: Option<std::process::Child>,
+    trace_dir: Option<tempfile::TempDir>,
+}
+
+impl Drop for Ios {
+    fn drop(&mut self) {
+        if let Some(mut recording) = self.recording.take() {
+            let _ = recording.kill();
+            let _ = recording.wait();
+        }
+    }
 }
 
 impl Target for Ios {
@@ -177,29 +184,33 @@ impl Target for Ios {
         sh("wf", &["ios", "swipe", from, to, "--duration", &ms.to_string(), "--device", &self.udid]).map(|_| ())
     }
     fn begin_frames(&mut self, seconds: u64) -> Res<()> {
-        let trace = std::env::temp_dir().join(format!("wf-frames-{}.trace", std::process::id()));
-        let _ = std::fs::remove_dir_all(&trace);
+        let trace_dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+        let trace = trace_dir.path().join("frames.trace");
         let child = Command::new("xcrun")
             .args(["xctrace", "record", "--template", "Animation Hitches", "--device", &self.udid, "--attach", &self.app])
             .args(["--time-limit", &format!("{seconds}s"), "--output"])
             .arg(&trace)
             .args(["--no-prompt"])
             .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
+            .stderr(std::process::Stdio::inherit())
             .spawn()
             .map_err(|e| format!("cannot run xctrace: {e}"))?;
         self.recording = Some(child);
+        self.trace_dir = Some(trace_dir);
         pause(3000);
         Ok(())
     }
     fn end_frames(&mut self, _dir: &Path) -> Res<Vec<(&'static str, &'static str, f64)>> {
         let mut child = self.recording.take().ok_or("no recording is running")?;
-        child.wait().map_err(|e| e.to_string())?;
-        let trace = std::env::temp_dir().join(format!("wf-frames-{}.trace", std::process::id()));
+        let status = child.wait().map_err(|e| e.to_string())?;
+        if !status.success() {
+            return Err(format!("xctrace record exited with {status}"));
+        }
+        let trace_dir = self.trace_dir.take().ok_or("no trace directory")?;
+        let trace = trace_dir.path().join("frames.trace");
         let trace_arg = trace.display().to_string();
         let xml = sh("xcrun", &["xctrace", "export", "--input", &trace_arg, "--xpath", "/trace-toc/run/data/table[@schema=\"hitches\"]"])?;
         let hitches = parse_hitch_durations_ms(&xml);
-        let _ = std::fs::remove_dir_all(&trace);
         Ok(vec![
             ("hitches", "count", hitches.len() as f64),
             ("hitchMs", "ms", hitches.iter().sum()),
@@ -207,9 +218,13 @@ impl Target for Ios {
         ])
     }
     fn memory_bytes(&self) -> Res<f64> {
-        let pid = sh("pgrep", &["-f", &format!("{}.app/{}", self.app, self.app)])?;
-        let pid = pid.lines().next().ok_or("the app is not running in the simulator")?.trim().to_string();
-        parse_footprint_bytes(&sh("vmmap", &["-summary", &pid])?)
+        let process = sh("ps", &["-axo", "pid=,comm="])?;
+        let executable = format!("/{}.app/{}", self.app, self.app);
+        let device = format!("/{}/data/", self.udid);
+        let pid = process.lines().find(|line| line.ends_with(&executable) && line.contains(&device))
+            .and_then(|line| line.split_whitespace().next())
+            .ok_or("Expo Go is not running in the selected simulator")?;
+        physical_footprint(pid.parse().map_err(|_| "invalid simulator app PID")?)
     }
 }
 
@@ -221,14 +236,118 @@ fn target(params: &Value) -> Res<Box<dyn Target>> {
     let url = text(params, "url")?.to_string();
     match text(params, "platform")? {
         "android" => Ok(Box::new(Android { serial: text(params, "device")?.into(), package: params["android"]["package"].as_str().unwrap_or("host.exp.exponent").into(), url })),
-        "ios" => Ok(Box::new(Ios { udid: text(params, "device")?.into(), app: params["ios"]["app"].as_str().unwrap_or("Expo Go").into(), url, recording: None })),
+        "ios" => Ok(Box::new(Ios { udid: text(params, "device")?.into(), app: params["ios"]["app"].as_str().unwrap_or("Expo Go").into(), url, recording: None, trace_dir: None })),
         other => Err(format!("frames: --platform must be ios or android, got {other}")),
     }
+}
+
+fn review_phase(params: &Value, phase: &str, recording: Option<&Path>) -> Res<()> {
+    let url = format!("base={}", text(params, "url")?.trim_end_matches('/'));
+    let phase_arg = format!("phase={phase}");
+    let mut command = Command::new("wf");
+    command.args([text(params, "platform")?, "test", "e2e/tamil-review-perf.lua", "--device", text(params, "device")?, "--env", &url, "--env", &phase_arg, "--speed", "1"]);
+    match recording {
+        Some(dir) => command.arg("--test-output-dir").arg(dir),
+        None => command.arg("--no-record"),
+    };
+    let output = command.current_dir(wf_kit::root::repo_root()).env("WF_TEST_PUBLISH", "0").output()
+        .map_err(|e| format!("cannot run Tamil Review benchmark phase {phase}: {e}"))?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(format!("Tamil Review benchmark phase {phase} exited with {}: {}\n{}", output.status, String::from_utf8_lossy(&output.stdout).trim(), String::from_utf8_lossy(&output.stderr).trim()))
+    }
+}
+
+type FrameMetrics = Vec<(&'static str, &'static str, f64)>;
+
+fn video_frame_metrics(path: &Path) -> Res<FrameMetrics> {
+    let path = path.to_str().ok_or("simulator recording path is not UTF-8")?;
+    let output = sh("ffprobe", &["-v", "error", "-select_streams", "v:0", "-show_entries", "frame=best_effort_timestamp_time", "-of", "json", path])?;
+    let video: Value = serde_json::from_str(&output).map_err(|e| format!("cannot read simulator frame timestamps: {e}"))?;
+    let timestamps: Vec<f64> = video["frames"].as_array().into_iter().flatten()
+        .filter_map(|row| row["best_effort_timestamp_time"].as_str()?.parse().ok())
+        .collect();
+    let mut gaps: Vec<f64> = timestamps.windows(2).map(|pair| (pair[1] - pair[0]) * 1000.0).filter(|time| *time > 0.0).collect();
+    if gaps.is_empty() {
+        return Err("simulator recording has no frame intervals".into());
+    }
+    gaps.sort_by(f64::total_cmp);
+    let p95 = gaps[(gaps.len() * 95).div_ceil(100) - 1];
+    Ok(vec![("capturedFrames", "frames", timestamps.len() as f64), ("captureGapP95Ms", "ms", p95)])
+}
+
+fn review_sample(params: &Value, target: &mut dyn Target, recording: &Path) -> Res<(FrameMetrics, Vec<f64>)> {
+    let settle = params["reviewSettleMs"].as_u64().unwrap_or(600);
+    review_phase(params, "prepare", None)?;
+    pause(settle);
+    let frames = if params["platform"] == "ios" {
+        review_phase(params, "scroll", Some(recording))?;
+        video_frame_metrics(&recording.join("run.mp4"))?
+    } else {
+        target.begin_frames(15)?;
+        review_phase(params, "scroll", None)?;
+        target.end_frames(&std::env::temp_dir())?
+    };
+    review_phase(params, "exit", None)?;
+    let mut memory = Vec::new();
+    for cycle in 0..=5 {
+        if cycle > 0 {
+            review_phase(params, "cycle", None)?;
+        }
+        pause(settle);
+        memory.push(target.memory_bytes()?);
+    }
+    Ok((frames, memory))
+}
+
+fn run_review(params: &Value, runs: f64) -> Res<Value> {
+    let platform = text(params, "platform")?;
+    let cooldown = params["reviewCooldownMs"].as_u64().unwrap_or(2000);
+    let mut target = target(params)?;
+    let temp = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let evidence = params["out"].as_str().map(std::path::PathBuf::from).unwrap_or_else(|| temp.path().to_path_buf());
+    let evidence = std::path::absolute(evidence).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&evidence).map_err(|e| e.to_string())?;
+    if std::fs::read_dir(&evidence).map_err(|e| e.to_string())?.next().is_some() {
+        return Err(format!("benchmark output directory must be empty: {}", evidence.display()));
+    }
+    review_sample(params, target.as_mut(), &evidence.join("warmup"))?;
+    pause(cooldown);
+    let mut values: Map<String, Value> = Map::new();
+    let mut series: Vec<(&str, &str, Vec<f64>)> = Vec::new();
+    let mut memory_samples = Vec::new();
+    for run in 0..runs as u32 {
+        if run > 0 {
+            pause(cooldown);
+        }
+        let (mut frames, memory) = review_sample(params, target.as_mut(), &evidence.join(format!("sample-{}", run + 1)))?;
+        frames.push(("loopGrowthBytes", "bytes", memory[5] - memory[0]));
+        for (name, unit, value) in frames {
+            match series.iter_mut().find(|(metric, _, _)| *metric == name) {
+                Some((_, _, samples)) => samples.push(value),
+                None => series.push((name, unit, vec![value])),
+            }
+        }
+        memory_samples.push(memory);
+    }
+    for (name, unit, samples) in series {
+        values.insert(format!("{platform}.{name}"), summarize(unit, &samples)?);
+    }
+    Ok(json!({
+        "suite": "frames",
+        "metrics": values,
+        "memorySamplesBytes": memory_samples,
+        "env": { "platform": platform, "device": params["device"], "url": params["url"], "journey": "tamil-review", "discardedWarmups": 1 }
+    }))
 }
 
 /// One run: scroll every route while frames are recorded, then cycle two routes and measure the footprint growth.
 pub fn run(scenario: &Value, runs: f64, _tmp: &Path) -> Res<Value> {
     let params = &scenario["params"];
+    if params["journey"] == "tamil-review" {
+        return run_review(params, runs);
+    }
     let platform = text(params, "platform")?.to_string();
     let mut values: Vec<(String, String, Vec<f64>)> = Vec::new();
     let mut push = |name: String, unit: &str, v: f64| match values.iter_mut().find(|(n, _, _)| *n == name) {

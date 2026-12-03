@@ -33,11 +33,11 @@ sourcemap = { version = "9.3.2", default-features = false }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 nix = { version = "0.31", default-features = false, features = ["signal"] }
 libc = "0.2"
+tempfile = "3"
 
 [dev-dependencies]
 wf-testkit = { path = "../wf-testkit" }
 wf-harness = { path = "../wf-harness", features = ["testing"] }
-tempfile = "3"
 
 [package.metadata.arch]
 type = "rust-cli"

@@ -215,7 +215,7 @@ fn repo_bench_frames_reads_jank_and_memory_growth_from_an_android_device() {
         data.join("scenarios/frames.json"),
         json!({
             "suite": "frames", "runs": 1,
-            "params": { "settleMs": 0, "swipeMs": 10, "scrollsPerRoute": 1, "routes": ["/"], "loop": { "a": "/a", "b": "/b", "cycles": 2, "warmup": 1 }, "android": { "package": "app.test" } },
+            "params": { "settleMs": 0, "swipeMs": 10, "scrollsPerRoute": 1, "routes": ["/"], "loop": { "a": "/a", "b": "/b", "cycles": 2, "warmup": 1 }, "android": { "package": "app.test" }, "reviewSettleMs": 0, "reviewCooldownMs": 0 },
             "metrics": { "android.jankyPct": { "better": "lower", "tolerance": 0.3, "scope": "device" } }
         }).to_string(),
     ).unwrap();
@@ -240,4 +240,26 @@ fn repo_bench_frames_reads_jank_and_memory_growth_from_an_android_device() {
     let r = run_wf(&["bench", "frames", "--platform", "android", "--url", "exp://x"], &opts);
     assert_ne!(r.exit_code, 0);
     assert!(r.stderr.contains("set device"), "{}", r.stderr);
+
+    // Given a successful shared journey, When one sampled run follows a warmup, Then only the sampled frames and memory are reported.
+    let phases = dir.path().join("phases");
+    create_stub(&bin.join("wf"), &format!("for arg in \"$@\"; do case \"$arg\" in phase=*) echo \"$arg\" >> '{}';; esac; done", phases.display()));
+    let args = ["bench", "frames", "--platform", "android", "--device", "emu-1", "--url", "exp://x", "--journey", "tamil-review", "--json"];
+    let measured = run_wf(&args, &opts);
+    assert_eq!(measured.exit_code, 0, "{}", measured.stderr);
+    let report: Value = serde_json::from_str(measured.stdout.trim()).unwrap();
+    assert_eq!(report["env"]["discardedWarmups"], 1);
+    assert_eq!(report["metrics"]["android.frames"]["values"], json!([200]));
+    assert_eq!(report["memorySamplesBytes"][0].as_array().unwrap().len(), 6);
+    assert_eq!(std::fs::read_to_string(&phases).unwrap().matches("phase=scroll").count(), 2);
+
+    let baseline = dir.path().join("baseline.json");
+    std::fs::write(&baseline, &measured.stdout).unwrap();
+    let mut args = args.to_vec();
+    args.extend(["--baseline", baseline.to_str().unwrap()]);
+    let compared = run_wf(&args, &opts);
+    assert_eq!(compared.exit_code, 0, "{}", compared.stderr);
+    let report: Value = serde_json::from_str(compared.stdout.trim()).unwrap();
+    let metrics = report["comparison"]["metrics"].as_array().unwrap();
+    assert!(metrics.iter().any(|metric| metric["metric"] == "android.frames" && metric["delta"].as_f64() == Some(0.0)));
 }

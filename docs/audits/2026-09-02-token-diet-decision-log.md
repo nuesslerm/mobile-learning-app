@@ -5056,3 +5056,7 @@ One local invocation per app scanned a shipped server and compared one existing 
 ### 2026-12-03 — Find remaining Conductor commands across parallel recordings
 
 A local `--find-cmds` pass over 13 verified segments from the three hosted seeds took 0.13 s. It found 35 of 107 indexed names with zero unmatched recorded names. The old flag returned byte-identical JSON. Compare terminal history and other remaining command families against targeted UI journeys before allocating another broad run. For `electron-run`, the eight flow tests took 0.29 s and included invalid-slot and refused-stop cases. Privileged launch and cleanup on two isolated macOS users still require runtime evidence.
+
+### 2026-12-03 — Measure Tamil Review on iOS Simulator and redroid
+
+The local pinned iPhone 17 simulator produced 213 captured video frames in 6.03 seconds during one scroll warmup. Instruments rejected Animation Hitches after attaching to the correct Expo Go process. Metal System Trace collected unrelated host-window surfaces. Use captured-frame intervals for the iOS Simulator benchmark and keep them separate from Android's gfxinfo metrics. The stubbed Android benchmark and same-build comparison passed in 2.90 seconds, with one warmup excluded and six memory samples in each measured run. Keep Linux redroid results report-only while measuring runner noise.

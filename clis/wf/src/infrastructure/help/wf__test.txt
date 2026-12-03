@@ -16,6 +16,8 @@ Actions:
                          an app's link scheme, so open-link meets no system prompt; --reset installs an app anew.
                          --clear-keychain removes all keychain entries only on the disposable target.
                          Prints {device, udid, model, runtime, created, appsFrom, apps, schemes, clearedKeychain?}.
+  prepare-ios --fresh NAME --expo-go
+                         prepare a named local simulator with the pinned, checksum-verified Expo Go and the exp scheme.
   ios-visual <name> --device <udid> --expect <testID> [--update-goldens] [--out <dir>]
                          capture the selected iOS simulator with idb and compare to docs/runbooks/goldens/ios/.
                          Requires the testID on screen. Ignores the status bar and any --ignore left,top,right,bottom

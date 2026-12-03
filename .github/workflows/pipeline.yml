@@ -1665,6 +1665,55 @@ jobs:
       base: ${{ github.event.before }}
       eas_update: ${{ inputs.ship && needs.eas-update-e2e.result || '' }}
 
+  redroid-performance:
+    needs: [plan, wf-build, eas-update-e2e]
+    if: ${{ !cancelled() && needs.eas-update-e2e.result == 'success' && needs.wf-build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    continue-on-error: true
+    permissions:
+      actions: read
+      contents: read
+    env:
+      WF_ANDROID_SERIAL: 127.0.0.1:5556
+      WF_NATIVE_UPDATE_BRANCH: ${{ needs.plan.outputs.native_samples == '[1,2,3]' && format('e2e-{0}', github.sha) || 'e2e' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/setup-job
+        with:
+          wf-source: artifact
+          install: 'false'
+          keep-android: 'true'
+          tailnet: 'false'
+          job: redroid-performance
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: eas-pointer
+          path: ${{ runner.temp }}/eas-pointer
+      - name: Boot the benchmark device
+        run: |
+          mkdir -p "$RUNNER_TEMP/redroid-performance"
+          if ! modinfo binder_linux >/dev/null 2>&1 && [ ! -d /sys/module/binder_linux ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y "linux-modules-extra-$(uname -r)"
+          fi
+          wf android start-device --provider redroid --expo-go | tee "$RUNNER_TEMP/redroid-performance/device.json"
+      - name: Measure Tamil Review
+        run: |
+          base=$(jq -er '.served.url | sub("^https://"; "exp://") + "/--"' "$RUNNER_TEMP/eas-pointer/latest-$WF_NATIVE_UPDATE_BRANCH.json")
+          wf perf frames --platform android --device "$WF_ANDROID_SERIAL" --url "$base" --journey tamil-review --json | tee "$RUNNER_TEMP/redroid-performance/frames.json"
+      - name: Stop the benchmark device
+        if: always()
+        run: wf android stop-device --provider redroid
+      - name: Publish the benchmark report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: redroid-performance
+          path: ${{ runner.temp }}/redroid-performance
+          if-no-files-found: ignore
+          retention-days: 10
+
   eas-update-ios:
     needs: [plan, wf-build]
     if: ${{ !cancelled() && inputs.ship && inputs.e2e && (inputs.stages == 'all' || inputs.stages == 'e2e') && needs.plan.result == 'success' && needs.wf-build.result == 'success' && (needs.plan.outputs.is_head == 'true' || needs.plan.outputs.native_samples == '[1,2,3]') && needs.plan.outputs.run_android == 'true' && needs.plan.outputs.ios_e2e_tests != '0' }}

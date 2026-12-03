@@ -292,18 +292,24 @@ fn run_suite_command(suite: &str, runs: Option<f64>, record: &str, params: &[(&s
     }
     let runs = runs.unwrap_or_else(|| scenario["runs"].as_f64().unwrap_or(1.0));
     let result = suites::run(suite, &scenario, runs, &tmp_dir())?;
-    let snapshot = json!({
+    let mut snapshot = json!({
         "recordedAt": rca_core::time::iso(wf_kit::time::now_ms()),
         "commit": git_commit()?,
         "runs": jnum(runs),
         "env": result["env"].clone(),
         "metrics": result["metrics"].clone(),
     });
+    if let Some(samples) = result.get("memorySamplesBytes") {
+        snapshot["memorySamplesBytes"] = samples.clone();
+    }
     if record != "none" {
         let file = read(suite, "baselines").unwrap_or_else(|| json!({ "suite": suite }));
         write_baseline(&with_recorded(&file, record, &snapshot, suite)?, suite)?;
     }
     let mut text = format_snapshot(&scenario, suite, &snapshot).ok_or("a metric cannot be printed")? + "\n";
+    if scenario["params"]["journey"] == "tamil-review" {
+        return Ok((text, false, snapshot));
+    }
     let (report, ok, count) = compare_suite(suite, false, Some(&result["metrics"])).ok_or("a comparison cannot be printed")?;
     if count > 0 {
         text.push_str(&report);
@@ -314,7 +320,7 @@ fn run_suite_command(suite: &str, runs: Option<f64>, record: &str, params: &[(&s
 
 pub fn run_perf_frames(args: &[String]) -> Option<i32> {
     let options = Spec {
-        values: &["platform", "device", "url", "runs", "record"],
+        values: &["platform", "device", "url", "runs", "record", "journey", "baseline", "out"],
         required: &["platform", "device", "url"],
         positional: Positional::None,
         ..Spec::NONE
@@ -324,10 +330,47 @@ pub fn run_perf_frames(args: &[String]) -> Option<i32> {
         Ok(runs) => runs.map(|count| f64::from(count.get())),
         Err(_) => return failed_with_code("--runs must be a positive integer\n", 2),
     };
-    let params: Vec<_> = ["platform", "device", "url"].into_iter().filter_map(|key| parsed.val(key).map(|value| (key, value))).collect();
+    if let Some(journey) = parsed.val("journey") {
+        if journey != "tamil-review" || parsed.val("record").is_some_and(|record| record != "none") {
+            return failed_with_code("--journey accepts tamil-review, which writes a report-only snapshot\n", 2);
+        }
+    }
+    let baseline = if let Some(path) = parsed.val("baseline") {
+        let report: Value = match std::fs::read_to_string(path).ok().and_then(|contents| serde_json::from_str(&contents).ok()) {
+            Some(report) => report,
+            None => return failed_with_code("cannot read --baseline as a JSON benchmark report\n", 2),
+        };
+        if parsed.val("journey") != Some("tamil-review")
+            || ["platform", "device", "journey"].iter().any(|key| report["env"][*key].as_str() != parsed.val(key))
+            || report["metrics"].as_object().is_none_or(|metrics| metrics.is_empty())
+        {
+            return failed_with_code("--baseline must be a Tamil Review report for the same platform and device\n", 2);
+        }
+        Some(report)
+    } else {
+        None
+    };
+    if parsed.val("out").is_some() && parsed.val("journey") != Some("tamil-review") {
+        return failed_with_code("--out requires --journey tamil-review\n", 2);
+    }
+    let params: Vec<_> = ["platform", "device", "url", "journey", "out"].into_iter().filter_map(|key| parsed.val(key).map(|value| (key, value))).collect();
     match run_suite_command("frames", runs, parsed.val("record").unwrap_or("none"), &params) {
-        Ok((text, regressed, snapshot)) => {
+        Ok((text, regressed, mut snapshot)) => {
             print!("{text}");
+            if let Some(baseline) = baseline {
+                let deltas: Vec<_> = snapshot["metrics"].as_object().into_iter().flatten().filter_map(|(name, measured)| {
+                    let reference = &baseline["metrics"][name];
+                    let (before, after) = (median(reference)?, median(measured)?);
+                    (reference["unit"] == measured["unit"]).then(|| json!({
+                        "metric": name, "unit": measured["unit"], "baselineMedian": before,
+                        "median": after, "delta": after - before, "baselineSpread": spread(reference),
+                    }))
+                }).collect();
+                for delta in &deltas {
+                    println!("  {}: {} → {} {} (delta {})", delta["metric"].as_str().unwrap_or(""), delta["baselineMedian"], delta["median"], delta["unit"].as_str().unwrap_or(""), delta["delta"]);
+                }
+                snapshot["comparison"] = json!({ "url": baseline["env"]["url"], "commit": baseline["commit"], "metrics": deltas });
+            }
             wf_kit::json_mode::set_result(snapshot);
             if regressed { failed_with("frame metrics regressed against the baseline\n") } else { Some(0) }
         }
@@ -366,6 +409,9 @@ pub fn run(args: &[String]) -> Option<i32> {
     if command == "--help" || command == "-h" {
         print!("{USAGE}");
         return Some(0);
+    }
+    if command == "frames" && rest.iter().any(|arg| matches!(arg.as_str(), "--journey" | "--baseline")) {
+        return wf_kit::json_mode::run(rest, run_perf_frames);
     }
     let Some(p) = parse_none(rest, &["runs", "record", "suite", "env", "platform", "pairs", "device", "url"], &["budgets"]) else {
         return failed_with("Unknown option or unexpected argument; see `wf bench --help`\n");

@@ -74,8 +74,8 @@ fn failed(error: impl Into<String>, next: &str) -> Out {
 
 fn spec(verb: &str) -> Spec {
     let (values, flags, positional): (&'static [&'static str], &'static [&'static str], Positional) = match verb {
-        "start-device" => (&[], &["dry-run", "expo-go"], Positional::None),
-        "stop-device" => (&[], &["dry-run"], Positional::None),
+        "start-device" => (&["provider"], &["dry-run", "expo-go"], Positional::None),
+        "stop-device" => (&["provider"], &["dry-run"], Positional::None),
         "list-devices" => (&[], &[], Positional::None),
         "stack" => (&["platform", "file", "update-id", "map"], &[], Positional::Exactly(1)),
         _ => (&["device"], &[], Positional::None),
@@ -83,22 +83,30 @@ fn spec(verb: &str) -> Spec {
     Spec { values, flags, positional, ..Spec::NONE }
 }
 
-fn start_device(p: &Parsed) -> Result<Value, Out> {
-    let script = crate::infrastructure::android_emulator::up_script(480, 1040, 213, p.flag("expo-go"));
+fn lifecycle(verb: &str, p: &Parsed) -> (Option<String>, Result<Value, Out>) {
+    use super::{android_emulator, android_redroid};
+    let provider = p.val("provider").unwrap_or("emulator");
+    let start = verb == "start-device";
+    let (serial, script) = match (provider, start) {
+        ("emulator", true) => (android_emulator::SERIAL, android_emulator::up_script(480, 1040, 213, p.flag("expo-go"))),
+        ("emulator", false) => (android_emulator::SERIAL, android_emulator::down_script()),
+        ("redroid", true) => (android_redroid::SERIAL, android_redroid::up_script(p.flag("expo-go"))),
+        ("redroid", false) => (android_redroid::SERIAL, android_redroid::down_script()),
+        _ => return (None, Err(Out::Usage("--provider must be emulator or redroid".into()))),
+    };
     if p.flag("dry-run") {
-        return Ok(json!({ "dryRun": true, "script": script }));
+        return (Some(serial.into()), Ok(json!({ "dryRun": true, "script": script })));
     }
-    wf_kit::json_mode::stdout_to_stderr(|| crate::infrastructure::android_emulator::run_local("start-device", &script)).map_err(|e| failed(e, "the emulator log is emulator.log in RUNNER_TEMP; adb devices shows whether it came up"))?;
-    Ok(json!({ "name": crate::infrastructure::android_emulator::SERIAL, "provider": "emulator", "expoGo": p.flag("expo-go") }))
-}
-
-fn stop_device(p: &Parsed) -> Result<Value, Out> {
-    let script = crate::infrastructure::android_emulator::down_script();
-    if p.flag("dry-run") {
-        return Ok(json!({ "dryRun": true, "script": script }));
-    }
-    wf_kit::json_mode::stdout_to_stderr(|| crate::infrastructure::android_emulator::run_local("stop-device", &script)).map_err(|e| failed(e, "adb devices shows whether the emulator is still there"))?;
-    Ok(json!({ "name": crate::infrastructure::android_emulator::SERIAL, "stopped": true }))
+    let result = wf_kit::json_mode::stdout_to_stderr(|| android_emulator::run_local(verb, &script))
+        .map_err(|error| failed(error, "check the device startup output and wf android adb devices"))
+        .map(|()| {
+            if start {
+                json!({ "name": serial, "provider": provider, "expoGo": p.flag("expo-go") })
+            } else {
+                json!({ "name": serial, "stopped": true })
+            }
+        });
+    (Some(serial.into()), result)
 }
 
 /// The device as the emulator reports it.
@@ -129,8 +137,7 @@ fn verb(verb: &str, rest: &[String]) -> i32 {
         return usage_error(verb, said.join(" ").trim_start_matches("error: "));
     };
     let (device, out) = match verb {
-        "start-device" => (Some(crate::infrastructure::android_emulator::SERIAL.to_string()), start_device(&p)),
-        "stop-device" => (Some(crate::infrastructure::android_emulator::SERIAL.to_string()), stop_device(&p)),
+        "start-device" | "stop-device" => lifecycle(verb, &p),
         "list-devices" => (Some(crate::infrastructure::android_emulator::SERIAL.to_string()), list_devices()),
         "stack" => (None, harness_core::android_logs::stack(&p.positional[0], p.val("platform").unwrap_or("android"), p.val("file"), p.val("update-id"), p.val("map")).map_err(|e| failed(e, "wf android stack --help; the group id is in the EAS Update link and in the run summary"))),
         _ => match hierarchy(p.val("device")) {

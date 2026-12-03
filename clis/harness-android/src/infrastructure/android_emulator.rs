@@ -7,7 +7,7 @@ pub const SERIAL: &str = "emulator-5554";
 pub const STUB_HOST: &str = "10.0.2.2";
 /// The AOSP image, not google_apis: no Gboard (its autocorrect rewrote what the editor tests typed) and no Google apps.
 const IMAGE: &str = "system-images;android-34;default;x86_64";
-const EXPO_GO_URL: &str = "https://github.com/expo/expo-go-releases/releases/download/Expo-Go-58.0.5/Expo-Go-58.0.5.apk";
+pub(super) const EXPO_GO_URL: &str = "https://github.com/expo/expo-go-releases/releases/download/Expo-Go-58.0.5/Expo-Go-58.0.5.apk";
 
 /// The app's backend URLs name tailnet hosts (`leetcode-backend-prod`) that the emulator's own resolver cannot answer (its DNS forwards bare
 /// names to the host's stub, which adds no search domain). Every backend port is DNATed to the stub server anyway, so the address is
