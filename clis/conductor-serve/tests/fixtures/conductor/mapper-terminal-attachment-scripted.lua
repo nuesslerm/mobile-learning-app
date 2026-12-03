@@ -15,15 +15,7 @@ run_flow("Given two terminals with distinct output, when attaching pwd from the 
   device:input_text("uname")
   device:press_key("Enter")
   device:assert_visible({text = "^Darwin$"})
-  local composer = {css = "[data-testid='composer-input'][data-wf-composer-ready]"}
-  local function focus_composer()
-    device:assert_visible(composer, {timeout = 30000})
-    local bounds = device:get_element(composer).bounds
-    local center = string.format("%d,%d", math.floor((bounds.left + bounds.right) / 2), math.floor((bounds.top + bounds.bottom) / 2))
-    device:tap_on({point = center})
-    device:assert_visible({css = composer.css .. ":focus-within"})
-  end
-  focus_composer()
+  dofile("clis/conductor-serve/tests/fixtures/conductor/focus-composer.lua")
   device:input_text("@terminal")
   device:assert_visible({text = "^terminal$"})
   device:press_key("Remote Dpad Right")
@@ -33,7 +25,7 @@ run_flow("Given two terminals with distinct output, when attaching pwd from the 
   device:assert_visible({text = "^pwd$"})
   device:press_key("Enter")
   device:assert_visible({text = ".*terminal-output-pwd.*"})
-  focus_composer()
+  dofile("clis/conductor-serve/tests/fixtures/conductor/focus-composer.lua")
   device:input_text(" Inspect this fixture terminal snapshot.")
   device:tap_on({id = "composer-send-button"})
   device:assert_visible({text = "^Fixture read the terminal snapshot[.]$"}, {timeout = 30000})

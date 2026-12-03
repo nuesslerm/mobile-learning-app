@@ -1735,6 +1735,7 @@ impl Attached {
         let (key, modifiers) = match key {
             "Control+End" => ("End", 2),
             "Meta+f" => ("f", 4),
+            "Meta+l" => ("l", 4),
             other => (other, 0),
         };
         let (code, vk, text, command) = match (key, modifiers) {
@@ -1742,6 +1743,7 @@ impl Attached {
             ("Backspace", 0) => ("Backspace", 8, None, Some("deleteBackward")),
             ("Tab", 0) => ("Tab", 9, None, None),
             ("f", 4) => ("KeyF", 70, None, None),
+            ("l", 4) => ("KeyL", 76, None, None),
             ("Escape", 0) => ("Escape", 27, None, None),
             ("ArrowLeft", 0) => ("ArrowLeft", 37, None, Some("moveLeft")),
             ("ArrowUp", 0) => ("ArrowUp", 38, None, Some("moveUp")),

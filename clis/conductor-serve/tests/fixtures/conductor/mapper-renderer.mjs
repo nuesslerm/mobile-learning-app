@@ -17,8 +17,14 @@ export async function connectRenderer(portFile) {
   const deadline = Date.now() + 10000;
   let target;
   while (!target && Date.now() < deadline) {
-    const targets = await (await fetch(new URL("/json/list", origin), {signal: AbortSignal.timeout(1000)})).json();
-    target = targets.find(row => row.type === "page" && row.url.startsWith("tauri://localhost/"));
+    try {
+      const response = await fetch(new URL("/json/list", origin), {signal: AbortSignal.timeout(1000)});
+      const targets = await response.json();
+      target = targets.find(row => row.type === "page" && row.url.startsWith("tauri://localhost/"));
+    } catch (error) {
+      if (error.name !== "TimeoutError" && error.cause?.code !== "ECONNREFUSED") throw error;
+      if (Date.now() >= deadline) throw error;
+    }
     if (!target) await delay();
   }
   if (!target) throw new Error("Missing isolated Conductor page");

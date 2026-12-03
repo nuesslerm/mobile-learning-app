@@ -78,12 +78,13 @@ pub enum Key {
     Down,
     CtrlEnd,
     MetaF,
+    MetaL,
     Escape,
     SelectAll,
 }
 
 impl Key {
-    pub const ALL: [Key; 11] = [Key::Enter, Key::Backspace, Key::Tab, Key::Left, Key::Right, Key::Up, Key::Down, Key::CtrlEnd, Key::SelectAll, Key::MetaF, Key::Escape];
+    pub const ALL: [Key; 12] = [Key::Enter, Key::Backspace, Key::Tab, Key::Left, Key::Right, Key::Up, Key::Down, Key::CtrlEnd, Key::SelectAll, Key::MetaF, Key::MetaL, Key::Escape];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -96,6 +97,7 @@ impl Key {
             Key::Down => "Remote Dpad Down",
             Key::CtrlEnd => "Ctrl+End",
             Key::MetaF => "Meta+F",
+            Key::MetaL => "Meta+L",
             Key::Escape => "Escape",
             Key::SelectAll => "Select all",
         }
@@ -117,6 +119,7 @@ impl Key {
             Key::Down => "down",
             Key::CtrlEnd => "ctrl-end",
             Key::MetaF => "meta-f",
+            Key::MetaL => "meta-l",
             Key::Escape => "escape",
             Key::SelectAll => "select-all",
         }
@@ -353,7 +356,7 @@ mod tests {
     fn given_maestros_key_names_when_parsed_then_case_is_ignored_and_letters_are_refused() {
         assert_eq!((Key::parse("remote dpad left"), Key::parse(" ctrl+end ")), (Ok(Key::Left), Ok(Key::CtrlEnd)));
         assert!(Key::parse("left").unwrap_err().contains("Remote Dpad Left") && Key::parse("a").unwrap_err().contains("input_text"));
-        assert_eq!(Key::ALL.map(Key::short), ["enter", "backspace", "tab", "left", "right", "up", "down", "ctrl-end", "select-all", "meta-f", "escape"]);
+        assert_eq!(Key::ALL.map(Key::short), ["enter", "backspace", "tab", "left", "right", "up", "down", "ctrl-end", "select-all", "meta-f", "meta-l", "escape"]);
     }
 
     #[test]

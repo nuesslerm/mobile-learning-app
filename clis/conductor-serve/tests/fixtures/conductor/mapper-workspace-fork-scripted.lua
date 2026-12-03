@@ -1,11 +1,7 @@
 dofile("clis/conductor-serve/tests/fixtures/conductor/workspace-chat.lua")
 
 local function send(prompt, reply)
-  local ready = {css = "[data-testid='composer-input'][data-wf-composer-ready]"}
-  device:assert_visible(ready, {timeout = 30000})
-  local editor = ready.css .. " [contenteditable='true']"
-  device:tap_on({css = editor})
-  device:assert_visible({css = editor .. ":focus"})
+  dofile("clis/conductor-serve/tests/fixtures/conductor/focus-composer.lua")
   device:input_text(prompt)
   device:tap_on({id = "composer-send-button"})
   device:assert_visible({text = reply}, {timeout = 30000})
