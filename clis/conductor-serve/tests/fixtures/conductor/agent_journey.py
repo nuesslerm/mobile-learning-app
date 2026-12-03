@@ -262,7 +262,10 @@ def journey(args):
                     if isinstance(error, InvalidDecision):
                         rejection = str(error)
                         report.setdefault("rejections", []).append(rejection)
-                    if discovery and isinstance(error, TimeoutError) and time.monotonic() < deadline:
+                    if discovery and time.monotonic() >= deadline:
+                        report["stop"] = "time-budget"
+                        break
+                    if discovery and isinstance(error, TimeoutError):
                         ref = min(choices, key=lambda ref: choices[ref].partition(" ")[2] in BACK_CONTROLS)
                         action = control_action(ref)
                         selection = "planner-timeout-fallback"
