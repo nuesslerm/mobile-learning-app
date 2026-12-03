@@ -98,6 +98,10 @@ struct Shared {
     interrupt_grace_ms: AtomicU64,
 }
 
+/// How often, and how far apart, a resume refused because the thread's last server has not let go of it yet is asked again (3 s in all).
+const WRITER_RETRIES: usize = 10;
+const WRITER_RETRY_EVERY: std::time::Duration = std::time::Duration::from_millis(300);
+
 pub struct CodexSessions {
     shared: Arc<Shared>,
 }
@@ -171,13 +175,21 @@ impl CodexSessions {
         }
         let (codex, fresh, profile) = match &req.resume {
             Some(id) => {
-                let resumed = match server.request(|n| codex::thread_resume(n, id)).await {
+                let mut resumed = match server.request(|n| codex::thread_resume(n, id)).await {
                     Err(why) if why.contains("archived") || why.contains("unarchive") => {
                         server.request(|n| codex::thread_unarchive(n, id)).await?;
                         server.request(|n| codex::thread_resume(n, id)).await
                     }
                     other => other,
                 };
+                // a server closed a moment ago still holds the thread's writer until its process has ended: the resume waits for it, for a bounded time
+                for _ in 0..WRITER_RETRIES {
+                    if !matches!(&resumed, Err(why) if why.contains("already has an active writer")) {
+                        break;
+                    }
+                    tokio::time::sleep(WRITER_RETRY_EVERY).await;
+                    resumed = server.request(|n| codex::thread_resume(n, id)).await;
+                }
                 let profile = resumed.map_err(|why| format!("codex could not resume thread {id}: {why}"))?;
                 (id.clone(), false, profile)
             }
@@ -1199,6 +1211,40 @@ mod tests {
         assert_eq!(drain(again).await, vec![ExecEvent::Text("Hi".into()), ExecEvent::Done]);
         assert_eq!(linker.starts(), 2);
         assert_eq!(linker.received_of("thread/resume")[0].1["params"]["threadId"], "th-1");
+    }
+
+    #[tokio::test]
+    async fn given_a_thread_whose_last_server_still_holds_its_writer_when_it_is_resumed_then_the_resume_is_asked_again_and_the_turn_runs() {
+        // Given a server that refuses the first two resumes of the thread because its last server has not ended yet
+        let refusals = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let seen = refusals.clone();
+        let linker = ScriptedLinker::reacting(move |_, m| match m["method"].as_str() {
+            Some("initialize") => vec![reply(&m["id"], json!({}))],
+            Some("thread/resume") if seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < 2 => {
+                vec![say(json!({"id": m["id"], "error": {"code": -32600, "message": "thread th-1 already has an active writer"}}))]
+            }
+            Some("thread/resume") => vec![reply(&m["id"], json!({"thread": {"id": "th-1"}}))],
+            Some("turn/start") => vec![reply(&m["id"], json!({"turn": {"id": "turn-1"}}))],
+            _ => vec![],
+        });
+        // When the thread's turn runs with its id
+        let turn = CodexSessions::default().turn("w1", linker.as_ref(), &request("t1", "hello", Some("th-1"))).await;
+        // Then the resume was asked three times and the turn started
+        assert!(turn.is_ok(), "{:?}", turn.err());
+        assert_eq!(linker.received_of("thread/resume").len(), 3);
+        assert_eq!(linker.received_of("turn/start").len(), 1);
+    }
+
+    #[tokio::test]
+    async fn given_a_thread_whose_writer_is_never_released_when_it_is_resumed_then_the_turn_is_refused_after_the_bounded_wait() {
+        let linker = ScriptedLinker::reacting(|_, m| match m["method"].as_str() {
+            Some("initialize") => vec![reply(&m["id"], json!({}))],
+            Some("thread/resume") => vec![say(json!({"id": m["id"], "error": {"code": -32600, "message": "thread th-1 already has an active writer"}}))],
+            _ => vec![],
+        });
+        let refused = CodexSessions::default().turn("w1", linker.as_ref(), &request("t1", "hello", Some("th-1"))).await.err().unwrap();
+        assert!(refused.contains("could not resume thread th-1") && refused.contains("active writer"), "{refused}");
+        assert_eq!(linker.received_of("thread/resume").len(), 1 + WRITER_RETRIES);
     }
 
     #[tokio::test]
