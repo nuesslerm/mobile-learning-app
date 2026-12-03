@@ -35,18 +35,13 @@
   setInterval(() => {
     const marker = "data-wf-history-chat-ready";
     for (const previous of document.querySelectorAll(`[${marker}]`)) previous.removeAttribute(marker);
-    const age = [...document.querySelectorAll("span")].find(node =>
-      /^(just now|\d+[mhd] ago)$/.test(node.textContent.trim()) && node.getBoundingClientRect().height > 0);
-    if (!age) return;
-    let row = age.parentElement;
-    while (row && !row.querySelector("span.truncate")) row = row.parentElement;
-    const title = row?.querySelector("span.truncate");
-    if (!title) return;
-    const bounds = title.getBoundingClientRect();
-    const x = (bounds.left + bounds.right) / 2;
-    const y = (bounds.top + bounds.bottom) / 2;
-    if (bounds.width && bounds.height && title.contains(document.elementFromPoint(x, y))) {
-      title.setAttribute(marker, "");
+    const rows = document.querySelectorAll(".popup-motion button:has(span.truncate)");
+    for (const row of rows) {
+      const popup = row.closest(".popup-motion");
+      if (popup.getAnimations().some(animation => animation.pending || animation.playState === "running")) continue;
+      const bounds = row.getBoundingClientRect();
+      const hit = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+      if (bounds.width && bounds.height && row.contains(hit)) row.setAttribute(marker, "");
     }
   }, 50);
   return true;

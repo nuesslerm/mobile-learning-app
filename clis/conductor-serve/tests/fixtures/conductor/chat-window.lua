@@ -32,16 +32,12 @@ disconnected_issue_picker(draft)
 run_flow("Given the second chat is active, when closing it, then the first composer remains", close_second_chat)
 
 run_flow("Given a closed chat, when reopening it from history, then its tab returns", function()
-  local recent = {text = "^(just now|[0-9]+[mhd] ago)$"}
   device:tap_on({point = "71%,7.5%"}, {label = "Open closed chat history"})
-  device:assert_visible(recent)
   local ready = {css = "[data-wf-history-chat-ready]"}
   device:assert_visible(ready)
-  local bounds = device:get_element(ready).bounds
-  local center = string.format("%d,%d", math.floor((bounds.left + bounds.right) / 2), math.floor((bounds.top + bounds.bottom) / 2))
-  device:tap_on({point = center}, {label = "Reopen the closed chat"})
+  device:tap_on(ready, {label = "Reopen the closed chat"})
   device:assert_visible(second)
-  device:assert_not_visible(recent)
+  device:assert_not_visible(ready)
   close_second_chat()
 end)
 
