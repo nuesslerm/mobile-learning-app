@@ -131,7 +131,7 @@ def ready_simulator(wf, source, name, env):
         ios("assert-visible", "No environments connected")
         yield device, ios
     finally:
-        run([wf, "test", "prepare-ios", "--stop-automation", device], env)
+        run([wf, "test", "prepare-ios", "--stop-automation", device, "--shutdown"], env)
 
 
 def report_chat_failure(raw, bundles, ios):

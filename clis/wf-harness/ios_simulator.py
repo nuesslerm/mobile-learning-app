@@ -382,6 +382,7 @@ def main():
     target.add_argument("--stop-automation", metavar="UDID")
     target.add_argument("--build-input", action="store_true")
     target.add_argument("--fresh", metavar="NAME")
+    prepare_verb.add_argument("--shutdown", action="store_true")
     prepare_verb.add_argument("--orientation", choices=("portrait", "landscape-left", "landscape-right"))
     prepare_verb.add_argument("--apps-from", metavar="DEVICE")
     prepare_verb.add_argument("--app", action="append", default=[], metavar="BUNDLE")
@@ -394,6 +395,8 @@ def main():
     case.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     if args.verb == "prepare":
+        if args.shutdown and not args.stop_automation:
+            parser.error("--shutdown requires --stop-automation UDID")
         if args.clear_keychain and not args.fresh:
             parser.error("--clear-keychain requires a disposable --fresh simulator")
         sys.path.insert(0, str(Path(__file__).resolve().parent / "src/infrastructure/ios"))
@@ -406,12 +409,16 @@ def main():
             print(json.dumps({"device": args.device, "orientation": args.orientation}))
             return 0
         if args.stop_automation:
-            if os.getenv("WF_IOS_DRIVER") == "appium":
-                from appium import Appium
-                Appium(args.stop_automation).perform(["stop-session"])
-            else:
-                import xcui
-                xcui.stop(args.stop_automation)
+            try:
+                if os.getenv("WF_IOS_DRIVER") == "appium":
+                    from appium import Appium
+                    Appium(args.stop_automation).perform(["stop-session"])
+                else:
+                    import xcui
+                    xcui.stop(args.stop_automation)
+            finally:
+                if args.shutdown:
+                    sim("shutdown", args.stop_automation)
             print(json.dumps({"stopped": args.stop_automation}))
             return
         elif args.build_input:

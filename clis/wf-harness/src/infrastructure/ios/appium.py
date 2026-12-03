@@ -53,6 +53,9 @@ class Appium:
             except (ValueError, KeyError):
                 raise RuntimeError(f"Appium {method} {path} returned HTTP {error.code}") from error
             raise AppiumError(details) from error
+        except TimeoutError as error:
+            operation = "session creation" if path == "/session" else "driver command"
+            raise RuntimeError(f"Appium {method} {operation} timed out after {timeout}s") from error
         except urllib.error.URLError as error:
             raise RuntimeError(f"Cannot reach Appium at {self.url}: {error.reason}") from error
 
