@@ -1,5 +1,6 @@
 import { pickTerminalImage } from './pickTerminalImage';
-import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { useOnUnmount } from '@lib/effects';
+import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import {
   AudioQuality,
@@ -48,18 +49,18 @@ export function TerminalMedia({
     recorder = useAudioRecorder(options);
   const [recording, setRecording] = useState(false),
     [busy, setBusy] = useState(false);
-  const live = useRef(false),
+  const live = useRef(true),
     working = useRef(false),
     held = useRef(false),
     holdStart = useRef<Promise<void> | null>(null);
-  const bindMedia = useCallback((view: ComponentRef<typeof View> | null) => {
-    live.current = view !== null;
-    if (!view && recorder.isRecording && !working.current)
+  useOnUnmount(() => {
+    live.current = false;
+    if (recorder.isRecording && !working.current)
       void recorder
         .stop()
         .then(() => setAudioModeAsync({ allowsRecording: false }))
         .catch((error) => Logger.withError(error).warn('coding_agent.audio_stop_failed'));
-  }, [recorder]);
+  });
   const failure = (cause: unknown, fallback: string) => {
     if (live.current) notify(cause instanceof Error ? cause.message : fallback);
   };
@@ -126,7 +127,7 @@ export function TerminalMedia({
     }
   }
   return (
-    <View ref={bindMedia} style={{ flexDirection: 'row', gap: 5, alignItems: 'center' }}>
+    <View style={{ flexDirection: 'row', gap: 5, alignItems: 'center' }}>
       <TabControl
         label="Attach image"
         disabled={!editable || busy || recording}

@@ -3,6 +3,7 @@ import { useKeyboardFrame } from '@lib/keyboard';
 import { Row } from '@lib/skin/layout';
 import { Badge, Button, IconButton, PlacedInput, PlacedText, Text } from '@lib/skin/ui';
 import type { PlanStep } from '../../domain/voice/planSteps';
+import { useOnUnmount } from '@lib/effects';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 
@@ -69,10 +70,7 @@ export function PlanTab({
   const hostRef = useRef<ComponentRef<typeof View> | null>(null);
 
   const { cancel, listening, start, stop, text } = useLiveTranscript({ editId: editIdRef.current });
-  const bindPlanHost = useCallback((host: ComponentRef<typeof View> | null) => {
-    hostRef.current = host;
-    if (!host) cancel();
-  }, [cancel]);
+  useOnUnmount(cancel);
   const keyboard = useKeyboardFrame();
   // Android already reports the keyboard inset in the window frame.
   const composerInset = Platform.OS === 'android' ? 0 : keyboard.height;
@@ -109,7 +107,7 @@ export function PlanTab({
   }, [addBlock, draft, problemId]);
 
   return (
-    <View ref={bindPlanHost} testID="ProblemPlanTab" style={{ flex: 1, width: '100%' }}>
+    <View ref={hostRef} testID="ProblemPlanTab" style={{ flex: 1, width: '100%' }}>
       {canRealize ? null : (
         <PlacedText testID="ProblemPlanRealizeHint" style={{ fontSize: 13, color: colors.textSecondary, paddingHorizontal: 13, paddingTop: 7 }}>
           Opening the editor…

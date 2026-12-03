@@ -14,6 +14,7 @@ packages:
   - frontend/libraries/app-di
   - frontend/libraries/app-platform
   - frontend/libraries/code-editor-api
+  - frontend/libraries/effects
   - libraries/browser-client
   - frontend/libraries/lint-rules
   - frontend/libraries/flow-test-harness

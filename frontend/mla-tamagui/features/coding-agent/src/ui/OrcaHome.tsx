@@ -1,5 +1,6 @@
 import { HomeSurface, HomeTabBar, HomeTabHeader } from '@lib/skin/ui';
 import type { HomeTabId } from '@lib/skin';
+import { useOnUnmount } from '@lib/effects';
 import { useCallback, useRef, type ReactNode } from 'react';
 import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,9 +23,7 @@ export function OrcaHome({ feed, computer, api, pair }: { feed: ReactNode; compu
     androidBack.current?.remove();
     androidBack.current = null;
   }, []);
-  const bindHome = useCallback((view: React.ComponentRef<typeof SafeAreaView> | null) => {
-    if (!view) removeAndroidBack();
-  }, [removeAndroidBack]);
+  useOnUnmount(removeAndroidBack);
   const selectTab = useCallback((next: HomeTabId) => {
     select(next);
     if (next === 'feed') {
@@ -39,7 +38,7 @@ export function OrcaHome({ feed, computer, api, pair }: { feed: ReactNode; compu
   }, [removeAndroidBack, select]);
 
   return (
-    <HomeSurface><SafeAreaView ref={bindHome} style={styles.screen} edges={['top']} testID="OrcaHome">
+    <HomeSurface><SafeAreaView style={styles.screen} edges={['top']} testID="OrcaHome">
       {entries.map((entry) =>
         visited.has(entry.id) ? (
           <View

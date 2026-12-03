@@ -25,6 +25,7 @@
     "@lib/app-config": "workspace:*",
     "@lib/app-di": "workspace:*",
     "@lib/app-platform": "workspace:*",
+    "@lib/effects": "workspace:*",
     "@lib/keyboard": "workspace:*",
     "@lib/logging": "workspace:*",
     "@lib/navigation": "workspace:*",

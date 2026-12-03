@@ -250,6 +250,11 @@
       "rules": { "no-restricted-globals": "off", "no-restricted-imports": "off" }
     },
     {
+      // the one home of effect hooks: each is owner-approved, one file per hook (issue 119, decision 13)
+      "files": ["**/libraries/effects/**"],
+      "rules": { "mobile-learn/no-react-effect-hooks": "off" }
+    },
+    {
       // RATCHET (only shrinks, a glob never goes here): files that still call an effect hook, migrated away in batches
       "files": [],
       "rules": { "mobile-learn/no-react-effect-hooks": "off" }
@@ -263,11 +268,7 @@
         "libraries/tamagui-design-system/src/ui/composites/marquee-label.tsx",
         "libraries/tamagui-design-system/src/ui/ui/sheet.tsx",
         "mla-tamagui/app/_layout.tsx",
-        "mla-tamagui/features/coding-agent/src/ui/OrcaHome.tsx",
         "mla-tamagui/features/coding-agent/src/ui/T3PairingScreen.tsx",
-        "mla-tamagui/features/coding-agent/src/ui/workspaceTabs/TerminalMedia.tsx",
-        "mla-tamagui/features/leetcode/data/runner/DeviceRunnerProvider.tsx",
-        "mla-tamagui/features/leetcode/plan/ui/PlanTab.tsx",
         "mla-tamagui/features/leetcode/ui/ProblemEditorScreen.tsx",
         "mla-tamagui/features/leetcode/ui/editor/EditorInput.tsx",
         "mla-tamagui/features/leetcode/ui/editor/EditorPage.tsx"
