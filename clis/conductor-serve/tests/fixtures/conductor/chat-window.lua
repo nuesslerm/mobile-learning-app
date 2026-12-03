@@ -17,29 +17,10 @@ run_flow("Given two chats, when switching tabs, then the draft stays with its ch
   device:assert_visible({id = composer.id, text = draft})
 end)
 
-local function close_second_chat()
-  local bounds = device:get_element(second).bounds
-  local closePoint = string.format("%d,%d", math.floor(bounds.right - 10), math.floor((bounds.top + bounds.bottom) / 2))
-  device:tap_on({point = closePoint})
-  device:assert_not_visible(second)
-  device:assert_visible({css = tabs .. " button[role='tab']"})
-  device:assert_visible(composer)
-end
-
 local disconnected_issue_picker = dofile("clis/conductor-serve/tests/fixtures/conductor/disconnected-issue-picker.lua")
 disconnected_issue_picker(draft)
 
-run_flow("Given the second chat is active, when closing it, then the first composer remains", close_second_chat)
-
-run_flow("Given a closed chat, when reopening it from history, then its tab returns", function()
-  device:tap_on({point = "71%,7.5%"}, {label = "Open closed chat history"})
-  local ready = {css = "[data-wf-history-chat-ready]"}
-  device:assert_visible(ready)
-  device:tap_on(ready, {label = "Reopen the closed chat"})
-  device:assert_visible(second)
-  device:assert_not_visible(ready)
-  close_second_chat()
-end)
+dofile("clis/conductor-serve/tests/fixtures/conductor/tab-reopen.lua")(true)
 
 run_flow("Given an idle Codex composer, when changing effort, then the model label shows Medium", function()
   device:assert_not_visible({text = "Waiting for workspace"}, {timeout = 30000})

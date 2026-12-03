@@ -8,3 +8,5 @@ run_flow("Given an unsent draft in the second tab, when reopening after restart,
   device:tap_on({css = workspace})
   dofile("clis/conductor-serve/tests/fixtures/conductor/mapper-tab-drafts.lua")(false)
 end)
+
+dofile("clis/conductor-serve/tests/fixtures/conductor/tab-reopen.lua")(false)
