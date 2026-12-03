@@ -4762,3 +4762,7 @@ One local Tamagui sample of the three render-budget flow invocations passed 58 t
 ## 2026-12-03 · Bounded agent journey through the browser harness (#108)
 
 One local synthetic task, “Open the library”, used two real OpenCode/MiniMax decisions. The agent tapped one harness control and recognized the new screen. The harness recorded 21,130 bytes of MP4 and check-taps found the one expected dot. The hosted comparison gives the agent and Lua separate fresh copies of the workspace-chat fixture. Keep the 16-decision cap until their captured paths and independent outcomes can be compared.
+
+## 2026-12-03 · Pinned Darwin pnpm for the hosted T3 recorder (#108 D9)
+
+The previous hosted package launcher received SIGKILL before pnpm printed its first line. The official Darwin arm64 12.14.0 package matched its pinned SHA-512 and passed strict codesign verification. A fresh synthetic workspace with the same package-manager pin completed a frozen filtered mobile install in 354 ms (one run, no dependencies). Verify the real T3 install and recording separately on the hosted simulator.

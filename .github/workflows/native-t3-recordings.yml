@@ -37,9 +37,17 @@ jobs:
           pin=$(jq -er .commit tooling/t3-conformance/t3-pin.json)
           test "$(git -C references/t3code rev-parse HEAD)" = "$pin"
           test "$(node --version)" = "v$(jq -er .engines.node references/t3code/package.json)"
-          npm install --prefix "$RUNNER_TEMP/native-t3-tools" pnpm@12.14.0
-          export PATH="$RUNNER_TEMP/native-t3-tools/node_modules/.bin:$PATH"
+          tools="$RUNNER_TEMP/native-t3-tools"
+          mkdir -p "$tools"
+          package=$(npm pack @pnpm/exe.darwin-arm64@12.14.0 --ignore-scripts --pack-destination "$tools" --json)
+          archive="$tools/$(jq -er '.[0].filename' <<< "$package")"
+          expected="tnrdUB8ecJoehuKKqi1YHCBVl61xtJ9XVGcx5EviC6fWO4DeGI8GtXrjvJxDBM3nuVjJeWistgsUp/N142x4sw=="
+          test "$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)" = "$expected"
+          tar -xzf "$archive" -C "$tools" package/pnpm
+          codesign --verify --strict "$tools/package/pnpm"
+          export PATH="$tools/package:$PATH"
           cd references/t3code
+          test "$(pnpm --version)" = 12.14.0
           pnpm install --frozen-lockfile --filter=@t3tools/mobile...
           cd -P apps/mobile
           pnpm exec expo prebuild --platform ios --no-install
