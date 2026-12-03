@@ -361,7 +361,10 @@ def run(mode, args, cassette, attempt=None):
         if attempt and "discovery" not in attempt and not outcome["ok"]:
             raise RuntimeError("Expected one fixture-target workspace with two open chats")
         if args.queue_resume:
-            verify_queue_delivery(fixture)
+            if mode == "reference":
+                verify_queue_delivery(fixture)
+            elif (fixture / "native/fixture-agent/turns.jsonl").exists():
+                raise RuntimeError("The offline queue replay invoked the fixture provider")
         if mode == "replay" and server.checkout is None:
             raise RuntimeError("Replay did not create its linked worktree")
         return json.loads((args.out / f"{mode}.json").read_text())
@@ -623,13 +626,13 @@ def main():
     cassette = args.out / "cassette"
     run("reference", args, cassette)
     subprocess.run(["wf", "mimic", "verify", cassette, "--files"], check=True)
-    if args.queue_resume:
-        print(json.dumps({"ok": True, "queueResume": {"interrupts": 1, "queuedTurns": 1, "sameThread": True}}))
-        return
     replay = run("replay", args, cassette)
-    if not replay["ok"] or replay["nativePort"] is not None or any(replay["replay"].values()):
+    if not replay["ok"] or replay["nativePort"] is not None or replay["replay"] != {"mismatchCount": 0, "upstreamConnections": 0}:
         raise RuntimeError("The chat window replay did not qualify")
-    print(json.dumps({"ok": True, "replay": replay["replay"]}))
+    result = {"ok": True, "replay": replay["replay"]}
+    if args.queue_resume:
+        result["queueResume"] = {"interrupts": 1, "queuedTurns": 1, "sameThread": True}
+    print(json.dumps(result))
 
 
 if __name__ == "__main__":

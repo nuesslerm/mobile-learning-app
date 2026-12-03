@@ -269,17 +269,20 @@ jobs:
             test -s "$source/run.mp4"
           done
           jq -se 'last | select(.ok and .replay) | {ok, replay}' "$root/result.json" >> "$GITHUB_STEP_SUMMARY"
-      - name: Verify native queue pause and resume
+      - name: Record and replay native queue pause and resume
         if: ${{ !cancelled() && matrix.journey == 'chat-recordings' && steps.fixture.conclusion == 'success' }}
         run: |
           root="$RUNNER_TEMP/native-conductor"
           python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-replay.py \
             "$root/seed/profile" "$root/seed/conductor-fixture" "$root/queue" --queue-resume > "$root/queue.json"
-          jq -se 'last | select(.ok and (.queueResume == {interrupts: 1, queuedTurns: 1, sameThread: true}))' \
+          jq -se 'last | select(.ok and (.queueResume == {interrupts: 1, queuedTurns: 1, sameThread: true}) and (.replay == {mismatchCount: 0, upstreamConnections: 0}))' \
             "$root/queue.json" >> "$GITHUB_STEP_SUMMARY"
           jq -e '.ok and .recorded.ok and .offscreen.offscreen and (.offscreen.windowVisible == false)' "$root/queue/reference.json"
-          jq -e '.ok' "$root/queue/reference/report.json"
-          test -s "$root/queue/reference/run.mp4"
+          jq -e '.ok and (.nativePort == null) and (.replay == {mismatchCount: 0, upstreamConnections: 0})' "$root/queue/replay.json"
+          for phase in reference replay; do
+            jq -e '.ok' "$root/queue/$phase/report.json"
+            test -s "$root/queue/$phase/run.mp4"
+          done
       - name: Verify the pinned renderer through RCA
         if: ${{ !cancelled() && matrix.journey == 'chat-recordings' && steps.fixture.conclusion == 'success' }}
         timeout-minutes: 35
@@ -351,7 +354,7 @@ jobs:
         if: ${{ always() && !cancelled() && matrix.journey == 'chat-recordings' }}
         run: |
           root="$RUNNER_TEMP/native-conductor"
-          for phase in startup reference replay queue-resume mapper-scripted mapper-reopened mapper-no-quota-scripted mapper-no-quota-reopened \
+          for phase in startup reference replay queue-resume queue-resume-replay mapper-scripted mapper-reopened mapper-no-quota-scripted mapper-no-quota-reopened \
             mapper-transcript-remove-scripted mapper-transcript-remove-reopened \
             mapper-transcript-send-scripted mapper-transcript-send-reopened \
             mapper-message-menus-scripted mapper-message-menus-reopened \
@@ -368,6 +371,7 @@ jobs:
             case "$phase" in
               startup) source="$root/seed/startup"; outcome="$root/seed/startup.json" ;;
               queue-resume) source="$root/queue/reference"; outcome="$root/queue/reference.json" ;;
+              queue-resume-replay) source="$root/queue/replay"; outcome="$root/queue/replay.json" ;;
               mapper-*) source="$root/${phase%-*}/${phase##*-}"; outcome="$source.json" ;;
               *) source="$root/chat/$phase"; outcome="$root/chat/$phase.json" ;;
             esac
