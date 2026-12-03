@@ -106,3 +106,45 @@ def summarize_route(actions, screens, routes, recording):
         else:
             routes[key] = recording
     return summary
+
+
+def compare_sessions(root, expected_seeds):
+    seeds, flows = {}, {}
+    for path in sorted(root.glob("*/session.json")):
+        session = json.loads(path.read_text())
+        state = session["seed"]["state"]
+        if state in seeds or state not in expected_seeds:
+            raise ValueError(f"Unexpected or repeated discovery seed: {state}")
+        screens = read_coverage(path.parent / "coverage.json")
+        segments = session["segments"]
+        seeds[state] = {
+            "stop": session.get("stop", "incomplete"),
+            "segments": len(segments),
+            "newTransitions": sum(segment.get("newTransitions", 0) for segment in segments),
+            "untriedControls": sum(not outcomes for actions in screens.values() for outcomes in actions.values()),
+            "newCommands": sorted({cmd for segment in segments for cmd in segment.get("newCommands", [])}),
+            "unclassifiedAttempts": [],
+        }
+        for segment in segments:
+            recording = {"seed": state, "run": session["run"], "artifact": segment["artifact"],
+                         "attempt": segment["attempt"], "cassette": segment.get("cassette")}
+            if not segment.get("route") or not segment.get("contentHash"):
+                seeds[state]["unclassifiedAttempts"].append(recording)
+                continue
+            routes = flows.setdefault(session["flow"], {})
+            captures = routes.setdefault(segment["route"], {})
+            attempts = captures.setdefault(segment["contentHash"], [])
+            attempts.append(recording)
+    return {"seeds": seeds, "missingSeeds": sorted(set(expected_seeds) - seeds.keys()), "flows": flows}
+
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description="Compare routes and verified cassette content across discovery seeds.")
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("seeds", nargs="+")
+    args = parser.parse_args()
+    comparison = compare_sessions(args.directory, args.seeds)
+    print(json.dumps(comparison, indent=2))
+    if comparison["missingSeeds"] or any(s["stop"] == "incomplete" for s in comparison["seeds"].values()):
+        raise SystemExit(1)

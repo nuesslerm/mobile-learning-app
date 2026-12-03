@@ -4838,3 +4838,7 @@ A local workflow probe using a simulated artifact service selected one agent wor
 ## 2026-12-03 · Drive reopened chat search from the recorded journey (#108)
 
 The hosted no-quota run lost its separate search controller before Find opened. Evaluating its first readiness expression in Chromium before a document body existed reproduced the TypeError. The Lua journey now sends Meta+F after its quota assertions and Escape after the zero-results assertion through the same browser harness that records the other inputs. The full unchanged search assertions passed on a synthetic no-quota transcript in attached headless Chromium, including Enter wrapping through three matches and dismissing Find. The run took 3.50 s with 12 recorded inputs and 4.00 s of H.264. A separate attached-browser e2e and 45 harness unit tests passed. Pinned renderer verification awaits a tagged Mac run.
+
+## 2026-12-03 · Compare discovery recordings across three seeds (#108)
+
+A local comparison probe used three fixture session manifests and two real, verified Mimic cassettes. For a common route it grouped the two matching content hashes, kept the different capture, and retained all three recording pointers. A reset without a route retained its cassette pointer. Removing one seed produced a partial report and a failing exit. The hosted comparison consumes the three small coverage artifacts, avoiding another download of the videos and cassettes. The benchmark including two Mimic verifications and the workflow lint took 1.25 s.

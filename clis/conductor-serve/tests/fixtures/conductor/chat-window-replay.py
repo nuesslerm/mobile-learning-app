@@ -491,7 +491,7 @@ def discover(args):
         "commit": git(args.repository, "rev-parse", "refs/heads/fixture-target"), "state": state,
         "workspaces": int(state != "empty"), "openChats": open_chats, "closedChats": closed_chats})
     deadline = time.monotonic() + 1200
-    session = {"flow": "workspace-navigation", "seed": task["seed"], "segments": []}
+    session = {"flow": "workspace-navigation", "run": task["hostedRun"], "seed": task["seed"], "segments": []}
     empty_segments = 0
     while empty_segments < 2 and deadline - time.monotonic() >= 30:
         identifier = str(uuid4())
@@ -509,8 +509,10 @@ def discover(args):
         except (RuntimeError, ValueError, OSError, sqlite3.Error, subprocess.SubprocessError) as error:
             segment["error"] = type(error).__name__
         try:
-            count, captured_commands = archive_recording(args.out, root / "verified" / identifier / "cassette")
-            segment.update(interactions=count, cassette=f"verified/{identifier}/cassette")
+            cassette = Path("verified") / identifier / "cassette"
+            count, captured_commands = archive_recording(args.out, root / cassette)
+            manifest = json.loads((root / cassette / "cassette.json").read_text())
+            segment.update(interactions=count, cassette=str(cassette), contentHash=manifest["content_hash"])
             report_dir = args.out / "reference"
             report = json.loads((report_dir / "report.json").read_text())
             segment["stop"] = report.get("stop", report.get("error"))
