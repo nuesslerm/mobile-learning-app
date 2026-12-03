@@ -189,6 +189,50 @@ def seed_profile(fixture, repository, source, queue_resume):
         )
 
 
+DISCOVERY_SEEDS = {"empty": (0, 0), "open-tabs": (2, 0), "closed-history": (1, 1)}
+
+
+def prepare_discovery_state(state, database, repository, worktrees, commit):
+    expected_open, expected_closed = DISCOVERY_SEEDS[state]
+    with contextlib.closing(sqlite3.connect(database)) as db, db:
+        if db.execute("SELECT COUNT(*) FROM workspaces").fetchone() != (0,):
+            raise ValueError("Discovery requires a fresh workspace database")
+        if state != "empty":
+            project, = db.execute("SELECT id FROM repos WHERE name='conductor-fixture'").fetchone()
+            workspace, first, second = (str(uuid4()) for _ in range(3))
+            directory = "fixture-workspace"
+            checkout = worktrees / directory
+            branch = "fixture-workspace/seed"
+            git(repository, "worktree", "add", "--quiet", "-b", branch, str(checkout), commit)
+            db.execute("""
+                INSERT INTO workspaces
+                    (local_id, id, project_id, directory_name, branch, placeholder_branch_name,
+                     state, derived_status, initialization_parent_branch, intended_target_branch,
+                     workspace_path, permission_level, remote_file_sync_enabled, is_computer_admin,
+                     last_activity_at, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, 'ready', 'in-progress', 'fixture-target', 'fixture-target',
+                        ?, 'write', 0, 0, datetime('now'), datetime('now'), datetime('now'))
+            """, (workspace, workspace, project, directory, branch, branch, str(checkout)))
+            db.executemany("""
+                INSERT INTO sessions
+                    (id, workspace_id, status, agent_type, model, permission_mode, codex_thinking_level,
+                     agent_personality, fast_mode, claude_effort_level, feed_offset, created_at, updated_at)
+                VALUES (?, ?, 'idle', 'codex', 'gpt-5.6-sol', 'default', 'high',
+                        'pragmatic', 0, 'high', -1, datetime('now'), datetime('now'))
+            """, [(first, workspace), (second, workspace)])
+            db.execute("UPDATE workspaces SET active_session_id=? WHERE local_id=?", (first, workspace))
+            if expected_closed:
+                db.execute("UPDATE sessions SET closed_at=datetime('now'), is_hidden=1 WHERE id=?", (second,))
+            if git(checkout, "rev-parse", "HEAD") != commit:
+                raise ValueError("The discovery worktree does not match the pinned commit")
+        open_chats, closed_chats = db.execute("""
+            SELECT COUNT(*) FILTER (WHERE NOT COALESCE(is_hidden, 0) AND closed_at IS NULL),
+                   COUNT(*) FILTER (WHERE is_hidden AND closed_at IS NOT NULL) FROM sessions
+        """).fetchone()
+        if (open_chats, closed_chats) != (expected_open, expected_closed):
+            raise ValueError("The native discovery seed does not match its manifest")
+
+
 def verify_queue_delivery(fixture):
     log = fixture / "native/fixture-agent/turns.jsonl"
     turns = [json.loads(line) for line in log.read_text().splitlines()]
@@ -219,6 +263,7 @@ def workspace_outcome(database, repository, worktrees, pinned_commit):
     return {"ok": len(workspaces) == len(target) == 1 and len(chats) == len(sessions) == 2 and active
             and checkout_matches and all(chat[1] == target[0][0] for chat in chats),
             "workspaces": len(workspaces), "targetWorkspaces": len(target), "openChats": len(chats),
+            "closedChats": sum(closed is not None for _, _, _, closed in sessions),
             "activeChatOpen": active, "linkedWorktrees": len(linked), "checkoutMatchesSeed": checkout_matches}
 
 
@@ -249,6 +294,9 @@ def run(mode, args, cassette, attempt=None):
 
         stack.callback(cleanup)
         seed_profile(fixture, repository, args.repository, args.queue_resume)
+        if attempt and "discovery" in attempt:
+            prepare_discovery_state(attempt["seed"]["state"], fixture / "native/conductor.db",
+                                    repository, worktrees, pinned_commit)
         server = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), FixtureRequests))
         server.recorded_name = recorded_workspace_name(cassette) if mode == "replay" else None
         server.worktree_lock = Lock()
@@ -306,6 +354,8 @@ def run(mode, args, cassette, attempt=None):
         finally:
             if attempt:
                 outcome = workspace_outcome(fixture / "native/conductor.db", repository, worktrees, pinned_commit)
+                if "discovery" in attempt:
+                    outcome.pop("ok")
                 (args.out / "outcome.json").write_text(json.dumps({**outcome, "attempt": attempt["attempt"],
                                                                   "flow": attempt["flow"]}) + "\n")
         if attempt and "discovery" not in attempt and not outcome["ok"]:
@@ -434,11 +484,14 @@ def discover(args):
     (root / "baseline.json").write_text(json.dumps(baseline, indent=2))
     save_coverage(coverage, screens, source_runs, routes=routes, commands=commands)
     task = json.loads((HERE / "workspace-chat.task.json").read_text())
+    state = args.seed_state
+    open_chats, closed_chats = DISCOVERY_SEEDS[state]
     task.update(driver="agent", hostedRun=os.getenv("GITHUB_RUN_ID"), seed={
         "repository": "conductor-fixture", "branch": "fixture-target",
-        "commit": git(args.repository, "rev-parse", "refs/heads/fixture-target"), "workspaces": 0, "openChats": 0})
+        "commit": git(args.repository, "rev-parse", "refs/heads/fixture-target"), "state": state,
+        "workspaces": int(state != "empty"), "openChats": open_chats, "closedChats": closed_chats})
     deadline = time.monotonic() + 1200
-    session = {"flow": "workspace-navigation", "segments": []}
+    session = {"flow": "workspace-navigation", "seed": task["seed"], "segments": []}
     empty_segments = 0
     while empty_segments < 2 and deadline - time.monotonic() >= 30:
         identifier = str(uuid4())
@@ -449,7 +502,7 @@ def discover(args):
                    "discovery": {"coverage": "../coverage.json", "seconds": min(360, int(deadline - time.monotonic())),
                                  "previousFlows": [baseline["flow"]]}}
         (args.out / "attempt.json").write_text(json.dumps(attempt, indent=2))
-        segment = {"attempt": identifier, "artifact": "desktop-discovery-segments"}
+        segment = {"attempt": identifier, "artifact": os.getenv("SEGMENT_ARTIFACT", "desktop-discovery-segments")}
         session["segments"].append(segment)
         try:
             run("reference", args, args.out / "cassette", attempt)
@@ -494,8 +547,11 @@ def main():
     modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
     modes.add_argument("--queue-resume", action="store_true", help="record the native queued follow-up scenario")
     modes.add_argument("--discover", type=Path, help="continue discovery from a verified paired attempt directory")
+    parser.add_argument("--seed-state", choices=DISCOVERY_SEEDS, default="empty", help="starting desktop state for discovery")
     parser.add_argument("--prior", type=Path, help="directory of previously published coverage indexes")
     args = parser.parse_args()
+    if args.seed_state != "empty" and not args.discover:
+        parser.error("--seed-state requires --discover")
     if args.discover and not args.prior:
         parser.error("--discover requires --prior")
     args.seed = args.seed.resolve(strict=True)

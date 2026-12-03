@@ -4830,3 +4830,7 @@ A headless Chromium fixture exposed five journeys behind one menu. With the same
 ## 2026-12-03 · Compare verified desktop journeys across sessions (#108)
 
 An orchestration integration probe reused the Files → Changes browser recording in five segments across two sessions. All five two-exchange cassettes passed Mimic verification. The first segment reported two new transitions. The next four reported two repeated transitions each, linked to the same original attempt across the session restart, and exhausted both sessions after two consecutive repeats. The launcher was simulated. The whole probe took under one second. Route identity excludes attempt IDs, timing and transient browser refs. A verified cassette can contribute new native command names even when the visible route repeats.
+
+## 2026-12-03 · Gate three desktop discovery seeds on paired capture (#108)
+
+A local workflow probe using a simulated artifact service selected one agent worker for missing or stale paired proof and three for matching proof. Each worker received the same verified baseline and its own recording and coverage artifact names. A separate integration probe used real Git worktrees and SQLite tables and relevant migrations extracted from the checksum-verified 0.101.2 bundle. Initializing the empty, two-open-tab and one-open/one-closed-history states took 0.019 s, 0.104 s and 0.099 s. Both populated states had one linked checkout at the pinned commit and a visible active session. Seeding requires no extra desktop launch. Hosted renderer readback remains pending.

@@ -14,7 +14,7 @@ EXTERNAL_OR_SYSTEM = re.compile(
     r"secrets?|credentials?|tokens?|password|account|billing|sign in|log in|connect|authorize|"
     r"browser|external|download|upload|install|publish|push|deploy|delete|archive|share|invite|"
     r"send|purchase|subscribe|quit|open in|reveal in|finder|choose file|browse)\b|://", re.I)
-FIXTURE_LINK = re.compile(r"Home|conductor-fixture|fixture-target|Chat(?: \d+)?|History|Files|Changes", re.I)
+FIXTURE_LINK = re.compile(r"Home|conductor-fixture|fixture-target|fixture-workspace|Chat(?: \d+)?|History|Files|Changes", re.I)
 
 
 def screen(snapshot):

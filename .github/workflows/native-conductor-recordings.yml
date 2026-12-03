@@ -9,13 +9,48 @@ permissions:
   actions: read
 
 jobs:
-  capture:
+  plan:
     if: contains(github.event.head_commit.message, '[mimic-fuzz]')
-    name: native Conductor ${{ matrix.journey }}
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      baseline: ${{ steps.plan.outputs.baseline }}
+      fixture_key: ${{ steps.plan.outputs.fixture_key }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Select discovery seeds after paired feasibility
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASELINE_KEY: ${{ hashFiles('clis/conductor-serve/tests/fixtures/conductor/workspace-chat.*', 'clis/conductor-serve/tests/fixtures/conductor/chat-window-seed.py') }}
+        run: |
+          echo "fixture_key=$BASELINE_KEY" >> "$GITHUB_OUTPUT"
+          artifact="desktop-discovery-coverage-0.101.2-$BASELINE_KEY"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact&per_page=100" \
+            --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev" and
+              .workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id' > "$RUNNER_TEMP/runs"
+          seeds='["empty"]'
+          while read -r run; do
+            gh run download "$run" -n "$artifact" -D "$RUNNER_TEMP/$run"
+            if baseline=$(jq -ce --arg key "$BASELINE_KEY" 'select(.fixtureKey == $key and .flow == "workspace-chat" and
+                (.attempts.lua | type == "string" and length > 0) and (.attempts.agent | type == "string" and length > 0))' \
+                "$RUNNER_TEMP/$run/baseline.json"); then
+              echo "baseline=$baseline" >> "$GITHUB_OUTPUT"
+              seeds='["empty","open-tabs","closed-history"]'
+              break
+            fi
+          done < "$RUNNER_TEMP/runs"
+          matrix=$(jq -nc --argjson seeds "$seeds" '{include: ([{journey:"chat-recordings"},{journey:"stock-headed"}]
+            + [$seeds[] | {journey:"agent-workspace-chat",seed:.}])}')
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+  capture:
+    needs: plan
+    name: native Conductor ${{ matrix.journey }}${{ matrix.seed && matrix.seed != 'empty' && format(' ({0})', matrix.seed) || '' }}
     strategy:
       fail-fast: false
-      matrix:
-        journey: [chat-recordings, stock-headed, agent-workspace-chat]
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: xcode-27
     timeout-minutes: ${{ matrix.journey == 'agent-workspace-chat' && 90 || 55 }}
     env:
@@ -83,20 +118,31 @@ jobs:
         id: prior
         if: matrix.journey == 'agent-workspace-chat'
         env:
-          BASELINE_KEY: ${{ hashFiles('clis/conductor-serve/tests/fixtures/conductor/workspace-chat.*', 'clis/conductor-serve/tests/fixtures/conductor/chat-window-seed.py') }}
+          BASELINE_KEY: ${{ needs.plan.outputs.fixture_key }}
+          VERIFIED_BASELINE: ${{ needs.plan.outputs.baseline }}
+          SEED_STATE: ${{ matrix.seed }}
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "DISCOVERY_FIXTURE_KEY=$BASELINE_KEY" >> "$GITHUB_ENV"
           prior="$RUNNER_TEMP/native-conductor/prior"
           mkdir -p "$prior"
-          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=desktop-discovery-coverage-0.101.2-$BASELINE_KEY&per_page=100" \
+          if test -n "$VERIFIED_BASELINE"; then
+            printf '%s\n' "$VERIFIED_BASELINE" > "$prior/baseline.json"
+            echo "paired=true" >> "$GITHUB_OUTPUT"
+          fi
+          suffix=""
+          if test "$SEED_STATE" != empty; then suffix="-$SEED_STATE"; fi
+          artifact="desktop-discovery-coverage-0.101.2-$BASELINE_KEY$suffix"
+          echo "COVERAGE_ARTIFACT=$artifact" >> "$GITHUB_ENV"
+          echo "SEGMENT_ARTIFACT=desktop-discovery-segments$suffix" >> "$GITHUB_ENV"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact&per_page=100" \
             --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev" and
               .workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id' > "$prior/runs"
           sort -urn "$prior/runs" > "$prior/unique"
           touch "$prior/included"
           while read -r run; do
             if grep -Fqx "$run" "$prior/included"; then continue; fi
-            gh run download "$run" -n "desktop-discovery-coverage-0.101.2-$BASELINE_KEY" -D "$prior/$run"
+            gh run download "$run" -n "$artifact" -D "$prior/$run"
             if jq -e --arg key "$BASELINE_KEY" '.fixtureKey == $key' "$prior/$run/baseline.json" >/dev/null && ! test -s "$prior/baseline.json"; then
               cp "$prior/$run/baseline.json" "$prior/baseline.json"
               echo "paired=true" >> "$GITHUB_OUTPUT"
@@ -144,12 +190,12 @@ jobs:
           root="$RUNNER_TEMP/native-conductor"
           python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-replay.py \
             "$root/seed/profile" "$root/seed/conductor-fixture" "$root/exploration" \
-            --discover "$root/discovery" --prior "$root/prior"
+            --discover "$root/discovery" --prior "$root/prior" --seed-state "${{ matrix.seed }}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         id: segments
         if: ${{ !cancelled() && matrix.journey == 'agent-workspace-chat' }}
         with:
-          name: desktop-discovery-segments
+          name: ${{ env.SEGMENT_ARTIFACT }}
           path: |
             ${{ runner.temp }}/native-conductor/exploration/session.json
             ${{ runner.temp }}/native-conductor/exploration/*/attempt.json
@@ -162,7 +208,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() && matrix.journey == 'agent-workspace-chat' && steps.segments.outputs.artifact-id != '' }}
         with:
-          name: desktop-discovery-coverage-0.101.2-${{ env.DISCOVERY_FIXTURE_KEY }}
+          name: ${{ env.COVERAGE_ARTIFACT }}
           path: |
             ${{ runner.temp }}/native-conductor/exploration/coverage.json
             ${{ runner.temp }}/native-conductor/exploration/baseline.json
