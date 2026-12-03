@@ -1,0 +1,12 @@
+run_flow("Given a ready chat, when sending the fixture prompt, then the first reply segment appears before the second", function()
+  device:assert_not_visible({text = "Fixture stream: first segment."})
+  local editor = "[data-testid='composer-input'] [contenteditable='true']"
+  device:assert_visible({css = editor}, {timeout = 30000})
+  device:tap_on({css = editor})
+  device:assert_visible({css = editor .. ":focus"})
+  device:input_text("Send the two synthetic stream segments.")
+  device:tap_on({id = "composer-send-button"})
+  device:assert_visible({text = "Fixture stream: first segment."}, {timeout = 30000})
+  device:assert_not_visible({text = "Fixture stream: second segment."})
+  device:assert_visible({text = "Fixture stream: second segment."}, {timeout = 30000})
+end)

@@ -162,12 +162,17 @@ def replay_prepare(url, workspace_prepare):
     """
 
 
-def seed_profile(fixture, repository, source, queue_resume):
+def seed_profile(fixture, repository, source, queue_resume, *, stream_turn=False):
     database = (fixture / "native/conductor.db").resolve(strict=True)
     if not database.is_relative_to(fixture.resolve()):
         raise ValueError("The trial database lies outside the disposable profile")
     agent = fixture / "native/fixture-agent"
-    shutil.copytree(HERE / "queue-resume-agent", agent)
+    agent.mkdir()
+    shutil.copy2(HERE / "queue-resume-agent/thread.json", agent)
+    provider = "mapper-agent" if stream_turn else "queue-resume-agent"
+    shutil.copy2(HERE / provider / "codex", agent)
+    if stream_turn:
+        (agent / "quota-unavailable").touch()
     settings = {
         "local_control_plane_enabled": "false",
         "codex_executable_path": str(agent / "codex"),
@@ -278,7 +283,8 @@ def run(mode, args, cassette, attempt=None):
                     git(repository, "worktree", "remove", "--force", str(path))
 
         stack.callback(cleanup)
-        seed_profile(fixture, repository, args.repository, args.queue_resume)
+        stream_turn = attempt is None and not args.queue_resume
+        seed_profile(fixture, repository, args.repository, args.queue_resume, stream_turn=stream_turn)
         if attempt and "discovery" in attempt:
             prepare_discovery_state(attempt["seed"]["state"], fixture / "native/conductor.db",
                                     repository, worktrees, pinned_commit)
@@ -345,6 +351,12 @@ def run(mode, args, cassette, attempt=None):
                                                                   "flow": attempt["flow"]}) + "\n")
         if attempt and "discovery" not in attempt and not outcome["ok"]:
             raise RuntimeError("Expected one fixture-target workspace with two open chats")
+        if stream_turn:
+            turns = fixture / "native/fixture-agent/turns.log"
+            if mode == "reference" and turns.read_text().splitlines() != ["turn/start"]:
+                raise RuntimeError("The reference stream must use exactly one provider turn")
+            if mode == "replay" and turns.exists():
+                raise RuntimeError("Offline stream replay invoked the fixture provider")
         if args.queue_resume:
             if mode == "reference":
                 verify_queue_delivery(fixture / "native/fixture-agent/turns.jsonl")
