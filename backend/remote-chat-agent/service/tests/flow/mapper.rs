@@ -34,12 +34,20 @@ pub struct Agent {
     socket: Socket,
     next: u64,
     events: VecDeque<Event>,
+    /// How long one frame may take; a real model is silent for longer than a double (`waiting`).
+    wait: Duration,
 }
 
 impl Agent {
+    /// The same mapper, allowing `wait` of silence before each frame: a real CLI starts its server and thinks before it says anything.
+    pub fn waiting(mut self, wait: Duration) -> Agent {
+        self.wait = wait;
+        self
+    }
+
     pub async fn open(port: u16, bearer: &str) -> Agent {
         let socket = handshake(port, "/agent/v1/socket", &[("authorization", format!("Bearer {bearer}"))]).await.unwrap_or_else(|status| panic!("the agent socket was refused with {status}"));
-        Agent { socket, next: 1, events: VecDeque::new() }
+        Agent { socket, next: 1, events: VecDeque::new(), wait: WAIT }
     }
 
     async fn frame(&mut self) -> Value {
@@ -51,7 +59,8 @@ impl Agent {
                 }
             }
         };
-        tokio::time::timeout(WAIT, read).await.expect("a frame arrives")
+        let wait = self.wait;
+        tokio::time::timeout(wait, read).await.expect("a frame arrives")
     }
 
     pub async fn ask(&mut self, method: &str, params: Value) -> Value {
