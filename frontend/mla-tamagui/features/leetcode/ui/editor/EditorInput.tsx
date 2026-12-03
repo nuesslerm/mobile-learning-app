@@ -1,13 +1,12 @@
 
-import { normalizeText, type CompletionEntry, type Language, type Reply } from '@lib/code-editor-api';
+import { useLifetime } from '@lib/effects';
+import { normalizeText, type Language, type Reply } from '@lib/code-editor-api';
 import { Logger } from '@lib/logging';
 import { decode } from '@lib/webview-rpc';
 import React, {
   forwardRef,
   useCallback,
-  useEffect,
   useImperativeHandle,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -26,16 +25,21 @@ import { createCaretDrag, moveCaretBy, type CaretDrag } from '../../domain/edito
 import type { Delta } from '../../domain/editor/cursorDrag';
 import type { Motion } from '../../domain/editor/cursorMotion';
 import { writeThrough, type WriteRequest } from '../../domain/editor/documentWrite';
-import { valueEcho } from '../../domain/editor/valueEcho';
+import { toEditorLanguage } from '../../domain/editor/languageProfile';
+import { completionEntriesFor } from '../../domain/completionEntries';
+import type { Blind75Problem } from '../../domain/models';
 import { createColdStart, nextEditorNth } from '../../domain/editor/coldStart';
 import { clearEditMark, markEdit, setEditMarkHidden } from '../../domain/editor/editMark';
 import { createForwardingPost } from '../../domain/editor/editorForwarding';
 import { applyPlannedEdit, readBasis, type EditBasis, type EditOutcome, type EditTarget, type PlannedEdit } from '../../domain/editor/voiceEditPlan';
 import { lineHeightFor } from '../../domain/editor-settings/editorPreferences';
+import { useAutocompleteSettingStore } from '../../state/autocompleteSettingStore';
+import { useCodeEditorSettingsStore } from '../../state/editor/editorSettings';
+import type { DocumentChange, EditorDocumentSource } from '../../state/editor/editorDocument';
 import { useEditorPreferencesStore } from '../../state/editor/editorPreferencesStore';
 import { useLeetCodePorts } from '../../state/ports';
 import { EditorPage } from './EditorPage';
-import { useEditorAppearance } from './useEditorAppearance';
+import { editorAppearanceFor, useEditorAppearance } from './useEditorAppearance';
 import type { EditResult } from '../../domain/editor/editing';
 import { checkpointWithin, clearErrorLine, showErrorLine, type ErrorCheckpoint, type ErrorJump, type ErrorPlace } from '../../domain/editor/errorJump';
 import type { Selection } from '../../domain/editor/types';
@@ -91,18 +95,14 @@ export type EditorInputHandle = EditTarget & {
 };
 
 type Props = {
-  value: string;
+  document: EditorDocumentSource<string>;
+  problem?: Blind75Problem;
   onChangeText: (text: string) => void;
   onSelectionChange: (sel: Selection) => void;
   documentReady?: boolean;
   onHydratedChange?: (hydrated: boolean) => void;
   onFocusChange?: (focused: boolean) => void;
   onUndoAvailabilityChange?: (canUndo: boolean) => void;
-  documentKey?: string;
-  /** The language the editor highlights and indents in; changing it switches the live editor. */
-  language?: Language;
-  /** Suggestions while typing: off when absent or not enabled. The names are what the problem's own signature adds. */
-  completion?: { enabled: boolean; entries: readonly CompletionEntry[] };
   testID?: string;
   appearance?: 'panel' | 'canvas';
 };
@@ -118,16 +118,14 @@ type Props = {
 export const EditorInput = forwardRef<EditorInputHandle, Props>(
   function EditorInput(
     {
-      value,
+      document,
+      problem,
       onChangeText,
       onSelectionChange,
       onHydratedChange,
       documentReady,
       onFocusChange,
       onUndoAvailabilityChange,
-      documentKey,
-      language = 'python',
-      completion,
       testID,
       appearance = 'panel',
     },
@@ -150,21 +148,12 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
      * CompileError on a `while` at line 5.
      */
     const queuedTextRef = useRef<{ text: string; sel: Selection; focus: boolean } | null>(null);
-    const valueRef = useRef(value);
-    valueRef.current = value;
     const onSelectionChangeRef = useRef(onSelectionChange);
     onSelectionChangeRef.current = onSelectionChange;
-    // the live caret drag, and the last selection the page reported while it ran: React hears the drag's end once, not every call
     const caretDragRef = useRef<{ drag: CaretDrag; held: Selection | null } | null>(null);
-    const initialValueRef = useRef(value);
-    const appliedDocumentKey = useRef(documentKey);
-    // Tracks the last text CM6 reported via contentChanged, so we can detect
-    // external store changes (e.g. replaceAll) and push them back to CM6.
-    const lastWebViewTextRef = useRef(value);
-    // the texts the editor reported that React has not rendered back yet (see valueEcho)
-    const pendingEchoRef = useRef<string[]>([]);
-    const echoedValueRef = useRef<string | null>(null);
-    const [textMirror] = useState(() => createEditorTextSource(value));
+    const appliedDocumentKey = useRef<string | null>(null);
+    const lastWebViewTextRef = useRef(document.getSnapshot().webViewText);
+    const [textMirror] = useState(() => createEditorTextSource(document.getSnapshot().webViewText));
     const holdText = useCallback(
       (text: string) => {
         lastWebViewTextRef.current = text;
@@ -174,29 +163,12 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
     );
     // Tracks whether we've sent the 'init' message to the editor.
     const isInitializedRef = useRef(false);
-    // the language the page was last told: `init` carries it, a later change is posted as an update
-    const languageRef = useRef(language);
-    languageRef.current = language;
-    const appliedLanguageRef = useRef(language);
-    // the suggestion config the page was last given, and whether its list is open: the Indent key takes a suggestion only while one is shown
-    const completionRef = useRef(completion);
-    completionRef.current = completion;
+    const appliedLanguageRef = useRef<Language | null>(null);
     const sentCompletionRef = useRef<string | null>(null);
     const completionOpenRef = useRef(false);
-    const initLanguageRef = useRef(language);
-
-    const fontSize = useEditorPreferencesStore((s) => s.fontSize);
-    const wordWrap = useEditorPreferencesStore((s) => s.wrap);
-    const tabSize = useEditorPreferencesStore((s) => s.tabSize);
-    const showWhitespace = useEditorPreferencesStore((s) => s.whitespace);
+    const initLanguageRef = useRef<Language | null>(null);
     const canvas = appearance === 'canvas';
-    const { backgroundColor, syntaxPalette, isDark, palette, paletteId } = useEditorAppearance(canvas);
-    const lineHeight = lineHeightFor(fontSize);
-    // Editor chrome colors (gutter + border) are intentionally tied to the
-    // editor palette's appearance, not the OS theme — they live inside the
-    // embedded WebView, so the surrounding app's tokens don't apply.
-    const gutterColor = isDark ? '#5c6370' : '#9aa0a6';
-    const borderColor = canvas ? backgroundColor : isDark ? '#3e4451' : '#dadce0';
+    const { backgroundColor } = useEditorAppearance(canvas);
 
     // HTML is static — no config injected. All config flows via postMessage.
     const { editorBridge, clock } = useLeetCodePorts();
@@ -288,7 +260,6 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
           Logger.warn('editor.write.failed', { label: request.label, code: outcome.code, healed: outcome.editorText !== null });
           if (outcome.editorText !== null) {
             holdText(outcome.editorText);
-            pendingEchoRef.current.push(outcome.editorText);
             onChangeText(outcome.editorText);
           }
         };
@@ -504,122 +475,62 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
       [sendMessage, apiBridge, queueMark]
     );
 
-    const editorConfig = useMemo<EditorConfig>(
-      () => ({
-        initialText: isInitializedRef.current ? initialValueRef.current : value,
+    const readConfig = useCallback((): EditorConfig => {
+      const current = document.getSnapshot();
+      const { fontSize, wrap, tabSize, whitespace } = useEditorPreferencesStore.getState();
+      const { backgroundColor, syntaxPalette, isDark, palette } = editorAppearanceFor(useCodeEditorSettingsStore.getState().paletteId, canvas);
+      return {
+        initialText: current.webViewText,
+        language: toEditorLanguage(current.language) ?? 'python',
         isDark,
         fontSize,
-        lineHeight,
-        wordWrap,
-        showWhitespace,
-        language,
+        lineHeight: lineHeightFor(fontSize),
+        wordWrap: wrap,
+        showWhitespace: whitespace,
         cursorColor: palette.cursor,
         selectionColor: palette.selection,
         backgroundColor,
-        gutterColor,
-        borderColor,
+        gutterColor: isDark ? '#5c6370' : '#9aa0a6',
+        borderColor: canvas ? backgroundColor : isDark ? '#3e4451' : '#dadce0',
         tabSize,
-        ...(canvas ? { noAutoFocus: true, surface: 'canvas' as const, syntaxPalette } : {}),
-      }),
-      [
-        fontSize,
-        lineHeight,
-        canvas,
-        syntaxPalette,
-        palette,
-        backgroundColor,
-        isDark,
-        gutterColor,
-        borderColor,
-        tabSize,
-        value,
-        wordWrap,
-        showWhitespace,
-        language,
-      ]
-    );
+        ...(canvas ? { noAutoFocus: true, surface: 'canvas', syntaxPalette } : {}),
+      };
+    }, [canvas, document]);
 
-    const [initialConfig] = useState(editorConfig);
+    const [initialConfig] = useState(readConfig);
+    const [initialDocumentKey] = useState(() => document.getSnapshot().language);
     const bootstrapScript = useMemo(() => Platform.OS === 'ios' && canvas
       ? `window.__editorInitialConfig = ${JSON.stringify(initialConfig)}; true;`
       : undefined, [canvas, initialConfig]);
 
-    // Render-phase sync: before the WebView initializes, keep the pending initial text aligned with the latest React value
-    if (!isInitializedRef.current) {
-      appliedDocumentKey.current = documentKey;
-      initialValueRef.current = value;
-      lastWebViewTextRef.current = value;
-      textMirror.set(value, false);
-    }
-
     const initializeEditor = useCallback(() => {
       Logger.info('editor.initialize', { effect: 'initializeEditor' });
-      if (!isReadyRef.current || isInitializedRef.current) {
-        return;
-      }
+      if (!isReadyRef.current || isInitializedRef.current) return;
 
+      const config = readConfig();
       isInitializedRef.current = true;
-      appliedLanguageRef.current = editorConfig.language as Language;
-      initLanguageRef.current = editorConfig.language as Language;
+      appliedDocumentKey.current = document.getSnapshot().language;
+      appliedLanguageRef.current = config.language as Language;
+      initLanguageRef.current = config.language as Language;
       updateHydrated(false);
-      sendMessage({ type: 'init', config: editorConfig });
-      if (!editorConfig.noAutoFocus) {
-        sendMessage({ type: 'focus' });
-      }
-    }, [editorConfig, sendMessage, updateHydrated]);
+      sendMessage({ type: 'init', config });
+      if (!config.noAutoFocus) sendMessage({ type: 'focus' });
+    }, [document, readConfig, sendMessage, updateHydrated]);
 
-    useEffect(() => {
+    const syncSettings = useCallback(() => {
+      if (!isInitializedRef.current) return;
+      const {
+        language: _language, initialText: _text, noAutoFocus: _focus, surface: _surface, ...config
+      } = readConfig();
       Logger.debug('editor.settings_sync', { effect: 'settingsSync' });
-      if (!isInitializedRef.current) {
-        return;
-      }
-      // Settings changed after the editor was initialized — update live.
-      sendMessage({
-        type: 'updateConfig',
-        config: {
-          isDark,
-          fontSize,
-          lineHeight,
-          wordWrap,
-          showWhitespace,
-          cursorColor: palette.cursor,
-          selectionColor: palette.selection,
-          backgroundColor,
-          ...(syntaxPalette ? { syntaxPalette } : {}),
-          gutterColor,
-          borderColor,
-          tabSize,
-        },
-      });
-    }, [
-      paletteId,
-      fontSize,
-      wordWrap,
-      showWhitespace,
-      tabSize,
-      sendMessage,
-      isDark,
-      lineHeight,
-      palette.cursor,
-      palette.selection,
-      backgroundColor,
-      syntaxPalette,
-      gutterColor,
-      borderColor,
-    ]);
+      sendMessage({ type: 'updateConfig', config });
+    }, [readConfig, sendMessage]);
 
-    // A language switch goes on the wire before the text write the screen makes for it: requests are answered in order, so the
-    // page changes grammar first and the new starter lands under it.
-    useEffect(() => {
-      if (!isInitializedRef.current || appliedLanguageRef.current === language) return;
-      appliedLanguageRef.current = language;
-      sendMessage({ type: 'updateConfig', config: { language } });
-    }, [language, sendMessage]);
-
-    // The suggestion config goes to the page through the typed API, once the page has hydrated (a page that starts again forgets it) and
-    // on every change of it after that.
     const sendCompletion = useCallback(() => {
-      const wanted = completionRef.current ?? { enabled: false, entries: [] };
+      if (!hydratedRef.current) return;
+      const { autocomplete } = useAutocompleteSettingStore.getState();
+      const language = toEditorLanguage(document.getSnapshot().language) ?? 'python';
+      const wanted = { enabled: autocomplete, entries: problem ? completionEntriesFor(problem, language) : [] };
       const key = JSON.stringify(wanted);
       if (sentCompletionRef.current === key || (sentCompletionRef.current === null && !wanted.enabled)) return;
       sentCompletionRef.current = key;
@@ -628,11 +539,7 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
         if (reply.error.code === 'transport' && reply.error.cause === 'closed' && !isInitializedRef.current) return;
         Logger.warn('editor.completion.config_failed', { code: reply.error.code });
       });
-    }, [apiBridge]);
-    const completionKey = JSON.stringify(completion ?? null);
-    useEffect(() => {
-      if (hydratedRef.current) sendCompletion();
-    }, [completionKey, sendCompletion]);
+    }, [apiBridge, document, problem]);
     // Subscribed once the page has hydrated, and again when it hydrates anew: a subscription asked for before the page can answer is a request
     // that dies with the screen. The list is closed in a page that has just started.
     const completionListenerRef = useRef<(() => void) | null>(null);
@@ -644,13 +551,23 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
       });
     }, [apiBridge]);
 
-    // When the store changes `value` from outside (e.g. replaceAll), push the
-    // new text to CM6. Skip if CM6 was the source of the change to avoid loops.
-
-    useEffect(() => {
+    const syncDocument = useCallback((origin: DocumentChange) => {
       Logger.debug('editor.value_sync', { effect: 'valueSync' });
-      if (!isInitializedRef.current) return;
-      if (appliedDocumentKey.current !== documentKey) {
+      const { language: documentKey, webViewText: value } = document.getSnapshot();
+      if (!isInitializedRef.current) {
+        holdText(value);
+        return;
+      }
+
+      const language = toEditorLanguage(documentKey) ?? 'python';
+      if (appliedLanguageRef.current !== language) {
+        appliedLanguageRef.current = language;
+        sendMessage({ type: 'updateConfig', config: { language } });
+        sendCompletion();
+      }
+      if (!hydratedRef.current || origin !== 'screen') return;
+
+      if (canvas && appliedDocumentKey.current !== documentKey) {
         appliedDocumentKey.current = documentKey;
         const loadDocument = async () => {
           if (!isReadyRef.current || appliedDocumentKey.current !== documentKey) return;
@@ -667,19 +584,19 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
         writeChainRef.current = writeChainRef.current.then(loadDocument, loadDocument);
         return;
       }
-      const echo = valueEcho(value, lastWebViewTextRef.current, pendingEchoRef.current, echoedValueRef.current);
-      pendingEchoRef.current = echo.pending;
-      echoedValueRef.current = echo.echoed;
-      if (echo.write) {
-        void writeDocument({ next: () => ({ text: valueRef.current }), label: 'react.value' });
+      if (value !== lastWebViewTextRef.current) {
+        void writeDocument({ next: () => ({ text: document.getSnapshot().webViewText }), label: 'react.value' });
       }
-    }, [apiBridge, documentKey, holdText, onSelectionChange, onUndoAvailabilityChange, value, writeDocument]);
+    }, [apiBridge, canvas, document, holdText, onSelectionChange, onUndoAvailabilityChange, sendCompletion, sendMessage, writeDocument]);
 
-    const updateHydratedRef = useRef(updateHydrated);
-    updateHydratedRef.current = updateHydrated;
-
-    useEffect(() => {
-      const timer = setTimeout(() => {
+    const hydrationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const clearHydrationTimer = useCallback(() => {
+      if (hydrationTimer.current !== null) clearTimeout(hydrationTimer.current);
+      hydrationTimer.current = null;
+    }, []);
+    const watchHydration = useCallback(() => {
+      clearHydrationTimer();
+      hydrationTimer.current = setTimeout(() => {
         if (hydratedRef.current) return;
         Logger.warn('editor.hydrate.timeout', {
           ready: isReadyRef.current,
@@ -687,14 +604,22 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
           ms: HYDRATE_TIMEOUT_MS,
         });
       }, HYDRATE_TIMEOUT_MS);
-      return () => clearTimeout(timer);
-    }, []);
+    }, [clearHydrationTimer]);
 
-    const bridgeEpoch = useRef(0);
-    useLayoutEffect(() => {
-      const epoch = ++bridgeEpoch.current;
-      Logger.debug('editor.cleanup', { effect: 'cleanup' });
+    const hostEvents = useRef({ syncDocument, syncSettings, sendCompletion, updateHydrated });
+    hostEvents.current = { syncDocument, syncSettings, sendCompletion, updateHydrated };
+    // The document and the bridge are this editor's own for its whole life: it follows them from when it appears until it leaves.
+    useLifetime(() => {
+      const unsubscribe = [
+        document.subscribe((origin) => hostEvents.current.syncDocument(origin)),
+        useEditorPreferencesStore.subscribe(() => hostEvents.current.syncSettings()),
+        useCodeEditorSettingsStore.subscribe(() => hostEvents.current.syncSettings()),
+        useAutocompleteSettingStore.subscribe(() => hostEvents.current.sendCompletion()),
+      ];
+      if (!hydratedRef.current) watchHydration();
       return () => {
+        for (const stop of unsubscribe) stop();
+        clearHydrationTimer();
         isReadyRef.current = false;
         isInitializedRef.current = false;
         queuedFocusRef.current = false;
@@ -702,15 +627,11 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
         queuedTextRef.current = null;
         caretDragRef.current?.drag.cancel();
         caretDragRef.current = null;
-        updateHydratedRef.current(false);
-        queueMicrotask(() => {
-          if (bridgeEpoch.current !== epoch) return;
-          apiBridge.close();
-          completionListenerRef.current?.();
-          completionListenerRef.current = null;
-        });
+        apiBridge.close();
+        completionListenerRef.current?.();
+        completionListenerRef.current = null;
       };
-    }, [apiBridge]);
+    });
 
     const logColdStart = () => {
       const report = coldStartRef.current?.take({ evalMs: pageEvalMsRef.current });
@@ -729,10 +650,8 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
               isInitializedRef.current = true;
               appliedLanguageRef.current = initialConfig.language as Language;
               initLanguageRef.current = initialConfig.language as Language;
-              if (initialConfig !== editorConfig) {
-                const { initialText: _text, noAutoFocus: _focus, surface: _surface, ...settings } = editorConfig;
-                sendMessage({ type: 'updateConfig', config: settings });
-              }
+              appliedDocumentKey.current = initialDocumentKey;
+              syncSettings();
             } else {
               initializeEditor();
             }
@@ -741,32 +660,31 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
             holdText(m.text);
             onUndoAvailabilityChange?.(false);
             updateHydrated(true);
+            clearHydrationTimer();
             coldStartRef.current?.mark('hydrated');
             logColdStart();
             // The view hydrated from whatever `initialText` was when it
-            // mounted; React state may have moved since. Reconcile to state
+            // mounted; the document may have moved since. Reconcile to it
             // -- a queued programmatic write first (it carries a selection),
             // otherwise the current value -- so the editor never shows code
             // other than what Run Local will run.
+            appliedLanguageRef.current = initLanguageRef.current;
             if (queuedTextRef.current != null) {
               const { text, sel, focus } = queuedTextRef.current;
               queuedTextRef.current = null;
+              syncDocument('page');
               void writeDocument({ next: () => ({ text, selection: sel }), label: 'react.queued', focus });
-            } else if (m.text !== valueRef.current) {
-              Logger.info('editor.hydrated.reconciled', {
+            } else {
+              const { webViewText } = document.getSnapshot();
+              if (m.text !== webViewText) Logger.info('editor.hydrated.reconciled', {
                 viewLength: m.text.length,
-                valueLength: valueRef.current.length,
+                valueLength: webViewText.length,
               });
-              void writeDocument({ next: () => ({ text: valueRef.current }), label: 'react.reconcile' });
+              syncDocument('screen');
             }
             sentCompletionRef.current = null;
             sendCompletion();
             listenForCompletion();
-            // a switch made between init and hydration was dropped: the page was not ready for it
-            if (languageRef.current !== initLanguageRef.current) {
-              initLanguageRef.current = languageRef.current;
-              sendMessage({ type: 'updateConfig', config: { language: languageRef.current } });
-            }
             if (queuedSelectionRef.current != null) {
               const selection = queuedSelectionRef.current;
               queuedSelectionRef.current = null;
@@ -811,7 +729,6 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
             break;
           case 'contentChanged':
             holdText(m.text);
-            pendingEchoRef.current.push(m.text);
             onUndoAvailabilityChange?.(m.canUndo);
             onChangeText(m.text);
             onSelectionChange(m.selection);
@@ -825,7 +742,11 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
       [
         initializeEditor,
         initialConfig,
-        editorConfig,
+        initialDocumentKey,
+        document,
+        clearHydrationTimer,
+        syncDocument,
+        syncSettings,
         onChangeText,
         onFocusChange,
         onSelectionChange,
@@ -876,6 +797,7 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
             updateHydrated(false);
             webViewRef.current?.reload();
           }} onLoadStart={() => {
+            watchHydration();
             coldStartRef.current?.mark('loadStart');
             Logger.info('editor.webview.load_start', {});
           }} />

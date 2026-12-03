@@ -30,7 +30,8 @@ set -euo pipefail
 # Tailscale's known suffixes returns, not a clean NXDOMAIN) -- so ADD
 # 100.100.100.100 as the first of two, keep Docker's original 127.0.0.11
 # as the fallback for everything else, rather than replacing it.
-if [[ "$(id -u)" == "0" ]]; then
+# Only inside a Tailscale sidecar's network namespace: elsewhere MagicDNS answers NXDOMAIN for the short names of the other containers on the network.
+if [[ "$(id -u)" == "0" ]] && grep -q "tailscale0:" /proc/net/dev; then
   {
     echo "nameserver 100.100.100.100"
     echo "nameserver 127.0.0.11"

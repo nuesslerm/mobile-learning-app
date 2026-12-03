@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { decide, denyOutput } from './guard.mjs';
+import { decide, denyOutput } from './adapters/guard.mjs';
 import { failLoud, readHookInput } from './index.mjs';
 
 const HOOK_NAME = 'agent-hook';

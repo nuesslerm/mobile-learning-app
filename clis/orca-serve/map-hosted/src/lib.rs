@@ -4,6 +4,20 @@
 //! with the branch's own state before `pr.create` or `mr.create`. A row's `repo` selector names an rca workspace, and a request names no repository, so the executor uses the one
 //! the workspace's remote names (a `prRepo` or `projectRef` of the phone names another). A row the CLIs cannot do, or whose answer needs what rca does
 //! not hold (projects, rate limits, accounts), is not mapped and stays pending.
+mod domain;
+mod infrastructure;
+
+use infrastructure::issue;
+use domain::base;
+use domain::ci;
+use domain::create;
+use infrastructure::detail;
+use domain::eligibility;
+use domain::github;
+use infrastructure::gitlab;
+use domain::project;
+use domain::review;
+use infrastructure::work;
 use agent_api_git::{BLOB, FETCH, REFS, STATUS, UPSTREAM_STATUS};
 use agent_api_hosted::{auth, issue as issue_api, pr};
 use agent_api_proto::Method as AgentMethod;
@@ -11,21 +25,6 @@ use orca_core::wire::{Failure, METHOD_NOT_FOUND, RUNTIME_ERROR};
 use orca_core::{AgentApi, AgentError, Area, Ctx, Kind, Method};
 use serde_json::{json, Map, Value};
 
-mod failure;
-mod base;
-mod checks;
-mod ci;
-mod create;
-mod detail;
-mod eligibility;
-mod github;
-mod gitlab;
-mod issue;
-mod project;
-mod review;
-mod slug;
-mod time;
-mod work;
 
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
@@ -38,7 +37,7 @@ pub const USES: &[AgentMethod] = &[agent_api_hosted::project::LIST, agent_api_ho
 pub const PR_REMOTES: AgentMethod = pr::REMOTES;
 /// `sourceControl.discover`, for a mapping crate that asks whether gh or glab is signed in at a workspace's host.
 pub const AUTH_DISCOVER: AgentMethod = auth::DISCOVER;
-pub use slug::hosted_commit_url;
+pub use domain::slug::hosted_commit_url;
 
 const METHODS: &[Method] = &[
     Method { name: "github.prForBranch", kind: Kind::Unary },

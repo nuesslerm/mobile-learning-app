@@ -82,3 +82,35 @@ pub struct FormatRequest {
 pub struct SessionRequest {
     pub cookie: NonEmpty,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn given_an_empty_slug_when_a_test_request_is_read_then_the_shape_error_names_the_rule() {
+        let body = json!({ "slug": "", "lang": "rust", "questionId": 1, "code": "", "dataInput": "" });
+        let error = serde_json::from_value::<TestRequest>(body).unwrap_err().to_string();
+        assert!(error.contains("must not be empty"), "{error}");
+    }
+
+    #[test]
+    fn given_a_full_body_when_a_submit_request_is_read_then_its_fields_are_camel_cased_on_the_wire() {
+        let body = json!({ "slug": "two-sum", "lang": "rust", "questionId": 1, "code": "fn main() {}" });
+        let request = serde_json::from_value::<SubmitRequest>(body).unwrap();
+        assert_eq!((request.slug.as_str(), request.question_id.as_u64()), ("two-sum", Some(1)));
+    }
+
+    #[test]
+    fn given_a_case_without_a_compare_mode_when_it_is_serialized_then_the_mode_is_left_out() {
+        let case: TestCase = serde_json::from_value(json!({ "inputs": {}, "expected": [1] })).unwrap();
+        assert_eq!(serde_json::to_value(&case).unwrap(), json!({ "inputs": {}, "expected": [1] }));
+    }
+
+    #[test]
+    fn given_the_set_of_sorted_mode_when_a_case_is_read_then_the_mode_is_taken_from_its_camel_case_name() {
+        let case: TestCase = serde_json::from_value(json!({ "inputs": {}, "expected": [], "compareMode": "setOfSorted" })).unwrap();
+        assert_eq!(case.compare_mode, Some(CompareMode::SetOfSorted));
+    }
+}

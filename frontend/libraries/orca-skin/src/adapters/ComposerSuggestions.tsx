@@ -4,7 +4,11 @@ import {
   type ComposerAddButtonProps,
   type ComposerSuggestionListProps,
 } from '@lib/skin';
-import { AtSign, FileText, Package, Plus, Terminal } from 'lucide-react-native';
+import AtSign from 'lucide-react-native/dist/esm/icons/at-sign.mjs';
+import FileText from 'lucide-react-native/dist/esm/icons/file-text.mjs';
+import Package from 'lucide-react-native/dist/esm/icons/package.mjs';
+import Plus from 'lucide-react-native/dist/esm/icons/plus.mjs';
+import Terminal from 'lucide-react-native/dist/esm/icons/terminal.mjs';
 import { Fragment, useState } from 'react';
 import {
   Keyboard,

@@ -1,4 +1,4 @@
-# The RPC method names the pinned T3 fixtures use: the tags of the scope table and of the API catalog (clis/t3-serve/contracts/src/rpc.rs, clis/t3-serve/cassettes/t3-api/inventory.json).
+# The RPC method names the pinned T3 fixtures use: the tags of the scope table and of the API catalog (clis/t3-serve/contracts/src/domain/rpc.rs, clis/t3-serve/cassettes/t3-api/inventory.json).
 agentSessions.import
 agentSessions.scan
 assets.createUrl

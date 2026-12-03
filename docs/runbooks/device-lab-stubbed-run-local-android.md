@@ -11,7 +11,7 @@ e2e: e2e/stubbed-run-local.lua
 The Android half of the optional network stubs (`device:add_network_stub` in `wf android test`). The browser half is the same
 script under `wf browser test`.
 
-How it works: the first `device:add_network_stub` starts a small HTTP server inside the run (`clis/harness-android/src/stub_server.rs`, port picked
+How it works: the first `device:add_network_stub` starts a small HTTP server inside the run (`clis/harness-android/src/infrastructure/stub_server.rs`, port picked
 by the OS, listening on every interface of the runner's network namespace) and, as root on the device, inserts one iptables
 DNAT rule per backend port (`WF_ANDROID_STUB_PORTS`, default 8787 for the agent and 8789 for the leetcode backend) towards the
 device's default gateway, which is the runner's namespace. The EAS Update bakes the backends in as plain `http://<tailnet

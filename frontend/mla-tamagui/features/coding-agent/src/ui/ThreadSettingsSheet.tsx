@@ -2,7 +2,8 @@ import type { ThreadId } from '@app/remote-chat-agent-contracts/orchestration';
 import { Logger } from '@lib/logging';
 import { Stack } from '@lib/skin/layout';
 import { Button, CompactHeader, ListItem, SegmentedControl, Sheet, SheetScroll, Text, TextField } from '@lib/skin/ui';
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
+import { View } from 'react-native';
 
 import { useCodingAgentPorts } from '../state/ports';
 import {
@@ -12,89 +13,34 @@ import {
   type ModelSelection,
   type RuntimeMode,
 } from '../domain';
+import { useStoredToken } from '../state/useTokenStored';
 import { useThreadCommands } from '../state/useThreadCommands';
 import { useComposerStore } from '../state/composerStore';
 import { useGatewayStore } from '../state/gatewayStore';
-import { useServerConfigStore } from '../state/serverConfigStore';
-import { useThreadSettingsRequestStore } from '../state/threadSettingsRequestStore';
+import { useServerModelOptions } from '../state/serverConfigStore';
 
-export function ThreadSettingsSheet(): React.ReactElement | null {
-  const payload = useThreadSettingsRequestStore((state) => state.payload);
-  const clear = useThreadSettingsRequestStore((state) => state.clear);
-  const threadId = payload?.threadId as ThreadId | undefined;
-  const open = threadId !== undefined;
-
-  const probe = useServerConfigStore((state) => state.probe);
-  const loading = useServerConfigStore((state) => state.loading);
-  const load = useServerConfigStore((state) => state.load);
+export function ThreadSettingsSheet({ threadId }: { threadId: ThreadId }): React.ReactElement {
+  const [open, setOpen] = useState(true);
+  const clear = () => setOpen(false);
   const gateway = useGatewayStore((state) => state.gateway);
 
   const currentSelection = useComposerStore((state) =>
-    threadId !== undefined ? state.modelSelection[threadId] : null
+    state.modelSelection[threadId]
   );
   const runtimeMode = useComposerStore((state) =>
-    threadId !== undefined ? state.runtimeMode[threadId] : undefined
+    state.runtimeMode[threadId]
   );
   const interactionMode = useComposerStore((state) =>
-    threadId !== undefined ? state.interactionMode[threadId] : undefined
+    state.interactionMode[threadId]
   );
 
   const { setModelSelection, setRuntimeMode, setInteractionMode } =
-    useThreadCommands(threadId ?? ('' as ThreadId));
+    useThreadCommands(threadId);
 
-  const { tokenStore } = useCodingAgentPorts();
-  const [token, setToken] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    let live = true;
-    tokenStore
-      .read()
-      .then((value) => {
-        if (live) setToken(value ?? '');
-      })
-      .catch((cause) => {
-        if (live) setToken('');
-        Logger.withError(cause).warn('coding-agent.settings.token_read_failed');
-      });
-    return () => {
-      live = false;
-    };
-  }, [open, tokenStore]);
-
-  useEffect(() => {
-    if (!open || probe !== null || loading) return;
-    if (gateway !== null) void load(gateway);
-  }, [open, probe, loading, gateway, load]);
-
-  const groups = useMemo(() => {
-    if (threadId === undefined || probe === null) return [];
-    const current = currentSelection ?? null;
-    return useServerConfigStore.getState().modelOptions(current);
-  }, [threadId, probe, currentSelection]);
+  const groups = useServerModelOptions(gateway, currentSelection ?? null, open);
 
   const handleSelectModel = (selection: ModelSelection) => {
-    if (threadId === undefined) return;
     void setModelSelection(selection);
-  };
-
-  const handleSaveToken = async () => {
-    setSaving(true);
-    try {
-      if (token.length === 0) {
-        await tokenStore.clear();
-      } else {
-        await tokenStore.write(token);
-      }
-      Logger.info('coding-agent.settings.token_saved', {
-        cleared: token.length === 0,
-      });
-    } catch (cause) {
-      Logger.withError(cause).warn('coding-agent.settings.token_save_failed');
-    } finally {
-      setSaving(false);
-    }
   };
 
   return (
@@ -156,16 +102,47 @@ export function ThreadSettingsSheet(): React.ReactElement | null {
             />
           </Stack>
 
-          <Stack gap="xs">
-            <Text variant="strong" testID="ThreadSettingsTokenSection">
-              API token
-            </Text>
-            <TextField testID="ThreadSettingsToken" placeholder="Masked token" secure value={token} onChangeText={setToken} />
-            <Button label="Save token" disabled={saving} onPress={() => void handleSaveToken()} testID="ThreadSettingsTokenSave" />
-          </Stack>
+          {open ? <ThreadSettingsToken /> : null}
         </Stack>
       </SheetScroll>
     </Sheet>
+  );
+}
+
+function ThreadSettingsToken() {
+  const { tokenStore } = useCodingAgentPorts();
+  const { stored, saved } = useStoredToken(tokenStore);
+  const [draft, setDraft] = useState<string | null>(null);
+  const token = draft ?? stored ?? '';
+  const [saving, setSaving] = useState(false);
+
+  const handleSaveToken = async () => {
+    setSaving(true);
+    try {
+      if (token.length === 0) {
+        await tokenStore.clear();
+      } else {
+        await tokenStore.write(token);
+      }
+      saved(token);
+      Logger.info('coding-agent.settings.token_saved', {
+        cleared: token.length === 0,
+      });
+    } catch (cause) {
+      Logger.withError(cause).warn('coding-agent.settings.token_save_failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <View>
+      <Stack gap="xs">
+        <Text variant="strong" testID="ThreadSettingsTokenSection">API token</Text>
+        <TextField testID="ThreadSettingsToken" placeholder="Masked token" secure value={token} onChangeText={setDraft} />
+        <Button label="Save token" disabled={saving} onPress={() => void handleSaveToken()} testID="ThreadSettingsTokenSave" />
+      </Stack>
+    </View>
   );
 }
 

@@ -4,8 +4,8 @@ import {
   type ChatImageProps,
   type ChatImageViewerProps,
 } from '@lib/skin';
-import { X } from 'lucide-react-native';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import X from 'lucide-react-native/dist/esm/icons/x.mjs';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
   Easing,
@@ -58,36 +58,43 @@ export function ChatImageViewer({
 }: ChatImageViewerProps) {
   const colors = useChatPalette();
   const reduced = useReducedMotionEnabled() === true;
-  const shown = useRef(new Animated.Value(0)).current;
+  const [shown] = useState(() => new Animated.Value(0));
   const closing = useRef(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const easing = Easing.bezier(0.32, 0.72, 0, 1);
-  useEffect(() => {
-    if (closing.current) return;
-    const transition = Animated.timing(shown, {
-      toValue: 1,
-      duration: reduced ? 200 : 250,
+  const motion = useRef<Animated.CompositeAnimation | undefined>(undefined);
+  const root = useRef<unknown>(null);
+  const bindRoot = useCallback((surface: unknown) => {
+    root.current = surface;
+    if (!surface) queueMicrotask(() => {
+      if (!root.current) motion.current?.stop();
+    });
+  }, []);
+
+  function animate(toValue: 0 | 1, duration: number, done?: () => void) {
+    motion.current?.stop();
+    motion.current = Animated.timing(shown, {
+      toValue,
+      duration,
       easing,
       useNativeDriver: Platform.OS !== 'web',
     });
-    transition.start();
-    return () => transition.stop();
-  }, [shown, reduced]);
+    motion.current.start(({ finished }) => {
+      if (finished) done?.();
+    });
+  }
+  function show() {
+    if (!closing.current) animate(1, reduced ? 200 : 250);
+  }
   function close() {
     if (closing.current) return;
     closing.current = true;
-    Animated.timing(shown, {
-      toValue: 0,
-      duration: 200,
-      easing,
-      useNativeDriver: Platform.OS !== 'web',
-    }).start(({ finished }) => {
-      if (finished) onClose();
-    });
+    animate(0, 200, onClose);
   }
   return (
-    <Modal visible transparent animationType="none" onRequestClose={() => menuOpen ? setMenuOpen(false) : close()}>
+    <Modal visible transparent animationType="none" onShow={show} onRequestClose={() => menuOpen ? setMenuOpen(false) : close()}>
       <Animated.View
+        ref={bindRoot}
         style={{ flex: 1, backgroundColor: colors.bgBase, opacity: shown }}
       >
         <Animated.View

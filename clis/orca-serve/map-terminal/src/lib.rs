@@ -1,6 +1,11 @@
 //! Orca's terminal rows over rca's terminal group: `terminal.list`, `send`, `close`, `clearBuffer` and `rename`. An Orca terminal handle is
 //! `<workspace>:<terminal>` (a terminal's name never holds a colon), a worktree selector names the workspace to list, and nothing here touches a
 //! pty except through `terminal.subscribe`, which reads the tail and follows rca's attach stream.
+mod domain;
+mod infrastructure;
+
+use infrastructure::tabs;
+use infrastructure::subscribe;
 use agent_api_proto::Method as AgentMethod;
 use agent_api_terminal::{b64, code, ATTACH, CLEAR, CLOSE, LIST, OPEN, READ, RENAME, RESIZE, WRITE};
 use orca_core::wire::{Failure, RUNTIME_ERROR};
@@ -8,11 +13,6 @@ use orca_core::{Area, AgentApi, AgentError, Ctx, Kind, Method};
 use serde_json::{json, Value};
 
 #[allow(dead_code)] // the stream units that follow call these
-mod replay;
-pub mod binary;
-pub mod resume;
-mod subscribe;
-mod tabs;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
@@ -29,7 +29,7 @@ pub const TERMINAL_READ: &str = "terminal.read";
 pub const TERMINAL_SUBSCRIBE: &str = "terminal.subscribe";
 pub const TERMINAL_UNSUBSCRIBE: &str = "terminal.unsubscribe";
 pub const TERMINAL_OPEN_INPUT_SESSION: &str = "terminal.openInputSession";
-pub use tabs::{SESSION_TABS_ACTIVATE, SESSION_TABS_CLOSE, SESSION_TABS_CREATE_TERMINAL, SESSION_TABS_LIST, SESSION_TABS_SUBSCRIBE, SESSION_TABS_UNSUBSCRIBE};
+pub use infrastructure::tabs::{SESSION_TABS_ACTIVATE, SESSION_TABS_CLOSE, SESSION_TABS_CREATE_TERMINAL, SESSION_TABS_LIST, SESSION_TABS_SUBSCRIBE, SESSION_TABS_UNSUBSCRIBE};
 
 /// The agent methods this crate sends: a flow test holds the list to the methods really sent.
 pub const USES: &[AgentMethod] = &[LIST, WRITE, CLOSE, CLEAR, RENAME, RESIZE, OPEN, READ, ATTACH, orca_map_state::STATE_SET, orca_map_workspace::layout::THREAD_LIST];
@@ -443,3 +443,7 @@ fn read(agent: &dyn AgentApi, params: &Value) -> Result<Value, Failure> {
         "source": source,
     }}))
 }
+
+pub use domain::{resume};
+
+pub use infrastructure::{binary};

@@ -3,11 +3,11 @@ export {
   configureLogger,
   isLoggerConfigured,
   __resetLoggerConfig,
-} from './logger/Logger.js';
+} from './core/logger/Logger.js';
 
 export type {
   LoggerConfig,
   LogChain,
   WideEventFields,
   ErrorSerializer,
-} from './types.js';
+} from './core/types.js';

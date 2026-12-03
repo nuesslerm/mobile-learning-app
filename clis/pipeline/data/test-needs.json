@@ -24,6 +24,9 @@
   "harness-core": {
    "ffmpeg": "video_check spawns ffmpeg but no unit test runs it"
   },
+  "harness-flow": {
+   "playwright": "the unit tests of flow_goldens.rs read goldens from a temp folder; the Chromium launch beside them is run by the harness flow tests"
+  },
   "mimic-coverage-core": {
    "references": "reads the reference tree of the root it is given, tests build a temp tree"
   },
@@ -61,13 +64,8 @@
   "@backend/reporting-service": [
    "rust"
   ],
-  "@cli/harness-contracts": [],
-  "@cli/harness-data": [],
-  "@cli/harness-di": [],
   "@tooling/device-frame-ui": [],
-  "@cli/harness-use-cases": [],
   "@feature/coding-agent": [],
-  "@feature/service-report": [],
   "@feature/settings": [],
   "@lib/app-config": [],
   "@lib/app-di": [],
@@ -86,7 +84,6 @@
   "@lib/skin": [],
   "@lib/tamagui-design-system": [],
   "@lib/tamagui-skin": [],
-  "@lib/voice-edit-dsl": [],
   "@lib/webview-rpc": [],
   "@tooling/browser-harness": [],
   "agent-api-accounts": [

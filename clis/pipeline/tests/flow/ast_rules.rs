@@ -56,26 +56,26 @@ fn globs(root: &Path, rel: &str) -> Vec<String> {
     read(root, rel).lines().filter_map(|l| l.trim().strip_prefix("- \"").map(|g| g.trim_end_matches('"').to_string())).collect()
 }
 
-/// A service with a core and an rs crate, a contract crate, and a flat crate that declares itself pure.
+/// A service with a core and an rs crate, a contract crate, a pure lib, an adapter lib and a flat core.
 fn workspace(root: &Path) {
-    krate(root, "backend/svc/core", "svc-core", "type = \"rust-core\"", &[("lib.rs", ""), ("domain/mod.rs", ""), ("application/mod.rs", "")]);
-    krate(root, "backend/svc/rs", "svc-rs", "type = \"rust-rs\"", &[("lib.rs", ""), ("main.rs", ""), ("api/mod.rs", ""), ("infrastructure/mod.rs", "")]);
-    krate(root, "libraries/agent-api/wire", "wire", "type = \"rust-contract\"", &[("lib.rs", "")]);
-    krate(root, "backend/svc/group", "svc-group", "type = \"rust-flat-adapter\"\npure = true", &[("lib.rs", "")]);
-    krate(root, "backend/svc/adapter", "svc-adapter", "type = \"rust-flat-adapter\"", &[("lib.rs", "")]);
-    krate(root, "clis/tool/core", "tool-core", "type = \"rust-flat-core\"", &[("lib.rs", ""), ("domain/mod.rs", "")]);
+    krate(root, "backend/svc/core", "svc-core", "type = \"rust-service\"\npure = true", &[("lib.rs", ""), ("domain/mod.rs", ""), ("application/mod.rs", "")]);
+    krate(root, "backend/svc/rs", "svc-rs", "type = \"rust-service\"", &[("lib.rs", ""), ("main.rs", ""), ("api/mod.rs", ""), ("infrastructure/mod.rs", "")]);
+    krate(root, "libraries/agent-api/wire", "wire", "type = \"rust-lib\"\npure = true\nkernel = true", &[("lib.rs", ""), ("domain/mod.rs", "")]);
+    krate(root, "backend/svc/group", "svc-group", "type = \"rust-lib\"\npure = true", &[("lib.rs", ""), ("application/mod.rs", "")]);
+    krate(root, "backend/svc/adapter", "svc-adapter", "type = \"rust-lib\"", &[("lib.rs", ""), ("infrastructure/mod.rs", "")]);
+    krate(root, "clis/tool/core", "tool-core", "type = \"rust-lib\"\npure = true\nflat = true", &[("lib.rs", ""), ("domain/mod.rs", "")]);
 }
 
 #[test]
 fn the_globs_of_a_rule_are_the_ring_directories_of_the_packages_of_its_types() {
-    // Given rule files with an empty generated region, one per selector: a ring, two rings, a ring limited to two types, a type and a pure override
+    // Given rule files with an empty generated region, one per selector: a ring, two rings, a ring limited to a type, an option of the arch table and a pure override
     let dir = repo_with(&[
         entry("backend/arch-rules/domain.yml", json!({ "rings": ["domain"] })),
         entry("backend/arch-rules/inner.yml", json!({ "rings": ["domain", "application"] })),
-        entry("backend/arch-rules/trait.yml", json!({ "rings": ["domain", "api"], "types": ["rust-core", "rust-rs"] })),
-        entry("backend/arch-rules/contract.yml", json!({ "types": ["rust-contract"] })),
-        entry("backend/arch-rules/core.yml", json!({ "types": ["rust-core"], "pureOverride": true })),
-        entry("clis/arch-rules/flat.yml", json!({ "types": ["rust-flat-core"] })),
+        entry("backend/arch-rules/trait.yml", json!({ "rings": ["domain", "api"], "types": ["rust-service"] })),
+        entry("backend/arch-rules/contract.yml", json!({ "option": "kernel" })),
+        entry("backend/arch-rules/core.yml", json!({ "types": [], "pureOverride": true })),
+        entry("clis/arch-rules/flat.yml", json!({ "option": "flat" })),
     ]);
     let root = dir.path();
     workspace(root);
@@ -86,11 +86,11 @@ fn the_globs_of_a_rule_are_the_ring_directories_of_the_packages_of_its_types() {
     // When the regions are written
     layout(root, &["--write"]);
     // Then each file lists what its selector names, spelled from the directory of its own sgconfig.yml
-    assert_eq!(globs(root, "backend/arch-rules/domain.yml"), ["**/clis/tool/core/src/domain/**/*.rs", "**/svc/core/src/domain/**/*.rs"], "a flat core's optional domain ring is a domain too");
-    assert_eq!(globs(root, "backend/arch-rules/inner.yml"), ["**/clis/tool/core/src/domain/**/*.rs", "**/svc/core/src/application/**/*.rs", "**/svc/core/src/domain/**/*.rs"]);
+    assert_eq!(globs(root, "backend/arch-rules/domain.yml"), ["**/clis/tool/core/src/domain/**/*.rs", "**/libraries/agent-api/wire/src/domain/**/*.rs", "**/svc/core/src/domain/**/*.rs"], "a crate's domain ring is a domain whatever its type");
+    assert_eq!(globs(root, "backend/arch-rules/inner.yml"), ["**/clis/tool/core/src/domain/**/*.rs", "**/libraries/agent-api/wire/src/domain/**/*.rs", "**/svc/core/src/application/**/*.rs", "**/svc/core/src/domain/**/*.rs", "**/svc/group/src/application/**/*.rs"]);
     assert_eq!(globs(root, "backend/arch-rules/trait.yml"), ["**/svc/core/src/domain/**/*.rs", "**/svc/rs/src/api/**/*.rs"], "the flat core's domain ring may hold a port");
     assert_eq!(globs(root, "backend/arch-rules/contract.yml"), ["**/libraries/agent-api/wire/src/**/*.rs"]);
-    assert_eq!(globs(root, "backend/arch-rules/core.yml"), ["**/svc/core/src/**/*.rs", "**/svc/group/src/**/*.rs"], "a flat adapter that declares pure = true is a core; one that does not is not");
+    assert_eq!(globs(root, "backend/arch-rules/core.yml"), ["**/clis/tool/core/src/**/*.rs", "**/libraries/agent-api/wire/src/**/*.rs", "**/svc/core/src/**/*.rs", "**/svc/group/src/**/*.rs"], "every package that declares pure = true is a core, whatever its type; the adapter that does not is not");
     assert_eq!(globs(root, "clis/arch-rules/flat.yml"), ["**/tool/core/src/**/*.rs"]);
     assert!(drift(&layout(root, &[])).is_empty());
 }
@@ -98,25 +98,25 @@ fn the_globs_of_a_rule_are_the_ring_directories_of_the_packages_of_its_types() {
 #[test]
 fn a_package_typed_after_the_globs_were_written_is_drift_until_they_are_regenerated() {
     // Given written globs of the core rule and a second core typed afterwards
-    let dir = repo_with(&[entry("backend/arch-rules/core.yml", json!({ "types": ["rust-core"] }))]);
+    let dir = repo_with(&[entry("backend/arch-rules/core.yml", json!({ "types": [], "pureOverride": true }))]);
     let root = dir.path();
     workspace(root);
     put(root, "backend/arch-rules/core.yml", &format!("id: core\nfiles:\n{REGION}"));
     layout(root, &["--write"]);
-    krate(root, "backend/other/core", "other-core", "type = \"rust-core\"", &[("lib.rs", ""), ("domain/mod.rs", "")]);
+    krate(root, "backend/other/core", "other-core", "type = \"rust-service\"\npure = true", &[("lib.rs", ""), ("domain/mod.rs", "")]);
     // When the check runs, and then writes
     let stale = drift(&layout(root, &["--strict"]));
     layout(root, &["--write"]);
     // Then the stale file is named, and the regenerated one covers the new crate the day it is typed
     assert!(stale.iter().any(|m| m.starts_with("backend/arch-rules/core.yml: region ast-grep-files is stale")), "{stale:?}");
-    assert_eq!(globs(root, "backend/arch-rules/core.yml"), ["**/other/core/src/**/*.rs", "**/svc/core/src/**/*.rs"]);
+    assert_eq!(globs(root, "backend/arch-rules/core.yml"), ["**/clis/tool/core/src/**/*.rs", "**/libraries/agent-api/wire/src/**/*.rs", "**/other/core/src/**/*.rs", "**/svc/core/src/**/*.rs", "**/svc/group/src/**/*.rs"]);
     assert!(drift(&layout(root, &["--strict"])).is_empty());
 }
 
 #[test]
 fn a_hand_listed_glob_inside_the_region_is_overwritten() {
     // Given a rule whose region holds a hand-written glob for an untyped crate
-    let dir = repo_with(&[entry("backend/arch-rules/contract.yml", json!({ "types": ["rust-contract"] }))]);
+    let dir = repo_with(&[entry("backend/arch-rules/contract.yml", json!({ "option": "kernel" }))]);
     let root = dir.path();
     workspace(root);
     put(root, "backend/arch-rules/contract.yml", "id: contract\nfiles:\n  # BEGIN generated:ast-grep-files\n  - \"**/libraries/hand/listed/src/**/*.rs\"\n  # END generated:ast-grep-files\nignores:\n  - \"**/src/testing.rs\"\n");
@@ -171,17 +171,17 @@ fn the_real_rules_catch_planted_violations_in_the_packages_the_types_name_and_pa
         let (head, tail) = (text.split("# BEGIN generated:ast-grep-files").next().unwrap(), text.split("# END generated:ast-grep-files").nth(1).unwrap());
         put(root, file, &format!("{head}# BEGIN generated:ast-grep-files\n  # END generated:ast-grep-files{tail}"));
     }
-    krate(root, "backend/svc/core", "svc-core", "type = \"rust-core\"", &[
+    krate(root, "backend/svc/core", "svc-core", "type = \"rust-service\"\npure = true", &[
         ("lib.rs", ""),
         ("domain/mod.rs", "pub trait Clock { fn now(&self) -> u64; }\n"),
         ("domain/layers.rs", "use crate::application::ports::Port;\n"),
         ("application/mod.rs", "use crate::domain::*;\n"),
     ]);
-    krate(root, "backend/svc/rs", "svc-rs", "type = \"rust-rs\"", &[("lib.rs", ""), ("main.rs", ""), ("api/mod.rs", "pub trait Ext { fn go(&self); }\n"), ("infrastructure/mod.rs", "")]);
-    krate(root, "libraries/agent-api/wire", "wire", "type = \"rust-contract\"", &[("lib.rs", "use std::fs;\n")]);
-    krate(root, "backend/svc/group", "svc-group", "type = \"rust-flat-adapter\"\npure = true", &[("lib.rs", "use std::env;\n")]);
-    krate(root, "clis/tool/core", "tool-core", "type = \"rust-flat-core\"", &[("lib.rs", "use std::process::Command;\n")]);
-    krate(root, "backend/svc/adapter", "svc-adapter", "type = \"rust-flat-adapter\"", &[("lib.rs", "use std::fs;\nuse std::env;\npub trait Port {}\n")]);
+    krate(root, "backend/svc/rs", "svc-rs", "type = \"rust-service\"", &[("lib.rs", ""), ("main.rs", ""), ("api/mod.rs", "pub trait Ext { fn go(&self); }\n"), ("infrastructure/mod.rs", "")]);
+    krate(root, "libraries/agent-api/wire", "wire", "type = \"rust-lib\"\npure = true\nkernel = true", &[("lib.rs", "use std::fs;\n")]);
+    krate(root, "backend/svc/group", "svc-group", "type = \"rust-lib\"\npure = true", &[("lib.rs", "use std::env;\n")]);
+    krate(root, "clis/tool/core", "tool-core", "type = \"rust-lib\"\npure = true\nflat = true", &[("lib.rs", "use std::process::Command;\n")]);
+    krate(root, "backend/svc/adapter", "svc-adapter", "type = \"rust-lib\"", &[("lib.rs", "use std::fs;\nuse std::env;\npub trait Port {}\n")]);
     layout(root, &["--write"]);
     // When ast-grep scans the throwaway repo
     let found = scan(root, &bin);

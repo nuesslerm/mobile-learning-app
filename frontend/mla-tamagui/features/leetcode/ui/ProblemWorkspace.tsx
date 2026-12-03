@@ -7,7 +7,7 @@ import { PlanTab, type PlanEditor } from '../plan';
 import { useBlockViewSettingStore } from '../state/blockViewSettingStore';
 import { useLeetCodeFlag } from '../state/useLeetCodeFlag';
 import { BlockView, type BlocksSource } from './blocks/BlockView';
-import { ProblemEditorScreen } from './ProblemEditorScreen';
+import { ProblemEditorScreen, type WorkspaceEditorHandle } from './ProblemEditorScreen';
 
 const SWIPE_ACTIVATE_DX = 20;
 const SWIPE_THRESHOLD_PX = 60;
@@ -42,7 +42,7 @@ export function ProblemWorkspace({ id, seed, lang }: { id?: string; seed?: strin
 function TabbedWorkspace({ id, seed, lang, plan, blocks }: { id?: string; seed?: string; lang?: 'javascript'; plan: boolean; blocks: boolean }) {
   const { colors } = useSkinTheme();
   const [picked, setTab] = React.useState<WorkspaceTab>('code');
-  const [api, setApi] = React.useState<PlanEditor | null>(null);
+  const [api, setApi] = React.useState<WorkspaceEditorHandle | null>(null);
   const [blocksSource, setBlocksSource] = React.useState<BlocksSource | null>(null);
   const order = React.useMemo<WorkspaceTab[]>(() => [...(plan ? (['plan'] as const) : []), 'code', ...(blocks ? (['blocks'] as const) : [])], [plan, blocks]);
   const tab = order.includes(picked) ? picked : 'code';
@@ -53,6 +53,16 @@ function TabbedWorkspace({ id, seed, lang, plan, blocks }: { id?: string; seed?:
   const consoleOpenRef = React.useRef(false);
   const handleConsoleOpenChange = React.useCallback((open: boolean) => {
     consoleOpenRef.current = open;
+  }, []);
+
+  const editorApi = React.useRef<WorkspaceEditorHandle | null>(null);
+  const bindWorkspaceEditor = React.useCallback((installed: WorkspaceEditorHandle | null) => {
+    editorApi.current = installed;
+    setApi(installed);
+  }, []);
+  const selectTab = React.useCallback((next: WorkspaceTab) => {
+    if (tabRef.current === 'code' && next !== 'code') editorApi.current?.leaveCodeTab();
+    setTab(next);
   }, []);
 
   const panResponder = React.useMemo(
@@ -67,15 +77,15 @@ function TabbedWorkspace({ id, seed, lang, plan, blocks }: { id?: string; seed?:
         onPanResponderRelease: (_event, gesture) => {
           const at = orderRef.current.indexOf(tabRef.current);
           const next = orderRef.current[gesture.dx > SWIPE_THRESHOLD_PX ? at - 1 : gesture.dx < -SWIPE_THRESHOLD_PX ? at + 1 : at];
-          if (next) setTab(next);
+          if (next) selectTab(next);
         },
       }),
-    []
+    [selectTab]
   );
 
   const handleTabChange = React.useCallback(
-    (next: string) => setTab(next as WorkspaceTab),
-    []
+    (next: string) => selectTab(next as WorkspaceTab),
+    [selectTab]
   );
 
   return (
@@ -96,7 +106,7 @@ function TabbedWorkspace({ id, seed, lang, plan, blocks }: { id?: string; seed?:
         {...(Platform.OS !== 'web' && tab !== 'code' ? ({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const) : {})}
         style={[{ flex: 1, display: tab === 'code' || Platform.OS !== 'web' ? 'flex' : 'none' }, Platform.OS !== 'web' && tab !== 'code' ? HIDDEN_KEPT : null]}
       >
-        <ProblemEditorScreen id={id} seed={seed} lang={lang} onWorkspaceApi={setApi} active={tab === 'code'} onConsoleOpenChange={handleConsoleOpenChange} onBlocksSource={setBlocksSource} />
+        <ProblemEditorScreen id={id} seed={seed} lang={lang} workspaceRef={bindWorkspaceEditor} onConsoleOpenChange={handleConsoleOpenChange} onBlocksSource={setBlocksSource} />
       </View>
       {plan ? (
         <View {...panel} style={{ flex: 1, display: tab === 'plan' ? 'flex' : 'none' }}>

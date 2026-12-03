@@ -1,0 +1,51 @@
+dofile("clis/conductor-serve/tests/fixtures/conductor/quick-start.lua")
+dofile("clis/conductor-serve/tests/fixtures/conductor/workspace-chat.lua")
+
+local tabs = "[role='tablist']:has([aria-label^='Close chat'])"
+local tabGroup = "div.contents:has(> button[role='tab'][aria-label^='Close chat'])"
+local first = {css = tabs .. " " .. tabGroup .. ":has(~ div.contents > button[role='tab']) > button[role='tab']"}
+local second = {css = tabs .. " " .. tabGroup .. " ~ div.contents > button[role='tab'][aria-label^='Close chat']"}
+local composer = {id = "composer-input"}
+local draft = "Reference draft in the second chat."
+
+run_flow("Given two chats, when switching tabs, then the draft stays with its chat", function()
+  device:tap_on(composer)
+  device:input_text(draft)
+  device:assert_visible({id = composer.id, text = draft})
+  device:tap_on(first)
+  device:assert_not_visible({id = composer.id, text = draft})
+  device:tap_on(second)
+  device:assert_visible({id = composer.id, text = draft})
+end)
+
+local disconnected_issue_picker = dofile("clis/conductor-serve/tests/fixtures/conductor/disconnected-issue-picker.lua")
+disconnected_issue_picker(draft)
+
+dofile("clis/conductor-serve/tests/fixtures/conductor/tab-reopen.lua")(true)
+
+dofile("clis/conductor-serve/tests/fixtures/conductor/composer-effort.lua")
+
+run_flow("Given the composer add menu, when selecting Plan mode, then the menu closes", function()
+  device:tap_on({point = "67.6%,94.3%"}, {label = "Open add menu"})
+  device:assert_visible({text = "Add attachment"})
+  device:assert_visible({text = "Link workspaces"})
+  device:tap_on({text = "Plan mode"})
+  device:assert_not_visible({text = "Add attachment"})
+  device:assert_visible(composer)
+end)
+
+run_flow("Given the context control, when opening it, then context and usage are visible", function()
+  device:tap_on({point = "65.5%,94.3%"}, {label = "Open context and usage"})
+  device:assert_visible({text = "Context"})
+  device:assert_visible({text = "Usage"})
+  device:tap_on({point = "50%,42%"}, {label = "Dismiss context and usage"})
+end)
+
+dofile("clis/conductor-serve/tests/fixtures/conductor/slash-command-filter.lua")
+
+dofile("clis/conductor-serve/tests/fixtures/conductor/tab-reset.lua")
+
+dofile("clis/conductor-serve/tests/fixtures/conductor/send-stream.lua")
+dofile("clis/conductor-serve/tests/fixtures/conductor/mapper-context-usage.lua")
+dofile("clis/conductor-serve/tests/fixtures/conductor/stream-history.lua")
+dofile("clis/conductor-serve/tests/fixtures/conductor/transcript-search.lua")

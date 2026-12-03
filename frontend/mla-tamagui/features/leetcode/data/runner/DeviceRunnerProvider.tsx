@@ -1,4 +1,6 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useOnUnmount } from '@lib/effects';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import type { CodeRunnerPort } from '../../domain/ports';
 import { createJavaScriptRunner } from '../javascript/javascriptRunner';
@@ -53,18 +55,17 @@ export function DeviceRunnerProvider({ children, modules = defaultModules, pageH
       router: createDeviceRunnerRouter({ python3: pythonRunner, javascript: javascriptRunner }),
     };
   });
-  useEffect(
-    () => () => {
-      python.dispose();
-      javascript.dispose();
-    },
-    [python, javascript]
-  );
+  useOnUnmount(() => {
+    python.dispose();
+    javascript.dispose();
+  });
   return (
     <RunnerContext.Provider value={router}>
       {children}
-      <HiddenRunnerPage view={pythonView} testID="PyodideHostWebView" fileAccess />
-      <HiddenRunnerPage view={javascriptView} testID="JavaScriptHostWebView" />
+      <View collapsable={false} pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <HiddenRunnerPage view={pythonView} testID="PyodideHostWebView" fileAccess />
+        <HiddenRunnerPage view={javascriptView} testID="JavaScriptHostWebView" />
+      </View>
     </RunnerContext.Provider>
   );
 }

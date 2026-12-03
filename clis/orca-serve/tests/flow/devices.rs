@@ -1,6 +1,6 @@
 //! The paired-devices file under concurrent writers: no registration is lost, whether the writers are instances in one process or processes.
 use orca_crypto::ports::{Device, DeviceRegistry};
-use orca_serve::adapters::FileDevices;
+use orca_serve::infrastructure::FileDevices;
 use serde_json::Value;
 use std::process::{Command, Stdio};
 

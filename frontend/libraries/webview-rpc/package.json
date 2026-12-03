@@ -1,6 +1,6 @@
 {
   "name": "@lib/webview-rpc",
-  "arch": { "type": "hexagonal-library" },
+  "arch": { "type": "ts-lib" },
   "version": "0.0.1",
   "private": true,
   "description": "A typed request/response and event protocol over a WebView's message channel: ids, results, typed errors, timeouts, a protocol version. A pure core, host and page transports for react-native-webview and its web twin, and a loopback double.",

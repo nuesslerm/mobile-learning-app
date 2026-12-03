@@ -97,3 +97,50 @@ impl<'a> CheckoutScript<'a> {
 fn commit_id(head: &str) -> bool {
     matches!(head.len(), 40 | 64) && head.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
+
+    fn invoke(resource: &str) -> Value {
+        json!({ "cmd": "execute_shell_command", "args": { "command": format!("PREFIX {resource}"), "resourceCommand": resource } })
+    }
+
+    fn script(branch_line: &str) -> String {
+        format!("cat > \"/tmp/setup.sh\" << 'CONDUCTOR_EOF_1'\nset -e\ncd \"/repo\"\n{branch_line}\nCONDUCTOR_EOF_1\n")
+    }
+
+    #[test]
+    fn given_a_checkout_script_with_a_new_branch_when_it_is_parsed_then_the_path_branch_and_head_are_read() {
+        let value = invoke(&script(&format!("git worktree add '/wt/a' -b 'feature' '{HEAD}'")));
+        let parsed = CheckoutScript::parse(&value).unwrap();
+        assert_eq!((parsed.path, parsed.branch, parsed.head), ("/wt/a", "feature", Some(HEAD)));
+    }
+
+    #[test]
+    fn given_a_checkout_script_of_an_existing_branch_when_it_is_parsed_then_there_is_no_head() {
+        let value = invoke(&script("git worktree add '/wt/a' 'main'"));
+        assert_eq!(CheckoutScript::parse(&value).unwrap().head, None);
+    }
+
+    #[test]
+    fn given_a_script_that_is_not_exactly_the_checkout_shape_when_parsed_then_it_is_refused() {
+        assert!(CheckoutScript::parse(&json!({ "cmd": "other" })).is_none());
+        assert!(CheckoutScript::parse(&invoke(&script("git worktree add 'relative' 'main'"))).is_none(), "the path must be absolute");
+        assert!(CheckoutScript::parse(&invoke(&script("git worktree add '/wt/a' -b 'f' 'nothex'"))).is_none());
+        assert!(CheckoutScript::parse(&invoke(&format!("{}rm -rf /\n", script("git worktree add '/wt/a' 'main'")))).is_none(), "nothing may follow the delimiter");
+    }
+
+    #[test]
+    fn given_a_parsed_script_when_the_checkout_is_verified_then_the_frame_runs_the_head_and_branch_checks_and_keeps_the_prefix() {
+        let value = invoke(&script("git worktree add '/wt/a' 'main'"));
+        let frame = CheckoutScript::parse(&value).unwrap().verify_checkout(&value, HEAD).unwrap();
+        let command = frame["args"]["command"].as_str().unwrap();
+        assert!(command.starts_with("PREFIX "));
+        assert!(command.contains(&format!("= '{HEAD}'")) && command.contains("refs/heads/main"));
+        assert!(CheckoutScript::parse(&value).unwrap().verify_checkout(&value, "short").is_none());
+    }
+}

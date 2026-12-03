@@ -1,5 +1,5 @@
 import { useSkinTheme } from '@lib/skin';
-import { useCallback, useEffect, useReducer, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Circle, Path, Polygon } from 'react-native-svg';
@@ -59,24 +59,6 @@ const TEMPLATE_SCALE = 0.82;
  * release: lifting every finger sample would re-render the whole screen at
  * touch rate.
  */
-type StrokeState = { current: Stroke | null; done: Stroke | null };
-type StrokeAction = { type: 'begin' | 'extend'; point: Point } | { type: 'end' } | { type: 'handed-over' };
-
-function strokeReducer(state: StrokeState, action: StrokeAction): StrokeState {
-  switch (action.type) {
-    case 'begin':
-      return { ...state, current: [action.point] };
-    case 'extend':
-      return { ...state, current: state.current ? appendPoint(state.current, action.point) : [action.point] };
-    case 'end':
-      return state.current === null
-        ? state
-        : { current: null, done: state.current.length > 0 ? state.current : state.done };
-    case 'handed-over':
-      return { ...state, done: null };
-  }
-}
-
 export function TracingCanvasSvg({
   glyph,
   strokes,
@@ -98,14 +80,8 @@ export function TracingCanvasSvg({
     width: 0,
     height: 0,
   });
-  // A finished stroke is handed to `onStroke` from an effect, never from the reducer: calling the parent while this
-  // component renders makes React report an update of the screen during render.
-  const [{ current, done }, dispatch] = useReducer(strokeReducer, { current: null, done: null });
-  useEffect(() => {
-    if (!done) return;
-    onStroke(done);
-    dispatch({ type: 'handed-over' });
-  }, [done, onStroke]);
+  const [current, setCurrent] = useState<Stroke | null>(null);
+  const drawing = useRef<Stroke | null>(null);
 
   const handleLayout = useCallback(
     (event: LayoutChangeEvent) => {
@@ -119,9 +95,19 @@ export function TracingCanvasSvg({
     [onSizeChange]
   );
 
-  const beginStroke = useCallback((point: Point) => dispatch({ type: 'begin', point }), []);
-  const extendStroke = useCallback((point: Point) => dispatch({ type: 'extend', point }), []);
-  const endStroke = useCallback(() => dispatch({ type: 'end' }), []);
+  const draw = (stroke: Stroke | null) => {
+    drawing.current = stroke;
+    setCurrent(stroke);
+  };
+  const beginStroke = (point: Point) => draw([point]);
+  const extendStroke = (point: Point) => draw(drawing.current ? appendPoint(drawing.current, point) : [point]);
+  // onEnd and onFinalize both fire for one release: the first hands the stroke to the parent, the second finds none
+  const endStroke = () => {
+    const stroke = drawing.current;
+    if (stroke === null) return;
+    draw(null);
+    if (stroke.length > 0) onStroke(stroke);
+  };
 
   // runOnJS(true) keeps every callback on the JS thread: the stroke lives in
   // React state, and a worklet cannot call setState.

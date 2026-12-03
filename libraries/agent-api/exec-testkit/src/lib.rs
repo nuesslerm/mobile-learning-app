@@ -23,35 +23,21 @@
 //!   `OpencodeServer::start_scripted` points an opencode at it, so the run needs no network and no key.
 //! - `Tap`: a recording WebSocket proxy between a mapper or an executor and the service, which keeps the agent API calls and executor tools
 //!   that went through it; `trace` turns windows on it into the method-hit trace of a chain run and the run record `wf test publish` takes.
-pub mod app_server;
-pub mod cassette;
-pub mod claude;
-pub mod cli;
-pub mod devserver;
-pub mod executor;
-pub mod hosted;
-pub mod model;
-pub mod opencode;
-pub mod opencode_live;
-pub mod recordings;
-pub mod repo;
-pub mod script;
-pub mod service;
-pub mod tap;
-pub mod trace;
 
-pub use cassette::{Cassette, Interaction};
-pub use cli::ScriptedCli;
-pub use executor::RcaExec;
-pub use hosted::{HostedClis, Rule, Start};
-pub use model::FakeModel;
-pub use opencode::OpencodeServer;
-pub use recordings::Recording;
-pub use repo::{git_env, TempRepo};
-pub use script::{Frame, Invocation, Run, Script, Step, Turn};
-pub use service::RcaService;
-pub use tap::{Seen, Tap};
-pub use trace::{attribute, write_replay_record, Case, Suite};
+mod testing;
+
+pub use testing::cassette::{Cassette, Interaction};
+pub use testing::cli::ScriptedCli;
+pub use testing::executor::RcaExec;
+pub use testing::hosted::{HostedClis, Rule, Start};
+pub use testing::model::FakeModel;
+pub use testing::opencode::OpencodeServer;
+pub use testing::recordings::Recording;
+pub use testing::repo::{git_env, TempRepo};
+pub use testing::script::{Frame, Invocation, Run, Script, Step, Turn};
+pub use testing::service::RcaService;
+pub use testing::tap::{Seen, Tap};
+pub use testing::trace::{attribute, write_replay_record, Case, Suite};
 
 /// A stub that never ends on its own: it ends when its parent does (the test that spawned it), so a hung stub cannot outlive its test
 /// and hold the lock `cargo` runs under, and at the latest after ten minutes.
@@ -100,3 +86,5 @@ pub fn performance_catalog(dir: &std::path::Path) -> Vec<(serde_json::Value, ser
         (row.clone(), input)
     }).collect()
 }
+
+pub use testing::{app_server, cassette, claude, cli, devserver, executor, hosted, model, opencode, opencode_live, recordings, repo, script, service, tap, trace};

@@ -1,16 +1,9 @@
-import { useEffect } from 'react';
+import type { ThreadId } from '@app/remote-chat-agent-contracts/orchestration';
 import { useLocalSearchParams } from 'expo-router';
 
-import { useThreadSettingsRequestStore } from '../state/threadSettingsRequestStore';
 import { ThreadSettingsSheet } from './ThreadSettingsSheet';
 
 export function ThreadSettingsOverlay() {
   const { threadId } = useLocalSearchParams<{ threadId: string }>();
-  const request = useThreadSettingsRequestStore((state) => state.request);
-
-  useEffect(() => {
-    if (threadId !== undefined) request({ threadId });
-  }, [threadId, request]);
-
-  return <ThreadSettingsSheet />;
+  return threadId === undefined ? null : <ThreadSettingsSheet key={threadId} threadId={threadId as ThreadId} />;
 }

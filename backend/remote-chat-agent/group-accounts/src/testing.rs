@@ -1,5 +1,5 @@
 //! The doubles of the crate's ports: the providers' directories in memory, a login that plays a script, and a model that answers from a fixture.
-use crate::ports::{AccountError, Completed, Completion, LoginRun, ModelApi, ModelError, ProviderAccounts, ProviderDirs, ProviderLogin};
+use crate::application::ports::{AccountError, Completed, Completion, LoginRun, ModelApi, ModelError, ProviderAccounts, ProviderDirs, ProviderLogin};
 use agent_api_accounts::{Limits, ResetOutcome, Updated};
 use async_trait::async_trait;
 use rca_cli_driver::domain::{Driver, LoginMethod};

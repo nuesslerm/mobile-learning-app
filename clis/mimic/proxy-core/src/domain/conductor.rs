@@ -182,31 +182,116 @@ pub fn normalize_sidecar_request_id(value: &mut Value) {
     }
 }
 
-fn sidecar_cancel(value: &Value) -> Option<Value> {
+fn sidecar_call(value: &Value) -> Option<Value> {
     if kind(value) != Some("invoke") || value["cmd"] != "rpc_to_sidecar" {
         return None;
     }
     let message: Value = serde_json::from_str(value["args"]["line"].as_str()?).ok()?;
-    (message["jsonrpc"] == "2.0" && message["method"] == "cancel"
-        && message["params"]["type"] == "cancel" && message["params"]["id"].is_string())
+    (message["jsonrpc"] == "2.0" && message["method"].is_string()
+        && message["method"] == message["params"]["type"] && message["params"]["id"].is_string())
         .then_some(message)
 }
 
-pub(super) fn cancel_target(value: &Value) -> Option<String> {
-    Some(sidecar_cancel(value)?["params"]["id"].as_str()?.to_owned())
+pub(super) fn bind_query_workspace_name(value: &mut Value, bindings: &super::bindings::Bindings) {
+    let Some(mut message) = sidecar_call(value) else { return };
+    if message["method"] != "query" { return }
+    let Some(Value::String(name)) = message.pointer_mut("/params/options/conductorEnv/CONDUCTOR_WORKSPACE_NAME") else { return };
+    let recorded = bindings.text(name);
+    if recorded != *name {
+        *name = recorded;
+        value["args"]["line"] = json!(canonical_string(&message));
+    }
 }
 
-pub(super) fn normalize_cancel_trace(value: &mut Value) {
-    let Some(mut message) = sidecar_cancel(value) else { return };
-    let Some(trace) = message["params"]["traceparent"].as_str() else { return };
+pub(super) fn query_turn(value: &Value) -> Option<String> {
+    let message = sidecar_call(value)?;
+    if message["method"] != "query" { return None }
+    Some(message["params"]["options"]["turnId"].as_str()?.to_owned())
+}
+
+pub(super) fn cancel_target(value: &Value) -> Option<(String, Option<String>)> {
+    let message = sidecar_call(value)?;
+    if message["method"] != "cancel" { return None }
+    let params = &message["params"];
+    Some((params["id"].as_str()?.to_owned(), params["turnId"].as_str().map(str::to_owned)))
+}
+
+pub(super) fn query_chat(value: &Value) -> Option<String> {
+    let message = sidecar_call(value)?;
+    if message["method"] != "query" {
+        return None;
+    }
+    message["params"]["id"].as_str().map(str::to_owned)
+}
+
+pub(super) fn user_abort_chat(value: &Value) -> Option<String> {
+    if kind(value) != Some("event") || value["event"] != "rpc_from_sidecar" {
+        return None;
+    }
+    let message: Value = serde_json::from_str(value["payload"]["line"].as_str()?).ok()?;
+    let params = &message["params"];
+    let reason = match message["method"].as_str()? {
+        "queryError" => &params["error"],
+        "sessionStateNotification" => &params["updatedLiveState"]["error"],
+        _ => return None,
+    };
+    (message["jsonrpc"] == "2.0" && reason == "aborted by user")
+        .then(|| params["id"].as_str().map(str::to_owned)).flatten()
+}
+
+pub(super) fn normalize_sidecar_trace(value: &mut Value) {
+    let Some(mut message) = sidecar_call(value) else { return };
+    let trace_field = match message["method"].as_str() {
+        Some("cancel") => "/params/traceparent",
+        Some("query") => "/params/options/traceparent",
+        _ => return,
+    };
+    let Some(field) = message.pointer_mut(trace_field) else { return };
+    let Some(trace) = field.as_str() else { return };
     let parts: Vec<_> = trace.split('-').collect();
     if let ["00", trace_id, span_id, flags] = parts.as_slice() {
         let hex = |part: &str, length| part.len() == length && part.bytes().all(|byte| byte.is_ascii_hexdigit());
         if hex(trace_id, 32) && hex(span_id, 16) && hex(flags, 2) {
-            message["params"]["traceparent"] = json!(format!("00-<trace>-<span>-{flags}"));
+            *field = json!(format!("00-<trace>-<span>-{flags}"));
         }
     }
     value["args"]["line"] = json!(canonical_string(&message));
+}
+
+pub(super) fn history_lookup_values(value: &Value) -> Option<(&str, Value)> {
+    if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|select" {
+        return None;
+    }
+    let sql = value["args"]["query"].as_str()?.trim_start();
+    if !sql.starts_with("WITH requested_ids AS MATERIALIZED (")
+        || !sql.contains("json_each(?)")
+        || !sql.contains("FROM session_messages")
+    {
+        return None;
+    }
+    let (identities, sessions) = value["args"]["values"].as_array()?.split_first()?;
+    let chat = sessions.first()?.as_str()?;
+    if sessions.len() != 7 || !super::bindings::is_uuid(chat)
+        || !sessions.iter().all(|arg| arg.as_str() == Some(chat))
+    {
+        return None;
+    }
+    let identities: Value = serde_json::from_str(identities.as_str()?).ok()?;
+    identities.is_array().then(|| (sql, json!([identities, chat])))
+}
+
+pub(super) fn project_history_ids(reply: &mut Value, bindings: &super::bindings::Bindings) {
+    if kind(reply) != Some("response") || bindings.is_empty() {
+        return;
+    }
+    let Some(rows) = reply["result"].as_array_mut() else { return };
+    for row in rows {
+        for field in ["id", "session_id", "turn_id", "sdk_message_id", "last_assistant_message_id"] {
+            if let Some(Value::String(id)) = row.get_mut(field) {
+                *id = bindings.text(id);
+            }
+        }
+    }
 }
 
 pub(super) fn inserted_chat(value: &Value) -> Option<&str> {
@@ -318,11 +403,26 @@ impl<'a> WorkspaceRefProbe<'a> {
         };
         let (name, suffix) = branch.split_once('/').unwrap_or((branch, ""));
         if name.is_empty() || !name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-            || (branch.contains('/') && (suffix.is_empty() || !suffix.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())))
+            || (branch.contains('/') && (suffix.is_empty() || !suffix.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')))
         {
             return None;
         }
         Some(Self { repository, branch, origin })
+    }
+
+    pub(super) fn bind_renamed_ref(&self, invoke: &mut Value, bindings: &super::bindings::Bindings) {
+        let Some((name, suffix)) = self.branch.split_once('/') else { return };
+        let recorded_name = bindings.text(name);
+        if recorded_name == name || bindings.text(self.repository).rsplit('/').next() != Some(recorded_name.as_str()) {
+            return;
+        }
+        let live_tail = format!("{}'", self.branch);
+        let recorded_tail = format!("{recorded_name}/{suffix}'");
+        for field in ["resourceCommand", "command"] {
+            if let Some(prefix) = invoke["args"][field].as_str().and_then(|command| command.strip_suffix(&live_tail)) {
+                invoke["args"][field] = json!(format!("{prefix}{recorded_tail}"));
+            }
+        }
     }
 
     pub(super) fn mask(&self, invoke: &mut Value) -> Option<()> {

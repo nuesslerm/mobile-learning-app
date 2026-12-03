@@ -77,6 +77,7 @@ permissions:
 
 env:
   WF_CI_LABEL: ${{ inputs.label }}
+  WF_CI_DASHBOARD_URL: ${{ vars.CI_DASHBOARD_URL }}
   # the pre-push hook runs no stage (lefthook.yml), so a push to dev seeds nothing for CI to replay: the comment and the cache-health verb both judge without the gate
   WF_CI_PUSH_GATE: "off"
   npm_config_manage_package_manager_versions: "false"
@@ -208,7 +209,6 @@ jobs:
       android_e2e_tests: ${{ steps.plan.outputs.android_e2e_tests }}
       ios_e2e_tests: ${{ steps.plan.outputs.ios_e2e_tests }}
       native_t3_recordings: ${{ steps.native_t3.outputs.run }}
-      native_conductor_recordings: ${{ steps.native_conductor.outputs.run }}
       native_samples: ${{ steps.plan.outputs.native_samples }}
       shards: ${{ steps.shards.outputs.list }}
       shard_count: ${{ steps.shards.outputs.count }}
@@ -253,20 +253,6 @@ jobs:
           if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
           if git diff --quiet "$base" "$GITHUB_SHA" -- .github/workflows/native-t3-recordings.yml \
             clis/mimic/cli/tests/fixtures/native-t3 tooling/t3-conformance/t3-pin.json; then
-            echo 'run=false' >> "$GITHUB_OUTPUT"
-          else
-            echo 'run=true' >> "$GITHUB_OUTPUT"
-          fi
-      - name: Check native Conductor recording inputs
-        id: native_conductor
-        if: ${{ inputs.stages == 'core' && inputs.area == 'cli' && github.event_name == 'push' }}
-        env:
-          BEFORE: ${{ github.event.before }}
-        run: |
-          base=$BEFORE
-          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
-          if git diff --quiet "$base" "$GITHUB_SHA" -- .github/workflows/native-conductor-recordings.yml \
-            clis/mimic/cli/src/conductor clis/mimic/cli/tests/fixtures/conductor clis/conductor-serve; then
             echo 'run=false' >> "$GITHUB_OUTPUT"
           else
             echo 'run=true' >> "$GITHUB_OUTPUT"
@@ -458,7 +444,7 @@ jobs:
         run: |
           base=$BEFORE
           if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$GITHUB_SHA^"; fi
-          if ! git diff --quiet "$base" "$GITHUB_SHA" -- infra/local-rca infra/local-rca-deploy clis/deploy/azure/test_payload.py .github/workflows/pipeline.yml; then
+          if ! git diff --quiet "$base" "$GITHUB_SHA" -- infra/local-rca clis/deploy/azure/test_payload.py .github/workflows/pipeline.yml; then
             echo 'changed=true' >> "$GITHUB_OUTPUT"
           fi
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
@@ -473,10 +459,8 @@ jobs:
           terraform -chdir=infra/local-rca init -backend=false -input=false -lockfile=readonly
           terraform -chdir=infra/local-rca validate -no-color
           terraform -chdir=infra/local-rca test -no-color
-          terraform -chdir=infra/local-rca-deploy fmt -check
-          terraform -chdir=infra/local-rca-deploy init -backend=false -input=false -lockfile=readonly
-          terraform -chdir=infra/local-rca-deploy validate -no-color
-          terraform -chdir=infra/local-rca-deploy test -no-color
+          sh -n infra/local-rca/deploy
+          sh -n infra/local-rca/launch
           python3 clis/deploy/azure/test_payload.py "$GITHUB_SHA" | sh -n
       - uses: ./.github/actions/hosted-stats
         if: ${{ always() }}
@@ -784,7 +768,7 @@ jobs:
   mac-rca-test:
     name: Deploy and verify RCA on the Mac
     needs: [plan, deploy-build, integration-tests]
-    if: ${{ !cancelled() && inputs.ship && github.ref == 'refs/heads/dev' && needs.plan.outputs.image_map == 'azure-rca' && contains(github.event.head_commit.message, '[deploy:rca-test]') && needs.deploy-build.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.integration-tests.result) && vars.RCA_MAC_TEST_SSH_KEY_ID != '' && vars.RCA_MAC_TEST_SSH_HOST != '' && vars.RCA_MAC_TEST_SSH_HOST_KEY != '' }}
+    if: ${{ !cancelled() && inputs.ship && github.ref == 'refs/heads/dev' && needs.plan.outputs.image_map == 'azure-rca' && contains(github.event.head_commit.message, '[deploy:rca-test]') && needs.deploy-build.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.integration-tests.result) && vars.RCA_MAC_TEST_SSH_KEY_ID != '' && vars.RCA_MAC_TEST_SSH_HOST != '' && vars.RCA_MAC_TEST_SSH_HOST_KEY != '' && vars.RCA_MAC_TEST_SSH_USER != '' }}
     concurrency:
       group: rca-test-deploy-mac
       cancel-in-progress: false
@@ -810,6 +794,7 @@ jobs:
         env:
           RCA_TEST_HOST: ${{ vars.RCA_MAC_TEST_SSH_HOST }}
           RCA_TEST_HOST_KEY: ${{ vars.RCA_MAC_TEST_SSH_HOST_KEY }}
+          RCA_TEST_USER: ${{ vars.RCA_MAC_TEST_SSH_USER }}
         run: |
           umask 077
           key="$RUNNER_TEMP/rca-test-key"
@@ -818,7 +803,7 @@ jobs:
           printf '[%s]:2222 %s\n' "$RCA_TEST_HOST" "$RCA_TEST_HOST_KEY" > "$hosts"
           ssh -F /dev/null -p 2222 -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" \
-            "root@$RCA_TEST_HOST" "deploy $GITHUB_SHA" | tee "$RUNNER_TEMP/rca-deploy.log"
+            "$RCA_TEST_USER@$RCA_TEST_HOST" "deploy $GITHUB_SHA" | tee "$RUNNER_TEMP/rca-deploy.log"
           grep '^{"ok":true' "$RUNNER_TEMP/rca-deploy.log" | jq -e --arg commit "$GITHUB_SHA" 'select(.commit == $commit)' >> "$GITHUB_STEP_SUMMARY"
 
   azure-rca-test:
@@ -1139,7 +1124,7 @@ jobs:
             else
               printf '%s\n' "$out"
             fi
-          done < <(find .agents/tmp/test-output "$WF_TEST_OUTPUT_DIR" -name report.json -regex '.*/\(vm-ops-api\|t3-serve\|wf-mimic\|orca-serve\)-[^/]*/\(.*/\)?report\.json' 2>/dev/null | sort)
+          done < <(find .agents/tmp/test-output "$WF_TEST_OUTPUT_DIR" -name report.json 2>/dev/null | grep -E '/(vm-ops-api|t3-serve|wf-mimic|orca-serve)-[^/]*/(.*/)?report\.json$' | sort)
           [ "$found" = 1 ] || echo "no integration report this run (no integration task ran or was restored from the cache)"
       - name: Upload the integration run bundles
         if: always()
@@ -1681,6 +1666,111 @@ jobs:
       base: ${{ github.event.before }}
       eas_update: ${{ inputs.ship && needs.eas-update-e2e.result || '' }}
 
+  react-performance:
+    needs: [plan, wf-build]
+    if: ${{ !cancelled() && inputs.area == 'mobile' && inputs.stages == 'core' && needs.plan.result == 'success' && needs.wf-build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: true
+    permissions:
+      actions: read
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        skin: [tamagui, orca]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/setup-job
+        with:
+          job: react-performance-${{ matrix.skin }}
+          tailnet: 'false'
+      - name: Measure Tamil Review screen commits
+        env:
+          FLOW_SKIN: ${{ matrix.skin }}
+          WF_REACT_PERF_REPORT: ${{ runner.temp }}/review-performance.json
+        run: |
+          pnpm --dir frontend/mla-tamagui exec vitest run --config vitest.flow.config.ts --configLoader runner features/tamil-writing/ui/__tests__/reviewPerformance.flow.test.tsx
+          wf ci db record-react "$WF_REACT_PERF_REPORT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: react-performance-${{ matrix.skin }}
+          path: ${{ runner.temp }}/review-performance.json
+          if-no-files-found: ignore
+      - uses: ./.github/actions/hosted-stats
+        if: always()
+        with:
+          mode: upload
+          job: react-performance-${{ matrix.skin }}
+
+  redroid-performance:
+    needs: [plan, wf-build, eas-update-e2e]
+    if: ${{ !cancelled() && needs.eas-update-e2e.result == 'success' && needs.wf-build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    continue-on-error: true
+    permissions:
+      actions: read
+      contents: read
+    env:
+      WF_ANDROID_SERIAL: 127.0.0.1:5556
+      WF_FRAME_PROFILE: redroid-14-x64-guest-720x1280-60hz
+      WF_USAGE: 'off'
+      WF_NATIVE_UPDATE_BRANCH: ${{ needs.plan.outputs.native_samples == '[1,2,3]' && format('e2e-{0}', github.sha) || 'e2e' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/setup-job
+        with:
+          wf-source: artifact
+          install: 'false'
+          keep-android: 'true'
+          tailnet: 'false'
+          job: redroid-performance
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: eas-pointer
+          path: ${{ runner.temp }}/eas-pointer
+      - name: Boot the benchmark device
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/redroid-performance"
+          if ! modinfo binder_linux >/dev/null 2>&1 && [ ! -d /sys/module/binder_linux ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y "linux-modules-extra-$(uname -r)"
+          fi
+          platform_tools="${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools"
+          export PATH="$platform_tools:$PATH"
+          if ! command -v adb >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y adb
+          fi
+          adb version
+          echo "$platform_tools" >> "$GITHUB_PATH"
+          wf android start-device --provider redroid --expo-go | tee "$RUNNER_TEMP/redroid-performance/device.json"
+      - name: Measure Tamil Review
+        shell: bash
+        run: |
+          base=$(jq -er '.served.url | sub("^https://"; "exp://") + "/--"' "$RUNNER_TEMP/eas-pointer/latest-$WF_NATIVE_UPDATE_BRANCH.json")
+          wf perf frames --platform android --device "$WF_ANDROID_SERIAL" --url "$base" --journey tamil-review --json | tee "$RUNNER_TEMP/redroid-performance/frames.json"
+          jq -e '.history.rowsAdded >= 0' "$RUNNER_TEMP/redroid-performance/frames.json"
+      - name: Stop the benchmark device
+        if: always()
+        run: wf android stop-device --provider redroid
+      - name: Publish the benchmark report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: redroid-performance
+          path: ${{ runner.temp }}/redroid-performance
+          if-no-files-found: ignore
+          retention-days: 10
+      - uses: ./.github/actions/hosted-stats
+        if: always()
+        with:
+          mode: upload
+          job: redroid-performance
+
   eas-update-ios:
     needs: [plan, wf-build]
     if: ${{ !cancelled() && inputs.ship && inputs.e2e && (inputs.stages == 'all' || inputs.stages == 'e2e') && needs.plan.result == 'success' && needs.wf-build.result == 'success' && (needs.plan.outputs.is_head == 'true' || needs.plan.outputs.native_samples == '[1,2,3]') && needs.plan.outputs.run_android == 'true' && needs.plan.outputs.ios_e2e_tests != '0' }}
@@ -1743,19 +1833,12 @@ jobs:
     permissions:
       contents: read
 
-  native-conductor-recordings:
-    needs: plan
-    if: ${{ needs.plan.outputs.native_conductor_recordings == 'true' }}
-    uses: ./.github/workflows/native-conductor-recordings.yml
-    permissions:
-      contents: read
-
   # Every run reports where it is read (`wf ci comment`): a table of the jobs with their cache hits and latency, Nx replays, docker layers, EAS
   # seconds and the e2e units, in the job summary and as a comment on the open PR; a red run also gets the cause of each failure as a comment on
   # the pushed commit. A failure to report never turns the run's result into the report's; a cache that degraded, lost or refused a write does.
   report:
     name: report
-    needs: [wf-build, plan, core-tests, clis, deploy-build, integration-tests, cli-e2e-tests, codex-session-proof, eas-update, eas-promote, eas-update-e2e, browser-e2e-tests, android-e2e-tests, eas-update-ios, ios-e2e-tests, native-t3-recordings, native-conductor-recordings]
+    needs: [wf-build, plan, core-tests, clis, deploy-build, integration-tests, cli-e2e-tests, codex-session-proof, eas-update, eas-promote, eas-update-e2e, browser-e2e-tests, android-e2e-tests, eas-update-ios, ios-e2e-tests, native-t3-recordings, redroid-performance, react-performance]
     if: ${{ always() }}
     runs-on: ${{ fromJSON(inputs.runner) }}
     timeout-minutes: 15
@@ -1850,6 +1933,18 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: wf ci cache-misses --send
       # what CI used to send to HEALTH_RPT (test runs, usage of the commands): the jobs' rows into the sealed CI database on refs/wf/state
+      - uses: ./.github/actions/install-test-deps
+        if: ${{ vars.CI_DASHBOARD_OPENCODE_MODEL != '' && (inputs.stages == 'e2e' || inputs.area == 'mobile') }}
+        continue-on-error: true
+        with:
+          opencode: 'true'
+      - name: Generate the CI observation
+        if: ${{ vars.CI_DASHBOARD_OPENCODE_MODEL != '' && (inputs.stages == 'e2e' || inputs.area == 'mobile') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          MODEL: ${{ vars.CI_DASHBOARD_OPENCODE_MODEL }}
+        run: wf ci db suggest "$MODEL"
       - name: CI database
         continue-on-error: true
         timeout-minutes: 5

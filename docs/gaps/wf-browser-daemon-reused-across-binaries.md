@@ -2,8 +2,8 @@
 status: open
 area: wf-browser
 paths:
-  - "clis/harness-browser/src/browser.rs"
-  - "clis/harness-browser/src/browser_daemon.rs"
+  - "clis/harness-browser/src/infrastructure/browser.rs"
+  - "clis/harness-browser/src/infrastructure/browser_daemon.rs"
 opened: 2026-10-12
 last_verified: 2026-10-20
 links: []

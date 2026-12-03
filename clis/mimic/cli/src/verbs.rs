@@ -4,6 +4,8 @@
 mod chain_launch;
 #[path = "coverage_verb.rs"]
 mod coverage_verb;
+#[path = "release_scan/verb.rs"]
+mod release_scan;
 #[path = "crawl_verb.rs"]
 mod crawl_verb;
 #[path = "stabilize_verb.rs"]
@@ -20,8 +22,8 @@ mod scan_verb;
 mod exec_verb;
 #[path = "projects_verb.rs"]
 mod projects_verb;
-#[path = "conductor/verb.rs"]
-mod conductor;
+#[path = "electron/verb.rs"]
+mod electron;
 #[path = "proxy_verb.rs"]
 mod proxy_verb;
 #[path = "proxy_record_verb.rs"]
@@ -99,6 +101,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     let (verb, rest) = args.split_first()?;
     match verb.as_str() {
         "coverage" => coverage_verb::coverage(rest),
+        "scan-release" => release_scan::run(rest),
         "track" => coverage_verb::track(rest),
         "record" => finish("mimic-record/1", record(&parse_spec(rest, &RECORD)?)),
         "replay" => finish("mimic-replay/1", replay(&parse_spec(rest, &REPLAY)?)),
@@ -117,7 +120,11 @@ pub fn run(args: &[String]) -> Option<i32> {
         "record-projects" => finish("mimic-record-projects/1", projects_verb::record_projects(&parse_spec(rest, &RECORD_PROJECTS)?)),
         "scan" => finish("mimic-scan/1", scan_verb::scan_verb(&parse_spec(rest, &SCAN)?)),
         "exec" => finish("mimic-exec/1", exec_verb::exec_verb(&parse_spec(rest, &EXEC)?)),
-        "conductor" => conductor::run(rest),
+        "conductor" => electron::run("conductor", rest),
+        "electron" => {
+            let (profile, args) = rest.split_first()?;
+            electron::run(profile, args)
+        }
         "proxy" => match rest.split_first() {
             Some((sub, more)) if sub == "record" => finish("mimic-proxy-record/1", proxy_record_verb::record_verb(&parse_spec(more, &PROXY_RECORD)?)),
             Some((sub, more)) if sub == "replay" => finish("mimic-proxy-replay/1", proxy_replay_verb::replay_verb(&parse_spec(more, &PROXY_REPLAY)?)),

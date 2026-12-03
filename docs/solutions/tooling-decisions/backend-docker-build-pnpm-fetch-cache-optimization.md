@@ -55,11 +55,11 @@ The three backend Dockerfiles that remain from those four, plus the newer
 header comments, but for a different reason: the Rust workspace manifest lives in
 `backend/` (`backend/leetcode-backend/Dockerfile:3`,
 `backend/remote-chat-agent/Dockerfile:3-4`, `backend/reporting-service/Dockerfile:3`;
-`clis/deploy/src/build_image.rs:33-37` gives `reporting-service` the context `.`). Each builder copies `backend/Cargo.toml`
+`clis/deploy/src/domain/build_image.rs:33-37` gives `reporting-service` the context `.`). Each builder copies `backend/Cargo.toml`
 and `backend/Cargo.lock`, every workspace member, and the path crates under `clis/`
 (`clis/telemetry`, `libraries/rca-core`), because Cargo loads every member's manifest even
 for a `-p` build; no pnpm file is copied. `vm-ops-api` builds from the repo root like
-the others (a removed directory, `clis/deploy/src/build_image.rs:38-42`). Until
+the others (a removed directory, `clis/deploy/src/domain/build_image.rs:38-42`). Until
 the Node service was retired (Oct 2026) its image built from its own directory
 (`build-and-push.sh` did `cd "$SCRIPT_DIR"` before building `.`) and its Dockerfile
 compiled the TypeScript with a standalone `npm install` of `typescript` rather than
@@ -235,7 +235,7 @@ docker buildx build "${BUILD_ARGS[@]}" -f "$DOCKERFILE_TO_BUILD" -t "${IMAGE}:${
 ```
 
 `${IMAGE}:buildcache` is the ref and the attribute set the VM's builds use
-(`clis/deploy/src/build_image.rs`, `Mode::ExportCache`), so a sandbox build and a VM build
+(`clis/deploy/src/domain/build_image.rs`, `Mode::ExportCache`), so a sandbox build and a VM build
 warm each other and a registry that refuses the cache write no longer fails a push.
 Until 23 Oct 2026 both scripts used a second repository, `${IMAGE}-cache` (the
 sandbox `agent-shell` script with `mode=min`), which nothing reads any more.

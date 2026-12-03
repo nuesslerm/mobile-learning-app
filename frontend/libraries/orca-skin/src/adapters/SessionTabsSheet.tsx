@@ -1,6 +1,8 @@
 import { BottomSheet } from './BottomSheet';
 import type { SessionTabsSheetProps } from '@lib/skin';
-import { Check, SquareTerminal, X } from 'lucide-react-native';
+import Check from 'lucide-react-native/dist/esm/icons/check.mjs';
+import SquareTerminal from 'lucide-react-native/dist/esm/icons/square-terminal.mjs';
+import X from 'lucide-react-native/dist/esm/icons/x.mjs';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { homePalettes, useOrcaScheme } from './appearance';
 

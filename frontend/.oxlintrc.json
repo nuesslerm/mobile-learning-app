@@ -96,8 +96,16 @@
       }
     },
     {
+      "files": ["**/*.{ts,tsx,cts,mts,js,jsx,cjs,mjs}"],
+      "rules": { "mobile-learn/no-react-effect-hooks": "error" }
+    },
+    {
+      "files": ["**/*.{tsx,jsx}"],
+      "rules": { "mobile-learn/no-dependent-ref-callback": "error" }
+    },
+    {
       // one skin contract (issue #106): a screen takes components from @lib/skin, so either skin can draw it
-      "files": ["mla-tamagui/{app,app-shell,lib,features}/**/*.{ts,tsx}", "**/libraries/skin/**/*.{ts,tsx}"],
+      "files": ["mla-tamagui/{app,lib,features}/**/*.{ts,tsx}", "**/libraries/skin/**/*.{ts,tsx}"],
       "rules": {
         "mobile-learn/only-root-names-a-skin": "error",
         "mobile-learn/no-design-system-outside-a-skin": "error",
@@ -106,7 +114,7 @@
     },
     {
       // the lab gallery shows both skins, a feature's test harness stands in for the root, and one test compares the two skins
-      "files": ["mla-tamagui/app-shell/skin/labSkins.ts", "**/testing/SkinHarness.tsx", "mla-tamagui/tests/flow/skins.flow.test.tsx"],
+      "files": ["**/features/shell/src/ui/skin/labSkins.ts", "**/testing/SkinHarness.tsx", "mla-tamagui/tests/flow/skins.flow.test.tsx"],
       "rules": { "mobile-learn/only-root-names-a-skin": "off" }
     },
     {
@@ -153,8 +161,7 @@
       "files": [
         "mla-tamagui/features/*/{domain,state,ui,di,routes}/**",
         "mla-tamagui/features/*/src/{domain,state,ui,di,routes}/**",
-        "mla-tamagui/app/**",
-        "mla-tamagui/app-shell/**"
+        "mla-tamagui/app/**"
       ],
       "rules": {
         "no-restricted-globals": [
@@ -180,9 +187,26 @@
       }
     },
     {
+      // queries are declared with useQuery in state/, never fired imperatively from a screen, a route or the composition root
+      "files": [
+        "mla-tamagui/features/*/{domain,data,ui,di,routes}/**",
+        "mla-tamagui/features/*/src/{domain,data,ui,di,routes}/**",
+        "mla-tamagui/app/**",
+        "mla-tamagui/app-shell/**"
+      ],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          { "property": "fetchQuery", "message": "Declare the query with a useQuery hook in state/; no imperative fetch outside state/." },
+          { "property": "ensureQueryData", "message": "Declare the query with a useQuery hook in state/; no imperative fetch outside state/." },
+          { "property": "prefetchQuery", "message": "Declare the query with a useQuery hook in state/; no imperative fetch outside state/." }
+        ]
+      }
+    },
+    {
       // the core of a pure or hexagonal library is deterministic: no process, no ambient globals, no node I/O (node:path and node:crypto are pure)
       "files": [
-        "libraries/{gesture-geometry,voice-edit-dsl,remote-chat-agent-contracts}/src/**",
+        "libraries/{gesture-geometry,remote-chat-agent-contracts}/src/**",
         "libraries/*/src/core/**"
       ],
       "rules": {
@@ -224,6 +248,21 @@
       // tests drive the code from outside: they may use the ambient globals the rules above keep out of the rings
       "files": ["**/*.test.{ts,tsx}", "**/__tests__/**", "**/tests/**", "**/testing/**", "**/e2e/**"],
       "rules": { "no-restricted-globals": "off", "no-restricted-imports": "off" }
+    },
+    {
+      // the one home of effect hooks: each is owner-approved, one file per hook (issue 119, decision 13)
+      "files": ["**/libraries/effects/**"],
+      "rules": { "mobile-learn/no-react-effect-hooks": "off" }
+    },
+    {
+      // RATCHET (only shrinks, a glob never goes here): files that still call an effect hook, migrated away in batches
+      "files": [],
+      "rules": { "mobile-learn/no-react-effect-hooks": "off" }
+    },
+    {
+      // RATCHET (only shrinks): existing JSX refs bound to React callbacks with dependencies
+      "files": [],
+      "rules": { "mobile-learn/no-dependent-ref-callback": "off" }
     }
-]
+  ]
 }

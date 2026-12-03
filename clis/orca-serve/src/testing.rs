@@ -1,7 +1,7 @@
 //! The real transport over loopback with every port a double, and a phone-side client built from the primitives the recorded vectors pin
 //! (`orca-crypto`): the flow tests' server and caller.
-use crate::transport::{self, Running, Shared};
-use crate::wiring;
+use crate::infrastructure::transport::{self, Running, Shared};
+use crate::infrastructure::wiring;
 use orca_core::area::Out;
 use orca_core::testing::{RevocablePrincipals, ScriptedAgent};
 use orca_core::wire::{self, Failure};

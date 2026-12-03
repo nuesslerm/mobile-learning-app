@@ -6,34 +6,14 @@
 
 import { HOME_SETTINGS_SEPARATOR_INSET_PLAIN } from '@lib/skin';
 import { HomeSettingsGroup, HomeSettingsNote, HomeSettingsRow } from '@lib/skin/ui';
-import { useCallback, useEffect, useState } from 'react';
 
 import { useCodingAgentPorts } from '../../state/ports';
+import { useNotificationsPreference } from '../../state/devicePreferenceQueries';
 import { OrcaSettingsScreen } from './OrcaSettingsScreen';
 
 export function NotificationsSettingsScreen() {
   const { preferences } = useCodingAgentPorts();
-  const [enabled, setEnabled] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    void preferences.readNotificationsEnabled().then((stored) => {
-      if (active) {
-        setEnabled(stored);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [preferences]);
-
-  const toggle = useCallback(
-    (next: boolean) => {
-      setEnabled(next);
-      void preferences.writeNotificationsEnabled(next);
-    },
-    [preferences]
-  );
+  const { preference: enabled, select: toggle } = useNotificationsPreference(preferences);
 
   return (
     <OrcaSettingsScreen title="Notifications">

@@ -1,5 +1,5 @@
 //! The doubles of the crate's ports for tests: a transport that records what it was given, and a channel that answers from a function.
-use crate::remote::{ActionOutput, ExecutorChannel, FrameSink, RemoteError};
+use crate::domain::remote::{ActionOutput, ExecutorChannel, FrameSink, RemoteError};
 use async_trait::async_trait;
 use serde_json::Value;
 use std::sync::{Arc, Mutex};

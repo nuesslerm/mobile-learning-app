@@ -1,7 +1,7 @@
 import { useSkinTheme } from '@lib/skin';
 import { DenseActionRow, Icon, PlacedText, SearchPill } from '@lib/skin/ui';
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router } from 'expo-router';
+import { useRef, useState } from 'react';
 import { FlatList, Keyboard, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -14,9 +14,9 @@ import { TamilLibraryDock } from '../library/TamilLibraryDock';
 export function TamilTopicScreen({ topicId, sectionId }: { topicId?: string; sectionId?: string }) {
   const colors = useSkinTheme().compact;
   const { bottom } = useSafeAreaInsets();
-  const { course, error, reload } = useCourse();
+  const { course, error, reload, open } = useCourse();
   const [query, setQuery] = useState('');
-  useFocusEffect(useCallback(() => { void reload(); }, [reload]));
+  const opening = useRef(false);
   const sections = course?.sections.filter((section) => !sectionId || section.id === sectionId);
   const topics = (sections?.flatMap((section) => section.topics) ?? [])
     .filter((topic) => topicId === undefined || topic.id === topicId);
@@ -31,8 +31,14 @@ export function TamilTopicScreen({ topicId, sectionId }: { topicId?: string; sec
   const practice = next?.task ? { topic: next.topic, task: next.task } : review;
   const filtered = tasks.filter(({ task }) => matchesTask(task, query));
   function openTask(groupId: string, id: string) {
+    const opened = tasks.find(({ task }) => task.id === id);
+    if (!opened || opening.current) return;
+    opening.current = true;
     Keyboard.dismiss();
-    router.push({ pathname: '/tamil/lessons/[groupId]/[taskId]', params: { groupId, taskId: id } });
+    void open(groupId, opened.task).then(() => {
+      opening.current = false;
+      router.push({ pathname: '/tamil/lessons/[groupId]/[taskId]', params: { groupId, taskId: id } });
+    });
   }
 
   return (

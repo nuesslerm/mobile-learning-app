@@ -1,2 +1,2 @@
-import '../../app-shell/Screen';
+import '../../lib/shim';
 export {};

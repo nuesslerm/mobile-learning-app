@@ -30,4 +30,6 @@ exec-preview = { path = "../../../libraries/agent-api/exec-preview" }
 exec-browser = { path = "../../../libraries/agent-api/exec-browser" }
 
 [package.metadata.arch]
-type = "rust-flat-core"
+type = "rust-lib"
+flat = true
+pure = true

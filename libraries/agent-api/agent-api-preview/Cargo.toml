@@ -22,4 +22,6 @@ serde_json = { version = "1", features = ["preserve_order"] }
 agent-api-proto = { path = "../agent-api-proto", features = ["testing"] }
 
 [package.metadata.arch]
-type = "rust-contract"
+type = "rust-lib"
+kernel = true
+pure = true

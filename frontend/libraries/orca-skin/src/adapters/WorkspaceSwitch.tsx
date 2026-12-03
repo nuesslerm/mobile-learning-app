@@ -1,8 +1,10 @@
-import { useEffect, useRef } from 'react';
-import { Animated, Easing, Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useChatPalette } from './chatPalette';
 import { useOrcaScheme } from './appearance';
 import { useReducedMotionEnabled } from './useReducedMotion';
+
+const timing = { duration: 260, easing: Easing.bezier(0.2, 0.8, 0.2, 1) };
 
 export function WorkspaceSwitch({
   label,
@@ -18,17 +20,16 @@ export function WorkspaceSwitch({
   const colors = useChatPalette();
   const scheme = useOrcaScheme();
   const reduced = useReducedMotionEnabled();
-  const progress = useRef(new Animated.Value(checked ? 1 : 0)).current;
-  useEffect(() => {
-    const motion = Animated.timing(progress, {
-      toValue: checked ? 1 : 0,
-      duration: reduced ? 0 : 260,
-      easing: Easing.bezier(0.2, 0.8, 0.2, 1),
-      useNativeDriver: false,
-    });
-    motion.start();
-    return () => motion.stop();
-  }, [checked, progress, reduced]);
+  const trackColor = checked
+    ? colors.accentBlue
+    : scheme === 'light' ? 'rgba(120,120,128,0.16)' : 'rgba(120,120,128,0.36)';
+  const shift = checked ? 20 : 0;
+  const track = useAnimatedStyle(() => ({
+    backgroundColor: reduced ? trackColor : withTiming(trackColor, timing),
+  }), [trackColor, reduced]);
+  const thumb = useAnimatedStyle(() => ({
+    transform: [{ translateX: reduced ? shift : withTiming(shift, timing) }],
+  }), [shift, reduced]);
   return (
     <Pressable
       accessibilityRole="switch"
@@ -39,37 +40,8 @@ export function WorkspaceSwitch({
       onPress={onPress}
       hitSlop={{ top: 7, bottom: 7 }}
     >
-      <Animated.View
-        style={[
-          styles.track,
-          {
-            backgroundColor: progress.interpolate({
-              inputRange: [0, 1],
-              outputRange: [
-                scheme === 'light'
-                  ? 'rgba(120,120,128,0.16)'
-                  : 'rgba(120,120,128,0.36)',
-                colors.accentBlue,
-              ],
-            }),
-          },
-        ]}
-      >
-        <Animated.View
-          style={[
-            styles.thumb,
-            {
-              transform: [
-                {
-                  translateX: progress.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0, 20],
-                  }),
-                },
-              ],
-            },
-          ]}
-        />
+      <Animated.View style={[styles.track, track]}>
+        <Animated.View style={[styles.thumb, thumb]} />
       </Animated.View>
     </Pressable>
   );

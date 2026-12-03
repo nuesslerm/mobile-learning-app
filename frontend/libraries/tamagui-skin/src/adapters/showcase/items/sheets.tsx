@@ -12,7 +12,7 @@ import { X } from '@lib/tamagui-design-system/icons';
 import { XStack } from '@lib/tamagui-design-system/primitives';
 import {
   Sheet,
-  usePublishSheetOpen,
+  SheetIsUp,
 } from '@lib/tamagui-design-system/ui/sheet';
 import {
   BottomSheet as ExpoBottomSheet,
@@ -204,7 +204,7 @@ function ExpoExample({
   example: Example;
   close: () => void;
 }) {
-  usePublishSheetOpen(example.id !== 'NoBackdrop');
+  const announce = example.id !== 'NoBackdrop' ? <SheetIsUp /> : null;
 
   return (
     <ExpoBottomSheet
@@ -241,12 +241,12 @@ function ExpoExample({
             testID="ShowcaseExpoSheetBody"
           >
             <RNHostView matchContents={{ vertical: true }}>
-              <ExampleRows testID="ShowcaseExpoSheet" />
+              <View>{announce}<ExampleRows testID="ShowcaseExpoSheet" /></View>
             </RNHostView>
           </ExpoScrollView>
         ) : (
           <RNHostView matchContents={{ vertical: true }}>
-            <ExampleBody example={example} testID="ShowcaseExpoSheet" />
+            <>{announce}<ExampleBody example={example} testID="ShowcaseExpoSheet" /></>
           </RNHostView>
         )}
       </Column>

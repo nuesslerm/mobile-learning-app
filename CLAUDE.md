@@ -48,7 +48,7 @@ Goal, numbered decisions, `###` items (Local/CI boxes, Do, Proof, State), Blocke
 
 ## Land on dev
 
-Default to `dev`. For a “clean PR” or “fresh PR” from `dev` to `main`, merge `origin/main` into `dev`, push, and open the standing PR. For other clean/fresh PRs, branch from `origin/main` with task-only commits and diff. See `docs/solutions/workflow/land-on-dev.md`. Never delete branches. Bring `dev` to parity first (`docs/solutions/workflow/dev-parity-with-main.md`). Never rebase a merge of `main`. Push to deploy, never call `/redeploy`. Replace a closed or merged standing PR with title `dev → main` and body exactly ``This is `dev` ``.
+**Every change is made and committed on the `dev` branch, never a workspace branch** (Conductor starts on one such as `nuesslerm/resume-goal`): run `git branch --show-current` before the first edit, and if it is not `dev`, `git checkout dev && git merge --ff-only origin/dev` first. For a “clean PR” or “fresh PR” from `dev` to `main`, merge `origin/main` into `dev`, push, and open the standing PR. For other clean/fresh PRs, branch from `origin/main` with task-only commits and diff. See `docs/solutions/workflow/land-on-dev.md`. Never delete branches. Bring `dev` to parity first (`docs/solutions/workflow/dev-parity-with-main.md`). Never rebase a merge of `main`. Push to deploy, never call `/redeploy`. Replace a closed or merged standing PR with title `dev → main` and body exactly ``This is `dev` ``.
 
 ## Benchmarks: always, and as cheap as still meaningful
 
@@ -60,7 +60,7 @@ Say which type ran (runbook, browser/Android e2e, deployment verification, integ
 
 ## Deploy targets
 
-The Mac (OrbStack, over Tailscale) and Azure are the RCA test targets; OCI is retired, and so are `agent-shell` and `vm-ops-api`. Never destroy vault secrets or tfstate history. Details: `docs/solutions/` and `infra/local-rca-deploy/README.md`.
+The Mac (OrbStack, over Tailscale) and Azure are the RCA test targets; OCI is retired, and so are `agent-shell` and `vm-ops-api`. Never destroy vault secrets or tfstate history. Details: `docs/solutions/` and `infra/local-rca/README.md`.
 
 ## Secrets
 
@@ -72,11 +72,11 @@ Name them `<What> clock (<cadence>)` and fire a one-sentence tick into the persi
 
 ## Generated agent config
 
-`.agents/` is the only source (`instructions/`, `config/*.json`, `commands/`, `skills/`, `setup.sh`). Edit only the source, then run `pnpm run sync:agent-config` (`sync:check` fails on drift). After Basic Memory edits, run `wf agent-config save-memory` and commit the ciphertext. Details: `.agents/AGENTS.md`.
+`.agents/` is the only source (`instructions/`, `config/*.json`, `commands/`, `skills/`, `setup.sh`). Edit only the source, then run `pnpm run sync:agent-config` (`sync:check` fails on drift). Durable memory goes in Basic Memory (`bm_write`), not a tool's own store; then run `wf agent-config save-memory` and commit the ciphertext. Details: `.agents/AGENTS.md`.
 
 ## Tooling rules that bite
 
-- The emulator runs only in CI: never `wf android start-device|stop-device|lease` or a device-driving verb by hand; device evidence is the CI Android job's bundles.
+- Devices: the agent sandbox runs the Android emulator only in CI (never `wf android start-device|stop-device|lease` by hand). On the user's own Mac the local iOS Simulator and Android emulator are fine via `wf` (`wf perf frames`), never raw `simctl`.
 - `wf` only, never raw `simctl`; browser verification is `wf browser` against a local `expo export --platform web` (`wf test prepare --web`).
 - RTK: call `rtk <tool>` directly; never append `| head`, `| tail` or `| cat` (the hook blocks it and names the command): `docs/solutions/tooling-decisions/rtk-usage.md`.
 - Background processes: keep the PID from launch (`setsid nohup … & echo $! > .agents/tmp/<name>.pid`); `pgrep -f`/`pkill -f` match your own shell.

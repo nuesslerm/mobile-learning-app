@@ -8,9 +8,8 @@ import {
 } from '@lib/logging/pipeline';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
-import { appLogFields } from '../app-shell/runId';
 import { LogLayer, type LogLayerTransport, type LogLayerTransportParams } from 'loglayer';
-import { buoyEnabled } from '../app-shell/buoyEnabled';
+import { appLogFields, buoyEnabled } from '@lib/app-platform';
 
 type AppLogEntry = {
   level: string;
@@ -86,6 +85,6 @@ if (betterStackToken && betterStackHost) {
 
 const rootLogLayer = new LogLayer({ transport: transports });
 rootLogLayer.setLevel('debug');
-configureLogger({ root: () => rootLogLayer });
+configureLogger({ root: () => rootLogLayer, scrub: { env: process.env } });
 
 Logger.info('app.boot', { source: 'AppShell' });

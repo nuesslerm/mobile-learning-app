@@ -2,6 +2,8 @@ import { Logger } from '@lib/logging';
 import * as React from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { useHydrated } from '../useHydrated';
+
 const BRIDGE_FLAG = '__RN_WEBVIEW_BRIDGE__';
 const INJECT_FLAG = '__RN_WEBVIEW_INJECT__';
 
@@ -85,32 +87,33 @@ const WebView = React.forwardRef<WebViewHandle, WebViewProps>(
     const onMessageRef = React.useRef(onMessage);
     onMessageRef.current = onMessage;
 
-    // Attached before the iframe can load and never re-attached: a bridge
-    // message arriving in an effect gap (the editor's single 'ready') was lost.
-    React.useLayoutEffect(() => {
+    // Attached as the iframe enters the page, before it can load, and never re-attached: a bridge
+    // message arriving in a gap (the editor's single 'ready') was lost.
+    const attachFrame = React.useCallback((frame: HTMLIFrameElement | null) => {
+      if (!frame) return undefined;
+      frameRef.current = frame;
       const handleMessage = (event: MessageEvent) => {
         if (!isBridgePayload(event.data)) return;
-        if (event.source !== frameRef.current?.contentWindow) return;
+        const source = frame.contentWindow;
+        if (!source || event.source !== source) return;
         onMessageRef.current?.({ nativeEvent: { data: String(event.data.data ?? '') } });
       };
       window.addEventListener('message', handleMessage);
       return () => {
         window.removeEventListener('message', handleMessage);
+        frameRef.current = null;
       };
     }, []);
 
     // A statically exported page renders the iframe before hydration; loading it
-    // then would post 'ready' before any listener exists. Load only once mounted.
-    const [mounted, setMounted] = React.useState(false);
-    React.useLayoutEffect(() => {
-      setMounted(true);
-    }, []);
+    // then would post 'ready' before any listener exists. Load only once hydrated.
+    const mounted = useHydrated();
     const html = mounted && source?.html ? withBridge(source.html) : undefined;
 
     return (
       <View testID={testID} style={[{ overflow: 'hidden' }, StyleSheet.flatten(style)]}>
         <iframe
-          ref={frameRef}
+          ref={attachFrame}
           src={mounted ? source?.uri : undefined}
           srcDoc={html}
           sandbox="allow-forms allow-same-origin allow-scripts"

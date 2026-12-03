@@ -1,6 +1,6 @@
 import { ChatTextContext, type ChatTextPreference } from '@lib/skin';
 import { Logger } from '@lib/logging';
-import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { Dimensions, useWindowDimensions } from 'react-native';
 import type { SettingsPreferencesPort } from '../domain/ports';
 import { useCodingAgentPorts } from '../state/ports';
@@ -65,11 +65,11 @@ function createChatTextStore(port: SettingsPreferencesPort) {
     });
   }
   return {
-    load,
     save,
     snapshot: () => snapshot,
     subscribe(listener: () => void) {
       listeners.add(listener);
+      void load();
       return () => {
         listeners.delete(listener);
       };
@@ -93,9 +93,6 @@ function storeFor(port: SettingsPreferencesPort) {
 export function ChatTextGate({ children }: { children: ReactNode }) {
   const { preferences } = useCodingAgentPorts();
   const store = storeFor(preferences);
-  useEffect(() => {
-    void store.load();
-  }, [store]);
   const stored = useSyncExternalStore(
     store.subscribe,
     store.snapshot,

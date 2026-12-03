@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 #
 # Built from the REPO ROOT context (the service's Cargo workspace is backend/reporting-service). The service is one Rust binary
-# (backend/reporting-service/rs) the runtime image holds nothing else but a CA bundle for the telemetry export.
+# (backend/reporting-service/service) the runtime image holds nothing else but a CA bundle for the telemetry export.
 
 # Source of the CA bundle the runtime carries.
 FROM alpine:3.20 AS aptcerts
@@ -19,10 +19,10 @@ COPY .cargo/config.toml /src/.cargo/config.toml
 FROM chef AS planner
 # This service is its own Cargo workspace (backend/reporting-service/Cargo.toml and Cargo.lock): no sibling service is copied, and a
 # dependency change in another service cannot move this image. The manifest and lockfile are copied as files, not as a directory, so
-# the image hash reads them (clis/pipeline/src/image_hash.rs).
+# the image hash reads them (clis/pipeline/src/infrastructure/image_hash.rs).
 COPY backend/reporting-service/Cargo.toml backend/reporting-service/Cargo.lock ./backend/reporting-service/
 COPY backend/reporting-service/core ./backend/reporting-service/core
-COPY backend/reporting-service/rs ./backend/reporting-service/rs
+COPY backend/reporting-service/service ./backend/reporting-service/service
 WORKDIR /src/backend/reporting-service
 RUN --mount=type=cache,id=cargo-registry-reporting-service,target=/usr/local/cargo/registry \
     cargo chef prepare --recipe-path /recipe.json --bin reporting-service-rs

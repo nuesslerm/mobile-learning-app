@@ -1,6 +1,6 @@
 //! The double of the group's port: a thread engine that keeps its log in memory, with the sequence an engine gives (one counter for every
 //! thread, so a thread's `seq` has the gaps the others leave) and the same view of a thread's turn (it runs from `turn.started` to `turn.finished`).
-use crate::port::{EngineError, Follow, NewThread, Page, Subscription, ThreadEngine};
+use crate::application::port::{EngineError, Follow, NewThread, Page, Subscription, ThreadEngine};
 use agent_api_agent::{Status, ThreadEvent, ThreadView};
 use agent_api_proto::Event;
 use async_trait::async_trait;

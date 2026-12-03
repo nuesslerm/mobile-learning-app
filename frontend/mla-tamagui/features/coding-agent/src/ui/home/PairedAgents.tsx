@@ -2,10 +2,12 @@ import { type HomeAgentSectionProps } from '@lib/skin';
 import { HomeAgentSection, HomeEmptyState } from '@lib/skin/ui';
 import { Logger } from '@lib/logging';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { Pairing } from '../../domain/mobile';
 import type { T3MobilePort } from '../../domain/t3Mobile';
-import { chatRoute, type DesktopAgents } from '../../domain/workspaceCatalog';
+import { chatRoute } from '../../domain/workspaceCatalog';
+import { useDesktopAgents } from '../../state/sessionQueries';
+import { useRouteFocus } from '../../state/useRouteFocus';
 
 const statusRank = {
   waiting: 0,
@@ -50,32 +52,13 @@ export function PairedAgents({
   unreadOnly: boolean;
   groupBy: string;
 }) {
-  const [catalog, setCatalog] = useState<DesktopAgents>();
-  const [error, setError] = useState('');
+  const focused = useRouteFocus();
+  const result = useDesktopAgents(api, pair, focused && active);
+  const catalog = result.data;
+  const [actionError, setError] = useState('');
+  const error = actionError || (result.isError && !result.isFetching ? 'Could not load agents from this desktop.' : '');
   const selection = useRef<AbortController | undefined>(undefined);
-  useEffect(() => () => selection.current?.abort(), []);
-  useFocusEffect(
-    useCallback(() => {
-      if (!active) return;
-      const controller = new AbortController();
-      setError('');
-      api
-        .agents(pair, controller.signal)
-        .then((next) => {
-          if (!controller.signal.aborted) setCatalog(next);
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) {
-            Logger.warn('coding_agent.t3.agents_list_failed');
-            setError('Could not load agents from this desktop.');
-          }
-        });
-      return () => {
-        controller.abort();
-        selection.current?.abort();
-      };
-    }, [active, api, pair])
-  );
+  useFocusEffect(useCallback(() => () => selection.current?.abort(), [active, api, pair]));
 
   const open = async (id: string) => {
     const row = catalog?.agents.find((agent) => agent.threadId === id);

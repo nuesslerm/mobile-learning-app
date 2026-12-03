@@ -2,7 +2,7 @@
 //! recorded shape), so folding an event is a merge. Run steps (what a provider turn reports) are decided here too.
 use super::command::{Command, Family, ACCEPTED_ONLY};
 use super::state::{is_archived, State};
-use crate::ports::{AgentEventKind, EventDraft, Finish, Millis, RuntimeRequestEvent, RuntimeResponse};
+use crate::domain::events::{AgentEventKind, EventDraft, Finish, Millis, RuntimeRequestEvent, RuntimeResponse};
 use serde_json::{json, Map, Value};
 use t3_contracts::rows::{project_defaults, thread_defaults, thread_event_row};
 use t3_contracts::runs;
@@ -1223,7 +1223,7 @@ pub fn decide_run_step(state: &State, thread: &str, run_id: &str, step: &RunStep
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ports::StoredEvent;
+    use crate::domain::events::StoredEvent;
 
     fn cmd(value: Value, family: Family) -> Command {
         Command::parse(&value, family).unwrap()
@@ -1417,7 +1417,7 @@ mod tests {
     #[test]
     fn what_an_agent_event_stands_for_is_its_text_tool_and_end_and_not_the_users_own_message_or_what_t3_shows_nothing_of() {
         // Given one agent event of each kind
-        use crate::ports::AgentEventKind as K;
+        use crate::domain::events::AgentEventKind as K;
         let steps = |kind: K| RunStep::of(&kind);
         // When each is read as a step, Then the shown ones are steps and the others are none, and each end says how the turn ended
         assert_eq!(steps(K::Text("a".into())), Some(RunStep::Text("a".into())));

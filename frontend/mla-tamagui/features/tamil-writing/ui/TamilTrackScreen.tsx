@@ -3,7 +3,7 @@ import { useSkinTheme } from '@lib/skin';
 import { Row, Stack } from '@lib/skin/layout';
 import { Badge, PlacedText, ScreenHeader, Text } from '@lib/skin/ui';
 import { router } from 'expo-router';
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
 
 import { isMastered } from '../domain/mastery';
@@ -23,10 +23,6 @@ export function TamilTrackScreen({ trackId }: TamilTrackScreenProps) {
   const track = useMemo(() => getTrack(trackId), [trackId]);
   const mastery = useTamilProgressStore((state) => state.characters);
 
-  const missing = !track;
-  useEffect(() => {
-    if (missing) Logger.info('tamil.track.not_found', { trackId });
-  }, [missing, trackId]);
 
   if (!track) {
     return (

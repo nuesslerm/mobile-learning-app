@@ -80,10 +80,10 @@ mod mapping {
         fn request_target(&self, id: i64) -> Result<Option<conductor_serve::application::ports::RequestTarget>, String> {
             Ok(match id {
                 -1 => Some(conductor_serve::application::ports::RequestTarget {
-                    thread: "rca-chat".into(), request: "approval".into(), pending: true, question: false, question_count: None,
+                    thread: "rca-chat".into(), request: "approval".into(), pending: true, question: false, plan: false, question_count: None,
                 }),
                 -3 => Some(conductor_serve::application::ports::RequestTarget {
-                    thread: "rca-chat".into(), request: "question".into(), pending: true, question: true, question_count: Some(2),
+                    thread: "rca-chat".into(), request: "question".into(), pending: true, question: true, plan: false, question_count: Some(2),
                 }),
                 _ => None,
             })
@@ -196,7 +196,7 @@ mod mapping {
         let mut agent = FakeAgent::default();
         let mut state = Memory::default();
         let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
-        let reply = |id, decision| Operation::ApprovalReply { id, decision };
+        let reply = |id, decision| Operation::ApprovalReply { id, decision, plan: false };
         assert!(mapper.handle(reply(-2, Decision::Decline)).is_err());
         for _ in 0..2 {
             assert_eq!(mapper.handle(reply(-1, Decision::Decline)), Ok(Mapped::Reply(Value::Null)));
@@ -275,6 +275,57 @@ mod mapping {
     }
 
     #[test]
+    fn given_two_plan_snapshots_when_reopening_then_ordered_task_results_keep_their_own_calls() {
+        use agent_api_agent::{lifecycle::LifecycleEvent, HistoryResult};
+
+        let mut events = Vec::new();
+        for (call, completed) in [("plan-first", false), ("plan-final", true)] {
+            let item = json!({"type":"todo_list","id":call,"items":[
+                {"text":"Read fixture","completed":true},{"text":"Verify output","completed":completed}
+            ]});
+            for kind in ["item.started", "item.completed"] {
+                let event = LifecycleEvent::ProviderEvent {
+                    provider: "codex".into(), thread_id: "provider".into(),
+                    event: json!({"type":kind,"item":item}),
+                };
+                events.push(event.into_event("rca-chat", Some("rca-turn"), events.len() as u64 + 1));
+            }
+        }
+        let mut agent = FakeAgent {
+            history: serde_json::to_value(HistoryResult::new(&events, 4, false)).unwrap(),
+            ..Default::default()
+        };
+        let temp = tempfile::tempdir().unwrap();
+        let mut state = conductor_serve::infrastructure::state::Store::open(&temp.path().join("mapper.sqlite")).unwrap();
+        let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "fixture-repo" };
+        create(&mut mapper);
+        let mut started = turn("Show tasks.");
+        let Operation::Turn { config, .. } = &mut started else { unreachable!() };
+        *config = Some(json!({}));
+        mapper.handle(started).unwrap();
+        let Mapped::Reply(Value::Array(rows)) = mapper.handle(Operation::History {
+            chat: "chat", limit: 10, offset: 0,
+        }).unwrap() else { panic!("expected persisted transcript rows") };
+        let messages: Vec<Value> = rows.iter().filter_map(|row| {
+            serde_json::from_str(row["content"].as_str()?).ok()
+        }).collect();
+        assert_eq!(messages.len(), 4);
+        for (pair, call, status) in [
+            (&messages[0..2], "plan-first", "pending"),
+            (&messages[2..4], "plan-final", "completed"),
+        ] {
+            assert_eq!(pair[0]["message"]["content"][0],
+                json!({"type":"tool_use","id":call,"name":"TaskList","input":{}}));
+            let result = &pair[1]["message"]["content"][0];
+            assert_eq!(result["tool_use_id"], call);
+            assert_eq!(serde_json::from_str::<Value>(result["content"].as_str().unwrap()).unwrap(), json!([
+                {"id":"1","subject":"Read fixture","status":"completed"},
+                {"id":"2","subject":"Verify output","status":status}
+            ]));
+        }
+    }
+
+    #[test]
     fn reopened_codex_transcript_contains_the_command_and_its_ordered_result() {
         use agent_api_agent::{
             lifecycle::LifecycleEvent, HistoryResult, OutputStream, ThreadEvent,
@@ -319,7 +370,7 @@ mod mapping {
         };
         let temp = tempfile::tempdir().unwrap();
         let mut state =
-            conductor_serve::adapters::state::Store::open(&temp.path().join("mapper.sqlite"))
+            conductor_serve::infrastructure::state::Store::open(&temp.path().join("mapper.sqlite"))
                 .unwrap();
         let mut mapper = Mapper {
             agent: &mut agent,
@@ -445,8 +496,8 @@ mod mapping {
             chat: "chat".into(), session: "provider".into(),
             count: 1, rpc_id: 9, invoke_id: 746,
         };
-        assert_eq!(mapper.handle(reset()), Ok(Mapped::SidecarReply(9)));
-        assert_eq!(mapper.handle(reset()), Ok(Mapped::SidecarReply(9)));
+        assert_eq!(mapper.handle(reset()), Ok(Mapped::SidecarReply(9, Value::Null)));
+        assert_eq!(mapper.handle(reset()), Ok(Mapped::SidecarReply(9, Value::Null)));
         assert_eq!(
             agent.calls.iter().filter(|(method, _)| method == "thread.rollback").collect::<Vec<_>>(),
             [&("thread.rollback".into(), json!({
@@ -454,6 +505,47 @@ mod mapping {
                 "codex":{"session":"provider","expected_tip":"drop"}
             }))]
         );
+    }
+
+    #[test]
+    fn given_mapped_codex_usage_when_the_panel_opens_then_the_latest_context_and_available_quota_are_returned() {
+        use agent_api_agent::lifecycle::LifecycleEvent;
+        let counts = json!({"totalTokens":1290,"inputTokens":1234,"cachedInputTokens":0,"outputTokens":56,"reasoningOutputTokens":0});
+        let limits = json!({"limitId":"codex","limitName":"Codex","primary":{"usedPercent":24,"windowDurationMins":300,"resetsAt":1700000000},"planType":"plus"});
+        for report_limits in [false, true] {
+            let update = |seq, payload| LifecycleEvent::ProviderEvent {
+                provider: "codex".into(), thread_id: "provider".into(), event: payload,
+            }.into_event("rca-chat", Some("rca-turn"), seq);
+            let mut events = vec![update(1, json!({"type":"thread.token_usage.updated","tokenUsage":{
+                "total":{"totalTokens":9000},"last":counts,"modelContextWindow":10000
+            }}))];
+            if report_limits {
+                events.push(update(2, json!({"type":"account.rate_limits.updated","rateLimits":limits})));
+            }
+            let mut agent = FakeAgent {
+                history: serde_json::to_value(agent_api_agent::HistoryResult::new(&events, events.len() as u64, false)).unwrap(),
+                ..Default::default()
+            };
+            let mut state = Memory::default();
+            let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
+            create(&mut mapper);
+            let request = json!({"jsonrpc":"2.0","id":9,"method":"contextUsage","params":{"type":"context_usage","agentType":"codex","id":"chat"}});
+            let envelope = json!({"type":"invoke","id":1,"cmd":"rpc_to_sidecar","args":{"line":request.to_string()}});
+            let operation = conductor_serve::domain::operation::classify(&envelope).unwrap();
+            let Ok(Mapped::SidecarReply(9, reply)) = mapper.handle(operation) else {
+                panic!("expected mapped usage response");
+            };
+            let mut expected = counts.clone();
+            expected["percentUsed"] = json!(12.9);
+            expected["modelContextWindow"] = json!(10000);
+            if report_limits {
+                let mut limits = limits.clone();
+                limits.as_object_mut().unwrap().remove("limitId");
+                expected["rateLimits"] = limits;
+            }
+            assert_eq!(reply, json!({"id":"chat","type":"context_usage","agentType":"codex","contextUsageData":expected}));
+            assert_eq!(agent.calls.last().unwrap().1["thread"], "rca-chat");
+        }
     }
 
     #[test]
@@ -714,7 +806,11 @@ mod captured_requests {
         assert!(matches!(classify(&request(dropped.clone())), Ok(Operation::Turn {
             attachment_paths, ..
         }) if attachment_paths == ["/fixture/checkout/README.md"]));
-        for path in ["README.md", ".context/attachments/../outside.txt", "/fixture/checkout/../outside.txt"] {
+        dropped.pointer_mut(pointer).unwrap()["attachmentPaths"] = json!(["README.md"]);
+        assert!(matches!(classify(&request(dropped.clone())), Ok(Operation::Turn {
+            attachment_paths, ..
+        }) if attachment_paths == ["README.md"]));
+        for path in [".context/attachments/../outside.txt", "/fixture/checkout/../outside.txt"] {
             dropped.pointer_mut(pointer).unwrap()["attachmentPaths"] = json!([path]);
             assert!(classify(&request(dropped.clone())).is_err());
         }
@@ -908,7 +1004,7 @@ fn reconnect_after_turn_completion_replays_the_end_checkpoint() {
 
 #[test]
 fn given_a_pending_tool_approval_when_reopening_the_gateway_then_the_request_keeps_its_route() {
-    use conductor_serve::adapters::state::{Store, Track};
+    use conductor_serve::infrastructure::state::{Store, Track};
     use conductor_serve::application::ports::State;
     use conductor_serve::domain::{operation::{classify, Operation}, wire::command_approval};
     use serde_json::{json, Value};
@@ -946,6 +1042,38 @@ fn given_a_pending_tool_approval_when_reopening_the_gateway_then_the_request_kee
     store.delivered(&track, 4, true).unwrap();
     assert!(store.pending_requests().unwrap().is_empty());
     assert!(!store.request_target(id).unwrap().unwrap().pending);
+}
+
+#[test]
+fn given_a_codex_proposal_when_reconnecting_then_the_plan_and_original_approval_are_replayed() {
+    use conductor_serve::infrastructure::state::{Store, Track};
+    use conductor_serve::application::ports::State;
+    use conductor_serve::domain::{operation::{classify, Operation}, wire::plan_state};
+    use serde_json::{json, Value};
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("mapper.sqlite");
+    let track = Track { chat: "chat".into(), turn: "ui-turn".into(), user_message: "user".into(),
+        thread: "rca-chat".into(), rca_turn: "rca-turn".into() };
+    let proposal = "# Fixture plan\n\nCheck the output.";
+    let request = json!({"sessionId":"chat","toolInput":{"plan":proposal}});
+    let key = "codex-plan:provider-turn:plan-item";
+    let frame = {
+        let mut store = Store::open(&path).unwrap();
+        store.track(&track).unwrap();
+        store.open_request(&track, 3, key, "exitPlanMode", &request).unwrap().unwrap()
+    };
+    let mut store = Store::open(&path).unwrap();
+    assert_eq!(store.pending_requests().unwrap(), [plan_state("chat", Some(proposal)), frame.clone()]);
+    let rpc: Value = serde_json::from_str(frame["payload"]["line"].as_str().unwrap()).unwrap();
+    let id = rpc["id"].as_i64().unwrap();
+    let line = json!({"jsonrpc":"2.0","id":id,"result":{"approved":true,"planFilePath":"/fixture/.context/plans/fixture.md"}});
+    let reply = json!({"type":"invoke","id":44,"cmd":"rpc_to_sidecar","args":{"line":line.to_string()}});
+    assert!(matches!(classify(&reply), Ok(Operation::ApprovalReply { plan: true, .. })));
+    let target = store.request_target(id).unwrap().unwrap();
+    assert_eq!((target.request.as_str(), target.thread.as_str(), target.plan, target.pending), (key, "rca-chat", true, true));
+    store.delivered(&track, 4, true).unwrap();
+    assert!(store.pending_requests().unwrap().is_empty());
 }
 
 #[test]
@@ -1004,4 +1132,107 @@ fn claude_reply_keeps_its_native_payload_and_usage() {
     assert_eq!(payload["conductor_sdk_metadata"]["requestedReasoningEffort"], "medium");
     assert_eq!(payload["conductor_sdk_metadata"]["usage"]["context"]["usedTokens"], 36000);
     assert_eq!(payload["conductor_sdk_metadata"]["usage"]["context"]["windowTokens"], 200000);
+}
+
+#[test]
+fn given_two_recorded_sockets_when_inspected_then_replies_count_only_for_their_own_command() {
+    use serde_json::{json, Value};
+    use std::{io::Write, process::Command};
+
+    // Given one successful command, an unanswered request and a rejected request reusing its ID on another socket.
+    let send = |id, cmd| json!({"dir":"c2s","payload":{"type":"invoke","id":id,"cmd":cmd,"args":{"marker":"private-fixture-value"}}});
+    let reply = |id, ok| json!({"dir":"s2c","payload":{"type":"response","id":id,"ok":ok}});
+    let mut file = tempfile::NamedTempFile::new().unwrap();
+    for steps in [vec![send(1,"first"), send(2,"pending"), reply(1,true)], vec![send(2,"other"),reply(2,false)]] {
+        writeln!(file, "{}", json!({"op":"ws","steps":steps})).unwrap();
+    }
+
+    // When the public CLI inventories the capture.
+    let output = Command::new(env!("CARGO_BIN_EXE_conductor-serve"))
+        .args(["inspect-cassette","--interactions"]).arg(file.path()).output().unwrap();
+    assert!(output.status.success());
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+
+    // Then only command names, outcomes and classifier counts are exposed.
+    let commands = report["commands"].as_array().unwrap();
+    assert_eq!(commands.len(), 3);
+    assert_eq!((&commands[0]["command"], &commands[0]["successfulReplies"]), (&json!("first"), &json!(1)));
+    assert_eq!((&commands[1]["command"], &commands[1]["errorReplies"]), (&json!("other"), &json!(1)));
+    assert_eq!((&commands[2]["command"], &commands[2]["unanswered"]), (&json!("pending"), &json!(1)));
+    assert_eq!(commands[2]["mapperShapes"]["delegated"], 1);
+    assert!(!report.to_string().contains("private-fixture-value"));
+}
+
+#[test]
+fn given_a_previous_inventory_when_comparing_captures_then_new_commands_and_new_mapper_shapes_are_distinct() {
+    use serde_json::{json, Value};
+    use std::{fs, process::Command};
+
+    // Given a prior capture that delegated SQL and a new capture with an unsupported lifecycle write.
+    let directory = tempfile::tempdir().unwrap();
+    let baseline = directory.path().join("baseline.json");
+    fs::write(&baseline, json!({"ok":true,"schema":"conductor-cassette-inventory/1","commands":[
+        {"command":"plugin:sql|execute","mapperShapes":{"delegated":3}},
+        {"command":"earlier","mapperShapes":{"delegated":1}}
+    ]}).to_string()).unwrap();
+    let interactions = directory.path().join("interactions.jsonl");
+    let invoke = |id, cmd, args| json!({"dir":"c2s","payload":{"type":"invoke","id":id,"cmd":cmd,"args":args}});
+    let steps = [invoke(1, "plugin:sql|execute", json!({"db":"sqlite:conductor.db", "query":"DELETE FROM sessions WHERE id = ?", "values":["private-fixture-value"]})),
+                 invoke(2, "later", json!({}))];
+    fs::write(&interactions, json!({"op":"ws","steps":steps}).to_string()).unwrap();
+
+    // When the public entry point compares the capture with the saved inventory.
+    let inspect = || Command::new(env!("CARGO_BIN_EXE_conductor-serve"))
+        .arg("inspect-cassette").arg("--interactions").arg(&interactions).arg("--baseline").arg(&baseline).output().unwrap();
+    let output = inspect();
+    assert!(output.status.success());
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+
+    // Then the comparison identifies a new command and a newly unsupported shape of a previously seen command.
+    assert_eq!(report["comparison"], json!({
+        "newCommands":["later"],"onlyInBaseline":["earlier"],
+        "newMapperShapes":[{"command":"later","shape":"delegated","invokes":1},{"command":"plugin:sql|execute","shape":"unsupported","invokes":1}],
+        "unsupportedCommands":[{"command":"plugin:sql|execute","invokes":1}]
+    }));
+    assert!(!report.to_string().contains("private-fixture-value"));
+    fs::write(&baseline, report.to_string()).unwrap();
+    let repeated: Value = serde_json::from_slice(&inspect().stdout).unwrap();
+    assert_eq!(repeated["comparison"]["newMapperShapes"], json!([]));
+    assert_eq!(repeated["comparison"]["unsupportedCommands"], report["comparison"]["unsupportedCommands"]);
+    fs::write(&baseline, "{}").unwrap();
+    assert!(!inspect().status.success());
+}
+
+#[test]
+fn given_stock_symbols_when_inspecting_a_cassette_then_only_observed_shapes_receive_mapper_counts() {
+    use serde_json::{json, Value};
+    use std::{fs, process::Command};
+
+    let directory = tempfile::tempdir().unwrap();
+    let symbols = directory.path().join("symbols.txt");
+    fs::write(&symbols, concat!(
+        "conductor_native_server::sql::__native_cmd_select\n",
+        "conductor_native_server::sql::__native_cmd_close\n",
+    )).unwrap();
+    let interactions = directory.path().join("interactions.jsonl");
+    let invoke = |id, cmd| json!({"dir":"c2s","payload":{"type":"invoke","id":id,"cmd":cmd,"args":{"marker":"private-fixture-value"}}});
+    let steps = [invoke(1, "plugin:sql|select"), invoke(2, "extra")];
+    fs::write(&interactions, json!({"op":"ws","steps":steps}).to_string()).unwrap();
+
+    let inspect = || Command::new(env!("CARGO_BIN_EXE_conductor-serve"))
+        .args(["inspect-cassette", "--interactions"]).arg(&interactions)
+        .arg("--find-cmds").arg(&symbols).output().unwrap();
+    let output = inspect();
+    assert!(output.status.success());
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["stockSymbols"], json!({
+        "handlerCount":2,
+        "observedHandlers":[{"command":"plugin:sql|select","symbol":"conductor_native_server::sql::__native_cmd_select"}],
+        "unobservedHandlers":[{"command":"plugin:sql|close","symbol":"conductor_native_server::sql::__native_cmd_close"}],
+        "observedWithoutHandler":["extra"]
+    }));
+    assert!(!report.to_string().contains("private-fixture-value"));
+
+    fs::write(&symbols, "conductor_native_server::sql::__native_cmd_select\nconductor_native_server::sql::__native_cmd_select\n").unwrap();
+    assert!(!inspect().status.success());
 }

@@ -31,7 +31,7 @@
 // The false-negative cost of this guard is a live credential in a transcript, so it errs toward blocking when unsure.
 //
 // Receives the full original command string via GUARD_COMMAND (see
-// libraries/hook-runtime/src/guard.mjs runCondition) -- not just the
+// libraries/hook-runtime/src/adapters/guard.mjs runCondition) -- not just the
 // segment that matched -- so it sees the whole picture regardless of which
 // segment triggered the guard.
 

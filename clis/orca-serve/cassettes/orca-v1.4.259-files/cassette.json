@@ -1,5 +1,5 @@
 {
-  "content_hash": "sha256:c0d81313bcb7e0018729ea8248bb95b2d309387387c23a5153086f8ff73c3a2e",
+  "content_hash": "sha256:26b23970f1c2b136894ad8233cab3b3e54bc9a33ee35b34059754822160fdf71",
   "corpus": {
     "hash": "sha256:75ddcf15e40a7caa6db374cdf12265af6988838f450f0dbfea92034b526048f3",
     "path": "corpus.json"
@@ -17,7 +17,7 @@
     "recorded_at": "2026-11-06T11:35:30.321Z",
     "rules_hash": "sha256:4a5289b7c8ac55bb06d31b884b22dd52eed96339c97a62716c6f066c34c2fb83",
     "seed": 0,
-    "source": "stand-in: scripted Orca host double (tooling/mimic-drivers/src/orca/host-double.ts, answers from double.json), not orcad at the pin",
+    "source": "stand-in: scripted Orca host double (tooling/mimic-drivers/src/adapters/orca/host-double.ts, answers from double.json), not orcad at the pin",
     "target": {
       "commit": "dc7cd7bebbf9eb45d79edc89f3f836c75be78dea",
       "name": "orca",

@@ -6,15 +6,16 @@ note: "The globs are generated from package-types.json (`wf check --layout --wri
 files:
   # BEGIN generated:ast-grep-files
   - "**/clis/mimic/proxy-core/src/domain/**/*.rs"
+  - "**/clis/t3-serve/core/src/domain/**/*.rs"
   - "**/leetcode-auth-cookie-capture/core/src/domain/**/*.rs"
-  - "**/leetcode-auth-cookie-capture/rs/src/api/**/*.rs"
-  - "**/leetcode-backend/rs/src/api/**/*.rs"
+  - "**/leetcode-auth-cookie-capture/service/src/api/**/*.rs"
+  - "**/leetcode-backend/service/src/api/**/*.rs"
   - "**/remote-chat-agent/cli-driver/src/domain/**/*.rs"
   - "**/remote-chat-agent/core/src/domain/**/*.rs"
-  - "**/remote-chat-agent/rs/src/api/**/*.rs"
   - "**/remote-chat-agent/service-core/src/domain/**/*.rs"
+  - "**/remote-chat-agent/service/src/api/**/*.rs"
   - "**/reporting-service/core/src/domain/**/*.rs"
-  - "**/reporting-service/rs/src/api/**/*.rs"
+  - "**/reporting-service/service/src/api/**/*.rs"
   # END generated:ast-grep-files
 rule:
   kind: trait_item

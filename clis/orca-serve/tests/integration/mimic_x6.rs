@@ -41,7 +41,7 @@ struct Double {
 impl Double {
     fn start(methods: &Value) -> Double {
         let mut child = Command::new("node")
-            .arg(drivers().join("orca/host-double.ts"))
+            .arg(drivers().join("adapters/orca/host-double.ts"))
             .env("ORCA_DOUBLE_METHODS", methods.to_string())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

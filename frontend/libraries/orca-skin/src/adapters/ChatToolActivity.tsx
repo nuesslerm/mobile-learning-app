@@ -1,5 +1,8 @@
 import type { ChatToolActivityProps } from '@lib/skin';
-import { Check, ChevronDown, ChevronRight, Wrench } from 'lucide-react-native';
+import Check from 'lucide-react-native/dist/esm/icons/check.mjs';
+import ChevronDown from 'lucide-react-native/dist/esm/icons/chevron-down.mjs';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right.mjs';
+import Wrench from 'lucide-react-native/dist/esm/icons/wrench.mjs';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useChatPalette } from './chatPalette';

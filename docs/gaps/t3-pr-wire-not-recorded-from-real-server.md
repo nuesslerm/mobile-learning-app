@@ -2,8 +2,8 @@
 status: open
 area: rca-parity
 paths:
-  - "clis/t3-serve/core/src/usecases/pr.rs"
-  - "clis/t3-serve/core/src/usecases/sourcecontrol.rs"
+  - "clis/t3-serve/core/src/application/usecases/pr.rs"
+  - "clis/t3-serve/core/src/application/usecases/sourcecontrol.rs"
 opened: 2026-11-04
 last_verified: 2026-11-04
 links:

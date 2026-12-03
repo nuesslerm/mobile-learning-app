@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import type { ComposerProps, ComposerSuggestion, ComposerSuggestions } from '../ports/ChatComponents';
+import { useComposerSuggestions } from './state/controlQueries';
 
 /** The `@file`, `/command` or `$skill` the caret is in, if any. */
 export function suggestionTrigger(text: string, caret: number) {
@@ -29,8 +30,9 @@ type Selection = { start: number; end: number };
 /** What a composer does with its text, whatever it looks like: where the caret is, which suggestions it asks for, and how a pick lands in the text. */
 export function useComposerEditing<F extends Field>({ value, notice, onChangeText, onPickSuggestion }: Pick<ComposerProps, 'value' | 'notice' | 'onChangeText' | 'onPickSuggestion'>) {
   const field = useRef<F>(null);
-  useEffect(() => {
-    if (notice && Platform.OS === 'ios') field.current?.blur();
+  const bindField = useCallback((input: F | null) => {
+    field.current = input;
+    if (notice && Platform.OS === 'ios') input?.blur();
   }, [notice]);
   const refocus = useRef(false);
   const [caret, setCaret] = useState(value.length);
@@ -44,7 +46,7 @@ export function useComposerEditing<F extends Field>({ value, notice, onChangeTex
     setSelection({ start: position, end: position });
   }
   return {
-    field,
+    field: bindField,
     selection,
     trigger,
     kind,
@@ -95,34 +97,10 @@ export const ADD_CHOICES = [
 
 /** The rows a suggestion list shows for what was typed, by group, with the state of the load behind them. */
 export function useComposerSuggestionRows(source: ComposerSuggestions, sigil: string, query: string, kind: ComposerSuggestion['kind'] | null) {
-  const [entries, setEntries] = useState<readonly ComposerSuggestion[]>([]);
-  const [error, setError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
   const files = sigil === '@';
-  const requestedQuery = files ? query : '';
-  useEffect(() => {
-    let active = true;
-    setEntries([]);
-    setError(false);
-    const timer = setTimeout(
-      () => {
-        const load = files ? source.files(requestedQuery) : source.catalog();
-        void load.then(
-          (rows) => {
-            if (active) setEntries(rows);
-          },
-          () => {
-            if (active) setError(true);
-          }
-        );
-      },
-      files && requestedQuery ? 120 : 0
-    );
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [source, files, requestedQuery, attempt]);
+  const fetch = useComposerSuggestions(source, files, files ? query : '');
+  const entries = fetch.data ?? [];
+  const error = fetch.isError && !fetch.isFetching;
   const commands = source.commands ?? [];
   const catalog = [
     ...commands,
@@ -136,7 +114,7 @@ export function useComposerSuggestionRows(source: ComposerSuggestions, sigil: st
   return {
     error,
     empty: !error && !shown.length,
-    retry: () => setAttempt((n) => n + 1),
+    retry: () => void fetch.refetch(),
     groups: SUGGESTION_GROUPS.map((group) => ({ group, heading: SUGGESTION_HEADINGS[group], rows: shown.filter((row) => row.kind === group).slice(0, 10) })).filter((entry) => entry.rows.length > 0),
   };
 }

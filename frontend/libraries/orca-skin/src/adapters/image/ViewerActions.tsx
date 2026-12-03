@@ -1,6 +1,8 @@
 import { BottomSheet } from '../BottomSheet';
 import { useImageActions, type ChatImageViewerProps } from '@lib/skin';
-import { Copy, Download, Share } from 'lucide-react-native';
+import Copy from 'lucide-react-native/dist/esm/icons/copy.mjs';
+import Download from 'lucide-react-native/dist/esm/icons/download.mjs';
+import Share from 'lucide-react-native/dist/esm/icons/share.mjs';
 import { Fragment } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useChatPalette } from '../chatPalette';

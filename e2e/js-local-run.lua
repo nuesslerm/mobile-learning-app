@@ -67,13 +67,18 @@ local function lower_keyboard()
     return
   end
   if device:extended_wait_until{visible={id='EditorHelperRails'}, timeout=3000, optional=true} then
-    -- the console's rail covers the language row: Done lowers the keyboard once the rail sits above it
+    -- The app rail can be visible while the browser's mock keyboard is closed.
+    local dismiss = false
     device:extended_wait_until{condition=function()
       local kb, rail = device:get_device_state('keyboard'), device:get_element({id='EditorHelperRails'})
-      return kb.visible and kb.bounds ~= nil and rail ~= nil and rail.bounds.bottom <= kb.bounds.top + 2
-    end, timeout=10000, interval=250, label='the rail sits above the keyboard'}
-    device:tap_on({id='EditorAction-Done'})
-    device:assert_not_visible({id='EditorHelperRails'})
+      if not rail then return not kb.visible end
+      dismiss = not kb.visible or (kb.bounds ~= nil and rail.bounds.bottom <= kb.bounds.top + 2)
+      return dismiss
+    end, timeout=10000, interval=250, label='the editor rail can be dismissed or is already gone'}
+    if dismiss then
+      device:tap_on({id='EditorAction-Done'})
+      device:assert_not_visible({id='EditorHelperRails'})
+    end
   end
 end
 

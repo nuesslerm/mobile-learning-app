@@ -233,7 +233,7 @@ Every wf command leaves one anonymised row in the Autonomous DB table
 - **Never stored**: the host, the arguments, or a key name.
 - **Scrubbing**: the error is scrubbed like every log sink, with the home
   directory written as `~`.
-- **Writer**: a detached copy of wf posts the row (`clis/wf/src/usage_row.rs`), so a
+- **Writer**: a detached copy of wf posts the row (`clis/wf/src/infrastructure/usage_row.rs`), so a
   command never waits on it.
 - **Configuration**: `WF_USAGE_ORDS_BASE_URL` and `HEALTH_REPORTS_ORDS_PASSWORD`,
   read from the environment (shell, repo `.env`, `~/.config/wf/.env`), then

@@ -2,7 +2,7 @@
 // reporting-service API (metrics, headroom, plans, runs) or serves in-memory
 // fixtures. Both variants resolve to the same tagged union so the UI renders a
 // distinct honest empty state for an unset URL and a failed fetch, exactly like
-// frontend/mla-tamagui/features/service-report/src/data/ordsClient.ts. An unset URL is
+// the removed service-report feature's ordsClient. An unset URL is
 // `not-configured`, never an error.
 
 import { Logger } from '@lib/logging';

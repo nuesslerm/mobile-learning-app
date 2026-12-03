@@ -1,7 +1,7 @@
 //! The secret file, the process sample and the MCP request on real files and processes. The scripted MCP servers are authored doubles in `sh`,
 //! not recordings of a real MCP server; they prove the transport (spawn, handshake, one request, stop), not any server's own tool results.
 use exec_proto::Code;
-use rca_exec::adapters::local_executor::LocalExecutor;
+use rca_exec::infrastructure::local_executor::LocalExecutor;
 use rca_exec::domain::execute;
 use serde_json::{json, Value};
 use std::os::unix::fs::PermissionsExt;

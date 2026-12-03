@@ -1,14 +1,10 @@
 // Off by default, the code stays wired: see domain/featureFlags.ts.
+import { useOnUnmount } from '@lib/effects';
 import { Logger } from '@lib/logging';
-import {
-  parseLocalEdit,
-  editSizeLimitsFor,
-  validateAlternative,
-  type ClientEditStat,
-  type EditAlternative,
-  type EditSource,
-  type VoiceEditResponse,
-} from '@lib/voice-edit-dsl';
+import { parseLocalEdit } from '../domain/voice/localEdits';
+import { editSizeLimitsFor, validateAlternative } from '../domain/voice/validator';
+import { type ClientEditStat, type EditSource } from '../domain/voice/editStats';
+import { type EditAlternative, type VoiceEditResponse } from '../domain/voice/commands';
 import { useCallback, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
@@ -52,6 +48,8 @@ interface VoiceEditState {
   basis: EditBasis | null;
 }
 
+export type AutoApplyPlan = { alternative: EditAlternative; basis: EditBasis | null };
+
 export interface UseVoiceEditResult {
   state: VoiceEditState;
   /** Current recording duration, updated while phase is 'recording'. */
@@ -70,12 +68,11 @@ export interface UseVoiceEditResult {
   /** Edits the transcript shown in the review sheet, before it's sent for planning. */
   updateTranscript: (text: string) => void;
   /** Sends the (possibly edited) transcript for LLM planning. Only valid while phase is 'reviewing'. */
-  confirmSend: () => Promise<void>;
+  confirmSend: () => Promise<AutoApplyPlan | undefined>;
   /** Discards the current recording/transcript and returns to 'idle' so the user can record again. */
   reRecord: () => void;
   cancel: () => void;
   dismiss: () => void;
-  consumeAutoApply: () => EditAlternative | null;
   /**
    * The screen applied an alternative -- from the picker (`pickedIndex`) or
    * the auto-apply -- producing `codeAfter`. Recorded on the turn's stats row;
@@ -120,6 +117,8 @@ export const EDITOR_NOT_READY = 'The editor is not ready. Try again.';
  * `VoiceEditTransportError` carrying a `status`; anything else the port
  * rejects with is a plain error or an unexpected value.
  */
+const ERROR_SHOWN_MS = 8_000;
+
 function errorMessage(err: unknown): string {
   const status = (err as { status?: unknown } | null)?.status;
   if (err instanceof Error && typeof status === 'number') {
@@ -154,7 +153,17 @@ export function useVoiceEdit(
   const { voice } = useLeetCodePorts();
   const recording = useVoiceRecording();
   const [state, setState] = useState<VoiceEditState>(EMPTY_STATE);
-  const pendingAutoApplyRef = useRef<EditAlternative | null>(null);
+  const errorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // An error is shown for a while and then leaves by itself; a newer error restarts the wait.
+  const showError = useCallback((message: string) => {
+    setState({ ...EMPTY_STATE, phase: 'error', error: message });
+    clearTimeout(errorTimer.current);
+    errorTimer.current = setTimeout(() => {
+      Logger.info('voice_edit.error_expired', {});
+      setState((current) => (current.phase === 'error' ? EMPTY_STATE : current));
+    }, ERROR_SHOWN_MS);
+  }, []);
+  useOnUnmount(() => clearTimeout(errorTimer.current));
   const turnStatsRef = useRef<TurnStats | null>(null);
   const problemId = context.problemId ?? null;
   const readBasis = context.readBasis;
@@ -219,7 +228,6 @@ export function useVoiceEdit(
   } | null>(null);
 
   const start = useCallback(async () => {
-    pendingAutoApplyRef.current = null;
     speculativePlanRef.current = null;
     const editId = beginTurn('voice');
     Logger.info('voice_edit.start', { codeLength: currentCode.length, editId });
@@ -229,7 +237,6 @@ export function useVoiceEdit(
 
   const startTextEdit = useCallback(
     (initialText = '') => {
-      pendingAutoApplyRef.current = null;
       speculativePlanRef.current = null;
       const editId = beginTurn('text');
       Logger.info('voice_edit.text_start', {
@@ -330,7 +337,7 @@ export function useVoiceEdit(
           })
           .error('voice_edit.transcribe.error');
         endTurn('error', message);
-        setState({ ...EMPTY_STATE, phase: 'error', error: message });
+        showError(message);
       }
     },
     [filename, currentCode, language, endTurn, voice, readBasis]
@@ -349,7 +356,7 @@ export function useVoiceEdit(
     );
   }, []);
 
-  const confirmSend = useCallback(async () => {
+  const confirmSend = useCallback(async (): Promise<AutoApplyPlan | undefined> => {
     const transcript = state.transcript;
     if (state.phase !== 'reviewing' || !transcript) return;
 
@@ -366,7 +373,7 @@ export function useVoiceEdit(
         });
         speculativePlanRef.current = null;
         endTurn('error', EDITOR_NOT_READY);
-        setState({ ...EMPTY_STATE, phase: 'error', error: EDITOR_NOT_READY });
+        showError(EDITOR_NOT_READY);
         return;
       }
     }
@@ -383,7 +390,6 @@ export function useVoiceEdit(
         editId: turnStatsRef.current?.editId,
       });
       speculativePlanRef.current = null;
-      pendingAutoApplyRef.current = local;
       if (turnStatsRef.current) {
         turnStatsRef.current.localFastPath = true;
         turnStatsRef.current.transcriptChars = transcript.length;
@@ -397,7 +403,7 @@ export function useVoiceEdit(
         autoApply: local,
         basis,
       }));
-      return;
+      return { alternative: local, basis };
     }
 
     setState((prev) => ({ ...prev, phase: 'planning' }));
@@ -483,7 +489,6 @@ export function useVoiceEdit(
       const autoApply = selectAutoApplyAlternative(alternatives);
 
       if (autoApply) {
-        pendingAutoApplyRef.current = autoApply;
         setState((prev) => ({
           ...prev,
           phase: 'applied',
@@ -492,6 +497,7 @@ export function useVoiceEdit(
           autoApply,
           basis,
         }));
+        return { alternative: autoApply, basis };
       } else {
         setState((prev) => ({
           ...prev,
@@ -511,7 +517,7 @@ export function useVoiceEdit(
         })
         .error('voice_edit.plan.error');
       endTurn('error', message);
-      setState({ ...EMPTY_STATE, phase: 'error', error: message });
+      showError(message);
     }
   }, [
     state.phase,
@@ -537,7 +543,6 @@ export function useVoiceEdit(
     if (recording.isRecording) {
       void recording.stopRecording();
     }
-    pendingAutoApplyRef.current = null;
     endTurn('cancelled');
     setState(EMPTY_STATE);
   }, [recording, endTurn]);
@@ -559,7 +564,6 @@ export function useVoiceEdit(
   const dismiss = useCallback(() => {
     speculativePlanRef.current = null;
     Logger.info('voice_edit.dismiss', {});
-    pendingAutoApplyRef.current = null;
     const turn = turnStatsRef.current;
     if (turn && !turn.sent) {
       const outcome: ClientEditStat['outcome'] =
@@ -576,18 +580,11 @@ export function useVoiceEdit(
   const fail = useCallback(
     (message: string) => {
       speculativePlanRef.current = null;
-      pendingAutoApplyRef.current = null;
       endTurn('error', message);
-      setState({ ...EMPTY_STATE, phase: 'error', error: message });
+      showError(message);
     },
     [endTurn]
   );
-
-  const consumeAutoApply = useCallback(() => {
-    const alt = pendingAutoApplyRef.current;
-    pendingAutoApplyRef.current = null;
-    return alt;
-  }, []);
 
   return {
     state,
@@ -601,7 +598,6 @@ export function useVoiceEdit(
     reRecord,
     cancel,
     dismiss,
-    consumeAutoApply,
     markApplied,
     fail,
   };

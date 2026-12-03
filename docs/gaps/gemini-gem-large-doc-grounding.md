@@ -2,7 +2,7 @@
 status: blocked
 area: gemini
 paths:
-  - "clis/knowledge/src/knowledge_gemini.rs"
+  - "clis/knowledge/src/infrastructure/knowledge_gemini.rs"
 opened: 2026-10-04
 last_verified: 2026-10-26
 links: []
@@ -26,4 +26,4 @@ reported 0 chars accessible for a verbatim-quote query. This is a platform limit
 Untested mitigation: lower `--target-chars` so each doc is small enough to be read whole, re-test
 against the Gem, and weigh it against the 10-doc cap. Otherwise live with it; do not re-diagnose.
 
-Mitigation under test: the context is now one file whose first section is `ARCHITECTURE.md` (layering rules, package map, key flows), small and dense so a retrieval of any chunk can find the global rules (`clis/knowledge/src/knowledge_gemini.rs`). Whether the Gem grounds on late files of that one bundle is not yet measured.
+Mitigation under test: the context is now one file whose first section is `ARCHITECTURE.md` (layering rules, package map, key flows), small and dense so a retrieval of any chunk can find the global rules (`clis/knowledge/src/infrastructure/knowledge_gemini.rs`). Whether the Gem grounds on late files of that one bundle is not yet measured.

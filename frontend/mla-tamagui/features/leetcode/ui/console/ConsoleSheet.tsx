@@ -1,6 +1,6 @@
 import { Button, SegmentedControl, Sheet, SheetScroll, Text } from '@lib/skin/ui';
 import React from 'react';
-import { Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions, type TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FullWindowOverlay } from 'react-native-screens';
 
@@ -39,7 +39,8 @@ type Props = {
 const floating = Platform.OS === 'ios';
 export function ConsoleSheet({ problem, console: state, colorScheme, fieldError, result, footer, onSheetClosed, editorHeightBelowNativeHeader, nativeHeaderBottom }: Props) {
   const captions = React.useMemo(() => captionsOf(problem), [problem]);
-  const [focusToken, setFocusToken] = React.useState(0);
+  const firstField = React.useRef<React.ElementRef<typeof TextInput>>(null);
+  const [focusAdded, setFocusAdded] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
   const { selected } = state;
   const { height: windowHeight } = useWindowDimensions();
@@ -47,20 +48,18 @@ export function ConsoleSheet({ problem, console: state, colorScheme, fieldError,
   const headerBottom = nativeHeaderBottom ?? (editorHeightBelowNativeHeader ? windowHeight - editorHeightBelowNativeHeader : 0);
   const headerHeight = Math.max(0, headerBottom - top);
   const darkGlass = floating && colorScheme === 'dark';
-  React.useEffect(() => {
-    if (!state.open) setEditing(false);
-  }, [state.open]);
+  if (!state.open && editing) setEditing(false);
 
   const add = () => {
     if (!state.addCase()) return;
-    if (!floating) setFocusToken((token) => token + 1);
+    setFocusAdded(!floating);
   };
   const edit = () => {
     if (floating) {
       if (editing) Keyboard.dismiss();
       setEditing(!editing);
     } else if (selected?.kind === 'bundled') add();
-    else setFocusToken((token) => token + 1);
+    else firstField.current?.focus();
   };
 
   const sheet = (
@@ -79,10 +78,10 @@ export function ConsoleSheet({ problem, console: state, colorScheme, fieldError,
       <SheetScroll tapsReachControls contentContainerStyle={{ gap: 12, paddingBottom: 12 }} testID="ConsoleBody">
         {state.tab === 'testcase' ? (
           <View role="tabpanel" testID="ConsolePanel-testcase" style={{ gap: floating ? (editing ? 7 : 10) : 13 }}>
-            <CaseChips neutral={floating} darkGlass={darkGlass} editing={editing} cases={state.cases} selectedId={selected?.id ?? null} atCap={state.atCap} onSelect={state.select} onAdd={add} onEdit={edit} onRemove={floating && editing ? state.removeCase : undefined} />
+            <CaseChips neutral={floating} darkGlass={darkGlass} editing={editing} cases={state.cases} selectedId={selected?.id ?? null} atCap={state.atCap} onSelect={(id) => { setFocusAdded(false); state.select(id); }} onAdd={add} onEdit={edit} onRemove={floating && editing ? state.removeCase : undefined} />
             {selected ? (
               <>
-                <CaseFields inset={floating} surfaceColor={darkGlass ? CASE_CARD : undefined} entry={selected} captions={captions} focusToken={focusToken} fieldError={fieldError} onEdit={(name, text) => state.editField(selected.id, name, text)} />
+                <CaseFields inset={floating} surfaceColor={darkGlass ? CASE_CARD : undefined} entry={selected} captions={captions} firstField={firstField} focusOnAppear={focusAdded} fieldError={fieldError} onEdit={(name, text) => state.editField(selected.id, name, text)} />
                 {selected.kind === 'custom' && !floating ? (
                   <Button label="Delete case" testID="ConsoleDeleteCase" icon="trash-2" onPress={() => state.removeCase(selected.id)} />
                 ) : null}

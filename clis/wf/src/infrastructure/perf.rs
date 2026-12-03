@@ -1,0 +1,146 @@
+use serde_json::{json, Value};
+use std::process::Command;
+use wf_kit::args::{parse_spec, Positional, Spec};
+
+const RENDER_PACKAGES: &[&str] = &["mla-tamagui", "@feature/coding-agent", "@feature/settings"];
+const RENDER_OPTIONS: Spec = Spec {
+    values: &["skin"],
+    positional: Positional::None,
+    ..Spec::NONE
+};
+
+pub fn run(args: &[String]) -> Option<i32> {
+    let (verb, options) = args.split_first()?;
+    match verb.as_str() {
+        "frames" => wf_kit::json_mode::run(options, wf_bench::run_perf_frames),
+        "history" => history(options),
+        "renders" => wf_kit::json_mode::run(options, renders),
+        _ => None,
+    }
+}
+
+fn history(args: &[String]) -> Option<i32> {
+    use wf_bucket::{ci_db, frame_history};
+    let parsed = parse_spec(args, &Spec {
+        values: &["import", "ci-run", "profile"],
+        flags: &["sync", "share"],
+        positional: Positional::None,
+        ..Spec::NONE
+    })?;
+    let operation = || -> Result<Value, String> {
+        let path = frame_history::database_path().ok_or("frame history is disabled")?;
+        let conn = ci_db::open_ledger(&path)?;
+        let imported = match parsed.val("import") {
+            Some(file) => {
+                let report = serde_json::from_slice(&std::fs::read(file).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+                frame_history::import(&conn, &report, parsed.val("ci-run"), parsed.val("profile"))?
+            }
+            None if parsed.val("ci-run").is_some() || parsed.val("profile").is_some() => return Err("--ci-run and --profile require --import".into()),
+            None => 0,
+        };
+        let shared = if parsed.flag("share") { share_history(&path)? } else { 0 };
+        let sync = if parsed.flag("sync") { sync_history(&conn)? } else { Value::Null };
+        let rows = ci_db::query(&conn, "SELECT SOURCE, PLATFORM, PROFILE, COUNT(*) AS METRICS, COUNT(DISTINCT RUN_KEY) AS RUNS FROM APP_FRAME_METRICS GROUP BY SOURCE, PLATFORM, PROFILE ORDER BY SOURCE, PLATFORM, PROFILE")?;
+        Ok(json!({ "ok": true, "database": path, "imported": imported, "sync": sync, "shared": shared, "series": rows }))
+    };
+    match operation() {
+        Ok(result) => { println!("{result}"); Some(0) }
+        Err(error) => { println!("{}", json!({ "ok": false, "error": error })); Some(1) }
+    }
+}
+
+fn share_history(path: &std::path::Path) -> Result<usize, String> {
+    use wf_bucket::{ci_db, frame_history};
+    let attempt = || {
+        let work = ci_db::Working::fetch()?;
+        let shared = frame_history::copy(&work.connect()?, path, true)?;
+        if shared > 0 {
+            work.publish("ci db: share local frame benchmarks")?;
+        }
+        Ok(shared)
+    };
+    let mut result = attempt();
+    for _ in 0..2 {
+        if !result.as_ref().is_err_and(|error: &String| error.contains("changed while preparing the update")) {
+            break;
+        }
+        result = attempt();
+    }
+    result
+}
+
+fn sync_history(conn: &wf_bucket::ci_db::Connection) -> Result<Value, String> {
+    let rows = wf_bucket::ci_db::query(conn, "SELECT DISTINCT CI_RUN FROM APP_FRAME_METRICS WHERE CI_RUN IS NOT NULL")?;
+    let known: std::collections::BTreeSet<_> = rows.iter().filter_map(|row| row["CI_RUN"].as_str()).collect();
+    let listing = Command::new("gh").args(["api", "repos/{owner}/{repo}/actions/artifacts?name=redroid-performance&per_page=50"]).output().map_err(|e| e.to_string())?;
+    if !listing.status.success() {
+        return Err(format!("cannot list benchmark artifacts: {}", String::from_utf8_lossy(&listing.stderr).trim()));
+    }
+    let catalog: Value = serde_json::from_slice(&listing.stdout).map_err(|e| e.to_string())?;
+    let mut runs = std::collections::BTreeSet::new();
+    let (mut added, mut unavailable) = (0, Vec::new());
+    for artifact in catalog["artifacts"].as_array().into_iter().flatten().filter(|item| item["expired"] == false) {
+        let Some(id) = artifact["workflow_run"]["id"].as_u64().map(|id| id.to_string()) else { continue };
+        if known.contains(id.as_str()) || !runs.insert(id.clone()) {
+            continue;
+        }
+        let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+        let downloaded = Command::new("gh").args(["run", "download", &id, "--name", "redroid-performance", "--dir"]).arg(dir.path()).output().map_err(|e| e.to_string())?;
+        let result = downloaded.status.success().then(|| std::fs::read(dir.path().join("frames.json")).ok()).flatten()
+            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
+        match result.filter(|report| report["ok"] == true) {
+            Some(report) => {
+                let profile = report["env"]["profile"].as_str().unwrap_or("redroid-14-x64-guest-720x1280-60hz");
+                added += wf_bucket::frame_history::import(conn, &report, Some(&id), Some(profile))?;
+            }
+            None => unavailable.push(id),
+        }
+    }
+    Ok(json!({ "rowsAdded": added, "runsWithoutMeasurements": unavailable }))
+}
+
+fn renders(args: &[String]) -> Option<i32> {
+    let parsed = parse_spec(args, &RENDER_OPTIONS)?;
+    let skin = parsed.val("skin").unwrap_or("tamagui");
+    if !["tamagui", "orca"].contains(&skin) {
+        eprintln!("--skin must be tamagui or orca");
+        return Some(2);
+    }
+    let root = wf_kit::root::repo_root();
+    let mut failed = Vec::new();
+    for package in RENDER_PACKAGES {
+        let status = Command::new("pnpm")
+            .current_dir(&root)
+            .args([
+                "--filter",
+                package,
+                "--fail-if-no-match",
+                "exec",
+                "vitest",
+                "run",
+            ])
+            .args([
+                "--config",
+                "vitest.flow.config.ts",
+                "--configLoader",
+                "runner",
+                "renderBudgets.flow.test.tsx",
+            ])
+            .env("FLOW_SKIN", skin)
+            .status();
+        match status {
+            Ok(status) if status.success() => {}
+            Ok(_) => failed.push(*package),
+            Err(error) => {
+                eprintln!("cannot run pnpm: {error}");
+                return Some(1);
+            }
+        }
+    }
+    if !failed.is_empty() {
+        eprintln!("render budgets failed in {}", failed.join(", "));
+        return Some(1);
+    }
+    wf_kit::json_mode::set_result(json!({ "skin": skin, "packages": RENDER_PACKAGES }));
+    Some(0)
+}

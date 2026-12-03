@@ -41,7 +41,7 @@ fn linked_crates() -> Vec<PathBuf> {
 /// its committed text.
 fn help_table() -> Vec<HelpEntry> {
     let row = Regex::new(r#"^ {4}\(("[^"]*"), (true|false), include_str!\("help/([^"]+)"\)\),$"#).unwrap();
-    let source = |dir: &PathBuf| ["src", "src-rs"].into_iter().map(|d| dir.join(d)).find(|d| d.join("help_table.rs").is_file());
+    let source = |dir: &PathBuf| ["src", "src/infrastructure"].into_iter().map(|d| dir.join(d)).find(|d| d.join("help_table.rs").is_file());
     let mut crates: Vec<PathBuf> = linked_crates().into_iter().filter(|dir| source(dir).is_some()).collect();
     crates.sort();
     crates
@@ -103,6 +103,41 @@ fn only_json_line(stdout: &str) -> Value {
 }
 
 #[test]
+fn perf_renders_reports_the_packages_checked_for_the_selected_skin() {
+    // Given a test runner that succeeds for each package
+    let dir = tempfile::tempdir().unwrap();
+    crate::support::create_stub(&dir.path().join("pnpm"), "printf '%s %s\\n' \"$2\" \"$FLOW_SKIN\"");
+
+    // When the caller runs the render budgets for Orca
+    let run = run_wf(&["perf", "renders", "--skin", "orca", "--json"], &RunOpts::default().bin_dir(dir.path()));
+
+    // Then the command reports all three owning packages in one JSON result
+    assert_eq!(run.exit_code, 0, "{}", run.stderr);
+    assert_eq!(only_json_line(&run.stdout), json!({
+        "ok": true,
+        "skin": "orca",
+        "packages": ["mla-tamagui", "@feature/coding-agent", "@feature/settings"],
+    }));
+    for package in ["mla-tamagui", "@feature/coding-agent", "@feature/settings"] {
+        assert!(run.stderr.contains(&format!("{package} orca")), "{}", run.stderr);
+    }
+}
+
+#[test]
+fn perf_frames_rejects_an_invalid_run_count_before_opening_a_device() {
+    // Given a selected Android device
+    // When the caller requests zero runs
+    let run = run_wf(
+        &["perf", "frames", "--platform", "android", "--device", "emu-1", "--url", "exp://example", "--runs", "0", "--json"],
+        &RunOpts::default(),
+    );
+
+    // Then the command returns a usage error instead of reporting empty measurements
+    assert_eq!(run.exit_code, 2, "{}", run.stderr);
+    assert_eq!(only_json_line(&run.stdout), json!({"ok": false, "error": "--runs must be a positive integer"}));
+}
+
+#[test]
 fn a_new_caller_learns_the_commands_from_the_version_and_the_help_of_every_command() {
     // Given the binary and the committed help table
     let table = help_table();
@@ -120,7 +155,7 @@ fn a_new_caller_learns_the_commands_from_the_version_and_the_help_of_every_comma
     assert_eq!(top.exit_code, 0);
     assert!(top.stdout.contains("Usage: wf") && top.stdout.contains("Dev workflow CLI"), "{}", top.stdout);
     let names: Vec<&str> = top.stdout.lines().skip_while(|l| *l != "Commands:").skip(1).filter_map(|l| l.strip_prefix("  ")).filter(|l| !l.starts_with(' ')).filter_map(|l| l.split_whitespace().next()).collect();
-    assert_eq!(names, ["check", "ship", "rca", "flow", "test", "ci", "ios", "android", "browser", "vm", "secret", "agent-config", "bench", "content", "knowledge", "cache", "lib", "rca-serve", "conductor-serve", "t3", "exec", "mimic", "help"]);
+    assert_eq!(names, ["check", "ship", "rca", "flow", "test", "ci", "ios", "android", "browser", "vm", "secret", "agent-config", "perf", "bench", "content", "knowledge", "cache", "lib", "rca-serve", "conductor-serve", "t3", "exec", "mimic", "help"]);
 
     // When every command of the table is asked for its help
     for entry in &table {
@@ -152,6 +187,8 @@ fn a_new_caller_learns_the_commands_from_the_version_and_the_help_of_every_comma
         (vec!["vm", "net", "device", "list", "--help"], "Usage: wf vm net device list"),
         (vec!["secret", "login", "--help"], "Usage: wf secret login"),
         (vec!["bench", "cli", "--help"], "Usage: wf bench cli"),
+        (vec!["perf", "frames", "--help"], "Usage: wf perf frames"),
+        (vec!["perf", "renders", "--help"], "Usage: wf perf renders"),
         (vec!["agent-config", "sync", "--help"], "Usage: wf agent-config sync"),
         (vec!["knowledge", "rank", "--help"], "Usage: wf knowledge rank"),
         (vec!["rca", "ladder", "clear-cooldown", "--help"], "Usage: wf rca ladder clear-cooldown"),

@@ -1,15 +1,14 @@
 //! Orca methods a phone uses to fetch its web page from the host (`mobileWeb.bundle.*`) and to list the servers the host relays to
 //! (`mobileRelay.hosts.*`). The values and error codes mirror `references/orca/src/main/runtime/rpc/methods` at the pinned commit.
-mod bundle;
-mod manifest;
-mod relay;
-mod window;
+
+mod domain;
+mod infrastructure;
 
 #[cfg(feature = "testing")]
 pub mod testing;
 
-pub use bundle::{BundleSource, MobileWebArea, NoBundle};
-pub use relay::RelayArea;
+pub use infrastructure::bundle::{BundleSource, MobileWebArea, NoBundle};
+pub use domain::relay::RelayArea;
 
 pub const MANIFEST: &str = "mobileWeb.bundle.manifest";
 pub const CHUNK: &str = "mobileWeb.bundle.chunk";

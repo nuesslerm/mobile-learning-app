@@ -561,12 +561,12 @@ function restoreState() {
 }
 
 // Every app of infra/oracle-cloud/vm-apps.json, in order (vm-ops-api first), each with the secret set wf's own
-// `sync-env --for <app>` delivers (clis/secrets/src/secrets/groups.json): one list and one set of groups for Terraform, this
+// `sync-env --for <app>` delivers (clis/secrets/src/infrastructure/secrets/groups.json): one list and one set of groups for Terraform, this
 // script and every later redeploy, so a fresh VM's env cannot drift from what a redeploy would write.
 const SECRET_GROUPS = ${secret_groups_json};
 const APPS = ${vm_apps_json}.map((app) => {
   const group = SECRET_GROUPS.find((g) => g.app === app.name);
-  if (!group) throw new Error(`$${app.name} has no secret group in clis/secrets/src/secrets/groups.json`);
+  if (!group) throw new Error(`$${app.name} has no secret group in clis/secrets/src/infrastructure/secrets/groups.json`);
   return { ...app, dir: `/home/ubuntu/$${app.name}`, required: group.required, optional: group.optional };
 });
 

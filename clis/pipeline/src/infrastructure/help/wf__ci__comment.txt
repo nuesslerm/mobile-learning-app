@@ -1,0 +1,82 @@
+Usage: wf ci comment [options]
+
+Report on this CI run, most important first, so whoever watches the commit reads
+the verdict and the cause without opening the run. It lists the run's jobs from
+the GitHub API and reports on every run, green or red: a title (verdict, short
+sha, branch, wall time) with links to the commit and the run; when a job failed,
+a block per failed job (the step that failed, how long it took, a link, and the
+log lines that say why) and one line naming the jobs skipped because of it; the
+counts (passed, failed, skipped, build cache hit rate, docker layers cached);
+"Where the time went" (wall time split into jobs running and waiting between them,
+the longest jobs, runner waits from created to started, and the slowest steps,
+tests, test suites and Nx tasks, read from the job logs' timestamps); a
+Jobs table (result, job, time with a bar against the longest job, notes: cache
+hit rate, Nx replays, docker layers cached, EAS export, upload and served
+seconds, the slowest step); a Cache section (build cache, Nx replays,
+sccache, pnpm store restores and docker layers per job and for the run, and the tasks that ran for lack
+of a hit, slowest first); the e2e units of the commit (from the file WF_CI_RESULTS
+names, written by `wf test results --json`); and collapsed blocks with the slowest
+steps per job, slowest tests, test suites, Nx runs (critical path, recoverable
+time), deploy phases, the cache hits, misses, puts and latencies per job and the
+flow tests' crates (replayed or ran).
+
+For a hosted workflow a Trend section follows the job chart: this run's wall, critical path and queue against the median of the last 20 successful runs of the
+same workflow in the sealed CI database (CI_DB_KEY; WF_CI_SEALED_FILE names a sealed file instead), the longest job of the critical path with its slowest step,
+and line charts of the wall time of those runs. It is left out when the database cannot be read.
+
+When the sampler's files cover the run's steps, "Where the idle time is" follows: the five steps with the most idle seconds (CPU under 25% of the samples over the
+step) with their job, idle time, share of the run's idle and a category from a fixed list of step names (setup, install, cache, test wait, e2e boot, teardown, other),
+and the overhead share (setup, install, runner start and stop, teardown over all step seconds) against the median of the same workflow's last 20 successful runs. "What
+to do" then has one line for each signal that is amber or red, from one fixed table (clis/pipeline/src/infrastructure/ci_actions.rs): wall time against that median (10% / 25%
+slower), overhead share (30% / 45%), idle share (35% / 55%), parallel efficiency (0.75 / 0.6, higher is better), queue wait in total (20 s / 60 s), a job's Nx replay
+against the median of those runs (10 / 30 points under), I/O wait average (10% / 20%) and sustained pressure (share of a job's seconds in 30 s stretches over 20% memory or I/O pressure, 2% / 10%); each line names the lever. A green signal has no
+line. The blocks and lines that need the database or the step data are left out when it cannot be read or has none, and nothing else changes.
+
+The report goes in the job summary ($GITHUB_STEP_SUMMARY) and as THE CI comment
+of the pull request of the branch: the only one, last on the page, which is this
+run's own (`wf ci live` keeps it up to date while the run executes, with the
+stats of every stage so far; this is the final report); the CI comments of
+earlier runs are deleted. When a job failed it also goes as a commit comment,
+with a collapsed block per failed job holding up to 40 more log lines. The
+charts are vertical bar charts, which a phone in portrait draws whole.
+
+"What went wrong" is read from the job's log: the ##[error] lines, cargo test
+lines ending FAILED and panicked at, the tasks Nx lists as failed, a flow or e2e
+unit with a fail verdict and its bundle link, docker build lines starting with
+#N ERROR, JSON {ok: false} errors and HTTP errors (`wf ship`'s returned HTTP 502
+with its exitCode and stderr), and `wf: ...` errors; each line loses its
+timestamp and colour and is cut at 300 characters.
+Anything shaped like a token (ghp_, github_pat_), a bearer value or a
+pre-authenticated URL (/p/<id>/n/ paths, signed query values) is redacted. The
+comment stays under 60000 characters (GitHub caps one at 65536): the details are
+cut first.
+
+A re-run of the same run updates its comment in place, found by the marker line
+<!-- ci-live run:<id> -->; the CI comments of other runs on the pull request are
+deleted, and no comment of anyone else is touched. A failure
+to comment never fails or masks the CI result: one stderr line gives the
+reason and the exit code stays 0.
+
+Environment: GITHUB_TOKEN (contents: write to comment, actions: read for the
+jobs and their logs, pull-requests: write and issues: write for the pull
+request comment), GITHUB_REPOSITORY, GITHUB_RUN_ID and GITHUB_SHA; optional
+RUNNER_NAME (the marker and header), GITHUB_STEP_SUMMARY, WF_CI_RESULTS; optional
+GITHUB_API_URL (default https://api.github.com), GITHUB_SERVER_URL (default
+https://github.com) and GITHUB_REF_NAME (the branch in the header). The CI
+workflow's report job sets them.
+
+Output: one JSON line on stdout {ok, posted, commentId?, action?, prComment?,
+summary?, failedJobs, reason?}: posted, action and commentId describe the commit
+comment (only a red run makes one; action is created or updated), prComment is
+{number, action, commentId} or {error} or null without an open pull request,
+summary says whether the job summary was written, failedJobs the names of the
+failed jobs (empty when the run is green); ok is false, with posted false
+and the reason, when an environment variable is missing or the jobs, the comment
+list or the post could not be reached (a log that cannot be read only says so in
+that job's row). With --dry-run, {ok, posted: false, dryRun: true, failedJobs,
+body}.
+
+Options:
+  --dry-run   print the comment as the body field of the JSON line (read it
+              with `jq -r .body`) and post nothing
+  -h, --help  display help for command

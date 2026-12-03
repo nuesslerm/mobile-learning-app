@@ -1,9 +1,11 @@
-mod devices;
-mod http;
-mod rca;
-mod t3;
 
-use devices::SqlDevices;
+mod infrastructure;
+
+use infrastructure::devices;
+use infrastructure::http;
+use infrastructure::rca;
+use infrastructure::t3;
+use infrastructure::devices::SqlDevices;
 use rca_mobile_core::Failure;
 use serde_json::json;
 use std::{env, path::PathBuf, sync::Arc};

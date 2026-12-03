@@ -3,32 +3,18 @@
 //! crate at compile time, the commit (`GIT_COMMIT`), host and OS at start, and the file and line from each call site.
 //! Every sink is scrubbed (`redact`), and without an ingest (`Destination::from_env`) nothing leaves the process.
 
-pub mod redact;
-mod destination;
-mod metrics;
-mod source;
-#[cfg(any(feature = "oneshot", feature = "metrics"))]
-mod otlp;
-#[cfg(feature = "metrics")]
-mod otlp_metrics;
+mod infrastructure;
+
 #[cfg(feature = "testing")]
 pub mod testing;
-#[cfg(feature = "oneshot")]
-pub mod oneshot;
-#[cfg(feature = "cli")]
-pub mod cli;
-#[cfg(feature = "callsite")]
-pub mod callsite;
-#[cfg(feature = "service")]
-mod subscriber;
 
-pub use destination::Destination;
-pub use metrics::{MetricsSink, Reading};
+pub use infrastructure::destination::Destination;
+pub use infrastructure::metrics::{MetricsSink, Reading};
 #[cfg(feature = "metrics")]
-pub use otlp_metrics::OtlpMetricsSink;
-pub use source::{function_of, Site, Source};
+pub use infrastructure::otlp_metrics::OtlpMetricsSink;
+pub use infrastructure::source::{function_of, Site, Source};
 #[cfg(feature = "service")]
-pub use subscriber::{build, install, Telemetry};
+pub use infrastructure::subscriber::{build, install, Telemetry};
 
 /// This process's identity for `service`: the calling crate's version, and the commit and host it runs on.
 #[macro_export]
@@ -77,3 +63,11 @@ macro_rules! init {
         $crate::install($crate::source!($service), $extra_secrets)
     };
 }
+
+#[cfg(feature = "callsite")]
+pub use infrastructure::{callsite};
+#[cfg(feature = "cli")]
+pub use infrastructure::{cli};
+#[cfg(feature = "oneshot")]
+pub use infrastructure::{oneshot};
+pub use infrastructure::{redact};

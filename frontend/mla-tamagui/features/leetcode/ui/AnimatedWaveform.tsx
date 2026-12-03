@@ -9,15 +9,7 @@
  */
 
 import { useSkinTheme } from '@lib/skin';
-import * as React from 'react';
-import Animated, {
-  cancelAnimation,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-  type SharedValue,
-} from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useTimestamp, type SharedValue } from 'react-native-reanimated';
 
 const BAR_COUNT = 14;
 const BAR_WIDTH = 3;
@@ -26,6 +18,7 @@ const MIN_HEIGHT = 6;
 const MAX_HEIGHT = 28;
 
 const PHASE_DURATION = 1200;
+const ease = Easing.inOut(Easing.quad);
 
 type AnimatedWaveformProps = {
   isRecording: boolean;
@@ -44,25 +37,9 @@ export function AnimatedWaveform({
   amplitudes,
   testID = 'AnimatedWaveform',
 }: AnimatedWaveformProps) {
-  const phase = useSharedValue(0);
+  const animate = isRecording && (!amplitudes || amplitudes.length === 0);
+  const timestamp = useTimestamp(animate);
   const barColor = useSkinTheme().colors.accentBlue;
-  const latestAmps = React.useRef<number[] | undefined>(amplitudes);
-  latestAmps.current = amplitudes;
-
-  // One effect, not the two app #1 carries: the first was a strict subset of
-  // this one, so it only ever re-ran the same animation an extra time.
-  React.useEffect(() => {
-    cancelAnimation(phase);
-    if (!isRecording) {
-      phase.value = 0;
-    } else if (!amplitudes || amplitudes.length === 0) {
-      phase.value = withRepeat(
-        withTiming(2 * Math.PI, { duration: PHASE_DURATION }),
-        -1,
-        false
-      );
-    }
-  }, [amplitudes, isRecording, phase]);
 
   return (
     <Animated.View
@@ -81,9 +58,10 @@ export function AnimatedWaveform({
         return (
           <Bar
             key={idx}
-            phase={phase}
+            timestamp={timestamp}
+            animate={animate}
             index={idx}
-            amplitudes={latestAmps.current}
+            amplitudes={amplitudes}
             color={barColor}
             testID={barTestID}
           />
@@ -94,26 +72,29 @@ export function AnimatedWaveform({
 }
 
 function Bar({
-  phase,
+  timestamp,
+  animate,
   index,
   amplitudes,
   color,
   testID,
 }: {
-  phase: SharedValue<number>;
+  timestamp: SharedValue<number>;
+  animate: boolean;
   index: number;
   amplitudes?: number[];
   color: string;
   testID: string;
 }) {
   const animatedStyle = useAnimatedStyle(() => {
+    const phase = animate ? ease((timestamp.value % PHASE_DURATION) / PHASE_DURATION) * 2 * Math.PI : 0;
     const amp = amplitudes
       ? clamp01(amplitudes[index] ?? amplitudes[amplitudes.length - 1] ?? 0)
       : undefined;
     const scale =
       amp !== undefined
         ? amp
-        : 0.35 + 0.35 * Math.sin(phase.value + seededPhase(index));
+        : 0.35 + 0.35 * Math.sin(phase + seededPhase(index));
     // Colour and radius live in the SAME animated style object rather than a
     // second static one: `[static, animated]` style arrays on an Animated
     // component are banned repo-wide.

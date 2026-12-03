@@ -1,9 +1,11 @@
 import {
+  act,
   routerHarness,
   screen,
   userEvent,
 } from '@lib/flow-test-harness';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { BackHandler, Platform } from 'react-native';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../../__tests__/flowApp';
 
 describe('The default Orca home', () => {
@@ -82,6 +84,39 @@ describe('The default Orca home', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Feed' }));
     await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(routerHarness().calls()).toContainEqual(['push', '/coding-agent/settings']);
+  });
+
+  it('Given Android with another home tab open, when Hardware Back runs, then it returns to Feed and clears its listener', async () => {
+    // Given
+    const platform = Platform.OS;
+    const handlers = new Set<Parameters<typeof BackHandler.addEventListener>[1]>();
+    // oxlint-disable-next-line no-restricted-properties -- react-native's BackHandler has no native runtime in jsdom
+    const listen = vi.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+      handlers.add(handler);
+      return { remove: () => { handlers.delete(handler); } };
+    });
+    Object.assign(Platform, { OS: 'android' });
+    try {
+      const session = await app.render('/coding-agent');
+      const feed = await screen.findByRole('tab', { name: 'Feed' });
+      expect(handlers.size).toBe(0);
+      await userEvent.click(screen.getByRole('tab', { name: 'Bots' }));
+
+      // When
+      const back = [...handlers][0];
+      act(() => expect(back?.({} as never)).toBe(true));
+
+      // Then
+      expect(feed.getAttribute('aria-selected')).toBe('true');
+      expect(handlers.size).toBe(0);
+      await userEvent.click(screen.getByRole('tab', { name: 'Bots' }));
+      expect(handlers.size).toBe(1);
+      session.unmount();
+      expect(handlers.size).toBe(0);
+    } finally {
+      Object.assign(Platform, { OS: platform });
+      listen.mockRestore();
+    }
   });
 
   it('Given the default home, when pairing is opened and dismissed, then the unpaired feed returns', async () => {

@@ -5,7 +5,7 @@ use agent_api_agent::testing::thread_events;
 use t3_core::domain::command::Family;
 use t3_core::domain::decider::{Effect, Outcome, RunStep};
 use t3_core::ports::{AgentApi, AgentEventKind, AgentThread, AgentTurn, EventStore, Finish};
-use t3_serve::adapters::rca::agent_event;
+use t3_serve::infrastructure::rca::agent_event;
 
 fn dispatch_message(rpc: &mut Rpc, command_id: &str, text: &str) {
     success(&rpc.call("orchestration.dispatchCommand", json!({"type": "message.dispatch", "createdBy": "user", "creationSource": "web", "commandId": command_id, "threadId": "t1", "messageId": format!("m-{command_id}"), "text": text})));

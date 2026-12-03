@@ -31,4 +31,4 @@ tempfile = "3"
 [dev-dependencies]
 
 [package.metadata.arch]
-type = "cli-crate"
+type = "rust-cli"

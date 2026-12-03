@@ -1,11 +1,13 @@
 {
   "name": "mimic-drivers",
+  "arch": { "type": "ts-tool", "dirs": ["cli.ts", "provision"] },
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "description": "Drivers for wf mimic (mimic-driver/1, JSON lines over stdio), one src/<target>/ folder each. The toolchain they bundle with (esbuild, zod, tweetnacl, noble hashes) is pinned by pnpm-lock.yaml; runs on Node 22.18+ type stripping.",
   "scripts": {
-    "test:flow": "node --test test/*.test.ts",
+    "test:unit": "node --test src/core/__tests__/*.test.ts",
+    "test:flow": "node --test src/adapters/__tests__/*.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "oxlint -c ../../.oxlintrc.json --deny-warnings"
   },
@@ -35,8 +37,7 @@
           "{workspaceRoot}/tooling/t3-conformance/t3-pin.json",
           "{workspaceRoot}/clis/orca-serve/map-mobile/fixtures/**",
           "{workspaceRoot}/clis/orca-serve/crypto/vectors/**",
-          "{workspaceRoot}/frontend/libraries/voice-edit-dsl/**",
-          "{workspaceRoot}/backend/remote-chat-agent/rs/tests/cassettes/**"
+          "{workspaceRoot}/backend/remote-chat-agent/service/tests/cassettes/**"
         ]
       }
     }

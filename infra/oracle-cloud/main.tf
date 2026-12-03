@@ -105,7 +105,7 @@ locals {
     # only surfaces on a VM boot with no console access.
     image_tag_overrides_json = jsonencode(var.image_tag_overrides)
     vm_apps_json             = jsonencode(local.vm_app_entries)
-    secret_groups_json       = jsonencode(jsondecode(file("${path.module}/../../clis/secrets/src/secrets/groups.json")))
+    secret_groups_json       = jsonencode(jsondecode(file("${path.module}/../../clis/secrets/src/infrastructure/secrets/groups.json")))
     # where cloud-init finds the VM state repository (the instance principal's rclone remote, vm-state.tf)
     vm_state_namespace = data.oci_objectstorage_namespace.ns.namespace
     vm_state_bucket    = "${var.name_prefix}-vm-state"

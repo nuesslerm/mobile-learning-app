@@ -6,6 +6,19 @@ use conductor_serve::serve::{self, Settings};
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const USAGE: &str = "wf conductor-serve serve --native <loopback:port> --rca <loopback:port> --project <id> --repository <workspace> --state <file> [--listen <loopback:port>]";
+const INVENTORY: &str = "wf conductor-serve inspect-cassette --interactions <interactions.jsonl> [--baseline <inventory.json>] [--find-cmds <commands.txt>]";
+const CASSETTE: Spec = Spec {
+    values: &["interactions", "baseline", "find-cmds", "stock-symbols"],
+    positional: Positional::None,
+    ..Spec::NONE
+};
+const CHECK_SCHEMA: &str = "wf conductor-serve check-schema --database <fixture-conductor.db> [--inventory]";
+const SCHEMA: Spec = Spec {
+    values: &["database"],
+    flags: &["inventory"],
+    positional: Positional::None,
+    ..Spec::NONE
+};
 const SERVE: Spec = Spec {
     values: &["native", "rca", "project", "repository", "state", "listen"],
     positional: Positional::None,
@@ -24,20 +37,58 @@ async fn main() -> std::process::ExitCode {
         .first()
         .is_some_and(|s| matches!(s.as_str(), "help" | "--help" | "-h"))
     {
-        println!("{USAGE}\nSet CONDUCTOR_RCA_BEARER for RCA. CONDUCTOR_NATIVE_BEARER optionally supplies the native fixture authorization.");
+        println!("{USAGE}\n{CHECK_SCHEMA}\n{INVENTORY}\nSet CONDUCTOR_RCA_BEARER for RCA. CONDUCTOR_NATIVE_BEARER optionally supplies the native fixture authorization.");
         return std::process::ExitCode::SUCCESS;
     }
     wf_kit::help::register(
-        &[&[("conductor-serve serve", false, USAGE)]],
+        &[&[
+            ("conductor-serve serve", false, USAGE),
+            ("conductor-serve inspect-cassette", false, INVENTORY),
+            ("conductor-serve check-schema", false, CHECK_SCHEMA),
+        ]],
         wf_kit::help::Hooks::NONE,
     );
-    match start(args).await {
+    let (result, usage) = match args.first().map(String::as_str) {
+        Some("inspect-cassette") => (inspect(&args[1..]), INVENTORY),
+        Some("check-schema") => (check(&args[1..]), CHECK_SCHEMA),
+        _ => (start(args).await, USAGE),
+    };
+    match result {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
-            println!("{}", json!({"ok":false,"error":error,"next":USAGE}));
+            println!("{}", json!({"ok":false,"error":error,"next":usage}));
             std::process::ExitCode::FAILURE
         }
     }
+}
+
+fn inspect(args: &[String]) -> Result<(), String> {
+    if matches!(args, [flag] if matches!(flag.as_str(), "help" | "--help" | "-h")) {
+        println!("{INVENTORY}");
+        return Ok(());
+    }
+    let parsed = parse_spec(args, &CASSETTE).ok_or("Invalid inspect-cassette arguments")?;
+    let path = parsed.val("interactions").filter(|s| !s.is_empty()).ok_or("Missing --interactions")?;
+    let baseline = parsed.val("baseline").map(std::path::Path::new);
+    let stock_symbols = parsed.val("find-cmds").or_else(|| parsed.val("stock-symbols")).map(std::path::Path::new);
+    println!("{}", conductor_serve::infrastructure::cassette::inventory(
+        std::path::Path::new(path), baseline, stock_symbols,
+    )?);
+    Ok(())
+}
+
+fn check(args: &[String]) -> Result<(), String> {
+    if matches!(args, [flag] if matches!(flag.as_str(), "help" | "--help" | "-h")) {
+        println!("{CHECK_SCHEMA}");
+        return Ok(());
+    }
+    let parsed = parse_spec(args, &SCHEMA).ok_or("Invalid check-schema arguments")?;
+    let path = parsed.val("database").filter(|s| !s.is_empty()).ok_or("Missing --database")?;
+    let result = conductor_serve::infrastructure::schema::check(
+        std::path::Path::new(path), parsed.flag("inventory"),
+    )?;
+    println!("{result}");
+    Ok(())
 }
 
 async fn start(args: &[String]) -> Result<(), String> {

@@ -49,7 +49,7 @@ fn rows_the_mapper_answers_stay_pending_with_their_source_table_named() {
     // Given the fixture's t3 serve tables
     let f = Fixture::at_pin("t3");
     let quoted = |rel: &str| -> Vec<String> { f.text(rel).split('"').skip(1).step_by(2).map(String::from).collect() };
-    let mut answered: Vec<String> = quoted("clis/t3-serve/contracts/src/rpc.rs").iter().map(|n| format!("rpc:{n}")).collect();
+    let mut answered: Vec<String> = quoted("clis/t3-serve/contracts/src/domain/rpc.rs").iter().map(|n| format!("rpc:{n}")).collect();
     answered.extend(quoted("clis/t3-serve/core/src/domain/decider.rs").iter().map(|n| format!("command:{n}")));
     answered.extend(quoted("clis/t3-serve/core/src/domain/command.rs").iter().map(|n| format!("mutation:{n}")));
 

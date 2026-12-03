@@ -4,7 +4,7 @@ import {
   type ComposerProps,
   type ComposerSendButtonProps,
 } from '@lib/skin';
-import { ArrowUp } from 'lucide-react-native';
+import ArrowUp from 'lucide-react-native/dist/esm/icons/arrow-up.mjs';
 import {
   ActivityIndicator,
   Pressable,

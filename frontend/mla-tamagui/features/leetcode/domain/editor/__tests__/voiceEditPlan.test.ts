@@ -1,6 +1,6 @@
 import { createDeferredEngine, createEditorClient, unwrap, type EditorEngine, type RequestName } from '@lib/code-editor-api';
 import { createFakeEditor } from '@lib/code-editor-api/testing';
-import type { EditAlternative } from '@lib/voice-edit-dsl';
+import type { EditAlternative } from '../../voice/commands';
 import { describe, expect, it } from 'vitest';
 
 import { applyPlannedEdit, planVoiceEdit, readBasis, type EditBasis, type PlannedEdit } from '../voiceEditPlan';
@@ -13,8 +13,9 @@ function editor(text: string, instance = 'fake-0') {
   return { fake, client };
 }
 
-async function planned(text: string, commands: EditAlternative['commands']) {
-  const { fake, client } = editor(text);
+async function planned(text: string, commands: EditAlternative['commands'], tree = false) {
+  const fake = createFakeEditor({ text, instance: 'fake-0', ...(tree ? { tree: true as const } : {}) });
+  const client = createEditorClient(fake.engine);
   const basis = await readBasis(client);
   if (!basis) throw new Error('the fake editor gave no basis');
   const result = planVoiceEdit(basis, alt(commands));
@@ -154,19 +155,12 @@ describe('planVoiceEdit and applyPlannedEdit', () => {
     expect(other.fake.peek().revision).toBe(0);
   });
 
-  it('given a rename with three occurrences, when planned, then it is one hunk from the first to the last occurrence', async () => {
+  it('given a rename, when planned, then the engine is asked to rename the name at the position and the text is left for it to say', async () => {
     const text = 'def f(count):\n    a = count\n    return a + count\n';
     const { edit } = await planned(text, [{ type: 'renameSymbol', position: text.indexOf('count'), newName: 'n' }]);
 
-    const [hunk] = textSteps(edit);
-
-    expect(textSteps(edit)).toHaveLength(1);
-    expect(hunk).toEqual({
-      op: 'replace',
-      range: { from: text.indexOf('count'), to: text.lastIndexOf('count') + 'count'.length },
-      text: 'n):\n    a = n\n    return a + n',
-    });
-    expect(edit.modifiedText).toBe('def f(n):\n    a = n\n    return a + n\n');
+    expect(edit.steps).toEqual([{ op: 'renameSymbol', at: text.indexOf('count'), to: 'n' }]);
+    expect(edit.modifiedText).toBeNull();
   });
 
   it('given a deferred engine with no editor behind it, when a plan is applied, then the outcome is not-ready and the call is made once', async () => {
@@ -187,5 +181,38 @@ describe('planVoiceEdit and applyPlannedEdit', () => {
 
     expect(outcome).toMatchObject({ ok: false, reason: 'not-ready', code: 'not-ready' });
     expect(calls).toEqual(['apply']);
+  });
+});
+
+describe('an alternative with a rename or an extraction', () => {
+  it('given a rename at a position that is not on a name, when applied, then the engine refuses it and the text is untouched', async () => {
+    const code = 'x = 1\n';
+    const { fake, client, edit } = await planned(code, [{ type: 'renameSymbol', position: 2, newName: 'y' }], true);
+
+    const outcome = await applyPlannedEdit(client, edit);
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'failed' });
+    expect(fake.text()).toBe(code);
+  });
+
+  it('given a rename with an offset command, when planned, then each command is a step in the basis frame', async () => {
+    const code = 'a = 1\nb = a\n';
+    const { edit } = await planned(code, [{ type: 'renameSymbol', position: 0, newName: 'c' }, { type: 'insertAt', position: 5, text: ' # one' }], true);
+
+    expect(edit.steps).toEqual([
+      { op: 'renameSymbol', at: 0, to: 'c' },
+      { op: 'replace', range: { from: 5, to: 5 }, text: ' # one' },
+    ]);
+  });
+
+  it('given an extraction of whole lines in Python, when applied, then the lines become a call of a new function written in Python', async () => {
+    const code = 'def f(x):\n    y = x + 1\n    return y\n';
+    const { fake, client, edit } = await planned(code, [{ type: 'extractBlock', start: 10, end: 24, newName: 'bump' }], true);
+
+    const outcome = await applyPlannedEdit(client, edit);
+
+    expect(outcome.ok).toBe(true);
+    expect(fake.text()).toContain('def bump');
+    expect(fake.text()).not.toContain('function bump');
   });
 });

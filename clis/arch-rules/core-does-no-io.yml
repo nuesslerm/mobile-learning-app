@@ -6,13 +6,13 @@ files:
   # BEGIN generated:ast-grep-files
   - "**/backend/remote-chat-agent/agent-core/src/**/*.rs"
   - "**/backend/remote-chat-agent/exec-channel/src/**/*.rs"
+  - "**/backend/remote-chat-agent/render/src/**/*.rs"
   - "**/libraries/rca-core/src/**/*.rs"
   - "**/mimic/core/src/**/*.rs"
   - "**/mimic/coverage/src/**/*.rs"
   - "**/mimic/plan/src/**/*.rs"
   - "**/mimic/script/core/src/**/*.rs"
   - "**/orca-serve/core/src/**/*.rs"
-  - "**/t3-serve/core/src/**/*.rs"
   # END generated:ast-grep-files
 ignores:
   - "**/libraries/rca-core/src/file_store.rs"

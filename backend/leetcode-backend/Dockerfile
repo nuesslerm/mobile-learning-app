@@ -3,7 +3,7 @@
 # Built from the REPO ROOT context (not this dir): the Rust workspace manifest lives in backend/. Built natively for its architecture
 # by the deploy leg of CI (`wf ship build leetcode-backend --tag <tag>`).
 #
-# The service is one static-ish Rust binary (backend/leetcode-backend/rs). The runtime image carries what the executor
+# The service is one static-ish Rust binary (backend/leetcode-backend/service). The runtime image carries what the executor
 # spawns on demand: Python (the language being run, plus `black` for formatting) and Node (for JavaScript submissions).
 # Neither runs unless a /run or /format request asks for it, so the idle service is the binary alone.
 
@@ -25,7 +25,7 @@ FROM chef AS planner
 # service and its path crate must be present; neither is compiled here.
 COPY backend/leetcode-backend/Cargo.toml backend/leetcode-backend/Cargo.lock ./backend/leetcode-backend/
 COPY backend/leetcode-backend/core ./backend/leetcode-backend/core
-COPY backend/leetcode-backend/rs ./backend/leetcode-backend/rs
+COPY backend/leetcode-backend/service ./backend/leetcode-backend/service
 WORKDIR /src/backend/leetcode-backend
 # --bin: the recipe keeps this service's crates only, so a sibling's manifest does not move it.
 RUN --mount=type=cache,id=cargo-registry-leetcode-backend,target=/usr/local/cargo/registry \

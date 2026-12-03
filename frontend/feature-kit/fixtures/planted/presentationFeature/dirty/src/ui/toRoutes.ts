@@ -1,2 +1,0 @@
-import '../routes/index';
-export {};

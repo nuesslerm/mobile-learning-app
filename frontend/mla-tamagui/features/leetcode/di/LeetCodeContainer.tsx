@@ -1,5 +1,6 @@
 import { useDependencyOverrides } from '@lib/app-di';
 import { appConfig } from '@lib/app-config';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { useMemo, type ReactNode } from 'react';
 
 import type { AudioRecordingPort, LeetCodePortOverrides, LeetCodePorts } from '../domain/ports';
@@ -17,6 +18,7 @@ import { createUnavailableCodeRunner } from '../data/unavailableCodeRunner';
 import { createLiveVoiceEditTransport } from '../data/voiceEditTransport';
 import { createLiveLeetCodeGateway } from '../data/webBridgeClient';
 import { LeetCodeContainerProvider } from '../state/ports';
+import { createLeetCodeQueryClient } from '../state/queryClient';
 import { useRunnerSettingStore, whenRunnerSettingHydrated } from '../state/runnerSettingStore';
 
 const DEFAULT_BACKEND_BASE_URL = 'http://localhost:8789';
@@ -67,7 +69,12 @@ function LeetCodePortsFromOverrides({ children }: { children: ReactNode }) {
     () => createDefaultContainer({ ...o, audio: o.audio ?? audio, deviceRunner: o.deviceRunner ?? device }),
     [o, audio, device]
   );
-  return <LeetCodeContainerProvider value={ports}>{children}</LeetCodeContainerProvider>;
+  const queryClient = useMemo(() => createLeetCodeQueryClient(), [ports.gateway, ports.codeDrafts]);
+  return (
+    <QueryClientProvider client={queryClient}>
+      <LeetCodeContainerProvider value={ports}>{children}</LeetCodeContainerProvider>
+    </QueryClientProvider>
+  );
 }
 
 export function LeetCodeLiveContainer({ children }: { children: ReactNode }) {

@@ -57,11 +57,10 @@ fn lock(entries: &[Locked]) -> String {
     text
 }
 
-/// The remote chat agent's own `test:integration` up to its cargo call (the task's folder for the run records, removed first, and the variable
+/// A service package's `test:integration` as the remote chat agent had it, up to its cargo call (the task's folder for the run records, removed first, and the variable
 /// that points the suites at it), then a stand-in suite that leaves a trace there and logs the run, as the real cargo test would.
-fn svc_integration_script(rca: &Value) -> String {
-    let real = rca["scripts"]["test:integration"].as_str().expect("the remote chat agent has a test:integration script");
-    let setup = &real[..real.find("cargo ").expect("the script runs cargo")];
+fn svc_integration_script() -> String {
+    let setup = r#"D="$PWD/../../.agents/tmp/test-output/remote-chat-agent/test-integration" && rm -rf "$D" && WF_TEST_OUTPUT_DIR="$D" "#;
     let suite = r#"echo "@fx/svc test:integration" >> "$RAN_LOG"; mkdir -p "$WF_TEST_OUTPUT_DIR/svc-suite"; printf "{}" > "$WF_TEST_OUTPUT_DIR/svc-suite/trace.json"; printf "{}" > "$WF_TEST_OUTPUT_DIR/svc-suite/report.json""#;
     // the trailing comment is the cargo call the Nx plugin reads the crate from (`-p <crate>`)
     format!("{setup}sh -c '{suite}' # cargo test --locked -p svc --test integration --manifest-path Cargo.toml")
@@ -151,11 +150,15 @@ if [ "$sub" = test ] && [ -n "$WF_TEST_OUTPUT_DIR" ]; then mkdir -p "$WF_TEST_OU
         put_file(&ws, "libraries/helper/plugin/src/lib.rs", "pub fn plug() {}\n");
 
         // the service package takes the remote chat agent's own `nx` settings: the opt-in and the suites' inputs it gives
-        let rca: Value = serde_json::from_str(&std::fs::read_to_string(repo.join("backend/remote-chat-agent/package.json")).unwrap()).unwrap();
+        let mut rca: Value = serde_json::from_str(&std::fs::read_to_string(repo.join("backend/remote-chat-agent/package.json")).unwrap()).unwrap();
+        rca["nx"]["targets"]["test:integration"] = json!({
+            "inputs": ["cargoIntegration", "^rustProduction", { "externalDependencies": [] }],
+            "outputs": ["{workspaceRoot}/.agents/tmp/test-output/remote-chat-agent/test-integration"]
+        });
         let script = |name: &str, original: &str| format!("echo '@fx/svc {name}' >> \"$RAN_LOG\" # {original}");
         let scripts = json!({
             "test:flow": script("test:flow", "cargo test --locked -p svc --test flow --manifest-path Cargo.toml"),
-            "test:integration": svc_integration_script(&rca),
+            "test:integration": svc_integration_script(),
         });
         put_file(&ws, "backend/svc/package.json", &serde_json::to_string_pretty(&json!({ "name": "@fx/svc", "private": true, "scripts": scripts, "nx": rca["nx"] })).unwrap());
         put_file(&ws, "backend/svc/Cargo.toml", "[workspace]\nmembers = [\"core\", \"rs\"]\nresolver = \"2\"\n");

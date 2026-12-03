@@ -20,4 +20,4 @@ hex = "0.4"
 uuid = { version = "1", features = ["v4"] }
 
 [package.metadata.arch]
-type = "cli-crate"
+type = "rust-cli"

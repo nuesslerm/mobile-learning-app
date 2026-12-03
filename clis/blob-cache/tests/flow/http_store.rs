@@ -1,7 +1,7 @@
 //! `HttpStore` against an S3 double that verifies every SigV4 signature, and against a bearer-token server.
 use super::s3_fake::{BearerFake, S3Fake, ACCESS_KEY, BEARER, BUCKET, REGION, SECRET_KEY};
-use blob_cache::adapters::sigv4::UNSIGNED_PAYLOAD;
-use blob_cache::adapters::{Auth, HttpStore, S3Location, Side};
+use blob_cache::infrastructure::sigv4::UNSIGNED_PAYLOAD;
+use blob_cache::infrastructure::{Auth, HttpStore, S3Location, Side};
 use blob_cache::domain::{Generation, Key, Kind};
 use blob_cache::ports::{BlobStore, PutOutcome, StoreError};
 use cli_http::Via;

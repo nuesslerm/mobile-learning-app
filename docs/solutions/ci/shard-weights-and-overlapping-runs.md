@@ -60,7 +60,7 @@ A job that goes red also runs `wf ci failed --notify` (the shared job-end step):
 
 ## One catalogue, two sinks
 
-Every CI gauge is named in `clis/wf-bucket/src/ci_metric_catalog.rs` (name, unit, what its two labels hold, which verb sends it); `Gauges::set` refuses a name the catalogue lacks and says so as a `ci.metrics.unknown` event, and a flow test fails when a gauge name appears in the sources without an entry or the other way round. `Gauges::send` gives a batch to two `MetricsSink` adapters: `LocalDbSink` (rows of `CI_METRICS` in the job's own database, written even when the metrics source is down or unconfigured) and the Better Stack OTLP sink.
+Every CI gauge is named in `clis/wf-bucket/src/domain/ci_metric_catalog.rs` (name, unit, what its two labels hold, which verb sends it); `Gauges::set` refuses a name the catalogue lacks and says so as a `ci.metrics.unknown` event, and a flow test fails when a gauge name appears in the sources without an entry or the other way round. `Gauges::send` gives a batch to two `MetricsSink` adapters: `LocalDbSink` (rows of `CI_METRICS` in the job's own database, written even when the metrics source is down or unconfigured) and the Better Stack OTLP sink.
 
 ## Unit spans, the weights and the split report
 

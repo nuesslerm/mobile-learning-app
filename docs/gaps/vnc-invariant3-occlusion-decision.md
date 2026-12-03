@@ -2,8 +2,8 @@
 status: blocked
 area: vnc-auth
 paths:
-  - "clis/cdp/src/attached.rs"
-  - "clis/cdp/src/measure_launch.js"
+  - "clis/cdp/src/infrastructure/attached.rs"
+  - "clis/cdp/src/infrastructure/measure_launch.js"
 opened: 2026-10-04
 last_verified: 2026-10-04
 links: []
@@ -25,5 +25,5 @@ implemented), (2) in scope (red on most login pages), (3) a seventh, separate oc
 ## What unblocks it
 
 The owner picks 1, 2 or 3. The check never fails a login: `check_launch_invariants`
-(`clis/cdp/src/attached.rs`) returns a report and currently has no caller (see
+(`clis/cdp/src/infrastructure/attached.rs`) returns a report and currently has no caller (see
 `docs/gaps/vnc-launch-url-skips-invariants.md`), so no login depends on the answer.

@@ -2,8 +2,8 @@
 status: open
 area: remote-chat-agent
 paths:
-  - "backend/remote-chat-agent/group-agent/src/runner.rs"
-  - "backend/remote-chat-agent/group-agent/src/gateway.rs"
+  - "backend/remote-chat-agent/group-agent/src/application/runner.rs"
+  - "backend/remote-chat-agent/group-agent/src/application/gateway.rs"
   - "backend/remote-chat-agent/cli-driver/src/application/opencode_sessions.rs"
 opened: 2026-11-22
 last_verified: 2026-11-22

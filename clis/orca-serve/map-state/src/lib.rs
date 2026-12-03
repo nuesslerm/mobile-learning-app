@@ -4,21 +4,19 @@
 //! absent key as that default, so `settings.get` answers what was set and nothing else. A settings key the pinned schema does not know is
 //! refused, never dropped. What needs more than kept values (the agent launch settings, which are a projection of settings rca keeps none of;
 //! the native chat session picks, which nothing in rca reads) is not mapped and stays pending.
+mod infrastructure;
+
+use infrastructure::quick;
+use infrastructure::session_options;
+use infrastructure::settings;
+use infrastructure::store;
+use infrastructure::ui;
 use agent_api_proto::Method as AgentMethod;
 use agent_api_state::SET;
 use orca_core::wire::{Failure, METHOD_NOT_FOUND};
 use orca_core::{AgentApi, Area, Ctx, Kind, Method};
 use serde_json::{json, Value};
 
-mod quick;
-mod session_options;
-mod settings;
-mod store;
-mod ui;
-mod ui_cleanup;
-mod ui_params;
-mod ui_state;
-mod ui_values;
 
 /// What a mapping crate that keeps a value of its own under the scope `orca` sends.
 pub use agent_api_state::SET as STATE_SET;

@@ -1,9 +1,10 @@
+import { profiledRoute } from '@lib/app-platform';
 import { useLocalSearchParams } from 'expo-router';
 
 import { ResetCodeDialog } from '../../ui/ResetCodeDialog';
 import { useDismissOverlayRoute } from '../../ui/dismissOverlayRoute';
 
-export default function LeetCodeResetCodeRoute() {
+function LeetCodeResetCodeRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const dismiss = useDismissOverlayRoute(id);
   return (
@@ -12,3 +13,5 @@ export default function LeetCodeResetCodeRoute() {
     />
   );
 }
+
+export default profiledRoute('leetcode/[id]/reset-code', LeetCodeResetCodeRoute);

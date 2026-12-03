@@ -20,7 +20,7 @@ One universal mechanism to perform an interactive browser login for any coding
 CLI (claude, codex, opencode, gemini) or site login (leetcode), capture the
 credential, and — when the agent is headless — surface the login to a human via
 Telegram through a real kiosk-mode login browser on a bare virtual screen that the listener's own phone-sized viewer streams as JPEG frames,
-fronted by `tailscale serve` (tailnet-only). The code is the Rust `wf` (`clis/wf-login/src/vnc/`); `clis/vnc-auth-capture`
+fronted by `tailscale serve` (tailnet-only). The code is the Rust `wf` (`clis/wf-login/src/infrastructure/vnc/`); `clis/vnc-auth-capture`
 holds the image. Local: `wf secret login <tool>` (native browser). Remote: the
 auth-session listener (`wf secret login listener`'s code, built alone as `vnc-auth-listener`
 from `clis/vnc-auth-capture/listener`, so the image carries no `wf`) in its container
@@ -39,7 +39,7 @@ by a per-token key on the opencode path. This is a standing constraint, not a
 preference to re-weigh per change.
 
 The deployed `backend/remote-chat-agent` is the Rust service `rca-service`
-(`backend/remote-chat-agent/rs`), and it serves opencode alone: it reaches the
+(`backend/remote-chat-agent/service`), and it serves opencode alone: it reaches the
 opencode server over HTTP, never spawns it and never reads an Anthropic
 credential, so the constraint holds by construction. The startup check
 (`rs/src/startup.rs`) refuses to start, by name, when `AGENT_CLI` names a backend

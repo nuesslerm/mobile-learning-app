@@ -1,6 +1,6 @@
 //! The pnpm store as one cache object, over a directory bucket and the real `tar`: restored only into an empty store, saved only
 //! after a green install of a lockfile the bucket has not seen and only when the write guard allows it.
-use blob_cache::adapters::{DirStore, TarGz};
+use blob_cache::infrastructure::{DirStore, TarGz};
 use blob_cache::domain::pnpm::{Layout, Sidecar};
 use blob_cache::domain::{Budget, Generation, Key, Kind};
 use blob_cache::pnpm::{restore, save, Outcome, Reason, SaveFacts};

@@ -1,6 +1,6 @@
 //! Authored doubles of the gateway's ports. None of them is a recording of a provider or of the sidecar: the upstream answers what a test scripts.
 use crate::domain::{Grant, Outbound, Provider};
-use crate::ports::{Compressor, Ids, KeySource, TokenStore, Upstream, UpstreamReply};
+use crate::application::ports::{Compressor, Ids, KeySource, TokenStore, Upstream, UpstreamReply};
 use async_trait::async_trait;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};

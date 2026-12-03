@@ -4,24 +4,27 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@cli/harness-contracts": "workspace:*",
-    "@cli/harness-data": "workspace:*",
-    "@cli/harness-di": "workspace:*",
+    "@tooling/browser-harness": "workspace:*",
     "react": "catalog:",
-    "react-device-frameset": "catalog:"
+    "react-device-frameset": "catalog:",
+    "react-dom": "catalog:"
   },
   "devDependencies": {
-    "@typescript/native": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "oxlint": "catalog:"
+    "@typescript/native": "catalog:",
+    "jsdom": "^30.0.1",
+    "oxlint": "catalog:",
+    "vitest": "catalog:"
   },
   "scripts": {
     "lint": "oxlint -c ../../../../.oxlintrc.json --deny-warnings",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run"
   },
   "exports": "./src/index.ts",
   "arch": {
-    "type": "component-library"
+    "type": "ts-lib"
   }
 }

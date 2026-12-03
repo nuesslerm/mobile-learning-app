@@ -1,5 +1,5 @@
 //! The real router over a loopback socket with every port a double: the flow tests' server.
-use crate::adapters::StaticCatalog;
+use crate::infrastructure::StaticCatalog;
 use std::sync::{Arc, Mutex};
 use t3_core::ports::{AgentApi, AuthStore, CatalogModel, Clock, EventStore, HostProbe, HostSample, Ids, Log, MetaStore, ModelCatalog, StorageProbe, StorageSample};
 use t3_core::testing::{FixedClock, FixedHost, FixedStorage, MemLog, MemStore, ScriptedAgent, SeqIds};

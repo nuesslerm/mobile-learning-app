@@ -2,18 +2,20 @@ packages:
   - backend/*
   - clis/*
   - clis/harness-browser/plugins/device-frame-ui
-  - tooling/browser-harness/*
+  - frontend/ci-dashboard
   - frontend/feature-kit
   - frontend/mla-tamagui
   - frontend/mla-tamagui/features/coding-agent
-  - frontend/mla-tamagui/features/service-report
   - frontend/mla-tamagui/features/settings
+  - frontend/mla-tamagui/features/shell
   - frontend/libraries/app-config
   - frontend/libraries/skin
   - frontend/libraries/orca-skin
   - frontend/libraries/tamagui-skin
   - frontend/libraries/app-di
+  - frontend/libraries/app-platform
   - frontend/libraries/code-editor-api
+  - frontend/libraries/effects
   - libraries/browser-client
   - frontend/libraries/lint-rules
   - frontend/libraries/flow-test-harness
@@ -24,7 +26,6 @@ packages:
   - frontend/libraries/logging
   - frontend/libraries/remote-chat-agent-contracts
   - frontend/libraries/tamagui-design-system
-  - frontend/libraries/voice-edit-dsl
   - frontend/libraries/webview-rpc
   - tooling/*
 

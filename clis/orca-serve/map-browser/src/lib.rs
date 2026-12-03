@@ -1,6 +1,8 @@
 //! Maps Orca browser commands and acknowledged screencast frames to pages owned by the checkout executor.
-mod screencast;
 
+mod infrastructure;
+
+use infrastructure::screencast;
 use agent_api_browser::{GOTO, HISTORY, INPUT, OPEN, PAGES};
 use agent_api_proto::Method as AgentMethod;
 use orca_core::wire::{received, Failure, INVALID_ARGUMENT, METHOD_NOT_FOUND};

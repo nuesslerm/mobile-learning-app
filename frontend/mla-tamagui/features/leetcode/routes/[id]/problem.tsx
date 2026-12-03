@@ -1,8 +1,11 @@
+import { profiledRoute } from '@lib/app-platform';
 import { useLocalSearchParams } from 'expo-router';
 
 import { ProblemDetailScreen } from '../../ui/library/ProblemDetailScreen';
 
-export default function ProblemDetailRoute() {
+function ProblemDetailRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return <ProblemDetailScreen key={id} id={id} />;
 }
+
+export default profiledRoute('leetcode/[id]/problem', ProblemDetailRoute);

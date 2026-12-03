@@ -13,7 +13,7 @@ mod s3_fake;
 #[path = "flow/stores.rs"]
 mod stores;
 
-use blob_cache::adapters::{DirStore, OciParStore};
+use blob_cache::infrastructure::{DirStore, OciParStore};
 use blob_cache::domain::{write_allowed, Budget, Degraded, Generation, Key, Kind, Pins, Refusal, WriteFacts};
 use blob_cache::ports::{BlobStore, PutOutcome, StoreError};
 use blob_cache::{Cache, Put, Skip, Writes};
@@ -380,7 +380,7 @@ fn given_the_domain_sources_when_scanned_then_none_reaches_the_file_system_netwo
     let sources: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|x| x == "rs")).collect();
 
     // When each code line is searched for an outside effect
-    let forbidden = ["std::fs", "std::net", "std::process", "std::env", "std::io", "Command", "cli_http", "SystemTime", "Instant", "crate::ports", "crate::adapters"];
+    let forbidden = ["std::fs", "std::net", "std::process", "std::env", "std::io", "Command", "cli_http", "SystemTime", "Instant", "crate::ports", "crate::infrastructure"];
     let hits: Vec<String> = sources.iter().flat_map(|path| {
         let text = std::fs::read_to_string(path).unwrap();
         text.lines().filter(|l| !l.trim_start().starts_with("//")).flat_map(|l| forbidden.iter().filter(move |f| l.contains(*f)).map(|f| format!("{}: {f}", path.display()))).collect::<Vec<_>>()

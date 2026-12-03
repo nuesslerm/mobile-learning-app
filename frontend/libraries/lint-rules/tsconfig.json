@@ -37,5 +37,5 @@
     }
   },
   "include": ["src/**/*", "scripts/**/*", "tests/**/*"],
-  "exclude": ["node_modules", "dist", "tests/fixtures/**/*"]
+  "exclude": ["src/**/__tests__/**", "node_modules", "dist", "tests/fixtures/**/*"]
 }

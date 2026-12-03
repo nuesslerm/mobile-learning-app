@@ -1,5 +1,5 @@
 //! Doubles of the core's ports.
-use crate::ports::{AgentApi, AgentError, EventStream, Principals, ServiceStatus, StreamEvent};
+use crate::domain::ports::{AgentApi, AgentError, EventStream, Principals, ServiceStatus, StreamEvent};
 use serde_json::Value;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};

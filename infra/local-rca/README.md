@@ -1,6 +1,6 @@
 # RCA on an Apple Silicon Mac
 
-This Terraform root starts RCA, OpenCode, and speech-to-text in the OrbStack Docker engine. It also starts T3 and Orca when their local device bearers are configured. RCA, T3, and Orca listen on IPv4 loopback. OpenCode and speech-to-text are reachable inside the Docker network. RCA and OpenCode share a local workspace volume. T3 and Orca have their own pairing state volumes.
+This Terraform root starts RCA and OpenCode in the OrbStack Docker engine. It also starts T3 and Orca when their local device bearers are configured. RCA, T3, and Orca listen on IPv4 loopback. OpenCode is reachable inside the Docker network; voice uses RCA's bundled whisper.cpp. RCA and OpenCode share a local workspace volume. T3 and Orca have their own pairing state volumes.
 
 ## Start the services
 
@@ -37,3 +37,12 @@ An `attached` event confirms the workspace is available to RCA. For the phone ad
 Load an ARM64 image into OrbStack with `DOCKER_CONTEXT=orbstack wf ship build t3-serve --tag mac-dev --load`, or select an image already in OrbStack. Set `local_images.rca` (or the matching service key) to its local image name and tag. Run `terraform plan` and then `terraform apply` with that input. Terraform looks up an override during planning, so a missing image fails before replacing a running service.
 
 Stop the local containers to pause the stack while keeping volumes. Terraform destroy also deletes this stack's local state volumes.
+
+## The CI test target on this Mac
+
+CI deploys a pushed commit to this Mac as a second copy of the stack (`name = "mla-rca-test"`, ports 28887, 28897 and 26868). The pieces:
+
+- `deploy` pulls the commit's images by SHA from Docker Hub, applies this root at that commit and waits for every service to be healthy. A failed apply re-applies the last good one. Azure runs the same script through `az vm run-command`.
+- `launch` is the SSH forced command of the CI key. Install it once: `install -m 755 infra/local-rca/launch ~/.rca-test/launch`, then add `restrict,command="$HOME/.rca-test/launch" <public key>` to `~/.ssh/authorized_keys`. It fetches the pushed commit into the repository clone (`RCA_TEST_REPO`, default `~/conductor/repos/mobile-learning-app`) and runs that commit's `deploy`.
+- The `tailnet` variable adds a tagged Tailscale node whose SSH port (2222) forwards to this host's sshd. Reuse an existing node identity with `tailnet = { state_volume = "<volume>" }` in `~/.rca-test/active.tfvars.json`, or give a new node `auth_key_path`.
+- The `RCA_MAC_TEST_SSH_*` repository variables name the host, its sshd host key (`/etc/ssh/ssh_host_ed25519_key.pub`), the user and the key's vault id.

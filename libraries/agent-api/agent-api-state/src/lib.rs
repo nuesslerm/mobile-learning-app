@@ -1,11 +1,12 @@
 //! The `state` group of the agent API: small per-device values a mapper keeps for its app (quick commands, UI state, settings), by scope
 //! and key. `state.watch` is a separate sub-group (`docs/plans/rca-parity/plan.md`, section 2).
+mod domain;
+
 use agent_api_proto::{text, GroupName, Method, ParamError};
 use serde_json::{json, Value};
 
 #[cfg(feature = "testing")]
 pub mod testing;
-pub mod watch;
 
 pub const GROUP: GroupName = GroupName::new("state");
 
@@ -59,6 +60,8 @@ pub fn get_result(value: Option<Value>) -> Value {
 pub fn set_result() -> Value {
     json!({})
 }
+
+pub use domain::{watch};
 
 #[cfg(test)]
 mod tests {

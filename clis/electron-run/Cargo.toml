@@ -1,0 +1,21 @@
+[package]
+name = "electron-run"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Isolation wrapper for Electron desktop test runs: a pool of dedicated macOS users, their pf rule files and the sudoers entry (issue 108, P2)"
+
+[lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "electron-run"
+path = "src/bin/electron-run.rs"
+test = false
+
+[package.metadata.arch]
+type = "rust-cli"
+
+[dependencies]
+serde_json = "1"

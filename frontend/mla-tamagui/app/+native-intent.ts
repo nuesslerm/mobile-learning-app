@@ -1,5 +1,5 @@
 import { appConfig } from '@lib/app-config';
-import { captureRunId } from '../app-shell/runId';
+import { captureRunId } from '@lib/app-platform';
 
 // A link that names no screen: `/`, a URL without Expo Go's `/--/` mount (an EAS Update link), or the mount alone.
 const isBareLaunch = (path: string): boolean => {

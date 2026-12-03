@@ -89,8 +89,7 @@ tempfile = "3"
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 
 [package.metadata.arch]
-type = "cli-crate"
-
+type = "rust-cli"
 # The recorded sets replayed by feature (tests/integration/replay_features.rs): t3-core names the rows of each feature and the files that
 # can move them (its own `[package.metadata.integration.replay.<feature>]`), and `wf test plan` makes one Nx task of each, `replay-t3-core-<feature>`.
 [package.metadata.integration.replay]

@@ -3,7 +3,8 @@ import { Button } from '@lib/skin/ui';
 import {
   lazy,
   Suspense,
-  useEffect,
+  useMemo,
+  useSyncExternalStore,
   useRef,
   useState,
 } from 'react';
@@ -15,7 +16,6 @@ import {
 } from 'react-native';
 import type { Pairing } from '../../domain/mobile';
 import type {
-  TerminalConnection,
   WorkspaceLayout,
   WorkspaceTab,
   WorkspaceTabsPort,
@@ -23,10 +23,22 @@ import type {
 import { Logger } from '@lib/logging';
 
 import { TerminalMedia } from './TerminalMedia';
+import { createTerminalConnectionStore, type TerminalSnapshot } from '../../state/workspaceTabs/terminalConnectionStore';
 import { TabControl, useTabColors } from './TabControls';
 import { TabIcon, TabText as Text, TabInput as TextInput } from './tabParts';
 
 const TerminalScreen = lazy(() => import('./TerminalScreen'));
+
+const initialSize = { cols: 80, rows: 24, fontSize: 13 };
+
+function terminalSize({ width, height }: { width: number; height: number }, fit: boolean) {
+  const fontSize = fit ? Math.min(13, width / (80 * 0.61)) : 13;
+  return height ? {
+    fontSize,
+    cols: Math.max(10, Math.floor(width / (fontSize * 0.61))),
+    rows: Math.max(2, Math.floor(height / Math.ceil(fontSize * 1.29))),
+  } : { ...initialSize, fontSize };
+}
 
 type Props = {
   api: WorkspaceTabsPort;
@@ -35,74 +47,28 @@ type Props = {
   tab: WorkspaceTab;
 };
 export function TerminalTab({ api, pair, layout, tab }: Props) {
-  const [buffer, setBuffer] = useState('');
-  const [snapshot, setSnapshot] = useState(0);
-  const [size, setSize] = useState({ cols: 80, rows: 24 });
+  const dimensions = useRef(initialSize);
+  const viewport = useRef({ width: 440, height: 0 });
+  const [size, setSize] = useState(initialSize);
   const [command, setCommand] = useState('');
-  const [error, setError] = useState('');
-  const [ready, setReady] = useState(false);
-  const [revision, retry] = useState(0);
-  const stream = useRef<TerminalConnection | null>(null);
-  const dimensions = useRef({ cols: 80, rows: 24 });
-
-  useEffect(() => {
-    let live = true;
-    setReady(false);
-    setError('');
-    api
-      .terminal(
-        pair,
-        layout,
-        tab,
-        (s, reset) => {
-          if (!live) return;
-          setReady(true);
-          if (reset) setSnapshot((previous) => previous + 1);
-          setBuffer((prev) => ((reset ? '' : prev) + s).slice(-200000));
-        },
-        (message) => {
-          if (live) {
-            setError(message);
-            setReady(false);
-          }
-        }
-      )
-      .then((connection) => {
-        if (!live) {
-          connection.close();
-          return;
-        }
-        stream.current = connection;
-        connection.resize(dimensions.current.cols, dimensions.current.rows);
-      })
-      .catch((cause) => {
-        Logger.withError(cause).warn('coding_agent.terminal_connect_failed');
-        if (live) setError(cause.message);
-      });
-    return () => {
-      live = false;
-      stream.current?.close();
-      stream.current = null;
-    };
-  }, [api, pair, layout, tab, revision]);
+  const [fit, setFit] = useState(true);
+  const previousFrame = useRef<Pick<TerminalSnapshot, 'output' | 'snapshot'>>({ output: '', snapshot: 0 });
+  const stream = useMemo(() => createTerminalConnectionStore(api, pair, layout, tab, () => dimensions.current, previousFrame.current), [api, pair, layout, tab]);
+  const currentFrame = useSyncExternalStore(stream.subscribe, stream.snapshot, stream.serverSnapshot);
+  const { output, snapshot, ready, error } = currentFrame;
+  previousFrame.current = { output, snapshot };
   const c = useTabColors();
   const input = useRef<WorkspaceTabInputHandle>(null);
   const [mediaError, setMediaError] = useState('');
   const [focused, setFocused] = useState(false);
-  const [fit, setFit] = useState(true);
-  const [width, setWidth] = useState(440);
   const pending = useRef('');
-  const fontSize = fit ? Math.min(13, width / (80 * 0.61)) : 13;
-  const lineHeight = Math.ceil(fontSize * 1.29);
-  const heightRef = useRef(0);
-  useEffect(() => {
-    if (!heightRef.current) return;
-    const cols = Math.max(10, Math.floor(width / (fontSize * 0.61)));
-    const rows = Math.max(2, Math.floor(heightRef.current / lineHeight));
-    dimensions.current = { cols, rows };
-    setSize(dimensions.current);
-    stream.current?.resize(cols, rows);
-  }, [width, fontSize, lineHeight]);
+  function resize(nextViewport: typeof viewport.current, nextFit: boolean) {
+    viewport.current = nextViewport;
+    const sized = terminalSize(nextViewport, nextFit);
+    dimensions.current = sized;
+    setSize(sized);
+    stream.current()?.resize(sized.cols, sized.rows);
+  }
   function type(value: string) {
     const old = pending.current;
     let prefix = 0;
@@ -114,13 +80,13 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
       prefix++;
     const bytes =
       '\x7f'.repeat(Array.from(old.slice(prefix)).length) + value.slice(prefix);
-    if (bytes) stream.current?.write(bytes);
+    if (bytes) stream.current()?.write(bytes);
     pending.current = value;
     setCommand(value);
   }
   function submit() {
     if (ready) {
-      stream.current?.write('\r');
+      stream.current()?.write('\r');
       pending.current = '';
       setCommand('');
     }
@@ -130,28 +96,18 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
     <View style={{ flex: 1, backgroundColor: c.terminal.background }}>
       <View
         style={{ flex: 1 }}
-        onLayout={(e) => {
-          const { width, height } = e.nativeEvent.layout;
-          heightRef.current = height;
-          setWidth(width);
-          dimensions.current = {
-            cols: Math.max(10, Math.floor(width / (fontSize * 0.61))),
-            rows: Math.max(2, Math.floor(height / lineHeight)),
-          };
-          setSize(dimensions.current);
-          stream.current?.resize(
-            dimensions.current.cols,
-            dimensions.current.rows
-          );
+        onLayout={(event) => {
+          const { width, height } = event.nativeEvent.layout;
+          if (width > 0 && height > 0) resize({ width, height }, fit);
         }}
       >
         <Suspense fallback={null}>
           <TerminalScreen
-            output={buffer}
+            output={output}
             snapshot={snapshot}
             cols={size.cols}
             rows={size.rows}
-            fontSize={fontSize}
+            fontSize={size.fontSize}
             theme={c.terminal}
             dom={{
               useExpoDOMWebView: false,
@@ -166,7 +122,7 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
           <Text accessibilityRole="alert" style={{ color: 'white' }}>
             {error}
           </Text>
-          <Button label="Reconnect" onPress={() => retry((n) => n + 1)} />
+          <Button label="Reconnect" onPress={stream.reconnect} />
         </>
       )}
       <View
@@ -198,7 +154,7 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
           <TabControl
             terminal
             label="Fit terminal to screen"
-            onPress={() => setFit((v) => !v)}
+            onPress={() => { setFit(!fit); resize(viewport.current, !fit); }}
           >
             <TabIcon name="monitor" size={16} color={c.ink} />
           </TabControl>
@@ -209,7 +165,7 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
               void import('expo-clipboard')
                 .then((m) => m.getStringAsync())
                 .then((value) => {
-                  if (value) stream.current?.write(value);
+                  if (value) stream.current()?.write(value);
                 })
                 .catch((e) =>
                   Logger.withError(e).warn('coding_agent.terminal_paste_failed')
@@ -236,7 +192,7 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
               onPress={() => {
                 if (label === 'Enter') submit();
                 else {
-                  stream.current?.write(bytes);
+                  stream.current()?.write(bytes);
                   if (label === 'Ctrl-C' || label === 'Ctrl-D') {
                     pending.current = '';
                     setCommand('');

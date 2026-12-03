@@ -57,4 +57,24 @@ describe('LoginScreen flow (gateway status)', () => {
     expect(gateway.userStatus).toHaveBeenCalled();
     expect(gateway.loginCaptureStatus).toHaveBeenCalled();
   });
+  it('given login capture starts after the route opens, when the next poll arrives, then the banner updates and polling stops on unmount', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      const gateway = fakeGateway();
+      vi.mocked(gateway.loginCaptureStatus).mockResolvedValueOnce({ active: false, expiresAt: null });
+      vi.mocked(gateway.loginCaptureStatus).mockResolvedValue({ active: true, expiresAt: Date.now() + 120_000 });
+      const session = await app.render('/leetcode/login', { overrides: { leetcode: { gateway } } });
+      await waitFor(() => expect(gateway.loginCaptureStatus).toHaveBeenCalledTimes(1));
+      expect(screen.queryByTestId('LoginScreenCaptureBanner')).toBeNull();
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+
+      await waitFor(() => expect(screen.getByTestId('LoginScreenCaptureBanner').textContent).toContain('Login-capture in progress'));
+      session.unmount();
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(gateway.loginCaptureStatus).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

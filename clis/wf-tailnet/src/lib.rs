@@ -1,11 +1,9 @@
 //! The tailnet as every other `wf` crate reaches it (the SOCKS route, the name resolver) and BetterStack reads. A change reruns every
 //! crate that talks to it.
-pub mod betterstack;
-mod help_table;
-pub mod tailnet;
-pub mod tailnet_resolve;
 
-pub use help_table::HELP;
+mod infrastructure;
+
+pub use infrastructure::help_table::HELP;
 
 /// What the thin binary mounts: `wf vm net resolve`.
 pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[("vm", run_vm)];
@@ -20,3 +18,5 @@ fn run_vm(rest: &[String]) -> Option<i32> {
         _ => None,
     }
 }
+
+pub use infrastructure::{betterstack, tailnet, tailnet_resolve};

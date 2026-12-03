@@ -27,13 +27,13 @@ def payload(commit: str) -> str:
         f"/opt/rca-terraform/{name}": ROOT / "infra" / "local-rca" / name
         for name in MODULE_FILES
     }
-    files["/opt/rca-toolchain/deploy-rca-test"] = ROOT / "infra/local-rca-deploy/deploy"
+    files["/opt/rca-toolchain/deploy-rca-test"] = ROOT / "infra/local-rca/deploy"
     for target, source in files.items():
         end = "RCA_FILE_END"
         steps.extend([f"cat > {target} <<'{end}'", source.read_text().rstrip(), end])
     steps.extend([
         "chmod 755 /opt/rca-toolchain/deploy-rca-test",
-        f"/opt/rca-toolchain/deploy-rca-test {commit}",
+        f"RCA_TEST_STATE_DIR=/var/lib/rca-test RCA_TEST_CONFIG_DIR=/opt/rca-terraform /opt/rca-toolchain/deploy-rca-test {commit}",
     ])
     return "\n".join(steps) + "\n"
 

@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""Scripted Codex provider for the disposable mapper fixture."""
+
+import json
+from pathlib import Path
+import sys
+import time
+from urllib.parse import unquote
+from uuid import uuid4
+
+HOME = Path(__file__).resolve().parent
+THREAD_ID = "00000000-0000-4000-8000-000000000101"
+SOURCE_PROMPT = "Populate older closed chat fixture."
+SOURCE_REPLY = "Fixture warm-up complete."
+DESTINATION_PROMPT = "Read attached transcript."
+DESTINATION_REPLY = "Fixture read the closed transcript."
+CHECKPOINT_TEXT = "Synthetic checkout state from the source turn.\n"
+PLAN = "# Verify fixture plan\n\n1. Inspect input.\n2. Verify output."
+
+
+def send(**message):
+    print(json.dumps({"jsonrpc": "2.0", **message}), flush=True)
+
+
+def event(method, **params):
+    send(method=method, params=params)
+
+
+def turn(id, status, items=()):
+    return {"id": id, "status": status, "items": list(items), "itemsView": "notLoaded", "error": None}
+
+
+def transcript_reply(params, checkouts):
+    thread_id = params["threadId"]
+    text = unquote("\n".join(item["text"] for item in params["input"] if item["type"] == "text"))
+    with (HOME / "transcript-threads.log").open("a") as log:
+        log.write(f"{thread_id}\n")
+    workspace_fork = (HOME / "workspace-fork").exists()
+    if SOURCE_PROMPT in text and DESTINATION_PROMPT not in text:
+        if workspace_fork:
+            (checkouts[thread_id] / "checkpoint-fixture.txt").write_text(CHECKPOINT_TEXT)
+        return SOURCE_REPLY
+
+    assert DESTINATION_PROMPT in text
+    assert SOURCE_PROMPT not in text and SOURCE_REPLY not in text
+    assert [item["type"] for item in params["input"]] == ["text"]
+    checkout = checkouts[thread_id]
+    if workspace_fork:
+        assert (checkout / "checkpoint-fixture.txt").read_text() == CHECKPOINT_TEXT
+    attachments = [
+        file for file in (checkout / ".context/attachments").rglob("*.md")
+        if file.resolve().is_relative_to(checkout) and file.is_file()
+        and file.relative_to(checkout).as_posix() in text
+    ]
+    attachment, = attachments
+    transcript = attachment.read_text()
+    assert transcript.count(SOURCE_PROMPT) == transcript.count(SOURCE_REPLY) == 1
+    assert transcript.index(SOURCE_PROMPT) < transcript.index(SOURCE_REPLY)
+    return DESTINATION_REPLY
+
+
+def terminal_reply(params, checkout):
+    text = unquote("\n".join(item["text"] for item in params["input"] if item["type"] == "text"))
+    assert "Inspect this fixture terminal snapshot." in text
+    attachment, = [
+        path for path in (checkout / ".context/attachments").rglob("terminal-output-pwd*.txt")
+        if path.is_file() and path.resolve().is_relative_to(checkout)
+        and path.relative_to(checkout).as_posix() in text
+    ]
+    lines = attachment.read_text().splitlines()
+    assert any(line.startswith("/") and Path(line).resolve() == checkout for line in lines)
+    assert "Darwin" not in lines
+    (HOME / "terminal-snapshot.log").write_text("pwd\n")
+    return "Fixture read the terminal snapshot."
+
+
+def file_tree_reply(params, checkout):
+    text = unquote("\n".join(item["text"] for item in params["input"] if item["type"] == "text"))
+    prompt, paths = text.split("\n\nFiles attached to this message, in the workspace:\n", 1)
+    expected = {
+        "File menu draft stays here.": ("context-menu", "File menu preserved the README reference."),
+        "Sibling draft stays here.": ("row-button", "File row preserved the README reference."),
+        "Read the fixture tree attachment.": ("drag", "Dragged README matched."),
+    }
+    matches = [result for draft, result in expected.items() if draft in prompt]
+    (action, reply), = matches
+    entry, = paths.splitlines()
+    assert entry.startswith("- ")
+    relative = Path(entry.removeprefix("- "))
+    if action == "drag":
+        assert relative.is_relative_to(Path(".context/attachments")) and relative.name == "README.md"
+    else:
+        assert relative == Path("README.md") and not list(checkout.glob(".context/attachments/**/*README.md"))
+    resource = checkout / relative
+    assert resource.resolve(strict=True) == resource
+    assert resource.read_text() == "Synthetic Conductor chat fixture\n"
+    with (HOME / "file-tree.log").open("a") as log:
+        log.write(json.dumps({"action": action, "thread": params["threadId"], "path": str(resource)}) + "\n")
+    return reply
+
+
+def main():
+    if "--version" in sys.argv:
+        print("codex-cli 0.157.0")
+        return
+    if "exec" in sys.argv and "--json" in sys.argv:
+        print(json.dumps({"type": "item.completed", "item": {
+            "id": "fixture-title", "type": "agent_message", "text": "Mapper stream fixture"
+        }}))
+        return
+    if "app-server" not in sys.argv:
+        raise SystemExit("Expected the fixture app-server command")
+
+    model = {
+        "id": "fixture-model", "model": "fixture-model", "displayName": "Fixture Agent",
+        "description": "Scripted fixture model", "hidden": False, "isDefault": True,
+        "inputModalities": ["text"], "defaultReasoningEffort": "medium",
+        "supportedReasoningEfforts": [{"reasoningEffort": "medium", "description": "Fixture"}],
+    }
+    now = int(time.time())
+    limits = None if (HOME / "quota-unavailable").exists() else {
+        "limitId": "codex", "limitName": "Codex", "planType": "plus",
+        "primary": {"usedPercent": 24, "windowDurationMins": 300, "resetsAt": now + 7200},
+        "secondary": {"usedPercent": 68, "windowDurationMins": 10080, "resetsAt": now + 172800},
+    }
+    replies = {
+        "initialize": {"userAgent": "scripted-codex", "platformFamily": "unix", "platformOs": "macos"},
+        "model/list": {"data": [model], "nextCursor": None},
+        "account/read": {"account": {"type": "chatgpt", "email": "fixture@example.test", "planType": "plus"},
+                         "requiresOpenaiAuth": False},
+        "thread/goal/get": {"goal": None},
+        "config/read": {"config": {}},
+        "mcpServerStatus/list": {"data": [], "nextCursor": None},
+        "skills/list": {"data": []},
+        "account/rateLimits/read": {"rateLimits": limits},
+    }
+    transcript = (HOME / "closed-transcript").exists()
+    message_menus = (HOME / "message-menus").exists()
+    terminal_attachment = (HOME / "terminal-attachment").exists()
+    file_tree = (HOME / "file-tree").exists()
+    task_list = (HOME / "task-list").exists()
+    plan_approval = (HOME / "plan-approval").exists()
+    checkouts = {}
+    for line in sys.stdin:
+        request = json.loads(line)
+        if "id" not in request:
+            continue
+        method = request["method"]
+        request_id = request["id"]
+        params = request.get("params") or {}
+        if method in replies:
+            send(id=request_id, result=replies[method])
+        elif method in ("thread/start", "thread/resume", "thread/read"):
+            result = json.loads((HOME / "thread.json").read_text())
+            result["cwd"] = result["thread"]["cwd"] = params.get("cwd", str(HOME))
+            thread_id = THREAD_ID
+            if transcript or file_tree:
+                thread_id = str(uuid4()) if method == "thread/start" else params.get("threadId", THREAD_ID)
+                result["thread"].update(id=thread_id, sessionId=thread_id)
+            if transcript or message_menus or terminal_attachment or file_tree:
+                checkout = Path(params.get("cwd") or Path.cwd()).resolve()
+                workspace_root = (HOME.parent / "fixture/renderer/conductor/workspaces").resolve()
+                if checkout.is_relative_to(workspace_root) and (checkout / ".git").is_file():
+                    checkouts[thread_id] = checkout
+            send(id=request_id, result=result)
+        elif method == "turn/start":
+            if (HOME / "verify-medium-effort").exists():
+                assert params.get("effort") == "medium", "Expected selected Medium effort on turn/start"
+            thread_id = params["threadId"]
+            if plan_approval:
+                mode = params["collaborationMode"]["mode"]
+                inputs = [item["text"] for item in params["input"] if item["type"] == "text"]
+                with (HOME / "plan-inputs.log").open("a") as log:
+                    log.write(json.dumps({"mode":mode,"thread":thread_id}) + "\n")
+                if mode == "plan":
+                    assert inputs == ["Prepare a synthetic review plan."]
+                    turn_id = str(uuid4())
+                    started = turn(turn_id, "inProgress")
+                    send(id=request_id, result={"turn": started})
+                    event("turn/started", threadId=thread_id, turn=started)
+                    proposal = {"type":"plan","id":"fixture-plan","text":PLAN}
+                    event("item/started", threadId=thread_id, turnId=turn_id, item={**proposal,"text":""})
+                    event("item/completed", threadId=thread_id, turnId=turn_id, item=proposal)
+                    event("turn/completed", threadId=thread_id, turn=turn(turn_id, "completed", [proposal]))
+                    continue
+                assert mode == "default" and inputs == [f"PLEASE IMPLEMENT THIS PLAN:\n{PLAN}"]
+                segments = ["Executed fixture plan."]
+            elif transcript:
+                segments = [transcript_reply(params, checkouts)]
+            elif file_tree:
+                segments = [file_tree_reply(params, checkouts[thread_id])]
+            elif terminal_attachment:
+                segments = [terminal_reply(params, checkouts[thread_id])]
+            elif message_menus:
+                assert thread_id == THREAD_ID
+                prior_turns = HOME / "turns.log"
+                number = len(prior_turns.read_text().splitlines()) + 1 if prior_turns.exists() else 1
+                assert number in (1, 2)
+                assert f"Set state {'one' if number == 1 else 'two'}." in [
+                    line for item in params["input"] if item["type"] == "text"
+                    for line in item["text"].splitlines()
+                ]
+                (checkouts[thread_id] / "checkpoint-fixture.txt").write_text(f"Synthetic checkpoint state {number}\n")
+                segments = [f"Fixture checkpoint state {number} recorded."]
+            else:
+                assert thread_id == THREAD_ID
+                expected_prompt = "Show the fixture tasks." if task_list else "Send the two synthetic stream segments."
+                assert expected_prompt in [
+                    line for item in params["input"] if item["type"] == "text"
+                    for line in item["text"].splitlines()
+                ]
+                segments = ["Fixture stream: first segment.", "Fixture stream: second segment."]
+            with (HOME / "turns.log").open("a") as log:
+                log.write("turn/start\n")
+            turn_id = str(uuid4())
+            started = turn(turn_id, "inProgress")
+            send(id=request_id, result={"turn": started})
+            event("turn/started", threadId=thread_id, turn=started)
+            usage = {"inputTokens": 1234, "cachedInputTokens": 0, "outputTokens": 56,
+                     "reasoningOutputTokens": 0, "totalTokens": 1290}
+            event("thread/tokenUsage/updated", threadId=thread_id, turnId=turn_id,
+                  tokenUsage={"total": usage, "last": usage, "modelContextWindow": 10000})
+            if limits is not None:
+                event("account/rateLimits/updated", rateLimits=limits)
+            items = []
+            for index, text in enumerate(segments):
+                if task_list:
+                    event("turn/plan/updated", threadId=thread_id, turnId=turn_id, explanation=None,
+                          plan=[{"step": "Inspect fixture input", "status": "completed"},
+                                {"step": "Verify fixture output", "status": "pending" if index == 0 else "completed"}])
+                reply = {
+                    "type": "agentMessage", "id": f"{turn_id}-message-{index}" if transcript or message_menus or file_tree else f"fixture-message-{index}", "text": text,
+                    "phase": "final_answer", "memoryCitation": None,
+                }
+                event("item/started", threadId=thread_id, turnId=turn_id, item={**reply, "text": ""})
+                event("item/agentMessage/delta", threadId=thread_id, turnId=turn_id, itemId=reply["id"], delta=text)
+                event("item/completed", threadId=thread_id, turnId=turn_id, item=reply)
+                items.append(reply)
+                if index == 0 and len(segments) > 1:
+                    time.sleep(2.5)
+            event("turn/completed", threadId=thread_id, turn=turn(turn_id, "completed", items))
+        else:
+            send(id=request_id, error={"code": -32601, "message": "Unsupported fixture command"})
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:
+        with (HOME / "fixture-error.log").open("w") as log:
+            log.write(f"{type(error).__name__} at fixture line {error.__traceback__.tb_next.tb_lineno}\n")
+        raise

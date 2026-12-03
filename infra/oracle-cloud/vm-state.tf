@@ -20,7 +20,7 @@
 # vm_state_budget_bytes (every version of every object), which clis/blob-cache/data/budget.json repeats (vmStateBytes) and which is four
 # times the sum of the maxBytes of the state volumes in vm-apps.json: twice for the live repository (vm_state_repository_bytes, budget.json
 # vmStateRepositoryBytes) and twice for the previous versions a prune leaves for a day (a test keeps all of them equal). The storage guard lists this bucket and counts it, and never deletes from it
-# (clis/blob-cache/src/storage_policy.rs Role::State).
+# (clis/blob-cache/src/domain/storage_policy.rs Role::State).
 # ===========================================================================
 
 locals {

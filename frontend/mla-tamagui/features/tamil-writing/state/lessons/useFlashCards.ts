@@ -1,21 +1,33 @@
 import { Logger } from '@lib/logging';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
 
 import type { Task } from '../../domain/lessons/course';
-import { preview, selectCards, type Direction, type Reviews, type ratings } from '../../domain/lessons/flashCards';
+import { preview, selectCards, type Direction, type ratings } from '../../domain/lessons/flashCards';
 import { useTamilWritingPorts } from '../ports';
 
-type Session = { direction: Direction; reviews: Reviews; now: number };
+import { flashSessionQuery } from './courseQueries';
+import { useDueClock } from './dueClock';
 
 export function useFlashCards(task: Task) {
   const { flashCards, audio } = useTamilWritingPorts();
+  const client = useQueryClient();
+  const options = flashSessionQuery(flashCards, task);
+  const { data, isError, isPending: loading, refetch } = useQuery(options);
   const [playedId, setPlayedId] = useState<string>();
-  const [session, setSession] = useState<Session>();
   const [revealed, setRevealed] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const busy = useRef(false);
-  const protect = useCallback(async (action: () => Promise<void>) => {
+
+  const loaded = data && selectCards(task.exercises, data.reviews, data.at);
+  const tick = useDueClock(loaded && !loaded.current ? loaded.nextDue : undefined);
+  const session = data && { direction: data.direction, reviews: data.reviews, now: Math.max(data.at, tick) };
+  const queue = session && selectCards(task.exercises, session.reviews, session.now);
+  const current = queue?.current;
+  const review = current && session?.reviews[current.id];
+
+  async function protect(action: () => Promise<void>) {
     if (busy.current) return;
     busy.current = true;
     setPending(true);
@@ -29,39 +41,33 @@ export function useFlashCards(task: Task) {
       busy.current = false;
       setPending(false);
     }
-  }, []);
+  }
 
-  const load = useCallback((selected?: Direction) => protect(async () => {
-    const direction = selected ?? await flashCards.readDirection();
-    const reviews = await flashCards.read(task.exercises.map((exercise) => exercise.id), direction);
-    if (selected) await flashCards.setDirection(direction);
-    setRevealed(false);
-    setSession({ direction, reviews, now: Date.now() });
-  }), [flashCards, protect, task]);
-  useEffect(() => { void load(); }, [load]);
+  function load(selected?: Direction) {
+    if (!selected) return refetch().then(() => undefined);
+    return protect(async () => {
+      const reviews = await flashCards.read(task.exercises.map((exercise) => exercise.id), selected);
+      await flashCards.setDirection(selected);
+      audio.stop();
+      setRevealed(false);
+      client.setQueryData(options.queryKey, { direction: selected, reviews, at: Date.now() });
+    });
+  }
 
-  const queue = session && selectCards(task.exercises, session.reviews, session.now);
-  const current = queue?.current;
-  const nextDue = queue?.nextDue;
-  useEffect(() => () => audio.stop(), [audio, current?.id, session?.direction]);
-  useEffect(() => {
-    if (current || !nextDue) return;
-    const timer = setTimeout(() => setSession((previous) => previous && { ...previous, now: Date.now() }),
-      Math.min(2_147_483_647, Math.max(1, nextDue - Date.now())));
-    return () => clearTimeout(timer);
-  }, [current, nextDue, session?.now]);
-
-  const review = current && session?.reviews[current.id];
   async function rate(grade: typeof ratings[number]) {
     if (!current || !session || !revealed) return;
     await protect(async () => {
       const saved = await flashCards.rate(current.id, session.direction, review?.card.reps ?? 0, grade, new Date());
-      setSession({ ...session, reviews: { ...session.reviews, [current.id]: saved }, now: Date.now() });
+      audio.stop();
       setRevealed(false);
+      client.setQueryData(options.queryKey, { direction: session.direction, reviews: { ...session.reviews, [current.id]: saved }, at: Date.now() });
     });
   }
+
   return {
-    session, queue, current, pending, error, revealed, load, rate,
+    session, queue, current, revealed, load, rate,
+    pending: pending || loading,
+    error: isError ? 'Couldn’t finish that action. Try again.' : error,
     reveal: () => setRevealed(true),
     options: revealed && session && preview(review, new Date(session.now)),
     played: Boolean(current && current.id === playedId),

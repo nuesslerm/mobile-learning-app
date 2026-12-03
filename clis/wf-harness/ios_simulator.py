@@ -76,6 +76,31 @@ def device_info(udid):
     return found
 
 
+def install_expo_go(udid):
+    with tempfile.TemporaryDirectory() as temp:
+        folder = Path(temp)
+        archive = folder / ARCHIVE
+        print(f"Downloading Expo Go {VERSION}", file=sys.stderr, flush=True)
+        # the download is 200 MB from a CDN: a dropped connection (BrokenPipeError, run 46288797933) gets two more tries
+        for attempt in range(3):
+            try:
+                urllib.request.urlretrieve(DOWNLOAD, archive)
+                break
+            except OSError as error:
+                if attempt == 2:
+                    raise
+                print(f"Expo Go download failed ({error}); trying again", file=sys.stderr, flush=True)
+                time.sleep(5)
+        if hashlib.sha256(archive.read_bytes()).hexdigest() != SHA256:
+            raise ValueError("Expo Go simulator download failed checksum verification")
+        app = folder / "Expo Go.app"
+        app.mkdir()
+        subprocess.run(["tar", "-xzf", archive, "-C", app], check=True)
+        boot(udid)
+        print(f"Installing Expo Go {VERSION} on {udid}", file=sys.stderr, flush=True)
+        install(udid, app)
+
+
 def prepare(udid):
     if not udid:
         if os.getenv("GITHUB_ACTIONS") != "true":
@@ -89,28 +114,7 @@ def prepare(udid):
         udid = sim("create", "tamil", MODEL, RUNTIME)
         print(f"Booting {udid} with {runtime['name']} ({runtime['buildversion']})", file=sys.stderr, flush=True)
         sim("boot", udid)
-        with tempfile.TemporaryDirectory() as temp:
-            folder = Path(temp)
-            archive = folder / ARCHIVE
-            print(f"Downloading Expo Go {VERSION}", file=sys.stderr, flush=True)
-            # the download is 200 MB from a CDN: a dropped connection (BrokenPipeError, run 46288797933) gets two more tries
-            for attempt in range(3):
-                try:
-                    urllib.request.urlretrieve(DOWNLOAD, archive)
-                    break
-                except OSError as error:
-                    if attempt == 2:
-                        raise
-                    print(f"Expo Go download failed ({error}); trying again", file=sys.stderr, flush=True)
-                    time.sleep(5)
-            if hashlib.sha256(archive.read_bytes()).hexdigest() != SHA256:
-                raise ValueError("Expo Go simulator download failed checksum verification")
-            app = folder / "Expo Go.app"
-            app.mkdir()
-            subprocess.run(["tar", "-xzf", archive, "-C", app], check=True)
-            boot(udid)
-            print(f"Installing Expo Go {VERSION} on {udid}", file=sys.stderr, flush=True)
-            install(udid, app)
+        install_expo_go(udid)
         # A fresh simulator may expose only an empty AXApplication until these are on before app launch.
         for key in ("AccessibilityEnabled", "ApplicationAccessibilityEnabled"):
             sim("spawn", udid, "defaults", "write", "com.apple.Accessibility", key, "-bool", "true")
@@ -136,17 +140,22 @@ def installed_app(udid, bundle):
     return None, ""
 
 
-def fresh(name, source, bundles, schemes=(), reset=(), clear_keychain=False):
-    """A simulator of its own for one piece of work: the source's model and runtime, with the named apps copied from it.
-    The source is only read. A device of that name is used again, and gets the apps it lacks."""
+def fresh(name, source, bundles, schemes=(), reset=(), clear_keychain=False, expo_go=False):
+    """Prepare a separate simulator. A source supplies its model, runtime and requested apps."""
     devices = [dict(d, runtime=runtime) for runtime, rows in json.loads(sim("list", "devices", "available", "-j"))["devices"].items() for d in rows]
     origin = next((d for d in devices if source in (d["udid"], d["name"])), None)
-    if origin is None:
+    if source and origin is None:
         raise ValueError(f"No simulator is named {source}")
+    if bundles and not origin:
+        raise ValueError("--app needs --apps-from <device>")
+    model = origin["deviceTypeIdentifier"] if origin else MODEL
+    runtime = origin["runtime"] if origin else RUNTIME
     target = next((d for d in devices if d["name"] == name), None)
-    if target and target["udid"] == origin["udid"]:
+    if origin and target and target["udid"] == origin["udid"]:
         raise ValueError("The fresh simulator must differ from the read-only source")
-    udid = target["udid"] if target else sim("create", name, origin["deviceTypeIdentifier"], origin["runtime"])
+    if target and not source and (target["deviceTypeIdentifier"], target["runtime"]) != (model, runtime):
+        raise ValueError(f"{name} already exists with a different model or runtime")
+    udid = target["udid"] if target else sim("create", name, model, runtime)
     boot(udid)
     if clear_keychain:
         sim("keychain", udid, "reset")
@@ -163,7 +172,13 @@ def fresh(name, source, bundles, schemes=(), reset=(), clear_keychain=False):
             print(f"Installing {bundle} {version} on {name}", file=sys.stderr, flush=True)
             sim("install", udid, str(app))
         apps.append({"bundle": bundle, "version": version})
-    if EXPO in bundles:
+    if expo_go:
+        _, version = installed_app(udid, EXPO)
+        if version != VERSION:
+            install_expo_go(udid)
+        apps.append({"bundle": EXPO, "version": VERSION})
+        schemes = [*schemes, f"exp={EXPO}"]
+    if expo_go or EXPO in bundles:
         quiet_dev_menu(udid)
     for key in ("AccessibilityEnabled", "ApplicationAccessibilityEnabled"):
         sim("spawn", udid, "defaults", "write", "com.apple.Accessibility", key, "-bool", "true")
@@ -171,8 +186,8 @@ def fresh(name, source, bundles, schemes=(), reset=(), clear_keychain=False):
     for scheme, bundle in (pair.split("=", 1) for pair in schemes):
         sim("spawn", udid, "defaults", "write", "com.apple.launchservices.schemeapproval",
             f"com.apple.CoreSimulator.CoreSimulatorBridge-->{scheme}", "-string", bundle)
-    print(json.dumps({"device": name, "udid": udid, "model": origin["deviceTypeIdentifier"], "runtime": origin["runtime"],
-                      "created": target is None, "appsFrom": origin["name"], "apps": apps, "schemes": list(schemes),
+    print(json.dumps({"device": name, "udid": udid, "model": model, "runtime": runtime,
+                      "created": target is None, "appsFrom": origin["name"] if origin else None, "apps": apps, "schemes": list(schemes),
                       **({"clearedKeychain": True} if clear_keychain else {})}))
 
 
@@ -377,7 +392,9 @@ def main():
     target.add_argument("--stop-automation", metavar="UDID")
     target.add_argument("--build-input", action="store_true")
     target.add_argument("--fresh", metavar="NAME")
+    prepare_verb.add_argument("--shutdown", action="store_true")
     prepare_verb.add_argument("--orientation", choices=("portrait", "landscape-left", "landscape-right"))
+    prepare_verb.add_argument("--expo-go", action="store_true")
     prepare_verb.add_argument("--apps-from", metavar="DEVICE")
     prepare_verb.add_argument("--app", action="append", default=[], metavar="BUNDLE")
     prepare_verb.add_argument("--scheme", action="append", default=[], metavar="SCHEME=BUNDLE")
@@ -389,9 +406,13 @@ def main():
     case.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     if args.verb == "prepare":
+        if args.shutdown and not args.stop_automation:
+            parser.error("--shutdown requires --stop-automation UDID")
         if args.clear_keychain and not args.fresh:
             parser.error("--clear-keychain requires a disposable --fresh simulator")
-        sys.path.insert(0, str(Path(__file__).resolve().parent / "src/ios"))
+        if args.expo_go and (not args.fresh or EXPO in args.app):
+            parser.error("--expo-go requires --fresh and supplies Expo Go itself")
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "src/infrastructure/ios"))
         if args.orientation:
             if not args.device:
                 parser.error("--orientation requires --device UDID")
@@ -401,21 +422,23 @@ def main():
             print(json.dumps({"device": args.device, "orientation": args.orientation}))
             return 0
         if args.stop_automation:
-            if os.getenv("WF_IOS_DRIVER") == "appium":
-                from appium import Appium
-                Appium(args.stop_automation).perform(["stop-session"])
-            else:
-                import xcui
-                xcui.stop(args.stop_automation)
+            try:
+                if os.getenv("WF_IOS_DRIVER") == "appium":
+                    from appium import Appium
+                    Appium(args.stop_automation).perform(["stop-session"])
+                else:
+                    import xcui
+                    xcui.stop(args.stop_automation)
+            finally:
+                if args.shutdown:
+                    sim("shutdown", args.stop_automation)
             print(json.dumps({"stopped": args.stop_automation}))
             return
         elif args.build_input:
-            bridge = Path(__file__).parent / "src/ios/bridge.py"
+            bridge = Path(__file__).parent / "src/infrastructure/ios/bridge.py"
             return subprocess.call([sys.executable, bridge, "--build-input"])
         if args.fresh:
-            if not args.apps_from:
-                raise ValueError("--fresh needs --apps-from <device>: the simulator whose model, runtime and apps it takes")
-            fresh(args.fresh, args.apps_from, args.app, args.scheme, args.reset, args.clear_keychain)
+            fresh(args.fresh, args.apps_from, args.app, args.scheme, args.reset, args.clear_keychain, args.expo_go)
             return 0
         prepare(args.device)
         return 0

@@ -2,7 +2,7 @@
 status: blocked
 area: vnc-auth
 paths:
-  - "clis/wf-login/src/vnc/descriptor.rs"
+  - "clis/wf-login/src/infrastructure/vnc/descriptor.rs"
 opened: 2026-10-04
 last_verified: 2026-10-04
 links: []

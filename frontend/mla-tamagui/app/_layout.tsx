@@ -4,29 +4,32 @@
 // simply being quiet. App #1 carries the same comment for the same reason.
 import '../lib/logger';
 // Second, so a throw while the imports below evaluate is still logged as app.crash.
-import '../app-shell/crashHandlerBoot';
+import '@lib/app-platform/crashHandlerBoot';
 
+import { useLifetime } from '@lib/effects';
 import { appConfig } from '@lib/app-config';
 import { useHeaderHeightStore } from '@lib/navigation';
 import { RootProvider } from '@lib/skin/ui';
-import { Stack, ThemeProvider, useGlobalSearchParams, usePathname, useRootNavigationState, useRouter } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { Stack, ThemeProvider, router, useGlobalSearchParams, useNavigationContainerRef } from 'expo-router';
+import { getRouteInfoFromState } from 'expo-router/build/global-state/getRouteInfoFromState';
+import { useRef } from 'react';
 import { Platform } from 'react-native';
 import { FadeIn, FadeOut } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Toaster } from 'sonner-native';
 import { FullWindowOverlay } from 'react-native-screens';
-import { buoyEnabled } from '../app-shell/buoyEnabled';
-import { SkinRoot } from '../app-shell/skin/SkinRoot';
+import { buoyEnabled } from '@lib/app-platform';
+import { registerBuoyRouteTree, useBuoyRouteTree } from '@lib/app-platform/buoyRouterStore';
 
 import { DeviceRunnerRoot, editorPageSource, PreparedEditorPages } from '@/features/leetcode';
 
 import {
-  NativeChromeBridge,
+  NavigationTouchBoundary,
+  observeNativeChrome,
+  observeRouteChanges,
+  SkinRoot,
   useNavigationTheme,
-} from '../app-shell/NativeChromeBridge';
-import { NavigationTouchBoundary } from '../app-shell/NavigationTouchBoundary';
-import { RouteLogger } from '../app-shell/RouteLogger';
+} from '@feature/shell';
 
 // A require, not an import: production inlines the flag and Platform.OS, so a flagless or native build (the CI's EAS
 // Update bakes the flag in for its seed) folds this branch away and the lab's web-only Alert never reaches the bundle.
@@ -52,12 +55,22 @@ if (process.env.EXPO_PUBLIC_DEVICE_LAB === '1' && Platform.OS === 'web') {
  * with no ScreenHeader at all), which is the right answer there anyway.
  */
 // Reanimated on web only runs predefined entering/exiting animations; sonner's custom worklets log a warning.
+const systemTheme = { getSnapshot: () => 'system' as const, subscribe: () => () => undefined };
+
+function observeAppChrome() {
+  if (Platform.OS !== 'ios') return;
+  if (process.env.EXPO_PUBLIC_SKIN === 'orca') return observeNativeChrome(systemTheme);
+
+  const { usePresetThemeStore } = require('@lib/tamagui-design-system/theme') as typeof import('@lib/tamagui-design-system/theme');
+  return observeNativeChrome({
+    getSnapshot: () => usePresetThemeStore.getState().themeMode,
+    subscribe: usePresetThemeStore.subscribe,
+  });
+}
+
 const WEB_TOAST_ANIMATION = { enter: FadeIn.duration(200), exit: FadeOut.duration(200) };
 const PreviewTools = buoyEnabled
-  ? (require('../app-shell/BuoyPreviewTools') as typeof import('../app-shell/BuoyPreviewTools')).BuoyPreviewTools
-  : null;
-const BuoyRouterStore = PreviewTools
-  ? (require('../app-shell/buoyRouterStore') as typeof import('../app-shell/buoyRouterStore')).BuoyRouterStore
+  ? (require('@feature/shell/BuoyPreviewTools') as typeof import('@feature/shell/BuoyPreviewTools')).BuoyPreviewTools
   : null;
 
 function BuoyDevTools() {
@@ -65,20 +78,6 @@ function BuoyDevTools() {
   if (!PreviewTools || visualCapture === '1') return null;
   const tools = <PreviewTools />;
   return Platform.OS === 'ios' ? <FullWindowOverlay>{tools}</FullWindowOverlay> : tools;
-}
-
-// On a bare Expo Go update link SDK 58 resolves an empty path and skips +native-intent.
-function NativePreviewLaunch({ route }: { route: NonNullable<typeof appConfig.initialRoute> }) {
-  const pathname = usePathname();
-  const navigation = useRootNavigationState();
-  const router = useRouter();
-  const handled = useRef(false);
-  useEffect(() => {
-    if (!navigation?.key || handled.current) return;
-    handled.current = true;
-    if (pathname === '/') router.replace(route);
-  }, [navigation?.key, pathname, route, router]);
-  return null;
 }
 
 function HeaderClearToaster() {
@@ -94,6 +93,44 @@ function HeaderClearToaster() {
 
 export default function RootLayout() {
   const navigationTheme = useNavigationTheme();
+
+  const navigation = useNavigationContainerRef();
+  const routeTree = useBuoyRouteTree();
+  const buoyRouteTree = PreviewTools ? routeTree : null;
+  const initialPathHandled = useRef(false);
+  // The route tree is the build's own and the navigation ref never changes: both are read once, as the root appears.
+  useLifetime(() => {
+    const stopChrome = observeAppChrome();
+    const stopBuoy = PreviewTools ? registerBuoyRouteTree(buoyRouteTree) : undefined;
+    const stopLogging = observeRouteChanges(
+      () => {
+        const state = navigation.isReady() ? navigation.getRootState() : undefined;
+        const current = state?.routes[state.index];
+        if (!current || (current.name === '__root' && !current.state)) return undefined;
+        const { pathname, segments } = getRouteInfoFromState(state);
+        return { pathname, unmatched: segments.includes('+not-found') };
+      },
+      (listener) => {
+        const stopState = navigation.addListener('state', listener);
+        return () => {
+          stopState();
+          navigation.current?.removeListener('state', listener);
+        };
+      },
+      (pathname) => {
+        if (initialPathHandled.current) return;
+        initialPathHandled.current = true;
+        const route = appConfig.initialRoute;
+        // A bare Expo Go update link can start at / without reaching +native-intent.
+        if (Platform.OS !== 'web' && pathname === '/' && route && route !== '/') router.replace(route);
+      },
+    );
+    return () => {
+      stopLogging();
+      stopBuoy?.();
+      stopChrome?.();
+    };
+  });
 
   return (
     <SafeAreaProvider>
@@ -139,10 +176,6 @@ export default function RootLayout() {
             </PreparedEditorPages>
             </DeviceRunnerRoot>
             </SkinRoot>
-            <NativeChromeBridge />
-            <RouteLogger />
-            {Platform.OS !== 'web' && appConfig.initialRoute && appConfig.initialRoute !== '/' &&
-              <NativePreviewLaunch route={appConfig.initialRoute} />}
             {/* Defaults, deliberately -- including `fullWindowOverlay`, which
                 sonner sets true and which renders the toasts into a separate
                 iOS UIWindow above every presented view controller. That is the
@@ -153,7 +186,6 @@ export default function RootLayout() {
                   (src/constants.ts), so its own default is a plain vertical
                   list -- not the stacked pile sonner is known for. Opt in. */}
             <HeaderClearToaster />
-            {BuoyRouterStore && <BuoyRouterStore />}
             {PreviewTools && <BuoyDevTools />}
         </RootProvider>
       </NavigationTouchBoundary>

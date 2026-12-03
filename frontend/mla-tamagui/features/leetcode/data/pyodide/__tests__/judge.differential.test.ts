@@ -62,7 +62,7 @@ describe('the on-device judge against the backend script', () => {
   });
 
   it('given the backend script is copied into the fixtures, when it is compared with the script the backend ships, then they are the same bytes', () => {
-    const shipped = readFileSync(join(__dirname, '../../../../../../../backend/leetcode-backend/rs/harness/python.py'));
+    const shipped = readFileSync(join(__dirname, '../../../../../../../backend/leetcode-backend/service/harness/python.py'));
     expect(readFileSync(join(__dirname, 'fixtures/backend-python-harness.py')).equals(shipped)).toBe(true);
   });
 });

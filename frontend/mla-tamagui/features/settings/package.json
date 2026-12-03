@@ -1,7 +1,7 @@
 {
   "name": "@feature/settings",
   "arch": {
-    "type": "presentation-feature"
+    "type": "ts-feature"
   },
   "version": "0.0.0",
   "private": true,
@@ -19,10 +19,13 @@
     "test:flow": "vitest run --passWithNoTests --config vitest.flow.config.ts --configLoader runner"
   },
   "dependencies": {
+    "@lib/app-platform": "workspace:*",
     "@lib/logging": "workspace:*",
     "@lib/navigation": "workspace:*",
     "@lib/skin": "workspace:*",
     "@lib/tamagui-design-system": "workspace:*",
+    "expo-constants": "~58.0.16",
+    "expo-updates": "~58.0.22",
     "lucide-react-native": "^1.17.0"
   },
   "devDependencies": {

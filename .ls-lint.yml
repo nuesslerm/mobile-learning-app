@@ -11,215 +11,284 @@
 ls:
   # BEGIN generated:ls-lint
   backend/leetcode-auth-cookie-capture/core/src:
-    .dir: regex:(src|domain|application|testing)
-    .rs: regex:(lib|testing)
+    .dir: regex:(src|domain|application|infrastructure|api|testing)
+    .rs: regex:(lib|main|compose|ports|testing)
   backend/leetcode-auth-cookie-capture/core/src/*:
     .dir: snake_case
     .rs: snake_case
-  backend/leetcode-auth-cookie-capture/rs/src:
-    .dir: regex:(src|api|infrastructure)
-    .rs: regex:(lib|main|compose|ports)
-  backend/leetcode-auth-cookie-capture/rs/src/*:
-    .dir: regex:(api|infrastructure)
+  backend/leetcode-auth-cookie-capture/core/src/*/*:
+    .dir: snake_case
     .rs: snake_case
-  backend/leetcode-auth-cookie-capture/rs/src/*/*:
+  backend/leetcode-auth-cookie-capture/service/src:
+    .dir: regex:(src|domain|application|infrastructure|api|testing)
+    .rs: regex:(lib|main|compose|ports|testing)
+  backend/leetcode-auth-cookie-capture/service/src/*:
+    .dir: snake_case
+    .rs: snake_case
+  backend/leetcode-auth-cookie-capture/service/src/*/*:
     .dir: snake_case
     .rs: snake_case
   backend/leetcode-backend/core/src:
-    .dir: regex:(src|domain|application|testing)
-    .rs: regex:(lib|testing)
+    .dir: regex:(src|domain|application|infrastructure|api|testing)
+    .rs: regex:(lib|main|compose|ports|testing)
   backend/leetcode-backend/core/src/*:
     .dir: snake_case
     .rs: snake_case
-  backend/leetcode-backend/rs/src:
-    .dir: regex:(src|api|infrastructure)
-    .rs: regex:(lib|main|compose|ports)
-  backend/leetcode-backend/rs/src/*:
-    .dir: regex:(api|infrastructure)
+  backend/leetcode-backend/core/src/*/*:
+    .dir: snake_case
     .rs: snake_case
-  backend/leetcode-backend/rs/src/*/*:
+  backend/leetcode-backend/service/src:
+    .dir: regex:(src|domain|application|infrastructure|api|testing)
+    .rs: regex:(lib|main|compose|ports|testing)
+  backend/leetcode-backend/service/src/*:
+    .dir: snake_case
+    .rs: snake_case
+  backend/leetcode-backend/service/src/*/*:
     .dir: snake_case
     .rs: snake_case
   backend/remote-chat-agent/agent-core/src:
-    .dir: snake_case
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   backend/remote-chat-agent/agent-core/src/*:
     .dir: snake_case
     .rs: snake_case
   backend/remote-chat-agent/cli-driver/src:
-    .dir: regex:(src|domain|application|testing)
-    .rs: regex:(lib|testing)
+    .dir: regex:(src|domain|application|infrastructure|api|testing)
+    .rs: regex:(lib|main|compose|ports|testing)
   backend/remote-chat-agent/cli-driver/src/*:
     .dir: snake_case
     .rs: snake_case
+  backend/remote-chat-agent/cli-driver/src/*/*:
+    .dir: snake_case
+    .rs: snake_case
   backend/remote-chat-agent/core/src:
-    .dir: regex:(src|domain|application|testing)
-    .rs: regex:(lib|testing)
+    .dir: regex:(src|domain|application|infrastructure|api|testing)
+    .rs: regex:(lib|main|compose|ports|testing)
   backend/remote-chat-agent/core/src/*:
     .dir: snake_case
     .rs: snake_case
-  backend/remote-chat-agent/exec-channel/src:
+  backend/remote-chat-agent/core/src/*/*:
     .dir: snake_case
     .rs: snake_case
+  backend/remote-chat-agent/exec-channel/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   backend/remote-chat-agent/exec-channel/src/*:
     .dir: snake_case
     .rs: snake_case
   backend/remote-chat-agent/group-accounts/src:
-    .dir: regex:src
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  backend/remote-chat-agent/group-accounts/src/*:
+    .dir: snake_case
     .rs: snake_case
   backend/remote-chat-agent/group-agent/src:
-    .dir: regex:src
-    .rs: regex:(lib|checkpoint|gateway|group|host|lifecycle|neutral|port|queue|refusal|requests|runner|staging|testing|turns)
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  backend/remote-chat-agent/group-agent/src/*:
+    .dir: snake_case
+    .rs: snake_case
   backend/remote-chat-agent/group-attachments/src:
-    .dir: regex:src
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  backend/remote-chat-agent/group-attachments/src/*:
+    .dir: snake_case
     .rs: snake_case
   backend/remote-chat-agent/group-browser/src:
-    .dir: regex:src
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  backend/remote-chat-agent/group-browser/src/*:
+    .dir: snake_case
     .rs: snake_case
   backend/remote-chat-agent/group-catalog/src:
-    .dir: regex:src
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  backend/remote-chat-agent/group-catalog/src/*:
+    .dir: snake_case
     .rs: snake_case
   backend/remote-chat-agent/group-gateway/src:
-    .dir: regex:src
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  backend/remote-chat-agent/group-gateway/src/*:
+    .dir: snake_case
     .rs: snake_case
   backend/remote-chat-agent/group-git/src:
-    .dir: regex:src
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  backend/remote-chat-agent/group-git/src/*:
+    .dir: snake_case
     .rs: snake_case
   backend/remote-chat-agent/group-hosted/src:
-    .dir: regex:src
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  backend/remote-chat-agent/group-hosted/src/*:
+    .dir: snake_case
     .rs: snake_case
   backend/remote-chat-agent/group-preview/src:
-    .dir: regex:src
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  backend/remote-chat-agent/group-preview/src/*:
+    .dir: snake_case
     .rs: snake_case
   backend/remote-chat-agent/group-schedules/src:
-    .dir: regex:src
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  backend/remote-chat-agent/group-schedules/src/*:
+    .dir: snake_case
     .rs: snake_case
   backend/remote-chat-agent/group-state/src:
-    .dir: regex:src
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  backend/remote-chat-agent/group-state/src/*:
+    .dir: snake_case
     .rs: snake_case
   backend/remote-chat-agent/group-terminal/src:
-    .dir: regex:src
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  backend/remote-chat-agent/group-terminal/src/*:
+    .dir: snake_case
     .rs: snake_case
   backend/remote-chat-agent/group-workspace/src:
-    .dir: regex:src
-    .rs: regex:(lib|edit|files|relay|setup|tests|workspaces|worktrees)
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  backend/remote-chat-agent/group-workspace/src/*:
+    .dir: snake_case
+    .rs: snake_case
   backend/remote-chat-agent/host/src:
-    .dir: regex:src
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  backend/remote-chat-agent/host/src/*:
+    .dir: snake_case
     .rs: snake_case
   backend/remote-chat-agent/opencode/src:
-    .dir: regex:src
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  backend/remote-chat-agent/opencode/src/*:
+    .dir: snake_case
     .rs: snake_case
-  backend/remote-chat-agent/rs/src:
-    .dir: regex:(src|api|infrastructure)
-    .rs: regex:(lib|main|compose|ports)
-  backend/remote-chat-agent/rs/src/*:
-    .dir: regex:(api|infrastructure)
+  backend/remote-chat-agent/render/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  backend/remote-chat-agent/render/src/*:
+    .dir: snake_case
     .rs: snake_case
-  backend/remote-chat-agent/rs/src/*/*:
+  backend/remote-chat-agent/service/src:
+    .dir: regex:(src|domain|application|infrastructure|api|testing)
+    .rs: regex:(lib|main|compose|ports|testing)
+  backend/remote-chat-agent/service/src/*:
+    .dir: snake_case
+    .rs: snake_case
+  backend/remote-chat-agent/service/src/*/*:
     .dir: snake_case
     .rs: snake_case
   backend/remote-chat-agent/service-core/src:
-    .dir: regex:(src|domain|application|testing)
-    .rs: regex:(lib|testing)
+    .dir: regex:(src|domain|application|infrastructure|api|testing)
+    .rs: regex:(lib|main|compose|ports|testing)
   backend/remote-chat-agent/service-core/src/*:
     .dir: snake_case
     .rs: snake_case
+  backend/remote-chat-agent/service-core/src/*/*:
+    .dir: snake_case
+    .rs: snake_case
   backend/remote-chat-agent/speech/src:
-    .dir: regex:src
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  backend/remote-chat-agent/speech/src/*:
+    .dir: snake_case
     .rs: snake_case
   backend/reporting-service/core/src:
-    .dir: regex:(src|domain|application|testing)
-    .rs: regex:(lib|testing)
+    .dir: regex:(src|domain|application|infrastructure|api|testing)
+    .rs: regex:(lib|main|compose|ports|testing)
   backend/reporting-service/core/src/*:
     .dir: snake_case
     .rs: snake_case
-  backend/reporting-service/rs/src:
-    .dir: regex:(src|api|infrastructure)
-    .rs: regex:(lib|main|compose|ports)
-  backend/reporting-service/rs/src/*:
-    .dir: regex:(api|infrastructure)
+  backend/reporting-service/core/src/*/*:
+    .dir: snake_case
     .rs: snake_case
-  backend/reporting-service/rs/src/*/*:
+  backend/reporting-service/service/src:
+    .dir: regex:(src|domain|application|infrastructure|api|testing)
+    .rs: regex:(lib|main|compose|ports|testing)
+  backend/reporting-service/service/src/*:
+    .dir: snake_case
+    .rs: snake_case
+  backend/reporting-service/service/src/*/*:
     .dir: snake_case
     .rs: snake_case
   backend/service-kit/src:
-    .dir: regex:src
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   backend/service-kit/src/*:
     .dir: snake_case
     .rs: snake_case
   clis/cdp/src:
-    .dir: regex:src
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   clis/cdp/src/*:
     .dir: snake_case
     .rs: snake_case
   clis/http/src:
-    .dir: regex:src
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   clis/http/src/*:
     .dir: snake_case
     .rs: snake_case
   clis/mimic/core/src:
-    .dir: snake_case
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   clis/mimic/core/src/*:
     .dir: snake_case
     .rs: snake_case
   clis/mimic/coverage/src:
-    .dir: snake_case
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   clis/mimic/coverage/src/*:
     .dir: snake_case
     .rs: snake_case
   clis/mimic/plan/src:
-    .dir: snake_case
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   clis/mimic/plan/src/*:
     .dir: snake_case
     .rs: snake_case
   clis/mimic/proxy-core/src:
-    .dir: regex:(src|domain|application|testing)
-    .rs: regex:(lib|testing)
+    .dir: regex:(src|domain|application|infrastructure|api|testing)
+    .rs: regex:(lib|main|compose|ports|testing)
   clis/mimic/proxy-core/src/*:
     .dir: snake_case
     .rs: snake_case
-  clis/mimic/script/core/src:
+  clis/mimic/proxy-core/src/*/*:
     .dir: snake_case
     .rs: snake_case
+  clis/mimic/script/core/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   clis/mimic/script/core/src/*:
     .dir: snake_case
     .rs: snake_case
   clis/orca-serve/core/src:
-    .dir: snake_case
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   clis/orca-serve/core/src/*:
     .dir: snake_case
     .rs: snake_case
-  clis/rca-exec/src:
-    .dir: regex:(src|domain|adapters|bin)
-    .rs: snake_case
-  clis/rca-exec/src/*:
-    .dir: snake_case
-    .rs: snake_case
-  clis/rca-exec/src/bin:
-    .dir: kebab-case
-    .rs: kebab-case
   clis/t3-serve/contracts/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   clis/t3-serve/contracts/src/*:
     .dir: snake_case
     .rs: snake_case
   clis/t3-serve/core/src:
-    .dir: snake_case
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|api|testing)
+    .rs: regex:(lib|main|compose|ports|testing)
   clis/t3-serve/core/src/*:
     .dir: snake_case
     .rs: snake_case
-  clis/telemetry/src:
-    .dir: regex:src
+  clis/t3-serve/core/src/*/*:
+    .dir: snake_case
     .rs: snake_case
+  clis/telemetry/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   clis/telemetry/src/*:
     .dir: snake_case
     .rs: snake_case
@@ -227,158 +296,158 @@ ls:
     .dir: kebab-case
     .rs: kebab-case
   clis/wf-kit/src:
-    .dir: regex:src
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   clis/wf-kit/src/*:
     .dir: snake_case
     .rs: snake_case
   clis/wf-testkit/src:
-    .dir: regex:(src|bin)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   clis/wf-testkit/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/agent-api-accounts/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/agent-api-accounts/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/agent-api-agent/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/agent-api-agent/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/agent-api-attachments/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/agent-api-attachments/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/agent-api-browser/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/agent-api-browser/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/agent-api-catalog/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/agent-api-catalog/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/agent-api-client/src:
-    .dir: regex:src
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/agent-api-client/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/agent-api-git/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/agent-api-git/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/agent-api-hosted/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/agent-api-hosted/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/agent-api-preview/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/agent-api-preview/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/agent-api-proto/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/agent-api-proto/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/agent-api-schedules/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/agent-api-schedules/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/agent-api-service/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/agent-api-service/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/agent-api-state/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/agent-api-state/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/agent-api-terminal/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/agent-api-terminal/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/agent-api-workspace/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/agent-api-workspace/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/exec-browser/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/exec-browser/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/exec-fs/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/exec-fs/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/exec-git/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/exec-git/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/exec-hosted/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/exec-hosted/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/exec-preview/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/exec-preview/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/exec-proc/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/exec-proc/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/exec-proto/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/exec-proto/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/exec-pty/src:
-    .dir: regex:(src|testing)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/exec-pty/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/exec-testkit/src:
-    .dir: regex:(src|bin)
-    .rs: snake_case
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
   libraries/agent-api/exec-testkit/src/*:
     .dir: snake_case
     .rs: snake_case
@@ -386,9 +455,15 @@ ls:
     .dir: kebab-case
     .rs: kebab-case
   libraries/rca-core/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  libraries/rca-core/src/*:
     .dir: snake_case
     .rs: snake_case
-  libraries/rca-core/src/*:
+  libraries/rca-core/plugins/ladder/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  libraries/rca-core/plugins/ladder/src/*:
     .dir: snake_case
     .rs: snake_case
   # END generated:ls-lint
@@ -408,7 +483,7 @@ ls:
     .dir: regex:src
     .rs: regex:(lib|proc|exec|file_store|files|docs|runs|tests)
   libraries/hook-runtime/src:
-    .dir: kebab-case
+    .dir: kebab-case | regex:__tests__
     .mjs: kebab-case
     .mts: kebab-case
     .json: kebab-case

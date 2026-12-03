@@ -18,7 +18,7 @@ use std::path::Path;
 pub enum Mapped {
     Forward,
     Reply(Value),
-    SidecarReply(i64),
+    SidecarReply(i64, Value),
     Turn { thread: String, rca_turn: String },
 }
 
@@ -219,10 +219,10 @@ impl Mapper<'_> {
                 self.write(Write::InputReply, &key, method, params, Value::Null)?;
                 Ok(Mapped::Reply(Value::Null))
             }
-            Operation::ApprovalReply { id, decision } => {
+            Operation::ApprovalReply { id, decision, plan } => {
                 let key = id.to_string();
                 let target = self.state.request_target(id)?
-                    .filter(|target| !target.question)
+                    .filter(|target| !target.question && plan == target.plan)
                     .ok_or("Unknown Conductor approval")?;
                 if !target.pending && self.state.result(Write::ApprovalReply, &key)?.is_none() {
                     return Err("Conductor approval is no longer pending".into());
@@ -262,7 +262,7 @@ impl Mapper<'_> {
                     if receipt["count"] != count {
                         return Err("Conductor rollback was repeated with a different turn count".into());
                     }
-                    return Ok(Mapped::SidecarReply(rpc_id));
+                    return Ok(Mapped::SidecarReply(rpc_id, Value::Null));
                 }
                 let events = self.history_events(&thread)?;
                 let turns: Vec<_> = live_events(&events)
@@ -285,7 +285,16 @@ impl Mapper<'_> {
                     Claim::Pending => return Err("Conductor rollback is awaiting its RCA outcome".into()),
                     Claim::Conflict => return Err("Conflicting duplicate Conductor rollback".into()),
                 }
-                Ok(Mapped::SidecarReply(rpc_id))
+                Ok(Mapped::SidecarReply(rpc_id, Value::Null))
+            }
+            Operation::ContextUsage { chat, rpc_id } => {
+                let Some(mapping) = self.state.result(Write::Chat, &chat)? else {
+                    return Ok(Mapped::Forward);
+                };
+                let thread = id_at(&mapping, "/thread/id")?;
+                let events = self.history_events(&thread)?;
+                let result = crate::domain::wire::codex_usage(&chat, live_events(&events))?;
+                Ok(Mapped::SidecarReply(rpc_id, result))
             }
             Operation::History {
                 chat,

@@ -1,0 +1,338 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Response",
+  "description": "`voiceEditResponseSchema`: every alternative must parse, or the whole response is refused.",
+  "type": "object",
+  "properties": {
+    "transcript": {
+      "type": "string"
+    },
+    "alternatives": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Alternative"
+      }
+    }
+  },
+  "required": [
+    "transcript",
+    "alternatives"
+  ],
+  "$defs": {
+    "Alternative": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "confidence": {
+          "type": "number",
+          "format": "double",
+          "minimum": 0.0,
+          "maximum": 1.0
+        },
+        "valid": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "invalidReason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Command"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "summary",
+        "confidence",
+        "commands"
+      ]
+    },
+    "Command": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "insertAfterLine"
+            },
+            "line": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "type",
+            "line",
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "replaceLines"
+            },
+            "startLine": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "endLine": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "newText": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "startLine",
+            "endLine",
+            "newText"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "deleteLines"
+            },
+            "startLine": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "endLine": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "type",
+            "startLine",
+            "endLine"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "replaceRange"
+            },
+            "start": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "end": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "newText": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "start",
+            "end",
+            "newText"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "insertAt"
+            },
+            "position": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "position",
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "deleteRange"
+            },
+            "start": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "end": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "type",
+            "start",
+            "end"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "renameSymbol"
+            },
+            "position": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "newName": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "type",
+            "position",
+            "newName"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "moveRange"
+            },
+            "start": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "end": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "insertAt": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "type",
+            "start",
+            "end",
+            "insertAt"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "wrapWith"
+            },
+            "start": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "end": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "before": {
+              "type": "string"
+            },
+            "after": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "start",
+            "end",
+            "before",
+            "after"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "extractBlock"
+            },
+            "start": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "end": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "newName": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "type",
+            "start",
+            "end",
+            "newName"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { useAnnounceSheet } from '@lib/skin';
 import type { AlertDialogProps, ContentDialogProps, PageSheetProps, PromptDialogProps, SheetHeaderProps, SheetPagerProps, SheetProps, SheetScrollProps } from '@lib/skin';
 import {
   AlertDialog as DesignAlertDialog,
@@ -11,9 +12,7 @@ import {
   PageSheet as DesignPageSheet,
   PromptDialog as DesignPromptDialog,
   SheetPager as DesignSheetPager,
-  useOpenSheetStore,
 } from '@lib/tamagui-design-system';
-import { useEffect } from 'react';
 import { ScrollView } from 'react-native';
 import { Sheet as DesignSheet, SheetHeader as DesignSheetHeader } from '@lib/tamagui-design-system/ui/sheet';
 
@@ -119,12 +118,7 @@ export function PromptDialog(props: PromptDialogProps) {
 export function ContentDialog(props: ContentDialogProps) {
   const close = () => props.onOpenChange(false);
   // counted as an open sheet, so the keyboard's rail and the like step back while it is up
-  const { open: sheetOpened, close: sheetClosed } = useOpenSheetStore();
-  useEffect(() => {
-    if (!props.open) return undefined;
-    sheetOpened();
-    return sheetClosed;
-  }, [props.open, sheetOpened, sheetClosed]);
+  const announceSheet = useAnnounceSheet();
   return (
     <DesignAlertDialog open={props.open} onOpenChange={props.onOpenChange}>
       <AlertDialogContent testID={`${props.testID}-Content`}>
@@ -132,7 +126,7 @@ export function ContentDialog(props: ContentDialogProps) {
           <AlertDialogTitle testID={`${props.testID}-Title`}>{props.title}</AlertDialogTitle>
           {props.subtitle ? <AlertDialogDescription testID={`${props.testID}-Subtitle`}>{props.subtitle}</AlertDialogDescription> : null}
         </AlertDialogHeader>
-        <ScrollView style={{ maxHeight: props.maxContentHeight ?? 360 }} testID={`${props.testID}-Scroll`}>
+        <ScrollView ref={props.open ? announceSheet : undefined} style={{ maxHeight: props.maxContentHeight ?? 360 }} testID={`${props.testID}-Scroll`}>
           {props.children}
         </ScrollView>
         <AlertDialogFooter flexWrap="wrap">

@@ -76,9 +76,8 @@ export type OrchestrationPort = {
 };
 
 export type DispatchRunsPort = {
-  /** Undefined while the reporting base URL is unset: the section hides and a run screen stays empty. */
+  /** Undefined while the agent base URL is unset: the section hides and a run screen stays empty. */
   gateway: DispatchRunsGateway | undefined;
-  dashboardUrl(runId: string): string | undefined;
 };
 
 export type TokenStorePort = {

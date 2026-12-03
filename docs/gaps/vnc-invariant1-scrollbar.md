@@ -2,9 +2,9 @@
 status: blocked
 area: vnc-auth
 paths:
-  - "clis/wf-login/src/vnc/desktop.rs"
-  - "clis/cdp/src/attached.rs"
-  - "clis/cdp/src/measure_launch.js"
+  - "clis/wf-login/src/infrastructure/vnc/desktop.rs"
+  - "clis/cdp/src/infrastructure/attached.rs"
+  - "clis/cdp/src/infrastructure/measure_launch.js"
   - "clis/vnc-auth-capture/docker/custom-cont-init.d/20-kiosk-chromium.sh"
 opened: 2026-10-04
 last_verified: 2026-10-04
@@ -18,19 +18,19 @@ links:
 
 On the old VNC desktop, with the display at 393x852, scrollable login pages reported a narrower client width (the
 scrollbar), so an exact `layoutViewport.clientWidth == deviceWidth` check failed on pages that were laid out correctly.
-That comparison is gone from the code: `check_launch_invariants` (`clis/cdp/src/attached.rs:502`) adds the page's
-`scrollbarWidth` (`clis/cdp/src/measure_launch.js:184`, `innerWidth` minus `documentElement.clientWidth`) to the layout
+That comparison is gone from the code: `check_launch_invariants` (`clis/cdp/src/infrastructure/attached.rs:502`) adds the page's
+`scrollbarWidth` (`clis/cdp/src/infrastructure/measure_launch.js:184`, `innerWidth` minus `documentElement.clientWidth`) to the layout
 width and passes when the sum equals the expected width, or when an unscaled body is exactly that width
-(`clis/cdp/src/attached.rs:514-519`). Raw equality now only picks the `overflow` label: `"none"` when the layout width
+(`clis/cdp/src/infrastructure/attached.rs:514-519`). Raw equality now only picks the `overflow` label: `"none"` when the layout width
 alone matches; otherwise `"theirs"` for a scrollbar-only shortfall, `"page"` for an unscaled body at the expected width,
-or `"ours"` (`clis/cdp/src/attached.rs:520-529`). What is missing is the evidence: nothing calls
+or `"ours"` (`clis/cdp/src/infrastructure/attached.rs:520-529`). What is missing is the evidence: nothing calls
 `check_launch_invariants`, no test covers the scrollbar case, and the seven-site re-run has not been done against this
 code.
 
 ## Why blocked
 
 The re-run has no entry point. The login browser is now one headless Chromium with no display server
-(`clis/wf-login/src/vnc/desktop.rs:1-4`); its 393x852 is the emulated viewport `VIEWPORT` (`clis/wf-login/src/vnc/desktop.rs:20`),
+(`clis/wf-login/src/infrastructure/vnc/desktop.rs:1-4`); its 393x852 is the emulated viewport `VIEWPORT` (`clis/wf-login/src/infrastructure/vnc/desktop.rs:20`),
 applied over CDP, and the `Launcher` there exposes no invariants method. The Rust port gave `Launcher` a
 `check_launch_invariants` method and ran the pass on every navigation (9b03b119d); both were removed when the login
 browser became headless Chromium (7dbaa9b63), so the pass waits on `docs/gaps/vnc-launch-url-skips-invariants.md` to give
@@ -38,13 +38,13 @@ it a caller again.
 
 The re-run could not exercise the scrollbar case anyway, for two reasons. The same commit (7dbaa9b63) launches the
 login Chromium with `--hide-scrollbars` (`OWN_FLAGS`, `clis/vnc-auth-capture/docker/custom-cont-init.d/20-kiosk-chromium.sh:21`),
-and the 393x852 viewport is applied by `emulate_phone` with `mobile: true` (`clis/wf-login/src/vnc/desktop.rs` ->
-`clis/cdp/src/attached.rs`, `Emulation.setDeviceMetricsOverride`), which makes Chromium use overlay scrollbars that take no
+and the 393x852 viewport is applied by `emulate_phone` with `mobile: true` (`clis/wf-login/src/infrastructure/vnc/desktop.rs` ->
+`clis/cdp/src/infrastructure/attached.rs`, `Emulation.setDeviceMetricsOverride`), which makes Chromium use overlay scrollbars that take no
 width. Measured on 19 Oct with Chromium 1194 on a 5000 px `width=device-width` page at a 393x852 override,
 `innerWidth - documentElement.clientWidth` is 0 with `mobile: true` whether or not the flag is set; with `mobile: false` it is
 15 without the flag and 0 with it. On today's login browser `scrollbarWidth` is therefore always 0, the narrower client
 width from "What is broken" cannot occur, and a seven-site `1:PASS` would never take the `viewport_width + scrollbar`
-addition or the `"theirs"` branch (`clis/cdp/src/attached.rs:514`, `523-524`); dropping the flag alone would not change that.
+addition or the `"theirs"` branch (`clis/cdp/src/infrastructure/attached.rs:514`, `523-524`); dropping the flag alone would not change that.
 
 Choosing the comparison was a design decision (`documentElement.clientWidth` plus measured scrollbar,
 `visualViewport.width`, or a scrollbar-width tolerance), and a wrong choice re-admits the misconfigured 1024 px case the
@@ -61,12 +61,12 @@ login pages. The login browser (`--hide-scrollbars` plus `mobile: true` emulatio
 
 ## Re-checked 2026-10-19
 
-The comparison fix holds at fa797fbb3: `check_launch_invariants` adds `scrollbarWidth` (`clis/cdp/src/measure_launch.js:184`)
-to the layout width (`clis/cdp/src/attached.rs:513-514`), passes on that sum or on an unscaled body at the expected width
+The comparison fix holds at fa797fbb3: `check_launch_invariants` adds `scrollbarWidth` (`clis/cdp/src/infrastructure/measure_launch.js:184`)
+to the layout width (`clis/cdp/src/infrastructure/attached.rs:513-514`), passes on that sum or on an unscaled body at the expected width
 (`attached.rs:515-519`), and uses raw equality only for the `overflow` label (`attached.rs:520-529`). No test pins it:
 `clis/cdp/tests/flow.rs` never calls `check_launch_invariants`, and its only scrollbar assertion (`flow.rs:126-129`) checks
 that `emulate_mobile` pins the gutter with `mobile: true`, not invariant 1. Nothing calls the method either: it appears only
-at its definition (`attached.rs:502`), and none of the `Launcher`'s public methods in `clis/wf-login/src/vnc/desktop.rs`
+at its definition (`attached.rs:502`), and none of the `Launcher`'s public methods in `clis/wf-login/src/infrastructure/vnc/desktop.rs`
 (`desktop.rs:202-294`) runs the invariants. The login browser still cannot produce a scrollbar: it starts with
 `--hide-scrollbars` (`clis/vnc-auth-capture/docker/custom-cont-init.d/20-kiosk-chromium.sh:21`), and
 `apply_mobile_emulation` (`desktop.rs:105-106`, called at 119 and 176) goes through `emulate_phone`, which hard-codes

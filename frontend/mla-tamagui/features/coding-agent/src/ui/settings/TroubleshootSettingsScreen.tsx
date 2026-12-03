@@ -8,10 +8,10 @@ import { HOME_SETTINGS_SEPARATOR_INSET_PLAIN } from '@lib/skin';
 import { HomeSettingsGroup, HomeSettingsRow } from '@lib/skin/ui';
 import { appConfig } from '@lib/app-config';
 import { Logger } from '@lib/logging';
-import { useEffect, useState } from 'react';
 
 import { toWsUrl, wsUrlHost } from '../../domain';
 import { useCodingAgentPorts } from '../../state/ports';
+import { useTokenStored } from '../../state/useTokenStored';
 import { useGatewayStore } from '../../state/gatewayStore';
 import { OrcaSettingsScreen } from './OrcaSettingsScreen';
 
@@ -33,19 +33,7 @@ export function TroubleshootSettingsScreen() {
   const { tokenStore } = useCodingAgentPorts();
   const status = useGatewayStore((state) => state.status);
   const transport = useGatewayStore((state) => state.transport);
-  const [tokenStored, setTokenStored] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    void tokenStore.read().then((token) => {
-      if (active) {
-        setTokenStored(token !== null);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [tokenStore]);
+  const tokenStored = useTokenStored(tokenStore);
 
   return (
     <OrcaSettingsScreen title="Troubleshooting">

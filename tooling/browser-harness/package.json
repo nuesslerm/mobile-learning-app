@@ -8,7 +8,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint -c ../../.oxlintrc.json --deny-warnings",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run"
   },
   "dependencies": {
     "react": "catalog:",
@@ -22,6 +24,19 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "oxlint": "catalog:",
-    "vite": "catalog:"
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "arch": {
+    "type": "ts-tool",
+    "dirs": [
+      "index.html",
+      "vite.config.ts"
+    ]
+  },
+  "exports": {
+    "./contracts": "./src/core/contracts.ts",
+    "./data": "./src/adapters/data.ts",
+    "./di": "./src/adapters/container.ts"
   }
 }

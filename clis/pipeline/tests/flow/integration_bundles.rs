@@ -49,11 +49,10 @@ fn given_the_run_records_of_every_integration_task_when_the_shard_publishes_then
     let work = tempfile::tempdir().unwrap();
     let out = ".agents/tmp/test-output";
     type Traced = Option<(&'static str, usize, usize)>;
-    let layouts: [(&str, &str, Traced); 4] = [
+    let layouts: [(&str, &str, Traced); 3] = [
         ("orca-serve/cargo-integration/orca-serve-integration", "clis/orca-serve", Some(("orca", 8, 0))),
         ("orca-serve/replay-orca-map-agent/wf-mimic-orca-recorded/map_agent/orca-v1", "clis/orca-serve/replay", Some(("orca", 5, 2))),
         ("t3-serve/cargo-integration/t3-serve-integration", "clis/t3-serve", Some(("t3", 29, 0))),
-        ("remote-chat-agent/test-integration/wf-mimic-voice-edit-dsl", "backend/remote-chat-agent", Some(("t3", 3, 0))),
     ];
     for (i, (dir, script, traced)) in layouts.iter().enumerate() {
         put(work.path(), &format!("{out}/{dir}/report.json"), &report(script, 1_792_000_000_000 + i as i64 * 10_000));
@@ -65,9 +64,6 @@ fn given_the_run_records_of_every_integration_task_when_the_shard_publishes_then
     // and the layouts are the ones the tasks declare as Nx outputs
     let nx = std::fs::read_to_string(repo_root().join("tooling/nx/cargo-crates.js")).unwrap();
     assert!(nx.contains("const RECORDS = '.agents/tmp/test-output'") && nx.contains("/cargo-integration`"), "the crates' integration outputs");
-    let (package, folder) = ("backend/remote-chat-agent", "remote-chat-agent/test-integration");
-    let manifest = std::fs::read_to_string(repo_root().join(package).join("package.json")).unwrap();
-    assert!(manifest.contains(&format!("{{workspaceRoot}}/.agents/tmp/test-output/{folder}")), "{package} declares {folder} as an Nx output");
 
     // When the workflow's publish step runs over them, with `wf` the binary under test
     let shim = tempfile::tempdir().unwrap();
@@ -86,10 +82,10 @@ fn given_the_run_records_of_every_integration_task_when_the_shard_publishes_then
         .unwrap();
     let said = format!("{}{}", String::from_utf8_lossy(&run.stdout), String::from_utf8_lossy(&run.stderr));
 
-    // Then the step passes and the index lists four bundles, where the shard's upload step reads them
+    // Then the step passes and the index lists three bundles, where the shard's upload step reads them
     assert!(run.status.success(), "{said}");
     let index: Value = serde_json::from_str(&std::fs::read_to_string(temp.join("test-runs/index.json")).unwrap()).unwrap();
-    assert_eq!(index["runs"].as_array().unwrap().len(), 4, "{said}");
+    assert_eq!(index["runs"].as_array().unwrap().len(), 3, "{said}");
     let workflow = std::fs::read_to_string(repo_root().join(".github/workflows/pipeline.yml")).unwrap();
     assert!(workflow.contains("name: test-runs-integration-tests-${{ matrix.shard }}\n          path: ${{ runner.temp }}/test-runs"), "the upload reads the folder the publish writes");
 
@@ -105,5 +101,5 @@ fn given_the_run_records_of_every_integration_task_when_the_shard_publishes_then
     }
     runs.sort();
     let want = |app: &str, suite: &str, tests: u64, passed: u64| (app.to_string(), suite.to_string(), true, tests, passed);
-    assert_eq!(runs, [want("orca", "orca-serve-integration", 8, 8), want("orca", "wf-mimic-orca-recorded", 7, 5), want("t3", "t3-serve-integration", 29, 29), want("t3", "wf-mimic-voice-edit-dsl", 3, 3)]);
+    assert_eq!(runs, [want("orca", "orca-serve-integration", 8, 8), want("orca", "wf-mimic-orca-recorded", 7, 5), want("t3", "t3-serve-integration", 29, 29)]);
 }

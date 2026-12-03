@@ -3,7 +3,7 @@ status: open
 area: rca-parity
 paths:
   - "clis/orca-serve/map-agent/src/**"
-  - "libraries/agent-api/agent-api-agent/src/events.rs"
+  - "libraries/agent-api/agent-api-agent/src/domain/events.rs"
   - "backend/remote-chat-agent/service-core/src/application/agent_groups/engine_threads.rs"
 opened: 2026-11-20
 last_verified: 2026-11-21

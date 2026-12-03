@@ -111,7 +111,7 @@ env_from_vault = { MIMIC_CRED_OPENCODE__OPENCODE_API_KEY = "OPENCODE_GO_API_KEY"
 
 To update a pin: set `version` and each platform's `bytes` and `sha256` from the release asset (`curl -L .../opencode-linux-x64.tar.gz | sha256sum`; for a registry tarball also check the download against `npm view <package>@<version> dist.integrity`).
 
-How T3 0.1.9 starts opencode (`references/t3code/packages/provider-opencode/src/server/OpenCodeRuntime.ts`): `opencode serve --hostname=127.0.0.1 --port=<free>` as a child of the T3 server (minimum opencode 1.14.19, the pin is 1.19.0), with the environment of the T3 process (the key reaches opencode only by being in T3's environment) and `OPENCODE_CONFIG_CONTENT`, which defaults to `{}`. So no provider config is needed beyond the key: opencode reads `OPENCODE_API_KEY` for its `opencode-go` provider (`libraries/agent-api/exec-testkit/src/opencode.rs` sets the same variable). What is not verified is which model the T3 thread must name (`{"instanceId": "opencode", "model": ...}`), and whether `serve` reaches the model under the hermetic `HOME`: one hosted probe is needed before the first record of `t3-v0.1.9-agent-real`, a `[record t3-v0.1.9-agent-real]` marker whose first run only needs to show the opencode turn finishing.
+How T3 0.1.9 starts opencode (`references/t3code/packages/provider-opencode/src/server/OpenCodeRuntime.ts`): `opencode serve --hostname=127.0.0.1 --port=<free>` as a child of the T3 server (minimum opencode 1.14.19, the pin is 1.19.0), with the environment of the T3 process (the key reaches opencode only by being in T3's environment) and `OPENCODE_CONFIG_CONTENT`, which defaults to `{}`. So no provider config is needed beyond the key: opencode reads `OPENCODE_API_KEY` for its `opencode-go` provider (`libraries/agent-api/exec-testkit/src/testing/opencode.rs` sets the same variable). What is not verified is which model the T3 thread must name (`{"instanceId": "opencode", "model": ...}`), and whether `serve` reaches the model under the hermetic `HOME`: one hosted probe is needed before the first record of `t3-v0.1.9-agent-real`, a `[record t3-v0.1.9-agent-real]` marker whose first run only needs to show the opencode turn finishing.
 
 A spawned server (T3) needs mimic-script-host 0.1.9 (the host puts `real-clis` on `PATH` and takes the variables the verb hands it); until `clis/mimic` adopts the release, `wf mimic capture record` of such a set is refused before anything starts, naming this. Orca sidecars and stdio references work now.
 
@@ -157,7 +157,7 @@ state present: `node tooling/mimic-drivers/src/cli.ts scenarios <orca|t3>` reads
 then itself with the captured id, then a list readback; the stories (repo, worktree, files, git, terminal, settings and host state for Orca; thread and
 project lifecycles and one scripted turn for T3) only choose methods and their order, every payload is the crawl's. `scenarios.json` lists each endpoint as
 `populated` (with the scenarios that ask it) or `empty-only` with a reason (`stateless`, `unresolved-entity`, `unreadable-schema`, `streaming`,
-`not-recorded`); `tooling/mimic-drivers/test/scenarios.test.ts` fails when the committed files lag the generator, when an entity-naming method has no
+`not-recorded`); `tooling/mimic-drivers/src/adapters/__tests__/scenarios.test.ts` fails when the committed files lag the generator, when an entity-naming method has no
 scenario, or when the crawl lacks a payload a scenario needs.
 
 Each scenario is one `script` case, so one fresh server, user data and HOME. Orca `setup: [{"git":"main"}]` makes a real one-commit repository (fixed
@@ -167,7 +167,7 @@ PATH; no model credentials). Record like any set: `wf mimic record clis/<crate>/
 
 ## 1. Once per VM: the pinned T3 release, Node 24 and the pinned Orca build (about 5 minutes)
 
-T3 is the pinned release (`t3-pin.json`: version, sha256 of the linux-arm64 tarball); the provisioner (`clis/mimic/script/host/src/provision.rs`, sha-verified, shared by every `driver = "script"` set) downloads it
+T3 is the pinned release (`t3-pin.json`: version, sha256 of the linux-arm64 tarball); the provisioner (`clis/mimic/script/host/src/infrastructure/provision.rs`, sha-verified, shared by every `driver = "script"` set) downloads it
 into `T3_RELEASE_CACHE` and refuses it when the pin and the release's `SHA256SUMS` do not both name the tarball's hash.
 
 Orca needs Node 24 (the VM has 22) and is built from the pinned commit; the VM has no checkout, so fetch exactly the pin:

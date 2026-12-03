@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import { AppState, Linking, StyleSheet } from 'react-native';
+import { useOnUnmount } from '@lib/effects';
+import { useCallback, useRef, useState } from 'react';
+import { Linking, StyleSheet, View } from 'react-native';
 import { useKeyboardFrame } from '@lib/keyboard';
 import { CameraView } from 'expo-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type PairingScreenProps } from '@lib/skin';
 import { PairingScreen } from '@lib/skin/ui';
-import type { PairingCameraPermission } from '../domain/ports';
+import { usePairingCamera } from '../state/usePairingCamera';
 import { useCodingAgentPorts } from '../state/ports';
 import { parseT3PairingInvite } from '../domain/t3PairingInvite';
 
@@ -16,7 +17,7 @@ interface Props {
 
 export function T3PairingScreen({ onBack, onPair }: Props) {
   const { pairingCamera } = useCodingAgentPorts();
-  const [permission, setPermission] = useState<PairingCameraPermission>();
+  const { permission, request } = usePairingCamera(pairingCamera);
 
   const [pasteVisible, setPasteVisible] = useState(false);
   const [status, setStatus] =
@@ -25,23 +26,11 @@ export function T3PairingScreen({ onBack, onPair }: Props) {
   const active = useRef<AbortController | null>(null);
   const keyboard = useKeyboardFrame();
   const { top, bottom } = useSafeAreaInsets();
-  useEffect(() => {
-    let mounted = true;
-    const refresh = async () => {
-      const next = await pairingCamera.get().catch(() => ({granted: false, canAskAgain: true}));
-      if (mounted) setPermission(next);
-    };
-    void refresh();
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refresh();
-    });
-    return () => {
-      mounted = false;
-      subscription.remove();
-      active.current?.abort();
-      active.current = null;
-    };
-  }, [pairingCamera]);
+  const abortPairing = useCallback(() => {
+    active.current?.abort();
+    active.current = null;
+  }, []);
+  useOnUnmount(abortPairing);
 
   async function submit(value: string) {
     setPasteVisible(false);
@@ -76,51 +65,55 @@ export function T3PairingScreen({ onBack, onPair }: Props) {
     }
   }
   return (
-    <PairingScreen
-      permission={
-        !permission
-          ? 'loading'
-          : permission.granted
-            ? 'granted'
-            : permission.canAskAgain === false
-              ? 'denied'
-              : 'prompt'
-      }
-      status={status}
-      error={error}
-      topInset={top}
-      bottomInset={bottom} keyboardInset={keyboard.height}
-      pasteVisible={pasteVisible}
-      camera={
-        permission?.granted && !pasteVisible && status === 'scanning' ? (
-          <CameraView
-            facing="back"
-            style={StyleSheet.absoluteFill}
-            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-            onBarcodeScanned={({ data }) => void submit(data)}
-          />
-        ) : undefined
-      }
-      onBack={onBack}
-      onCamera={() => {
-        const action =
-          permission?.canAskAgain === false
-            ? Linking.openSettings()
-            : pairingCamera.request().then(setPermission);
-        void action.catch(() => {
-          setError(
-            'Camera access is unavailable. Paste the pairing code instead.'
-          );
-          setStatus('error');
-        });
-      }}
-      onPaste={() => {
-        setStatus('scanning');
-        setPasteVisible(true);
-      }}
-      onCancel={() => setPasteVisible(false)}
-      onRetry={() => setStatus('scanning')}
-      onSubmit={(value) => void submit(value)}
-    />
+    <View collapsable={false} style={styles.screen}>
+      <PairingScreen
+        permission={
+          !permission
+            ? 'loading'
+            : permission.granted
+              ? 'granted'
+              : permission.canAskAgain === false
+                ? 'denied'
+                : 'prompt'
+        }
+        status={status}
+        error={error}
+        topInset={top}
+        bottomInset={bottom} keyboardInset={keyboard.height}
+        pasteVisible={pasteVisible}
+        camera={
+          permission?.granted && !pasteVisible && status === 'scanning' ? (
+            <CameraView
+              facing="back"
+              style={StyleSheet.absoluteFill}
+              barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+              onBarcodeScanned={({ data }) => void submit(data)}
+            />
+          ) : undefined
+        }
+        onBack={() => { abortPairing(); onBack(); }}
+        onCamera={() => {
+          const action =
+            permission?.canAskAgain === false
+              ? Linking.openSettings()
+              : request();
+          void action.catch(() => {
+            setError(
+              'Camera access is unavailable. Paste the pairing code instead.'
+            );
+            setStatus('error');
+          });
+        }}
+        onPaste={() => {
+          setStatus('scanning');
+          setPasteVisible(true);
+        }}
+        onCancel={() => setPasteVisible(false)}
+        onRetry={() => setStatus('scanning')}
+        onSubmit={(value) => void submit(value)}
+      />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({ screen: { flex: 1 } });

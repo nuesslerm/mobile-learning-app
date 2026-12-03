@@ -1,6 +1,8 @@
 //! The git actions of the executor contract (`docs/plans/rca-client/protocol.md`): `git_diff`, the worktree actions and the repository
 //! actions of `vcs` (`git_status` .. `git_watch`, `docs/plans/rca-parity/plan.md`, section 2). A worktree lives at
 //! `<worktree base>/<name>`, the base being the executor's own setting, so a request names a worktree and never a path.
+mod domain;
+
 use exec_proto::args::{flag, opt_string, opt_uint, string};
 use exec_proto::{Action, ExecError, ExecResult, Property};
 use serde::{Deserialize, Serialize};
@@ -8,9 +10,8 @@ use serde_json::Value;
 
 #[cfg(feature = "testing")]
 pub mod testing;
-pub mod vcs;
 
-pub use vcs::*;
+pub use domain::vcs::*;
 
 pub const GIT_DIFF: &str = "git_diff";
 pub const GIT_WORKTREE_ADD: &str = "git_worktree_add";
@@ -438,6 +439,8 @@ pub struct SetupResult {
     pub timed_out: bool,
     pub cancelled: bool,
 }
+
+pub use domain::{vcs};
 
 #[cfg(test)]
 mod tests {

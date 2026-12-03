@@ -52,7 +52,7 @@ groups = ["ask", "compare", "compare_features", "compare_capabilities"]
 uses = ["rca-service", "exec-testkit"]
 # `compare_support.rs` holds the helpers every group imports; the opencode Dockerfile pins the opencode version the options are compared with
 shared = ["tests/e2e/compare_support.rs", "tests/e2e/rca.rs", "tests/flow/support/**", "../../backend/remote-chat-agent/opencode-server/server-config.json", "../../.opencode/agents/read-only.md", "../../backend/remote-chat-agent/opencode-server/Dockerfile"]
-src = ["src/lib.rs", "src/bin/**", "src/dispatch.rs", "src/dispatch_run.rs", "src/rca_client.rs", "src/run_format.rs", "src/help_table.rs", "src/help/**"]
+src = ["src/lib.rs", "src/bin/**", "src/infrastructure/dispatch.rs", "src/infrastructure/dispatch_run.rs", "src/infrastructure/rca_client.rs", "src/domain/run_format.rs", "src/infrastructure/help_table.rs", "src/help/**"]
 
 [package.metadata.arch]
-type = "cli-crate"
+type = "rust-cli"

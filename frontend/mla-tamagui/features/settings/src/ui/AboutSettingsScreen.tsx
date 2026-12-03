@@ -2,7 +2,8 @@ import { Logger } from '@lib/logging';
 import { type IconName } from '@lib/skin';
 import { Row, Stack } from '@lib/skin/layout';
 import { Icon, InsetGroup, ListItem, ScreenHeader, ScreenScroll, Text } from '@lib/skin/ui';
-import * as React from 'react';
+import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
 import { Linking } from 'react-native';
 
 import { backTo } from '@lib/navigation';
@@ -16,27 +17,11 @@ type AppInfo = {
   channel: string | null;
 };
 
-async function loadAppInfo(): Promise<AppInfo> {
-  try {
-    const [constants, updates] = await Promise.all([
-      import('expo-constants'),
-      import('expo-updates'),
-    ]);
-    const config = constants.default.expoConfig ?? null;
-    const info: AppInfo = {
-      version: config?.version ?? null,
-      channel: updates.channel ?? null,
-    };
-    Logger.withMetadata({
-      version: info.version,
-      channel: info.channel,
-    }).info('settings.about.app_info_loaded');
-    return info;
-  } catch (err) {
-    Logger.withError(err).warn('settings.about.app_info_load_failed');
-    return { version: null, channel: null };
-  }
-}
+// Both are constants of the installed build, known before the first render.
+const APP_INFO: AppInfo = {
+  version: Constants.expoConfig?.version ?? null,
+  channel: Updates.channel ?? null,
+};
 
 type AboutValueRowProps = {
   icon: IconName;
@@ -69,21 +54,6 @@ function openUrl(href: string, event: string): () => void {
 }
 
 export function AboutSettingsScreen() {
-  const [info, setInfo] = React.useState<AppInfo>({
-    version: null,
-    channel: null,
-  });
-
-  React.useEffect(() => {
-    let alive = true;
-    void loadAppInfo().then((next) => {
-      if (alive) setInfo(next);
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
-
   return (
     <Stack fill surface="base" testID="AboutSettingsScreen">
       <ScreenHeader
@@ -97,8 +67,8 @@ export function AboutSettingsScreen() {
       />
       <ScreenScroll testID="AboutSettingsScreen-ScrollView">
         <InsetGroup testID="AboutSettingsScreen-GroupApp">
-          <AboutValueRow icon="info" label="App version" value={info.version} testID="AboutSettingsScreen-Version" />
-          <AboutValueRow icon="zap" label="Update channel" value={info.channel} testID="AboutSettingsScreen-Channel" />
+          <AboutValueRow icon="info" label="App version" value={APP_INFO.version} testID="AboutSettingsScreen-Version" />
+          <AboutValueRow icon="zap" label="Update channel" value={APP_INFO.channel} testID="AboutSettingsScreen-Channel" />
         </InsetGroup>
         <Text variant="muted" caps marginX="lg" testID="AboutSettingsScreen-GroupLabelLinks">
           Resources

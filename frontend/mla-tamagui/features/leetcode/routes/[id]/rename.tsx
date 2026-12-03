@@ -1,9 +1,10 @@
+import { profiledRoute } from '@lib/app-platform';
 import { useLocalSearchParams } from 'expo-router';
 
 import { RenameSymbolDialog } from '../../ui/RenameSymbolDialog';
 import { useDismissOverlayRoute } from '../../ui/dismissOverlayRoute';
 
-export default function LeetCodeRenameSymbolRoute() {
+function LeetCodeRenameSymbolRoute() {
   const { id, symbol } = useLocalSearchParams<{ id: string; symbol?: string }>();
   const dismiss = useDismissOverlayRoute(id);
 
@@ -14,3 +15,5 @@ export default function LeetCodeRenameSymbolRoute() {
     />
   );
 }
+
+export default profiledRoute('leetcode/[id]/rename', LeetCodeRenameSymbolRoute);

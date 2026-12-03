@@ -3,7 +3,7 @@ status: open
 area: agent-guards
 paths:
   - "libraries/hook-runtime/src/guards/**"
-  - "libraries/hook-runtime/src/guard.mjs"
+  - "libraries/hook-runtime/src/adapters/guard.mjs"
   - "libraries/hook-runtime/src/deny.json"
   - ".agents/config/permissions.json"
 opened: 2026-10-04
@@ -16,7 +16,7 @@ links: []
 
 - The old agent-approve-guard refused any command that merely *mentioned* a blocked command (a commit
   message quoting one had to go through `git commit -F <file>`). That half is fixed: its package is
-  deleted and the approve guard is now `libraries/hook-runtime/src/guard.mjs`, which tokenises the
+  deleted and the approve guard is now `libraries/hook-runtime/src/adapters/guard.mjs`, which tokenises the
   command (`splitCommands`, `stripWrappers`, and `commandsIn`, which also expands `bash -c` and `eval`
   bodies), matches a rule's `command` only against each simple command's first token, and every args
   pattern in `libraries/hook-runtime/src/deny.json` is anchored. `git commit -m "do not run git reset --hard"`
@@ -63,7 +63,7 @@ scanned. For the file scan, match real `require`/`import` statements (AST) or ex
 `block-secret-exposure.mjs` keeps `GUARD_COMMAND`. Its header says it reads the whole command so it
 sees the whole picture whichever segment matched, and a segment never shows a redirect or the other
 side of a pipe: `wf secret get KEY > /tmp/k` tokenises to just `wf secret get KEY`. Scanning only
-`GUARD_ARG_*` would let through both leaks that `libraries/hook-runtime/tests/guard.test.ts` expects to
+`GUARD_ARG_*` would let through both leaks that `libraries/hook-runtime/src/adapters/__tests__/guard.test.ts` expects to
 be denied. Instead, its own quote-aware parser should skip heredoc bodies and comments, as
 `splitCommands` already does.
 

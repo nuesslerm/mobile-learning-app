@@ -23,6 +23,7 @@ test = false
 
 [dependencies]
 wf-kit = { path = "../wf-kit" }
+wf-bucket = { path = "../wf-bucket" }
 wf-harness = { path = "../wf-harness" }
 rca = { path = "../rca" }
 rca-core = { version = "0.1", registry = "mla" }
@@ -33,11 +34,11 @@ sourcemap = { version = "9.3.2", default-features = false }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 nix = { version = "0.31", default-features = false, features = ["signal"] }
 libc = "0.2"
+tempfile = "3"
 
 [dev-dependencies]
 wf-testkit = { path = "../wf-testkit" }
 wf-harness = { path = "../wf-harness", features = ["testing"] }
-tempfile = "3"
 
 [package.metadata.arch]
-type = "cli-crate"
+type = "rust-cli"

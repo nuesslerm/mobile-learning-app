@@ -1,5 +1,6 @@
 {
   "name": "@lib/browser-client",
+  "arch": { "type": "ts-lib" },
   "version": "1.0.0",
   "private": true,
   "description": "A client for the browser daemon of the Rust wf (`wf browser`): a createContainer() surface with every command forwarded to the daemon's POST /call. Plain JavaScript so node scripts can import it without a loader.",

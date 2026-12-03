@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config';
 // eslint-disable-next-line import/no-default-export
 export default defineConfig({
   test: {
-    include: ['tests/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}'],
     // Default to node; React tests opt in to jsdom via
     // `// @vitest-environment jsdom` at the top of their file.
     environment: 'node',

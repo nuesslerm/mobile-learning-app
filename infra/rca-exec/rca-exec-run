@@ -1,0 +1,21 @@
+#!/bin/bash
+# Runs `opencode serve` and `rca-exec serve` side by side as the agent user; when either ends the container ends, so it restarts with both.
+set -u
+: "${RCA_URL:?RCA_URL names the orchestrator, e.g. http://rca-orchestrator:8787}"
+: "${CHAT_AGENT_API_SECRET:?CHAT_AGENT_API_SECRET is the service secret of the orchestrator}"
+workspace="${RCA_WORKSPACE:-mac}"
+root="${RCA_ROOT:-/workspace/project}"
+mkdir -p "$root" /workspace/worktrees
+chown -R agent:agent /workspace
+
+as_agent() { runuser -u agent -- env HOME=/home/agent "$@"; }
+as_agent opencode serve --hostname 0.0.0.0 --port 4096 &
+opencode=$!
+as_agent rca-exec serve --rca-url "$RCA_URL" --workspace "$workspace" --root "$root" --worktree-base /workspace/worktrees --reconnect &
+executor=$!
+trap 'kill "$opencode" "$executor" 2>/dev/null' TERM INT
+wait -n
+status=$?
+kill "$opencode" "$executor" 2>/dev/null
+wait
+exit "$status"

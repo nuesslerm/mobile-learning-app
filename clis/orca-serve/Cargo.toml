@@ -77,4 +77,4 @@ tempfile = "3"
 base64 = "0.22"
 
 [package.metadata.arch]
-type = "cli-crate"
+type = "rust-cli"

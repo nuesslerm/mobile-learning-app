@@ -2,8 +2,8 @@
 status: open
 area: wf-browser
 paths:
-  - "clis/cdp/src/attached.rs"
-  - "clis/harness-browser/src/browser_daemon.rs"
+  - "clis/cdp/src/infrastructure/attached.rs"
+  - "clis/harness-browser/src/infrastructure/browser_daemon.rs"
 opened: 2026-10-12
 last_verified: 2026-10-20
 links: []
@@ -28,7 +28,7 @@ I swiped the static export's problem list with the swipe verb (then `--from 200,
 
 Out of date above:
 
-- "does nothing ... with `--no-record`": a `--no-record` test session (today `wf browser test --no-record`) opens in device-frame mode (clis/harness-browser/src/driver.rs:117-128, no --plain), and there a non-recording swipe scrolls the list 0 to 385 px. The failure reproduces only in a plain session (`wf browser start-device --plain`) that is not recording.
+- "does nothing ... with `--no-record`": a `--no-record` test session (today `wf browser test --no-record`) opens in device-frame mode (clis/harness-browser/src/infrastructure/driver.rs:117-128, no --plain), and there a non-recording swipe scrolls the list 0 to 385 px. The failure reproduces only in a plain session (`wf browser start-device --plain`) that is not recording.
 - "an agent debugging with `--no-record` sees a list that will not move": only in a plain-mode session.
 - "the headless page produces no frames while nobody captures them": headless device-frame sessions scroll without any capture, so the cause is specific to the plain render mode.
 - "add a black-box test": wf-blackbox was replaced by the single flow binary (051aa19dd). The test belongs in clis/wf-harness/tests/flow/browser.rs, whose swipe case (`an_attached_session_taps_types_drags_strokes_and_swipes_like_a_user`) uses a mouse wheel on an attached Chromium, not touch.
@@ -46,7 +46,7 @@ the pan, then applies no scroll. A drag from the left edge did reach the app's o
 so the touches land; what is missing is the compositor scroll. This is the cause of the open editor-typing.lua part-1
 failure at the Done swipe locally (CI's run passes it), and it contradicts the device-frame result above, so the frame
 production theory needs re-testing; `Input.synthesizeScrollGesture` with `gestureSourceType: touch` is the CDP call to
-try in `swipe` (clis/cdp/src/attached.rs) before re-timing the touch events.
+try in `swipe` (clis/cdp/src/infrastructure/attached.rs) before re-timing the touch events.
 
 ## Cause found and fixed 2026-10-21 (harness API H7)
 
@@ -55,7 +55,7 @@ The browser window, not the frame production. A headless Chromium's window is 50
 and the compositor scrolls only inside the real window: a touch drag at y 580 (the editor's action row) reached the page as
 `touchstart`/`touchmove`/`pointercancel` but moved no scroller, and `Input.synthesizeScrollGesture` there answered
 "Position out of bounds". After `Browser.setWindowBounds` to the emulated 418x916 the same drag scrolled the row 127 px.
-`Attached::set_metrics` (clis/cdp/src/attached.rs) now grows the window to cover the viewport (`cover_window`, best-effort
+`Attached::set_metrics` (clis/cdp/src/infrastructure/attached.rs) now grows the window to cover the viewport (`cover_window`, best-effort
 for an attached browser that cannot resize). `wf browser scroll-until-visible --element-id EditorAction-Done --from-id
 EditorActionToolbar --direction RIGHT` against `expo start --web` passed 3 runs of 3 with one swipe each, and the finder flow
 test (`clis/wf-harness/tests/flow/browser.rs`, the row 400 px down) fails without the fix and passes with it. Why CI's runs

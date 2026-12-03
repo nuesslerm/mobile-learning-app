@@ -1,10 +1,10 @@
+import { useKeyboardFrame } from '@lib/keyboard';
 import { BottomSheet } from './BottomSheet';
 import { useHeldTouchGuard, useWorkspaceRename, type WorkspaceActionsProps } from '@lib/skin';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
-  Keyboard,
   Platform,
   Pressable,
   StyleSheet,
@@ -33,20 +33,8 @@ export function WorkspaceActions(props: WorkspaceActionsProps) {
   const input = useRef<TextInputInstance>(null);
   const guard = useHeldTouchGuard();
   const [focused, setFocused] = useState(false);
-  const [keyboardShowing, setKeyboardShowing] = useState(false);
-  useEffect(() => {
-    if (Platform.OS !== 'ios') return;
-    const show = Keyboard.addListener('keyboardWillShow', () =>
-      setKeyboardShowing(true)
-    );
-    const hide = Keyboard.addListener('keyboardWillHide', () =>
-      setKeyboardShowing(false)
-    );
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
+  const keyboard = useKeyboardFrame();
+  const keyboardShowing = Platform.OS === 'ios' && keyboard.visible;
   const ink = { color: colors.textPrimary };
   const muted = { color: colors.textSecondary };
   const PinIcon = props.pinned ? PinOff : Pin;

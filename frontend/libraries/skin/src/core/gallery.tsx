@@ -1,3 +1,4 @@
+import { SkinGalleryQueries } from './di/SkinGalleryQueries';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 
@@ -1087,7 +1088,13 @@ function Index({ onOpen, topInset }: { onOpen: (section: GallerySection) => void
 }
 
 /** One section of the gallery with fixed props, or the list of sections when none is named. */
-export function SkinGallery({ section, topInset, bottomInset, onOpen }: Insets & { section?: string; onOpen: (section: GallerySection) => void }) {
+type GalleryProps = Insets & { section?: string; onOpen: (section: GallerySection) => void };
+
+export function SkinGallery(props: GalleryProps) {
+  return <SkinGalleryQueries><Gallery {...props} /></SkinGalleryQueries>;
+}
+
+function Gallery({ section, topInset, bottomInset, onOpen }: GalleryProps) {
   const { colors } = useSkinTheme();
   const insets = { topInset, bottomInset };
   const known = GALLERY_SECTIONS.find((candidate) => candidate === section);

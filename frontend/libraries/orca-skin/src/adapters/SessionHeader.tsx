@@ -1,12 +1,10 @@
-import {
-  ChevronLeft,
-  GitBranch,
-  Globe,
-  FileText,
-  MessageSquare,
-  Plus,
-  SquareTerminal,
-} from 'lucide-react-native';
+import ChevronLeft from 'lucide-react-native/dist/esm/icons/chevron-left.mjs';
+import GitBranch from 'lucide-react-native/dist/esm/icons/git-branch.mjs';
+import Globe from 'lucide-react-native/dist/esm/icons/globe.mjs';
+import FileText from 'lucide-react-native/dist/esm/icons/file-text.mjs';
+import MessageSquare from 'lucide-react-native/dist/esm/icons/message-square.mjs';
+import Plus from 'lucide-react-native/dist/esm/icons/plus.mjs';
+import SquareTerminal from 'lucide-react-native/dist/esm/icons/square-terminal.mjs';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { tabCountLabel, useTabStrip, type SessionHeaderProps } from '@lib/skin';
 import { SessionWorkspaceTitle } from './SessionWorkspaceTitle';

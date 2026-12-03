@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 
 import type { ChatImageViewerProps } from '../ports/ChatComponents';
 
@@ -11,16 +11,48 @@ export const IMAGE_ACTIONS = [
 
 export type ImageAction = (typeof IMAGE_ACTIONS)[number];
 
+const empty = { busy: false, message: '' };
+
+function createImageActionFeedback() {
+  let snapshot = empty;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  const listeners = new Set<() => void>();
+
+  function publish(next: typeof empty) {
+    snapshot = next;
+    listeners.forEach((listen) => listen());
+  }
+
+  return {
+    subscribe(listen: () => void) {
+      listeners.add(listen);
+      return () => {
+        listeners.delete(listen);
+        if (!listeners.size) {
+          clearTimeout(timeout);
+          if (snapshot.message) snapshot = empty;
+        }
+      };
+    },
+    getSnapshot: () => snapshot,
+    start() {
+      if (snapshot.busy) return false;
+      clearTimeout(timeout);
+      publish({ busy: true, message: '' });
+      return true;
+    },
+    finish(message: string) {
+      const visibleMessage = listeners.size ? message : '';
+      publish(visibleMessage ? { busy: false, message: visibleMessage } : empty);
+      if (visibleMessage) timeout = setTimeout(() => publish(empty), 2400);
+    },
+  };
+}
+
 /** Runs one image action at a time, closes the menu it was picked from and keeps what to say about it for a moment. */
 export function useImageActions(actions: ChatImageViewerProps['actions'], setOpen: (open: boolean) => void) {
-  const running = useRef(false);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  useEffect(() => {
-    if (!message) return;
-    const timer = setTimeout(() => setMessage(''), 2400);
-    return () => clearTimeout(timer);
-  }, [message]);
+  const [feedback] = useState(createImageActionFeedback);
+  const { busy, message } = useSyncExternalStore(feedback.subscribe, feedback.getSnapshot, () => empty);
   return {
     busy,
     message,
@@ -28,19 +60,11 @@ export function useImageActions(actions: ChatImageViewerProps['actions'], setOpe
     offered: IMAGE_ACTIONS.filter((row) => actions?.[row.id]),
     run(row: ImageAction) {
       const action = actions?.[row.id];
-      if (running.current || !action) return;
-      running.current = true;
-      setBusy(true);
+      if (!action || !feedback.start()) return;
       setOpen(false);
-      setMessage('');
-      const done = (said: string) => {
-        setMessage(said);
-        running.current = false;
-        setBusy(false);
-      };
       void action().then(
-        () => done(row.success),
-        () => done(row.failure)
+        () => feedback.finish(row.success),
+        () => feedback.finish(row.failure)
       );
     },
   };

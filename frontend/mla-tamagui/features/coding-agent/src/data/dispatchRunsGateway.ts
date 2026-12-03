@@ -4,11 +4,16 @@ import {
 } from '../domain';
 import { Logger } from '@lib/logging';
 
-import { DispatchRunsGatewayError, type DispatchRunsGateway, type DispatchRunsPort } from '../domain/ports';
+import {
+  DispatchRunsGatewayError,
+  type DispatchRunsGateway,
+  type DispatchRunsPort,
+  type TokenStorePort,
+} from '../domain/ports';
 
 type FetchLike = (
   input: string,
-  init?: { method?: string },
+  init?: { method?: string; headers?: Record<string, string> },
 ) => Promise<Response>;
 
 function stripTrailingSlash(url: string): string {
@@ -26,8 +31,8 @@ function buildListUrl(baseUrl: string, filter: { agent?: string; q?: string } | 
   const qs = params.toString();
   const base = stripTrailingSlash(baseUrl);
   return qs.length > 0
-    ? `${base}/opencode-log/api/runs?${qs}`
-    : `${base}/opencode-log/api/runs`;
+    ? `${base}/runs/list?${qs}`
+    : `${base}/runs/list`;
 }
 
 async function fetchAndParse<T>(
@@ -35,10 +40,11 @@ async function fetchAndParse<T>(
   url: string,
   op: string,
   schema: { parse: (value: unknown) => T },
+  headers: Record<string, string>,
 ): Promise<T> {
   let res: Response;
   try {
-    res = await fetchImpl(url);
+    res = await fetchImpl(url, { headers });
   } catch (cause) {
     Logger.withError(cause).withMetadata({ op, url }).warn(
       'coding-agent.dispatch_runs.fetch_failed',
@@ -72,8 +78,13 @@ async function fetchAndParse<T>(
 
 export function createHttpDispatchRunsGateway(
   baseUrl: string,
+  tokenStore: TokenStorePort,
   fetchImpl: FetchLike = fetch as FetchLike,
 ): DispatchRunsGateway {
+  const authHeaders = async (): Promise<Record<string, string>> => {
+    const token = await tokenStore.read();
+    return token === null ? {} : { Authorization: `Bearer ${token}` };
+  };
   return {
     async listRuns(filter) {
       const url = buildListUrl(baseUrl, filter);
@@ -82,27 +93,23 @@ export function createHttpDispatchRunsGateway(
         url,
         'listRuns',
         DispatchRunsListResponse,
+        await authHeaders(),
       );
       return parsed.runs;
     },
     async getRun(runId) {
       const base = stripTrailingSlash(baseUrl);
-      const url = `${base}/opencode-log/api/runs/${encodeURIComponent(runId)}`;
-      return fetchAndParse(fetchImpl, url, 'getRun', DispatchRunDetail);
+      const url = `${base}/runs/detail/${encodeURIComponent(runId)}`;
+      return fetchAndParse(fetchImpl, url, 'getRun', DispatchRunDetail, await authHeaders());
     },
   };
 }
 
-export function dispatchRunDashboardUrl(baseUrl: string, runId: string): string {
-  return `${stripTrailingSlash(baseUrl)}/opencode-log/${encodeURIComponent(runId)}`;
-}
-
-/** The dispatch-runs port for a reporting base URL; without one the section hides and a run screen stays empty. */
-export function createHttpDispatchRunsPort(baseUrl: string | undefined): DispatchRunsPort {
-  if (baseUrl === undefined) return { gateway: undefined, dashboardUrl: () => undefined };
-  const base = stripTrailingSlash(baseUrl);
-  return {
-    gateway: createHttpDispatchRunsGateway(base),
-    dashboardUrl: (runId) => dispatchRunDashboardUrl(base, runId),
-  };
+/** The dispatch-runs port for the agent's base URL; without one the section hides and a run screen stays empty. */
+export function createHttpDispatchRunsPort(
+  baseUrl: string | undefined,
+  tokenStore: TokenStorePort,
+): DispatchRunsPort {
+  if (baseUrl === undefined) return { gateway: undefined };
+  return { gateway: createHttpDispatchRunsGateway(stripTrailingSlash(baseUrl), tokenStore) };
 }

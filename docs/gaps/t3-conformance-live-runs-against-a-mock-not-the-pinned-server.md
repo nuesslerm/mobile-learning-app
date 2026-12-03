@@ -2,7 +2,7 @@
 status: open
 area: rca-parity
 paths:
-  - "clis/mimic/script/host/src/provision.rs"
+  - "clis/mimic/script/host/src/infrastructure/provision.rs"
   - "clis/t3-serve/cassettes/t3-v0.1.6/mimic.toml"
   - "tooling/t3-conformance/t3-pin.json"
 opened: 2026-11-04

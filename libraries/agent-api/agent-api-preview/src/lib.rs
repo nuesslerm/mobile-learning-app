@@ -3,6 +3,8 @@
 //! no path. `sessions` is the tabs an app shows a preview in: the service keeps which tabs a thread has, their viewport, zoom, colour scheme and
 //! what the app reported of their navigation, and the app draws the page itself (the service starts no browser). `watch` is the stream of that.
 //! Neutral names: snake_case fields, times in milliseconds since the epoch.
+mod domain;
+
 use agent_api_proto::{text, GroupName, Method, ParamError};
 use serde_json::{Map, Value};
 
@@ -11,10 +13,8 @@ pub mod rendering {
     pub use agent_api_browser::{EVAL, FRAME, GOTO, HISTORY, INPUT, OPEN, PAGES};
     pub const METHODS: &[agent_api_proto::Method] = &[EVAL, FRAME, GOTO, HISTORY, INPUT, OPEN, PAGES];
 }
-pub mod sessions;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
-pub mod watch;
 
 pub const GROUP: GroupName = GroupName::new("preview");
 
@@ -61,6 +61,8 @@ pub fn executor_args(spec: &Spec, params: &Value) -> Value {
     }
     Value::Object(args)
 }
+
+pub use domain::{sessions, watch};
 
 #[cfg(test)]
 mod tests {

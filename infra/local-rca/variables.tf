@@ -10,7 +10,7 @@ variable "name" {
 }
 
 variable "image_tags" {
-  description = "Tag overrides keyed by remote-chat-agent, opencode-server, remote-chat-agent-stt, t3-serve and orca-serve."
+  description = "Tag overrides keyed by remote-chat-agent, rca-exec and mla-map."
   type        = map(string)
   default     = {}
 }
@@ -53,12 +53,12 @@ variable "ports" {
 }
 
 variable "local_images" {
-  description = "Already-loaded images keyed by rca, opencode, stt, t3 or orca."
+  description = "Already-loaded images keyed by rca, exec or map."
   type        = map(string)
   default     = {}
 
   validation {
-    condition     = alltrue([for name in keys(var.local_images) : contains(["rca", "opencode", "stt", "t3", "orca"], name)])
+    condition     = alltrue([for name in keys(var.local_images) : contains(["rca", "exec", "map"], name)])
     error_message = "Use an RCA service key for each image override."
   }
 }
@@ -67,4 +67,16 @@ variable "workspace" {
   description = "Workspace ID used by T3. Attach its executor with the same ID."
   type        = string
   default     = "mac"
+}
+
+variable "tailnet" {
+  description = "The tailnet ingress node: omit for none. `state_volume` reuses an existing node identity (no auth key needed again); `auth_key_path` is a private file holding the key for a new one."
+  type = object({
+    hostname      = optional(string, "mla-rca-mac-test")
+    tag           = optional(string, "tag:rca-mac-test")
+    ssh_port      = optional(number, 2222)
+    state_volume  = optional(string)
+    auth_key_path = optional(string)
+  })
+  default = null
 }

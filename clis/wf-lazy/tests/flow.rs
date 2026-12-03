@@ -98,6 +98,13 @@ fn the_launcher_uses_the_configured_disk_compiler_cache_and_keeps_an_explicit_wr
         assert!(output.status.success(), "{output:?}");
         assert_eq!(std::fs::read_to_string(home.join("cargo.log.wrapper")).unwrap(), expected, "{driver}");
     }
+
+    // When there is no config at all, Then the disk compiler cache is the default
+    std::fs::remove_file(&config).unwrap();
+    let mut command = bench.command(&["cache", "--help"]);
+    command.env("PATH", &path).env_remove("RUSTC_WRAPPER");
+    assert!(command.output().unwrap().status.success());
+    assert_eq!(std::fs::read_to_string(home.join("cargo.log.wrapper")).unwrap(), "sccache");
 }
 
 #[test]
@@ -183,7 +190,7 @@ fn every_verb_of_the_table_is_served_by_its_crate_and_its_binary_exists_there() 
             .find(|d| std::fs::read_to_string(d.join("Cargo.toml")).is_ok_and(|m| m.contains(&format!("name = \"{package}\"\n"))))
             .unwrap_or_else(|| panic!("no crate named {package}"));
         let manifest = std::fs::read_to_string(dir.join("Cargo.toml")).unwrap();
-        let commands: String = ["src", "src-rs"].iter().flat_map(|d| std::fs::read_dir(dir.join(d)).into_iter().flatten().flatten()).filter_map(|e| std::fs::read_to_string(e.path()).ok()).collect();
+        let commands: String = ["src", "src/infrastructure", "src/domain", "src/bin"].iter().flat_map(|d| std::fs::read_dir(dir.join(d)).into_iter().flatten().flatten()).filter_map(|e| std::fs::read_to_string(e.path()).ok()).collect();
 
         // Then it names the binary and serves the verb
         assert!(manifest.contains(&format!("name = \"{bin}\"")), "{package} has no binary {bin}");

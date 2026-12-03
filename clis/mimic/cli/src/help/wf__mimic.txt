@@ -74,6 +74,7 @@ Commands:
   replay [options] <set>      Run the cassette's inputs against a candidate and diff
   diff [options] <a> <b>      Diff two cassette sets
   verify [options] [set...]   Check sets are fresh and intact (offline)
+  scan-release [options]      Scan a shipped server for RPC operations and compare them with recordings
   coverage [options]          Scan the pinned reference and write, or check, the app's method list and coverage table
   track <verb> [options]      Is the pinned reference the newest release of the real server: check, bump, plan, report
   capture [options] <record|replay> <set>  Provision a set's reference, then run its chunked record or replay and diff table
@@ -82,8 +83,8 @@ Commands:
   fetch [options] <run-id|latest>  Download a published run into this checkout
   import [options] <format> <legacy-dir>  Convert legacy CLI fixtures into an imported set
   export [options] <format> <set>  Rebuild the legacy files of an imported set and check their hashes
-  conductor prepare <fixture-dir>  Prepare a private copy of pinned Conductor Desktop
-  conductor run <mode> <fixture-dir> <script.lua>  Drive the fixture through the browser harness
+  electron conductor prepare <fixture-dir>  Prepare a private copy of pinned Conductor Desktop
+  electron conductor run <mode> <fixture-dir> <script.lua>  Drive the fixture through the browser harness
   proxy [options] --upstream <url> --out <file>  Observe the native T3 mobile app against its own server
   proxy record [options] --set <dir> --upstream <url>  Record a client against its server as a replayable cassette set
   proxy replay [options] <set>  Answer an unmodified client from a cassette set, with no server

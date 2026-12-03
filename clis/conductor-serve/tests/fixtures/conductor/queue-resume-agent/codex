@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Scripted Codex provider for the disposable queue resume fixture."""
+
+import json
+from pathlib import Path
+import sys
+from uuid import uuid4
+
+HOME = Path(__file__).resolve().parent
+THREAD_ID = "00000000-0000-4000-8000-000000000101"
+
+
+def send(**message):
+    print(json.dumps({"jsonrpc": "2.0", **message}), flush=True)
+
+
+def event(method, **params):
+    send(method=method, params=params)
+
+
+def record(method, **fields):
+    with (HOME / "turns.jsonl").open("a") as log:
+        log.write(json.dumps({"method": method, **fields}) + "\n")
+
+
+def turn(id, status, items=()):
+    return {"id": id, "status": status, "items": list(items), "itemsView": "notLoaded", "error": None}
+
+
+def finish(id, status, message):
+    event("turn/completed", threadId=THREAD_ID, turn=turn(id, status, [message]))
+
+
+def main():
+    if "--version" in sys.argv:
+        print("codex-cli 0.157.0")
+        return
+    if "exec" in sys.argv and "--json" in sys.argv:
+        print(json.dumps({"type": "item.completed", "item": {
+            "id": "fixture-title", "type": "agent_message", "text": "Queue resume fixture"
+        }}))
+        return
+    if "app-server" not in sys.argv:
+        raise SystemExit("Expected the fixture app-server command")
+
+    turn_id = None
+    reply = None
+    model = {
+        "id": "fixture-model", "model": "fixture-model", "displayName": "Fixture Agent",
+        "description": "Scripted fixture model", "hidden": False, "isDefault": True,
+        "inputModalities": ["text"], "defaultReasoningEffort": "medium",
+        "supportedReasoningEfforts": [{"reasoningEffort": "medium", "description": "Fixture"}],
+    }
+    replies = {
+        "initialize": {"userAgent": "scripted-codex", "platformFamily": "unix", "platformOs": "macos"},
+        "model/list": {"data": [model], "nextCursor": None},
+        "account/read": {"account": {"type": "chatgpt", "email": "fixture@example.test", "planType": "plus"},
+                         "requiresOpenaiAuth": False},
+        "thread/goal/get": {"goal": None},
+        "config/read": {"config": {}},
+        "mcpServerStatus/list": {"data": [], "nextCursor": None},
+        "skills/list": {"data": []},
+        "account/rateLimits/read": {"rateLimits": None},
+    }
+    for line in sys.stdin:
+        request = json.loads(line)
+        if "id" not in request:
+            continue
+        method = request["method"]
+        request_id = request["id"]
+        params = request.get("params") or {}
+        if method in replies:
+            send(id=request_id, result=replies[method])
+        elif method in ("thread/start", "thread/resume", "thread/read"):
+            result = json.loads((HOME / "thread.json").read_text())
+            result["cwd"] = result["thread"]["cwd"] = params.get("cwd") or str(Path.cwd())
+            send(id=request_id, result=result)
+        elif method == "turn/start":
+            assert params["threadId"] == THREAD_ID
+            text, = [item["text"] for item in params["input"] if item["type"] == "text"]
+            prompt = text.rstrip().splitlines()[-1]
+            turn_id = str(uuid4())
+            record(method, thread=THREAD_ID, turn=turn_id, prompt=prompt)
+            assistant_text = {
+                "Start held turn.": "Fixture partial response.",
+                "Resume this queued message.": "Fixture recovered after interruption.",
+            }[prompt]
+            reply = {
+                "type": "agentMessage", "id": "fixture-answer", "text": assistant_text,
+                "phase": "final_answer", "memoryCitation": None,
+            }
+            started = turn(turn_id, "inProgress")
+            send(id=request_id, result={"turn": started})
+            event("turn/started", threadId=THREAD_ID, turn=started)
+            event("item/started", threadId=THREAD_ID, turnId=turn_id, item={**reply, "text": ""})
+            event("item/agentMessage/delta", threadId=THREAD_ID, turnId=turn_id, itemId=reply["id"], delta=assistant_text)
+            event("item/completed", threadId=THREAD_ID, turnId=turn_id, item=reply)
+            if prompt == "Resume this queued message.":
+                finish(turn_id, "completed", reply)
+        elif method == "turn/interrupt":
+            assert turn_id and params == {"threadId": THREAD_ID, "turnId": turn_id}
+            record(method, thread=THREAD_ID, turn=turn_id)
+            send(id=request_id, result={})
+            finish(turn_id, "interrupted", reply)
+        else:
+            send(id=request_id, error={"code": -32601, "message": "Unsupported fixture command"})
+
+
+if __name__ == "__main__":
+    main()

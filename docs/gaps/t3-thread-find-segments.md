@@ -2,7 +2,7 @@
 status: open
 area: rca-parity
 paths:
-  - "clis/t3-serve/core/src/usecases/desk_threads.rs"
+  - "clis/t3-serve/core/src/application/usecases/desk_threads.rs"
   - "clis/t3-serve/tests/flow/desktop_threads.rs"
 opened: 2026-11-20
 last_verified: 2026-11-20

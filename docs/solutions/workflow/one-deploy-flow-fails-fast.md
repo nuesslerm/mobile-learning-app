@@ -19,7 +19,7 @@ had recorded.
 Before any phase, the **preflight** (`wf secret verify --for <app>`, with the Docker Hub token the build pushes with) checks that each secret
 the deploy carries is usable, not only present: hygiene for every value (no stray whitespace or newline), then the shape and the one
 read-only provider call that the secret's own registry entry names (`check.shape`, `check.live` in `clis/secrets/src/data/registry.json`,
-read by `clis/secrets/src/secrets/verify.rs`; nothing is duplicated in code). A secret that cannot be checked carries an `uncheckable`
+read by `clis/secrets/src/infrastructure/secrets/verify.rs`; nothing is duplicated in code). A secret that cannot be checked carries an `uncheckable`
 reason beside it, and a flow test fails when a secret of any deploy group has neither, so none is silently unchecked. A missing, malformed or
 rejected secret stops the deploy in seconds, naming the key and the reason and never the value; a provider that does not answer is
 reported as `unchecked` and never blocks.
@@ -44,7 +44,7 @@ A deploy then has four phases, and `wf ship` prints the seconds of each (`phase 
    `/redeploy/status`.
 Limits are 3x the slowest of three live timings (`docs/audits/2026-09-02-token-diet-decision-log.md`): the build wait 200 s
    (`BUILD_LIMIT_MS`), an app redeploy request 90 s, vm-ops-api's request 30 s and its serving check 30 s.
-4. **Serving** is one bounded `/health` check (`SERVING_LIMIT` in `clis/deploy/src/ship.rs`). For vm-ops-api it also reads
+4. **Serving** is one bounded `/health` check (`SERVING_LIMIT` in `clis/deploy/src/infrastructure/ship.rs`). For vm-ops-api it also reads
    `/redeploy/status` and fails at the first round on a failure recorded for the commit.
 
 There is no polling of a long-running step: the build is waited as a job, every other phase answers inside its request, and the only

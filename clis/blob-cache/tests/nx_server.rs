@@ -1,6 +1,6 @@
 //! The Nx shim's protocol over a directory store: what it answers, what it sends the store, and that a failing, read-only or slow
 //! store never turns into anything but a 200 or a 404 (real Nx fails its run on any other status: `clis/pipeline/tests/flow/nx_cache.rs`).
-use blob_cache::adapters::DirStore;
+use blob_cache::infrastructure::DirStore;
 use blob_cache::domain::{Budget, Generation, Key, Kind};
 use blob_cache::ports::{BlobStore, PutOutcome, StoreError};
 use blob_cache::{Cache, NxServer, Writes};

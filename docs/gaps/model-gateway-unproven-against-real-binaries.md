@@ -3,7 +3,7 @@ status: open
 area: remote-chat-agent
 paths:
   - "backend/remote-chat-agent/group-gateway/src/lib.rs"
-  - "backend/remote-chat-agent/rs/src/infrastructure/gateway_upstream.rs"
+  - "backend/remote-chat-agent/service/src/infrastructure/gateway_upstream.rs"
   - "backend/remote-chat-agent/cli-driver/src/domain/provider_env.rs"
 opened: 2026-11-20
 last_verified: 2026-11-20

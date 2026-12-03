@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# Built from the REPO ROOT context (see the deploy workflow). The service is one Rust binary (backend/leetcode-auth-cookie-capture/rs);
+# Built from the REPO ROOT context (see the deploy workflow). The service is one Rust binary (backend/leetcode-auth-cookie-capture/service);
 # the runtime keeps the Playwright base image because its Chromium and OS libraries are what `wf browser` drives here. Node is in that
 # image but nothing in it runs Node. Only ever run in CAPTURE_MODE=remote (headed Chromium on Xvfb, reached through noVNC).
 
@@ -19,10 +19,10 @@ COPY .cargo/config.toml /src/.cargo/config.toml
 
 FROM chef AS planner
 # This service is its own Cargo workspace (backend/leetcode-auth-cookie-capture/Cargo.toml and Cargo.lock): no sibling service is copied, and a dependency change
-# in another service cannot move this image. The manifest and lockfile are copied as files so the image hash reads them (clis/pipeline/src/image_hash.rs).
+# in another service cannot move this image. The manifest and lockfile are copied as files so the image hash reads them (clis/pipeline/src/infrastructure/image_hash.rs).
 COPY backend/leetcode-auth-cookie-capture/Cargo.toml backend/leetcode-auth-cookie-capture/Cargo.lock ./backend/leetcode-auth-cookie-capture/
 COPY backend/leetcode-auth-cookie-capture/core ./backend/leetcode-auth-cookie-capture/core
-COPY backend/leetcode-auth-cookie-capture/rs ./backend/leetcode-auth-cookie-capture/rs
+COPY backend/leetcode-auth-cookie-capture/service ./backend/leetcode-auth-cookie-capture/service
 WORKDIR /src/backend/leetcode-auth-cookie-capture
 # --bin: the recipe keeps this service's crates only, so a sibling's manifest does not move it.
 RUN --mount=type=cache,id=cargo-registry-leetcode-auth-cookie-capture,target=/usr/local/cargo/registry \

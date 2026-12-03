@@ -1,0 +1,761 @@
+"""Record and replay the pinned chat-window journey from a synthetic seed."""
+
+import argparse
+import contextlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+import time
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Lock, Thread
+from urllib.parse import urlsplit
+from uuid import uuid4
+
+from discovery_checkpoints import ConductorState, FixtureState, checkpoints
+from discovery_coverage import merge_coverage, read_coverage, save_coverage, summarize_route
+from fixture_process import fixture_directory, run_fixture
+from queue_fixture import QUEUE_SETTINGS, verify_queue_delivery
+
+
+HERE = Path(__file__).resolve().parent
+ACCOUNT = {
+    "id": "fx-user-id-1",
+    "name": "Fixture User",
+    "email": "fx-fixture-email",
+    "avatar_url": None,
+    "created_at": "2026-01-01T00:00:00Z",
+    "github_installations": [],
+    "github_username": "fixture-user",
+    "requires_tool_approvals": False,
+}
+WORKTREE_NAME = re.compile(r"[a-z][a-z0-9-]{1,63}")
+INSERT = "INSERT INTO workspaces (local_id, id, project_id,"
+RULES = {
+    "schema": "mimic-rules/1",
+    "rules": [
+        {"kind": "uuid-ordinal"},
+        {"kind": "timestamp", "keys": [], "placeholder": "<ts>"},
+        {"kind": "volatile-string", "keys": {"spanId": "<trace>", "traceId": "<trace>"}},
+        {"kind": "drop-header", "names": [
+            "date", "host", "connection", "keep-alive", "content-length", "transfer-encoding",
+            "user-agent", "accept-encoding", "sec-websocket-key", "sec-websocket-accept",
+        ]},
+        *[
+            {"kind": "token", "pattern": pattern, "placeholder": placeholder}
+            for pattern, placeholder in [
+                (r"/fixture/tmp/conductor-script-[0-9]{13}-[a-z0-9]+[.]sh", "/fixture/tmp/conductor-script.sh"),
+                (r"/fixture/tmp/conductor-[0-9]{13}-[a-z0-9]+[.]log", "/fixture/tmp/conductor-script.log"),
+                (r"CONDUCTOR_EOF_[a-z0-9]+", "CONDUCTOR_EOF"),
+            ]
+        ],
+    ],
+}
+
+
+def git(repository, *args):
+    return subprocess.check_output(["git", "-C", repository, *args], text=True).strip()
+
+
+def recorded_workspace_name(cassette):
+    names = []
+    for line in (cassette / "interactions.jsonl").read_text().splitlines():
+        interaction = json.loads(line)
+        for index in interaction["input"].get("workspaceInserts", []):
+            request = interaction["steps"][index]["payload"]
+            if not request["args"]["query"].startswith(INSERT):
+                raise ValueError("The cassette did not record a workspace insert")
+            names.append(request["args"]["values"][3])
+    if len(names) != 1 or not WORKTREE_NAME.fullmatch(names[0]):
+        raise ValueError("The chat window cassette must create one generated worktree")
+    return names[0]
+
+
+class FixtureRequests(BaseHTTPRequestHandler):
+    def log_message(self, *_args):
+        return
+
+    def send_fixture(self, status, body=None):
+        self.send_response(status)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Accept, Conductor-Token, Content-Type, Authorization")
+        self.send_header("Access-Control-Allow-Methods", "OPTIONS, GET, POST")
+        if body is not None:
+            self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        if body is not None:
+            self.wfile.write(json.dumps(body).encode())
+
+    def do_OPTIONS(self):
+        self.send_fixture(204)
+
+    def do_GET(self):
+        token = self.headers.get("Conductor-Token", "")
+        if urlsplit(self.path).path != "/v1/me" or not token.startswith("Bearer fx-"):
+            self.send_fixture(404)
+            return
+        self.send_fixture(200, ACCOUNT)
+
+    def do_POST(self):
+        if urlsplit(self.path).path != "/fixture/worktree" or self.server.recorded_name is None:
+            self.send_fixture(404)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 200:
+                raise ValueError()
+            name, branch = json.loads(self.rfile.read(length))
+            if not WORKTREE_NAME.fullmatch(name) or not re.fullmatch(re.escape(name) + r"/[a-z0-9]{4,16}", branch):
+                raise ValueError()
+        except (TypeError, ValueError):
+            self.send_fixture(400)
+            return
+
+        with self.server.worktree_lock:
+            try:
+                self.materialize_worktree(name, branch)
+            except (OSError, ValueError, subprocess.CalledProcessError):
+                self.send_fixture(409)
+                return
+        self.send_fixture(204)
+
+    def materialize_worktree(self, name, branch):
+        server = self.server
+        destination = server.worktrees / name
+        if server.checkout is None:
+            staging = server.worktrees / server.recorded_name
+            git(server.repository, "worktree", "add", "--quiet", "-b", branch, str(staging), server.commit)
+            if staging != destination:
+                git(server.repository, "worktree", "move", str(staging), str(destination))
+            server.checkout = (destination, branch)
+        if server.checkout != (destination, branch):
+            raise ValueError("The fixture recorded a single workspace")
+        git_dir = git(destination, "rev-parse", "--absolute-git-dir")
+        if Path(git_dir).name != server.recorded_name:
+            raise ValueError("The Git metadata directory must match the recorded basename")
+
+
+def replay_prepare(url, workspace_prepare):
+    return f"""(() => {{
+      if (!({workspace_prepare})) return false;
+      const bridge = window.__CONDUCTOR_DESKTOP_INTERNALS__;
+      const invoke = bridge.invoke;
+      const withWorktree = async function(command, args, options) {{
+        const result = await invoke.call(this, command, args, options);
+        if (command === "plugin:sql|execute" && args?.query?.startsWith({json.dumps(INSERT)})) {{
+          const response = await fetch("{url}/fixture/worktree", {{
+            method: "POST",
+            credentials: "omit",
+            body: JSON.stringify([args.values[3], args.values[6]]),
+          }});
+          if (response.status !== 204) throw new Error("The disposable Git worktree could not be materialized");
+        }}
+        return result;
+      }};
+      bridge.invoke = withWorktree;
+      return bridge.invoke === withWorktree;
+    }})()
+    """
+
+
+def seed_profile(fixture, repository, source, queue_resume, *, stream_turn=False):
+    database = (fixture / "native/conductor.db").resolve(strict=True)
+    if not database.is_relative_to(fixture.resolve()):
+        raise ValueError("The trial database lies outside the disposable profile")
+    agent = fixture / "native/fixture-agent"
+    agent.mkdir()
+    shutil.copy2(HERE / "queue-resume-agent/thread.json", agent)
+    provider = "mapper-agent" if stream_turn else "queue-resume-agent"
+    shutil.copy2(HERE / provider / "codex", agent)
+    if stream_turn:
+        (agent / "quota-unavailable").touch()
+    settings = {
+        "local_control_plane_enabled": "false",
+        "codex_executable_path": str(agent / "codex"),
+    }
+    if queue_resume:
+        settings.update(QUEUE_SETTINGS)
+    with contextlib.closing(sqlite3.connect(database)) as db, db:
+        if db.execute("SELECT name FROM repos").fetchall() != [("conductor-fixture",)]:
+            raise ValueError("The seed profile must contain only the synthetic repository")
+        for table in ("session_messages", "sessions", "identity_associations", "workspaces"):
+            db.execute(f"DELETE FROM {table}")
+        db.execute("UPDATE repos SET root_path=?, remote_url=?", (str(repository), str(source)))
+        db.executemany(
+            """INSERT OR REPLACE INTO settings (key,value,created_at,value_changed_at,updated_at)
+               VALUES (?, ?, datetime('now'), datetime('now'), datetime('now'))""",
+            settings.items(),
+        )
+
+
+DISCOVERY_SEEDS = {"empty": (0, 0), "open-tabs": (2, 0), "closed-history": (1, 1)}
+
+
+def prepare_discovery_state(state, database, repository, worktrees, commit):
+    open_chats, closed_chats = DISCOVERY_SEEDS[state]
+    if open_chats:
+        ConductorState.restore(FixtureState(database, repository, worktrees, commit, git), {
+            "openChats": str(open_chats), "closedChats": str(closed_chats), "activeIndex": "0",
+        })
+    else:
+        with contextlib.closing(sqlite3.connect(database)) as db:
+            if db.execute("SELECT COUNT(*) FROM workspaces").fetchone()[0] != 0:
+                raise ValueError("Discovery requires a fresh workspace database")
+
+
+def workspace_outcome(database, repository, worktrees, pinned_commit):
+    with contextlib.closing(sqlite3.connect(database)) as db:
+        workspaces = db.execute("SELECT id, intended_target_branch, active_session_id, directory_name FROM workspaces").fetchall()
+        sessions = db.execute("SELECT id, workspace_id, is_hidden, closed_at FROM sessions").fetchall()
+    chats = [(session, workspace) for session, workspace, hidden, closed in sessions if not hidden and closed is None]
+    target = [w for w in workspaces if w[1] in ("fixture-target", "origin/fixture-target")]
+    workspace = workspaces[0] if len(workspaces) == 1 else None
+    active = workspace is not None and (workspace[2], workspace[0]) in chats
+    branch = workspace[1] if workspace else None
+    if branch and branch not in ("fixture-target", "origin/fixture-target", "main", "origin/main"):
+        branch = "other"
+    entries = git(repository, "worktree", "list", "--porcelain", "-z").rstrip("\0").split("\0\0")
+    linked = [entry.split("\0") for entry in entries if entry.split("\0", 1)[0] != f"worktree {repository.resolve()}"]
+    checkout_head = None
+    if workspace and len(linked) == 1 and WORKTREE_NAME.fullmatch(workspace[3] or ""):
+        path = (worktrees / workspace[3]).resolve()
+        if path.parent == worktrees.resolve() and path.is_dir() and f"worktree {path}" in linked[0]:
+            checkout_head = next((field[5:] for field in linked[0] if field.startswith("HEAD ")), None)
+    checkout_matches = checkout_head is not None and checkout_head == pinned_commit
+    return {"ok": len(target) == 1 and len(chats) == len(sessions) == 2 and active
+            and checkout_matches and all(chat[1] == workspace[0] for chat in chats),
+            "workspaces": len(workspaces), "targetWorkspaces": len(target), "intendedTargetBranch": branch,
+            "openChats": len(chats), "closedChats": sum(closed is not None for _, _, _, closed in sessions),
+            "activeChatOpen": active, "linkedWorktrees": len(linked), "checkoutHead": checkout_head,
+            "checkoutMatchesSeed": checkout_matches}
+
+
+def run(mode, args, cassette, attempt=None):
+    terminal_history = getattr(args, "terminal_history", False)
+    composer = bool(attempt and attempt["flow"] == "composer-discovery")
+    with fixture_directory(prefix="c3-chat-") as temporary, contextlib.ExitStack() as stack:
+        trial = Path(temporary)
+        fixture = trial / "fixture"
+        repository = trial / "conductor-fixture"
+        subprocess.run(["cp", "-cR", args.seed, fixture], check=True)
+        subprocess.run(["git", "clone", "--shared", "--quiet", "-b", "fixture-target", args.repository, repository], check=True)
+        pinned_commit = git(repository, "rev-parse", "refs/remotes/origin/fixture-target")
+        worktrees = fixture / "renderer/conductor/workspaces/conductor-fixture"
+        if not worktrees.resolve().is_relative_to(fixture.resolve()):
+            raise ValueError("The checkout directory lies outside the disposable profile")
+        if worktrees.exists():
+            shutil.rmtree(worktrees)
+        worktrees.mkdir(parents=True)
+
+        def cleanup():
+            for row in git(repository, "worktree", "list", "--porcelain").splitlines():
+                if not row.startswith("worktree "):
+                    continue
+                path = Path(row.removeprefix("worktree ")).resolve()
+                if path != repository.resolve():
+                    if not path.is_relative_to(worktrees.resolve()):
+                        raise ValueError("Trial worktree lies outside the disposable profile")
+                    git(repository, "worktree", "remove", "--force", str(path))
+
+        stack.callback(cleanup)
+        stream_turn = attempt is None and not args.queue_resume and not terminal_history
+        seed_profile(fixture, repository, args.repository, args.queue_resume or composer, stream_turn=stream_turn)
+        state_context = FixtureState(fixture / "native/conductor.db", repository, worktrees, pinned_commit, git)
+        if attempt and ("discovery" in attempt or composer):
+            origin = attempt.get("checkpointOrigin", {})
+            if "state" in origin:
+                checkpoints.restore_state(ConductorState, state_context, origin["state"])
+            else:
+                seed_state = origin.get("seed", attempt["seed"]["state"])
+                if not isinstance(seed_state, str) or seed_state not in DISCOVERY_SEEDS:
+                    raise checkpoints.CheckpointError("Checkpoint uses an unknown Conductor seed")
+                prepare_discovery_state(seed_state, state_context.database, repository, worktrees, pinned_commit)
+        server = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), FixtureRequests))
+        server.recorded_name = recorded_workspace_name(cassette) if mode == "replay" else None
+        server.worktree_lock = Lock()
+        server.checkout = None
+        server.repository, server.worktrees, server.commit = repository, worktrees, pinned_commit
+        Thread(target=server.serve_forever, daemon=True).start()
+        stack.callback(server.shutdown)
+
+        address = f"127.0.0.1:{server.server_port}"
+        workspace_prepare = (HERE / "workspace-chat.js").read_text()
+        if mode == "reference":
+            bootstrap = (HERE / "chat-window-bootstrap.js").read_text()
+            expression = f"({bootstrap}) && ({workspace_prepare})"
+            cassette.mkdir(mode=0o700)
+            (cassette / "rules.json").write_text(json.dumps(RULES, indent=2) + "\n")
+            mode_options = ["--record-set", cassette]
+        else:
+            expression = replay_prepare(f"http://{address}", workspace_prepare)
+            mode_options = [
+                "--set", cassette, "--reply-path",
+                f"/fixture/trial={trial},/fixture/conductor={fixture},/fixture/reference={args.repository.parent}",
+            ]
+        prepare = trial / "prepare.js"
+        prepare.write_text(expression)
+        script = HERE / ("queue-resume.lua" if args.queue_resume else "chat-window.lua")
+        if terminal_history:
+            script = HERE / "terminal-history.lua"
+        driver = []
+        window = ["--offscreen"]
+        environment = os.environ.copy()
+        if terminal_history:
+            shell = trial / "shell"
+            shell.mkdir(mode=0o700)
+            (shell / ".zshrc").write_text("PROMPT='fixture%# '\nunset HISTFILE\n")
+            environment["ZDOTDIR"] = str(shell)
+        if stream_turn:
+            environment["WF_CONDUCTOR_FIXTURE_QUOTA"] = "unavailable"
+        if attempt:
+            environment = {name: os.environ[name] for name in
+                           ("PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL", "DEVELOPER_DIR",
+                            "WF_USAGE", "WF_SITE", "WF_E2E_SHA") if name in os.environ}
+            script = HERE / attempt["baseline"]
+            window = []
+        if attempt and attempt["driver"] == "agent":
+            from agent_journey import planner
+
+            script = args.out / "attempt.json"
+            key = subprocess.check_output(["wf", "secret", "get", "MINIMAX_API_KEY"], text=True).strip()
+            if not key:
+                raise RuntimeError("The planner credential is unavailable")
+            environment["WF_JOURNEY_PLANNER"] = stack.enter_context(planner(key, attempt))
+            driver = ["--journey-driver", HERE / "agent_journey.py"]
+        command = [
+            "wf", "mimic", "electron", "conductor", "run", mode, fixture, script,
+            "--account-listener", address, *window, *driver, "--prepare-js", prepare, "--out", args.out / mode,
+            "--mask", f"{trial}=/fixture/trial,{args.repository.parent}=/fixture/reference",
+            *mode_options,
+        ]
+        environment.pop("SSH_AUTH_SOCK", None)
+        try:
+            with (args.out / f"{mode}.json").open("w") as report:
+                timeout = attempt.get("discovery", {}).get("seconds", 360) + 120 if attempt else 150
+                run_fixture(command, stdout=report, timeout=timeout, env=environment).check_returncode()
+        finally:
+            if attempt and not composer:
+                outcome = workspace_outcome(fixture / "native/conductor.db", repository, worktrees, pinned_commit)
+                if "discovery" in attempt:
+                    outcome.pop("ok")
+                (args.out / "outcome.json").write_text(json.dumps({**outcome, "attempt": attempt["attempt"],
+                                                                  "flow": attempt["flow"]}) + "\n")
+        if attempt and not composer and "discovery" not in attempt and not outcome["ok"]:
+            raise RuntimeError("Expected one fixture-target workspace with two open chats")
+        if composer:
+            from composer_discovery import verify_inputs, verify_turn
+
+            reference = args.out / "reference"
+            report = json.loads((reference / "report.json").read_text())
+            if not report["ok"] or not report["agentFinished"] or report["attempt"] != attempt["attempt"]:
+                raise RuntimeError("The composer journey did not finish")
+            outcome = verify_turn(fixture / "native/fixture-agent/turns.jsonl")
+            outcome["inputs"] = verify_inputs(reference / "run.inputs.jsonl", report["composerInputs"])
+            (args.out / "outcome.json").write_text(json.dumps(outcome) + "\n")
+        if stream_turn:
+            turns = fixture / "native/fixture-agent/turns.log"
+            if mode == "reference" and turns.read_text().splitlines() != ["turn/start"]:
+                raise RuntimeError("The reference stream must use exactly one provider turn")
+            if mode == "replay" and turns.exists():
+                raise RuntimeError("Offline stream replay invoked the fixture provider")
+        if terminal_history and (fixture / "native/fixture-agent/turns.jsonl").exists():
+            raise RuntimeError("The terminal history journey invoked the fixture provider")
+        if args.queue_resume:
+            if mode == "reference":
+                verify_queue_delivery(fixture / "native/fixture-agent/turns.jsonl")
+            elif (fixture / "native/fixture-agent/turns.jsonl").exists():
+                raise RuntimeError("The offline queue replay invoked the fixture provider")
+        if mode == "replay" and server.checkout is None:
+            raise RuntimeError("Replay did not create its linked worktree")
+        if mode == "reference" and attempt and "discovery" in attempt:
+            try:
+                if snapshot := checkpoints.save_state(ConductorState, state_context):
+                    (args.out / "checkpoint-state.json").write_text(json.dumps(snapshot))
+            except (OSError, sqlite3.Error, subprocess.SubprocessError, checkpoints.CheckpointError) as error:
+                (args.out / "checkpoint-warning.json").write_text(json.dumps({"error": type(error).__name__}))
+        return json.loads((args.out / f"{mode}.json").read_text())
+
+
+def archive_recording(directory, destination, *, allow_empty=False):
+    recorded = json.loads((directory / "reference.json").read_text())["recorded"]
+    if not recorded["ok"] or recorded["interactions"] < (0 if allow_empty else 1):
+        raise ValueError("No complete Mimic recording")
+    cassette = directory / "cassette"
+    files = list(cassette.iterdir())
+    if ({file.name for file in files} != {"cassette.json", "interactions.jsonl", "mimic.toml", "rules.json"}
+            or any(file.is_symlink() or not file.is_file() for file in files)):
+        raise ValueError("Unexpected files in the desktop recording")
+    subprocess.run(["wf", "mimic", "verify", cassette], check=True)
+    names = set()
+    lines = (cassette / "interactions.jsonl").read_text().splitlines()
+    if len(lines) != recorded["interactions"]:
+        raise ValueError("Recorder receipt disagrees with cassette interaction count")
+    for line in lines:
+        for step in json.loads(line).get("steps", []):
+            payload = step.get("payload")
+            if isinstance(payload, dict) and payload.get("type") == "invoke" and isinstance(payload.get("cmd"), str):
+                names.add(payload["cmd"])
+    destination.parent.mkdir(parents=True)
+    cassette.rename(destination)
+    return recorded["interactions"], names
+
+
+def compare_recordings(root):
+    result = subprocess.run(["wf", "mimic", "diff", root / "lua/cassette", root / "agent/cassette"],
+                            stdout=subprocess.PIPE, text=True)
+    if result.returncode not in (0, 1):
+        result.check_returncode()
+    diff = json.loads(result.stdout)
+    if diff.get("schema") != "mimic-diff/1":
+        raise ValueError("Missing Mimic exchange comparison")
+    return {"summary": diff["summary"],
+            "changedInteractions": [{"id": row["id"], "severity": row["severity"]}
+                                    for row in diff["results"] if row["severity"] != "clean"]}
+
+
+def compare_workspace_attempts(args):
+    root = args.out
+    task = json.loads((HERE / "workspace-chat.task.json").read_text())
+    seed = {"repository": "conductor-fixture", "branch": "fixture-target",
+            "commit": git(args.repository, "rev-parse", "refs/heads/fixture-target"),
+            "workspaces": 0, "openChats": 0}
+    summary = {"flow": task["flow"], "attempts": {}}
+    commands = {}
+    for kind in ("lua", "agent"):
+        args.out = root / kind
+        args.out.mkdir(mode=0o700)
+        cassette = args.out / "cassette"
+        attempt = {**task, "driver": kind, "attempt": str(uuid4()), "seed": seed, "hostedRun": os.getenv("GITHUB_RUN_ID")}
+        (args.out / "attempt.json").write_text(json.dumps(attempt, indent=2) + "\n")
+        entry = {"attempt": attempt["attempt"], "manifest": f"{kind}/attempt.json", "ok": False}
+        summary["attempts"][kind] = entry
+        try:
+            run("reference", args, cassette, attempt)
+            for filename in ("run.mp4", "run.inputs.jsonl"):
+                path = args.out / "reference" / filename
+                if not path.is_file() or path.stat().st_size == 0:
+                    raise RuntimeError(f"Missing desktop capture evidence: {filename}")
+            if kind == "agent":
+                reference = args.out / "reference"
+                report = json.loads((reference / "report.json").read_text())
+                inputs = verify_agent_inputs(report, reference / "run.inputs.jsonl", attempt)
+                if not inputs or not report.get("agentFinished"):
+                    raise ValueError("The paired agent did not finish its task")
+            entry["ok"] = True
+        except (KeyError, RuntimeError, ValueError, OSError, sqlite3.Error, subprocess.SubprocessError) as error:
+            entry["error"] = type(error).__name__
+            print(f"{kind} attempt failed: {error}", file=sys.stderr)
+        relative = f"{kind}/cassette"
+        try:
+            interactions, names = archive_recording(args.out, root / "verified-cassettes" / relative)
+            commands[kind] = names
+            entry.update(interactions=interactions, commands=len(names),
+                         cassette={"artifact": "workspace-chat-cassettes", "path": relative})
+        except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
+            entry.update(ok=False, recordingError=type(error).__name__)
+        if kind == "agent" and (args.out / "reference/report.json").is_file():
+            entry["decisions"] = f"{kind}/reference/report.json"
+        for label, path in (("outcome", "outcome.json"), ("video", "reference/run.mp4"),
+                            ("trace", "reference/run.inputs.jsonl")):
+            if (args.out / path).is_file():
+                entry[label] = f"{kind}/{path}"
+    if len(commands) == 2:
+        summary["recordedCommands"] = sorted(commands["agent"] | commands["lua"])
+        summary["additionalAgentCommands"] = sorted(commands["agent"] - commands["lua"])
+        try:
+            summary["exchangeComparison"] = compare_recordings(root / "verified-cassettes")
+        except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
+            summary["comparisonError"] = type(error).__name__
+    (root / "comparison.json").write_text(json.dumps(summary, indent=2) + "\n")
+    print(json.dumps(summary))
+    if "comparisonError" in summary or not all(entry["ok"] for entry in summary["attempts"].values()):
+        raise RuntimeError("Incomplete workspace-chat comparison")
+
+
+def verify_agent_inputs(report, trace, attempt):
+    if any(report.get(key) != attempt[key] for key in ("driver", "attempt", "flow")):
+        raise ValueError("The agent report belongs to a different attempt")
+    prefix = report.get("checkpointInputs", [])
+    route = attempt.get("discovery", {}).get("checkpointRoute", [])
+    if len(prefix) != len(route) or (route and report.get("checkpointScreen") != route[-1]["nextScreen"]):
+        raise ValueError("The checkpoint inputs did not restore their recorded screen")
+    inputs = [("tap", step["tap"]) if "tap" in step else ("press", step["press"]) for step in prefix]
+    for action in report["actions"]:
+        if "tap" in action or "press" in action:
+            if not all(action.get(field) for field in ("screen", "target", "nextScreen")):
+                raise ValueError("Missing agent input outcome")
+            kind = "tap" if "tap" in action else "press"
+            inputs.append((kind, action[kind]))
+    events = [json.loads(line) for line in trace.read_text().splitlines()]
+    observed = [(event["kind"], event.get("ref") if event["kind"] == "tap" else event.get("key"))
+                for event in events]
+    if not report.get("ok") or observed != inputs:
+        raise ValueError("Agent input trace disagrees with the completed journey")
+    return len(inputs) - len(prefix)
+
+
+def discover(args):
+    paired = args.discover
+    root = args.out
+    coverage = root / "coverage.json"
+    screens = {}
+    routes = {}
+    captures = {}
+    commands = set()
+    source_runs = set()
+    checkpoint_index = {}
+    fixture_key = (
+        os.getenv("DISCOVERY_FIXTURE_KEY") or
+        checkpoints.stable_key(json.loads((args.seed / "fixture.json").read_text())["pin"])
+    )
+    for previous in sorted(args.prior.glob("*/coverage.json")):
+        merge_coverage(screens, read_coverage(previous))
+        source_runs.add(previous.parent.name)
+        index = json.loads(previous.read_text())
+        source_runs.update(index.get("sourceRuns", []))
+        commands.update(index.get("commands", []))
+        for _, entry in checkpoints.candidates(index.get("checkpoints", {}), fixture_key, set()):
+            checkpoints.remember(checkpoint_index, fixture_key, entry["origin"], entry["route"], state=entry.get("state"))
+        for route, variants in index.get("captures", {}).items():
+            known = captures.setdefault(route, {})
+            for digest, recording in variants.items():
+                known.setdefault(digest, recording)
+        for route, recording in index.get("routes", {}).items():
+            routes.setdefault(route, recording)
+    saved_baseline = args.prior / "baseline.json"
+    if saved_baseline.exists():
+        baseline = json.loads(saved_baseline.read_text())
+        if baseline["fixtureKey"] != os.getenv("DISCOVERY_FIXTURE_KEY"):
+            raise ValueError("The previous baseline used a different desktop fixture")
+    else:
+        comparison = json.loads((paired / "comparison.json").read_text())
+        if not all(comparison["attempts"][driver]["ok"] for driver in ("lua", "agent")):
+            raise ValueError("Discovery requires a verified workspace-chat pair")
+        merge_coverage(screens, read_coverage(paired / "agent/reference/coverage.json"))
+        baseline = {"fixtureKey": os.getenv("DISCOVERY_FIXTURE_KEY"), "run": os.getenv("GITHUB_RUN_ID"),
+                    "flow": comparison["flow"], "recordedCommands": comparison.get("recordedCommands", []),
+                    "attempts": {k: v["attempt"] for k, v in comparison["attempts"].items()}}
+        agent = comparison["attempts"]["agent"]
+        if "decisions" in agent:
+            report = json.loads((paired / agent["decisions"]).read_text())
+            recording = {"run": baseline["run"], "attempt": agent["attempt"], "artifact": "workspace-chat-attempts",
+                         "video": agent["video"], "trace": agent["trace"], "decisions": agent["decisions"],
+                         "cassette": agent["cassette"]}
+            manifest = paired / "verified-cassettes" / agent["cassette"]["path"] / "cassette.json"
+            recording["contentHash"] = json.loads(manifest.read_text())["content_hash"]
+            baseline["routes"] = {}
+            summarize_route(report["actions"], screens, baseline["routes"], recording)
+    for route, recording in baseline.get("routes", {}).items():
+        # Earlier paired indexes stored the trace but omitted the adjacent agent report.
+        recording.setdefault("decisions", str(Path(recording["trace"]).with_name("report.json")))
+        routes[route] = recording
+        if digest := recording.get("contentHash"):
+            captures.setdefault(route, {})[digest] = recording
+    commands.update(baseline.get("recordedCommands", []))
+    (root / "baseline.json").write_text(json.dumps(baseline, indent=2))
+    save_coverage(coverage, screens, source_runs, routes=routes, commands=commands, captures=captures, checkpoints=checkpoint_index)
+    task = json.loads((HERE / "workspace-chat.task.json").read_text())
+    state = args.seed_state
+    open_chats, closed_chats = DISCOVERY_SEEDS[state]
+    task.update(driver="agent", hostedRun=os.getenv("GITHUB_RUN_ID"), seed={
+        "repository": "conductor-fixture", "branch": "fixture-target",
+        "commit": git(args.repository, "rev-parse", "refs/heads/fixture-target"), "state": state,
+        "workspaces": int(state != "empty"), "openChats": open_chats, "closedChats": closed_chats})
+    deadline = time.monotonic() + 1200
+    session = {"flow": "workspace-navigation", "run": task["hostedRun"], "seed": task["seed"], "segments": []}
+    tried_controls = set(baseline.get("recordedControls", []))
+    failed_controls = {}
+    completed_segments = 0
+    empty_segments = 0
+    exhausted_start = False
+    used_checkpoints = set()
+    current_checkpoint = None
+    deferred = False
+    while deadline - time.monotonic() >= 30:
+        if exhausted_start or empty_segments >= 2 or deferred:
+            selected = next(checkpoints.candidates(checkpoint_index, fixture_key, used_checkpoints), None)
+            if selected is None:
+                if deferred:
+                    session["stop"] = "planner-stopped-at-seed"
+                elif empty_segments == 2 and session["segments"][-1].get("pendingNavigation"):
+                    session["stop"] = "loading-timeout"
+                else:
+                    session["stop"] = "no-new-coverage"
+                break
+            key, current_checkpoint = selected
+            used_checkpoints.add(key)
+            empty_segments, exhausted_start, deferred = 0, False, False
+        identifier = str(uuid4())
+        args.out = root / identifier
+        args.out.mkdir(mode=0o700)
+        attempt = {**task, "attempt": identifier, "flow": session["flow"],
+                   "goal": "Explore previously unrecorded workspace, chat, history and composer navigation.",
+                   "discovery": {"coverage": "../coverage.json", "seconds": int(deadline - time.monotonic()),
+                                 "recordedControls": sorted(tried_controls),
+                                 "failedControls": {state: sorted(names) for state, names in failed_controls.items()},
+                                 "previousFlows": [baseline["flow"]]}}
+        segment = {"attempt": identifier, "artifact": os.getenv("SEGMENT_ARTIFACT", "desktop-discovery-segments")}
+        if current_checkpoint:
+            attempt["checkpointOrigin"] = current_checkpoint["origin"]
+            attempt["discovery"]["checkpointRoute"] = current_checkpoint["route"]
+            segment["checkpoint"] = key
+        (args.out / "attempt.json").write_text(json.dumps(attempt, indent=2))
+        session["segments"].append(segment)
+        try:
+            run("reference", args, args.out / "cassette", attempt)
+        except (RuntimeError, ValueError, OSError, sqlite3.Error, subprocess.SubprocessError) as error:
+            segment["error"] = type(error).__name__
+            if current_checkpoint:
+                deferred = True
+            if isinstance(error, OSError):
+                segment["errorErrno"] = error.errno
+                segment["errorOrigin"] = traceback.extract_tb(error.__traceback__)[-1].name
+        report_dir = args.out / "reference"
+        evidence = {key: str(path.relative_to(root)) for key, filename in
+                    (("video", "run.mp4"), ("trace", "run.inputs.jsonl"), ("decisions", "report.json"))
+                    if (path := report_dir / filename).is_file()}
+        segment.update(evidence)
+        try:
+            cassette = Path("verified") / identifier / "cassette"
+            count, captured_commands = archive_recording(args.out, root / cassette, allow_empty=True)
+            manifest = json.loads((root / cassette / "cassette.json").read_text())
+            segment.update(interactions=count, cassette=str(cassette), contentHash=manifest["content_hash"])
+            report = json.loads((report_dir / "report.json").read_text())
+            if failed := report.get("failedInput"):
+                segment["failedInput"] = failed
+                failed_controls.setdefault(failed["screen"], set()).add(failed["target"])
+            if "error" in segment:
+                continue
+            observed = read_coverage(report_dir / "coverage.json")
+            segment["stop"] = report.get("stop", report.get("error"))
+            if not (report_dir / "run.mp4").stat().st_size:
+                raise ValueError("Missing discovery video")
+            trace = report_dir / "run.inputs.jsonl"
+            inputs = verify_agent_inputs(report, trace, attempt)
+            segment["verifiedInputs"] = inputs
+            if not count and not inputs and report.get("stop") != "reset":
+                raise ValueError("Empty discovery segment without a reset")
+            recording = {"run": task["hostedRun"], "attempt": identifier, "artifact": segment["artifact"],
+                         "cassette": segment["cassette"], **evidence}
+            if segment["stop"] == "input-rejected":
+                recording["stop"] = segment["stop"]
+            segment.update(summarize_route(report["actions"], screens, routes, recording))
+            if pending := segment.get("pendingNavigation"):
+                tried_controls.add(pending["target"])
+            if route := segment.get("route"):
+                variants = captures.setdefault(route, {})
+                digest = segment["contentHash"]
+                if digest in variants:
+                    segment["previousCapture"] = variants[digest]
+                else:
+                    variants[digest] = recording
+            segment["newCommands"] = sorted(captured_commands - commands)
+            commands.update(captured_commands)
+            merge_coverage(screens, observed)
+            changed = segment["newTransitions"] or segment["newCommands"]
+            if (warning := args.out / "checkpoint-warning.json").is_file():
+                segment["checkpointWarning"] = json.loads(warning.read_text())["error"]
+            if changed and segment["stop"] not in ("loading-timeout", "input-rejected"):
+                if (saved := args.out / "checkpoint-state.json").is_file():
+                    snapshot = json.loads(saved.read_text())
+                    checkpoints.remember(checkpoint_index, fixture_key, {"state": snapshot}, state=snapshot)
+                candidates = [action.get("checkpointStep", {}) for action in report["actions"] if "target" in action]
+                if not any(a.get("stillLoading") for a in report["actions"]) and all(candidates) and (route := checkpoints.capture_route(candidates)):
+                    origin = current_checkpoint["origin"] if current_checkpoint else {"seed": state}
+                    prefix = current_checkpoint["route"] if current_checkpoint else []
+                    checkpoints.remember(checkpoint_index, fixture_key, origin, [*prefix, *route])
+            save_coverage(coverage, screens, source_runs, routes=routes, commands=commands, captures=captures, checkpoints=checkpoint_index)
+            empty_segments = 0 if changed else empty_segments + 1
+            exhausted_start = bool(report.get("exhaustedStartingScreen")) and not changed
+            if report.get("deferredStartingScreen") and not inputs:
+                segment["deferredStartingScreen"] = report["deferredStartingScreen"]
+            if exhausted_start:
+                segment["exhaustedStartingScreen"] = report["exhaustedStartingScreen"]
+        except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
+            segment["recordingError"] = type(error).__name__
+        finally:
+            (root / "session.json").write_text(json.dumps(session, indent=2))
+            if "error" in segment or "recordingError" in segment:
+                print(json.dumps({"discoveryRetry": segment}), flush=True)
+                time.sleep(min(5, max(0, deadline - time.monotonic() - 30)))
+        if "recordingError" in segment:
+            deferred = bool(current_checkpoint)
+            continue
+        completed_segments += 1
+        if segment.get("deferredStartingScreen"):
+            deferred = True
+        if segment["stop"] == "time-budget":
+            session["stop"] = segment["stop"]
+            break
+    else:
+        session["stop"] = "time-budget"
+    if not completed_segments:
+        session["stop"] = "incomplete"
+    (root / "session.json").write_text(json.dumps(session, indent=2))
+    if not completed_segments:
+        raise RuntimeError("Discovery budget ended without a verified segment")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("seed", type=Path, help="private pinned seed with a synthetic account")
+    parser.add_argument("repository", type=Path, help="synthetic Git repository with a fixture-target branch")
+    parser.add_argument("out", type=Path, help="new directory for the reference, replay and cassette")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
+    modes.add_argument("--terminal-history", action="store_true", help="capture terminal output retained across panel hide and reopen")
+    modes.add_argument("--queue-resume", action="store_true", help="record the native queued follow-up scenario")
+    modes.add_argument("--composer-discovery", action="store_true", help="explore typing, slash commands, send and stop")
+    modes.add_argument("--discover", type=Path, help="continue discovery from a verified paired attempt directory")
+    parser.add_argument("--seed-state", choices=DISCOVERY_SEEDS, default="empty", help="starting desktop state for discovery")
+    parser.add_argument("--prior", type=Path, help="directory of previously published coverage indexes")
+    args = parser.parse_args()
+    if args.seed_state != "empty" and not args.discover:
+        parser.error("--seed-state requires --discover")
+    if args.discover and not args.prior:
+        parser.error("--discover requires --prior")
+    args.seed = args.seed.resolve(strict=True)
+    args.repository = args.repository.resolve(strict=True)
+    secrets = json.loads((args.seed / "native/secrets.json").read_text())
+    if not secrets.get("conductor_api_token", "").startswith("fx-"):
+        raise ValueError("The seed profile must use the synthetic fixture account")
+    args.out.mkdir(mode=0o700)
+    args.out = args.out.resolve()
+    if args.discover:
+        discover(args)
+        return
+    if args.agent:
+        compare_workspace_attempts(args)
+        return
+    if args.composer_discovery:
+        attempt = {
+            "attempt": str(uuid4()), "driver": "agent", "flow": "composer-discovery",
+            "baseline": "queue-resume.lua", "seed": {"state": "closed-history"},
+            "goal": "Explore multiline editing and the slash picker, then send and stop one held fixture prompt.",
+        }
+        (args.out / "attempt.json").write_text(json.dumps(attempt, indent=2) + "\n")
+        cassette = args.out / "cassette"
+        run("reference", args, cassette, attempt)
+        archive_recording(args.out, args.out / "verified-cassette" / "cassette")
+        return
+    cassette = args.out / "cassette"
+    run("reference", args, cassette)
+    subprocess.run(["wf", "mimic", "verify", cassette, "--files"], check=True)
+    if args.terminal_history:
+        return
+    replay = run("replay", args, cassette)
+    if not replay["ok"] or replay["nativePort"] is not None or replay["replay"] != {"mismatchCount": 0, "upstreamConnections": 0}:
+        raise RuntimeError("The chat window replay did not qualify")
+    result = {"ok": True, "replay": replay["replay"]}
+    if args.queue_resume:
+        result["queueResume"] = {"interrupts": 1, "queuedTurns": 1, "sameThread": True}
+    print(json.dumps(result))
+
+
+if __name__ == "__main__":
+    main()

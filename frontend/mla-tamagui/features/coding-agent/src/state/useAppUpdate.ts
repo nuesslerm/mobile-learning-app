@@ -6,10 +6,12 @@
 // Nothing here runs on its own: a check starts when the user asks for one,
 // and an update is fetched only when the user asks for that.
 
-import { useCallback, useEffect, useState } from 'react';
+import { Logger } from '@lib/logging';
+import { useCallback, useState } from 'react';
 
 import type { AppUpdateCheck } from '../domain/ports';
 import { useCodingAgentPorts } from './ports';
+import { useLastUpdateCheck } from './devicePreferenceQueries';
 
 export type AppUpdateStatus =
   | 'idle'
@@ -34,26 +36,13 @@ export function useAppUpdate(): AppUpdateState {
   const { appUpdate, preferences } = useCodingAgentPorts();
   const [status, setStatus] = useState<AppUpdateStatus>('idle');
   const [availableUpdateId, setAvailableUpdateId] = useState<string | null>(null);
-  const [lastCheckedAt, setLastCheckedAt] = useState<number | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    void preferences.readLastUpdateCheckAt().then((at) => {
-      if (active) {
-        setLastCheckedAt(at);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [preferences]);
+  const { preference: lastCheckedAt, select: recordCheckAt } = useLastUpdateCheck(preferences);
 
   const check = useCallback(() => {
     setStatus('checking');
     void appUpdate.checkNow().then((outcome: AppUpdateCheck) => {
       const checkedAt = Date.now();
-      void preferences.writeLastUpdateCheckAt(checkedAt);
-      setLastCheckedAt(checkedAt);
+      recordCheckAt(checkedAt);
       if (outcome.status === 'available') {
         setAvailableUpdateId(outcome.updateId);
         setStatus('available');
@@ -61,15 +50,22 @@ export function useAppUpdate(): AppUpdateState {
       }
       setAvailableUpdateId(null);
       setStatus(outcome.status === 'up-to-date' ? 'up-to-date' : 'failed');
+    }).catch((error) => {
+      Logger.withError(error).warn('coding-agent.settings.update_check_failed');
+      setAvailableUpdateId(null);
+      setStatus('failed');
     });
-  }, [appUpdate, preferences]);
+  }, [appUpdate, recordCheckAt]);
 
   const install = useCallback(() => {
     if (!availableUpdateId) {
       return;
     }
     setStatus('checking');
-    void appUpdate.install(availableUpdateId).catch(() => setStatus('failed'));
+    void appUpdate.install(availableUpdateId).catch((error) => {
+      Logger.withError(error).warn('coding-agent.settings.update_install_failed');
+      setStatus('failed');
+    });
   }, [appUpdate, availableUpdateId]);
 
   return { status, availableUpdateId, lastCheckedAt, check, install };

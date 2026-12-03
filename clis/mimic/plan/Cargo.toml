@@ -9,4 +9,6 @@ description = "The pure core of the capture marker: `Marker::parse` for [record 
 doctest = false
 
 [package.metadata.arch]
-type = "rust-flat-core"
+type = "rust-lib"
+flat = true
+pure = true

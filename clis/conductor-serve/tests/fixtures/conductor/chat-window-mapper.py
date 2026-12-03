@@ -1,0 +1,709 @@
+"""Run the pinned desktop fixture against a disposable RCA service and executor."""
+
+import argparse
+import contextlib
+import hashlib
+import json
+import os
+import re
+import secrets
+import select
+import shutil
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from urllib.parse import urlsplit
+
+from fixture_process import run_fixture
+from queue_fixture import QUEUE_SETTINGS, verify_queue_delivery
+
+HERE = Path(__file__).resolve().parent
+NATIVE_SHA256 = "cc7a9398cae89e819fda7485276b8e0c3382d2285460169790721d64558e56f7"
+ACCOUNT = {
+    "id": "fx-user-id-1", "name": "Fixture User", "email": "fx-fixture-email",
+    "avatar_url": None, "created_at": "2026-01-01T00:00:00Z", "github_installations": [],
+    "github_username": "fixture-user", "requires_tool_approvals": False,
+}
+
+
+MODEL_ORGANIZATION = {
+    "id": "fx-org-loadout", "slug": "fixture-loadout", "name": "Fixture Loadouts",
+    "kind": "personal", "supportsLocal": True, "onboardingComplete": True,
+    "newMemberOnboardingComplete": True, "plan": "free", "entitlements": [],
+}
+
+
+class Account(BaseHTTPRequestHandler):
+    def log_message(self, *_args):
+        pass
+
+    def reply(self, status, body=None):
+        self.send_response(status)
+        self.send_header('Access-Control-Allow-Origin','*')
+        self.send_header('Access-Control-Allow-Headers','Accept, Conductor-Token, Content-Type, Authorization')
+        self.send_header('Access-Control-Allow-Methods','OPTIONS, GET')
+        if body is not None:
+            self.send_header('Content-Type','application/json')
+        self.end_headers()
+        if body is not None:
+            self.wfile.write(json.dumps(body).encode())
+
+    def do_OPTIONS(self):
+        self.reply(204)
+
+    def do_GET(self):
+        path=urlsplit(self.path).path
+        known=path=='/v1/me'
+        fixture=self.headers.get('Conductor-Token','').startswith('Bearer fx-')
+        if known and fixture:
+            self.reply(200, ACCOUNT)
+        elif self.server.model_favorites and fixture and path.rstrip("/").endswith("/organizations"):
+            self.reply(200, {"organizations": [MODEL_ORGANIZATION]})
+        elif self.server.model_favorites and fixture and path.endswith(f"/organizations/{MODEL_ORGANIZATION['id']}/members"):
+            self.reply(200, {"members": [{
+                "id": ACCOUNT["id"], "name": ACCOUNT["name"], "email": "fixture@example.test",
+                "createdAt": ACCOUNT["created_at"],
+            }]})
+        else:
+            self.reply(404)
+
+
+def configure_model_favorites(native_home, database, agent, account_origin, favorites):
+    secrets_file = native_home / "secrets.json"
+    values = json.loads(secrets_file.read_text())
+    token = values["conductor_api_token"]
+    assert token.startswith("fx-")
+    values["cached_organizations_2"] = json.dumps({
+        "apiToken": token, "roundhouseBaseUrl": account_origin, "organizations": [MODEL_ORGANIZATION],
+    })
+    secrets_file.write_text(json.dumps(values))
+    with contextlib.closing(sqlite3.connect(database)) as db, db:
+        db.executemany(
+            "INSERT OR REPLACE INTO settings (key,value,created_at,value_changed_at,updated_at) "
+            "VALUES (?, ?, datetime('now'), datetime('now'), datetime('now'))",
+            [("claude_executable_path", str(agent / "claude")), ("default_model", "gpt-5.6-sol"),
+             ("roundhouse_client_url_override", account_origin)],
+        )
+        for position, (provider, model) in enumerate(favorites):
+            configuration = json.dumps({
+                "type": "built-in", "agent": provider, "model": model, "thinkingLevel": "medium", "fastMode": False,
+            })
+            db.execute(
+                "INSERT INTO favorite_models (organization_id,user_id,id,position,configuration,created_at) "
+                "VALUES (?,?,?,?,?,datetime('now'))",
+                (MODEL_ORGANIZATION["id"], ACCOUNT["id"], f"00000000-0000-4000-8000-00000000020{position}",
+                 position, configuration),
+            )
+
+
+def free_port():
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        return listener.getsockname()[1]
+
+def terminate(child):
+    if child.poll() is None:
+        child.terminate()
+        try:
+            child.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait()
+
+def ready(child, label, pattern):
+    end = time.monotonic() + 15
+    received = b""
+    while time.monotonic() < end:
+        reading, _, _ = select.select([child.stdout], [], [], end - time.monotonic())
+        if not reading:
+            break
+        chunk = os.read(child.stdout.fileno(), 65536)
+        if not chunk:
+            break
+        received += chunk
+        matched = re.search(pattern, received, re.M)
+        if matched:
+            return matched.group(1).decode()
+    raise RuntimeError(f"{label} readiness failed (exit status {child.poll()})")
+
+
+def tab_state(database):
+    with contextlib.closing(sqlite3.connect(database)) as db:
+        active, = (value for value, in db.execute("SELECT active_session_id FROM workspaces"))
+        rows = db.execute("SELECT id, is_hidden, closed_at IS NOT NULL FROM sessions").fetchall()
+        assert all(bool(hidden) == bool(closed) for _, hidden, closed in rows)
+        closed_tabs = {chat for chat, hidden, _ in rows if hidden}
+        assert active not in closed_tabs and len(closed_tabs) == 2
+        return active, closed_tabs
+
+
+def open_tab_state(database, state, provider_turns, approval_replies=0, cancels=0):
+    with contextlib.closing(sqlite3.connect(database)) as db:
+        active, = (value for value, in db.execute("SELECT active_session_id FROM workspaces"))
+        chats = {chat for chat, in db.execute("SELECT id FROM sessions WHERE NOT is_hidden AND closed_at IS NULL")}
+        assert db.execute("SELECT count(*) FROM sessions").fetchone() == (2,)
+        if provider_turns == 0:
+            assert db.execute("SELECT count(*) FROM session_messages").fetchone() == (0,)
+    with contextlib.closing(sqlite3.connect(state)) as db:
+        expected = {"workspace": 1, "chat": 2}
+        if provider_turns:
+            expected["turn"] = provider_turns
+        if cancels:
+            expected["cancel"] = cancels
+        if approval_replies:
+            expected["approval-reply"] = approval_replies
+        assert dict(db.execute("SELECT kind, count(*) FROM commands GROUP BY kind")) == expected
+        mapped = {json.loads(result)["thread"]["id"] for result, in db.execute(
+            "SELECT result FROM commands WHERE kind = 'chat'")}
+    assert len(chats) == 2 and chats == mapped and active in chats
+    return active, chats
+
+
+def verify_reset(database, state, original):
+    previous, original_chats = original
+    with contextlib.closing(sqlite3.connect(database)) as db:
+        active, = (value for value, in db.execute("SELECT active_session_id FROM workspaces"))
+        rows = db.execute("SELECT id, is_hidden, closed_at IS NOT NULL FROM sessions").fetchall()
+        assert all(bool(hidden) == bool(closed) for _, hidden, closed in rows)
+        assert {chat for chat, _, closed in rows if closed} == {previous}
+        assert active not in original_chats
+        chats = {chat for chat, _, _ in rows}
+        assert chats == original_chats | {active}
+        assert db.execute("SELECT COUNT(*) FROM session_messages").fetchone() == (0,)
+    with contextlib.closing(sqlite3.connect(state)) as db:
+        mapped = {json.loads(result)["thread"]["id"] for result, in db.execute(
+            "SELECT result FROM commands WHERE kind = 'chat'")}
+        assert mapped == chats
+        assert dict(db.execute("SELECT kind, COUNT(*) FROM commands GROUP BY kind")) == {"workspace": 1, "chat": 3}
+
+
+def workspace_chat_state(database):
+    with contextlib.closing(sqlite3.connect(database)) as db:
+        workspaces = db.execute("SELECT id, workspace_path FROM workspaces ORDER BY id").fetchall()
+        chats = db.execute("SELECT id, workspace_id FROM sessions ORDER BY id").fetchall()
+    return workspaces, chats
+
+
+def verify_transcript(database, state, agent, variant, tabs):
+    active, closed = tabs
+    expected_turns = 2 if variant == "send" else 1
+    with contextlib.closing(sqlite3.connect(state)) as db:
+        chats = {json.loads(result)["thread"]["id"] for result, in db.execute(
+            "SELECT result FROM commands WHERE kind = 'chat'")}
+        turns = [json.loads(result)["thread"] for result, in db.execute(
+            "SELECT result FROM commands WHERE kind = 'turn' ORDER BY rowid")]
+    assert len(chats) == 3 and chats == closed | {active}
+    assert len(turns) == expected_turns and turns[0] in closed
+    if variant == "send":
+        assert turns[1] == active
+    else:
+        with contextlib.closing(sqlite3.connect(database)) as db:
+            assert db.execute("SELECT count(*) FROM session_messages WHERE session_id=?", (active,)).fetchone() == (0,)
+    threads = (agent / "transcript-threads.log").read_text().splitlines()
+    assert len(threads) == len(set(threads)) == expected_turns
+    return expected_turns
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("seed", type=Path)
+    parser.add_argument("binaries", type=Path)
+    parser.add_argument("service", type=Path)
+    parser.add_argument("out", type=Path)
+    parser.add_argument("--quota-unavailable", action="store_true")
+    scenarios = parser.add_mutually_exclusive_group()
+    scenarios.add_argument("--closed-transcript", choices=("send", "remove"))
+    scenarios.add_argument("--message-menus", action="store_true")
+    scenarios.add_argument("--tab-drafts", action="store_true")
+    scenarios.add_argument("--assistant-fork", action="store_true")
+    scenarios.add_argument("--workspace-fork", action="store_true")
+    scenarios.add_argument("--claude-usage", action="store_true")
+    scenarios.add_argument("--approval-settings", action="store_true")
+    scenarios.add_argument("--terminal-attachment", action="store_true")
+    scenarios.add_argument("--file-tree", action="store_true")
+    scenarios.add_argument("--file-mentions", action="store_true")
+    scenarios.add_argument("--task-list", action="store_true")
+    scenarios.add_argument("--plan-approval", action="store_true")
+    scenarios.add_argument("--queue-resume", action="store_true")
+    scenarios.add_argument("--tab-reset", action="store_true")
+    args = parser.parse_args()
+    root, binaries, rca_service, output = (path.resolve() for path in (args.seed, args.binaries, args.service, args.out))
+    os.umask(0o077)
+    tokens = json.loads((root / "profile/native/secrets.json").read_text())
+    if not tokens.get("conductor_api_token", "").startswith("fx-"):
+        raise ValueError("The seed profile must use the synthetic fixture account")
+    resources = root / "profile/Conductor Fixture.app/Contents/Resources"
+    native_binary = resources / "conductor-native-server"
+    if hashlib.sha256(native_binary.read_bytes()).hexdigest() != NATIVE_SHA256:
+        raise ValueError("The native server does not match the pinned fixture")
+    output.mkdir()
+    # The native sidecar has to fit its socket path within macOS's SUN_LEN.
+    with tempfile.TemporaryDirectory(prefix="wfm-", dir="/tmp") as tmp, contextlib.ExitStack() as stack:
+        folder = Path(tmp)
+        repo = folder / "conductor-fixture"
+        fixture = folder / "fixture"
+        subprocess.run(["cp", "-cR", str(root / "profile"), str(fixture)], check=True)
+        fixture.chmod(0o700)
+        worktrees = fixture / "renderer/conductor/workspaces/conductor-fixture"
+        worktrees.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "clone", "--shared", "--quiet", "-b", "fixture-target", str(root / "conductor-fixture"), str(repo)], check=True)
+
+        def cleanup():
+            proc = subprocess.run(["git", "-C", str(repo), "worktree", "list", "--porcelain"],
+                                  check=True, capture_output=True, text=True)
+            for ln in proc.stdout.splitlines():
+                if not ln.startswith("worktree "):
+                    continue
+                tree = Path(ln.removeprefix("worktree ")).resolve()
+                if tree != repo.resolve():
+                    assert tree.is_relative_to(worktrees.resolve())
+                    subprocess.run(["git", "-C", str(repo), "worktree", "remove", "--force", str(tree)], check=True)
+            assert subprocess.check_output(["git","-C",str(repo),"worktree","list","--porcelain"],text=True).count("worktree ") == 1
+
+        stack.callback(cleanup)
+        agent = folder / "agent"
+        agent.mkdir()
+        shutil.copy2(HERE / "queue-resume-agent/thread.json", agent)
+        provider_fixture = "queue-resume-agent" if args.queue_resume else "mapper-agent"
+        shutil.copy2(HERE / provider_fixture / "codex", agent)
+        if args.claude_usage or args.approval_settings:
+            shutil.copy2(HERE / "mapper-agent/claude", agent)
+        if args.approval_settings:
+            (agent / "claude-signed-out").touch()
+        if args.closed_transcript or args.assistant_fork or args.workspace_fork:
+            (agent / "closed-transcript").touch()
+        if args.workspace_fork:
+            (agent / "workspace-fork").touch()
+            support = fixture / "renderer/Library/Application Support/com.conductor.app/bin"
+            support.mkdir(parents=True, exist_ok=True)
+            for name in ("checkpointer.sh", "git-busy-check.sh"):
+                shutil.copy2(resources / "bin" / name, support / name)
+        if args.message_menus:
+            (agent / "message-menus").touch()
+        if args.terminal_attachment:
+            (agent / "terminal-attachment").touch()
+        if args.file_tree:
+            (agent / "file-tree").touch()
+        if args.task_list:
+            (agent / "task-list").touch()
+        if args.plan_approval:
+            (agent / "plan-approval").touch()
+        if args.quota_unavailable:
+            (agent / "quota-unavailable").touch()
+        quota = "unavailable" if args.quota_unavailable else "available"
+        homes = {"service": folder / "service", "executor": folder / "executor", "native": fixture / "native"}
+        for label in ("service","executor"):
+            homes[label].mkdir()
+        native_db = homes["native"] / "conductor.db"
+        with contextlib.closing(sqlite3.connect(native_db)) as db, db:
+            assert db.execute("SELECT COUNT(*) FROM workspaces").fetchone() == (0,)
+            project, = db.execute("SELECT id FROM repos WHERE name='conductor-fixture'").fetchone()
+            db.execute("UPDATE repos SET root_path=?, remote_url=? WHERE id=?", (str(repo), str(root / "conductor-fixture"), project))
+            db.executemany("INSERT OR REPLACE INTO settings (key,value,created_at,value_changed_at,updated_at) VALUES (?, ?, datetime('now'), datetime('now'), datetime('now'))", [
+                ("codex_executable_path", str(agent / "codex")),
+                ("local_control_plane_enabled", "false"),
+                *(QUEUE_SETTINGS.items() if args.queue_resume else []),
+            ])
+        env = {"PATH": os.environ["PATH"], "TMPDIR": str(folder), "WF_TEST_OUTPUT_DIR": str(folder)}
+
+        def start(label, binary, args, extra, *, pipe_input=False, pipe_output=True):
+            log = stack.enter_context((folder / f"{label}.log").open("wb"))
+            child = subprocess.Popen(
+                [str(binary), *args], cwd=folder,
+                env=env | {"HOME": str(homes.get(label, folder))} | extra,
+                stdin=subprocess.PIPE if pipe_input else subprocess.DEVNULL,
+                stdout=subprocess.PIPE if pipe_output else log, stderr=log, bufsize=0,
+            )
+            stack.callback(terminate, child)
+            return child
+
+        rca_port = free_port()
+        rca_url = f"http://127.0.0.1:{rca_port}"
+        shared_secret = secrets.token_hex(32)
+        svc_home = homes["service"]
+        provider_root = svc_home / "providers"
+        service = start("service", rca_service, [], {
+            "PORT": str(rca_port), "RCA_BIND": "127.0.0.1", "CHAT_AGENT_API_SECRET": shared_secret,
+            "RCA_EXEC_ROOT": str(svc_home), "RCA_PROVIDERS_ROOT": str(provider_root),
+        }, pipe_output=False)
+        deadline = time.monotonic() + 45
+        while True:
+            try:
+                with urllib.request.urlopen(rca_url + "/health", timeout=1) as response:
+                    if response.status == 200:
+                        break
+            except OSError as error:
+                if service.poll() is not None:
+                    raise RuntimeError(f"Fixture RCA service exited before readiness (exit {service.returncode})") from error
+                if time.monotonic() > deadline:
+                    raise RuntimeError("Fixture RCA service did not reach readiness within 45 seconds") from error
+                time.sleep(.05)
+        request = urllib.request.Request(rca_url + "/agent/v1/bearers", data=b'{"label":"Conductor cassette fixture"}',
+            headers={"x-bot-secret": shared_secret, "Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=5) as response:
+            bearer = json.load(response)["token"]
+        executor = start("executor", binaries / "rca-exec", [
+            "serve", "--rca-url", rca_url, "--workspace", "fixture-repo", "--root", str(repo),
+            "--worktree-base", str(worktrees), "--secret-env", "C1_FIXTURE_EXEC_SECRET",
+        ], {"C1_FIXTURE_EXEC_SECRET": shared_secret, "GIT_CONFIG_NOSYSTEM": "1", "PATH": os.pathsep.join((str(agent), env["PATH"]))})
+        ready(executor, "executor", rb'"event"\s*:\s*"(attached)"')
+        account_fixture = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Account))
+        account_fixture.model_favorites = args.claude_usage or args.approval_settings
+        account_thread = Thread(target=account_fixture.serve_forever, daemon=True)
+        account_thread.start()
+        stack.callback(account_fixture.shutdown)
+        account_addr = f"127.0.0.1:{account_fixture.server_port}"
+        if account_fixture.model_favorites:
+            second = ("claude", "sonnet-4-6") if args.claude_usage else ("codex", "gpt-5.6-terra")
+            configure_model_favorites(homes["native"], native_db, agent, f"http://{account_addr}",
+                                      [("codex", "gpt-5.6-sol"), second])
+
+        native_token = secrets.token_hex(32)
+        native_settings = {f"CONDUCTOR_APP_{kind}_DIR": str(homes["native"]) for kind in ("DATA", "CONFIG", "LOG")}
+        native_settings.update(CONDUCTOR_APP_IDENTIFIER="com.conductor.app", CONDUCTOR_APP_VERSION="0.101.2",
+                               CONDUCTOR_RESOURCE_DIR=str(resources), CONDUCTOR_APP_ORIGIN=f"http://{account_addr}", CONDUCTOR_HONEYCOMB_LOGS_DISABLED="true", CONDUCTOR_ISOLATED_TEST_MODE="1", CONDUCTOR_BINARY_MANAGER="off")
+        if args.terminal_attachment:
+            # The pinned app enables command detection only for zsh.
+            native_settings["SHELL"] = "/bin/zsh"
+
+        def start_native(label):
+            child = start(label, native_binary, [], native_settings, pipe_input=True)
+            child.stdin.write(json.dumps({"protocol":"native-server-bootstrap-v1","bearerToken":native_token}).encode()+b"\n")
+            child.stdin.close()
+            port = ready(child,label,rb"^NATIVE_SERVER_PORT=(\d+)")
+            return child,port
+
+        state = folder / "mapper.sqlite"
+        gateway_args = ["--rca", f"127.0.0.1:{rca_port}",
+                        "--project", project, "--repository", "fixture-repo", "--state", str(state)]
+        gateway_env = {"CONDUCTOR_RCA_BEARER": bearer, "CONDUCTOR_NATIVE_BEARER": native_token}
+
+        def gateway_at(label, native_port):
+            gateway = start(label, binaries / "conductor-serve", ["serve", "--native", f"127.0.0.1:{native_port}",*gateway_args], gateway_env)
+            listener = ready(gateway, label, rb'"listen"\s*:\s*"([^"]+)"')
+            return gateway, listener
+
+        workflow = "mapper-closed-transcript" if args.closed_transcript else "mapper"
+        prepare = HERE / "mapper-composer-ready.js"
+        if args.message_menus:
+            workflow = "mapper-message-menus"
+        if args.tab_drafts:
+            workflow = "mapper-tab-drafts"
+        if args.assistant_fork:
+            workflow = "mapper-assistant-fork"
+        if args.workspace_fork:
+            workflow = "mapper-workspace-fork"
+        if args.claude_usage:
+            workflow = "mapper-claude-usage"
+        if args.approval_settings:
+            workflow = "mapper-approval-settings"
+        if args.terminal_attachment:
+            workflow = "mapper-terminal-attachment"
+        if args.file_tree:
+            workflow = "mapper-file-tree"
+        if args.file_mentions:
+            workflow = "mapper-file-mentions"
+        if args.task_list:
+            workflow = "mapper-task-list"
+        if args.plan_approval:
+            workflow = "mapper-plan-approval"
+        if args.queue_resume:
+            workflow = "mapper-queue-resume"
+        if args.tab_reset:
+            workflow = "mapper-tab-reset"
+        if workflow == "mapper":
+            (agent / "verify-medium-effort").touch()
+        else:
+            prepare = folder / "prepare.js"
+            scripts = ["workspace-chat.js", "mapper-composer-ready.js"]
+            if args.closed_transcript or args.message_menus or args.workspace_fork or args.task_list:
+                scripts.append(f"{workflow}.js")
+            prep = [(HERE / name).read_text().strip() for name in scripts]
+            prepare.write_text(" && ".join(f"({expression})" for expression in prep))
+        scripted_tabs = None
+        scripted_workspaces = None
+        for label in ("scripted", "reopened"):
+            native, native_port = start_native("native-" + label)
+            gateway, listener = gateway_at("gateway-" + label, native_port)
+            verify_search = workflow == "mapper" and label == "reopened"
+            journey = "mapper-reopened-search.lua" if verify_search else f"{workflow}-{label}.lua"
+            if args.queue_resume:
+                journey = "queue-resume.lua" if label == "scripted" else "queue-history.lua"
+            if args.tab_reset and label == "scripted":
+                journey = "workspace-chat.lua"
+            controller = None
+            if (args.file_tree or args.file_mentions) and label == "scripted":
+                controller = f"{workflow}.mjs"
+            command = [str(binaries / "wf"), "mimic", "conductor", "run", "mapper", str(fixture), str(HERE / journey),
+                       "--listener", listener, "--account-listener", account_addr, "--offscreen",
+                       "--prepare-js", str(prepare), "--out", str(output / label)]
+            environment = {**os.environ, "WF_CONDUCTOR_FIXTURE_QUOTA": quota}
+            if args.terminal_attachment:
+                environment["SHELL"] = native_settings["SHELL"]
+            if args.workspace_fork:
+                environment["WF_CONDUCTOR_FIXTURE_CHECKOUT"] = str(repo)
+            if args.closed_transcript:
+                environment["WF_CONDUCTOR_FIXTURE_TRANSCRIPT"] = args.closed_transcript
+            with (output / f"{label}.json").open("w") as report:
+                with contextlib.ExitStack() as renderer:
+                    input_driver = None
+                    if controller:
+                        port_file = fixture / "renderer/Library/Application Support/com.conductor.app/electron/DevToolsActivePort"
+                        port_file.unlink(missing_ok=True)
+                        input_driver = subprocess.Popen(["node", str(HERE / controller), str(port_file)])
+                        renderer.callback(terminate, input_driver)
+                    status = run_fixture(command, stdout=report, timeout=150, env=environment)
+                    if status.returncode == 0 and input_driver is not None and input_driver.wait(timeout=5) != 0:
+                        raise RuntimeError(f"The mapper input driver failed: {controller}")
+            if status.returncode:
+                if args.closed_transcript:
+                    with contextlib.closing(sqlite3.connect(native_db)) as db:
+                        statuses = [value for value, in db.execute("SELECT status FROM sessions")]
+                    with contextlib.closing(sqlite3.connect(state)) as db:
+                        completed = [bool(value) for value, in db.execute("SELECT finished FROM tracks")]
+                    print(json.dumps({"sessionStatuses": statuses, "completedTracks": completed}), file=sys.stderr)
+                error = agent / "fixture-error.log"
+                if error.is_file():
+                    print(error.read_text(), file=sys.stderr, end="")
+                raise RuntimeError(f"{label} fixture failed (exit status {status.returncode})")
+            terminate(gateway)
+            terminate(native)
+            result = json.loads((output / f"{label}.json").read_text())
+            assert result["ok"] and result["nativePort"] is None
+            assert result["offscreen"]["offscreen"] and not result["offscreen"]["windowVisible"]
+            if workflow == "mapper":
+                with contextlib.closing(sqlite3.connect(native_db)) as db:
+                    assert db.execute("SELECT codex_thinking_level FROM sessions").fetchall() == [("medium",)]
+            if args.closed_transcript:
+                if label == "scripted":
+                    scripted_tabs = tab_state(native_db)
+                else:
+                    assert tab_state(native_db) == scripted_tabs
+            if args.workspace_fork or args.claude_usage:
+                workspaces = workspace_chat_state(native_db)
+                if label == "scripted":
+                    scripted_workspaces = workspaces
+                else:
+                    assert workspaces == scripted_workspaces
+            if (args.tab_drafts or args.assistant_fork or args.approval_settings or args.terminal_attachment
+                    or args.file_tree or args.file_mentions or args.task_list or args.plan_approval):
+                turns = 3 if args.file_tree else 2 if args.assistant_fork else int(args.terminal_attachment or args.task_list or args.plan_approval)
+                tabs = open_tab_state(native_db, state, turns, int(args.plan_approval))
+                if label == "scripted":
+                    scripted_tabs = tabs
+                else:
+                    assert tabs == scripted_tabs
+
+            if args.tab_reset:
+                if label == "scripted":
+                    scripted_tabs = open_tab_state(native_db, state, provider_turns=0)
+                else:
+                    verify_reset(native_db, state, scripted_tabs)
+
+            if args.queue_resume:
+                verify_queue_delivery(agent / "turns.jsonl")
+                tabs = open_tab_state(native_db, state, provider_turns=2, cancels=1)
+                if label == "scripted":
+                    scripted_tabs = tabs
+                else:
+                    assert tabs == scripted_tabs
+                with contextlib.closing(sqlite3.connect(native_db)) as db:
+                    assert db.execute("SELECT COUNT(*) FROM session_messages_outbox").fetchone() == (0,)
+
+            if args.file_mentions and label == "scripted":
+                workspaces, _ = workspace_chat_state(native_db)
+                (_, path), = workspaces
+                checkout = Path(path).resolve(strict=True)
+                assert checkout.is_relative_to(worktrees.resolve()) and (checkout / ".git").is_file()
+                readme = checkout / "README.md"
+                assert readme.resolve(strict=True) == readme
+                assert readme.read_bytes() == (root / "conductor-fixture/README.md").read_bytes()
+                missing = checkout / "README.fixture-hidden.md"
+                assert not missing.exists()
+                readme.rename(missing)
+
+            if args.approval_settings:
+                with contextlib.closing(sqlite3.connect(native_db)) as db:
+                    preferences = dict(db.execute(
+                        "SELECT key,value FROM settings WHERE key IN "
+                        "('codex_tool_approval_policy', 'tool_approvals_enabled')"
+                    ))
+                assert preferences == {"codex_tool_approval_policy": "default", "tool_approvals_enabled": "true"}
+
+        if args.tab_reset:
+            assert not (agent / "turns.log").exists()
+            print(json.dumps({"ok": True, "tabReset": True, "chats": 3, "providerTurns": 0,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.queue_resume:
+            print(json.dumps({"ok": True, "queueResume": True, "providerTurns": 2, "interrupts": 1,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.plan_approval:
+            active, _ = scripted_tabs
+            with contextlib.closing(sqlite3.connect(state)) as db:
+                assert db.execute("SELECT chat,finished FROM tracks").fetchall() == [(active, 1)]
+                assert db.execute("SELECT method,params FROM approvals").fetchall() == [("exitPlanMode", None)]
+            receipts = [json.loads(line) for line in (agent / "plan-inputs.log").read_text().splitlines()]
+            assert [receipt["mode"] for receipt in receipts] == ["plan", "default"]
+            assert receipts[0]["thread"] == receipts[1]["thread"]
+            workspaces, _ = workspace_chat_state(native_db)
+            (_, path), = workspaces
+            workspace = Path(path).resolve(strict=True)
+            assert workspace.is_relative_to(worktrees.resolve())
+            plan, = (workspace / ".context/plans").glob("*.md")
+            assert plan.read_text().strip() == "# Verify fixture plan\n\n1. Inspect input.\n2. Verify output."
+            print(json.dumps({"ok": True, "planApproval": True, "providerTurns": 2,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.file_mentions:
+            assert not (agent / "turns.log").exists() and not (agent / "fixture-error.log").exists()
+            print(json.dumps({"ok": True, "fileMentions": True, "providerTurns": 0,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.task_list:
+            active, _ = scripted_tabs
+            with contextlib.closing(sqlite3.connect(state)) as db:
+                turn, = (json.loads(value) for value, in db.execute(
+                    "SELECT result FROM commands WHERE kind = 'turn'"))
+            assert turn["thread"] == active
+            assert (agent / "turns.log").read_text().splitlines() == ["turn/start"]
+            print(json.dumps({"ok": True, "taskList": True, "providerTurns": 1,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.file_tree:
+            _, chats = scripted_tabs
+            with contextlib.closing(sqlite3.connect(state)) as db:
+                turns = {json.loads(value)["thread"] for value, in db.execute(
+                    "SELECT result FROM commands WHERE kind = 'turn'")}
+            assert turns == chats
+            deliveries = [json.loads(line) for line in (agent / "file-tree.log").read_text().splitlines()]
+            assert [delivery["action"] for delivery in deliveries] == ["context-menu", "row-button", "drag"]
+            menu, row, drag = [delivery["thread"] for delivery in deliveries]
+            assert menu == drag and menu != row
+            staged = Path(deliveries[-1]["path"]).resolve(strict=True)
+            assert staged.is_relative_to(worktrees.resolve())
+            assert staged.read_bytes() == (root / "conductor-fixture/README.md").read_bytes()
+            print(json.dumps({"ok": True, "fileTree": True, "treeDrag": True, "providerTurns": 3,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.terminal_attachment:
+            active, _ = scripted_tabs
+            with contextlib.closing(sqlite3.connect(state)) as db:
+                turn, = (json.loads(value) for value, in db.execute(
+                    "SELECT result FROM commands WHERE kind = 'turn'"))
+            assert turn["thread"] == active
+            assert (agent / "turns.log").read_text().splitlines() == ["turn/start"]
+            assert (agent / "terminal-snapshot.log").read_text().splitlines() == ["pwd"]
+            print(json.dumps({"ok": True, "terminalAttachment": True, "providerTurns": 1,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.approval_settings:
+            assert not (agent / "turns.log").exists() and not (agent / "claude-user.log").exists()
+            print(json.dumps({"ok": True, "approvalSettings": True, "providerSetupRoutes": True, "chats": 2, "providerTurns": 0,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.claude_usage:
+            workspaces, chats = scripted_workspaces
+            with contextlib.closing(sqlite3.connect(state)) as db:
+                counts = dict(db.execute("SELECT kind, count(*) FROM commands GROUP BY kind"))
+                mapped_chats = {json.loads(result)["thread"]["id"] for result, in db.execute(
+                    "SELECT result FROM commands WHERE kind = 'chat'")}
+                turns = {json.loads(result)["thread"] for result, in db.execute(
+                    "SELECT result FROM commands WHERE kind = 'turn'")}
+            assert counts == {"workspace": 1, "chat": 3, "turn": 2}
+            assert len(workspaces) == 1 and len(chats) == 3 and set(dict(chats)) == mapped_chats
+            assert len(turns) == 2 and turns < mapped_chats
+            assert (agent / "turns.log").read_text().splitlines() == ["turn/start"]
+            assert (agent / "claude-user.log").read_text().splitlines() == ["sonnet-4-6"]
+            print(json.dumps({"ok": True, "claudeUsage": True, "chats": 3, "codexTurns": 1, "claudeTurns": 1,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.workspace_fork:
+            workspaces, chats = scripted_workspaces
+            worktree_paths = {Path(value).resolve() for _, value in workspaces}
+            native_chats = dict(chats)
+            with contextlib.closing(sqlite3.connect(state)) as db:
+                counts = dict(db.execute("SELECT kind, count(*) FROM commands GROUP BY kind"))
+                mapped_chats = {json.loads(result)["thread"]["id"] for result, in db.execute(
+                    "SELECT result FROM commands WHERE kind = 'chat'")}
+                turn_threads = {json.loads(result)["thread"] for result, in db.execute(
+                    "SELECT result FROM commands WHERE kind = 'turn'")}
+                source_chat, source_turn = db.execute("SELECT chat, turn FROM tracks ORDER BY rowid LIMIT 1").fetchone()
+            assert counts == {"workspace": 2, "chat": 3, "turn": 2}
+            assert len(worktree_paths) == 2 and all(path.is_relative_to(worktrees.resolve()) for path in worktree_paths)
+            assert len(native_chats) == 3 and native_chats.keys() == mapped_chats
+            assert len(turn_threads) == 2 and turn_threads < mapped_chats
+            assert len({native_chats[thread] for thread in turn_threads}) == 2
+            checkpoint_text = "Synthetic checkout state from the source turn.\n"
+            assert all((path / "checkpoint-fixture.txt").read_text() == checkpoint_text for path in worktree_paths)
+            ref = f"refs/conductor-checkpoints/session-{source_chat}-turn-{source_turn}-end"
+            saved = subprocess.check_output(["git", "-C", repo, "show", f"{ref}:checkpoint-fixture.txt"], text=True)
+            assert saved == checkpoint_text
+            threads = (agent / "transcript-threads.log").read_text().splitlines()
+            assert len(threads) == len(set(threads)) == 2
+            print(json.dumps({"ok": True, "workspaceFork": True, "worktrees": 2, "providerTurns": 2,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.assistant_fork:
+            active, chats = scripted_tabs
+            with contextlib.closing(sqlite3.connect(state)) as db:
+                turns = [json.loads(result)["thread"] for result, in db.execute(
+                    "SELECT result FROM commands WHERE kind = 'turn' ORDER BY rowid")]
+            assert len(turns) == 2 and set(turns) == chats and active == turns[0]
+            threads = (agent / "transcript-threads.log").read_text().splitlines()
+            assert len(threads) == len(set(threads)) == 2
+            print(json.dumps({"ok": True, "assistantFork": True, "chats": 2,
+                              "providerTurns": 2, "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.tab_drafts:
+            assert not (agent / "turns.log").exists()
+            print(json.dumps({"ok": True, "tabDrafts": True, "chats": 2,
+                              "providerTurns": 0, "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.closed_transcript:
+            provider_turns = verify_transcript(native_db, state, agent, args.closed_transcript, scripted_tabs)
+            print(json.dumps({"ok": True, "closedTranscript": args.closed_transcript, "closedChats": 2,
+                              "providerTurns": provider_turns, "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+
+        with contextlib.closing(sqlite3.connect(state)) as persisted:
+            writes = {kind:json.loads(result) for kind,result in persisted.execute("SELECT kind,result FROM commands")}
+            counts = dict(persisted.execute("SELECT kind, count(*) FROM commands GROUP BY kind"))
+            turns = {json.loads(result)["thread"] for result, in persisted.execute(
+                "SELECT result FROM commands WHERE kind = 'turn'")}
+        with contextlib.closing(sqlite3.connect(native_db)) as native_state:
+            workspace_rows = native_state.execute("SELECT workspace_path FROM workspaces").fetchall()
+            chat_ids = native_state.execute("SELECT id FROM sessions").fetchall()
+        if args.message_menus:
+            assert counts == {"workspace": 1, "chat": 2, "turn": 2}
+            assert len(workspace_rows) == 1 and len(chat_ids) == 2
+            assert turns < {chat for chat, in chat_ids} and len(turns) == 1
+            assert (Path(workspace_rows[0][0]) / "checkpoint-fixture.txt").read_text() == "Synthetic checkpoint state 2\n"
+        else:
+            assert counts == {"workspace": 1, "chat": 1, "turn": 1}
+            assert len(workspace_rows) == len(chat_ids) == 1
+            assert chat_ids[0][0] == writes["chat"]["thread"]["id"] == writes["turn"]["thread"]
+        expected = subprocess.check_output(["git","-C",str(repo),"rev-parse","fixture-target"],text=True).strip()
+        actual = subprocess.check_output(["git","-C",workspace_rows[0][0],"rev-parse","HEAD"],text=True).strip()
+        assert expected == actual == writes["workspace"]["head"]
+        provider_turns = len((agent / "turns.log").read_text().splitlines())
+        if args.message_menus:
+            assert provider_turns == 2
+            print(json.dumps({"ok": True, "messageMenus": True, "chats": 2,
+                              "providerTurns": provider_turns, "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        assert provider_turns == 1
+        print(json.dumps({"ok":True,"worktrees":1,"chats":1,"providerTurns":provider_turns,"checkout":actual,
+                          "reopenedAfterGatewayRestart":True,"quota":quota}),flush=True)
+
+
+if __name__ == "__main__":
+    main()

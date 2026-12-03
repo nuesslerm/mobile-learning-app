@@ -1,9 +1,10 @@
 //! The executor channel's wire (`docs/plans/rca-client/protocol.md`), shared by the service that asks and the executor that acts: a request
 //! frame `{id, tool, args}` is answered by output frames `{id, stream, data}` and one result frame `{id, ok, result}` or
 //! `{id, ok: false, error: {code, message}}`. Pure: no I/O, so both sides parse and encode the same bytes.
+mod domain;
+
 use serde_json::{json, Value};
 
-pub mod args;
 
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -218,6 +219,8 @@ pub fn error_frame(id: &str, code: &str, message: &str) -> String {
 pub fn subscribe_frame(frame: &SubscribeFrame) -> String {
     json!({"id": frame.id, "seq": frame.seq, "event": frame.event}).to_string()
 }
+
+pub use domain::{args};
 
 #[cfg(test)]
 mod tests {

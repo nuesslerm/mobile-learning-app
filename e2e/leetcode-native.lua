@@ -2,7 +2,7 @@
 platform: android, ios
 against: update
 timeout: 240
-units: case=search; case=neetcode; case=python; case=javascript; case=custom-input
+units: case=search; case=neetcode; case=python; case=javascript; case=custom-input; case=resume
 focus: true
 features: leetcode
 ---]]
@@ -110,6 +110,13 @@ cases.neetcode = function()
   device:assert_visible({text="853\\. Car Fleet"})
   visible("ProblemOpenLesson")
   device:assert_visible({text=".*There are n cars at given miles.*"})
+end
+-- The dock's resume label scrolls a title that does not fit, after a pause, and only on a device: the recording is the evidence.
+cases.resume = function()
+  open("/leetcode/longest-substring-without-repeating-characters/problem", "ProblemOpen(Lesson|Editor)")
+  open("/leetcode/library/collection", "AlgorithmsResume")
+  sleep_ms(12000)
+  visible("AlgorithmsResume")
 end
 local function enable_list_setting(id)
   open("/blind75", "LeetcodeListMenuButton(Compact)?")

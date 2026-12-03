@@ -67,3 +67,5 @@ mod t3_import;
 mod tap;
 #[path = "flow/verify.rs"]
 mod verify;
+#[path = "flow/scan_release.rs"]
+mod scan_release;

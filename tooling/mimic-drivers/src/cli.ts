@@ -7,16 +7,15 @@
 // node src/cli.ts sidecar orca: the phone's pinned client behind JSON lines on stdio, the transport of the Rust step interpreter for Orca.
 // node src/cli.ts corpus <orca|t3> <set dir>: write corpus.json and coverage.json (every enumerated row and what became of it) of a recording set.
 // with --cases the payloads as corpus cases of the `script` op.
-import { serve } from './protocol.ts'
-import { serveSidecar } from './orca/sidecar.ts'
-import { orcaLib } from './orca-lib/index.ts'
-import { cases, spike } from './orca/schema.ts'
-import { refreshCorpus, writeCorpus } from './corpus/index.ts'
-import { crawl } from './crawl/index.ts'
-import { writeAgentCues, writeAgentMethods, writeAgentQueries, writeAgentReal, writeAgentTurns, writeScenarios } from './scenarios/index.ts'
-import { voiceEditDsl } from './voice-edit-dsl/index.ts'
+import { serve } from './adapters/serve.ts'
+import { serveSidecar } from './adapters/orca/sidecar.ts'
+import { orcaLib } from './adapters/orca-lib/index.ts'
+import { cases, spike } from './adapters/orca/schema.ts'
+import { refreshCorpus, writeCorpus } from './adapters/corpus/index.ts'
+import { crawl } from './adapters/crawl/index.ts'
+import { writeAgentCues, writeAgentMethods, writeAgentQueries, writeAgentReal, writeAgentTurns, writeScenarios } from './adapters/scenarios/index.ts'
 
-const TARGETS = { 'orca-lib': orcaLib, 'voice-edit-dsl': voiceEditDsl }
+const TARGETS = { 'orca-lib': orcaLib }
 
 const [verb, name, namespace, flag] = process.argv.slice(2)
 if (verb === 'crawl' && (name === 'orca' || name === 't3')) {
@@ -62,7 +61,7 @@ if (verb === 'scenarios' && (name === 'orca' || name === 't3')) {
   process.exit(0)
 }
 if (verb === 'capture-runtime' && name === 't3' && namespace) {
-  const { captureRuntime } = await import('./crawl/runtime.ts')
+  const { captureRuntime } = await import('./adapters/crawl/runtime.ts')
   process.stdout.write(`${JSON.stringify(await captureRuntime(namespace))}\n`)
   process.exit(0)
 }

@@ -27,4 +27,5 @@ tokio.workspace = true
 tokio-stream.workspace = true
 
 [package.metadata.arch]
-type = "rust-group"
+type = "rust-lib"
+pure = true

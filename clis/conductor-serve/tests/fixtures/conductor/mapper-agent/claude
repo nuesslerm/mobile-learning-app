@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""A local stream-json fixture with one synthetic usage result."""
+from pathlib import Path
+import json
+import sys
+from uuid import uuid4
+
+log = Path(__file__).with_name("claude-user.log")
+args = sys.argv[1:]
+def mark(label):
+    with log.open("a") as stream:
+        stream.write(label + "\n")
+
+def emit(frame):
+    print(json.dumps(frame), flush=True)
+
+if "--version" in args:
+    print("2.1.331 (Claude Code)")
+    raise SystemExit(0)
+
+if args[:2] == ["auth", "status"]:
+    if log.with_name("claude-signed-out").exists():
+        emit({"loggedIn": False, "authMethod": "none"})
+        raise SystemExit(1)
+    emit({"loggedIn": True, "authMethod": "claude.ai", "email": "fixture@example.test", "subscriptionType": "pro"})
+    raise SystemExit(0)
+
+session = "00000000-0000-4000-8000-000000000650"
+if "--session-id" in args:
+    session = args[args.index("--session-id") + 1]
+if "--resume" in args:
+    session = args[args.index("--resume") + 1]
+model = "claude-sonnet-4-6"
+reply = "Fixture reported Claude usage."
+usage = {"input_tokens": 30000, "cache_read_input_tokens": 5500, "cache_creation_input_tokens": 0, "output_tokens": 500}
+for line in sys.stdin:
+    request = json.loads(line)
+    kind = request.get("type")
+    if kind == "control_request":
+        emit({"type": "control_response", "response": {"subtype": "success", "request_id": request["request_id"],
+              "response": {"commands": [], "agents": [], "models": [], "account": {"subscriptionType": "pro"}}}})
+    if kind != "user":
+        continue
+    assert args[args.index("--model") + 1] == "sonnet-4-6"
+    assert request["message"]["content"] == [{"type": "text", "text": "Send to the selected Claude fixture."}]
+    mark("sonnet-4-6")
+    emit({"type": "system", "subtype": "init", "cwd": str(Path.cwd()), "session_id": session, "model": model,
+          "permissionMode": "default", "tools": [], "mcp_servers": [], "slash_commands": [], "uuid": str(uuid4())})
+    emit({"type": "assistant", "message": {"id": "msg_fixture_usage", "type": "message", "role": "assistant",
+          "model": model, "content": [{"type": "text", "text": reply}], "stop_reason": "end_turn", "usage": usage},
+          "session_id": session, "uuid": str(uuid4()), "parent_tool_use_id": None})
+    emit({"type": "result", "subtype": "success", "is_error": False, "terminal_reason": "completed", "duration_ms": 1000,
+          "duration_api_ms": 500, "num_turns": 1, "result": reply, "session_id": session, "uuid": str(uuid4()),
+          "total_cost_usd": 0.0001, "usage": usage, "permission_denials": [],
+          "modelUsage": {model: {"inputTokens": 30000, "cacheReadInputTokens": 5500,
+                                "cacheCreationInputTokens": 0, "outputTokens": 500, "contextWindow": 200000, "costUSD": 0.0001}}})

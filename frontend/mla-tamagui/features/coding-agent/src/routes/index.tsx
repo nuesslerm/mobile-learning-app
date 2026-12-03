@@ -1,7 +1,8 @@
+import { profiledRoute } from '@lib/app-platform';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { T3MobileScreen } from '../ui/T3MobileScreen';
 
-export default function CodingAgentHome() {
+function CodingAgentHome() {
   const { workspace } = useLocalSearchParams<{ workspace?: string }>();
   return (
     <>
@@ -15,3 +16,5 @@ export default function CodingAgentHome() {
     </>
   );
 }
+
+export default profiledRoute('coding-agent/index', CodingAgentHome);

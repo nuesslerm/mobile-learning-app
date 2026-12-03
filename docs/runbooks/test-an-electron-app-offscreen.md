@@ -33,14 +33,14 @@ For the pinned Conductor harness, set `fixture` to a prepared private fixture di
 ~~~sh
 mkdir -p "$out"
 
-wf mimic conductor run reference "$fixture" "$journey" \
+wf mimic electron conductor run reference "$fixture" "$journey" \
   --offscreen --record-set "$out/cassette" --out "$out/reference" \
   > "$out/reference.json"
 jq -e '.ok and .recorded.ok and (.recorded.failures == [])' "$out/reference.json"
 wf mimic verify "$out/cassette"
 
 # Restore the fixture snapshot here before running replay.
-wf mimic conductor run replay "$fixture" "$journey" \
+wf mimic electron conductor run replay "$fixture" "$journey" \
   --offscreen --set "$out/cassette" --out "$out/replay" \
   > "$out/replay.json"
 jq -e '.ok and (.nativePort == null) and
@@ -59,8 +59,9 @@ Use locally published synthetic artifact versions and a loopback service that ha
 
 ## Run the pinned Conductor smoke
 
-The [Conductor launcher](../../clis/mimic/cli/src/conductor/launcher.py) checks the installed 0.101.2 bundle, copies it, applies the version-specific changes to `main.cjs`, repacks the archive, and verifies the signature on the copy. A fixture prepared by an earlier launcher needs to be prepared again for `--offscreen`.
+The [Mimic Electron launcher](../../clis/mimic/cli/src/electron/launcher.py) verifies the pinned bundle, stages and signs the disposable copy, and runs its browser journey. The [Conductor profile](../../clis/mimic/cli/src/conductor/profile.py) defines the 0.101.2 pin and its isolated state. Node loads the [profile patch](../../clis/mimic/cli/src/conductor/patch.cjs) and its helper from source files before the launcher repacks the archive. Existing `wf mimic conductor` commands still work. A fixture prepared by an earlier launcher needs to be prepared again for `--offscreen`.
 
+The offscreen fixture reports main-process startup failures and exhausted native-server recovery in the CLI JSON and exits. A visible fixture uses Conductor’s normal dialogs. Give each proxy launch its own readiness file so a later run can only read the current listener. The Conductor profile ends its replay and mapper port bridge when the backend acknowledges shutdown. Prepare a fresh fixture after updating the launcher so Electron can persist renderer state before process-group cleanup.
 
 The launcher is embedded in the separate `wf-mimic` executable. If a local release build predates the offscreen cache fix, rebuild it from current `dev` with `cargo build --manifest-path clis/Cargo.toml --locked --release -p wf-mimic --bin wf-mimic`. The current launcher disables Chromium’s GPU shader disk cache for offscreen sessions. The fixture launcher fails the run if Electron exits unexpectedly, even after the browser assertions pass. If macOS displays a crash alert, check the executable path and timestamp in Diagnostic Reports. Stop fixture runs when a new report appears. Leave the installed Conductor process running and use the rebuilt CLI with a prepared fixture after investigating the report.
 
@@ -70,8 +71,8 @@ cat > "$scratch/sign-in.lua" <<'LUA'
 device:assert_visible({text = "Sign up"}, {timeout = 20000})
 LUA
 
-wf mimic conductor prepare "$scratch/app"
-wf mimic conductor run reference "$scratch/app" "$scratch/sign-in.lua" \
+wf mimic electron conductor prepare "$scratch/app"
+wf mimic electron conductor run reference "$scratch/app" "$scratch/sign-in.lua" \
   --offscreen --out "$scratch/run" > "$scratch/result.json"
 
 jq -e '.ok and .offscreen.offscreen and (.offscreen.windowVisible == false)' \
@@ -85,8 +86,8 @@ The launcher reports the paint evidence under `offscreen` and saves `report.json
 From the repository root on the Mac, prepare a synthetic account and repository from the pinned app. The seed command verifies the sign-in entry point before adding a local Git repository and a synthetic account token. Both commands need new output directories.
 
 ~~~sh
-python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-seed.py "$out/seed"
-python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-replay.py \
+python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-seed.py "$out/seed"
+python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-replay.py \
   "$out/seed/profile" "$out/seed/conductor-fixture" "$out/chat-window"
 ~~~
 
@@ -96,9 +97,28 @@ The command writes both launcher results, the cassette, and the harness reports 
 
 ## Read the hosted Conductor recordings
 
-The CLI pipeline runs the [native Conductor job](../../.github/workflows/native-conductor-recordings.yml) on its macOS runner when the launcher, fixture or recording workflow changes. It downloads the pinned arm64 0.101.2 archive and verifies the archive checksum before the fixture launcher verifies the app signature and component hashes. The job starts from a synthetic account and repository.
+Push to `dev` with `[mimic-fuzz]` in the tip commit’s subject or body to start the [standalone Mimic workflow](../../.github/workflows/native-conductor-recordings.yml). The tagged commit can include changes. To record the current tree again from an up-to-date `dev` with an empty index:
 
-The `native-conductor-chat-recordings` artifact contains the startup, stock reference, offline replay and native queue resume reports and recordings. The queue fixture uses a scripted Codex provider to verify that Stop interrupts the active turn and Resume dispatches one follow-up to the original thread. The job summary records the replay mismatch and upstream connection counts. The artifact includes allowlisted report fields and video streams. The vendor bundle, fixture profile and raw cassette stay on the runner.
+```sh
+git commit --allow-empty -m '[mimic-fuzz]'
+git push origin dev
+```
+
+Before the first verified workspace-chat pair, the fuzz trigger uses one GitHub-hosted Mac to record the scripted baseline and agent attempt on separate copies of the fixture, then starts discovery if both reach the requested outcome. Once a pair is verified, `[mimic-fuzz]` runs the three discovery seeds. Use `[mimic-parity]` for stock headed capture and the scripted record/replay and mapper jobs. Include both markers to request both sets of jobs. It downloads the pinned arm64 0.101.2 archive and verifies the archive checksum before the fixture launcher verifies the app signature and component hashes. The job starts from a synthetic account and repository.
+
+For the workspace-chat task, open `comparison.json` in the `workspace-chat-attempts` artifact. Each attempt links its starting fixture, input trace, video and independent workspace/chat outcome when available. For a single workspace, compare `outcome.json`’s observed `intendedTargetBranch` and Git `checkoutHead` with the branch and commit in the attempt manifest. The active-chat and checkout observations are recorded independently of the branch verdict. Follow its `cassette.path` inside `workspace-chat-cassettes` to inspect the recorded exchanges. When both cassettes pass verification, `additionalAgentCommands` lists newly observed command names and `exchangeComparison` lists changed interaction IDs from `wf mimic diff`. Compare the two input traces and videos to determine which UI actions account for a difference. A task can fail and still produce a verified recording.
+
+After a verified workspace-chat pair, the agent explores the synthetic workspace and chat controls for up to 20 minutes. At each decision it reads a fresh harness snapshot and the actions already recorded on that screen. It can revisit a known control to reach an unexplored branch. When the only eligible action is Back, Home, Close, Cancel or Escape, the harness takes it directly and marks the decision in the report. If the discovery planner times out after 30 seconds, the harness selects an eligible control, rechecks it against the current screen, and marks the action as `planner-timeout-fallback`. The workspace-creation feasibility task still requires its planner. A dead end ends the recording segment and starts another from a clean fixture. If navigation still shows a loading status without usable controls after eight seconds, the attempt retains its recording and input trace. The session can restore the seed and try another control. The original tap remains eligible until the harness sees its destination. Two segments without new coverage end the session early. A fresh seed that shows a known, exhausted starting screen can stop after one observation. If the agent requests a reset before taking any action on a seed with available choices, it gets one more decision on the same screen. Confirming the reset ends the session with `planner-stopped-at-seed`. The comparison lists the remaining controls under `deferredScreens` for a later run.
+
+Once a prior run has published the verified pair for this fixture version, the next tagged push starts three discovery jobs on separate Macs. Their starting states are an empty repository view, a workspace with two open chat tabs, and a workspace with one open chat and one closed chat in history. Each reset restores that job’s starting state. The latter two jobs publish artifacts with the suffixes `-open-tabs` and `-closed-history`. Each job imports coverage for its own seed. All three start with the commands captured by the verified workspace-chat pair, so an exchange already seen during feasibility does not count as a newly discovered command.
+
+Open `session.json` in `desktop-discovery-segments` to find each segment's attempt ID. Its directory contains the agent decisions with elapsed times, input trace, video and independent workspace outcome. The index links its verified Mimic cassette. For a repeated UI route, `previousRecording` points to the first recorded route. When the verified cassette content hash also matches, `previousCapture` points to the original capture of that variant. A verified journey can have screen transitions and zero recorded exchanges. The separate `desktop-discovery-coverage-*` artifact maps screen transitions to the originating run, attempt and step. Subsequent runs on the same fixture import this small index, including coverage from overlapping runs, and reuse the verified paired baseline. Discovery reads button labels, tooltip titles and visible navigation icons such as the tab strip’s plus. It taps controls by their current harness ref and uses Escape to dismiss open menus and dialogs. It checks the current snapshot before sending each input and counts discarded stale decisions in the report. Text entry and file selection have separate scripted coverage.
+
+Open `desktop-discovery-comparison` after the three jobs to compare captures by flow, ordered UI route, and verified Mimic content hash. The `flowTotals` entry counts distinct routes and route/cassette-hash combinations once across all seeds. Its new counts exclude matches in any imported seed index. A different hash on a familiar route counts as a new recording variant. Each entry points to its artifact, attempt, cassette and available video, input trace and decisions. Follow `previousRecording` to the first occurrence of a repeated route, or `previousCapture` to the earlier recording with matching cassette content. A route can have several hashes when traffic differs. Each seed reports verified browser inputs, new transitions, new command names, and the number of visible controls left to try. For a session that found its starting screen exhausted, expand `exhaustedScreens[].recordedActions` to trace each known outcome to its originating run, attempt and action number. Missing seeds and attempts without a classified route remain visible in the report.
+
+The headed stock job publishes its sign-in video and `status.json` in `native-conductor-stock-headed`. Compare `databaseLocations.beforeLaunch` with `afterSignInObservation` to see where a SQLite database appeared. The two locations are the requested Electron profile and the bundle’s Application Support directory under the runner’s home. Stock 0.101.2 assigns Electron’s user data and the native server’s data directory to that Application Support path in its packaged main process. The receipt reads only the SQLite header. A database already present before launch cannot establish where this run created it.
+
+The `native-conductor-chat-recordings` artifact contains the startup, stock reference, offline replay and native queue resume reports and recordings. The queue fixture uses a scripted Codex provider to verify that Stop interrupts the active turn and Resume dispatches one follow-up to the original thread. The same Lua journey then runs offline. Its `queue-resume-replay` bundle shows the paused queue and the response after Resume; the fixture checks for zero replay mismatches, upstream connections and provider turns during replay. The job summary records the replay mismatch and upstream connection counts. The artifact includes allowlisted report fields and video streams. The vendor bundle, fixture profile and raw cassette stay on the runner.
 
 ## Verify a stock fork from a checkpoint
 
@@ -115,12 +135,14 @@ Send a scripted turn that changes a synthetic file. Wait for Git to confirm the 
 
 ## Run the stock desktop against RCA
 
-Use the same Conductor 0.101.2 pin and synthetic account as the reference capture. In the private fixture, import the scratch repository as `conductor-fixture` and give it a `fixture-target` branch at the recorded commit. Start from an empty workspace list. The [scripted journey](../../clis/mimic/cli/tests/fixtures/conductor/mapper-scripted.lua) creates one workspace with its starter chat, observes the two scripted replies separately, and checks for the workspace setup error. The [reopen journey](../../clis/mimic/cli/tests/fixtures/conductor/mapper-reopened.lua) reopens that conversation after restart.
+Use the same Conductor 0.101.2 pin and synthetic account as the reference capture. In the private fixture, import the scratch repository as `conductor-fixture` and give it a `fixture-target` branch at the recorded commit. Start from an empty workspace list. The [scripted journey](../../clis/conductor-serve/tests/fixtures/conductor/mapper-scripted.lua) creates one workspace with its starter chat, observes the two scripted replies separately, and checks for the workspace setup error. The [reopen journey](../../clis/conductor-serve/tests/fixtures/conductor/mapper-reopened.lua) reopens that conversation after restart.
+
+Run `wf conductor-serve check-schema --database "$fixture/native/conductor.db"` against the prepared fixture. SQLite opens the database read-only and compiles the five SQL forms the mapper recognizes for workspace creation, chat creation, renaming and history. The command returns the verified names or exits with the failing operation and SQLite diagnostic. Add `--inventory` to include ordered SQLite object definitions and migration versions, descriptions and success flags. The tagged parity run publishes this JSON from the disposable seed as `native-conductor-schema-0.101.2`.
 
 1. Start a disposable RCA service and attach the real `rca-exec` on the Mac to the scratch repository. Set its `--worktree-base` to the same Conductor workspace parent directory under the fixture renderer profile. Put the scripted Codex executable first on the executor's path for this journey. Verify the executor attached before launching the renderer.
 2. Start the pinned native companion with private data, config and log directories. Set `CONDUCTOR_APP_ORIGIN` to the URL of the same loopback account stub passed to `--account-listener`. Pass the `native-server-bootstrap-v1` bearer on stdin and use its announced port. Keep both bearers in the process environment and out of reports. The mapper forwards local desktop operations to this companion, and RCA owns creation of the Git checkout. The companion verifies the existing checkout during the desktop's setup step.
 3. Point the renderer at the gateway with the commands below. Keep the RCA store, gateway SQLite state, renderer profile, native data and scratch checkout between the scripted and reopen runs. Restart the native process and gateway with the same stores. The companion exits normally when the renderer disconnects, so start it again before reconnecting.
-4. Confirm one RCA checkout at the fixture commit, one mapped chat, one provider turn, and the prompt and both replies after restart. Run the [real-agent scenario](../../clis/mimic/cli/tests/fixtures/conductor/mapper-real.lua) separately in a fresh fixture with an authorized Codex login. It asks for a fixed synthetic marker and checks that the assistant's reply appears in the renderer.
+4. Confirm one RCA checkout at the fixture commit, one mapped chat, one provider turn, and the prompt and both replies after restart. Run the [real-agent scenario](../../clis/conductor-serve/tests/fixtures/conductor/mapper-real.lua) separately in a fresh fixture with an authorized Codex login. It asks for a fixed synthetic marker and checks that the assistant's reply appears in the renderer.
 
 ~~~sh
 # native and rca are loopback host:port addresses. The gateway prints its listen address.
@@ -129,13 +151,13 @@ wf conductor-serve serve --native "$native" --rca "$rca" \
 ~~~
 
 ~~~sh
-journeys=clis/mimic/cli/tests/fixtures/conductor
-wf mimic conductor run mapper "$fixture" "$journeys/mapper-scripted.lua" \
+journeys=clis/conductor-serve/tests/fixtures/conductor
+wf mimic electron conductor run mapper "$fixture" "$journeys/mapper-scripted.lua" \
   --listener "$gateway" --account-listener "$account" --offscreen \
   --prepare-js "$journeys/workspace-chat.js" --out "$out/mapper-scripted"
 
 # Restart the native companion and gateway before continuing.
-wf mimic conductor run mapper "$fixture" "$journeys/mapper-reopened.lua" \
+wf mimic electron conductor run mapper "$fixture" "$journeys/mapper-reopened.lua" \
   --listener "$gateway" --account-listener "$account" --offscreen \
   --prepare-js "$journeys/workspace-chat.js" --out "$out/mapper-reopened"
 ~~~

@@ -33,6 +33,7 @@ pub enum Operation<'a> {
     ApprovalReply {
         id: i64,
         decision: Decision,
+        plan: bool,
     },
     Cancel {
         chat: String,
@@ -44,6 +45,10 @@ pub enum Operation<'a> {
         count: usize,
         rpc_id: i64,
         invoke_id: i64,
+    },
+    ContextUsage {
+        chat: String,
+        rpc_id: i64,
     },
     History {
         chat: &'a str,
@@ -68,6 +73,19 @@ const WORKSPACE_INSERT: &str = "INSERT INTO workspaces (local_id, id, project_id
 const CHAT_INSERT: &str = "INSERT INTO sessions (id, workspace_id, status, claude_session_id, last_user_message_at, last_message_at, agent_type, model, acp_config, permission_mode, codex_thinking_level, agent_personality, fast_mode, claude_effort_level, feed_offset, created_at, updated_at)";
 const CHAT_SELECT: &str = " SELECT ?, ?, 'idle', NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, -1, ?, ? WHERE ? OR EXISTS (SELECT 1 FROM workspaces WHERE local_id = ?)";
 const HISTORY_SELECT: &str = "SELECT id, sdk_message_id, last_assistant_message_id, session_id, role, content, created_at, turn_id, sent_at, full_message, cancelled_at, model, is_resumable_message, queue_order, sender_id, sender_session_id, sender_api_key_name, sender_source, rowid AS transcript_rowid FROM session_messages WHERE session_id = ? AND sent_at IS NOT NULL ORDER BY sent_at, rowid LIMIT ? OFFSET ?";
+
+const RENAME_CHAT: &str = "UPDATE sessions SET title = ? WHERE id = ?";
+
+pub fn native_sql_shapes() -> [(&'static str, String); 5] {
+    let parameters = |columns: &str| vec!["?"; columns.matches(',').count() + 1].join(", ");
+    [
+        ("workspace-create", format!("{WORKSPACE_INSERT}{})", parameters(WORKSPACE_INSERT))),
+        ("chat-create", format!("{CHAT_INSERT} VALUES ({})", parameters(CHAT_INSERT))),
+        ("chat-create-if-workspace", format!("{CHAT_INSERT}{CHAT_SELECT}")),
+        ("chat-rename", RENAME_CHAT.into()),
+        ("chat-history", HISTORY_SELECT.into()),
+    ]
+}
 
 pub fn classify(invoke: &Value) -> Result<Operation<'_>, &'static str> {
     if invoke["type"] != "invoke" || !invoke["id"].is_i64() {
@@ -107,7 +125,7 @@ pub fn classify(invoke: &Value) -> Result<Operation<'_>, &'static str> {
                 {
                     chat(values, 6)
                 }
-                Some("plugin:sql|execute") if query == "UPDATE sessions SET title = ? WHERE id = ?" => {
+                Some("plugin:sql|execute") if query == RENAME_CHAT => {
                     Ok(Operation::RenameChat {
                         chat: required(&values[1])?,
                         title: required(&values[0])?,
@@ -157,6 +175,9 @@ fn sidecar(args: &Value, invoke_id: i64) -> Result<Operation<'static>, &'static 
             return Err("Invalid Conductor approval reply");
         }
         let result = &rpc["result"];
+        if let Some(approved) = result["approved"].as_bool() {
+            return Ok(Operation::ApprovalReply { id, decision: if approved { Decision::Accept } else { Decision::Decline }, plan: true });
+        }
         if let Some(cancelled) = result["cancelled"].as_bool() {
             let answers = if cancelled {
                 None
@@ -172,7 +193,7 @@ fn sidecar(args: &Value, invoke_id: i64) -> Result<Operation<'static>, &'static 
             Some("allow_edits_for_session") => Decision::AcceptEditsForSession,
             _ => return Err("Unsupported Conductor approval decision"),
         };
-        return Ok(Operation::ApprovalReply { id, decision });
+        return Ok(Operation::ApprovalReply { id, decision, plan: false });
     }
     if rpc["method"] == "steer" {
         let params = &rpc["params"];
@@ -214,6 +235,16 @@ fn sidecar(args: &Value, invoke_id: i64) -> Result<Operation<'static>, &'static 
             invoke_id,
         });
     }
+    if rpc["method"] == "contextUsage" && rpc["params"]["agentType"] == "codex" {
+        let params = &rpc["params"];
+        if rpc["jsonrpc"] != "2.0" || params["type"] != "context_usage" {
+            return Err("Invalid Conductor Codex usage request");
+        }
+        return Ok(Operation::ContextUsage {
+            chat: required(&params["id"])?.into(),
+            rpc_id: rpc["id"].as_i64().ok_or("Missing Conductor usage RPC id")?,
+        });
+    }
     if rpc["method"] != "query" {
         return Ok(Operation::Native);
     }
@@ -227,9 +258,7 @@ fn sidecar(args: &Value, invoke_id: i64) -> Result<Operation<'static>, &'static 
         Value::Array(paths) => paths.iter()
             .map(|path| {
                 let path = required(path)?;
-                let relative = path.strip_prefix('/').or_else(|| {
-                    path.strip_prefix(".context/attachments/").filter(|suffix| suffix.contains('/'))
-                }).ok_or("Expected a workspace attachment path")?;
+                let relative = path.strip_prefix('/').unwrap_or(path);
                 if path.contains('\\') || path.chars().any(char::is_control)
                     || relative.split('/').any(|part| matches!(part, "" | "." | ".."))
                 {
@@ -308,4 +337,44 @@ fn index(value: &Value) -> Result<usize, &'static str> {
         .as_u64()
         .and_then(|n| usize::try_from(n).ok())
         .ok_or("Invalid Conductor history pagination")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sql(query: &str, values: Value) -> Value {
+        json!({ "type": "invoke", "id": 1, "cmd": "plugin:sql|execute", "args": { "db": "sqlite:conductor.db", "query": query, "values": values } })
+    }
+
+    #[test]
+    fn given_something_that_is_not_an_invoke_envelope_when_classified_then_it_is_refused() {
+        assert_eq!(classify(&json!({ "type": "other", "id": 1 })), Err("Expected a Conductor invoke envelope"));
+        assert_eq!(classify(&json!({ "type": "invoke", "id": "x" })), Err("Expected a Conductor invoke envelope"));
+        assert_eq!(classify(&json!({ "type": "invoke", "id": 1 })), Err("Expected a Conductor command"));
+    }
+
+    #[test]
+    fn given_a_command_the_mapper_does_not_own_when_classified_then_it_is_native() {
+        assert_eq!(classify(&json!({ "type": "invoke", "id": 1, "cmd": "get_window_state" })), Ok(Operation::Native));
+        assert_eq!(classify(&sql("SELECT 1", json!([]))), Ok(Operation::Native));
+    }
+
+    #[test]
+    fn given_the_rename_statement_when_classified_then_the_chat_and_title_come_from_its_values_in_order() {
+        let invoke = sql("UPDATE   sessions SET title = ? WHERE id = ?", json!(["New title", "chat-1"]));
+        assert_eq!(classify(&invoke), Ok(Operation::RenameChat { chat: "chat-1", title: "New title" }));
+    }
+
+    #[test]
+    fn given_a_delete_or_archive_of_a_workspace_or_chat_when_classified_then_the_lifecycle_is_refused_whatever_the_case() {
+        for query in ["delete from Workspaces where id = ?", "DELETE FROM sessions WHERE id = ?", "UPDATE sessions SET archived_at = ? WHERE id = ?"] {
+            assert_eq!(classify(&sql(query, json!(["x"]))), Err("Unsupported Conductor workspace or chat lifecycle operation"), "{query}");
+        }
+    }
+
+    #[test]
+    fn given_a_statement_with_a_missing_value_when_classified_then_it_is_refused_not_guessed() {
+        assert!(classify(&sql("UPDATE sessions SET title = ? WHERE id = ?", json!(["only one"]))).is_err());
+    }
 }

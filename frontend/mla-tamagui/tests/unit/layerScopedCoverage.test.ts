@@ -28,10 +28,10 @@ function filesIn(command: string | undefined): string[] {
 }
 
 it('covers every unit test in each layer-scoped feature exactly once', () => {
-  // Given the standalone projects that declare layer checks
+  // Given the in-app projects that declare layer checks (a package keeps its own targets and runs Vitest from its own directory)
   for (const feature of readdirSync(join(app, 'features'))) {
     const path = join(app, 'features', feature, 'project.json');
-    if (!existsSync(path)) continue;
+    if (!existsSync(path) || existsSync(join(app, 'features', feature, 'package.json'))) continue;
     const { metadata, targets } = JSON.parse(readFileSync(path, 'utf8')) as Project;
     if (!metadata?.layerChecks) continue;
 

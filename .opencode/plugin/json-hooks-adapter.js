@@ -6,7 +6,7 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createOpencodeHooksPlugin } from '../../libraries/hook-runtime/src/opencode-adapter.mjs';
+import { createOpencodeHooksPlugin } from '../../libraries/hook-runtime/src/adapters/opencode-adapter.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 

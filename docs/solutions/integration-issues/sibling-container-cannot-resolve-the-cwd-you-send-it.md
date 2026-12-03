@@ -167,7 +167,7 @@ why the obvious alternatives were rejected (see the table above) so nobody
 first failed turn. A dependency that swallows an error from its API usually still
 writes it somewhere.
 
-**Regression coverage** — `backend/remote-chat-agent/rs/tests/flow/voice.rs`
+**Regression coverage** — `backend/remote-chat-agent/service/tests/flow/voice.rs`
 pins both behaviours through the voice planner: a `/find/file` probe answering
 500 fails the turn naming the directory before anything is prompted, and an
 assistant message followed by idle with no parts fails with "opencode finished

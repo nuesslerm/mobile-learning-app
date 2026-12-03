@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """One real agent CLI through rca-service and rca-exec: installs the pinned CLI (checked against tooling/mimic-drivers/provision/real-agents-pin.json), reads its one credential
-from the vault in memory, and runs that backend's ignored flow test (backend/remote-chat-agent/rs/tests/flow/real_backends.rs) with the credential in the environment of
+from the vault in memory, and runs that backend's ignored flow test (backend/remote-chat-agent/service/tests/flow/real_backends.rs) with the credential in the environment of
 that test alone. The report is the test's verdict with every credential value scrubbed.
 
 Each run writes {leg, ok, ...} to REAL_BACKEND_OUT: the test's stable result (methods answered, final_state, never the reply; the test writes it to RCA_REAL_RESULT_OUT)
@@ -94,10 +94,18 @@ def main():
     result_path = os.path.join(work, "result.json")
     env = dict(os.environ, RCA_REAL_RESULT_OUT=result_path, RCA_REAL_CLI_DIR=bindir, RCA_REAL_CREDENTIAL_ENV="" if leg == "codex" else spec["env"])
     env[spec["env"]] = secret
+    login_out = os.path.join(work, "codex-auth.json")
+    if leg == "codex":
+        env["RCA_REAL_CODEX_AUTH_OUT"] = login_out
     cmd = ["cargo", "test", "--locked", "-p", "rca-service", "--test", "flow", spec["test"], "--", "--ignored", "--nocapture", "--test-threads=1"]
     run = subprocess.run(cmd, cwd=os.path.join(ROOT, "backend", "remote-chat-agent"), env=env, capture_output=True, text=True, timeout=3000)
     tail = scrub(re.sub(r"\x1b\[[0-9;]*m", "", run.stdout[-6000:] + "\n" + run.stderr[-6000:]), [secret])
     print(tail[-8000:])
+    # the CLI refreshed the login it was given, which spends the refresh token: the new one goes back to the vault, or the next run starts with a used token
+    if leg == "codex" and os.path.isfile(login_out):
+        back = subprocess.run(["wf", "secret", "rotate-login", "codex", "--from", login_out], capture_output=True, text=True, timeout=120)
+        print(f"rotate-login codex: exit {back.returncode} {scrub(back.stderr[-300:], [secret]).strip()}")
+        os.remove(login_out)
     record = {"leg": leg, "ok": run.returncode == 0, "exit": run.returncode, "version": PINS[leg]["version"]}
     if os.path.isfile(result_path):
         try:

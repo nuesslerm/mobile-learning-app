@@ -1,0 +1,75 @@
+{
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "name": "@feature/shell",
+  "metadata": {
+    "layerChecks": {
+      "sharedInputs": "unitShared"
+    }
+  },
+  "namedInputs": {
+    "unitShared": [
+      "{projectRoot}/vitest*.ts",
+      "{projectRoot}/tsconfig*.json",
+      "{projectRoot}/package.json",
+      "{workspaceRoot}/tsconfig.json",
+      "{workspaceRoot}/nx.json",
+      "{workspaceRoot}/pnpm-lock.yaml",
+      "{workspaceRoot}/pnpm-workspace.yaml",
+      "toolchain"
+    ]
+  },
+  "targets": {
+    "lint:ui": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/ui/**/*",
+        "sharedGlobals",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/ui",
+        "cwd": "frontend/mla-tamagui/features/shell"
+      }
+    },
+    "test:unit:ui": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/ui/**/*",
+        "unitShared",
+        "^production"
+      ],
+      "options": {
+        "command": "vitest run --passWithNoTests src/ui/",
+        "cwd": "frontend/mla-tamagui/features/shell"
+      }
+    },
+    "lint:state": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/state/**/*",
+        "sharedGlobals",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/state",
+        "cwd": "frontend/mla-tamagui/features/shell"
+      }
+    },
+    "test:unit:state": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/state/**/*",
+        "unitShared",
+        "^production"
+      ],
+      "options": {
+        "command": "vitest run --passWithNoTests src/state/",
+        "cwd": "frontend/mla-tamagui/features/shell"
+      }
+    }
+  }
+}

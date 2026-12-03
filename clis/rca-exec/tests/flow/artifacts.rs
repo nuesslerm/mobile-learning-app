@@ -1,7 +1,7 @@
 //! The terminal-artifact actions on real files: off until the executor is told where they may reach, then served below those places only, and a
 //! read or write that carries the identity and fingerprint of a grant is refused with CHANGED once the file is another one.
 use exec_proto::Code;
-use rca_exec::adapters::local_executor::LocalExecutor;
+use rca_exec::infrastructure::local_executor::LocalExecutor;
 use rca_exec::domain::execute;
 use serde_json::{json, Value};
 use std::os::unix::fs::PermissionsExt;

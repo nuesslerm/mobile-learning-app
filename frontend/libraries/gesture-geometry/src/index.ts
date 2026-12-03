@@ -6,11 +6,11 @@ export {
   toPageCoordinates,
   transformPath,
   truncateByLength,
-} from './strokePath';
+} from './core/strokePath';
 export type {
   ElementBox,
   StrokePoint,
   StrokeSampleOptions,
   StrokeTransform,
   StrokeUnits,
-} from './strokePath';
+} from './core/strokePath';

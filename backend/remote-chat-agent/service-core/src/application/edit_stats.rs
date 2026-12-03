@@ -1,4 +1,4 @@
-//! The edit-latency record (`@lib/voice-edit-dsl`'s `editStats` contract and `lib/editStats.ts`): the client's turn read as the
+//! The edit-latency record (the leetcode feature's `domain/voice/editStats` contract): the client's turn read as the
 //! contract describes it, table rows with every column, and a fire-and-forget writer that posts rows to the ORDS table.
 
 use crate::domain::schema::parse;

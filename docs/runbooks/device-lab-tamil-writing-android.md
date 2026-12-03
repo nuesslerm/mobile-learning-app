@@ -42,7 +42,7 @@ The driver script is `.agents/tmp/tamil9.sh` (scratch; its steps are the table b
 
 ## Native differences from the browser run
 
-- The pad is read from `uiautomator` bounds and a `screencap`, not the DOM; guide strokes come from the saturated-green mask (blue ink excluded), thinning, and a trail over the skeleton (`clis/harness-core/src/trace.rs`, `guide_trail`, `cover_tour`).
+- The pad is read from `uiautomator` bounds and a `screencap`, not the DOM; guide strokes come from the saturated-green mask (blue ink excluded), thinning, and a trail over the skeleton (`clis/harness-core/src/domain/trace.rs`, `guide_trail`, `cover_tour`).
 - Page scrolling is a swipe in the left margin; the canvas has to be on screen for `get-element` and `draw-strokes-on`.
 - The leetcode token is not baked into the APK (the artifact URL is public); voice edit and editor typing need another way to hand the app its token.
 

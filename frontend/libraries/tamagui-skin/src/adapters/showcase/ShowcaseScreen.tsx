@@ -13,7 +13,7 @@ import {
   isLiquidGlassAvailable,
 } from 'expo-glass-effect';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 
 import { SHOWCASE_GROUPS } from './catalog';
@@ -30,15 +30,16 @@ import { OverlayHost } from './overlayHost';
  * testIDs are hand-written and semantic. This app is exempt from the repo's
  * testID lint machinery, but the browser check needs stable selectors.
  */
+const subscribe = () => () => undefined;
+
 export function ShowcaseScreen() {
   const params = useLocalSearchParams<{ item?: string }>();
-  const initialItemId =
-    SHOWCASE_ITEMS.find((item) => item.id === params.item)?.id ?? SHOWCASE_ITEMS[0].id;
-  const [selectedId, setSelectedId] = useState(
-    Platform.OS === 'web' ? SHOWCASE_ITEMS[0].id : initialItemId
-  );
-  // The static web export renders before the browser's query string is available.
-  useEffect(() => setSelectedId(initialItemId), [initialItemId]);
+  const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
+  const routeId = Platform.OS === 'web' && !hydrated ? undefined : params.item;
+  const initialItemId = SHOWCASE_ITEMS.find((item) => item.id === routeId)?.id ?? SHOWCASE_ITEMS[0].id;
+  const [selection, select] = useState({ initialItemId, selectedId: initialItemId });
+  if (selection.initialItemId !== initialItemId) select({ initialItemId, selectedId: initialItemId });
+  const selectedId = selection.selectedId;
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const selected =
@@ -102,7 +103,7 @@ export function ShowcaseScreen() {
         items={SHOWCASE_ITEMS}
         selectedId={selected.id}
         onSelect={(id) => {
-          setSelectedId(id);
+          select({ initialItemId, selectedId: id });
           setPickerOpen(false);
         }}
       />

@@ -1,17 +1,13 @@
 import { useSkinTheme } from '@lib/skin';
 import { Stack } from '@lib/skin/layout';
 import { PlacedText, Spinner, Text } from '@lib/skin/ui';
-import { Logger } from '@lib/logging';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useIsFocused } from 'expo-router';
 
-import { useLeetCodePorts } from '../state/ports';
-import { useLeetCodeAuthStore } from '../state/authStore';
-
+import { useLeetCodeLoginStatus } from '../state/loginQueries';
 import { deriveCaptureBannerMessage } from './captureBannerMessage';
 import { deriveLoginStatusMessage } from './loginStatusMessage';
 
-const CAPTURE_STATUS_POLL_MS = 3000;
+const signedOut = { isSignedIn: false, username: null };
 
 /**
  * Read-only connection status for leetcode-backend. There is no login form
@@ -22,64 +18,10 @@ const CAPTURE_STATUS_POLL_MS = 3000;
  */
 export function LoginScreen(): React.ReactElement {
   const { colors } = useSkinTheme();
-  const setStatus = useLeetCodeAuthStore((s) => s.setStatus);
-  const { gateway } = useLeetCodePorts();
-  const [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState(() =>
-    deriveLoginStatusMessage({ isSignedIn: false, username: null })
-  );
-  const [captureBanner, setCaptureBanner] = useState<string | null>(null);
-
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    try {
-      const result = await gateway.userStatus();
-      Logger.info('leetcode.login.status_loaded', {
-        isSignedIn: result.isSignedIn,
-        hasUsername: result.username != null,
-      });
-      setStatus(result.isSignedIn, result.username);
-      setMessage(deriveLoginStatusMessage(result));
-    } catch (err) {
-      Logger.withError(err).warn('leetcode.login.status_load_failed');
-      setStatus(false, null);
-      setMessage(
-        deriveLoginStatusMessage({ isSignedIn: false, username: null })
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [gateway, setStatus]);
-
-  useFocusEffect(
-    useCallback(() => {
-      void refresh();
-    }, [refresh])
-  );
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const pollCaptureStatus = async () => {
-      try {
-        const status = await gateway.loginCaptureStatus();
-        if (!cancelled)
-          setCaptureBanner(deriveCaptureBannerMessage(status, Date.now()));
-      } catch (err) {
-        Logger.withError(err).warn('leetcode.login.capture_status_poll_failed');
-      }
-    };
-
-    void pollCaptureStatus();
-    const intervalId = setInterval(() => {
-      void pollCaptureStatus();
-    }, CAPTURE_STATUS_POLL_MS);
-
-    return () => {
-      cancelled = true;
-      clearInterval(intervalId);
-    };
-  }, [gateway]);
+  const focused = useIsFocused();
+  const { status, loading, capture, captureCheckedAt } = useLeetCodeLoginStatus(focused);
+  const message = deriveLoginStatusMessage(status ?? signedOut);
+  const captureBanner = capture ? deriveCaptureBannerMessage(capture, captureCheckedAt) : null;
 
   return (
     <Stack fill surface="base" testID="LoginScreen">

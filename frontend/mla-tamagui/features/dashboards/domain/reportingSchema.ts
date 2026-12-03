@@ -1,6 +1,6 @@
 // Zod schemas for the reporting service (backend/reporting-service) read API:
 // metrics, headroom, plans and runs. Mirrors the server response shapes in
-// backend/reporting-service/rs/src/api.
+// backend/reporting-service/service/src/api.
 
 import { z } from 'zod';
 

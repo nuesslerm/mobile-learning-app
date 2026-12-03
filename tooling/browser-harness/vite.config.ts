@@ -9,14 +9,6 @@ export default defineConfig({
   root: DIR,
   base: '/_mcp/device-frame/',
   plugins: [react()],
-  resolve: {
-    alias: {
-      '@cli/harness-contracts': path.resolve(DIR, 'contracts/src'),
-      '@cli/harness-data': path.resolve(DIR, 'data/src'),
-      '@cli/harness-use-cases': path.resolve(DIR, 'use-cases/src'),
-      '@cli/harness-di': path.resolve(DIR, 'di/src'),
-    },
-  },
   build: {
     outDir: 'dist',
     emptyOutDir: true,

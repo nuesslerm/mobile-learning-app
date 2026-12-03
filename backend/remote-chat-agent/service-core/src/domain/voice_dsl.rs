@@ -1,10 +1,11 @@
-//! The voice-edit DSL's server half (`@lib/voice-edit-dsl`): the command and alternative schemas, the lenient JSON the planner's
+//! The voice-edit DSL's server half (the phone half is the leetcode feature's `domain/voice`): the command and alternative schemas, the lenient JSON the planner's
 //! replies need, the field-name drift the models show, the size limits, the validation of an alternative against the code it edits,
 //! and the pass body a python block header is given. Offsets are UTF-16 code units, as the client counts them, so the code is held
 //! as `u16`s wherever an offset is read.
 
 use crate::domain::schema::parse;
 use serde::de::{self, Deserializer};
+use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
@@ -41,74 +42,95 @@ fn unit_interval<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f64, D::E
     Ok(number)
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Command {
     InsertAfterLine {
         #[serde(deserialize_with = "non_negative")]
+        #[schemars(range(min = 0))]
         line: i64,
         #[serde(deserialize_with = "non_empty")]
+        #[schemars(length(min = 1))]
         text: String,
     },
     ReplaceLines {
         #[serde(deserialize_with = "positive")]
+        #[schemars(range(min = 1))]
         start_line: i64,
         #[serde(deserialize_with = "positive")]
+        #[schemars(range(min = 1))]
         end_line: i64,
         new_text: String,
     },
     DeleteLines {
         #[serde(deserialize_with = "positive")]
+        #[schemars(range(min = 1))]
         start_line: i64,
         #[serde(deserialize_with = "positive")]
+        #[schemars(range(min = 1))]
         end_line: i64,
     },
     ReplaceRange {
         #[serde(deserialize_with = "non_negative")]
+        #[schemars(range(min = 0))]
         start: i64,
         #[serde(deserialize_with = "non_negative")]
+        #[schemars(range(min = 0))]
         end: i64,
         new_text: String,
     },
     InsertAt {
         #[serde(deserialize_with = "non_negative")]
+        #[schemars(range(min = 0))]
         position: i64,
         text: String,
     },
     DeleteRange {
         #[serde(deserialize_with = "non_negative")]
+        #[schemars(range(min = 0))]
         start: i64,
         #[serde(deserialize_with = "non_negative")]
+        #[schemars(range(min = 0))]
         end: i64,
     },
     RenameSymbol {
         #[serde(deserialize_with = "non_negative")]
+        #[schemars(range(min = 0))]
         position: i64,
         #[serde(deserialize_with = "non_empty")]
+        #[schemars(length(min = 1))]
         new_name: String,
     },
     MoveRange {
         #[serde(deserialize_with = "non_negative")]
+        #[schemars(range(min = 0))]
         start: i64,
         #[serde(deserialize_with = "non_negative")]
+        #[schemars(range(min = 0))]
         end: i64,
         #[serde(deserialize_with = "non_negative")]
+        #[schemars(range(min = 0))]
         insert_at: i64,
     },
     WrapWith {
         #[serde(deserialize_with = "non_negative")]
+        #[schemars(range(min = 0))]
         start: i64,
         #[serde(deserialize_with = "non_negative")]
+        #[schemars(range(min = 0))]
         end: i64,
         before: String,
         after: String,
     },
     ExtractBlock {
         #[serde(deserialize_with = "non_negative")]
+        #[schemars(range(min = 0))]
         start: i64,
         #[serde(deserialize_with = "non_negative")]
+        #[schemars(range(min = 0))]
         end: i64,
         #[serde(deserialize_with = "non_empty")]
+        #[schemars(length(min = 1))]
         new_name: String,
     },
 }
@@ -130,16 +152,20 @@ impl Command {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Alternative {
     #[serde(deserialize_with = "non_empty")]
+    #[schemars(length(min = 1))]
     pub id: String,
     #[serde(deserialize_with = "non_empty")]
+    #[schemars(length(min = 1))]
     pub label: String,
     #[serde(deserialize_with = "non_empty")]
+    #[schemars(length(min = 1))]
     pub summary: String,
     #[serde(deserialize_with = "unit_interval")]
+    #[schemars(range(min = 0.0, max = 1.0))]
     pub confidence: f64,
     pub valid: Option<bool>,
     pub invalid_reason: Option<String>,
@@ -177,7 +203,7 @@ pub fn parse_alternative(value: &Value) -> Result<Alternative, String> {
 }
 
 /// `voiceEditResponseSchema`: every alternative must parse, or the whole response is refused.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct Response {
     pub transcript: String,
     pub alternatives: Vec<Alternative>,
@@ -712,4 +738,23 @@ pub fn user_prompt(variant: &str, transcript: &str, code: &str, language: &str) 
         return format!("Language: {language}\nCode:\n{}\nInstruction: \"{transcript}\"\nJSON:", numbered.join("\n"));
     }
     format!("Language: {language}\n\nCurrent code:\n```\n{code}\n```\n\nTranscript: \"{transcript}\"\n\nOutput ONLY the JSON object.")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Response;
+
+    const COMMITTED: &str = include_str!("../../schemas/voice-edit-response.schema.json");
+    const FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/schemas/voice-edit-response.schema.json");
+
+    /// The JSON Schema of the reply the phone parses is generated from the Rust type; the phone's zod schema is generated from this file.
+    #[test]
+    fn given_the_voice_edit_response_type_when_its_schema_is_emitted_then_it_is_the_committed_file() {
+        let emitted = serde_json::to_string_pretty(&schemars::schema_for!(Response)).unwrap() + "\n";
+        if std::env::var_os("UPDATE_SCHEMAS").is_some() {
+            std::fs::write(FILE, &emitted).unwrap();
+            return;
+        }
+        assert_eq!(emitted, COMMITTED, "the Response type changed: run UPDATE_SCHEMAS=1 cargo test -p rca-service-core voice_dsl::tests, commit the file and regenerate the phone's schema");
+    }
 }

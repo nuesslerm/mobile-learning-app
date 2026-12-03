@@ -34,6 +34,7 @@ struct Thread {
     provider_events: bool,
     // A fast turn's completion waits for the goal acknowledgement.
     goal_submission: Option<GoalSubmission>,
+    plan: Option<PlanContinuation>,
     completion: codex::Completion,
     /// An interrupt was asked for before the server named the turn.
     stop_asked: bool,
@@ -44,6 +45,12 @@ struct Thread {
 #[derive(Default)]
 struct GoalSubmission {
     completion: Option<Value>,
+}
+
+struct PlanContinuation {
+    request: TurnRequest,
+    proposal: Option<(String, String)>,
+    waiting: bool,
 }
 
 struct Waiting {
@@ -90,6 +97,10 @@ struct Shared {
     idle_ms: AtomicU64,
     interrupt_grace_ms: AtomicU64,
 }
+
+/// How often, and how far apart, a resume refused because the thread's last server has not let go of it yet is asked again (3 s in all).
+const WRITER_RETRIES: usize = 10;
+const WRITER_RETRY_EVERY: std::time::Duration = std::time::Duration::from_millis(300);
 
 pub struct CodexSessions {
     shared: Arc<Shared>,
@@ -164,13 +175,21 @@ impl CodexSessions {
         }
         let (codex, fresh, profile) = match &req.resume {
             Some(id) => {
-                let resumed = match server.request(|n| codex::thread_resume(n, id)).await {
+                let mut resumed = match server.request(|n| codex::thread_resume(n, id)).await {
                     Err(why) if why.contains("archived") || why.contains("unarchive") => {
                         server.request(|n| codex::thread_unarchive(n, id)).await?;
                         server.request(|n| codex::thread_resume(n, id)).await
                     }
                     other => other,
                 };
+                // a server closed a moment ago still holds the thread's writer until its process has ended: the resume waits for it, for a bounded time
+                for _ in 0..WRITER_RETRIES {
+                    if !matches!(&resumed, Err(why) if why.contains("already has an active writer")) {
+                        break;
+                    }
+                    tokio::time::sleep(WRITER_RETRY_EVERY).await;
+                    resumed = server.request(|n| codex::thread_resume(n, id)).await;
+                }
                 let profile = resumed.map_err(|why| format!("codex could not resume thread {id}: {why}"))?;
                 (id.clone(), false, profile)
             }
@@ -180,7 +199,7 @@ impl CodexSessions {
                 (id, true, started)
             }
         };
-        locked(&server.inner).threads.entry(codex.clone()).or_insert_with(|| Thread { rca: req.thread_id.clone(), tx: None, turn: None, translator: Translator::default(), provider_events: false, goal_submission: None, completion: codex::Completion::new(&profile, fresh), stop_asked: false, cleanup_on_stop: false, commands: HashSet::new() });
+        locked(&server.inner).threads.entry(codex.clone()).or_insert_with(|| Thread { rca: req.thread_id.clone(), tx: None, turn: None, translator: Translator::default(), provider_events: false, goal_submission: None, plan: None, completion: codex::Completion::new(&profile, fresh), stop_asked: false, cleanup_on_stop: false, commands: HashSet::new() });
         locked(&self.shared.live).insert(req.thread_id.clone(), Live { server: Arc::clone(server), codex: codex.clone() });
         Ok((codex, fresh))
     }
@@ -322,6 +341,18 @@ impl Server {
             self.inner().asks.retain(|_, w| &w.rpc != resolved);
             return;
         }
+        if method == "account/rateLimits/updated" {
+            let targets: Vec<_> = self.inner().threads.iter().filter_map(|(id, thread)| {
+                if !thread.provider_events {
+                    return None;
+                }
+                Some((thread.tx.clone()?, codex::provider_event(id, method, params)?))
+            }).collect();
+            for (tx, event) in targets {
+                let _ = tx.send(event).await;
+            }
+            return;
+        }
         let Some(thread) = params["threadId"].as_str() else { return };
         let (tx, events, stop, cleanup) = {
             let mut inner = self.inner();
@@ -348,9 +379,23 @@ impl Server {
                 t.commands.extend(params["item"]["id"].as_str().map(str::to_string));
             }
             let mut events = Vec::new();
+            if let Some(plan) = &mut t.plan {
+                let item = &params["item"];
+                if method == "item/completed" && item["type"] == "plan" {
+                    if let (Some(turn), Some(id), Some(text)) =
+                        (turn, item["id"].as_str(), item["text"].as_str().filter(|s| !s.trim().is_empty()))
+                    {
+                        plan.proposal = Some((format!("codex-plan:{turn}:{id}"), text.into()));
+                    }
+                }
+            }
             t.completion.observe(method, params);
             if t.provider_events {
-                events.extend(codex::provider_event(thread, method, params));
+                if method == "turn/plan/updated" {
+                    events.extend(t.translator.provider_plan_events(thread, params).into_iter().flatten());
+                } else {
+                    events.extend(codex::provider_event(thread, method, params));
+                }
             }
             let mut stop = None;
             let mut cleanup = None;
@@ -364,6 +409,15 @@ impl Server {
                         }
                     }
                     Step::Ended(status) => {
+                        if let Some(plan) = t.plan.as_mut().filter(|_| status == "completed" && !t.cleanup_on_stop) {
+                            if let Some((id, proposal)) = &plan.proposal {
+                                t.turn = None;
+                                plan.waiting = true;
+                                events.push(ExecEvent::Approval { id: id.clone(), tool: "ExitPlanMode".into(), args: serde_json::json!({"plan":proposal}) });
+                                continue;
+                            }
+                        }
+                        t.plan = None;
                         let commands = std::mem::take(&mut t.commands);
                         if status == "interrupted" && t.cleanup_on_stop && !commands.is_empty() {
                             cleanup = Some(commands);
@@ -604,6 +658,8 @@ impl SessionDriver for CodexSessions {
             thread.translator.reset();
             thread.provider_events = req.provider_events;
             thread.goal_submission = (objective.is_some() || req.goal_control.is_some()).then(GoalSubmission::default);
+            thread.plan = (req.provider_events && req.interaction_mode == "plan" && thread.goal_submission.is_none())
+                .then(|| PlanContinuation { request: req.clone(), proposal: None, waiting: false });
             thread.completion.start(req);
             inner.last_active = Some(Instant::now());
         }
@@ -639,7 +695,7 @@ impl SessionDriver for CodexSessions {
             let mut inner = server.inner();
             match (inner.threads.get_mut(&codex), &started) {
                 (Some(thread), Ok(result)) => {
-                    if let Some(id) = result["turn"]["id"].as_str() {
+                    if let Some(id) = result["turn"]["id"].as_str().filter(|_| !thread.plan.as_ref().is_some_and(|plan| plan.waiting)) {
                         thread.turn.get_or_insert_with(|| id.to_string());
                     }
                     thread.stop_asked.then(|| thread.turn.clone()).flatten()
@@ -647,6 +703,7 @@ impl SessionDriver for CodexSessions {
                 (Some(thread), Err(_)) => {
                     thread.tx = None;
                     thread.goal_submission = None;
+                    thread.plan = None;
                     None
                 }
                 (None, _) => None,
@@ -670,6 +727,11 @@ impl SessionDriver for CodexSessions {
 
     fn interrupt(&self, thread: &str) -> bool {
         let Some((server, codex)) = self.live(thread) else { return false };
+        let pending_plan = server.inner().threads.get(&codex)
+            .and_then(|t| t.plan.as_ref().filter(|plan| plan.waiting)?.proposal.as_ref().map(|(id, _)| id.clone()));
+        if let Some(id) = pending_plan {
+            return self.answer(thread, &id, Verdict::Cancel);
+        }
         let turn = {
             let mut inner = server.inner();
             let Some(t) = inner.threads.get_mut(&codex).filter(|t| t.tx.is_some()) else { return false };
@@ -694,7 +756,49 @@ impl SessionDriver for CodexSessions {
     }
 
     fn answer(&self, thread: &str, approval: &str, verdict: Verdict) -> bool {
-        let Some((server, _)) = self.live(thread) else { return false };
+        let Some((server, codex)) = self.live(thread) else { return false };
+        if approval.starts_with("codex-plan:") {
+            let pending = {
+                let mut inner = server.inner();
+                let Some(t) = inner.threads.get_mut(&codex) else { return false };
+                let matches = t.plan.as_ref().filter(|plan| plan.waiting).and_then(|plan| plan.proposal.as_ref())
+                    .is_some_and(|(id, _)| id == approval);
+                if !matches || !matches!(verdict, Verdict::Accept | Verdict::Decline | Verdict::Cancel) {
+                    return false;
+                }
+                let Some(tx) = t.tx.clone() else { return false };
+                let mut plan = t.plan.take().expect("matched a pending plan");
+                let (_, proposal) = plan.proposal.take().expect("matched the proposal");
+                if verdict == Verdict::Accept {
+                    plan.request.prompt = format!("PLEASE IMPLEMENT THIS PLAN:\n{proposal}");
+                    plan.request.interaction_mode = "default".into();
+                    t.stop_asked = false;
+                    t.translator.reset();
+                    Some((tx, plan.request))
+                } else {
+                    t.tx = None;
+                    let completion = t.completion.finish(&codex);
+                    inner.last_active = Some(Instant::now());
+                    tokio::spawn(async move {
+                        if verdict == Verdict::Decline { let _ = tx.send(completion).await; }
+                        let _ = tx.send(ExecEvent::Done).await;
+                    });
+                    None
+                }
+            };
+            if let Some((tx, request)) = pending {
+                tokio::spawn(async move {
+                    if let Err(why) = server.request(|n| codex::turn_start(n, &codex, &request)).await {
+                        if let Some(t) = server.inner().threads.get_mut(&codex) {
+                            t.tx = None;
+                        }
+                        let _ = tx.send(ExecEvent::Error(format!("Codex could not start the approved plan: {why}"))).await;
+                        let _ = tx.send(ExecEvent::Done).await;
+                    }
+                });
+            }
+            return true;
+        }
         let waiting = {
             let mut inner = server.inner();
             match inner.asks.get(approval) {
@@ -1107,6 +1211,40 @@ mod tests {
         assert_eq!(drain(again).await, vec![ExecEvent::Text("Hi".into()), ExecEvent::Done]);
         assert_eq!(linker.starts(), 2);
         assert_eq!(linker.received_of("thread/resume")[0].1["params"]["threadId"], "th-1");
+    }
+
+    #[tokio::test]
+    async fn given_a_thread_whose_last_server_still_holds_its_writer_when_it_is_resumed_then_the_resume_is_asked_again_and_the_turn_runs() {
+        // Given a server that refuses the first two resumes of the thread because its last server has not ended yet
+        let refusals = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let seen = refusals.clone();
+        let linker = ScriptedLinker::reacting(move |_, m| match m["method"].as_str() {
+            Some("initialize") => vec![reply(&m["id"], json!({}))],
+            Some("thread/resume") if seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < 2 => {
+                vec![say(json!({"id": m["id"], "error": {"code": -32600, "message": "thread th-1 already has an active writer"}}))]
+            }
+            Some("thread/resume") => vec![reply(&m["id"], json!({"thread": {"id": "th-1"}}))],
+            Some("turn/start") => vec![reply(&m["id"], json!({"turn": {"id": "turn-1"}}))],
+            _ => vec![],
+        });
+        // When the thread's turn runs with its id
+        let turn = CodexSessions::default().turn("w1", linker.as_ref(), &request("t1", "hello", Some("th-1"))).await;
+        // Then the resume was asked three times and the turn started
+        assert!(turn.is_ok(), "{:?}", turn.err());
+        assert_eq!(linker.received_of("thread/resume").len(), 3);
+        assert_eq!(linker.received_of("turn/start").len(), 1);
+    }
+
+    #[tokio::test]
+    async fn given_a_thread_whose_writer_is_never_released_when_it_is_resumed_then_the_turn_is_refused_after_the_bounded_wait() {
+        let linker = ScriptedLinker::reacting(|_, m| match m["method"].as_str() {
+            Some("initialize") => vec![reply(&m["id"], json!({}))],
+            Some("thread/resume") => vec![say(json!({"id": m["id"], "error": {"code": -32600, "message": "thread th-1 already has an active writer"}}))],
+            _ => vec![],
+        });
+        let refused = CodexSessions::default().turn("w1", linker.as_ref(), &request("t1", "hello", Some("th-1"))).await.err().unwrap();
+        assert!(refused.contains("could not resume thread th-1") && refused.contains("active writer"), "{refused}");
+        assert_eq!(linker.received_of("thread/resume").len(), 1 + WRITER_RETRIES);
     }
 
     #[tokio::test]

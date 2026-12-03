@@ -10,16 +10,14 @@ import {
   type SessionFileSource,
   type SessionHeaderProps,
 } from '@lib/skin';
-import {
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Ellipsis,
-  FileText,
-  Type,
-  Folder,
-  FolderOpen,
-} from 'lucide-react-native';
+import ChevronDown from 'lucide-react-native/dist/esm/icons/chevron-down.mjs';
+import ChevronLeft from 'lucide-react-native/dist/esm/icons/chevron-left.mjs';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right.mjs';
+import Ellipsis from 'lucide-react-native/dist/esm/icons/ellipsis.mjs';
+import FileText from 'lucide-react-native/dist/esm/icons/file-text.mjs';
+import Type from 'lucide-react-native/dist/esm/icons/type.mjs';
+import Folder from 'lucide-react-native/dist/esm/icons/folder.mjs';
+import FolderOpen from 'lucide-react-native/dist/esm/icons/folder-open.mjs';
 import {
   ActivityIndicator,
   FlatList,

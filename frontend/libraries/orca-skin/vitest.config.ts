@@ -1,0 +1,15 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { defineConfig } from 'vitest/config';
+
+const kit = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../feature-kit');
+const alias = [{ find: /^react-native$/, replacement: path.join(kit, 'vitest.react-native.stub.cjs') }, { find: /^lucide-react-native$/, replacement: path.join(kit, 'vitest.lucide.stub.cjs') }];
+
+export default defineConfig({
+  resolve: { alias },
+  test: {
+    alias,
+    environment: 'node',
+  },
+});

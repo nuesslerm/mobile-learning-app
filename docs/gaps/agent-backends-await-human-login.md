@@ -4,7 +4,7 @@ area: remote-chat-agent
 paths:
   - "backend/remote-chat-agent/service-core/src/domain/clis.rs"
   - "`relay.rs` (removed)"
-  - "clis/wf-login/src/vnc/descriptor.rs"
+  - "clis/wf-login/src/infrastructure/vnc/descriptor.rs"
 opened: 2026-08-20
 last_verified: 2026-10-04
 links: []

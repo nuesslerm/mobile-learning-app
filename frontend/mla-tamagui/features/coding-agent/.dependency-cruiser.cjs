@@ -1,6 +1,6 @@
-const { hexagonalFeature } = require('../../../feature-kit/depcruise.presets.cjs');
+const { tsFeature } = require('../../../feature-kit/depcruise.presets.cjs');
 
-const base = hexagonalFeature({ root: 'src', appPrefix: '../../' });
+const base = tsFeature({ root: 'src', appPrefix: '../../' });
 
 module.exports = {
   ...base,

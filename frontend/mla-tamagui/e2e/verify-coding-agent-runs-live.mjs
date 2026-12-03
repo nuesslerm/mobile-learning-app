@@ -5,8 +5,8 @@
  *
  * Boots startFakeWsAgentServer on 8787 (so the FlatList populates with
  * threads and the DispatchRunsSection footer mounts) and
- * startFakeOpencodeLogServer on 8091 (the HTTP gateway baked via
- * EXPO_PUBLIC_VM_OPS_API_BASE_URL). Opens /coding-agent, taps the
+ * startFakeOpencodeLogServer on 8091 (the app's EXPO_PUBLIC_AGENT_BASE_URL, the runs
+ * list; the socket comes from EXPO_PUBLIC_CODING_AGENT_WS_URL). Opens /coding-agent, taps the
  * running row to navigate client-side into the run detail screen (the
  * static export does not serve a parameterized URL for /[runId], so
  * direct visits 404 -- routing through the in-app router avoids that),
@@ -18,7 +18,7 @@
  * '$0.0123' (the cost the fake server writes when it finalises the run
  * after 12 lines) and asserts the WorkingIndicator is gone once the
  * header carries the cost, then asserts /__received on the fake server
- * recorded at least 3 GETs for /opencode-log/api/runs/fx-run-running.
+ * recorded at least 3 GETs for /runs/detail/fx-run-running.
  * Exits 1 on any failure with a FAIL: line.
  */
 import { fail, withServedApp } from './lib/servedApp.mjs';
@@ -232,7 +232,7 @@ try {
 
       // ---- (1) When the run was tailed from running through to finished -
       // Then /__received on the opencode-log fake records at least
-      // MIN_RUN_DETAIL_GETS GETs for /opencode-log/api/runs/fx-run-running.
+      // MIN_RUN_DETAIL_GETS GETs for /runs/detail/fx-run-running.
       let received = [];
       try {
         received = await fetchReceived(logServer);
@@ -247,12 +247,12 @@ try {
           r &&
           r.method === 'GET' &&
           typeof r.url === 'string' &&
-          r.url.endsWith(`/opencode-log/api/runs/${RUN_ID}`),
+          r.url.endsWith(`/runs/detail/${RUN_ID}`),
       );
       if (detailCalls.length < MIN_RUN_DETAIL_GETS) {
         fail(
           `expected at least ${MIN_RUN_DETAIL_GETS} GET ` +
-            `/opencode-log/api/runs/${RUN_ID} on the wire, saw ${detailCalls.length}: ` +
+            `/runs/detail/${RUN_ID} on the wire, saw ${detailCalls.length}: ` +
             `${JSON.stringify(received)}`,
         );
         return;
@@ -273,7 +273,7 @@ try {
           `after polling for up to ${FINISH_POLL_BUDGET_MS} ms the ` +
           `${DISPATCH_RUN_HEADER} carried '${FINISHED_COST_TEXT}' and ${WORKING_INDICATOR} ` +
           `was gone (final header='${finished.headerText}'); the opencode-log fake ` +
-          `recorded ${detailCalls.length} GET /opencode-log/api/runs/${RUN_ID} call(s); ` +
+          `recorded ${detailCalls.length} GET /runs/detail/${RUN_ID} call(s); ` +
           `no Minified-React-error/isReady page errors.`,
       );
     }

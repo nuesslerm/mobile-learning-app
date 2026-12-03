@@ -99,3 +99,99 @@ impl Capture {
         let _ = self.ports.notifier.notify(text).await;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::cookies::Cookie;
+    use crate::testing::{Events, FakeBackend, FakeBrowser, FakeClock, FakeDisplays, FakeNotifier};
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    fn config(mode: Mode) -> CaptureConfig {
+        CaptureConfig {
+            mode,
+            novnc_port: 6080,
+            capture_timeout: Duration::from_secs(10),
+            poll_interval: Duration::from_secs(5),
+            login_url: "https://leetcode.test/login".into(),
+        }
+    }
+
+    fn signed_in_cookies() -> Vec<Cookie> {
+        vec![Cookie { name: "LEETCODE_SESSION".into(), value: "s".into() }, Cookie { name: "csrftoken".into(), value: "c".into() }]
+    }
+
+    fn ports(events: &Events, started: bool, browser: Arc<FakeBrowser>) -> Ports {
+        Ports {
+            backend: Arc::new(FakeBackend::new(events, started)),
+            notifier: Arc::new(FakeNotifier { events: events.clone(), fail: false }),
+            browsers: Arc::new(browser),
+            displays: Arc::new(FakeDisplays { events: events.clone() }),
+            clock: Arc::new(FakeClock::default()),
+        }
+    }
+
+    fn position(events: &[String], prefix: &str) -> usize {
+        events.iter().position(|e| e.starts_with(prefix)).unwrap_or_else(|| panic!("no {prefix} in {events:?}"))
+    }
+
+    #[tokio::test]
+    async fn given_a_capture_already_active_when_run_then_no_browser_opens_and_the_expiry_is_reported() {
+        let events = Events::default();
+        let browser = FakeBrowser::new(&events, vec![true], signed_in_cookies());
+
+        let outcome = Capture::new(config(Mode::Local), ports(&events, false, browser)).run().await.unwrap();
+
+        assert_eq!(outcome, Outcome::AlreadyActive { expires_at: 777 });
+        assert_eq!(events.all(), ["backend.register"]);
+    }
+
+    #[tokio::test]
+    async fn given_a_person_who_signs_in_when_run_remotely_then_the_cookie_is_pushed_and_the_display_comes_down_after_the_browser() {
+        let events = Events::default();
+        let browser = FakeBrowser::new(&events, vec![false, true], signed_in_cookies());
+
+        let outcome = Capture::new(config(Mode::Remote), ports(&events, true, browser)).run().await.unwrap();
+
+        let log = events.all();
+        assert_eq!(outcome, Outcome::Succeeded);
+        assert!(log.contains(&"backend.submit LEETCODE_SESSION=s; csrftoken=c".to_string()));
+        assert!(position(&log, "backend.register") < position(&log, "display.start 6080"));
+        assert!(position(&log, "browser.close") < position(&log, "display.teardown"));
+    }
+
+    #[tokio::test]
+    async fn given_no_sign_in_before_the_deadline_when_run_then_it_times_out_without_submitting() {
+        let events = Events::default();
+        let browser = FakeBrowser::new(&events, vec![false], signed_in_cookies());
+
+        let outcome = Capture::new(config(Mode::Local), ports(&events, true, browser)).run().await.unwrap();
+
+        assert_eq!(outcome, Outcome::TimedOut);
+        assert!(!events.all().iter().any(|e| e.starts_with("backend.submit")));
+        assert!(events.all().iter().any(|e| e.contains("timed out")));
+    }
+
+    #[tokio::test]
+    async fn given_a_sign_in_without_the_session_cookies_when_run_then_no_cookies_are_found_and_nothing_is_pushed() {
+        let events = Events::default();
+        let browser = FakeBrowser::new(&events, vec![true], vec![]);
+
+        let outcome = Capture::new(config(Mode::Local), ports(&events, true, browser)).run().await.unwrap();
+
+        assert_eq!(outcome, Outcome::NoCookiesFound);
+        assert!(!events.all().iter().any(|e| e.starts_with("backend.submit")));
+    }
+
+    #[tokio::test]
+    async fn given_a_browser_that_cannot_launch_when_run_then_the_failure_is_the_outcome_and_the_display_is_still_torn_down() {
+        let events = Events::default();
+        let browser = FakeBrowser::failing_to_launch(&events, "no chromium");
+
+        let outcome = Capture::new(config(Mode::Remote), ports(&events, true, browser)).run().await.unwrap();
+
+        assert_eq!(outcome, Outcome::Failed { message: "no chromium".into() });
+        assert!(events.all().contains(&"display.teardown".to_string()));
+    }
+}

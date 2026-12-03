@@ -29,8 +29,8 @@ async function violations(preset: string, variant: 'clean' | 'dirty', config: un
 
 const CASES: { preset: string; config: unknown; rules: string[]; entries?: string[] }[] = [
   {
-    preset: 'hexagonalFeature',
-    config: presets.hexagonalFeature({ root: 'src' }),
+    preset: 'tsFeature',
+    config: presets.tsFeature({ root: 'src' }),
     rules: [
       'data-imports-domain',
       'domain-imports-nothing',
@@ -41,20 +41,16 @@ const CASES: { preset: string; config: unknown; rules: string[]; entries?: strin
       'no-circular',
       'only-di-reads-app-di',
       'production-does-not-import-testing',
+      'query-library-only-in-state-and-di',
       'routes-imports-di-ui',
       'state-imports-domain',
       'ui-imports-domain-state',
     ],
   },
   {
-    preset: 'hexagonalFeatureWidgets',
-    config: presets.hexagonalFeature({ root: 'src', widgets: ['widget'], subFeatures: ['sub'] }),
+    preset: 'tsFeatureWidgets',
+    config: presets.tsFeature({ root: 'src', widgets: ['widget'], subFeatures: ['sub'] }),
     rules: ['module-in-a-ring', 'state-imports-domain', 'ui-imports-domain-state'],
-  },
-  {
-    preset: 'presentationFeature',
-    config: presets.presentationFeature({ root: 'src' }),
-    rules: ['presentation-has-no-ring-beyond-ui', 'routes-imports-ui', 'state-imports-nothing', 'ui-imports-state'],
   },
   {
     preset: 'contractsPackage',
@@ -84,7 +80,7 @@ const CASES: { preset: string; config: unknown; rules: string[]; entries?: strin
   {
     preset: 'appShell',
     config: presets.appShell(),
-    entries: ['app', 'app-shell', 'lib', 'features', 'components'],
+    entries: ['app', 'lib', 'features', 'components'],
     rules: ['features-do-not-import-the-shell', 'lib-only-for-the-shell', 'shell-uses-feature-barrels-only'],
   },
 ];
@@ -129,6 +125,7 @@ describe('oxlint arch overrides', () => {
     assert.deepEqual(oxlintRules('dirty'), {
       'mla-tamagui/features/f/ui/Net.tsx': ['no-restricted-globals'],
       'mla-tamagui/features/f/ui/Store.tsx': ['no-restricted-imports'],
+      'mla-tamagui/features/f/ui/Imperative.tsx': ['no-restricted-properties'],
       'libraries/gesture-geometry/src/p.ts': ['no-restricted-globals'],
       'libraries/gesture-geometry/src/g.ts': ['no-restricted-properties'],
       'libraries/gesture-geometry/src/f.ts': ['no-restricted-imports'],

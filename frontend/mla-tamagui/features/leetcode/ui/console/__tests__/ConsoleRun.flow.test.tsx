@@ -346,6 +346,19 @@ describe('Run from the rail', () => {
 });
 
 describe('a stale answer and the locks while pending', () => {
+  it('given a run is pending, when the editor unmounts and the reply arrives, then the closed console ignores it', async () => {
+    const runner = createGatedCodeRunner();
+    const session = await openEditor({ runner });
+    await tap('ConsoleBarRun');
+    await waitFor(() => expect(runner.held).toBe(1));
+    await forgetLoggedLines();
+
+    session.unmount();
+    await act(async () => runner.release(passingRun(1)));
+
+    expect(await loggedLines('editor_v2.console.run_end')).toHaveLength(0);
+  });
+
   it('given a gated run, when the code is typed over before the release, then the answer is dropped, the tab does not switch and the overlay ends', async () => {
     const runner = createGatedCodeRunner();
     const session = await openEditor({ runner });

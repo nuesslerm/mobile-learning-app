@@ -1,5 +1,7 @@
 import { HomeSurface, HomeTabBar, HomeTabHeader } from '@lib/skin/ui';
-import { useEffect, type ReactNode } from 'react';
+import type { HomeTabId } from '@lib/skin';
+import { useOnUnmount } from '@lib/effects';
+import { useCallback, useRef, type ReactNode } from 'react';
 import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,15 +18,24 @@ export function OrcaHome({ feed, computer, api, pair }: { feed: ReactNode; compu
   const { bottom } = useSafeAreaInsets();
   const { entries, active, visited, select } = useHomeNavigation();
 
-  // Android Back from another tab returns to Feed before it leaves the app.
-  useEffect(() => {
-    if (Platform.OS !== 'android' || active === 'feed') return undefined;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      select('feed');
-      return true;
-    });
-    return () => subscription.remove();
-  }, [active, select]);
+  const androidBack = useRef<ReturnType<typeof BackHandler.addEventListener> | null>(null);
+  const removeAndroidBack = useCallback(() => {
+    androidBack.current?.remove();
+    androidBack.current = null;
+  }, []);
+  useOnUnmount(removeAndroidBack);
+  const selectTab = useCallback((next: HomeTabId) => {
+    select(next);
+    if (next === 'feed') {
+      removeAndroidBack();
+    } else if (Platform.OS === 'android' && !androidBack.current) {
+      androidBack.current = BackHandler.addEventListener('hardwareBackPress', () => {
+        select('feed');
+        removeAndroidBack();
+        return true;
+      });
+    }
+  }, [removeAndroidBack, select]);
 
   return (
     <HomeSurface><SafeAreaView style={styles.screen} edges={['top']} testID="OrcaHome">
@@ -58,7 +69,7 @@ export function OrcaHome({ feed, computer, api, pair }: { feed: ReactNode; compu
         tabs={entries.map((entry) => ({ id: entry.id, label: entry.label }))}
         active={active}
         bottomInset={bottom}
-        onSelect={select}
+        onSelect={selectTab}
       />
     </SafeAreaView></HomeSurface>
   );

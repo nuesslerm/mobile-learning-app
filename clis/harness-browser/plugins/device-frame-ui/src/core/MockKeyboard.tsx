@@ -1,4 +1,4 @@
-import { MOCK_KEYBOARD_HEIGHT } from '@cli/harness-contracts';
+import { MOCK_KEYBOARD_HEIGHT } from '@tooling/browser-harness/contracts';
 
 import { useState } from 'react';
 

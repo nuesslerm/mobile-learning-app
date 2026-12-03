@@ -1,9 +1,9 @@
+mod infrastructure;
+
+use infrastructure::help_table;
+use infrastructure::routes;
+use infrastructure::usage_row;
 pub(crate) use cli_http as http;
-mod external;
-mod help_table;
-mod log_emit;
-mod routes;
-mod usage_row;
 
 use wf_kit::cli::{self, Recorder, Surface};
 

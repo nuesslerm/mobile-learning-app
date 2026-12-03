@@ -1,6 +1,6 @@
 # ===========================================================================
 # Autonomous Database (Always Free) — durable storage for `wf check --health`
-# snapshots, read back by the service-report frontend.
+# snapshots (nothing reads them since the service-report screen was removed).
 #
 # Every Always-Free Autonomous Database ships with ORDS (Oracle REST Data
 # Services) already running and internet-reachable by default — no separate

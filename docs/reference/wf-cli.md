@@ -50,6 +50,9 @@ log                          Emit structured log lines to BetterStack (`wf log e
   emit                       Emit one structured log line to BetterStack; prints {"sent":...} and always exit
 agent-config                 The .agents/ contract rendered into every tool's config
   sync                       Render the .agents/ contract into every tool config
+perf                         Render budgets and native frame and memory profiling
+  renders                    Run the React render budgets and unmount leak checks
+  frames                     Measure native frame timing and memory growth
 bench                        App benchmarks and CLI measurements
   agent-proof                Agent proof: an agent gets a fixed four-step task (open <base>/leetcode/two-sum,
   cli                        Measure CLI cold start, wall time and peak RSS per command (python3 rusage, fres
@@ -2533,7 +2536,7 @@ Example:
 
 The sealed CI database on the state ref: what CI used to send to HEALTH_RPT through ORDS.
 
-Usage: `wf ci db <merge|record|query> [--sealed-file <path>] ...`
+Usage: `wf ci db <merge|record|query|dashboard|record-react|suggest> [--sealed-file <path>] ...`
 
 Examples:
 
@@ -2545,7 +2548,7 @@ wf ci db merge "$RUNNER_TEMP"/ci-db/*/rows.sqlite
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci db <merge|record|query> [--sealed-file <path>] ...
+Usage: wf ci db <merge|record|query|dashboard|record-react|suggest> [--sealed-file <path>] ...
 
 The CI database: what CI used to send to HEALTH_RPT through ORDS (test runs,
 usage of the commands, health reports, the ledger of tasks and jobs), kept as one SQLite
@@ -2561,6 +2564,9 @@ file sealed with XChaCha20-Poly1305 under CI_DB_KEY on the state ref
                            HEALTH_REPORTS
   query <sql>              run one statement on an unsealed copy and print its
                            rows as JSON
+  dashboard                emit the curated versioned dashboard snapshot
+  record-react <report>    record Tamil Review commits in this job’s local database
+  suggest <model>          record an OpenCode suggestion for a meaningful timing change
 
 Tables (real columns, so plain SQL works): TEST_RESULTS (one row per published
 test run: verdict, duration_s, harness, suite_or_runbook, sha, tests_total...),
@@ -2800,7 +2806,7 @@ Requires Python 3.11 or newer.
 
 ## device commands
 
-The device verbs of `wf browser` and `wf android`, Maestro's commands in kebab-case, generated from the command table (`clis/harness-core/src/device/api.rs`): `wf <noun> <verb> --help` prints one in full, `wf <noun> test --api` the Lua side (`--json` the table itself). Each prints one JSON line: `{ok, command, platform, device, ms, result}` and exit 0; a failure `{ok:false, error, evidence, verdict, met_after_ms, next}` and exit 1; a usage error exit 2; an Android lease conflict exit 3. The browser's own verbs (devices, hierarchy, check-taps, the debugger, the tailnet and the daemon) are under [browser](#browser), Android's (devices, hierarchy, lease, adb) under [android](#android).
+The device verbs of `wf browser` and `wf android`, Maestro's commands in kebab-case, generated from the command table (`clis/harness-core/src/infrastructure/device/device_api.rs`): `wf <noun> <verb> --help` prints one in full, `wf <noun> test --api` the Lua side (`--json` the table itself). Each prints one JSON line: `{ok, command, platform, device, ms, result}` and exit 0; a failure `{ok:false, error, evidence, verdict, met_after_ms, next}` and exit 1; a usage error exit 2; an Android lease conflict exit 3. The browser's own verbs (devices, hierarchy, check-taps, the debugger, the tailnet and the daemon) are under [browser](#browser), Android's (devices, hierarchy, lease, adb) under [android](#android).
 
 | Verb | Maestro | Platforms | Result |
 |---|---|---|---|
@@ -3375,6 +3381,49 @@ Options:
 ```
 
 </details>
+
+## `wf perf`
+
+### `wf perf renders`
+
+Run the render-budget and unmount leak flow tests from the app and its feature packages.
+
+```text
+wf perf renders [--skin tamagui|orca] [--json]
+```
+
+### `wf perf frames`
+
+Collect native frame timing and memory growth on a local iOS simulator or Android emulator. Start the app on the selected device before recording.
+
+```text
+wf perf frames --platform ios|android --device <id> --url <base> [--runs <n>] [--record <mode>] [--json]
+wf perf frames --platform ios|android --device <id> --url <base> --journey tamil-review [--baseline <report.json>] [--out <dir>] [--runs <n>] --json
+```
+
+Tamil Review uses the same Lua journey on both platforms. It discards one warmup, measures scrolling in the alphabet list, and samples memory after each of five Review cycles. Save the JSON report and pass it as `--baseline` on a subsequent run to see median deltas. Keep the simulator or redroid settings and build mode fixed between runs. The comparison is report-only.
+
+On the local Mac, run `wf test prepare-ios --fresh wf-perf-tamil-review --expo-go` and use the returned UDID. If idb returns an empty accessibility tree, use the harness's XCTest driver:
+
+```sh
+export WF_IOS_INPUT_RUNNER="$(wf test prepare-ios --build-input | jq -er .xctestrun)"
+export WF_IOS_XCTEST_DRIVER=1
+wf test prepare-ios --device "$UDID"
+```
+
+The iOS journey measures captured-frame cadence using the harness recording and `ffprobe`. Use `--out` with a fresh directory to retain the recording and its report. Linux CI's `redroid-performance` job collects Android `gfxinfo` timing using the update from the same workflow and publishes the JSON as an artifact.
+
+### `wf perf history`
+
+Successful Tamil Review benchmarks write individual samples, summaries and memory series to `APP_FRAME_METRICS` in `.performance/history.sqlite` locally and to the job ledger in CI. Set `WF_PERFORMANCE_DB` to select a local file or `off` to disable collection. Set `WF_FRAME_PROFILE` to a stable name for a specific machine and simulator configuration.
+
+```sh
+wf perf history --sync
+wf perf history --import path/to/frames.json
+sqlite3 .performance/history.sqlite 'SELECT SOURCE, PLATFORM, METRIC, RECORDED_AT, MEDIAN FROM APP_FRAME_METRICS ORDER BY RECORDED_AT'
+```
+
+`--sync` uses authenticated `gh` to import recent retained CI artifacts. With the CI ledger key available, `wf perf history --share` adds local measurements to the shared CI ledger. CI's performance section shows the latest medians and deltas for each profile and up to two charts for comparable frame timing and memory series.
 
 ## bench
 
@@ -4409,6 +4458,7 @@ Commands:
   replay [options] <set>      Run the cassette's inputs against a candidate and diff
   diff [options] <a> <b>      Diff two cassette sets
   verify [options] [set...]   Check sets are fresh and intact (offline)
+  scan-release [options]      Scan a shipped server for RPC operations and compare them with recordings
   coverage [options]          Scan the pinned reference and write, or check, the app's method list and coverage table
   track <verb> [options]      Is the pinned reference the newest release of the real server: check, bump, plan, report
   capture [options] <record|replay> <set>  Provision a set's reference, then run its chunked record or replay and diff table
@@ -4417,8 +4467,8 @@ Commands:
   fetch [options] <run-id|latest>  Download a published run into this checkout
   import [options] <format> <legacy-dir>  Convert legacy CLI fixtures into an imported set
   export [options] <format> <set>  Rebuild the legacy files of an imported set and check their hashes
-  conductor prepare <fixture-dir>  Prepare a private copy of pinned Conductor Desktop
-  conductor run <mode> <fixture-dir> <script.lua>  Drive the fixture through the browser harness
+  electron conductor prepare <fixture-dir>  Prepare a private copy of pinned Conductor Desktop
+  electron conductor run <mode> <fixture-dir> <script.lua>  Drive the fixture through the browser harness
   proxy [options] --upstream <url> --out <file>  Observe the native T3 mobile app against its own server
   proxy record [options] --set <dir> --upstream <url>  Record a client against its server as a replayable cassette set
   proxy replay [options] <set>  Answer an unmodified client from a cassette set, with no server
@@ -5127,6 +5177,31 @@ Output (schema mimic-fetch/1):
 
 </details>
 
+### `wf mimic scan-release`
+
+```text
+Usage: wf mimic scan-release --app conductor|orca|t3 --artifact <path> [--interactions <file>...]
+
+Read RPC definitions from a shipped release without running it or checking out its
+source. Pass a macOS app bundle or the unpacked server file. Conductor reads the
+native helper's symbols using nm and rustfilt. Orca reads RPC definitions from
+orcad-server.js. T3 reads WS_METHODS tables from app.asar or its shipped server
+executable or JavaScript bundle. Requires Python 3.11 or later.
+
+Repeat --interactions to compare one or more Mimic interactions.jsonl files.
+The JSON report lists the artifact hash, app version when available, discovered
+RPC names, request and terminal reply counts, and recorded names absent from
+the scan. Verify that
+recordings are from the intended release when drawing coverage conclusions.
+HTTP routes and command variants nested inside RPC payloads are outside the
+scan. Run wf mimic coverage for the existing source-based phone coverage reports.
+
+Output (schema mimic-release-scan/1):
+  {schema, ok, app?, scope?, artifact?, recordingCount?, counts?, operations?,
+   observedWithoutOperation?, error?, next?, evidence?, warnings?}
+  0 scan completed; 2 input or environment error.
+```
+
 ### `wf mimic coverage`
 
 Scan the pinned phone app and build its coverage table
@@ -5323,7 +5398,20 @@ Options:
 ### `wf mimic conductor prepare`
 
 ```text
-Usage: wf mimic conductor prepare <fixture-dir> [--app <Conductor.app>]
+Usage: wf mimic electron conductor prepare <fixture-dir> [--app <Conductor.app>]
+
+Verify the vendor signatures and SHA-256 pin for Conductor 0.101.2 on macOS.
+Prepare a private, locally signed copy with separate renderer and native data
+directories. Sign into a synthetic fixture account and import its test repository
+once before recording. Requires Python 3.11 or later, Node 22.12 or later, and pnpm.
+
+Output (schema mimic-conductor/1): {ok, version, fixture, sha256} or {ok, error}.
+```
+
+### `wf mimic electron conductor prepare`
+
+```text
+Usage: wf mimic electron conductor prepare <fixture-dir> [--app <Conductor.app>]
 
 Verify the vendor signatures and SHA-256 pin for Conductor 0.101.2 on macOS.
 Prepare a private, locally signed copy with separate renderer and native data
@@ -5336,9 +5424,10 @@ Output (schema mimic-conductor/1): {ok, version, fixture, sha256} or {ok, error}
 ### `wf mimic conductor run`
 
 ```text
-Usage: wf mimic conductor run <reference|replay|mapper> <fixture-dir> <script.lua>
+Usage: wf mimic electron conductor run <reference|replay|mapper> <fixture-dir> <script.lua>
        --out <new-dir> [--publish] [--offscreen] [--prepare-js <file>]
        [--set <cassette-dir>] [--listener 127.0.0.1:<port>]
+       [--journey-driver <executable>]
        [--account-listener 127.0.0.1:<port>]
        [--record-set <cassette-dir>] [--mask <value=stand-in,...>]
        [--reply-path <fixture-path=local-path,...>]
@@ -5347,6 +5436,43 @@ Run one browser harness script against the fixture renderer. Reference starts th
 vendor native server. Replay starts Mimic from the required --set. Mapper sends
 the renderer to the required --listener for a running local adapter. --publish
 publishes the browser report and recording for the synthetic fixture.
+--journey-driver treats the script argument as a task file and runs the named executable
+with --task, --daemon-url, --cdp-endpoint and --out. Its report goes in the new output
+directory. Publish it after checking the observed outcome.
+--offscreen keeps the Electron window hidden while the browser harness drives
+and records the renderer. The result includes its paint evidence.
+--prepare-js evaluates the fixture script in the renderer before recording.
+The expression returns true when ready and false while the fixture loads.
+Reference mode with --record-set routes native traffic through Mimic. The
+profile path and additional --mask values are replaced in the cassette and
+normalised the same way during replay. A newly prepared fixture can send its
+account API calls to --account-listener. Use this option with an account stub and
+synthetic account values in the disposable profile. During replay, --reply-path restores
+selected workspace paths in socket replies for local file reads. Use --mask for
+matching those local paths in requests. The saved cassette keeps the fixture paths.
+
+Output (schema mimic-conductor/1): {ok, mode, cdpEndpoint, proxyListener,
+  nativePort, accountListener?, report, exit, offscreen?, bundle?, replay?, recorded?, error?}. The private fixture persists.
+```
+
+### `wf mimic electron conductor run`
+
+```text
+Usage: wf mimic electron conductor run <reference|replay|mapper> <fixture-dir> <script.lua>
+       --out <new-dir> [--publish] [--offscreen] [--prepare-js <file>]
+       [--set <cassette-dir>] [--listener 127.0.0.1:<port>]
+       [--journey-driver <executable>]
+       [--account-listener 127.0.0.1:<port>]
+       [--record-set <cassette-dir>] [--mask <value=stand-in,...>]
+       [--reply-path <fixture-path=local-path,...>]
+
+Run one browser harness script against the fixture renderer. Reference starts the
+vendor native server. Replay starts Mimic from the required --set. Mapper sends
+the renderer to the required --listener for a running local adapter. --publish
+publishes the browser report and recording for the synthetic fixture.
+--journey-driver treats the script argument as a task file and runs the named executable
+with --task, --daemon-url, --cdp-endpoint and --out. Its report goes in the new output
+directory. Publish it after checking the observed outcome.
 --offscreen keeps the Electron window hidden while the browser harness drives
 and records the renderer. The result includes its paint evidence.
 --prepare-js evaluates the fixture script in the renderer before recording.

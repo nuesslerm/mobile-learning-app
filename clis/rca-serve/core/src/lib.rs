@@ -1,4 +1,5 @@
-pub mod pairing;
+mod domain;
+
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -177,6 +178,8 @@ pub fn submit(agent: &dyn Agent, thread: &str, id: &str, prompt: &str) -> Result
     }
     Ok(receipt)
 }
+
+pub use domain::{pairing};
 
 #[cfg(test)]
 mod tests {

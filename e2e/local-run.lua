@@ -73,16 +73,19 @@ local function lower_keyboard()
     end
     return
   end
-  -- the web editor autofocuses and its keyboard covers the dock
   if device:extended_wait_until{visible={id='EditorHelperRails'}, timeout=3000, optional=true} then
-    -- the console's rail is taller and covers the whole language row on a short screen: Done, at the end of the action toolbar, lowers the keyboard
-    -- the rail rises with the keyboard's frame: a tap before it sits above the keyboard would land on the keys
+    -- The app rail can be visible while the browser's mock keyboard is closed.
+    local dismiss = false
     device:extended_wait_until{condition=function()
       local kb, rail = device:get_device_state('keyboard'), device:get_element({id='EditorHelperRails'})
-      return kb.visible and kb.bounds ~= nil and rail ~= nil and rail.bounds.bottom <= kb.bounds.top + 2
-    end, timeout=10000, interval=250, label='the rail sits above the keyboard'}
-    device:tap_on({id='EditorAction-Done'})
-    device:assert_not_visible({id='EditorHelperRails'})
+      if not rail then return not kb.visible end
+      dismiss = not kb.visible or (kb.bounds ~= nil and rail.bounds.bottom <= kb.bounds.top + 2)
+      return dismiss
+    end, timeout=10000, interval=250, label='the editor rail can be dismissed or is already gone'}
+    if dismiss then
+      device:tap_on({id='EditorAction-Done'})
+      device:assert_not_visible({id='EditorHelperRails'})
+    end
   end
 end
 
@@ -228,9 +231,15 @@ local ok, failure = pcall(function()
     footer_run()
     device:extended_wait_until{visible={id='ConsoleResultVerdict', text='Runtime Error'}, timeout=120000, label='Runtime Error'}
     device:assert_visible({id='ConsoleResultErrorText', text='.*IndexError.*'}, {timeout=10000})
+    if not android then
+      device:tap_on({css='.cm-line'})
+      lower_keyboard()
+      device:extended_wait_until{condition=function()
+        return not device:get_device_state('keyboard').visible
+      end, timeout=10000, interval=250, label='the browser keyboard is dismissed before leaving the console'}
+    end
   end)
 
-  -- a field left focused keeps the browser's keyboard model up for the next page, so this flow runs last
   run_flow("a design problem", function()
     -- a list of operations on one Trie: the harness builds the instance, calls each operation and compares the list of results
     con_run("implement-trie-prefix-tree", TRIE_GOOD, 'ConsoleBarSubmit', 'Accepted')

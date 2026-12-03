@@ -1,0 +1,25 @@
+{
+  "suite": "frames",
+  "description": "Dropped frames while scrolling each main route, and the memory growth of a 10-cycle open/close of two routes, on a local iOS Simulator (Animation Hitches, physical footprint) or Android emulator (gfxinfo, meminfo PSS). The Android path is covered by a flow test against a stub adb; the iOS path (xctrace, vmmap, `wf ios`) has not run on a simulator yet. Run by hand on a Mac: `wf perf frames --platform ios|android --device <id> --url <app link>`.",
+  "runs": 3,
+  "params": {
+    "settleMs": 1500,
+    "swipeMs": 700,
+    "scrollsPerRoute": 6,
+    "routes": ["/", "/tamil", "/tamil/write/uyir-a", "/leetcode/valid-palindrome", "/settings", "/dashboards"],
+    "loop": { "a": "/leetcode/valid-palindrome", "b": "/tamil/write/uyir-a", "cycles": 10, "warmup": 2 },
+    "ios": { "app": "Expo Go" },
+    "android": { "package": "host.exp.exponent" }
+  },
+  "metrics": {
+    "android.frames": { "better": "higher", "tolerance": 0.5, "scope": "device" },
+    "android.jankyPct": { "better": "lower", "tolerance": 0.3, "scope": "device" },
+    "android.frameP95Ms": { "better": "lower", "tolerance": 0.3, "scope": "device" },
+    "android.frameP99Ms": { "better": "lower", "tolerance": 0.3, "scope": "device" },
+    "android.loopGrowthBytes": { "better": "lower", "tolerance": 0.5, "scope": "device" },
+    "ios.hitches": { "better": "lower", "tolerance": 0.3, "scope": "device" },
+    "ios.hitchMs": { "better": "lower", "tolerance": 0.3, "scope": "device" },
+    "ios.worstHitchMs": { "better": "lower", "tolerance": 0.3, "scope": "device" },
+    "ios.loopGrowthBytes": { "better": "lower", "tolerance": 0.5, "scope": "device" }
+  }
+}

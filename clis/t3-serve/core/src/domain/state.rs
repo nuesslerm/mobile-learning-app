@@ -1,5 +1,5 @@
 //! The read model: projects and threads folded from the event log, and the frames they are sent as.
-use crate::ports::StoredEvent;
+use crate::domain::events::StoredEvent;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use t3_contracts::history::projected_rows;

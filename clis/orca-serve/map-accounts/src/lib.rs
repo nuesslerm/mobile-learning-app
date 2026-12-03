@@ -5,6 +5,9 @@
 //! of providers changes (rca has no push of provider changes, so the stream lists them at most every `POLL`). The limits are the provider's own
 //! account's, read at the workspace host (`usage.summary`, kept for a minute); the credit spend and the host sign-in rows (a desktop's) go through `provider.resetCredit`
 //! and `provider.auth.*` (`signin.rs`). The Claude sign-in rows (`beginClaudeSignIn` and its two) are the `orca` CLI's, neither the phone's nor the desktop's, and are not registered.
+mod infrastructure;
+
+use infrastructure::usage;
 use agent_api_accounts::{AUTH_CANCEL, AUTH_COMPLETE, AUTH_RESPOND, AUTH_START, PROVIDER_LIST, PROVIDER_SELECT, RESET_CREDIT, USAGE_SUMMARY};
 use agent_api_proto::Method as AgentMethod;
 use orca_core::wire::{Failure, RUNTIME_ERROR};
@@ -14,13 +17,11 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::Arc;
 use std::time::Duration;
 
-mod signin;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
-mod usage;
 
-use signin::SignIns;
-use usage::UsageCache;
+use infrastructure::signin::SignIns;
+use infrastructure::usage::UsageCache;
 
 pub const ACCOUNTS_LIST: &str = "accounts.list";
 pub const ACCOUNTS_SELECT_CLAUDE: &str = "accounts.selectClaude";

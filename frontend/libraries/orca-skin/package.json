@@ -12,7 +12,9 @@
     "./showcase": "./src/adapters/showcase.tsx"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run"
   },
   "peerDependencies": {
     "expo-router": "~58.0.32",
@@ -25,14 +27,19 @@
   },
   "devDependencies": {
     "@types/react": "catalog:",
-    "typescript": "catalog:"
+    "react-dom": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   },
   "dependencies": {
+    "@lib/effects": "workspace:*",
+    "@lib/keyboard": "workspace:*",
+    "@lib/logging": "workspace:*",
     "@lib/skin": "workspace:*",
     "lowlight": "3.3.0",
     "react-native-markdown-display": "7.0.2"
   },
   "arch": {
-    "type": "component-library"
+    "type": "ts-lib"
   }
 }

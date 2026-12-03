@@ -2,7 +2,7 @@ import { Logger } from '@lib/logging';
 import { useSkinTheme } from '@lib/skin';
 import { CompactIconButton, FloatingSurface, PlacedText, ScreenHeader } from '@lib/skin/ui';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,6 +12,7 @@ import { getStrokeGuide } from '../domain/strokeGuide';
 import { assessStroke } from '../domain/strokeValidation';
 import type { CanvasSize, Stroke } from '../domain/strokes';
 import { getWritingSubject, subjectPosition } from '../domain/tracks';
+import { useStrokeDemo } from '../state/useStrokeDemo';
 import { useTamilProgressStore } from '../state/tamilProgressStore';
 import { TracingCanvas } from './TracingCanvas';
 import { backTo, CourseButton, CourseLayout, CourseMessage } from './library/CourseLayout';
@@ -47,8 +48,9 @@ function TamilWritingPad({ subjectId, lessonId }: TamilWriteScreenProps) {
     : position ? position.next?.id : track?.track.subjects[track.index + 1]?.id;
   const guide = getStrokeGuide(subjectId);
   const [showTemplate, setShowTemplate] = useState(true);
-  const [mode, setMode] = useState<'none' | 'guide' | 'demo'>('none');
-  const [demoStep, setDemoStep] = useState(0);
+  const [guided, setGuided] = useState(false);
+  const demo = useStrokeDemo();
+  const mode = demo.step !== undefined ? 'demo' : guided ? 'guide' : 'none';
   const [width, setWidth] = useState(8);
   const [color, setColor] = useState(palette[0].color);
   const [ink, setInk] = useState<readonly { stroke: Stroke; color: string; width: number }[]>([]);
@@ -58,15 +60,6 @@ function TamilWritingPad({ subjectId, lessonId }: TamilWriteScreenProps) {
   const [size, setSize] = useState<CanvasSize>({ width: 0, height: 0 });
   const [feedback, setFeedback] = useState<string>();
   const [saved, setSaved] = useState(false);
-
-  useEffect(() => {
-    if (mode !== 'demo' || !guide) return;
-    const timer = setTimeout(() => {
-      if (demoStep + 1 < guide.strokes.length) setDemoStep(demoStep + 1);
-      else setMode('none');
-    }, 650);
-    return () => clearTimeout(timer);
-  }, [demoStep, guide, mode]);
 
   function open(id: string) {
     router.replace({
@@ -113,7 +106,7 @@ function TamilWritingPad({ subjectId, lessonId }: TamilWriteScreenProps) {
     }
   }
 
-  const reference = mode === 'demo' ? demoStep : Math.min(ink.length, (guide?.strokes.length ?? 1) - 1);
+  const reference = demo.step !== undefined ? demo.step : Math.min(ink.length, (guide?.strokes.length ?? 1) - 1);
   const activeGuide = mode !== 'none' ? guide?.strokes[reference] : undefined;
   const completedGuides = mode !== 'none' ? guide?.strokes.slice(0, reference) : undefined;
   const started = ink.length > 0;
@@ -129,7 +122,7 @@ function TamilWritingPad({ subjectId, lessonId }: TamilWriteScreenProps) {
           <TracingCanvas glyph={subject.glyph} strokes={ink.map((mark) => mark.stroke)} strokePens={ink}
             pen={{ color, width }} onStroke={(stroke) => {
               if (saving.current) return;
-              if (mode === 'demo') setMode('none');
+              demo.stop();
               attempt.current = undefined;
               setInk((marks) => [...marks, { stroke, color, width }]);
               setFeedback(undefined);
@@ -143,7 +136,11 @@ function TamilWritingPad({ subjectId, lessonId }: TamilWriteScreenProps) {
               <CompactIconButton icon="chevron-left" label="Previous character" disabled={!previous}
                 onPress={() => { if (previous) open(previous); }} />
               {guide && <CompactIconButton icon="play" label={mode === 'demo' ? 'Stop demo' : 'Play stroke demo'}
-                onPress={() => { setDemoStep(0); setMode(mode === 'demo' ? 'none' : 'demo'); }} />}
+                onPress={() => {
+                  setGuided(false);
+                  if (mode === 'demo') demo.stop();
+                  else demo.play(guide.strokes.length);
+                }} />}
               <CompactIconButton icon="eye" label={showTemplate ? 'Hide template' : 'Show template'}
                 testID="TamilWriteTemplate" onPress={() => setShowTemplate(!showTemplate)} />
               <CompactIconButton icon="rotate-ccw" label="Undo last stroke" disabled={!started}
@@ -164,7 +161,7 @@ function TamilWritingPad({ subjectId, lessonId }: TamilWriteScreenProps) {
               </Pressable>
               {guide && <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === 'guide' }}
                 accessibilityLabel="Toggle stroke guide"
-                onPress={() => { setShowTemplate(true); setMode(mode === 'guide' ? 'none' : 'guide'); }} style={styles.option}>
+                onPress={() => { setShowTemplate(true); demo.stop(); setGuided(mode !== 'guide'); }} style={styles.option}>
                 <PlacedText style={{ color: mode === 'guide' ? colors.gold : colors.foreground }}>Guide</PlacedText>
               </Pressable>}
             </View>

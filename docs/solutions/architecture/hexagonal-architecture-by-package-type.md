@@ -1,7 +1,7 @@
 ---
 title: Hexagonal architecture by package type — one dependency rule, a shape per package type, and the checks that hold it
 date: 2026-10-21
-updated: 2026-10-24
+updated: 2026-12-02
 category: architecture
 module: repo-root
 problem_type: architecture_pattern
@@ -17,7 +17,7 @@ related_components: [frontend, service_layer, tooling, testing_framework]
 
 # Hexagonal architecture by package type
 
-This is the repo's one architecture doc: the dependency rule, the shape of each package type, what holds today and how it is checked (with the command), the target, and which test covers which ring. The plan that moves every package from today to the target, unit by unit, with its open questions, is `docs/plans/hexagonal-architecture/spec.md`; its type numbers match the ones below. An owner decision recorded in that plan can change a target here. Where an older doc or plan disagrees with this one, this one wins.
+This is the repo's one architecture doc: the dependency rule, the shape of each package type, what holds today and how it is checked (with the command), the target, and which test covers which ring. The work that moves every package from today to the target is issue 117 (sections E to I); the older plan `docs/plans/hexagonal-architecture/spec.md` numbers 16 package kinds, which this doc no longer does. An owner decision recorded in that issue or plan can change a target here. Where an older doc or plan disagrees with this one, this one wins.
 
 ## The dependency rule
 
@@ -28,6 +28,7 @@ Every dependency points inward.
 - **The composition root is the only module that names a concrete adapter.** It reads configuration once, builds the adapters and hands them in. It builds the graph; the entry point runs it (leetcode: `di/LeetCodeContainer.tsx` builds, `routes/_layout.tsx` mounts).
 - **The package that owns a port ships its double**, in its own testing module. There are no `-mocks` or `-impl` sibling packages.
 - **A package has only the rings it needs.** A package with no I/O has no ports; a package that is all I/O has no core.
+- **Every package is a ring package, and every ring package has a `testing` ring.** No Rust crate or TypeScript library is a flat bag of files: even a one-ring package names its ring (`domain/`, `application/`, `infrastructure/`). `testing/` holds the package's doubles, fixtures and golden files, exists as soon as the package has one, and is imported by no production ring. Decision, owner, 2 Dec 2026; the move from today is issue 117, sections E and H.
 - **No DI framework.** A TypeScript port is a type and its adapter a factory function (`createLiveLeetCodeGateway(baseUrl)`), not a class. A Rust port is a trait. Wiring is plain code.
 
 ## Vocabulary
@@ -36,17 +37,11 @@ Every dependency points inward.
 - **Transport seam**: a narrower trait an adapter defines for its own tests (watchdog's `DockerCommand` under its Docker adapter). The application never names it.
 - **Ratchet**: named files exempt from a rule while they migrate (ast-grep `ignores`, a dependency-cruiser known-violations baseline). It only shrinks; a glob is never a ratchet entry.
 
-Every package type takes one of six shapes. The Rings column of the package-types table names it, and the plan uses the same names.
-- **Full hexagon**: domain, application with its ports, driven and driving adapters, a composition root, doubles. Types 1, 3, 8, 12 (type 2 is empty).
-- **Functional core, imperative shell**: one core (domain and application merged) whose ports are its parameters, adapters for those parameters, and entry files as composition roots. Type 4.
-- **Core only**: pure rules, port traits where a consumer supplies the I/O, doubles; no adapters. Types 5, 10, 11.
-- **Adapter only**: flat modules over one outside system; no rules. Type 6.
-- **Delivery only**: driving adapters (screens, routes, components, a driver API) and, where the package wires others, its composition root and the adapters it hands to library ports (the shell's `app/_layout.tsx` and `lib/`, the harness's vitest config and stubs); no domain or application. Types 7, 9, 13, 14.
-- **None**: declarative or sequencing files with no decision. Types 15, 16.
+Every package is a ring package of one of eight types (`clis/pipeline/data/package-types.json`), except config. A type is one hexagon with a fixed ring set, and a package lists the rings it has: "only the rings it needs" decides which. A type is named for what the package is; the role inside it (a shared adapter, a contract crate, a capability group) is the ring subset, listed in the Members column below.
 
-Where the rings live in the full-hexagon types and in type 4:
+Where the rings live in a Rust service, a CLI, a feature and a small tool:
 
-| Ring | 1 Rust service | 3 Hexagonal CLI | 8 Hexagonal feature (target) | 4 Small tool (target) |
+| Ring | Rust service (`rust-service`) | Hexagonal CLI (`rust-cli`) | Feature (`ts-feature`) | Small tool (`ts-tool`) |
 | --- | --- | --- | --- | --- |
 | domain | `core/src/domain/` | the pure modules of a `wf-*` crate (planning, parsing, rendering) | `domain/` | `src/core/` |
 | application | `core/src/application/` | the crate's command handlers, `fn(&[String]) -> Option<i32>` | `state/` (hooks, stores) | `src/core/` |
@@ -101,32 +96,32 @@ frontend/                                              (landed 21 Nov; was propo
 
 ## Package types
 
-Ask in order; the first yes decides. A declarative file a tool reads → 16. Only sequences other programs → 15. Deployed and runs on its own → 1. A CLI with rules and several outside systems → 3. A tool whose rules meet one or two outside things → 4. A Rust library of rules shared by several consumers → 5. All I/O against one outside system → 6. `frontend/mla-tamagui` outside `features/` → 7. A feature a user reaches: calls a backend or persists data → 8, otherwise 9. Only schemas and types that two or more packages consume → 10. A frontend or JS library: no I/O → 11, rules that wrap I/O → 12, rendering components → 13. Drives other packages' code under test → 14.
+Eight types. A package has any subset of its type's rings, always with `testing/` when it has a double or fixture (see the dependency rule).
 
-| # | Type | Rings | Members | Today |
-| --- | --- | --- | --- | --- |
-| 1 | Rust service | full hexagon, `core`/`rs` crates | leetcode-backend, leetcode-auth-cookie-capture, reporting-service, remote-chat-agent, watchdog, vm-ops-api as `backend/vm-ops-api/{core,rs}` (`@backend/vm-ops-api`); the login gate as `clis/vnc-auth-capture/{core,listener}` (target) | holds; remote-chat-agent carries a ratchet |
-| 2 | TypeScript service | full hexagon, folders | none: empty since vm-ops-api moved to Rust (`docs/plans/vm-ops-api-rs/plan.md`); the number stays so the others keep theirs | n/a |
-| 3 | Hexagonal CLI | crates along seams, ports in the crate that owns them | wf and the `clis/wf-*` crates | split into crates (23 Oct 2026); no layer rule inside a crate yet |
-| 4 | Small tool | functional core, imperative shell | `@lib/hook-runtime`, `tooling/browser-harness`, provision-apps (to extract from cloud-init), agent-config-sync | agent-config-sync close; the others not yet |
-| 5 | Core library | core only | rca-core | holds except its file store |
-| 6 | Adapter library | adapter only | cdp, cli-http, telemetry, `@lib/service-kit`, `@lib/browser-client`; rca's file store (target) | holds |
-| 7 | App shell | delivery only | `frontend/mla-tamagui` outside `features/` | partly; nothing checks it |
-| 8 | Hexagonal feature | full hexagon, folders | leetcode, tamil-writing, coding-agent, service-report, dashboards | not yet (see below) |
-| 9 | Presentation feature | delivery only | `@feature/settings` | settings holds (the dev-tools feature dissolved into the app shell: its DI wiring was dead) |
-| 10 | Contracts package | core only | `@app/remote-chat-agent-contracts`, `@cli/harness-contracts` | partly; unchecked. `@cli/harness-contracts` has no zod and holds a device registry and geometry functions (`tooling/browser-harness/contracts/src/index.ts:209-444`). `@app/remote-chat-agent-contracts` (coding-agent) has one consumer; the leetcode-contracts library folded into `features/leetcode/domain` |
-| 11 | Pure library | core only | `@lib/gesture-geometry`, `@lib/voice-edit-dsl`, `@lib/lint-rules`, `@lib/app-di`; `@lib/app-config` (target) | holds, except app-config, which reads env at import; unchecked |
-| 12 | Hexagonal library | full hexagon, folders | `@lib/logging` | partly |
-| 13 | Component library | delivery only | `@lib/tamagui-design-system` | holds; unchecked |
-| 14 | Test harness | delivery only | `@lib/flow-test-harness` | ships leetcode's doubles |
-| 15 | Glue | none | `scripts/postinstall.mjs`, `scripts/prepare.mjs`, `tooling/nx`, container scripts, `.agents/setup.sh`, the agent hook shims (`.agents/hooks`, `.opencode/plugin`), `.conductor/archive-workspace.sh`, the budget-guard function, the rca stt sidecar | `scripts/` still holds hook steps |
-| 16 | Config and data | none | Terraform and the new `@infra/oracle-cloud` package, compose files, Dockerfiles and the vnc-auth-capture image files, `vm-apps.json`, `infra/tailscale/policy.hujson`, lint configs, `clis/secrets`, `clis/app-bench`, `frontend/feature-kit` | unchecked |
+| Type | Rings, inside to out | Edges inside a package | Members |
+| --- | --- | --- | --- |
+| `rust-service` | `domain`, `application`, `infrastructure`, `api`, `bin`, `testing` | `application -> domain`; `infrastructure -> application, domain`; `api -> application, domain` (never `infrastructure`); `bin -> all`; `testing -> domain, application` | a backend as a pair of crates: the core crate (`domain`, `application`, `testing`) and the binary crate (`api`, `infrastructure`, `bin`, `testing`): leetcode-backend, leetcode-auth-cookie-capture, reporting-service, remote-chat-agent, watchdog, vm-ops-api |
+| `rust-cli` | `domain`, `infrastructure`, `bin`, `testing` | `infrastructure -> domain`; `bin -> all`; `testing -> domain` | the 44 `clis/*` crates, rca-exec, agent-config-sync, the vnc-auth-capture listener |
+| `rust-lib` | `domain`, `application`, `infrastructure`, `testing`, any subset | as `rust-service` for the rings it has | shared crates, by the rings they carry: `rca-core` (`domain application`); the 13 `rca-group-*` capability groups (`application`); shared adapters `host`, `opencode`, `speech`, cdp, cli-http, telemetry, wf-kit, service-kit, agent-api-client (`infrastructure`, plus `domain` for a pure part); the `agent-api-*` and `exec-*` contract crates (`domain`, the shared kernel); `exec-testkit`, `wf-testkit` (`testing` only, shared by many crates, so not folded into one crate's `testing/`) |
+| `ts-feature` | `domain`, `data`, `state`, `ui`, `di`, `routes`, `testing` | `data -> domain`; `state -> domain`; `ui -> domain, state`; `di -> domain, data, state`; `routes -> di, ui`; `testing -> all` | leetcode, tamil-writing, coding-agent, service-report, dashboards; settings and the shell (`state`, `ui`, `routes`, `testing` only: presentation features) |
+| `ts-lib` | `ports`, `core`, `adapters`, `ui`, `testing` | `core -> ports`; `adapters -> core, ports`; `ui -> core, ports`; `testing -> all` | libraries by the rings they carry: `@lib/logging`, `code-editor-api`, `webview-rpc`, `keyboard`, `navigation`, the skins (`ports core adapters`); `app-config`, `app-di`, `gesture-geometry`, `lint-rules`, `voice-edit-dsl`, `@app/remote-chat-agent-contracts` (`core`); `@lib/browser-client` (`adapters`); `@lib/tamagui-design-system` (`core` with theme, primitives and `lib/`; `ui` with ui and composites); `@lib/flow-test-harness` (`adapters`: driver, stubs, vitest wiring) |
+| `ts-tool` | `core`, `adapters`, `ui` (pages only), `testing`; entry files at the root | entry `->` `ui`, `adapters` `->` `core` | `@lib/hook-runtime`, `tooling/browser-harness`, `tooling/mimic-drivers` |
+| `ts-app` | `app`, `lib`; the `features/` it composes are their own `ts-feature` packages | `app -> lib` and the features (through their barrel, `routes/*` or `testing`); `lib` imports libraries only; no feature imports the app | `frontend/mla-tamagui`, the one app: `app/` is expo-router routes and the composition root (every route is a one-line re-export of a feature's `routes/*`), `lib/` is the platform shims that wire library ports. No UI lives in the app: the drawer, native chrome, navigation boundary and route logger are `features/shell` (a presentation feature), and the crash handler and run id are `ts-lib` adapters |
+| `config` | none | none | declarative files with no decision: Terraform, compose files, Dockerfiles, `vm-apps.json`, `infra/tailscale/policy.hujson`, lint configs, `clis/secrets`, `clis/app-bench`, `frontend/feature-kit` |
+
+Between packages one rule replaces a dependency list per type: a package imports another package's inner rings (`domain`, `application`, `ports`, `core`) and, in tests, its `testing` ring; it never imports another package's `infrastructure`, `api`, `adapters`, `ui` or `bin`. A package with only outer rings (a shared adapter) is therefore reachable only by a package that has a composition root (`bin/`, `di/`, `app/`). A feature imports no other feature; nothing under `features/` imports the app.
+
+Glue (a script that only sequences other programs) is not a package: its decision goes into wf (root rule: capability goes in a `clis/*` package) or into a `ts-tool`. There is no TypeScript service type (empty since vm-ops-api moved to Rust, `docs/plans/vm-ops-api-rs/plan.md`).
+
+The manifest holds 8 types in use today (2 Dec 2026): `rust-service`, `rust-cli`, `rust-lib`, `ts-feature`, `ts-lib` and `config`; issue 117 section E adds `ts-tool` and `ts-app`. The Rust crates were collapsed from ten types by moving the old distinctions into the arch table: `pure = true` (the crate does no I/O), `flat = true` (a pure crate whose domain is the whole crate), `kernel = true` (a contract crate), `io = true` (an adapter crate) and `noConsumerDeps = true`/`devOnly = true`. Mapping: `rust-core` and `rust-rs` became `rust-service`; `rust-single-hexagon` and `cli-crate` became `rust-cli` (the old `adapters` ring is `infrastructure`); `rust-flat-core`, `rust-group`, `rust-contract`, `rust-flat-adapter`, `library` and `rust-testkit` became `rust-lib`; `hexagonal-feature` and `presentation-feature` became `ts-feature`; `hexagonal-library` and `component-library` became `ts-lib`.
+
+Decision on the 13 capability-group crates, 2 Dec 2026: they stay separate `rust-lib` crates carrying only `application/`, not modules of `service-core`. Measured the same day: 13 crates, about 14,100 lines, each depending on `rca-agent-core`, `rca-exec-channel` and its own `agent-api-*` and `exec-*` crates. Merging them would make every group edit rebuild and retest all of them, which the crate-split decision (D1) and the sub-minute pre-commit goal of issue 117 rule out. The same holds for `host`, `opencode` and `speech`. Other choice: merge into `service-core/application/<group>/`; the cost is the rebuild above.
 
 The `e2e/*.lua` files are test cases, not packages; wf's device harness runs them. The per-package assignment, with deletions and folds (the registry-service library, the wf-blackbox tooling package, the dev-tools feature and the leetcode-contracts library), is the plan's inventory.
 
-### 1. Rust service
+### Rust service (`rust-service`)
 
-- `core` crate: `domain/` (pure), `application/` (use cases; `ports.rs` holds one trait per driven capability, 22 across the five older cores today, and vm-ops-api's are the table in `docs/plans/vm-ops-api-rs/plan.md`, section 4, "Ports"), `testing.rs` (fakes, feature `testing`). Pure dependencies only. `rs` crate: `infrastructure/` (one module per adapter, config via clap `env`), `api/` (thin axum handlers; `pub fn app(Ports, Settings) -> Router` shared by `main` and the flow tests, `backend/leetcode-backend/rs/src/api/mod.rs:60`), `main.rs` (composition root).
+- `core` crate: `domain/` (pure), `application/` (use cases; `ports.rs` holds one trait per driven capability, 22 across the five older cores today, and vm-ops-api's are the table in `docs/plans/vm-ops-api-rs/plan.md`, section 4, "Ports"), `testing.rs` (fakes, feature `testing`). Pure dependencies only. `rs` crate: `infrastructure/` (one module per adapter, config via clap `env`), `api/` (thin axum handlers; `pub fn app(Ports, Settings) -> Router` shared by `main` and the flow tests, `backend/leetcode-backend/service/src/api/mod.rs:60`), `main.rs` (composition root).
 - Rule: `api → application → domain`; `infrastructure → application`; `api` names no infrastructure.
 - No layer without a need: leetcode-backend has no `domain/`; watchdog has no `api/`. `backend/service-kit` is an adapter library used by `main`, `api` and `infrastructure`, never by a core.
 - vm-ops-api (`backend/vm-ops-api/{core,rs}`) has a `domain/`, and its composition root, `main.rs` (removed), also serves `--healthcheck` and the three helper subcommands that its sibling containers run. The generated host scripts (the self-redeploy smoke test and swap, the app redeploy) are render functions in the `scripts/` folder of the core's `application/` ring (a removed directory), held to their snapshots (`core/tests/snapshots/`) by golden tests. It is the only vm-ops-api, with no standby and no fallback (a broken one is fixed or the VM is recreated): `docs/plans/vm-ops-api-rs/plan.md`, sections 4 and 5.
@@ -134,45 +129,41 @@ The `e2e/*.lua` files are test cases, not packages; wf's device harness runs the
 - Holes today: the layer rules read `crate::x`, `super::x` and `super::super::x` paths and use lists one level in (`use crate::{api, infrastructure::log}`; the util rules `names-infrastructure`, `names-api` and `names-application` in `backend/arch-utils`), and the purity rule (`does-io`) reads `std`/`tokio` `fs net process env signal`, `reqwest`, `axum` and `dirs` the same way for every crate its `files` globs name. `wf check --budget` holds those crates' manifests to the same rule (`backend-core-io-violations`) and the crates against each other (`wf check --layout`, edges pass, from `mayDependOn` in `clis/pipeline/data/package-types.json`: a testkit is reachable through dev-dependencies only, a `library` (an adapter library) names nothing that consumes it, not even as a dev-dependency, and a pure package depends on no `library`; a `rust-group` names only contracts and cores, never another group, an adapter or the rs crate; a `rust-flat-adapter` names no other adapter; `agent-api-*` -> `exec-*` is an allowed contract edge). The `cargo-dep-violations` budget and its hand-written crate lists are gone; `exec-testkit` is no longer limited to five named crates, any typed package whose type has `rust-testkit` in `mayDevDependOn` may dev-depend on it. Only a count catches a core that probes the file system through `Path::exists`, or that calls the system clock or randomness directly (no rule forbids it yet): remote-chat-agent's thread core asks the `Clock` and `IdSource` ports (`backend/remote-chat-agent/core/src/domain/ids.rs`), which the service implements over the system (`rs/src/infrastructure/system.rs`) and the core's tests double (`core/src/testing.rs`, feature `testing`), but `service-core` still makes UUIDs and reads the clock directly (measured 13 Nov 2026: `domain/util.rs` has `uuid_v4`, `random_hex` and `now_ms`, `runs.rs` calls `uuid_v4` twice, and `Instant::now` or `SystemTime::now` appear 15 times in `application/`: `edit_stats`, `attachments`, `one_shot`, `voice_planner`, `log`, `agent_groups/activity`). The budget `core-ambient-calls` (`core_purity::ambient_calls`, limit 17, only shrinks) counts `SystemTime::now`, `Instant::now`, `Uuid::new_v4` and `.exists()` in `service-core`'s sources (not `testing.rs`); the core-purity budget itself reads manifests only, and `service-core` is already in its registry through the `rca-core-crate-does-no-io` globs, so it is held to no I/O crate and no I/O tokio feature. Adapter crates (`opencode`, `speech`, `host`) are held by the ast-grep rule `rca-adapter-crate-names-no-adapter-or-api`: they name no other adapter crate and not `rca-service`.
 - Target: the rules match the layer name anywhere in a use path; new rules forbid I/O in the inner rings and in `api`; ignores name files only; each rule has a planted-violation test; `arch:services` runs from each service package's `lint`. History: `docs/plans/rust-services/standard-crates.md:30-39`.
 
-### 2. TypeScript service
-
-Empty since vm-ops-api moved to Rust (`docs/plans/vm-ops-api-rs/plan.md`). The number stays so the others keep theirs.
-
-### 3. Hexagonal CLI
+### Hexagonal CLI (`rust-cli`)
 
 - Decision (23 Oct 2026, `docs/plans/wf-crate-split/plan.md`): wf is split along its seams into `wf-kit` (option parsing, the help engine, the one dispatcher, `wf_err!`, the repo root, the clock), `secrets`, `wf-bucket`, `pipeline`, `wf-tailnet`, `pipeline`, `deploy`, `rca`, `deploy`, `wf-harness` (the two device nouns together, over `harness-core`, `harness-browser` and `harness-android`, split on 25 Oct 2026), `wf-bench` and `wf-login`, with `wf` (`routes.rs`, the usage row, dead-refs, knowledge, the e2e runners) as the composition root and `wf-testkit` as the shared test kit. This replaces the `wf-core`/adapters target of `docs/plans/hexagonal-architecture/spec.md` (W1-W9 and open question 12). Cargo's dependency graph, which Nx follows, is the layer wall: a crate depends only on the crates below it, so an edit reruns the crates built on it and no others.
 - Rule: a crate owns its ports and ships their doubles behind its feature `testing`; there are no `-mocks` or `-impl` siblings. Each lib has `[lib] test = false` and `doctest = false` and a thin test binary `src/bin/wf-<name>.rs` (about 6 lines over the one dispatcher, mounting only the commands its tests spawn); the crate's `tests/flow.rs` drives that binary through argv. `WF_BIN=<full wf> cargo test -p wf-<name> --test flow` is the parity oracle: the full `wf` serves every thin binary's argv, so a mounting that drifts from `routes.rs` fails it.
 - CLI variant rule: a capability gets a port only where a crate's rules hold a decision worth a test (ship, test, check, device, ask/plan, secret). A thin command has no port: its handler calls the adapter, and the crate's flow test covers it.
-- Today: no layer rule covers the modules inside a crate. wf is 13 crates and about 36k lines. Two port traits exist (`Device`, `clis/harness-core/src/device/mod.rs`, implemented by `harness-browser` and `harness-android` through `Platform`; the secrets `Backend`, `clis/secrets/src/secrets/backend.rs:111`). `wf check --budget` caps `wf-kit` at 1,200 lines (`wf-kit-lines`): every crate depends on it, so any addition reruns every flow test and needs three dependants.
+- Today: no layer rule covers the modules inside a crate. wf is 13 crates and about 36k lines. Two port traits exist (`Device`, `clis/harness-core/src/infrastructure/device/mod.rs`, implemented by `harness-browser` and `harness-android` through `Platform`; the secrets `Backend`, `clis/secrets/src/infrastructure/secrets/backend.rs:111`). `wf check --budget` caps `wf-kit` at 1,200 lines (`wf-kit-lines`): every crate depends on it, so any addition reruns every flow test and needs three dependants.
 - Target checks: ast-grep rules for `clis/` (a crate's pure modules do no I/O; a crate names no crate above it) and a `wf check --budget` entry that counts the I/O sites (`Command::new`, `std::fs`, `std::env`, `std::net`, `cli_http`) outside the modules that own them.
 
-### 4. Small tool
+### Small tool (`ts-tool`; Rust variant: a `rust-cli` crate)
 
 - `src/core/` holds the rules (domain and application merged) and takes its ports as parameters (`decide(payload, { rules, condition, approval, repoRelative })`). It imports only the core, `node:path`, `node:url` and `node:crypto`; never another node built-in (`node:fs` or bare `fs`), React, or the `process`/`window`/`document`/`location` globals, directly or through `globalThis`. `src/adapters/` implements the parameters. `src/ui/` exists only for a page. Entry files at the `src/` root are the composition roots. Rule: entry → {ui, adapters} → core.
 - Rust variant (agent-config-sync): pure modules never import the shell (`fsx`, `sync`, `cli`); a temp checkout is the double.
-- Today: the seams exist (`libraries/hook-runtime/src/dispatch.mjs` takes `run`), but I/O sits inside the guard module (`libraries/hook-runtime/src/guard.mjs`), and the browser harness is six packages, one per layer plus the page, whose walls `shamefullyHoist` (`pnpm-workspace.yaml:120`) makes porous. No check.
+- Today: the seams exist (`libraries/hook-runtime/src/dispatch.mjs` takes `run`), but I/O sits inside the guard module (`libraries/hook-runtime/src/adapters/guard.mjs`), and the browser harness is six packages, one per layer plus the page, whose walls `shamefullyHoist` (`pnpm-workspace.yaml:120`) makes porous. No check.
 - Target checks: an oxlint override for `src/core/` and `src/ui/` run by each tool's `lint` (bare built-ins such as `fs` and `globalThis.process` included), ls-lint whitelists.
 
-### 5. Core library
+### Core library (`rust-lib` with `domain` and `application`)
 
-- Pure modules, port traits, fakes behind a feature. An adapter that several consumers share is its own adapter crate (type 6), not a feature of the core.
-- Today: rca-core's port is `RunHost` (`libraries/rca-core/plugins/ladder/src/run.rs:49`), and since 15 Nov 2026 the core does no I/O: its run-log file left it (only the ladder plugin's flow tests used it, as `libraries/rca-core/plugins/ladder/tests/flow/run_log_file.rs`), and the plugin's own `FileLedgerStore` is the one file store left; the core-does-no-io rule guards rca-core.
+- Pure modules, port traits, fakes behind a feature. An adapter that several consumers share is its own adapter crate (a shared adapter), not a feature of the core.
+- Today: rca-core's port is `RunHost` (`libraries/rca-core/plugins/ladder/src/domain/run.rs:49`), and since 15 Nov 2026 the core does no I/O: its run-log file left it (only the ladder plugin's flow tests used it, as `libraries/rca-core/plugins/ladder/tests/flow/run_log_file.rs`), and the plugin's own `FileLedgerStore` is the one file store left; the core-does-no-io rule guards rca-core.
 
-### 6. Adapter library
+### Adapter library (`rust-lib` with `infrastructure`, or `ts-lib` with `adapters`)
 
 - Flat modules over one outside system; no product rules. The consumer defines its own port over it. cli-http gets no `Transport` trait until a named flow test needs one: wf's use cases are tested over port fakes, and its adapters against loopback fakes (`testing.rs` (removed)).
-- Tests are integration tests against a fake of the outside system (cdp: a fake Chromium; `@lib/browser-client`: a fake `WF_BIN` and a node:http server).
+- Tests are contract tests against a fake of the outside system (cdp: a fake Chromium; `@lib/browser-client`: a fake `WF_BIN` and a node:http server).
 
-### 7. App shell
+### App (`ts-app`)
 
-- `app/`: expo-router. `_layout.tsx` files compose providers, install the logger and crash handler, and wire library ports to shell adapters. Every other route file is a one-line re-export of a feature's `routes/*` module or an `app-shell/` screen. `app-shell/`: shell UI. `lib/`: shell adapters and platform shims, imported only by `app/` and `app-shell/`. The shell reaches a feature only through its barrel, `routes/*` or `testing`; nothing under `features/` imports the shell.
-- Today: feature routes are one-line re-exports, but `app/(app)/(content)/showcase.tsx` is a 298-line screen and dashboards lives in `components/`. There is no `hooks/`, `design-system/` or `config/` directory; the design system is `@lib/tamagui-design-system`. Nothing checks the shell: the app's `lint` is oxlint only (`frontend/mla-tamagui/package.json:12`), and the thin-route lint rule was removed (`docs/plans/after-device-lab/spec.md:42`).
-- Target check: a dependency-cruiser app-shell preset in the app's `lint`.
+- `app/`: expo-router. `_layout.tsx` files compose providers, install the logger and crash handler, and wire library ports to `lib/` adapters. Every other route file is a one-line re-export of a feature's `routes/*` module. `lib/`: platform shims, imported only by `app/`. The app reaches a feature only through its barrel, `routes/*` or `testing`; nothing under `features/` imports the app. The app holds no screen and no component: shell UI is `features/shell` (a presentation feature).
+- Done 2 Dec 2026: the former `app-shell/` folder is gone. The drawer, native chrome bridge, navigation touch boundary, route logger, skin root and Buoy tools live in `frontend/mla-tamagui/features/shell` (`ts-feature`, rings `ui` and `state`), and the crash handler, run id, Buoy policy and Buoy router store live in `frontend/libraries/app-platform` (`ts-lib`, ring `adapters`). `frontend/mla-tamagui` is a `ts-app` with only `app/` and `lib/` of its own.
+- Target check: a dependency-cruiser `ts-app` preset in the app's `lint`.
 
-### 8. Hexagonal feature
+### Feature (`ts-feature`)
 
 Target rings:
-- `domain/`: entities, zod schemas, pure rules, bundled catalogues, and `domain/ports.ts` with one `<Feature>Ports` object. Imports only `domain/`, zod, contracts packages, `@lib/voice-edit-dsl` and `@lib/logging`.
+- `domain/`: entities, zod schemas, pure rules, bundled catalogues, and `domain/ports.ts` with one `<Feature>Ports` object. Imports only `domain/`, zod, contracts packages and `@lib/logging`.
 - `data/`: adapters, each a factory `create<Tech><Port>(config, io?)` with an injectable `fetch`, `WebSocket` or storage. Imports `domain/` only. Network globals appear nowhere else.
 - `state/`: use-case hooks and stores, plus `state/ports.tsx` (the context and `use<Feature>Ports()`, which throws outside its provider). Imports `domain/` only. A store may persist through zustand `persist` and AsyncStorage, which the flow harness stubs (`frontend/libraries/flow-test-harness/src/vitest/flowTestConfig.ts:67-68`).
 - `ui/`: imports `state/` and `domain/`. A native view (WebView, Skia) is ui. Device services (clipboard, Linking, expo-updates) are called where used. The harness has no stub for them: in a flow test they run through react-native-web or the module's own web build. One becomes a port only when a test must drive or observe it.
@@ -184,7 +175,7 @@ Where a new thing goes (an editor, a runner, a recorder):
 - A feature's top level holds the ring folders (`domain/ data/ state/ ui/ di/ routes/ testing/`), the barrel and nothing else. No `core/`, `engine/`, `adapters/`, `helpers/` or `<capability>/` folder holds rings of its own: a folder named for a capability inside a feature is the mistake that `leetcode/code-editor/{core,engine,helperbars}` made.
 - A capability is grouped inside each ring it touches, the capability as the sub-folder and the ring as the parent: `domain/editor/`, `data/editor/cm6/`, `ui/editor/`.
 - Place a file by what it does, asking in this order: it touches I/O, a library or a native API → `data/`; a React hook or store → `state/`; a React view → `ui/`; wiring → `di/`; anything else, which is pure → `domain/`.
-- A capability stays inside the feature that uses it. It becomes a `frontend/libraries/<name>` package only when a second feature needs it, or when it is a pure engine behind a port that needs no app code (`@lib/code-editor-api`). A library is built to its own package type (5, 6, 12), and features never import each other, so a separate "editor feature" that the leetcode feature imports is not an option.
+- A capability stays inside the feature that uses it. It becomes a `frontend/libraries/<name>` package only when a second feature needs it, or when it is a pure engine behind a port that needs no app code (`@lib/code-editor-api`). A library is built to its own role (core library, shared adapter, library with rules), and features never import each other, so a separate "editor feature" that the leetcode feature imports is not an option.
 - An adapter over the library's own wire (the rpc adapters of `@lib/code-editor-api`) lives in the library; an adapter over a technology the app chose (CodeMirror behind `DocumentHost`) lives in the `data/` of the feature that composes it.
 
 Today:
@@ -196,37 +187,37 @@ Today:
 - The test seam is `useDependencyOverrides(key)` (`frontend/libraries/app-di/src/index.tsx:31-36`); keys and shapes are in `docs/solutions/testing/flow-tests-mount-whole-routes.md`. Outside leetcode it is read in ui, state and integration files (coding-agent `ui/ThreadListScreen.tsx:102`, `ui/DispatchRunScreen.tsx:56`, `integration/useGateway.ts:25`; service-report `state/useHealthReportHistory.ts:33`; dashboards `AgentsDashboardScreen.tsx:226`, `InfraDashboardScreen.tsx:229`) and in dev-tools' dead `di/useDevToolsRuntime.ts:7`, never in a live composition root.
 - `ui` imports `data/` in coding-agent (4 files), tamil-writing (4) and leetcode (2, exempt).
 
-Target checks: a hexagonal-feature dependency-cruiser preset (every module sits in a ring, the ring rules, only `di/` composes, feature is a leaf, `no-circular` as error) in each feature's `lint`, the app's `lint` cruising the in-app features in place of the `arch` script, and an oxlint ban on network globals outside `data/`.
+Target checks: a `ts-feature` dependency-cruiser preset (every module sits in a ring, the ring rules, only `di/` composes, feature is a leaf, `no-circular` as error) in each feature's `lint`, the app's `lint` cruising the in-app features in place of the `arch` script, and an oxlint ban on network globals outside `data/`.
 
-### 9. Presentation feature
+### Presentation feature (`ts-feature` with `state ui routes`)
 
-`ui/`, `routes/` and optional local `state/`; no domain, data, di or ports. It becomes type 8 with its first backend call, persisted store or business rule. Today settings fits and passes the shared preset. dev-tools is type 9 only until the open question on dissolving it into the app shell is answered.
+`ui/`, `routes/` and optional local `state/`; no domain, data, di or ports. It carries the other rings of `ts-feature` with its first backend call, persisted store or business rule. Today settings fits and passes the shared preset. dev-tools is a presentation feature only until the open question on dissolving it into the app shell is answered.
 
-### 10. Contracts package
+### Contracts (`rust-lib` with `domain`, or `ts-lib` with `core`)
 
-A flat `src/` of zod schemas and inferred types; zod is the only dependency; no React, React Native, node built-ins or I/O. It exists only while two or more packages consume it; otherwise its schemas belong in the consumer's `domain/`. A wire contract that a Rust service mirrors carries golden JSON fixtures that zod and serde both parse (today `backend/remote-chat-agent/core/src/domain/types.rs` mirrors `@app/remote-chat-agent-contracts` with no check).
+Rust: `domain/` of serde types and `testing/` of golden fixtures (the flat crates move their `src/*.rs` into `domain/`). TypeScript: a `ts-lib` with `core/` of zod schemas and inferred types and `testing/`; zod is the only dependency; no React, React Native, node built-ins or I/O. It exists only while two or more packages consume it; otherwise its schemas belong in the consumer's `domain/`. A wire contract that a Rust service mirrors carries golden JSON fixtures that zod and serde both parse (today `backend/remote-chat-agent/core/src/domain/types.rs` mirrors `@app/remote-chat-agent-contracts` with no check).
 
-### 11. Pure library
+### Pure library (`ts-lib` with `core` and `testing` only)
 
-A flat `src/` with a barrel; no ports, adapters or DI; imports only relative modules and an allow-list of pure dependencies (zod, estree types, react for `@lib/app-di`). No node built-ins, React Native, Expo, globals or workspace packages. Unit tests only. `@lib/app-config` joins as a pure `resolveAppConfig({ env, ... })`; the literal `process.env.EXPO_PUBLIC_X` reads, which Expo inlines only when written out, move to the app's composition root.
+`core/` and `testing/` behind a barrel; no ports, adapters or DI; imports only relative modules and an allow-list of pure dependencies (zod, estree types, react for `@lib/app-di`). No node built-ins, React Native, Expo, globals or workspace packages. Unit tests only. `@lib/app-config` joins as a pure `resolveAppConfig({ env, ... })`; the literal `process.env.EXPO_PUBLIC_X` reads, which Expo inlines only when written out, move to the app's composition root.
 
-### 12. Hexagonal library
+### Library with rules (`ts-lib`)
 
 - Core (types, rules, functions or hooks taking ports as parameters), ports named after the need (`KeyValueStorage`; no port for a device service with one call site), adapters (the only files that import Expo modules or AsyncStorage, or touch `fetch`, `window` or `process.env`; platform forks live here), testing exported as `./testing`. The host app is the composition root. Existing folder names map to roles in each library's dependency-cruiser config.
 - Between packages: no library imports `frontend/mla-tamagui`; a hexagonal library may import `@lib/logging` only, plus the libraries it names in its depcruise `libraries` option (`@lib/code-editor-api` names `webview-rpc`, and only its adapters and testing ring import it); the layout check allows the type-level edge, the preset narrows it to the named package.
 - Today: `@lib/logging` already has ports; no library has a layer check, and six frontend libraries have no `lint` script.
 
-### 13. Component library
+### Component library (`ts-lib` with `core` and `ui`)
 
-`theme/` → `primitives.tsx` and `icons.ts` → `ui/` → `composites/`; `lib/` is a leaf. `primitives.tsx` is the single door to tamagui and `icons.ts` the single door to lucide (`frontend/.oxlintrc.json:62-71`). Not hexagonal: the components are the delivery. Its two I/O touches are chosen by file fork, with no port: key-value storage (`lib/keyValueStore.ts`, plus a `.native.ts` over AsyncStorage as target, because the persisted stores hydrate at import, before the host could inject anything) and the keyboard source.
+`theme/` → `primitives.tsx` and `icons.ts` → `ui/` → `composites/`; `lib/` is a leaf. `primitives.tsx` is the single door to tamagui and `icons.ts` the single door to lucide (`frontend/.oxlintrc.json:62-71`). Not hexagonal: the components are the delivery, with `testing/` for the harness doubles of its stores and sources. Its two I/O touches are chosen by file fork, with no port: key-value storage (`lib/keyValueStore.ts`, plus a `.native.ts` over AsyncStorage as target, because the persisted stores hydrate at import, before the host could inject anything) and the keyboard source.
 
-### 14. Test harness
+### Test harness (`ts-lib` with `adapters`)
 
 A driver API, native-module stubs, and the vitest host wiring as composition root. It stays feature-agnostic: it never ships a feature's doubles and never imports app or feature code. Today `@lib/flow-test-harness` still exports leetcode's audio and voice fakes.
 
-### 15. Glue and 16. Config and data
+### Config and data (`config`); glue is not a package
 
-No rings. Glue is flat, one file per entry point, and holds no decision; a decision moves into wf (root rule: capability goes in a `clis/*` package) or into a small tool. Config is guarded by format checks and static contract tests owned by a package.
+`config` has no rings: flat files, no decision. Glue (a script that only sequences other programs) is not a package: one file per entry point, and a decision in it moves into wf (root rule: capability goes in a `clis/*` package) or into a `small-tool`. Config is guarded by format checks and static contract tests owned by a package.
 
 ## Where each rule runs today
 
@@ -235,41 +226,93 @@ No rings. Glue is flat, one file per entry point, and holds no decision; a decis
 | Rust layer direction | ast-grep, `backend/arch-rules/` | `pnpm run arch:services` | when a matching file is staged (`lefthook.yml:41-44`) | no |
 | Rust folder layout | ls-lint, `.ls-lint.yml` | `pnpm run arch:services` | same | no |
 | Rust `core` cannot use `rs`, axum, reqwest | Cargo | any build | compile | yes |
-| Rust `core` names no I/O crate and builds tokio without `fs`, `net`, `process`, `signal`, `io-util` (the workspace tokio carries none either) | manifests read by `clis/pipeline-architecture/src/core_purity.rs`, the `backend-core-io-violations` budget | `wf check --budget` | every commit | yes, with the budget in `wf check --staged` |
-| Package-feature layers | dependency-cruiser, `frontend/feature-kit/depcruise.presets.cjs` | each package's `lint` | no (gap below) | yes, typecheck-lint-unit-tests (`clis/pipeline/src/test_plan.rs:19`) |
+| Rust `core` names no I/O crate and builds tokio without `fs`, `net`, `process`, `signal`, `io-util` (the workspace tokio carries none either) | manifests read by `clis/pipeline-architecture/src/infrastructure/core_purity.rs`, the `backend-core-io-violations` budget | `wf check --budget` | every commit | yes, with the budget in `wf check --staged` |
+| Package-feature layers | dependency-cruiser, `frontend/feature-kit/depcruise.presets.cjs` | each package's `lint` | no (gap below) | yes, typecheck-lint-unit-tests (`clis/pipeline/src/infrastructure/test_plan.rs:19`) |
 | in-app feature layers and the shell | dependency-cruiser presets, `frontend/mla-tamagui/.dependency-cruiser.cjs` | `pnpm --filter mla-tamagui run lint` | `wf check --staged` | yes |
 | No `vi.mock` in flow tests | oxlint, `frontend/.oxlintrc.json:125-135` | the package's `lint` | where that lint runs | yes |
 
-Nothing checks: tamil-writing, dashboards, the app shell, feature entry points and cross-feature imports, `frontend/libraries`, `libraries/`, `tooling/` or `clis/`. The architecture workflow (`.github/workflows/architecture.yml`) runs the `arch` and `arch:services` scripts too, but only on `workflow_dispatch` (:16-17).
+Nothing checks: tamil-writing, dashboards, the app, feature entry points and cross-feature imports, `frontend/libraries`, `libraries/`, `tooling/` or `clis/`. The architecture workflow (`.github/workflows/architecture.yml`) runs the `arch` and `arch:services` scripts too, but only on `workflow_dispatch` (:16-17).
 
-Pre-commit gap: `wf check --staged` runs the `lint` of the package that owns each staged file, found through a fixed list of parent directories (`clis/pipeline/src/verify.rs:285`). The list has no `frontend/mla-tamagui/features` or `frontend/libraries` entry, so a feature-package file falls to the app's `lint`, which skips the package directories (`frontend/mla-tamagui/package.json:12`), and a `frontend/libraries` file falls to the root `lint`, which skips `frontend/**` (`package.json:14`). It also runs `lint` only for staged JavaScript and TypeScript files (`verify.rs:167-169,364-365`): a staged `.rs` or `.yml` file reaches no package `lint`, only lefthook's `service-architecture` glob job. Target: owners come from the pnpm workspace listing `clis/pipeline/src/verify.rs` already reads for typecheck and tests.
+Pre-commit gap: `wf check --staged` runs the `lint` of the package that owns each staged file, found through a fixed list of parent directories (`clis/pipeline/src/infrastructure/verify.rs:285`). The list has no `frontend/mla-tamagui/features` or `frontend/libraries` entry, so a feature-package file falls to the app's `lint`, which skips the package directories (`frontend/mla-tamagui/package.json:12`), and a `frontend/libraries` file falls to the root `lint`, which skips `frontend/**` (`package.json:14`). It also runs `lint` only for staged JavaScript and TypeScript files (`verify.rs:167-169,364-365`): a staged `.rs` or `.yml` file reaches no package `lint`, only lefthook's `service-architecture` glob job. Target: owners come from the pnpm workspace listing `clis/pipeline/src/infrastructure/verify.rs` already reads for typecheck and tests.
 
-- **No crate declares a workspace crate its sources never name** (`wf check --unused-workspace-deps`, part of `wf check --budget`; `clis/pipeline-architecture/src/workspace_deps.rs`). Such an edge reruns the dependant whenever the dependency changes, and there is no allowance list. The blast-radius budget (a per-crate radius, and no edge from a low-level crate to a heavy one) was retired on 15 Nov 2026 by the owner's decision: how far a change reaches is limited by versioning a library (`libraries.json`), not by a budget on the monorepo graph.
+- **No crate declares a workspace crate its sources never name** (`wf check --unused-workspace-deps`, part of `wf check --budget`; `clis/pipeline-architecture/src/infrastructure/workspace_deps.rs`). Such an edge reruns the dependant whenever the dependency changes, and there is no allowance list. The blast-radius budget (a per-crate radius, and no edge from a low-level crate to a heavy one) was retired on 15 Nov 2026 by the owner's decision: how far a change reaches is limited by versioning a library (`libraries.json`), not by a budget on the monorepo graph.
 
 ## How to add a rule
 
 - Put it in the owning package's `lint`, so CI's typecheck-lint-unit-tests stage runs it. No architecture rule lives only in a manual workflow.
-- Make it reach pre-commit and the cache. `wf check --staged` runs a `lint` only when a staged file is JavaScript or TypeScript (`clis/pipeline/src/verify.rs:167-169,364-365`), so a rule over `.rs` or `.yml` files also needs its source, rule and test paths in the `service-architecture` glob (`lefthook.yml:43`). Its rule and test files must be inputs of that `lint` in `nx.json` (the `sharedGlobals` at `nx.json:7-17` hold none today), or a rule-only change replays a cached pass.
+- Make it reach pre-commit and the cache. `wf check --staged` runs a `lint` only when a staged file is JavaScript or TypeScript (`clis/pipeline/src/infrastructure/verify.rs:167-169,364-365`), so a rule over `.rs` or `.yml` files also needs its source, rule and test paths in the `service-architecture` glob (`lefthook.yml:43`). Its rule and test files must be inputs of that `lint` in `nx.json` (the `sharedGlobals` at `nx.json:7-17` hold none today), or a rule-only change replays a cached pass.
 - Land it green with a ratchet: today's violations as named files (ast-grep `ignores`, or a dependency-cruiser known-violations baseline read with `--ignore-known`). Each migration unit deletes its own entries.
 - Prove it fires: a planted-violation test with one bad and one good example per rule (`ast-grep test` over rule tests; dependency-cruiser's `cruise()` over planted fixtures). `ast-grep test` passes with zero tests, so the check also asserts `N passed` with N equal to the rule count.
 - No Nx module-boundary rule. Nx stays for task caching (`nx.json`); its tags carry no rule.
 
 ## Tests per ring
 
-Test types are those of `docs/solutions/testing/verification-ladder.md`.
+Test types are those of `docs/solutions/testing/verification-ladder.md`. "Replaced by a stand-in" names what the test swaps out so it does not touch the real thing; "nothing" means the ring is tested against its real code.
 
-| Ring | Test type | Doubled | Example |
+| Ring | Test type | Replaced by a stand-in | Example |
 | --- | --- | --- | --- |
 | domain | unit | nothing | tamil-writing's glyph rules; `#[cfg(test)]` beside a Rust domain function |
 | application | unit | the package's own port fakes | a leetcode-backend use case over `FakeLeetcode` and `FixedClock` (`backend/leetcode-backend/core/src/testing.rs`) |
-| driven adapter | flow when the transport is an object passed in; integration when it is a loopback server or a stub binary on `PATH` (`verification-ladder.md:44`); a contract test when one generic test runs against the fake and the real adapter | the transport: an injected `fetchImpl` or storage stub, a temp dir, a loopback server, a stub binary | `@lib/browser-client` against a fake `WF_BIN` and an HTTP server (integration) |
+| driven adapter | contract: one generic test runs against the stand-in and against the real adapter over a loopback server, a temp dir or a stub binary on `PATH`; flow when the transport is an object passed in. Both run in-process, so by `verification-ladder.md` neither is an integration test | the transport: an injected `fetchImpl` or storage stub, a temp dir, a loopback server, a stub binary | `@lib/browser-client` against a fake `WF_BIN` and an HTTP server (contract) |
+| the built binary or image | integration: the real service started as it runs in production (its binary, process or image), with only the traffic to the services around it replaced; this is where the adapters are shown to reach their dependencies the expected way, a real one or a fake faithful enough to prove the mechanics | the services around it | `tests/blackbox` of the agent service; a package's `test:integration` script |
 | composition root and driving adapters | flow | ports only, plus native modules the harness stubs | a route through `createFlowApp` with `overrides`; a service's `api::app` driven with `oneshot` over core fakes |
+| ui (`ts-lib`, `ts-tool` pages) | one flow per exported screen or component family | ports only | a skin's screens rendered through `createFlowApp` |
+| app and lib (`ts-app`) | one flow per route in `tests/` over each feature's `testing/` fakes; `lib/` shims by unit test | ports only, plus native modules the harness stubs | `frontend/mla-tamagui/tests/flow` |
+| testing | a double passes the same contract test as the real adapter; a golden fixture is parsed by both zod and serde | nothing | `exec-testkit`'s fakes against the `agent-api-*` contract tests |
 | the whole system | deployment verification, browser or Android e2e, runbook | nothing | `test:verify:deployed`; `e2e/editor-typing.lua` |
+
+### Where tests live
+
+A test lives in the ring it tests, so a staged path maps to one ring and the gate runs that ring's tests only (issue 117, A1). No test sits at a package root outside a ring.
+
+| Package type | Unit | Flow | Contract (adapters) | Stand-ins |
+| --- | --- | --- | --- | --- |
+| `ts-feature`, `ts-lib`, `ts-tool` | `<ring>/__tests__/*.test.ts` for `domain`, `state`, `core` | `ui/__tests__/*.flow.test.tsx`: one per route; a wiring smoke in `di/__tests__/` | `data/__tests__/` or `adapters/__tests__/`: one contract test per port against the fake and the real adapter | `testing/` |
+| `ts-app` | none | `tests/`: every feature route mounted through `createFlowApp`; the one root test folder allowed | none | none; it uses each feature's `testing/` |
+| `rust-service`, `rust-lib` | `#[cfg(test)] mod tests` beside the code in `domain/` and `application/` | `tests/flow/`: the `api` ring, `oneshot` over core fakes | `tests/contract/`: the `infrastructure` ring against a loopback server, temp dir or stub binary | `testing/` (feature `testing`) |
+| `rust-cli` | `#[cfg(test)]` beside the code in `domain/` | `tests/flow/`: the `bin` ring, one flow per command through argv with `wf-testkit` | `tests/contract/`: the `infrastructure` ring | `testing/` |
+
+Integration tests are not in a ring: a package runs its `test:integration` script (a black-box suite that starts the real binary, process or image) at push and in CI, never at pre-commit. Existing files named `tests/integration*.rs` run in-process against the crate's API, so they are contract tests under this table and are to be renamed `tests/contract*` (issue 117, G1).
+
+Scoped runs: TypeScript `vitest run <package>/<ring>/` (`test:unit:<ring>`); Rust `cargo test -p <crate> --lib <ring>::` for unit tests, `--test flow` and `--test integration` for the other two. Target check: `wf check --layout` fails a test file outside a ring (a planted-violation flow test).
+
+### The smallest set per ring, and when it runs
+
+A ring needs only the tests that fail when its own behavior breaks; a rule already covered by an inner ring's test is not tested again outside it.
+
+| Ring | Package types | Smallest set | Runs at pre-commit when | Runs at pre-push and in CI |
+| --- | --- | --- | --- | --- |
+| domain | TypeScript feature, Rust core | one unit test per rule and edge case (`#[cfg(test)]` beside a Rust function) | a `domain/` file changed (Rust: `cargo test --lib -- domain::` of that crate) | always for the package |
+| application | Rust core | one use-case test per behavior over the package's port fakes | an `application/` file changed: `cargo test --lib -- application::` of that crate | with the crate's tests when `application/` or `domain/` changed |
+| data | TypeScript feature | one contract test per port, run against the fake and the real adapter | a `data/` file changed | when `data/` or `domain/` changed |
+| state | TypeScript feature | one hook test per behavior, over port fakes | a `state/` file changed | when `state/` or `domain/` changed |
+| ui | TypeScript feature | one flow per route, never one per component | a `ui/` file changed | when `ui/`, `state/` or `domain/` changed |
+| di | TypeScript feature | one wiring smoke: the composition root boots with the real adapters | a `di/` file changed | when any ring below changed |
+| routes | TypeScript feature | covered by the ui flow of the route it mounts | a `routes/` file changed | when `ui/` or `di/` changed |
+| adapters | TypeScript library | one contract test per adapter, as for `infrastructure` | arch rules only | with the crate's or package's tests when `adapters/` changed |
+| bin | Rust | one thin-binary flow per command (a CLI spawns its `src/bin` through argv) or the service's assembly function | arch rules only | with the crate's tests |
+| core | TypeScript library | unit tests as for `domain`: one per rule and edge case | a `core/` file changed | with the package's tests |
+| ports | TypeScript library | types only, no tests; a port is exercised through the adapter contract test | arch rules only | with the package's tests |
+| testing | every ring package | no tests of its own; a double is exercised by the rings that use it, and by one contract test against the real adapter | the ring's arch rule only | with the package's tests |
+| infrastructure | Rust | one contract test per adapter against a loopback server, temp dir or stub binary | arch rules only | with the crate's tests when `infrastructure/` changed |
+| api | Rust service | one `oneshot` flow per route over core fakes | arch rules only | with the crate's tests when `api/` or the core changed |
+
+The Rust `infrastructure`, `api` and `bin` rings run no tests at pre-commit: the staged gate runs the architecture rules (ast-grep, ls-lint) and the budget scan, plus `cargo test --lib` filtered to the `domain::` and `application::` rings of each crate with a staged file in them (`rust_ring_gate`); `wf test run --stage` runs each crate's tests at push through the Nx graph. A pipeline flow test fails when a ring of these package types has no row in this table.
+
+At pre-commit a change runs lint and unit tests of the layer it touched, plus the contract tests (`data`, `adapters`) of the layers that import it. The other layers that import it run at pre-push and in CI, so a domain edit does not rerun every consumer on each commit. The typecheck stays package-wide, so a type break in a consumer still fails the commit.
 
 - A unit test never mounts a route, starts a server or binary, or spawns a process.
 - A flow test boots the real composition root; its only injection is at ports. Frontend: `overrides: { '<key>': Partial<Ports> }` read by the composition root. Rust: the assembly function `main` calls, with core fakes and config passed as a struct. wf: each crate's flow tests spawn its thin binary through argv (the crate-split decision D1; the in-process `run(argv, world, io)` of the older spec is dropped), with the outside world doubled by `wf-testkit` and by the doubles of the crate that owns the port. Target for small tools: the entry function with fake adapter parameters.
 - Doubles live with the port's owner, never in a production ring and never as an env switch in production code.
 - No `vi.mock` of a project module in a flow test (oxlint rejects it, `frontend/.oxlintrc.json:126-134`). The target adds oxlint bans on `vi.spyOn` in flow tests and on `vi.mock` in library tests; neither is checked today.
+
+## Which rings still lack their tests, and the check that holds the line
+
+Each package type names the kind of test its rings need (`ringTests` in `clis/pipeline/data/package-types.json`, the same kinds as the tables above: `unit`, `contract`, `flow`). `wf check --layout` has a `tests` pass: a ring directory that exists and holds no test of its kind is a finding. TypeScript: a `*.test.*` file anywhere in the ring. Rust: a `#[test]` in the ring for `unit`; for `contract` and `flow` a `#[test]` in the ring or a file or folder of the crate's `tests/` named `contract*` (the older `integration*` counts) or `flow*`. The findings that existed when the pass was introduced (58, 2 Dec 2026) are recorded in `clis/pipeline/data/layout-known.json`; the file only shrinks, so a new ring without its test fails the check and a test that lands removes its entry. The commit that introduced the pass was allowed to record the existing gaps once (`passes` in the known file).
+
+What the check cannot see: that a test is a good one, or that a flow or integration journey exists. It proves that no layer has no test of its kind; the journeys are the integration and e2e tiers above, which sit outside the rings.
+
+The gaps still open are the `tests` entries of `clis/pipeline/data/layout-known.json` (listed by package in issue 117, G1, with a box each); adding a test in the ring and running `wf check --layout --write-known` removes its entry.
 
 ## Retired
 
@@ -279,6 +322,6 @@ Test types are those of `docs/solutions/testing/verification-ladder.md`.
 - **Package per layer**: pnpm hoisting makes the walls porous; a TypeScript layer is a folder checked by lint.
 - **The Feature Triad** (contracts, `-impl` and `-mocks` siblings): a feature is one package whose doubles ship from its `testing` entry.
 - **convention-lint and the dropped lint rules** (`root.test-tier-matches-layer`, `root.test-smells-clean`, `no-direct-io-in-feature-ui`, `thin-route`): the tooling is gone; their intent is in the target checks above.
-- **"The slim wf: hexagonal, one esbuild bundle"** (`docs/plans/greenfield/requirements.md:269`): wf is a set of Rust crates (`clis/wf-*`); its target is type 3.
-- **The five package categories** (`ui-feature`, `backend-service`, `cli-tool`, `eslint-plugin`, `pure-logic`, goal `docs/goals/2026-08-22-coverage-debt-and-browser-consolidation.md`): superseded by the 16 package types.
+- **"The slim wf: hexagonal, one esbuild bundle"** (`docs/plans/greenfield/requirements.md:269`): wf is a set of Rust crates (`clis/wf-*`); its target is a `rust-cli` crate.
+- **The five package categories** (`ui-feature`, `backend-service`, `cli-tool`, `eslint-plugin`, `pure-logic`, goal `docs/goals/2026-08-22-coverage-debt-and-browser-consolidation.md`): superseded by the eight package types above.
 - **The other files in `docs/archive/README.md`** are history; where one disagrees with this doc, this doc wins. Three hold concepts this list retires or keeps: `two-tier-di-containers.md` and `feature-triad.md` (retired above) and `di-builds-graph-app-boots-it.md` (kept: the composition root builds the graph, the entry point runs it). `cycle-avoidance-patterns.md` and `splitting-writes-not-state.md` still teach the retired feature chain with `data/` below `state/`.

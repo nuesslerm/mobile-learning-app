@@ -36,6 +36,7 @@ pub struct RequestTarget {
     pub thread: String,
     pub request: String,
     pub question: bool,
+    pub plan: bool,
     pub question_count: Option<usize>,
     pub pending: bool,
 }

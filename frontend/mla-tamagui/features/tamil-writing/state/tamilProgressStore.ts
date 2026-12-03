@@ -48,68 +48,78 @@ const EMPTY_PROGRESS: CharacterProgress = {
   lastPracticedAt: 0,
 };
 
+let hydration: Promise<void> | undefined;
+
 export const useTamilProgressStore = create<TamilProgressState>()(
   persist(
-    (set, get) => ({
-      characters: {},
-      totalAttempts: 0,
+    (set, get, api) => {
+      // The saved progress is read once, when the first screen that shows it subscribes: never during a render or an import.
+      const subscribe = api.subscribe;
+      api.subscribe = (listener) => {
+        hydration ??= Promise.resolve(useTamilProgressStore.persist.rehydrate());
+        return subscribe(listener);
+      };
+      return {
+        characters: {},
+        totalAttempts: 0,
 
-      recordAttempt: (characterId, outcome, attemptId) => {
-        if (!characterId) return;
+        recordAttempt: (characterId, outcome, attemptId) => {
+          if (!characterId) return;
 
-        const current = get().characters[characterId] ?? EMPTY_PROGRESS;
-        if (attemptId && current.attemptId === attemptId) return set({});
-        const mastery = nextMastery(current.mastery, outcome);
+          const current = get().characters[characterId] ?? EMPTY_PROGRESS;
+          if (attemptId && current.attemptId === attemptId) return set({});
+          const mastery = nextMastery(current.mastery, outcome);
 
-        Logger.info('tamil.practice.attempt', {
-          characterId,
-          outcome,
-          from: current.mastery,
-          to: mastery,
-        });
+          Logger.info('tamil.practice.attempt', {
+            characterId,
+            outcome,
+            from: current.mastery,
+            to: mastery,
+          });
 
-        return set((state) => ({
-          totalAttempts: state.totalAttempts + 1,
-          characters: {
-            ...state.characters,
-            [characterId]: {
-              mastery,
-              attempts: current.attempts + 1,
-              lastPracticedAt: Date.now(),
-              attemptId,
+          return set((state) => ({
+            totalAttempts: state.totalAttempts + 1,
+            characters: {
+              ...state.characters,
+              [characterId]: {
+                mastery,
+                attempts: current.attempts + 1,
+                lastPracticedAt: Date.now(),
+                attemptId,
+              },
             },
-          },
-        }));
-      },
+          }));
+        },
 
-      masteryOf: (characterId) =>
-        clampMastery(get().characters[characterId]?.mastery ?? MASTERY_MIN),
+        masteryOf: (characterId) =>
+          clampMastery(get().characters[characterId]?.mastery ?? MASTERY_MIN),
 
-      masteryMap: () => {
-        const entries = Object.entries(get().characters).map(
-          ([id, progress]) => [id, clampMastery(progress.mastery)] as const
-        );
-        return Object.fromEntries(entries);
-      },
+        masteryMap: () => {
+          const entries = Object.entries(get().characters).map(
+            ([id, progress]) => [id, clampMastery(progress.mastery)] as const
+          );
+          return Object.fromEntries(entries);
+        },
 
-      resetLesson: (characterIds) => {
-        Logger.info('tamil.progress.reset_lesson', {
-          characters: characterIds.length,
-        });
-        set((state) => {
-          const characters = { ...state.characters };
-          for (const id of characterIds) delete characters[id];
-          return { characters };
-        });
-      },
+        resetLesson: (characterIds) => {
+          Logger.info('tamil.progress.reset_lesson', {
+            characters: characterIds.length,
+          });
+          set((state) => {
+            const characters = { ...state.characters };
+            for (const id of characterIds) delete characters[id];
+            return { characters };
+          });
+        },
 
-      resetAll: () => {
-        Logger.info('tamil.progress.reset_all', {
-          characters: Object.keys(get().characters).length,
-        });
-        set({ characters: {}, totalAttempts: 0 });
-      },
-    }),
+        resetAll: () => {
+          Logger.info('tamil.progress.reset_all', {
+            characters: Object.keys(get().characters).length,
+          });
+          set({ characters: {}, totalAttempts: 0 });
+        },
+      };
+    },
     {
       name: 'tamil-writing-progress',
       version: 1,

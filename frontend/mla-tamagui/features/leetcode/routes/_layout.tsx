@@ -1,10 +1,11 @@
+import { profiledRoute } from '@lib/app-platform';
 import { SkinThemeBoundary } from '@lib/skin';
 import { Stack } from 'expo-router';
 
 import { LeetCodeLiveContainer } from '../di/LeetCodeContainer';
 import { LeetCodeFixtureOverrides } from '../di/fixtureOverrides';
 
-export default function LeetCodeLayout() {
+function LeetCodeLayout() {
   return (
     <LeetCodeFixtureOverrides>
       <LeetCodeLiveContainer>
@@ -82,3 +83,5 @@ export default function LeetCodeLayout() {
     </LeetCodeFixtureOverrides>
   );
 }
+
+export default profiledRoute('leetcode/_layout', LeetCodeLayout);

@@ -26,6 +26,7 @@ export type ConsoleRuntime = {
   onRevealed: (line: number) => void;
   /** The answer was dropped because the code moved while it ran. */
   onStale: () => void;
+  onOpenChange?: (open: boolean) => void;
 };
 
 export type ConsoleOutcome = { plan: RunPlan; result: ConsoleResult; marked: boolean };
@@ -41,8 +42,10 @@ export type ConsoleState = {
   pending: RunMode | null;
   outcome: ConsoleOutcome | null;
   fieldError: { name: string; message: string } | null;
+  setEditorAttached: (attached: boolean) => void;
   openConsole: (tab?: ConsoleTab) => void;
   closeConsole: (reason: ConsoleCloseReason) => void;
+  handleHardwareBack: () => boolean;
   setTab: (tab: ConsoleTab) => void;
   select: (id: string) => void;
   addCase: () => string | null;
@@ -70,14 +73,11 @@ export function useConsole(problem: Blind75Problem | undefined, runtime: Console
   const [outcome, setOutcome] = React.useState<ConsoleOutcome | null>(null);
   const [fieldError, setFieldError] = React.useState<{ name: string; message: string } | null>(null);
   const sourceRef = React.useRef<string | null>(null);
-  const mountedRef = React.useRef(true);
+  const editorAttached = React.useRef(true);
   const runtimeRef = React.useRef(runtime);
   runtimeRef.current = runtime;
-  React.useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
+  const setEditorAttached = React.useCallback((attached: boolean) => {
+    editorAttached.current = attached;
   }, []);
 
   const drafts = useConsoleCasesStore((state) => (problemId ? state.drafts[problemId] : undefined)) ?? EMPTY_DRAFTS;
@@ -91,7 +91,10 @@ export function useConsole(problem: Blind75Problem | undefined, runtime: Console
   const openConsole = React.useCallback(
     (next: ConsoleTab = 'testcase') => {
       setTabState(next);
-      if (!openRef.current) Logger.info('editor_v2.console.open', { problemId, tab: next });
+      if (!openRef.current) {
+        Logger.info('editor_v2.console.open', { problemId, tab: next });
+        runtimeRef.current.onOpenChange?.(true);
+      }
       openRef.current = true;
       setOpen(true);
     },
@@ -99,12 +102,21 @@ export function useConsole(problem: Blind75Problem | undefined, runtime: Console
   );
   const closeConsole = React.useCallback(
     (reason: ConsoleCloseReason) => {
-      if (openRef.current) Logger.info('editor_v2.console.close', { problemId, reason });
+      if ((reason === 'back' || reason === 'plan-tab') && pendingRef.current) return;
+      if (openRef.current) {
+        Logger.info('editor_v2.console.close', { problemId, reason });
+        runtimeRef.current.onOpenChange?.(false);
+      }
       openRef.current = false;
       setOpen(false);
     },
     [problemId]
   );
+  const handleHardwareBack = React.useCallback(() => {
+    if (!openRef.current) return false;
+    closeConsole('back');
+    return true;
+  }, [closeConsole]);
   const setTab = React.useCallback((next: ConsoleTab) => setTabState(next), []);
   const select = React.useCallback((id: string) => problemId && store.getState().select(problemId, id), [problemId, store]);
   const addCase = React.useCallback(() => (problem ? store.getState().addCase(problem) : null), [problem, store]);
@@ -175,7 +187,7 @@ export function useConsole(problem: Blind75Problem | undefined, runtime: Console
         mode: `console-${mode}`,
       });
       pendingRef.current = false;
-      if (!mountedRef.current) return;
+      if (!editorAttached.current) return;
       setPending(null);
       if (done.kind === 'discarded') {
         Logger.info('editor_v2.console.run_end', { problemId, mode, verdict: 'discarded', ms: done.ms });
@@ -191,7 +203,7 @@ export function useConsole(problem: Blind75Problem | undefined, runtime: Console
       const place = 'errorAt' in result ? result.errorAt : undefined;
       if (!place) return;
       const jumped = await runtimeRef.current.errorJump.show(done.checkpoint, place);
-      if (jumped.kind === 'shown' && mountedRef.current) setOutcome((was) => (was && was.result === result ? { ...was, marked: true } : was));
+      if (jumped.kind === 'shown' && editorAttached.current) setOutcome((was) => (was && was.result === result ? { ...was, marked: true } : was));
     },
     [problem, problemId, store, openConsole, clearResult]
   );
@@ -230,8 +242,10 @@ export function useConsole(problem: Blind75Problem | undefined, runtime: Console
     pending,
     outcome,
     fieldError,
+    setEditorAttached,
     openConsole,
     closeConsole,
+    handleHardwareBack,
     setTab,
     select,
     addCase,

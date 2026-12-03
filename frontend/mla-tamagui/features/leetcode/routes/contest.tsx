@@ -1,11 +1,12 @@
+import { profiledRoute } from '@lib/app-platform';
 import { useSkinTheme } from '@lib/skin';
 import { CompactIconButton, Icon, PlacedText } from '@lib/skin/ui';
 import { backOrReplace, useRouteNavigation } from '../ui/useRouteAction';
 import { router, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ContestClock } from '../ui/library/ContestClock';
 import { libraryArtwork } from '../ui/library/libraryArtwork';
 import { LibraryDock } from '../ui/library/LibraryDock';
 
@@ -16,24 +17,7 @@ const prizes = [
   ['30th, 530th, 1024th, 1337th, and 2048th', 'LeetCode Big O Notebook'],
 ];
 
-function ContestClock({ color }: { color: string }) {
-  const starts = Date.parse('2026-11-29T02:30:00Z');
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    if (Date.now() >= starts) return;
-    const clock = setInterval(() => {
-      const next = Date.now();
-      setNow(next);
-      if (next >= starts) clearInterval(clock);
-    }, 1000);
-    return () => clearInterval(clock);
-  }, [starts]);
-  const seconds = Math.max(0, Math.ceil((starts - now) / 1000));
-  const time = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60].map((value) => String(value).padStart(2, '0')).join(':');
-  return <PlacedText style={[styles.metadata, { color }]}>{seconds ? `●  Starts in ${Math.floor(seconds / 86400)}d ${time}` : 'Contest started'}</PlacedText>;
-}
-
-export default function WeeklyContestRoute() {
+function WeeklyContestRoute() {
   const { leave, pushRoute } = useRouteNavigation();
   const colors = useSkinTheme().compact;
   const { top, bottom } = useSafeAreaInsets();
@@ -82,3 +66,5 @@ const styles = StyleSheet.create({
   paragraph: { marginTop: 12, fontSize: 16.5 },
   prize: { flexDirection: 'row', gap: 9, paddingHorizontal: 18, marginTop: 20 },
 });
+
+export default profiledRoute('leetcode/contest', WeeklyContestRoute);

@@ -2,10 +2,10 @@
 status: open
 area: rca-parity
 paths:
-  - "clis/orca-serve/map-hosted/src/project.rs"
-  - "clis/rca-exec/src/hosted/**"
+  - "clis/orca-serve/map-hosted/src/domain/project.rs"
+  - "clis/rca-exec/src/domain/hosted/**"
   - "libraries/agent-api/exec-hosted/**"
-  - "libraries/agent-api/agent-api-hosted/src/project.rs"
+  - "libraries/agent-api/agent-api-hosted/src/domain/project.rs"
   - "backend/remote-chat-agent/group-hosted/src/**"
 opened: 2026-11-20
 last_verified: 2026-11-21

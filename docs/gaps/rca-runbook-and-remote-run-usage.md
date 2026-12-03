@@ -2,8 +2,8 @@
 status: open
 area: rca
 paths:
-  - "clis/rca/src/dispatch_run.rs"
-  - "clis/rca/src/runbook.rs"
+  - "clis/rca/src/infrastructure/dispatch_run.rs"
+  - "clis/rca/src/infrastructure/runbook.rs"
   - "backend/remote-chat-agent/service-core/src/application/runs.rs"
 opened: 2026-10-27
 last_verified: 2026-10-30

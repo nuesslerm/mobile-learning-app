@@ -1,10 +1,10 @@
 //! The recorded exchanges of the executor contract (`libraries/agent-api/exec-*/tests/fixtures`), replayed through the real channel client on a
 //! real directory: what rca sends and what the executor must answer, frame by frame. The service replays the same files against its own side
-//! (`backend/remote-chat-agent/rs/tests/flow/contracts.rs`).
+//! (`backend/remote-chat-agent/service/tests/flow/contracts.rs`).
 use super::{accept, recv, send, until_result, until_result_events, wait_for, Seen};
 use exec_proto::testing::{Exchange, Fixture, Setup};
-use rca_exec::adapters::exec_channel::ExecChannel;
-use rca_exec::adapters::local_executor::LocalExecutor;
+use rca_exec::infrastructure::exec_channel::ExecChannel;
+use rca_exec::infrastructure::local_executor::LocalExecutor;
 use rca_exec::domain::ToolExecutor;
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};

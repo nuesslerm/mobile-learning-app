@@ -2,8 +2,9 @@ import { useSkinTheme } from '@lib/skin';
 import { useKeyboardFrame } from '@lib/keyboard';
 import { Row } from '@lib/skin/layout';
 import { Badge, Button, IconButton, PlacedInput, PlacedText, Text } from '@lib/skin/ui';
-import type { PlanStep } from '@lib/voice-edit-dsl';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import type { PlanStep } from '../../domain/voice/planSteps';
+import { useOnUnmount } from '@lib/effects';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 
 import { useLiveTranscript } from '../state/useLiveTranscript';
@@ -65,9 +66,11 @@ export function PlanTab({
   const [editDraft, setEditDraft] = useState('');
   const [draft, setDraft] = useState('');
   const editIdRef = useRef(`plan-${Date.now().toString(36)}`);
-  const stoppedRef = useRef(false);
+  const [finishing, setFinishing] = useState(false);
+  const hostRef = useRef<ComponentRef<typeof View> | null>(null);
 
-  const live = useLiveTranscript({ editId: editIdRef.current });
+  const { cancel, listening, start, stop, text } = useLiveTranscript({ editId: editIdRef.current });
+  useOnUnmount(cancel);
   const keyboard = useKeyboardFrame();
   // Android already reports the keyboard inset in the window frame.
   const composerInset = Platform.OS === 'android' ? 0 : keyboard.height;
@@ -78,22 +81,19 @@ export function PlanTab({
     applyEdit,
   });
 
-  useEffect(() => {
-    if (!live.listening && stoppedRef.current && live.text.trim()) {
-      stoppedRef.current = false;
-      addBlock(problemId, live.text, 'voice');
+  const toggleMic = useCallback(async () => {
+    if (!listening) {
+      await start();
+      return;
     }
-  }, [addBlock, live.listening, live.text, problemId]);
 
-  const toggleMic = useCallback(() => {
-    if (live.listening) {
-      stoppedRef.current = true;
-      void live.stop();
-    } else {
-      stoppedRef.current = false;
-      void live.start();
+    setFinishing(true);
+    const transcript = await stop();
+    if (hostRef.current) {
+      if (transcript.trim()) addBlock(problemId, transcript, 'voice');
+      setFinishing(false);
     }
-  }, [live.listening, live.start, live.stop]);
+  }, [addBlock, listening, problemId, start, stop]);
 
   const commitEdit = useCallback(() => {
     if (editingId) setStepText(problemId, editingId, editDraft);
@@ -107,7 +107,7 @@ export function PlanTab({
   }, [addBlock, draft, problemId]);
 
   return (
-    <View testID="ProblemPlanTab" style={{ flex: 1, width: '100%' }}>
+    <View ref={hostRef} testID="ProblemPlanTab" style={{ flex: 1, width: '100%' }}>
       {canRealize ? null : (
         <PlacedText testID="ProblemPlanRealizeHint" style={{ fontSize: 13, color: colors.textSecondary, paddingHorizontal: 13, paddingTop: 7 }}>
           Opening the editor…
@@ -201,13 +201,14 @@ export function PlanTab({
         <Row align="center" gap="sm">
           <IconButton
             testID="ProblemPlanMicButton"
-            icon={live.listening ? 'square' : 'mic'}
-            accessibilityLabel={live.listening ? 'Stop listening' : 'Start listening'}
-            onPress={toggleMic}
+            icon={listening ? 'square' : 'mic'}
+            accessibilityLabel={listening ? 'Stop listening' : 'Start listening'}
+            disabled={finishing}
+            onPress={() => void toggleMic()}
           />
-          {live.listening ? (
+          {listening ? (
             <Text testID="ProblemPlanLiveText" grow variant="muted">
-              {live.text}
+              {text}
             </Text>
           ) : null}
         </Row>

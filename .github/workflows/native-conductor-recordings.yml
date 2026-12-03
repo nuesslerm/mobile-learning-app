@@ -1,16 +1,140 @@
-name: Native Conductor record and replay
+name: Mimic desktop fuzzing and recordings
 
 on:
-  workflow_call:
+  push:
+    branches: [dev]
+
+concurrency:
+  group: >-
+    mimic-desktop-${{ contains(github.event.head_commit.message, '[mimic-fuzz]') && 'fuzz' ||
+    contains(github.event.head_commit.message, '[mimic-parity]') && 'parity' ||
+    contains(github.event.head_commit.message, '[mimic-queue]') && 'queue' || github.run_id }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
+  plan:
+    if: >-
+      contains(github.event.head_commit.message, '[mimic-fuzz]') ||
+      contains(github.event.head_commit.message, '[mimic-parity]') ||
+      contains(github.event.head_commit.message, '[mimic-queue]')
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      baseline: ${{ steps.history.outputs.baseline }}
+      fixture_key: ${{ steps.history.outputs.fixture_key }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Find a verified workspace-chat baseline
+        if: contains(github.event.head_commit.message, '[mimic-fuzz]')
+        id: history
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASELINE_KEY: ${{ hashFiles('clis/conductor-serve/tests/fixtures/conductor/workspace-chat.*', 'clis/conductor-serve/tests/fixtures/conductor/chat-window-seed.py') }}
+        run: |
+          echo "fixture_key=$BASELINE_KEY" >> "$GITHUB_OUTPUT"
+          artifact="desktop-discovery-coverage-0.101.2-$BASELINE_KEY"
+          list_runs() {
+            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$1&per_page=100" \
+              --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev" and
+                .workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id'
+          }
+          with_quota_retry() {
+            local output="$RUNNER_TEMP/lookup-output"
+            if "$@" > "$output" 2> "$RUNNER_TEMP/lookup-error"; then
+              cat "$output"
+              return
+            fi
+            cat "$RUNNER_TEMP/lookup-error" >&2
+            grep -q 'API rate limit exceeded for installation' "$RUNNER_TEMP/lookup-error" || return 1
+            reset=$(gh api rate_limit --jq '.resources.core.reset')
+            delay=$((reset - $(date +%s) + 1))
+            if (( delay > 0 )); then
+              echo "Waiting ${delay}s for the installation quota before allocating Macs." >&2
+              sleep "$delay"
+            fi
+            "$@" > "$output" || return
+            cat "$output"
+          }
+          root="$RUNNER_TEMP/discovery-prior"
+          import_coverage() {
+            local name="$1" prior="$2" run
+            mkdir -p "$prior"
+            with_quota_retry list_runs "$name" > "$prior/runs"
+            sort -urn "$prior/runs" -o "$prior/runs"
+            touch "$prior/included"
+            while read -r run; do
+              if grep -Fqx "$run" "$prior/included"; then continue; fi
+              with_quota_retry gh run download "$run" -n "$name" -D "$prior/$run"
+              jq -r '.sourceRuns[]?' "$prior/$run/coverage.json" >> "$prior/included"
+            done < "$prior/runs"
+          }
+          import_coverage "$artifact" "$root/empty"
+          while read -r run; do
+            if ! test -f "$root/empty/$run/baseline.json"; then continue; fi
+            if baseline=$(jq -ce --arg key "$BASELINE_KEY" 'select(.fixtureKey == $key and .flow == "workspace-chat" and
+                (.run | tostring | test("^[0-9]+$")) and
+                (.attempts.lua | type == "string" and length > 0) and (.attempts.agent | type == "string" and length > 0))' \
+                "$root/empty/$run/baseline.json"); then
+              pair_run=$(jq -r '.run' <<<"$baseline")
+              if ! test -f "$RUNNER_TEMP/pair-attempts"; then
+                with_quota_retry list_runs workspace-chat-attempts > "$RUNNER_TEMP/pair-attempts"
+                with_quota_retry list_runs workspace-chat-cassettes > "$RUNNER_TEMP/pair-cassettes"
+              fi
+              if ! grep -Fxq "$pair_run" "$RUNNER_TEMP/pair-attempts" ||
+                 ! grep -Fxq "$pair_run" "$RUNNER_TEMP/pair-cassettes"; then continue; fi
+              if ! jq -e 'has("recordedCommands")' <<<"$baseline" >/dev/null; then
+                paired="$RUNNER_TEMP/paired-$pair_run"
+                with_quota_retry gh run download "$pair_run" -n workspace-chat-cassettes -D "$paired"
+                names=$(jq -n '[inputs.steps[]?.payload | objects | select(.type == "invoke") | .cmd | strings] | unique' \
+                  "$paired/lua/cassette/interactions.jsonl" "$paired/agent/cassette/interactions.jsonl")
+                baseline=$(jq -c --argjson names "$names" '. + {recordedCommands:$names}' <<<"$baseline")
+              fi
+              baseline=$(jq -c --slurpfile coverage "$root/empty/$run/coverage.json" '
+                .recordedControls = ([$coverage[0].screens[] | to_entries[] | select(.value | length > 0) | .key] | unique)
+              ' <<<"$baseline")
+              echo "baseline=$baseline" >> "$GITHUB_OUTPUT"
+              for seed in open-tabs closed-history; do
+                import_coverage "$artifact-$seed" "$root/$seed"
+              done
+              break
+            fi
+          done < "$root/empty/runs"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: contains(github.event.head_commit.message, '[mimic-fuzz]')
+        with:
+          name: desktop-discovery-prior
+          path: ${{ runner.temp }}/discovery-prior
+          if-no-files-found: error
+      - name: Select requested Mac jobs
+        id: plan
+        env:
+          FUZZ: ${{ contains(github.event.head_commit.message, '[mimic-fuzz]') }}
+          PARITY: ${{ contains(github.event.head_commit.message, '[mimic-parity]') }}
+          QUEUE: ${{ contains(github.event.head_commit.message, '[mimic-queue]') }}
+          VERIFIED: ${{ steps.history.outputs.baseline != '' }}
+        run: |
+          matrix=$(jq -nc --argjson fuzz "$FUZZ" --argjson parity "$PARITY" --argjson queue "$QUEUE" --argjson verified "$VERIFIED" '
+            {include: (
+              (if $parity then [{journey:"chat-recordings"},{journey:"stock-headed"}] else [] end)
+              + (if $queue and ($parity | not) then [{journey:"queue-recovery"}] else [] end)
+              + (if $fuzz then (if $verified then ["empty","open-tabs","closed-history"] else ["empty"] end)
+                 | map({journey:"agent-workspace-chat",seed:.}) else [] end)
+            )}')
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
   capture:
-    name: native Conductor chat recordings
+    needs: plan
+    name: native Conductor ${{ matrix.journey }}${{ matrix.seed && matrix.seed != 'empty' && format(' ({0})', matrix.seed) || '' }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: ${{ matrix.journey == 'agent-workspace-chat' && 90 || 55 }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
       WF_USAGE: 'off'
@@ -29,7 +153,14 @@ jobs:
           cargo build --locked --manifest-path clis/Cargo.toml --profile deploy -p wf -p wf-mimic
           echo "$PWD/clis/target/deploy" >> "$GITHUB_PATH"
           command -v ffmpeg >/dev/null || brew install ffmpeg
-      - name: Prepare a signed Conductor fixture
+          if ! command -v timeout >/dev/null; then
+            brew list --versions coreutils >/dev/null || brew install coreutils
+            mkdir -p "$RUNNER_TEMP/timeout-bin"
+            ln -s "$(brew --prefix coreutils)/bin/gtimeout" "$RUNNER_TEMP/timeout-bin/timeout"
+            "$RUNNER_TEMP/timeout-bin/timeout" 2 true
+            echo "$RUNNER_TEMP/timeout-bin" >> "$GITHUB_PATH"
+          fi
+      - name: Download and verify the pinned app
         run: |
           test "$(uname -m)" = arm64
           root="$RUNNER_TEMP/native-conductor"
@@ -38,12 +169,128 @@ jobs:
             'https://cdn.crabnebula.app/asset/01M8CB8WB848TETSBSB0ZWNKVY'
           printf '%s  %s\n' 48630bd92b5dff746f5ee31c0bde8af0406c427567d04fb1a762794561a5103b "$root/conductor.tar.gz" | shasum -a 256 -c -
           tar -xzf "$root/conductor.tar.gz" -C "$root/vendor"
-          python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-seed.py "$root/seed" \
-            --app "$root/vendor/Conductor.app"
-      - name: Record and replay the stock chat window
+      - name: Observe stock headed startup with the browser harness
+        if: matrix.journey == 'stock-headed'
+        timeout-minutes: 3
         run: |
           root="$RUNNER_TEMP/native-conductor"
-          python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-replay.py \
+          python3 clis/conductor-serve/tests/fixtures/conductor/stock-headed.py "$root"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() && matrix.journey == 'stock-headed' }}
+        with:
+          name: native-conductor-stock-headed
+          path: |
+            ${{ runner.temp }}/native-conductor/headed/status.json
+            ${{ runner.temp }}/native-conductor/headed/run.mp4
+          retention-days: 10
+      - name: Prepare a signed Conductor fixture
+        id: fixture
+        if: matrix.journey != 'stock-headed'
+        run: |
+          root="$RUNNER_TEMP/native-conductor"
+          python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-seed.py "$root/seed" \
+            --app "$root/vendor/Conductor.app"
+      - uses: ./.github/actions/install-test-deps
+        if: matrix.journey == 'agent-workspace-chat'
+        with:
+          opencode: 'true'
+      - uses: ./.github/actions/install-bws
+        if: matrix.journey == 'agent-workspace-chat'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: matrix.journey == 'agent-workspace-chat'
+        with:
+          name: desktop-discovery-prior
+          path: ${{ runner.temp }}/native-conductor/prior
+      - name: Resume recorded desktop navigation coverage
+        id: prior
+        if: matrix.journey == 'agent-workspace-chat'
+        env:
+          BASELINE_KEY: ${{ needs.plan.outputs.fixture_key }}
+          VERIFIED_BASELINE: ${{ needs.plan.outputs.baseline }}
+          SEED_STATE: ${{ matrix.seed }}
+        run: |
+          echo "DISCOVERY_FIXTURE_KEY=$BASELINE_KEY" >> "$GITHUB_ENV"
+          prior="$RUNNER_TEMP/native-conductor/prior/$SEED_STATE"
+          test -d "$prior"
+          if test -n "$VERIFIED_BASELINE"; then
+            printf '%s\n' "$VERIFIED_BASELINE" > "$prior/baseline.json"
+            echo "paired=true" >> "$GITHUB_OUTPUT"
+          fi
+          suffix=""
+          if test "$SEED_STATE" != empty; then suffix="-$SEED_STATE"; fi
+          artifact="desktop-discovery-coverage-0.101.2-$BASELINE_KEY$suffix"
+          echo "COVERAGE_ARTIFACT=$artifact" >> "$GITHUB_ENV"
+          echo "SEGMENT_ARTIFACT=desktop-discovery-segments$suffix" >> "$GITHUB_ENV"
+      - name: Record the Lua baseline and agent journey on independent seeded profiles
+        if: matrix.journey == 'agent-workspace-chat' && steps.prior.outputs.paired != 'true'
+        timeout-minutes: 12
+        env:
+          SECRETS_BACKEND: bitwarden
+          BWS_SERVER_URL: https://vault.bitwarden.eu
+          BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
+        run: |
+          root="$RUNNER_TEMP/native-conductor"
+          python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-replay.py \
+            "$root/seed/profile" "$root/seed/conductor-fixture" "$root/discovery" --agent
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() && matrix.journey == 'agent-workspace-chat' && steps.prior.outputs.paired != 'true' }}
+        with:
+          name: workspace-chat-attempts
+          path: |
+            ${{ runner.temp }}/native-conductor/discovery/comparison.json
+            ${{ runner.temp }}/native-conductor/discovery/*/attempt.json
+            ${{ runner.temp }}/native-conductor/discovery/*/outcome.json
+            ${{ runner.temp }}/native-conductor/discovery/*/reference/run.inputs.jsonl
+            ${{ runner.temp }}/native-conductor/discovery/*/reference/run.mp4
+            ${{ runner.temp }}/native-conductor/discovery/agent/reference/report.json
+          retention-days: 10
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() && matrix.journey == 'agent-workspace-chat' && steps.prior.outputs.paired != 'true' }}
+        with:
+          name: workspace-chat-cassettes
+          path: ${{ runner.temp }}/native-conductor/discovery/verified-cassettes/
+          if-no-files-found: ignore
+          retention-days: 10
+      - name: Explore unrecorded workspace and chat navigation
+        if: matrix.journey == 'agent-workspace-chat'
+        timeout-minutes: 25
+        env:
+          SECRETS_BACKEND: bitwarden
+          BWS_SERVER_URL: https://vault.bitwarden.eu
+          BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
+        run: |
+          root="$RUNNER_TEMP/native-conductor"
+          python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-replay.py \
+            "$root/seed/profile" "$root/seed/conductor-fixture" "$root/exploration" \
+            --discover "$root/discovery" --prior "$root/prior/${{ matrix.seed }}" --seed-state "${{ matrix.seed }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        id: segments
+        if: ${{ !cancelled() && matrix.journey == 'agent-workspace-chat' }}
+        with:
+          name: ${{ env.SEGMENT_ARTIFACT }}
+          path: |
+            ${{ runner.temp }}/native-conductor/exploration/session.json
+            ${{ runner.temp }}/native-conductor/exploration/*/attempt.json
+            ${{ runner.temp }}/native-conductor/exploration/*/outcome.json
+            ${{ runner.temp }}/native-conductor/exploration/*/reference/run.inputs.jsonl
+            ${{ runner.temp }}/native-conductor/exploration/*/reference/run.mp4
+            ${{ runner.temp }}/native-conductor/exploration/*/reference/report.json
+            ${{ runner.temp }}/native-conductor/exploration/verified
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() && matrix.journey == 'agent-workspace-chat' && steps.segments.outputs.artifact-id != '' }}
+        with:
+          name: ${{ env.COVERAGE_ARTIFACT }}
+          path: |
+            ${{ runner.temp }}/native-conductor/exploration/coverage.json
+            ${{ runner.temp }}/native-conductor/exploration/session.json
+            ${{ runner.temp }}/native-conductor/exploration/baseline.json
+          if-no-files-found: error
+      - name: Record and replay the stock chat window
+        if: matrix.journey == 'chat-recordings'
+        run: |
+          root="$RUNNER_TEMP/native-conductor"
+          python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-replay.py \
             "$root/seed/profile" "$root/seed/conductor-fixture" "$root/chat" > "$root/result.json"
           jq -e '.ok and .recorded.ok and .offscreen.offscreen and (.offscreen.windowVisible == false)' "$root/chat/reference.json"
           jq -e '.ok and .offscreen.offscreen and (.offscreen.windowVisible == false) and (.nativePort == null) and
@@ -53,42 +300,166 @@ jobs:
             test -s "$source/run.mp4"
           done
           jq -se 'last | select(.ok and .replay) | {ok, replay}' "$root/result.json" >> "$GITHUB_STEP_SUMMARY"
-      - name: Verify native queue pause and resume
+      - name: Record and replay native queue pause and resume
+        if: ${{ !cancelled() && (matrix.journey == 'chat-recordings' || matrix.journey == 'queue-recovery') && steps.fixture.conclusion == 'success' }}
         run: |
           root="$RUNNER_TEMP/native-conductor"
-          python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-replay.py \
+          python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-replay.py \
             "$root/seed/profile" "$root/seed/conductor-fixture" "$root/queue" --queue-resume > "$root/queue.json"
-          jq -se 'last | select(.ok and (.queueResume == {interrupts: 1, queuedTurns: 1, sameThread: true}))' \
+          jq -se 'last | select(.ok and (.queueResume == {interrupts: 1, queuedTurns: 1, sameThread: true}) and (.replay == {mismatchCount: 0, upstreamConnections: 0}))' \
             "$root/queue.json" >> "$GITHUB_STEP_SUMMARY"
           jq -e '.ok and .recorded.ok and .offscreen.offscreen and (.offscreen.windowVisible == false)' "$root/queue/reference.json"
-          jq -e '.ok' "$root/queue/reference/report.json"
-          test -s "$root/queue/reference/run.mp4"
+          jq -e '.ok and (.nativePort == null) and (.replay == {mismatchCount: 0, upstreamConnections: 0})' "$root/queue/replay.json"
+          for phase in reference replay; do
+            jq -e '.ok' "$root/queue/$phase/report.json"
+            test -s "$root/queue/$phase/run.mp4"
+          done
+      - name: Verify the queue-only capture
+        id: queue-cassette
+        if: ${{ !cancelled() && matrix.journey == 'queue-recovery' && steps.fixture.conclusion == 'success' }}
+        run: |
+          root="$RUNNER_TEMP/native-conductor/queue"
+          jq -e '.ok and .recorded.ok and .offscreen.offscreen and (.offscreen.windowVisible == false)' "$root/reference.json"
+          wf mimic verify "$root/cassette" --files
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() && steps.queue-cassette.conclusion == 'success' }}
+        with:
+          name: native-conductor-queue-recovery-cassette
+          path: ${{ runner.temp }}/native-conductor/queue/cassette
+          retention-days: 10
+          if-no-files-found: error
+      - name: Inventory the migrated desktop fixture schema
+        id: schema
+        if: ${{ !cancelled() && matrix.journey == 'chat-recordings' && steps.fixture.conclusion == 'success' }}
+        run: |
+          root="$RUNNER_TEMP/native-conductor"
+          cargo build --locked --manifest-path clis/Cargo.toml --profile deploy -p conductor-serve
+          wf conductor-serve check-schema --database "$root/seed/profile/native/conductor.db" --inventory > "$root/native-schema.json"
+          jq -ce 'select(.ok and (.inventory.objects|length > 0) and (.inventory.migrations|length > 0)) | {queries,objects:(.inventory.objects|length),migrations:(.inventory.migrations|length)}' \
+            "$root/native-schema.json" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() && steps.schema.conclusion == 'success' }}
+        with:
+          name: native-conductor-schema-0.101.2
+          path: ${{ runner.temp }}/native-conductor/native-schema.json
+          if-no-files-found: error
+          retention-days: 10
+      - name: Compare recorded commands with the desktop mapper
+        id: commands
+        if: ${{ !cancelled() && matrix.journey == 'chat-recordings' && steps.fixture.conclusion == 'success' }}
+        run: |
+          root="$RUNNER_TEMP/native-conductor"
+          cargo build --locked --manifest-path clis/Cargo.toml --profile deploy -p conductor-serve
+          mkdir -p "$root/commands"
+          for journey in chat queue; do
+            wf mimic verify "$root/$journey/cassette"
+            wf conductor-serve inspect-cassette --interactions "$root/$journey/cassette/interactions.jsonl" \
+              --baseline docs/plans/conductor-desktop-rca/workspace-chat-command-inventory.json > "$root/commands/$journey.json"
+            jq -ce --arg journey "$journey" 'select(.ok and (.commands|length > 0)) | {journey:$journey,commands:(.commands|length),invokes:([.commands[].invokes]|add),newCommands:.comparison.newCommands,unsupportedCommands:.comparison.unsupportedCommands}' "$root/commands/$journey.json" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() && steps.commands.conclusion == 'success' }}
+        with:
+          name: native-conductor-recorded-commands-0.101.2
+          path: ${{ runner.temp }}/native-conductor/commands/
+          if-no-files-found: error
+          retention-days: 10
       - name: Verify the pinned renderer through RCA
+        if: ${{ !cancelled() && matrix.journey == 'chat-recordings' && steps.fixture.conclusion == 'success' }}
+        timeout-minutes: 35
         run: |
           root="$RUNNER_TEMP/native-conductor"
           cargo build --locked --manifest-path clis/Cargo.toml --profile deploy -p conductor-serve -p rca-exec
           cargo build --locked --manifest-path backend/remote-chat-agent/Cargo.toml --profile deploy -p rca-service \
             --target-dir "$RUNNER_TEMP/conductor-rca-build"
-          python3 clis/mimic/cli/tests/fixtures/conductor/chat-window-mapper.py \
-            "$root/seed" "$PWD/clis/target/deploy" "$RUNNER_TEMP/conductor-rca-build/deploy/rca-service" \
-            "$root/mapper" > "$root/mapper.json"
-          jq -e 'select(.ok and .reopenedAfterGatewayRestart and .worktrees == 1 and .chats == 1 and .providerTurns == 1)' \
-            "$root/mapper.json" >> "$GITHUB_STEP_SUMMARY"
-          for phase in scripted reopened; do
-            jq -e '.ok and .offscreen.offscreen and (.offscreen.windowVisible == false) and (.nativePort == null)' \
-              "$root/mapper/$phase.json"
-            jq -e '.ok' "$root/mapper/$phase/report.json"
-            test -s "$root/mapper/$phase/run.mp4"
-          done
+          run_mapper() {
+            local name="$1" expectation="$2"
+            shift 2
+            local destination="$root/$name"
+            python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-mapper.py \
+              "$root/seed" "$PWD/clis/target/deploy" "$RUNNER_TEMP/conductor-rca-build/deploy/rca-service" \
+              "$destination" "$@" > "$destination.json" || return
+            local phase
+            for phase in scripted reopened; do
+              jq -e '.ok and .offscreen.offscreen and (.offscreen.windowVisible == false) and (.nativePort == null)' \
+                "$destination/$phase.json" || return
+              jq -e '.ok' "$destination/$phase/report.json" || return
+              test -s "$destination/$phase/run.mp4" || return
+            done
+            if [[ "$name" == mapper || "$name" == mapper-no-quota ]]; then
+              jq -e --slurpfile receipt "$destination.json" 'select(any(.timing.byStep[]; .count == 1 and
+                (.step | startswith("Given reopened chat history, when searching for messages,")))) |
+                {transcriptSearch: true, quota: $receipt[0].quota}' "$destination/reopened/report.json" >> "$GITHUB_STEP_SUMMARY" || return
+            fi
+            jq -e "select(.ok and .reopenedAfterGatewayRestart and ($expectation))" \
+              "$destination.json" >> "$GITHUB_STEP_SUMMARY"
+          }
+          failures=()
+          check_mapper() {
+            local name="$1"
+            if ! run_mapper "$@"; then
+              failures+=("$name")
+            fi
+          }
+          check_mapper mapper '.quota == "available" and .worktrees == 1 and .chats == 1 and .providerTurns == 1'
+          check_mapper mapper-no-quota '.quota == "unavailable" and .worktrees == 1 and .chats == 1 and .providerTurns == 1' --quota-unavailable
+          check_mapper mapper-transcript-remove '.closedTranscript == "remove" and .closedChats == 2 and .providerTurns == 1' --closed-transcript remove
+          check_mapper mapper-transcript-send '.closedTranscript == "send" and .closedChats == 2 and .providerTurns == 2' --closed-transcript send
+          check_mapper mapper-message-menus '.messageMenus and .chats == 2 and .providerTurns == 2' --message-menus
+          check_mapper mapper-tab-reset '.tabReset and .chats == 3 and .providerTurns == 0' --tab-reset
+          check_mapper mapper-tab-drafts '.tabDrafts and .chats == 2 and .providerTurns == 0' --tab-drafts
+          check_mapper mapper-assistant-fork '.assistantFork and .chats == 2 and .providerTurns == 2' --assistant-fork
+          check_mapper mapper-workspace-fork '.workspaceFork and .worktrees == 2 and .providerTurns == 2' --workspace-fork
+          check_mapper mapper-claude-usage '.claudeUsage and .chats == 3 and .codexTurns == 1 and .claudeTurns == 1' --claude-usage
+          check_mapper mapper-approval-settings '.approvalSettings and .providerSetupRoutes and .chats == 2 and .providerTurns == 0' --approval-settings
+          if ! (
+            runner_account="/Users/$(id -un)"
+            setting=$(dscl . -read "$runner_account" UserShell) || exit 1
+            login_shell=${setting#UserShell: }
+            if [[ "$login_shell" != /bin/zsh ]]; then
+              sudo -n dscl . -change "$runner_account" UserShell "$login_shell" /bin/zsh || exit 1
+              trap 'sudo -n dscl . -change "$runner_account" UserShell /bin/zsh "$login_shell" || exit 1' EXIT
+            fi
+            run_mapper mapper-terminal-attachment '.terminalAttachment and .providerTurns == 1' --terminal-attachment
+          ); then
+            failures+=(mapper-terminal-attachment)
+          fi
+          check_mapper mapper-file-tree '.fileTree and .treeDrag and .providerTurns == 3' --file-tree
+          check_mapper mapper-file-mentions '.fileMentions and .providerTurns == 0' --file-mentions
+          check_mapper mapper-task-list '.taskList and .providerTurns == 1' --task-list
+          check_mapper mapper-queue-resume '.queueResume and .providerTurns == 2 and .interrupts == 1' --queue-resume
+          check_mapper mapper-plan-approval '.planApproval and .providerTurns == 2' --plan-approval
+          if (( ${#failures[@]} )); then
+            printf 'Failed mapper cases: %s\n' "${failures[*]}" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
       - name: Publish scoped reports and recordings
-        if: ${{ always() && !cancelled() }}
+        if: ${{ always() && !cancelled() && (matrix.journey == 'chat-recordings' || matrix.journey == 'queue-recovery') }}
+        env:
+          JOURNEY: ${{ matrix.journey }}
         run: |
           root="$RUNNER_TEMP/native-conductor"
-          for phase in startup reference replay queue-resume mapper-scripted mapper-reopened; do
+          for phase in startup reference replay queue-resume queue-resume-replay mapper-scripted mapper-reopened mapper-no-quota-scripted mapper-no-quota-reopened \
+            mapper-transcript-remove-scripted mapper-transcript-remove-reopened \
+            mapper-transcript-send-scripted mapper-transcript-send-reopened \
+            mapper-message-menus-scripted mapper-message-menus-reopened \
+            mapper-tab-reset-scripted mapper-tab-reset-reopened \
+            mapper-tab-drafts-scripted mapper-tab-drafts-reopened \
+            mapper-assistant-fork-scripted mapper-assistant-fork-reopened \
+            mapper-workspace-fork-scripted mapper-workspace-fork-reopened \
+            mapper-claude-usage-scripted mapper-claude-usage-reopened \
+            mapper-approval-settings-scripted mapper-approval-settings-reopened \
+            mapper-terminal-attachment-scripted mapper-terminal-attachment-reopened \
+            mapper-file-tree-scripted mapper-file-tree-reopened \
+            mapper-file-mentions-scripted mapper-file-mentions-reopened \
+            mapper-task-list-scripted mapper-task-list-reopened \
+            mapper-queue-resume-scripted mapper-queue-resume-reopened \
+            mapper-plan-approval-scripted mapper-plan-approval-reopened; do
             case "$phase" in
               startup) source="$root/seed/startup"; outcome="$root/seed/startup.json" ;;
               queue-resume) source="$root/queue/reference"; outcome="$root/queue/reference.json" ;;
-              mapper-*) source="$root/mapper/${phase#mapper-}"; outcome="$source.json" ;;
+              queue-resume-replay) source="$root/queue/replay"; outcome="$root/queue/replay.json" ;;
+              mapper-*) source="$root/${phase%-*}/${phase##*-}"; outcome="$source.json" ;;
               *) source="$root/chat/$phase"; outcome="$root/chat/$phase.json" ;;
             esac
             if test -s "$outcome"; then
@@ -120,9 +491,41 @@ jobs:
             cmp "$clean/report.json" "$(dirname "$bundle")/report.json"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: ${{ always() && !cancelled() }}
+        if: ${{ always() && !cancelled() && (matrix.journey == 'chat-recordings' || matrix.journey == 'queue-recovery') }}
         with:
-          name: native-conductor-chat-recordings
+          name: ${{ matrix.journey == 'queue-recovery' && 'native-conductor-queue-recovery' || 'native-conductor-chat-recordings' }}
           path: ${{ runner.temp }}/native-conductor/bundles
           retention-days: 10
           if-no-files-found: warn
+
+  compare:
+    needs: [plan, capture]
+    if: always() && !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.baseline != ''
+    name: Compare desktop discovery recordings
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: desktop-discovery-coverage-0.101.2-${{ needs.plan.outputs.fixture_key }}*
+          path: ${{ runner.temp }}/discovery-indexes
+      - name: Group verified captures by flow and UI route
+        run: |
+          comparison="$RUNNER_TEMP/discovery-comparison.json"
+          status=0
+          python3 clis/conductor-serve/tests/fixtures/conductor/discovery_coverage.py \
+            "$RUNNER_TEMP/discovery-indexes" empty open-tabs closed-history > "$comparison" || status=$?
+          jq -r '
+            (.flowTotals | to_entries[] | "\(.key) — distinct routes \(.value.distinctRoutes) (\(.value.newRoutes) new), route/cassette variants \(.value.distinctRouteCaptures) (\(.value.newRouteCaptures) new)."),
+            (.seeds | to_entries[] | "- \(.key) (\(.value.stop)), \(.value.verifiedInputs) verified inputs and \(.value.newTransitions) new transitions."),
+            (.missingSeeds | select(length > 0) | "Missing recordings for \(join(", ")).")
+          ' "$comparison" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: desktop-discovery-comparison
+          path: ${{ runner.temp }}/discovery-comparison.json
+          if-no-files-found: error

@@ -1,5 +1,5 @@
 import { routerHarness, screen, userEvent, waitFor } from '@lib/flow-test-harness';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { app } from '../../__tests__/flowApp';
 import { createMobileDouble } from '../../testing/mobilePort';
@@ -76,7 +76,7 @@ describe("The Orca home's settings tab", () => {
     await app.render('/coding-agent/settings', { overrides });
 
     expect(screen.queryByText(/Update to Orca/)).toBeNull();
-    expect(screen.getByText('Version 1.0.0')).toBeTruthy();
+    expect(await screen.findByText('Version 1.0.0')).toBeTruthy();
   });
 
   it('Given the settings screen, when the user asks for a check, then the check runs and the row reports it', async () => {
@@ -84,6 +84,7 @@ describe("The Orca home's settings tab", () => {
     await app.render('/coding-agent/settings', { overrides });
     expect(doubles.recorded.checks).toBe(0);
 
+    await screen.findByText('Version 1.0.0');
     await userEvent.click(screen.getByRole('button', { name: 'Check for updates, Never' }));
 
     await waitFor(() => expect(doubles.recorded.checks).toBe(1));
@@ -97,6 +98,7 @@ describe("The Orca home's settings tab", () => {
       update: { status: 'available', updateId: 'update-7' },
     });
     await app.render('/coding-agent/settings', { overrides });
+    await screen.findByText('Version 1.0.0');
     await userEvent.click(screen.getByRole('button', { name: 'Check for updates, Never' }));
 
     await userEvent.click(await screen.findByRole('button', { name: 'Update available' }));
@@ -140,6 +142,25 @@ describe('The settings screens', () => {
     await userEvent.click(screen.getByRole('switch'));
 
     expect(doubles.recorded.notificationsEnabled).toBe(true);
+  });
+
+  it('Given the saved notification preference is still loading, when the user turns notifications on, then the pending read cannot undo the selection', async () => {
+    // Given
+    const { doubles, overrides } = settings();
+    let finishRead: (enabled: boolean) => void = () => undefined;
+    doubles.preferences.readNotificationsEnabled = vi.fn(() => new Promise<boolean>((resolve) => {
+      finishRead = resolve;
+    }));
+    await app.render('/coding-agent/notifications', { overrides });
+    await waitFor(() => expect(doubles.preferences.readNotificationsEnabled).toHaveBeenCalled());
+
+    // When
+    await userEvent.click(screen.getByRole('switch'));
+    finishRead(false);
+
+    // Then
+    await waitFor(() => expect(doubles.recorded.notificationsEnabled).toBe(true));
+    expect(await screen.findByRole('switch', { checked: true })).toBeTruthy();
   });
 
   it('Given the terminal screen, when it opens, then it names what it cannot offer', async () => {

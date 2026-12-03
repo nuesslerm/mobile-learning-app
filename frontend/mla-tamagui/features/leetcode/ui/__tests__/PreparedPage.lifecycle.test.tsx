@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, createRef, type ReactNode } from 'react';
+import { act, createRef, type ReactNode, type Ref } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { WebView } from 'react-native-webview';
 import { expect, it, vi } from 'vitest';
@@ -10,7 +10,7 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
   UIManager: { hasViewManagerConfig: () => true },
   StyleSheet: { absoluteFill: {} },
-  View: ({ children }: { children: ReactNode }) => children,
+  View: ({ children, ref }: { children: ReactNode; ref?: Ref<HTMLDivElement> }) => <div ref={ref}>{children}</div>,
 }));
 vi.mock('react-native-teleport', () => ({
   PortalProvider: ({ children }: { children: ReactNode }) => children,

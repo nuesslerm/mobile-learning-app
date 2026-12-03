@@ -1,0 +1,128 @@
+#!/bin/sh
+# Deploys one pinned commit of the RCA test stack on this host: pulls its images by SHA, applies infra/local-rca at that commit and waits for
+# every service to be healthy. Run by CI over SSH as a forced command (`deploy <40-char sha>`); a failed deploy re-applies the last good one.
+set -eu
+umask 077
+HOME="${HOME:-/root}"
+export HOME PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/share/mise/installs/terraform/latest:$PATH"
+
+request="${SSH_ORIGINAL_COMMAND:-}"
+commit="${1:-${request#deploy }}"
+if [ "${#commit}" -ne 40 ]; then
+    echo "Expected a full lowercase commit SHA" >&2
+    exit 2
+fi
+case "$commit" in
+    *[!0-9a-f]*) echo "Expected a full lowercase commit SHA" >&2; exit 2 ;;
+esac
+
+state="${RCA_TEST_STATE_DIR:-$HOME/.rca-test}"
+repo="${RCA_TEST_REPO:-$HOME/conductor/repos/mobile-learning-app}"
+module="$state/module"
+active="$state/active.tfvars.json"
+candidate="$state/candidate.tfvars.json"
+mkdir -p "$module"
+exec 9>"$state/deploy.lock"
+flock -w 30 9
+
+tag="sha-$(printf '%.8s' "$commit")"
+for image in remote-chat-agent rca-exec mla-map; do
+    docker pull --platform linux/arm64 "docker.io/nuesslerm/$image:$tag"
+done
+
+if [ -n "${RCA_TEST_CONFIG_DIR:-}" ]; then
+    for name in main.tf variables.tf versions.tf .terraform.lock.hcl; do
+        cp "$RCA_TEST_CONFIG_DIR/$name" "$module/$name"
+    done
+else
+    url=$(git -C "$repo" remote get-url origin | sed -E 's#^git@github.com:#https://github.com/#')
+    git -C "$repo" fetch -q "$url" "$commit"
+    for name in main.tf variables.tf versions.tf .terraform.lock.hcl; do
+        git -C "$repo" show "$commit:infra/local-rca/$name" > "$module/$name"
+    done
+fi
+terraform -chdir="$module" init -input=false -lockfile=readonly
+
+socket=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
+if [ ! -f "$active" ]; then
+    jq -n --arg seed "$(openssl rand -hex 32)" --arg password "$(openssl rand -hex 32)" --arg socket "$socket" '{
+      name: "mla-rca-test",
+      docker_socket: $socket,
+      rca_secret: $seed,
+      opencode_password: $password
+    }' > "$candidate"
+else
+    cp "$active" "$candidate"
+fi
+
+jq --arg tag "$tag" --arg ports "${RCA_TEST_PORTS:-}" '(if $ports == "" then . else .ports = ($ports | fromjson) end) | .local_images = {
+    rca: ("docker.io/nuesslerm/remote-chat-agent:" + $tag),
+    exec: ("docker.io/nuesslerm/rca-exec:" + $tag),
+    map: ("docker.io/nuesslerm/mla-map:" + $tag)
+}' "$candidate" > "$candidate.new"
+mv "$candidate.new" "$candidate"
+
+rca_port=$(jq -r '.ports.rca // 28787' "$candidate")
+
+apply() {
+    terraform -chdir="$module" apply -auto-approve -input=false -no-color -var-file="$1"
+}
+
+rca_health() {
+    curl -fsS --max-time 3 "http://127.0.0.1:$rca_port/health" |
+        jq -e --arg commit "$commit" '.status == "ok" and .commit == $commit' >/dev/null
+}
+
+opencode_health() {
+    # shellcheck disable=SC2016
+    docker exec mla-rca-test-rca-exec sh -c 'curl -fsS --max-time 3 --user "opencode:$OPENCODE_SERVER_PASSWORD" http://127.0.0.1:4096/global/health' |
+        jq -e '.healthy == true' >/dev/null
+}
+
+wait_for_health() {
+    service="$1"
+    shift
+    attempt=1
+    while [ "$attempt" -lt 30 ]; do
+        if "$@" >/dev/null 2>&1; then
+            return 0
+        fi
+        attempt=$((attempt + 1))
+        sleep 1
+    done
+    if "$@" >/dev/null; then
+        return 0
+    fi
+    echo "$service did not become healthy" >&2
+    return 1
+}
+
+mint() {
+    seed=$(jq -er .rca_secret "$candidate")
+    curl -fsS -X POST -H "X-Bot-Secret: $seed" -H "Content-Type: application/json" \
+        --data "$(jq -cn --arg label "$1" '{label:$label}')" "http://127.0.0.1:$rca_port/agent/v1/bearers" |
+        jq -er .token
+}
+
+deploy() {
+    apply "$candidate" && wait_for_health rca rca_health || return 1
+    if ! jq -e '.device_bearers.t3 and .device_bearers.orca' "$candidate" >/dev/null; then
+        t3=$(mint test-t3) && orca=$(mint test-orca) || return 1
+        jq --arg t3 "$t3" --arg orca "$orca" '.device_bearers = {t3: $t3, orca: $orca}' "$candidate" > "$candidate.new" || return 1
+        mv "$candidate.new" "$candidate" || return 1
+        apply "$candidate" || return 1
+    fi
+    wait_for_health opencode opencode_health &&
+        wait_for_health t3 docker exec mla-rca-test-map t3-serve t3 serve --healthcheck &&
+        wait_for_health orca docker exec mla-rca-test-map orca-serve serve --healthcheck
+}
+
+if ! deploy; then
+    if [ -f "$active" ]; then
+        apply "$active"
+    fi
+    exit 1
+fi
+
+mv "$candidate" "$active"
+jq -cn --arg commit "$commit" --arg tag "$tag" '{ok:true, commit:$commit, tag:$tag, services:["rca-orchestrator","rca-exec","map"]}'

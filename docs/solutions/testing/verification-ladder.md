@@ -15,7 +15,7 @@ Every test in this repo is one of these types, and a report names the type that 
 | Type | What it covers | Doubled | Example |
 | --- | --- | --- | --- |
 | Unit | One piece of business logic (a domain rule or a use case), no I/O | Every port it uses | wf's free-tier check: an A1 VM at 2 OCPU / 12 GB passes, 3 OCPU is refused |
-| Flow | The whole service or app, in-process, through its main entry point: the router, `main`, the CLI binary, a mounted route | Only the outside world: network, vault, LeetCode, opencode, adb | `backend/leetcode-backend/rs/tests/flow.rs`: the real router with its auth and rate limit, a submit journey, LeetCode doubled |
+| Flow | The whole service or app, in-process, through its main entry point: the router, `main`, the CLI binary, a mounted route | Only the outside world: network, vault, LeetCode, opencode, adb | `backend/leetcode-backend/service/tests/flow.rs`: the real router with its auth and rate limit, a submit journey, LeetCode doubled |
 | Integration | The real service, started as it runs in production (its binary or process) | The traffic to the services around it, mocked: fake servers, stub binaries on `PATH`, mock upstreams | a removed directory: the real vm-ops-api process over real HTTP, with its Docker Engine and its `docker` and `wf` binaries doubled (a fake Engine on a Unix socket and stubs on `PATH`) |
 | Deployment verification | A deployed service on the VM, with its real dependencies, through its public interface | Nothing | remote-chat-agent's `test:verify:deployed`: POST /api/chat to the deployed agent, expect an SSE stream with no error |
 | Browser / Android e2e | The real app, driven like a user: a web export of the tree that the run serves on loopback (`wf test prepare --web`) for Chromium, the EAS Update CI published for the commit (`against: update`) on `rdl`, the one Android device | Nothing (a network stub only where the test says so) | `e2e/editor-typing.lua`: open two-sum, type with the keyboard, tap Done, Run Local, check the result |
@@ -81,7 +81,7 @@ A test says what happens, not what is written. Not "the registry has a `check` f
 
 ## `units.jsonl` `tier` → gate
 
-A unit's `tier` is REQUIRED (`TIERS` in `clis/rca/src/worker_plan.rs` = `unit, contract, flow, integration, e2e, visual`); a missing or unknown tier fails the plan. The per-tier gate templates the planner fills:
+A unit's `tier` is REQUIRED (`TIERS` in `clis/rca/src/infrastructure/worker_plan.rs` = `unit, contract, flow, integration, e2e, visual`); a missing or unknown tier fails the plan. The per-tier gate templates the planner fills:
 
 - `unit` / `contract` / `flow` → vitest glob. `e2e` / `visual` never carry a vitest gate.
 - `integration` → the package's `test:integration` script, scoped to the test file; CI's `integration-tests` stage runs the whole script through the Nx cache, after the deploy, and a new suite is written in Rust.
@@ -103,4 +103,4 @@ Every tier but a browser e2e test runs on the VM in a session worktree (`/worksp
 - Cheap-flow planner: `.agents/skills/cf-plan/SKILL.md` — how to choose a tier; half-done work gates at `unit`/`flow`, a finished UI unit gates at `visual`.
 - Cheap-flow worker: `.agents/skills/cf-plan/SKILL.md` (Run the plan) — manifest reads the `tiers:` line.
 - Evidence handling: `docs/archive/README.md` — evidence referenced again is published with a link, not pasted inline.
-- Doctrine source: `docs/archive/README.md`; tier enum: `clis/rca/src/worker_plan.rs`.
+- Doctrine source: `docs/archive/README.md`; tier enum: `clis/rca/src/infrastructure/worker_plan.rs`.

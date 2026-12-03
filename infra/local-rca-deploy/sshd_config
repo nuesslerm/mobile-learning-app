@@ -1,9 +1,0 @@
-Port 22
-HostKey /var/lib/rca-ssh/ssh_host_ed25519_key
-AuthorizedKeysFile /run/rca-deploy/authorized_keys
-PermitRootLogin forced-commands-only
-PasswordAuthentication no
-KbdInteractiveAuthentication no
-AllowUsers root
-DisableForwarding yes
-PermitTTY no

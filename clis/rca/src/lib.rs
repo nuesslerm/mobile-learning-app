@@ -1,22 +1,18 @@
 //! `wf rca ask` (one prompt down the cheap-model ladder, `--batch`, `--runbook`, `--stats`, `--savings`), the ladder's admin verbs
 //! (`wf rca ladder`), the rca service's device bearers (`wf rca bearers`), the pool-cooldown mirror on vm-ops-api, and the git-state worker (`wf rca plan`, `wf rca worker`). A change here
 //! reruns the crates above it, which is `wf` only.
-mod bearers;
-mod login;
-mod mcp;
-mod rca_client;
-mod run_format;
-mod dispatch;
-mod dispatch_batch;
-pub mod dispatch_run;
-mod help_table;
-mod pricing_sync;
-mod runbook;
-mod worker_plan;
-mod worker_run;
 
-pub use help_table::HELP;
-pub use worker_plan::run_worker;
+mod domain;
+mod infrastructure;
+
+use infrastructure::worker_plan;
+use infrastructure::bearers;
+use infrastructure::dispatch;
+use infrastructure::login;
+use infrastructure::mcp;
+use infrastructure::rca_client;
+pub use infrastructure::help_table::HELP;
+pub use infrastructure::worker_plan::run_worker;
 
 /// What the thin binary mounts: `rca`, whose `ask` a worker runs again through the executable for each unit.
 pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[("rca", rca)];
@@ -97,3 +93,5 @@ pub fn sessions(rest: &[String]) -> Option<i32> {
         }
     }
 }
+
+pub use infrastructure::{dispatch_run};

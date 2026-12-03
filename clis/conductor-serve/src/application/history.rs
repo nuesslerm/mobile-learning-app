@@ -89,6 +89,20 @@ pub fn event_rows(
                             provider_replies.insert(turn);
                             assistant(&thread_id, text)
                         }
+                        Some("item.completed") if payload["item"]["type"] == "plan" => {
+                            let item = &payload["item"];
+                            let (Some(id), Some(plan)) = (item["id"].as_str(), item["text"].as_str()) else { continue; };
+                            provider_replies.insert(turn);
+                            content_message(&thread_id, "assistant", json!({
+                                "type":"tool_use","id":format!("{id}_plan"),"name":"ExitPlanMode","input":{"plan":plan}
+                            }))
+                        }
+                        Some("item.started" | "item.completed") if payload["item"]["type"] == "todo_list" => {
+                            let Some(message) = task_list_message(&thread_id, &payload) else {
+                                continue;
+                            };
+                            message
+                        }
                         _ => continue,
                     }
                 } else {
@@ -186,6 +200,23 @@ pub fn event_rows(
 
 fn assistant(thread: &str, text: &str) -> Value {
     content_message(thread, "assistant", json!({"type":"text","text":text}))
+}
+
+fn task_list_message(session: &str, payload: &Value) -> Option<Value> {
+    let item = &payload["item"];
+    let call = item["id"].as_str()?;
+    if payload["type"] == "item.started" {
+        return Some(content_message(session, "assistant", json!({
+            "type":"tool_use","id":call,"name":"TaskList","input":{}
+        })));
+    }
+    let tasks: Vec<_> = item["items"].as_array()?.iter().enumerate().map(|(index, task)| {
+        let status = if task["completed"].as_bool()? { "completed" } else { "pending" };
+        Some(json!({"id":(index + 1).to_string(),"subject":task["text"].as_str()?,"status":status}))
+    }).collect::<Option<_>>()?;
+    Some(content_message(session, "user", json!({
+        "type":"tool_result","tool_use_id":call,"content":json!(tasks).to_string(),"is_error":false
+    })))
 }
 
 fn content_message(session: &str, role: &str, item: Value) -> Value {

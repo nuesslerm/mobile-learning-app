@@ -12,4 +12,6 @@ serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 sha2 = "0.10"
 
 [package.metadata.arch]
-type = "rust-flat-core"
+type = "rust-lib"
+flat = true
+pure = true

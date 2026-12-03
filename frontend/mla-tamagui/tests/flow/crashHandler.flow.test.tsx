@@ -2,7 +2,7 @@ import { expectWarning, screen } from '@lib/flow-test-harness';
 import { loggedLines } from './loggedLines';
 import { describe, expect, it, vi } from 'vitest';
 
-import { installCrashHandler } from '../../app-shell/crashHandler';
+import { installCrashHandler } from '@lib/app-platform';
 import { appWithRoot as app } from './appWithRoot';
 
 type GlobalHandler = (error: unknown, isFatal?: boolean) => void;

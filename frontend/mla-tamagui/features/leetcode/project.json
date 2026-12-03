@@ -2,7 +2,7 @@
   "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
   "name": "feature-leetcode",
   "arch": {
-    "type": "hexagonal-feature",
+    "type": "ts-feature",
     "subFeatures": [
       "plan"
     ]
@@ -35,7 +35,7 @@
         "archRules",
         "^production",
         "{workspaceRoot}/frontend/mla-tamagui/app/**/*",
-        "{workspaceRoot}/frontend/mla-tamagui/app-shell/**/*",
+        "{workspaceRoot}/frontend/mla-tamagui/features/shell/**/*",
         "{workspaceRoot}/frontend/mla-tamagui/lib/**/*",
         "{workspaceRoot}/frontend/mla-tamagui/.dependency-cruiser*.cjs",
         "{workspaceRoot}/frontend/mla-tamagui/.dependency-cruiser*.json",
@@ -43,7 +43,7 @@
         "{workspaceRoot}/frontend/mla-tamagui/tsconfig.json"
       ],
       "options": {
-        "command": "depcruise app app-shell lib features/leetcode --config .dependency-cruiser.cjs --ignore-known",
+        "command": "depcruise app lib features/leetcode --config .dependency-cruiser.cjs --ignore-known",
         "cwd": "frontend/mla-tamagui"
       }
     },
@@ -191,7 +191,6 @@
         "{workspaceRoot}/frontend/libraries/app-config/**/*",
         "{workspaceRoot}/frontend/libraries/code-editor-api/**/*",
         "{workspaceRoot}/frontend/libraries/logging/**/*",
-        "{workspaceRoot}/frontend/libraries/voice-edit-dsl/**/*",
         "{workspaceRoot}/frontend/libraries/webview-rpc/**/*",
         "unitShared",
         "^production"
@@ -213,7 +212,6 @@
         "{workspaceRoot}/frontend/libraries/app-di/**/*",
         "{workspaceRoot}/frontend/libraries/code-editor-api/**/*",
         "{workspaceRoot}/frontend/libraries/logging/**/*",
-        "{workspaceRoot}/frontend/libraries/voice-edit-dsl/**/*",
         "{workspaceRoot}/frontend/libraries/webview-rpc/**/*",
         "unitShared",
         "^production"
@@ -230,7 +228,6 @@
         "{projectRoot}/domain/**/*",
         "{workspaceRoot}/frontend/libraries/code-editor-api/**/*",
         "{workspaceRoot}/frontend/libraries/logging/**/*",
-        "{workspaceRoot}/frontend/libraries/voice-edit-dsl/**/*",
         "{workspaceRoot}/frontend/libraries/webview-rpc/**/*",
         "unitShared",
         "^production"
@@ -250,10 +247,9 @@
         "{projectRoot}/domain/**/*",
         "{projectRoot}/testing/**/*",
         "{workspaceRoot}/frontend/mla-tamagui/scripts/js-runner-build.mjs",
-        "{workspaceRoot}/backend/leetcode-backend/rs/harness/python.py",
+        "{workspaceRoot}/backend/leetcode-backend/service/harness/python.py",
         "{workspaceRoot}/frontend/libraries/code-editor-api/**/*",
         "{workspaceRoot}/frontend/libraries/logging/**/*",
-        "{workspaceRoot}/frontend/libraries/voice-edit-dsl/**/*",
         "{workspaceRoot}/frontend/libraries/webview-rpc/**/*",
         "unitShared",
         "^production"
@@ -269,7 +265,6 @@
       "inputs": [
         "{projectRoot}/plan/state/**/*",
         "{workspaceRoot}/frontend/libraries/logging/**/*",
-        "{workspaceRoot}/frontend/libraries/voice-edit-dsl/**/*",
         "unitShared",
         "^production"
       ],
@@ -287,7 +282,6 @@
         "{projectRoot}/testing/**/*",
         "{workspaceRoot}/frontend/libraries/code-editor-api/**/*",
         "{workspaceRoot}/frontend/libraries/logging/**/*",
-        "{workspaceRoot}/frontend/libraries/voice-edit-dsl/**/*",
         "{workspaceRoot}/frontend/libraries/webview-rpc/**/*",
         "unitShared",
         "^production"
@@ -305,7 +299,6 @@
         "{projectRoot}/ui/**/*",
         "{workspaceRoot}/frontend/libraries/code-editor-api/**/*",
         "{workspaceRoot}/frontend/libraries/logging/**/*",
-        "{workspaceRoot}/frontend/libraries/voice-edit-dsl/**/*",
         "{workspaceRoot}/frontend/libraries/webview-rpc/**/*",
         "unitShared",
         "^production"

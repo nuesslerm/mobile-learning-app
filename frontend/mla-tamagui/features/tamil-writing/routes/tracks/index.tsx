@@ -1,5 +1,8 @@
+import { profiledRoute } from '@lib/app-platform';
 import { TamilTracksScreen } from '../../ui/TamilTracksScreen';
 
-export default function TamilTracksRoute() {
+function TamilTracksRoute() {
   return <TamilTracksScreen />;
 }
+
+export default profiledRoute('tamil-writing/tracks/index', TamilTracksRoute);

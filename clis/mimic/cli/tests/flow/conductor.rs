@@ -57,44 +57,81 @@ fn conductor_offscreen_launch_disables_the_gpu_shader_disk_cache() {
     // Given a prepared profile and a fake Electron process that records its launch arguments.
     let fixture = tempfile::tempdir().unwrap();
     let launcher = fixture.path().join("launcher.py");
-    std::fs::write(&launcher, include_str!("../../src/conductor/launcher.py")).unwrap();
+    std::fs::write(&launcher, include_str!("../../src/electron/launcher.py")).unwrap();
     let result = Command::new("python3")
         .args(["-c", r#"
 import argparse
 import json
+import os
 import runpy
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import Mock, patch
 
 root = Path(sys.argv[1])
 root.chmod(0o700)
 launcher = sys.argv[2]
-sys.argv = [launcher, "wf", "wf-mimic", ""]
+sys.argv = [launcher, "wf", "wf-mimic", sys.argv[3], "", "", ""]
 run = runpy.run_path(launcher)["run"]
 config = run.__globals__
 (root / "fixture.json").write_text(json.dumps({
-    "version": config["VERSION"], "pin": config["PIN"], "offscreenFixture": True,
+    "version": config["profile"].VERSION, "pin": config["profile"].PIN, "offscreenFixture": True,
+    "offscreenFatalExit": True,
 }))
 script = root / "journey.lua"
 script.touch()
+manifest = root / "fixture.json"
+current = manifest.read_text()
+legacy = json.loads(current)
+del legacy["offscreenFatalExit"]
+manifest.write_text(json.dumps(legacy))
+try:
+    run(argparse.Namespace(mode="reference", root=root, journey_driver=None, set=None, listener=None, record_set=None,
+        reply_path=None, mask=None, account_listener=None, offscreen=True))
+except ValueError as error:
+    assert str(error) == "Reprepare the fixture to enable non-interactive offscreen error handling"
+else:
+    raise AssertionError("A legacy offscreen fixture could display a native dialog")
+manifest.write_text(current)
 for offscreen in (True, False):
     args = argparse.Namespace(mode="reference", root=root, script=script,
         out=root / "report", offscreen=offscreen, set=None, listener=None,
         record_set=None, reply_path=None, mask=None, account_listener=None,
-        prepare_js=None, publish=False)
+        prepare_js=None, publish=False, journey_driver=None)
     process = Mock(side_effect=RuntimeError("captured launch"))
-    with patch.dict(config, {"checked": lambda _: None, "process": process}):
+    with patch.dict(os.environ, {"WF_JOURNEY_PLANNER": "/synthetic/planner.sock"}), patch.dict(
+            config, {"checked": lambda _: None, "process": process}):
         try:
             run(args)
         except RuntimeError as error:
             assert str(error) == "captured launch", error
         launch, env = process.call_args.args
+        assert "WF_JOURNEY_PLANNER" not in env
         assert ("--disable-gpu-shader-disk-cache" in launch) == offscreen, launch
         assert ("WF_CONDUCTOR_OFFSCREEN_PROOF" in env) == offscreen
+        assert ("WF_CONDUCTOR_OFFSCREEN_ERROR" in env) == offscreen
+
+@contextmanager
+def process(_launch, env, graceful):
+    assert graceful
+    yield Mock()
+    Path(env["WF_CONDUCTOR_OFFSCREEN_ERROR"]).write_text("Fixture startup failed (ECONNREFUSED)")
+
+# A browser process can return before Electron completes teardown.
+args.offscreen = True
+with patch.dict(config, {"checked": lambda _: None, "process": process,
+                         "browser_journey": lambda *args: ("", 1, None)}):
+    try:
+        run(args)
+    except ValueError as error:
+        assert str(error) == "Fixture startup failed (ECONNREFUSED)"
+    else:
+        raise AssertionError("The launcher's CDP error masked Electron's failure receipt")
 "#])
         .arg(fixture.path())
         .arg(launcher)
+        .arg(include_str!("../../src/conductor/profile.py"))
         .output()
         .unwrap();
 
@@ -115,7 +152,7 @@ import sys
 from unittest.mock import Mock, patch
 
 launcher = sys.argv[1]
-sys.argv = ["launcher.py", "wf", "wf-mimic", ""]
+sys.argv = ["launcher.py", "wf", "wf-mimic", sys.argv[2], "", "", ""]
 module = {"__name__": "conductor_launcher_test"}
 exec(launcher, module)
 process = module["process"]
@@ -132,7 +169,7 @@ for before_shutdown, after_shutdown, clean in cases:
     child.poll.return_value = before_shutdown
     child.wait.return_value = after_shutdown
     child.returncode = after_shutdown
-    with patch.object(subprocess, "Popen", return_value=child), patch.object(os, "killpg"):
+    with patch.object(subprocess, "Popen", return_value=child), patch.object(os, "killpg", side_effect=ProcessLookupError):
         try:
             with process(["conductor-fixture"], {}, graceful=True):
                 pass
@@ -141,7 +178,8 @@ for before_shutdown, after_shutdown, clean in cases:
         else:
             assert clean, f"Reported success for Electron exit {after_shutdown}"
 "#])
-        .arg(include_str!("../../src/conductor/launcher.py"))
+        .arg(include_str!("../../src/electron/launcher.py"))
+        .arg(include_str!("../../src/conductor/profile.py"))
         .output()
         .unwrap();
 
@@ -149,8 +187,154 @@ for before_shutdown, after_shutdown, clean in cases:
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
 }
 
+#[test]
+fn conductor_preparation_waits_for_a_slow_browser_attach() {
+    let result = Command::new("python3")
+        .args(["-c", r#"
+import io
+import json
+import sys
+from unittest.mock import Mock
+
+launcher = sys.argv[1]
+sys.argv = ["launcher.py", "wf", "wf-mimic", sys.argv[2], "", "", ""]
+module = {"__name__": "conductor_launcher_test"}
+exec(launcher, module)
+
+class FixtureOpener:
+    def __init__(self):
+        self.methods = []
+
+    def open(self, request, timeout):
+        method = json.loads(request.data)["method"]
+        self.methods.append(method)
+        if method == "open" and timeout < 10:
+            raise TimeoutError("simulated slow CDP attach")
+        return io.BytesIO(b'{"ok":true,"result":{"result":"true"}}')
+
+app = Mock()
+app.poll.return_value = None
+opener = FixtureOpener()
+module["prepare_renderer"](app, "http://127.0.0.1:8000", "http://127.0.0.1:8001", "true", opener)
+assert opener.methods == ["open", "eval"], opener.methods
+"#])
+        .arg(include_str!("../../src/electron/launcher.py"))
+        .arg(include_str!("../../src/conductor/profile.py"))
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
+#[test]
+fn conductor_fixture_timeout_waits_for_launcher_cleanup() {
+    let result = Command::new("python3")
+        .args(["-c", r#"
+import subprocess
+import sys
+from unittest.mock import call, MagicMock, patch
+
+module = {}
+exec(sys.argv[1], module)
+child = MagicMock()
+child.__enter__.return_value = child
+child.poll.return_value = None
+timeout = subprocess.TimeoutExpired(["wf"], 1)
+child.wait.side_effect = [timeout, 143]
+with patch.object(subprocess, "Popen", return_value=child):
+    try:
+        module["run_fixture"](["wf"], timeout=1)
+    except subprocess.TimeoutExpired as error:
+        assert error is timeout
+    else:
+        raise AssertionError("Expected the original timeout")
+assert child.method_calls == [call.wait(timeout=1), call.poll(),
+                              call.terminate(), call.wait(timeout=30)]
+"#])
+        .arg(include_str!("../../../../conductor-serve/tests/fixtures/conductor/fixture_process.py"))
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
 fn bridge(directory: &std::path::Path) -> std::path::PathBuf {
     let script = directory.join("wf-conductor-native");
     std::fs::write(&script, include_str!("../../src/conductor/native.py")).unwrap();
     script
+}
+
+#[test]
+fn electron_teardown_reaps_a_listener_after_the_group_leader_exits() {
+    // Given a worker whose helper ignores SIGTERM and outlives its parent.
+    let fixture = tempfile::tempdir().unwrap();
+    let launcher = fixture.path().join("launcher.py");
+    std::fs::write(&launcher, include_str!("../../src/electron/launcher.py")).unwrap();
+    let result = Command::new("python3")
+        .args(["-c", r#"
+import os
+from pathlib import Path
+import runpy
+import signal
+import socket
+import sys
+import time
+
+root = Path(sys.argv[1])
+launcher = sys.argv[2]
+sys.argv = [launcher, "wf", "wf-mimic", "", "", "", ""]
+process = runpy.run_path(launcher)["process"]
+ready = root / "port"
+helper = '''
+import pathlib, signal, socket, sys, time
+signal.signal(signal.SIGTERM, signal.SIG_IGN)
+with socket.socket() as listener:
+    listener.bind(("127.0.0.1", 0))
+    listener.listen()
+    pathlib.Path(sys.argv[1]).write_text(str(listener.getsockname()[1]))
+    time.sleep(20)
+'''
+leader = '''
+import pathlib, subprocess, sys, time
+subprocess.Popen([sys.executable, "-c", sys.argv[1], sys.argv[2]])
+deadline = time.monotonic() + 5
+while not pathlib.Path(sys.argv[2]).exists():
+    if time.monotonic() >= deadline:
+        raise SystemExit(1)
+    time.sleep(.01)
+'''
+
+pgid = None
+try:
+    # When the runner tears down the group after the leader has exited.
+    with process([sys.executable, "-c", leader, helper, ready], os.environ) as child:
+        pgid = child.pid
+        assert child.wait(timeout=6) == 0
+        port = int(ready.read_text())
+        with socket.create_connection(("127.0.0.1", port), timeout=.5):
+            pass
+    # Then the orphaned helper's listener is gone.
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=.5):
+            raise AssertionError("a fixture helper still owns its listener after teardown")
+    except ConnectionRefusedError:
+        pass
+finally:
+    if pgid is not None:
+        try:
+            os.killpg(pgid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+"#])
+        .arg(fixture.path()).arg(launcher).output().unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
+#[test]
+fn electron_checkpoint_contract_round_trips_state_and_checks_routes() {
+    // Given a versioned fixture adapter and a recorded semantic route.
+    let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/electron/checkpoints_test.py");
+
+    // When the checkpoint contract tests restore it, then only the expected state and inputs are applied.
+    let output = Command::new("python3").arg("-B").arg(script).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
 }

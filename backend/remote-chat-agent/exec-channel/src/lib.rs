@@ -3,10 +3,8 @@
 //! `registry` (the open channels by executor, the workspaces each owns, and the `Executors` port the agent API's groups reach them through). The transport (a
 //! WebSocket) is the service's adapter of `FrameSink`.
 
-pub mod mcp;
-pub mod placed;
-pub mod registry;
-pub mod remote;
+
+mod domain;
 
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
@@ -15,10 +13,12 @@ pub mod testing;
 /// between turns (`session_open`, `session_send`).
 pub use exec_proc::{CliDetectResult, CLI_DETECT, MCP_REQUEST, PROC_SAMPLE, RUN_COMMAND, SESSION_OPEN, SESSION_SEND};
 pub use exec_fs::CHECKOUT_PATH_CHECK;
-pub use placed::Placed;
-pub use registry::{Executors, Place, Registry, Route, RouteError, WorkspaceError, WorkspaceLedger};
+pub use domain::placed::Placed;
+pub use domain::registry::{Executors, Place, Registry, Route, RouteError, WorkspaceError, WorkspaceLedger};
 
 /// Every action of the executor contract, whichever family crate defines it.
 pub fn contract_actions() -> impl Iterator<Item = &'static exec_proto::Action> {
     [exec_fs::ACTIONS, exec_proc::ACTIONS, exec_git::ACTIONS, exec_pty::ACTIONS, exec_hosted::ACTIONS, exec_preview::ACTIONS, exec_browser::ACTIONS].into_iter().flatten()
 }
+
+pub use domain::{mcp, placed, registry, remote};

@@ -2,7 +2,7 @@
 use agent_api_proto::Request;
 use agent_api_terminal::output_event;
 use orca_core::AgentApi;
-use orca_serve::adapters::rca::RcaAgent;
+use orca_serve::infrastructure::rca::RcaAgent;
 use serde_json::{json, Value};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};

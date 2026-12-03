@@ -1,5 +1,6 @@
 import { overrideKey, useDependencyOverrides } from '@lib/app-di';
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { useMemo, type ReactNode } from 'react';
 import { createJSONStorage } from 'zustand/middleware';
 
 import { createExpoTamilAudio } from '../data/lessons/audio';
@@ -11,6 +12,7 @@ import { createSnapshotStorage } from '../data/progress/snapshotStorage';
 import { createWritingStorage } from '../data/progress/writingStorage';
 import type { TamilWritingPorts } from '../domain/ports';
 import { TamilWritingPortsProvider } from '../state/ports';
+import { createTamilQueryClient } from '../state/queryClient';
 import { useTamilProgressStore } from '../state/tamilProgressStore';
 
 export const TAMIL_WRITING_OVERRIDES = overrideKey<TamilWritingPorts>('tamilWriting');
@@ -20,7 +22,6 @@ const flashCards = createFlashCardProgress(storage);
 const courseProgress = createCourseProgress(storage);
 
 useTamilProgressStore.persist.setOptions({ storage: createJSONStorage(() => createWritingStorage(storage)) });
-let initialized = false;
 
 export function createDefaultPorts(overrides: Partial<TamilWritingPorts> = {}): TamilWritingPorts {
   return {
@@ -33,11 +34,11 @@ export function createDefaultPorts(overrides: Partial<TamilWritingPorts> = {}): 
 
 export function TamilWritingContainer({ children }: { children: ReactNode }) {
   const overrides = useDependencyOverrides(TAMIL_WRITING_OVERRIDES);
-  useEffect(() => {
-    if (initialized) return;
-    initialized = true;
-    void useTamilProgressStore.persist.rehydrate();
-  }, []);
-  const ports = useMemo(() => createDefaultPorts(overrides), [overrides]);
-  return <TamilWritingPortsProvider value={ports}>{children}</TamilWritingPortsProvider>;
+  // PROBE
+  const { ports, client } = useMemo(() => ({ ports: createDefaultPorts(overrides), client: createTamilQueryClient() }), [overrides]);
+  return (
+    <QueryClientProvider client={client}>
+      <TamilWritingPortsProvider value={ports}>{children}</TamilWritingPortsProvider>
+    </QueryClientProvider>
+  );
 }

@@ -37,8 +37,8 @@ use exec_proto::{Code, ExecResult, Stream};
 use rca_exec::domain::{execute, ToolExecutor};
 use tungstenite::handshake::server::{ErrorResponse, Request, Response};
 use tungstenite::Message;
-use rca_exec::adapters::exec_channel::ExecChannel;
-use rca_exec::adapters::local_executor::{LocalExecutor, OUTPUT_CAP};
+use rca_exec::infrastructure::exec_channel::ExecChannel;
+use rca_exec::infrastructure::local_executor::{LocalExecutor, OUTPUT_CAP};
 
 fn executor(dir: &Path) -> LocalExecutor {
     LocalExecutor::new(dir).unwrap()

@@ -33,6 +33,8 @@ export type EditorClient = {
   wrapNode(node: Range | 'selection', header: string, options?: Options & { readonly expect?: string }): Promise<Reply<ApplyValue>>;
   /** replaces a compound statement that has one block with the whole lines of that block, one indent unit shallower; refused as `not-a-node` (`not-unwrappable`) for an `if` with an `else`, a `try` or a decorated function */
   unwrapNode(node: Range | 'selection', options?: Options & { readonly expect?: string }): Promise<Reply<ApplyValue>>;
+  renameSymbol(at: Pos, to: string, options?: Options & { readonly expect?: string }): Promise<Reply<ApplyValue>>;
+  extractNode(node: Range | 'selection', name: string, options?: Options & { readonly expect?: string }): Promise<Reply<ApplyValue>>;
   /** inserts `text` as whole lines at a destination, dedented by its first line and then at the indent the destination's block has; the snippet is not parsed on its own, so one that would extend the statement before it (`else:`) is refused as `would-not-parse` */
   insertSnippet(at: Destination, text: string, options?: Options): Promise<Reply<ApplyValue>>;
   /** re-indents the whole lines of the run `node` names: by `by` indent units (negative: shallower), or with no count to the depth each line asks for, a block already at its depth being no change */
@@ -146,6 +148,8 @@ export function createEditorClient(engine: EditorEngine, options: ClientOptions 
     duplicateNode: (node, { expect, ...extra } = {}) => transact([{ op: 'duplicateNode', node, ...(expect === undefined ? {} : { expect }) }], extra),
     wrapNode: (node, header, { expect, ...extra } = {}) => transact([{ op: 'wrapNode', node, header, ...(expect === undefined ? {} : { expect }) }], extra),
     unwrapNode: (node, { expect, ...extra } = {}) => transact([{ op: 'unwrapNode', node, ...(expect === undefined ? {} : { expect }) }], extra),
+    renameSymbol: (at, to, { expect, ...extra } = {}) => transact([{ op: 'renameSymbol', at, to, ...(expect === undefined ? {} : { expect }) }], extra),
+    extractNode: (node, name, { expect, ...extra } = {}) => transact([{ op: 'extractNode', node, name, ...(expect === undefined ? {} : { expect }) }], extra),
     insertSnippet: (at, text, extra) => transact([{ op: 'insertSnippet', at, text }], extra),
     reindentBlock: (node, by, extra) => transact([{ op: 'reindentBlock', node, ...(by === undefined ? {} : { by }) }], extra),
     deleteNode: (node, { expect, ...extra } = {}) => transact([{ op: 'deleteNode', node, ...(expect === undefined ? {} : { expect }) }], extra),

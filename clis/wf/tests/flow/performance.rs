@@ -60,7 +60,7 @@ fn given_a_normal_command_when_traced_then_stdout_and_failure_status_are_preserv
 
 #[test]
 fn given_a_catalog_baseline_when_calls_slow_change_outcome_or_disappear_then_the_gate_distinguishes_each_case() {
-    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../wf-kit/src");
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../wf-kit/src/infrastructure");
     let checked = std::process::Command::new("python3").arg("-c").arg(r#"
 import sqlite3, sys
 sys.path.insert(0, sys.argv[1])
@@ -78,8 +78,8 @@ def measure(run, ms, outcomes, baseline=None):
     return passed, db.execute('SELECT verdict FROM catalog WHERE run_id=?',(run,)).fetchone()[0]
 assert measure('base',2,['ok']*5) == (True,'No comparable baseline')
 assert measure('same',6,['ok']*5,'base') == (True,'Within limit')
-assert measure('slow',8,['ok']*5,'base') == (False,'Exceeded')
-assert measure('different',8,['refused']*5,'base') == (False,'Fewer successful calls')
+assert measure('slow',11,['ok']*5,'base') == (False,'Exceeded')
+assert measure('different',11,['refused']*5,'base') == (False,'Fewer successful calls')
 assert measure('missing',2,['ok']*4,'base') == (False,'Incomplete')
 "#).arg(source).output().unwrap();
     assert!(checked.status.success(), "{}", String::from_utf8_lossy(&checked.stderr));

@@ -17,4 +17,6 @@ form_urlencoded = "1.2.2"
 tiny_http = "0.12"
 
 [package.metadata.arch]
-type = "library"
+type = "rust-lib"
+noConsumerDeps = true
+io = true

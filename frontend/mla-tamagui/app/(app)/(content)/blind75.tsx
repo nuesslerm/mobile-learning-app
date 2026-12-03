@@ -1,5 +1,8 @@
+import { profiledRoute } from '@lib/app-platform';
 import { ProblemListScreen } from '@/features/leetcode';
 
-export default function HomeScreen() {
+function HomeScreen() {
   return <ProblemListScreen />;
 }
+
+export default profiledRoute('shell/blind75', HomeScreen);

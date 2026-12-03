@@ -88,6 +88,7 @@ impl Workspace {
         executable(&w.stub.path().join("bin/node"), &node_stub(&node));
         executable(&w.stub.path().join("bin/nx"), &nx_stub(&node));
         executable(&w.stub.path().join("bin/wf"), &wf_stub(&node));
+        executable(&w.stub.path().join("bin/cargo"), &wf_stub(&node).replace("tool: 'wf'", "tool: 'cargo'"));
         w
     }
 
@@ -178,7 +179,67 @@ fn gate(pkgs: &[&str]) -> String {
 }
 
 #[test]
-fn staged_layer_checks_select_owners_consumers_and_shared_fallbacks() {
+fn a_staged_domain_or_application_file_runs_that_crates_unit_tests_for_those_rings_only() {
+    let w = Workspace::new();
+    w.put("backend/svc/core/Cargo.toml", "[package]\nname = \"svc-core\"\n");
+    w.put("backend/svc/core/src/domain/rule.rs", "");
+    w.put("backend/svc/core/src/application/use_case.rs", "");
+    w.put("backend/svc/rs/Cargo.toml", "[package]\nname = \"svc-rs\"\n");
+    w.put("backend/svc/rs/src/api/route.rs", "");
+    git(w.repo.path(), &["add", "."]);
+
+    // Given staged files in a core's domain and application rings and in a binary crate's api ring, when the gate runs
+    let result = w.staged(&["--files", "backend/svc/core/src/domain/rule.rs", "backend/svc/core/src/application/use_case.rs", "backend/svc/rs/src/api/route.rs"], json!([]), &[]);
+
+    // Then one cargo test runs the core's two inner rings, and the outer ring runs none
+    assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
+    let cargo: Vec<Vec<String>> = std::fs::read_to_string(w.stub.path().join("calls.log")).unwrap_or_default().lines()
+        .map(|l| serde_json::from_str::<Value>(l).unwrap()).filter(|c| c["tool"] == "cargo")
+        .map(|c| c["args"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).collect()).collect();
+    assert_eq!(cargo.len(), 1, "{cargo:?}");
+    assert!(cargo[0].last().is_some_and(|last| last == "domain::" || last == "application::") && cargo[0].contains(&"domain::".to_string()) && cargo[0].contains(&"application::".to_string()), "{cargo:?}");
+    assert!(cargo[0].iter().any(|a| a.ends_with("backend/svc/core/Cargo.toml")), "{cargo:?}");
+}
+
+#[test]
+fn a_package_that_opts_into_layer_checks_runs_only_the_touched_ring_at_pre_commit() {
+    let w = Workspace::new();
+    let package = "frontend/libraries/pkg";
+    w.put(&format!("{package}/package.json"), &json!({ "name": "@feature/pkg" }).to_string());
+    w.put(&format!("{package}/project.json"), &json!({
+        "name": "@feature/pkg",
+        "metadata": { "layerChecks": { "sharedInputs": "unitShared" } },
+        "namedInputs": { "unitShared": ["{projectRoot}/vitest.config.ts"] },
+        "targets": {
+            "lint": {},
+            "test:unit": {},
+            "lint:domain": { "inputs": ["{projectRoot}/src/domain/**/*"] },
+            "lint:ui": { "inputs": ["{projectRoot}/src/ui/**/*"] },
+            "test:unit:domain": { "inputs": ["{projectRoot}/src/domain/**/*"], "options": { "command": "vitest run src/domain/", "cwd": package } },
+            "test:unit:ui": { "inputs": ["{projectRoot}/src/ui/**/*", "{projectRoot}/src/domain/**/*"], "options": { "command": "vitest run src/ui/", "cwd": package } }
+        }
+    }).to_string());
+    git(w.repo.path(), &["add", "."]);
+
+    // Given a package with its own package.json and a project.json that opts into layer checks, when one ring changes, then only that ring's lint and tests run; a file outside the rings runs the whole package
+    for (path, expected) in [
+        (format!("{package}/src/ui/Screen.ts"), vec!["lint:ui", "test:unit:ui"]),
+        (format!("{package}/src/domain/rule.ts"), vec!["lint:domain", "test:unit:domain"]),
+        (format!("{package}/vitest.config.ts"), vec!["lint", "test:unit"]),
+    ] {
+        let result = w.staged(&["--files", &path], json!([]), &[]);
+        assert_eq!(result.exit_code, 0, "{}{}", result.stdout, result.stderr);
+        let mut calls: Vec<String> = w.nx_calls().iter()
+            .filter(|call| call["args"][4] == "@feature/pkg")
+            .flat_map(|call| call["args"][2].as_str().unwrap().split(',').map(str::to_string))
+            .collect();
+        calls.sort();
+        assert_eq!(calls, expected, "{path}");
+    }
+}
+
+#[test]
+fn staged_layer_checks_run_only_the_touched_layers_and_fall_back_on_shared_files() {
     let w = Workspace::new();
     let feature = "libraries/a/features/tamil";
     w.put(&format!("{feature}/project.json"), &json!({
@@ -192,18 +253,18 @@ fn staged_layer_checks_select_owners_consumers_and_shared_fallbacks() {
             "lint:data": { "inputs": ["{projectRoot}/data/**/*"] },
             "lint:ui": { "inputs": ["{projectRoot}/ui/**/*"] },
             "test:unit": {},
-            "test:unit:domain": { "inputs": ["{projectRoot}/domain/**/*"] },
-            "test:unit:data": { "inputs": ["{projectRoot}/data/**/*", "{projectRoot}/domain/**/*"] },
-            "test:unit:ui": { "inputs": ["{projectRoot}/ui/**/*", "{projectRoot}/domain/**/*"] }
+            "test:unit:domain": { "inputs": ["{projectRoot}/domain/**/*"], "options": { "command": "vitest run features/tamil/domain/", "cwd": "libraries/a" } },
+            "test:unit:data": { "inputs": ["{projectRoot}/data/**/*", "{projectRoot}/domain/**/*"], "options": { "command": "vitest run features/tamil/data/", "cwd": "libraries/a" } },
+            "test:unit:ui": { "inputs": ["{projectRoot}/ui/**/*", "{projectRoot}/domain/**/*"], "options": { "command": "vitest run features/tamil/ui/", "cwd": "libraries/a" } }
         }
     }).to_string());
     git(w.repo.path(), &["add", "."]);
 
-    // Given owners and unit inputs, when code or shared setup changes, then only the requested pairs run.
+    // Given a layer's own test scope, when its code changes, then only that layer's lint and tests run, plus the contract tests (data) of the layers that import it; the other consumers run in the push gate; shared setup runs everything.
     for (paths, expected) in [
         (vec![format!("{feature}/ui/Practice.ts")], vec!["check:imports", "lint:ui", "test:unit:ui"]),
         (vec![format!("{feature}/data/course.ts")], vec!["check:imports", "lint:data", "test:unit:data"]),
-        (vec![format!("{feature}/domain/exercise.ts")], vec!["check:imports", "lint:domain", "test:unit:data", "test:unit:domain", "test:unit:ui"]),
+        (vec![format!("{feature}/domain/exercise.ts")], vec!["check:imports", "lint:domain", "test:unit:data", "test:unit:domain"]),
         (vec![format!("{feature}/domain/old.ts"), format!("{feature}/ui/new.ts")], vec!["check:imports", "lint:domain", "lint:ui", "test:unit:data", "test:unit:domain", "test:unit:ui"]),
         (vec![format!("{feature}/index.ts")], vec!["check:imports", "lint", "test:unit"]),
         (vec!["test-setup.ts".to_string()], vec!["check:imports", "lint", "test:unit"]),
@@ -248,6 +309,23 @@ fn the_staged_gate_runs_the_standalone_feature_unit_target_only_for_feature_chan
 }
 
 #[test]
+fn the_staged_gate_measures_the_repo_budget_only_when_a_change_can_move_it() {
+    let w = Workspace::new();
+    w.put("frontend/app/ui/Screen.ts", "export {};\n");
+    w.put("libraries/a/Cargo.toml", "[package]\n");
+    git(w.repo.path(), &["add", "."]);
+
+    // Given only app source is staged, then the repo-wide budget is skipped
+    let r = w.staged(&["--files", "frontend/app/ui/Screen.ts"], json!([]), &[]);
+    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+    assert!(!r.stdout.contains("msg=\"known-gaps-lines\""), "{}", r.stdout);
+
+    // When a manifest is staged, then it is measured
+    let r = w.staged(&["--files", "libraries/a/Cargo.toml"], json!([]), &[]);
+    assert!(r.stdout.contains("msg=\"known-gaps-lines\""), "{}", r.stdout);
+}
+
+#[test]
 fn the_staged_gate_runs_through_nx() {
     let w = Workspace::new();
 
@@ -255,6 +333,9 @@ fn the_staged_gate_runs_through_nx() {
     let r = w.staged(&[], json!([]), &[]);
     assert_eq!(r.exit_code, 0);
     assert!(w.calls().is_empty() && r.stdout.contains("msg=\"known-gaps-lines\""), "{}", r.stdout);
+
+    // And the gate says how long it took against its budget
+    assert!(r.stdout.contains("verify: staged gate took ") && r.stdout.contains(" s of the 60 s budget"), "{}", r.stdout);
 
     // Given a changed file in a leaf package, Then Nx lints that package, then typechecks and tests every dependent in one call
     w.put("libraries/a/x.ts", "export const x = 1;\n");

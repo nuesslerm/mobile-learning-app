@@ -120,7 +120,6 @@ export default defineConfig({
       'features/**/*.test.{ts,tsx}',
       'hooks/**/*.test.{ts,tsx}',
       'components/**/*.test.{ts,tsx}',
-      'app-shell/**/*.test.{ts,tsx}',
       'config/**/*.test.{ts,tsx}',
       'lib/**/*.test.{ts,tsx}',
       'tests/unit/**/*.test.{ts,tsx}',

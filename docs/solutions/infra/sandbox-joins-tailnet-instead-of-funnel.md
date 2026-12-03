@@ -96,7 +96,7 @@ HTTPS/443, which the sandbox's egress proxy already permits (its boot log shows
 
 ### The same port also serves plain HTTP-CONNECT — use it for tools that don't speak SOCKS5
 
-`tailscaled`'s real launch command (`wf vm net up`, in `clis/deploy/src/tailscale_up.rs`,
+`tailscaled`'s real launch command (`wf vm net up`, in `clis/deploy/src/infrastructure/tailscale_up.rs`,
 port from the `SOCKS_PORT` constant in the same file —
 **1055**, not the 1056 this doc used to show for the HTTP listener) passes
 **both** flags with the *same* port:
@@ -185,7 +185,7 @@ proxy that absorbed **both** the SOCKS hop and the bearer auth. Callers then
 needed one static, non-secret value —
 `NX_SELF_HOSTED_REMOTE_CACHE_SERVER=http://127.0.0.1:1056/vm-ops-api/nx-cache` —
 with no token and no proxy variable anywhere. The live equivalent for the
-transport half is `clis/harness-browser/src/tailnet_forward.rs` (a localhost listener that
+transport half is `clis/harness-browser/src/infrastructure/tailnet_forward.rs` (a localhost listener that
 dials through the SOCKS5 port); it does not inject auth.
 
 That is the shape to copy whenever a tool cannot speak SOCKS or should not hold

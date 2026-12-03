@@ -45,4 +45,4 @@ base64 = "0.22"
 ureq = { version = "3", default-features = false }
 
 [package.metadata.arch]
-type = "cli-crate"
+type = "rust-cli"

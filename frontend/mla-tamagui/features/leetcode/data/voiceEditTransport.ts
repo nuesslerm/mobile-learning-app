@@ -4,12 +4,14 @@ import {
   allowedTraceparentOrigins,
   withTraceparent,
 } from '@lib/logging/primitives';
-import type { ClientEditStat, EditSource, VoiceEditResponse } from '@lib/voice-edit-dsl';
+import type { ClientEditStat, EditSource } from '../domain/voice/editStats';
+import type { VoiceEditResponse } from '../domain/voice/commands';
 import { Platform } from 'react-native';
 
 import { VoiceEditTransportError, type VoiceEditTransportPort } from '../domain/ports';
 
 import { errorStatus } from '../domain/voiceEditIdentity';
+import { voiceEditResponseSchema } from './voiceEditSchema.generated';
 
 export type VoiceTranscribeRequest = {
   audioUri: string;
@@ -238,11 +240,17 @@ async function sendVoicePlan({
 }: VoicePlanRequest): Promise<Timed<VoiceEditResponse>> {
   const baseUrl = appConfig.agentBaseUrl ?? 'http://localhost:8787';
 
-  return postJson<VoiceEditResponse>(
+  const reply = await postJson<Record<string, unknown>>(
     `${baseUrl}/api/voice-plan`,
     JSON.stringify({ transcript, currentCode, language, source, editId }),
     { 'Content-Type': 'application/json' }
   );
+  const parsed = voiceEditResponseSchema.safeParse(reply);
+  if (!parsed.success) {
+    Logger.warn('voice_edit.plan_reply_invalid', { issues: parsed.error.issues.length });
+    throw new VoiceEditTransportError(0, 'The planner reply did not match the voice edit contract');
+  }
+  return { ...parsed.data, wallMs: reply.wallMs as number };
 }
 
 const EDIT_STATS_TIMEOUT_MS = 8_000;

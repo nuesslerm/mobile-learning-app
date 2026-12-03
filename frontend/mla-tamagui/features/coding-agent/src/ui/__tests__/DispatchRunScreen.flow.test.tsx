@@ -1,7 +1,6 @@
 import { createFixturePorts } from '@feature/coding-agent/testing';
-import { act, screen, userEvent, waitFor } from '@lib/flow-test-harness';
-import { Linking } from 'react-native';
-import { describe, expect, it, vi } from 'vitest';
+import { act, screen, waitFor } from '@lib/flow-test-harness';
+import { describe, expect, it } from 'vitest';
 
 import { app } from '../../__tests__/flowApp';
 
@@ -46,32 +45,6 @@ describe('DispatchRunScreen flow (fixture transport)', () => {
 
     expect(screen.queryByTestId('Composer')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
-  });
-
-  it('given the finished fixture run, when the dashboard button is clicked, then Linking.openURL is called with the run URL', async () => {
-    // oxlint-disable-next-line no-restricted-properties -- spy on the React Native Linking module, not a project module
-    const openURLSpy = vi
-      .spyOn(Linking, 'openURL')
-      .mockResolvedValue(undefined as never);
-    try {
-      await renderRun('fx-run-finished');
-      await waitFor(
-        () =>
-          expect(screen.getByTestId('DispatchRunDashboardLink')).toBeTruthy(),
-        { timeout: 12_000 }
-      );
-
-      await userEvent.click(screen.getByTestId('DispatchRunDashboardLink'));
-
-      expect(openURLSpy).toHaveBeenCalledTimes(1);
-      const calledUrl = openURLSpy.mock.calls[0]?.[0];
-      expect(typeof calledUrl).toBe('string');
-      expect(String(calledUrl).endsWith('/opencode-log/fx-run-finished')).toBe(
-        true
-      );
-    } finally {
-      openURLSpy.mockRestore();
-    }
   });
 
   it('given a run id that does not exist, when the screen renders, then the error surface appears within 12s', async () => {

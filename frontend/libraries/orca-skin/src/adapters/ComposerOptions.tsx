@@ -29,7 +29,7 @@ const permissionIcons = new Map([
 export function ComposerOptions(props: ComposerOptionsProps) {
   const colors = useChatPalette();
   const { bottom } = useSafeAreaInsets();
-  const { page, setPage, error, busy, load, returnToModels, select, permission, label, choices, selected } = useComposerOptions(props);
+  const { page, setPage, sheetRef, error, busy, load, returnToModels, select, permission, label, choices, selected } = useComposerOptions(props);
   const { visible, onVisibleChange } = props;
   const ink = { color: colors.textPrimary };
   return (
@@ -65,6 +65,7 @@ export function ComposerOptions(props: ComposerOptionsProps) {
           {(dismiss) => (
             <>
               <View
+                ref={sheetRef}
                 style={[styles.handle, { backgroundColor: colors.textMuted }]}
               />
               <View style={styles.header}>

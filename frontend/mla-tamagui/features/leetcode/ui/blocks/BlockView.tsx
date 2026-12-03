@@ -9,11 +9,9 @@ import React from 'react';
 import { applyDrop, describeOutcome } from '../../domain/blocks/applyDrop';
 import type { BlockEditor } from '../../domain/blocks/blockEditor';
 import { GUTTER, listHeight, ROW_HEIGHT } from '../../domain/blocks/blockLayout';
-import type { BlockModel } from '../../domain/blocks/blockModel';
 import type { DropPlan } from '../../domain/blocks/dropPlan';
 import { paletteItem } from '../../domain/blocks/palette';
 import { useBlockModel, type BlockModelStatus } from '../../state/blocks/useBlockModel';
-import type { EditorInputHandle } from '../editor/EditorInput';
 import { BlockDropIndicator } from './BlockDropIndicator';
 import { BlockPalette } from './BlockPalette';
 import { BlockRow } from './BlockRow';
@@ -23,7 +21,7 @@ export type BlocksSource = {
   language: Language;
   /** the editor page has hydrated: its typed API answers */
   ready: boolean;
-  editorRef: React.RefObject<EditorInputHandle | null>;
+  editor: BlockEditor | null;
 };
 
 function messageFor(status: BlockModelStatus, rows: number): string | null {
@@ -36,22 +34,11 @@ function messageFor(status: BlockModelStatus, rows: number): string | null {
 const sameDrag = (a: DragState | null, b: DragState): boolean => a !== null && a.plan?.slot.id === b.plan?.slot.id && a.pointer.x === b.pointer.x && a.pointer.y === b.pointer.y;
 
 /** The code as rows, for Python once the editor is ready: the body of the Blocks tab. It reads the editor through its typed API and a drop is one call to it. */
-export function BlockView({ language, ready, editorRef }: BlocksSource) {
+export function BlockView({ language, ready, editor: sourceEditor }: BlocksSource) {
   const { colors } = useSkinTheme();
   const visible = language === 'python' && ready;
-  const [editor, setEditor] = React.useState<BlockEditor | null>(null);
-  React.useEffect(() => {
-    setEditor(visible ? (editorRef.current?.api() ?? null) : null);
-  }, [visible, editorRef]);
-  const { status, model, hold, release, refresh } = useBlockModel(editor);
-
-  // the drag reads these when it moves or drops, so a gesture built once always plans against the model on show
-  const modelRef = React.useRef<BlockModel | null>(null);
-  const editorHeldRef = React.useRef<BlockEditor | null>(null);
-  React.useLayoutEffect(() => {
-    modelRef.current = model;
-    editorHeldRef.current = editor;
-  }, [model, editor]);
+  const editor = visible ? sourceEditor : null;
+  const { status, model, getModel, hold, release, refresh } = useBlockModel(editor);
 
   const droppedRef = React.useRef(false);
   const [drag, setDrag] = React.useState<DragState | null>(null);
@@ -59,11 +46,10 @@ export function BlockView({ language, ready, editorRef }: BlocksSource) {
 
   const drop = React.useCallback(
     async (plan: DropPlan) => {
-      const planned = modelRef.current;
-      const target = editorHeldRef.current;
-      if (!planned || !target) return;
+      const planned = getModel();
+      if (!planned || !editor) return;
       const started = Date.now();
-      const outcome = await applyDrop(target.client, planned, plan);
+      const outcome = await applyDrop(editor.client, planned, plan);
       Logger.info('leetcode.blocks.drop', {
         op: plan.source.kind === 'block' ? 'move' : 'insert',
         outcome: outcome.kind,
@@ -75,12 +61,12 @@ export function BlockView({ language, ready, editorRef }: BlocksSource) {
       // a move tells the model through the editor's changed event; an outdated drop changed nothing the model would hear of
       if (outcome.kind === 'outdated') refresh();
     },
-    [refresh]
+    [editor, getModel, refresh]
   );
 
   const shell = React.useMemo<DragShell>(
     () => ({
-      model: () => modelRef.current,
+      model: getModel,
       begin: (picked) => {
         Logger.info('leetcode.blocks.drag_begin', { source: picked.kind });
         droppedRef.current = false;
@@ -98,7 +84,7 @@ export function BlockView({ language, ready, editorRef }: BlocksSource) {
         release();
       },
     }),
-    [hold, release, drop]
+    [getModel, hold, release, drop]
   );
 
   if (!visible) {

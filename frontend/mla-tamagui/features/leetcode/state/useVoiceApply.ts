@@ -1,9 +1,9 @@
 import { Logger } from '@lib/logging';
-import type { EditAlternative } from '@lib/voice-edit-dsl';
+import type { EditAlternative } from '../domain/voice/commands';
 import { useCallback } from 'react';
 
 import { planVoiceEdit, type EditBasis, type EditOutcome, type EditRefusal, type EditTarget } from '../domain/editor/voiceEditPlan';
-import { EDITOR_NOT_READY, type UseVoiceEditResult } from './useVoiceEdit';
+import { EDITOR_NOT_READY, type AutoApplyPlan, type UseVoiceEditResult } from './useVoiceEdit';
 
 export const STALE_EDIT = 'The code changed while the edit was being planned. Say it again.';
 
@@ -19,6 +19,7 @@ type Applying = Pick<UseVoiceEditResult, 'state' | 'markApplied' | 'dismiss' | '
 export type VoiceApply = {
   /** Applies an alternative of the turn at the basis its plan was made for, then closes the turn; a refusal ends it with the banner. */
   apply: (alt: EditAlternative) => Promise<EditOutcome>;
+  applyAutomatic: (plan: AutoApplyPlan) => Promise<EditOutcome>;
   /** The same plan and apply without the turn, for a caller that holds its own basis (the plan tab). */
   applyAt: (alt: EditAlternative, basis: EditBasis, label: string) => Promise<EditOutcome>;
 };
@@ -50,9 +51,9 @@ export function useVoiceApply({
     [target, snapshot, problemId]
   );
 
-  const apply = useCallback(
-    async (alt: EditAlternative): Promise<EditOutcome> => {
-      const { basis, phase, alternatives } = voiceEdit.state;
+  const { markApplied, dismiss, fail } = voiceEdit;
+  const applyTurn = useCallback(
+    async (alt: EditAlternative, basis: EditBasis | null, pickedIndex: number): Promise<EditOutcome> => {
       // The commands themselves, because "the edit came out wrong" has been undiagnosable from this log more than once: the planner is
       // nondeterministic, so the offending command cannot be reproduced by asking it again. Offsets are what matter; the text is the
       // user's code and is logged as a length.
@@ -67,16 +68,25 @@ export function useVoiceApply({
       });
       const outcome: EditOutcome = basis ? await applyAt(alt, basis, 'voice-edit') : { ok: false, reason: 'not-ready', code: 'no-basis' };
       if (!outcome.ok) {
-        voiceEdit.fail(REFUSAL_COPY[outcome.reason]);
+        fail(REFUSAL_COPY[outcome.reason]);
         return outcome;
       }
-      const pickedIndex = phase === 'choosing' ? alternatives.findIndex((a) => a.id === alt.id) : -1;
-      voiceEdit.markApplied({ ...(pickedIndex >= 0 ? { pickedIndex } : {}), codeAfter: outcome.modifiedText });
-      voiceEdit.dismiss();
+      markApplied({ ...(pickedIndex >= 0 ? { pickedIndex } : {}), codeAfter: outcome.modifiedText });
+      dismiss();
       return outcome;
     },
-    [applyAt, voiceEdit, problemId]
+    [applyAt, dismiss, fail, markApplied, problemId]
   );
 
-  return { apply, applyAt };
+  const apply = useCallback((alt: EditAlternative) => {
+    const { basis, phase, alternatives } = voiceEdit.state;
+    const pickedIndex = phase === 'choosing' ? alternatives.findIndex((item) => item.id === alt.id) : -1;
+    return applyTurn(alt, basis, pickedIndex);
+  }, [applyTurn, voiceEdit.state]);
+  const applyAutomatic = useCallback(
+    ({ alternative, basis }: AutoApplyPlan) => applyTurn(alternative, basis, -1),
+    [applyTurn]
+  );
+
+  return { apply, applyAutomatic, applyAt };
 }

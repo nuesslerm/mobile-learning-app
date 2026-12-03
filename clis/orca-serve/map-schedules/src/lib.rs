@@ -3,15 +3,16 @@
 //! start), so a schedule another client made is not listed. rca runs a prompt in an existing workspace at a time of day on some weekdays at a fixed UTC offset;
 //! what it cannot run (a worktree per run, a precheck command, an hourly or minute recurrence, a timezone that needs a database, a reused session, a task source,
 //! a grace for missed runs) is refused by name and never saved as something else. `automation.runs` reads the runs rca keeps (`schedule.runs`).
+mod domain;
+mod infrastructure;
+
+use infrastructure::automation;
 use agent_api_proto::Method as AgentMethod;
 use agent_api_schedules::{DELETE, LIST, RUNS, RUN_NOW, UPSERT};
 use orca_core::wire::{Failure, METHOD_NOT_FOUND, RUNTIME_ERROR};
 use orca_core::{AgentError, Area, Ctx, Kind, Method};
 use serde_json::{json, Value};
 
-mod automation;
-mod recurrence;
-mod runs_page;
 
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;

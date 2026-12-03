@@ -1,6 +1,6 @@
 //! The sccache shim's WebDAV protocol over a directory store: what a compile's object round trip looks like, what the start-up
 //! check and directory calls get, and that a request without the token, or an entry over its cap, never reaches the store.
-use blob_cache::adapters::DirStore;
+use blob_cache::infrastructure::DirStore;
 use blob_cache::domain::{Budget, Generation, Key, Kind};
 use blob_cache::ports::BlobStore;
 use blob_cache::{Cache, SccacheServer, Writes};

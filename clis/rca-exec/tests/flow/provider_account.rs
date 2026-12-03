@@ -1,7 +1,7 @@
 //! The provider-account actions on real processes: an agent CLI's self-update, one request to a scripted `codex app-server`, and the Claude
 //! account's usage against a local server. The scripted app-server and CLIs are authored doubles, not recordings of the real binaries.
 use exec_proto::{Code, ExecError};
-use rca_exec::adapters::local_executor::LocalExecutor;
+use rca_exec::infrastructure::local_executor::LocalExecutor;
 use rca_exec::domain::execute;
 use serde_json::{json, Value};
 use std::io::{Read, Write};

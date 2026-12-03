@@ -9,27 +9,27 @@ const APP = 'frontend/mla-tamagui';
 // compare both platforms share, and each platform's driver
 const HARNESS = {
   shared: [
-    'clis/harness-core/src/run.rs',
-    'clis/harness-core/src/platform.rs',
-    'clis/harness-core/src/device/mod.rs',
-    'clis/harness-core/src/device/lua.rs',
-    'clis/harness-core/src/device/api.rs',
-    'clis/harness-core/src/device/commands.rs',
-    'clis/harness-core/src/device/sel.rs',
-    'clis/harness-core/src/device/golden.rs',
-    'clis/harness-core/src/golden.rs',
-    'clis/harness-core/src/pixelmatch.rs',
+    'clis/harness-core/src/infrastructure/run.rs',
+    'clis/harness-core/src/infrastructure/platform.rs',
+    'clis/harness-core/src/infrastructure/device/mod.rs',
+    'clis/harness-core/src/infrastructure/device/lua.rs',
+    'clis/harness-core/src/infrastructure/device/device_api.rs',
+    'clis/harness-core/src/infrastructure/device/commands.rs',
+    'clis/harness-core/src/infrastructure/device/sel.rs',
+    'clis/harness-core/src/infrastructure/device/golden.rs',
+    'clis/harness-core/src/infrastructure/golden.rs',
+    'clis/harness-core/src/domain/pixelmatch.rs',
   ],
-  android: ['e2e/support/native-ready.lua', 'clis/wf-harness/ios_simulator.py', '.github/workflows/e2e-tests.yml', 'clis/harness-android/src/*.rs', 'clis/harness-android/src/*.json', 'clis/harness-android/assets/**'],
-  ios: ['e2e/support/native-ready.lua', 'clis/wf-harness/ios_simulator.py', 'clis/wf-harness/src/ios*', 'clis/wf-harness/src/ios/**', '.github/workflows/ios-e2e-tests.yml'],
+  android: ['e2e/support/native-ready.lua', 'clis/wf-harness/ios_simulator.py', '.github/workflows/e2e-tests.yml', 'clis/harness-android/src/**/*.rs', 'clis/harness-android/src/*.json', 'clis/harness-android/assets/**'],
+  ios: ['e2e/support/native-ready.lua', 'clis/wf-harness/ios_simulator.py', 'clis/wf-harness/src/infrastructure/ios*', 'clis/wf-harness/src/infrastructure/ios/**', '.github/workflows/ios-e2e-tests.yml'],
   browser: [
-    'clis/harness-browser/src/*.rs',
-    'clis/harness-browser/src/*.js',
-    'clis/harness-browser/src/*.json',
+    'clis/harness-browser/src/**/*.rs',
+    'clis/harness-browser/src/**/*.js',
+    'clis/harness-browser/src/**/*.json',
     'clis/cdp/src/**',
     // serve the export the page loads from: its rewrites decide which html a route gets, the listener each response's headers
-    'clis/pipeline/src/export_site.rs',
-    'clis/harness-core/src/staticd.rs',
+    'clis/pipeline/src/infrastructure/export_site.rs',
+    'clis/harness-core/src/infrastructure/staticd.rs',
   ],
 };
 
@@ -54,9 +54,9 @@ const list = (value) =>
 // `features: leetcode` names a feature under the app: an in-app one (its own project, see its project.json) or a package
 function featureProject(root, name) {
   const dir = join(root, APP, 'features', name);
-  if (existsSync(join(dir, 'project.json'))) return `feature-${name}`;
   if (existsSync(join(dir, 'package.json')))
     return JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).name;
+  if (existsSync(join(dir, 'project.json'))) return `feature-${name}`;
   throw new Error(
     `e2e feature "${name}" has no project.json or package.json in ${APP}/features/${name}`
   );
@@ -81,8 +81,8 @@ function project(root, file, fields) {
       ...[...HARNESS.shared, ...(HARNESS[platform] ?? [])].map((glob) => ({ fileset: `{workspaceRoot}/${glob}` })),
       // the feature code it drives and what that code imports: libraries, and npm packages at their locked (patched) version
       ...(platform === 'ios' || platform === 'android' ? [
-        { fileset: '{workspaceRoot}/clis/pipeline/src/e2e_run.rs' },
-        { fileset: '{workspaceRoot}/clis/pipeline/src/device_run.rs' },
+        { fileset: '{workspaceRoot}/clis/pipeline/src/infrastructure/e2e_run.rs' },
+        { fileset: '{workspaceRoot}/clis/pipeline/src/infrastructure/device_run.rs' },
         { fileset: '{workspaceRoot}/e2e/support/native-learner.lua' },
         ...(test === 'leetcode-native' ? [{ fileset: '{workspaceRoot}/e2e/support/native-editor.lua' }] : []),
         { env: 'WF_NATIVE_RUNTIME' },

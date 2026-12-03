@@ -1,0 +1,13 @@
+run_flow("Given the My workspaces section, when opening and dismissing Quick start, then the Create project form closes", function()
+  local actions = {css = "button[aria-label='My workspaces actions']"}
+  device:assert_visible(actions, {timeout = 30000})
+  device:tap_on(actions)
+  device:tap_on({text = "^Add project…$"})
+  device:tap_on({css = "[role='menuitem']", text = "^Quick start$"})
+  device:assert_visible({text = "^Create project$"})
+  device:assert_visible({text = "^Project name$"})
+  device:assert_visible({text = "^Parent folder$"})
+  device:press_key("Escape")
+  device:assert_not_visible({text = "^Project name$"})
+  device:assert_visible(actions)
+end)

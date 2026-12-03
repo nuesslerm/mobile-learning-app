@@ -2,7 +2,7 @@
 
 The design system of the app: Tamagui primitives, composites, theme and icons.
 
-## Top bars (`composites/native-header`)
+## Top bars (`src/ui/composites/native-header`)
 
 `ScreenHeader` is the one call site of a top bar; a layout uses `useScreenHeaderOptions` for the same bar as Stack.Screen options. Both take a `ScreenHeaderSpec`:
 title, subtitle, back, `actions` plus one `menu` (one piece of glass) or `groups` (one piece of glass each), `busy`, `transparent` and a `testID`.
@@ -16,4 +16,4 @@ Two renderers draw a spec:
 
 A menu is a tree (`HeaderMenuSpec`, validated by `validateMenuTree`): the native bar draws it as a UIMenu, Android and web as `MenuPanel`. `keepOpen` rows recreate a native menu, which closes its open submenus.
 
-Rules: `Stack.Toolbar` is never mounted (it cannot express the grouping and keep-open the specs need); every `unstable_` option name is written in `composites/native-header` only, so a rename is one place.
+Rules: `Stack.Toolbar` is never mounted (it cannot express the grouping and keep-open the specs need); every `unstable_` option name is written in `src/ui/composites/native-header` only, so a rename is one place.

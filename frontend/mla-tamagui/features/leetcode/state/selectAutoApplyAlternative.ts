@@ -1,4 +1,4 @@
-import type { EditAlternative } from '@lib/voice-edit-dsl';
+import type { EditAlternative } from '../domain/voice/commands';
 
 const AUTO_APPLY_THRESHOLD = 0.85;
 

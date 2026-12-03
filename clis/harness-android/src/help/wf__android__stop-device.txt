@@ -1,8 +1,0 @@
-Usage: wf android stop-device [--dry-run]
-
-Kills the local emulator process.
-
-Options:
-  --dry-run              print the script in result.script instead of running it
-
-Result: {name, stopped: true}; with --dry-run {dryRun: true, script}

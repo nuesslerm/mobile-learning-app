@@ -2,8 +2,8 @@
 //! as a wire request would reach it, and one test over the channel client. Git reads no configuration of the machine.
 use super::{accept, recv, send, wait_for, Seen};
 use exec_proto::{Code, ExecResult};
-use rca_exec::adapters::exec_channel::ExecChannel;
-use rca_exec::adapters::local_executor::LocalExecutor;
+use rca_exec::infrastructure::exec_channel::ExecChannel;
+use rca_exec::infrastructure::local_executor::LocalExecutor;
 use rca_exec::domain::{execute, ToolExecutor};
 use serde_json::{json, Value};
 use std::net::TcpListener;

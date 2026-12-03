@@ -1,26 +1,17 @@
 //! The doubles the flow tests of the `wf` crates share: run the binary under test with stub tools first on its PATH, and stand up
 //! the services it talks to. The code lives in `src` so a change to a double reruns the tests of every crate that uses it.
-mod aux;
-mod mock_server;
-mod mock_tailnet;
-pub mod otlp;
-pub mod pki;
-mod run;
-mod slot_sandbox;
-mod state;
-mod stubs;
-#[cfg(feature = "tls")]
-mod mock_https;
+
+mod testing;
 
 #[cfg(feature = "tls")]
-pub use mock_https::{HttpsRequest, MockHttps, Rule};
-pub use aux::Aux;
-pub use mock_server::{MockReply, MockRequest, MockServer};
-pub use mock_tailnet::{MockTailnet, Upstream};
-pub use run::{node_path, node_script, run_wf, spawn_bin, spawn_wf, wait_until, wf_binary, RunOpts, RunResult, Spawned};
-pub use slot_sandbox::SlotSandbox;
-pub use state::state_put;
-pub use stubs::{create_sh_stub, create_stub, with_stubs};
+pub use testing::mock_https::{HttpsRequest, MockHttps, Rule};
+pub use testing::aux::Aux;
+pub use testing::mock_server::{MockReply, MockRequest, MockServer};
+pub use testing::mock_tailnet::{MockTailnet, Upstream};
+pub use testing::run::{node_path, node_script, run_wf, spawn_bin, spawn_wf, wait_until, wf_binary, RunOpts, RunResult, Spawned};
+pub use testing::slot_sandbox::SlotSandbox;
+pub use testing::state::state_put;
+pub use testing::stubs::{create_sh_stub, create_stub, with_stubs};
 
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -65,3 +56,5 @@ pub fn last_json(r: &RunResult) -> serde_json::Value {
         .find_map(|l| serde_json::from_str(l).ok())
         .unwrap_or_else(|| panic!("no JSON line in stdout {:?} (stderr {:?})", r.stdout, r.stderr))
 }
+
+pub use testing::{otlp, pki};

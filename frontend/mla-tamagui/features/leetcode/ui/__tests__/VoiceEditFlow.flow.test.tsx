@@ -222,7 +222,10 @@ describe('ProblemEditorScreen flow (voice edit)', () => {
     expect(screen.getByTestId('ProblemEditorVoiceErrorText').textContent).toBe(
       'planner exploded while planning'
     );
-  });
+
+    // Then: left alone, the error leaves by itself
+    await waitFor(() => expect(screen.queryByTestId('ProblemEditorVoiceErrorBanner')).toBeNull(), { timeout: 10_000 });
+  }, 60_000);
 
   it("given a keystroke typed in the editor, when Send is pressed, then the planner is asked with the editor's text including it", async () => {
     // Given a keystroke in the editor and a plan that is held once asked

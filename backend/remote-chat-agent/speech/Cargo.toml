@@ -25,4 +25,5 @@ tempfile.workspace = true
 tokio = { workspace = true, features = ["fs", "rt-multi-thread"] }
 
 [package.metadata.arch]
-type = "rust-flat-adapter"
+type = "rust-lib"
+io = true

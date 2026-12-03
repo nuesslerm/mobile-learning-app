@@ -1,5 +1,5 @@
 use crate::support::*;
-use orca_serve::adapters::DirBundle;
+use orca_serve::infrastructure::DirBundle;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::io::Read;

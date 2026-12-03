@@ -12,3 +12,4 @@ export function createMemoryTamilStorage() {
 }
 
 export { createFlashCardProgress } from '../data/progress/flashCards';
+export { tamilWritingWrapper } from './TamilWritingHarness';

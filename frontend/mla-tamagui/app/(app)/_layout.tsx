@@ -4,8 +4,7 @@ import { Drawer } from 'expo-router/drawer';
 import type { ViewStyle } from 'react-native';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 
-import { AppDrawerContent } from '@/app-shell/AppDrawerContent';
-import { useResolvedScheme } from '@/app-shell/NativeChromeBridge';
+import { AppDrawerContent, useResolvedScheme } from '@feature/shell';
 
 /**
  * The app's only navigation shell.

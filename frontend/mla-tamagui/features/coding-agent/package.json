@@ -1,7 +1,7 @@
 {
   "name": "@feature/coding-agent",
   "arch": {
-    "type": "hexagonal-feature"
+    "type": "ts-feature"
   },
   "version": "0.0.0",
   "private": true,
@@ -24,12 +24,15 @@
     "@app/remote-chat-agent-contracts": "workspace:*",
     "@lib/app-config": "workspace:*",
     "@lib/app-di": "workspace:*",
+    "@lib/app-platform": "workspace:*",
+    "@lib/effects": "workspace:*",
     "@lib/keyboard": "workspace:*",
     "@lib/logging": "workspace:*",
     "@lib/navigation": "workspace:*",
     "@lib/skin": "workspace:*",
     "@lib/tamagui-design-system": "workspace:*",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@tanstack/react-query": "5.108.4",
     "@xterm/xterm": "6.0.0",
     "diff": "8.0.4",
     "expo-audio": "~58.0.12",

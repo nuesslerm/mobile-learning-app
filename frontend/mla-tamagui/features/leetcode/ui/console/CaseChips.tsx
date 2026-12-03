@@ -46,8 +46,6 @@ export function CaseChips({ cases, selectedId, atCap, neutral = false, darkGlass
     if (chip) reveal(chip);
   }, [selectedId, reveal]);
 
-  React.useEffect(revealSelected, [cases.length, revealSelected]);
-
   return (
     <View testID="ConsoleChips" style={{ flexDirection: 'row', alignItems: 'center', gap: neutral ? 2 : 7 }}>
       <ScrollView
@@ -84,7 +82,11 @@ export function CaseChips({ cases, selectedId, atCap, neutral = false, darkGlass
                 aria-selected={selected}
                 accessibilityLabel={entry.label}
                 testID={`ConsoleChip-${index + 1}`}
-                onPress={() => onSelect(entry.id)}
+                onPress={() => {
+                  const chip = positions.current.get(entry.id);
+                  if (chip) reveal(chip);
+                  onSelect(entry.id);
+                }}
               >
                 <View style={{ flexDirection: 'row', paddingHorizontal: 13, paddingVertical: neutral ? 8 : 7, borderRadius: 34, backgroundColor: selected ? activeColor : inactiveColor }}>
                   <PlacedText style={[neutral ? FLOATING_CHIP_TEXT : CHIP_TEXT, { color: selected && !neutral ? colors.inkOnFill : colors.textPrimary, opacity: darkGlass && !selected ? 0.5 : 1 }]}>

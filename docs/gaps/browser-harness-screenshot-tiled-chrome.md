@@ -2,9 +2,9 @@
 status: open
 area: browser-harness
 paths:
-  - "clis/cdp/src/tiled.rs"
-  - "clis/cdp/src/record.rs"
-  - "clis/cdp/src/attached.rs"
+  - "clis/cdp/src/infrastructure/tiled.rs"
+  - "clis/cdp/src/infrastructure/record.rs"
+  - "clis/cdp/src/infrastructure/attached.rs"
 opened: 2026-10-14
 last_verified: 2026-10-20
 links: []
@@ -31,7 +31,7 @@ about 600, and recordings of every gate had them (one hid a tap dot from `video-
 earlier recordings were partly an artefact of seeking with `ffmpeg -ss` into B-frames; a sequential decode is the true
 picture.
 
-`clis/cdp/src/tiled.rs` recognises a band repeated vertically (rows one band apart match, rows half a band apart differ,
+`clis/cdp/src/infrastructure/tiled.rs` recognises a band repeated vertically (rows one band apart match, rows half a band apart differ,
 which a blank page does not pass; checked on 12 real captures, tiled, blank and normal). The recorder drops such a frame
 (ffmpeg's wall-clock timestamps hold the previous one), and a screenshot is taken again, up to five times. After it: G1
 `container-with-most-water` 4,894 frames, none tiled, `video-check` 37 of 37. The Chromium cause itself is not fixed.
@@ -50,7 +50,7 @@ Out of date above:
 
 ## 2026-10-21 (harness API H7): a second, partial tiling
 
-After `cover_window` (clis/cdp/src/attached.rs) sized the headless window to exactly the emulated 418x916, recorded runs of
+After `cover_window` (clis/cdp/src/infrastructure/attached.rs) sized the headless window to exactly the emulated 418x916, recorded runs of
 `e2e/web-goldens.lua` captured `web-home` correct down to y 625-690 of 789 and then the frame again from its top, in 2 of
 4 runs; `tiled.rs` does not flag a partial repeat. With 300 px of window slack (`WINDOW_CHROME_SLACK`) 4 of 4 matched.
 The window bounds include its own chrome, so a window the viewport's size leaves the bottom of the viewport off-window.

@@ -1,4 +1,6 @@
-pub mod adapters;
+
+pub mod infrastructure;
 pub mod application;
 pub mod domain;
-pub mod serve;
+
+pub use infrastructure::{serve};

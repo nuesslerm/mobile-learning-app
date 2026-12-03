@@ -1,6 +1,6 @@
 //! An S3 bucket on loopback: path-style `/<bucket>/<object name>`, objects in memory, every request's SigV4 signature recomputed
 //! from the shared secret before it is served, and a bearer-token twin for the `dav` style of store.
-use blob_cache::adapters::sigv4::{self, Credentials, Parts, UNSIGNED_PAYLOAD};
+use blob_cache::infrastructure::sigv4::{self, Credentials, Parts, UNSIGNED_PAYLOAD};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use tiny_http::{Header, Request, Response, Server};

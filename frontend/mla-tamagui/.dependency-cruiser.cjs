@@ -1,8 +1,8 @@
 // The shell and the in-app features, cruised in place by `pnpm run lint`. Presets: frontend/feature-kit/depcruise.presets.cjs.
-const { hexagonalFeature, presentationFeature, appShell } = require('../feature-kit/depcruise.presets.cjs');
+const { tsFeature, appShell } = require('../feature-kit/depcruise.presets.cjs');
 const { FEATURES } = require('./features/feature-map.cjs');
 
-const PRESETS = { 'hexagonal-feature': hexagonalFeature, 'presentation-feature': presentationFeature };
+const PRESETS = { 'ts-feature': tsFeature };
 
 const shell = appShell();
 

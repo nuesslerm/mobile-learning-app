@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use t3_core::ports::{agent_codes, AgentApi, AgentError, AgentEvent, AgentEventKind, AgentThread, AgentTurn, ClientActivity, Finish, Follow, Op};
-use t3_serve::adapters::rca::{agent_event, needed_groups, RcaAgent, UNLISTED, USES};
+use t3_serve::infrastructure::rca::{agent_event, needed_groups, RcaAgent, UNLISTED, USES};
 
 const BEARER: &str = "flow-rca-bearer";
 const WORKSPACE: &str = "w1";

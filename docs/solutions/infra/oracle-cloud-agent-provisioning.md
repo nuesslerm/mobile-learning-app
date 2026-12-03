@@ -268,7 +268,7 @@ IT-MATTERS/CONTROLS convention every existing entry uses):
 | `OCI_REGION` | e.g. `eu-frankfurt-1` | |
 | `OCI_API_PRIVATE_KEY_PASSPHRASE` | passphrase for `OCI_API_PRIVATE_KEY`, if encrypted | **optional** — a key generated via the OCI Console's "Add API key → Generate API key pair" button is unencrypted and needs none. Only set this if you generated the keypair yourself (e.g. `openssl`) with a passphrase and uploaded the public half to OCI |
 
-New deploy group in `clis/secrets/src/secrets/groups.json` (`"oracle-terraform"`)
+New deploy group in `clis/secrets/src/infrastructure/secrets/groups.json` (`"oracle-terraform"`)
 with the first six as `required` (there's no "partially configured" state that
 makes sense for those — either Terraform can authenticate or it can't) and
 `OCI_API_PRIVATE_KEY_PASSPHRASE` as `optional`.
@@ -284,7 +284,7 @@ OCID/fingerprint/PEM values in hand, populate them with
 `wf vm creds sync`:
 
 1. Pulls the six required values, plus the optional passphrase, via
-   `clis/secrets/src/secrets/`'s `secret()`.
+   `clis/secrets/src/infrastructure/secrets/`'s `secret()`.
 2. Writes the PEM to `~/.oci/oci_api_key.pem` (mode 600).
 3. Writes/updates `infra/oracle-cloud/terraform.tfvars` (already gitignored,
    per `infra/oracle-cloud/.gitignore`) — but only its own

@@ -1,5 +1,5 @@
 import { Logger } from '@lib/logging';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { reviewExercises, type Answer, type CourseProgress, type CourseUpdate, type Outcome, type Task, type Verdict } from '../../domain/lessons/course';
 import { useTamilWritingPorts } from '../ports';
@@ -19,16 +19,6 @@ export function useTaskPractice(topicId: string, task: Task, saved: CourseProgre
   const [error, setError] = useState<string>();
   const busy = useRef(false);
   const exercise = round[index];
-  const finishedBeforeMount = task.exercises.every((item) => saved.tasks[task.id]?.answers[item.id]);
-
-  useEffect(() => {
-    void save({ kind: finishedBeforeMount ? 'complete' : 'open', topicId, taskId: task.id }).catch((cause: unknown) => {
-      Logger.withError(cause).error('tamil.task.open_failed');
-    });
-  }, [finishedBeforeMount, save, task.id, topicId]);
-
-  useEffect(() => () => audio.stop(), [audio, exercise?.id]);
-
   async function protect(action: () => Promise<void>) {
     if (busy.current) return;
     busy.current = true;
@@ -59,11 +49,13 @@ export function useTaskPractice(topicId: string, task: Task, saved: CourseProgre
 
   async function advance() {
     if (index + 1 >= round.length) await save({ kind: 'complete', topicId, taskId: task.id });
+    audio.stop();
     setFeedback(undefined);
     setIndex(index + 1);
   }
 
   function restart(reviewOnly: boolean) {
+    audio.stop();
     setRound(reviewOnly ? reviewExercises(task, { answers, completed: true }) : task.exercises.slice());
     setInitialCount(0);
     setIndex(0);
@@ -85,7 +77,13 @@ export function useTaskPractice(topicId: string, task: Task, saved: CourseProgre
     answers, exercise, feedback, preview, pending, error, play, played,
     number: initialCount + index + 1,
     total: initialCount + round.length,
-    begin: () => { audio.stop(); setPreview(false); },
+    begin: () => {
+      audio.stop();
+      setPreview(false);
+      void save({ kind: 'open', topicId, taskId: task.id }).catch((cause: unknown) => {
+        Logger.withError(cause).error('tamil.task.open_failed');
+      });
+    },
     check: (answer: Answer) => record(answer),
     skip: () => record(),
     advance: () => protect(advance),

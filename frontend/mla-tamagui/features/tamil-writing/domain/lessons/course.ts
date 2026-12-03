@@ -67,6 +67,11 @@ export function updateCourse(progress: CourseProgress, update: CourseUpdate): Co
   return { active, tasks: { ...progress.tasks, [update.taskId]: task } };
 }
 
+export function openUpdate(topicId: string, task: Task, progress: CourseProgress): CourseUpdate {
+  const finished = task.exercises.every((exercise) => progress.tasks[task.id]?.answers[exercise.id]);
+  return { kind: finished ? 'complete' : 'open', topicId, taskId: task.id };
+}
+
 export function reviewExercises(task: Task, progress?: TaskProgress) {
   return task.exercises.filter((exercise) => {
     const outcome = progress?.answers[exercise.id];

@@ -1,9 +1,8 @@
 import { useCallback, useMemo } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { buildDispatchRunFeed } from '../domain';
-import { Logger } from '@lib/logging';
-import { Button, ScreenHeader, Spinner, Text } from '@lib/skin/ui';
+import { ScreenHeader, Spinner, Text } from '@lib/skin/ui';
 
 import { useDispatchRun } from '../state/useDispatchRuns';
 import { ThreadFeed } from './feed/ThreadFeed';
@@ -40,7 +39,7 @@ export type DispatchRunScreenProps = {
 export function DispatchRunScreen({
   runId,
 }: DispatchRunScreenProps): React.ReactElement {
-  const { detail, status, error, dashboardUrl: effectiveDashboardUrl } = useDispatchRun(runId);
+  const { detail, status, error } = useDispatchRun(runId);
 
   const feedView = useMemo(() => {
     if (detail === undefined) {
@@ -57,19 +56,6 @@ export function DispatchRunScreen({
   }, [detail]);
 
   const handleSetLiveFollowEvent = useCallback(() => {}, []);
-
-  const handleOpenDashboard = useCallback(() => {
-    if (effectiveDashboardUrl === undefined) return;
-    Logger.withMetadata({ runId, dashboardUrl: effectiveDashboardUrl }).info(
-      'coding-agent.dispatch_run.open_dashboard',
-    );
-    Linking.openURL(effectiveDashboardUrl).catch((cause: unknown) => {
-      Logger.withError(cause).warn(
-        'coding-agent.dispatch_run.open_dashboard_failed',
-        { runId },
-      );
-    });
-  }, [effectiveDashboardUrl, runId]);
 
   const title = detail?.model ?? 'Dispatch run';
   const subtitle = formatSubtitle(detail);
@@ -104,11 +90,6 @@ export function DispatchRunScreen({
               setLiveFollowEvent={handleSetLiveFollowEvent}
             />
           </View>
-          {effectiveDashboardUrl !== undefined ? (
-            <View style={styles.foot}>
-              <Button label="Open in dashboard" onPress={handleOpenDashboard} testID="DispatchRunDashboardLink" />
-            </View>
-          ) : null}
         </>
       )}
     </View>
@@ -119,5 +100,4 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   padded: { padding: 24 },
-  foot: { padding: 16 },
 });

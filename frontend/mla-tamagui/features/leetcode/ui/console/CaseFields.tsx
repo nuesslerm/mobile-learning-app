@@ -10,8 +10,10 @@ import { DARK_INSET_VALUE_TEXT, INSET_VALUE_CAPTION_OPACITY, INSET_VALUE_TYPOGRA
 type Props = {
   entry: ConsoleCase;
   captions: readonly CaseFieldCaption[];
-  /** Changes to a new value when the first field of a custom case should take the focus. */
-  focusToken: number;
+  /** The first field of a custom case, for the caller's edit action to focus. */
+  firstField: React.Ref<React.ElementRef<typeof TextInput>>;
+  /** A case that was just added takes the focus as its first field appears. */
+  focusOnAppear: boolean;
   fieldError: { name: string; message: string } | null;
   onEdit: (name: string, text: string) => void;
   inset?: boolean;
@@ -19,12 +21,8 @@ type Props = {
 };
 
 /** One field per parameter: a read-only card for a bundled case, an editable JSON text for a custom one. */
-export function CaseFields({ entry, captions, focusToken, fieldError, onEdit, inset = false, surfaceColor }: Props) {
+export function CaseFields({ entry, captions, firstField, focusOnAppear, fieldError, onEdit, inset = false, surfaceColor }: Props) {
   const { colors } = useSkinTheme();
-  const first = React.useRef<React.ElementRef<typeof TextInput>>(null);
-  React.useEffect(() => {
-    if (focusToken > 0 && entry.kind === 'custom') first.current?.focus();
-  }, [focusToken, entry.kind, entry.id]);
 
   return (
     <View testID="ConsoleFields" style={{ gap: inset ? 7 : 13 }}>
@@ -37,7 +35,8 @@ export function CaseFields({ entry, captions, focusToken, fieldError, onEdit, in
               {inset ? name : caption}
             </PlacedText>
             <PlacedInput
-              ref={index === 0 ? first : undefined}
+              ref={index === 0 ? firstField : undefined}
+              autoFocus={index === 0 && focusOnAppear}
               testID={`ConsoleField-${name}`}
               value={entry.fields[name] ?? ''}
               onChangeText={(text) => onEdit(name, text)}

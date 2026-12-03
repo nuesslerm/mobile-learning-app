@@ -6,7 +6,7 @@ fn ios_hierarchy_reports_the_empty_tree_from_a_cold_idb_companion() {
     // Given the zero-sized placeholder returned on a fresh simulator.
     let sandbox = SlotSandbox::new("wf-ios-empty-idb-");
     sandbox.file(
-        "clis/wf-harness/src/ios/bridge.py",
+        "clis/wf-harness/src/infrastructure/ios/bridge.py",
         r#"import json, sys
 for request in sys.stdin:
     print(json.dumps({"value": [{"role": None, "type": None, "frame": {"width": 0, "height": 0}}]}), flush=True)
@@ -30,8 +30,8 @@ fn appium_lists_and_taps_with_the_existing_ios_selectors() {
     // Given a selected simulator whose Appium tree contains visible and hidden buttons.
     let sandbox = SlotSandbox::new("wf-ios-appium-");
     sandbox.file(
-        "clis/wf-harness/src/ios/appium.py",
-        include_str!("../../src/ios/appium.py"),
+        "clis/wf-harness/src/infrastructure/ios/appium.py",
+        include_str!("../../src/infrastructure/ios/appium.py"),
     );
     let service = MockServer::start(None);
     let url = format!("http://127.0.0.1:{}", service.port);
@@ -101,8 +101,8 @@ fn appium_sends_ios_shortcuts_as_keyboard_events() {
     // Given a focused field and a visible keyboard on a selected Appium simulator.
     let sandbox = SlotSandbox::new("wf-ios-appium-keys-");
     sandbox.file(
-        "clis/wf-harness/src/ios/appium.py",
-        include_str!("../../src/ios/appium.py"),
+        "clis/wf-harness/src/infrastructure/ios/appium.py",
+        include_str!("../../src/infrastructure/ios/appium.py"),
     );
     let service = MockServer::start(None);
     let url = format!("http://127.0.0.1:{}", service.port);
@@ -182,4 +182,21 @@ error("recorder never started")"#,
     assert!(report["message"].as_str().unwrap().contains("SIGTERM received"));
     assert_eq!(std::fs::read(result.join("run.mp4")).unwrap(), b"saved recording");
     assert_eq!(report["recordings"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn given_the_ios_simulator_entry_when_it_names_a_source_folder_then_that_folder_exists_in_the_crate() {
+    // Given the Python entry the CI step `wf test prepare-ios --stop-automation` runs, which adds crate folders to its import path
+    let crate_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let text = std::fs::read_to_string(crate_dir.join("ios_simulator.py")).unwrap();
+
+    // When every quoted `src/...` path in it is looked up
+    let missing: Vec<&str> = text
+        .split('"')
+        .filter(|s| s.starts_with("src/") && !s.contains(' '))
+        .filter(|s| !crate_dir.join(s).exists())
+        .collect();
+
+    // Then none is missing: a moved folder fails here and not on the simulator runner after the tests passed
+    assert_eq!(missing, Vec::<&str>::new());
 }

@@ -2,7 +2,7 @@
 status: open
 area: gemini
 paths:
-  - "clis/knowledge/src/knowledge_gemini.rs"
+  - "clis/knowledge/src/infrastructure/knowledge_gemini.rs"
   - ".github/workflows/repomix-gemini-context.yml"
   - "a removed directory"
 opened: 2026-10-04

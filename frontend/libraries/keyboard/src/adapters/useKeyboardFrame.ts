@@ -1,45 +1,44 @@
-import { useEffect } from 'react';
+import { useSyncExternalStore } from 'react';
 
 import { useKeyboardStore } from '../core/keyboardStore';
-
-import { startKeyboardSource } from './keyboardSource';
 import type { KeyboardFrame } from '../ports/KeyboardFrame';
+import { startKeyboardSource } from './keyboardSource';
 
-// Ref-counted so the source is installed exactly once no matter how many
-// components read the frame, and torn down when the last one unmounts.
-let refCount = 0;
-let stop: (() => void) | null = null;
+let subscribers = 0;
+let stopSource: (() => void) | undefined;
 
-/**
- * The keyboard's current geometry, on every platform.
- *
- * The hook INSTALLS ITS OWN SOURCE. That is the whole point: the previous
- * design had a `KeyboardObserver` component the app had to mount, and only the
- * native path depended on it -- so forgetting it left web working perfectly and
- * native with `visible: false` forever, which is why the editor's keyboard
- * toolbar never appeared on a real device while every web check passed. There
- * is now nothing to mount and nothing to forget.
- */
-export function useKeyboardFrame(): KeyboardFrame {
-  useEffect(() => {
-    if (refCount === 0) stop = startKeyboardSource();
-    refCount += 1;
-    return () => {
-      refCount -= 1;
-      if (refCount === 0) {
-        stop?.();
-        stop = null;
-        // nothing listens any more, so what the store holds would go stale (a keyboard that hid meanwhile stays "visible"); the next
-        // source seeds it again from the real state
-        useKeyboardStore.getState().setKeyboardHidden();
-      }
-    };
-  }, []);
+function subscribe(listener: () => void) {
+  const unsubscribe = useKeyboardStore.subscribe(listener);
+  subscribers += 1;
+  if (subscribers === 1) stopSource = startKeyboardSource();
 
-  const visible = useKeyboardStore((s) => s.visible);
-  const height = useKeyboardStore((s) => s.height);
-  const duration = useKeyboardStore((s) => s.duration);
-  const easing = useKeyboardStore((s) => s.easing);
+  return () => {
+    unsubscribe();
+    subscribers -= 1;
+    if (subscribers === 0) {
+      stopSource?.();
+      stopSource = undefined;
+      useKeyboardStore.getState().setKeyboardHidden();
+    }
+  };
+}
 
+function frame({ visible, height, duration, easing }: KeyboardFrame): KeyboardFrame {
   return { visible, height, duration, easing };
+}
+
+const initialFrame = frame(useKeyboardStore.getInitialState());
+let lastFrame = initialFrame;
+
+function getFrame(): KeyboardFrame {
+  const state = useKeyboardStore.getState();
+  if (state.visible !== lastFrame.visible || state.height !== lastFrame.height ||
+      state.duration !== lastFrame.duration || state.easing !== lastFrame.easing) {
+    lastFrame = frame(state);
+  }
+  return lastFrame;
+}
+
+export function useKeyboardFrame(): KeyboardFrame {
+  return useSyncExternalStore(subscribe, getFrame, () => initialFrame);
 }

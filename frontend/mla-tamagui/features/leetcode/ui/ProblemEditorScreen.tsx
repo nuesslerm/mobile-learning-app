@@ -1,3 +1,4 @@
+import { useOnUnmount } from '@lib/effects';
 import { useSkinTheme } from '@lib/skin';
 import { useKeyboardFrame } from '@lib/keyboard';
 import { useNativeHeaderStore } from '@lib/navigation';
@@ -9,7 +10,7 @@ import { Logger } from '@lib/logging';
 import { toast } from 'sonner-native';
 
 import { useUnsavedChangesRequestStore } from '../state/unsavedChangesRequestStore';
-import type { EditAlternative } from '@lib/voice-edit-dsl';
+import type { EditAlternative } from '../domain/voice/commands';
 import { router, useFocusEffect } from 'expo-router';
 import React from 'react';
 import { BackHandler, Platform, Pressable, View, type LayoutChangeEvent, type ScrollViewInstance, useColorScheme, type TextInput } from 'react-native';
@@ -25,8 +26,7 @@ import { useErrorJump } from '../state/run/useErrorJump';
 import type { PlanEditor } from '../plan';
 import { toEditorLanguage } from '../domain/editor/languageProfile';
 import { lineHeightFor } from '../domain/editor-settings/editorPreferences';
-import { completionEntriesFor } from '../domain/completionEntries';
-import { useAutocompleteSettingStore } from '../state/autocompleteSettingStore';
+import { createEditorDocument, type DocumentChange } from '../state/editor/editorDocument';
 import { type Selection } from '../domain/editor/types';
 import type { BlocksSource } from './blocks/BlockView';
 import { EditorHelperRails } from './editor/helperbars/EditorHelperRails';
@@ -68,7 +68,6 @@ function pickStarterCode(
   return starterCode[lang] ?? Object.values(starterCode)[0] ?? '';
 }
 
-const VOICE_ERROR_AUTO_DISMISS_MS = 8_000;
 const MAX_EDITOR_HEADER_UNDERLAP = 12;
 const iosCanvas = Platform.OS === 'ios';
 
@@ -76,12 +75,13 @@ const subscribeNever = () => () => undefined;
 // False while the web export's prerendered page hydrates (it has no problem yet), true from the next render on and always on a phone.
 const useHydrated = () => React.useSyncExternalStore(subscribeNever, () => true, () => false);
 
+export type WorkspaceEditorHandle = PlanEditor & { leaveCodeTab: () => void };
+
 type EditorScreenProps = {
   id?: string;
   seed?: string;
   lang?: EditorLanguage;
-  onWorkspaceApi?: (api: PlanEditor) => void;
-  active?: boolean;
+  workspaceRef?: React.Ref<WorkspaceEditorHandle>;
   underlapNativeHeader?: boolean;
   onConsoleOpenChange?: (open: boolean) => void;
   onBlocksSource?: (source: BlocksSource) => void;
@@ -100,8 +100,7 @@ function ProblemEditorContent({
   id,
   seed,
   lang: initialLang,
-  onWorkspaceApi,
-  active = true,
+  workspaceRef,
   underlapNativeHeader = false,
   onConsoleOpenChange,
   onBlocksSource,
@@ -112,22 +111,17 @@ function ProblemEditorContent({
   const { gateway, runner, libraryContent } = useLeetCodePorts();
   const problem = React.useMemo(() => id ? libraryContent.problem(id) : undefined, [id, libraryContent]);
 
-  const [lang, setLang] = React.useState<EditorLanguage>(initialLang ?? 'python3');
+  const [document] = React.useState(() => {
+    const language = initialLang ?? 'python3';
+    return createEditorDocument(language, drafts?.read(language) ?? (seed || pickStarterCode(problem?.starterCode, language)));
+  });
+  const { language: lang, text: editorText } = React.useSyncExternalStore(document.subscribe, document.getSnapshot, document.getSnapshot);
   const editorLanguage = toEditorLanguage(lang) ?? 'python';
-  const autocomplete = useAutocompleteSettingStore((s) => s.autocomplete);
   const [editorReady, setEditorReady] = React.useState(false);
   useFocusEffect(React.useCallback(() => {
     if (editorReady) runner.warmUp?.(lang);
   }, [editorReady, lang, runner]));
   const [canUndo, setCanUndo] = React.useState(false);
-  // the suggestions follow the language: the problem's own names from its starter, and the language's keywords
-  const completion = React.useMemo(
-    () => ({ enabled: autocomplete, entries: problem ? completionEntriesFor(problem, editorLanguage) : [] }),
-    [autocomplete, problem, editorLanguage]
-  );
-  const [editorText, setEditorText] = React.useState(
-    () => drafts?.read(lang) ?? (seed || pickStarterCode(problem?.starterCode, lang))
-  );
   const [editorSelection, setEditorSelection] = React.useState<Selection>({
     start: 0,
     end: 0,
@@ -136,9 +130,20 @@ function ProblemEditorContent({
   const startupInput = React.useRef<React.ComponentRef<typeof TextInput>>(null);
   const startupLanguage = React.useRef<EditorLanguage | null>(null);
   const startupSelection = React.useRef<Selection>({ start: 0, end: 0 });
-  // The native input owns its buffer until blur. An echo from the warming page must never replace a newer keystroke.
-  const [startupBuffer, setStartupBuffer] = React.useState<string | null>(null);
+  // The native input owns its buffer until blur.
+  const [startupFocused, setStartupFocused] = React.useState(false);
   const editorRef = React.useRef<EditorInputHandle>(null);
+  const publishBlocksSource = React.useCallback((next: EditorLanguage, ready: boolean) => {
+    onBlocksSource?.({
+      editor: ready ? editorRef.current?.api() ?? null : null,
+      language: toEditorLanguage(next) ?? 'python',
+      ready,
+    });
+  }, [onBlocksSource]);
+  const handleHydrated = React.useCallback((ready: boolean) => {
+    setEditorReady(ready);
+    publishBlocksSource(lang, ready);
+  }, [lang, publishBlocksSource]);
   const editorFocusedRef = React.useRef(false);
   const refocusAfterConsole = React.useRef(false);
   // The editor's focus lives in a WebView that React Native does not track, so Keyboard.dismiss() and the scroll view's
@@ -148,11 +153,6 @@ function ProblemEditorContent({
     startupInput.current?.blur();
     editorRef.current?.blur();
   }, [problem?.id]);
-  // the buffer and the language as they are now, for a run that finishes after the person has gone on typing
-  const latestBufferRef = React.useRef({ text: editorText, lang });
-  React.useEffect(() => {
-    latestBufferRef.current = { text: editorText, lang };
-  }, [editorText, lang]);
   const aiEdit = useLeetCodeFlag('aiEdit');
   const scrollRef = React.useRef<ScrollViewInstance>(null);
   const errorJump = useErrorJump(editorRef);
@@ -160,20 +160,34 @@ function ProblemEditorContent({
     Logger.info('editor_v2.run_error.scroll_to_editor', { line });
     scrollRef.current?.scrollTo({ y: 0, animated: true });
   }, []);
+  const backSubscription = React.useRef<ReturnType<typeof BackHandler.addEventListener> | null>(null);
+  function handleConsoleVisibilityChange(open: boolean) {
+    onConsoleOpenChange?.(open);
+    backSubscription.current?.remove();
+    backSubscription.current = open && Platform.OS === 'android'
+      ? BackHandler.addEventListener('hardwareBackPress', handleHardwareBack)
+      : null;
+  }
+
   const consoleRuntime = {
     runner,
-    editor: () => startupBuffer === null ? editorRef.current : null,
-    latest: () => latestBufferRef.current,
+    editor: () => !startupFocused ? editorRef.current : null,
+    latest: () => ({ text: editorText, lang }),
     dismissKeyboard: dismissEditorKeyboard,
     errorJump,
     onRevealed: scrollToEditor,
+    onOpenChange: handleConsoleVisibilityChange,
     onStale: () => toast('Code changed while it ran', { description: 'Run it again to see its result.' }),
   };
   const consoleState = useConsole(problem, consoleRuntime);
   const { closeConsole, openConsole, resetCases, clearResult: clearConsoleResult, onCodeChanged: onConsoleCodeChanged, pending: consolePending } = consoleState;
+  const { setEditorAttached, handleHardwareBack } = consoleState;
+  useOnUnmount(() => {
+    setEditorAttached(false);
+    backSubscription.current?.remove();
+    backSubscription.current = null;
+  });
   const consoleOpen = consoleState.open;
-  const consolePendingRef = React.useRef(false);
-  consolePendingRef.current = consolePending !== null;
   const keyboard = useKeyboardFrame();
   const nativeEditorHeader = useNativeHeaderStore((state) => state.enabled) && iosCanvas;
   const measuredHeaderHeight = useNativeHeaderHeight();
@@ -181,20 +195,6 @@ function ProblemEditorContent({
     ? measuredHeaderHeight
     : undefined;
   const [rootHeight, setRootHeight] = React.useState(0);
-  React.useEffect(() => {
-    onConsoleOpenChange?.(consoleOpen);
-  }, [consoleOpen, onConsoleOpenChange]);
-  React.useEffect(() => {
-    if (!active && !consolePendingRef.current) closeConsole('plan-tab');
-  }, [active, closeConsole]);
-  React.useEffect(() => {
-    if (Platform.OS !== 'android' || !consoleOpen) return undefined;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!consolePendingRef.current) closeConsole('back');
-      return true;
-    });
-    return () => subscription.remove();
-  }, [consoleOpen, closeConsole]);
   const handleOpenConsole = React.useCallback(() => {
     refocusAfterConsole.current = iosCanvas && keyboard.visible && editorFocusedRef.current;
     dismissEditorKeyboard();
@@ -234,8 +234,9 @@ function ProblemEditorContent({
 
   // Snapshot the buffer that is ABOUT to be replaced, not the replacement --
   // history is only worth anything if it holds what you are losing.
-  const snapshot = React.useCallback(
-    (reason: Parameters<typeof recordSnapshot>[0]['reason'], code: string = editorText) => {
+  type SnapshotReason = Parameters<typeof recordSnapshot>[0]['reason'];
+  const snapshotCode = React.useCallback(
+    (reason: SnapshotReason, code: string) => {
       if (!problem) return;
       recordSnapshot({
         problemId: problem.id,
@@ -244,8 +245,9 @@ function ProblemEditorContent({
         reason,
       });
     },
-    [problem, lang, editorText, recordSnapshot]
+    [problem, lang, recordSnapshot]
   );
+  const snapshot = React.useCallback((reason: SnapshotReason, code = editorText) => snapshotCode(reason, code), [editorText, snapshotCode]);
 
   // The editor as a voice edit sees it: read for the plan and applied at the revision the plan was made for.
   const editorTarget = React.useMemo<EditTarget>(
@@ -264,10 +266,15 @@ function ProblemEditorContent({
   const saveDraft = drafts?.save;
   const readDraft = drafts?.read;
   const draftStatus = drafts?.status(lang);
-  const updateCode = React.useCallback((code: string, language: EditorLanguage = lang) => {
-    setEditorText(code);
+  const updateCode = React.useCallback((
+    code: string,
+    language: EditorLanguage = lang,
+    origin: DocumentChange = 'screen',
+  ) => {
+    if (language === document.getSnapshot().language) document.setText(code, origin);
+    else document.setDocument(language, code);
     saveDraft?.(language, code === pickStarterCode(problem?.starterCode, language) ? null : code);
-  }, [lang, problem?.starterCode, saveDraft]);
+  }, [document, lang, problem?.starterCode, saveDraft]);
   const requestUnsavedChanges = useUnsavedChangesRequestStore((s) => s.request);
 
   // Only a language the problem has a starter for: without one the buffer would be another language's code under this one's name
@@ -289,15 +296,15 @@ function ProblemEditorContent({
       });
       startupLanguage.current = null;
       startupInput.current?.blur();
-      setStartupBuffer(null);
+      setStartupFocused(false);
       snapshot('language-switch');
       setCanUndo(false);
-      setLang(nextLang);
-      setEditorText(readDraft?.(nextLang) ?? pickStarterCode(problem?.starterCode, nextLang));
+      document.setDocument(nextLang, readDraft?.(nextLang) ?? pickStarterCode(problem?.starterCode, nextLang));
+      publishBlocksSource(nextLang, editorReady);
       clearConsoleResult();
       runner.warmUp?.(nextLang);
     },
-    [availableLanguages, lang, problem?.id, problem?.starterCode, snapshot, clearConsoleResult, runner, readDraft]
+    [availableLanguages, lang, problem?.id, problem?.starterCode, snapshot, clearConsoleResult, runner, readDraft, editorReady, publishBlocksSource, document]
   );
 
   const handleFormat = React.useCallback(async () => {
@@ -323,10 +330,10 @@ function ProblemEditorContent({
     }
   }, [editorText, gateway, problem, lang, snapshot, updateCode]);
 
-  const handleEditorChange = React.useCallback((next: string) => {
-    updateCode(next);
+  const updateTypedCode = React.useCallback((next: string, origin: DocumentChange) => {
+    updateCode(next, document.getSnapshot().language, origin);
     onConsoleCodeChanged(next);
-  }, [onConsoleCodeChanged, updateCode]);
+  }, [document, onConsoleCodeChanged, updateCode]);
 
   // React follows the page's contentChanged for the text, and the editor marks what the edit changed as it applies it; the screen only shows the toggle.
   const showEdit = React.useCallback((outcome: EditOutcome) => {
@@ -334,7 +341,7 @@ function ProblemEditorContent({
     setHasEdit(true);
     setDiffMode(true);
   }, []);
-  const { apply: applyVoice, applyAt } = useVoiceApply({ target: editorTarget, voiceEdit, snapshot, problemId: problem?.id });
+  const { apply: applyVoice, applyAutomatic, applyAt } = useVoiceApply({ target: editorTarget, voiceEdit, snapshot: snapshotCode, problemId: problem?.id });
   const handleVoiceApply = React.useCallback(
     (alt: EditAlternative) => {
       void applyVoice(alt).then(showEdit);
@@ -342,34 +349,16 @@ function ProblemEditorContent({
     [applyVoice, showEdit]
   );
 
-  // Only once the state that carries the plan's basis is on screen: a render between the plan returning and that state landing
-  // (a keystroke's echo, say) would otherwise apply it with no basis.
-  React.useEffect(() => {
-    if (voiceEdit.state.phase !== 'applied') return;
-    const alt = voiceEdit.consumeAutoApply();
-    if (alt) {
-      handleVoiceApply(alt);
-    }
-  }, [voiceEdit, handleVoiceApply]);
-
-  // The plan tab reads the editor and applies at the revision it read, through the same call as a voice apply (minus the voice
-  // bookkeeping); re-register when they move.
-  React.useEffect(() => {
-    if (!onWorkspaceApi) return;
-    onWorkspaceApi({
-      language: lang,
-      basis: editorTarget.basis,
-      applyEdit: async (alt, basis) => {
-        const outcome = await applyAt(alt, basis, 'plan-edit');
-        showEdit(outcome);
-        return outcome;
-      },
-    });
-  }, [lang, onWorkspaceApi, editorTarget, applyAt, showEdit]);
-
-  React.useEffect(() => {
-    onBlocksSource?.({ editorRef, language: editorLanguage, ready: editorReady });
-  }, [onBlocksSource, editorLanguage, editorReady]);
+  React.useImperativeHandle(workspaceRef, () => ({
+    language: lang,
+    basis: editorTarget.basis,
+    applyEdit: async (alt, basis) => {
+      const outcome = await applyAt(alt, basis, 'plan-edit');
+      showEdit(outcome);
+      return outcome;
+    },
+    leaveCodeTab: () => closeConsole('plan-tab'),
+  }), [lang, editorTarget, applyAt, showEdit, closeConsole]);
 
   const handleDiffToggle = React.useCallback(
     (enabled: boolean) => {
@@ -402,19 +391,11 @@ function ProblemEditorContent({
     voiceEdit.cancel();
   }, [voiceEdit, problem?.id]);
 
+  const { dismiss: dismissVoice } = voiceEdit;
   const handleVoiceDismiss = React.useCallback(() => {
     Logger.info('editor_v2.voice_dismiss', { problemId: problem?.id });
-    voiceEdit.dismiss();
-  }, [voiceEdit, problem?.id]);
-
-  // The banner sits over the record button, so an error that stays up
-  // blocks the next attempt. It clears itself after a while, and a tap
-  // clears it now.
-  React.useEffect(() => {
-    if (voiceEdit.state.phase !== 'error') return undefined;
-    const timer = setTimeout(handleVoiceDismiss, VOICE_ERROR_AUTO_DISMISS_MS);
-    return () => clearTimeout(timer);
-  }, [voiceEdit.state.phase, handleVoiceDismiss]);
+    dismissVoice();
+  }, [dismissVoice, problem?.id]);
 
   const handleVoiceReRecord = React.useCallback(() => {
     Logger.info('editor_v2.voice_re_record', { problemId: problem?.id });
@@ -422,10 +403,11 @@ function ProblemEditorContent({
     void handleVoiceStart();
   }, [voiceEdit, problem?.id, handleVoiceStart]);
 
-  const handleVoiceConfirmSend = React.useCallback(() => {
+  const handleVoiceConfirmSend = React.useCallback(async () => {
     Logger.info('editor_v2.voice_confirm_send', { problemId: problem?.id });
-    void voiceEdit.confirmSend();
-  }, [voiceEdit, problem?.id]);
+    const planned = await voiceEdit.confirmSend();
+    if (planned && editorRef.current) showEdit(await applyAutomatic(planned));
+  }, [applyAutomatic, showEdit, voiceEdit, problem?.id]);
 
   const problemSubtitle = problem
     ? `${problem.category} · ${problem.difficulty[0]?.toUpperCase()}${problem.difficulty.slice(1)}`
@@ -524,16 +506,16 @@ function ProblemEditorContent({
     if (!problem) return;
     // Register the restore target BEFORE pushing: the sheet
     // is its own route, so it shares no React tree with this
-    // screen and cannot reach setEditorText directly.
+    // screen and needs a restore target.
     leave(() => {
       useCodeHistoryRequestStore.getState().request({
         problemId: problem.id,
         onRestore: (code, language) => {
           snapshot('reset');
-          updateCode(code, language as EditorLanguage);
           editorRef.current?.setTextAndSelection(code, { start: code.length, end: code.length });
+          updateCode(code, language as EditorLanguage);
           if (language !== lang) {
-            setLang(language as EditorLanguage);
+            publishBlocksSource(language as EditorLanguage, editorReady);
           }
         },
       });
@@ -672,14 +654,12 @@ function ProblemEditorContent({
                 visible area. */}
             <View testID="ProblemEditorEditorZone" style={{ flex: 1, minHeight: EDITOR_ZONE_MIN_HEIGHT, paddingHorizontal: iosCanvas ? 0 : 13, paddingVertical: iosCanvas ? 0 : 7 }}>
               <EditorInput
-                documentKey={iosCanvas ? lang : undefined}
+                document={document}
+                problem={problem}
                 ref={editorRef}
                 testID="ProblemEditorInput"
                 appearance={iosCanvas ? 'canvas' : 'panel'}
-                language={editorLanguage}
-                completion={completion}
-                value={startupBuffer ?? editorText}
-                onChangeText={(next) => { if (!startupInput.current?.isFocused()) handleEditorChange(next); }}
+                onChangeText={(next) => { if (!startupInput.current?.isFocused()) updateTypedCode(next, 'page'); }}
                 onSelectionChange={setEditorSelection}
                 onUndoAvailabilityChange={iosCanvas ? setCanUndo : undefined}
                 onFocusChange={(focused) => {
@@ -687,24 +667,24 @@ function ProblemEditorContent({
                   if (focused) closeConsole('editor-focus');
                 }}
                 documentReady={editorReady}
-                onHydratedChange={setEditorReady}
+                onHydratedChange={handleHydrated}
               />
-              {iosCanvas && (!editorReady || startupBuffer !== null) && (
+              {iosCanvas && (!editorReady || startupFocused) && (
                 <View style={{ flexDirection: 'row', position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor }}>
                   <PlacedText accessible={false} style={[{ fontSize: fontSize, color: colors.textPrimary, width: 36, paddingRight: 6, textAlign: 'right', opacity: 0.55, fontFamily: 'Menlo, Courier, monospace', lineHeight: lineHeightFor(fontSize) }, { color: palette.defaultText }]}>
                     {editorText.split('\n', 40).map((_, index) => index + 1).join('\n')}
                   </PlacedText>
                   <PlacedInput ref={startupInput} testID="ProblemEditorStartupInput" accessibilityLabel="Code editor" multiline
                     autoCapitalize="none" autoCorrect={false} spellCheck={false} value={editorText}
-                    onFocus={() => { startupLanguage.current = lang; setStartupBuffer(editorText); }}
+                    onFocus={() => { startupLanguage.current = lang; setStartupFocused(true); }}
                     onEndEditing={({ nativeEvent }) => {
                       if (startupLanguage.current !== lang) return;
                       startupLanguage.current = null;
-                      handleEditorChange(nativeEvent.text);
                       editorRef.current?.setTextAndSelection(nativeEvent.text, startupSelection.current, false);
-                      setStartupBuffer(null);
+                      updateTypedCode(nativeEvent.text, 'screen');
+                      setStartupFocused(false);
                     }}
-                    onChangeText={handleEditorChange}
+                    onChangeText={(next) => updateTypedCode(next, 'startup')}
                     onSelectionChange={({ nativeEvent }) => { startupSelection.current = nativeEvent.selection; }}
                     style={{ flex: 1, padding: 0, paddingHorizontal: 6, fontFamily: 'Menlo', fontSize, lineHeight: lineHeightFor(fontSize),
                       color: palette.defaultText, textAlignVertical: 'top' }} />
@@ -775,7 +755,7 @@ function ProblemEditorContent({
           onTranscriptChange={voiceEdit.updateTranscript}
           onReRecord={handleVoiceReRecord}
           onCancel={handleVoiceCancel}
-          onSend={handleVoiceConfirmSend}
+          onSend={() => { void handleVoiceConfirmSend(); }}
           testID="ProblemEditorVoiceReviewSheet"
         />
       ) : null}

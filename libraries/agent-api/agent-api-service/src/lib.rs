@@ -1,13 +1,11 @@
 //! The `service` group of the agent API: `service.status`, which every mapper asks first. It names the protocol, the build and the groups
 //! the service serves, so a mapper refuses at startup a service it cannot work with instead of failing on its first request.
+mod domain;
+
 use agent_api_proto::{GroupName, Method, Request};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-pub mod activity;
-pub mod logs;
-pub mod notifications;
-pub mod panes;
 #[cfg(feature = "testing")]
 pub mod testing;
 
@@ -17,7 +15,7 @@ pub const STATUS: Method = Method::new(GROUP, "service.status");
 /// The last events the service wrote itself (`logs`).
 pub const LOGS: Method = Method::new(GROUP, "service.logs");
 
-pub use activity::CLIENT_ACTIVITY;
+pub use domain::activity::CLIENT_ACTIVITY;
 
 /// Every method of the crate: `service.status` and `service.logs` of the `service` group and `service.clientActivity` of the `service.activity` sub-group.
 pub const METHODS: &[Method] = &[STATUS, LOGS, CLIENT_ACTIVITY];
@@ -40,6 +38,8 @@ impl StatusResult {
 pub fn status_request(id: impl Into<Value>) -> Request {
     Request::new(id, STATUS, json!({}))
 }
+
+pub use domain::{activity, logs, notifications, panes};
 
 #[cfg(test)]
 mod tests {

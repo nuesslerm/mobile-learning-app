@@ -3,7 +3,7 @@ import { useSkinTheme } from '@lib/skin';
 import { Row, Stack } from '@lib/skin/layout';
 import { Badge, Button, Card, CardContent, IconButton, PlacedText, ScreenHeader, Text } from '@lib/skin/ui';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { TamilCourse } from '../domain/course';
@@ -19,6 +19,7 @@ import { FIT_MESSAGES, describeFit, type CanvasSize, type Stroke } from '../doma
 import { useTamilProgressStore } from '../state/tamilProgressStore';
 
 import { MasteryBar } from './MasteryBar';
+import { recordReviewRender } from './reviewRenderCounts';
 import { TracingCanvas } from './TracingCanvas';
 
 export type TamilReviewScreenProps = {
@@ -40,6 +41,7 @@ export type TamilReviewScreenProps = {
  * sooner than the rest.
  */
 export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
+  if (process.env.NODE_ENV === 'test') recordReviewRender('TamilReviewScreen');
   const { colors } = useSkinTheme();
   const masteryMap = useTamilProgressStore((state) => state.masteryMap);
   const recordAttempt = useTamilProgressStore((state) => state.recordAttempt);
@@ -86,12 +88,6 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
     },
     [character, recordAttempt]
   );
-
-  // Answered cards are re-queued, never dropped: the deck is empty only for a lesson id with no letters.
-  const empty = !character;
-  useEffect(() => {
-    if (empty) Logger.info('tamil.review.empty', { lessonId: lessonId ?? null });
-  }, [empty, lessonId]);
 
   if (!character) {
     return (

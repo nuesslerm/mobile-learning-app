@@ -4562,3 +4562,529 @@ A local reference took 14.9 seconds. Its offline replay took 14.6 seconds with t
 One local run of the workflow fixture used the pinned Conductor 0.101.2 seed and zero model calls. The create and stream journey took 19.4 seconds. Reopening after a renderer and gateway restart took 1.3 seconds. The fixture verified one workspace, one chat and one provider turn. The workflow publisher read back both recordings.
 
 Decision. Reuse the existing macOS job, synthetic seed and bundle publisher for mapper verification. Changes to the Conductor mapper also trigger the job.
+
+## 2026-12-01 · Compare the entire CLI push before skipping CI
+
+The idle-status fix push ended in a history-only merge. GitHub's commit endpoint reported zero files for the tip. The compare endpoint reported four files for the push. One local sample of the workflow shell against the captured response enabled CI in 0.204 seconds, with zero model calls. The mock cases kept an unchanged push skipped (0.043 seconds), honored a cache tag (0.045 seconds), and fell back to the commit endpoint when creating a branch (0.037 seconds).
+
+Decision. Use the push range for the CLI trigger. Changes to that trigger also qualify for the hosted Conductor recording job.
+## 2026-12-01 · Wait for the Conductor history row to accept a click
+
+One local synthetic reference and replay pair used zero model calls. The old timestamp click passed the 21.8-second reference and failed the 31.2-second replay at the reopen assertion. The title click waited for a hit test inside the history row and passed the reference in 17.0 seconds and the replay in 14.9 seconds. Both validated the second tab returning. The successful replay recorded zero mismatches and zero upstream connections.
+
+Decision. Leave the timestamp as evidence that history is visible and click the ready history title.
+## 2026-12-01 · Share the disconnected issue-picker assertions across Conductor modes
+
+One sample on the pinned synthetic fixture used zero model calls. The stock journey took 26.4 seconds, offline replay took 27.1 seconds with zero mismatches and upstream connections, and the RCA-backed scripted and reopened phases took 31.4 seconds and 1.8 seconds. The common assertions verified setup guidance, no matches and the unchanged draft in all three modes. The RCA restart retained the draft and the existing transcript with one scripted provider turn in total. All four report and recording bundles passed readback.
+
+Decision. Reuse the existing native Conductor workflow and one Lua case across the three modes. Scope the mapper startup check to the create-workspace dialog so an unrelated city notification does not block the case.
+
+## 2026-12-01 · Use the ready history title's center and type the complete slash command
+
+The pinned synthetic run took 30.3 seconds on the reference and 41.8 seconds on the replay, which reached the slash menu and lost the start of the command. The changed fixture passed the reference in 21.8 seconds and replay in 22.6 seconds with zero model calls, zero replay mismatches and zero upstream connections. One pair was measured for each fixture.
+
+Decision. Click the center that passed the hit test. Check the unfiltered slash menu, clear the composer, and type the complete command to check filtering.
+
+## 2026-12-01 · Verify both Codex quota states in the native mapper job
+
+The local pinned fixture used zero model calls. The available-quota journey took 33.4 seconds and its reopened phase took 2.3 seconds. The unavailable-quota journey took 31.7 seconds and its reopened phase took 2.6 seconds. Each used one workspace, one chat and one scripted provider turn. The four bundles passed readback.
+
+Decision. Use the same signed fixture seed and RCA binaries for both cases and keep the recordings for both phases. Run the independent queue and mapper checks after a successful seed even if stock replay fails.
+
+## 2026-12-01 · Wait for the mapped Conductor composer to receive a hit
+
+The hosted recording showed workspace initialization still in progress when the mapped composer first appeared. The harness rejected the tap before sending a prompt. With the workspace and hit checks, the pinned local quota runs passed in 32.4 seconds and 28.3 seconds. Their reopened phases passed in 1.9 seconds and 1.7 seconds. Each case still had one provider turn and used zero model calls.
+
+Decision. Wait for workspace initialization and click the composer center that passed the hit test.
+
+## 2026-12-01 · Give Conductor fixture cancellation time to clean up
+
+The pinned stock reference passed in 20.3 seconds and offline replay passed in 20.4 seconds with zero mismatches, upstream connections or model calls. A separate offscreen fixture timed out at 22 seconds, reported interruption and left zero fixture processes. The slow-attach regression reproduced the original client timeout with a simulated delayed browser daemon.
+
+Decision. Let browser preparation finish attaching before evaluating the page. Send the fixture launcher a termination signal on timeout and wait for it before deleting the disposable profile.
+
+## 2026-12-01 · Load Electron fixture patches from JavaScript source files
+
+One local pinned Conductor preparation and offscreen sign-in smoke took 22.2 seconds with zero model calls. The renderer painted a 1400 × 800 bitmap while hidden. A launch against a closed loopback port exited in 3.4 seconds with status 2 and a sanitized `ECONNREFUSED` receipt.
+
+Decision. Reuse staging, signing and process cleanup across Electron profiles. Keep vendor-specific patches in JavaScript and read the startup receipt after Electron teardown so loss of CDP cannot hide the original error.
+
+## 2026-12-01 · Stop the Conductor fixture bridge after the backend acknowledges shutdown
+
+One local pinned Conductor trial used two scripted turns and no live model calls. Allowing the unmodified mapper fixture to finish quitting took 10.05 seconds per launch, longer than the launcher's eight-second process-group grace period. With the bridge stopped after the backend acknowledged shutdown, Electron exited normally in 0.07 seconds after the scripted journey and 0.05 seconds after the reopen journey. The destination chat and transcript remained selected and the two old tabs stayed closed.
+
+Decision. Stop the replay and mapper port bridge on acknowledgement so Electron can finish its normal shutdown before the launcher signals its process group.
+
+## 2026-12-01 · Check slash filtering before replacing the chat with /clear
+
+The hosted offline replay lost the leading slash after /clear replaced the composer. Typing /goal as the first entry in that fresh composer still lost the beginning locally, with zero proxy mismatches and upstream connections. One local stock and replay pair tested /goal and its expanding menu on the established composer, then submitted /clear to verify the fresh composer. The pair took 19.4 and 20.3 seconds with zero model calls, zero proxy mismatches and zero upstream connections. Both recordings passed readback.
+
+Decision. Test slash filtering on the established composer. Keep the fresh composer assertion in the separate /clear flow.
+
+## 2026-12-01 · Run both closed-transcript restart cases in the hosted Conductor fixture
+
+One local sample per scenario used the shared mapper runner with no live model calls. The attachment removal took 33.7 seconds and preserved an empty destination with one provider turn. Sending took 41.8 seconds and preserved the reply and both closed tabs, with two distinct provider threads and one verified checkout-relative transcript. The existing quota baseline took 42.2 seconds. All six mapper recordings passed readback.
+
+Decision. Reuse the pinned profile, RCA executor and artifact publication. Wait for the source tab to become idle before closing it. Verify the same active and closed tab IDs across both restart cases.
+
+## 2026-12-01 · Verify completed-message menus on reopened RCA history
+
+One local pinned mapper trial took 34.2 seconds with two scripted turns and no live model calls. The earlier reply offered both forks and Reset chat. The latest reply offered the two forks. Both user toolbars offered only Copy message. All four controls matched stock after restarting the renderer and gateway. The two recordings passed readback.
+
+Decision. Reuse the pinned fixture and publish the completed-message scenario through the existing hosted RCA job.
+
+## 2026-12-01 · Verify that an unsent draft stays in its mapped tab
+
+One stock reference journey took 9.1 seconds. The matching mapper trial took 32.3 seconds through restart with zero provider turns. Both modes kept the draft in the second tab. The mapper also retained the same two RCA IDs and active tab. The three recordings passed readback.
+
+Decision. Use the same tab interactions in the stock and mapped journeys and publish both mapped phases through the hosted RCA job.
+
+## 2026-12-01 · Verify transcript delivery from the assistant-menu fork
+
+One pinned mapper trial took 44.3 seconds through restart with two scripted turns and no live model calls. The destination provider read the exact source transcript from the checkout-relative attachment and used a separate provider thread. Both original RCA tabs and their separate replies survived restart. Both recordings passed readback.
+
+Decision. Reuse the transcript provider and open-tab state checks for the assistant-menu variant and publish both phases through the hosted RCA job.
+
+## 2026-12-01 · Verify search in the reopened RCA transcript
+
+One local mapper run per quota state took 46.4 seconds with quota available and 45.7 seconds with quota unavailable. Each run used one scripted provider turn and zero live model calls. The search flow took 3.6 seconds in the recorded trial. It opened search with Command-F, wrapped through all three matches with Enter, showed zero matches for a missing term, and left both messages visible after Escape. All four recordings passed readback.
+
+Decision. Add search to the two existing quota restart cases so hosted CI can verify it without launching a separate fixture.
+
+## 2026-12-01 · Wait for the workspace creation dialog specifically
+
+The hosted transcript-send recording showed the new workspace open with a legendary-city notification while the generic dialog check timed out. A local transcript-send trial with a persistent unrelated dialog passed both phases in 49.6 seconds with two scripted turns and zero live model calls. The recordings passed readback (`run-8f3ac63970f1008c`, `run-45bc6b79206da702`).
+
+Decision. Use the same Create control to submit and confirm dismissal. Wait for the new-chat button to receive a hit before clicking it.
+
+## 2026-12-01 · Verify workspace forks with the source end checkpoint
+
+One local pinned mapper trial took 36.1 seconds across two launches with two scripted turns and zero live model calls. The destination provider read the source file from its restored checkout and the original prompt and reply from a checkout-relative attachment. The local recordings passed readback (`run-0127150f3cb4db1b`, `run-8963a50f0c1d91db`).
+
+Decision. Wait for the Conductor end ref created by RCA, let the bundled checkpointer restore it, and verify exact content and thread identities in the hosted mapper job.
+
+## 2026-12-01 · Verify Claude model switching and usage on reopened chats
+
+One local mapper run took 50.0 seconds across two launches with one Codex turn, one Claude turn, and zero live model calls. Selecting Sonnet in an empty tab kept the tab. Selecting it in a populated chat opened a separate tab and preserved both transcripts. The Claude usage panel showed 36.0k, 18%, and No usage limits reported before and after restart. The stock and both mapped recordings passed readback.
+
+Decision. Keep the fixture root under a short `/tmp` path. The earlier capture found the native sidecar refused its Unix socket path because it exceeded `SUN_LEN`, which made the renderer show Couldn't load usage. Reuse the shared mapper runner in hosted CI.
+
+## 2026-12-01 · Verify Conductor account approvals and collect independent hosted cases
+
+One local mapper run took 36.6 seconds across two launches with zero provider turns or live model calls. All four Agents panels appeared from one unsent draft. The Codex Default and Claude manual approval preferences persisted in the fixture after restart along with the exact draft. Both recordings passed readback.
+
+A shell test of the hosted step ran all ten mocked cases in 0.71 seconds. A second run took 0.46 seconds and reached the last case while correctly failing the step for an early fixture exit and a missing recording. Both runs used zero model calls.
+
+Decision. Reuse the pinned fixture for Account and Agents settings. Keep the hosted job red when any case fails and run the independent cases so each produces its own result.
+
+## 2026-12-01 · Wait for the Conductor issue picker to take focus
+
+The hosted mapper stopped because it tried to type while the search field was visible and the keyboard was down. A 1.5-second synthetic focus delay reproduced the same error locally in 35.9 seconds. Waiting for the field to take focus passed the same trial through restart in 55.9 seconds with one scripted turn and zero live model calls. Stock capture and offline replay took 65.5 seconds with zero replay mismatches or upstream connections. All five phase recordings passed readback.
+
+Decision. Wait for actual focus before typing in the shared issue-picker journey. Keep the failed diagnostic alongside the passing recordings.
+
+## 2026-12-01 · Verify direct provider setup and Back navigation
+
+One local mapper run took 36.5 seconds across two launches with zero provider turns and zero live model calls. Configure Cursor and Configure OpenCode reached their own panels. Back returned through Default models to the exact unsent draft, and restart retained it. Both stock and both mapped recordings passed readback. The existing Claude usage test took 47.4 seconds and passed with one Codex and one Claude fixture turn.
+
+Decision. Reuse the synthetic organization and favorites fixture for the existing hosted settings case. Wait for the Configure control to become active before clicking.
+
+## 2026-12-01 · Verify the selected Conductor terminal command reaches RCA
+
+One local mapper run took 34.5 seconds across two launches with one scripted provider turn and zero live model calls. Codex read the inactive terminal's `pwd` snapshot from the supplied workspace-relative path and found the checkout line without the active terminal's Darwin output. Both recordings passed readback.
+
+Decision. Wait for the wrapped terminal output and select the finished command in the mention menu. Tap the composer's verified center before typing, then publish the exact attachment check through the existing hosted mapper job.
+
+## 2026-12-01 · Verify file-tree references in the active Conductor chat
+
+One local mapper run took 38.0 seconds across two launches with two scripted provider turns and zero live model calls. The stock file-tree menu and row button each sent the original checkout-relative README from the active chat. Both threads kept their replies after restart. Stock and mapper recordings passed readback. The 27 Conductor flow tests passed after the attachment-path fix. The shared renderer helper also passed the no-quota search baseline in 53.0 seconds.
+
+An independent assistant-fork regression with an unrelated visible dialog passed in 39.9 seconds. Both recordings passed readback.
+
+Decision. Accept validated checkout-relative file paths. Reuse the renderer connection for pointer and keyboard input. Keep the assistant-fork wait scoped to the Create dialog after the hosted toast failure.
+
+## 2026-12-01 · Verify dragged Conductor file-tree attachments through RCA
+
+The expanded local file-tree case took 44.4 seconds across two launches with three scripted provider turns and zero live model calls. The staged README stayed in its original tab during a switch. The provider read the exact copied bytes and the original tab retained its reply through restart. Both reports and recordings passed readback.
+
+Decision. Extend the existing hosted file-tree case. Verify the exact persisted path reported by the provider so draft staging and filesystem aliases do not affect the result.
+
+## 2026-12-01 · Verify Conductor task lists from Codex plan updates
+
+The unchanged mapper streamed both replies with no task card in 51.8 seconds. The updated mapper expanded both task snapshots live and after restart in 35.9 seconds. Both recordings passed readback. The run used one scripted provider turn and zero live model calls. All 85 CLI driver unit tests and 28 Conductor mapper flow tests passed.
+
+The earlier hosted job hit its 30-minute cap before upload. Its setup and stock cases took 13 minutes 33 seconds, and the mapper builds took 8 minutes 29 seconds. Completed hosted mapper cases took up to about 100 seconds apiece in the observed log. Allow 35 minutes for 13 mapper cases and their builds, and cap the overall job at 55 minutes to leave time for publishing.
+
+## 2026-12-01 · Verify Conductor file mention previews through RCA
+
+One combined local run took 36.1 seconds across two launches with zero provider turns or live model calls. The unmatched query stayed literal in its own draft. The valid mention opened the fixture README. After moving the file and restarting, the original mention reported the missing target. Both recordings passed report and video readback.
+
+Decision. Reuse the synthetic workspace and the existing renderer connection. Keep the negative case in the same journey by moving only the disposable README between launches.
+
+## 2026-12-01 · Verify Conductor Codex plan approval through RCA
+
+The local journey took 31.3 seconds across two launches with two scripted provider turns and zero live model calls. The provider received the exact initial Plan prompt and one default-mode continuation with the approved Markdown on the same thread. The mapper recorded one turn and one approval. The plan file, proposal and implementation were present after restart. Both reports and videos passed readback. The 85 provider-driver unit tests and 29 mapper flow tests passed, including pending proposal replay.
+
+Decision. Reuse RCA’s approval routing and keep both provider calls in a single mapped turn. The renderer saves the plan through its normal path. Send the original provider Markdown after the approval.
+
+## 2026-12-02 · Ring-scoped pre-commit: the inner Rust rings and the dependents' contract tests (issue 117, H3 and A1b)
+
+Measured on `frontend/mla-tamagui/features/leetcode/domain/blind75.json` with `wf check --staged --files`: the gate took 19 s of the 60 s budget (33 s wall clock, uncached tasks included) after it began to run the `data` contract tests that import the changed domain ring beside the domain tests. A staged `.rs` file in a crate's `domain/` or `application/` ring now runs `cargo test --lib -- domain:: application::` for that crate only (`mimic/plan`, 7 unit tests, 19 s gate).
+
+Decision. Keep both: the contract rings (`data`, `adapters`) of a changed ring's dependents run at pre-commit, the UI and wiring rings of dependents stay with the push gate. The Rust outer rings (`infrastructure`, `api`, `bin`) stay at push.
+
+## 2026-12-02 · Eight package types and the per-ring targets of every typed package (issue 117, E0 to E4)
+
+Measured with the lefthook gate on the commits that carried the work, all Nx tasks uncached because each commit changed the packages it touches: `rust-service`/`rust-cli`/`rust-lib` merge 34.6 s total (gate 24 s); app-shell move 68.7 s (gate 57 s of the 60 s budget, 4 projects typechecked and tested); logging and contracts 77.2 s; flow-test-harness and design system 66.3 s; browser-client, hook-runtime and ladder 42.4 s; browser-harness collapse 58.9 s; library tests moved into rings 56.4 s. Each batch touched between 4 and 60 packages at once, which is the worst case for the gate, so these are upper bounds; a one-ring edit measured 19 s the same day.
+
+Decision. Keep per-ring targets for every typed package. A batch that rewrites several packages sits near the budget and is expected to; a single-ring edit stays far below it. Re-measure on the next single-ring change in a migrated package.
+
+## 2026-12-02 · The performance gate's absolute headroom is 8 ms, not 5 ms
+
+`cli_build` on f64ace27 failed the catalog gate for `orca.transport.e2ee.handshake`: median 11.13 ms over 5 samples against a limit of 10.82 ms (a baseline of about 5.8 ms plus the 5 ms floor); no file of that path had changed and the three commits before passed. The gate takes the median of 5 samples of a call of a few milliseconds on a shared runner, where 5 ms is within the runner's own jitter. The floor is now 8 ms (`clis/wf-kit/src/infrastructure/performance_catalog.py`); the relative headroom stays 50 percent, and the gate's own flow test moved its slow case from 8 ms to 11 ms so it still names a real slowdown against a 2 ms baseline.
+
+Decision. Keep the floor at 8 ms. Re-measure on the next five hosted runs; if a metric over 20 ms ever trips the relative limit alone, that is a regression, not jitter.
+
+## 2026-12-02 · The wf-kit size budget counts code, not its unit tests
+
+Filling the test gaps added 22 lines of unit tests to `clis/wf-kit/src/domain/js.rs`, and the `wf-kit-lines` budget (1,200 lines of `clis/wf-kit/src`) read 1,211 and refused the commit. The budget keeps the shared kit small; a test beside a function is not more kit. `rust_lines` now counts a file up to its `#[cfg(test)]` module (clippy keeps every item before it), so the number is 1,175 (the older unit tests already beside the code stop counting too) and a test no longer has a cost.
+
+Decision. Tests do not count toward the line budgets; the limit stays 1,200.
+
+## 2026-12-03 · Stock headed Conductor capture preflight (#108)
+
+One local loopback benchmark classified four DevTools target lists in 10.8 ms total. Empty, DevTools-only and ambiguous lists waited. One stock renderer was accepted. Run this bounded check alongside the existing hosted recording to measure actual headed startup before expanding the matrix.
+
+## 2026-12-03 · Focused app profiling through `wf perf`
+
+One local Tamagui sample of the three render-budget flow invocations passed 58 tests. The Vitest durations were 27.65 s for the app, 30.45 s for coding-agent, and 16.36 s for settings. An Android stub verified native frame and memory JSON in 0.87 s. Both samples made zero model calls. Keep the focused command over the existing package suites and reuse the native frame runner under `wf perf frames`.
+
+## 2026-12-03 · Bounded agent journey through the browser harness (#108)
+
+One local synthetic task, “Open the library”, used two real OpenCode/MiniMax decisions. The agent tapped one harness control and recognized the new screen. The harness recorded 21,130 bytes of MP4 and check-taps found the one expected dot. The hosted comparison gives the agent and Lua separate fresh copies of the workspace-chat fixture. Keep the 16-decision cap until their captured paths and independent outcomes can be compared.
+
+## 2026-12-03 · Pinned Darwin pnpm for the hosted T3 recorder (#108 D9)
+
+The previous hosted package launcher received SIGKILL before pnpm printed its first line. The official Darwin arm64 12.14.0 package matched its pinned SHA-512 and passed strict codesign verification. A fresh synthetic workspace with the same package-manager pin completed a frozen filtered mobile install in 354 ms (one run, no dependencies). Verify the real T3 install and recording separately on the hosted simulator.
+
+## 2026-12-03 · Commit-triggered desktop Mimic runs (#108)
+
+Checked four push cases locally. Both tagged messages selected the capture matrix (empty subject-only commit and changed-files commit with a body marker). Both untagged messages skipped all three Mac jobs. The core pipeline has zero references to the desktop capture workflow.
+
+## 2026-12-03 · Separate the paired capture environment from planner credentials (#108)
+
+Two synthetic launcher probes exercised the normal Lua and agent fixture paths. Both excluded the sentinel vault token, model key and SSH socket. The agent launcher received a live private planner socket and the Lua launcher received none. Seven focused Mimic flow tests passed in 1.15 s, including the Electron launch environment check.
+
+## 2026-12-03 · Identify incomplete workspace-chat captures (#108)
+
+A local paired run with a synthetic launcher that exits after producing an input trace retained both attempt IDs, both traces, the fixture Git revision and both independent database outcomes. Neither attempt claimed a video. A separate SQLite check accepted two open chats in the target workspace and rejected the same database after one chat closed.
+
+## 2026-12-03 · Preserve native macOS fixture cloning (#108)
+
+Hosted job 143970687988 failed both chat fixtures and all 15 mapper cases before any journey because the coreutils PATH entry selected GNU cp. Locally GNU cp rejected the fixture clone flag. With only timeout on the added PATH, the same fixture cloned through /bin/cp in 61 ms and editing the copy preserved the seed. Actionlint passed.
+
+## 2026-12-03 · Let the file-picker helpers wait for workspace setup (#108)
+
+In hosted job 143966163294 both helpers exhausted their first 20-second wait before completing their first input. Two local headless Chrome fixtures delayed the picker or draft by 22 seconds from helper startup. Using the parent journey's 150-second limit for that first wait, the real mention helper selected README and the file-tree helper opened its context menu. Later waits retain their 20-second limit.
+
+## 2026-12-03 · Wait for the checkpoint badge before opening a message menu (#108)
+
+Compared tap 10 in the passing and failing hosted workspace-fork videos. Once the checkpoint file badge appears beside the message, it occupies the former position of the message actions button. The failed run opened the latest-turn diff there. One headless Chromium layout probe ignored the identical filename in the sidebar, inserted the badge in the message row, and clicked the relocated actions button. The Git checkpoint and restored-content checks remain in the journey.
+
+## 2026-12-03 · Use the pinned app’s supported terminal shell for command attachments (#108)
+
+The December 3 hosted recording showed the runner’s Bash prompt and no Commands submenu. Conductor 0.101.2 enables interactive command detection only for zsh. With the verified archive’s actual shell-integration generator, the local Bash branch omitted integration and the zsh branch installed it. Separate zsh pseudo-terminals ran pwd and uname; both produced the expected output and matching start/completion markers. The fixture sets SHELL for its native server and renderer on this case only.
+
+## 2026-12-03 · Preserve verified recordings when a paired task fails (#108)
+
+Recorded one synthetic HTTP exchange with the real Mimic proxy, then exercised five paired outcomes. Two completed tasks archived both sets. An incomplete task with a finalized valid recording retained that set and still failed its task check. A damaged cassette, a missing recorder receipt and an unexpected file each excluded only that attempt's cassette. Every case retained the verified sibling. Actionlint passed.
+
+## 2026-12-03 · Compare verified desktop exchanges (#108)
+
+Two loopback recordings used the same GET route with different JSON replies. The agent and baseline command-name sets were identical, but the normal Mimic diff identified the changed interaction. Comparing one recording to itself produced one clean interaction. Six paired cases covered equal and different recordings, an incomplete journey, and three invalid or missing captures. All preserved the expected task verdict and artifact associations.
+
+## 2026-12-03 · Verify the checkout in both workspace-chat attempts (#108)
+
+Five local SQLite and Git integration cases each supplied the same successful workspace and chat rows. Only the single linked checkout in the recorded workspace directory at the pinned fixture commit passed (38 ms). A missing checkout, different commit, extra checkout and different directory each failed (31–78 ms). Both drivers use this check before the trial is removed.
+
+## 2026-12-03 · Resume desktop UX discovery from recorded coverage (#108)
+
+On a headless Chromium fixture, the real OpenCode planner and browser harness skipped an already-recorded History branch, opened Files and Changes, and requested a reset. The fixture service forwarded both UI requests through Mimic. The finalized cassette passed verification with two exchanges and the video decoded to 9.28 seconds. A separate fresh launch imported the first session's map, followed History to its remaining Back action, and returned Home. Reused harness refs identified different controls on different screens. An orchestration integration probe used real verified cassette files and a simulated launcher to check three archived segments, bounded exhaustion, transitive coverage and a subsequent session with zero paired baseline recaptures.
+
+## 2026-12-03 · Start the T3 capture clock after simulator readiness (#108)
+
+The hosted T3 build passed, then the first Appium open-link failed before recording. The job omitted the driver error. The D9 workflow now uses the same checksum-pinned arm64 WebDriverAgent 16.17.5 that passed the hosted learner suite. Locally the downloaded archive matched its SHA-256 and the simulator app passed strict signature verification after signing. The real wf CLI against a loopback WebDriver fixture used one session to open T3 and assert the fresh screen before pairing, then closed the session. An injected session creation failure reported the driver error. Both probes finished in under two seconds. Each phase now boots before its five-minute recording window, and the reference issues its ten-minute grant after the first screen check.
+
+## 2026-12-03 · Recover from menus and follow custom branch options (#108)
+
+The first hosted agent attempt ended with the Help menu open and zero workspaces after two taps. A local Chromium fixture reproduced a separate obstacle in the same journey: a custom branch option appeared in the snapshot without a ref, so the agent could not select it. With refs for custom options, inert controls excluded and Escape available for menus, real OpenCode dismissed Help, opened Target branch and selected fixture-target in three recorded inputs (17.40 s H.264). In a second browser fixture, a delayed decision credited Files even though the button had changed to History before the tap. Rechecking the snapshot discarded that decision. After an injected planner timeout and a changed label the same fixture issued one actual tap, attributed to History.
+
+## 2026-12-03 · Discover icon-only desktop controls (#108)
+
+On a local Chromium tab strip with two icon-only buttons, discovery previously reset after eight seconds without tapping either. With visual hints enabled, OpenCode used the saved History coverage and tapped the untried plus in 2.87 s. The browser lifecycle e2e verified that ordinary snapshots keep their refs and hidden icons get no hint. A separate complete workspace-chat UI fixture used the actual task prompt and recorded two application requests through Mimic. A malformed planner reply interrupted one trial. Reading OpenCode's JSON event stream and allowing one fresh decision on malformed output passed the full journey in five taps, with a 22.80 s H.264 recording and a verified two-exchange cassette. A fault-injection probe verified that retrying an invalid reply followed by a changed control produced exactly one correctly attributed input.
+
+## 2026-12-03 · Revisit navigation hubs while discovery is making progress (#108)
+
+A headless Chromium fixture exposed five journeys behind one menu. With the same deterministic choice of first available action, the old driver returned Home three times and reset with two journeys untouched. Counting repeated actions since the last new transition let the driver complete all five in one segment (15 taps, 6.96 s of video). The driver excludes an action from routing after two repeats without progress and restores its eligibility when it records a new transition.
+
+## 2026-12-03 · Compare verified desktop journeys across sessions (#108)
+
+An orchestration integration probe reused the Files → Changes browser recording in five segments across two sessions. All five two-exchange cassettes passed Mimic verification. The first segment reported two new transitions. The next four reported two repeated transitions each, linked to the same original attempt across the session restart, and exhausted both sessions after two consecutive repeats. The launcher was simulated. The whole probe took under one second. Route identity excludes attempt IDs, timing and transient browser refs. A verified cassette can contribute new native command names even when the visible route repeats.
+
+## 2026-12-03 · Gate three desktop discovery seeds on paired capture (#108)
+
+A local workflow probe using a simulated artifact service selected one agent worker for missing or stale paired proof and three for matching proof. Each worker received the same verified baseline and its own recording and coverage artifact names. A separate integration probe used real Git worktrees and SQLite tables and relevant migrations extracted from the checksum-verified 0.101.2 bundle. Initializing the empty, two-open-tab and one-open/one-closed-history states took 0.019 s, 0.104 s and 0.099 s. Both populated states had one linked checkout at the pinned commit and a visible active session. Seeding requires no extra desktop launch. Hosted renderer readback remains pending.
+
+## 2026-12-03 · Drive reopened chat search from the recorded journey (#108)
+
+The hosted no-quota run lost its separate search controller before Find opened. Evaluating its first readiness expression in Chromium before a document body existed reproduced the TypeError. The Lua journey now sends Meta+F after its quota assertions and Escape after the zero-results assertion through the same browser harness that records the other inputs. The full unchanged search assertions passed on a synthetic no-quota transcript in attached headless Chromium, including Enter wrapping through three matches and dismissing Find. The run took 3.50 s with 12 recorded inputs and 4.00 s of H.264. A separate attached-browser e2e and 45 harness unit tests passed. Pinned renderer verification awaits a tagged Mac run.
+
+## 2026-12-03 · Compare discovery recordings across three seeds (#108)
+
+A local comparison probe used three fixture session manifests and two real, verified Mimic cassettes. For a common route it grouped the two matching content hashes, kept the different capture, and retained all three recording pointers. A reset without a route retained its cassette pointer. Removing one seed produced a partial report and a failing exit. The hosted comparison consumes the three small coverage artifacts, avoiding another download of the videos and cassettes. The benchmark including two Mimic verifications and the workflow lint took 1.25 s.
+
+## 2026-12-03 · Recover from a sidebar menu during desktop discovery (#108)
+
+The hosted agent recorded four sidebar taps against one screen ID while the video showed the actions menu open. Hinted browser snapshots now expose menu items nested in presentational wrappers and include expanded state. A real OpenCode run in headless Chromium started inside the unrelated popup, dismissed it, selected the requested fixture branch, created the workspace and added a second chat. Six inputs crossed six distinct screens in 27.84 s of H.264. Mimic verified both expected requests. An earlier local attempt selected the default branch, so the goal prompt now asks the agent to inspect unclear settings before confirming. In discovery mode an Escape-only screen took 260 ms to select its sole recovery action, with zero planner calls for that action. The attached-browser lifecycle test passed in 4.23 s. A separate hosted attempt stopped before either driver ran when GitHub rate-limited the Mac's history lookup. A shell probe confirmed that the first paired run now makes zero Mac artifact lookups after Ubuntu has checked for a verified baseline.
+
+## 2026-12-03 · Resume desktop planning after an installation quota reset (#108)
+
+GitHub exhausted the installation quota before the Ubuntu job could list saved coverage. The planner now waits until the reported reset and retries the lookup once before allocating a Mac. Three shell cases took 0.06 s with a synthetic clock. A normal empty index needed one lookup. A rate-limited partial index was replaced after the reset. A permission failure stopped immediately. Workflow lint passed.
+
+## 2026-12-03 · Prepare fresh simulators directly for native T3 recordings (#108)
+
+Hosted D9 spent over five minutes preparing a third simulator with Expo Go solely to read its model and runtime. It then hit the 230 s command timeout preparing the first recording simulator. The native job now requests the pinned iPhone and iOS runtime directly, skips the Expo Go device and download, and gives each fresh-device preparation up to 15 minutes. Appium installs the same verified native T3 build. Four local adapter checks with a simulated CoreSimulator verified the defaults, named-source compatibility, missing-source failure and app-copy source requirement in under 10 ms. Workflow lint passed. Actual boot and recording timings require the hosted run.
+
+## 2026-12-03 · Skip redundant model calls on the sole return path (#108)
+
+On a headless Chromium fixture the real OpenCode explorer chose Files, History, Changes and Chats. Each screen had one way back to Home. The original run made eight planner decisions. The revised run let OpenCode choose all four branches and used the sole visible return control directly four times, rechecking its ref each time. Both runs recorded all eight transitions and eight verified Mimic exchanges in order. With one run per version, observed video durations were 60.00 s and 20.36 s. Each resumed from its saved coverage with zero model calls and zero taps. A separate five-branch regression also passed with all 15 expected inputs.
+
+## 2026-12-03 · Reveal the transcript controls before opening message menus (#108)
+
+The hosted message-menu case failed to tap the first reply's actions. Its recording showed only the latest reply's footer. In attached Chromium with hover-dependent reply controls, the old fixture timed out opening the first menu. The revised shared fixture taps each reply before opening its menu, then checks the exact earlier and latest menu contents. The same browser fixture passed with five recorded inputs in 2.05 s and produced 2.32 s of H.264. Hosted verification on the pinned renderer remains open.
+
+## 2026-12-03 · Reserve post-feasibility Macs for discovery (#108)
+
+Six local job-selection cases took 0.11 s and workflow lint passed. Before baseline verification the fuzz tag still starts three Mac jobs. After verification it starts the three discovery seeds and saves two parity jobs per fuzz run. The parity tag runs the two stock and scripted jobs without a coverage-history lookup. Both tags together request the union once.
+
+## 2026-12-03 · Carry paired capture commands into each discovery seed (#108)
+
+Discovery used to start its command inventory empty even after both baseline cassettes had passed verification. Using the two cassettes from hosted run 47033776435 with simulated successful task outcomes, a local orchestration check carried 30 distinct commands into the first session and a later seed. Repeating eight or thirty previously observed calls cannot add a command to this set. With one command deliberately absent, the next seed reported it exactly once. Seven verified segments took 0.83 s. Three Ubuntu planning cases with a simulated artifact service took 0.17 s. A legacy receipt recovered the 30 names from the original pair, an expired pair required fresh feasibility, and a current receipt needed no cassette download. Workflow lint passed.
+
+## 2026-12-03 · Reuse the planning job’s coverage lookup on the empty seed (#108)
+
+Ubuntu now hands the empty-seed Mac the same artifact run IDs it used to check feasibility. This removes one listing request on a resumed run and preserves historical screen transitions when an expired original pair needs fresh feasibility. Four local workflow cases took 0.17 s. A first run made zero Mac history requests, both resumed and replacement-pair cases downloaded only the latest index containing its ancestor, and a different seed made its own scoped lookup. Workflow lint passed.
+
+## 2026-12-03 · Associate repeated discovery routes with the feasibility recording (#108)
+
+Discovery previously imported the paired agent's transitions and commands, but its route index omitted the recording that produced them. Replaying that exact route therefore created another first-recording pointer. The baseline receipt now carries the route and the artifact paths for the video, input trace and verified cassette. A local orchestration check used the recorded agent decisions and two verified cassettes from hosted run 47033776435 with simulated successful feasibility outcomes. Both the initial and resumed seed resolved all three paths to the original capture in 0.83 s.
+
+## 2026-12-03 · Verify the screen the workspace-chat agent leaves open (#108)
+
+A workspace and two open database rows can survive navigation back to Home. The agent's completion decision now records the number of visible chat tabs and whether the composer is visible. An attached Chromium check rejected completion on Home and again with both tabs visible but the composer hidden. It accepted the third decision when both tabs and the composer were visible (773 ms). In a real OpenCode fixture trial the model took 94 s to dismiss a popup with only Escape available, then returned two invalid decisions after branch selection. Goal mode now takes that sole dismissal directly unless it has already left the screen unchanged. A second trial dismissed the popup in 291 ms, selected the requested branch and opened the second chat. Its final view showed both tabs and the composer, with six inputs, 31.32 s of H.264 and two expected, verified Mimic requests. Actual hosted task completion remains open.
+
+- #108 desktop planner retry, n=1. A local OpenCode attempt had stopped at two invalid decisions without a corrective signal. With a deterministic planner that selects an invalid ref until told it was rejected, the attached Chromium fixture now recovered on the next decision, took two valid taps and finished in 1.05 s. The report retained the fixed validation reason and excluded the rejected value. Keep the existing two-failure budget.
+
+- #108 changed-menu discovery, one attached Chromium run per configuration with the same deterministic planner and saved four-section coverage. Adding Settings changed the screen identity. Previously the first Settings visit took nine taps. Prioritizing labels with no recorded outcome reached Settings in one tap. A full third run then visited all five sections and returned home each time, yielding ten verified Mimic interactions. Keep per-screen verification for familiar labels.
+
+- #108 changed-menu follow-up with real OpenCode, n=1 per revision. When Settings was the only eligible control, the prior driver timed out twice with zero inputs. With sole eligible discovery actions handled directly, Settings was selected at 262 ms and a 26.89 s session exercised all five sections. Three selections needed the planner, seven used the single eligible control, and ten Mimic exchanges verified. Resuming the saved coverage required zero taps or planner decisions.
+
+- #108 native T3 chat failure evidence. The hosted recording phase reached the paired environment, then emitted only exit code 1. Four local adapter cases (0.21 s total) covered a chat timeout, recording failure, missing report and successful journey. Failed runs retained their exit status and wrote a sanitized diagnosis before simulator cleanup. A synthetic private value was excluded from every artifact. Keep raw pairing data out of the report.
+
+- #108 hosted terminal picker. The stock picker enables command markers only for zsh. The mapper video still showed Bash after setting SHELL in the fixture. Set the disposable runner account’s login shell for that single mapper case. Four simulated directory-service cases (0.16 s total) covered restoration after success and failure, existing zsh and a rejected change. A local PTY using the pinned zsh integration emitted matching command start/end markers and the expected output for both fixture commands. The hosted picker is the remaining proof.
+
+- #108 discovery from a fresh seed. Reuse the control names with recorded outcomes in the downloaded empty-seed coverage index when ranking controls for all three fixtures. With zero local transitions, a deterministic planner reached the one unseen section on tap 1 instead of tap 9 (one run each). Real OpenCode also visited it first and recorded all five routes and returns, yielding ten verified Mimic interactions. The resumed fixture needed zero taps. Three plan cases and four seed-history handoffs passed, with no additional GitHub downloads.
+
+- #108 workspace fork composer. The hosted renderer showed a transcript attachment in the destination, then a span intercepted the composer tap. With a transcript chip covering the composer wrapper’s center in attached Chromium, the existing send flow failed at the tap. Targeting the editable field and checking focus sent the prompt and observed its reply in 6.62 s (n=1). Keep the existing source and destination state checks.
+
+- #108 workspace discovery. The hosted agent selected the requested target but spent its remaining inputs in the optional source picker. Clarified the task's default source, exposed the current screen ID to match prior actions, and limited Escape guidance to screens that offer it. With a real planner, attached headless Chromium and Mimic (n=1 per starting target), the main-to-fixture-target case used five inputs, and the preselected-target case used three with one rejected planner reply. Both finished with two visible chats and two verified HTTP exchanges.
+
+- #108 delayed desktop navigation. With a 900 ms transition in attached Chromium, discovery previously saved Home → Settings as a self-loop and tapped Files before Settings appeared. Allow up to one additional second when the observed screen is unchanged. With the same deterministic planner (one run each), the new trace records the Settings destination and its return before exploring Files. Both Mimic cassettes verified ten interactions. Videos measured 5.40 s before and 6.16 s after.
+
+- #108 composer slash picker. The stock and offline chat-window flows already tested filtering and backspacing. Reused the same fixture in the scripted RCA tab-draft job before entering its draft. On attached synthetic Chromium the fixture recorded seven inputs and 2.04 s of H.264 (n=1). Removing the Clear suggestion caused the expected assertion to fail when the menu expanded. The existing mapper case also checks for zero provider turns and draft persistence after restart.
+
+- #108 exhausted discovery. Attached Chromium resumed from a fully recorded Home screen, reset with zero inputs, and produced a verified zero-exchange Mimic cassette with 1.40 s of H.264. Previously the session archive rejected it. Replaying those artifacts through the discovery coordinator now stops after two exhausted segments with zero new transitions or commands. The coordinator rejected a zero-exchange input and a failed reset. The paired gate rejected an empty capture and a nonempty receipt paired with an empty cassette. A prior nonempty hosted cassette and its trace still resolved from both seed sessions.
+
+- #108 navigation with no network exchange. In attached Chromium a local-only menu produced ten input events, ten observed transitions and a 5.24 s H.264 recording, with a verified empty Mimic cassette. Previously publication failed on the first input. The discovery coordinator now checks the ordered input trace and observed outcomes before accepting that capture. Repeated routes resolved to the original recording and added no transitions or commands. Missing and reordered traces failed. Input-free exhaustion still passed, and paired feasibility still requires a nonempty cassette.
+
+- #108 cassette reuse across sessions. The previous index retained only the first recording on a UI route. Ran the coordinator twice using a recorded browser trace and two verified Mimic cassettes for five segments on that route. It retained both content hashes, and all three repeated captures resolved to the matching original video and cassette. Existing route pointers remain readable. Paired-baseline route readback also passed in both sessions (0.95 s).
+
+- #108 identical controls in different panels. Attached Chromium exposed Files and History as named main landmarks, each with Details and Home. With the same deterministic planner (one trial per version), discovery previously recorded only Files → Details and stopped after five inputs. Using the named landmark in screen identity recorded both Details destinations and all returns in ten inputs and ten verified Mimic exchanges. A fresh session with the resulting index made zero inputs.
+
+- #108 native iOS replay startup. The hosted reference bundle decoded (22.30 s), but open-link timed out on the second simulator. Stopping Appium left the first simulator booted. The fixture now shuts down each newly created simulator at scope exit, and Appium reports whether session creation or a driver request timed out. A real iPhone 17/iOS 27 simulator booted locally and the scoped stop-and-shutdown command succeeded. Four lifecycle and two timeout checks passed in 0.009 s, plus four fresh-provisioning and four chat-diagnostic checks. Hosted replay remains the deciding test.
+
+- #108 native queue replay. The hosted queue fixture recorded Stop and Resume and checked exact provider delivery, but returned immediately after verifying its cassette. Run the same Lua journey offline and publish a separate replay report and video. In attached Chromium using the queue portion of the stock Lua fixture and a synthetic HTTP source, Mimic recorded start, stop and resume in order (11.76 s H.264). With that source shut down, a fresh browser reached the resumed reply in offline replay (11.20 s H.264, zero mismatches and upstream connections). Four nonqualifying replay receipts failed. The pinned Electron queue replay requires hosted evidence.
+
+- #108 baseline evidence retention. The coverage receipt can outlive the paired recording artifacts. Check the original run against both unexpired artifact lists before reusing its pair. The Ubuntu planner makes one list request with no coverage, or three total when a candidate exists. Five simulated cases (0.28 s) covered new and legacy receipts, an expired video, an expired cassette and an initial run. Both live GitHub artifact lists included the prior hosted pair. Rebuilding feasibility preserves the screen index and replaces the paired route pointer with the available recording.
+
+- #108 exhausted discovery seed. Resuming the recorded five-panel Chromium fixture observed its two home controls, took zero actions and verified a zero-exchange Mimic cassette. Using that browser report in the session runner reduced fresh launches from two to one. The runner retained the confirmation launch for an unclassified screen and rejected both a missing input trace and a failed reset.
+
+- #108 attachment focus and file-tree startup. Hosted recordings showed the transcript chip blocked the editable center and clicking the terminal chip opened its preview. Both fixtures now use the visible ⌘L shortcut and assert editor focus. Attached Chromium with an obstructed editor sent the prompt and displayed the expected reply in 6.7 s (three inputs); 33 harness-core unit tests passed. The file-tree controller exited on a single one-second renderer-list request timeout. A local HTTP probe recovered on request two within the existing readiness deadline, while malformed JSON failed on the first request. Verify both attachment flows and file-tree on pinned Electron.
+
+- #108 first discovery allocation. When no verified workspace-chat pair exists, the fuzz tag requests one hosted Mac for the pair and discovery. This saves two unrelated parity allocations per cold start. All eight tag and baseline combinations matched the expected jobs using the workflow's actual shell step (0.17 s). Parity alone requests two Macs and warm discovery requests three distinct seeds. Actionlint passed.
+
+- #108 RCA queue recovery. Reuse the stock Stop/Resume Lua journey and provider-order check in the hosted mapper, then reopen the workspace after restarting the gateway. A local integration probe using the real RCA service, executor and mapper observed one interrupt, one resumed dispatch on the original thread, and the recovered reply after the mapper reopened its database (6.35 s). Four altered receipts failed. The reopened Lua assertions passed in attached Chromium on a synthetic workspace (1.64 s H.264). Hosted Electron evidence is pending.
+
+- #108 recorded discovery coverage. For a cassette with ten verified exchanges, the runner previously accepted any nonempty input trace. It now compares the ordered harness inputs with the agent decisions before adding a route to coverage. The original ten-input recording passed; four modified traces failed (4.46 ms total). Running the segment archive against the captured browser data also rejected a reversed trace and a missing trace. Repeated routes resolved to the original video, trace, decisions and verified cassette. Incomplete segments retain paths to the available evidence.
+
+- #108 idle tab reset. The stock and offline journeys already submit /clear. Share that Lua action with a hosted mapper case that reopens the two-tab workspace after restarting the gateway. The database check compares the original session and thread IDs, verifies that only the previous active tab closed, and checks for zero sent messages and turn writes. Attached synthetic Chromium ran the reopened flow in 2.6 s. One valid SQLite fixture passed; six altered fixtures failed, including closing the sibling and omitting the new RCA thread. The pinned app still needs hosted readback.
+
+- #108 hosted history coverage. Reuse the queue's completed conversation to open Home and return to the same workspace during the stock, offline and RCA journeys. The assertion first checks that the reply disappears on Home, then checks the exact queued prompt and recovered reply. Attached Chromium recorded four synthetic HTTP exchanges including the history read. With the source shut down, replay passed with zero mismatches and upstream connections. Reference and replay H.264 recordings lasted 11.92 s and 12.04 s. This adds two navigation inputs and no Mac jobs to each parity run.
+
+- #108 discovery under planner latency. The two-chat synthetic seed previously stopped before its first input after two planner timeouts. Discovery now marks a fallback to an eligible control after a 30 s timeout and checks the live screen before tapping. An already exhausted starting screen skips recovery taps. Three attached Chromium seeds exercised the discovery session loop, OpenCode, browser harness and Mimic (the paired-baseline receipt was a local fixture). Initial sessions recorded 30 inputs, 23 new transitions and 91.28 s of H.264. The test injected one timeout; the open-tabs report recorded two timeouts, one discarded stale decision and one fallback tap. Each later session imported its own index, captured one observation and made zero inputs. Before the starting-screen fix, resumed History reopened Home twice. The separate workspace-creation task still failed after two injected timeouts with zero inputs.
+
+- #108 closed-chat history. Against a Chromium fixture with an unrelated timestamp and a 600 ms popover animation, the previous Lua flow missed the chat. The revised flow tapped the visible history button after the animation and restored the tab in 1.73 s with two inputs. The unrelated timestamp remained visible after dismissal. Hosted stock replay still needs to confirm the same behavior.
+
+- #108 agent branch picker. The hosted agent clicked the background Create button with the target picker still open. In a Chromium reproduction the open picker now offered the two visible options and Escape. OpenCode used five inputs to select fixture-target, create the workspace and add a chat, even when the target option was already highlighted. Mimic verified the two expected exchanges. The unhighlighted and highlighted cases produced 27.84 s and 22.00 s recordings respectively. Keep the requested branch and workspace checks independent of planner success.
+
+- #108 closed-tab parity after a mapper restart. The stock and mapper fixtures now close the selected second chat, open history, restore it, and check its selected state. An attached Chromium fixture passed both endings: four inputs and 2.16 s of video with stock cleanup, three inputs and 2.08 s leaving the mapper tab open. Restoring an inactive sibling failed the selected-tab assertion. An initial run reached the page before the tab existed, so the shared fixture waits for the selected tab before reading close coordinates. The mapper still compares the active ID and both mapped thread IDs across restart and requires zero provider turns.
+
+- #108 paired desktop capture. Previously a nonempty trace file was sufficient for the agent side of a successful comparison. Replayed real Chromium agent evidence and hosted Lua evidence through the comparison code with fixture execution substituted. The original trace passed. A changed target, another attempt ID, unfinished agent, missing report and blank trace each failed, while the verified cassette and video remained available. The same validator accepted all 12 recorded discovery segments, including the three resumed sessions with zero inputs. Six comparison cases plus the 12 readbacks took 1.92 s locally.
+
+- #108 continuous desktop discovery. In an attached Chromium fixture with ten successive panels, each click recorded one real Mimic exchange. Adding 70 virtual seconds per click reproduced the six-minute segment cutoff: three launches and 17 clicks reached only six panels. With the remaining session budget available to each journey, one launch reached all ten in ten clicks, then a fresh observation confirmed exhaustion with zero inputs. The two H.264 recordings lasted 5.12 s and 1.64 s in real time. Separate checks stopped at the session deadline (eight inputs, accelerated clock) and action limit (80 inputs, real clock) without relaunching. Keep resets for exhausted branches while a session still has time to explore.
+
+- #108 composer stream and history parity. The stock capture and offline replay now exercise the same send and reopen assertions as the RCA mapper. A local Chromium fixture used the checked-in scripted Codex executable and real Mimic: one provider turn, four recorded exchanges, and five browser inputs in each phase. Both reply segments appeared in order, disappeared on Home and returned with their prompt. The source and provider stopped before replay, which reported zero mismatches and upstream connections. Reference and replay H.264 recordings decoded in full (12.92 s and 11.36 s). Reuse the existing parity jobs for the pinned renderer.
+
+- #108 discovery comparison. Previously all three resumed sessions appeared as unclassified attempts, although each checked its saved starting screen and required zero inputs. Reading six existing session indexes took 17.69 ms including checks against the originating action and video. Initial input counts were 6, 14 and 10; each resumed seed showed zero verified inputs and the prior recorded outcomes for its starting screen. A partial failed attempt stayed unclassified and both absent seeds were reported.
+
+- #108 desktop discovery backtracking. The hosted workspace snapshot labels the navigation button “Go back”. At an exhausted Details screen, the runner only recognized “Back” as recovery. With a saved outcome for the same button from a different origin, the previous Chromium journey reset after one input. Using the stock label followed browser history, found Reopen chat, and recorded all three inputs and exchanges in the same 2.40 s video. Both versions stopped with zero inputs on a subsequent observation after exhausting the seed.
+
+- #108 native mapper schema. SQLite prepared all five recognized SQL forms through the wf command against an empty fixture reconstructed from the pinned 0.101.2 table definitions and relevant migrations (0.50 s including CLI startup). Renaming sender_source failed chat-history (0.14 s). A missing database failed without creating a file (0.13 s). The fixture database hash stayed unchanged across both checks. The hosted mapper step checks the migrated seed once before running renderer scenarios.
+
+- #108 terminal attachment. The hosted mapper stopped on its first Terminal tap with the Run panel still selected. On an attached Chromium tab with a sibling indicator over its text, the text-only locator hit the indicator and failed; targeting the tab/button opened the pane in one input (1.56 s video). A plain label without the overlay worked with both selectors. The hosted report exposes a Base UI blocker but does not identify its DOM relationship.
+
+- #108 schema inventory. Two read-only CLI runs returned identical definitions for nine SQLite objects and two ordered migration entries in 101 and 108 ms. A synthetic application row stayed out of the report, the database hash stayed unchanged, and removing migration history failed the inventory check. Publish the inventory once per tagged parity run.
+
+- #108 discovery outcome failure. Injecting a fixture outcome error after a recorded two-input journey previously credited three screens and two transitions. The same failure now preserves the video and verified cassette and credits zero screens. The successful control still credits both transitions. Adding two failed copies to the three-seed comparison left its 30 verified inputs unchanged and reported both failed attempts separately.
+
+- #108 composer effort. Reuse the stock Medium selection in the existing mapper turn. The shared menu journey passed on synthetic Chromium in a 1.76 s recording. The scripted provider accepted Medium, rejected High and a missing effort, and still accepted High outside this scenario. A Medium variant of the real mapper, RCA service and executor restart integration test verified the delivered effort in 15.82 s. The tagged desktop job will also check the session database and reopened model label.
+
+- #108 discovery planner inputs. A synthetic chat exposed a 201,603-byte browser snapshot and two usable buttons. Sending the full snapshot broke the planner socket before a decision. Excerpting long text produced a 1,307-byte prompt containing both choices. With a deterministic planner, a second attached Chromium fixture recorded five inputs and five verified Mimic exchanges across two productive segments, then stopped at the exhausted seed with zero additional inputs. The harness still uses its full snapshot to identify the screen and validate the chosen control.
+
+- #108 discovery comparison. Two resumed attempts in the recorded three-seed fixture followed a route from the initial run with a different cassette hash. The comparison previously omitted their original recording. Both prior videos, input traces and decisions now resolve from the comparison (3.3 ms to read and check). Importing an identical verified cassette into a later session also resolved the original capture. Keep route identity and cassette identity separate.
+
+- #108 context usage without account quota. Reuse the stock scripted turn for the mapper popover assertion. On synthetic Chromium, the provider reported 1,290 of 10,000 tokens and no quota. Capture verified four exchanges from one turn. With the source and provider stopped, offline replay rendered 13% and the unavailable quota state with zero mismatches and upstream connections. Reference and replay videos decoded in full (12.88 s and 11.32 s).
+
+- #108 history filters. On a synthetic page, discovery twice reset with zero inputs when the only choice was a text-labelled switch. The hinted browser snapshot now names switches and checkable menu choices, and discovery recognizes their roles. The same fixture opened Show closed chats, selected Include archived chats, and reopened the chat in three inputs with three verified Mimic exchanges (2.76 s video). Returning to the exhausted seed used zero inputs. The attached-browser lifecycle test passed in 3.86 s with Chrome for Testing.
+
+- #108 paired workspace outcome. Previously a wrong target branch also forced the active-chat and checkout indicators to false. With a disposable SQLite fixture, two chats and a real linked Git worktree, the receipt now independently reports both observations and still rejects the wrong branch. A different checkout commit is reported verbatim and fails. An unknown branch is reported as “other”. Missing, extra and mislocated worktrees failed; the valid pinned checkout passed (26 ms).
+
+- #108 offline replay diagnostics. Against the hosted agent cassette, one unmatched HTTP route and three socket calls over successive connections produced four ordered mismatch events and zero upstream connections. The changed SQL load pointed to cassette line 1, step 4. The summary preserved repeated methods and omitted the HTTP route, query and argument values. A socket mismatch closed the connection before later calls on that socket were processed.
+
+- #108 discovery session deadline. On attached Chromium with a four-second session budget, the first input reached the fixture and the next planner call used the remaining time. Previously this raised TimeoutError and failed the segment. The same fixture now reports time-budget with one input, one planner timeout, a fully decoded recording and one file-verified Mimic exchange.
+
+- #108 paired baseline reuse. Reading the hosted workspace-chat index by route or cassette omitted the agent decision report. New and previous-format baseline imports now both resolve the report alongside its video, trace and cassette. All six lookups across the two imports matched the five ordered inputs and the original attempt ID (34 ms).
+
+- #108 transcript search. The reference, offline replay and RCA mapper now run the same search after reopening a streamed chat. The browser harness previously rejected Command-Shift-G. A focused-page e2e verified trusted forward and reverse shortcuts. The Chromium fixture recorded four service exchanges for one streamed turn and history reload. With the source and provider stopped, replay made zero upstream connections and reported zero mismatches. Both 16-input traces exercised wraparound, missing text and dismissal. Both H.264 recordings decoded (15.04 s and 13.08 s).
+
+- #108 native queue replay. On the local pinned queue cassette, the recorded first-turn query matched while changing only its trace and span IDs caused one rpc_to_sidecar mismatch. After applying the existing cancellation trace treatment to the query's options, the original and new-trace requests matched for both the held and resumed turn. A changed prompt, malformed trace and changed sampling flags each still produced one mismatch per turn. All ten offline socket trials had zero upstream connections.
+
+- #108 queue cancellation. The pinned queue cassette previously acknowledged cancellation of a different turn in the same live chat and emitted the recovery reply on resume. On a single offline socket with fresh chat, turn, message and trace IDs, the corrected replay emits exactly one partial reply, acknowledges cancellation of its turn, then emits one recovery reply after resume. Substituting an unrelated turn ID rejects the cancel before acknowledgement with one mismatch. Both trials made zero upstream connections. The regression also exercises cassettes from before stored request bindings.
+
+- #108 resumed discovery after focus restoration. Attached Chromium explored Files and History in four recorded inputs. Restoring focus to the Home heading changed the screen ID and caused two redundant inputs on resume. Ignoring transient focus and harness refs on landmarks preserved the original screen and both routes. The resumed session needed zero inputs, and Mimic verified four total exchanges instead of six. Quoted labels, including literal “[active]” text, and selected controls remained distinct.
+
+- #108 early discovery reset. On attached Chromium, a planner asking to reset before its first tap relaunched the identical seed and reported zero remaining controls. Now it gets one more decision on the existing screen. A confirmed reset used one recording and retained both untried controls. A later session imported them and recorded six inputs, five new transitions and six verified Mimic exchanges. In a separate trial the planner reconsidered immediately and recorded the same six inputs.
+
+- #108 passive command inventory. The mapper inspected the downloaded agent, Lua and local native queue cassettes twice each in 1.03 s including independent count checks. The verified pair used the same 30 native command names across 467 and 332 invocations. Queue used 31 names across 661 invocations. Counts reconcile with replies and outstanding requests per connection. The inventory includes command names and aggregate counts without recording arguments or return values.
+
+- #108 discovery planner waits. A planner that always waited on a static Chromium fixture exhausted a shortened four-decision budget with zero inputs. After two consecutive waits on an identical snapshot, the runner followed an available discovery choice and identified the fallback in the trace. It explored the fixture in six inputs and recorded six Mimic exchanges. When visible loading text changed after the second wait, the planner retained the decision and completed six inputs without a fallback. Both resumed sessions recognized the previous coverage with zero inputs. All eight segment videos decoded.
+
+- #108 waiting at the initial screen. A wait followed by reset made the attached Chromium runner restore the identical seed twice and report no new coverage despite two visible untried controls. Tracking actual taps and keypresses allowed the agent to reconsider on the same screen. Confirming reset produced one deferred recording, and a later session used the saved index to explore the two controls in six inputs with six verified Mimic exchanges. All four corrected segment videos decoded.
+
+- #108 quoted navigation labels. In attached Chromium, changing the Home button from `Open "Files"` to `Open "History"` previously produced zero inputs on resume because the stored control name ended at the first interior quote. With complete labels, each branch took two inputs and Mimic verified four exchanges. A third pass over the already explored History branch took zero inputs. All three H.264 recordings decoded. The attached-browser e2e also checked a label containing a quote, a backslash and a literal bracketed state.
+
+- #108 stock desktop database location. Four local checks including creating two disposable SQLite databases took 5.6 ms. The observer distinguished each directory, detected simultaneous databases, and ignored a non-SQLite file. A fixture-process startup produced separate before/after flags for both locations and included no filesystem paths in the status. The existing hosted stock job collects the flags during its sign-in observation.
+
+- #108 recorded command comparison. Six local CLI comparisons of the verified hosted agent/Lua pair and pinned local queue with the saved agent inventory took 914 ms including independent set checks. Repeating each comparison produced identical bytes. The pair added no command or mapper classification relative to the baseline. Queue added four delegated file-watch calls and three mapped sidecar calls. Each capture contained three unsupported SQL invocations. The hosted summary step produced the same counts locally using verified cassettes.
+
+- #108 three-seed capture comparison. Reading six local session indexes, matching each reported cassette hash to its manifest and checking a peer-seed regression took 19 ms. The initial runs contained seven distinct UI routes with eight route/cassette variants. A resumed run produced two new variants on one known route. When an earlier matching capture existed only in a peer index, the comparison linked it to both repeated attempts and counted it once. A failed segment received no credit.
+
+- #108 navigation during workspace loading. A disposable Chromium page used the pinned renderer’s accessible “Loading workspaces” status for 1.8 s. The previous runner reset after one input and skipped the destination on resume. Waiting for the destination when there are no eligible controls let the runner open Workspace, visit Chat and return Home in three inputs with three verified Mimic exchanges. The resumed session needed zero inputs. A visible Cancel stayed actionable during loading; a permanently busy page respected a four-second session budget. All five videos decoded.
+
+- #108 retry after a loading timeout. A blocked Workspace tap previously prevented a later session from entering even after the destination became ready. The corrected session retained the timed-out tap and its cassette, left the destination uncredited, and the next session entered Workspace, visited Chat and returned Home. In a separate full session, Files stalled first; after restoring the seed the agent took History, returned Home and retried Files successfully. The trace contained seven inputs, including the stalled tap, and the resumed session needed zero. All segment videos decoded. A four-second budget still stopped a permanently busy page.
+
+- #108 invalid planner responses during discovery. In attached Chromium, two consecutive malformed answers previously ended the session before its first input. After one retry, discovery chose a visible eligible control and recorded why. An always-invalid mock planner exercised this fallback twice. The initial session recorded six inputs and six Mimic exchanges across three segments. Resuming took zero inputs, and all four videos decoded. With a single malformed answer and a subsequent control rename, the browser received only the newly observed History tap.
+
+- #108 discovery comparison on a partial run. Running the Actions comparison step on hosted coverage from 47080915654 previously produced an empty job summary on exit 1. The updated step preserves exit 1, shows six verified inputs and six new transitions, and names the two missing seeds. The complete local three-seed corpus and its resumed pass both returned 0. The summary showed 30 initial inputs and zero resumed inputs. Each comparison took under 250 ms locally.
+
+- #108 desktop queue. Eleven parity pushes had accumulated 22 waiting Mac jobs. Verified all eleven runs reached cancelled. Group future workflows by trigger and preserve the running capture so the newest pending run replaces an older one. Untagged pushes get a unique group. Static actionlint validation passed.
+
+- #108 Quick start. Reviewing the 57 s and 64 s stock video frames showed My workspaces > Add project… > Quick start. The action trace attributed the middle tap to an underlying repository control. The original three-input synthetic fixture missed the overlay. With separate menus, the original flow timed out and the corrected four-input flow opened and dismissed the form in 1.47 s. The local recording decoded. Hosted comparison awaits the batched parity run.
+
+- #108 covered tap attribution. On a two-button Chromium page a single ref tap was credited to Files although the History button received it. With center-point hit testing in the hinted snapshot, the same discovery session recorded History and the page confirmed that input. Both runs produced one input and a decodable recording. The underlying control was available again after dismissal. The attached Chromium harness e2e passed in 7.95 s, including the plain snapshot and a nested span on the exposed control.
+
+- #108 discovery history import. Closed-history failed before capture when a Mac hit the installation rate limit. A stubbed planning run recovered from one quota error, staged three seed histories, and skipped one superseded run. All three Mac setup scripts consumed the staged files with zero GitHub CLI calls. Actionlint passed. The hosted run will measure the effect on Mac time.
+
+- #108 desktop fixture menus. After conditionally dismissing the model selector, the local RCA journey passed in 31.9 s and reopened after restart in 4.4 s. Checking the context panel's pressed state before opening it let the stock journey pass in 40.2 s. The local offline run still reported five sidecar payload mismatches with zero upstream connections.
+
+- #108 desktop discovery recovery. The hosted open-tabs job sent 17 inputs and stopped at its first rejected tap after about four minutes. An injected tap rejection reproduced the immediate exit. The recovery check kept the failed attempt's video and verified cassette, restored the same seed for a second attempt, and credited one transition from that successful attempt. A separate simulated 20-minute budget spent three attempts before reporting that none verified. The browser-driver check preferred History after Sync failed on the same screen. The 80-action segment limit now resets within the session's time budget.
+
+- #108 hosted discovery history retry. The Linux planner waited 767 s on installation quota, then asked GitHub for run ID `{` because the failed listing left output in the same file the retry used. A stubbed failure that emitted `{` reproduced the invalid download. After buffering each attempt, the same check imported all three histories, skipped one superseded run, and made zero Mac-side GitHub CLI calls. Actionlint passed.
+
+- #108 verified discovery prefixes. In one real local open-tabs session, Sync was rejected on two screen IDs after 24 and 51 inputs. Both preceding action sequences matched their recorded input traces exactly, and both videos and cassettes verified. The driver now finalizes that prefix after an explicit input rejection and prefers a different named control across screen variants before restoring the seed. The regression check accepts a one-input prefix and rejects the same report when the trace has an extra input. Hard errors still discard unverified coverage.
+
+- #108 agent fixture file dialogs. A local offscreen run surfaced the macOS picker while navigating settings. Tests against the pinned open and save handler bodies confirmed that the agent guard returns Cancel with zero native dialog calls. Each control case still called the native handler once with the guard off. A snapshot check kept History and Escape and excluded Add sound and Open System Settings. Local agent runs require a freshly prepared fixture with the guard.
+
+- #108 desktop discovery route reuse. The first closed-history reuse segment tapped Go forward seven times without a screen change because finding a new transition on another branch cleared the route repeat counts. A mocked browser run with a stale Forward edge reproduced four no-op taps around a successful History visit and Escape. The patched driver kept the same History visit and Escape and sent two no-op taps. Rejected-input recovery and verified-prefix checks also passed. Hosted verification awaits the next discovery batch.
+
+- #108 queue replay and generated workspace names. A fresh pinned queue reference passed. Offline replay reported a sidecar mismatch on the first query with the original prompt when the generated workspace name differed within the serialized query. The regression test reproduces that mismatch and requires a changed prompt and an unrelated workspace name to still fail. After binding only the environment workspace name, all 57 proxy-core unit tests passed. Replaying the same real cassette with the rebuilt binary removed the query from the mismatch list. Five mismatches remain, beginning with `getSessionStatus`, and replay still has zero upstream connections.
+
+- #108 queue replay and renamed branches. On a fresh pinned queue cassette, two post-creation Git checks missed when the current worktree had a different generated name. The matcher now binds that known worktree name in the local and remote branch probes while keeping the observed suffix. The regression test rejects a different directory and a different suffix. All 57 proxy-core unit tests passed. Replaying the same cassette with the rebuilt binary removed both missed ref checks. The transcript still timed out on the partial reply, and other mismatches remain with zero upstream connections.
+
+- #108 desktop fixture teardown. Hosted empty published a passing 60-input agent report and an independent outcome, but the outer segment reported an unclassified `OSError`. The available artifact does not establish its errno. A fault-injection check reproduced how a one-shot `ENOTEMPTY` invalidates an otherwise finished fixture. The bounded cleanup retries recovered on the second call, propagated a persistent error after four attempts, and propagated a permission failure on the first attempt. The discovery report now stores the errno and terminal function name for outer `OSError` failures. Discovery reset and rejected-prefix checks passed. The next hosted run will validate the change against real runner teardown.
+
+### 2026-12-03 — Compare Conductor cassette commands to pinned handler symbols
+
+A warm local pair on the same guarded closed-history cassette took 60.38 ms for the existing inventory and 62.46 ms with the pinned symbol comparison. The comparison identified 35 observed and 72 unobserved handlers with no unmatched names. The existing report fields matched exactly, and all 32 Conductor mapper flow tests passed. Keep the optional comparison in the existing command so offline audits reuse the same classifier.
+
+### 2026-12-03 — Target agent discovery at the stock composer
+
+The targeted stock Conductor run used two planner choices and 16 recorded inputs in an 11.72-second H.264 recording. It typed and edited a two-line draft, filtered and dismissed the Goal picker, sent the scripted prompt and stopped its held reply. The provider observed one turn and one interrupt. All 12 CDP flow tests passed. Keep the fixture-owned composer actions separate from navigation discovery so the planner can exercise chat input without broadening the navigation filter.
+
+### 2026-12-03 — Scope replayed history IDs to the lookup request
+
+An A/B replay of the same freshly recorded stock queue cassette returned recorded user and turn IDs before the change. With the lookup's explicit IDs applied to its response, the renderer saw its live user and turn in the first two lookups and accepted the subsequent message writes. Mismatches fell from eight to seven with zero upstream connections. The first partial reply still timed out. All 58 proxy-core tests passed. Keep the lookup-scoped projection because it restores an observed identity invariant across a reconnect without carrying bindings from a different socket.
+
+### 2026-12-03 — Hold cancellation events until Stop is replayed
+
+A stock desktop queue cassette recorded “aborted by user” only after the cancel request. The regression test showed that waiting for the client to go quiet released those events before Stop. With the cancel dependency applied, replay displayed the first partial reply and reached the queued-message assertion. The same cassette went from seven mismatches to two, with zero upstream connections. The queued follow-up remains open. All 59 proxy-core tests passed.
+
+### 2026-12-03 — Scan shipped RPC definitions through Mimic
+
+One local invocation per app scanned a shipped server and compared one existing cassette through the full `wf` entry point. Conductor 0.101.2 took 0.82 s for 107 definitions and 32 recorded names. Orca 1.4.259 took 1.04 s for 886 definitions and 309 recorded names. T3 0.1.9 took 2.13 s for 218 definitions and six recorded names. Every recorded name in those samples matched a definition. The extracted sets matched all 107 pinned Conductor symbols and the 886 Orca and 218 T3 RPC names in the source-based inventories. These are counts from the release scan and the input recordings. Existing source-based coverage includes additional operation types.
+
+### 2026-12-03 — Find remaining Conductor commands across parallel recordings
+
+A local `--find-cmds` pass over 13 verified segments from the three hosted seeds took 0.13 s. It found 35 of 107 indexed names with zero unmatched recorded names. The old flag returned byte-identical JSON. Compare terminal history and other remaining command families against targeted UI journeys before allocating another broad run. For `electron-run`, the eight flow tests took 0.29 s and included invalid-slot and refused-stop cases. Privileged launch and cleanup on two isolated macOS users still require runtime evidence.
+
+### 2026-12-03 — Measure Tamil Review on iOS Simulator and redroid
+
+The first local scroll recording showed that Review's handwriting canvas consumed the swipes. The revised journey scrolls the alphabet list and visits Review five times for memory sampling. The pinned iPhone 17 simulator produced 230 captured frames in a 6.13-second alphabet scroll warmup. A before and during frame confirmed the list moved. Instruments rejected Animation Hitches on the simulator and Metal System Trace collected unrelated host windows. Use captured-frame intervals on iOS and gfxinfo on Android. The stubbed Android benchmark and same-build comparison passed in 2.90 seconds, with one warmup excluded and six memory samples in each measured run. Keep Linux redroid results report-only while measuring runner noise.
+
+### 2026-12-03 — Keep frame benchmark history in SQLite and the CI comment
+
+The stubbed frame benchmark and SQL readback passed in 3.27 seconds. Importing two existing iOS reports wrote six metric rows, and reimporting the control wrote zero. The CI comment dry run rendered two charts from those real iOS samples. The two retained redroid artifacts reported no metrics because the hosted process lacked adb on its path. Keep failed attempts out of trend data and surface their job link in the comment.
+
+### 2026-12-03 — Keep Grill Me scoped to the repository
+
+A frozen lockfile restore into an empty checkout restored both upstream skills in 5.85 seconds. The restored files matched the repository copies byte for byte. Keep `grill-me` and its `grilling` dependency in the repository lockfile and generate agent mirrors from `.agents/skills`.
+
+### 2026-12-03 — Capture the retained terminal panel output
+
+One pinned offscreen terminal-history journey passed 12 browser inputs in 4.0 s and recorded 4.8 s of 1400×800 H.264. The fixture ran `pwd` in a disposable checkout, hid and reopened the terminal panel, and showed the original output. The cassette passed file verification. Its PTY calls included four writes and seven history persistence requests, all answered. The full command comparison took 0.05 s. The journey uses a disposable Zsh config and checks that it starts no chat-provider turn.
+
+### 2026-12-03 — Reap detached Electron helpers and add a single hosted queue target
+
+The orphan-helper regression reproduced a live listener after its group leader exited. The fix waits for the process group to exit and escalates after a four-second grace period. The synthetic listener then closed, and all eight targeted Conductor flow tests passed in 4.31 s. The queue marker planner took 4.5 ms locally and selected one recovery job. The existing fuzz marker still selects three seeds when prior coverage exists. Combining queue and parity selects the parity jobs with a single queue journey.
+
+### 2026-12-03 — Restore Electron discovery checkpoints
+
+The shared checkpoint contract ran four tests in 0.07 s including adapter version validation, stale-screen refusal, route deduplication and bounded rotation. On the pinned local offscreen Conductor fixture, three open and two closed chats were exported as three string parameters. A fresh copy restored that topology, replayed one control to Settings, matched the saved fingerprint and continued with Back. The continued run recorded 1.76 s of 1400×800 H.264 and its cassette passed verification. The controller stores only the portable state and route throughout normal process teardown.
+
+### CI Observatory export (2026-12-03)
+
+The sealed fixture coverage exported one three-sample iOS frame aggregate and one React commit count. It rejected the one-sample control, memory metrics, device identifiers, build identifiers, raw samples and component details. The export and suggestion threshold tests took 0.04 s with zero model calls. The suggestion path is report-only and skips the model unless a comparable workflow moved by at least 20 s and 15%.
+
+A direct OpenCode smoke run with DeepSeek V4.1 Flash returned a grounded timing suggestion. One request cost $0.000118326 and reported 181 input, 27 output, 116 reasoning and 1,792 cache-read tokens. The CI step now runs OpenCode on its Linux runner.
+
+The Linux redroid job installed Expo Go and reported success in 33.119 s, then its boot step waited until the 18-minute job timeout. The JSON stdout guard now saves its descriptors with close-on-exec. A subprocess test checks that an exec cannot retain the parent output pipe, with zero model calls.

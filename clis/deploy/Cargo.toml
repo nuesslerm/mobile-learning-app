@@ -41,4 +41,4 @@ tempfile = "3"
 # ship.rs reads the desktop listener's manifests to compare its cargo closure with the leg and the Dockerfile.
 
 [package.metadata.arch]
-type = "cli-crate"
+type = "rust-cli"

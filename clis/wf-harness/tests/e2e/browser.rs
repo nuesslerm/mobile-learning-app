@@ -1131,6 +1131,48 @@ fn lines(items: &[&str]) -> String {
 }
 
 #[test]
+fn given_a_focused_page_when_find_and_escape_are_pressed_then_search_opens_and_closes() {
+    let page = r#"<!doctype html><button data-testid="transcript">Chat history</button>
+        <input hidden data-testid="find" placeholder="Find in messages">
+        <script>
+        const find = document.querySelector('input');
+        document.addEventListener('keydown', event => {
+            if (event.metaKey && event.key === 'f') {
+                event.preventDefault();
+                find.hidden = false;
+                find.focus();
+            }
+            if (event.metaKey && event.code === 'KeyG' && event.isTrusted) {
+                event.preventDefault();
+                document.querySelector('button').textContent = event.shiftKey ? 'Previous match' : 'Next match';
+            }
+            if (event.key === 'Escape' && find.value === 'segment') find.hidden = true;
+        });
+        </script>"#;
+    let s = Attached::start();
+    let html = s.repo.join("history.html");
+    std::fs::write(&html, page).unwrap();
+    let script = s.repo.join("find.lua");
+    let journey = r#"
+        device:tap_on({id='transcript'})
+        device:press_key('Meta+F')
+        device:assert_visible({id='find'})
+        device:input_text('segment')
+        device:tap_on({id='transcript'})
+        device:press_key('Meta+Shift+G')
+        device:assert_visible({text='Previous match'})
+        device:press_key('Meta+G')
+        device:assert_visible({text='Next match'})
+        device:press_key('Escape')
+        device:assert_not_visible({id='find'})
+        device:assert_visible({id='transcript'})
+    "#;
+    std::fs::write(&script, format!("device:open_link('file://{}')\n{journey}", html.display())).unwrap();
+    let run = s.wf(&["test", script.to_str().unwrap(), "--cdp-endpoint", &s.endpoint, "--test-output-dir", "rec"]);
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+}
+
+#[test]
 fn an_attached_session_reads_pages_and_manages_its_lifecycle() {
     let a = Attached::start();
 
@@ -1182,6 +1224,41 @@ fn an_attached_session_reads_pages_and_manages_its_lifecycle() {
             "    - table [ref=e15]:", "      - rowgroup [ref=e16]:", "        - row [ref=e17]:", "          - columnheader \"H\" [ref=e18]", "        - row [ref=e19]:", "          - cell \"C\" [ref=e20]"
         ])
     );
+
+    // Given two icon-only controls, when the caller requests hints
+    a.go(r#"data:text/html,<button><svg class="lucide lucide-plus" width="24" height="24"><circle r="8"/></svg></button><button><svg class="lucide lucide-history" style="display:none"></svg></button>"#).unwrap();
+    let plain = snapshot_text(&a.rpc("snapshot", json!({})));
+    let hinted = snapshot_text(&a.rpc("snapshot", json!({ "controlHints": true })));
+    // Then only the visible glyph annotates its existing ref.
+    assert!(hinted.contains("button [icon=plus] [ref="));
+    assert!(!hinted.contains("history"));
+    assert_eq!(hinted.replace(" [icon=plus]", ""), plain);
+
+    // Given a chat title with punctuation, when reading its control hint, then the full name round-trips.
+    a.go("data:text/html,<button>Chat</button>").unwrap();
+    let title = r#"Open "Files" in A\B [disabled]"#;
+    let quoted = json!(title).to_string();
+    a.eval(&format!("document.querySelector('button').textContent = {quoted}"));
+    let hinted = snapshot_text(&a.rpc("snapshot", json!({ "controlHints": true })));
+    assert!(hinted.contains(&format!("button {quoted} [ref=")), "{hinted}");
+
+    // Given overlapping controls, when the menu opens, then only its exposed target can receive the ref tap.
+    a.go(r#"data:text/html,<button style="position:absolute;inset:0 auto auto 0">Project actions</button><button role="menuitem" style="position:absolute;inset:0 auto auto 0;width:180px"><span>History</span></button>"#).unwrap();
+    let overlap = snapshot_text(&a.rpc("snapshot", json!({ "controlHints": true })));
+    assert!(overlap.contains("button \"Project actions\" [covered]"), "{overlap}");
+    assert!(overlap.contains("menuitem \"History\" [ref="), "{overlap}");
+    assert!(!snapshot_text(&a.rpc("snapshot", json!({}))).contains("[covered]"));
+
+    // Given a popup with layout-only wrappers, when it opens, then the controller sees its state and nested choices.
+    a.go(r#"data:text/html,<button aria-expanded="false" onclick="this.setAttribute('aria-expanded','true'); document.querySelector('section').hidden=false">Actions</button><section hidden role="presentation"><div role="none"><div role="menu"><button role="menuitem">Add project</button><button role="menuitemcheckbox" aria-checked="true">Show closed chats</button></div></div></section>"#).unwrap();
+    let closed = snapshot_text(&a.rpc("snapshot", json!({ "controlHints": true })));
+    assert!(closed.contains("button \"Actions\" [expanded=false]"));
+    assert!(!closed.contains("Add project"));
+    let button = Regex::new(r#"button "Actions".*?\[ref=(e\d+)\]"#).unwrap().captures(&closed).unwrap()[1].to_owned();
+    a.rpc("tap", json!({ "ref": button }));
+    let opened = snapshot_text(&a.rpc("snapshot", json!({ "controlHints": true })));
+    assert!(opened.contains("[expanded=true]") && opened.contains("menuitem \"Add project\" [ref="), "{opened}");
+    assert!(opened.contains("menuitemcheckbox \"Show closed chats\" [checked] [ref="), "{opened}");
 
     // When a page cut off at the right edge is checked for clipping
     a.go("data:text/html,<body style=\"margin:0\"><button class=ok style=\"width:100px;height:30px\">ok</button><button class=cut style=\"position:absolute;top:60px;left:99999px;width:100px;height:30px\">cut</button>").unwrap();

@@ -1,0 +1,5 @@
+{
+  "flow": "workspace-chat",
+  "baseline": "workspace-chat.lua",
+  "goal": "In conductor-fixture, create a new workspace with fixture-target as its target branch. Use the default source and leave the initial prompt blank. Leave the workspace open with two chats ready to use."
+}

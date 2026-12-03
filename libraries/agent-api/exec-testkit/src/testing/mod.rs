@@ -1,0 +1,16 @@
+pub mod app_server;
+pub mod cassette;
+pub mod claude;
+pub mod cli;
+pub mod devserver;
+pub mod executor;
+pub mod hosted;
+pub mod model;
+pub mod opencode;
+pub mod opencode_live;
+pub mod recordings;
+pub mod repo;
+pub mod script;
+pub mod service;
+pub mod tap;
+pub mod trace;
