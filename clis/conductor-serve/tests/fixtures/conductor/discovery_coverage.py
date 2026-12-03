@@ -28,7 +28,9 @@ def screen(snapshot):
         if named_panel:
             landmarks.append(f"{named_panel[1]} {named_panel[2]}")
         if re.match(r'^\s*- (heading|dialog|tablist)\b', line):
-            landmarks.append(re.sub(r'\s*\[ref=e\d+\]', '', line.strip()))
+            landmark = re.sub(r'("(?:\\.|[^"\\])*")|\s+\[(?:active|ref=e\d+)\]',
+                              lambda match: match[1] or "", line.strip())
+            landmarks.append(landmark)
         if re.match(r'^\s*- (menu|menuitem|dialog|listbox)\b', line):
             controls["escape"] = "press Escape"
         match = CONTROL.match(line) or NAVIGATION_GLYPH.match(line)
