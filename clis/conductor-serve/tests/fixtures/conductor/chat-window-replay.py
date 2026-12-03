@@ -536,7 +536,7 @@ def discover(args):
         args.out.mkdir(mode=0o700)
         attempt = {**task, "attempt": identifier, "flow": session["flow"],
                    "goal": "Explore previously unrecorded workspace, chat, history and composer navigation.",
-                   "discovery": {"coverage": "../coverage.json", "seconds": min(360, int(deadline - time.monotonic())),
+                   "discovery": {"coverage": "../coverage.json", "seconds": int(deadline - time.monotonic()),
                                  "recordedControls": baseline.get("recordedControls", []),
                                  "previousFlows": [baseline["flow"]]}}
         (args.out / "attempt.json").write_text(json.dumps(attempt, indent=2))
@@ -589,7 +589,11 @@ def discover(args):
             (root / "session.json").write_text(json.dumps(session, indent=2))
         if "error" in segment or "recordingError" in segment:
             raise RuntimeError(f"Discovery segment {identifier} incomplete: {segment}")
-    session["stop"] = "no-new-coverage" if exhausted_start or empty_segments == 2 else "time-budget"
+        if segment["stop"] in ("time-budget", "action-budget"):
+            session["stop"] = segment["stop"]
+            break
+    else:
+        session["stop"] = "no-new-coverage" if exhausted_start or empty_segments == 2 else "time-budget"
     (root / "session.json").write_text(json.dumps(session, indent=2))
 
 
