@@ -87,23 +87,32 @@ const Skia = {
 
 const LoadSkiaWeb = () => Promise.resolve(true);
 
+function componentResource(getComponent) {
+  const listeners = new Set();
+  let component = null;
+  let started = false;
+  return {
+    subscribe(notify) {
+      listeners.add(notify);
+      if (!started) {
+        started = true;
+        void Promise.resolve()
+          .then(getComponent)
+          .then((module) => {
+            component = module?.default ?? module;
+            listeners.forEach((listen) => listen());
+          }, () => undefined);
+      }
+      return () => listeners.delete(notify);
+    },
+    snapshot: () => component,
+  };
+}
+
 const WithSkiaWeb = ({ getComponent, fallback }) => {
-  const [Component, setComponent] = React.useState(null);
-  React.useEffect(() => {
-    let alive = true;
-    Promise.resolve()
-      .then(() => getComponent())
-      .then((mod) => {
-        if (!alive) return;
-        setComponent(() => (mod && mod.default ? mod.default : mod));
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [getComponent]);
-  if (!Component) return fallback ?? null;
-  return React.createElement(Component);
+  const resource = React.useMemo(() => componentResource(getComponent), [getComponent]);
+  const Component = React.useSyncExternalStore(resource.subscribe, resource.snapshot, () => null);
+  return Component ? React.createElement(Component) : fallback ?? null;
 };
 WithSkiaWeb.displayName = 'Skia(WithSkiaWeb)';
 

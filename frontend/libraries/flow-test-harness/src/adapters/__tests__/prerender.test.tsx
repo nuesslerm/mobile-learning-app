@@ -1,5 +1,5 @@
 import { useLocalSearchParams, usePathname } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Text } from 'react-native';
 import { describe, expect, it } from 'vitest';
@@ -9,21 +9,26 @@ import { hydrationErrors, waitFor } from '../../index';
 
 const order: string[] = [];
 
+const subscribeToHydration = () => () => undefined;
+
 function Hydrating() {
   const [phase, setPhase] = useState('server');
-  useEffect(() => {
-    order.push('effect');
+  const attach = useCallback((node: HTMLSpanElement | null) => {
+    if (!node) return;
+    order.push(node.textContent ?? '');
     setPhase('hydrated');
   }, []);
-  return <Text testID="phase">{phase}</Text>;
+  return <span data-testid="phase" ref={attach}>{phase}</span>;
+}
+
+function attachedFrame(frame: HTMLIFrameElement | null) {
+  if (frame) order.push('attached');
 }
 
 function WithFrame() {
-  useEffect(() => {
-    order.push('effect');
-  }, []);
   return (
     <iframe
+      ref={attachedFrame}
       title="page"
       srcDoc="<body><script>window.parent.postMessage('ready', '*')</script></body>"
     />
@@ -31,9 +36,8 @@ function WithFrame() {
 }
 
 function WithPortal() {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(subscribeToHydration, () => true, () => false);
   const [taps, setTaps] = useState(0);
-  useEffect(() => setMounted(true), []);
   return (
     <>
       <Text testID="taps">{String(taps)}</Text>
@@ -77,22 +81,24 @@ const app = createFlowApp({
 });
 
 describe('given app.render with prerender', () => {
-  it('when a screen sets state in an effect, then the server HTML shows first and hydration takes over', async () => {
+  it('when the client attaches to the server HTML, then it sees the server text before updating', async () => {
+    order.length = 0;
     const session = await app.render('/phase', { prerender: true });
     await waitFor(() => expect(session.getByTestId('phase').textContent).toBe('hydrated'));
+    expect(order).toEqual(['server']);
   });
 
-  it('when the prerendered tree holds an iframe, then the page has loaded and posted before any effect runs', async () => {
+  it('when the prerendered tree holds an iframe, then the page posts before React attaches the hydrated iframe', async () => {
     order.length = 0;
     const onMessage = (event: MessageEvent) => {
       if (event.data === 'ready') order.push('ready');
     };
     window.addEventListener('message', onMessage);
     await app.render('/frame', { prerender: true });
-    await waitFor(() => expect(order).toContain('effect'));
+    await waitFor(() => expect(order).toContain('attached'));
     window.removeEventListener('message', onMessage);
     expect(order.indexOf('ready')).toBeGreaterThanOrEqual(0);
-    expect(order.indexOf('ready')).toBeLessThan(order.indexOf('effect'));
+    expect(order.indexOf('ready')).toBeLessThan(order.indexOf('attached'));
   });
 
   it('when the screen portals a control to the body after hydration, then the session taps it', async () => {

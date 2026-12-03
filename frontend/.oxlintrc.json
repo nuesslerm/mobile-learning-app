@@ -92,10 +92,12 @@
         // a catch block logs or rethrows: a swallowed error is a silent failure on a device
         "mobile-learn/no-unhandled-catch": "error",
         // headers come from the design system (ScreenHeader, useScreenHeaderOptions): one place owns the native bar
-        "mobile-learn/no-direct-screen-header": "error",
-        // effects are banned; the only exceptions are the ratchet below and, once one is approved, the owner-approved effects library (issue 119)
-        "mobile-learn/no-react-effect-hooks": "error"
+        "mobile-learn/no-direct-screen-header": "error"
       }
+    },
+    {
+      "files": ["**/*.{ts,tsx,cts,mts,js,jsx,cjs,mjs}"],
+      "rules": { "mobile-learn/no-react-effect-hooks": "error" }
     },
     {
       // one skin contract (issue #106): a screen takes components from @lib/skin, so either skin can draw it
@@ -245,9 +247,7 @@
     },
     {
       // RATCHET (only shrinks, a glob never goes here): files that still call an effect hook, migrated away in batches
-      "files": [
-        "libraries/flow-test-harness/src/adapters/__tests__/prerender.test.tsx"
-      ],
+      "files": [],
       "rules": { "mobile-learn/no-react-effect-hooks": "off" }
     }
   ]

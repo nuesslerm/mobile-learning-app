@@ -18,5 +18,9 @@ ruleTester.run('no-react-effect-hooks', rule as unknown as Parameters<typeof rul
     { code: "import { useEffect } from 'react';", filename: 'd.tsx', errors: [{ messageId: 'noReactEffectHooks' }] },
     { code: "import { useLayoutEffect as use } from 'react';", filename: 'e.tsx', errors: [{ messageId: 'noReactEffectHooks' }] },
     { code: "import React from 'react'; React.useEffect(() => {}, []);", filename: 'f.tsx', errors: [{ messageId: 'noReactEffectHooks' }] },
+    { code: "import * as R from 'react'; R.useInsertionEffect(() => {}, []);", filename: 'alias.tsx', errors: [{ messageId: 'noReactEffectHooks' }] },
+    { code: "const R = require('react'); R['useLayoutEffect'](() => {}, []);", filename: 'namespace.cjs', errors: [{ messageId: 'noReactEffectHooks' }] },
+    { code: "const { useEffect: observe } = require('react');", filename: 'destructure.cjs', errors: [{ messageId: 'noReactEffectHooks' }] },
+    { code: "require('react').useEffect(() => {}, []);", filename: 'direct.cjs', errors: [{ messageId: 'noReactEffectHooks' }] },
   ],
 });
