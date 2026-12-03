@@ -219,8 +219,8 @@ def journey(args):
         recorded_controls = {name for actions in memory.values() for name, outcomes in actions.items() if outcomes}
         if discovery:
             recorded_controls.update(discovery.get("recordedControls", []))
-        failed_controls = {name for names in discovery.get("failedControls", {}).values()
-                           for name in names} if discovery else set()
+        failed_edges = {(state, name): 2 for state, names in (discovery or {}).get("failedControls", {}).items()
+                        for name in names}
         repeats = {}
         unchanged_inputs = {}
         consecutive_planner_failures = 0
@@ -269,25 +269,19 @@ def journey(args):
             automatic = None
             selection = None
             if discovery:
-                untried = {ref: name for ref, name in controls.items() if not known[name]}
-                route_limits = repeats | {edge: count for edge, count in unchanged_inputs.items() if count >= 2}
+                available = {ref: name for ref, name in controls.items() if (state, name) not in failed_edges}
+                untried = {ref: name for ref, name in available.items() if not known[name]}
+                route_limits = repeats | {edge: count for edge, count in unchanged_inputs.items() if count >= 2} | failed_edges
                 route = route_to_frontier(memory, state, route_limits)
                 if untried:
                     choices = {ref: name for ref, name in untried.items() if name not in recorded_controls} or untried
                 elif route:
-                    choices = {ref: name for ref, name in controls.items() if name == route}
-                elif sent_input:
-                    choices = {ref: name for ref, name in controls.items()
-                               if name.split(" ", 1)[1] in BACK_CONTROLS and route_limits.get((state, name), 0) < 2}
+                    choices = {ref: name for ref, name in available.items() if name == route}
+                elif sent_input or len(available) < len(controls):
+                    choices = {ref: name for ref, name in available.items()
+                               if name.partition(" ")[2] in BACK_CONTROLS and route_limits.get((state, name), 0) < 2}
                 else:
                     choices = {}
-                if failed_controls:
-                    alternatives = {ref: name for ref, name in choices.items() if name not in failed_controls}
-                    if choices and not alternatives:
-                        alternatives = {ref: name for ref, name in controls.items()
-                                        if name not in failed_controls and name.partition(" ")[2] in BACK_CONTROLS
-                                        and route_limits.get((state, name), 0) < 2}
-                    choices = alternatives or choices
                 if len(choices) == 1:
                     ref, name = next(iter(choices.items()))
                     automatic = control_action(ref)
@@ -376,13 +370,12 @@ def journey(args):
                 except JourneyError:
                     if not discovery or target not in controls:
                         raise
-                    report["failedInput"] = {"screen": state, "target": controls[target]}
-                    if not sent_input:
-                        raise
+                    name = controls[target]
+                    report.setdefault("failedInputs", []).append({"screen": state, "target": name})
+                    failed_edges[state, name] = 2
                     report["actions"].pop()
-                    report["stop"] = "input-rejected"
-                    save_coverage(args.out / "coverage.json", memory)
-                    break
+                    rejection = f"The browser rejected {name} on this screen. Choose another available control."
+                    continue
                 sent_input = True
                 if target in controls:
                     time.sleep(0.35)

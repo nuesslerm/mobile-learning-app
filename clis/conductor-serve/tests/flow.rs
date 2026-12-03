@@ -1266,3 +1266,17 @@ assert checkpoint_screen(home + '\n- heading "History" [ref=e8]')[0] != start
         .unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
 }
+
+#[test]
+fn discovery_continues_after_a_rejected_input_on_a_restored_screen() {
+    // Given a restored checkpoint, when a tap is rejected, then a different branch is recorded.
+    let script = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/conductor/discovery_recovery_test.py"
+    );
+    let result = std::process::Command::new("python3")
+        .args(["-B", script])
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}

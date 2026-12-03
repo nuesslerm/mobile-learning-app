@@ -5092,3 +5092,7 @@ The Linux redroid job installed Expo Go and reported success in 33.119 s, then i
 ### 2026-12-04 — Keep the Conductor release announcement out of checkpoint fingerprints
 
 The guarded fixture showed a release heading above the same controls. Excluding that heading reproduced the original saved fingerprint exactly. Across five samples of 1,000 calls on the captured snapshot, median fingerprint time was 68.7 µs before and 64.7 µs after, with zero model calls. Keep the exclusion in the Conductor adapter and retain ordinary screen headings in the fingerprint.
+
+### 2026-12-04 — Continue discovery after a rejected browser input
+
+At a restored Settings screen, the original driver stopped on the first rejected tap after about 0.003 s. The regression fixture now rejects that tap once, offers the two remaining controls and verifies one new branch plus the restored prefix in 0.36 s, including the 0.35 s post-tap settle. Both measurements use one run and zero model calls. Keep rejection memory scoped to the screen and preserve only accepted input in the trace and discovery coverage.

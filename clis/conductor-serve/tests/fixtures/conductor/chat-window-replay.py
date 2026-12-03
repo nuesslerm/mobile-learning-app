@@ -626,9 +626,10 @@ def discover(args):
             manifest = json.loads((root / cassette / "cassette.json").read_text())
             segment.update(interactions=count, cassette=str(cassette), contentHash=manifest["content_hash"])
             report = json.loads((report_dir / "report.json").read_text())
-            if failed := report.get("failedInput"):
-                segment["failedInput"] = failed
-                failed_controls.setdefault(failed["screen"], set()).add(failed["target"])
+            if failed_inputs := report.get("failedInputs"):
+                segment["failedInputs"] = failed_inputs
+                for failed in failed_inputs:
+                    failed_controls.setdefault(failed["screen"], set()).add(failed["target"])
             if "error" in segment:
                 continue
             observed = read_coverage(report_dir / "coverage.json")
@@ -642,8 +643,6 @@ def discover(args):
                 raise ValueError("Empty discovery segment without a reset")
             recording = {"run": task["hostedRun"], "attempt": identifier, "artifact": segment["artifact"],
                          "cassette": segment["cassette"], **evidence}
-            if segment["stop"] == "input-rejected":
-                recording["stop"] = segment["stop"]
             segment.update(summarize_route(report["actions"], screens, routes, recording))
             if pending := segment.get("pendingNavigation"):
                 tried_controls.add(pending["target"])
@@ -660,7 +659,7 @@ def discover(args):
             changed = segment["newTransitions"] or segment["newCommands"]
             if (warning := args.out / "checkpoint-warning.json").is_file():
                 segment["checkpointWarning"] = json.loads(warning.read_text())["error"]
-            if changed and segment["stop"] not in ("loading-timeout", "input-rejected"):
+            if changed and segment["stop"] != "loading-timeout":
                 if (saved := args.out / "checkpoint-state.json").is_file():
                     snapshot = json.loads(saved.read_text())
                     checkpoints.remember(checkpoint_index, fixture_key, {"state": snapshot}, state=snapshot)
