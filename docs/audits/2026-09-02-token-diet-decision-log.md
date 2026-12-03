@@ -4782,3 +4782,7 @@ A local paired run with a synthetic launcher that exits after producing an input
 ## 2026-12-03 · Preserve native macOS fixture cloning (#108)
 
 Hosted job 143970687988 failed both chat fixtures and all 15 mapper cases before any journey because the coreutils PATH entry selected GNU cp. Locally GNU cp rejected the fixture clone flag. With only timeout on the added PATH, the same fixture cloned through /bin/cp in 61 ms and editing the copy preserved the seed. Actionlint passed.
+
+## 2026-12-03 · Let the file-picker helpers wait for workspace setup (#108)
+
+In hosted job 143966163294 both helpers exhausted their first 20-second wait before completing their first input. Two local headless Chrome fixtures delayed the picker or draft by 22 seconds from helper startup. Using the parent journey's 150-second limit for that first wait, the real mention helper selected README and the file-tree helper opened its context menu. Later waits retain their 20-second limit.

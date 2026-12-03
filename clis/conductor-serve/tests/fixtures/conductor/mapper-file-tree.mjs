@@ -22,8 +22,9 @@ async function point(expression) {
   return result;
 }
 try {
+  // The parent bounds the journey, including workspace setup before the first picker action.
   await waitFor(`Boolean(${source}) &&
-    ${composer}?.innerText.includes("File menu draft stays here.")`);
+    ${composer}?.innerText.includes("File menu draft stays here.")`, 150000);
   const file = await point(source);
   await call("Input.dispatchMouseEvent", {type:"mouseMoved",...file});
   await call("Input.dispatchMouseEvent", {type:"mousePressed",button:"right",buttons:2,clickCount:1,...file});

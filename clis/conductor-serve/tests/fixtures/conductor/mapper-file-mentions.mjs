@@ -19,7 +19,8 @@ const candidate = `(() => {
 })()`;
 
 try {
-  await waitFor(`Boolean(${candidate})`);
+  // The parent bounds the journey, including workspace setup before the first picker action.
+  await waitFor(`Boolean(${candidate})`, 150000);
   const point = await evaluate(candidate);
   if (!point) throw new Error("The README suggestion no longer has a visible hit point");
   await call("Input.dispatchMouseEvent", {type:"mousePressed",button:"left",buttons:1,clickCount:1,...point});

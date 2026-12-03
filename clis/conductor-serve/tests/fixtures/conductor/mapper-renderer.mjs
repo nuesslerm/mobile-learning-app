@@ -44,8 +44,8 @@ export async function connectRenderer(portFile) {
       socket.send(JSON.stringify({id, method, params}));
     });
   }
-  async function waitFor(expression) {
-    const deadline = Date.now() + 20000;
+  async function waitFor(expression, timeoutMs = 20000) {
+    const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       if (await evaluate(expression)) return;
       await delay();
