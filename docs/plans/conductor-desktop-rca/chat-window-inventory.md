@@ -369,3 +369,17 @@ The inventory correlates invoke IDs and replies within each recorded socket. The
 Use `--baseline docs/plans/conductor-desktop-rca/workspace-chat-command-inventory.json` with `inspect-cassette` to compare another recording. The comparison lists command names unique to each journey, newly observed mapper classifications and current unsupported invocation counts. In the pinned queue recording, four delegated `fs_watch` calls added one command, and three mapped `rpc_to_sidecar` calls added a classification for an existing command. Both workspace-chat recordings had identical command and classification sets.
 
 In the next hosted discovery session, the completed six-input segment recorded 184 native calls across 28 commands, all present in its workspace-chat baseline. The partial 35-input segment recorded 340 calls across 29 commands. It added one observed command, `check_full_disk_access`, with one successful native reply. The mapper classifies that request as delegated. The recording establishes that the client made the check. The session ended after two rejected planner choices, so the partial route remains outside completed journey coverage. [Discovery cassettes](https://github.com/nuesslerm/mobile-learning-app/actions/runs/47080915654/artifacts/15724053147) · [Paired baseline](https://github.com/nuesslerm/mobile-learning-app/actions/runs/47080915654/artifacts/15722723177)
+
+#### Local closed-history discovery
+
+The guarded pinned fixture recorded three routes with 73 verified UI transitions. Running `wf conductor-serve inspect-cassette` against each cassette and comparing with the paired workspace-chat command inventory found 2,078 native calls across 35 names. Stock returned 2,077 successes and one `fuzzy_filter_files` error, with replies for every call.
+
+| Command absent from the paired baseline | Calls | Stock replies | Mapper classification |
+| --- | ---: | --- | --- |
+| `check_full_disk_access` | 2 | 2 successes | Delegated |
+| `fs_watch` | 8 | 8 successes | Delegated |
+| `fs_unwatch` | 4 | 4 successes | Delegated |
+| `list_workspace_artifacts` | 2 | 2 successes | Delegated |
+| `materialize_local_path_attachment` | 2 | 2 successes | Delegated |
+
+The classifier also identified nine unsupported `plugin:sql|execute` calls, three per segment. Stock returned success for all nine. These counts describe the observed calls and the mapper's static classification. Their matching RCA behavior still requires parity evidence.
