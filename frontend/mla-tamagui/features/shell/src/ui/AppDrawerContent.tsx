@@ -60,6 +60,7 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
     return { backgroundColor: `rgb(${shade}, ${shade}, ${shade})` };
   });
   const returningFromSettings = useRef(false);
+  const focusFrame = useRef<number | undefined>(undefined);
   const viewingSettings = pathname === '/settings' || pathname.startsWith('/settings/');
   const navigation = props.navigation;
 
@@ -67,8 +68,11 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
     if (drawer) Keyboard.dismiss();
   }, []);
   const focusAccountOnReturn = useCallback((button: React.ComponentRef<typeof Pressable> | null) => {
-    if (!button || !returningFromSettings.current) return undefined;
-    const frame = requestAnimationFrame(() => {
+    if (focusFrame.current !== undefined) cancelAnimationFrame(focusFrame.current);
+    focusFrame.current = undefined;
+    if (!button || !returningFromSettings.current) return;
+    focusFrame.current = requestAnimationFrame(() => {
+      focusFrame.current = undefined;
       returningFromSettings.current = false;
       if (Platform.OS === 'web') {
         (button as unknown as HTMLElement).focus();
@@ -77,7 +81,6 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
       const node = findNodeHandle(button);
       if (node != null) AccessibilityInfo.setAccessibilityFocus(node);
     });
-    return () => cancelAnimationFrame(frame);
   }, []);
 
   const goTo = useCallback((href: string, alreadyThere: boolean) => {

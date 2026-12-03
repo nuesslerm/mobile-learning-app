@@ -97,8 +97,11 @@ export default function RootLayout() {
 
   const navigation = useNavigationContainerRef();
   const initialPathHandled = useRef(false);
+  const detachRoot = useRef<(() => void) | undefined>(undefined);
   const attachRoot = useCallback((root: View | null) => {
-    if (!root) return undefined;
+    detachRoot.current?.();
+    detachRoot.current = undefined;
+    if (!root) return;
     const stopChrome = observeAppChrome();
     const stopLogging = observeRouteChanges(
       () => {
@@ -123,7 +126,7 @@ export default function RootLayout() {
         if (Platform.OS !== 'web' && pathname === '/' && route && route !== '/') router.replace(route);
       },
     );
-    return () => {
+    detachRoot.current = () => {
       stopLogging();
       stopChrome?.();
     };

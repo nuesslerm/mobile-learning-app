@@ -2,6 +2,7 @@ import {
   act,
   createFakeAudioRecorder,
   createFakeVoiceEditTransport,
+  expectWarning,
   routerHarness,
   screen,
   setStackHeadersRendered,
@@ -158,6 +159,15 @@ describe('the problem editor header (characterisation)', () => {
 
     expect(routerHarness().pushes()).toEqual(['/leetcode/two-sum/history']);
     expect(useCodeHistoryRequestStore.getState().payload?.problemId).toBe('two-sum');
+  });
+
+  it('given a cold link to version history with no restore target, when the route focuses, then it leaves the sheet once', async () => {
+    expectWarning(/leetcode\.history\.no_target/);
+    await app.render('/leetcode/two-sum/history');
+
+    await waitFor(() => expect(routerHarness().calls()).toEqual([['back']]));
+    expect(screen.queryByTestId('CodeHistoryRestore')).toBeNull();
+    expect(await loggedLines('leetcode.history.no_target')).toHaveLength(1);
   });
 
   it('given a signed-out person, when Login is pressed, then the login route is pushed', async () => {

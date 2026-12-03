@@ -1,10 +1,16 @@
 import { useOpenSheetStore } from '@lib/navigation';
 import { useSkinTheme } from '@lib/skin';
 import { PlacedText } from '@lib/skin/ui';
-import React from 'react';
+import type { ComponentRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ScanGlyph } from './ScanGlyph';
+
+function trackOverlay(overlay: ComponentRef<typeof Pressable> | null) {
+  const { open, close } = useOpenSheetStore.getState();
+  if (overlay) open();
+  else close();
+}
 
 /**
  * Shown from the press of Run or Submit until the answer lands: a scrim that swallows touches (a deliberate, transient exception to
@@ -12,13 +18,9 @@ import { ScanGlyph } from './ScanGlyph';
  */
 export function PendingOverlay() {
   const { colors } = useSkinTheme();
-  React.useEffect(() => {
-    const { open, close } = useOpenSheetStore.getState();
-    open();
-    return close;
-  }, []);
   return (
     <Pressable
+      ref={trackOverlay}
       accessible
       role="progressbar"
       aria-busy

@@ -1,5 +1,5 @@
 import { Logger } from '@lib/logging';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 
 import { putInList, type LibrarySnapshot, type LibraryStoragePort, type SavedProblemList } from '../../domain/library/library';
 import { useLeetCodePorts } from '../ports';
@@ -41,10 +41,10 @@ function createLibraryState(storage: LibraryStoragePort) {
     return writes;
   };
   return {
-    hydrate,
     snapshot: () => state,
     subscribe(listener: () => void) {
       listeners.add(listener);
+      void hydrate();
       return () => { listeners.delete(listener); };
     },
     openProblem: (id: string) => update((previous) => ({ ...previous, lastOpened: id })),
@@ -77,6 +77,5 @@ export function useLibrary() {
     store = createLibraryState(libraryStorage);
     stores.set(libraryStorage, store);
   }
-  useEffect(() => { void store.hydrate(); }, [store]);
   return { ...useSyncExternalStore(store.subscribe, store.snapshot, store.snapshot), actions: store };
 }

@@ -27,6 +27,12 @@ describe('Algorithms library journey', () => {
     expect(screen.getByTestId('NeetCodeLesson').textContent).toContain('class Solution');
   });
 
+  it('Given a link straight to collection search, When the search field mounts, Then it is focused', async () => {
+    await app.render('/leetcode/library/collection', { search: { search: '1' } });
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('AlgorithmsSearch')));
+  });
+
   it('Given the Algorithms screen, When I search for two sum and open Two Sum, Then the problem route opens', async () => {
     const router = routerHarness();
     const session = await app.render('/leetcode/library/collection');

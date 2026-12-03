@@ -3,7 +3,7 @@ import { useKeyboardFrame } from '@lib/keyboard';
 import { CompactHeader, CompactIconButton, DenseActionRow, FloatingSurface, Icon, MenuPanel, PlacedText, SearchPill } from '@lib/skin/ui';
 import { useRouteNavigation } from '../useRouteAction';
 import { router, useNavigation, type Href } from 'expo-router';
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { FlatList, Image, Keyboard, Pressable, StyleSheet, View, type TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -51,8 +51,9 @@ export function AlgorithmsLibraryScreen({ collection, focusSearch = false }: { c
     dismissKeyboard();
     pushRoute(`/leetcode/${id}/problem`);
   };
-  useEffect(() => {
-    if (focusSearch) searchRef.current?.focus();
+  const bindSearchInput = useCallback((input: ComponentRef<typeof TextInput> | null) => {
+    searchRef.current = input;
+    if (focusSearch) input?.focus();
   }, [focusSearch]);
   const cancelSearch = () => {
     dismissKeyboard();
@@ -77,7 +78,7 @@ export function AlgorithmsLibraryScreen({ collection, focusSearch = false }: { c
         </View>
       } />}
       <View style={styles.search}>
-        <SearchPill inputRef={searchRef} value={query} onChangeText={setQuery} onFocus={() => setSearching(true)} onSubmit={dismissKeyboard} onCancel={searching ? cancelSearch : undefined} testID="AlgorithmsSearch" />
+        <SearchPill inputRef={bindSearchInput} value={query} onChangeText={setQuery} onFocus={() => setSearching(true)} onSubmit={dismissKeyboard} onCancel={searching ? cancelSearch : undefined} testID="AlgorithmsSearch" />
       </View>
       <FlatList data={filtered} keyExtractor={(row) => row.id} initialNumToRender={9} windowSize={5}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}

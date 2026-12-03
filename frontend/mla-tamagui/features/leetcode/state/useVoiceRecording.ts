@@ -1,7 +1,7 @@
 import { Logger } from '@lib/logging';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
-import type { VoiceRecording } from '../domain/ports';
+import type { AudioRecordingPort, VoiceRecording } from '../domain/ports';
 import { useLeetCodePorts } from './ports';
 
 const BAR_COUNT = 14;
@@ -22,27 +22,48 @@ export interface UseVoiceRecordingResult {
   stopRecording: () => Promise<VoiceRecording | null>;
 }
 
+type RecordingSnapshot = Pick<UseVoiceRecordingResult, 'isRecording' | 'durationMs' | 'amplitudes'>;
+const idle: RecordingSnapshot = { isRecording: false, durationMs: 0, amplitudes: [] };
+const getServerSnapshot = () => idle;
+
+function createVoiceRecordingState(audio: AudioRecordingPort) {
+  let snapshot = idle;
+  let unsubscribe: (() => void) | undefined;
+  const listeners = new Set<() => void>();
+
+  function publish(next: RecordingSnapshot) {
+    snapshot = next;
+    for (const listener of listeners) listener();
+  }
+
+  return {
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      unsubscribe ??= audio.subscribe(({ isRecording, durationMs, level }) => {
+        publish({
+          isRecording,
+          durationMs,
+          amplitudes: isRecording ? [...snapshot.amplitudes, level].slice(-BAR_COUNT) : [],
+        });
+      });
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size === 0) {
+          unsubscribe?.();
+          unsubscribe = undefined;
+        }
+      };
+    },
+    getSnapshot: () => snapshot,
+    clearWaveform: () => publish({ ...snapshot, amplitudes: [] }),
+    prepare: () => publish({ ...snapshot, durationMs: 0, amplitudes: [] }),
+  };
+}
+
 export function useVoiceRecording(): UseVoiceRecordingResult {
   const { audio } = useLeetCodePorts();
-  const [isRecording, setIsRecording] = useState(false);
-  const [durationMs, setDurationMs] = useState(0);
-  const [amplitudes, setAmplitudes] = useState<number[]>([]);
-  const ampBufferRef = useRef<number[]>([]);
-
-  // The audio port pushes a snapshot on every change (lifecycle, duration,
-  // metering level). While recording, fold each level into the rolling
-  // waveform window; while silent, leave it empty.
-  useEffect(() => {
-    return audio.subscribe((s) => {
-      setIsRecording(s.isRecording);
-      setDurationMs(s.durationMs);
-      if (s.isRecording) {
-        const next = [...ampBufferRef.current, s.level].slice(-BAR_COUNT);
-        ampBufferRef.current = next;
-        setAmplitudes(next);
-      }
-    });
-  }, [audio]);
+  const recording = useMemo(() => createVoiceRecordingState(audio), [audio]);
+  const snapshot = useSyncExternalStore(recording.subscribe, recording.getSnapshot, getServerSnapshot);
 
   const startRecording = useCallback(async () => {
     const granted = await audio.requestPermission();
@@ -51,32 +72,27 @@ export function useVoiceRecording(): UseVoiceRecordingResult {
       return;
     }
 
-    ampBufferRef.current = [];
-    setAmplitudes([]);
-    setDurationMs(0);
+    recording.prepare();
     try {
       await audio.start();
     } catch (err) {
       Logger.withError(err).error('voice_edit.record.start_failed');
       throw err;
     }
-  }, [audio]);
+  }, [audio, recording]);
 
   const stopRecording = useCallback(async (): Promise<VoiceRecording | null> => {
-    ampBufferRef.current = [];
-    setAmplitudes([]);
+    recording.clearWaveform();
     try {
       return await audio.stop();
     } catch (err) {
       Logger.withError(err).error('voice_edit.record.stop_failed');
       throw err;
     }
-  }, [audio]);
+  }, [audio, recording]);
 
   return {
-    isRecording,
-    durationMs,
-    amplitudes,
+    ...snapshot,
     startRecording,
     stopRecording,
   };
