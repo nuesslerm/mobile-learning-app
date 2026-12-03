@@ -336,7 +336,6 @@
         "mla-tamagui/features/leetcode/ui/editor/EditorInput.tsx",
         "mla-tamagui/features/leetcode/ui/editor/EditorPage.tsx",
         "mla-tamagui/features/leetcode/ui/library/AlgorithmsLibraryScreen.tsx",
-        "mla-tamagui/features/settings/src/ui/AboutSettingsScreen.tsx",
         "mla-tamagui/features/shell/src/state/RouteLogger.tsx",
         "mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
         "mla-tamagui/features/shell/src/ui/NativeChromeBridge.tsx",
