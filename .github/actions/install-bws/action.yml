@@ -9,7 +9,17 @@ runs:
         # GitHub answered the download once with HTTP 618 (run 46504005920) and the job failed on it: the download is asked again
         tag=$(grep -o 'bws-v[0-9][0-9.]*' mise.toml | head -1)
         version=${tag#bws-v}
-        curl -fsSL --retry 4 --retry-all-errors --retry-delay 3 "https://github.com/bitwarden/sdk-sm/releases/download/${tag}/bws-$(uname -m)-unknown-linux-gnu-${version}.zip" -o /tmp/bws.zip
-        unzip -o /tmp/bws.zip -d /usr/local/bin
-        chmod +x /usr/local/bin/bws
-        bws --version
+        platform="$(uname -m)-unknown-linux-gnu"
+        bin=/usr/local/bin
+        if [[ "$RUNNER_OS" == macOS ]]; then
+          arch=$(uname -m)
+          [[ "$arch" != arm64 ]] || arch=aarch64
+          platform="$arch-apple-darwin"
+          bin="$RUNNER_TEMP/bws-bin"
+          echo "$bin" >> "$GITHUB_PATH"
+        fi
+        curl -fsSL --retry 4 --retry-all-errors --retry-delay 3 "https://github.com/bitwarden/sdk-sm/releases/download/${tag}/bws-${platform}-${version}.zip" -o /tmp/bws.zip
+        mkdir -p "$bin"
+        unzip -o /tmp/bws.zip -d "$bin"
+        chmod +x "$bin/bws"
+        "$bin/bws" --version

@@ -173,7 +173,7 @@ def prepare_renderer(app, daemon, cdp, expression, opener):
              True if call("eval", expression=expression).get("result") == "true" else None)
 
 
-def browser_journey(app, port_file, session, script, output, publish, env, prepare_js):
+def browser_journey(app, port_file, session, script, output, publish, env, prepare_js, journey_driver):
     with ExitStack() as stack:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         cdp = wait_for(app, f"{profile.NAME} renderer", lambda: endpoint(port_file, opener))
@@ -184,7 +184,9 @@ def browser_journey(app, port_file, session, script, output, publish, env, prepa
         if prepare_js is not None:
             prepare_renderer(app, url, cdp, prepare_js, opener)
         command = [WF, "browser", "test", script, "--cdp-endpoint", cdp, "--test-output-dir", output]
-        if publish:
+        if journey_driver:
+            command = [journey_driver, "--task", script, "--daemon-url", url, "--cdp-endpoint", cdp, "--out", output]
+        elif publish:
             command.append("--publish")
         test = stack.enter_context(process(command, {**env, "WF_BROWSER_NO_START": "1"}, stdout=subprocess.PIPE))
         while True:
@@ -231,6 +233,8 @@ def run(args):
     if args.mask and not (args.record_set or args.mode == "replay"):
         raise ValueError("--mask requires recording or replay mode")
     account_port = port_number(args.account_listener) if args.account_listener else None
+    if args.journey_driver and args.publish:
+        raise ValueError("Publish the journey driver report after its independent outcome check")
     root = args.root.resolve(strict=True)
     masks = f"{root}={profile.MASK}"
     if args.mask:
@@ -304,7 +308,7 @@ def run(args):
                 if args.record_set:
                     listener, recorder = start_recorder(app, stack, env, session, args.record_set.resolve(), masks)
                 cdp, status, bundle = browser_journey(app, port_file, session, script, output,
-                                                     args.publish, env, prepare_js)
+                                                     args.publish, env, prepare_js, args.journey_driver)
         except (OSError, ValueError):
             if not offscreen_error.is_file():
                 raise
@@ -364,6 +368,7 @@ def main():
     journey.add_argument("mode", choices=["reference", "replay", "mapper"])
     journey.add_argument("root", type=Path)
     journey.add_argument("script", type=Path)
+    journey.add_argument("--journey-driver", type=Path)
     journey.add_argument("--out", type=Path, required=True)
     journey.add_argument("--set", type=Path)
     journey.add_argument("--listener")

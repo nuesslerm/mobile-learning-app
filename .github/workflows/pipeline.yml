@@ -1747,6 +1747,8 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.native_conductor_recordings == 'true' }}
     uses: ./.github/workflows/native-conductor-recordings.yml
+    secrets:
+      BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
     permissions:
       contents: read
 

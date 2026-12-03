@@ -4758,3 +4758,7 @@ One local loopback benchmark classified four DevTools target lists in 10.8 ms to
 ## 2026-12-03 · Focused app profiling through `wf perf`
 
 One local Tamagui sample of the three render-budget flow invocations passed 58 tests. The Vitest durations were 27.65 s for the app, 30.45 s for coding-agent, and 16.36 s for settings. An Android stub verified native frame and memory JSON in 0.87 s. Both samples made zero model calls. Keep the focused command over the existing package suites and reuse the native frame runner under `wf perf frames`.
+
+## 2026-12-03 · Bounded agent journey through the browser harness (#108)
+
+One local synthetic task, “Open the library”, used two real OpenCode/MiniMax decisions. The agent tapped one harness control and recognized the new screen. The harness recorded 21,130 bytes of MP4 and check-taps found the one expected dot. The hosted comparison gives the agent and Lua separate fresh copies of the workspace-chat fixture. Keep the 16-decision cap until their captured paths and independent outcomes can be compared.

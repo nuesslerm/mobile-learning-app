@@ -9,6 +9,7 @@ import re
 import shutil
 import sqlite3
 import subprocess
+import sys
 import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock, Thread
@@ -198,7 +199,7 @@ def verify_queue_delivery(fixture):
 
 
 
-def run(mode, args, cassette):
+def run(mode, args, cassette, driver_kind=None):
     with tempfile.TemporaryDirectory(prefix="c3-chat-") as temporary, contextlib.ExitStack() as stack:
         trial = Path(temporary)
         fixture = trial / "fixture"
@@ -250,16 +251,48 @@ def run(mode, args, cassette):
         prepare = trial / "prepare.js"
         prepare.write_text(expression)
         script = HERE / ("queue-resume.lua" if args.queue_resume else "chat-window.lua")
+        driver = []
+        window = ["--offscreen"]
+        environment = os.environ.copy()
+        if driver_kind:
+            task_file = HERE / "workspace-chat.task.json"
+            task = json.loads(task_file.read_text())
+            script = HERE / task["baseline"]
+            window = []
+        if driver_kind == "agent":
+            from agent_journey import planner
+
+            script = task_file
+            key = subprocess.check_output(["wf", "secret", "get", "MINIMAX_API_KEY"], text=True).strip()
+            if not key:
+                raise RuntimeError("The planner credential is unavailable")
+            environment["WF_JOURNEY_PLANNER"] = stack.enter_context(planner(key, task))
+            driver = ["--journey-driver", HERE / "agent_journey.py"]
         command = [
             "wf", "mimic", "electron", "conductor", "run", mode, fixture, script,
-            "--account-listener", address, "--offscreen", "--prepare-js", prepare, "--out", args.out / mode,
+            "--account-listener", address, *window, *driver, "--prepare-js", prepare, "--out", args.out / mode,
             "--mask", f"{trial}=/fixture/trial,{args.repository.parent}=/fixture/reference",
             *mode_options,
         ]
-        environment = os.environ.copy()
         environment.pop("SSH_AUTH_SOCK", None)
         with (args.out / f"{mode}.json").open("w") as report:
-            run_fixture(command, stdout=report, timeout=150, env=environment).check_returncode()
+            run_fixture(command, stdout=report, timeout=480 if args.agent else 150, env=environment).check_returncode()
+        if driver_kind:
+            with contextlib.closing(sqlite3.connect(fixture / "native/conductor.db")) as db:
+                rows = db.execute("""SELECT w.id, w.intended_target_branch, w.active_session_id,
+                    s.id, s.is_hidden, s.closed_at FROM workspaces w
+                    LEFT JOIN sessions s ON s.workspace_id = w.id""").fetchall()
+                branch = {r[1] for r in rows}
+                if (len(rows) != 2 or len({r[0] for r in rows}) != 1
+                        or branch not in ({"fixture-target"}, {"origin/fixture-target"})
+                        or rows[0][2] not in {r[3] for r in rows}
+                        or any(r[3] is None or r[4] or r[5] is not None for r in rows)):
+                    raise RuntimeError("Expected one fixture-target workspace with two open chats")
+            (args.out / "outcome.json").write_text(json.dumps({"flow": task["flow"], "baseline": task["baseline"],
+                "driver": driver_kind, "attempt": (json.loads((args.out / mode / "report.json").read_text())["attempt"]
+                    if driver_kind == "agent" else f"lua-{os.environ.get('GITHUB_RUN_ID', 'local')}-{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}"),
+                "fixture": "conductor-fixture", "targetBranch": "fixture-target", "openChats": 2,
+                "cassette": "cassette", "video": "reference/run.mp4", "trace": "reference/report.json"}) + "\n")
         if args.queue_resume:
             verify_queue_delivery(fixture)
         if mode == "replay" and server.checkout is None:
@@ -267,12 +300,48 @@ def run(mode, args, cassette):
         return json.loads((args.out / f"{mode}.json").read_text())
 
 
+def compare_workspace_attempts(args):
+    root = args.out
+    summary = {"flow": "workspace-chat", "attempts": {}}
+    commands = {}
+    for kind in ("lua", "agent"):
+        args.out = root / kind
+        args.out.mkdir(mode=0o700)
+        cassette = args.out / "cassette"
+        try:
+            reference = run("reference", args, cassette, driver_kind=kind)
+            subprocess.run(["wf", "mimic", "verify", cassette, "--files"], check=True)
+            interactions = reference["recorded"]["interactions"]
+            if not reference["recorded"]["ok"] or interactions < 1:
+                raise RuntimeError("Expected a recorded native exchange")
+            names = set()
+            for line in (cassette / "interactions.jsonl").read_text().splitlines():
+                for step in json.loads(line).get("steps", []):
+                    payload = step.get("payload")
+                    if isinstance(payload, dict) and payload.get("type") == "invoke" and isinstance(payload.get("cmd"), str):
+                        names.add(payload["cmd"])
+            commands[kind] = names
+            summary["attempts"][kind] = {"ok": True, "interactions": interactions, "commands": len(names),
+                                         "outcome": f"{kind}/outcome.json"}
+        except (RuntimeError, ValueError, OSError, sqlite3.Error, subprocess.SubprocessError) as error:
+            summary["attempts"][kind] = {"ok": False, "error": type(error).__name__}
+            print(f"{kind} attempt failed: {error}", file=sys.stderr)
+    if len(commands) == 2:
+        summary["additionalAgentCommands"] = sorted(commands["agent"] - commands["lua"])
+    (root / "comparison.json").write_text(json.dumps(summary, indent=2) + "\n")
+    print(json.dumps(summary))
+    if len(commands) != 2:
+        raise RuntimeError("Incomplete workspace-chat comparison")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("seed", type=Path, help="private pinned seed with a synthetic account")
     parser.add_argument("repository", type=Path, help="synthetic Git repository with a fixture-target branch")
     parser.add_argument("out", type=Path, help="new directory for the reference, replay and cassette")
-    parser.add_argument("--queue-resume", action="store_true", help="record the native queued follow-up scenario")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
+    modes.add_argument("--queue-resume", action="store_true", help="record the native queued follow-up scenario")
     args = parser.parse_args()
     args.seed = args.seed.resolve(strict=True)
     args.repository = args.repository.resolve(strict=True)
@@ -281,6 +350,9 @@ def main():
         raise ValueError("The seed profile must use the synthetic fixture account")
     args.out.mkdir(mode=0o700)
     args.out = args.out.resolve()
+    if args.agent:
+        compare_workspace_attempts(args)
+        return
     cassette = args.out / "cassette"
     run("reference", args, cassette)
     subprocess.run(["wf", "mimic", "verify", cassette, "--files"], check=True)

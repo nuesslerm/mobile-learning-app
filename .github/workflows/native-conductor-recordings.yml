@@ -2,6 +2,9 @@ name: Native Conductor record and replay
 
 on:
   workflow_call:
+    secrets:
+      BWS_CI_DEPLOY_ACCESS_TOKEN:
+        required: true
 
 permissions:
   contents: read
@@ -12,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        journey: [chat-recordings, stock-headed]
+        journey: [chat-recordings, stock-headed, agent-workspace-chat]
     runs-on: xcode-27
     timeout-minutes: 55
     env:
@@ -64,11 +67,46 @@ jobs:
           retention-days: 10
       - name: Prepare a signed Conductor fixture
         id: fixture
-        if: matrix.journey == 'chat-recordings'
+        if: matrix.journey != 'stock-headed'
         run: |
           root="$RUNNER_TEMP/native-conductor"
           python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-seed.py "$root/seed" \
             --app "$root/vendor/Conductor.app"
+      - uses: ./.github/actions/install-test-deps
+        if: matrix.journey == 'agent-workspace-chat'
+        with:
+          opencode: 'true'
+      - uses: ./.github/actions/install-bws
+        if: matrix.journey == 'agent-workspace-chat'
+      - name: Record the Lua baseline and agent journey on independent seeded profiles
+        id: agent
+        if: matrix.journey == 'agent-workspace-chat'
+        timeout-minutes: 12
+        env:
+          SECRETS_BACKEND: bitwarden
+          BWS_SERVER_URL: https://vault.bitwarden.eu
+          BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
+        run: |
+          root="$RUNNER_TEMP/native-conductor"
+          python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-replay.py \
+            "$root/seed/profile" "$root/seed/conductor-fixture" "$root/discovery" --agent
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() && matrix.journey == 'agent-workspace-chat' }}
+        with:
+          name: workspace-chat-attempts
+          path: |
+            ${{ runner.temp }}/native-conductor/discovery/comparison.json
+            ${{ runner.temp }}/native-conductor/discovery/*/outcome.json
+            ${{ runner.temp }}/native-conductor/discovery/*/reference/run.inputs.jsonl
+            ${{ runner.temp }}/native-conductor/discovery/*/reference/run.mp4
+            ${{ runner.temp }}/native-conductor/discovery/agent/reference/report.json
+          retention-days: 10
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.agent.outcome == 'success'
+        with:
+          name: workspace-chat-cassettes
+          path: ${{ runner.temp }}/native-conductor/discovery/*/cassette/
+          retention-days: 10
       - name: Record and replay the stock chat window
         if: matrix.journey == 'chat-recordings'
         run: |
@@ -84,7 +122,7 @@ jobs:
           done
           jq -se 'last | select(.ok and .replay) | {ok, replay}' "$root/result.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Verify native queue pause and resume
-        if: ${{ !cancelled() && steps.fixture.conclusion == 'success' }}
+        if: ${{ !cancelled() && matrix.journey == 'chat-recordings' && steps.fixture.conclusion == 'success' }}
         run: |
           root="$RUNNER_TEMP/native-conductor"
           python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-replay.py \
@@ -95,7 +133,7 @@ jobs:
           jq -e '.ok' "$root/queue/reference/report.json"
           test -s "$root/queue/reference/run.mp4"
       - name: Verify the pinned renderer through RCA
-        if: ${{ !cancelled() && steps.fixture.conclusion == 'success' }}
+        if: ${{ !cancelled() && matrix.journey == 'chat-recordings' && steps.fixture.conclusion == 'success' }}
         timeout-minutes: 35
         run: |
           root="$RUNNER_TEMP/native-conductor"
