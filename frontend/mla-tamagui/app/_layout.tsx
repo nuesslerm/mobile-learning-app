@@ -18,6 +18,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Toaster } from 'sonner-native';
 import { FullWindowOverlay } from 'react-native-screens';
 import { buoyEnabled } from '@lib/app-platform';
+import { registerBuoyRouteTree, useBuoyRouteTree } from '@lib/app-platform/buoyRouterStore';
 
 import { DeviceRunnerRoot, editorPageSource, PreparedEditorPages } from '@/features/leetcode';
 
@@ -70,9 +71,6 @@ const WEB_TOAST_ANIMATION = { enter: FadeIn.duration(200), exit: FadeOut.duratio
 const PreviewTools = buoyEnabled
   ? (require('@feature/shell/BuoyPreviewTools') as typeof import('@feature/shell/BuoyPreviewTools')).BuoyPreviewTools
   : null;
-const BuoyRouterStore = PreviewTools
-  ? (require('@lib/app-platform/buoyRouterStore') as typeof import('@lib/app-platform/buoyRouterStore')).BuoyRouterStore
-  : null;
 
 function BuoyDevTools() {
   const { visualCapture } = useGlobalSearchParams<{ visualCapture?: string }>();
@@ -96,6 +94,8 @@ export default function RootLayout() {
   const navigationTheme = useNavigationTheme();
 
   const navigation = useNavigationContainerRef();
+  const routeTree = useBuoyRouteTree();
+  const buoyRouteTree = PreviewTools ? routeTree : null;
   const initialPathHandled = useRef(false);
   const detachRoot = useRef<(() => void) | undefined>(undefined);
   const attachRoot = useCallback((root: View | null) => {
@@ -103,6 +103,7 @@ export default function RootLayout() {
     detachRoot.current = undefined;
     if (!root) return;
     const stopChrome = observeAppChrome();
+    const stopBuoy = PreviewTools ? registerBuoyRouteTree(buoyRouteTree) : undefined;
     const stopLogging = observeRouteChanges(
       () => {
         const state = navigation.isReady() ? navigation.getRootState() : undefined;
@@ -128,9 +129,10 @@ export default function RootLayout() {
     );
     detachRoot.current = () => {
       stopLogging();
+      stopBuoy?.();
       stopChrome?.();
     };
-  }, [navigation]);
+  }, [navigation, buoyRouteTree]);
 
   return (
     <SafeAreaProvider ref={attachRoot}>
@@ -186,7 +188,6 @@ export default function RootLayout() {
                   (src/constants.ts), so its own default is a plain vertical
                   list -- not the stacked pile sonner is known for. Opt in. */}
             <HeaderClearToaster />
-            {BuoyRouterStore && <BuoyRouterStore />}
             {PreviewTools && <BuoyDevTools />}
         </RootProvider>
       </NavigationTouchBoundary>

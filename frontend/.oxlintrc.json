@@ -246,7 +246,6 @@
     {
       // RATCHET (only shrinks, a glob never goes here): files that still call an effect hook, migrated away in batches
       "files": [
-        "libraries/app-platform/src/adapters/buoyRouterStore.tsx",
         "libraries/flow-test-harness/src/adapters/__tests__/prerender.test.tsx",
         "libraries/orca-skin/src/adapters/BottomSheet.tsx",
         "libraries/orca-skin/src/adapters/ChatCodeBlock.tsx",
