@@ -28,7 +28,9 @@ run_flow("Given a completed RCA turn with an end checkpoint, when forking to a w
   device:assert_visible(source)
   send("Populate older closed chat fixture.", "^Fixture warm-up complete[.]$")
   wait_for_end_checkpoint()
-  device:tap_on({css = "[aria-label='Show message actions']"})
+  local actions = {css = "button[data-wf-checkpoint-actions]"}
+  device:assert_visible(actions, {timeout = 20000})
+  device:tap_on(actions)
   device:tap_on({text = "^Fork to new workspace.*$"})
   device:assert_visible({css = "[aria-label^='Remove Transcript of '][aria-label$='.md']"})
   device:assert_not_visible({text = "^Fixture warm-up complete[.]$"})
