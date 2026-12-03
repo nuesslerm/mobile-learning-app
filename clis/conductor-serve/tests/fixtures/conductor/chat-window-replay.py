@@ -367,9 +367,9 @@ def run(mode, args, cassette, attempt=None):
         return json.loads((args.out / f"{mode}.json").read_text())
 
 
-def archive_recording(directory, destination):
+def archive_recording(directory, destination, *, allow_empty=False):
     recorded = json.loads((directory / "reference.json").read_text())["recorded"]
-    if not recorded["ok"] or recorded["interactions"] < 1:
+    if not recorded["ok"] or recorded["interactions"] < (0 if allow_empty else 1):
         raise ValueError("No complete Mimic recording")
     cassette = directory / "cassette"
     files = list(cassette.iterdir())
@@ -378,7 +378,10 @@ def archive_recording(directory, destination):
         raise ValueError("Unexpected files in the desktop recording")
     subprocess.run(["wf", "mimic", "verify", cassette], check=True)
     names = set()
-    for line in (cassette / "interactions.jsonl").read_text().splitlines():
+    lines = (cassette / "interactions.jsonl").read_text().splitlines()
+    if len(lines) != recorded["interactions"]:
+        raise ValueError("Recorder receipt disagrees with cassette interaction count")
+    for line in lines:
         for step in json.loads(line).get("steps", []):
             payload = step.get("payload")
             if isinstance(payload, dict) and payload.get("type") == "invoke" and isinstance(payload.get("cmd"), str):
@@ -523,7 +526,7 @@ def discover(args):
             segment["error"] = type(error).__name__
         try:
             cassette = Path("verified") / identifier / "cassette"
-            count, captured_commands = archive_recording(args.out, root / cassette)
+            count, captured_commands = archive_recording(args.out, root / cassette, allow_empty=True)
             manifest = json.loads((root / cassette / "cassette.json").read_text())
             segment.update(interactions=count, cassette=str(cassette), contentHash=manifest["content_hash"])
             report_dir = args.out / "reference"
@@ -531,7 +534,10 @@ def discover(args):
             segment["stop"] = report.get("stop", report.get("error"))
             if not (report_dir / "run.mp4").stat().st_size:
                 raise ValueError("Missing discovery video")
-            if any("tap" in action or "press" in action for action in report["actions"]):
+            has_input = any("tap" in action or "press" in action for action in report["actions"])
+            if count == 0 and (not report.get("ok") or segment["stop"] != "reset" or has_input):
+                raise ValueError("An empty discovery capture requires an input-free reset")
+            if has_input:
                 if not (report_dir / "run.inputs.jsonl").stat().st_size:
                     raise ValueError("Missing discovery trace")
             recording = {"run": task["hostedRun"], "attempt": identifier, "artifact": segment["artifact"]}
