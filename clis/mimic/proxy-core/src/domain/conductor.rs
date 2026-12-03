@@ -192,6 +192,17 @@ fn sidecar_call(value: &Value) -> Option<Value> {
         .then_some(message)
 }
 
+pub(super) fn bind_query_workspace_name(value: &mut Value, bindings: &super::bindings::Bindings) {
+    let Some(mut message) = sidecar_call(value) else { return };
+    if message["method"] != "query" { return }
+    let Some(Value::String(name)) = message.pointer_mut("/params/options/conductorEnv/CONDUCTOR_WORKSPACE_NAME") else { return };
+    let recorded = bindings.text(name);
+    if recorded != *name {
+        *name = recorded;
+        value["args"]["line"] = json!(canonical_string(&message));
+    }
+}
+
 pub(super) fn query_turn(value: &Value) -> Option<String> {
     let message = sidecar_call(value)?;
     if message["method"] != "query" { return None }

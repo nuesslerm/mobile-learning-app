@@ -350,10 +350,13 @@ impl Session {
 
     fn ask(&mut self, scripts: &[Script], envelope: &Value, keys: &Keys) -> Option<Out> {
         let wanted = method(envelope);
-        let mut normalized = without_id(envelope);
-        if !self.workspace_requests.is_empty() {
-            normalized = self.workspace_requests.value(&normalized);
-        }
+        let normalized = if self.workspace_requests.is_empty() {
+            without_id(envelope)
+        } else {
+            let mut bound = self.workspace_requests.value(envelope);
+            conductor::bind_query_workspace_name(&mut bound, &self.workspace_requests);
+            without_id(&bound)
+        };
         let key = keys.frame(&normalized);
         let order: Vec<usize> = std::iter::once(self.script).chain(self.peers.iter().copied()).collect();
         let recorded: Vec<(usize, usize, &Asked)> = order
@@ -610,12 +613,19 @@ mod tests {
         });
         let read = |id, path| json!({"type":"invoke","id":id,"cmd":"plugin:sql|select","args":{"query":"SELECT * FROM workspaces WHERE workspace_path = ?","values":[path]}});
         let reply = |id, value| json!({"type":"response","id":id,"ok":true,"result":value});
+        let query = |id, name, prompt| {
+            let line = json!({"jsonrpc":"2.0","id":9,"method":"query","params":{"type":"query","id":"fixture-chat",
+                "prompt":prompt,"options":{"conductorEnv":{"CONDUCTOR_WORKSPACE_NAME":name}}}});
+            json!({"type":"invoke","id":id,"cmd":"rpc_to_sidecar","args":{"line":line.to_string()}})
+        };
         let steps = [
             Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
             frame(Dir::C2s, insert(1, "minnetonka", "voum3", "fixture-target")),
             frame(Dir::S2c, reply(1, json!([1,1]))),
             frame(Dir::C2s, read(2, "/fixture/workspaces/minnetonka")),
             frame(Dir::S2c, reply(2, json!([{"directory_name":"minnetonka","branch":"minnetonka/voum3","workspace_path":"/fixture/workspaces/minnetonka","initialization_parent_branch":"fixture-target"}]))),
+            frame(Dir::C2s, query(3, "minnetonka", "Keep minnetonka in the prompt")),
+            frame(Dir::S2c, reply(3, json!(null))),
         ];
         let keys = Keys::new(&RuleSet::new(vec![]), &[], Default::default()).expect("rules");
         let mut cassette = interactions(&steps).pop().expect("socket");
@@ -636,6 +646,13 @@ mod tests {
         assert_eq!(sent(&live.due(&scripts, 110, 300)), [reply(20, json!([{
             "directory_name":"thimphu","branch":"thimphu/pdni2","workspace_path":"/fixture/workspaces/thimphu","initialization_parent_branch":"fixture-target"
         }]))]);
+        let changed_prompt = query(29, "thimphu", "Keep thimphu in the prompt");
+        assert!(matches!(live.client(&scripts, &Payload::Json(changed_prompt), &keys, 111).as_slice(), [Out::Miss(_)]));
+        let unrelated_name = query(28, "wellington", "Keep minnetonka in the prompt");
+        assert!(matches!(live.client(&scripts, &Payload::Json(unrelated_name), &keys, 112).as_slice(), [Out::Miss(_)]));
+        let same_turn = query(27, "thimphu", "Keep minnetonka in the prompt");
+        assert!(live.client(&scripts, &Payload::Json(same_turn), &keys, 113).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 113, 300)), [reply(27, json!(null))]);
         assert!(live.client(&scripts, &Payload::Json(insert(30, "thimphu", "pdni2", "fixture-target")), &keys, 120).is_empty());
         assert!(matches!(live.client(&scripts, &Payload::Json(insert(31, "wellington", "abcd1", "fixture-target")), &keys, 130).as_slice(), [Out::Miss(_)]));
         assert!(matches!(live.client(&scripts, &Payload::Json(insert(32, "minnetonka", "voum3", "fixture-target")), &keys, 140).as_slice(), [Out::Miss(_)]));
