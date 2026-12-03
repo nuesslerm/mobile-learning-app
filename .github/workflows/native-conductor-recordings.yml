@@ -22,7 +22,6 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       baseline: ${{ steps.history.outputs.baseline }}
       fixture_key: ${{ steps.history.outputs.fixture_key }}
-      empty_runs: ${{ steps.history.outputs.empty_runs }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -41,48 +40,68 @@ jobs:
               --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev" and
                 .workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id'
           }
-          save_runs() {
-            if list_runs "$1" > "$2" 2> "$RUNNER_TEMP/lookup-error"; then return 0; fi
+          with_quota_retry() {
+            if "$@" 2> "$RUNNER_TEMP/lookup-error"; then return 0; fi
             cat "$RUNNER_TEMP/lookup-error" >&2
             grep -q 'API rate limit exceeded for installation' "$RUNNER_TEMP/lookup-error" || return 1
             reset=$(gh api rate_limit --jq '.resources.core.reset')
             delay=$((reset - $(date +%s) + 1))
             if (( delay > 0 )); then
-              echo "Waiting ${delay}s for the installation quota before allocating Macs."
+              echo "Waiting ${delay}s for the installation quota before allocating Macs." >&2
               sleep "$delay"
             fi
-            list_runs "$1" > "$2"
+            "$@"
           }
-          save_runs "$artifact" "$RUNNER_TEMP/runs"
-          empty_runs=$(jq -Rsc 'split("\n") | map(select(length > 0))' "$RUNNER_TEMP/runs")
-          echo "empty_runs=$empty_runs" >> "$GITHUB_OUTPUT"
+          root="$RUNNER_TEMP/discovery-prior"
+          import_coverage() {
+            local name="$1" prior="$2" run
+            mkdir -p "$prior"
+            with_quota_retry list_runs "$name" > "$prior/runs"
+            sort -urn "$prior/runs" -o "$prior/runs"
+            touch "$prior/included"
+            while read -r run; do
+              if grep -Fqx "$run" "$prior/included"; then continue; fi
+              with_quota_retry gh run download "$run" -n "$name" -D "$prior/$run"
+              jq -r '.sourceRuns[]?' "$prior/$run/coverage.json" >> "$prior/included"
+            done < "$prior/runs"
+          }
+          import_coverage "$artifact" "$root/empty"
           while read -r run; do
-            gh run download "$run" -n "$artifact" -D "$RUNNER_TEMP/$run"
+            if ! test -f "$root/empty/$run/baseline.json"; then continue; fi
             if baseline=$(jq -ce --arg key "$BASELINE_KEY" 'select(.fixtureKey == $key and .flow == "workspace-chat" and
                 (.run | tostring | test("^[0-9]+$")) and
                 (.attempts.lua | type == "string" and length > 0) and (.attempts.agent | type == "string" and length > 0))' \
-                "$RUNNER_TEMP/$run/baseline.json"); then
+                "$root/empty/$run/baseline.json"); then
               pair_run=$(jq -r '.run' <<<"$baseline")
               if ! test -f "$RUNNER_TEMP/pair-attempts"; then
-                save_runs workspace-chat-attempts "$RUNNER_TEMP/pair-attempts"
-                save_runs workspace-chat-cassettes "$RUNNER_TEMP/pair-cassettes"
+                with_quota_retry list_runs workspace-chat-attempts > "$RUNNER_TEMP/pair-attempts"
+                with_quota_retry list_runs workspace-chat-cassettes > "$RUNNER_TEMP/pair-cassettes"
               fi
               if ! grep -Fxq "$pair_run" "$RUNNER_TEMP/pair-attempts" ||
                  ! grep -Fxq "$pair_run" "$RUNNER_TEMP/pair-cassettes"; then continue; fi
               if ! jq -e 'has("recordedCommands")' <<<"$baseline" >/dev/null; then
                 paired="$RUNNER_TEMP/paired-$pair_run"
-                gh run download "$pair_run" -n workspace-chat-cassettes -D "$paired"
+                with_quota_retry gh run download "$pair_run" -n workspace-chat-cassettes -D "$paired"
                 names=$(jq -n '[inputs.steps[]?.payload | objects | select(.type == "invoke") | .cmd | strings] | unique' \
                   "$paired/lua/cassette/interactions.jsonl" "$paired/agent/cassette/interactions.jsonl")
                 baseline=$(jq -c --argjson names "$names" '. + {recordedCommands:$names}' <<<"$baseline")
               fi
-              baseline=$(jq -c --slurpfile coverage "$RUNNER_TEMP/$run/coverage.json" '
+              baseline=$(jq -c --slurpfile coverage "$root/empty/$run/coverage.json" '
                 .recordedControls = ([$coverage[0].screens[] | to_entries[] | select(.value | length > 0) | .key] | unique)
               ' <<<"$baseline")
               echo "baseline=$baseline" >> "$GITHUB_OUTPUT"
+              for seed in open-tabs closed-history; do
+                import_coverage "$artifact-$seed" "$root/$seed"
+              done
               break
             fi
-          done < "$RUNNER_TEMP/runs"
+          done < "$root/empty/runs"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: contains(github.event.head_commit.message, '[mimic-fuzz]')
+        with:
+          name: desktop-discovery-prior
+          path: ${{ runner.temp }}/discovery-prior
+          if-no-files-found: error
       - name: Select requested Mac jobs
         id: plan
         env:
@@ -166,19 +185,22 @@ jobs:
           opencode: 'true'
       - uses: ./.github/actions/install-bws
         if: matrix.journey == 'agent-workspace-chat'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: matrix.journey == 'agent-workspace-chat'
+        with:
+          name: desktop-discovery-prior
+          path: ${{ runner.temp }}/native-conductor/prior
       - name: Resume recorded desktop navigation coverage
         id: prior
         if: matrix.journey == 'agent-workspace-chat'
         env:
           BASELINE_KEY: ${{ needs.plan.outputs.fixture_key }}
           VERIFIED_BASELINE: ${{ needs.plan.outputs.baseline }}
-          EMPTY_RUNS: ${{ needs.plan.outputs.empty_runs }}
           SEED_STATE: ${{ matrix.seed }}
-          GH_TOKEN: ${{ github.token }}
         run: |
           echo "DISCOVERY_FIXTURE_KEY=$BASELINE_KEY" >> "$GITHUB_ENV"
-          prior="$RUNNER_TEMP/native-conductor/prior"
-          mkdir -p "$prior"
+          prior="$RUNNER_TEMP/native-conductor/prior/$SEED_STATE"
+          test -d "$prior"
           if test -n "$VERIFIED_BASELINE"; then
             printf '%s\n' "$VERIFIED_BASELINE" > "$prior/baseline.json"
             echo "paired=true" >> "$GITHUB_OUTPUT"
@@ -188,20 +210,6 @@ jobs:
           artifact="desktop-discovery-coverage-0.101.2-$BASELINE_KEY$suffix"
           echo "COVERAGE_ARTIFACT=$artifact" >> "$GITHUB_ENV"
           echo "SEGMENT_ARTIFACT=desktop-discovery-segments$suffix" >> "$GITHUB_ENV"
-          if test "$SEED_STATE" = empty; then
-            jq -r '.[]' <<<"$EMPTY_RUNS" > "$prior/runs"
-          else
-            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact&per_page=100" \
-              --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev" and
-                .workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id' > "$prior/runs"
-          fi
-          sort -urn "$prior/runs" > "$prior/unique"
-          touch "$prior/included"
-          while read -r run; do
-            if grep -Fqx "$run" "$prior/included"; then continue; fi
-            gh run download "$run" -n "$artifact" -D "$prior/$run"
-            jq -r '.sourceRuns[]?' "$prior/$run/coverage.json" >> "$prior/included"
-          done < "$prior/unique"
       - name: Record the Lua baseline and agent journey on independent seeded profiles
         if: matrix.journey == 'agent-workspace-chat' && steps.prior.outputs.paired != 'true'
         timeout-minutes: 12
@@ -243,7 +251,7 @@ jobs:
           root="$RUNNER_TEMP/native-conductor"
           python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-replay.py \
             "$root/seed/profile" "$root/seed/conductor-fixture" "$root/exploration" \
-            --discover "$root/discovery" --prior "$root/prior" --seed-state "${{ matrix.seed }}"
+            --discover "$root/discovery" --prior "$root/prior/${{ matrix.seed }}" --seed-state "${{ matrix.seed }}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         id: segments
         if: ${{ !cancelled() && matrix.journey == 'agent-workspace-chat' }}

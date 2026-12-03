@@ -3,7 +3,9 @@ assert(quota == "available" or quota == "unavailable", "Set the fixture quota st
 
 run_flow("Given persisted Codex usage, when opening Context usage, then the context and quota show the fixture values", function()
   local usage = {css = "button[aria-label='Context usage']"}
-  device:tap_on(usage)
+  if not device:get_element({css = "button[aria-label='Context usage'][aria-pressed='true']"}) then
+    device:tap_on(usage)
+  end
   device:assert_visible({css = "[aria-label='13% of the context window used']"})
   device:assert_visible({text = "^Limits$"})
   device:assert_visible({text = "^5h$"})

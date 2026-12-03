@@ -6,4 +6,8 @@ run_flow("Given an idle Codex composer, when changing effort, then the model lab
   device:tap_on({text = "Effort"})
   device:tap_on({text = "Medium"})
   device:assert_visible({text = "GPT-5.6 Sol Medium"})
+  if device:get_element({text = "^Add models$"}) then
+    device:press_key("Escape")
+    device:assert_not_visible({text = "^Add models$"})
+  end
 end)
