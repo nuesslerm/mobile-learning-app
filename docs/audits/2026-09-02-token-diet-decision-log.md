@@ -4766,3 +4766,7 @@ One local synthetic task, “Open the library”, used two real OpenCode/MiniMax
 ## 2026-12-03 · Pinned Darwin pnpm for the hosted T3 recorder (#108 D9)
 
 The previous hosted package launcher received SIGKILL before pnpm printed its first line. The official Darwin arm64 12.14.0 package matched its pinned SHA-512 and passed strict codesign verification. A fresh synthetic workspace with the same package-manager pin completed a frozen filtered mobile install in 354 ms (one run, no dependencies). Verify the real T3 install and recording separately on the hosted simulator.
+
+## 2026-12-03 · Commit-triggered desktop Mimic runs (#108)
+
+Checked four push cases locally. Both tagged messages selected the capture matrix (empty subject-only commit and changed-files commit with a body marker). Both untagged messages skipped all three Mac jobs. The core pipeline has zero references to the desktop capture workflow.

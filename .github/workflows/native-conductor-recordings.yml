@@ -1,16 +1,15 @@
-name: Native Conductor record and replay
+name: Mimic desktop fuzzing and recordings
 
 on:
-  workflow_call:
-    secrets:
-      BWS_CI_DEPLOY_ACCESS_TOKEN:
-        required: true
+  push:
+    branches: [dev]
 
 permissions:
   contents: read
 
 jobs:
   capture:
+    if: contains(github.event.head_commit.message, '[mimic-fuzz]')
     name: native Conductor ${{ matrix.journey }}
     strategy:
       fail-fast: false
