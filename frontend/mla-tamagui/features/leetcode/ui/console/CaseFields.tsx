@@ -21,10 +21,9 @@ type Props = {
 /** One field per parameter: a read-only card for a bundled case, an editable JSON text for a custom one. */
 export function CaseFields({ entry, captions, focusToken, fieldError, onEdit, inset = false, surfaceColor }: Props) {
   const { colors } = useSkinTheme();
-  const first = React.useRef<React.ElementRef<typeof TextInput>>(null);
-  React.useEffect(() => {
-    if (focusToken > 0 && entry.kind === 'custom') first.current?.focus();
-  }, [focusToken, entry.kind, entry.id]);
+  const focusFirst = React.useCallback((field: React.ElementRef<typeof TextInput> | null) => {
+    if (focusToken > 0) field?.focus();
+  }, [focusToken]);
 
   return (
     <View testID="ConsoleFields" style={{ gap: inset ? 7 : 13 }}>
@@ -37,7 +36,7 @@ export function CaseFields({ entry, captions, focusToken, fieldError, onEdit, in
               {inset ? name : caption}
             </PlacedText>
             <PlacedInput
-              ref={index === 0 ? first : undefined}
+              ref={index === 0 ? focusFirst : undefined}
               testID={`ConsoleField-${name}`}
               value={entry.fields[name] ?? ''}
               onChangeText={(text) => onEdit(name, text)}

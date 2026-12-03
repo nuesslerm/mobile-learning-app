@@ -46,12 +46,16 @@ export function CaseChips({ cases, selectedId, atCap, neutral = false, darkGlass
     if (chip) reveal(chip);
   }, [selectedId, reveal]);
 
-  React.useEffect(revealSelected, [cases.length, revealSelected]);
+  const caseCount = cases.length;
+  const attachScroll = React.useCallback((scroll: ScrollViewInstance | null) => {
+    scrollRef.current = scroll;
+    if (scroll && caseCount > 0) revealSelected();
+  }, [caseCount, revealSelected]);
 
   return (
     <View testID="ConsoleChips" style={{ flexDirection: 'row', alignItems: 'center', gap: neutral ? 2 : 7 }}>
       <ScrollView
-        ref={scrollRef}
+        ref={attachScroll}
         horizontal
         showsHorizontalScrollIndicator={false}
         style={{ flex: 1 }}

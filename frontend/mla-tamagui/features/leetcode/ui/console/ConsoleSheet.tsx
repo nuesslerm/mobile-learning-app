@@ -47,9 +47,7 @@ export function ConsoleSheet({ problem, console: state, colorScheme, fieldError,
   const headerBottom = nativeHeaderBottom ?? (editorHeightBelowNativeHeader ? windowHeight - editorHeightBelowNativeHeader : 0);
   const headerHeight = Math.max(0, headerBottom - top);
   const darkGlass = floating && colorScheme === 'dark';
-  React.useEffect(() => {
-    if (!state.open) setEditing(false);
-  }, [state.open]);
+  if (!state.open && editing) setEditing(false);
 
   const add = () => {
     if (!state.addCase()) return;

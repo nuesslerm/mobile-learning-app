@@ -1,6 +1,8 @@
 import { Logger } from '@lib/logging';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo } from 'react';
 
+import type { CodeDraftPort } from '../../domain/ports';
 import { useLeetCodePorts } from '../ports';
 
 export type DraftStatus = 'saved' | 'saving' | 'unsaved';
@@ -11,58 +13,75 @@ export type CodeDraftSession = {
   status: (language: string) => DraftStatus;
 };
 
+type Draft = { code: string | null; status: DraftStatus; writeId?: symbol };
+type Drafts = Partial<Record<string, Draft>>;
+
+function codeDraftQuery(port: CodeDraftPort, problemId: string | undefined, languages: readonly string[]) {
+  return queryOptions({
+    queryKey: ['leetcode', 'code-drafts', problemId, languages] as const,
+    enabled: problemId !== undefined,
+    networkMode: 'always',
+    staleTime: Infinity,
+    queryFn: async (): Promise<Drafts> => {
+      if (problemId === undefined) return {};
+      try {
+        return Object.fromEntries(await Promise.all(languages.map(async (language) => [
+          language,
+          { code: await port.read(problemId, language), status: 'saved' },
+        ] as const)));
+      } catch (error) {
+        Logger.withError(error).error('leetcode.draft.read_failed');
+        throw error;
+      }
+    },
+  });
+}
+
+type DraftWrite = {
+  key: ReturnType<typeof codeDraftQuery>['queryKey'];
+  problemId: string;
+  language: string;
+  code: string | null;
+  id: symbol;
+};
+
 export function useCodeDrafts(problemId: string | undefined, languages: readonly string[]) {
   const { codeDrafts } = useLeetCodePorts();
-  const values = useRef(new Map<string, string>());
-  const writes = useRef(new Map<string, Promise<void>>());
-  const [load, setLoad] = useState<{ id: string; ok: boolean }>();
-  const [statuses, setStatuses] = useState<Partial<Record<string, DraftStatus>>>({});
-  const ready = problemId !== undefined && load?.id === problemId && load.ok;
+  const client = useQueryClient();
+  const options = useMemo(() => codeDraftQuery(codeDrafts, problemId, languages), [codeDrafts, problemId, languages]);
+  const { data, isPending } = useQuery(options);
+  const key = options.queryKey;
 
-  useEffect(() => {
-    if (problemId === undefined) return;
-    let current = true;
-    void Promise.all(languages.map(async (language) => [language, await codeDrafts.read(problemId, language)] as const)).then(
-      (entries) => {
-        if (!current) return;
-        values.current = new Map(entries.flatMap(([language, code]) => code === null ? [] : [[language, code]]));
-        writes.current.clear();
-        setStatuses({});
-        setLoad({ id: problemId, ok: true });
-      },
-      (error: unknown) => {
-        if (!current) return;
-        Logger.withError(error).error('leetcode.draft.read_failed');
-        setLoad({ id: problemId, ok: false });
-      },
-    );
-    return () => { current = false; };
-  }, [codeDrafts, languages, problemId]);
+  const settle = (write: DraftWrite, status: DraftStatus) => {
+    client.setQueryData(write.key, (previous) => {
+      const current = previous?.[write.language];
+      if (!current || current.writeId !== write.id) return previous;
+      return { ...previous, [write.language]: { code: current.code, status } };
+    });
+  };
+  const { mutate } = useMutation({
+    networkMode: 'always',
+    scope: { id: `leetcode:code-drafts:${problemId}` },
+    mutationFn: (write: DraftWrite) => codeDrafts.write(write.problemId, write.language, write.code),
+    onSuccess: (_, write) => settle(write, 'saved'),
+    onError: (error, write) => {
+      Logger.withError(error).error('leetcode.draft.write_failed');
+      settle(write, 'unsaved');
+    },
+  });
 
-  const read = useCallback((language: string) => values.current.get(language), []);
+  const getDraft = useCallback((language: string) => client.getQueryData(key)?.[language], [client, key]);
+  const read = useCallback((language: string) => getDraft(language)?.code ?? undefined, [getDraft]);
   const save = useCallback((language: string, code: string | null) => {
-    if (problemId === undefined || !ready) return;
-    if (code === null) values.current.delete(language);
-    else values.current.set(language, code);
-    setStatuses((previous) => ({ ...previous, [language]: 'saving' }));
-    const write = codeDrafts.write(problemId, language, code);
-    writes.current.set(language, write);
-    const settle = (status: DraftStatus) => {
-      if (writes.current.get(language) !== write) return;
-      writes.current.delete(language);
-      setStatuses((previous) => ({ ...previous, [language]: status }));
-    };
-    void write.then(
-      () => settle('saved'),
-      (error: unknown) => {
-        Logger.withError(error).error('leetcode.draft.write_failed');
-        settle('unsaved');
-      },
-    );
-  }, [codeDrafts, problemId, ready]);
+    if (problemId === undefined || !client.getQueryData(key)) return;
+    const id = Symbol();
+    const draft: Draft = { code, status: 'saving', writeId: id };
+    client.setQueryData(key, (previous) => ({ ...previous, [language]: draft }));
+    mutate({ key, problemId, language, code, id });
+  }, [client, key, mutate, problemId]);
 
-  const session: CodeDraftSession | undefined = ready
-    ? { read, save, status: (language) => statuses[language] ?? 'saved' }
-    : undefined;
-  return { session, loading: problemId !== undefined && load?.id !== problemId };
+  const session: CodeDraftSession | undefined = data === undefined
+    ? undefined
+    : { read, save, status: (language) => getDraft(language)?.status ?? 'saved' };
+  return { session, loading: problemId !== undefined && isPending };
 }

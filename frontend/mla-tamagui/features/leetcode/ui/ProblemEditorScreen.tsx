@@ -171,6 +171,10 @@ function ProblemEditorContent({
   };
   const consoleState = useConsole(problem, consoleRuntime);
   const { closeConsole, openConsole, resetCases, clearResult: clearConsoleResult, onCodeChanged: onConsoleCodeChanged, pending: consolePending } = consoleState;
+  const { setEditorAttached } = consoleState;
+  const bindEditorHost = React.useCallback((host: React.ComponentRef<typeof View> | null) => {
+    setEditorAttached(host !== null);
+  }, [setEditorAttached]);
   const consoleOpen = consoleState.open;
   const consolePendingRef = React.useRef(false);
   consolePendingRef.current = consolePending !== null;
@@ -629,7 +633,7 @@ function ProblemEditorContent({
   });
 
   return (
-    <View testID="ProblemEditorScreen" onLayout={(event: LayoutChangeEvent) => setRootHeight(Math.round(event.nativeEvent.layout.height))} style={[{ flex: 1, backgroundColor: colors.bgBase }, { backgroundColor: canvasBackground }]}>
+    <View ref={bindEditorHost} testID="ProblemEditorScreen" onLayout={(event: LayoutChangeEvent) => setRootHeight(Math.round(event.nativeEvent.layout.height))} style={[{ flex: 1, backgroundColor: colors.bgBase }, { backgroundColor: canvasBackground }]}>
       <MenuScreenHeader {...headerSpec} glass transparent={nativeHeaderBottom !== undefined} placement="navigator" />
       <KeyboardToolbarTarget
         keyboard={keyboard}
