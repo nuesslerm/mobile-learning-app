@@ -4754,3 +4754,7 @@ Decision. Tests do not count toward the line budgets; the limit stays 1,200.
 ## 2026-12-03 · Stock headed Conductor capture preflight (#108)
 
 One local loopback benchmark classified four DevTools target lists in 10.8 ms total. Empty, DevTools-only and ambiguous lists waited. One stock renderer was accepted. Run this bounded check alongside the existing hosted recording to measure actual headed startup before expanding the matrix.
+
+## 2026-12-03 · Focused app profiling through `wf perf`
+
+One local Tamagui sample of the three render-budget flow invocations passed 58 tests. The Vitest durations were 27.65 s for the app, 30.45 s for coding-agent, and 16.36 s for settings. An Android stub verified native frame and memory JSON in 0.87 s. Both samples made zero model calls. Keep the focused command over the existing package suites and reuse the native frame runner under `wf perf frames`.

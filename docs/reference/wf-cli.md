@@ -50,6 +50,9 @@ log                          Emit structured log lines to BetterStack (`wf log e
   emit                       Emit one structured log line to BetterStack; prints {"sent":...} and always exit
 agent-config                 The .agents/ contract rendered into every tool's config
   sync                       Render the .agents/ contract into every tool config
+perf                         Render budgets and native frame and memory profiling
+  renders                    Run the React render budgets and unmount leak checks
+  frames                     Measure native frame timing and memory growth
 bench                        App benchmarks and CLI measurements
   agent-proof                Agent proof: an agent gets a fixed four-step task (open <base>/leetcode/two-sum,
   cli                        Measure CLI cold start, wall time and peak RSS per command (python3 rusage, fres
@@ -3375,6 +3378,24 @@ Options:
 ```
 
 </details>
+
+## `wf perf`
+
+### `wf perf renders`
+
+Run the render-budget and unmount leak flow tests from the app and its feature packages.
+
+```text
+wf perf renders [--skin tamagui|orca] [--json]
+```
+
+### `wf perf frames`
+
+Collect native frame timing and memory growth on a local iOS simulator or Android emulator. Start the app on the selected device before recording.
+
+```text
+wf perf frames --platform ios|android --device <id> --url <base> [--runs <n>] [--record <mode>] [--json]
+```
 
 ## bench
 

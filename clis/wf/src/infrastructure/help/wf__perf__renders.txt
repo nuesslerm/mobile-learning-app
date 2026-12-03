@@ -1,0 +1,4 @@
+Usage: wf perf renders [--skin tamagui|orca] [--json]
+
+Run the app and feature render-budget flow tests for the selected skin (default tamagui).
+The JSON result contains the skin and the packages checked.

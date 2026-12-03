@@ -1,6 +1,6 @@
 {
   "suite": "frames",
-  "description": "Dropped frames while scrolling each main route, and the memory growth of a 10-cycle open/close of two routes, on a local iOS Simulator (Animation Hitches, physical footprint) or Android emulator (gfxinfo, meminfo PSS). The Android path is covered by a flow test against a stub adb; the iOS path (xctrace, vmmap, `wf ios`) has not run on a simulator yet. Run by hand on a Mac: `wf bench frames --platform ios|android --device <id> --url <app link>`.",
+  "description": "Dropped frames while scrolling each main route, and the memory growth of a 10-cycle open/close of two routes, on a local iOS Simulator (Animation Hitches, physical footprint) or Android emulator (gfxinfo, meminfo PSS). The Android path is covered by a flow test against a stub adb; the iOS path (xctrace, vmmap, `wf ios`) has not run on a simulator yet. Run by hand on a Mac: `wf perf frames --platform ios|android --device <id> --url <app link>`.",
   "runs": 3,
   "params": {
     "settleMs": 1500,

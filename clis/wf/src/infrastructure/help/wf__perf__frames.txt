@@ -1,0 +1,6 @@
+Usage: wf perf frames --platform ios|android --device <id> --url <base> [--runs <n>] [--record <mode>] [--json]
+
+Measure frame timing and memory growth with the app running on the selected iOS simulator or Android emulator.
+Pass the simulator UDID or adb serial and the app's deep-link base. Routes are appended to the base.
+--runs defaults to the scenario's count. --record accepts initial, current, both or none (default none).
+The JSON result contains the commit, run count, environment and metrics.

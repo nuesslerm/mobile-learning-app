@@ -1,0 +1,5 @@
+Usage: wf perf <command>
+
+Commands:
+  renders   Run the React render budgets and unmount leak checks
+  frames    Measure native frame timing and memory growth

@@ -13,6 +13,8 @@ pub use infrastructure::help_table::HELP;
 /// What the thin binary mounts: `bench`, and `browser-daemon`, which the suites that drive a page start again through the executable.
 pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[("bench", run), ("browser-daemon", wf_harness::browser_daemon::run)];
 
+pub use app_bench::run_perf_frames;
+
 /// Runs the selected benchmark with the words after `bench`.
 pub fn run(args: &[String]) -> Option<i32> {
     match args.split_first() {

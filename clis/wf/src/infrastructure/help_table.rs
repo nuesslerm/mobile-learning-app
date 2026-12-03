@@ -8,6 +8,9 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("test", false, include_str!("help/wf__test.txt")),
     ("content", true, include_str!("help/wf__content.txt")),
     ("check", false, include_str!("help/wf__check.txt")),
+    ("perf", true, include_str!("help/wf__perf.txt")),
+    ("perf renders", false, include_str!("help/wf__perf__renders.txt")),
+    ("perf frames", false, include_str!("help/wf__perf__frames.txt")),
     ("log", true, include_str!("help/wf__log.txt")),
     ("log emit", false, include_str!("help/wf__log__emit.txt")),
 ];

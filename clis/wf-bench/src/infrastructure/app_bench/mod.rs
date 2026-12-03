@@ -7,7 +7,7 @@ mod frames;
 mod lab;
 mod suites;
 
-use wf_kit::args::parse_none;
+use wf_kit::args::{parse_none, parse_spec, Positional, Spec};
 use wf_kit::js::js_num;
 use wf_kit::root::repo_root;
 use domain::{jnum, spread_ratio, with_recorded};
@@ -22,12 +22,8 @@ const USAGE: &str = "wf bench <command> [options]
 Commands:
   build | memory | runtime | startup   Run one suite
     --runs <n>               Runs to take the median over (default: the scenario's)
-  frames                     Dropped frames and memory growth on a local simulator or emulator (the app must already be running there)
-    --platform <name>        ios or android (required)
-    --device <id>            Simulator UDID or adb serial (required)
-    --url <base>             Deep-link base of the running app, e.g. an EAS Update link (required); routes are appended
-    --runs, --record         As above
     --record <mode>          initial | current | both | none (default: none). \"both\" adds the metrics the initial block lacks and replaces current
+  frames                     Native profiling (see wf perf frames --help)
   compare                    Check baselines, or a fresh result against them
     --suite <name|all>       Suite to check (default: all)
     --budgets                Also fail when a metric is above its budget (for example half of the initial memory)
@@ -286,7 +282,7 @@ fn format_snapshot(scenario: &Value, suite: &str, snapshot: &Value) -> Option<St
     Some(lines.join("\n"))
 }
 
-fn run_suite_command(suite: &str, runs: Option<f64>, record: &str, params: &[(&str, &String)]) -> Res<(String, bool)> {
+fn run_suite_command(suite: &str, runs: Option<f64>, record: &str, params: &[(&str, &str)]) -> Res<(String, bool, Value)> {
     if !["initial", "current", "both", "none"].contains(&record) {
         return Err("--record must be initial, current, both or none".into());
     }
@@ -313,7 +309,30 @@ fn run_suite_command(suite: &str, runs: Option<f64>, record: &str, params: &[(&s
         text.push_str(&report);
         text.push('\n');
     }
-    Ok((text, record == "none" && !ok && count > 0))
+    Ok((text, record == "none" && !ok && count > 0, snapshot))
+}
+
+pub fn run_perf_frames(args: &[String]) -> Option<i32> {
+    let options = Spec {
+        values: &["platform", "device", "url", "runs", "record"],
+        required: &["platform", "device", "url"],
+        positional: Positional::None,
+        ..Spec::NONE
+    };
+    let parsed = parse_spec(args, &options)?;
+    let runs = match parsed.val("runs").map(str::parse::<std::num::NonZeroU32>).transpose() {
+        Ok(runs) => runs.map(|count| f64::from(count.get())),
+        Err(_) => return failed_with_code("--runs must be a positive integer\n", 2),
+    };
+    let params: Vec<_> = ["platform", "device", "url"].into_iter().filter_map(|key| parsed.val(key).map(|value| (key, value))).collect();
+    match run_suite_command("frames", runs, parsed.val("record").unwrap_or("none"), &params) {
+        Ok((text, regressed, snapshot)) => {
+            print!("{text}");
+            wf_kit::json_mode::set_result(snapshot);
+            if regressed { failed_with("frame metrics regressed against the baseline\n") } else { Some(0) }
+        }
+        Err(error) => failed_with(&format!("{error}\n")),
+    }
 }
 
 fn parse_env(pairs: &[String]) -> Res<Vec<(String, String)>> {
@@ -382,9 +401,9 @@ pub fn run(args: &[String]) -> Option<i32> {
         }
         suite if SUITES.contains(&suite) => {
             let runs = p.opts.get("runs").map(|r| number(r));
-            let given: Vec<(&str, &String)> = ["platform", "device", "url"].into_iter().filter_map(|k| p.opts.get(k).map(|v| (k, v))).collect();
+            let given: Vec<_> = ["platform", "device", "url"].into_iter().filter_map(|k| p.val(k).map(|v| (k, v))).collect();
             match run_suite_command(suite, runs, p.opts.get("record").map_or("none", String::as_str), &given) {
-                Ok((text, regressed)) => {
+                Ok((text, regressed, _)) => {
                     let _ = std::io::stdout().write_all(text.as_bytes());
                     if regressed { failed(1) } else { Some(0) }
                 }

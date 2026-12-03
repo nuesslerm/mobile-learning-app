@@ -25,6 +25,7 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
     ("vm", deploy::run_vm),
     ("secret", secret),
     ("repo", repo),
+    ("perf", super::perf::run),
     ("bench", wf_bench::run),
     ("knowledge", knowledge::run),
     ("content", content),
