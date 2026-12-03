@@ -4,6 +4,12 @@ on:
   push:
     branches: [dev]
 
+concurrency:
+  group: >-
+    mimic-desktop-${{ contains(github.event.head_commit.message, '[mimic-fuzz]') && 'fuzz' ||
+    contains(github.event.head_commit.message, '[mimic-parity]') && 'parity' || github.run_id }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
   actions: read
