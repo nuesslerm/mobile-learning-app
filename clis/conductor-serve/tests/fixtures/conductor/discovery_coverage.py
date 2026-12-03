@@ -5,9 +5,14 @@ from pathlib import Path
 import re
 
 
-CONTROL = re.compile(r'^\s*-\s+(button|tab|link|option|menuitem|combobox|menuitemradio|menuitemcheckbox|radio|checkbox|switch) "([^"]+)"[^\n]*?\[ref=(e\d+)\]')
+QUOTED_NAME = r'("(?:\\.|[^"\\])*")'
+CONTROL_ATTRIBUTES = r'((?: \[[^\]\n]+\])*) \[ref=(e\d+)\]'
+CONTROL = re.compile(
+    r'^\s*-\s+(button|tab|link|option|menuitem|combobox|menuitemradio|menuitemcheckbox|radio|checkbox|switch) '
+    + QUOTED_NAME + CONTROL_ATTRIBUTES)
 NAVIGATION_GLYPH = re.compile(
-    r'^\s*- (button) \[icon=(plus|chevron-left|chevron-right|history|panel-left|list-filter)\][^\n]*?\[ref=(e\d+)\]')
+    r'^\s*- (button) \[icon=(plus|chevron-left|chevron-right|history|panel-left|list-filter)\]' + CONTROL_ATTRIBUTES)
+NAMED_PANEL = re.compile(r'^\s*- (main|navigation|region|tabpanel) ' + QUOTED_NAME)
 # Follow in-app navigation in the disposable fixture. External and system integrations have separate fixtures.
 EXTERNAL_OR_SYSTEM = re.compile(
     r"\b(?:terminal|shell|command palette|developer tools|execute|script|sudo|permissions?|"
@@ -24,9 +29,9 @@ def screen(snapshot):
     landmarks = []
     expanded_picker = False
     for line in snapshot.splitlines():
-        named_panel = re.match(r'^\s*- (main|navigation|region|tabpanel) "([^"]+)"', line)
+        named_panel = NAMED_PANEL.match(line)
         if named_panel:
-            landmarks.append(f"{named_panel[1]} {named_panel[2]}")
+            landmarks.append(f"{named_panel[1]} {json.loads(named_panel[2])}")
         if re.match(r'^\s*- (heading|dialog|tablist)\b', line):
             landmark = re.sub(r'("(?:\\.|[^"\\])*")|\s+\[(?:active|ref=e\d+)\]',
                               lambda match: match[1] or "", line.strip())
@@ -34,13 +39,15 @@ def screen(snapshot):
         if re.match(r'^\s*- (menu|menuitem|dialog|listbox)\b', line):
             controls["escape"] = "press Escape"
         match = CONTROL.match(line) or NAVIGATION_GLYPH.match(line)
-        if not match or '[disabled]' in line:
+        if not match or '[disabled]' in match[3]:
             continue
-        role, label, ref = match.groups()
+        role, label, attributes, ref = match.groups()
+        if match.re is CONTROL:
+            label = json.loads(label)
         if EXTERNAL_OR_SYSTEM.search(label) or (role == "link" and not FIXTURE_LINK.fullmatch(label)):
             continue
         name = f"{role} {label} icon" if match.re is NAVIGATION_GLYPH else f"{role} {label}"
-        flags = re.findall(r"\[(?:selected|pressed|checked|expanded)(?:=[^\]]+)?\]", line)
+        flags = re.findall(r"\[(?:selected|pressed|checked|expanded)(?:=[^\]]+)?\]", attributes)
         if role == "combobox" and "[expanded=true]" in flags:
             expanded_picker = True
         if flags:

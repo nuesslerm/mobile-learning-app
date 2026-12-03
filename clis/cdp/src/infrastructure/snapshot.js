@@ -106,7 +106,8 @@
       return;
     }
     const isOption = n.el.tagName === 'OPTION';
-    let head = n.role + (n.name ? ' "' + n.name.replace(/"/g, '\\"') + '"' : '');
+    let head = n.role;
+    if (n.name) head += ' ' + (controlHints ? JSON.stringify(n.name) : '"' + n.name.replace(/"/g, '\\"') + '"');
     if (controlHints && !n.name && n.role === 'button') {
       if (n.el.title) head += ' ' + JSON.stringify(norm(n.el.title));
       else {

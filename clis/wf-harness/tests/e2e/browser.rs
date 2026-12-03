@@ -1234,6 +1234,14 @@ fn an_attached_session_reads_pages_and_manages_its_lifecycle() {
     assert!(!hinted.contains("history"));
     assert_eq!(hinted.replace(" [icon=plus]", ""), plain);
 
+    // Given a chat title with punctuation, when reading its control hint, then the full name round-trips.
+    a.go("data:text/html,<button>Chat</button>").unwrap();
+    let title = r#"Open "Files" in A\B [disabled]"#;
+    let quoted = json!(title).to_string();
+    a.eval(&format!("document.querySelector('button').textContent = {quoted}"));
+    let hinted = snapshot_text(&a.rpc("snapshot", json!({ "controlHints": true })));
+    assert!(hinted.contains(&format!("button {quoted} [ref=")), "{hinted}");
+
     // Given a popup with layout-only wrappers, when it opens, then the controller sees its state and nested choices.
     a.go(r#"data:text/html,<button aria-expanded="false" onclick="this.setAttribute('aria-expanded','true'); document.querySelector('section').hidden=false">Actions</button><section hidden role="presentation"><div role="none"><div role="menu"><button role="menuitem">Add project</button><button role="menuitemcheckbox" aria-checked="true">Show closed chats</button></div></div></section>"#).unwrap();
     let closed = snapshot_text(&a.rpc("snapshot", json!({ "controlHints": true })));
