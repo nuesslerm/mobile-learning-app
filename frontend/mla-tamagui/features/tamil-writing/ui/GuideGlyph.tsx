@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { guideBaseFontSize, guideFontSize } from '../domain/guideSize';
-import { TAMIL_FONT_FAMILY, useTamilFont } from './useTamilFont';
+import { TAMIL_FONT_FAMILY, useTamilFont } from '../state/useTamilFont';
 
 /** Wide enough that the measuring copy of a word never wraps. */
 const MEASURE_WIDTH = 10_000;

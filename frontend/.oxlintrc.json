@@ -341,9 +341,6 @@
         "mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
         "mla-tamagui/features/shell/src/ui/NativeChromeBridge.tsx",
         "mla-tamagui/features/shell/src/ui/NavigationTouchBoundary.tsx",
-        "mla-tamagui/features/tamil-writing/ui/TamilReviewScreen.tsx",
-        "mla-tamagui/features/tamil-writing/ui/TamilTrackScreen.tsx",
-        "mla-tamagui/features/tamil-writing/ui/useTamilFont.ts",
         "mla-tamagui/lib/webview/ReactNativeWebView.web.tsx"
       ],
       "rules": { "mobile-learn/no-react-effect-hooks": "off" }

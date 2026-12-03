@@ -3,7 +3,7 @@ import { useSkinTheme } from '@lib/skin';
 import { Row, Stack } from '@lib/skin/layout';
 import { Badge, Button, Card, CardContent, IconButton, PlacedText, ScreenHeader, Text } from '@lib/skin/ui';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { TamilCourse } from '../domain/course';
@@ -86,12 +86,6 @@ export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
     },
     [character, recordAttempt]
   );
-
-  // Answered cards are re-queued, never dropped: the deck is empty only for a lesson id with no letters.
-  const empty = !character;
-  useEffect(() => {
-    if (empty) Logger.info('tamil.review.empty', { lessonId: lessonId ?? null });
-  }, [empty, lessonId]);
 
   if (!character) {
     return (
