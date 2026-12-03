@@ -119,7 +119,7 @@ describe('useVoiceEdit planning against the editor basis', () => {
     // Then the rename was found in the basis text, without a planner call, and the basis rides in the state
     await waitFor(() => expect(result.current.state.phase).toBe('applied'));
     expect(result.current.state.basis).toEqual(basis);
-    expect(result.current.consumeAutoApply()?.commands).toEqual([
+    expect(result.current.state.autoApply?.commands).toEqual([
       { type: 'renameSymbol', position: EDITOR_TEXT.indexOf('left'), newName: 'lo' },
     ]);
     expect(plan).not.toHaveBeenCalled();
@@ -206,7 +206,7 @@ describe('useVoiceEdit planning against the editor basis', () => {
     // Then the banner phase shows the text, nothing is left to apply, and the stats row has the reason
     expect(result.current.state.phase).toBe('error');
     expect(result.current.state.error).toBe('The code changed while the edit was being planned. Say it again.');
-    expect(result.current.consumeAutoApply()).toBeNull();
+    expect(result.current.state.autoApply).toBeNull();
     expect(sendEditStats).toHaveBeenCalledTimes(1);
     expect(sendEditStats.mock.calls[0]?.[0]).toMatchObject({
       outcome: 'error',

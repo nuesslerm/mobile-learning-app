@@ -104,7 +104,7 @@ describe('useVoiceEdit text edits', () => {
 
     // Then the auto-applied alternative is the local rename, without a planner call
     await waitFor(() => expect(result.current.state.phase).toBe('applied'));
-    const applied = result.current.consumeAutoApply();
+    const applied = result.current.state.autoApply;
     expect(applied?.id).toBe('local-rename');
     expect(applied?.commands).toEqual([
       { type: 'renameSymbol', position: expect.any(Number), newName: 'ch' },

@@ -47,6 +47,8 @@ interface VoiceEditState {
   basis: EditBasis | null;
 }
 
+export type AutoApplyPlan = { alternative: EditAlternative; basis: EditBasis | null };
+
 export interface UseVoiceEditResult {
   state: VoiceEditState;
   /** Current recording duration, updated while phase is 'recording'. */
@@ -65,12 +67,11 @@ export interface UseVoiceEditResult {
   /** Edits the transcript shown in the review sheet, before it's sent for planning. */
   updateTranscript: (text: string) => void;
   /** Sends the (possibly edited) transcript for LLM planning. Only valid while phase is 'reviewing'. */
-  confirmSend: () => Promise<void>;
+  confirmSend: () => Promise<AutoApplyPlan | undefined>;
   /** Discards the current recording/transcript and returns to 'idle' so the user can record again. */
   reRecord: () => void;
   cancel: () => void;
   dismiss: () => void;
-  consumeAutoApply: () => EditAlternative | null;
   /**
    * The screen applied an alternative -- from the picker (`pickedIndex`) or
    * the auto-apply -- producing `codeAfter`. Recorded on the turn's stats row;
@@ -149,7 +150,6 @@ export function useVoiceEdit(
   const { voice } = useLeetCodePorts();
   const recording = useVoiceRecording();
   const [state, setState] = useState<VoiceEditState>(EMPTY_STATE);
-  const pendingAutoApplyRef = useRef<EditAlternative | null>(null);
   const turnStatsRef = useRef<TurnStats | null>(null);
   const problemId = context.problemId ?? null;
   const readBasis = context.readBasis;
@@ -214,7 +214,6 @@ export function useVoiceEdit(
   } | null>(null);
 
   const start = useCallback(async () => {
-    pendingAutoApplyRef.current = null;
     speculativePlanRef.current = null;
     const editId = beginTurn('voice');
     Logger.info('voice_edit.start', { codeLength: currentCode.length, editId });
@@ -224,7 +223,6 @@ export function useVoiceEdit(
 
   const startTextEdit = useCallback(
     (initialText = '') => {
-      pendingAutoApplyRef.current = null;
       speculativePlanRef.current = null;
       const editId = beginTurn('text');
       Logger.info('voice_edit.text_start', {
@@ -344,7 +342,7 @@ export function useVoiceEdit(
     );
   }, []);
 
-  const confirmSend = useCallback(async () => {
+  const confirmSend = useCallback(async (): Promise<AutoApplyPlan | undefined> => {
     const transcript = state.transcript;
     if (state.phase !== 'reviewing' || !transcript) return;
 
@@ -378,7 +376,6 @@ export function useVoiceEdit(
         editId: turnStatsRef.current?.editId,
       });
       speculativePlanRef.current = null;
-      pendingAutoApplyRef.current = local;
       if (turnStatsRef.current) {
         turnStatsRef.current.localFastPath = true;
         turnStatsRef.current.transcriptChars = transcript.length;
@@ -392,7 +389,7 @@ export function useVoiceEdit(
         autoApply: local,
         basis,
       }));
-      return;
+      return { alternative: local, basis };
     }
 
     setState((prev) => ({ ...prev, phase: 'planning' }));
@@ -478,7 +475,6 @@ export function useVoiceEdit(
       const autoApply = selectAutoApplyAlternative(alternatives);
 
       if (autoApply) {
-        pendingAutoApplyRef.current = autoApply;
         setState((prev) => ({
           ...prev,
           phase: 'applied',
@@ -487,6 +483,7 @@ export function useVoiceEdit(
           autoApply,
           basis,
         }));
+        return { alternative: autoApply, basis };
       } else {
         setState((prev) => ({
           ...prev,
@@ -532,7 +529,6 @@ export function useVoiceEdit(
     if (recording.isRecording) {
       void recording.stopRecording();
     }
-    pendingAutoApplyRef.current = null;
     endTurn('cancelled');
     setState(EMPTY_STATE);
   }, [recording, endTurn]);
@@ -554,7 +550,6 @@ export function useVoiceEdit(
   const dismiss = useCallback(() => {
     speculativePlanRef.current = null;
     Logger.info('voice_edit.dismiss', {});
-    pendingAutoApplyRef.current = null;
     const turn = turnStatsRef.current;
     if (turn && !turn.sent) {
       const outcome: ClientEditStat['outcome'] =
@@ -571,18 +566,11 @@ export function useVoiceEdit(
   const fail = useCallback(
     (message: string) => {
       speculativePlanRef.current = null;
-      pendingAutoApplyRef.current = null;
       endTurn('error', message);
       setState({ ...EMPTY_STATE, phase: 'error', error: message });
     },
     [endTurn]
   );
-
-  const consumeAutoApply = useCallback(() => {
-    const alt = pendingAutoApplyRef.current;
-    pendingAutoApplyRef.current = null;
-    return alt;
-  }, []);
 
   return {
     state,
@@ -596,7 +584,6 @@ export function useVoiceEdit(
     reRecord,
     cancel,
     dismiss,
-    consumeAutoApply,
     markApplied,
     fail,
   };

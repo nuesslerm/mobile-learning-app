@@ -309,7 +309,6 @@
         "mla-tamagui/features/coding-agent/src/ui/workspaceTabs/TerminalScreen.tsx",
         "mla-tamagui/features/coding-agent/src/ui/workspaceTabs/TerminalTab.tsx",
         "mla-tamagui/features/coding-agent/src/ui/workspaceTabs/WorkspaceTabsScreen.tsx",
-        "mla-tamagui/features/leetcode/ui/ProblemEditorScreen.tsx",
         "mla-tamagui/features/leetcode/ui/editor/EditorInput.tsx"
       ],
       "rules": { "mobile-learn/no-react-effect-hooks": "off" }

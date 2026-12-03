@@ -26,6 +26,7 @@ export type ConsoleRuntime = {
   onRevealed: (line: number) => void;
   /** The answer was dropped because the code moved while it ran. */
   onStale: () => void;
+  onOpenChange?: (open: boolean) => void;
 };
 
 export type ConsoleOutcome = { plan: RunPlan; result: ConsoleResult; marked: boolean };
@@ -44,6 +45,7 @@ export type ConsoleState = {
   setEditorAttached: (attached: boolean) => void;
   openConsole: (tab?: ConsoleTab) => void;
   closeConsole: (reason: ConsoleCloseReason) => void;
+  handleHardwareBack: () => boolean;
   setTab: (tab: ConsoleTab) => void;
   select: (id: string) => void;
   addCase: () => string | null;
@@ -89,7 +91,10 @@ export function useConsole(problem: Blind75Problem | undefined, runtime: Console
   const openConsole = React.useCallback(
     (next: ConsoleTab = 'testcase') => {
       setTabState(next);
-      if (!openRef.current) Logger.info('editor_v2.console.open', { problemId, tab: next });
+      if (!openRef.current) {
+        Logger.info('editor_v2.console.open', { problemId, tab: next });
+        runtimeRef.current.onOpenChange?.(true);
+      }
       openRef.current = true;
       setOpen(true);
     },
@@ -97,12 +102,21 @@ export function useConsole(problem: Blind75Problem | undefined, runtime: Console
   );
   const closeConsole = React.useCallback(
     (reason: ConsoleCloseReason) => {
-      if (openRef.current) Logger.info('editor_v2.console.close', { problemId, reason });
+      if ((reason === 'back' || reason === 'plan-tab') && pendingRef.current) return;
+      if (openRef.current) {
+        Logger.info('editor_v2.console.close', { problemId, reason });
+        runtimeRef.current.onOpenChange?.(false);
+      }
       openRef.current = false;
       setOpen(false);
     },
     [problemId]
   );
+  const handleHardwareBack = React.useCallback(() => {
+    if (!openRef.current) return false;
+    closeConsole('back');
+    return true;
+  }, [closeConsole]);
   const setTab = React.useCallback((next: ConsoleTab) => setTabState(next), []);
   const select = React.useCallback((id: string) => problemId && store.getState().select(problemId, id), [problemId, store]);
   const addCase = React.useCallback(() => (problem ? store.getState().addCase(problem) : null), [problem, store]);
@@ -231,6 +245,7 @@ export function useConsole(problem: Blind75Problem | undefined, runtime: Console
     setEditorAttached,
     openConsole,
     closeConsole,
+    handleHardwareBack,
     setTab,
     select,
     addCase,

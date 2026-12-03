@@ -10,7 +10,7 @@ import { LeetCodeLiveContainer } from '../../di/LeetCodeContainer';
 import type { VoiceEditTransportPort } from '../../domain/ports';
 import { applyPlannedEdit, readBasis, type EditTarget } from '../../domain/editor/voiceEditPlan';
 import { STALE_EDIT, useVoiceApply } from '../useVoiceApply';
-import { useVoiceEdit } from '../useVoiceEdit';
+import { useVoiceEdit, type AutoApplyPlan } from '../useVoiceEdit';
 
 const STARTER = 'class Solution:\n    def isPalindrome(self, s: str) -> bool:\n        ';
 
@@ -66,16 +66,18 @@ type Mounted = ReturnType<typeof mount>;
 
 async function sendTypedInstruction({ result }: Mounted) {
   act(() => result.current.voiceEdit.startTextEdit('declare the result'));
+  let planned: AutoApplyPlan | undefined;
   await act(async () => {
-    await result.current.voiceEdit.confirmSend();
+    planned = await result.current.voiceEdit.confirmSend();
   });
   await waitFor(() => expect(['applied', 'choosing']).toContain(result.current.voiceEdit.state.phase));
+  return planned;
 }
 
-const applyFirst = ({ result }: Mounted) =>
+const applyFirst = ({ result }: Mounted, planned: AutoApplyPlan | undefined) =>
   act(async () => {
-    const alt = result.current.voiceEdit.consumeAutoApply() as EditAlternative;
-    await result.current.apply(alt);
+    if (!planned) throw new Error('Expected the planner to return an automatic edit');
+    await result.current.applyAutomatic(planned);
   });
 
 describe('useVoiceApply', () => {
@@ -88,10 +90,10 @@ describe('useVoiceApply', () => {
     // Given
     plan.mockResolvedValue(answer(alternative('alt-1', 0.95, '        return True')));
     const turn = mount();
-    await sendTypedInstruction(turn);
+    const planned = await sendTypedInstruction(turn);
 
     // When
-    await applyFirst(turn);
+    await applyFirst(turn, planned);
 
     // Then
     expect(turn.fake.text()).toBe(`${STARTER}return True`);
@@ -106,7 +108,7 @@ describe('useVoiceApply', () => {
     // Given a plan with no clear winner
     plan.mockResolvedValue(answer(alternative('alt-1', 0.6, '        return 1'), alternative('alt-2', 0.5, '        return 2')));
     const turn = mount();
-    await sendTypedInstruction(turn);
+    await expect(sendTypedInstruction(turn)).resolves.toBeUndefined();
     expect(turn.result.current.voiceEdit.state.phase).toBe('choosing');
 
     // When the second row is picked
@@ -123,11 +125,11 @@ describe('useVoiceApply', () => {
     // Given a planned turn and a keystroke that reached the editor afterwards
     plan.mockResolvedValue(answer(alternative('alt-1', 0.95, '        return True')));
     const turn = mount();
-    await sendTypedInstruction(turn);
+    const planned = await sendTypedInstruction(turn);
     turn.fake.userTypes('x');
 
     // When the plan is applied
-    await applyFirst(turn);
+    await applyFirst(turn, planned);
 
     // Then the turn ended in the error phase with the stale copy, once, and nothing was applied or recorded
     await waitFor(() => expect(turn.result.current.voiceEdit.state.phase).toBe('error'));
@@ -142,10 +144,10 @@ describe('useVoiceApply', () => {
     // Given a planned turn whose editor answers not-ready to the apply
     plan.mockResolvedValue(answer(alternative('alt-1', 0.95, '        return True')));
     const turn = mount({ applyEdit: async () => ({ ok: false, reason: 'not-ready', code: 'not-ready' }) });
-    await sendTypedInstruction(turn);
+    const planned = await sendTypedInstruction(turn);
 
     // When it is applied
-    await applyFirst(turn);
+    await applyFirst(turn, planned);
 
     // Then
     await waitFor(() => expect(turn.result.current.voiceEdit.state.phase).toBe('error'));
