@@ -1,14 +1,3 @@
-// features/coding-agent/src/state/serverConfigStore.ts
-//
-// Zustand store for the cached `server.probe` result and the derived
-// model-picker options. `load(gateway)` round-trips through the gateway's
-// `probe()` call; the settings sheet then calls `modelOptions(current)`
-// with the currently-bound `ModelSelection` so the picker can label the
-// active model and surface CLIs the thread is bound to but the probe
-// doesn't list. The wire `ServerProbeResult` is converted to the
-// `ServerProbeSummary` shape that `buildModelOptions` was ported against
-// — different shape, same data, kept inside this store so the contract
-// surface stays narrow.
 import { Logger } from '@lib/logging';
 import {
   buildModelOptions,
@@ -18,17 +7,10 @@ import {
   type ModelSelection,
 } from '../domain';
 import { ProviderName } from '@app/remote-chat-agent-contracts/orchestration';
-import { create } from 'zustand';
+import { queryOptions, skipToken, useQuery } from '@tanstack/react-query';
 import type { ServerProbeResult } from '@app/remote-chat-agent-contracts/orchestration';
 
 import type { OrchestrationGateway } from '../domain/ports';
-
-type ServerConfigState = {
-  probe: ServerProbeResult | null;
-  loading: boolean;
-  load: (gateway: OrchestrationGateway) => Promise<void>;
-  modelOptions: (current: ModelSelection | null) => CliModelGroup[];
-};
 
 function probeToSummary(probe: ServerProbeResult): ServerProbeSummary {
   const models: Partial<
@@ -50,29 +32,43 @@ function probeToSummary(probe: ServerProbeResult): ServerProbeSummary {
   };
 }
 
-export const useServerConfigStore = create<ServerConfigState>((set, get) => ({
-  probe: null,
-  loading: false,
-  load: async (gateway) => {
-    Logger.info('coding-agent.store.server_config.load', {});
-    set({ loading: true });
-    try {
-      const probe = await gateway.probe();
-      Logger.info('coding-agent.store.server_config.loaded', {
-        availableClis: probe.availableClis,
-        selectedCli: probe.selectedCli,
-      });
-      set({ probe, loading: false });
-    } catch (cause) {
-      Logger.withError(cause).warn(
-        'coding-agent.store.server_config.load_failed',
-      );
-      set({ loading: false });
-    }
-  },
-  modelOptions: (current) => {
-    const { probe } = get();
-    if (probe === null) return [];
-    return buildModelOptions(probeToSummary(probe), current);
-  },
-}));
+const gatewayIds = new WeakMap<OrchestrationGateway, number>();
+let nextGateway = 0;
+
+function gatewayId(gateway: OrchestrationGateway): number {
+  const known = gatewayIds.get(gateway);
+  if (known !== undefined) return known;
+  const id = nextGateway++;
+  gatewayIds.set(gateway, id);
+  return id;
+}
+
+function serverConfigQuery(gateway: OrchestrationGateway | null, enabled: boolean) {
+  return queryOptions({
+    queryKey: ['coding-agent', 'server-config', gateway ? gatewayId(gateway) : null],
+    queryFn: gateway && enabled ? async () => {
+      Logger.info('coding-agent.store.server_config.load', {});
+      try {
+        const probe = await gateway.probe();
+        Logger.info('coding-agent.store.server_config.loaded', {
+          availableClis: probe.availableClis,
+          selectedCli: probe.selectedCli,
+        });
+        return probeToSummary(probe);
+      } catch (error) {
+        Logger.withError(error).warn('coding-agent.store.server_config.load_failed');
+        throw error;
+      }
+    } : skipToken,
+    staleTime: Infinity,
+  });
+}
+
+export function useServerModelOptions(
+  gateway: OrchestrationGateway | null,
+  current: ModelSelection | null,
+  enabled: boolean,
+): CliModelGroup[] {
+  const { data: summary } = useQuery(serverConfigQuery(gateway, enabled));
+  return summary ? buildModelOptions(summary, current) : [];
+}

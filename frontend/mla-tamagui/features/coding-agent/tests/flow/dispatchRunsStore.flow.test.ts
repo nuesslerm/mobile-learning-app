@@ -1,97 +1,66 @@
-// features/coding-agent/tests/flow/dispatchRunsStore.flow.test.ts
-//
-// Flow-tier test (store driven through the fixture gateway) for `useDispatchRunsStore` — covers the three branches the
-// section's UI depends on: the happy-path list load via the fixture
-// gateway, the running fixture's per-call line growth, and the failure
-// branch where a rejecting gateway leaves the previous runs in place while
-// flipping `status` to `'error'` with the thrown message attached.
-import type { DispatchRunMeta } from '../../src/domain';
-import { FIXTURE_DISPATCH_RUN_IDS } from '../../src/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { DependencyOverridesProvider } from '@lib/app-di';
+import { FlowProviders, renderHook, waitFor } from '@lib/flow-test-harness';
+import { createElement, type ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 
+import { CodingAgentContainer } from '../../src/di/CodingAgentContainer';
 import { DispatchRunsGatewayError, type DispatchRunsGateway } from '../../src/domain/ports';
-import { createFixtureDispatchRunsGateway } from '../../src/testing';
-import { useDispatchRunsStore } from '../../src/state/dispatchRunsStore';
+import { useDispatchRun, useDispatchRuns } from '../../src/state/useDispatchRuns';
+import { createFixtureDispatchRunsGateway, FIXTURE_DISPATCH_RUN_IDS } from '../../src/testing';
+import { SkinHarness } from '../../src/testing/SkinHarness';
 
-describe('dispatchRunsStore', () => {
-  beforeEach(() => {
-    useDispatchRunsStore.setState({
-      runs: [],
-      details: {},
-      status: 'idle',
-      error: undefined,
+function wrapperFor(gateway: DispatchRunsGateway) {
+  const overrides = { 'coding-agent': { dispatchRuns: { gateway } } };
+  return function Wrapper({ children }: { children: ReactNode }) {
+    return createElement(FlowProviders, {
+      children: createElement(SkinHarness, {
+        children: createElement(DependencyOverridesProvider, {
+          overrides,
+          children: createElement(CodingAgentContainer, { children }),
+        }),
+      }),
     });
-  });
+  };
+}
 
-  it('given the fixture gateway, when loadRuns resolves, then runs are filled and status becomes ready', async () => {
-    // Given the fixture gateway
+describe('dispatch run queries', () => {
+  it('given the fixture gateway, when the list is observed, then the fixture runs appear and the list is ready', async () => {
+    // Given
     const gateway = createFixtureDispatchRunsGateway();
 
-    // When loadRuns resolves
-    await useDispatchRunsStore.getState().loadRuns(gateway);
+    // When
+    const { result } = renderHook(useDispatchRuns, { wrapper: wrapperFor(gateway) });
 
-    // Then runs are filled and status becomes ready
-    const state = useDispatchRunsStore.getState();
-    expect(state.runs.length).toBeGreaterThan(0);
-    expect(state.status).toBe('ready');
+    // Then
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.runs.length).toBeGreaterThan(0);
   });
 
-  it('given the running fixture, when loadRun runs twice, then detail lines grow by 2', async () => {
-    // Given the fixture gateway and the running fixture
+  it('given a running fixture, when detail polls, then the next two lines appear', async () => {
+    // Given
     const gateway = createFixtureDispatchRunsGateway();
-    const runId = FIXTURE_DISPATCH_RUN_IDS.running;
-
-    // When loadRun runs twice
-    await useDispatchRunsStore.getState().loadRun(gateway, runId);
-    const firstLength =
-      useDispatchRunsStore.getState().details[runId]?.lines.length ?? 0;
+    const { result } = renderHook(() => useDispatchRun(FIXTURE_DISPATCH_RUN_IDS.running), { wrapper: wrapperFor(gateway) });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    const firstLength = result.current.detail?.lines.length ?? 0;
     expect(firstLength).toBeGreaterThan(0);
 
-    await useDispatchRunsStore.getState().loadRun(gateway, runId);
-    const secondLength =
-      useDispatchRunsStore.getState().details[runId]?.lines.length ?? 0;
-
-    // Then detail lines grow by 2
-    expect(secondLength - firstLength).toBe(2);
+    // When / Then
+    await waitFor(() => expect(result.current.detail?.lines.length).toBe(firstLength + 2), { timeout: 5000 });
   });
 
-  it('given a gateway whose listRuns rejects, when loadRuns is invoked, then status becomes error and previous runs are kept', async () => {
-    // Given a previously successful list and a gateway whose listRuns rejects
-    const previousRuns: DispatchRunMeta[] = [
-      {
-        runId: 'kept-run',
-        prompt: 'previous',
-        agent: null,
-        caller: null,
-        claudeSessionId: null,
-        model: null,
-        startedAt: '2026-01-01T00:00:00.000Z',
-        finishedAt: null,
-        status: 'running',
-        ok: null,
-        tokens: null,
-        cost: null,
-        durationMs: null,
-      },
-    ];
-    useDispatchRunsStore.setState({ runs: previousRuns, status: 'ready' });
+  it('given a list that loaded, when the next poll rejects, then the previous runs remain visible with the error', async () => {
+    // Given
+    const fixture = createFixtureDispatchRunsGateway();
+    const previousRuns = await fixture.listRuns();
+    const listRuns = vi.fn<DispatchRunsGateway['listRuns']>()
+      .mockResolvedValueOnce(previousRuns)
+      .mockRejectedValue(new DispatchRunsGatewayError('listRuns: schema_failed', 0));
+    const { result } = renderHook(useDispatchRuns, { wrapper: wrapperFor({ ...fixture, listRuns }) });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
 
-    const rejectingGateway: DispatchRunsGateway = {
-      listRuns: async () => {
-        throw new DispatchRunsGatewayError('listRuns: schema_failed', 0);
-      },
-      getRun: async () => {
-        throw new Error('unused');
-      },
-    };
-
-    // When loadRuns is invoked
-    await useDispatchRunsStore.getState().loadRuns(rejectingGateway);
-
-    // Then status becomes error and previous runs are kept
-    const state = useDispatchRunsStore.getState();
-    expect(state.status).toBe('error');
-    expect(state.runs).toBe(previousRuns);
-    expect(state.error).toBeDefined();
+    // When / Then
+    await waitFor(() => expect(result.current.status).toBe('error'), { timeout: 8000 });
+    expect(result.current.runs).toEqual(previousRuns);
+    expect(result.current.error).toBe('listRuns: schema_failed');
   });
 });

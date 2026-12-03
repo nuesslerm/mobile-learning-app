@@ -1,107 +1,84 @@
-// features/coding-agent/src/state/useDispatchRuns.ts
-//
-// Integration hooks that bind the dispatch-runs section to a transport:
-// `useDispatchRuns(transport)` polls the list every 5000 ms while mounted,
-// `useDispatchRun(transport, runId)` polls the detail every 1500 ms while
-// `details[runId]?.status === 'running'` (and once otherwise). The gateway
-// itself is resolved with `useMemo` against the transport — `'fixture'`
-// always binds to `createFixtureDispatchRunsGateway()`, anything else tries
-// the agent base URL and falls back to undefined when the runtime
-// hasn't been configured, in which case `enabled` flips to false and the UI
-// hides the section. Every selector reads one field from the store so the
-// zustand v5 reference-equality check stays stable.
-import { useEffect } from 'react';
 import { Logger } from '@lib/logging';
-import type {
-  DispatchRunDetail,
-  DispatchRunMeta,
-} from '../domain';
+import { queryOptions, skipToken, useQuery } from '@tanstack/react-query';
 
-import {
-  useDispatchRunsStore,
-  type DispatchRunsStatus,
-} from '../state/dispatchRunsStore';
+import type { DispatchRunDetail, DispatchRunMeta } from '../domain';
+import type { DispatchRunsGateway } from '../domain/ports';
 import { useCodingAgentPorts } from './ports';
 
 const LIST_POLL_MS = 5000;
 const DETAIL_POLL_MS = 1500;
+const EMPTY_RUNS: DispatchRunMeta[] = [];
+type DispatchRunsStatus = 'idle' | 'loading' | 'ready' | 'error';
 
-export type UseDispatchRunsResult = {
-  runs: DispatchRunMeta[];
-  status: DispatchRunsStatus;
-  error?: string;
-  enabled: boolean;
-};
-
-export type UseDispatchRunResult = {
-  detail: DispatchRunDetail | undefined;
-  status: DispatchRunsStatus;
-  error?: string;
-};
-
-// Without the base URL the section vanishes and a run screen stays empty: say why, once per mount.
-function logDisabled(): void {
-  Logger.info('coding-agent.dispatch_runs.disabled', {
-    reason: 'agent-base-url-unset',
+function dispatchRunsQuery(gateway: DispatchRunsGateway | undefined) {
+  const queryKey = ['coding-agent', 'dispatch-runs', 'list'] as const;
+  return queryOptions({
+    queryKey,
+    queryFn: gateway ? async ({ client }) => {
+      const previous = client.getQueryState<DispatchRunMeta[]>(queryKey);
+      const started = Date.now();
+      try {
+        const runs = await gateway.listRuns();
+        if (previous?.status !== 'success' || previous.data?.length !== runs.length) {
+          Logger.info('coding-agent.dispatch_runs.loaded', { op: 'listRuns', count: runs.length, ms: Date.now() - started });
+        }
+        return runs;
+      } catch (error) {
+        Logger.withError(error).withMetadata({ op: 'loadRuns' }).debug('coding-agent.store.dispatch_runs.load_runs_failed');
+        throw error;
+      }
+    } : skipToken,
+    refetchInterval: gateway ? LIST_POLL_MS : false,
+    refetchIntervalInBackground: true,
   });
 }
 
-export function useDispatchRuns(): UseDispatchRunsResult {
+function dispatchRunQuery(gateway: DispatchRunsGateway | undefined, runId: string) {
+  const queryKey = ['coding-agent', 'dispatch-runs', 'detail', runId] as const;
+  return queryOptions({
+    queryKey,
+    queryFn: gateway ? async ({ client }) => {
+      const previous = client.getQueryState<DispatchRunDetail>(queryKey);
+      const started = Date.now();
+      try {
+        const detail = await gateway.getRun(runId);
+        if (previous?.status !== 'success' || previous.data?.status !== detail.status) {
+          Logger.info('coding-agent.dispatch_runs.loaded', { op: 'getRun', runId, status: detail.status, ms: Date.now() - started });
+        }
+        return detail;
+      } catch (error) {
+        Logger.withError(error).withMetadata({ op: 'loadRun', runId }).debug('coding-agent.store.dispatch_runs.load_run_failed');
+        throw error;
+      }
+    } : skipToken,
+    refetchInterval: (query) => query.state.data?.status === 'running' ? DETAIL_POLL_MS : false,
+    refetchIntervalInBackground: true,
+  });
+}
+
+function runStatus(status: 'pending' | 'success' | 'error', enabled: boolean): DispatchRunsStatus {
+  if (!enabled) return 'idle';
+  if (status === 'pending') return 'loading';
+  return status === 'success' ? 'ready' : 'error';
+}
+
+export function useDispatchRuns() {
   const { gateway } = useCodingAgentPorts().dispatchRuns;
-  const runs = useDispatchRunsStore((state) => state.runs);
-  const status = useDispatchRunsStore((state) => state.status);
-  const error = useDispatchRunsStore((state) => state.error);
-
-  useEffect(() => {
-    if (gateway === undefined) {
-      logDisabled();
-      return;
-    }
-    void useDispatchRunsStore.getState().loadRuns(gateway);
-    const interval = setInterval(() => {
-      void useDispatchRunsStore.getState().loadRuns(gateway);
-    }, LIST_POLL_MS);
-    return () => {
-      clearInterval(interval);
-    };
-  }, [gateway]);
-
+  const query = useQuery(dispatchRunsQuery(gateway));
   return {
-    runs,
-    status,
-    error,
+    runs: query.data ?? EMPTY_RUNS,
+    status: runStatus(query.status, gateway !== undefined),
+    error: query.error?.message,
     enabled: gateway !== undefined,
   };
 }
 
-export function useDispatchRun(runId: string): UseDispatchRunResult {
+export function useDispatchRun(runId: string) {
   const { gateway } = useCodingAgentPorts().dispatchRuns;
-  const detail = useDispatchRunsStore((state) => state.details[runId]);
-  const status = useDispatchRunsStore((state) => state.status);
-  const error = useDispatchRunsStore((state) => state.error);
-
-  useEffect(() => {
-    if (gateway === undefined) {
-      logDisabled();
-      return;
-    }
-    void useDispatchRunsStore.getState().loadRun(gateway, runId);
-  }, [gateway, runId]);
-
-  useEffect(() => {
-    if (gateway === undefined) return;
-    if (detail?.status !== 'running') return;
-    const interval = setInterval(() => {
-      void useDispatchRunsStore.getState().loadRun(gateway, runId);
-    }, DETAIL_POLL_MS);
-    return () => {
-      clearInterval(interval);
-    };
-  }, [gateway, runId, detail?.status]);
-
+  const query = useQuery(dispatchRunQuery(gateway, runId));
   return {
-    detail,
-    status,
-    error,
+    detail: query.data,
+    status: runStatus(query.status, gateway !== undefined),
+    error: query.error?.message,
   };
 }
