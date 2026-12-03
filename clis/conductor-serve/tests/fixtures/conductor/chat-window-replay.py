@@ -551,6 +551,7 @@ def discover(args):
         "workspaces": int(state != "empty"), "openChats": open_chats, "closedChats": closed_chats})
     deadline = time.monotonic() + 1200
     session = {"flow": "workspace-navigation", "run": task["hostedRun"], "seed": task["seed"], "segments": []}
+    tried_controls = set(baseline.get("recordedControls", []))
     empty_segments = 0
     exhausted_start = False
     while not exhausted_start and empty_segments < 2 and deadline - time.monotonic() >= 30:
@@ -560,7 +561,7 @@ def discover(args):
         attempt = {**task, "attempt": identifier, "flow": session["flow"],
                    "goal": "Explore previously unrecorded workspace, chat, history and composer navigation.",
                    "discovery": {"coverage": "../coverage.json", "seconds": int(deadline - time.monotonic()),
-                                 "recordedControls": baseline.get("recordedControls", []),
+                                 "recordedControls": sorted(tried_controls),
                                  "previousFlows": [baseline["flow"]]}}
         (args.out / "attempt.json").write_text(json.dumps(attempt, indent=2))
         segment = {"attempt": identifier, "artifact": os.getenv("SEGMENT_ARTIFACT", "desktop-discovery-segments")}
@@ -588,11 +589,14 @@ def discover(args):
                 raise ValueError("Missing discovery video")
             trace = report_dir / "run.inputs.jsonl"
             inputs = verify_agent_inputs(report, trace, attempt)
+            segment["verifiedInputs"] = inputs
             if not count and not inputs and report.get("stop") != "reset":
                 raise ValueError("Empty discovery segment without a reset")
             recording = {"run": task["hostedRun"], "attempt": identifier, "artifact": segment["artifact"],
                          "cassette": segment["cassette"], **evidence}
             segment.update(summarize_route(report["actions"], screens, routes, recording))
+            if pending := segment.get("pendingNavigation"):
+                tried_controls.add(pending["target"])
             if route := segment.get("route"):
                 variants = captures.setdefault(route, {})
                 digest = segment["contentHash"]
@@ -624,7 +628,10 @@ def discover(args):
             session["stop"] = segment["stop"]
             break
     else:
-        session["stop"] = "no-new-coverage" if exhausted_start or empty_segments == 2 else "time-budget"
+        if empty_segments == 2 and session["segments"][-1].get("pendingNavigation"):
+            session["stop"] = "loading-timeout"
+        else:
+            session["stop"] = "no-new-coverage" if exhausted_start or empty_segments == 2 else "time-budget"
     (root / "session.json").write_text(json.dumps(session, indent=2))
 
 

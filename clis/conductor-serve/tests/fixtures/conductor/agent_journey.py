@@ -325,11 +325,19 @@ def journey(args):
                 sent_input = True
                 if target in controls:
                     time.sleep(0.35)
-                    after, next_controls = screen(read_screen(settle_loading=bool(discovery)))
+                    destination = read_screen(settle_loading=bool(discovery))
+                    after, next_controls = screen(destination)
                     settle_by = min(deadline, time.monotonic() + 1)
                     while discovery and after == state and time.monotonic() < settle_by:
                         time.sleep(min(0.15, max(0, settle_by - time.monotonic())))
-                        after, next_controls = screen(read_screen(settle_loading=bool(discovery)))
+                        destination = read_screen(settle_loading=bool(discovery))
+                        after, next_controls = screen(destination)
+                    record.update(screen=state, target=controls[target], nextScreen=after)
+                    if discovery and not next_controls and LOADING_STATUS.search(destination):
+                        record["stillLoading"] = True
+                        report["stop"] = "time-budget" if time.monotonic() >= deadline else "loading-timeout"
+                        save_coverage(args.out / "coverage.json", memory)
+                        break
                     observe(memory, after, next_controls)
                     recorded_controls.add(controls[target])
                     edge = known[controls[target]]
@@ -341,7 +349,6 @@ def journey(args):
                     edge.setdefault(after, {"attempt": attempt, "step": len(report["actions"]),
                                             "run": task.get("hostedRun")})
                     report["observedScreens"].setdefault(after, sorted(next_controls.values()))
-                    record.update(screen=state, target=controls[target], nextScreen=after)
                     if not discovery:
                         record["sameScreen"] = state == after
                         record["appeared"] = sorted(set(next_controls.values()) - set(controls.values()))[:12]

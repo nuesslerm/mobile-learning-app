@@ -118,11 +118,13 @@ def merge_coverage(screens, other):
 
 
 def summarize_route(actions, screens, routes, recording):
-    steps = [(a["screen"], a["target"], a["nextScreen"]) for a in actions if "nextScreen" in a]
+    steps = [(a["screen"], a["target"], a["nextScreen"]) for a in actions if "nextScreen" in a and not a.get("stillLoading")]
     fresh = {(state, name, target) for state, name, target in steps
              if target not in screens.get(state, {}).get(name, {})}
     summary = {"newTransitions": len(fresh), "repeatedTransitions": len(steps) - len(fresh)}
-    if steps:
+    if actions and actions[-1].get("stillLoading"):
+        summary["pendingNavigation"] = {"screen": actions[-1]["screen"], "target": actions[-1]["target"]}
+    elif steps:
         key = sha256(json.dumps(steps, separators=(",", ":")).encode()).hexdigest()
         summary["route"] = key
         if key in routes:
@@ -158,8 +160,8 @@ def compare_sessions(root, expected_seeds):
         seeds[state] = {
             "stop": session.get("stop", "incomplete"),
             "segments": len(segments),
-            "verifiedInputs": sum(segment["newTransitions"] + segment["repeatedTransitions"]
-                                  for segment in verified if "repeatedTransitions" in segment),
+            "verifiedInputs": sum(segment.get("verifiedInputs", segment.get("newTransitions", 0) + segment.get("repeatedTransitions", 0))
+                                  for segment in verified),
             "newTransitions": sum(segment.get("newTransitions", 0) for segment in verified),
             "untriedControls": sum(not outcomes for actions in screens.values() for outcomes in actions.values()),
             "newCommands": sorted({cmd for segment in verified for cmd in segment.get("newCommands", [])}),
@@ -190,6 +192,8 @@ def compare_sessions(root, expected_seeds):
                 })
                 continue
             if not segment.get("route") or not segment.get("contentHash"):
+                if "pendingNavigation" in segment:
+                    recording["pendingNavigation"] = segment["pendingNavigation"]
                 seeds[state]["unclassifiedAttempts"].append(recording)
                 continue
             routes = flows.setdefault(session["flow"], {})
