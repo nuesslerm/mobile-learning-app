@@ -2,7 +2,7 @@ import { Icon } from '@lib/skin/ui';
 import { Logger } from '@lib/logging';
 import type { IconName } from '@lib/skin';
 import * as React from 'react';
-import { useEffect, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { View, type ViewStyle, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -117,6 +117,7 @@ function buildPositions<T>(
 function Row<T>({
   item,
   id,
+  index,
   positions,
   rowHeight,
   count,
@@ -133,6 +134,7 @@ function Row<T>({
 }: {
   item: T;
   id: string;
+  index: number;
   positions: SharedValue<Positions>;
   rowHeight: number;
   count: SharedValue<number>;
@@ -148,7 +150,7 @@ function Row<T>({
   renderItem: (item: T, handle: ReactNode) => ReactNode;
 }) {
   const isActive = useSharedValue(false);
-  const top = useSharedValue(positions.value[id] * rowHeight);
+  const top = useSharedValue(index * rowHeight);
   const startTop = useSharedValue(0);
   const startScroll = useSharedValue(0);
   const translation = useSharedValue(0);
@@ -158,7 +160,7 @@ function Row<T>({
   useAnimatedReaction(
     () => positions.value[id],
     (pos) => {
-      if (!isActive.value) {
+      if (pos !== undefined && !isActive.value) {
         top.value = withSpring(pos * rowHeight, springGentle);
       }
     },
@@ -268,22 +270,31 @@ export function ReorderableList<T>({
 }: ReorderableListProps<T>) {
   const { height: windowHeight } = useWindowDimensions();
   const ownScrollOffset = useSharedValue(0);
-  const positions = useSharedValue<Positions>(
-    buildPositions(data, keyExtractor)
-  );
-  const count = useSharedValue(data.length);
-  // Re-sync the index map + count when the data set changes (add/remove/reset).
-  // Prop-reaction: shared values can't be written during render (Reanimated
-  // strict mode); sync them from an effect keyed on a stable data signature.
-  const signature = React.useMemo(
-    () => data.map(keyExtractor).join('|'),
+  const dataOrder = React.useMemo(
+    () => ({
+      positions: buildPositions(data, keyExtractor),
+      count: data.length,
+      signature: JSON.stringify(data.map(keyExtractor)),
+    }),
     [data, keyExtractor]
   );
-  useEffect(() => {
-    Logger.info('reorder.data_resynced', { count: data.length, signature });
-    positions.value = buildPositions(data, keyExtractor);
-    count.value = data.length;
-  }, [signature, data, keyExtractor, positions, count]);
+  const positions = useSharedValue(dataOrder.positions);
+  const count = useSharedValue(dataOrder.count);
+  const reportDataResync = React.useCallback((size: number, signature: string) => {
+    Logger.info('reorder.data_resynced', { count: size, signature });
+  }, []);
+  const appliedSignature = useSharedValue<string | null>(null);
+  useAnimatedReaction(
+    () => dataOrder,
+    (order) => {
+      if (appliedSignature.value === order.signature) return;
+      appliedSignature.value = order.signature;
+      positions.value = order.positions;
+      count.value = order.count;
+      runOnJS(reportDataResync)(order.count, order.signature);
+    },
+    [dataOrder, reportDataResync]
+  );
 
   const commit = () => {
     const pos = positions.value;
@@ -295,13 +306,14 @@ export function ReorderableList<T>({
 
   return (
     <View testID="ReorderableList" style={{ height: data.length * rowHeight }}>
-      {data.map((item) => {
+      {data.map((item, index) => {
         const id = keyExtractor(item);
         return (
           <Row
             key={id}
             item={item}
             id={id}
+            index={index}
             positions={positions}
             rowHeight={rowHeight}
             count={count}

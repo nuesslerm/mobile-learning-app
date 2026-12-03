@@ -14,6 +14,7 @@ export type BlockModelState = {
 };
 
 export type UseBlockModel = BlockModelState & {
+  getModel: () => BlockModel | null;
   /** reads the editor again, after the one in flight if there is one */
   refresh: () => void;
   /** keeps the model as it is, whatever the editor does, until `release`: a drag in flight must not see its rows change under it */
@@ -99,6 +100,7 @@ function createBlockModelStore(editor: BlockEditor | null) {
       };
     },
     getSnapshot: () => snapshot,
+    getModel: () => snapshot.model,
     refresh: () => refresher?.request(),
     hold: () => { held = true; },
     release: () => {
@@ -116,5 +118,5 @@ const getServerSnapshot = () => WAITING;
 export function useBlockModel(editor: BlockEditor | null): UseBlockModel {
   const store = useMemo(() => createBlockModelStore(editor), [editor]);
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, getServerSnapshot);
-  return { ...state, refresh: store.refresh, hold: store.hold, release: store.release };
+  return { ...state, getModel: store.getModel, refresh: store.refresh, hold: store.hold, release: store.release };
 }

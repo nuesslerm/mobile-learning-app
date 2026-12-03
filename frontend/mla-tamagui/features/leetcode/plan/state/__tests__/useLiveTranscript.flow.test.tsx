@@ -84,7 +84,7 @@ describe('useLiveTranscript', () => {
       deferreds[0]?.({ transcript: 'alpha', wallMs: 10 });
       deferreds[2]?.({ transcript: 'gamma', wallMs: 30 });
       deferreds[1]?.({ transcript: 'beta', wallMs: 20 });
-      await stopPromise;
+      await expect(stopPromise).resolves.toBe('alpha beta gamma');
     });
 
     // Then all three chunks were sent in order and appended in chunk order

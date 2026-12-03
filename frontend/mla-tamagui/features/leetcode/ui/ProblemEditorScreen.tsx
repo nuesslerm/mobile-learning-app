@@ -148,11 +148,6 @@ function ProblemEditorContent({
     startupInput.current?.blur();
     editorRef.current?.blur();
   }, [problem?.id]);
-  // the buffer and the language as they are now, for a run that finishes after the person has gone on typing
-  const latestBufferRef = React.useRef({ text: editorText, lang });
-  React.useEffect(() => {
-    latestBufferRef.current = { text: editorText, lang };
-  }, [editorText, lang]);
   const aiEdit = useLeetCodeFlag('aiEdit');
   const scrollRef = React.useRef<ScrollViewInstance>(null);
   const errorJump = useErrorJump(editorRef);
@@ -163,7 +158,7 @@ function ProblemEditorContent({
   const consoleRuntime = {
     runner,
     editor: () => startupBuffer === null ? editorRef.current : null,
-    latest: () => latestBufferRef.current,
+    latest: () => ({ text: editorText, lang }),
     dismissKeyboard: dismissEditorKeyboard,
     errorJump,
     onRevealed: scrollToEditor,
@@ -372,7 +367,7 @@ function ProblemEditorContent({
   }, [lang, onWorkspaceApi, editorTarget, applyAt, showEdit]);
 
   React.useEffect(() => {
-    onBlocksSource?.({ editorRef, language: editorLanguage, ready: editorReady });
+    onBlocksSource?.({ editor: editorRef.current?.api() ?? null, language: editorLanguage, ready: editorReady });
   }, [onBlocksSource, editorLanguage, editorReady]);
 
   const handleDiffToggle = React.useCallback(
