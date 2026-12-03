@@ -66,11 +66,13 @@ def observe(screens, state, controls):
     return actions
 
 
-def route_to_frontier(screens, state):
+def route_to_frontier(screens, state, repeats):
     queue = [(state, None)]
     seen = {state}
     for current, first in queue:
         for name, outcomes in screens.get(current, {}).items():
+            if repeats.get((current, name), 0) >= 2:
+                continue
             if not outcomes:
                 return first or name
             for target in outcomes:

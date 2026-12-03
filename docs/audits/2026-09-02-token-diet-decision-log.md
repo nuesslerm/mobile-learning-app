@@ -4822,3 +4822,7 @@ The first hosted agent attempt ended with the Help menu open and zero workspaces
 ## 2026-12-03 · Discover icon-only desktop controls (#108)
 
 On a local Chromium tab strip with two icon-only buttons, discovery previously reset after eight seconds without tapping either. With visual hints enabled, OpenCode used the saved History coverage and tapped the untried plus in 2.87 s. The browser lifecycle e2e verified that ordinary snapshots keep their refs and hidden icons get no hint. A separate complete workspace-chat UI fixture used the actual task prompt and recorded two application requests through Mimic. A malformed planner reply interrupted one trial. Reading OpenCode's JSON event stream and allowing one fresh decision on malformed output passed the full journey in five taps, with a 22.80 s H.264 recording and a verified two-exchange cassette. A fault-injection probe verified that retrying an invalid reply followed by a changed control produced exactly one correctly attributed input.
+
+## 2026-12-03 · Revisit navigation hubs while discovery is making progress (#108)
+
+A headless Chromium fixture exposed five journeys behind one menu. With the same deterministic choice of first available action, the old driver returned Home three times and reset with two journeys untouched. Counting repeated actions since the last new transition let the driver complete all five in one segment (15 taps, 6.96 s of video). The driver excludes an action from routing after two repeats without progress and restores its eligibility when it records a new transition.

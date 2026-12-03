@@ -151,7 +151,7 @@ def journey(args):
         recording = True
         discovery = task.get("discovery")
         memory = read_coverage(args.task.parent / discovery["coverage"]) if discovery else {}
-        segment_visits = {}
+        repeats = {}
         consecutive_planner_failures = 0
         started = time.monotonic()
         deadline = started + (discovery["seconds"] if discovery else 360)
@@ -168,14 +168,18 @@ def journey(args):
             context = None
             if discovery:
                 untried = {ref: name for ref, name in controls.items() if not known[name]}
-                route = route_to_frontier(memory, state)
-                choices = untried or {ref: name for ref, name in controls.items()
-                                      if name == route or name.split(" ", 1)[1] in ("Back", "Close", "Home", "Cancel", "Escape")}
-                if segment_visits.get(state, 0) >= 3 and not untried:
-                    choices = {}
+                route = route_to_frontier(memory, state, repeats)
+                if untried:
+                    choices = untried
+                elif route:
+                    choices = {ref: name for ref, name in controls.items() if name == route}
+                else:
+                    back = {"Back", "Close", "Home", "Cancel", "Escape"}
+                    choices = {ref: name for ref, name in controls.items()
+                               if name.split(" ", 1)[1] in back and repeats.get((state, name), 0) < 2}
                 context = {"choices": choices, "recorded": {name: list(results) for name, results in known.items() if results},
                            "routeToFrontier": route, "previousFlows": discovery["previousFlows"]}
-            if discovery and not controls and not segment_visits and time.monotonic() - started < 8:
+            if discovery and not controls and not report["actions"] and time.monotonic() - started < 8:
                 time.sleep(0.5)
                 continue
             if discovery and not context["choices"]:
@@ -218,11 +222,15 @@ def journey(args):
                     after, next_controls = screen(call("snapshot", controlHints=True)["yaml"])
                     observe(memory, after, next_controls)
                     edge = known[controls[target]]
+                    transition = (state, controls[target])
+                    if after in edge:
+                        repeats[transition] = repeats.get(transition, 0) + 1
+                    else:
+                        repeats.clear()
                     edge.setdefault(after, {"attempt": attempt, "step": len(report["actions"]),
                                             "run": task.get("hostedRun")})
                     record.update(screen=state, target=controls[target], nextScreen=after)
                     save_coverage(args.out / "coverage.json", memory)
-                    segment_visits[state] = segment_visits.get(state, 0) + 1
             elif "reset" in action:
                 report["stop"] = "reset"
                 break
