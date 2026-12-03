@@ -276,10 +276,11 @@ def journey(args):
                     if discovery and time.monotonic() >= deadline:
                         report["stop"] = "time-budget"
                         break
-                    if discovery and isinstance(error, TimeoutError):
+                    if discovery and (isinstance(error, TimeoutError) or consecutive_planner_failures >= 2):
                         ref = min(choices, key=lambda ref: choices[ref].partition(" ")[2] in BACK_CONTROLS)
                         action = control_action(ref)
-                        selection = "planner-timeout-fallback"
+                        selection = ("planner-timeout-fallback" if isinstance(error, TimeoutError)
+                                     else "invalid-decision-fallback")
                         consecutive_planner_failures = 0
                     elif consecutive_planner_failures >= 2 or time.monotonic() >= deadline:
                         raise
