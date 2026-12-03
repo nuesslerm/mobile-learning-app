@@ -445,7 +445,7 @@ def compare_workspace_attempts(args):
         raise RuntimeError("Incomplete workspace-chat comparison")
 
 
-def verify_zero_exchange_segment(report, trace):
+def verify_discovery_inputs(report, trace, interactions):
     inputs = []
     for action in report["actions"]:
         if "tap" in action or "press" in action:
@@ -456,8 +456,10 @@ def verify_zero_exchange_segment(report, trace):
     events = [json.loads(line) for line in trace.read_text().splitlines()] if trace.exists() else []
     observed = [(event["kind"], event.get("ref") if event["kind"] == "tap" else event.get("key"))
                 for event in events]
-    if not report.get("ok") or observed != inputs or (not inputs and report.get("stop") != "reset"):
-        raise ValueError("Unverified UI journey with zero recorded exchanges")
+    if not report.get("ok") or observed != inputs:
+        raise ValueError("Discovery input trace disagrees with the completed journey")
+    if not interactions and not inputs and report.get("stop") != "reset":
+        raise ValueError("Empty discovery segment without a reset")
 
 
 def discover(args):
@@ -537,24 +539,24 @@ def discover(args):
             run("reference", args, args.out / "cassette", attempt)
         except (RuntimeError, ValueError, OSError, sqlite3.Error, subprocess.SubprocessError) as error:
             segment["error"] = type(error).__name__
+        report_dir = args.out / "reference"
+        evidence = {key: str(path.relative_to(root)) for key, filename in
+                    (("video", "run.mp4"), ("trace", "run.inputs.jsonl"), ("decisions", "report.json"))
+                    if (path := report_dir / filename).is_file()}
+        segment.update(evidence)
         try:
             cassette = Path("verified") / identifier / "cassette"
             count, captured_commands = archive_recording(args.out, root / cassette, allow_empty=True)
             manifest = json.loads((root / cassette / "cassette.json").read_text())
             segment.update(interactions=count, cassette=str(cassette), contentHash=manifest["content_hash"])
-            report_dir = args.out / "reference"
             report = json.loads((report_dir / "report.json").read_text())
             segment["stop"] = report.get("stop", report.get("error"))
             if not (report_dir / "run.mp4").stat().st_size:
                 raise ValueError("Missing discovery video")
-            has_input = any("tap" in action or "press" in action for action in report["actions"])
             trace = report_dir / "run.inputs.jsonl"
-            if count == 0:
-                verify_zero_exchange_segment(report, trace)
-            elif has_input and not trace.stat().st_size:
-                raise ValueError("Missing discovery trace")
+            verify_discovery_inputs(report, trace, count)
             recording = {"run": task["hostedRun"], "attempt": identifier, "artifact": segment["artifact"],
-                         "cassette": segment["cassette"]}
+                         "cassette": segment["cassette"], **evidence}
             segment.update(summarize_route(report["actions"], screens, routes, recording))
             if route := segment.get("route"):
                 variants = captures.setdefault(route, {})
