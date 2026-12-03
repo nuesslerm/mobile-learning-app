@@ -5108,3 +5108,7 @@ On the pinned stock fixture the shared baseline passed 17 inputs in 14.2 s, and 
 ### 2026-12-04 — Record native Claude Retry
 
 The guarded Sonnet 4.6 fixture passed six browser inputs in 10.5 s with zero live model calls. The provider observed one failed delivery, then a completed retry carrying the exact user text in the same provider session. The verifier rejects a changed prompt, changed session or second failure. All 556 native calls received replies, and the sanitized recording passed readback. Keep the provider variant in the stock action inventory.
+
+### 2026-12-04 — Check native capture while discovery is running
+
+The Conductor history flow verifies a live request and its matching reply before the cassette exists. It also verifies that the trace omits the native chat and reply payloads. The focused set passed nine flows in 6.31 s with zero model calls. The browser fixture checks pending, answered and closed-without-reply counts without re-reading prior trace lines. Keep final cassette verification after the recorder has drained.

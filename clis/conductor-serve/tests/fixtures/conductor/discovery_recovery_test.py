@@ -120,5 +120,30 @@ class DiscoveryRecoveryTest(unittest.TestCase):
             self.assertEqual(attempted, ["e1", "e2", next(iter(recovery.values()))])
 
 
+    def test_live_capture_separates_pending_from_unanswered_requests(self):
+        from recording_progress import CaptureProgress
+
+        # Given two sockets with the same request label and a reply that is still being written.
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "trace.jsonl"
+            def frame(direction, envelope, connection):
+                return json.dumps({"kind": "ws.frame", "connection": connection, "request": "r1",
+                                   "direction": direction, "envelope": envelope})
+
+            path.write_text(frame("c2s", "conductor.invoke", "c1") + "\n"
+                            + frame("c2s", "conductor.invoke", "c2") + "\n"
+                            + frame("s2c", "conductor.response.error", "c2"))
+            progress = CaptureProgress(path)
+            before = progress.snapshot()
+            self.assertEqual((before["requests"], before["replies"], before["pending"]), (2, 0, 2))
+
+            # When the reply completes and the other socket closes, then only its request is unanswered.
+            with path.open("a") as out:
+                out.write("\n" + json.dumps({"kind": "ws.close", "connection": "c1", "tcp": True}) + "\n")
+            after = progress.snapshot()
+            self.assertEqual((after["requests"], after["replies"], after["pending"], after["unanswered"]), (2, 1, 0, 1))
+            self.assertEqual(progress.snapshot(), after)
+
+
 if __name__ == "__main__":
     unittest.main()

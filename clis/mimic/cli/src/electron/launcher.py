@@ -208,6 +208,9 @@ def browser_journey(app, port_file, session, script, output, publish, env, prepa
         command = [WF, "browser", "test", script, "--cdp-endpoint", cdp, "--test-output-dir", output]
         driver_env = {**env, "WF_BROWSER_NO_START": "1"}
         if journey_driver:
+            trace = session / "recording.trace.jsonl"
+            if trace.is_file():
+                driver_env["WF_MIMIC_RECORD_TRACE"] = str(trace)
             if "WF_JOURNEY_PLANNER" in os.environ:
                 driver_env["WF_JOURNEY_PLANNER"] = os.environ["WF_JOURNEY_PLANNER"]
             command = [journey_driver, "--task", script, "--daemon-url", url, "--cdp-endpoint", cdp, "--out", output]
@@ -226,13 +229,14 @@ def browser_journey(app, port_file, session, script, output, publish, env, prepa
         return cdp, test.returncode, bundle
 
 
-def start_recorder(app, stack, env, session, record_set, masks):
+def start_recorder(app, stack, env, session, record_set, masks, trace_live):
     port = wait_for(app, f"{profile.NAME} native server", lambda: int((session / "native-port").read_text()))
     ready = session / "record-ready"
-    child = stack.enter_context(process([
-        MIMIC, "mimic", "proxy", "record", "--set", record_set, "--mask", masks,
-        "--upstream", f"http://127.0.0.1:{port}", "--listen", "127.0.0.1:0", "--ready", ready
-    ], env, stdout=subprocess.PIPE))
+    command = [MIMIC, "mimic", "proxy", "record", "--set", record_set, "--mask", masks,
+               "--upstream", f"http://127.0.0.1:{port}", "--listen", "127.0.0.1:0", "--ready", ready]
+    if trace_live:
+        command.extend(["--trace", session / "recording.trace.jsonl"])
+    child = stack.enter_context(process(command, env, stdout=subprocess.PIPE))
     listener = wait_for(child, "Mimic recorder", lambda: json.loads(ready.read_text())["listen"])
     (session / "record-port").write_text(str(port_number(listener)))
     return listener, child
@@ -350,7 +354,7 @@ def run(args):
         try:
             with process(launch, env, graceful=True) as app:
                 if args.record_set:
-                    listener, recorder = start_recorder(app, stack, env, session, args.record_set.resolve(), masks)
+                    listener, recorder = start_recorder(app, stack, env, session, args.record_set.resolve(), masks, bool(args.journey_driver))
                 cdp, status, bundle = browser_journey(app, port_file, session, script, output,
                                                      args.publish, env, prepare_js, args.journey_driver)
         except (OSError, ValueError):

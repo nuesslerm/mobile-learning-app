@@ -182,7 +182,9 @@ fn conductor_history_records_replays_and_reports_the_changed_reply() {
     let dir = tempfile::tempdir().unwrap();
     let reference = Upstream::start();
     let set = dir.path().join("conductor-history");
-    let mut record = Tool::start(dir.path(), &["record", "--set", &text(&set), "--upstream", &format!("http://{}", reference.addr)], &[]);
+    let trace = dir.path().join("live.jsonl");
+    let mut record = Tool::start(dir.path(), &["record", "--set", &text(&set), "--trace", &text(&trace),
+        "--upstream", &format!("http://{}", reference.addr)], &[]);
     let read = |addr, request, channel| {
         let mut client = Client::open(addr, "/v1/events").unwrap();
         client.send(&json!({
@@ -199,6 +201,17 @@ fn conductor_history_records_replays_and_reports_the_changed_reply() {
         message["payload"]["messages"].clone()
     };
     let first = read(record.addr, 1, 20);
+    // Before shutdown or cassette finalization, the live trace already links the invoke to its reply.
+    let live = std::fs::read_to_string(&trace).unwrap();
+    let rows: Vec<serde_json::Value> = live.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
+    let invoke = rows.iter().find(|row| row["envelope"] == "conductor.invoke").expect("live native invoke");
+    let answer = rows.iter().find(|row| row["envelope"] == "conductor.response.ok").expect("live native reply");
+    assert_eq!(invoke["method"], "<method>");
+    assert_eq!(invoke["request"], answer["request"]);
+    assert_eq!(invoke["connection"], answer["connection"]);
+    assert!(!live.contains("reply to: fixture history"));
+    assert!(!live.contains("fixture-chat"));
+    assert!(!set.join("cassette.json").exists());
     let captured = record.stop();
     assert_eq!(captured.code, 0, "{}", captured.stdout);
     reference.stop();

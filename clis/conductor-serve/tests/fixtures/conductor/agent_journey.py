@@ -184,6 +184,11 @@ def journey(args):
     report = {"ok": False, "driver": "agent", "attempt": attempt, "flow": task["flow"],
               "baseline": task["baseline"], "goal": task["goal"], "actions": []}
     opener = build_opener(ProxyHandler({}))
+    progress = None
+    if "discovery" in task and (trace := os.getenv("WF_MIMIC_RECORD_TRACE")):
+        from recording_progress import CaptureProgress
+
+        progress = CaptureProgress(Path(trace))
 
     def call(method, **params):
         payload = json.dumps({"method": method, "args": {"name": attempt, **params}}).encode()
@@ -245,6 +250,8 @@ def journey(args):
                 return fingerprint, controls
             report["checkpointScreen"] = checkpoints.restore_route(route, read_checkpoint, tap_checkpoint, dismiss_checkpoint)
 
+        if progress is not None:
+            report["captureAtStart"] = progress.snapshot()
         composer = task["flow"] == "composer-discovery"
         if composer:
             from composer_discovery import explore
@@ -396,6 +403,8 @@ def journey(args):
                         if target in safe_controls:
                             final, _ = checkpoint_screen(destination)
                             record["checkpointStep"] = {"screen": start, "target": safe_controls[target], "nextScreen": final}
+                    if progress is not None:
+                        record["captureProgress"] = progress.snapshot()
                     if discovery and not next_controls and LOADING_STATUS.search(destination):
                         record["stillLoading"] = True
                         report["stop"] = "time-budget" if time.monotonic() >= deadline else "loading-timeout"
