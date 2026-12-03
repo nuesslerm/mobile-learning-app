@@ -25,3 +25,5 @@ run_flow("Given a held Codex turn with a queued follow-up, when stopping and res
   device:assert_visible(reply, {timeout = 20000})
   device:assert_visible({text = "^Resume this queued message[.]$"})
 end)
+
+dofile("clis/conductor-serve/tests/fixtures/conductor/queue-history.lua")

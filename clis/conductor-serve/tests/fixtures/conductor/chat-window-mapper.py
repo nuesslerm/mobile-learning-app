@@ -432,8 +432,8 @@ def main():
             gateway, listener = gateway_at("gateway-" + label, native_port)
             verify_search = workflow == "mapper" and label == "reopened"
             journey = "mapper-reopened-search.lua" if verify_search else f"{workflow}-{label}.lua"
-            if args.queue_resume and label == "scripted":
-                journey = "queue-resume.lua"
+            if args.queue_resume:
+                journey = "queue-resume.lua" if label == "scripted" else "queue-history.lua"
             if args.tab_reset and label == "scripted":
                 journey = "workspace-chat.lua"
             controller = None
