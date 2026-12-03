@@ -4790,3 +4790,7 @@ In hosted job 143966163294 both helpers exhausted their first 20-second wait bef
 ## 2026-12-03 · Wait for the checkpoint badge before opening a message menu (#108)
 
 Compared tap 10 in the passing and failing hosted workspace-fork videos. Once the checkpoint file badge appears beside the message, it occupies the former position of the message actions button. The failed run opened the latest-turn diff there. One headless Chromium layout probe ignored the identical filename in the sidebar, inserted the badge in the message row, and clicked the relocated actions button. The Git checkpoint and restored-content checks remain in the journey.
+
+## 2026-12-03 · Use the pinned app’s supported terminal shell for command attachments (#108)
+
+The December 3 hosted recording showed the runner’s Bash prompt and no Commands submenu. Conductor 0.101.2 enables interactive command detection only for zsh. With the verified archive’s actual shell-integration generator, the local Bash branch omitted integration and the zsh branch installed it. Separate zsh pseudo-terminals ran pwd and uname; both produced the expected output and matching start/completion markers. The fixture sets SHELL for its native server and renderer on this case only.

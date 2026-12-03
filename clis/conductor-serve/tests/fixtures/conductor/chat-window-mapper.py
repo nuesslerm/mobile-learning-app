@@ -344,6 +344,10 @@ def main():
         native_settings = {f"CONDUCTOR_APP_{kind}_DIR": str(homes["native"]) for kind in ("DATA", "CONFIG", "LOG")}
         native_settings.update(CONDUCTOR_APP_IDENTIFIER="com.conductor.app", CONDUCTOR_APP_VERSION="0.101.2",
                                CONDUCTOR_RESOURCE_DIR=str(resources), CONDUCTOR_APP_ORIGIN=f"http://{account_addr}", CONDUCTOR_HONEYCOMB_LOGS_DISABLED="true", CONDUCTOR_ISOLATED_TEST_MODE="1", CONDUCTOR_BINARY_MANAGER="off")
+        if args.terminal_attachment:
+            # The pinned app enables command detection only for zsh.
+            native_settings["SHELL"] = "/bin/zsh"
+
         def start_native(label):
             child = start(label, native_binary, [], native_settings, pipe_input=True)
             child.stdin.write(json.dumps({"protocol":"native-server-bootstrap-v1","bearerToken":native_token}).encode()+b"\n")
@@ -408,6 +412,8 @@ def main():
                        "--listener", listener, "--account-listener", account_addr, "--offscreen",
                        "--prepare-js", str(prepare), "--out", str(output / label)]
             environment = {**os.environ, "WF_CONDUCTOR_FIXTURE_QUOTA": quota}
+            if args.terminal_attachment:
+                environment["SHELL"] = native_settings["SHELL"]
             if args.workspace_fork:
                 environment["WF_CONDUCTOR_FIXTURE_CHECKOUT"] = str(repo)
             if args.closed_transcript:
