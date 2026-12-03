@@ -2294,6 +2294,39 @@ fn trend_body(github: &Github, sealed: &str, key: &str) -> String {
 }
 
 #[test]
+fn frame_comment_compares_this_job_with_history_before_its_ledger_is_merged() {
+    let dir = tempfile::tempdir().unwrap();
+    let report = |timestamp: &str, time: f64, memory: f64| json!({
+        "commit": SHA, "recordedAt": timestamp,
+        "env": { "platform": "android", "device": "sim", "journey": "tamil-review", "journeyVersion": 2 },
+        "metrics": {
+            "android.frameP95Ms": { "unit": "ms", "median": time, "min": time, "max": time, "values": [time] },
+            "android.loopGrowthBytes": { "unit": "bytes", "median": memory, "min": memory, "max": memory, "values": [memory] }
+        }
+    });
+    let work = wf_bucket::ci_db::Working::from_sealed([7; 32], None).unwrap();
+    wf_bucket::frame_history::import(&work.connect().unwrap(), &report("2026-12-01T10:00:00Z", 28.0, 0.0), Some("76"), Some("redroid")).unwrap();
+    let sealed = dir.path().join("history.sealed");
+    std::fs::write(&sealed, work.sealed().unwrap()).unwrap();
+    let path = dir.path().join("ci-db-redroid-performance/rows.sqlite");
+    let conn = wf_bucket::ci_db::open_ledger(&path).unwrap();
+    wf_bucket::frame_history::import(&conn, &report("2026-12-03T10:00:00Z", 25.0, -524288.0), Some("77"), Some("redroid")).unwrap();
+    let github = Github::start();
+    github.extra.borrow_mut().push(("GET /repos/o/r/actions/runs/77".to_string(), MockReply::json(200, json!({"id":77,"name":"mobile_build+publish"}))));
+    let jobs = json!([job(501, "mobile_build / redroid-performance", "success", "2026-12-03T10:05:00Z", json!([]))]);
+    github.serve(&jobs, json!([]), created(), updated());
+    let result = github.comment_wf_with(&["--dry-run"], &[
+        ("WF_CI_LABEL", "mobile_build+publish"), ("WF_CI_LEDGERS", dir.path().to_str().unwrap()),
+        ("WF_CI_SEALED_FILE", sealed.to_str().unwrap()), ("CI_DB_KEY", DB_KEY),
+    ]);
+    let output = last_json(&result);
+    let body = output["body"].as_str().unwrap();
+    assert!(body.contains("| Android frame time p95 | ci · redroid · this run | 25.00 ms | -3.00 ms | 1 |"), "{body}");
+    assert!(body.contains("line [28.000, 25.000]") && body.contains("line [0.000, -0.500]"), "{body}");
+    assert!(!body.contains("No redroid measurements"), "{body}");
+}
+
+#[test]
 fn the_comment_charts_the_last_twenty_successful_runs_of_a_workflow_and_sets_this_run_against_their_median() {
     // Given a sealed database with 22 successful backend_core runs (the two oldest very slow), a failed and a cancelled one, and a few of mobile_core and cli_core
     let dir = tempfile::tempdir().unwrap();

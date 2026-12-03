@@ -47,7 +47,7 @@ pub fn run(args: &[String]) -> Option<i32> {
             if rest.is_empty() {
                 return Some(fail("merge wants the jobs' database files", "wf ci db merge <rows.sqlite>..."));
             }
-            let outcome = working(&sealed_file).and_then(|work| {
+            let merge = || working(&sealed_file).and_then(|work| {
                 let conn = work.connect()?;
                 let mut merged = 0;
                 let mut skipped = Vec::new();
@@ -73,6 +73,13 @@ pub fn run(args: &[String]) -> Option<i32> {
                 let published = save(&work, &sealed_file, &format!("ci db: {merged} rows"))?;
                 Ok(json!({ "ok": true, "merged": merged, "skipped": skipped, "classified": classified, "unclassified": unclassified, "published": published }))
             });
+            let mut outcome = merge();
+            for _ in 0..2 {
+                if !outcome.as_ref().is_err_and(|error| error.contains("changed while preparing the update")) {
+                    break;
+                }
+                outcome = merge();
+            }
             match outcome {
                 Ok(out) => {
                     println!("{out}");

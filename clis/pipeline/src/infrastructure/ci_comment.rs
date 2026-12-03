@@ -769,14 +769,26 @@ fn job_chart(shown: &[(&Value, Stats)]) -> String {
 /// about six labels are printed (every one on a phone overlaps its neighbours) and the others get an invisible, distinct name (equal names
 /// would be one category).
 fn bar_chart(title: &str, unit: &str, labels: &[String], values: &[f64], floor_max: f64, thin: bool) -> String {
-    xy_chart(Look { init: "", kind: "bar", floor_max, thin }, title, unit, labels, &[values])
+    xy_chart(Look { init: "", kind: "bar", floor_max, thin, precision: 1, range: None }, title, unit, labels, &[values])
 }
 
 /// Several series as lines on one set of axes, in the colours of `palette` (one `#rrggbb` per series, in order). Mermaid draws no legend, so the caller names the colours.
 pub(crate) fn multi_line_chart(title: &str, unit: &str, labels: &[String], series: &[Vec<f64>], palette: &[&str]) -> String {
     let init = format!("%%{{init: {{\"themeVariables\": {{\"xyChart\": {{\"plotColorPalette\": \"{}\"}}}}}}}}%%\n", palette.join(", "));
     let series: Vec<&[f64]> = series.iter().map(Vec::as_slice).collect();
-    xy_chart(Look { init: &init, kind: "line", floor_max: 1.0, thin: true }, title, unit, labels, &series)
+    xy_chart(Look { init: &init, kind: "line", floor_max: 1.0, thin: true, precision: 1, range: None }, title, unit, labels, &series)
+}
+
+pub(super) fn frame_line_chart(title: &str, unit: &str, labels: &[String], values: &[f64]) -> String {
+    let min = values.iter().copied().fold(f64::INFINITY, f64::min);
+    let max = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let range = if unit == "MiB" {
+        ((min.min(0.0) * 1.2 - 0.05).min(0.0), max.max(0.0) * 1.2 + 0.05)
+    } else {
+        ((min - 1.0).floor().max(0.0), (max + 1.0).ceil())
+    };
+    let init = "%%{init: {\"themeVariables\": {\"xyChart\": {\"plotColorPalette\": \"#0969da\"}}}}%%\n";
+    xy_chart(Look { init, kind: "line", floor_max: 1.0, thin: true, precision: 3, range: Some(range) }, title, unit, labels, &[values])
 }
 
 /// How a chart is drawn: a Mermaid init directive (or none), `bar` or `line`, the least height of the axis, and whether the labels are thinned.
@@ -785,16 +797,19 @@ struct Look<'a> {
     kind: &'a str,
     floor_max: f64,
     thin: bool,
+    precision: usize,
+    range: Option<(f64, f64)>,
 }
 
-fn xy_chart(Look { init, kind, floor_max, thin }: Look, title: &str, unit: &str, labels: &[String], series: &[&[f64]]) -> String {
+fn xy_chart(Look { init, kind, floor_max, thin, precision, range }: Look, title: &str, unit: &str, labels: &[String], series: &[&[f64]]) -> String {
     let peak = series.iter().flat_map(|s| s.iter().copied()).fold(0.0_f64, f64::max);
     let step = if peak > 100.0 { 50.0 } else if peak > 20.0 { 10.0 } else { 5.0 };
     let top = ((peak / step).ceil() * step).max(floor_max);
+    let (low, high) = range.map_or_else(|| ("0".into(), format!("{top:.0}")), |(low, high)| (format!("{low:.2}"), format!("{high:.2}")));
     let every = if thin { labels.len().div_ceil(6).max(1) } else { 1 };
     let names = labels.iter().enumerate().map(|(i, l)| if i % every == 0 { format!("\"{l}\"") } else { format!("\"{}\"", "\u{200b}".repeat(i + 1)) }).collect::<Vec<_>>().join(", ");
-    let plots: String = series.iter().map(|values| format!("    {kind} [{}]\n", values.iter().map(|v| format!("{v:.1}")).collect::<Vec<_>>().join(", "))).collect();
-    mermaid(&format!("{init}xychart-beta\n    title \"{title}\"\n    x-axis [{names}]\n    y-axis \"{unit}\" 0 --> {top:.0}\n{plots}"))
+    let plots: String = series.iter().map(|values| format!("    {kind} [{}]\n", values.iter().map(|v| format!("{v:.precision$}")).collect::<Vec<_>>().join(", "))).collect();
+    mermaid(&format!("{init}xychart-beta\n    title \"{title}\"\n    x-axis [{names}]\n    y-axis \"{unit}\" {low} --> {high}\n{plots}"))
 }
 
 /// The failed jobs first, each with the step that failed, how long it took, a link and the lines of its log that say why. Jobs that
@@ -887,6 +902,10 @@ fn body(env: &Env, jobs: &[Value], logs: &[Result<String, String>], failures: &[
     let finished_jobs: Vec<&Value> = shown.iter().map(|(j, _)| *j).collect();
     let gathered = crate::infrastructure::ci_telemetry::gather(env, &finished_jobs, !running && !shown.is_empty());
     let sealed = Some(gathered.workflow.as_str()).filter(|w| w.contains('+')).and_then(|_| crate::infrastructure::ci_trend::Sealed::open(&env.run).ok());
+    if let Some(job) = jobs.iter().find(|job| text(job, "name").rsplit('/').next().is_some_and(|name| name.trim() == "redroid-performance") && job["status"] == "completed" && job["conclusion"] != "skipped") {
+        let ledgers = var("WF_CI_LEDGERS");
+        out.push_str(&crate::infrastructure::ci_frame_history::section(sealed.as_ref(), ledgers.as_deref().map(std::path::Path::new), &env.run, job["html_url"].as_str().unwrap_or(&run)));
+    }
     let wall_so_far = started.filter(|_| running).map(|from| (now - from).max(0));
     let last = sealed.as_ref().and_then(|s| crate::infrastructure::ci_last_run::read(s, &gathered.workflow, &env.run, &base));
     let mut held = Lasts::default();

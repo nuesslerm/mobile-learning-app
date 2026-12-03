@@ -228,7 +228,9 @@ fn repo_bench_frames_reads_jank_and_memory_growth_from_an_android_device() {
         c = counter.display()
     ));
     let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
-    let opts = RunOpts::default().env("WF_APP_BENCH_DIR", &data.display().to_string()).env("PATH", &path);
+    let history = dir.path().join("history.sqlite");
+    let opts = RunOpts::default().env("WF_APP_BENCH_DIR", &data.display().to_string()).env("PATH", &path)
+        .env("WF_PERFORMANCE_DB", history.to_str().unwrap()).env("GITHUB_ACTIONS", "false");
 
     // When the frames suite runs against the stub device, Then the janky share and the loop's memory growth are reported
     let r = run_wf(&["bench", "frames", "--platform", "android", "--device", "emu-1", "--url", "exp://x"], &opts);
@@ -251,6 +253,10 @@ fn repo_bench_frames_reads_jank_and_memory_growth_from_an_android_device() {
     assert_eq!(report["env"]["discardedWarmups"], 1);
     assert_eq!(report["metrics"]["android.frames"]["values"], json!([200]));
     assert_eq!(report["memorySamplesBytes"][0].as_array().unwrap().len(), 6);
+    assert_eq!(report["history"]["rowsAdded"], 7);
+    let history = wf_bucket::ci_db::open_ledger(&history).unwrap();
+    let rows = wf_bucket::ci_db::query(&history, "SELECT SOURCE, MEDIAN FROM APP_FRAME_METRICS WHERE METRIC = 'android.frames'").unwrap();
+    assert_eq!(rows, [json!({"SOURCE":"local","MEDIAN":200.0})]);
     assert_eq!(std::fs::read_to_string(&phases).unwrap().matches("phase=scroll").count(), 2);
 
     let baseline = dir.path().join("baseline.json");

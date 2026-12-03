@@ -23,6 +23,7 @@ test = false
 
 [dependencies]
 wf-kit = { path = "../wf-kit" }
+wf-bucket = { path = "../wf-bucket" }
 wf-harness = { path = "../wf-harness" }
 rca = { path = "../rca" }
 rca-core = { version = "0.1", registry = "mla" }

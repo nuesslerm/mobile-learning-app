@@ -16,6 +16,7 @@ pub fn up_script(expo_go: bool) -> String {
     format!(
         r#"set -eu
 test "$(uname -s)" = Linux || {{ echo 'redroid requires a Linux host'; exit 1; }}
+command -v adb >/dev/null || {{ echo 'adb is required to boot redroid'; exit 1; }}
 sudo -n modprobe binder_linux devices="binder,hwbinder,vndbinder"
 docker run --name {NAME} --detach --rm --privileged --cpus=2 --memory=3g \
   -p {SERIAL}:5555 {IMAGE} androidboot.use_memfd=true androidboot.redroid_gpu_mode=guest \
@@ -25,6 +26,8 @@ until adb connect {SERIAL} >/dev/null 2>&1 && \
   [ "$(adb -s {SERIAL} shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && \
   adb -s {SERIAL} shell service check activity | grep -q 'found'; do
   if [ "$SECONDS" -ge "$deadline" ]; then
+    adb devices -l >&2
+    adb -s {SERIAL} shell getprop sys.boot_completed >&2 || true
     docker logs --tail 100 {NAME} >&2 || true
     echo 'redroid did not reach Android boot completion' >&2
     exit 1

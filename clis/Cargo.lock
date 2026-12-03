@@ -3736,6 +3736,7 @@ dependencies = [
  "serde_json",
  "sourcemap",
  "tempfile",
+ "wf-bucket",
  "wf-harness",
  "wf-kit",
  "wf-testkit",

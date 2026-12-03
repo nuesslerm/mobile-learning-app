@@ -133,6 +133,7 @@ fn blob_to_columns(table: &str, cols: &[(&str, &str)], source: &str) -> String {
 
 /// The typed tables of the CI ledger, as `HEALTH_RPT` had them, and the parallelism telemetry (`docs/solutions/ci/parallelism-telemetry.md`).
 pub fn ensure_ledger(conn: &Connection) -> Result<(), String> {
+    super::frame_history::ensure(conn)?;
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS NX_TASKS (RUN_ID TEXT NOT NULL, SHA TEXT NOT NULL, TS INTEGER NOT NULL, JOB TEXT NOT NULL, TASK TEXT NOT NULL,
            HASH TEXT NOT NULL, OUTCOME TEXT NOT NULL, MS INTEGER NOT NULL, PASSED INTEGER NOT NULL, PRIMARY KEY (RUN_ID, TASK, HASH));
@@ -864,11 +865,18 @@ pub struct Working {
     _dir: tempfile::TempDir,
     pub path: PathBuf,
     key: [u8; 32],
+    original_blob: Option<Option<String>>,
 }
 
 impl Working {
     pub fn fetch() -> Result<Working, String> {
-        Working::from_sealed(key()?, crate::infrastructure::state::read_bytes(STATE_PATH)?)
+        use super::state;
+        let key = key()?;
+        let bytes = state::read_bytes(STATE_PATH)?;
+        let original_blob = bytes.as_deref().map(state::blob_id).transpose()?;
+        let mut work = Working::from_sealed(key, bytes)?;
+        work.original_blob = Some(original_blob);
+        Ok(work)
     }
 
     pub fn from_sealed(key: [u8; 32], sealed: Option<Vec<u8>>) -> Result<Working, String> {
@@ -877,7 +885,7 @@ impl Working {
         if let Some(bytes) = sealed {
             std::fs::write(&path, unseal(&key, &bytes)?).map_err(|e| e.to_string())?;
         }
-        Ok(Working { _dir: dir, path, key })
+        Ok(Working { _dir: dir, path, key, original_blob: None })
     }
 
     pub fn connect(&self) -> Result<Connection, String> {
@@ -891,7 +899,11 @@ impl Working {
     }
 
     pub fn publish(&self, message: &str) -> Result<String, String> {
-        crate::infrastructure::state::write(&[(STATE_PATH, &self.sealed()?)], message)
+        let bytes = self.sealed()?;
+        match &self.original_blob {
+            Some(original) => super::state::replace_blob(STATE_PATH, &bytes, original.as_deref(), message),
+            None => super::state::write(&[(STATE_PATH, &bytes)], message),
+        }
     }
 }
 

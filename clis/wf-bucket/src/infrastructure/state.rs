@@ -243,6 +243,18 @@ pub fn write_in(base: Base, files: &[(&str, &[u8])], message: &str) -> Result<St
 
 /// `write_in` that also returns how long its fetch, commit and push took.
 pub fn write_timed(base: Base, files: &[(&str, &[u8])], message: &str) -> Result<(String, Timing), String> {
+    write_if(base, files, message, None)
+}
+
+pub(super) fn blob_id(bytes: &[u8]) -> Result<String, String> {
+    run(None, &["hash-object", "--stdin"], &[], Some(bytes)).map(text)
+}
+
+pub(super) fn replace_blob(path: &str, bytes: &[u8], original: Option<&str>, message: &str) -> Result<String, String> {
+    write_if(None, &[(path, bytes)], message, Some((path, original))).map(|(commit, _)| commit)
+}
+
+fn write_if(base: Base, files: &[(&str, &[u8])], message: &str, expected: Option<(&str, Option<&str>)>) -> Result<(String, Timing), String> {
     for (path, _) in files {
         checked(path)?;
     }
@@ -253,6 +265,12 @@ pub fn write_timed(base: Base, files: &[(&str, &[u8])], message: &str) -> Result
         let started = Instant::now();
         let parent = fetch(base)?;
         timing.fetch_s += started.elapsed().as_secs_f64();
+        if let Some((path, original)) = expected {
+            let actual = parent.as_ref().map(|tip| run(base, &["ls-tree", "--format=%(objectname)", tip, "--", path], &[], None).map(text)).transpose()?;
+            if actual.as_deref().filter(|id| !id.is_empty()) != original {
+                return Err(format!("{path} changed while preparing the update; read the current database and try again"));
+            }
+        }
         let started = Instant::now();
         let commit = commit_files(base, parent.as_deref(), files, message)?;
         timing.commit_s += started.elapsed().as_secs_f64();

@@ -1676,6 +1676,8 @@ jobs:
       contents: read
     env:
       WF_ANDROID_SERIAL: 127.0.0.1:5556
+      WF_FRAME_PROFILE: redroid-14-x64-guest-720x1280-60hz
+      WF_USAGE: 'off'
       WF_NATIVE_UPDATE_BRANCH: ${{ needs.plan.outputs.native_samples == '[1,2,3]' && format('e2e-{0}', github.sha) || 'e2e' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -1691,17 +1693,28 @@ jobs:
           name: eas-pointer
           path: ${{ runner.temp }}/eas-pointer
       - name: Boot the benchmark device
+        shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/redroid-performance"
           if ! modinfo binder_linux >/dev/null 2>&1 && [ ! -d /sys/module/binder_linux ]; then
             sudo apt-get update -qq
             sudo apt-get install -y "linux-modules-extra-$(uname -r)"
           fi
+          platform_tools="${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools"
+          export PATH="$platform_tools:$PATH"
+          if ! command -v adb >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y adb
+          fi
+          adb version
+          echo "$platform_tools" >> "$GITHUB_PATH"
           wf android start-device --provider redroid --expo-go | tee "$RUNNER_TEMP/redroid-performance/device.json"
       - name: Measure Tamil Review
+        shell: bash
         run: |
           base=$(jq -er '.served.url | sub("^https://"; "exp://") + "/--"' "$RUNNER_TEMP/eas-pointer/latest-$WF_NATIVE_UPDATE_BRANCH.json")
           wf perf frames --platform android --device "$WF_ANDROID_SERIAL" --url "$base" --journey tamil-review --json | tee "$RUNNER_TEMP/redroid-performance/frames.json"
+          jq -e '.history.rowsAdded >= 0' "$RUNNER_TEMP/redroid-performance/frames.json"
       - name: Stop the benchmark device
         if: always()
         run: wf android stop-device --provider redroid
@@ -1713,6 +1726,11 @@ jobs:
           path: ${{ runner.temp }}/redroid-performance
           if-no-files-found: ignore
           retention-days: 10
+      - uses: ./.github/actions/hosted-stats
+        if: always()
+        with:
+          mode: upload
+          job: redroid-performance
 
   eas-update-ios:
     needs: [plan, wf-build]
@@ -1781,7 +1799,7 @@ jobs:
   # the pushed commit. A failure to report never turns the run's result into the report's; a cache that degraded, lost or refused a write does.
   report:
     name: report
-    needs: [wf-build, plan, core-tests, clis, deploy-build, integration-tests, cli-e2e-tests, codex-session-proof, eas-update, eas-promote, eas-update-e2e, browser-e2e-tests, android-e2e-tests, eas-update-ios, ios-e2e-tests, native-t3-recordings]
+    needs: [wf-build, plan, core-tests, clis, deploy-build, integration-tests, cli-e2e-tests, codex-session-proof, eas-update, eas-promote, eas-update-e2e, browser-e2e-tests, android-e2e-tests, eas-update-ios, ios-e2e-tests, native-t3-recordings, redroid-performance]
     if: ${{ always() }}
     runs-on: ${{ fromJSON(inputs.runner) }}
     timeout-minutes: 15

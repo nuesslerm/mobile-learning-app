@@ -3410,6 +3410,18 @@ wf test prepare-ios --device "$UDID"
 
 The iOS journey measures captured-frame cadence using the harness recording and `ffprobe`. Use `--out` with a fresh directory to retain the recording and its report. Linux CI's `redroid-performance` job collects Android `gfxinfo` timing using the update from the same workflow and publishes the JSON as an artifact.
 
+### `wf perf history`
+
+Successful Tamil Review benchmarks write individual samples, summaries and memory series to `APP_FRAME_METRICS` in `.performance/history.sqlite` locally and to the job ledger in CI. Set `WF_PERFORMANCE_DB` to select a local file or `off` to disable collection. Set `WF_FRAME_PROFILE` to a stable name for a specific machine and simulator configuration.
+
+```sh
+wf perf history --sync
+wf perf history --import path/to/frames.json
+sqlite3 .performance/history.sqlite 'SELECT SOURCE, PLATFORM, METRIC, RECORDED_AT, MEDIAN FROM APP_FRAME_METRICS ORDER BY RECORDED_AT'
+```
+
+`--sync` uses authenticated `gh` to import recent retained CI artifacts. With the CI ledger key available, `wf perf history --share` adds local measurements to the shared CI ledger. CI's performance section shows the latest medians and deltas for each profile and up to two charts for comparable frame timing and memory series.
+
 ## bench
 
 ### `wf bench drivers`

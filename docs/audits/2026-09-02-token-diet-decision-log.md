@@ -5060,3 +5060,7 @@ A local `--find-cmds` pass over 13 verified segments from the three hosted seeds
 ### 2026-12-03 — Measure Tamil Review on iOS Simulator and redroid
 
 The first local scroll recording showed that Review's handwriting canvas consumed the swipes. The revised journey scrolls the alphabet list and visits Review five times for memory sampling. The pinned iPhone 17 simulator produced 230 captured frames in a 6.13-second alphabet scroll warmup. A before and during frame confirmed the list moved. Instruments rejected Animation Hitches on the simulator and Metal System Trace collected unrelated host windows. Use captured-frame intervals on iOS and gfxinfo on Android. The stubbed Android benchmark and same-build comparison passed in 2.90 seconds, with one warmup excluded and six memory samples in each measured run. Keep Linux redroid results report-only while measuring runner noise.
+
+### 2026-12-03 — Keep frame benchmark history in SQLite and the CI comment
+
+The stubbed frame benchmark and SQL readback passed in 3.27 seconds. Importing two existing iOS reports wrote six metric rows, and reimporting the control wrote zero. The CI comment dry run rendered two charts from those real iOS samples. The two retained redroid artifacts reported no metrics because the hosted process lacked adb on its path. Keep failed attempts out of trend data and surface their job link in the comment.

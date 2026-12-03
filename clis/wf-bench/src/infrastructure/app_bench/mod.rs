@@ -372,6 +372,23 @@ pub fn run_perf_frames(args: &[String]) -> Option<i32> {
                 }
                 snapshot["comparison"] = json!({ "url": baseline["env"]["url"], "commit": baseline["commit"], "metrics": deltas });
             }
+            if parsed.val("journey").is_some() {
+                let ci = std::env::var("GITHUB_ACTIONS").as_deref() == Ok("true");
+                let run = std::env::var("GITHUB_RUN_ID").ok().filter(|_| ci);
+                let profile = std::env::var("WF_FRAME_PROFILE").ok();
+                if let Some(profile) = &profile {
+                    snapshot["env"]["profile"] = json!(profile);
+                }
+                if let Some(path) = wf_bucket::frame_history::database_path() {
+                    match wf_bucket::ci_db::open_ledger(&path).and_then(|conn| wf_bucket::frame_history::import(&conn, &snapshot, run.as_deref(), profile.as_deref())) {
+                        Ok(rows) => snapshot["history"] = json!({ "rowsAdded": rows }),
+                        Err(error) => {
+                            wf_kit::wf_err!("frame history: {error}");
+                            snapshot["history"] = json!({ "error": error });
+                        }
+                    }
+                }
+            }
             wf_kit::json_mode::set_result(snapshot);
             if regressed { failed_with("frame metrics regressed against the baseline\n") } else { Some(0) }
         }

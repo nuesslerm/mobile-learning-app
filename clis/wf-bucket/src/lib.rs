@@ -16,4 +16,4 @@ pub fn bucket_run(args: &[String]) -> Option<i32> {
 
 pub use domain::{ci_metric_catalog, job_name};
 
-pub use infrastructure::{artifacts, cache, cache_events, cache_runs, ci_db, ci_metrics, eas_maps, miss_reason, nx_gate, nx_store, nx_why, pins, serve, state};
+pub use infrastructure::{artifacts, cache, cache_events, cache_runs, ci_db, ci_metrics, eas_maps, frame_history, miss_reason, nx_gate, nx_store, nx_why, pins, serve, state};

@@ -3,6 +3,7 @@ pub mod cache;
 pub mod cache_events;
 pub mod cache_runs;
 pub mod ci_db;
+pub mod frame_history;
 pub mod ci_metrics;
 pub mod eas_maps;
 pub mod help_table;

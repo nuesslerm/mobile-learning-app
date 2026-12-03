@@ -11,6 +11,7 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("perf", true, include_str!("help/wf__perf.txt")),
     ("perf renders", false, include_str!("help/wf__perf__renders.txt")),
     ("perf frames", false, include_str!("help/wf__perf__frames.txt")),
+    ("perf history", false, include_str!("help/wf__perf__history.txt")),
     ("log", true, include_str!("help/wf__log.txt")),
     ("log emit", false, include_str!("help/wf__log__emit.txt")),
 ];
