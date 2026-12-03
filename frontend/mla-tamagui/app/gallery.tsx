@@ -1,8 +1,10 @@
 import { profiledRoute } from '@lib/app-platform';
 import { ActiveSkinThemeProvider, AppearancePreferenceContextProvider, SkinGallery, SkinProvider, SkinThemeBoundary, type AppearancePreferenceValue } from '@lib/skin';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useHydrated } from '@/lib/useHydrated';
 
 // A lab build (the export the browser tests run against) carries both skins for this one route, so one export proves both.
 // The comparison is written out so the bundler drops the require, and with it the other skin, from every other build.
@@ -32,8 +34,7 @@ function GalleryRoute() {
   const { section, scheme, skin } = useLocalSearchParams<{ section?: string; scheme?: string; skin?: string }>();
   const { top, bottom } = useSafeAreaInsets();
   // drawn on the client only: its sheets and viewers are portals, which a static render cannot draw
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useHydrated();
   const appearance = useMemo<AppearancePreferenceValue>(
     () => ({ preference: scheme === 'light' || scheme === 'dark' ? scheme : 'system', select: () => undefined }),
     [scheme]

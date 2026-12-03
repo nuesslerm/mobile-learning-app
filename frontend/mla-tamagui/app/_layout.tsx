@@ -9,9 +9,9 @@ import '@lib/app-platform/crashHandlerBoot';
 import { appConfig } from '@lib/app-config';
 import { useHeaderHeightStore } from '@lib/navigation';
 import { RootProvider } from '@lib/skin/ui';
-import { Stack, ThemeProvider, useGlobalSearchParams, useNavigationContainerRef, usePathname, useRootNavigationState, useRouter } from 'expo-router';
+import { Stack, ThemeProvider, router, useGlobalSearchParams, useNavigationContainerRef } from 'expo-router';
 import { getRouteInfoFromState } from 'expo-router/build/global-state/getRouteInfoFromState';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useRef } from 'react';
 import { Platform, type View } from 'react-native';
 import { FadeIn, FadeOut } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -81,20 +81,6 @@ function BuoyDevTools() {
   return Platform.OS === 'ios' ? <FullWindowOverlay>{tools}</FullWindowOverlay> : tools;
 }
 
-// On a bare Expo Go update link SDK 58 resolves an empty path and skips +native-intent.
-function NativePreviewLaunch({ route }: { route: NonNullable<typeof appConfig.initialRoute> }) {
-  const pathname = usePathname();
-  const navigation = useRootNavigationState();
-  const router = useRouter();
-  const handled = useRef(false);
-  useEffect(() => {
-    if (!navigation?.key || handled.current) return;
-    handled.current = true;
-    if (pathname === '/') router.replace(route);
-  }, [navigation?.key, pathname, route, router]);
-  return null;
-}
-
 function HeaderClearToaster() {
   const headerHeight = useHeaderHeightStore((state) => state.height);
   return (
@@ -110,13 +96,17 @@ export default function RootLayout() {
   const navigationTheme = useNavigationTheme();
 
   const navigation = useNavigationContainerRef();
+  const initialPathHandled = useRef(false);
   const attachRoot = useCallback((root: View | null) => {
     if (!root) return undefined;
     const stopChrome = observeAppChrome();
     const stopLogging = observeRouteChanges(
       () => {
         const state = navigation.isReady() ? navigation.getRootState() : undefined;
-        return state?.routes.length ? getRouteInfoFromState(state).pathname : undefined;
+        const current = state?.routes[state.index];
+        if (!current || (current.name === '__root' && !current.state)) return undefined;
+        const { pathname, segments } = getRouteInfoFromState(state);
+        return { pathname, unmatched: segments.includes('+not-found') };
       },
       (listener) => {
         const stopState = navigation.addListener('state', listener);
@@ -124,6 +114,13 @@ export default function RootLayout() {
           stopState();
           navigation.current?.removeListener('state', listener);
         };
+      },
+      (pathname) => {
+        if (initialPathHandled.current) return;
+        initialPathHandled.current = true;
+        const route = appConfig.initialRoute;
+        // A bare Expo Go update link can start at / without reaching +native-intent.
+        if (Platform.OS !== 'web' && pathname === '/' && route && route !== '/') router.replace(route);
       },
     );
     return () => {
@@ -176,8 +173,6 @@ export default function RootLayout() {
             </PreparedEditorPages>
             </DeviceRunnerRoot>
             </SkinRoot>
-            {Platform.OS !== 'web' && appConfig.initialRoute && appConfig.initialRoute !== '/' &&
-              <NativePreviewLaunch route={appConfig.initialRoute} />}
             {/* Defaults, deliberately -- including `fullWindowOverlay`, which
                 sonner sets true and which renders the toasts into a separate
                 iOS UIWindow above every presented view controller. That is the
