@@ -1,5 +1,6 @@
-import { useCallback, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, View, type TextStyle } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, Text, View, type TextStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { useReducedMotion } from '../../core/lib/reducedMotion/useReducedMotion';
 
@@ -7,25 +8,16 @@ const gap = 24;
 
 export function MarqueeLabel({ label, textStyle, pauseMs = 1800 }: { label: string; textStyle?: TextStyle; pauseMs?: number }) {
   const reducedMotion = useReducedMotion();
-  const offset = useRef(new Animated.Value(0)).current;
   const [available, setAvailable] = useState(0);
   const [measured, setMeasured] = useState({ label: '', width: 0 });
   const width = measured.label === label ? measured.width : 0;
   const scroll = !reducedMotion && available > 0 && width > available;
 
-  const motion = useRef<Animated.CompositeAnimation | undefined>(undefined);
-  const bindTrack = useCallback((track: unknown) => {
-    motion.current?.stop();
-    motion.current = undefined;
-    if (!track) return;
-    offset.setValue(0);
-    const distance = width + gap;
-    motion.current = Animated.loop(Animated.sequence([
-      Animated.delay(pauseMs),
-      Animated.timing(offset, { toValue: -distance, duration: Math.round(distance * 25), easing: Easing.linear, useNativeDriver: true, isInteraction: false }),
-    ]));
-    motion.current.start();
-  }, [offset, pauseMs, width]);
+  // One loop: hold for the pause, then travel one label and its gap; the copy behind it makes the wrap seamless.
+  const distance = width + gap;
+  const travelMs = Math.round(distance * 25);
+  const loopMs = pauseMs + travelMs;
+  const held = `${Math.round((pauseMs / loopMs) * 100)}%`;
 
   return (
     <View style={styles.clip} onLayout={({ nativeEvent }) => setAvailable(nativeEvent.layout.width)}>
@@ -35,8 +27,14 @@ export function MarqueeLabel({ label, textStyle, pauseMs = 1800 }: { label: stri
           if (firstLine) setMeasured({ label, width: Math.ceil(firstLine.width) });
         }}>{label}</Text>
       {scroll ? (
-        <Animated.View ref={bindTrack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-          style={[styles.track, { width: 2 * (width + gap), transform: [{ translateX: offset }] }]}>
+        <Animated.View key={`${width}:${pauseMs}`} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+          style={[styles.track, {
+            width: 2 * distance,
+            animationName: { '0%': { transform: [{ translateX: 0 }] }, [held]: { transform: [{ translateX: 0 }] }, '100%': { transform: [{ translateX: -distance }] } },
+            animationDuration: loopMs,
+            animationTimingFunction: 'linear',
+            animationIterationCount: 'infinite',
+          }]}>
           <Text numberOfLines={1} style={[textStyle, { width: width + 1 }]}>{label}</Text>
           <Text numberOfLines={1} style={[textStyle, { width: width + 1 }]}>{label}</Text>
         </Animated.View>
