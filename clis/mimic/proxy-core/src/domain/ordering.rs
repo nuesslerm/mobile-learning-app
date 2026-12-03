@@ -162,6 +162,14 @@ impl Script {
                 request_bindings.entry(*unit).or_default().push(path.to_string());
             }
         }
+        // Early socket recordings did not mark the query that issued the live turn ID.
+        if it.input.get("requestBindings").is_none() {
+            for (index, unit) in units.iter().enumerate() {
+                if unit.asked.is_some() && matches!(&unit.payload, Payload::Json(p) if conductor::query_turn(p).is_some()) {
+                    request_bindings.insert(index, vec!["/args/line".to_string()]);
+                }
+            }
+        }
         let workspace_preflights = workspace_preflights(&units, keys);
         Script { interaction, id: it.id.clone(), correlated, units, push_delays, request_bindings, workspace_preflights }
     }
@@ -384,10 +392,11 @@ impl Session {
                     return None;
                 }
             }
-            if let Some(target) = &cancel_target {
+            if let Some((chat, turn)) = &cancel_target {
                 let Payload::Json(request) = payload else { return None };
-                let recorded_target = conductor::cancel_target(request)?;
-                if self.request_values.text(&recorded_target) != *target {
+                let (recorded_chat, recorded_turn) = conductor::cancel_target(request)?;
+                if self.request_values.text(&recorded_chat) != *chat
+                    || recorded_turn.map(|id| self.request_values.text(&id)) != *turn {
                     return None;
                 }
             }
@@ -757,6 +766,39 @@ mod tests {
         assert_eq!(sent(&live.due(&scripts, 110, 300)), [reply(20)]);
         assert!(matches!(live.client(&scripts, &Payload::Json(cancel(30, other_id, trace)), &keys, 120).as_slice(), [Out::Miss(_)]));
         assert!(matches!(live.client(&scripts, &Payload::Json(cancel(31, recorded_id, trace)), &keys, 130).as_slice(), [Out::Miss(_)]));
+    }
+
+    #[test]
+    fn given_a_chat_turn_when_cancelling_then_the_request_must_name_that_turn() {
+        // Given a recorded chat query and its cancellation, including a cassette predating request bindings.
+        let recorded = "24b71d45-3f93-4c97-9435-c76d41472a52";
+        let live_id = "cdbe0010-9f21-4634-ae7a-d38af363a4b2";
+        let invoke = |id, method, params| {
+            let line = json!({"jsonrpc":"2.0","method":method,"params":params}).to_string();
+            json!({"type":"invoke","id":id,"cmd":"rpc_to_sidecar","args":{"line":line}})
+        };
+        let query = |id, turn| invoke(id, "query", json!({"type":"query","id":"chat","options":{"turnId":turn}}));
+        let cancel = |id, turn| invoke(id, "cancel", json!({"type":"cancel","id":"chat","turnId":turn}));
+        let reply = |id| json!({"type":"response","id":id,"ok":true});
+        let frames = [
+            Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+            frame(Dir::C2s, query(1, recorded)), frame(Dir::S2c, reply(1)),
+            frame(Dir::C2s, cancel(2, recorded)), frame(Dir::S2c, reply(2)),
+        ];
+        let keys = Keys::new(&RuleSet::new(vec![Rule::UuidOrdinal]), &[], Default::default()).expect("rules");
+        let mut cassette = interactions(&frames).pop().expect("socket");
+        for legacy in [false, true] {
+            if legacy { cassette.input.as_object_mut().unwrap().remove("requestBindings"); }
+            let scripts = [Script::of(0, &cassette, &keys)];
+            let mut session = Session::new(0, Vec::new(), "c1".into(), 0);
+
+            // When the live client starts the query with its own turn ID.
+            assert!(session.client(&scripts, &Payload::Json(query(10, live_id)), &keys, 100).is_empty());
+
+            // Then even the original cassette ID is stale. The active turn can still be cancelled.
+            assert!(matches!(session.client(&scripts, &Payload::Json(cancel(20, recorded)), &keys, 110).as_slice(), [Out::Miss(_)]));
+            assert!(session.client(&scripts, &Payload::Json(cancel(21, live_id)), &keys, 120).is_empty());
+        }
     }
 
     #[test]

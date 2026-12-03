@@ -192,10 +192,17 @@ fn sidecar_call(value: &Value) -> Option<Value> {
         .then_some(message)
 }
 
-pub(super) fn cancel_target(value: &Value) -> Option<String> {
+pub(super) fn query_turn(value: &Value) -> Option<String> {
+    let message = sidecar_call(value)?;
+    if message["method"] != "query" { return None }
+    Some(message["params"]["options"]["turnId"].as_str()?.to_owned())
+}
+
+pub(super) fn cancel_target(value: &Value) -> Option<(String, Option<String>)> {
     let message = sidecar_call(value)?;
     if message["method"] != "cancel" { return None }
-    Some(message["params"]["id"].as_str()?.to_owned())
+    let params = &message["params"];
+    Some((params["id"].as_str()?.to_owned(), params["turnId"].as_str().map(str::to_owned)))
 }
 
 pub(super) fn normalize_sidecar_trace(value: &mut Value) {
