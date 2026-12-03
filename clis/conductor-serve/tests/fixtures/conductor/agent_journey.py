@@ -207,6 +207,7 @@ def journey(args):
         failed_controls = {name for names in discovery.get("failedControls", {}).values()
                            for name in names} if discovery else set()
         repeats = {}
+        unchanged_inputs = {}
         consecutive_planner_failures = 0
         rejection = None
         sent_input = False
@@ -231,14 +232,15 @@ def journey(args):
             selection = None
             if discovery:
                 untried = {ref: name for ref, name in controls.items() if not known[name]}
-                route = route_to_frontier(memory, state, repeats)
+                route_limits = repeats | {edge: count for edge, count in unchanged_inputs.items() if count >= 2}
+                route = route_to_frontier(memory, state, route_limits)
                 if untried:
                     choices = {ref: name for ref, name in untried.items() if name not in recorded_controls} or untried
                 elif route:
                     choices = {ref: name for ref, name in controls.items() if name == route}
                 elif sent_input:
                     choices = {ref: name for ref, name in controls.items()
-                               if name.split(" ", 1)[1] in BACK_CONTROLS and repeats.get((state, name), 0) < 2}
+                               if name.split(" ", 1)[1] in BACK_CONTROLS and route_limits.get((state, name), 0) < 2}
                 else:
                     choices = {}
                 if failed_controls:
@@ -246,7 +248,7 @@ def journey(args):
                     if choices and not alternatives:
                         alternatives = {ref: name for ref, name in controls.items()
                                         if name not in failed_controls and name.partition(" ")[2] in BACK_CONTROLS
-                                        and repeats.get((state, name), 0) < 2}
+                                        and route_limits.get((state, name), 0) < 2}
                     choices = alternatives or choices
                 if len(choices) == 1:
                     ref, name = next(iter(choices.items()))
@@ -363,6 +365,10 @@ def journey(args):
                     recorded_controls.add(controls[target])
                     edge = known[controls[target]]
                     transition = (state, controls[target])
+                    if after == state:
+                        unchanged_inputs[transition] = unchanged_inputs.get(transition, 0) + 1
+                    else:
+                        unchanged_inputs.pop(transition, None)
                     if after in edge:
                         repeats[transition] = repeats.get(transition, 0) + 1
                     else:
