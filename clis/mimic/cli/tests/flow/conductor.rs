@@ -327,3 +327,14 @@ finally:
         .arg(fixture.path()).arg(launcher).output().unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
 }
+
+#[test]
+fn electron_checkpoint_contract_round_trips_state_and_checks_routes() {
+    // Given a versioned fixture adapter and a recorded semantic route.
+    let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/electron/checkpoints_test.py");
+
+    // When the checkpoint contract tests restore it, then only the expected state and inputs are applied.
+    let output = Command::new("python3").arg("-B").arg(script).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}

@@ -17,6 +17,7 @@ from threading import Lock, Thread
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+from discovery_checkpoints import ConductorState, FixtureState, checkpoints
 from discovery_coverage import merge_coverage, read_coverage, save_coverage, summarize_route
 from fixture_process import fixture_directory, run_fixture
 from queue_fixture import QUEUE_SETTINGS, verify_queue_delivery
@@ -196,44 +197,15 @@ DISCOVERY_SEEDS = {"empty": (0, 0), "open-tabs": (2, 0), "closed-history": (1, 1
 
 
 def prepare_discovery_state(state, database, repository, worktrees, commit):
-    expected_open, expected_closed = DISCOVERY_SEEDS[state]
-    with contextlib.closing(sqlite3.connect(database)) as db, db:
-        if db.execute("SELECT COUNT(*) FROM workspaces").fetchone() != (0,):
-            raise ValueError("Discovery requires a fresh workspace database")
-        if state != "empty":
-            project, = db.execute("SELECT id FROM repos WHERE name='conductor-fixture'").fetchone()
-            workspace, first, second = (str(uuid4()) for _ in range(3))
-            directory = "fixture-workspace"
-            checkout = worktrees / directory
-            branch = "fixture-workspace/seed"
-            git(repository, "worktree", "add", "--quiet", "-b", branch, str(checkout), commit)
-            db.execute("""
-                INSERT INTO workspaces
-                    (local_id, id, project_id, directory_name, branch, placeholder_branch_name,
-                     state, derived_status, initialization_parent_branch, intended_target_branch,
-                     workspace_path, permission_level, remote_file_sync_enabled, is_computer_admin,
-                     last_activity_at, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, 'ready', 'in-progress', 'fixture-target', 'fixture-target',
-                        ?, 'write', 0, 0, datetime('now'), datetime('now'), datetime('now'))
-            """, (workspace, workspace, project, directory, branch, branch, str(checkout)))
-            db.executemany("""
-                INSERT INTO sessions
-                    (id, workspace_id, status, agent_type, model, permission_mode, codex_thinking_level,
-                     agent_personality, fast_mode, claude_effort_level, feed_offset, created_at, updated_at)
-                VALUES (?, ?, 'idle', 'codex', 'gpt-5.6-sol', 'default', 'high',
-                        'pragmatic', 0, 'high', -1, datetime('now'), datetime('now'))
-            """, [(first, workspace), (second, workspace)])
-            db.execute("UPDATE workspaces SET active_session_id=? WHERE local_id=?", (first, workspace))
-            if expected_closed:
-                db.execute("UPDATE sessions SET closed_at=datetime('now'), is_hidden=1 WHERE id=?", (second,))
-            if git(checkout, "rev-parse", "HEAD") != commit:
-                raise ValueError("The discovery worktree does not match the pinned commit")
-        open_chats, closed_chats = db.execute("""
-            SELECT COUNT(*) FILTER (WHERE NOT COALESCE(is_hidden, 0) AND closed_at IS NULL),
-                   COUNT(*) FILTER (WHERE is_hidden AND closed_at IS NOT NULL) FROM sessions
-        """).fetchone()
-        if (open_chats, closed_chats) != (expected_open, expected_closed):
-            raise ValueError("The native discovery seed does not match its manifest")
+    open_chats, closed_chats = DISCOVERY_SEEDS[state]
+    if open_chats:
+        ConductorState.restore(FixtureState(database, repository, worktrees, commit, git), {
+            "openChats": str(open_chats), "closedChats": str(closed_chats), "activeIndex": "0",
+        })
+    else:
+        with contextlib.closing(sqlite3.connect(database)) as db:
+            if db.execute("SELECT COUNT(*) FROM workspaces").fetchone()[0] != 0:
+                raise ValueError("Discovery requires a fresh workspace database")
 
 
 def workspace_outcome(database, repository, worktrees, pinned_commit):
@@ -293,9 +265,16 @@ def run(mode, args, cassette, attempt=None):
         stack.callback(cleanup)
         stream_turn = attempt is None and not args.queue_resume and not terminal_history
         seed_profile(fixture, repository, args.repository, args.queue_resume or composer, stream_turn=stream_turn)
+        state_context = FixtureState(fixture / "native/conductor.db", repository, worktrees, pinned_commit, git)
         if attempt and ("discovery" in attempt or composer):
-            prepare_discovery_state(attempt["seed"]["state"], fixture / "native/conductor.db",
-                                    repository, worktrees, pinned_commit)
+            origin = attempt.get("checkpointOrigin", {})
+            if "state" in origin:
+                checkpoints.restore_state(ConductorState, state_context, origin["state"])
+            else:
+                seed_state = origin.get("seed", attempt["seed"]["state"])
+                if not isinstance(seed_state, str) or seed_state not in DISCOVERY_SEEDS:
+                    raise checkpoints.CheckpointError("Checkpoint uses an unknown Conductor seed")
+                prepare_discovery_state(seed_state, state_context.database, repository, worktrees, pinned_commit)
         server = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), FixtureRequests))
         server.recorded_name = recorded_workspace_name(cassette) if mode == "replay" else None
         server.worktree_lock = Lock()
@@ -393,6 +372,12 @@ def run(mode, args, cassette, attempt=None):
                 raise RuntimeError("The offline queue replay invoked the fixture provider")
         if mode == "replay" and server.checkout is None:
             raise RuntimeError("Replay did not create its linked worktree")
+        if mode == "reference" and attempt and "discovery" in attempt:
+            try:
+                if snapshot := checkpoints.save_state(ConductorState, state_context):
+                    (args.out / "checkpoint-state.json").write_text(json.dumps(snapshot))
+            except (OSError, sqlite3.Error, subprocess.SubprocessError, checkpoints.CheckpointError) as error:
+                (args.out / "checkpoint-warning.json").write_text(json.dumps({"error": type(error).__name__}))
         return json.loads((args.out / f"{mode}.json").read_text())
 
 
@@ -495,7 +480,11 @@ def compare_workspace_attempts(args):
 def verify_agent_inputs(report, trace, attempt):
     if any(report.get(key) != attempt[key] for key in ("driver", "attempt", "flow")):
         raise ValueError("The agent report belongs to a different attempt")
-    inputs = []
+    prefix = report.get("checkpointInputs", [])
+    route = attempt.get("discovery", {}).get("checkpointRoute", [])
+    if len(prefix) != len(route) or (route and report.get("checkpointScreen") != route[-1]["nextScreen"]):
+        raise ValueError("The checkpoint inputs did not restore their recorded screen")
+    inputs = [("tap", step["tap"]) if "tap" in step else ("press", step["press"]) for step in prefix]
     for action in report["actions"]:
         if "tap" in action or "press" in action:
             if not all(action.get(field) for field in ("screen", "target", "nextScreen")):
@@ -507,7 +496,7 @@ def verify_agent_inputs(report, trace, attempt):
                 for event in events]
     if not report.get("ok") or observed != inputs:
         raise ValueError("Agent input trace disagrees with the completed journey")
-    return len(inputs)
+    return len(inputs) - len(prefix)
 
 
 def discover(args):
@@ -519,12 +508,19 @@ def discover(args):
     captures = {}
     commands = set()
     source_runs = set()
+    checkpoint_index = {}
+    fixture_key = (
+        os.getenv("DISCOVERY_FIXTURE_KEY") or
+        checkpoints.stable_key(json.loads((args.seed / "fixture.json").read_text())["pin"])
+    )
     for previous in sorted(args.prior.glob("*/coverage.json")):
         merge_coverage(screens, read_coverage(previous))
         source_runs.add(previous.parent.name)
         index = json.loads(previous.read_text())
         source_runs.update(index.get("sourceRuns", []))
         commands.update(index.get("commands", []))
+        for _, entry in checkpoints.candidates(index.get("checkpoints", {}), fixture_key, set()):
+            checkpoints.remember(checkpoint_index, fixture_key, entry["origin"], entry["route"], state=entry.get("state"))
         for route, variants in index.get("captures", {}).items():
             known = captures.setdefault(route, {})
             for digest, recording in variants.items():
@@ -562,7 +558,7 @@ def discover(args):
             captures.setdefault(route, {})[digest] = recording
     commands.update(baseline.get("recordedCommands", []))
     (root / "baseline.json").write_text(json.dumps(baseline, indent=2))
-    save_coverage(coverage, screens, source_runs, routes=routes, commands=commands, captures=captures)
+    save_coverage(coverage, screens, source_runs, routes=routes, commands=commands, captures=captures, checkpoints=checkpoint_index)
     task = json.loads((HERE / "workspace-chat.task.json").read_text())
     state = args.seed_state
     open_chats, closed_chats = DISCOVERY_SEEDS[state]
@@ -577,7 +573,23 @@ def discover(args):
     completed_segments = 0
     empty_segments = 0
     exhausted_start = False
-    while not exhausted_start and empty_segments < 2 and deadline - time.monotonic() >= 30:
+    used_checkpoints = set()
+    current_checkpoint = None
+    deferred = False
+    while deadline - time.monotonic() >= 30:
+        if exhausted_start or empty_segments >= 2 or deferred:
+            selected = next(checkpoints.candidates(checkpoint_index, fixture_key, used_checkpoints), None)
+            if selected is None:
+                if deferred:
+                    session["stop"] = "planner-stopped-at-seed"
+                elif empty_segments == 2 and session["segments"][-1].get("pendingNavigation"):
+                    session["stop"] = "loading-timeout"
+                else:
+                    session["stop"] = "no-new-coverage"
+                break
+            key, current_checkpoint = selected
+            used_checkpoints.add(key)
+            empty_segments, exhausted_start, deferred = 0, False, False
         identifier = str(uuid4())
         args.out = root / identifier
         args.out.mkdir(mode=0o700)
@@ -587,13 +599,19 @@ def discover(args):
                                  "recordedControls": sorted(tried_controls),
                                  "failedControls": {state: sorted(names) for state, names in failed_controls.items()},
                                  "previousFlows": [baseline["flow"]]}}
-        (args.out / "attempt.json").write_text(json.dumps(attempt, indent=2))
         segment = {"attempt": identifier, "artifact": os.getenv("SEGMENT_ARTIFACT", "desktop-discovery-segments")}
+        if current_checkpoint:
+            attempt["checkpointOrigin"] = current_checkpoint["origin"]
+            attempt["discovery"]["checkpointRoute"] = current_checkpoint["route"]
+            segment["checkpoint"] = key
+        (args.out / "attempt.json").write_text(json.dumps(attempt, indent=2))
         session["segments"].append(segment)
         try:
             run("reference", args, args.out / "cassette", attempt)
         except (RuntimeError, ValueError, OSError, sqlite3.Error, subprocess.SubprocessError) as error:
             segment["error"] = type(error).__name__
+            if current_checkpoint:
+                deferred = True
             if isinstance(error, OSError):
                 segment["errorErrno"] = error.errno
                 segment["errorOrigin"] = traceback.extract_tb(error.__traceback__)[-1].name
@@ -640,7 +658,18 @@ def discover(args):
             commands.update(captured_commands)
             merge_coverage(screens, observed)
             changed = segment["newTransitions"] or segment["newCommands"]
-            save_coverage(coverage, screens, source_runs, routes=routes, commands=commands, captures=captures)
+            if (warning := args.out / "checkpoint-warning.json").is_file():
+                segment["checkpointWarning"] = json.loads(warning.read_text())["error"]
+            if changed and segment["stop"] not in ("loading-timeout", "input-rejected"):
+                if (saved := args.out / "checkpoint-state.json").is_file():
+                    snapshot = json.loads(saved.read_text())
+                    checkpoints.remember(checkpoint_index, fixture_key, {"state": snapshot}, state=snapshot)
+                candidates = [action.get("checkpointStep", {}) for action in report["actions"] if "target" in action]
+                if not any(a.get("stillLoading") for a in report["actions"]) and all(candidates) and (route := checkpoints.capture_route(candidates)):
+                    origin = current_checkpoint["origin"] if current_checkpoint else {"seed": state}
+                    prefix = current_checkpoint["route"] if current_checkpoint else []
+                    checkpoints.remember(checkpoint_index, fixture_key, origin, [*prefix, *route])
+            save_coverage(coverage, screens, source_runs, routes=routes, commands=commands, captures=captures, checkpoints=checkpoint_index)
             empty_segments = 0 if changed else empty_segments + 1
             exhausted_start = bool(report.get("exhaustedStartingScreen")) and not changed
             if report.get("deferredStartingScreen") and not inputs:
@@ -655,19 +684,16 @@ def discover(args):
                 print(json.dumps({"discoveryRetry": segment}), flush=True)
                 time.sleep(min(5, max(0, deadline - time.monotonic() - 30)))
         if "recordingError" in segment:
+            deferred = bool(current_checkpoint)
             continue
         completed_segments += 1
         if segment.get("deferredStartingScreen"):
-            session["stop"] = "planner-stopped-at-seed"
-            break
+            deferred = True
         if segment["stop"] == "time-budget":
             session["stop"] = segment["stop"]
             break
     else:
-        if empty_segments == 2 and session["segments"][-1].get("pendingNavigation"):
-            session["stop"] = "loading-timeout"
-        else:
-            session["stop"] = "no-new-coverage" if exhausted_start or empty_segments == 2 else "time-budget"
+        session["stop"] = "time-budget"
     if not completed_segments:
         session["stop"] = "incomplete"
     (root / "session.json").write_text(json.dumps(session, indent=2))

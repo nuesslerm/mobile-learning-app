@@ -5076,3 +5076,7 @@ One pinned offscreen terminal-history journey passed 12 browser inputs in 4.0 s 
 ### 2026-12-03 — Reap detached Electron helpers and add a single hosted queue target
 
 The orphan-helper regression reproduced a live listener after its group leader exited. The fix waits for the process group to exit and escalates after a four-second grace period. The synthetic listener then closed, and all eight targeted Conductor flow tests passed in 4.31 s. The queue marker planner took 4.5 ms locally and selected one recovery job. The existing fuzz marker still selects three seeds when prior coverage exists. Combining queue and parity selects the parity jobs with a single queue journey.
+
+### 2026-12-03 — Restore Electron discovery checkpoints
+
+The shared checkpoint contract ran four tests in 0.07 s including adapter version validation, stale-screen refusal, route deduplication and bounded rotation. On the pinned local offscreen Conductor fixture, three open and two closed chats were exported as three string parameters. A fresh copy restored that topology, replayed one control to Settings, matched the saved fingerprint and continued with Back. The continued run recorded 1.76 s of 1400×800 H.264 and its cassette passed verification. The controller stores only the portable state and route throughout normal process teardown.

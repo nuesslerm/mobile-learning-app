@@ -426,3 +426,11 @@ The guarded pinned fixture recorded three routes with 73 verified UI transitions
 | `materialize_local_path_attachment` | 2 | 2 successes | Delegated |
 
 The classifier also identified nine unsupported `plugin:sql|execute` calls, three per segment. Stock returned success for all nine. These counts describe the observed calls and the mapper's static classification. Their matching RCA behavior still requires parity evidence.
+
+### Resuming discovery from checkpoints
+
+Verified discovery runs can add resumable states to their coverage index. After the starting screen is exhausted or two segments add no coverage, the runner tries unused checkpoints for the same fixture within the original time budget. Earlier indexes without checkpoints still load.
+
+The shared Electron checkpoint code validates a versioned adapter name and a bounded string-to-string parameter map. An app adapter implements `save(context)` to export an approved state and `restore(context, params)` to rebuild it in a fresh fixture. The Conductor adapter restores one disposable workspace with idle open and closed chats and the selected chat. Drafts, sent messages, and live provider sessions are outside this adapter.
+
+For a transient screen, the runner stores a verified navigation prefix. It resolves live controls by their recorded names and checks the screen fingerprints along the route. An obsolete route is skipped. The checkpoint stores data and route instructions, while the launcher tears down the actual app, recorder, and browser harness after each run.

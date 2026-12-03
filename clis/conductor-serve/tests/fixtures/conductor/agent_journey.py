@@ -15,6 +15,7 @@ import time
 from urllib.request import ProxyHandler, Request, build_opener
 from uuid import uuid4
 
+from discovery_checkpoints import checkpoint_screen, checkpoints
 from discovery_coverage import observe, read_coverage, route_to_frontier, save_coverage, screen
 
 
@@ -230,6 +231,20 @@ def journey(args):
         consecutive_waits = 0
         started = time.monotonic()
         deadline = started + (discovery["seconds"] if discovery else 360)
+        if discovery and (route := discovery.get("checkpointRoute")):
+            prefix = report["checkpointInputs"] = []
+            def tap_checkpoint(ref):
+                call("tap", ref=ref)
+                prefix.append({"tap": ref})
+            def dismiss_checkpoint():
+                call("press", key="Escape")
+                prefix.append({"press": "Escape"})
+            def read_checkpoint():
+                fingerprint, controls = checkpoint_screen(read_screen(settle_loading=True))
+                report["checkpointObserved"] = {"screen": fingerprint, "controls": sorted(controls.values())}
+                return fingerprint, controls
+            report["checkpointScreen"] = checkpoints.restore_route(route, read_checkpoint, tap_checkpoint, dismiss_checkpoint)
+
         composer = task["flow"] == "composer-discovery"
         if composer:
             from composer_discovery import explore
@@ -379,6 +394,11 @@ def journey(args):
                         destination = read_screen(settle_loading=bool(discovery))
                         after, next_controls = screen(destination)
                     record.update(screen=state, target=controls[target], nextScreen=after)
+                    if discovery:
+                        start, safe_controls = checkpoint_screen(current)
+                        if target in safe_controls:
+                            final, _ = checkpoint_screen(destination)
+                            record["checkpointStep"] = {"screen": start, "target": safe_controls[target], "nextScreen": final}
                     if discovery and not next_controls and LOADING_STATUS.search(destination):
                         record["stillLoading"] = True
                         report["stop"] = "time-budget" if time.monotonic() >= deadline else "loading-timeout"
@@ -426,7 +446,7 @@ def journey(args):
                 raise RuntimeError("Journey action budget reached")
     except Exception as error:
         report["error"] = type(error).__name__
-        if isinstance(error, JourneyError) or (task["flow"] == "composer-discovery" and isinstance(error, ValueError)):
+        if isinstance(error, (JourneyError, checkpoints.CheckpointError)) or (task["flow"] == "composer-discovery" and isinstance(error, ValueError)):
             report["detail"] = str(error)
         raise
     finally:
