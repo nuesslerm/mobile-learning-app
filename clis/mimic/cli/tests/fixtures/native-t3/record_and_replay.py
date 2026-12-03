@@ -134,7 +134,32 @@ def ready_simulator(wf, source, name, env):
         run([wf, "test", "prepare-ios", "--stop-automation", device], env)
 
 
-def drive(wf, device, ios, address, code, output, env):
+def report_chat_failure(raw, bundles, ios):
+    facts = {"phase": raw.name, "script": "open-chat.lua", "reportProduced": False}
+    try:
+        report = json.loads((raw / "report.json").read_text())
+        message = str(report.get("message", ""))
+        source = re.search(r"open-chat[.]lua:(\d+):", message)
+        facts.update(reportProduced=True, line=int(source[1]) if source else None,
+                     recordingProduced=bool(report.get("recordings")))
+        facts["reason"] = next((reason for reason in ("timed out", "cannot stop the recording", "no recording",
+                                                     "cannot start the recording", "cannot receive the tap")
+                                if reason in message or any(reason in note for note in report.get("notes", []))),
+                               "unclassified")
+    except (OSError, ValueError) as error:
+        facts["reportReadError"] = type(error).__name__
+    labels = ("Back", "Chats", "Environments, 1", "Add environment", TITLE, MESSAGE)
+    try:
+        visible = [row.get("AXLabel") or "" for row in ios("hierarchy")["result"] if row.get("visible")]
+        facts["visible"] = [label for label in labels if any(label in value for value in visible)]
+    except (RuntimeError, ValueError, OSError, KeyError):
+        facts["hierarchyUnavailable"] = True
+    bundles.mkdir(parents=True, exist_ok=True)
+    (bundles / f"{raw.name}-failure.json").write_text(json.dumps(facts, indent=2))
+    print(json.dumps(facts), flush=True)
+
+
+def drive(wf, device, ios, address, code, output, env, bundles):
     ios("tap-on", "Add environment")
     for label, value in (("Address", address), ("Code", code)):
         ios("tap-on", label)
@@ -145,8 +170,12 @@ def drive(wf, device, ios, address, code, output, env):
     frame = button["frame"]
     ios("tap-on", "--point", f'{frame["x"] + frame["width"] / 2},{frame["y"] + frame["height"] / 2}')
     ios("assert-visible", "Environments, 1")
-    run([wf, "ios", "test", HERE / "open-chat.lua", "--driver", "appium", "--device", device,
-         "--test-output-dir", output], env)
+    try:
+        run([wf, "ios", "test", HERE / "open-chat.lua", "--driver", "appium", "--device", device,
+             "--test-output-dir", output], env)
+    except RuntimeError:
+        report_chat_failure(output, bundles, ios)
+        raise
 
 
 def publish(wf, raw, output, env):
@@ -197,7 +226,7 @@ def main(wf, t3, simulator, output):
                     try:
                         address = wait(lambda: json.loads(ready.read_text())["listen"], proxy)
                         drive(wf, device, ios, address,
-                              token if phase == "record" else "TESTPAIR109X", scratch / phase, env)
+                              token if phase == "record" else "TESTPAIR109X", scratch / phase, env, Path(output))
                     finally:
                         stop(proxy)
                 result = json_line((scratch / f"{phase}.log").read_text())
