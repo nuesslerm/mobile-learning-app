@@ -362,17 +362,17 @@ Nine rows have matching local and GitHub-hosted evidence across stock, offline r
 
 The first hosted reports are stock `run-1332431700669341`, replay `run-4524dcd502523ceb`, scripted mapper `run-e19f031aced1f779`, and tab-drafts mapper `run-69b2dd984d191ba6` and `run-8ab65b75d794b002`. The [hosted job](https://github.com/nuesslerm/mobile-learning-app/actions/runs/47021708724/job/143966163294) recorded zero replay mismatches and zero upstream connections. Hosted stock and offline evidence for sending a streamed response and reopening populated history still needs to be matched to those rows.
 
-### Pinned native handler symbols
+### What this recording exercised in stock Conductor
 
-The [native handler index](stock-native-handler-symbols.txt) records 107 distinct handlers from Conductor 0.101.2. The binary SHA-256 matches the Conductor fixture pin in `clis/mimic/cli/src/conductor/profile.py`. Regenerate the symbol list from the pinned native binary with:
+**Stock Conductor** is the official Mac app shipped by Conductor. The app comes with a helper executable named `conductor-native-server` that handles requests from the UI. We extracted 107 command names from the exact version we test, Conductor 0.101.2, and saved them in the [stock command list](stock-native-handler-symbols.txt). The helper’s SHA-256 matches the fixture pin in `clis/mimic/cli/src/conductor/profile.py`.
+
+The basic command shows what one recording captured.
 
 ```sh
-nm -j "$native" | rustfilt |
-  rg -o 'conductor_native_server::[a-zA-Z0-9_:]+::__native_cmd_[a-zA-Z0-9_]+' |
-  LC_ALL=C sort -u
+wf conductor-serve inspect-cassette --interactions /path/to/cassette/interactions.jsonl
 ```
 
-A cassette records the requests from one run. The pinned index lists commands whose native code is present in the stock app. Compare the two to see which commands this particular run exercised.
+**Optional coverage comparison.** Add `--stock-symbols` only when you want to compare the recording with the full stock command list. This helps answer questions such as “Did our recording ever request a file watch?”
 
 ```sh
 wf conductor-serve inspect-cassette \
@@ -384,9 +384,20 @@ wf conductor-serve inspect-cassette \
 - `unobservedHandlers` lists indexed commands the run never called. These are candidates for another fixture or journey.
 - `observedWithoutHandler` lists recorded command names with no matching name in the index. Check these for aliases or gaps in the index.
 
-The `commands` section still reports how many requests received replies and how the mapper classifies each recorded request shape, such as mapped to RCA, delegated to Conductor, or unsupported. The command reads two files and reports command coverage. Desktop parity is verified separately with the stock, offline replay and RCA journeys.
+The `commands` section still reports how many requests received replies and how the mapper classifies each recorded request shape, such as mapped to RCA, delegated to Conductor, or unsupported. The coverage comparison reads the recording and the saved command list. Desktop parity is verified separately with the stock, offline replay and RCA journeys.
 
 The paired workspace-chat inventory and ten credited guarded discovery cassettes observed 35 commands. All 35 match a handler in this index, with `plugin:sql|<name>` matched to the `sql` module's handler. This sample has no unmatched recorded command or unanswered request. The other 72 indexed handlers still need runtime evidence. Renderer and main-process references, schema coverage and mapper status for unobserved inputs remain open under F3.
+
+<details>
+<summary>Regenerate the command list from the pinned helper executable</summary>
+
+```sh
+nm -j "$native" | rustfilt |
+  rg -o 'conductor_native_server::[a-zA-Z0-9_:]+::__native_cmd_[a-zA-Z0-9_]+' |
+  LC_ALL=C sort -u
+```
+
+</details>
 
 ### Recorded native commands
 
