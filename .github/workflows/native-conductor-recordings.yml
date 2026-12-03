@@ -28,9 +28,22 @@ jobs:
         run: |
           echo "fixture_key=$BASELINE_KEY" >> "$GITHUB_OUTPUT"
           artifact="desktop-discovery-coverage-0.101.2-$BASELINE_KEY"
-          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact&per_page=100" \
-            --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev" and
-              .workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id' > "$RUNNER_TEMP/runs"
+          list_runs() {
+            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact&per_page=100" \
+              --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev" and
+                .workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id'
+          }
+          if ! list_runs > "$RUNNER_TEMP/runs" 2> "$RUNNER_TEMP/lookup-error"; then
+            cat "$RUNNER_TEMP/lookup-error" >&2
+            grep -q 'API rate limit exceeded for installation' "$RUNNER_TEMP/lookup-error" || exit 1
+            reset=$(gh api rate_limit --jq '.resources.core.reset')
+            delay=$((reset - $(date +%s) + 1))
+            if (( delay > 0 )); then
+              echo "Waiting ${delay}s for the installation quota before allocating Macs."
+              sleep "$delay"
+            fi
+            list_runs > "$RUNNER_TEMP/runs"
+          fi
           seeds='["empty"]'
           while read -r run; do
             gh run download "$run" -n "$artifact" -D "$RUNNER_TEMP/$run"
