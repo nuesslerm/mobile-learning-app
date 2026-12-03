@@ -182,28 +182,36 @@ pub fn normalize_sidecar_request_id(value: &mut Value) {
     }
 }
 
-fn sidecar_cancel(value: &Value) -> Option<Value> {
+fn sidecar_call(value: &Value) -> Option<Value> {
     if kind(value) != Some("invoke") || value["cmd"] != "rpc_to_sidecar" {
         return None;
     }
     let message: Value = serde_json::from_str(value["args"]["line"].as_str()?).ok()?;
-    (message["jsonrpc"] == "2.0" && message["method"] == "cancel"
-        && message["params"]["type"] == "cancel" && message["params"]["id"].is_string())
+    (message["jsonrpc"] == "2.0" && message["method"].is_string()
+        && message["method"] == message["params"]["type"] && message["params"]["id"].is_string())
         .then_some(message)
 }
 
 pub(super) fn cancel_target(value: &Value) -> Option<String> {
-    Some(sidecar_cancel(value)?["params"]["id"].as_str()?.to_owned())
+    let message = sidecar_call(value)?;
+    if message["method"] != "cancel" { return None }
+    Some(message["params"]["id"].as_str()?.to_owned())
 }
 
-pub(super) fn normalize_cancel_trace(value: &mut Value) {
-    let Some(mut message) = sidecar_cancel(value) else { return };
-    let Some(trace) = message["params"]["traceparent"].as_str() else { return };
+pub(super) fn normalize_sidecar_trace(value: &mut Value) {
+    let Some(mut message) = sidecar_call(value) else { return };
+    let trace_field = match message["method"].as_str() {
+        Some("cancel") => "/params/traceparent",
+        Some("query") => "/params/options/traceparent",
+        _ => return,
+    };
+    let Some(field) = message.pointer_mut(trace_field) else { return };
+    let Some(trace) = field.as_str() else { return };
     let parts: Vec<_> = trace.split('-').collect();
     if let ["00", trace_id, span_id, flags] = parts.as_slice() {
         let hex = |part: &str, length| part.len() == length && part.bytes().all(|byte| byte.is_ascii_hexdigit());
         if hex(trace_id, 32) && hex(span_id, 16) && hex(flags, 2) {
-            message["params"]["traceparent"] = json!(format!("00-<trace>-<span>-{flags}"));
+            *field = json!(format!("00-<trace>-<span>-{flags}"));
         }
     }
     value["args"]["line"] = json!(canonical_string(&message));

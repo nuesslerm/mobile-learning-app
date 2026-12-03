@@ -175,7 +175,7 @@ pub fn without_id(envelope: &Value) -> Value {
     conductor::normalize_shell_environment_id(&mut copy);
     conductor::normalize_cached_user_write(&mut copy);
     conductor::normalize_sidecar_request_id(&mut copy);
-    conductor::normalize_cancel_trace(&mut copy);
+    conductor::normalize_sidecar_trace(&mut copy);
     conductor::normalize_shell_exports(&mut copy);
     if let Some(fields) = copy.as_object_mut() {
         fields.remove("id");
@@ -191,6 +191,26 @@ mod tests {
     fn keys() -> Keys {
         let secret: Vec<String> = SECRET_KEYS.iter().map(|s| s.to_string()).collect();
         Keys::new(&RuleSet::new(vec![Rule::UuidOrdinal]), &secret, Tolerance::default()).expect("rules compile")
+    }
+
+    #[test]
+    fn given_a_recorded_turn_when_replayed_under_a_new_trace_then_only_trace_ids_are_ignored() {
+        // Given a recorded chat query carrying distributed trace context.
+        let key = |prompt: &str, trace: &str| {
+            let line = json!({"jsonrpc":"2.0","method":"query","params":{"type":"query","id":"fixture-chat",
+                "prompt":prompt,"options":{"traceparent":trace}}});
+            let request = json!({"type":"invoke","id":1,"cmd":"rpc_to_sidecar","args":{"line":line.to_string()}});
+            keys().frame(&without_id(&request)).loose
+        };
+        let recorded = key("Hold", "00-15151515151515151515151515151515-4242424242424242-01");
+        let trace = "00-34343434343434343434343434343434-5656565656565656-01";
+
+        // When the next recording has a fresh trace, the same turn still matches.
+        assert_eq!(recorded, key("Hold", trace));
+        // Then a different turn, trace flags or malformed context remains distinguishable.
+        assert_ne!(recorded, key("Resume", trace));
+        assert_ne!(recorded, key("Hold", "00-34343434343434343434343434343434-5656565656565656-00"));
+        assert_ne!(recorded, key("Hold", "malformed"));
     }
 
     #[test]
