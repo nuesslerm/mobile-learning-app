@@ -102,6 +102,8 @@ def planner(key, task):
                 action = decide(task["goal"], query["snapshot"], query["history"],
                                 min(90, query["timeout"]), directory, env, query.get("coverage"))
                 answer = {"action": action}
+            except InvalidDecision as error:
+                answer = {"error": "InvalidDecision", "reason": str(error)}
             except (ValueError, KeyError, OSError, subprocess.SubprocessError, RuntimeError) as error:
                 answer = {"error": type(error).__name__}
             self.wfile.write(json.dumps(answer).encode() + b"\n")
@@ -132,7 +134,7 @@ def next_action(snapshot, history, timeout, coverage=None):
             if reply["error"] == "TimeoutExpired":
                 raise TimeoutError("Planner decision timed out")
             if reply["error"] == "InvalidDecision":
-                raise InvalidDecision("Planner did not return an allowed decision")
+                raise InvalidDecision(reply["reason"])
             raise JourneyError(f"Planner failed: {reply['error']}")
         return reply["action"]
 
@@ -174,6 +176,7 @@ def journey(args):
         memory = read_coverage(args.task.parent / discovery["coverage"]) if discovery else {}
         repeats = {}
         consecutive_planner_failures = 0
+        rejection = None
         started = time.monotonic()
         deadline = started + (discovery["seconds"] if discovery else 360)
         for _ in range(80 if discovery else 16):
@@ -216,16 +219,22 @@ def journey(args):
                 action = recovery
             else:
                 try:
-                    action = next_action(snapshot, report["actions"][-6:] if discovery else report["actions"],
-                                         min(remaining, 90), context)
+                    history = report["actions"][-6:] if discovery else report["actions"]
+                    if rejection:
+                        history = [*history, {"decisionRejected": rejection}]
+                    action = next_action(snapshot, history, min(remaining, 90), context)
                     consecutive_planner_failures = 0
                 except (TimeoutError, InvalidDecision) as error:
                     consecutive_planner_failures += 1
                     counter = "plannerTimeouts" if isinstance(error, TimeoutError) else "invalidDecisions"
                     report[counter] = report.get(counter, 0) + 1
+                    if isinstance(error, InvalidDecision):
+                        rejection = str(error)
+                        report.setdefault("rejections", []).append(rejection)
                     if consecutive_planner_failures >= 2 or time.monotonic() >= deadline:
                         raise
                     continue
+            rejection = None
             record = {**action, "elapsedMs": round((time.monotonic() - started) * 1000)}
             if recovery:
                 record["selection"] = "only-recovery-control"
