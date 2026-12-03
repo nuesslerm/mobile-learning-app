@@ -242,19 +242,25 @@ def workspace_outcome(database, repository, worktrees, pinned_commit):
         sessions = db.execute("SELECT id, workspace_id, is_hidden, closed_at FROM sessions").fetchall()
     chats = [(session, workspace) for session, workspace, hidden, closed in sessions if not hidden and closed is None]
     target = [w for w in workspaces if w[1] in ("fixture-target", "origin/fixture-target")]
-    active = len(target) == 1 and (target[0][2], target[0][0]) in chats
+    workspace = workspaces[0] if len(workspaces) == 1 else None
+    active = workspace is not None and (workspace[2], workspace[0]) in chats
+    branch = workspace[1] if workspace else None
+    if branch and branch not in ("fixture-target", "origin/fixture-target", "main", "origin/main"):
+        branch = "other"
     entries = git(repository, "worktree", "list", "--porcelain", "-z").rstrip("\0").split("\0\0")
     linked = [entry.split("\0") for entry in entries if entry.split("\0", 1)[0] != f"worktree {repository.resolve()}"]
-    checkout_matches = False
-    if len(target) == 1 and len(linked) == 1 and WORKTREE_NAME.fullmatch(target[0][3] or ""):
-        path = (worktrees / target[0][3]).resolve()
-        checkout_matches = (path.parent == worktrees.resolve() and path.is_dir()
-                            and f"worktree {path}" in linked[0] and f"HEAD {pinned_commit}" in linked[0])
-    return {"ok": len(workspaces) == len(target) == 1 and len(chats) == len(sessions) == 2 and active
-            and checkout_matches and all(chat[1] == target[0][0] for chat in chats),
-            "workspaces": len(workspaces), "targetWorkspaces": len(target), "openChats": len(chats),
-            "closedChats": sum(closed is not None for _, _, _, closed in sessions),
-            "activeChatOpen": active, "linkedWorktrees": len(linked), "checkoutMatchesSeed": checkout_matches}
+    checkout_head = None
+    if workspace and len(linked) == 1 and WORKTREE_NAME.fullmatch(workspace[3] or ""):
+        path = (worktrees / workspace[3]).resolve()
+        if path.parent == worktrees.resolve() and path.is_dir() and f"worktree {path}" in linked[0]:
+            checkout_head = next((field[5:] for field in linked[0] if field.startswith("HEAD ")), None)
+    checkout_matches = checkout_head is not None and checkout_head == pinned_commit
+    return {"ok": len(target) == 1 and len(chats) == len(sessions) == 2 and active
+            and checkout_matches and all(chat[1] == workspace[0] for chat in chats),
+            "workspaces": len(workspaces), "targetWorkspaces": len(target), "intendedTargetBranch": branch,
+            "openChats": len(chats), "closedChats": sum(closed is not None for _, _, _, closed in sessions),
+            "activeChatOpen": active, "linkedWorktrees": len(linked), "checkoutHead": checkout_head,
+            "checkoutMatchesSeed": checkout_matches}
 
 
 def run(mode, args, cassette, attempt=None):
