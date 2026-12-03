@@ -174,6 +174,7 @@ def journey(args):
         recording = True
         discovery = task.get("discovery")
         memory = read_coverage(args.task.parent / discovery["coverage"]) if discovery else {}
+        recorded_controls = {name for actions in memory.values() for name, outcomes in actions.items() if outcomes}
         repeats = {}
         consecutive_planner_failures = 0
         rejection = None
@@ -196,7 +197,7 @@ def journey(args):
                 untried = {ref: name for ref, name in controls.items() if not known[name]}
                 route = route_to_frontier(memory, state, repeats)
                 if untried:
-                    choices = untried
+                    choices = {ref: name for ref, name in untried.items() if name not in recorded_controls} or untried
                 elif route:
                     choices = {ref: name for ref, name in controls.items() if name == route}
                 else:
@@ -262,6 +263,7 @@ def journey(args):
                     time.sleep(0.35)
                     after, next_controls = screen(read_screen())
                     observe(memory, after, next_controls)
+                    recorded_controls.add(controls[target])
                     edge = known[controls[target]]
                     transition = (state, controls[target])
                     if after in edge:
