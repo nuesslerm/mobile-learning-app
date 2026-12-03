@@ -13,7 +13,8 @@ EXTERNAL_OR_SYSTEM = re.compile(
     r"\b(?:terminal|shell|command palette|developer tools|execute|script|sudo|permissions?|"
     r"secrets?|credentials?|tokens?|password|account|billing|sign in|log in|connect|authorize|"
     r"browser|external|download|upload|install|publish|push|deploy|delete|archive|share|invite|"
-    r"send|purchase|subscribe|quit|open in|reveal in|finder|choose file|browse)\b|://", re.I)
+    r"send|purchase|subscribe|quit|open in|reveal in|finder|choose file|browse|"
+    r"(?:add|open|clone|import) (?:github )?(?:project|repository))\b|://", re.I)
 FIXTURE_LINK = re.compile(r"Home|conductor-fixture|fixture-target|fixture-workspace|Chat(?: \d+)?|History|Files|Changes", re.I)
 
 

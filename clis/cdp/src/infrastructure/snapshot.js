@@ -49,7 +49,8 @@
   const walk = (el) => {
     if (hidden(el)) return [];
     const role = roleOf(el);
-    if (role === 'presentation' || role === 'none') return [];
+    const presentational = role === 'presentation' || role === 'none';
+    if (presentational && !controlHints) return [];
     const kids = [];
     if (el.tagName !== 'SELECT' || true) {
       for (const n of el.childNodes) {
@@ -58,6 +59,7 @@
       }
     }
     let items = tidy(kids);
+    if (presentational) return items;
     if (role === null) {
       // An empty wrapper prints nothing, but Playwright still numbers it: a ghost keeps the refs of what follows aligned.
       if (items.length === 0) return [{ kind: 'ghost' }];
@@ -116,6 +118,12 @@
     if (document.activeElement === n.el) head += ' [active]';
     for (const k of ['checked', 'disabled']) if (n.attrs[k]) head += ' [' + k + ']';
     if (n.attrs.selected) head += ' [selected]';
+    if (controlHints) {
+      for (const attr of ['expanded', 'pressed', 'selected']) {
+        const value = n.el.getAttribute('aria-' + attr);
+        if (value === 'true' || value === 'false' || value === 'mixed') head += ' [' + attr + '=' + value + ']';
+      }
+    }
     if (n.attrs.level) head += ' [level=' + n.attrs.level + ']';
     if (!isOption) {
       const ref = 'e' + ++counter;
@@ -134,7 +142,11 @@
       for (const c of kids) emit(c, depth + 1);
     } else lines.push(pad + head);
   };
-  const root = document.body ? walk(document.body) : [];
+  if (!document.body) {
+    window.__wfRefs = {};
+    return '';
+  }
+  const root = walk(document.body);
   const top = root.length === 1 ? root : [{ kind: 'node', role: 'generic', el: document.body, name: '', props: [], attrs: {}, children: root }];
   for (const n of top) emit(n, 0);
   window.__wfRefs = refs;

@@ -135,6 +135,7 @@ jobs:
           artifact="desktop-discovery-coverage-0.101.2-$BASELINE_KEY$suffix"
           echo "COVERAGE_ARTIFACT=$artifact" >> "$GITHUB_ENV"
           echo "SEGMENT_ARTIFACT=desktop-discovery-segments$suffix" >> "$GITHUB_ENV"
+          if test -z "$VERIFIED_BASELINE"; then exit 0; fi
           gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact&per_page=100" \
             --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev" and
               .workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id' > "$prior/runs"
@@ -143,10 +144,6 @@ jobs:
           while read -r run; do
             if grep -Fqx "$run" "$prior/included"; then continue; fi
             gh run download "$run" -n "$artifact" -D "$prior/$run"
-            if jq -e --arg key "$BASELINE_KEY" '.fixtureKey == $key' "$prior/$run/baseline.json" >/dev/null && ! test -s "$prior/baseline.json"; then
-              cp "$prior/$run/baseline.json" "$prior/baseline.json"
-              echo "paired=true" >> "$GITHUB_OUTPUT"
-            fi
             jq -r '.sourceRuns[]?' "$prior/$run/coverage.json" >> "$prior/included"
           done < "$prior/unique"
       - name: Record the Lua baseline and agent journey on independent seeded profiles
