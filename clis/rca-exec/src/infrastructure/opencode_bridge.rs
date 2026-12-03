@@ -168,25 +168,10 @@ impl Bridge {
         };
         self.say(json!({"ready": true}));
         let ended = loop {
-            let mut data = String::new();
-            let more = loop {
-                let mut line = String::new();
-                match reader.read_line(&mut line) {
-                    Ok(0) => break Err("the server closed it".to_string()),
-                    Err(e) => break Err(e.to_string()),
-                    Ok(_) => {}
-                }
-                let line = line.trim_end_matches(['\r', '\n']);
-                if line.is_empty() {
-                    break Ok(());
-                }
-                if let Some(text) = line.strip_prefix("data:") {
-                    data.push_str(text.trim_start());
-                }
+            let data = match read_frame(&mut reader, || self.closed.load(Ordering::SeqCst)) {
+                Ok(data) => data,
+                Err(why) => break why,
             };
-            if let Err(why) = more {
-                break why;
-            }
             if let Ok(frame) = serde_json::from_str::<Value>(&data) {
                 if frame["payload"]["type"] != "server.heartbeat" {
                     self.say(json!({"event": frame}));
@@ -302,6 +287,36 @@ impl<R: BufRead> Read for Body<R> {
     }
 }
 
+/// The `data:` text of the next server-sent event. The stream's read timeout is not its end: a server that is busy or idle sends nothing for
+/// longer than that (opencode's turn went quiet past it and the bridge called the stream ended, os error 11), so a timed-out read waits again,
+/// keeping what it had read of the line, until the bridge is closed.
+fn read_frame(reader: &mut impl BufRead, closed: impl Fn() -> bool) -> Result<String, String> {
+    let mut data = String::new();
+    loop {
+        let mut line = Vec::new();
+        loop {
+            match reader.read_until(b'\n', &mut line) {
+                Ok(0) if line.is_empty() => return Err("the server closed it".to_string()),
+                Ok(_) => break,
+                Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut | std::io::ErrorKind::Interrupted) => {
+                    if closed() {
+                        return Err("the bridge was closed".to_string());
+                    }
+                }
+                Err(e) => return Err(e.to_string()),
+            }
+        }
+        let text = String::from_utf8_lossy(&line);
+        let text = text.trim_end_matches(['\r', '\n']);
+        if text.is_empty() {
+            return Ok(data);
+        }
+        if let Some(rest) = text.strip_prefix("data:") {
+            data.push_str(rest.trim_start());
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -317,5 +332,39 @@ mod tests {
         // Then it is refused as the server not listening, and nothing was sent
         assert_eq!(refused.code, Code::Io);
         assert!(refused.message.contains("not listening"), "{}", refused.message);
+    }
+    /// A stream that hands out its parts one read at a time, a `None` being a read that timed out.
+    struct Parts(std::collections::VecDeque<Option<&'static str>>);
+
+    impl Read for Parts {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            match self.0.pop_front() {
+                Some(Some(text)) => {
+                    buf[..text.len()].copy_from_slice(text.as_bytes());
+                    Ok(text.len())
+                }
+                Some(None) => Err(std::io::ErrorKind::WouldBlock.into()),
+                None => Ok(0),
+            }
+        }
+    }
+
+    fn stream(parts: &[Option<&'static str>]) -> BufReader<Parts> {
+        BufReader::new(Parts(parts.iter().copied().collect()))
+    }
+
+    #[test]
+    fn given_an_event_stream_that_goes_quiet_in_the_middle_of_a_line_when_a_frame_is_read_then_the_read_waits_and_the_frame_is_whole() {
+        // Given a server that sends half a line, is silent past the read timeout twice, and then sends the rest
+        let mut reader = stream(&[Some("data: {\"a\""), None, None, Some(":1}\n"), Some("\n")]);
+
+        // When the frame is read, Then the timeouts ended nothing and no byte of the line was lost
+        assert_eq!(read_frame(&mut reader, || false).as_deref(), Ok("{\"a\":1}"));
+    }
+
+    #[test]
+    fn given_a_quiet_stream_when_the_bridge_is_closed_or_the_server_closes_then_the_read_ends_saying_which() {
+        assert_eq!(read_frame(&mut stream(&[None]), || true).unwrap_err(), "the bridge was closed");
+        assert_eq!(read_frame(&mut stream(&[]), || false).unwrap_err(), "the server closed it");
     }
 }
