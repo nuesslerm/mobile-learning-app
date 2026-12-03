@@ -166,6 +166,24 @@ def open_tab_state(database, state, provider_turns, approval_replies=0, cancels=
     return active, chats
 
 
+def verify_reset(database, state, original):
+    previous, original_chats = original
+    with contextlib.closing(sqlite3.connect(database)) as db:
+        active, = (value for value, in db.execute("SELECT active_session_id FROM workspaces"))
+        rows = db.execute("SELECT id, is_hidden, closed_at IS NOT NULL FROM sessions").fetchall()
+        assert all(bool(hidden) == bool(closed) for _, hidden, closed in rows)
+        assert {chat for chat, _, closed in rows if closed} == {previous}
+        assert active not in original_chats
+        chats = {chat for chat, _, _ in rows}
+        assert chats == original_chats | {active}
+        assert db.execute("SELECT COUNT(*) FROM session_messages").fetchone() == (0,)
+    with contextlib.closing(sqlite3.connect(state)) as db:
+        mapped = {json.loads(result)["thread"]["id"] for result, in db.execute(
+            "SELECT result FROM commands WHERE kind = 'chat'")}
+        assert mapped == chats
+        assert dict(db.execute("SELECT kind, COUNT(*) FROM commands GROUP BY kind")) == {"workspace": 1, "chat": 3}
+
+
 def workspace_chat_state(database):
     with contextlib.closing(sqlite3.connect(database)) as db:
         workspaces = db.execute("SELECT id, workspace_path FROM workspaces ORDER BY id").fetchall()
@@ -214,6 +232,7 @@ def main():
     scenarios.add_argument("--task-list", action="store_true")
     scenarios.add_argument("--plan-approval", action="store_true")
     scenarios.add_argument("--queue-resume", action="store_true")
+    scenarios.add_argument("--tab-reset", action="store_true")
     args = parser.parse_args()
     root, binaries, rca_service, output = (path.resolve() for path in (args.seed, args.binaries, args.service, args.out))
     os.umask(0o077)
@@ -397,6 +416,8 @@ def main():
             workflow = "mapper-plan-approval"
         if args.queue_resume:
             workflow = "mapper-queue-resume"
+        if args.tab_reset:
+            workflow = "mapper-tab-reset"
         if workflow != "mapper":
             prepare = folder / "prepare.js"
             scripts = ["workspace-chat.js", "mapper-composer-ready.js"]
@@ -413,6 +434,8 @@ def main():
             journey = "mapper-reopened-search.lua" if verify_search else f"{workflow}-{label}.lua"
             if args.queue_resume and label == "scripted":
                 journey = "queue-resume.lua"
+            if args.tab_reset and label == "scripted":
+                journey = "workspace-chat.lua"
             controller = None
             if (args.file_tree or args.file_mentions) and label == "scripted":
                 controller = f"{workflow}.mjs"
@@ -473,6 +496,12 @@ def main():
                 else:
                     assert tabs == scripted_tabs
 
+            if args.tab_reset:
+                if label == "scripted":
+                    scripted_tabs = open_tab_state(native_db, state, provider_turns=0)
+                else:
+                    verify_reset(native_db, state, scripted_tabs)
+
             if args.queue_resume:
                 verify_queue_delivery(agent / "turns.jsonl")
                 tabs = open_tab_state(native_db, state, provider_turns=2, cancels=1)
@@ -503,6 +532,11 @@ def main():
                     ))
                 assert preferences == {"codex_tool_approval_policy": "default", "tool_approvals_enabled": "true"}
 
+        if args.tab_reset:
+            assert not (agent / "turns.log").exists()
+            print(json.dumps({"ok": True, "tabReset": True, "chats": 3, "providerTurns": 0,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
         if args.queue_resume:
             print(json.dumps({"ok": True, "queueResume": True, "providerTurns": 2, "interrupts": 1,
                               "reopenedAfterGatewayRestart": True}), flush=True)

@@ -331,6 +331,7 @@ jobs:
           check_mapper mapper-transcript-remove '.closedTranscript == "remove" and .closedChats == 2 and .providerTurns == 1' --closed-transcript remove
           check_mapper mapper-transcript-send '.closedTranscript == "send" and .closedChats == 2 and .providerTurns == 2' --closed-transcript send
           check_mapper mapper-message-menus '.messageMenus and .chats == 2 and .providerTurns == 2' --message-menus
+          check_mapper mapper-tab-reset '.tabReset and .chats == 3 and .providerTurns == 0' --tab-reset
           check_mapper mapper-tab-drafts '.tabDrafts and .chats == 2 and .providerTurns == 0' --tab-drafts
           check_mapper mapper-assistant-fork '.assistantFork and .chats == 2 and .providerTurns == 2' --assistant-fork
           check_mapper mapper-workspace-fork '.workspaceFork and .worktrees == 2 and .providerTurns == 2' --workspace-fork
@@ -365,6 +366,7 @@ jobs:
             mapper-transcript-remove-scripted mapper-transcript-remove-reopened \
             mapper-transcript-send-scripted mapper-transcript-send-reopened \
             mapper-message-menus-scripted mapper-message-menus-reopened \
+            mapper-tab-reset-scripted mapper-tab-reset-reopened \
             mapper-tab-drafts-scripted mapper-tab-drafts-reopened \
             mapper-assistant-fork-scripted mapper-assistant-fork-reopened \
             mapper-workspace-fork-scripted mapper-workspace-fork-reopened \

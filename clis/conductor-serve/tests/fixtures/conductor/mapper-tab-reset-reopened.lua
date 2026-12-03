@@ -1,0 +1,12 @@
+run_flow("Given two idle mapped tabs, when reopening the workspace, then its selected composer is ready", function()
+  device:assert_visible({text = "conductor-fixture"}, {timeout = 30000})
+  device:tap_on({text = "Home"})
+  local workspace = "a[data-testid='left-sidebar-workspace-item']"
+  if not device:get_element({css = workspace}) then
+    device:tap_on({text = "conductor-fixture"})
+  end
+  device:tap_on({css = workspace})
+  device:assert_visible({css = "[data-testid='composer-input'][data-wf-composer-ready]"}, {timeout = 30000})
+end)
+
+dofile("clis/conductor-serve/tests/fixtures/conductor/tab-reset.lua")
