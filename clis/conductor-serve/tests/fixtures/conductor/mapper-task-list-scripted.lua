@@ -12,9 +12,12 @@ run_flow("Given a Codex turn with two plan updates, when opening both cards, the
   local first = {css = "[data-wf-task-summary-ready]", text = "^1/2 completed$"}
   local final = {css = "[data-wf-task-summary-ready]", text = "^2/2 completed$"}
   device:assert_visible({text = "^Fixture stream: second segment[.]$"}, {timeout = 30000})
+  device:assert_visible({css = "button[aria-label='Show message actions']"}, {timeout = 30000})
   local summary = {text = "^2 tool calls, 1 message$"}
   device:assert_visible(summary, {timeout = 15000})
-  device:tap_on(summary)
+  if not device:get_element({text = "^1/2 completed$"}) then
+    device:tap_on(summary)
+  end
   device:assert_visible(first)
   device:assert_visible(final)
   device:tap_on(final)

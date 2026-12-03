@@ -4,11 +4,10 @@ run_flow("Given an RCA Codex chat in Plan mode, when approving a returned plan, 
   device:assert_not_visible({text = "Waiting for workspace"}, {timeout = 30000})
   device:tap_on({css = "button[aria-label='Add']"})
   device:tap_on({text = "Plan mode"})
-  local ready = {css = "[data-testid='composer-input'][data-wf-composer-ready]"}
-  device:assert_visible(ready, {timeout = 30000})
-  local bounds = device:get_element(ready).bounds
-  local center = string.format("%d,%d", math.floor((bounds.left + bounds.right) / 2), math.floor((bounds.top + bounds.bottom) / 2))
-  device:tap_on({point = center})
+  device:assert_not_visible({text = "Add attachment"})
+  local editor = "[data-testid='composer-input'] [contenteditable='true']"
+  device:tap_on({css = editor})
+  device:assert_visible({css = editor .. ":focus"})
   device:input_text("Prepare a synthetic review plan.")
   device:tap_on({id = "composer-send-button"})
   device:assert_visible({text = "^Verify fixture plan$"}, {timeout = 30000})
