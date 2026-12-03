@@ -1,3 +1,4 @@
+import { useOnUnmount } from '@lib/effects';
 import { useSkinTheme } from '@lib/skin';
 import { useKeyboardFrame } from '@lib/keyboard';
 import { useNativeHeaderStore } from '@lib/navigation';
@@ -67,7 +68,6 @@ function pickStarterCode(
   return starterCode[lang] ?? Object.values(starterCode)[0] ?? '';
 }
 
-const VOICE_ERROR_AUTO_DISMISS_MS = 8_000;
 const MAX_EDITOR_HEADER_UNDERLAP = 12;
 const iosCanvas = Platform.OS === 'ios';
 
@@ -182,13 +182,11 @@ function ProblemEditorContent({
   const consoleState = useConsole(problem, consoleRuntime);
   const { closeConsole, openConsole, resetCases, clearResult: clearConsoleResult, onCodeChanged: onConsoleCodeChanged, pending: consolePending } = consoleState;
   const { setEditorAttached, handleHardwareBack } = consoleState;
-  const bindEditorHost = React.useCallback((host: React.ComponentRef<typeof View> | null) => {
-    setEditorAttached(host !== null);
-    if (!host) {
-      backSubscription.current?.remove();
-      backSubscription.current = null;
-    }
-  }, [setEditorAttached]);
+  useOnUnmount(() => {
+    setEditorAttached(false);
+    backSubscription.current?.remove();
+    backSubscription.current = null;
+  });
   const consoleOpen = consoleState.open;
   const keyboard = useKeyboardFrame();
   const nativeEditorHeader = useNativeHeaderStore((state) => state.enabled) && iosCanvas;
@@ -398,12 +396,6 @@ function ProblemEditorContent({
     Logger.info('editor_v2.voice_dismiss', { problemId: problem?.id });
     dismissVoice();
   }, [dismissVoice, problem?.id]);
-
-  const errorTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const bindVoiceErrorBanner = React.useCallback((node: React.ComponentRef<typeof Pressable> | null) => {
-    if (errorTimer.current !== null) clearTimeout(errorTimer.current);
-    errorTimer.current = node ? setTimeout(handleVoiceDismiss, VOICE_ERROR_AUTO_DISMISS_MS) : null;
-  }, [handleVoiceDismiss]);
 
   const handleVoiceReRecord = React.useCallback(() => {
     Logger.info('editor_v2.voice_re_record', { problemId: problem?.id });
@@ -619,7 +611,7 @@ function ProblemEditorContent({
   });
 
   return (
-    <View ref={bindEditorHost} testID="ProblemEditorScreen" onLayout={(event: LayoutChangeEvent) => setRootHeight(Math.round(event.nativeEvent.layout.height))} style={[{ flex: 1, backgroundColor: colors.bgBase }, { backgroundColor: canvasBackground }]}>
+    <View testID="ProblemEditorScreen" onLayout={(event: LayoutChangeEvent) => setRootHeight(Math.round(event.nativeEvent.layout.height))} style={[{ flex: 1, backgroundColor: colors.bgBase }, { backgroundColor: canvasBackground }]}>
       <MenuScreenHeader {...headerSpec} glass transparent={nativeHeaderBottom !== undefined} placement="navigator" />
       <KeyboardToolbarTarget
         keyboard={keyboard}
@@ -777,7 +769,7 @@ function ProblemEditorContent({
         />
       ) : null}
       {voiceEdit.state.phase === 'error' ? (
-        <Pressable ref={bindVoiceErrorBanner} onPress={handleVoiceDismiss} role="button" accessibilityLabel="Dismiss voice edit error" testID="ProblemEditorVoiceErrorBanner" style={({ pressed }) => ({ position: 'absolute', bottom: 80, left: 18, right: 18, padding: 13, borderRadius: 7, borderWidth: 1, borderColor: colors.statusRed, backgroundColor: colors.dangerSurface, opacity: pressed ? 0.7 : 1 })}>
+        <Pressable onPress={handleVoiceDismiss} role="button" accessibilityLabel="Dismiss voice edit error" testID="ProblemEditorVoiceErrorBanner" style={({ pressed }) => ({ position: 'absolute', bottom: 80, left: 18, right: 18, padding: 13, borderRadius: 7, borderWidth: 1, borderColor: colors.statusRed, backgroundColor: colors.dangerSurface, opacity: pressed ? 0.7 : 1 })}>
           <Text
             variant="small"
             tone="danger"

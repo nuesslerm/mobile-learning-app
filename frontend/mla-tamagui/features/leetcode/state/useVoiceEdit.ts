@@ -1,4 +1,5 @@
 // Off by default, the code stays wired: see domain/featureFlags.ts.
+import { useOnUnmount } from '@lib/effects';
 import { Logger } from '@lib/logging';
 import { parseLocalEdit } from '../domain/voice/localEdits';
 import { editSizeLimitsFor, validateAlternative } from '../domain/voice/validator';
@@ -116,6 +117,8 @@ export const EDITOR_NOT_READY = 'The editor is not ready. Try again.';
  * `VoiceEditTransportError` carrying a `status`; anything else the port
  * rejects with is a plain error or an unexpected value.
  */
+const ERROR_SHOWN_MS = 8_000;
+
 function errorMessage(err: unknown): string {
   const status = (err as { status?: unknown } | null)?.status;
   if (err instanceof Error && typeof status === 'number') {
@@ -150,6 +153,17 @@ export function useVoiceEdit(
   const { voice } = useLeetCodePorts();
   const recording = useVoiceRecording();
   const [state, setState] = useState<VoiceEditState>(EMPTY_STATE);
+  const errorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // An error is shown for a while and then leaves by itself; a newer error restarts the wait.
+  const showError = useCallback((message: string) => {
+    setState({ ...EMPTY_STATE, phase: 'error', error: message });
+    clearTimeout(errorTimer.current);
+    errorTimer.current = setTimeout(() => {
+      Logger.info('voice_edit.error_expired', {});
+      setState((current) => (current.phase === 'error' ? EMPTY_STATE : current));
+    }, ERROR_SHOWN_MS);
+  }, []);
+  useOnUnmount(() => clearTimeout(errorTimer.current));
   const turnStatsRef = useRef<TurnStats | null>(null);
   const problemId = context.problemId ?? null;
   const readBasis = context.readBasis;
@@ -323,7 +337,7 @@ export function useVoiceEdit(
           })
           .error('voice_edit.transcribe.error');
         endTurn('error', message);
-        setState({ ...EMPTY_STATE, phase: 'error', error: message });
+        showError(message);
       }
     },
     [filename, currentCode, language, endTurn, voice, readBasis]
@@ -359,7 +373,7 @@ export function useVoiceEdit(
         });
         speculativePlanRef.current = null;
         endTurn('error', EDITOR_NOT_READY);
-        setState({ ...EMPTY_STATE, phase: 'error', error: EDITOR_NOT_READY });
+        showError(EDITOR_NOT_READY);
         return;
       }
     }
@@ -503,7 +517,7 @@ export function useVoiceEdit(
         })
         .error('voice_edit.plan.error');
       endTurn('error', message);
-      setState({ ...EMPTY_STATE, phase: 'error', error: message });
+      showError(message);
     }
   }, [
     state.phase,
@@ -567,7 +581,7 @@ export function useVoiceEdit(
     (message: string) => {
       speculativePlanRef.current = null;
       endTurn('error', message);
-      setState({ ...EMPTY_STATE, phase: 'error', error: message });
+      showError(message);
     },
     [endTurn]
   );

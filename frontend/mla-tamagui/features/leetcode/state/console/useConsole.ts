@@ -73,7 +73,7 @@ export function useConsole(problem: Blind75Problem | undefined, runtime: Console
   const [outcome, setOutcome] = React.useState<ConsoleOutcome | null>(null);
   const [fieldError, setFieldError] = React.useState<{ name: string; message: string } | null>(null);
   const sourceRef = React.useRef<string | null>(null);
-  const editorAttached = React.useRef(false);
+  const editorAttached = React.useRef(true);
   const runtimeRef = React.useRef(runtime);
   runtimeRef.current = runtime;
   const setEditorAttached = React.useCallback((attached: boolean) => {
