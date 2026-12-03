@@ -11,11 +11,13 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock, Thread
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+from discovery_coverage import merge_coverage, read_coverage, save_coverage
 from fixture_process import run_fixture
 
 
@@ -299,13 +301,14 @@ def run(mode, args, cassette, attempt=None):
         environment.pop("SSH_AUTH_SOCK", None)
         try:
             with (args.out / f"{mode}.json").open("w") as report:
-                run_fixture(command, stdout=report, timeout=480 if args.agent else 150, env=environment).check_returncode()
+                timeout = attempt.get("discovery", {}).get("seconds", 360) + 120 if attempt else 150
+                run_fixture(command, stdout=report, timeout=timeout, env=environment).check_returncode()
         finally:
             if attempt:
                 outcome = workspace_outcome(fixture / "native/conductor.db", repository, worktrees, pinned_commit)
                 (args.out / "outcome.json").write_text(json.dumps({**outcome, "attempt": attempt["attempt"],
                                                                   "flow": attempt["flow"]}) + "\n")
-        if attempt and not outcome["ok"]:
+        if attempt and "discovery" not in attempt and not outcome["ok"]:
             raise RuntimeError("Expected one fixture-target workspace with two open chats")
         if args.queue_resume:
             verify_queue_delivery(fixture)
@@ -360,7 +363,7 @@ def compare_workspace_attempts(args):
         args.out = root / kind
         args.out.mkdir(mode=0o700)
         cassette = args.out / "cassette"
-        attempt = {**task, "driver": kind, "attempt": str(uuid4()), "seed": seed}
+        attempt = {**task, "driver": kind, "attempt": str(uuid4()), "seed": seed, "hostedRun": os.getenv("GITHUB_RUN_ID")}
         (args.out / "attempt.json").write_text(json.dumps(attempt, indent=2) + "\n")
         entry = {"attempt": attempt["attempt"], "manifest": f"{kind}/attempt.json", "ok": False}
         summary["attempts"][kind] = entry
@@ -400,6 +403,79 @@ def compare_workspace_attempts(args):
         raise RuntimeError("Incomplete workspace-chat comparison")
 
 
+def discover(args):
+    paired = args.discover
+    root = args.out
+    coverage = root / "coverage.json"
+    screens = {}
+    source_runs = set()
+    for previous in sorted(args.prior.glob("*/coverage.json")):
+        merge_coverage(screens, read_coverage(previous))
+        source_runs.add(previous.parent.name)
+        source_runs.update(json.loads(previous.read_text()).get("sourceRuns", []))
+    saved_baseline = args.prior / "baseline.json"
+    if saved_baseline.exists():
+        baseline = json.loads(saved_baseline.read_text())
+        if baseline["fixtureKey"] != os.getenv("DISCOVERY_FIXTURE_KEY"):
+            raise ValueError("The previous baseline used a different desktop fixture")
+    else:
+        comparison = json.loads((paired / "comparison.json").read_text())
+        if not all(comparison["attempts"][driver]["ok"] for driver in ("lua", "agent")):
+            raise ValueError("Discovery requires a verified workspace-chat pair")
+        merge_coverage(screens, read_coverage(paired / "agent/reference/coverage.json"))
+        baseline = {"fixtureKey": os.getenv("DISCOVERY_FIXTURE_KEY"), "run": os.getenv("GITHUB_RUN_ID"),
+                    "flow": comparison["flow"], "attempts": {k: v["attempt"] for k, v in comparison["attempts"].items()}}
+    (root / "baseline.json").write_text(json.dumps(baseline, indent=2))
+    save_coverage(coverage, screens, source_runs)
+    task = json.loads((HERE / "workspace-chat.task.json").read_text())
+    task.update(driver="agent", hostedRun=os.getenv("GITHUB_RUN_ID"), seed={
+        "repository": "conductor-fixture", "branch": "fixture-target",
+        "commit": git(args.repository, "rev-parse", "refs/heads/fixture-target"), "workspaces": 0, "openChats": 0})
+    deadline = time.monotonic() + 1200
+    session = {"flow": "workspace-navigation", "segments": []}
+    empty_segments = 0
+    while empty_segments < 2 and deadline - time.monotonic() >= 30:
+        identifier = str(uuid4())
+        args.out = root / identifier
+        args.out.mkdir(mode=0o700)
+        attempt = {**task, "attempt": identifier, "flow": session["flow"],
+                   "goal": "Explore previously unrecorded workspace, chat, history and composer navigation.",
+                   "discovery": {"coverage": "../coverage.json", "seconds": min(360, int(deadline - time.monotonic())),
+                                 "previousFlows": [baseline["flow"]]}}
+        (args.out / "attempt.json").write_text(json.dumps(attempt, indent=2))
+        segment = {"attempt": identifier, "artifact": "desktop-discovery-segments"}
+        session["segments"].append(segment)
+        try:
+            run("reference", args, args.out / "cassette", attempt)
+        except (RuntimeError, ValueError, OSError, sqlite3.Error, subprocess.SubprocessError) as error:
+            segment["error"] = type(error).__name__
+        try:
+            count, _ = archive_recording(args.out, root / "verified" / identifier / "cassette")
+            segment.update(interactions=count, cassette=f"verified/{identifier}/cassette")
+            report_dir = args.out / "reference"
+            report = json.loads((report_dir / "report.json").read_text())
+            segment["stop"] = report.get("stop", report.get("error"))
+            if not (report_dir / "run.mp4").stat().st_size:
+                raise ValueError("Missing discovery video")
+            if any("tap" in action for action in report["actions"]):
+                if not (report_dir / "run.inputs.jsonl").stat().st_size:
+                    raise ValueError("Missing discovery trace")
+            previous = read_coverage(coverage)
+            merge_coverage(screens, read_coverage(report_dir / "coverage.json"))
+            changed = previous != screens
+            save_coverage(coverage, screens, source_runs)
+            empty_segments = 0 if changed else empty_segments + 1
+        except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
+            segment["recordingError"] = type(error).__name__
+        finally:
+            (root / "session.json").write_text(json.dumps(session, indent=2))
+        if "error" in segment or "recordingError" in segment:
+            raise RuntimeError(f"Discovery segment {identifier} incomplete: {segment}")
+    session["stop"] = "no-new-coverage" if empty_segments == 2 else "time-budget"
+    (root / "session.json").write_text(json.dumps(session, indent=2))
+
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("seed", type=Path, help="private pinned seed with a synthetic account")
@@ -408,7 +484,11 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
     modes.add_argument("--queue-resume", action="store_true", help="record the native queued follow-up scenario")
+    modes.add_argument("--discover", type=Path, help="continue discovery from a verified paired attempt directory")
+    parser.add_argument("--prior", type=Path, help="directory of previously published coverage indexes")
     args = parser.parse_args()
+    if args.discover and not args.prior:
+        parser.error("--discover requires --prior")
     args.seed = args.seed.resolve(strict=True)
     args.repository = args.repository.resolve(strict=True)
     secrets = json.loads((args.seed / "native/secrets.json").read_text())
@@ -416,6 +496,9 @@ def main():
         raise ValueError("The seed profile must use the synthetic fixture account")
     args.out.mkdir(mode=0o700)
     args.out = args.out.resolve()
+    if args.discover:
+        discover(args)
+        return
     if args.agent:
         compare_workspace_attempts(args)
         return

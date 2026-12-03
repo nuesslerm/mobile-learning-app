@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   capture:
@@ -16,7 +17,7 @@ jobs:
       matrix:
         journey: [chat-recordings, stock-headed, agent-workspace-chat]
     runs-on: xcode-27
-    timeout-minutes: 55
+    timeout-minutes: ${{ matrix.journey == 'agent-workspace-chat' && 90 || 55 }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
       WF_USAGE: 'off'
@@ -78,8 +79,32 @@ jobs:
           opencode: 'true'
       - uses: ./.github/actions/install-bws
         if: matrix.journey == 'agent-workspace-chat'
-      - name: Record the Lua baseline and agent journey on independent seeded profiles
+      - name: Resume recorded desktop navigation coverage
+        id: prior
         if: matrix.journey == 'agent-workspace-chat'
+        env:
+          BASELINE_KEY: ${{ hashFiles('clis/conductor-serve/tests/fixtures/conductor/workspace-chat.*', 'clis/conductor-serve/tests/fixtures/conductor/chat-window-seed.py') }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "DISCOVERY_FIXTURE_KEY=$BASELINE_KEY" >> "$GITHUB_ENV"
+          prior="$RUNNER_TEMP/native-conductor/prior"
+          mkdir -p "$prior"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=desktop-discovery-coverage-0.101.2-$BASELINE_KEY&per_page=100" \
+            --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev" and
+              .workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id' > "$prior/runs"
+          sort -urn "$prior/runs" > "$prior/unique"
+          touch "$prior/included"
+          while read -r run; do
+            if grep -Fqx "$run" "$prior/included"; then continue; fi
+            gh run download "$run" -n "desktop-discovery-coverage-0.101.2-$BASELINE_KEY" -D "$prior/$run"
+            if jq -e --arg key "$BASELINE_KEY" '.fixtureKey == $key' "$prior/$run/baseline.json" >/dev/null && ! test -s "$prior/baseline.json"; then
+              cp "$prior/$run/baseline.json" "$prior/baseline.json"
+              echo "paired=true" >> "$GITHUB_OUTPUT"
+            fi
+            jq -r '.sourceRuns[]?' "$prior/$run/coverage.json" >> "$prior/included"
+          done < "$prior/unique"
+      - name: Record the Lua baseline and agent journey on independent seeded profiles
+        if: matrix.journey == 'agent-workspace-chat' && steps.prior.outputs.paired != 'true'
         timeout-minutes: 12
         env:
           SECRETS_BACKEND: bitwarden
@@ -90,7 +115,7 @@ jobs:
           python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-replay.py \
             "$root/seed/profile" "$root/seed/conductor-fixture" "$root/discovery" --agent
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: ${{ !cancelled() && matrix.journey == 'agent-workspace-chat' }}
+        if: ${{ !cancelled() && matrix.journey == 'agent-workspace-chat' && steps.prior.outputs.paired != 'true' }}
         with:
           name: workspace-chat-attempts
           path: |
@@ -102,12 +127,46 @@ jobs:
             ${{ runner.temp }}/native-conductor/discovery/agent/reference/report.json
           retention-days: 10
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: ${{ !cancelled() && matrix.journey == 'agent-workspace-chat' }}
+        if: ${{ !cancelled() && matrix.journey == 'agent-workspace-chat' && steps.prior.outputs.paired != 'true' }}
         with:
           name: workspace-chat-cassettes
           path: ${{ runner.temp }}/native-conductor/discovery/verified-cassettes/
           if-no-files-found: ignore
           retention-days: 10
+      - name: Explore unrecorded workspace and chat navigation
+        if: matrix.journey == 'agent-workspace-chat'
+        timeout-minutes: 25
+        env:
+          SECRETS_BACKEND: bitwarden
+          BWS_SERVER_URL: https://vault.bitwarden.eu
+          BWS_CI_DEPLOY_ACCESS_TOKEN: ${{ secrets.BWS_CI_DEPLOY_ACCESS_TOKEN }}
+        run: |
+          root="$RUNNER_TEMP/native-conductor"
+          python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-replay.py \
+            "$root/seed/profile" "$root/seed/conductor-fixture" "$root/exploration" \
+            --discover "$root/discovery" --prior "$root/prior"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        id: segments
+        if: ${{ !cancelled() && matrix.journey == 'agent-workspace-chat' }}
+        with:
+          name: desktop-discovery-segments
+          path: |
+            ${{ runner.temp }}/native-conductor/exploration/session.json
+            ${{ runner.temp }}/native-conductor/exploration/*/attempt.json
+            ${{ runner.temp }}/native-conductor/exploration/*/outcome.json
+            ${{ runner.temp }}/native-conductor/exploration/*/reference/run.inputs.jsonl
+            ${{ runner.temp }}/native-conductor/exploration/*/reference/run.mp4
+            ${{ runner.temp }}/native-conductor/exploration/*/reference/report.json
+            ${{ runner.temp }}/native-conductor/exploration/verified
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() && matrix.journey == 'agent-workspace-chat' && steps.segments.outputs.artifact-id != '' }}
+        with:
+          name: desktop-discovery-coverage-0.101.2-${{ env.DISCOVERY_FIXTURE_KEY }}
+          path: |
+            ${{ runner.temp }}/native-conductor/exploration/coverage.json
+            ${{ runner.temp }}/native-conductor/exploration/baseline.json
+          if-no-files-found: error
       - name: Record and replay the stock chat window
         if: matrix.journey == 'chat-recordings'
         run: |

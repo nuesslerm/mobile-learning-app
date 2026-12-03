@@ -4806,3 +4806,7 @@ Two loopback recordings used the same GET route with different JSON replies. The
 ## 2026-12-03 · Verify the checkout in both workspace-chat attempts (#108)
 
 Five local SQLite and Git integration cases each supplied the same successful workspace and chat rows. Only the single linked checkout in the recorded workspace directory at the pinned fixture commit passed (38 ms). A missing checkout, different commit, extra checkout and different directory each failed (31–78 ms). Both drivers use this check before the trial is removed.
+
+## 2026-12-03 · Resume desktop UX discovery from recorded coverage (#108)
+
+On a headless Chromium fixture, the real OpenCode planner and browser harness skipped an already-recorded History branch, opened Files and Changes, and requested a reset. The fixture service forwarded both UI requests through Mimic. The finalized cassette passed verification with two exchanges and the video decoded to 9.28 seconds. A separate fresh launch imported the first session's map, followed History to its remaining Back action, and returned Home. Reused harness refs identified different controls on different screens. An orchestration integration probe used real verified cassette files and a simulated launcher to check three archived segments, bounded exhaustion, transitive coverage and a subsequent session with zero paired baseline recaptures.
