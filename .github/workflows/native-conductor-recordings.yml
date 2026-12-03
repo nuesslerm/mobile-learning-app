@@ -324,7 +324,18 @@ jobs:
           check_mapper mapper-workspace-fork '.workspaceFork and .worktrees == 2 and .providerTurns == 2' --workspace-fork
           check_mapper mapper-claude-usage '.claudeUsage and .chats == 3 and .codexTurns == 1 and .claudeTurns == 1' --claude-usage
           check_mapper mapper-approval-settings '.approvalSettings and .providerSetupRoutes and .chats == 2 and .providerTurns == 0' --approval-settings
-          check_mapper mapper-terminal-attachment '.terminalAttachment and .providerTurns == 1' --terminal-attachment
+          if ! (
+            runner_account="/Users/$(id -un)"
+            setting=$(dscl . -read "$runner_account" UserShell) || exit 1
+            login_shell=${setting#UserShell: }
+            if [[ "$login_shell" != /bin/zsh ]]; then
+              sudo -n dscl . -change "$runner_account" UserShell "$login_shell" /bin/zsh || exit 1
+              trap 'sudo -n dscl . -change "$runner_account" UserShell /bin/zsh "$login_shell" || exit 1' EXIT
+            fi
+            run_mapper mapper-terminal-attachment '.terminalAttachment and .providerTurns == 1' --terminal-attachment
+          ); then
+            failures+=(mapper-terminal-attachment)
+          fi
           check_mapper mapper-file-tree '.fileTree and .treeDrag and .providerTurns == 3' --file-tree
           check_mapper mapper-file-mentions '.fileMentions and .providerTurns == 0' --file-mentions
           check_mapper mapper-task-list '.taskList and .providerTurns == 1' --task-list
