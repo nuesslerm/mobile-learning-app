@@ -1,5 +1,5 @@
 import { BottomSheet, Button } from '@lib/skin/ui';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Keyboard, Pressable, View } from 'react-native';
 import type { Pairing } from '../../domain/mobile';
 import type {
@@ -8,9 +8,10 @@ import type {
 } from '../../domain/workspaceTabs/tabs';
 import { Logger } from '@lib/logging';
 
-import { RichNoteEditor } from './RichNoteEditor';
+import { RichNoteEditor, type RichNoteEditorHandle } from './RichNoteEditor';
 import { useTabColors } from './TabControls';
 import { useCodingAgentPorts } from '../../state/ports';
+import { useNoteDraft } from '../../state/workspaceTabs/noteQuery';
 import { TabText as Text } from './tabParts';
 
 type Props = {
@@ -32,34 +33,18 @@ export function MarkdownNoteTab({
   const { copyMessage } = useCodingAgentPorts();
   const c = useTabColors();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [draft, setDraft] = useState<NoteDraft>();
-  const [error, setError] = useState('');
+  const query = useNoteDraft(api, pair, checkout, path);
+  const [localDraft, setDraft] = useState<NoteDraft>();
+  const [message, setError] = useState<string>();
+  const [reloading, setReloading] = useState(false);
   const [saving, setSaving] = useState(false);
   const writes = useRef(Promise.resolve());
+  const editor = useRef<RichNoteEditorHandle>(null);
   const [revision, refresh] = useState(0);
-  useEffect(() => {
-    let live = true;
-    void Promise.all([
-      api.read(pair, checkout, path),
-      api.draft(pair, checkout, path),
-    ])
-      .then(([file, pending]) => {
-        if (!live) return;
-        setDraft(pending ?? { previous: file.content, content: file.content });
-        setError(
-          pending && pending.previous !== file.content
-            ? 'The desktop file changed. Your draft is saved on this device.'
-            : ''
-        );
-      })
-      .catch((cause) => {
-        if (live) setError(cause.message);
-        Logger.withError(cause).warn('coding_agent.note_read_failed');
-      });
-    return () => {
-      live = false;
-    };
-  }, [api, pair, checkout, path, revision]);
+  const draft = reloading ? undefined : localDraft ?? query.data?.draft;
+  const error = message ?? (query.error
+    ? query.error.message
+    : query.data?.conflict ? 'The desktop file changed. Your draft is saved on this device.' : '');
   const persist = (next: NoteDraft | null) => {
     writes.current = writes.current
       .then(() => api.keepDraft(pair, checkout, path, next))
@@ -72,6 +57,7 @@ export function MarkdownNoteTab({
   async function save() {
     if (!draft || saving) return;
     setSaving(true);
+    editor.current?.setEditable(false);
     try {
       const file = await api.save(pair, checkout, path, draft);
       setDraft({ previous: file.content, content: file.content });
@@ -82,13 +68,28 @@ export function MarkdownNoteTab({
       setError(cause instanceof Error ? cause.message : 'Could not save note.');
     } finally {
       setSaving(false);
+      editor.current?.setEditable(true);
     }
   }
+  async function reload(discard: boolean) {
+    setReloading(true);
+    setError(undefined);
+    try {
+      if (discard) await persist(null);
+      setDraft(undefined);
+      await query.refetch();
+      refresh((n) => n + 1);
+    } finally {
+      setReloading(false);
+    }
+  }
+
   return (
     <View style={{ flex: 1 }}>
       {draft && (
         <RichNoteEditor
           key={revision}
+          ref={editor}
           value={draft.content}
           editable={!saving}
           onChange={(content) => {
@@ -183,12 +184,12 @@ export function MarkdownNoteTab({
           </View>
         </View>
       )}
-      {!draft && !!error && (
+      {!reloading && !draft && !!error && (
         <>
           <Text accessibilityRole="alert" style={{ color }}>
             {error}
           </Text>
-          <Button label="Retry" onPress={() => refresh((n) => n + 1)} />
+          <Button label="Retry" onPress={() => void reload(false)} />
         </>
       )}
       {confirmDiscard && (
@@ -223,8 +224,7 @@ export function MarkdownNoteTab({
                   onPress={() =>
                     dismiss(() => {
                       setConfirmDiscard(false);
-                      setDraft(undefined);
-                      void persist(null).then(() => refresh((n) => n + 1));
+                      void reload(true);
                     })
                   }
                 />

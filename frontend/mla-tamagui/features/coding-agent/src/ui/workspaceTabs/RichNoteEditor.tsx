@@ -1,5 +1,5 @@
 import { Logger } from '@lib/logging';
-import { useMemo, useEffect, useRef, useState } from 'react';
+import { useCallback, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import {
   Linking,
   Platform,
@@ -29,11 +29,15 @@ const items = [
   ['image', 'Image', 'image'],
 ] as const;
 const source = { html: editorHtml };
+export type RichNoteEditorHandle = { setEditable: (enabled: boolean) => void };
+
 export function RichNoteEditor({
+  ref,
   value,
   editable,
   onChange,
 }: {
+  ref?: Ref<RichNoteEditorHandle>;
   value: string;
   editable: boolean;
   onChange: (text: string) => void;
@@ -46,15 +50,35 @@ export function RichNoteEditor({
   const [prompt, setPrompt] = useState('');
   const [url, setUrl] = useState('');
   const browser = useRef<HTMLIFrameElement>(null);
+  const initialMode = useRef(editable);
+  const loaded = useRef(false);
   const receive = useRef((_: string) => {});
-  const inject = (code: string) => {
+  const inject = useCallback((code: string) => {
     if (Platform.OS === 'web')
       browser.current?.contentWindow?.postMessage({ editorCommand: code }, '*');
     else bridge.current?.injectJavaScript(code + ';true');
-  };
+  }, []);
+  useImperativeHandle(ref, () => ({
+    setEditable(enabled) {
+      initialMode.current = enabled;
+      if (loaded.current) inject('window.note.setEditable(' + JSON.stringify(enabled) + ')');
+    },
+  }), [inject]);
+
   receive.current = (raw) => {
-    const m = JSON.parse(raw);
-    if (m.type === 'ready') setReady(true);
+    let m;
+    try {
+      m = JSON.parse(raw);
+    } catch (error) {
+      Logger.withError(error).debug('coding_agent.note_message_parse_failed');
+      return;
+    }
+    if (m.type === 'ready') {
+      loaded.current = true;
+      last.current = seed.current;
+      inject('window.note.setMarkdown(' + JSON.stringify(seed.current) + ',0);window.note.setEditable(' + JSON.stringify(initialMode.current) + ')');
+      setReady(true);
+    }
     if (m.type === 'change' && m.markdown !== last.current) {
       last.current = m.markdown;
       onChange(m.markdown);
@@ -73,28 +97,20 @@ export function RichNoteEditor({
       setPrompt(m.kind);
     }
   };
-  useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    const message = (e: MessageEvent) => {
-      if (
-        e.source === browser.current?.contentWindow &&
-        typeof e.data?.editorMessage === 'string'
-      )
-        receive.current(e.data.editorMessage);
+  const unbindBrowser = useRef<(() => void) | null>(null);
+  const bindBrowser = useCallback((node: HTMLIFrameElement | null) => {
+    unbindBrowser.current?.();
+    unbindBrowser.current = null;
+    browser.current = node;
+    if (!node) return;
+    const message = (event: MessageEvent) => {
+      if (event.source === node.contentWindow && typeof event.data?.editorMessage === 'string') {
+        receive.current(event.data.editorMessage);
+      }
     };
     window.addEventListener('message', message);
-    return () => window.removeEventListener('message', message);
+    unbindBrowser.current = () => window.removeEventListener('message', message);
   }, []);
-  useEffect(() => {
-    if (ready) {
-      last.current = seed.current;
-      inject('window.note.setMarkdown(' + JSON.stringify(seed.current) + ',0)');
-    }
-  }, [ready]);
-  useEffect(() => {
-    if (ready)
-      inject('window.note.setEditable(' + JSON.stringify(editable) + ')');
-  }, [ready, editable]);
   const WebView =
     Platform.OS === 'web' ? null : require('react-native-webview').WebView;
   const surface = useMemo(
@@ -113,14 +129,14 @@ export function RichNoteEditor({
         />
       ) : (
         <iframe
-          ref={browser}
+          ref={bindBrowser}
           title="Markdown note"
           sandbox="allow-scripts"
           style={{ border: 0, flex: 1, width: '100%' }}
           srcDoc={webDocument}
         />
       ),
-    [WebView]
+    [WebView, bindBrowser]
   );
   const finish = (answer: string | null) => {
     inject('window.noteUrl(' + JSON.stringify(answer) + ')');

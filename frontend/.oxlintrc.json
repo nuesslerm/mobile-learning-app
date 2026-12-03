@@ -278,9 +278,7 @@
         "libraries/tamagui-skin/src/adapters/chat/messages.tsx",
         "libraries/tamagui-skin/src/adapters/overlays/overlays.tsx",
         "libraries/tamagui-skin/src/adapters/showcase/ShowcaseScreen.tsx",
-        "libraries/tamagui-skin/src/adapters/showcase/overlayHost.tsx",
-        "mla-tamagui/features/coding-agent/src/ui/workspaceTabs/MarkdownNoteTab.tsx",
-        "mla-tamagui/features/coding-agent/src/ui/workspaceTabs/RichNoteEditor.tsx"
+        "libraries/tamagui-skin/src/adapters/showcase/overlayHost.tsx"
       ],
       "rules": { "mobile-learn/no-react-effect-hooks": "off" }
     }
