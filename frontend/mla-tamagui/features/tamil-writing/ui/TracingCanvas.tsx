@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
+import { recordReviewRender } from './reviewRenderCounts';
 import { TracingCanvasSkia } from './TracingCanvasSkia';
 import { TracingCanvasSvg, type TracingCanvasProps } from './TracingCanvasSvg';
 
@@ -7,6 +8,7 @@ const Renderer = process.env.EXPO_PUBLIC_TAMIL_CANVAS === 'skia' ? TracingCanvas
 const subscribeNever = () => () => undefined;
 
 export function TracingCanvas(props: TracingCanvasProps) {
+  if (process.env.NODE_ENV === 'test') recordReviewRender('TracingCanvas');
   // Repaint the exported canvas once so its inline colors use the reader’s appearance.
   const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
   return <Renderer key={String(hydrated)} {...props} />;

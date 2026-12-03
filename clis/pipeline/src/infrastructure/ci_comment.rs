@@ -1235,8 +1235,59 @@ pub(crate) fn sync_live(env: &Env, pr: u64, head: Option<&str>, body: &str) -> R
     Ok(result)
 }
 
+fn dashboard_url() -> Option<String> {
+    let url = var("WF_CI_DASHBOARD_URL")?;
+    (url == "https://nuesslerm.github.io/mobile-learning-app/").then_some(url)
+}
+
+fn dashboard_comment(mut env: Env, url: &str) -> Result<(Env, String), String> {
+    let api = format!("{}/repos/{}/actions/runs?head_sha={}&per_page=100", env.api, env.repo, env.sha);
+    let response = json_of(send(&env, "GET", &api, None)?, "reading workflow status")?;
+    let mut latest = std::collections::BTreeMap::new();
+    for run in response["workflow_runs"].as_array().into_iter().flatten() {
+        let name = run["name"].as_str().unwrap_or_default();
+        let kind = name.split('+').next().unwrap_or_default();
+        if matches!(kind, "mobile_core" | "mobile_build" | "cli_core" | "cli_build" | "backend_core" | "backend_build") {
+            latest.entry(kind).or_insert(run);
+        }
+    }
+    if let Some(id) = latest.values().filter_map(|run| run["id"].as_u64()).max() {
+        env.run = id.to_string();
+    }
+    env.label = Some("CI Observatory".to_string());
+    let count = |pred: &dyn Fn(&Value) -> bool| latest.values().filter(|run| pred(run)).count();
+    let failed = count(&|run| matches!(run["conclusion"].as_str(), Some("failure" | "timed_out" | "action_required")));
+    let active = count(&|run| run["status"] != "completed");
+    let passed = count(&|run| run["conclusion"] == "success");
+    let short: String = env.sha.chars().take(7).collect();
+    let body = format!(
+        "{}\n**CI for `{short}`** · {passed} passed · {failed} failed · {active} active\n\n[Open CI Observatory]({url}#/commit/{})",
+        live_marker(&env), env.sha
+    );
+    Ok((env, body))
+}
+
+fn dashboard_available(url: &str) -> bool {
+    Request::new("HEAD", &format!("{url}metrics.v1.json"))
+        .timeout(Duration::from_secs(3))
+        .send().is_ok_and(|response| response.ok())
+}
+
+pub(crate) fn update_dashboard_comment(env: &Env, pr: u64, head: Option<&str>, fallback: impl FnOnce(&Env) -> Result<String, String>) -> Result<(&'static str, Value), String> {
+    if let Some(url) = dashboard_url().filter(|url| dashboard_available(url)) {
+        let (env, body) = dashboard_comment(env.clone(), &url)?;
+        return sync_live(&env, pr, head, &body);
+    }
+    let body = fallback(env)?;
+    sync_live(env, pr, head, &body)
+}
+
 fn attempt(dry_run: bool, names: &mut Vec<String>) -> Result<Value, String> {
     let env = Env::read()?;
+    if let Some(url) = dashboard_url().filter(|_| dry_run) {
+        let (_, body) = dashboard_comment(env, &url)?;
+        return Ok(json!({ "ok": true, "posted": false, "dryRun": true, "body": body }));
+    }
     let Report { body, failed } = report(&env)?;
     *names = failed.clone();
     if dry_run {
@@ -1261,7 +1312,7 @@ fn attempt(dry_run: bool, names: &mut Vec<String>) -> Result<Value, String> {
         let (action, id) = post_comment(&env, &format!("/repos/{}/commits/{}/comments", env.repo, env.sha), true, &for_commit)?;
         (out["posted"], out["action"], out["commentId"]) = (json!(true), json!(action), id);
     }
-    match pr.and_then(|pr| pr.map(|(n, head)| sync_live(&env, n, head.as_deref(), &body).map(|(action, id)| json!({ "number": n, "action": action, "commentId": id }))).transpose()) {
+    match pr.and_then(|pr| pr.map(|(n, head)| update_dashboard_comment(&env, n, head.as_deref(), |_| Ok(body)).map(|(action, id)| json!({ "number": n, "action": action, "commentId": id }))).transpose()) {
         Ok(pr) => out["prComment"] = pr.unwrap_or(Value::Null),
         Err(reason) => out["prComment"] = json!({ "error": redact(&reason, &env.token) }),
     }

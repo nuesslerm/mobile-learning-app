@@ -1,0 +1,41 @@
+{
+  "name": "@tooling/ci-dashboard",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run",
+    "lint": "oxlint -c ../../.oxlintrc.json --deny-warnings"
+  },
+  "dependencies": {
+    "@azure/msal-browser": "^4.25.0",
+    "@radix-ui/react-toggle-group": "^1.1.11",
+    "@tanstack/react-table": "^8.21.3",
+    "echarts": "^6.0.0",
+    "lucide-react": "^0.577.0",
+    "motion": "^12.23.0",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-router": "^7.9.4"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "oxlint": "catalog:"
+  },
+  "arch": {
+    "type": "ts-tool",
+    "dirs": [
+      "index.html",
+      "vite.config.ts",
+      "public"
+    ]
+  }
+}

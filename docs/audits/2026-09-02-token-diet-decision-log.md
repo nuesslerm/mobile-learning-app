@@ -5076,3 +5076,7 @@ One pinned offscreen terminal-history journey passed 12 browser inputs in 4.0 s 
 ### 2026-12-03 — Reap detached Electron helpers and add a single hosted queue target
 
 The orphan-helper regression reproduced a live listener after its group leader exited. The fix waits for the process group to exit and escalates after a four-second grace period. The synthetic listener then closed, and all eight targeted Conductor flow tests passed in 4.31 s. The queue marker planner took 4.5 ms locally and selected one recovery job. The existing fuzz marker still selects three seeds when prior coverage exists. Combining queue and parity selects the parity jobs with a single queue journey.
+
+### CI Observatory export (2026-12-03)
+
+The sealed fixture coverage exported one three-sample iOS frame aggregate and one React commit count. It rejected the one-sample control, memory metrics, device identifiers, build identifiers, raw samples and component details. The export and suggestion threshold tests took 0.04 s with zero model calls. The suggestion path is report-only and skips the model unless a comparable workflow moved by at least 20 s and 15%.

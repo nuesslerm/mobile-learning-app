@@ -77,6 +77,7 @@ permissions:
 
 env:
   WF_CI_LABEL: ${{ inputs.label }}
+  WF_CI_DASHBOARD_URL: ${{ vars.CI_DASHBOARD_URL }}
   # the pre-push hook runs no stage (lefthook.yml), so a push to dev seeds nothing for CI to replay: the comment and the cache-health verb both judge without the gate
   WF_CI_PUSH_GATE: "off"
   npm_config_manage_package_manager_versions: "false"
@@ -1665,6 +1666,44 @@ jobs:
       base: ${{ github.event.before }}
       eas_update: ${{ inputs.ship && needs.eas-update-e2e.result || '' }}
 
+  react-performance:
+    needs: [plan, wf-build]
+    if: ${{ !cancelled() && inputs.area == 'mobile' && inputs.stages == 'core' && needs.plan.result == 'success' && needs.wf-build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: true
+    permissions:
+      actions: read
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        skin: [tamagui, orca]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/setup-job
+        with:
+          job: react-performance-${{ matrix.skin }}
+          tailnet: 'false'
+      - name: Measure Tamil Review screen commits
+        env:
+          FLOW_SKIN: ${{ matrix.skin }}
+          WF_REACT_PERF_REPORT: ${{ runner.temp }}/review-performance.json
+        run: |
+          pnpm --dir frontend/mla-tamagui exec vitest run --config vitest.flow.config.ts --configLoader runner features/tamil-writing/ui/__tests__/reviewPerformance.flow.test.tsx
+          wf ci db record-react "$WF_REACT_PERF_REPORT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: react-performance-${{ matrix.skin }}
+          path: ${{ runner.temp }}/review-performance.json
+          if-no-files-found: ignore
+      - uses: ./.github/actions/hosted-stats
+        if: always()
+        with:
+          mode: upload
+          job: react-performance-${{ matrix.skin }}
+
   redroid-performance:
     needs: [plan, wf-build, eas-update-e2e]
     if: ${{ !cancelled() && needs.eas-update-e2e.result == 'success' && needs.wf-build.result == 'success' }}
@@ -1799,7 +1838,7 @@ jobs:
   # the pushed commit. A failure to report never turns the run's result into the report's; a cache that degraded, lost or refused a write does.
   report:
     name: report
-    needs: [wf-build, plan, core-tests, clis, deploy-build, integration-tests, cli-e2e-tests, codex-session-proof, eas-update, eas-promote, eas-update-e2e, browser-e2e-tests, android-e2e-tests, eas-update-ios, ios-e2e-tests, native-t3-recordings, redroid-performance]
+    needs: [wf-build, plan, core-tests, clis, deploy-build, integration-tests, cli-e2e-tests, codex-session-proof, eas-update, eas-promote, eas-update-e2e, browser-e2e-tests, android-e2e-tests, eas-update-ios, ios-e2e-tests, native-t3-recordings, redroid-performance, react-performance]
     if: ${{ always() }}
     runs-on: ${{ fromJSON(inputs.runner) }}
     timeout-minutes: 15
@@ -1894,6 +1933,13 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: wf ci cache-misses --send
       # what CI used to send to HEALTH_RPT (test runs, usage of the commands): the jobs' rows into the sealed CI database on refs/wf/state
+      - name: Generate the CI observation
+        if: ${{ vars.CI_DASHBOARD_OPENCODE_MODEL != '' && (inputs.stages == 'e2e' || inputs.area == 'mobile') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          MODEL: ${{ vars.CI_DASHBOARD_OPENCODE_MODEL }}
+        run: wf ci db suggest "$MODEL"
       - name: CI database
         continue-on-error: true
         timeout-minutes: 5

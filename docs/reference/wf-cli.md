@@ -2536,7 +2536,7 @@ Example:
 
 The sealed CI database on the state ref: what CI used to send to HEALTH_RPT through ORDS.
 
-Usage: `wf ci db <merge|record|query> [--sealed-file <path>] ...`
+Usage: `wf ci db <merge|record|query|dashboard|record-react|suggest> [--sealed-file <path>] ...`
 
 Examples:
 
@@ -2548,7 +2548,7 @@ wf ci db merge "$RUNNER_TEMP"/ci-db/*/rows.sqlite
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci db <merge|record|query> [--sealed-file <path>] ...
+Usage: wf ci db <merge|record|query|dashboard|record-react|suggest> [--sealed-file <path>] ...
 
 The CI database: what CI used to send to HEALTH_RPT through ORDS (test runs,
 usage of the commands, health reports, the ledger of tasks and jobs), kept as one SQLite
@@ -2564,6 +2564,9 @@ file sealed with XChaCha20-Poly1305 under CI_DB_KEY on the state ref
                            HEALTH_REPORTS
   query <sql>              run one statement on an unsealed copy and print its
                            rows as JSON
+  dashboard                emit the curated versioned dashboard snapshot
+  record-react <report>    record Tamil Review commits in this job’s local database
+  suggest <model>          record an OpenCode suggestion for a meaningful timing change
 
 Tables (real columns, so plain SQL works): TEST_RESULTS (one row per published
 test run: verdict, duration_s, harness, suite_or_runbook, sha, tests_total...),

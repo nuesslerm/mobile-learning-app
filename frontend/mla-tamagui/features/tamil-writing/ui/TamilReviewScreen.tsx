@@ -19,6 +19,7 @@ import { FIT_MESSAGES, describeFit, type CanvasSize, type Stroke } from '../doma
 import { useTamilProgressStore } from '../state/tamilProgressStore';
 
 import { MasteryBar } from './MasteryBar';
+import { recordReviewRender } from './reviewRenderCounts';
 import { TracingCanvas } from './TracingCanvas';
 
 export type TamilReviewScreenProps = {
@@ -40,6 +41,7 @@ export type TamilReviewScreenProps = {
  * sooner than the rest.
  */
 export function TamilReviewScreen({ lessonId }: TamilReviewScreenProps = {}) {
+  if (process.env.NODE_ENV === 'test') recordReviewRender('TamilReviewScreen');
   const { colors } = useSkinTheme();
   const masteryMap = useTamilProgressStore((state) => state.masteryMap);
   const recordAttempt = useTamilProgressStore((state) => state.recordAttempt);
