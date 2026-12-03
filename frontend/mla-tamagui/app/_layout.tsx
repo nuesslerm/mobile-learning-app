@@ -9,9 +9,10 @@ import '@lib/app-platform/crashHandlerBoot';
 import { appConfig } from '@lib/app-config';
 import { useHeaderHeightStore } from '@lib/navigation';
 import { RootProvider } from '@lib/skin/ui';
-import { Stack, ThemeProvider, useGlobalSearchParams, usePathname, useRootNavigationState, useRouter } from 'expo-router';
-import { useEffect, useRef } from 'react';
-import { Platform } from 'react-native';
+import { Stack, ThemeProvider, useGlobalSearchParams, useNavigationContainerRef, usePathname, useRootNavigationState, useRouter } from 'expo-router';
+import { getRouteInfoFromState } from 'expo-router/build/global-state/getRouteInfoFromState';
+import { useCallback, useEffect, useRef } from 'react';
+import { Platform, type View } from 'react-native';
 import { FadeIn, FadeOut } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Toaster } from 'sonner-native';
@@ -21,9 +22,9 @@ import { buoyEnabled } from '@lib/app-platform';
 import { DeviceRunnerRoot, editorPageSource, PreparedEditorPages } from '@/features/leetcode';
 
 import {
-  NativeChromeBridge,
   NavigationTouchBoundary,
-  RouteLogger,
+  observeNativeChrome,
+  observeRouteChanges,
   SkinRoot,
   useNavigationTheme,
 } from '@feature/shell';
@@ -52,6 +53,19 @@ if (process.env.EXPO_PUBLIC_DEVICE_LAB === '1' && Platform.OS === 'web') {
  * with no ScreenHeader at all), which is the right answer there anyway.
  */
 // Reanimated on web only runs predefined entering/exiting animations; sonner's custom worklets log a warning.
+const systemTheme = { getSnapshot: () => 'system' as const, subscribe: () => () => undefined };
+
+function observeAppChrome() {
+  if (Platform.OS !== 'ios') return;
+  if (process.env.EXPO_PUBLIC_SKIN === 'orca') return observeNativeChrome(systemTheme);
+
+  const { usePresetThemeStore } = require('@lib/tamagui-design-system/theme') as typeof import('@lib/tamagui-design-system/theme');
+  return observeNativeChrome({
+    getSnapshot: () => usePresetThemeStore.getState().themeMode,
+    subscribe: usePresetThemeStore.subscribe,
+  });
+}
+
 const WEB_TOAST_ANIMATION = { enter: FadeIn.duration(200), exit: FadeOut.duration(200) };
 const PreviewTools = buoyEnabled
   ? (require('@feature/shell/BuoyPreviewTools') as typeof import('@feature/shell/BuoyPreviewTools')).BuoyPreviewTools
@@ -95,8 +109,31 @@ function HeaderClearToaster() {
 export default function RootLayout() {
   const navigationTheme = useNavigationTheme();
 
+  const navigation = useNavigationContainerRef();
+  const attachRoot = useCallback((root: View | null) => {
+    if (!root) return undefined;
+    const stopChrome = observeAppChrome();
+    const stopLogging = observeRouteChanges(
+      () => {
+        const state = navigation.isReady() ? navigation.getRootState() : undefined;
+        return state?.routes.length ? getRouteInfoFromState(state).pathname : undefined;
+      },
+      (listener) => {
+        const stopState = navigation.addListener('state', listener);
+        return () => {
+          stopState();
+          navigation.current?.removeListener('state', listener);
+        };
+      },
+    );
+    return () => {
+      stopLogging();
+      stopChrome?.();
+    };
+  }, [navigation]);
+
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider ref={attachRoot}>
       <NavigationTouchBoundary>
         <RootProvider>
             {/* Headers are ON here. The leetcode routes set their own titles
@@ -139,8 +176,6 @@ export default function RootLayout() {
             </PreparedEditorPages>
             </DeviceRunnerRoot>
             </SkinRoot>
-            <NativeChromeBridge />
-            <RouteLogger />
             {Platform.OS !== 'web' && appConfig.initialRoute && appConfig.initialRoute !== '/' &&
               <NativePreviewLaunch route={appConfig.initialRoute} />}
             {/* Defaults, deliberately -- including `fullWindowOverlay`, which

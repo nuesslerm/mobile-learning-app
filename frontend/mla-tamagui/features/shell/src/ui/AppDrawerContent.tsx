@@ -8,7 +8,7 @@ import {
   type DrawerContentComponentProps,
 } from 'expo-router/drawer';
 import { router, usePathname } from 'expo-router';
-import { memo, useCallback, useEffect, useRef } from 'react';
+import { memo, useCallback, useRef } from 'react';
 import { AccessibilityInfo, findNodeHandle, Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -59,40 +59,33 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
     const shade = Math.floor(14 + 4 * progress.value + 0.05);
     return { backgroundColor: `rgb(${shade}, ${shade}, ${shade})` };
   });
-  const accountButton = useRef<React.ComponentRef<typeof Pressable>>(null);
   const returningFromSettings = useRef(false);
   const viewingSettings = pathname === '/settings' || pathname.startsWith('/settings/');
+  const navigation = props.navigation;
 
-  useEffect(() => {
-    if (open) Keyboard.dismiss();
-  }, [open]);
-
-  useEffect(() => {
-    if (viewingSettings || !open || !returningFromSettings.current) return undefined;
-    returningFromSettings.current = false;
+  const dismissKeyboard = useCallback((drawer: React.ComponentRef<typeof View> | null) => {
+    if (drawer) Keyboard.dismiss();
+  }, []);
+  const focusAccountOnReturn = useCallback((button: React.ComponentRef<typeof Pressable> | null) => {
+    if (!button || !returningFromSettings.current) return undefined;
     const frame = requestAnimationFrame(() => {
-      const button = accountButton.current;
+      returningFromSettings.current = false;
       if (Platform.OS === 'web') {
-        (button as unknown as HTMLElement | null)?.focus();
+        (button as unknown as HTMLElement).focus();
         return;
       }
       const node = findNodeHandle(button);
       if (node != null) AccessibilityInfo.setAccessibilityFocus(node);
     });
     return () => cancelAnimationFrame(frame);
-  }, [open, viewingSettings]);
-
-  // The rows and the footer are memoised, and each navigation renders this component again: what a handler reads from the
-  // latest render goes through a ref, so the handler is the same function and the rows that did not change are not drawn again.
-  const latest = useRef({ pathname, navigation: props.navigation });
-  useEffect(() => {
-    latest.current = { pathname, navigation: props.navigation };
-  });
-  const goTo = useCallback((href: string) => {
-    latest.current.navigation.closeDrawer();
-    if (latest.current.pathname !== href) router.push(href);
   }, []);
-  const openCodingAgent = useCallback(() => goTo('/coding-agent'), [goTo]);
+
+  const goTo = useCallback((href: string, alreadyThere: boolean) => {
+    navigation.closeDrawer();
+    if (!alreadyThere) router.push(href);
+  }, [navigation]);
+  const codingAgentActive = pathname === '/coding-agent';
+  const openCodingAgent = useCallback(() => goTo('/coding-agent', codingAgentActive), [codingAgentActive, goTo]);
   const openAccount = useCallback(() => {
     returningFromSettings.current = true;
     router.push('/settings');
@@ -100,7 +93,7 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
 
   return (
     <SkinThemeBoundary>
-      <View style={styles.fill} testID="AppDrawer" aria-hidden={!open}>
+      <View ref={open ? dismissKeyboard : undefined} style={styles.fill} testID="AppDrawer" aria-hidden={!open}>
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <Stack fill surface="base" />
         </View>
@@ -123,6 +116,7 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
                 testID={testID}
                 open={open}
                 selected={pathname === href || (href !== '/' && pathname.startsWith(`${href}/`))}
+                alreadyThere={pathname === href}
                 onSelect={goTo}
               />
             ))}
@@ -131,7 +125,7 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
         <DrawerFooter
           dark={dark}
           open={open}
-          accountButton={accountButton}
+          accountButton={open && !viewingSettings ? focusAccountOnReturn : null}
           onAccount={openAccount}
           onCodingAgent={openCodingAgent}
         />
@@ -140,7 +134,7 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
   );
 }
 
-const DrawerRow = memo(function DrawerRow({ href, icon, label, testID, open, selected, onSelect }: { href: string; icon: IconName; label: string; testID: string; open: boolean; selected: boolean; onSelect: (href: string) => void }) {
+const DrawerRow = memo(function DrawerRow({ href, icon, label, testID, open, selected, alreadyThere, onSelect }: { href: string; icon: IconName; label: string; testID: string; open: boolean; selected: boolean; alreadyThere: boolean; onSelect: (href: string, alreadyThere: boolean) => void }) {
   const { colors } = useSkinTheme();
   const selection = Platform.OS === 'web' ? { 'aria-current': selected ? ('page' as const) : undefined } : { 'aria-selected': selected };
   return (
@@ -149,7 +143,7 @@ const DrawerRow = memo(function DrawerRow({ href, icon, label, testID, open, sel
       role="button"
       tabIndex={open ? 0 : -1}
       testID={testID}
-      onPress={() => onSelect(href)}
+      onPress={() => onSelect(href, alreadyThere)}
       style={(state) => {
         const hovered = 'hovered' in state && state.hovered === true;
         return [styles.row, { backgroundColor: state.pressed ? colors.translucentFill : selected || hovered ? colors.bgRaised : 'transparent' }];

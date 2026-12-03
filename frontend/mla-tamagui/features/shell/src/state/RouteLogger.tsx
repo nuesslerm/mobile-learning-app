@@ -1,15 +1,18 @@
 import { Logger } from '@lib/logging';
-import { usePathname } from 'expo-router';
-import { useEffect, useRef } from 'react';
 
-// Its own component so a navigation re-renders this and not the root layout's whole tree.
-// The first route logs with `from` undefined: there is no earlier route to name as where the move came from.
-export function RouteLogger() {
-  const pathname = usePathname();
-  const previous = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    Logger.info('route.change', { to: pathname, from: previous.current });
-    previous.current = pathname;
-  }, [pathname]);
-  return null;
+export function observeRouteChanges(
+  readPath: () => string | undefined,
+  subscribe: (listener: () => void) => () => void,
+): () => void {
+  let previous: string | undefined;
+  function report() {
+    const path = readPath();
+    if (path === undefined || path === previous) return;
+    Logger.info('route.change', { to: path, from: previous });
+    previous = path;
+  }
+
+  const unsubscribe = subscribe(report);
+  report();
+  return unsubscribe;
 }

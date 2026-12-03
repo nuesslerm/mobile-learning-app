@@ -1,4 +1,4 @@
-import { routerHarness, screen, userEvent, waitFor } from '@lib/flow-test-harness';
+import { act, routerHarness, screen, userEvent, waitFor } from '@lib/flow-test-harness';
 import { Keyboard } from 'react-native';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -79,6 +79,29 @@ describe('App drawer', () => {
     expect(routerHarness().lastPush()).toBe('/settings');
     expect(closeDrawer()).toBeTruthy();
     expect(screen.getByRole('button', { name: 'LeetCode Library', current: 'page' })).toBeTruthy();
+  });
+
+  it('given account Settings opened over the drawer, when the route returns home, then the account button regains focus', async () => {
+    const session = await app.render('/');
+    await session.tap('LibraryHomeMenuButton');
+    const account = await screen.findByRole('button', { name: 'Open account settings' });
+    await session.tap('AppDrawerAccount');
+
+    const router = routerHarness();
+    act(() => {
+      router.setPathname('/settings');
+      router.setParams({});
+    });
+    act(() => screen.getByRole('button', { name: 'Settings', current: 'page' }).focus());
+    act(() => {
+      router.setPathname('/');
+      router.setParams({});
+    });
+
+    await act(async () => {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    });
+    expect(document.activeElement).toBe(account);
   });
 
   it('given the open drawer, when the Coding agent shortcut is tapped, then the drawer closes and the app opens Coding agent', async () => {

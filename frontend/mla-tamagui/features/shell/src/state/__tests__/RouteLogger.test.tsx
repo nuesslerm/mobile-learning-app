@@ -1,41 +1,36 @@
-// @vitest-environment jsdom
-import React from 'react';
-import { render } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Logger } from '@lib/logging';
+import { describe, expect, it, vi } from 'vitest';
 
-const pathname = vi.hoisted(() => ({ current: '/a' }));
-const info = vi.hoisted(() => vi.fn());
-vi.mock('expo-router', () => ({ usePathname: () => pathname.current }));
-vi.mock('@lib/logging', () => ({ Logger: { info } }));
+import { observeRouteChanges } from '../RouteLogger';
 
-import { RouteLogger } from '../RouteLogger';
+vi.mock('@lib/logging', () => ({ Logger: { info: vi.fn() } }));
 
 describe('route logger', () => {
-  beforeEach(() => {
-    info.mockClear();
-    pathname.current = '/a';
-  });
+  it('given the navigator is starting, when it becomes ready and changes routes, then it logs each distinct path', () => {
+    const listeners = new Set<() => void>();
+    let path: string | undefined;
+    const stop = observeRouteChanges(
+      () => path,
+      (listener) => {
+        listeners.add(listener);
+        return () => { listeners.delete(listener); };
+      },
+    );
+    function navigate(next: string) {
+      path = next;
+      for (const listener of listeners) listener();
+    }
 
-  it('given the first route, when mounted, then route.change is logged with no from', () => {
-    render(<RouteLogger />);
+    expect(Logger.info).not.toHaveBeenCalled();
+    navigate('/a');
+    navigate('/a');
+    navigate('/b');
+    stop();
+    navigate('/c');
 
-    expect(info).toHaveBeenCalledWith('route.change', { to: '/a', from: undefined });
-  });
-
-  it('given a navigation, when the path changes, then the move names where it came from', () => {
-    const view = render(<RouteLogger />);
-
-    pathname.current = '/b';
-    view.rerender(<RouteLogger />);
-
-    expect(info).toHaveBeenLastCalledWith('route.change', { to: '/b', from: '/a' });
-  });
-
-  it('given a re-render on the same path, when nothing moved, then nothing more is logged', () => {
-    const view = render(<RouteLogger />);
-
-    view.rerender(<RouteLogger />);
-
-    expect(info).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(Logger.info).mock.calls).toEqual([
+      ['route.change', { to: '/a', from: undefined }],
+      ['route.change', { to: '/b', from: '/a' }],
+    ]);
   });
 });

@@ -12,7 +12,7 @@ import { Appearance, Platform } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
-  useNativeChromeSync,
+  observeNativeChrome,
   useNavigationTheme,
 } from '@feature/shell';
 
@@ -27,6 +27,11 @@ const setPlatform = (os: 'web' | 'ios' | 'android') => {
 type Chrome = { setColorScheme?: (scheme: 'light' | 'dark' | 'auto') => void };
 const chrome = Appearance as unknown as Chrome;
 let recorded: ('light' | 'dark' | 'auto')[] = [];
+let stopObserving: (() => void) | undefined;
+const theme = {
+  getSnapshot: () => usePresetThemeStore.getState().themeMode,
+  subscribe: usePresetThemeStore.subscribe,
+};
 
 function settings(values: {
   native?: boolean;
@@ -54,6 +59,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  stopObserving?.();
+  stopObserving = undefined;
   setPlatform(realOS as 'web');
 });
 
@@ -64,7 +71,7 @@ describe.runIf(flowSkin === 'tamagui')('the OS chrome follows the app only while
     settings({ native: true, mode: 'dark' });
 
     // When the bridge mounts
-    renderHook(() => useNativeChromeSync());
+    stopObserving = observeNativeChrome(theme);
 
     // Then the OS was told dark
     expect(recorded).toEqual(['dark']);
@@ -76,7 +83,7 @@ describe.runIf(flowSkin === 'tamagui')('the OS chrome follows the app only while
     settings({ native: true, mode: 'system' });
 
     // When the bridge mounts
-    renderHook(() => useNativeChromeSync());
+    stopObserving = observeNativeChrome(theme);
 
     // Then auto was recorded: the OS decides
     expect(recorded).toEqual(['auto']);
@@ -86,7 +93,7 @@ describe.runIf(flowSkin === 'tamagui')('the OS chrome follows the app only while
     // Given the bridge on Dark
     nativePath();
     settings({ native: true, mode: 'dark' });
-    renderHook(() => useNativeChromeSync());
+    stopObserving = observeNativeChrome(theme);
 
     // When Light is chosen
     settings({ mode: 'light' });
@@ -99,7 +106,7 @@ describe.runIf(flowSkin === 'tamagui')('the OS chrome follows the app only while
     // Given the bridge on Dark
     nativePath();
     settings({ native: true, mode: 'dark' });
-    renderHook(() => useNativeChromeSync());
+    stopObserving = observeNativeChrome(theme);
 
     // When the setting is turned off
     settings({ native: false });
@@ -134,7 +141,7 @@ describe.runIf(flowSkin === 'tamagui')('the OS chrome follows the app only while
       settings({ mode: 'dark' });
 
       // When the bridge mounts and the choice changes
-      renderHook(() => useNativeChromeSync());
+      stopObserving = observeNativeChrome(theme);
       settings({ mode: 'light' });
 
       // Then nothing was recorded
