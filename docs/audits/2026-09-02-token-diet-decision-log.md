@@ -5112,3 +5112,7 @@ The guarded Sonnet 4.6 fixture passed six browser inputs in 10.5 s with zero liv
 ### 2026-12-04 — Check native capture while discovery is running
 
 The Conductor history flow verifies a live request and its matching reply before the cassette exists. It also verifies that the trace omits the native chat and reply payloads. The focused set passed nine flows in 6.31 s with zero model calls. The browser fixture checks pending, answered and closed-without-reply counts without re-reading prior trace lines. Keep final cassette verification after the recorder has drained.
+
+### 2026-12-04 — Reconcile the drained Conductor capture with its cassette
+
+The last input in one guarded Search run showed 172 matched replies. Four additional requests and replies arrived before recorder shutdown. The complete trace and saved cassette agreed on all 176 requests and replies, including the outcome for each command. A regression with equal reply totals and a changed outcome identifies the affected command. Reconciling the recorded files took a median 3.33 ms over five batches of 30 comparisons with zero model calls. Keep the final comparison after recorder shutdown and leave any mismatched segment outside verified coverage.

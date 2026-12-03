@@ -434,3 +434,7 @@ Verified discovery runs can add resumable states to their coverage index. After 
 The shared Electron checkpoint code validates a versioned adapter name and a bounded string-to-string parameter map. An app adapter implements `save(context)` to export an approved state and `restore(context, params)` to rebuild it in a fresh fixture. The Conductor adapter restores one disposable workspace with idle open and closed chats and the selected chat. Drafts, sent messages, and live provider sessions are outside this adapter.
 
 For a transient screen, the runner stores a verified navigation prefix. It resolves live controls by their recorded names and checks the screen fingerprints along the route. An obsolete route is skipped. The checkpoint stores data and route instructions, while the launcher tears down the actual app, recorder, and browser harness after each run.
+
+### Checking a discovery recording
+
+During the run, the agent report shows requests and replies through each accepted input, including requests that are still pending. After the recorder drains, `capture-audit.json` compares the complete sanitized trace with the saved cassette per command and reply outcome. A difference leaves the segment outside verified coverage and points to the audit. Requests that closed without an answer remain visible as unanswered.

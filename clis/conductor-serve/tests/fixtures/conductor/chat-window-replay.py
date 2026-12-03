@@ -408,6 +408,14 @@ def archive_recording(directory, destination, *, allow_empty=False):
             or any(file.is_symlink() or not file.is_file() for file in files)):
         raise ValueError("Unexpected files in the desktop recording")
     subprocess.run(["wf", "mimic", "verify", cassette], check=True)
+    reference = directory / "reference"
+    if recorded.get("trace") == "recording.trace.jsonl":
+        from recording_progress import reconcile
+
+        capture = reconcile(reference / recorded["trace"], cassette / "interactions.jsonl")
+        (reference / "capture-audit.json").write_text(json.dumps(capture, indent=2) + "\n")
+        if not capture["ok"]:
+            raise ValueError("Mimic live capture disagrees with the saved cassette")
     names = set()
     lines = (cassette / "interactions.jsonl").read_text().splitlines()
     if len(lines) != recorded["interactions"]:
@@ -695,6 +703,8 @@ def discover(args):
         except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
             segment["recordingError"] = type(error).__name__
         finally:
+            if (audit := report_dir / "capture-audit.json").is_file():
+                segment["captureAudit"] = str(audit.relative_to(root))
             (root / "session.json").write_text(json.dumps(session, indent=2))
             if "error" in segment or "recordingError" in segment:
                 print(json.dumps({"discoveryRetry": segment}), flush=True)

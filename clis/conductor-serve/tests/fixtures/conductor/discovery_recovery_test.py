@@ -128,7 +128,7 @@ class DiscoveryRecoveryTest(unittest.TestCase):
             path = Path(temporary) / "trace.jsonl"
             def frame(direction, envelope, connection):
                 return json.dumps({"kind": "ws.frame", "connection": connection, "request": "r1",
-                                   "direction": direction, "envelope": envelope})
+                                   "direction": direction, "envelope": envelope, "method": "get_db_uri"})
 
             path.write_text(frame("c2s", "conductor.invoke", "c1") + "\n"
                             + frame("c2s", "conductor.invoke", "c2") + "\n"
@@ -143,6 +143,46 @@ class DiscoveryRecoveryTest(unittest.TestCase):
             after = progress.snapshot()
             self.assertEqual((after["requests"], after["replies"], after["pending"], after["unanswered"]), (2, 1, 0, 1))
             self.assertEqual(progress.snapshot(), after)
+
+
+    def test_final_capture_compares_command_replies_after_the_last_input(self):
+        from recording_progress import reconcile
+
+        # Given two requests where the final reply arrives after the last sampled input.
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            trace = directory / "trace.jsonl"
+            cassette = directory / "interactions.jsonl"
+            commands = ["get_db_uri", "read_availability_records"]
+            live = []
+            steps = []
+            for sequence, command in enumerate(commands, 1):
+                request = str(sequence)
+                live.append({"direction": "c2s", "envelope": "conductor.invoke",
+                             "connection": "c1", "request": request, "method": command})
+                steps.append({"dir": "c2s", "payload": {"type": "invoke", "id": sequence, "cmd": command}})
+            live.extend([
+                {"direction": "s2c", "envelope": "conductor.response.ok", "connection": "c1", "request": "1"},
+                {"direction": "s2c", "envelope": "conductor.response.error", "connection": "c1", "request": "2"},
+                {"kind": "ws.close", "connection": "c1", "tcp": True},
+                {"kind": "footer"},
+            ])
+            trace.write_text("".join(json.dumps(row) + "\n" for row in live))
+            replies = [{"dir": "s2c", "payload": {"type": "response", "id": i, "ok": ok}}
+                       for i, ok in [(1, True), (2, False)]]
+
+            def record(answers):
+                cassette.write_text(json.dumps({"op": "ws", "steps": steps + answers}) + "\n")
+
+            # Then a complete cassette matches, but swapping reply outcomes is a gap even at equal totals.
+            record(replies)
+            result = reconcile(trace, cassette)
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["live"]["replies"], 2)
+            record([replies[0], {"dir": "s2c", "payload": {"type": "response", "id": 2, "ok": True}}])
+            result = reconcile(trace, cassette)
+            self.assertFalse(result["ok"])
+            self.assertEqual([row["command"] for row in result["differences"]], ["read_availability_records"])
 
 
 if __name__ == "__main__":

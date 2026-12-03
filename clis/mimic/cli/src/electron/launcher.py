@@ -384,6 +384,10 @@ def run(args):
             summary = proxy_result(recorder)
             result["recorded"] = {"ok": summary.get("ok", False), "interactions": summary.get("interactions", 0),
                                   "failures": summary.get("failures", [])}
+            trace = session / "recording.trace.jsonl"
+            if trace.is_file() and valid:
+                shutil.copyfile(trace, output / trace.name)
+                result["recorded"]["trace"] = trace.name
             if recorder.returncode != 0 or not summary.get("ok"):
                 result["error"] = summary.get("error", "Mimic recording failed")
         if replay is not None:
