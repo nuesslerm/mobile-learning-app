@@ -399,6 +399,10 @@ nm -j "$native" | rustfilt |
 
 </details>
 
+### Terminal panel history
+
+Run the pinned fixture driver with `--terminal-history` to capture a disposable terminal running `pwd`. The journey hides the terminal panel, reopens it, and checks that the original output is visible. The driver verifies the native cassette and checks that the scripted chat provider received no turns. This covers panel state and scrollback within one running terminal session.
+
 ### Recorded native commands
 
 The [workspace-chat command inventory](workspace-chat-command-inventory.json) covers the agent's verified workspace creation and second-chat journey on the GitHub-hosted Mac. Its source is `agent/cassette/interactions.jsonl` in the [paired recordings](https://github.com/nuesslerm/mobile-learning-app/actions/runs/47071846610/artifacts/15711538035). Regenerate it with `wf conductor-serve inspect-cassette --interactions agent/cassette/interactions.jsonl`.

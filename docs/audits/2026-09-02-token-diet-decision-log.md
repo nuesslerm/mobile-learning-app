@@ -5068,3 +5068,7 @@ The stubbed frame benchmark and SQL readback passed in 3.27 seconds. Importing t
 ### 2026-12-03 — Keep Grill Me scoped to the repository
 
 A frozen lockfile restore into an empty checkout restored both upstream skills in 5.85 seconds. The restored files matched the repository copies byte for byte. Keep `grill-me` and its `grilling` dependency in the repository lockfile and generate agent mirrors from `.agents/skills`.
+
+### 2026-12-03 — Capture the retained terminal panel output
+
+One pinned offscreen terminal-history journey passed 12 browser inputs in 4.0 s and recorded 4.8 s of 1400×800 H.264. The fixture ran `pwd` in a disposable checkout, hid and reopened the terminal panel, and showed the original output. The cassette passed file verification. Its PTY calls included four writes and seven history persistence requests, all answered. The full command comparison took 0.05 s. The journey uses a disposable Zsh config and checks that it starts no chat-provider turn.

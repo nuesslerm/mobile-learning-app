@@ -264,6 +264,7 @@ def workspace_outcome(database, repository, worktrees, pinned_commit):
 
 
 def run(mode, args, cassette, attempt=None):
+    terminal_history = getattr(args, "terminal_history", False)
     composer = bool(attempt and attempt["flow"] == "composer-discovery")
     with fixture_directory(prefix="c3-chat-") as temporary, contextlib.ExitStack() as stack:
         trial = Path(temporary)
@@ -290,7 +291,7 @@ def run(mode, args, cassette, attempt=None):
                     git(repository, "worktree", "remove", "--force", str(path))
 
         stack.callback(cleanup)
-        stream_turn = attempt is None and not args.queue_resume
+        stream_turn = attempt is None and not args.queue_resume and not terminal_history
         seed_profile(fixture, repository, args.repository, args.queue_resume or composer, stream_turn=stream_turn)
         if attempt and ("discovery" in attempt or composer):
             prepare_discovery_state(attempt["seed"]["state"], fixture / "native/conductor.db",
@@ -320,9 +321,16 @@ def run(mode, args, cassette, attempt=None):
         prepare = trial / "prepare.js"
         prepare.write_text(expression)
         script = HERE / ("queue-resume.lua" if args.queue_resume else "chat-window.lua")
+        if terminal_history:
+            script = HERE / "terminal-history.lua"
         driver = []
         window = ["--offscreen"]
         environment = os.environ.copy()
+        if terminal_history:
+            shell = trial / "shell"
+            shell.mkdir(mode=0o700)
+            (shell / ".zshrc").write_text("PROMPT='fixture%# '\nunset HISTFILE\n")
+            environment["ZDOTDIR"] = str(shell)
         if stream_turn:
             environment["WF_CONDUCTOR_FIXTURE_QUOTA"] = "unavailable"
         if attempt:
@@ -376,6 +384,8 @@ def run(mode, args, cassette, attempt=None):
                 raise RuntimeError("The reference stream must use exactly one provider turn")
             if mode == "replay" and turns.exists():
                 raise RuntimeError("Offline stream replay invoked the fixture provider")
+        if terminal_history and (fixture / "native/fixture-agent/turns.jsonl").exists():
+            raise RuntimeError("The terminal history journey invoked the fixture provider")
         if args.queue_resume:
             if mode == "reference":
                 verify_queue_delivery(fixture / "native/fixture-agent/turns.jsonl")
@@ -672,6 +682,7 @@ def main():
     parser.add_argument("out", type=Path, help="new directory for the reference, replay and cassette")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
+    modes.add_argument("--terminal-history", action="store_true", help="capture terminal output retained across panel hide and reopen")
     modes.add_argument("--queue-resume", action="store_true", help="record the native queued follow-up scenario")
     modes.add_argument("--composer-discovery", action="store_true", help="explore typing, slash commands, send and stop")
     modes.add_argument("--discover", type=Path, help="continue discovery from a verified paired attempt directory")
@@ -709,6 +720,8 @@ def main():
     cassette = args.out / "cassette"
     run("reference", args, cassette)
     subprocess.run(["wf", "mimic", "verify", cassette, "--files"], check=True)
+    if args.terminal_history:
+        return
     replay = run("replay", args, cassette)
     if not replay["ok"] or replay["nativePort"] is not None or replay["replay"] != {"mismatchCount": 0, "upstreamConnections": 0}:
         raise RuntimeError("The chat window replay did not qualify")
