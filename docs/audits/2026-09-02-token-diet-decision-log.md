@@ -4802,3 +4802,7 @@ Recorded one synthetic HTTP exchange with the real Mimic proxy, then exercised f
 ## 2026-12-03 · Compare verified desktop exchanges (#108)
 
 Two loopback recordings used the same GET route with different JSON replies. The agent and baseline command-name sets were identical, but the normal Mimic diff identified the changed interaction. Comparing one recording to itself produced one clean interaction. Six paired cases covered equal and different recordings, an incomplete journey, and three invalid or missing captures. All preserved the expected task verdict and artifact associations.
+
+## 2026-12-03 · Verify the checkout in both workspace-chat attempts (#108)
+
+Five local SQLite and Git integration cases each supplied the same successful workspace and chat rows. Only the single linked checkout in the recorded workspace directory at the pinned fixture commit passed (38 ms). A missing checkout, different commit, extra checkout and different directory each failed (31–78 ms). Both drivers use this check before the trial is removed.

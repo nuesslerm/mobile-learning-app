@@ -200,17 +200,24 @@ def verify_queue_delivery(fixture):
 
 
 
-def workspace_outcome(database):
+def workspace_outcome(database, repository, worktrees, pinned_commit):
     with contextlib.closing(sqlite3.connect(database)) as db:
-        workspaces = db.execute("SELECT id, intended_target_branch, active_session_id FROM workspaces").fetchall()
+        workspaces = db.execute("SELECT id, intended_target_branch, active_session_id, directory_name FROM workspaces").fetchall()
         sessions = db.execute("SELECT id, workspace_id, is_hidden, closed_at FROM sessions").fetchall()
     chats = [(session, workspace) for session, workspace, hidden, closed in sessions if not hidden and closed is None]
     target = [w for w in workspaces if w[1] in ("fixture-target", "origin/fixture-target")]
     active = len(target) == 1 and (target[0][2], target[0][0]) in chats
+    entries = git(repository, "worktree", "list", "--porcelain", "-z").rstrip("\0").split("\0\0")
+    linked = [entry.split("\0") for entry in entries if entry.split("\0", 1)[0] != f"worktree {repository.resolve()}"]
+    checkout_matches = False
+    if len(target) == 1 and len(linked) == 1 and WORKTREE_NAME.fullmatch(target[0][3] or ""):
+        path = (worktrees / target[0][3]).resolve()
+        checkout_matches = (path.parent == worktrees.resolve() and path.is_dir()
+                            and f"worktree {path}" in linked[0] and f"HEAD {pinned_commit}" in linked[0])
     return {"ok": len(workspaces) == len(target) == 1 and len(chats) == len(sessions) == 2 and active
-            and all(chat[1] == target[0][0] for chat in chats),
+            and checkout_matches and all(chat[1] == target[0][0] for chat in chats),
             "workspaces": len(workspaces), "targetWorkspaces": len(target), "openChats": len(chats),
-            "activeChatOpen": active}
+            "activeChatOpen": active, "linkedWorktrees": len(linked), "checkoutMatchesSeed": checkout_matches}
 
 
 def run(mode, args, cassette, attempt=None):
@@ -295,7 +302,7 @@ def run(mode, args, cassette, attempt=None):
                 run_fixture(command, stdout=report, timeout=480 if args.agent else 150, env=environment).check_returncode()
         finally:
             if attempt:
-                outcome = workspace_outcome(fixture / "native/conductor.db")
+                outcome = workspace_outcome(fixture / "native/conductor.db", repository, worktrees, pinned_commit)
                 (args.out / "outcome.json").write_text(json.dumps({**outcome, "attempt": attempt["attempt"],
                                                                   "flow": attempt["flow"]}) + "\n")
         if attempt and not outcome["ok"]:
