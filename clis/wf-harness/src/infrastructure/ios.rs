@@ -202,7 +202,7 @@ impl Device for Simulator {
     }
     fn press_key(&self, key: Key) -> Result<(), String> {
         let code = match key {
-            Key::MetaF | Key::MetaL => return unsupported(key.name()),
+            Key::MetaF | Key::MetaG | Key::MetaShiftG | Key::MetaL => return unsupported(key.name()),
             Key::Escape => 41,
             Key::Enter => 40,
             Key::Backspace => 42,

@@ -1142,6 +1142,10 @@ fn given_a_focused_page_when_find_and_escape_are_pressed_then_search_opens_and_c
                 find.hidden = false;
                 find.focus();
             }
+            if (event.metaKey && event.code === 'KeyG' && event.isTrusted) {
+                event.preventDefault();
+                document.querySelector('button').textContent = event.shiftKey ? 'Previous match' : 'Next match';
+            }
             if (event.key === 'Escape' && find.value === 'segment') find.hidden = true;
         });
         </script>"#;
@@ -1154,6 +1158,11 @@ fn given_a_focused_page_when_find_and_escape_are_pressed_then_search_opens_and_c
         device:press_key('Meta+F')
         device:assert_visible({id='find'})
         device:input_text('segment')
+        device:tap_on({id='transcript'})
+        device:press_key('Meta+Shift+G')
+        device:assert_visible({text='Previous match'})
+        device:press_key('Meta+G')
+        device:assert_visible({text='Next match'})
         device:press_key('Escape')
         device:assert_not_visible({id='find'})
         device:assert_visible({id='transcript'})

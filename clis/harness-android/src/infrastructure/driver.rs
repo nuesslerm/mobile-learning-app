@@ -188,6 +188,12 @@ impl Device for AndroidDevice {
         if key == Key::MetaF {
             return input::press_combination(&serial, &[117, 34], "meta-f", self.log().as_deref());
         }
+        if key == Key::MetaG {
+            return input::press_combination(&serial, &[117, 35], key.short(), self.log().as_deref());
+        }
+        if key == Key::MetaShiftG {
+            return input::press_combination(&serial, &[117, 59, 35], key.short(), self.log().as_deref());
+        }
         if key == Key::MetaL {
             return input::press_combination(&serial, &[117, 40], "meta-l", self.log().as_deref());
         }
