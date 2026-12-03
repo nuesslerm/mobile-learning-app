@@ -23,11 +23,22 @@ function subscribe(listener: () => void) {
   };
 }
 
-export function useKeyboardFrame(): KeyboardFrame {
-  const { visible, height, duration, easing } = useSyncExternalStore(
-    subscribe,
-    useKeyboardStore.getState,
-    useKeyboardStore.getInitialState,
-  );
+function frame({ visible, height, duration, easing }: KeyboardFrame): KeyboardFrame {
   return { visible, height, duration, easing };
+}
+
+const initialFrame = frame(useKeyboardStore.getInitialState());
+let lastFrame = initialFrame;
+
+function getFrame(): KeyboardFrame {
+  const state = useKeyboardStore.getState();
+  if (state.visible !== lastFrame.visible || state.height !== lastFrame.height ||
+      state.duration !== lastFrame.duration || state.easing !== lastFrame.easing) {
+    lastFrame = frame(state);
+  }
+  return lastFrame;
+}
+
+export function useKeyboardFrame(): KeyboardFrame {
+  return useSyncExternalStore(subscribe, getFrame, () => initialFrame);
 }

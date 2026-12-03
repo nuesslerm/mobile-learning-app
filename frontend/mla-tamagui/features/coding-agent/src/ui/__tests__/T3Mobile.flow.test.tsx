@@ -714,7 +714,7 @@ describe('Orca chat with the T3 transport', () => {
     const edit = vi.fn(port.editWorkspace);
     await app.render('/coding-agent', {search:{host:'1'}, overrides:{'coding-agent':{t3Mobile:{ ...port, editWorkspace: edit }}}});
     const checkout = await screen.findByRole('button', {name:'Mobile checkout'});
-    await userEvent.pointer({keys:'[MouseRight]', target:checkout});
+    fireEvent.contextMenu(checkout);
     const backdrop = await screen.findByRole('button', {name:'Dismiss'});
     fireEvent.click(backdrop, { detail: 1 });
     fireEvent.click(screen.getByRole('button', { name: 'Pin' }), { detail: 1 });

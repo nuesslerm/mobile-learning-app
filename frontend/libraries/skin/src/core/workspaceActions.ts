@@ -24,24 +24,24 @@ export function useWorkspaceRename({ name, saving, onRename }: Pick<WorkspaceAct
  */
 export function useHeldTouchGuard(): ((element: unknown) => void) | undefined {
   const detach = useRef<(() => void) | undefined>(undefined);
+  const pressed = useRef<Element | null>(null);
   const setPanel = useCallback((panel: unknown) => {
     detach.current?.();
     detach.current = undefined;
     if (Platform.OS !== 'web' || !(panel instanceof HTMLElement)) return;
-    let pressed: Element | null = null;
     const control = (event: Event) => (event.target instanceof Element ? event.target.closest('[role="button"], [role="radio"], button, input') : null);
     const down = (event: PointerEvent) => {
-      pressed = control(event);
+      pressed.current = control(event);
     };
     const cancel = () => {
-      pressed = null;
+      pressed.current = null;
     };
     const click = (event: MouseEvent) => {
-      if (event.detail > 0 && (!pressed || pressed !== control(event))) {
+      if (event.detail > 0 && (!pressed.current || pressed.current !== control(event))) {
         event.preventDefault();
         event.stopPropagation();
       }
-      pressed = null;
+      pressed.current = null;
     };
     panel.addEventListener('pointerdown', down, true);
     panel.addEventListener('pointercancel', cancel, true);
