@@ -33,6 +33,12 @@ jobs:
           cargo build --locked --manifest-path clis/Cargo.toml --profile deploy -p wf -p wf-mimic
           echo "$PWD/clis/target/deploy" >> "$GITHUB_PATH"
           command -v ffmpeg >/dev/null || brew install ffmpeg
+          if ! command -v timeout >/dev/null; then
+            brew list --versions coreutils >/dev/null || brew install coreutils
+            gnubin="$(brew --prefix coreutils)/libexec/gnubin"
+            "$gnubin/timeout" 2 true
+            echo "$gnubin" >> "$GITHUB_PATH"
+          fi
       - name: Download and verify the pinned app
         run: |
           test "$(uname -m)" = arm64
