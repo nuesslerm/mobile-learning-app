@@ -6,9 +6,10 @@ use conductor_serve::serve::{self, Settings};
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const USAGE: &str = "wf conductor-serve serve --native <loopback:port> --rca <loopback:port> --project <id> --repository <workspace> --state <file> [--listen <loopback:port>]";
-const CHECK_SCHEMA: &str = "wf conductor-serve check-schema --database <fixture-conductor.db>";
+const CHECK_SCHEMA: &str = "wf conductor-serve check-schema --database <fixture-conductor.db> [--inventory]";
 const SCHEMA: Spec = Spec {
     values: &["database"],
+    flags: &["inventory"],
     positional: Positional::None,
     ..Spec::NONE
 };
@@ -62,8 +63,10 @@ fn check(args: &[String]) -> Result<(), String> {
     }
     let parsed = parse_spec(args, &SCHEMA).ok_or("Invalid check-schema arguments")?;
     let path = parsed.val("database").filter(|s| !s.is_empty()).ok_or("Missing --database")?;
-    let queries = conductor_serve::infrastructure::schema::check(std::path::Path::new(path))?;
-    println!("{}", json!({"schema":"conductor-schema-check/1","ok":true,"queries":queries}));
+    let result = conductor_serve::infrastructure::schema::check(
+        std::path::Path::new(path), parsed.flag("inventory"),
+    )?;
+    println!("{result}");
     Ok(())
 }
 
