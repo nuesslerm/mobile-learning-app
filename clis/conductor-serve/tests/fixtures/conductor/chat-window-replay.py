@@ -607,6 +607,8 @@ def discover(args):
             save_coverage(coverage, screens, source_runs, routes=routes, commands=commands, captures=captures)
             empty_segments = 0 if changed else empty_segments + 1
             exhausted_start = bool(report.get("exhaustedStartingScreen")) and not changed
+            if report.get("deferredStartingScreen") and not inputs:
+                segment["deferredStartingScreen"] = report["deferredStartingScreen"]
             if exhausted_start:
                 segment["exhaustedStartingScreen"] = report["exhaustedStartingScreen"]
         except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
@@ -615,6 +617,9 @@ def discover(args):
             (root / "session.json").write_text(json.dumps(session, indent=2))
         if "error" in segment or "recordingError" in segment:
             raise RuntimeError(f"Discovery segment {identifier} incomplete: {segment}")
+        if segment.get("deferredStartingScreen"):
+            session["stop"] = "planner-stopped-at-seed"
+            break
         if segment["stop"] in ("time-budget", "action-budget"):
             session["stop"] = segment["stop"]
             break

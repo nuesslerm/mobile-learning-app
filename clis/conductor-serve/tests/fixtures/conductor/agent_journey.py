@@ -204,6 +204,7 @@ def journey(args):
         repeats = {}
         consecutive_planner_failures = 0
         rejection = None
+        reset_requested_at = None
         started = time.monotonic()
         deadline = started + (discovery["seconds"] if discovery else 360)
         for _ in range(80 if discovery else 16):
@@ -274,6 +275,12 @@ def journey(args):
                         raise
                     else:
                         continue
+            if discovery and "reset" in action and context["choices"] and not report["actions"]:
+                if reset_requested_at != state:
+                    reset_requested_at = state
+                    rejection = "Reset returns to this starting screen. Choose a useful visible action, or confirm reset to stop here."
+                    continue
+                report["deferredStartingScreen"] = state
             rejection = None
             record = {**action, "elapsedMs": round((time.monotonic() - started) * 1000)}
             if selection:
@@ -323,6 +330,7 @@ def journey(args):
                     save_coverage(args.out / "coverage.json", memory)
             elif "reset" in action:
                 report["stop"] = "reset"
+                save_coverage(args.out / "coverage.json", memory)
                 if discovery and controls and not context["choices"] and len(report["actions"]) == 1:
                     report["exhaustedStartingScreen"] = state
                 break

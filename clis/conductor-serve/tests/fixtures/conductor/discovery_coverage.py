@@ -140,6 +140,7 @@ def compare_sessions(root, expected_seeds):
             "untriedControls": sum(not outcomes for actions in screens.values() for outcomes in actions.values()),
             "newCommands": sorted({cmd for segment in verified for cmd in segment.get("newCommands", [])}),
             "exhaustedScreens": [],
+            "deferredScreens": [],
             "unclassifiedAttempts": [],
         }
         for segment in segments:
@@ -148,6 +149,14 @@ def compare_sessions(root, expected_seeds):
             recording.update({key: segment[key] for key in ("video", "trace", "decisions") if key in segment})
             if "error" in segment or "recordingError" in segment:
                 seeds[state]["unclassifiedAttempts"].append(recording)
+                continue
+            deferred = segment.get("deferredStartingScreen")
+            if (deferred in screens and segment.get("stop") == "reset" and segment.get("contentHash")
+                    and not segment.get("route")):
+                seeds[state]["deferredScreens"].append({
+                    **recording, "screen": deferred,
+                    "untriedControls": [name for name, outcomes in screens[deferred].items() if not outcomes],
+                })
                 continue
             screen = segment.get("exhaustedStartingScreen")
             if (screen in screens and segment.get("stop") == "reset" and segment.get("contentHash")
