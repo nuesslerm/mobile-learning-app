@@ -60,6 +60,18 @@ describe('Sheet platform branches', () => {
     expect(sheet.getAttribute('data-active-offset-y')).toBe('[-15,15]');
   });
 
+  it('Given the web branch, When a field inside the opening sheet autofocuses, Then it keeps focus', async () => {
+    setPlatform('web');
+    const view = renderScreen(
+      <Sheet open onOpenChange={() => {}} testID="TheSheet">
+        <TextInput autoFocus testID="SheetField" />
+      </Sheet>
+    );
+
+    const field = await waitFor(() => view.getByTestId('SheetField'));
+    expect(document.activeElement).toBe(field);
+  });
+
   it('Given the native branch, When the sheet opens over a focused field, Then only Keyboard.dismiss runs and no web window is set', async () => {
     // Given a phone
     setPlatform('ios');

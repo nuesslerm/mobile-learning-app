@@ -7,7 +7,7 @@ import BottomSheet, {
 } from '@gorhom/bottom-sheet';
 import { Logger } from '@lib/logging';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable, type GlassColorScheme } from 'expo-glass-effect';
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode } from 'react';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Keyboard,
@@ -155,11 +155,12 @@ export function usePublishSheetOpen(open: boolean) {
   }, [open, release]);
 }
 
-function dismissKeyboard() {
+function dismissKeyboard(content: ComponentRef<typeof View> | null) {
+  const active = Platform.OS === 'web' && typeof document !== 'undefined' ? document.activeElement : null;
+  // A field inside the opening sheet can autofocus before the sheet attaches.
+  if (active && content instanceof HTMLElement && content.contains(active)) return;
   Keyboard.dismiss();
-  if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-  const active = document.activeElement;
-  if (active instanceof HTMLElement) active.blur();
+  if (active && active instanceof HTMLElement) active.blur();
 }
 
 function LabeledHandle({ label, testID, indicatorStyle, onDismiss }: {
@@ -215,6 +216,7 @@ export function Sheet({
 }: SheetProps) {
   const theme = useTheme();
   const ref = useRef<BottomSheet>(null);
+  const contentRef = useRef<ComponentRef<typeof View>>(null);
   const useGlass = Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
   // gorhom computes the sheet's total available height from the LAST entry
   // of the `snapPoints` array it is given (`highestDetentPosition =
@@ -297,7 +299,7 @@ export function Sheet({
     appliedIndex.current = index;
     if (open) {
       clearTimeout(landing.current);
-      if (previous === null || previous < 0) dismissKeyboard();
+      if (previous === null || previous < 0) dismissKeyboard(contentRef.current);
       sheet.snapToIndex(index);
     } else {
       sheet.close();
@@ -427,7 +429,7 @@ export function Sheet({
         ? { activeOffsetY: [-15, 15] as [number, number] }
         : {})}
     >
-      <View testID={testID} style={[styles.frame, contentStyle]}>
+      <View ref={contentRef} testID={testID} style={[styles.frame, contentStyle]}>
         {children}
       </View>
     </BottomSheet>
