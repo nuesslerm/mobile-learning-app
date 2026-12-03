@@ -271,6 +271,10 @@ def journey(args):
                 if target in controls:
                     time.sleep(0.35)
                     after, next_controls = screen(read_screen())
+                    settle_by = min(deadline, time.monotonic() + 1)
+                    while discovery and after == state and time.monotonic() < settle_by:
+                        time.sleep(min(0.15, max(0, settle_by - time.monotonic())))
+                        after, next_controls = screen(read_screen())
                     observe(memory, after, next_controls)
                     recorded_controls.add(controls[target])
                     edge = known[controls[target]]
