@@ -427,7 +427,19 @@ function buildState(cfg: EditorConfig, doc: string, selection?: SelRange) {
       Logger.withError(error).warn('editor.api.ingest_failed');
     }
   });
+  // CodeMirror drops the mouse events a browser emits after a touch (for two seconds) and waits for the browser to move the caret.
+  // A tap that focuses the editor and is followed at once by typing can beat that, and the letters land at the old caret.
+  // So the tap's own position is taken here, the moment the emulated mouse event arrives.
+  let lastTouchAt = 0;
   const touchHandler = EditorView.domEventHandlers({
+    touchstart: () => {
+      lastTouchAt = Date.now();
+    },
+    mousedown: (event, v) => {
+      const anchor = Date.now() - lastTouchAt < 2000 && v.posAtCoords({ x: event.clientX, y: event.clientY }, false);
+      if (anchor !== false && anchor !== null && v.state.selection.main.empty) v.dispatch({ selection: { anchor }, userEvent: 'select.pointer' });
+      return false;
+    },
     focus: () => {
       Logger.info('cm6.focus', {
         method: 'focus',
