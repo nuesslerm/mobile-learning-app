@@ -62,13 +62,17 @@ def screen(snapshot):
     return sha256(identity.encode()).hexdigest()[:24], controls
 
 
-def read_coverage(path):
+def read_index(path):
     if not Path(path).exists():
-        return {}
+        return {"screens": {}}
     data = json.loads(Path(path).read_text())
     if data["schema"] != "desktop-discovery/1":
         raise ValueError("Unexpected desktop coverage format")
-    return data["screens"]
+    return data
+
+
+def read_coverage(path):
+    return read_index(path)["screens"]
 
 
 def save_coverage(path, screens, source_runs=(), *, routes=None, commands=(), captures=None):
@@ -130,12 +134,25 @@ def summarize_route(actions, screens, routes, recording):
 
 def compare_sessions(root, expected_seeds):
     seeds, flows = {}, {}
-    for path in sorted(root.glob("*/session.json")):
-        session = json.loads(path.read_text())
+    sessions = [(path.parent, json.loads(path.read_text())) for path in sorted(root.glob("*/session.json"))]
+    current_attempts = {segment["attempt"] for _, session in sessions for segment in session["segments"]}
+    prior_routes, prior_captures = {}, {}
+    for directory, session in sessions:
         state = session["seed"]["state"]
         if state in seeds or state not in expected_seeds:
             raise ValueError(f"Unexpected or repeated discovery seed: {state}")
-        screens = read_coverage(path.parent / "coverage.json")
+        index = read_index(directory / "coverage.json")
+        screens = index["screens"]
+        for route, original in index.get("routes", {}).items():
+            if original["attempt"] not in current_attempts:
+                prior_routes.setdefault(route, original)
+                if digest := original.get("contentHash"):
+                    prior_captures.setdefault((route, digest), original)
+        for route, variants in index.get("captures", {}).items():
+            for digest, original in variants.items():
+                if original["attempt"] not in current_attempts:
+                    prior_captures.setdefault((route, digest), original)
+                    prior_routes.setdefault(route, original)
         segments = session["segments"]
         verified = [s for s in segments if "error" not in s and "recordingError" not in s]
         seeds[state] = {
@@ -182,7 +199,21 @@ def compare_sessions(root, expected_seeds):
                 if key in segment:
                     recording[key] = segment[key]
             attempts.append(recording)
-    return {"seeds": seeds, "missingSeeds": sorted(set(expected_seeds) - seeds.keys()), "flows": flows}
+    totals = {}
+    for flow in sorted({session["flow"] for _, session in sessions}):
+        routes = flows.get(flow, {})
+        variants = [(route, digest) for route, captures in routes.items() for digest in captures]
+        totals[flow] = {
+            "distinctRoutes": len(routes), "newRoutes": len(routes.keys() - prior_routes.keys()),
+            "distinctRouteCaptures": len(variants), "newRouteCaptures": len(set(variants) - prior_captures.keys()),
+        }
+        for route, digest in variants:
+            for recording in routes[route][digest]:
+                if route in prior_routes:
+                    recording.setdefault("previousRecording", prior_routes[route])
+                if (route, digest) in prior_captures:
+                    recording.setdefault("previousCapture", prior_captures[route, digest])
+    return {"seeds": seeds, "missingSeeds": sorted(set(expected_seeds) - seeds.keys()), "flows": flows, "flowTotals": totals}
 
 
 if __name__ == "__main__":

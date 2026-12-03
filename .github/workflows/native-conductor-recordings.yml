@@ -474,6 +474,8 @@ jobs:
         run: |
           python3 clis/conductor-serve/tests/fixtures/conductor/discovery_coverage.py \
             "$RUNNER_TEMP/discovery-indexes" empty open-tabs closed-history > "$RUNNER_TEMP/discovery-comparison.json"
+          jq -r '.flowTotals | to_entries[] | "\(.key) recorded \(.value.distinctRoutes) distinct routes (\(.value.newRoutes) new) and \(.value.distinctRouteCaptures) route/cassette variants (\(.value.newRouteCaptures) new)."' \
+            "$RUNNER_TEMP/discovery-comparison.json" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() }}
         with:
