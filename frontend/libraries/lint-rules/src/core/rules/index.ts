@@ -1,5 +1,6 @@
 import noDirectScreenHeader from '@/core/rules/no-direct-screen-header.js';
 import noHermesUnsupportedApi from '@/core/rules/no-hermes-unsupported-api.js';
+import noReactEffectHooks from '@/core/rules/no-react-effect-hooks.js';
 import noUnhandledCatch from '@/core/rules/no-unhandled-catch.js';
 import { noDesignSystemOutsideASkin, noReactNativeControls, onlyRootNamesASkin } from '@/core/rules/skin-imports.js';
 import type { Node } from 'estree';
@@ -31,6 +32,7 @@ export interface Rule {
 const rules: Record<string, Rule> = {
   'no-direct-screen-header': noDirectScreenHeader,
   'no-hermes-unsupported-api': noHermesUnsupportedApi,
+  'no-react-effect-hooks': noReactEffectHooks,
   'no-unhandled-catch': noUnhandledCatch,
   'no-design-system-outside-a-skin': noDesignSystemOutsideASkin,
   'no-react-native-controls': noReactNativeControls,

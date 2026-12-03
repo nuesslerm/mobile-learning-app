@@ -5,6 +5,7 @@ describe('eslint-plugin ("./src/index.ts")', () => {
   const ruleKeys = [
     'no-direct-screen-header',
     'no-hermes-unsupported-api',
+    'no-react-effect-hooks',
     'no-unhandled-catch',
     'no-design-system-outside-a-skin',
     'no-react-native-controls',
