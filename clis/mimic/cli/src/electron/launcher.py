@@ -224,6 +224,18 @@ def proxy_result(child):
 
 
 
+def replay_mismatch_event(mismatch):
+    event = {"protocol": mismatch["protocol"], "reason": mismatch["reason"]}
+    if mismatch.get("connection") and re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_.:|-]*", mismatch["what"]):
+        event["method"] = mismatch["what"]
+    nearest = mismatch.get("nearest")
+    if nearest:
+        event["cassette"] = nearest["cassette"]
+        if "step" in nearest:
+            event["step"] = nearest["step"]
+    return event
+
+
 def run(args):
     if (args.mode == "replay") != (args.set is not None):
         raise ValueError("--set is required for replay")
@@ -353,6 +365,7 @@ def run(args):
                     result["error"] = "Mimic replay reported a mismatch"
                     mismatches = summary.get("mismatches", [])
                     if mismatches:
+                        result["replay"]["mismatchEvents"] = [replay_mismatch_event(m) for m in mismatches]
                         first = mismatches[0]
                         diffs = (first.get("nearest") or {}).get("diff", [])
                         result["replay"]["firstMismatch"] = {
