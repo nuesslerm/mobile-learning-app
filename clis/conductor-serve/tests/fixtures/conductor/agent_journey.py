@@ -204,6 +204,7 @@ def journey(args):
         repeats = {}
         consecutive_planner_failures = 0
         rejection = None
+        sent_input = False
         reset_requested_at = None
         waited_snapshot = None
         consecutive_waits = 0
@@ -230,7 +231,7 @@ def journey(args):
                     choices = {ref: name for ref, name in untried.items() if name not in recorded_controls} or untried
                 elif route:
                     choices = {ref: name for ref, name in controls.items() if name == route}
-                elif report["actions"]:
+                elif sent_input:
                     choices = {ref: name for ref, name in controls.items()
                                if name.split(" ", 1)[1] in BACK_CONTROLS and repeats.get((state, name), 0) < 2}
                 else:
@@ -248,7 +249,7 @@ def journey(args):
             elif set(controls) == {"escape"} and state not in known["press Escape"]:
                 automatic = {"press": "Escape"}
                 selection = "only-recovery-control"
-            if discovery and not controls and not report["actions"] and time.monotonic() - started < 8:
+            if discovery and not controls and not sent_input and time.monotonic() - started < 8:
                 time.sleep(0.5)
                 continue
             if discovery and not context["choices"]:
@@ -281,7 +282,7 @@ def journey(args):
                         raise
                     else:
                         continue
-            if discovery and "reset" in action and context["choices"] and not report["actions"]:
+            if discovery and "reset" in action and context["choices"] and not sent_input:
                 if reset_requested_at != state:
                     reset_requested_at = state
                     rejection = "Reset returns to this starting screen. Choose a useful visible action, or confirm reset to stop here."
@@ -318,6 +319,7 @@ def journey(args):
                     call("tap", ref=ref)
                 else:
                     call("press", key="Escape")
+                sent_input = True
                 if target in controls:
                     time.sleep(0.35)
                     after, next_controls = screen(read_screen())
@@ -344,7 +346,7 @@ def journey(args):
             elif "reset" in action:
                 report["stop"] = "reset"
                 save_coverage(args.out / "coverage.json", memory)
-                if discovery and controls and not context["choices"] and len(report["actions"]) == 1:
+                if discovery and controls and not context["choices"] and not sent_input:
                     report["exhaustedStartingScreen"] = state
                 break
             elif "wait" in action:
