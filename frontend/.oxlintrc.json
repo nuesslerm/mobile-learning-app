@@ -270,8 +270,6 @@
         "mla-tamagui/features/leetcode/data/runner/DeviceRunnerProvider.tsx",
         "mla-tamagui/features/leetcode/plan/ui/PlanTab.tsx",
         "mla-tamagui/features/leetcode/ui/ProblemEditorScreen.tsx",
-        "mla-tamagui/features/leetcode/ui/console/CaseChips.tsx",
-        "mla-tamagui/features/leetcode/ui/console/CaseFields.tsx",
         "mla-tamagui/features/leetcode/ui/editor/EditorInput.tsx",
         "mla-tamagui/features/leetcode/ui/editor/EditorPage.tsx"
       ],
