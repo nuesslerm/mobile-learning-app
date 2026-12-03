@@ -54,3 +54,34 @@ describe('Tamil writing stroke guide', () => {
     }
   );
 });
+
+describe('Tamil writing stroke demo', () => {
+  it('given a letter of two strokes, when the demo plays, then each stroke is shown in turn and the demo ends by itself', async () => {
+    const session = await app.render('/tamil/write/uyir-a');
+    await session.layout('TamilWriteCanvas', padSize);
+    await session.layout(surfaceId, padSize);
+    const surface = session.getByTestId(surfaceId);
+    expect(surface.getAttribute('data-active-guide')).toBe('');
+
+    await userEvent.click(screen.getByLabelText('Play stroke demo'));
+    const first = surface.getAttribute('data-active-guide');
+    expect(first).not.toBe('');
+    await waitFor(() => expect(surface.getAttribute('data-active-guide')).not.toBe(first), { timeout: 2000 });
+    expect(screen.getByLabelText('Stop demo')).toBeTruthy();
+
+    await waitFor(() => expect(screen.getByLabelText('Play stroke demo')).toBeTruthy(), { timeout: 2000 });
+    expect(surface.getAttribute('data-active-guide')).toBe('');
+  });
+
+  it('given a running demo, when the learner stops it, then no stroke is shown and none follows', async () => {
+    const session = await app.render('/tamil/write/uyir-a');
+    await session.layout('TamilWriteCanvas', padSize);
+    await session.layout(surfaceId, padSize);
+    await userEvent.click(screen.getByLabelText('Play stroke demo'));
+
+    await userEvent.click(screen.getByLabelText('Stop demo'));
+
+    expect(session.getByTestId(surfaceId).getAttribute('data-active-guide')).toBe('');
+    expect(screen.getByLabelText('Play stroke demo')).toBeTruthy();
+  });
+});

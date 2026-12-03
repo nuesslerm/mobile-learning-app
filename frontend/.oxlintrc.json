@@ -346,8 +346,6 @@
         "mla-tamagui/features/shell/src/ui/NavigationTouchBoundary.tsx",
         "mla-tamagui/features/tamil-writing/ui/TamilReviewScreen.tsx",
         "mla-tamagui/features/tamil-writing/ui/TamilTrackScreen.tsx",
-        "mla-tamagui/features/tamil-writing/ui/TamilWriteScreen.tsx",
-        "mla-tamagui/features/tamil-writing/ui/TracingCanvasSvg.tsx",
         "mla-tamagui/features/tamil-writing/ui/useTamilFont.ts",
         "mla-tamagui/lib/webview/ReactNativeWebView.web.tsx"
       ],
