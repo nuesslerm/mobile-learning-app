@@ -1,7 +1,7 @@
 import { Logger } from '@lib/logging';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { GestureResponderEvent, LayoutChangeEvent, ViewStyle } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 
 import { useReducedMotion } from '../../core/lib/reducedMotion/useReducedMotion';
 import { useTheme, XStack } from '../../core/primitives';
@@ -43,11 +43,9 @@ function Thumb({ index, count, trackWidth, padding, tone, thumbStyle }: { index:
   const theme = useTheme();
   const reduced = useReducedMotion();
   const { width, offset } = thumbGeometry(index, count, trackWidth, padding);
-  const x = useSharedValue(offset);
-  useEffect(() => {
-    x.value = reduced ? offset : withTiming(offset, { duration: THUMB_MS });
-  }, [x, offset, reduced]);
-  const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  const style = useAnimatedStyle(() => ({
+    transform: [{ translateX: reduced ? offset : withTiming(offset, { duration: THUMB_MS }) }],
+  }), [offset, reduced]);
   return (
     <Animated.View
       testID="SegmentedThumb"

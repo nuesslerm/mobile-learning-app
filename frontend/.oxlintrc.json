@@ -246,15 +246,7 @@
     {
       // RATCHET (only shrinks, a glob never goes here): files that still call an effect hook, migrated away in batches
       "files": [
-        "libraries/flow-test-harness/src/adapters/__tests__/prerender.test.tsx",
-        "libraries/tamagui-design-system/src/core/lib/reducedMotion/useReducedMotion.ts",
-        "libraries/tamagui-design-system/src/ui/composites/keyboard-toolbar/index.tsx",
-        "libraries/tamagui-design-system/src/ui/composites/marquee-label.tsx",
-        "libraries/tamagui-design-system/src/ui/composites/native-header/native-screen-header.tsx",
-        "libraries/tamagui-design-system/src/ui/ui/charts/TimeSeriesChart.tsx",
-        "libraries/tamagui-design-system/src/ui/ui/prompt-dialog.tsx",
-        "libraries/tamagui-design-system/src/ui/ui/segmented-control.tsx",
-        "libraries/tamagui-design-system/src/ui/ui/sheet.tsx"
+        "libraries/flow-test-harness/src/adapters/__tests__/prerender.test.tsx"
       ],
       "rules": { "mobile-learn/no-react-effect-hooks": "off" }
     }

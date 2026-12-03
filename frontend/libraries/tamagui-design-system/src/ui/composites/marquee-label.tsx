@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View, type TextStyle } from 'react-native';
 
 import { useReducedMotion } from '../../core/lib/reducedMotion/useReducedMotion';
@@ -13,17 +13,19 @@ export function MarqueeLabel({ label, textStyle, pauseMs = 1800 }: { label: stri
   const width = measured.label === label ? measured.width : 0;
   const scroll = !reducedMotion && available > 0 && width > available;
 
-  useEffect(() => {
+  const motion = useRef<Animated.CompositeAnimation | undefined>(undefined);
+  const bindTrack = useCallback((track: unknown) => {
+    motion.current?.stop();
+    motion.current = undefined;
+    if (!track) return;
     offset.setValue(0);
-    if (!scroll) return;
     const distance = width + gap;
-    const animation = Animated.loop(Animated.sequence([
+    motion.current = Animated.loop(Animated.sequence([
       Animated.delay(pauseMs),
       Animated.timing(offset, { toValue: -distance, duration: Math.round(distance * 25), easing: Easing.linear, useNativeDriver: true, isInteraction: false }),
     ]));
-    animation.start();
-    return () => { animation.stop(); };
-  }, [offset, pauseMs, scroll, width]);
+    motion.current.start();
+  }, [offset, pauseMs, width]);
 
   return (
     <View style={styles.clip} onLayout={({ nativeEvent }) => setAvailable(nativeEvent.layout.width)}>
@@ -33,7 +35,7 @@ export function MarqueeLabel({ label, textStyle, pauseMs = 1800 }: { label: stri
           if (firstLine) setMeasured({ label, width: Math.ceil(firstLine.width) });
         }}>{label}</Text>
       {scroll ? (
-        <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+        <Animated.View ref={bindTrack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
           style={[styles.track, { width: 2 * (width + gap), transform: [{ translateX: offset }] }]}>
           <Text numberOfLines={1} style={[textStyle, { width: width + 1 }]}>{label}</Text>
           <Text numberOfLines={1} style={[textStyle, { width: width + 1 }]}>{label}</Text>

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useLayoutEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
 
 import { useTheme, XStack, YStack } from '../../../core/primitives';
 import { Text } from '../text';
@@ -66,13 +66,13 @@ function resolveTokenName(
 
 type TimeSeriesRow = { t: number } & Record<string, number | null>;
 
-type ChartGeometry = {
+type ChartBounds = {
   left: number;
   right: number;
   top: number;
   bottom: number;
-  thresholdY: number | null;
 };
+type ChartScale = (value: number) => number;
 
 function thresholdLabelTop(
   thresholdY: number,
@@ -90,40 +90,6 @@ function thresholdLabelTop(
   return thresholdY - 9;
 }
 
-type GeometryReporterProps = {
-  chartBounds: { left: number; right: number; top: number; bottom: number };
-  thresholdY: number | null;
-  onReport: (geometry: ChartGeometry) => void;
-};
-
-// The label lives outside the Skia canvas, so the threshold's drawn y has to
-// be reported out of the render prop. A layout effect reports once per
-// distinct geometry instead of on every canvas render.
-function GeometryReporter({
-  chartBounds,
-  thresholdY,
-  onReport,
-}: GeometryReporterProps) {
-  useLayoutEffect(() => {
-    onReport({
-      left: chartBounds.left,
-      right: chartBounds.right,
-      top: chartBounds.top,
-      bottom: chartBounds.bottom,
-      thresholdY,
-    });
-  }, [
-    chartBounds.bottom,
-    chartBounds.left,
-    chartBounds.right,
-    chartBounds.top,
-    onReport,
-    thresholdY,
-  ]);
-
-  return null;
-}
-
 type VictoryCanvasProps = {
   rows: TimeSeriesRow[];
   keys: string[];
@@ -131,7 +97,8 @@ type VictoryCanvasProps = {
   maxValue: number;
   thresholdValue: number | null;
   thresholdColor: string;
-  onReportGeometry: (geometry: ChartGeometry) => void;
+  onBoundsChange: (bounds: ChartBounds) => void;
+  onScaleChange: (x: ChartScale, y: ChartScale) => void;
 };
 
 // victory-native's dist ships JSX only Metro compiles; a dynamic import keeps
@@ -149,7 +116,8 @@ const VictoryCanvas = lazy(() =>
       maxValue,
       thresholdValue,
       thresholdColor,
-      onReportGeometry,
+      onBoundsChange,
+      onScaleChange,
     }: VictoryCanvasProps) {
       return (
         <CartesianChart
@@ -158,6 +126,8 @@ const VictoryCanvas = lazy(() =>
           domainPadding={{ left: 12, right: 12, top: 12, bottom: 6 }}
           xKey="t"
           yKeys={keys}
+          onChartBoundsChange={onBoundsChange}
+          onScaleChange={onScaleChange}
         >
           {({ points, chartBounds, yScale }) => {
             const thresholdY =
@@ -195,11 +165,6 @@ const VictoryCanvas = lazy(() =>
                     <DashPathEffect intervals={[6, 5]} />
                   </Line>
                 )}
-                <GeometryReporter
-                  chartBounds={chartBounds}
-                  onReport={onReportGeometry}
-                  thresholdY={thresholdY}
-                />
               </>
             );
           }}
@@ -217,22 +182,12 @@ function TimeSeriesChart({
   testID = 'TimeSeriesChart',
 }: TimeSeriesChartProps) {
   const theme = useTheme();
-  const [geometry, setGeometry] = useState<ChartGeometry | null>(null);
-
-  const reportGeometry = useCallback((next: ChartGeometry) => {
-    setGeometry((previous) => {
-      if (
-        previous?.left === next.left &&
-        previous.right === next.right &&
-        previous.top === next.top &&
-        previous.bottom === next.bottom &&
-        previous.thresholdY === next.thresholdY
-      ) {
-        return previous;
-      }
-      return next;
-    });
+  const [bounds, setBounds] = useState<ChartBounds>();
+  const [scale, setScale] = useState<ChartScale>();
+  const onScaleChange = useCallback((_x: ChartScale, y: ChartScale) => {
+    setScale(() => y);
   }, []);
+  const thresholdY = threshold == null ? undefined : scale?.(threshold.value);
 
   if (series.length === 0 || series.every((s) => s.points.length === 0)) {
     return (
@@ -286,16 +241,17 @@ function TimeSeriesChart({
             colors={colors}
             keys={keys}
             maxValue={maxValue}
-            onReportGeometry={reportGeometry}
+            onBoundsChange={setBounds}
+            onScaleChange={onScaleChange}
             rows={rows}
             thresholdColor={tokenValue(theme, 'destructive')}
             thresholdValue={threshold?.value ?? null}
           />
         </Suspense>
-        {threshold != null && geometry?.thresholdY != null && (
+        {threshold != null && bounds && thresholdY != null && (
           <View
             position="absolute"
-            t={thresholdLabelTop( geometry.thresholdY, geometry.top, geometry.bottom )}
+            t={thresholdLabelTop(thresholdY, bounds.top, bounds.bottom)}
             r={8}
             px="2"
             py="0-5"

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import {
   AlertDialog as TamaguiAlertDialog,
@@ -37,13 +37,11 @@ export function PromptDialog({
   modal = true,
   testID,
 }: PromptDialogProps) {
-  const [value, setValue] = useState(initialValue);
-
-  // Reset on each open: a dialog reopened after a cancel must not still hold
-  // the abandoned edit.
-  useEffect(() => {
-    if (open) setValue(initialValue);
-  }, [open, initialValue]);
+  const [input, setInput] = useState({ open, initialValue, value: initialValue });
+  if (input.open !== open || input.initialValue !== initialValue) {
+    setInput({ open, initialValue, value: open ? initialValue : input.value });
+  }
+  const value = input.value;
 
   return (
     <TamaguiAlertDialog open={open} onOpenChange={onOpenChange} modal={modal}>
@@ -70,7 +68,7 @@ export function PromptDialog({
           <Input
             testID={`${testID}-Input`}
             value={value}
-            onChangeText={setValue}
+            onChangeText={(text) => setInput({ ...input, value: text })}
             placeholder={placeholder}
             autoFocus
             onSubmitEditing={() => onSubmit(value)}

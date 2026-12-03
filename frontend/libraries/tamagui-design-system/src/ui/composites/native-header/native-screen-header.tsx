@@ -1,7 +1,7 @@
-import { Stack, type NativeStackNavigationOptions } from 'expo-router';
+import { Stack, useFocusEffect, type NativeStackNavigationOptions } from 'expo-router';
 import {
   useContext,
-  useEffect,
+  useCallback,
   useMemo,
   useRef,
   type ReactElement,
@@ -115,9 +115,9 @@ export function useNativeHeaderOptions(
   const setHeaderHeight = useHeaderHeightStore((state) => state.setHeight);
   const insets = useContext(SafeAreaInsetsContext);
   const top = insets?.top ?? DEFAULT_TOP_INSET;
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (active) setHeaderHeight(top + NATIVE_BAR_CONTENT_HEIGHT);
-  }, [active, top, setHeaderHeight]);
+  }, [active, top, setHeaderHeight]));
 
   return useMemo(
     () =>

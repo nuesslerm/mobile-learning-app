@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { ReactElement } from 'react';
+import type { ReactNode, ReactElement } from 'react';
 import { act } from 'react';
 import type { Root } from 'react-dom/client';
 import { createRoot } from 'react-dom/client';
@@ -13,26 +13,27 @@ import { TamaguiProvider } from '../../../../core/primitives';
 // canvas is stubbed with inert geometry and the real component still runs.
 // oxlint-disable-next-line no-restricted-properties -- mocks a platform or native module the library reaches without a port; Phase 4 gives it one and deletes the mock
 vi.mock('victory-native', () => {
+  const bounds = { left: 0, right: 300, top: 0, bottom: 200 };
+  const scale = () => 80;
   return {
     CartesianChart: ({
       children,
+      onChartBoundsChange,
+      onScaleChange,
     }: {
-      children: (args: {
-        points: Record<string, unknown>;
-        chartBounds: {
-          left: number;
-          right: number;
-          top: number;
-          bottom: number;
-        };
-        yScale: (value: number) => number;
-      }) => unknown;
-    }) =>
-      children({
-        points: {},
-        chartBounds: { left: 0, right: 300, top: 0, bottom: 200 },
-        yScale: () => 80,
-      }),
+      children: (args: { points: Record<string, unknown>; chartBounds: typeof bounds; yScale: typeof scale }) => ReactNode;
+      onChartBoundsChange: (next: typeof bounds) => void;
+      onScaleChange: (x: typeof scale, y: typeof scale) => void;
+    }) => (
+      <div ref={(canvas) => {
+        if (canvas) {
+          onChartBoundsChange(bounds);
+          onScaleChange(scale, scale);
+        }
+      }}>
+        {children({ points: {}, chartBounds: bounds, yScale: scale })}
+      </div>
+    ),
     Line: ({ color }: { color?: string }) => (
       <div data-testid="chart-line" data-color={color} />
     ),

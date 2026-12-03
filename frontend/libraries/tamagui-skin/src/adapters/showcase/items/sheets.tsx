@@ -139,12 +139,14 @@ function ExampleRows({ testID }: { testID: string }) {
 function ExampleBody({
   example,
   testID,
+  surfaceRef,
 }: {
   example: Example;
   testID: string;
+  surfaceRef?: (surface: unknown) => void;
 }) {
   return (
-    <View px="2" py="3">
+    <View ref={surfaceRef} px="2" py="3">
       {example.id === 'Form' ? (
         <NameForm testID={`${testID}Field`} />
       ) : (
@@ -204,7 +206,7 @@ function ExpoExample({
   example: Example;
   close: () => void;
 }) {
-  usePublishSheetOpen(example.id !== 'NoBackdrop');
+  const announceSheet = usePublishSheetOpen(example.id !== 'NoBackdrop');
 
   return (
     <ExpoBottomSheet
@@ -241,12 +243,12 @@ function ExpoExample({
             testID="ShowcaseExpoSheetBody"
           >
             <RNHostView matchContents={{ vertical: true }}>
-              <ExampleRows testID="ShowcaseExpoSheet" />
+              <View ref={announceSheet}><ExampleRows testID="ShowcaseExpoSheet" /></View>
             </RNHostView>
           </ExpoScrollView>
         ) : (
           <RNHostView matchContents={{ vertical: true }}>
-            <ExampleBody example={example} testID="ShowcaseExpoSheet" />
+            <ExampleBody example={example} testID="ShowcaseExpoSheet" surfaceRef={announceSheet} />
           </RNHostView>
         )}
       </Column>

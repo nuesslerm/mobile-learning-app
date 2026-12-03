@@ -1,12 +1,19 @@
+import { Logger } from '@lib/logging';
 import { AccessibilityInfo } from 'react-native';
 
-/** Native source: the system's reduce-motion setting, read once and then followed. Returns the unsubscribe. */
 export function subscribeReducedMotion(onChange: (reduced: boolean) => void): () => void {
   let live = true;
-  void AccessibilityInfo.isReduceMotionEnabled().then((value) => {
-    if (live) onChange(value);
+  let receivedChange = false;
+  const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', (value) => {
+    if (!live) return;
+    receivedChange = true;
+    onChange(value);
   });
-  const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', onChange);
+  void AccessibilityInfo.isReduceMotionEnabled().then((value) => {
+    if (live && !receivedChange) onChange(value);
+  }, (error) => {
+    if (live) Logger.withError(error).warn('ds.reduced_motion_read_failed');
+  });
   return () => {
     live = false;
     subscription.remove();

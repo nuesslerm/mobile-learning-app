@@ -6,7 +6,6 @@ import {
   forwardRef,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -57,8 +56,8 @@ type ContextValue = {
   keyboardVisible: boolean;
   keyboardHeight: number;
   toolbarHeight: number;
-  setActiveId: (id: string | null) => void;
-  setToolbarHeight: (height: number) => void;
+  activate: (id: string) => void;
+  deactivate: (id: string) => void;
 };
 
 const KeyboardToolbarContext = createContext<ContextValue | null>(null);
@@ -101,6 +100,32 @@ export function KeyboardToolbarTarget({
   const [activeId, setActiveId] = useState<string | null>(null);
   const [toolbarHeight, setToolbarHeightState] = useState(0);
 
+  const target = useRef<string | null>(null);
+  const surfaceRef = useRef<unknown>(null);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const cancelBlur = useCallback(() => clearTimeout(blurTimer.current), []);
+  const bindSurface = useCallback((surface: unknown) => {
+    surfaceRef.current = surface;
+    if (!surface) queueMicrotask(() => {
+      if (!surfaceRef.current) cancelBlur();
+    });
+  }, [cancelBlur]);
+  const activate = useCallback((id: string) => {
+    cancelBlur();
+    target.current = id;
+    setActiveId(id);
+  }, [cancelBlur]);
+  const deactivate = useCallback((id: string) => {
+    if (target.current !== id) return;
+    cancelBlur();
+    blurTimer.current = setTimeout(() => {
+      if (target.current === id) {
+        target.current = null;
+        setActiveId(null);
+      }
+    }, 120);
+  }, [cancelBlur]);
+
   const setToolbarHeight = useCallback((height: number) => {
     setToolbarHeightState((previous) => {
       const rounded = Math.max(0, Math.round(height));
@@ -116,14 +141,15 @@ export function KeyboardToolbarTarget({
       keyboardVisible: keyboard.visible,
       keyboardHeight: keyboard.height,
       toolbarHeight,
-      setActiveId,
-      setToolbarHeight,
+      activate,
+      deactivate,
     }),
     [
       activeId,
       keyboard.height,
       keyboard.visible,
-      setToolbarHeight,
+      activate,
+      deactivate,
       toolbarHeight,
     ]
   );
@@ -135,7 +161,7 @@ export function KeyboardToolbarTarget({
 
   return (
     <KeyboardToolbarContext.Provider value={value}>
-      <YStack flex={1} position="relative" testID={testID}>
+      <YStack ref={bindSurface} flex={1} position="relative" testID={testID}>
         {children}
         {keyboard.visible && !sheetOpen ? (
           <KeyboardToolbarPortal>
@@ -177,31 +203,9 @@ export function useKeyboardToolbarTarget({
   id,
 }: UseKeyboardToolbarTargetOptions) {
   const context = useKeyboardToolbarContext('useKeyboardToolbarTarget');
-  const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clearBlurTimer = useCallback(() => {
-    if (blurTimerRef.current) {
-      clearTimeout(blurTimerRef.current);
-      blurTimerRef.current = null;
-    }
-  }, []);
-
-  useEffect(() => clearBlurTimer, [clearBlurTimer]);
-
-  const activate = useCallback(() => {
-    clearBlurTimer();
-    context.setActiveId(id);
-  }, [clearBlurTimer, context, id]);
-
-  // Deferred, not immediate: tapping a toolbar button blurs the input for a
-  // frame, and clearing the active id synchronously would tear the toolbar
-  // down under the finger that is pressing it.
-  const deactivate = useCallback(() => {
-    clearBlurTimer();
-    blurTimerRef.current = setTimeout(() => {
-      if (context.activeId === id) context.setActiveId(null);
-    }, 120);
-  }, [clearBlurTimer, context, id]);
+  const { activate: activateTarget, deactivate: deactivateTarget } = context;
+  const activate = useCallback(() => activateTarget(id), [activateTarget, id]);
+  const deactivate = useCallback(() => deactivateTarget(id), [deactivateTarget, id]);
 
   return {
     active: context.activeId === id,

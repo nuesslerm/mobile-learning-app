@@ -8,7 +8,7 @@ import BottomSheet, {
 import { Logger } from '@lib/logging';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable, type GlassColorScheme } from 'expo-glass-effect';
 import type { ReactNode } from 'react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Keyboard,
   Platform,
@@ -88,7 +88,7 @@ export type SheetProps = {
  * on a real device for months.
  */
 /**
- * False on the first render, true from the second.
+ * False during server rendering and the matching hydration pass.
  *
  * gorhom measures the window to lay the sheet out, so rendering it during the
  * static export's prerender produces markup that cannot match what the real
@@ -96,12 +96,10 @@ export type SheetProps = {
  * frame later costs nothing visible and keeps the sheet out of hydration
  * entirely.
  */
+const subscribeToHydration = () => () => undefined;
+
 function useMountedAfterFirstFrame(): boolean {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-  return mounted;
+  return useSyncExternalStore(subscribeToHydration, () => true, () => false);
 }
 
 /**
@@ -134,33 +132,34 @@ function renderBackdrop(props: BottomSheetBackdropProps, opacity?: number) {
  * The keyboard toolbar rail reads this and unmounts; see openSheetStore for why
  * a z-index cannot do that job.
  */
-export function usePublishSheetOpen(open: boolean): void {
-  useEffect(() => {
-    if (!open) return;
-    const { open: openSheet, close: closeSheet } = useOpenSheetStore.getState();
-    openSheet();
-    return closeSheet;
-  }, [open]);
+export function usePublishSheetOpen(open: boolean) {
+  const attached = useRef<unknown>(null);
+  const close = useRef<(() => void) | undefined>(undefined);
+  const release = useCallback(() => {
+    close.current?.();
+    close.current = undefined;
+  }, []);
+  return useCallback((surface: unknown) => {
+    attached.current = surface;
+    if (!open) {
+      release();
+    } else if (!surface) {
+      queueMicrotask(() => {
+        if (!attached.current) release();
+      });
+    } else if (!close.current) {
+      const presence = useOpenSheetStore.getState();
+      presence.open();
+      close.current = presence.close;
+    }
+  }, [open, release]);
 }
 
-/**
- * Puts the keyboard away for as long as `open` is true.
- *
- * Both calls are needed. `Keyboard.dismiss()` resigns the first responder,
- * which is what closes a real soft keyboard (including one raised by the
- * editor's WebView). On web it only blurs React Native's own tracked
- * TextInput, so a focused CodeMirror iframe keeps focus and the keyboard state
- * stays "up" -- hence the explicit blur, which is also what makes this
- * assertable in a browser check.
- */
-function useDismissKeyboardWhileOpen(open: boolean): void {
-  useEffect(() => {
-    if (!open) return;
-    Keyboard.dismiss();
-    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-    const active = document.activeElement;
-    if (active instanceof HTMLElement) active.blur();
-  }, [open]);
+function dismissKeyboard() {
+  Keyboard.dismiss();
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+  const active = document.activeElement;
+  if (active instanceof HTMLElement) active.blur();
 }
 
 function LabeledHandle({ label, testID, indicatorStyle, onDismiss }: {
@@ -235,9 +234,7 @@ export function Sheet({
   const openIndex = points.length - 1;
 
   // `index` is derived from `open` in the SAME render. The tempting
-  // alternative -- a `useEffect([open])` that calls `ref.open()` -- races
-  // gorhom's own `index` prop and silently fails to re-open on the first
-  // toggle, which reads as "the sheet is just broken sometimes".
+  // Keeping the index controlled also opens the first time, before the sheet has measured itself.
   const index = open ? openIndex : -1;
 
   // Close the loop the other way: a pan-down or backdrop dismiss must be
@@ -253,10 +250,8 @@ export function Sheet({
   // the callback was unmounted on every render of the screen, and a press that began before one was lost.
   const onOpenChangeRef = useRef(onOpenChange);
   const openRef = useRef(open);
-  useLayoutEffect(() => {
-    onOpenChangeRef.current = onOpenChange;
-    openRef.current = open;
-  }, [onOpenChange, open]);
+  onOpenChangeRef.current = onOpenChange;
+  openRef.current = open;
   const dismiss = useCallback(() => {
     if (!openRef.current) return;
     Logger.info('ds.sheet.dismissed', { testID });
@@ -268,7 +263,9 @@ export function Sheet({
   const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>(open ? 'open' : 'closed');
   if (open && phase !== 'open') setPhase('open');
   if (!open && phase === 'open') setPhase('closed');
+  const landing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const handleClose = useCallback(() => {
+    clearTimeout(landing.current);
     setPhase('closed');
     dismiss();
   }, [dismiss]);
@@ -276,27 +273,36 @@ export function Sheet({
   // come back only after the sheet had gone.
   const handleAnimate = useCallback((_from: number, to: number) => {
     if (to !== -1 || !openRef.current) return;
+    clearTimeout(landing.current);
+    landing.current = setTimeout(() => setPhase('closed'), LANDING_MS);
     setPhase('closing');
     dismiss();
   }, [dismiss]);
-  // Should the library not report the bottom, the sheet is taken away once its way down must be over.
-  useEffect(() => {
-    if (phase !== 'closing') return;
-    const overdue = setTimeout(() => setPhase('closed'), LANDING_MS);
-    return () => clearTimeout(overdue);
-  }, [phase]);
-
-  useEffect(() => {
-    if (open) ref.current?.snapToIndex(openIndex);
-    else ref.current?.close();
-  }, [open, openIndex]);
-
-  usePublishSheetOpen(open);
-
-  // An open sheet is modal, so the keyboard belongs to whatever is behind it --
-  // on a device it otherwise sits ON TOP of the sheet, covering the very
-  // control the sheet exists to offer.
-  useDismissKeyboardWhileOpen(open);
+  const publishSheet = usePublishSheetOpen(open);
+  const appliedIndex = useRef<number | null>(null);
+  const bindSheet = useCallback((sheet: BottomSheet | null) => {
+    ref.current = sheet;
+    publishSheet(sheet);
+    if (!sheet) {
+      queueMicrotask(() => {
+        if (!ref.current) {
+          appliedIndex.current = null;
+          clearTimeout(landing.current);
+        }
+      });
+      return;
+    }
+    const previous = appliedIndex.current;
+    if (previous === index) return;
+    appliedIndex.current = index;
+    if (open) {
+      clearTimeout(landing.current);
+      if (previous === null || previous < 0) dismissKeyboard();
+      sheet.snapToIndex(index);
+    } else {
+      sheet.close();
+    }
+  }, [open, index, publishSheet]);
 
   // The sheet's bottom edge goes up to the keyboard's top (`bottomInset`). Opening a sheet puts the keyboard away, so a keyboard that
   // rises while one is open is for a field in it. gorhom's own lift is not relied on: it only acts for its own input, and on the CI
@@ -373,7 +379,7 @@ export function Sheet({
 
   return (
     <BottomSheet
-      ref={ref}
+      ref={bindSheet}
       accessible={accessible}
       index={index}
       snapPoints={points}

@@ -13,16 +13,41 @@ const control = (globalThis.__flowSheet ??= { hold: false, swipeDown() {}, lande
 const Sheet = (props) => {
   const live = React.useRef(props);
   live.current = props;
-  React.useEffect(() => {
-    control.swipeDown = () => live.current.onAnimate && live.current.onAnimate(0, -1);
-    control.landed = () => live.current.onClose && live.current.onClose();
-  }, []);
-  React.useEffect(() => {
-    if (props.index === -1 && !control.hold && props.onClose) props.onClose();
-  }, [props.index, props.onClose]);
+  const surfaceOwner = React.useRef({});
+  const settled = React.useRef(false);
+  const api = React.useMemo(() => ({
+    close() {
+      const current = live.current;
+      if (current.index < 0) return;
+      if (current.onAnimate) current.onAnimate(current.index, -1);
+      else current.onClose?.();
+    },
+    snapToIndex() {},
+  }), []);
+  React.useImperativeHandle(props.ref, () => api, [api]);
+
+  const attach = React.useCallback((surface) => {
+    if (!surface) {
+      if (control.owner === surfaceOwner.current) {
+        control.owner = undefined;
+        control.swipeDown = () => undefined;
+        control.landed = () => undefined;
+      }
+      return;
+    }
+    control.owner = surfaceOwner.current;
+    control.swipeDown = api.close;
+    control.landed = () => {
+      settled.current = true;
+      live.current.onClose?.();
+    };
+    if (props.index >= 0) settled.current = false;
+    else if (!control.hold && !settled.current) control.landed();
+  }, [api, props.index]);
   return React.createElement(
     RN.View,
     {
+      ref: attach,
       testID: props.testID,
       dataSet: {
         sheet: 'true',
