@@ -4430,6 +4430,7 @@ Commands:
   replay [options] <set>      Run the cassette's inputs against a candidate and diff
   diff [options] <a> <b>      Diff two cassette sets
   verify [options] [set...]   Check sets are fresh and intact (offline)
+  scan-release [options]      Scan a shipped server for RPC operations and compare them with recordings
   coverage [options]          Scan the pinned reference and write, or check, the app's method list and coverage table
   track <verb> [options]      Is the pinned reference the newest release of the real server: check, bump, plan, report
   capture [options] <record|replay> <set>  Provision a set's reference, then run its chunked record or replay and diff table
@@ -5147,6 +5148,31 @@ Output (schema mimic-fetch/1):
 ```
 
 </details>
+
+### `wf mimic scan-release`
+
+```text
+Usage: wf mimic scan-release --app conductor|orca|t3 --artifact <path> [--interactions <file>...]
+
+Read RPC definitions from a shipped release without running it or checking out its
+source. Pass a macOS app bundle or the unpacked server file. Conductor reads the
+native helper's symbols using nm and rustfilt. Orca reads RPC definitions from
+orcad-server.js. T3 reads WS_METHODS tables from app.asar or its shipped server
+executable or JavaScript bundle. Requires Python 3.11 or later.
+
+Repeat --interactions to compare one or more Mimic interactions.jsonl files.
+The JSON report lists the artifact hash, app version when available, discovered
+RPC names, request and terminal reply counts, and recorded names absent from
+the scan. Verify that
+recordings are from the intended release when drawing coverage conclusions.
+HTTP routes and command variants nested inside RPC payloads are outside the
+scan. Run wf mimic coverage for the existing source-based phone coverage reports.
+
+Output (schema mimic-release-scan/1):
+  {schema, ok, app?, scope?, artifact?, recordingCount?, counts?, operations?,
+   observedWithoutOperation?, error?, next?, evidence?, warnings?}
+  0 scan completed; 2 input or environment error.
+```
 
 ### `wf mimic coverage`
 

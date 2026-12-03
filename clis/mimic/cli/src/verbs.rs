@@ -4,6 +4,8 @@
 mod chain_launch;
 #[path = "coverage_verb.rs"]
 mod coverage_verb;
+#[path = "release_scan/verb.rs"]
+mod release_scan;
 #[path = "crawl_verb.rs"]
 mod crawl_verb;
 #[path = "stabilize_verb.rs"]
@@ -99,6 +101,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     let (verb, rest) = args.split_first()?;
     match verb.as_str() {
         "coverage" => coverage_verb::coverage(rest),
+        "scan-release" => release_scan::run(rest),
         "track" => coverage_verb::track(rest),
         "record" => finish("mimic-record/1", record(&parse_spec(rest, &RECORD)?)),
         "replay" => finish("mimic-replay/1", replay(&parse_spec(rest, &REPLAY)?)),

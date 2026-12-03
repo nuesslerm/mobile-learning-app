@@ -5048,3 +5048,7 @@ An A/B replay of the same freshly recorded stock queue cassette returned recorde
 ### 2026-12-03 — Hold cancellation events until Stop is replayed
 
 A stock desktop queue cassette recorded “aborted by user” only after the cancel request. The regression test showed that waiting for the client to go quiet released those events before Stop. With the cancel dependency applied, replay displayed the first partial reply and reached the queued-message assertion. The same cassette went from seven mismatches to two, with zero upstream connections. The queued follow-up remains open. All 59 proxy-core tests passed.
+
+### 2026-12-03 — Scan shipped RPC definitions through Mimic
+
+One local invocation per app scanned a shipped server and compared one existing cassette through the full `wf` entry point. Conductor 0.101.2 took 0.82 s for 107 definitions and 32 recorded names. Orca 1.4.259 took 1.04 s for 886 definitions and 309 recorded names. T3 0.1.9 took 2.13 s for 218 definitions and six recorded names. Every recorded name in those samples matched a definition. The extracted sets matched all 107 pinned Conductor symbols and the 886 Orca and 218 T3 RPC names in the source-based inventories. These are counts from the release scan and the input recordings. Existing source-based coverage includes additional operation types.
