@@ -19,6 +19,7 @@ from discovery_coverage import observe, read_coverage, route_to_frontier, save_c
 
 
 MODEL = "minimax/MiniMax-M3"
+LOADING_STATUS = re.compile(r'^\s*- (?:status|progressbar) (?:"Loading\b|\[ref=e\d+\]: Loading\b)', re.I | re.M)
 BACK_CONTROLS = {"Back", "Go back", "Close", "Home", "Cancel", "Escape"}
 
 
@@ -180,13 +181,15 @@ def journey(args):
             raise JourneyError(f"Browser harness failed during {method}")
         return reply["result"]
 
-    def read_screen():
+    def read_screen(*, settle_loading=False):
         ready_by = min(deadline, time.monotonic() + 8)
         while True:
             view = call("snapshot", controlHints=True)["yaml"]
             if view.strip():
-                return view
-            if time.monotonic() >= ready_by:
+                waiting = settle_loading and LOADING_STATUS.search(view) and not screen(view)[1]
+                if not waiting or time.monotonic() >= ready_by:
+                    return view
+            elif time.monotonic() >= ready_by:
                 raise JourneyError("The renderer did not expose a screen")
             time.sleep(0.25)
 
@@ -322,11 +325,11 @@ def journey(args):
                 sent_input = True
                 if target in controls:
                     time.sleep(0.35)
-                    after, next_controls = screen(read_screen())
+                    after, next_controls = screen(read_screen(settle_loading=bool(discovery)))
                     settle_by = min(deadline, time.monotonic() + 1)
                     while discovery and after == state and time.monotonic() < settle_by:
                         time.sleep(min(0.15, max(0, settle_by - time.monotonic())))
-                        after, next_controls = screen(read_screen())
+                        after, next_controls = screen(read_screen(settle_loading=bool(discovery)))
                     observe(memory, after, next_controls)
                     recorded_controls.add(controls[target])
                     edge = known[controls[target]]
