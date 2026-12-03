@@ -74,6 +74,19 @@ const CHAT_INSERT: &str = "INSERT INTO sessions (id, workspace_id, status, claud
 const CHAT_SELECT: &str = " SELECT ?, ?, 'idle', NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, -1, ?, ? WHERE ? OR EXISTS (SELECT 1 FROM workspaces WHERE local_id = ?)";
 const HISTORY_SELECT: &str = "SELECT id, sdk_message_id, last_assistant_message_id, session_id, role, content, created_at, turn_id, sent_at, full_message, cancelled_at, model, is_resumable_message, queue_order, sender_id, sender_session_id, sender_api_key_name, sender_source, rowid AS transcript_rowid FROM session_messages WHERE session_id = ? AND sent_at IS NOT NULL ORDER BY sent_at, rowid LIMIT ? OFFSET ?";
 
+const RENAME_CHAT: &str = "UPDATE sessions SET title = ? WHERE id = ?";
+
+pub fn native_sql_shapes() -> [(&'static str, String); 5] {
+    let parameters = |columns: &str| vec!["?"; columns.matches(',').count() + 1].join(", ");
+    [
+        ("workspace-create", format!("{WORKSPACE_INSERT}{})", parameters(WORKSPACE_INSERT))),
+        ("chat-create", format!("{CHAT_INSERT} VALUES ({})", parameters(CHAT_INSERT))),
+        ("chat-create-if-workspace", format!("{CHAT_INSERT}{CHAT_SELECT}")),
+        ("chat-rename", RENAME_CHAT.into()),
+        ("chat-history", HISTORY_SELECT.into()),
+    ]
+}
+
 pub fn classify(invoke: &Value) -> Result<Operation<'_>, &'static str> {
     if invoke["type"] != "invoke" || !invoke["id"].is_i64() {
         return Err("Expected a Conductor invoke envelope");
@@ -112,7 +125,7 @@ pub fn classify(invoke: &Value) -> Result<Operation<'_>, &'static str> {
                 {
                     chat(values, 6)
                 }
-                Some("plugin:sql|execute") if query == "UPDATE sessions SET title = ? WHERE id = ?" => {
+                Some("plugin:sql|execute") if query == RENAME_CHAT => {
                     Ok(Operation::RenameChat {
                         chat: required(&values[1])?,
                         title: required(&values[0])?,

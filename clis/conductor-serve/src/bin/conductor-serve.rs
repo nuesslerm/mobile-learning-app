@@ -6,6 +6,12 @@ use conductor_serve::serve::{self, Settings};
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const USAGE: &str = "wf conductor-serve serve --native <loopback:port> --rca <loopback:port> --project <id> --repository <workspace> --state <file> [--listen <loopback:port>]";
+const CHECK_SCHEMA: &str = "wf conductor-serve check-schema --database <fixture-conductor.db>";
+const SCHEMA: Spec = Spec {
+    values: &["database"],
+    positional: Positional::None,
+    ..Spec::NONE
+};
 const SERVE: Spec = Spec {
     values: &["native", "rca", "project", "repository", "state", "listen"],
     positional: Positional::None,
@@ -24,20 +30,41 @@ async fn main() -> std::process::ExitCode {
         .first()
         .is_some_and(|s| matches!(s.as_str(), "help" | "--help" | "-h"))
     {
-        println!("{USAGE}\nSet CONDUCTOR_RCA_BEARER for RCA. CONDUCTOR_NATIVE_BEARER optionally supplies the native fixture authorization.");
+        println!("{USAGE}\n{CHECK_SCHEMA}\nSet CONDUCTOR_RCA_BEARER for RCA. CONDUCTOR_NATIVE_BEARER optionally supplies the native fixture authorization.");
         return std::process::ExitCode::SUCCESS;
     }
     wf_kit::help::register(
-        &[&[("conductor-serve serve", false, USAGE)]],
+        &[&[
+            ("conductor-serve serve", false, USAGE),
+            ("conductor-serve check-schema", false, CHECK_SCHEMA),
+        ]],
         wf_kit::help::Hooks::NONE,
     );
-    match start(args).await {
+    let check_schema = args.first().is_some_and(|s| s == "check-schema");
+    let result = if check_schema {
+        check(&args[1..])
+    } else {
+        start(args).await
+    };
+    match result {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
-            println!("{}", json!({"ok":false,"error":error,"next":USAGE}));
+            println!("{}", json!({"ok":false,"error":error,"next":if check_schema { CHECK_SCHEMA } else { USAGE }}));
             std::process::ExitCode::FAILURE
         }
     }
+}
+
+fn check(args: &[String]) -> Result<(), String> {
+    if matches!(args, [flag] if matches!(flag.as_str(), "help" | "--help" | "-h")) {
+        println!("{CHECK_SCHEMA}");
+        return Ok(());
+    }
+    let parsed = parse_spec(args, &SCHEMA).ok_or("Invalid check-schema arguments")?;
+    let path = parsed.val("database").filter(|s| !s.is_empty()).ok_or("Missing --database")?;
+    let queries = conductor_serve::infrastructure::schema::check(std::path::Path::new(path))?;
+    println!("{}", json!({"schema":"conductor-schema-check/1","ok":true,"queries":queries}));
+    Ok(())
 }
 
 async fn start(args: &[String]) -> Result<(), String> {
