@@ -4794,3 +4794,7 @@ Compared tap 10 in the passing and failing hosted workspace-fork videos. Once th
 ## 2026-12-03 · Use the pinned app’s supported terminal shell for command attachments (#108)
 
 The December 3 hosted recording showed the runner’s Bash prompt and no Commands submenu. Conductor 0.101.2 enables interactive command detection only for zsh. With the verified archive’s actual shell-integration generator, the local Bash branch omitted integration and the zsh branch installed it. Separate zsh pseudo-terminals ran pwd and uname; both produced the expected output and matching start/completion markers. The fixture sets SHELL for its native server and renderer on this case only.
+
+## 2026-12-03 · Preserve verified recordings when a paired task fails (#108)
+
+Recorded one synthetic HTTP exchange with the real Mimic proxy, then exercised five paired outcomes. Two completed tasks archived both sets. An incomplete task with a finalized valid recording retained that set and still failed its task check. A damaged cassette, a missing recorder receipt and an unexpected file each excluded only that attempt's cassette. Every case retained the verified sibling. Actionlint passed.

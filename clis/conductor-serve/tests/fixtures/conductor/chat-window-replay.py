@@ -307,6 +307,27 @@ def run(mode, args, cassette, attempt=None):
         return json.loads((args.out / f"{mode}.json").read_text())
 
 
+def archive_recording(directory, destination):
+    recorded = json.loads((directory / "reference.json").read_text())["recorded"]
+    if not recorded["ok"] or recorded["interactions"] < 1:
+        raise ValueError("No complete Mimic recording")
+    cassette = directory / "cassette"
+    files = list(cassette.iterdir())
+    if ({file.name for file in files} != {"cassette.json", "interactions.jsonl", "mimic.toml", "rules.json"}
+            or any(file.is_symlink() or not file.is_file() for file in files)):
+        raise ValueError("Unexpected files in the desktop recording")
+    subprocess.run(["wf", "mimic", "verify", cassette], check=True)
+    names = set()
+    for line in (cassette / "interactions.jsonl").read_text().splitlines():
+        for step in json.loads(line).get("steps", []):
+            payload = step.get("payload")
+            if isinstance(payload, dict) and payload.get("type") == "invoke" and isinstance(payload.get("cmd"), str):
+                names.add(payload["cmd"])
+    destination.parent.mkdir(parents=True)
+    cassette.rename(destination)
+    return recorded["interactions"], names
+
+
 def compare_workspace_attempts(args):
     root = args.out
     task = json.loads((HERE / "workspace-chat.task.json").read_text())
@@ -324,26 +345,23 @@ def compare_workspace_attempts(args):
         entry = {"attempt": attempt["attempt"], "manifest": f"{kind}/attempt.json", "ok": False}
         summary["attempts"][kind] = entry
         try:
-            reference = run("reference", args, cassette, attempt)
-            subprocess.run(["wf", "mimic", "verify", cassette, "--files"], check=True)
-            interactions = reference["recorded"]["interactions"]
-            if not reference["recorded"]["ok"] or interactions < 1:
-                raise RuntimeError("Expected a recorded native exchange")
+            run("reference", args, cassette, attempt)
             for filename in ("run.mp4", "run.inputs.jsonl"):
                 path = args.out / "reference" / filename
                 if not path.is_file() or path.stat().st_size == 0:
                     raise RuntimeError(f"Missing desktop capture evidence: {filename}")
-            names = set()
-            for line in (cassette / "interactions.jsonl").read_text().splitlines():
-                for step in json.loads(line).get("steps", []):
-                    payload = step.get("payload")
-                    if isinstance(payload, dict) and payload.get("type") == "invoke" and isinstance(payload.get("cmd"), str):
-                        names.add(payload["cmd"])
-            commands[kind] = names
-            entry.update(ok=True, interactions=interactions, commands=len(names))
+            entry["ok"] = True
         except (RuntimeError, ValueError, OSError, sqlite3.Error, subprocess.SubprocessError) as error:
             entry["error"] = type(error).__name__
             print(f"{kind} attempt failed: {error}", file=sys.stderr)
+        relative = f"{kind}/cassette"
+        try:
+            interactions, names = archive_recording(args.out, root / "verified-cassettes" / relative)
+            commands[kind] = names
+            entry.update(interactions=interactions, commands=len(names),
+                         cassette={"artifact": "workspace-chat-cassettes", "path": relative})
+        except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
+            entry.update(ok=False, recordingError=type(error).__name__)
         if kind == "agent" and (args.out / "reference/report.json").is_file():
             entry["decisions"] = f"{kind}/reference/report.json"
         for label, path in (("outcome", "outcome.json"), ("video", "reference/run.mp4"),
@@ -351,12 +369,10 @@ def compare_workspace_attempts(args):
             if (args.out / path).is_file():
                 entry[label] = f"{kind}/{path}"
     if len(commands) == 2:
-        for kind, entry in summary["attempts"].items():
-            entry["cassette"] = {"artifact": "workspace-chat-cassettes", "path": f"{kind}/cassette"}
         summary["additionalAgentCommands"] = sorted(commands["agent"] - commands["lua"])
     (root / "comparison.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary))
-    if len(commands) != 2:
+    if not all(entry["ok"] for entry in summary["attempts"].values()):
         raise RuntimeError("Incomplete workspace-chat comparison")
 
 

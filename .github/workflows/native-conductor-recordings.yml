@@ -79,7 +79,6 @@ jobs:
       - uses: ./.github/actions/install-bws
         if: matrix.journey == 'agent-workspace-chat'
       - name: Record the Lua baseline and agent journey on independent seeded profiles
-        id: agent
         if: matrix.journey == 'agent-workspace-chat'
         timeout-minutes: 12
         env:
@@ -103,10 +102,11 @@ jobs:
             ${{ runner.temp }}/native-conductor/discovery/agent/reference/report.json
           retention-days: 10
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: steps.agent.outcome == 'success'
+        if: ${{ !cancelled() && matrix.journey == 'agent-workspace-chat' }}
         with:
           name: workspace-chat-cassettes
-          path: ${{ runner.temp }}/native-conductor/discovery/*/cassette/
+          path: ${{ runner.temp }}/native-conductor/discovery/verified-cassettes/
+          if-no-files-found: ignore
           retention-days: 10
       - name: Record and replay the stock chat window
         if: matrix.journey == 'chat-recordings'
