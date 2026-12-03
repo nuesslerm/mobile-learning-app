@@ -418,7 +418,9 @@ def main():
             workflow = "mapper-queue-resume"
         if args.tab_reset:
             workflow = "mapper-tab-reset"
-        if workflow != "mapper":
+        if workflow == "mapper":
+            (agent / "verify-medium-effort").touch()
+        else:
             prepare = folder / "prepare.js"
             scripts = ["workspace-chat.js", "mapper-composer-ready.js"]
             if args.closed_transcript or args.message_menus or args.workspace_fork or args.task_list:
@@ -476,6 +478,9 @@ def main():
             result = json.loads((output / f"{label}.json").read_text())
             assert result["ok"] and result["nativePort"] is None
             assert result["offscreen"]["offscreen"] and not result["offscreen"]["windowVisible"]
+            if workflow == "mapper":
+                with contextlib.closing(sqlite3.connect(native_db)) as db:
+                    assert db.execute("SELECT codex_thinking_level FROM sessions").fetchall() == [("medium",)]
             if args.closed_transcript:
                 if label == "scripted":
                     scripted_tabs = tab_state(native_db)

@@ -164,6 +164,8 @@ def main():
                     checkouts[thread_id] = checkout
             send(id=request_id, result=result)
         elif method == "turn/start":
+            if (HOME / "verify-medium-effort").exists():
+                assert params.get("effort") == "medium", "Expected selected Medium effort on turn/start"
             thread_id = params["threadId"]
             if plan_approval:
                 mode = params["collaborationMode"]["mode"]

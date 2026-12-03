@@ -22,15 +22,7 @@ disconnected_issue_picker(draft)
 
 dofile("clis/conductor-serve/tests/fixtures/conductor/tab-reopen.lua")(true)
 
-run_flow("Given an idle Codex composer, when changing effort, then the model label shows Medium", function()
-  device:assert_not_visible({text = "Waiting for workspace"}, {timeout = 30000})
-  device:tap_on({point = "25%,94.3%"}, {label = "Open model menu"})
-  device:assert_visible({text = "Add models"})
-  device:assert_visible({text = "Fast"})
-  device:tap_on({text = "Effort"})
-  device:tap_on({text = "Medium"})
-  device:assert_visible({text = "GPT-5.6 Sol Medium"})
-end)
+dofile("clis/conductor-serve/tests/fixtures/conductor/composer-effort.lua")
 
 run_flow("Given the composer add menu, when selecting Plan mode, then the menu closes", function()
   device:tap_on({point = "67.6%,94.3%"}, {label = "Open add menu"})
