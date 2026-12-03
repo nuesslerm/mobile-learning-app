@@ -4770,3 +4770,7 @@ The previous hosted package launcher received SIGKILL before pnpm printed its fi
 ## 2026-12-03 · Commit-triggered desktop Mimic runs (#108)
 
 Checked four push cases locally. Both tagged messages selected the capture matrix (empty subject-only commit and changed-files commit with a body marker). Both untagged messages skipped all three Mac jobs. The core pipeline has zero references to the desktop capture workflow.
+
+## 2026-12-03 · Separate the paired capture environment from planner credentials (#108)
+
+Two synthetic launcher probes exercised the normal Lua and agent fixture paths. Both excluded the sentinel vault token, model key and SSH socket. The agent launcher received a live private planner socket and the Lua launcher received none. Seven focused Mimic flow tests passed in 1.15 s, including the Electron launch environment check.

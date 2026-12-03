@@ -255,6 +255,9 @@ def run(mode, args, cassette, driver_kind=None):
         window = ["--offscreen"]
         environment = os.environ.copy()
         if driver_kind:
+            environment = {name: os.environ[name] for name in
+                           ("PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL", "DEVELOPER_DIR",
+                            "WF_USAGE", "WF_SITE", "WF_E2E_SHA") if name in os.environ}
             task_file = HERE / "workspace-chat.task.json"
             task = json.loads(task_file.read_text())
             script = HERE / task["baseline"]

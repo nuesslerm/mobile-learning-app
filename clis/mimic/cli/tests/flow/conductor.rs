@@ -62,6 +62,7 @@ fn conductor_offscreen_launch_disables_the_gpu_shader_disk_cache() {
         .args(["-c", r#"
 import argparse
 import json
+import os
 import runpy
 import sys
 from contextlib import contextmanager
@@ -86,7 +87,7 @@ legacy = json.loads(current)
 del legacy["offscreenFatalExit"]
 manifest.write_text(json.dumps(legacy))
 try:
-    run(argparse.Namespace(mode="reference", root=root, set=None, listener=None, record_set=None,
+    run(argparse.Namespace(mode="reference", root=root, journey_driver=None, set=None, listener=None, record_set=None,
         reply_path=None, mask=None, account_listener=None, offscreen=True))
 except ValueError as error:
     assert str(error) == "Reprepare the fixture to enable non-interactive offscreen error handling"
@@ -97,14 +98,16 @@ for offscreen in (True, False):
     args = argparse.Namespace(mode="reference", root=root, script=script,
         out=root / "report", offscreen=offscreen, set=None, listener=None,
         record_set=None, reply_path=None, mask=None, account_listener=None,
-        prepare_js=None, publish=False)
+        prepare_js=None, publish=False, journey_driver=None)
     process = Mock(side_effect=RuntimeError("captured launch"))
-    with patch.dict(config, {"checked": lambda _: None, "process": process}):
+    with patch.dict(os.environ, {"WF_JOURNEY_PLANNER": "/synthetic/planner.sock"}), patch.dict(
+            config, {"checked": lambda _: None, "process": process}):
         try:
             run(args)
         except RuntimeError as error:
             assert str(error) == "captured launch", error
         launch, env = process.call_args.args
+        assert "WF_JOURNEY_PLANNER" not in env
         assert ("--disable-gpu-shader-disk-cache" in launch) == offscreen, launch
         assert ("WF_CONDUCTOR_OFFSCREEN_PROOF" in env) == offscreen
         assert ("WF_CONDUCTOR_OFFSCREEN_ERROR" in env) == offscreen

@@ -184,11 +184,14 @@ def browser_journey(app, port_file, session, script, output, publish, env, prepa
         if prepare_js is not None:
             prepare_renderer(app, url, cdp, prepare_js, opener)
         command = [WF, "browser", "test", script, "--cdp-endpoint", cdp, "--test-output-dir", output]
+        driver_env = {**env, "WF_BROWSER_NO_START": "1"}
         if journey_driver:
+            if "WF_JOURNEY_PLANNER" in os.environ:
+                driver_env["WF_JOURNEY_PLANNER"] = os.environ["WF_JOURNEY_PLANNER"]
             command = [journey_driver, "--task", script, "--daemon-url", url, "--cdp-endpoint", cdp, "--out", output]
         elif publish:
             command.append("--publish")
-        test = stack.enter_context(process(command, {**env, "WF_BROWSER_NO_START": "1"}, stdout=subprocess.PIPE))
+        test = stack.enter_context(process(command, driver_env, stdout=subprocess.PIPE))
         while True:
             try:
                 stdout, _ = test.communicate(timeout=0.25)
@@ -265,6 +268,7 @@ def run(args):
         session = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix=profile.SESSION_PREFIX, dir="/tmp")))
         env = {**os.environ, "WF_BROWSER_SLOT": profile.SLOT, "WF_REGISTRY_DIR": str(session),
                "TMPDIR": str(session), **profile.environment(root, session, args.mode)}
+        env.pop("WF_JOURNEY_PLANNER", None)
         offscreen_proof = session / "offscreen.json"
         offscreen_error = session / "offscreen-error"
         env.pop(f"{profile.ENV}_OFFSCREEN_PROOF", None)
