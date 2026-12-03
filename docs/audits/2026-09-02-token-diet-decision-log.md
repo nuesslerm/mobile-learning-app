@@ -5120,3 +5120,7 @@ The last input in one guarded Search run showed 172 matched replies. Four additi
 ### 2026-12-04 — Verify Sonnet queue Stop and Resume
 
 The established Sonnet stock fixture passed 13 browser inputs in 18.8 s with zero live model calls. All 748 native invocations received replies, and the sanitized recording passed readback. The first probe did not parse every resume flag form. After the parser correction, the provider verifier proved the queued follow-up was sent once to the original session, and all three user messages remained in the original Conductor chat. Keep Sonnet as a separate stock variant alongside the existing Codex queue cases.
+
+### Seed the CI Observatory link on the standing PR
+
+The PR-open workflow ran against a stub GitHub API in 0.20 seconds with zero model calls. The first call produced one commit-scoped link. The second call detected the bot's comment and made no write. CI uses the configured link directly so a Pages probe cannot restore per-workflow comments.

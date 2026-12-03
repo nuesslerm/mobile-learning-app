@@ -13,7 +13,7 @@ fn log_cache() -> String {
 fn ci_opts() -> RunOpts {
     let empty = std::env::temp_dir().join("ci-comment-no-workflows");
     std::fs::create_dir_all(&empty).ok();
-    RunOpts::default().env("WF_CI_LABEL", "").env("WF_CI_RUNNER_STATS_DIR", "").env("WF_CI_LEDGERS", "").env("GITHUB_WORKSPACE", &empty.display().to_string())
+    RunOpts::default().env("WF_CI_LABEL", "").env("WF_CI_DASHBOARD_URL", "").env("WF_CI_RUNNER_STATS_DIR", "").env("WF_CI_LEDGERS", "").env("GITHUB_WORKSPACE", &empty.display().to_string())
 }
 
 const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -1159,6 +1159,33 @@ fn the_live_comment_of_a_run_is_edited_in_place_not_recreated() {
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     assert_eq!((github.sent("PATCH").len(), github.sent("POST").len(), github.sent("DELETE").len()), (1, 0, 0), "{:?}", github.server.requests());
     assert!(posted_body(&github.sent("PATCH")[0]).contains("flow-tests"));
+}
+
+#[test]
+fn given_a_new_pull_request_link_when_ci_reports_then_it_updates_the_link_and_retires_legacy_comments() {
+    let github = Github::start();
+    let comments = json!([
+        bot(9001, "<!-- ci-live:ci-observatory run:0 -->\nOpen the dashboard"),
+        bot(8000, "<!-- ci-live:mobile-core-lint-pre-release-testing run:77 -->\nLegacy report"),
+        { "id": 8001, "body": "Review", "user": { "login": "another-bot[bot]", "type": "Bot" } }
+    ]);
+    github.server.routes(&[
+        ("GET /repos/o/r/pulls?head=o:dev&state=open&per_page=1", MockReply::json(200, json!([{ "number": 7, "head": { "sha": SHA } }]))),
+        (&format!("GET /repos/o/r/actions/runs?head_sha={SHA}&per_page=100"), MockReply::json(200, json!({ "workflow_runs": [
+            { "id": 77, "name": "mobile_core+lint+pre-release-testing", "status": "in_progress" }
+        ] }))),
+        (&format!("GET {PR_COMMENTS}?per_page=100&page=1"), MockReply::json(200, comments)),
+        ("PATCH /repos/o/r/issues/comments/9001", MockReply::json(200, json!({ "id": 9001 }))),
+        ("DELETE /repos/o/r/issues/comments/8000", MockReply::json(204, json!({}))),
+    ]);
+
+    let r = github.ci_wf_with(&["live"], &[("WF_CI_DASHBOARD_URL", "https://nuesslerm.github.io/mobile-learning-app/")]);
+
+    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+    assert_eq!((github.sent("PATCH").len(), github.sent("POST").len(), github.sent("DELETE").len()), (1, 0, 1));
+    let body = posted_body(&github.sent("PATCH")[0]);
+    assert!(body.starts_with("<!-- ci-live:ci-observatory run:77 -->"));
+    assert!(body.contains("1 active") && body.contains(&format!("#/commit/{SHA}")));
 }
 
 #[test]
