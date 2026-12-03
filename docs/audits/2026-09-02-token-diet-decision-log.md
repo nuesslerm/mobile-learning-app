@@ -4854,3 +4854,7 @@ GitHub exhausted the installation quota before the Ubuntu job could list saved c
 ## 2026-12-03 · Prepare fresh simulators directly for native T3 recordings (#108)
 
 Hosted D9 spent over five minutes preparing a third simulator with Expo Go solely to read its model and runtime. It then hit the 230 s command timeout preparing the first recording simulator. The native job now requests the pinned iPhone and iOS runtime directly, skips the Expo Go device and download, and gives each fresh-device preparation up to 15 minutes. Appium installs the same verified native T3 build. Four local adapter checks with a simulated CoreSimulator verified the defaults, named-source compatibility, missing-source failure and app-copy source requirement in under 10 ms. Workflow lint passed. Actual boot and recording timings require the hosted run.
+
+## 2026-12-03 · Skip redundant model calls on the sole return path (#108)
+
+On a headless Chromium fixture the real OpenCode explorer chose Files, History, Changes and Chats. Each screen had one way back to Home. The original run made eight planner decisions. The revised run let OpenCode choose all four branches and used the sole visible return control directly four times, rechecking its ref each time. Both runs recorded all eight transitions and eight verified Mimic exchanges in order. With one run per version, observed video durations were 60.00 s and 20.36 s. Each resumed from its saved coverage with zero model calls and zero taps. A separate five-branch regression also passed with all 15 expected inputs.
