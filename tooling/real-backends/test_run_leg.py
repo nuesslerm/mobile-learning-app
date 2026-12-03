@@ -16,11 +16,11 @@ def script(path, body):
 
 
 class RunLeg(unittest.TestCase):
-    def run_leg(self, leg, vault_has_key, cargo_body):
+    def run_leg(self, leg, vault_has_key, cargo_body, wf_body=None):
         work = tempfile.mkdtemp()
         bin_dir = os.path.join(work, "bin")
         os.makedirs(bin_dir)
-        script(os.path.join(bin_dir, "wf"), f'echo {SECRET}\n' if vault_has_key else "exit 1\n")
+        script(os.path.join(bin_dir, "wf"), wf_body or (f'echo {SECRET}\n' if vault_has_key else "exit 1\n"))
         script(os.path.join(bin_dir, "cargo"), cargo_body)
         out = os.path.join(work, "out.json")
         env = {"PATH": bin_dir + ":" + os.environ["PATH"], "REAL_BACKEND_OUT": out}
@@ -74,6 +74,32 @@ class RunLeg(unittest.TestCase):
         self.assertEqual((code, record["leg"], record["ok"], record["final_state"]), (0, "codex", True, "completed"))
         self.assertEqual(record["methods"], [{"method": "turn.start", "ok": True}])
         self.assertNotIn(SECRET, json.dumps(record) + out)
+
+    def test_given_a_codex_turn_that_left_a_refreshed_login_when_the_leg_ends_failed_then_the_login_is_written_back_and_removed(self):
+        # Given a fake wf that logs its arguments, and a turn that leaves the login the CLI refreshed and then fails
+        log = os.path.join(tempfile.mkdtemp(), "wf.log")
+        saved = run_leg.vault
+        run_leg.vault = lambda key: SECRET
+        try:
+            record, code, _, out = self.run_leg("codex", True, f'echo refreshed > "$RCA_REAL_CODEX_AUTH_OUT"\necho "$RCA_REAL_CODEX_AUTH_OUT" > {log}.path\nexit 101\n', wf_body=f'echo "$@" >> {log}\n')
+        finally:
+            run_leg.vault = saved
+        # Then the vault write-back ran once with that file, the file is gone, and the leg still reports the failure
+        left = open(log + ".path").read().strip()
+        self.assertEqual(open(log).read().split(), ["secret", "rotate-login", "codex", "--from", left])
+        self.assertFalse(os.path.exists(left))
+        self.assertEqual((code, record["ok"]), (101, False))
+        self.assertIn("rotate-login codex: exit 0", out)
+
+    def test_given_a_turn_of_another_backend_when_the_leg_runs_then_no_login_is_written_back(self):
+        log = os.path.join(tempfile.mkdtemp(), "wf.log")
+        saved = run_leg.vault
+        run_leg.vault = lambda key: SECRET
+        try:
+            self.run_leg("claude", True, "exit 0\n", wf_body=f'echo "$@" >> {log}\n')
+        finally:
+            run_leg.vault = saved
+        self.assertFalse(os.path.exists(log))
 
     def test_given_a_failing_turn_when_the_leg_runs_then_the_record_is_not_ok_with_the_exit_code_and_what_the_test_wrote(self):
         result = json.dumps({"methods": [{"method": "turn.start", "ok": True}], "final_state": "failed"})

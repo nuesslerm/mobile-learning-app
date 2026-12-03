@@ -1139,7 +1139,7 @@ jobs:
             else
               printf '%s\n' "$out"
             fi
-          done < <(find .agents/tmp/test-output "$WF_TEST_OUTPUT_DIR" -name report.json -regex '.*/\(vm-ops-api\|t3-serve\|wf-mimic\|orca-serve\)-[^/]*/\(.*/\)?report\.json' 2>/dev/null | sort)
+          done < <(find .agents/tmp/test-output "$WF_TEST_OUTPUT_DIR" -name report.json 2>/dev/null | grep -E '/(vm-ops-api|t3-serve|wf-mimic|orca-serve)-[^/]*/(.*/)?report\.json$' | sort)
           [ "$found" = 1 ] || echo "no integration report this run (no integration task ran or was restored from the cache)"
       - name: Upload the integration run bundles
         if: always()

@@ -30,6 +30,20 @@ fn executor_env() -> (std::ffi::OsString, Vec<(String, String)>, tempfile::TempD
     (path, env, home)
 }
 
+/// Copies the Codex login the CLI left to `RCA_REAL_CODEX_AUTH_OUT` when the turn ends, passed or not: the CLI refreshes the login it is
+/// given, which spends the refresh token, so the job must write the new one back to the vault or the next run starts with a used token.
+struct KeepLogin(std::path::PathBuf);
+
+impl Drop for KeepLogin {
+    fn drop(&mut self) {
+        if let Some(out) = std::env::var_os("RCA_REAL_CODEX_AUTH_OUT").filter(|p| !p.is_empty()) {
+            if self.0.is_file() {
+                let _ = std::fs::copy(&self.0, out);
+            }
+        }
+    }
+}
+
 fn base64_decode(text: &str) -> Vec<u8> {
     let out = std::process::Command::new("base64").arg("-d").stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).spawn().and_then(|mut c| {
         use std::io::Write;
@@ -64,6 +78,7 @@ async fn real_turn(driver: &str, model: Option<&str>, follow_up: bool) {
     // Given the service, the real executor with the pinned CLI and its credential, and a mapper following a new thread
     let env = Env::new(&[]);
     let (path, creds, home) = executor_env();
+    let _login = KeepLogin(home.path().join(".codex/auth.json"));
     env.use_path(&path);
     let repo = TempRepo::new();
     let svc = service_spawning(&env, Options { at_workspace: true, ..Options::default() });
