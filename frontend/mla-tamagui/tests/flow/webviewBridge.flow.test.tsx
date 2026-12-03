@@ -1,5 +1,5 @@
 import { createRef } from 'react';
-import { renderScreen, waitFor } from '@lib/flow-test-harness';
+import { createFlowApp, renderScreen, waitFor } from '@lib/flow-test-harness';
 import { describe, expect, it } from 'vitest';
 
 import WebWebView, {
@@ -136,5 +136,32 @@ describe('the WebView bridge', () => {
     // Then the browser render delivers what a phone does: the same strings in the same order, the same one throw
     expect(transport.received).toEqual(EXPECTED);
     expect(transport.thrown).toEqual(['a script that throws']);
+  });
+
+  it('Given a prerendered editor frame, When the browser hydrates it, Then the app hears its first ready message exactly once', async () => {
+    const received: string[] = [];
+    function FrameRoute() {
+      return (
+        <WebWebView
+          source={{ html: `<!doctype html><html><head></head><body><script>${PAGE_SCRIPT}</script></body></html>` }}
+          onMessage={({ nativeEvent }) => received.push(nativeEvent.data)}
+        />
+      );
+    }
+    const app = createFlowApp({
+      routes: { '../routes/bridge.tsx': { default: FrameRoute } },
+      routesRoot: '../routes/',
+    });
+
+    const session = await app.render('/bridge', { prerender: true });
+    await waitFor(() => expect(received).toEqual(['ready']));
+
+    const frame = session.container.querySelector('iframe')?.contentWindow;
+    expect(frame).toBeTruthy();
+    const data = { __RN_WEBVIEW_BRIDGE__: true, data: 'unexpected' };
+    window.dispatchEvent(new MessageEvent('message', { source: window, data }));
+    session.unmount();
+    window.dispatchEvent(new MessageEvent('message', { source: frame, data }));
+    expect(received).toEqual(['ready']);
   });
 });

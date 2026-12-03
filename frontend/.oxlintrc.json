@@ -332,8 +332,7 @@
         "mla-tamagui/features/leetcode/ui/console/ScanGlyph.tsx",
         "mla-tamagui/features/leetcode/ui/editor/EditorInput.tsx",
         "mla-tamagui/features/leetcode/ui/editor/EditorPage.tsx",
-        "mla-tamagui/features/leetcode/ui/library/AlgorithmsLibraryScreen.tsx",
-        "mla-tamagui/lib/webview/ReactNativeWebView.web.tsx"
+        "mla-tamagui/features/leetcode/ui/library/AlgorithmsLibraryScreen.tsx"
       ],
       "rules": { "mobile-learn/no-react-effect-hooks": "off" }
     }
