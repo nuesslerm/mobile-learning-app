@@ -228,9 +228,15 @@ local ok, failure = pcall(function()
     footer_run()
     device:extended_wait_until{visible={id='ConsoleResultVerdict', text='Runtime Error'}, timeout=120000, label='Runtime Error'}
     device:assert_visible({id='ConsoleResultErrorText', text='.*IndexError.*'}, {timeout=10000})
+    if not android then
+      device:tap_on({css='.cm-line'})
+      lower_keyboard()
+      device:extended_wait_until{condition=function()
+        return not device:get_device_state('keyboard').visible
+      end, timeout=10000, interval=250, label='the browser keyboard is dismissed before leaving the console'}
+    end
   end)
 
-  -- a field left focused keeps the browser's keyboard model up for the next page, so this flow runs last
   run_flow("a design problem", function()
     -- a list of operations on one Trie: the harness builds the instance, calls each operation and compares the list of results
     con_run("implement-trie-prefix-tree", TRIE_GOOD, 'ConsoleBarSubmit', 'Accepted')
