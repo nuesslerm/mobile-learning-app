@@ -22,6 +22,7 @@ from threading import Thread
 from urllib.parse import urlsplit
 
 from fixture_process import run_fixture
+from queue_fixture import QUEUE_SETTINGS, verify_queue_delivery
 
 HERE = Path(__file__).resolve().parent
 NATIVE_SHA256 = "cc7a9398cae89e819fda7485276b8e0c3382d2285460169790721d64558e56f7"
@@ -143,7 +144,7 @@ def tab_state(database):
         return active, closed_tabs
 
 
-def open_tab_state(database, state, provider_turns, approval_replies=0):
+def open_tab_state(database, state, provider_turns, approval_replies=0, cancels=0):
     with contextlib.closing(sqlite3.connect(database)) as db:
         active, = (value for value, in db.execute("SELECT active_session_id FROM workspaces"))
         chats = {chat for chat, in db.execute("SELECT id FROM sessions WHERE NOT is_hidden AND closed_at IS NULL")}
@@ -154,6 +155,8 @@ def open_tab_state(database, state, provider_turns, approval_replies=0):
         expected = {"workspace": 1, "chat": 2}
         if provider_turns:
             expected["turn"] = provider_turns
+        if cancels:
+            expected["cancel"] = cancels
         if approval_replies:
             expected["approval-reply"] = approval_replies
         assert dict(db.execute("SELECT kind, count(*) FROM commands GROUP BY kind")) == expected
@@ -210,6 +213,7 @@ def main():
     scenarios.add_argument("--file-mentions", action="store_true")
     scenarios.add_argument("--task-list", action="store_true")
     scenarios.add_argument("--plan-approval", action="store_true")
+    scenarios.add_argument("--queue-resume", action="store_true")
     args = parser.parse_args()
     root, binaries, rca_service, output = (path.resolve() for path in (args.seed, args.binaries, args.service, args.out))
     os.umask(0o077)
@@ -248,7 +252,8 @@ def main():
         agent = folder / "agent"
         agent.mkdir()
         shutil.copy2(HERE / "queue-resume-agent/thread.json", agent)
-        shutil.copy2(HERE / "mapper-agent/codex", agent)
+        provider_fixture = "queue-resume-agent" if args.queue_resume else "mapper-agent"
+        shutil.copy2(HERE / provider_fixture / "codex", agent)
         if args.claude_usage or args.approval_settings:
             shutil.copy2(HERE / "mapper-agent/claude", agent)
         if args.approval_settings:
@@ -285,6 +290,7 @@ def main():
             db.executemany("INSERT OR REPLACE INTO settings (key,value,created_at,value_changed_at,updated_at) VALUES (?, ?, datetime('now'), datetime('now'), datetime('now'))", [
                 ("codex_executable_path", str(agent / "codex")),
                 ("local_control_plane_enabled", "false"),
+                *(QUEUE_SETTINGS.items() if args.queue_resume else []),
             ])
         env = {"PATH": os.environ["PATH"], "TMPDIR": str(folder), "WF_TEST_OUTPUT_DIR": str(folder)}
 
@@ -389,6 +395,8 @@ def main():
             workflow = "mapper-task-list"
         if args.plan_approval:
             workflow = "mapper-plan-approval"
+        if args.queue_resume:
+            workflow = "mapper-queue-resume"
         if workflow != "mapper":
             prepare = folder / "prepare.js"
             scripts = ["workspace-chat.js", "mapper-composer-ready.js"]
@@ -403,6 +411,8 @@ def main():
             gateway, listener = gateway_at("gateway-" + label, native_port)
             verify_search = workflow == "mapper" and label == "reopened"
             journey = "mapper-reopened-search.lua" if verify_search else f"{workflow}-{label}.lua"
+            if args.queue_resume and label == "scripted":
+                journey = "queue-resume.lua"
             controller = None
             if (args.file_tree or args.file_mentions) and label == "scripted":
                 controller = f"{workflow}.mjs"
@@ -463,6 +473,16 @@ def main():
                 else:
                     assert tabs == scripted_tabs
 
+            if args.queue_resume:
+                verify_queue_delivery(agent / "turns.jsonl")
+                tabs = open_tab_state(native_db, state, provider_turns=2, cancels=1)
+                if label == "scripted":
+                    scripted_tabs = tabs
+                else:
+                    assert tabs == scripted_tabs
+                with contextlib.closing(sqlite3.connect(native_db)) as db:
+                    assert db.execute("SELECT COUNT(*) FROM session_messages_outbox").fetchone() == (0,)
+
             if args.file_mentions and label == "scripted":
                 workspaces, _ = workspace_chat_state(native_db)
                 (_, path), = workspaces
@@ -483,6 +503,10 @@ def main():
                     ))
                 assert preferences == {"codex_tool_approval_policy": "default", "tool_approvals_enabled": "true"}
 
+        if args.queue_resume:
+            print(json.dumps({"ok": True, "queueResume": True, "providerTurns": 2, "interrupts": 1,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
         if args.plan_approval:
             active, _ = scripted_tabs
             with contextlib.closing(sqlite3.connect(state)) as db:

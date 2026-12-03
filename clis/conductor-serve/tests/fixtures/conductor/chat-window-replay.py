@@ -19,6 +19,7 @@ from uuid import uuid4
 
 from discovery_coverage import merge_coverage, read_coverage, save_coverage, summarize_route
 from fixture_process import run_fixture
+from queue_fixture import QUEUE_SETTINGS, verify_queue_delivery
 
 
 HERE = Path(__file__).resolve().parent
@@ -172,10 +173,7 @@ def seed_profile(fixture, repository, source, queue_resume):
         "codex_executable_path": str(agent / "codex"),
     }
     if queue_resume:
-        settings.update({
-            "default_message_send_mode": "queued",
-            "feature_flag_override:queue-messages-disabled": "false",
-        })
+        settings.update(QUEUE_SETTINGS)
     with contextlib.closing(sqlite3.connect(database)) as db, db:
         if db.execute("SELECT name FROM repos").fetchall() != [("conductor-fixture",)]:
             raise ValueError("The seed profile must contain only the synthetic repository")
@@ -231,19 +229,6 @@ def prepare_discovery_state(state, database, repository, worktrees, commit):
         """).fetchone()
         if (open_chats, closed_chats) != (expected_open, expected_closed):
             raise ValueError("The native discovery seed does not match its manifest")
-
-
-def verify_queue_delivery(fixture):
-    log = fixture / "native/fixture-agent/turns.jsonl"
-    turns = [json.loads(line) for line in log.read_text().splitlines()]
-    if [row["method"] for row in turns] != ["turn/start", "turn/interrupt", "turn/start"]:
-        raise RuntimeError("Expected one interrupt and one queued dispatch")
-    held, stopped, resumed = turns
-    if (held["thread"] != stopped["thread"] or stopped["thread"] != resumed["thread"]
-            or held["turn"] != stopped["turn"] or held["turn"] == resumed["turn"]
-            or held["prompt"] != "Start held turn." or resumed["prompt"] != "Resume this queued message."):
-        raise RuntimeError("Queue delivery changed the prompt, turn, or thread identity")
-
 
 
 def workspace_outcome(database, repository, worktrees, pinned_commit):
@@ -362,7 +347,7 @@ def run(mode, args, cassette, attempt=None):
             raise RuntimeError("Expected one fixture-target workspace with two open chats")
         if args.queue_resume:
             if mode == "reference":
-                verify_queue_delivery(fixture)
+                verify_queue_delivery(fixture / "native/fixture-agent/turns.jsonl")
             elif (fixture / "native/fixture-agent/turns.jsonl").exists():
                 raise RuntimeError("The offline queue replay invoked the fixture provider")
         if mode == "replay" and server.checkout is None:

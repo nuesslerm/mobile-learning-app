@@ -351,6 +351,7 @@ jobs:
           check_mapper mapper-file-tree '.fileTree and .treeDrag and .providerTurns == 3' --file-tree
           check_mapper mapper-file-mentions '.fileMentions and .providerTurns == 0' --file-mentions
           check_mapper mapper-task-list '.taskList and .providerTurns == 1' --task-list
+          check_mapper mapper-queue-resume '.queueResume and .providerTurns == 2 and .interrupts == 1' --queue-resume
           check_mapper mapper-plan-approval '.planApproval and .providerTurns == 2' --plan-approval
           if (( ${#failures[@]} )); then
             printf 'Failed mapper cases: %s\n' "${failures[*]}" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -373,6 +374,7 @@ jobs:
             mapper-file-tree-scripted mapper-file-tree-reopened \
             mapper-file-mentions-scripted mapper-file-mentions-reopened \
             mapper-task-list-scripted mapper-task-list-reopened \
+            mapper-queue-resume-scripted mapper-queue-resume-reopened \
             mapper-plan-approval-scripted mapper-plan-approval-reopened; do
             case "$phase" in
               startup) source="$root/seed/startup"; outcome="$root/seed/startup.json" ;;

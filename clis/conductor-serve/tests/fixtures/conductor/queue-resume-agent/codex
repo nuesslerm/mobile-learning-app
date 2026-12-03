@@ -73,7 +73,7 @@ def main():
             send(id=request_id, result=replies[method])
         elif method in ("thread/start", "thread/resume", "thread/read"):
             result = json.loads((HOME / "thread.json").read_text())
-            result["cwd"] = result["thread"]["cwd"] = params["cwd"]
+            result["cwd"] = result["thread"]["cwd"] = params.get("cwd") or str(Path.cwd())
             send(id=request_id, result=result)
         elif method == "turn/start":
             assert params["threadId"] == THREAD_ID
