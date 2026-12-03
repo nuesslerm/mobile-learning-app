@@ -104,7 +104,7 @@ git commit --allow-empty -m '[mimic-fuzz]'
 git push origin dev
 ```
 
-The workflow runs the stock headed capture, agent workspace-chat journey and chat record/replay on GitHub-hosted Macs at the pushed SHA. It downloads the pinned arm64 0.101.2 archive and verifies the archive checksum before the fixture launcher verifies the app signature and component hashes. The job starts from a synthetic account and repository.
+Before the first verified workspace-chat pair, the workflow runs stock headed capture, the agent journey and chat record/replay on GitHub-hosted Macs at the pushed SHA. Once a pair is verified, `[mimic-fuzz]` runs the three discovery seeds. Use `[mimic-parity]` for stock headed capture and the scripted record/replay and mapper jobs. Include both markers to request both sets of jobs. It downloads the pinned arm64 0.101.2 archive and verifies the archive checksum before the fixture launcher verifies the app signature and component hashes. The job starts from a synthetic account and repository.
 
 For the workspace-chat task, open `comparison.json` in the `workspace-chat-attempts` artifact. Each attempt links its starting fixture, input trace, video and independent workspace/chat outcome when available. Follow its `cassette.path` inside `workspace-chat-cassettes` to inspect the recorded exchanges. When both cassettes pass verification, `additionalAgentCommands` lists newly observed command names and `exchangeComparison` lists changed interaction IDs from `wf mimic diff`. Compare the two input traces and videos to determine which UI actions account for a difference. A task can fail and still produce a verified recording.
 

@@ -4862,3 +4862,7 @@ On a headless Chromium fixture the real OpenCode explorer chose Files, History, 
 ## 2026-12-03 · Reveal the transcript controls before opening message menus (#108)
 
 The hosted message-menu case failed to tap the first reply's actions. Its recording showed only the latest reply's footer. In attached Chromium with hover-dependent reply controls, the old fixture timed out opening the first menu. The revised shared fixture taps each reply before opening its menu, then checks the exact earlier and latest menu contents. The same browser fixture passed with five recorded inputs in 2.05 s and produced 2.32 s of H.264. Hosted verification on the pinned renderer remains open.
+
+## 2026-12-03 · Reserve post-feasibility Macs for discovery (#108)
+
+Six local job-selection cases took 0.11 s and workflow lint passed. Before baseline verification the fuzz tag still starts three Mac jobs. After verification it starts the three discovery seeds and saves two parity jobs per fuzz run. The parity tag runs the two stock and scripted jobs without a coverage-history lookup. Both tags together request the union once.

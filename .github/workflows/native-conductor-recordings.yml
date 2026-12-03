@@ -10,18 +10,19 @@ permissions:
 
 jobs:
   plan:
-    if: contains(github.event.head_commit.message, '[mimic-fuzz]')
+    if: contains(github.event.head_commit.message, '[mimic-fuzz]') || contains(github.event.head_commit.message, '[mimic-parity]')
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
-      baseline: ${{ steps.plan.outputs.baseline }}
-      fixture_key: ${{ steps.plan.outputs.fixture_key }}
+      baseline: ${{ steps.history.outputs.baseline }}
+      fixture_key: ${{ steps.history.outputs.fixture_key }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Select discovery seeds after paired feasibility
-        id: plan
+      - name: Find a verified workspace-chat baseline
+        if: contains(github.event.head_commit.message, '[mimic-fuzz]')
+        id: history
         env:
           GH_TOKEN: ${{ github.token }}
           BASELINE_KEY: ${{ hashFiles('clis/conductor-serve/tests/fixtures/conductor/workspace-chat.*', 'clis/conductor-serve/tests/fixtures/conductor/chat-window-seed.py') }}
@@ -44,19 +45,28 @@ jobs:
             fi
             list_runs > "$RUNNER_TEMP/runs"
           fi
-          seeds='["empty"]'
           while read -r run; do
             gh run download "$run" -n "$artifact" -D "$RUNNER_TEMP/$run"
             if baseline=$(jq -ce --arg key "$BASELINE_KEY" 'select(.fixtureKey == $key and .flow == "workspace-chat" and
                 (.attempts.lua | type == "string" and length > 0) and (.attempts.agent | type == "string" and length > 0))' \
                 "$RUNNER_TEMP/$run/baseline.json"); then
               echo "baseline=$baseline" >> "$GITHUB_OUTPUT"
-              seeds='["empty","open-tabs","closed-history"]'
               break
             fi
           done < "$RUNNER_TEMP/runs"
-          matrix=$(jq -nc --argjson seeds "$seeds" '{include: ([{journey:"chat-recordings"},{journey:"stock-headed"}]
-            + [$seeds[] | {journey:"agent-workspace-chat",seed:.}])}')
+      - name: Select requested Mac jobs
+        id: plan
+        env:
+          FUZZ: ${{ contains(github.event.head_commit.message, '[mimic-fuzz]') }}
+          PARITY: ${{ contains(github.event.head_commit.message, '[mimic-parity]') }}
+          VERIFIED: ${{ steps.history.outputs.baseline != '' }}
+        run: |
+          matrix=$(jq -nc --argjson fuzz "$FUZZ" --argjson parity "$PARITY" --argjson verified "$VERIFIED" '
+            {include: (
+              (if $parity or ($fuzz and ($verified | not)) then [{journey:"chat-recordings"},{journey:"stock-headed"}] else [] end)
+              + (if $fuzz then (if $verified then ["empty","open-tabs","closed-history"] else ["empty"] end)
+                 | map({journey:"agent-workspace-chat",seed:.}) else [] end)
+            )}')
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
   capture:
     needs: plan
