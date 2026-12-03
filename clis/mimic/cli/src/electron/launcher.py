@@ -97,6 +97,35 @@ def interrupt(number, _frame):
     raise Interrupted(number)
 
 
+def signal_group(group, signum):
+    try:
+        os.killpg(group, signum)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def wait_for_group_exit(child, timeout):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        child.poll()
+        try:
+            if not signal_group(child.pid, 0):
+                return True
+        except PermissionError:
+            pass  # Darwin can return EPERM while the last killed helper is exiting.
+        time.sleep(0.05)
+    return False
+
+
+def reap_group(child):
+    if signal_group(child.pid, signal.SIGTERM) and not wait_for_group_exit(child, 4):
+        signal_group(child.pid, signal.SIGKILL)
+        if not wait_for_group_exit(child, 4):
+            raise ValueError(f"Fixture process group {child.pid} did not exit after SIGKILL")
+    child.wait(timeout=4)
+
+
 @contextmanager
 def process(args, env, stdout=subprocess.DEVNULL, graceful=False):
     child = subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL, stdout=stdout,
@@ -111,15 +140,7 @@ def process(args, env, stdout=subprocess.DEVNULL, graceful=False):
                 child.wait(timeout=8)
             except subprocess.TimeoutExpired:
                 pass
-        try:
-            os.killpg(child.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
-        try:
-            child.wait(timeout=4)
-        except subprocess.TimeoutExpired:
-            os.killpg(child.pid, signal.SIGKILL)
-            child.wait()
+        reap_group(child)
     if graceful and child.returncode != 0 and not (requested_shutdown and child.returncode == -signal.SIGTERM):
         raise ValueError(f"{profile.NAME} fixture exited unexpectedly (exit {child.returncode})")
 

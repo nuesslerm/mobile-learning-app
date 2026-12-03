@@ -7,7 +7,8 @@ on:
 concurrency:
   group: >-
     mimic-desktop-${{ contains(github.event.head_commit.message, '[mimic-fuzz]') && 'fuzz' ||
-    contains(github.event.head_commit.message, '[mimic-parity]') && 'parity' || github.run_id }}
+    contains(github.event.head_commit.message, '[mimic-parity]') && 'parity' ||
+    contains(github.event.head_commit.message, '[mimic-queue]') && 'queue' || github.run_id }}
   cancel-in-progress: false
 
 permissions:
@@ -16,7 +17,10 @@ permissions:
 
 jobs:
   plan:
-    if: contains(github.event.head_commit.message, '[mimic-fuzz]') || contains(github.event.head_commit.message, '[mimic-parity]')
+    if: >-
+      contains(github.event.head_commit.message, '[mimic-fuzz]') ||
+      contains(github.event.head_commit.message, '[mimic-parity]') ||
+      contains(github.event.head_commit.message, '[mimic-queue]')
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -112,11 +116,13 @@ jobs:
         env:
           FUZZ: ${{ contains(github.event.head_commit.message, '[mimic-fuzz]') }}
           PARITY: ${{ contains(github.event.head_commit.message, '[mimic-parity]') }}
+          QUEUE: ${{ contains(github.event.head_commit.message, '[mimic-queue]') }}
           VERIFIED: ${{ steps.history.outputs.baseline != '' }}
         run: |
-          matrix=$(jq -nc --argjson fuzz "$FUZZ" --argjson parity "$PARITY" --argjson verified "$VERIFIED" '
+          matrix=$(jq -nc --argjson fuzz "$FUZZ" --argjson parity "$PARITY" --argjson queue "$QUEUE" --argjson verified "$VERIFIED" '
             {include: (
               (if $parity then [{journey:"chat-recordings"},{journey:"stock-headed"}] else [] end)
+              + (if $queue and ($parity | not) then [{journey:"queue-recovery"}] else [] end)
               + (if $fuzz then (if $verified then ["empty","open-tabs","closed-history"] else ["empty"] end)
                  | map({journey:"agent-workspace-chat",seed:.}) else [] end)
             )}')
@@ -295,7 +301,7 @@ jobs:
           done
           jq -se 'last | select(.ok and .replay) | {ok, replay}' "$root/result.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Record and replay native queue pause and resume
-        if: ${{ !cancelled() && matrix.journey == 'chat-recordings' && steps.fixture.conclusion == 'success' }}
+        if: ${{ !cancelled() && (matrix.journey == 'chat-recordings' || matrix.journey == 'queue-recovery') && steps.fixture.conclusion == 'success' }}
         run: |
           root="$RUNNER_TEMP/native-conductor"
           python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-replay.py \
@@ -308,6 +314,20 @@ jobs:
             jq -e '.ok' "$root/queue/$phase/report.json"
             test -s "$root/queue/$phase/run.mp4"
           done
+      - name: Verify the queue-only capture
+        id: queue-cassette
+        if: ${{ !cancelled() && matrix.journey == 'queue-recovery' && steps.fixture.conclusion == 'success' }}
+        run: |
+          root="$RUNNER_TEMP/native-conductor/queue"
+          jq -e '.ok and .recorded.ok and .offscreen.offscreen and (.offscreen.windowVisible == false)' "$root/reference.json"
+          wf mimic verify "$root/cassette" --files
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() && steps.queue-cassette.conclusion == 'success' }}
+        with:
+          name: native-conductor-queue-recovery-cassette
+          path: ${{ runner.temp }}/native-conductor/queue/cassette
+          retention-days: 10
+          if-no-files-found: error
       - name: Inventory the migrated desktop fixture schema
         id: schema
         if: ${{ !cancelled() && matrix.journey == 'chat-recordings' && steps.fixture.conclusion == 'success' }}
@@ -414,7 +434,9 @@ jobs:
             exit 1
           fi
       - name: Publish scoped reports and recordings
-        if: ${{ always() && !cancelled() && matrix.journey == 'chat-recordings' }}
+        if: ${{ always() && !cancelled() && (matrix.journey == 'chat-recordings' || matrix.journey == 'queue-recovery') }}
+        env:
+          JOURNEY: ${{ matrix.journey }}
         run: |
           root="$RUNNER_TEMP/native-conductor"
           for phase in startup reference replay queue-resume queue-resume-replay mapper-scripted mapper-reopened mapper-no-quota-scripted mapper-no-quota-reopened \
@@ -469,9 +491,9 @@ jobs:
             cmp "$clean/report.json" "$(dirname "$bundle")/report.json"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: ${{ always() && !cancelled() && matrix.journey == 'chat-recordings' }}
+        if: ${{ always() && !cancelled() && (matrix.journey == 'chat-recordings' || matrix.journey == 'queue-recovery') }}
         with:
-          name: native-conductor-chat-recordings
+          name: ${{ matrix.journey == 'queue-recovery' && 'native-conductor-queue-recovery' || 'native-conductor-chat-recordings' }}
           path: ${{ runner.temp }}/native-conductor/bundles
           retention-days: 10
           if-no-files-found: warn

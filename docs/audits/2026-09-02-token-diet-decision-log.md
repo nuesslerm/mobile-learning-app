@@ -5072,3 +5072,7 @@ A frozen lockfile restore into an empty checkout restored both upstream skills i
 ### 2026-12-03 — Capture the retained terminal panel output
 
 One pinned offscreen terminal-history journey passed 12 browser inputs in 4.0 s and recorded 4.8 s of 1400×800 H.264. The fixture ran `pwd` in a disposable checkout, hid and reopened the terminal panel, and showed the original output. The cassette passed file verification. Its PTY calls included four writes and seven history persistence requests, all answered. The full command comparison took 0.05 s. The journey uses a disposable Zsh config and checks that it starts no chat-provider turn.
+
+### 2026-12-03 — Reap detached Electron helpers and add a single hosted queue target
+
+The orphan-helper regression reproduced a live listener after its group leader exited. The fix waits for the process group to exit and escalates after a four-second grace period. The synthetic listener then closed, and all eight targeted Conductor flow tests passed in 4.31 s. The queue marker planner took 4.5 ms locally and selected one recovery job. The existing fuzz marker still selects three seeds when prior coverage exists. Combining queue and parity selects the parity jobs with a single queue journey.

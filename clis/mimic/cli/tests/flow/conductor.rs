@@ -169,7 +169,7 @@ for before_shutdown, after_shutdown, clean in cases:
     child.poll.return_value = before_shutdown
     child.wait.return_value = after_shutdown
     child.returncode = after_shutdown
-    with patch.object(subprocess, "Popen", return_value=child), patch.object(os, "killpg"):
+    with patch.object(subprocess, "Popen", return_value=child), patch.object(os, "killpg", side_effect=ProcessLookupError):
         try:
             with process(["conductor-fixture"], {}, graceful=True):
                 pass
@@ -260,4 +260,70 @@ fn bridge(directory: &std::path::Path) -> std::path::PathBuf {
     let script = directory.join("wf-conductor-native");
     std::fs::write(&script, include_str!("../../src/conductor/native.py")).unwrap();
     script
+}
+
+#[test]
+fn electron_teardown_reaps_a_listener_after_the_group_leader_exits() {
+    // Given a worker whose helper ignores SIGTERM and outlives its parent.
+    let fixture = tempfile::tempdir().unwrap();
+    let launcher = fixture.path().join("launcher.py");
+    std::fs::write(&launcher, include_str!("../../src/electron/launcher.py")).unwrap();
+    let result = Command::new("python3")
+        .args(["-c", r#"
+import os
+from pathlib import Path
+import runpy
+import signal
+import socket
+import sys
+import time
+
+root = Path(sys.argv[1])
+launcher = sys.argv[2]
+sys.argv = [launcher, "wf", "wf-mimic", "", "", "", ""]
+process = runpy.run_path(launcher)["process"]
+ready = root / "port"
+helper = '''
+import pathlib, signal, socket, sys, time
+signal.signal(signal.SIGTERM, signal.SIG_IGN)
+with socket.socket() as listener:
+    listener.bind(("127.0.0.1", 0))
+    listener.listen()
+    pathlib.Path(sys.argv[1]).write_text(str(listener.getsockname()[1]))
+    time.sleep(20)
+'''
+leader = '''
+import pathlib, subprocess, sys, time
+subprocess.Popen([sys.executable, "-c", sys.argv[1], sys.argv[2]])
+deadline = time.monotonic() + 5
+while not pathlib.Path(sys.argv[2]).exists():
+    if time.monotonic() >= deadline:
+        raise SystemExit(1)
+    time.sleep(.01)
+'''
+
+pgid = None
+try:
+    # When the runner tears down the group after the leader has exited.
+    with process([sys.executable, "-c", leader, helper, ready], os.environ) as child:
+        pgid = child.pid
+        assert child.wait(timeout=6) == 0
+        port = int(ready.read_text())
+        with socket.create_connection(("127.0.0.1", port), timeout=.5):
+            pass
+    # Then the orphaned helper's listener is gone.
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=.5):
+            raise AssertionError("a fixture helper still owns its listener after teardown")
+    except ConnectionRefusedError:
+        pass
+finally:
+    if pgid is not None:
+        try:
+            os.killpg(pgid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+"#])
+        .arg(fixture.path()).arg(launcher).output().unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
 }
