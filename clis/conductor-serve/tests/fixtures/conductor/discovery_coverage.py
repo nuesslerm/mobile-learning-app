@@ -52,12 +52,12 @@ def read_coverage(path):
     return data["screens"]
 
 
-def save_coverage(path, screens, source_runs=(), *, routes=None, commands=()):
+def save_coverage(path, screens, source_runs=(), *, routes=None, commands=(), captures=None):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".tmp")
     index = {"schema": "desktop-discovery/1", "screens": screens, "sourceRuns": sorted(source_runs),
-             "routes": routes or {}, "commands": sorted(commands)}
+             "routes": routes or {}, "commands": sorted(commands), "captures": captures or {}}
     temporary.write_text(json.dumps(index, sort_keys=True))
     temporary.replace(path)
 

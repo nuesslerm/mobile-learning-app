@@ -478,6 +478,7 @@ def discover(args):
     coverage = root / "coverage.json"
     screens = {}
     routes = {}
+    captures = {}
     commands = set()
     source_runs = set()
     for previous in sorted(args.prior.glob("*/coverage.json")):
@@ -486,6 +487,10 @@ def discover(args):
         index = json.loads(previous.read_text())
         source_runs.update(index.get("sourceRuns", []))
         commands.update(index.get("commands", []))
+        for route, variants in index.get("captures", {}).items():
+            known = captures.setdefault(route, {})
+            for digest, recording in variants.items():
+                known.setdefault(digest, recording)
         for route, recording in index.get("routes", {}).items():
             routes.setdefault(route, recording)
     saved_baseline = args.prior / "baseline.json"
@@ -506,13 +511,17 @@ def discover(args):
             report = json.loads((paired / agent["decisions"]).read_text())
             recording = {"run": baseline["run"], "attempt": agent["attempt"], "artifact": "workspace-chat-attempts",
                          "video": agent["video"], "trace": agent["trace"], "cassette": agent["cassette"]}
+            manifest = paired / "verified-cassettes" / agent["cassette"]["path"] / "cassette.json"
+            recording["contentHash"] = json.loads(manifest.read_text())["content_hash"]
             baseline["routes"] = {}
             summarize_route(report["actions"], screens, baseline["routes"], recording)
     for route, recording in baseline.get("routes", {}).items():
         routes.setdefault(route, recording)
+        if digest := recording.get("contentHash"):
+            captures.setdefault(route, {}).setdefault(digest, recording)
     commands.update(baseline.get("recordedCommands", []))
     (root / "baseline.json").write_text(json.dumps(baseline, indent=2))
-    save_coverage(coverage, screens, source_runs, routes=routes, commands=commands)
+    save_coverage(coverage, screens, source_runs, routes=routes, commands=commands, captures=captures)
     task = json.loads((HERE / "workspace-chat.task.json").read_text())
     state = args.seed_state
     open_chats, closed_chats = DISCOVERY_SEEDS[state]
@@ -555,13 +564,21 @@ def discover(args):
                 verify_zero_exchange_segment(report, trace)
             elif has_input and not trace.stat().st_size:
                 raise ValueError("Missing discovery trace")
-            recording = {"run": task["hostedRun"], "attempt": identifier, "artifact": segment["artifact"]}
+            recording = {"run": task["hostedRun"], "attempt": identifier, "artifact": segment["artifact"],
+                         "cassette": segment["cassette"]}
             segment.update(summarize_route(report["actions"], screens, routes, recording))
+            if route := segment.get("route"):
+                variants = captures.setdefault(route, {})
+                digest = segment["contentHash"]
+                if digest in variants:
+                    segment["previousCapture"] = variants[digest]
+                else:
+                    variants[digest] = recording
             segment["newCommands"] = sorted(captured_commands - commands)
             commands.update(captured_commands)
             merge_coverage(screens, read_coverage(report_dir / "coverage.json"))
             changed = segment["newTransitions"] or segment["newCommands"]
-            save_coverage(coverage, screens, source_runs, routes=routes, commands=commands)
+            save_coverage(coverage, screens, source_runs, routes=routes, commands=commands, captures=captures)
             empty_segments = 0 if changed else empty_segments + 1
         except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
             segment["recordingError"] = type(error).__name__
