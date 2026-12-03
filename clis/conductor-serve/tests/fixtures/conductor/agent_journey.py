@@ -22,6 +22,15 @@ MODEL = "minimax/MiniMax-M3"
 BACK_CONTROLS = {"Back", "Close", "Home", "Cancel", "Escape"}
 
 
+WORKSPACE_CHAT_VIEW = """(() => {
+    const visible = el => el.checkVisibility({opacityProperty: true, visibilityProperty: true}) &&
+        el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0;
+    const tabs = document.querySelectorAll('[role="tablist"] button[role="tab"][aria-label^="Close chat"]');
+    const editors = document.querySelectorAll('[data-testid="composer-input"]');
+    return {visibleChatTabs: [...tabs].filter(visible).length, composerVisible: [...editors].some(visible)};
+})()"""
+
+
 class JourneyError(RuntimeError):
     """A diagnostic safe to include in a published synthetic journey report."""
 
@@ -196,6 +205,8 @@ def journey(args):
                         recovery = {"press": "Escape"} if ref == "escape" else {"tap": ref}
                 context = {"choices": choices, "recorded": {name: list(results) for name, results in known.items() if results},
                            "routeToFrontier": route, "previousFlows": discovery["previousFlows"]}
+            elif set(controls) == {"escape"} and state not in known["press Escape"]:
+                recovery = {"press": "Escape"}
             if discovery and not controls and not report["actions"] and time.monotonic() - started < 8:
                 time.sleep(0.5)
                 continue
@@ -262,6 +273,11 @@ def journey(args):
             elif "wait" in action:
                 time.sleep(1)
             else:
+                if task["flow"] == "workspace-chat":
+                    view = json.loads(call("eval", expression=WORKSPACE_CHAT_VIEW)["result"])
+                    record["workspaceView"] = view
+                    if view["visibleChatTabs"] != 2 or not view["composerVisible"]:
+                        continue
                 report["agentFinished"] = True
                 break
         else:
