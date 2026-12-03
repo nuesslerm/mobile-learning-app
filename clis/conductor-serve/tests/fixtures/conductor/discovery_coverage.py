@@ -23,6 +23,9 @@ def screen(snapshot):
     counts = {}
     landmarks = []
     for line in snapshot.splitlines():
+        named_panel = re.match(r'^\s*- (main|navigation|region|tabpanel) "([^"]+)"', line)
+        if named_panel:
+            landmarks.append(f"{named_panel[1]} {named_panel[2]}")
         if re.match(r'^\s*- (heading|dialog|tablist)\b', line):
             landmarks.append(re.sub(r'\s*\[ref=e\d+\]', '', line.strip()))
         if re.match(r'^\s*- (menu|menuitem|dialog|listbox)\b', line):
