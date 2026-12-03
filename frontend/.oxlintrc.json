@@ -263,10 +263,7 @@
       // RATCHET (only shrinks): existing JSX refs bound to React callbacks with dependencies
       "files": [
         "libraries/tamagui-design-system/src/ui/composites/marquee-label.tsx",
-        "libraries/tamagui-design-system/src/ui/ui/sheet.tsx",
-        "mla-tamagui/app/_layout.tsx",
-        "mla-tamagui/features/leetcode/ui/editor/EditorInput.tsx",
-        "mla-tamagui/features/leetcode/ui/editor/EditorPage.tsx"
+        "libraries/tamagui-design-system/src/ui/ui/sheet.tsx"
       ],
       "rules": { "mobile-learn/no-dependent-ref-callback": "off" }
     }

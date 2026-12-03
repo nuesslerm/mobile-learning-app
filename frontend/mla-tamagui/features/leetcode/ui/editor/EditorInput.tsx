@@ -1,4 +1,5 @@
 
+import { useLifetime } from '@lib/effects';
 import { normalizeText, type Language, type Reply } from '@lib/code-editor-api';
 import { Logger } from '@lib/logging';
 import { decode } from '@lib/webview-rpc';
@@ -607,40 +608,30 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
 
     const hostEvents = useRef({ syncDocument, syncSettings, sendCompletion, updateHydrated });
     hostEvents.current = { syncDocument, syncSettings, sendCompletion, updateHydrated };
-    const releaseHost = useRef<(() => void) | null>(null);
-    const epoch = useRef(0);
-    const bindEditorHost = useCallback((node: React.ComponentRef<typeof View> | null) => {
-      releaseHost.current?.();
-      releaseHost.current = null;
-      clearHydrationTimer();
-      const binding = ++epoch.current;
-      if (node) {
-        const unsubscribe = [
-          document.subscribe((origin) => hostEvents.current.syncDocument(origin)),
-          useEditorPreferencesStore.subscribe(() => hostEvents.current.syncSettings()),
-          useCodeEditorSettingsStore.subscribe(() => hostEvents.current.syncSettings()),
-          useAutocompleteSettingStore.subscribe(() => hostEvents.current.sendCompletion()),
-        ];
-        releaseHost.current = () => { for (const stop of unsubscribe) stop(); };
-        if (!hydratedRef.current) watchHydration();
-        return;
-      }
-
-      isReadyRef.current = false;
-      isInitializedRef.current = false;
-      queuedFocusRef.current = false;
-      queuedSelectionRef.current = null;
-      queuedTextRef.current = null;
-      caretDragRef.current?.drag.cancel();
-      caretDragRef.current = null;
-      hostEvents.current.updateHydrated(false);
-      queueMicrotask(() => {
-        if (epoch.current !== binding) return;
+    // The document and the bridge are this editor's own for its whole life: it follows them from when it appears until it leaves.
+    useLifetime(() => {
+      const unsubscribe = [
+        document.subscribe((origin) => hostEvents.current.syncDocument(origin)),
+        useEditorPreferencesStore.subscribe(() => hostEvents.current.syncSettings()),
+        useCodeEditorSettingsStore.subscribe(() => hostEvents.current.syncSettings()),
+        useAutocompleteSettingStore.subscribe(() => hostEvents.current.sendCompletion()),
+      ];
+      if (!hydratedRef.current) watchHydration();
+      return () => {
+        for (const stop of unsubscribe) stop();
+        clearHydrationTimer();
+        isReadyRef.current = false;
+        isInitializedRef.current = false;
+        queuedFocusRef.current = false;
+        queuedSelectionRef.current = null;
+        queuedTextRef.current = null;
+        caretDragRef.current?.drag.cancel();
+        caretDragRef.current = null;
         apiBridge.close();
         completionListenerRef.current?.();
         completionListenerRef.current = null;
-      });
-    }, [apiBridge, clearHydrationTimer, document, watchHydration]);
+      };
+    });
 
     const logColdStart = () => {
       const report = coldStartRef.current?.take({ evalMs: pageEvalMsRef.current });
@@ -798,7 +789,7 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
     );
 
     return (
-      <View ref={bindEditorHost} testID={testID ?? 'CodeEditorContainer'} style={[{ flex: 1, overflow: 'hidden', borderRadius: canvas ? 0 : 7 }, { backgroundColor }]}>
+      <View testID={testID ?? 'CodeEditorContainer'} style={[{ flex: 1, overflow: 'hidden', borderRadius: canvas ? 0 : 7 }, { backgroundColor }]}>
         <EditorPage nativeRef={webViewRef} source={source} canvas={canvas} beforeLoad={bootstrapScript}
           backgroundColor={backgroundColor} onData={handleMessage} onTerminate={() => {
             isReadyRef.current = false;

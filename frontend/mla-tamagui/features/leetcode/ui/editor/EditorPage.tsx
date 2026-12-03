@@ -1,5 +1,6 @@
+import { useLifetime } from '@lib/effects';
 import { Logger } from '@lib/logging';
-import { createContext, useCallback, useContext, useId, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode, type Ref, type RefObject } from 'react';
+import { createContext, useCallback, useContext, useId, useRef, useState, useSyncExternalStore, type ReactNode, type Ref, type RefObject } from 'react';
 import { Platform, StyleSheet, UIManager, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Portal, PortalHost, PortalProvider } from 'react-native-teleport';
@@ -80,10 +81,12 @@ function PhysicalPage({ source, bind, onData, onStart, beforeLoad, backgroundCol
 }
 
 function ResidentPage({ page, source }: { page: Page; source: Source }) {
+  const shown = useRef(page);
+  shown.current = page;
   const bind = useCallback((view: WebView | null) => {
-    page.native = view;
-    if (page.owner) page.owner.props.current.nativeRef.current = view;
-  }, [page]);
+    shown.current.native = view;
+    if (shown.current.owner) shown.current.owner.props.current.nativeRef.current = view;
+  }, []);
   return <Portal hostName={page.owner?.host ?? parked} style={StyleSheet.absoluteFill}>
     <PhysicalPage source={source} bind={bind} canvas backgroundColor={page.owner?.props.current.backgroundColor}
       onStart={() => {
@@ -131,6 +134,16 @@ export function PreparedEditorPages({ children, getSource }: { children: ReactNo
   return <>{children}</>;
 }
 
+/** The place a resident page is drawn in: it claims the page while it is on screen and hands it back when it leaves. */
+function ResidentHost({ pages, host, props }: { pages: NonNullable<React.ContextType<typeof Pages>>; host: string; props: RefObject<PageProps> }) {
+  useLifetime(() => pages.attach({ host, props }));
+  return (
+    <View collapsable={false} style={fill}>
+      <PortalHost name={host} style={fill} />
+    </View>
+  );
+}
+
 export function EditorPage(props: PageProps) {
   const pages = useContext(Pages);
   const host = useId();
@@ -139,15 +152,6 @@ export function EditorPage(props: PageProps) {
   const { source, nativeRef } = props;
   const resident = props.canvas && pages && ('uri' in source && 'uri' in pages.source
     ? source.uri === pages.source.uri : 'html' in source && 'html' in pages.source && source.html === pages.source.html);
-  const releaseHost = useRef<(() => void) | undefined>(undefined);
-  const bindResidentHost = useCallback((view: ComponentRef<typeof View> | null) => {
-    releaseHost.current?.();
-    releaseHost.current = view && pages ? pages.attach({ host, props: latest }) : undefined;
-  }, [host, pages]);
-  if (resident) return (
-    <View ref={bindResidentHost} collapsable={false} style={fill}>
-      <PortalHost name={host} style={fill} />
-    </View>
-  );
+  if (resident) return <ResidentHost pages={pages} host={host} props={latest} />;
   return <PhysicalPage {...props} bind={nativeRef} onStart={props.onLoadStart} />;
 }

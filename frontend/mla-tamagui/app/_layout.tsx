@@ -6,13 +6,14 @@ import '../lib/logger';
 // Second, so a throw while the imports below evaluate is still logged as app.crash.
 import '@lib/app-platform/crashHandlerBoot';
 
+import { useLifetime } from '@lib/effects';
 import { appConfig } from '@lib/app-config';
 import { useHeaderHeightStore } from '@lib/navigation';
 import { RootProvider } from '@lib/skin/ui';
 import { Stack, ThemeProvider, router, useGlobalSearchParams, useNavigationContainerRef } from 'expo-router';
 import { getRouteInfoFromState } from 'expo-router/build/global-state/getRouteInfoFromState';
-import { useCallback, useRef } from 'react';
-import { Platform, type View } from 'react-native';
+import { useRef } from 'react';
+import { Platform } from 'react-native';
 import { FadeIn, FadeOut } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Toaster } from 'sonner-native';
@@ -97,11 +98,8 @@ export default function RootLayout() {
   const routeTree = useBuoyRouteTree();
   const buoyRouteTree = PreviewTools ? routeTree : null;
   const initialPathHandled = useRef(false);
-  const detachRoot = useRef<(() => void) | undefined>(undefined);
-  const attachRoot = useCallback((root: View | null) => {
-    detachRoot.current?.();
-    detachRoot.current = undefined;
-    if (!root) return;
+  // The route tree is the build's own and the navigation ref never changes: both are read once, as the root appears.
+  useLifetime(() => {
     const stopChrome = observeAppChrome();
     const stopBuoy = PreviewTools ? registerBuoyRouteTree(buoyRouteTree) : undefined;
     const stopLogging = observeRouteChanges(
@@ -127,15 +125,15 @@ export default function RootLayout() {
         if (Platform.OS !== 'web' && pathname === '/' && route && route !== '/') router.replace(route);
       },
     );
-    detachRoot.current = () => {
+    return () => {
       stopLogging();
       stopBuoy?.();
       stopChrome?.();
     };
-  }, [navigation, buoyRouteTree]);
+  });
 
   return (
-    <SafeAreaProvider ref={attachRoot}>
+    <SafeAreaProvider>
       <NavigationTouchBoundary>
         <RootProvider>
             {/* Headers are ON here. The leetcode routes set their own titles
