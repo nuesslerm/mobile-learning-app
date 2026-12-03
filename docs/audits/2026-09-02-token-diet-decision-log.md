@@ -4858,3 +4858,7 @@ Hosted D9 spent over five minutes preparing a third simulator with Expo Go solel
 ## 2026-12-03 · Skip redundant model calls on the sole return path (#108)
 
 On a headless Chromium fixture the real OpenCode explorer chose Files, History, Changes and Chats. Each screen had one way back to Home. The original run made eight planner decisions. The revised run let OpenCode choose all four branches and used the sole visible return control directly four times, rechecking its ref each time. Both runs recorded all eight transitions and eight verified Mimic exchanges in order. With one run per version, observed video durations were 60.00 s and 20.36 s. Each resumed from its saved coverage with zero model calls and zero taps. A separate five-branch regression also passed with all 15 expected inputs.
+
+## 2026-12-03 · Reveal the transcript controls before opening message menus (#108)
+
+The hosted message-menu case failed to tap the first reply's actions. Its recording showed only the latest reply's footer. In attached Chromium with hover-dependent reply controls, the old fixture timed out opening the first menu. The revised shared fixture taps each reply before opening its menu, then checks the exact earlier and latest menu contents. The same browser fixture passed with five recorded inputs in 2.05 s and produced 2.32 s of H.264. Hosted verification on the pinned renderer remains open.
