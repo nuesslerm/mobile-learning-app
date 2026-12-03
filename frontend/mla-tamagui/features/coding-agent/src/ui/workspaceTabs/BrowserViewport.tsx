@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { Image, View, type GestureResponderEvent } from 'react-native';
 
 const initial = { zoom: 1, left: 0, top: 0 };
@@ -30,7 +30,9 @@ export function BrowserViewport({
   } | null>(null);
   const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const clearHold = () => clearTimeout(hold.current);
-  useEffect(() => clearHold, []);
+  const bindViewport = useCallback((view: ComponentRef<typeof View> | null) => {
+    if (!view) clearTimeout(hold.current);
+  }, []);
   function move(zoom: number, x: number, y: number) {
     const left = Math.max(viewport.width * (1 - zoom), Math.min(0, x));
     const top = Math.max(viewport.height * (1 - zoom), Math.min(0, y));
@@ -79,6 +81,7 @@ export function BrowserViewport({
   }
   return (
     <View
+      ref={bindViewport}
       accessibilityLabel="Desktop browser viewport"
       style={{ flex: 1, overflow: 'hidden' }}
       onLayout={(e) => {

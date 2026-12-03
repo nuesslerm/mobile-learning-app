@@ -1,17 +1,13 @@
 import { RcaUnavailable, WorktreeMissing } from '../domain/t3Mobile';
-import { BackHandler, Linking, Platform } from 'react-native';
+import { BackHandler, Linking, Platform, View } from 'react-native';
 import { type SourceCommit } from '@lib/skin';
 import { SourceControl } from '@lib/skin/ui';
 import { Logger } from '@lib/logging';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   CheckoutHeadChanged,
   parsePullRequestReference,
-  type CheckoutPullRequest,
-  type CheckoutFile,
   type CheckoutBranches,
-  type CheckoutChanges,
-  type CheckoutCommit,
   type CheckoutHistory,
   type HistoryCursor,
 } from '../domain/checkoutHistory';
@@ -19,50 +15,41 @@ import { buildMobileDiffLines } from '../domain/diff/mobile-diff-lines';
 import type { Pairing } from '../domain/mobile';
 import type { T3MobilePort } from '../domain/t3Mobile';
 import type { CheckoutRow } from '../domain/workspaceCatalog';
+import { useCheckoutChanges, useCheckoutCommit, useCheckoutFile, useCheckoutPullRequest } from '../state/sourceControlQueries';
 
-export function T3SourceControl({
-  api,
-  pair,
-  checkout,
-  backLabel,
-  onBack,
-}: {
+type SourceControlProps = {
   api: T3MobilePort;
   pair: Pairing;
   checkout: CheckoutRow;
   backLabel?: string;
   onBack: (branchMayHaveChanged: boolean) => void;
-}) {
+};
+
+export function T3SourceControl(props: SourceControlProps) {
+  return <CheckoutSourceControl key={props.checkout.id} {...props} />;
+}
+
+function CheckoutSourceControl({ api, pair, checkout, backLabel, onBack }: SourceControlProps) {
   const [page, setPage] = useState<'changes' | 'commits' | 'detail'>('changes');
   const [tab, setTab] = useState<'changes' | 'pr'>('changes');
-  const [pullRequest, setPullRequest] = useState<CheckoutPullRequest>();
-  const [prError, setPrError] = useState<string>();
-  const [prRevision, reloadPr] = useState(0);
-  useEffect(() => {
-    if (tab !== 'pr') return;
-    const controller = new AbortController();
-    setPullRequest(undefined);
-    setPrError(undefined);
-    api.checkoutPullRequest(pair, checkout.id, controller.signal).then(result => {
-      if (!controller.signal.aborted) setPullRequest(result);
-    }).catch(cause => {
-      if (controller.signal.aborted) return;
-      Logger.withError(cause).warn('coding_agent.checkout_pull_request_failed');
-      setPrError('Could not load pull request.');
-    });
-    return () => controller.abort();
-  }, [api, pair, checkout.id, tab, prRevision]);
+  const target = { api, pair, checkoutId: checkout.id };
+  const pr = useCheckoutPullRequest(target, tab === 'pr');
+  const [prOpenError, setPrOpenError] = useState<string>();
+  const pullRequest = pr.isFetching ? undefined : pr.data;
+  const prError = prOpenError ?? (pr.isError ? 'Could not load pull request.' : undefined);
   const [selected, setSelected] = useState<SourceCommit>();
-  const [changes, setChanges] = useState<CheckoutChanges>();
-  const [detail, setDetail] = useState<CheckoutCommit>();
-  const [busy, setBusy] = useState(true);
-  const [notice, setNotice] = useState<string>();
-  const [refreshNumber, refresh] = useState(0);
+  const { result: comparison, remember: rememberChanges } = useCheckoutChanges(target, page === 'changes');
+  const selectedCommit = useCheckoutCommit(target, page === 'detail' ? selected?.sha : undefined);
+  const changes = comparison.data;
+  const detail = selectedCommit.isFetching ? undefined : selectedCommit.data;
+  const currentPage = page === 'detail' ? selectedCommit : comparison;
+  const busy = currentPage.isFetching || currentPage.isPending;
+  const cause = currentPage.error;
+  const notice = cause
+    ? cause instanceof WorktreeMissing || cause instanceof RcaUnavailable ? cause.message : 'Could not load changes.'
+    : undefined;
   const [fileIndex, selectFile] = useState<number>();
   const [viewed, setViewed] = useState<Set<string>>(new Set());
-  const [fileData, setFileData] = useState<CheckoutFile>();
-  const [fileError, setFileError] = useState(false);
-  const [retryNumber, retryFile] = useState(0);
   const files = page === 'detail' ? detail?.files : changes?.comparison?.files;
   const file = fileIndex === undefined ? undefined : files?.[fileIndex];
   const head = page === 'detail' ? selected?.sha : changes?.head;
@@ -70,42 +57,15 @@ export function T3SourceControl({
     page === 'detail' ? selected?.parent : changes?.comparison?.baseOid;
   const scope = page === 'detail' ? selected?.sha : changes?.head;
   const viewedKey = (path: string) => JSON.stringify([scope, base, path]);
+  const fileRequest = file && head && (page !== 'changes' || base)
+    ? { head, base: base ?? undefined, path: file.path, oldPath: file.orig_path }
+    : undefined;
+  const fileQuery = useCheckoutFile(target, fileRequest);
+  const fileData = fileQuery.isFetching ? undefined : fileQuery.data;
+  const fileError = !!file && (!fileRequest || fileQuery.isError);
   function openFile(index: number) {
-    if (index === fileIndex) return;
-    setFileData(undefined);
-    setFileError(false);
-    selectFile(index);
+    if (index !== fileIndex) selectFile(index);
   }
-  useEffect(() => {
-    if (!file) return;
-    if (!head || (page === 'changes' && !base)) {
-      setFileError(true);
-      return;
-    }
-    const controller = new AbortController();
-    void api
-      .checkoutFile(
-        pair,
-        checkout.id,
-        {
-          head,
-          base: base ?? undefined,
-          path: file.path,
-          oldPath: file.orig_path,
-        },
-        controller.signal
-      )
-      .then((data) => {
-        if (!controller.signal.aborted) setFileData(data);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          Logger.warn('coding_agent.checkout_file_failed');
-          setFileError(true);
-        }
-      });
-    return () => controller.abort();
-  }, [api, pair, checkout.id, file, head, base, page, retryNumber]);
   const lines = useMemo(
     () =>
       fileData?.kind === 'text'
@@ -132,53 +92,6 @@ export function T3SourceControl({
     else if (switchPending.current) exitAfterSwitch.current = true;
     else onBack(refreshCatalogOnExit.current);
   }, [fileIndex, page, onBack]);
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    const subscription = BackHandler.addEventListener(
-      'hardwareBackPress',
-      () => {
-        back();
-        return true;
-      }
-    );
-    return () => subscription.remove();
-  }, [back]);
-
-  useEffect(() => {
-    if (page === 'commits') return;
-    const controller = new AbortController();
-    setBusy(true);
-    setNotice(undefined);
-    const read = async () => {
-      if (page === 'changes') {
-        const result = await api.checkoutChanges(
-          pair,
-          checkout.id,
-          controller.signal
-        );
-        if (!controller.signal.aborted) setChanges(result);
-      } else if (selected) {
-        const result = await api.checkoutCommit(
-          pair,
-          checkout.id,
-          selected.sha,
-          controller.signal
-        );
-        if (!controller.signal.aborted) setDetail(result);
-      }
-    };
-    void read()
-      .catch((cause) => {
-        if (controller.signal.aborted) return;
-        Logger.warn('coding_agent.checkout_comparison_failed');
-        setNotice(cause instanceof WorktreeMissing || cause instanceof RcaUnavailable ? cause.message : 'Could not load changes.');
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setBusy(false);
-      });
-    return () => controller.abort();
-  }, [api, pair, checkout.id, selected, page, refreshNumber]);
-
   const request = useRef<AbortController | undefined>(undefined);
   const [history, setHistory] = useState<CheckoutHistory>();
   const [loading, setLoading] = useState(true);
@@ -240,19 +153,31 @@ export function T3SourceControl({
     [api, pair, checkout.id]
   );
 
-  useEffect(() => {
-    return () => {
-      request.current?.abort();
-      request.current = undefined;
-    };
-  }, []);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [branches, setBranches] = useState<CheckoutBranches>();
   const [branchError, setBranchError] = useState<string>();
   const [switchError, setSwitchError] = useState<string>();
   const [switching, setSwitching] = useState(false);
   const branchRequest = useRef<AbortController | undefined>(undefined);
-  useEffect(() => () => branchRequest.current?.abort(), [checkout.id]);
+  const subscriptions = useRef<ReturnType<typeof BackHandler.addEventListener> | null>(null);
+  const onHardwareBack = useRef(back);
+  onHardwareBack.current = back;
+  const bindSourceControl = useCallback((view: ComponentRef<typeof View> | null) => {
+    subscriptions.current?.remove();
+    subscriptions.current = null;
+    if (!view) {
+      request.current?.abort();
+      request.current = undefined;
+      branchRequest.current?.abort();
+      branchRequest.current = undefined;
+    } else if (Platform.OS === 'android') {
+      subscriptions.current = BackHandler.addEventListener('hardwareBackPress', () => {
+        onHardwareBack.current();
+        return true;
+      });
+    }
+  }, []);
+
   function closeBranches() {
     branchRequest.current?.abort();
     setPickerOpen(false);
@@ -285,7 +210,7 @@ export function T3SourceControl({
     setSwitching(true);
     try {
       const moved = await api.switchCheckoutBranch(pair, checkout.id, branch, controller.signal);
-      if (!controller.signal.aborted) setChanges({ ...moved, comparison: null });
+      if (!controller.signal.aborted) rememberChanges({ ...moved, comparison: null });
     } catch (cause) {
       if (!controller.signal.aborted) {
         Logger.warn('coding_agent.switch_checkout_branch_failed');
@@ -302,7 +227,7 @@ export function T3SourceControl({
           request.current?.abort();
           request.current = undefined;
           setHistory(undefined);
-          refresh((n) => n + 1);
+          if (page === 'changes') void comparison.refetch();
         }
       }
     }
@@ -312,122 +237,118 @@ export function T3SourceControl({
       ? { head: history.head, offset: history.nextOffset }
       : null;
   return (
-    <SourceControl
-      backLabel={backLabel}
-      tab={tab}
-      selectTab={next => {
-        if (next !== tab) {
-          setPullRequest(undefined);
-          setPrError(undefined);
+    <View ref={bindSourceControl} style={hostStyle}>
+      <SourceControl
+        backLabel={backLabel}
+        tab={tab}
+        selectTab={next => {
+          setPrOpenError(undefined);
           setTab(next);
-        }
-      }}
-      prPanel={{
-        result: pullRequest,
-        parseReference: parsePullRequestReference,
-        link: async number => {
-          try {
-            await api.linkCheckoutPullRequest(pair, checkout.id, number);
-          } catch (cause) {
-            Logger.withError(cause).warn('coding_agent.checkout_link_pull_request_failed');
-            throw cause;
-          }
-          reloadPr(n => n + 1);
-        },
-        error: prError,
-        refresh: () => reloadPr(n => n + 1),
-        open: url => {
-          Linking.openURL(url).catch(cause => {
-            Logger.withError(cause).warn('coding_agent.checkout_pull_request_open_failed');
-            setPrError('Could not open pull request.');
-          });
-        },
-      }}
-      openFile={openFile}
-      openBranches={() => void openBranches()}
-      switchingBranch={switching}
-      picker={pickerOpen ? {
-        branches: branches?.branches,
-        current: branches?.current,
-        truncated: branches?.truncated,
-        error: branchError,
-        retry: () => void openBranches(),
-        close: closeBranches,
-        select: (name) => void selectBranch(name),
-      } : undefined}
-      review={
-        file && files && fileIndex !== undefined
-          ? {
-              files,
-              index: fileIndex,
-              branch: page === 'changes',
-              viewed: new Set(
-                files
-                  .filter((f) => viewed.has(viewedKey(f.path)))
-                  .map((f) => f.path)
-              ),
-              lines,
-              loading: !fileData && !fileError,
-              message: fileError
-                ? 'Could not load file diff.'
-                : fileData?.kind === 'binary'
-                  ? 'Binary file'
-                  : fileData?.kind === 'tooLarge'
-                    ? 'File is too large to preview.'
-                    : undefined,
-              retry: fileError
-                ? () => {
-                    setFileError(false);
-                    retryFile((n) => n + 1);
-                  }
-                : undefined,
-              back,
-              select: openFile,
-              toggleViewed: () =>
-                mark(file.path, !viewed.has(viewedKey(file.path))),
-              advance: () => {
-                if (page === 'changes') mark(file.path, true);
-                openFile((fileIndex + 1) % files.length);
-              },
+        }}
+        prPanel={{
+          result: pullRequest,
+          parseReference: parsePullRequestReference,
+          link: async number => {
+            try {
+              await api.linkCheckoutPullRequest(pair, checkout.id, number);
+            } catch (cause) {
+              Logger.withError(cause).warn('coding_agent.checkout_link_pull_request_failed');
+              throw cause;
             }
-          : undefined
-      }
-      page={page}
-      selected={selected}
-      detail={detail}
-      comparison={changes?.comparison}
-      openHistory={() => {
-        setPage('commits');
-        if (!history && !request.current) void load(null);
-      }}
-      openCommit={(commit) => {
-        setSelected(commit);
-        setDetail(undefined);
-        setPage('detail');
-      }}
-      head={
-        page === 'commits'
-          ? (history?.head ?? changes?.head ?? null)
-          : (changes?.head ?? null)
-      }
-      branch={
-        page === 'commits' && history
-          ? history.branch
-          : changes
-            ? changes.branch
-            : checkout.branch
-      }
-      commits={history?.commits ?? []}
-      loading={page === 'commits' ? loading : busy}
-      loadingMore={loadingMore}
-      error={page === 'commits' ? error : switchError ?? notice}
-      onBack={back}
-      onRefresh={() => {
-        setSwitchError(undefined);
-        if (page === 'commits') void load(null);
-        else refresh((n) => n + 1);
-      }}
-      onLoadMore={cursor ? () => void load(cursor) : undefined}
-    />
+            await pr.refetch();
+          },
+          error: prError,
+          refresh: () => { setPrOpenError(undefined); void pr.refetch(); },
+          open: url => {
+            Linking.openURL(url).catch(cause => {
+              Logger.withError(cause).warn('coding_agent.checkout_pull_request_open_failed');
+              setPrOpenError('Could not open pull request.');
+            });
+          },
+        }}
+        openFile={openFile}
+        openBranches={() => void openBranches()}
+        switchingBranch={switching}
+        picker={pickerOpen ? {
+          branches: branches?.branches,
+          current: branches?.current,
+          truncated: branches?.truncated,
+          error: branchError,
+          retry: () => void openBranches(),
+          close: closeBranches,
+          select: (name) => void selectBranch(name),
+        } : undefined}
+        review={
+          file && files && fileIndex !== undefined
+            ? {
+                files,
+                index: fileIndex,
+                branch: page === 'changes',
+                viewed: new Set(
+                  files
+                    .filter((f) => viewed.has(viewedKey(f.path)))
+                    .map((f) => f.path)
+                ),
+                lines,
+                loading: !fileData && !fileError,
+                message: fileError
+                  ? 'Could not load file diff.'
+                  : fileData?.kind === 'binary'
+                    ? 'Binary file'
+                    : fileData?.kind === 'tooLarge'
+                      ? 'File is too large to preview.'
+                      : undefined,
+                retry: fileError && fileRequest ? () => { void fileQuery.refetch(); } : undefined,
+                back,
+                select: openFile,
+                toggleViewed: () =>
+                  mark(file.path, !viewed.has(viewedKey(file.path))),
+                advance: () => {
+                  if (page === 'changes') mark(file.path, true);
+                  openFile((fileIndex + 1) % files.length);
+                },
+              }
+            : undefined
+        }
+        page={page}
+        selected={selected}
+        detail={detail}
+        comparison={changes?.comparison}
+        openHistory={() => {
+          setPage('commits');
+          if (!history && !request.current) void load(null);
+        }}
+        openCommit={(commit) => {
+          setSelected(commit);
+          setPage('detail');
+        }}
+        head={
+          page === 'commits'
+            ? (history?.head ?? changes?.head ?? null)
+            : (changes?.head ?? null)
+        }
+        branch={
+          page === 'commits' && history
+            ? history.branch
+            : changes
+              ? changes.branch
+              : checkout.branch
+        }
+        commits={history?.commits ?? []}
+        loading={page === 'commits' ? loading : busy}
+        loadingMore={loadingMore}
+        error={page === 'commits' ? error : switchError ?? notice}
+        onBack={back}
+        onRefresh={() => {
+          setSwitchError(undefined);
+          if (page === 'commits') void load(null);
+          else if (page === 'detail' && selected) void selectedCommit.refetch();
+          else if (page === 'changes') void comparison.refetch();
+        }}
+        onLoadMore={cursor ? () => void load(cursor) : undefined}
+      />
+    </View>
   );
 }
+
+const hostStyle = { flex: 1 };

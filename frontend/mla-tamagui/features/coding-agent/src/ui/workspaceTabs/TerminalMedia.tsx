@@ -1,5 +1,5 @@
 import { pickTerminalImage } from './pickTerminalImage';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, View } from 'react-native';
 import {
   AudioQuality,
@@ -48,22 +48,17 @@ export function TerminalMedia({
     recorder = useAudioRecorder(options);
   const [recording, setRecording] = useState(false),
     [busy, setBusy] = useState(false);
-  const live = useRef(true),
+  const live = useRef(false),
     working = useRef(false),
     held = useRef(false),
     holdStart = useRef<Promise<void> | null>(null);
-  useEffect(() => {
-    live.current = true;
-    return () => {
-      live.current = false;
-      if (recorder.isRecording)
-        void recorder
-          .stop()
-          .then(() => setAudioModeAsync({ allowsRecording: false }))
-          .catch((e) =>
-            Logger.withError(e).warn('coding_agent.audio_stop_failed')
-          );
-    };
+  const bindMedia = useCallback((view: ComponentRef<typeof View> | null) => {
+    live.current = view !== null;
+    if (!view && recorder.isRecording && !working.current)
+      void recorder
+        .stop()
+        .then(() => setAudioModeAsync({ allowsRecording: false }))
+        .catch((error) => Logger.withError(error).warn('coding_agent.audio_stop_failed'));
   }, [recorder]);
   const failure = (cause: unknown, fallback: string) => {
     if (live.current) notify(cause instanceof Error ? cause.message : fallback);
@@ -93,7 +88,7 @@ export function TerminalMedia({
     try {
       if (recorder.isRecording) {
         await recorder.stop();
-        setRecording(false);
+        if (live.current) setRecording(false);
         await setAudioModeAsync({ allowsRecording: false });
         if (!recorder.uri) throw new Error('The recording could not be read.');
         const { File } = await import('expo-file-system');
@@ -107,6 +102,7 @@ export function TerminalMedia({
       } else {
         if (!(await requestRecordingPermissionsAsync()).granted)
           throw new Error('Allow microphone access in Settings to dictate.');
+        if (!live.current) return;
         await setAudioModeAsync({
           allowsRecording: true,
           playsInSilentMode: true,
@@ -115,6 +111,8 @@ export function TerminalMedia({
         if (live.current) {
           recorder.record();
           setRecording(true);
+        } else {
+          await setAudioModeAsync({ allowsRecording: false });
         }
       }
     } catch (e) {
@@ -128,7 +126,7 @@ export function TerminalMedia({
     }
   }
   return (
-    <View style={{ flexDirection: 'row', gap: 5, alignItems: 'center' }}>
+    <View ref={bindMedia} style={{ flexDirection: 'row', gap: 5, alignItems: 'center' }}>
       <TabControl
         label="Attach image"
         disabled={!editable || busy || recording}

@@ -1,12 +1,9 @@
 import { Button, ScreenHeader, Spinner, Text } from '@lib/skin/ui';
-import { Logger } from '@lib/logging';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { RcaUnavailable, WorktreeMissing } from '../domain/t3Mobile';
-import type { Pairing } from '../domain/mobile';
-import { chatRoute, type CheckoutRow } from '../domain/workspaceCatalog';
+import { chatRoute } from '../domain/workspaceCatalog';
+import { useChatCheckout } from '../state/sourceControlQueries';
 import { useCodingAgentPorts } from '../state/ports';
 import { T3SourceControl } from './T3SourceControl';
 
@@ -16,40 +13,7 @@ export function ChatSourceControl() {
     thread?: string;
     checkoutId?: string;
   }>();
-  const [target, setTarget] = useState<{ pair: Pairing; row: CheckoutRow }>();
-  const [error, setError] = useState('');
-  const [attempt, retry] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    setTarget(undefined);
-    setError('');
-    async function load() {
-      if (!api || (!thread && !checkoutId)) {
-        setError('Open Source Control from a chat.');
-        return;
-      }
-      const pair = await api.restore();
-      if (controller.signal.aborted) return;
-      if (!pair) {
-        setError('Pair a desktop to open Source Control.');
-        return;
-      }
-      const row = !thread ? (await api.workspaces(pair, controller.signal)).checkouts.find(row => row.id===checkoutId) : await api.threadCheckout(
-        pair,
-        thread,
-        checkoutId,
-        controller.signal
-      );
-      if (!row || row.missing) throw new WorktreeMissing();
-      if (!controller.signal.aborted) setTarget({ pair, row });
-    }
-    load().catch((cause) => {
-      if (controller.signal.aborted) return;
-      Logger.withError(cause).warn('coding_agent.t3.thread_checkout_failed');
-      setError(cause instanceof WorktreeMissing || cause instanceof RcaUnavailable ? cause.message : 'Could not load this chat’s checkout.');
-    });
-    return () => controller.abort();
-  }, [api, thread, checkoutId, attempt]);
+  const { target, error, reload } = useChatCheckout(api, thread, checkoutId);
   function back() {
     if (router.canGoBack()) router.back();
     else
@@ -81,7 +45,7 @@ export function ChatSourceControl() {
           <View role="alert">
             <Text>{error}</Text>
           </View>
-          <Button label="Try again" onPress={() => retry((n) => n + 1)} />
+          <Button label="Try again" onPress={() => { if (api && (thread || checkoutId)) void reload(); }} />
         </>
       ) : (
         <Spinner accessibilityLabel="Loading checkout" />
