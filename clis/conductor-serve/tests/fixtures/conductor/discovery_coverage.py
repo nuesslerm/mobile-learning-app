@@ -143,6 +143,7 @@ def compare_sessions(root, expected_seeds):
         for segment in segments:
             recording = {"seed": state, "run": session["run"], "artifact": segment["artifact"],
                          "attempt": segment["attempt"], "cassette": segment.get("cassette")}
+            recording.update({key: segment[key] for key in ("video", "trace", "decisions") if key in segment})
             if "error" in segment or "recordingError" in segment:
                 seeds[state]["unclassifiedAttempts"].append(recording)
                 continue
@@ -159,6 +160,9 @@ def compare_sessions(root, expected_seeds):
             routes = flows.setdefault(session["flow"], {})
             captures = routes.setdefault(segment["route"], {})
             attempts = captures.setdefault(segment["contentHash"], [])
+            for key in ("previousRecording", "previousCapture"):
+                if key in segment:
+                    recording[key] = segment[key]
             attempts.append(recording)
     return {"seeds": seeds, "missingSeeds": sorted(set(expected_seeds) - seeds.keys()), "flows": flows}
 
