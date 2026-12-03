@@ -2,7 +2,7 @@ import type { ThreadId } from '@app/remote-chat-agent-contracts/orchestration';
 import { Logger } from '@lib/logging';
 import { Stack } from '@lib/skin/layout';
 import { Button, CompactHeader, ListItem, SegmentedControl, Sheet, SheetScroll, Text, TextField } from '@lib/skin/ui';
-import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useCodingAgentPorts } from '../state/ports';
@@ -13,6 +13,7 @@ import {
   type ModelSelection,
   type RuntimeMode,
 } from '../domain';
+import { useStoredToken } from '../state/useTokenStored';
 import { useThreadCommands } from '../state/useThreadCommands';
 import { useComposerStore } from '../state/composerStore';
 import { useGatewayStore } from '../state/gatewayStore';
@@ -110,20 +111,10 @@ export function ThreadSettingsSheet({ threadId }: { threadId: ThreadId }): React
 
 function ThreadSettingsToken() {
   const { tokenStore } = useCodingAgentPorts();
-  const [token, setToken] = useState('');
+  const { stored, saved } = useStoredToken(tokenStore);
+  const [draft, setDraft] = useState<string | null>(null);
+  const token = draft ?? stored ?? '';
   const [saving, setSaving] = useState(false);
-  const currentRead = useRef<symbol | null>(null);
-  const bind = useCallback((view: ComponentRef<typeof View> | null) => {
-    currentRead.current = null;
-    if (!view) return;
-    const read = Symbol();
-    currentRead.current = read;
-    void tokenStore.read().then((value) => {
-      if (currentRead.current === read) setToken(value ?? '');
-    }).catch((cause) => {
-      Logger.withError(cause).warn('coding-agent.settings.token_read_failed');
-    });
-  }, [tokenStore]);
 
   const handleSaveToken = async () => {
     setSaving(true);
@@ -133,6 +124,7 @@ function ThreadSettingsToken() {
       } else {
         await tokenStore.write(token);
       }
+      saved(token);
       Logger.info('coding-agent.settings.token_saved', {
         cleared: token.length === 0,
       });
@@ -144,13 +136,10 @@ function ThreadSettingsToken() {
   };
 
   return (
-    <View ref={bind}>
+    <View>
       <Stack gap="xs">
         <Text variant="strong" testID="ThreadSettingsTokenSection">API token</Text>
-        <TextField testID="ThreadSettingsToken" placeholder="Masked token" secure value={token} onChangeText={(next) => {
-          currentRead.current = null;
-          setToken(next);
-        }} />
+        <TextField testID="ThreadSettingsToken" placeholder="Masked token" secure value={token} onChangeText={setDraft} />
         <Button label="Save token" disabled={saving} onPress={() => void handleSaveToken()} testID="ThreadSettingsTokenSave" />
       </Stack>
     </View>

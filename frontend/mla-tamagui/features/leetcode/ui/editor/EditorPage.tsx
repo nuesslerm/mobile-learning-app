@@ -1,5 +1,5 @@
 import { Logger } from '@lib/logging';
-import { createContext, useCallback, useContext, useId, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { createContext, useCallback, useContext, useId, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode, type Ref, type RefObject } from 'react';
 import { Platform, StyleSheet, UIManager, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Portal, PortalHost, PortalProvider } from 'react-native-teleport';
@@ -62,7 +62,7 @@ const parked = 'leetcode-editor-standby';
 const fill = { flex: 1 };
 
 function PhysicalPage({ source, bind, onData, onStart, beforeLoad, backgroundColor, canvas, onTerminate }: {
-  source: Source; bind: (view: WebView | null) => void; onData: (raw: string) => void;
+  source: Source; bind: Ref<WebView>; onData: (raw: string) => void;
   onStart: () => void; onTerminate: () => void; beforeLoad?: string; backgroundColor?: string; canvas: boolean;
 }) {
   return <WebView<object> testID="CodeEditorInput" ref={bind} source={source}
@@ -144,11 +144,10 @@ export function EditorPage(props: PageProps) {
     releaseHost.current?.();
     releaseHost.current = view && pages ? pages.attach({ host, props: latest }) : undefined;
   }, [host, pages]);
-  const bind = useCallback((view: WebView | null) => { nativeRef.current = view; }, [nativeRef]);
   if (resident) return (
     <View ref={bindResidentHost} collapsable={false} style={fill}>
       <PortalHost name={host} style={fill} />
     </View>
   );
-  return <PhysicalPage {...props} bind={bind} onStart={props.onLoadStart} />;
+  return <PhysicalPage {...props} bind={nativeRef} onStart={props.onLoadStart} />;
 }

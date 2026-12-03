@@ -265,7 +265,6 @@
         "mla-tamagui/app/_layout.tsx",
         "mla-tamagui/features/coding-agent/src/ui/OrcaHome.tsx",
         "mla-tamagui/features/coding-agent/src/ui/T3PairingScreen.tsx",
-        "mla-tamagui/features/coding-agent/src/ui/ThreadSettingsSheet.tsx",
         "mla-tamagui/features/coding-agent/src/ui/workspaceTabs/TerminalMedia.tsx",
         "mla-tamagui/features/leetcode/data/runner/DeviceRunnerProvider.tsx",
         "mla-tamagui/features/leetcode/plan/ui/PlanTab.tsx",
