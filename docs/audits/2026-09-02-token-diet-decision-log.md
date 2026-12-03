@@ -5096,3 +5096,7 @@ The guarded fixture showed a release heading above the same controls. Excluding 
 ### 2026-12-04 — Continue discovery after a rejected browser input
 
 At a restored Settings screen, the original driver stopped on the first rejected tap after about 0.003 s. The regression fixture now rejects that tap once, offers the two remaining controls and verifies one new branch plus the restored prefix in 0.36 s, including the 0.35 s post-tap settle. Both measurements use one run and zero model calls. Keep rejection memory scoped to the screen and preserve only accepted input in the trace and discovery coverage.
+
+### 2026-12-04 — Keep Escape available after a rejected picker input
+
+In the regression fixture, the earlier driver tried a second picker option and failed in 0.36 s. With Escape retained after a rejection, the fixture verifies both planner-selected dismissal and fallback dismissal after two invalid decisions. The two recovery tests ran in 1.08 s, including three 0.35 s post-input settles, with zero model calls. Keep the existing per-screen retry cap and prefer Escape over another picker tap after repeated planner failures.

@@ -282,12 +282,16 @@ def journey(args):
                                if name.partition(" ")[2] in BACK_CONTROLS and route_limits.get((state, name), 0) < 2}
                 else:
                     choices = {}
+                can_dismiss = (len(available) < len(controls) and "escape" in available
+                               and route_limits.get((state, "press Escape"), 0) < 2)
+                if can_dismiss:
+                    choices["escape"] = available["escape"]
                 if len(choices) == 1:
                     ref, name = next(iter(choices.items()))
                     automatic = control_action(ref)
                     selection = "only-recovery-control" if name.partition(" ")[2] in BACK_CONTROLS else "only-discovery-control"
                 elif choices and snapshot == waited_snapshot and consecutive_waits >= 2:
-                    ref = min(choices, key=lambda ref: choices[ref].partition(" ")[2] in BACK_CONTROLS)
+                    ref = "escape" if can_dismiss else min(choices, key=lambda ref: choices[ref].partition(" ")[2] in BACK_CONTROLS)
                     automatic = control_action(ref)
                     selection = "unchanged-screen-after-waits"
                 context = {"choices": choices, "recorded": {name: list(results) for name, results in known.items() if results},
@@ -320,7 +324,7 @@ def journey(args):
                         report["stop"] = "time-budget"
                         break
                     if discovery and (isinstance(error, TimeoutError) or consecutive_planner_failures >= 2):
-                        ref = min(choices, key=lambda ref: choices[ref].partition(" ")[2] in BACK_CONTROLS)
+                        ref = "escape" if can_dismiss else min(choices, key=lambda ref: choices[ref].partition(" ")[2] in BACK_CONTROLS)
                         action = control_action(ref)
                         selection = ("planner-timeout-fallback" if isinstance(error, TimeoutError)
                                      else "invalid-decision-fallback")

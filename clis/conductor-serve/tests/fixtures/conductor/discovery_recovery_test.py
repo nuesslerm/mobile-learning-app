@@ -16,20 +16,41 @@ spec.loader.exec_module(desktop)
 
 class DiscoveryRecoveryTest(unittest.TestCase):
     def test_planner_continues_after_rejection_on_a_restored_screen(self):
-        # Given a saved Settings route whose first exploration control will reject the tap.
-        home = '- button "Settings" [ref=e1]'
-        settings = '\n'.join(('- button "Sync" [ref=e2]', '- button "Back" [ref=e3]', '- button "Appearance" [ref=e4]'))
-        destination = '- heading "Appearance" [ref=e5]'
+        self.check_recovery(
+            '- button "Settings" [ref=e1]',
+            '\n'.join(('- button "Sync" [ref=e2]', '- button "Back" [ref=e3]', '- button "Appearance" [ref=e4]')),
+            {"e3": "button Back", "e4": "button Appearance"},
+            {"tap": "e4"},
+            "button Sync", "button Appearance",
+        )
+
+    def test_saved_escape_remains_available_after_a_picker_option_is_rejected(self):
+        for planner_rejects_recovery in (False, True):
+            with self.subTest(planner_rejects_recovery=planner_rejects_recovery):
+                self.check_recovery(
+                    '- button "Search" [ref=e1]',
+                    '\n'.join(('- listbox [ref=e5]', '  - option "First" [ref=e2]', '  - option "Second" [ref=e3]')),
+                    {"e3": "option Second", "escape": "press Escape"},
+                    {"press": "Escape"},
+                    "option First", "press Escape",
+                    known_escape=True,
+                    planner_rejects_recovery=planner_rejects_recovery,
+                )
+
+    def check_recovery(self, home, restored, choices, recovery, rejected, target, *,
+                       known_escape=False, planner_rejects_recovery=False):
+        # Given a saved route whose first exploration control will reject the tap.
+        destination = '- heading "After recovery" [ref=e6]'
         start = agent_journey.checkpoint_screen(home)[0]
-        end = agent_journey.checkpoint_screen(settings)[0]
+        end = agent_journey.checkpoint_screen(restored)[0]
         attempt = {
             "attempt": "recovery",
             "driver": "agent",
             "flow": "workspace-navigation",
-            "goal": "Explore Settings",
+            "goal": "Explore the fixture",
             "baseline": "workspace-chat.lua",
             "discovery": {"coverage": "prior.json", "seconds": 10, "previousFlows": [],
-                          "checkpointRoute": [{"screen": start, "target": "button Settings", "nextScreen": end}]},
+                          "checkpointRoute": [{"screen": start, "target": agent_journey.checkpoint_screen(home)[1]["e1"], "nextScreen": end}]},
         }
         screen = home
         inputs = []
@@ -48,8 +69,15 @@ class DiscoveryRecoveryTest(unittest.TestCase):
                 attempted.append(ref)
                 if ref == "e2":
                     return io.BytesIO(b'{"ok":false}')
-                screen = {"e1": settings, "e4": destination}[ref]
+                self.assertIn(ref, {"e1", "e4"}, f"Unexpected tap on {ref}")
+                screen = {"e1": restored, "e4": destination}[ref]
                 inputs.append({"kind": "tap", "ref": ref})
+                result = {}
+            elif method == "press":
+                self.assertEqual(params["key"], "Escape")
+                screen = destination
+                attempted.append("Escape")
+                inputs.append({"kind": "press", "key": "Escape"})
                 result = {}
             elif method == "recordStop":
                 result = {"video": {"bytes": 1}}
@@ -62,14 +90,18 @@ class DiscoveryRecoveryTest(unittest.TestCase):
             decision_count += 1
             if decision_count == 1:
                 return {"tap": "e2"}
-            self.assertEqual(context["choices"], {"e3": "button Back", "e4": "button Appearance"})
-            return {"tap": "e4"}
+            self.assertEqual(context["choices"], choices)
+            if planner_rejects_recovery:
+                raise agent_journey.InvalidDecision("Unable to select a recovery control")
+            return recovery
 
         # When the browser rejects Sync, then the live choices allow a different branch.
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             task_path = root / "task.json"
             task_path.write_text(json.dumps(attempt))
+            if known_escape:
+                desktop.save_coverage(root / "prior.json", {end: {"press Escape": {start: {}}}})
             out = root / "report"
             args = SimpleNamespace(task=task_path, out=out, daemon_url="http://127.0.0.1:1",
                                    cdp_endpoint="http://127.0.0.1:2")
@@ -80,10 +112,12 @@ class DiscoveryRecoveryTest(unittest.TestCase):
             trace = out / "run.inputs.jsonl"
             trace.write_text("".join(json.dumps(action) + "\n" for action in inputs))
             self.assertEqual(desktop.verify_agent_inputs(report, trace, attempt), 1)
-            self.assertEqual(report["failedInputs"], [{"screen": end, "target": "button Sync"}])
-            self.assertEqual(report["actions"][0]["target"], "button Appearance")
+            self.assertEqual(report["failedInputs"], [{"screen": end, "target": rejected}])
+            self.assertEqual(report["actions"][0]["target"], target)
+            if planner_rejects_recovery:
+                self.assertEqual(report["actions"][0]["selection"], "invalid-decision-fallback")
             self.assertEqual(report["stop"], "reset")
-            self.assertEqual(attempted, ["e1", "e2", "e4"])
+            self.assertEqual(attempted, ["e1", "e2", next(iter(recovery.values()))])
 
 
 if __name__ == "__main__":
