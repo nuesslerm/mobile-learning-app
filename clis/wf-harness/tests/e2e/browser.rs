@@ -1242,6 +1242,13 @@ fn an_attached_session_reads_pages_and_manages_its_lifecycle() {
     let hinted = snapshot_text(&a.rpc("snapshot", json!({ "controlHints": true })));
     assert!(hinted.contains(&format!("button {quoted} [ref=")), "{hinted}");
 
+    // Given overlapping controls, when the menu opens, then only its exposed target can receive the ref tap.
+    a.go(r#"data:text/html,<button style="position:absolute;inset:0 auto auto 0">Project actions</button><button role="menuitem" style="position:absolute;inset:0 auto auto 0;width:180px"><span>History</span></button>"#).unwrap();
+    let overlap = snapshot_text(&a.rpc("snapshot", json!({ "controlHints": true })));
+    assert!(overlap.contains("button \"Project actions\" [covered]"), "{overlap}");
+    assert!(overlap.contains("menuitem \"History\" [ref="), "{overlap}");
+    assert!(!snapshot_text(&a.rpc("snapshot", json!({}))).contains("[covered]"));
+
     // Given a popup with layout-only wrappers, when it opens, then the controller sees its state and nested choices.
     a.go(r#"data:text/html,<button aria-expanded="false" onclick="this.setAttribute('aria-expanded','true'); document.querySelector('section').hidden=false">Actions</button><section hidden role="presentation"><div role="none"><div role="menu"><button role="menuitem">Add project</button><button role="menuitemcheckbox" aria-checked="true">Show closed chats</button></div></div></section>"#).unwrap();
     let closed = snapshot_text(&a.rpc("snapshot", json!({ "controlHints": true })));

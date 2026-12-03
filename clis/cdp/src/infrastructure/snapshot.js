@@ -38,6 +38,15 @@
   if (controlHints) {
     for (const role of ['switch', 'menuitemcheckbox', 'menuitemradio']) FROM_CONTENT.add(role);
   }
+  const tapRoles = new Set(['button', 'tab', 'link', 'option', 'menuitem', 'combobox', 'menuitemradio', 'menuitemcheckbox', 'radio', 'checkbox', 'switch']);
+  const tapCenterCovered = (el) => {
+    const rect = el.getBoundingClientRect();
+    const left = Math.max(0, rect.left), right = Math.min(innerWidth, rect.right);
+    const top = Math.max(0, rect.top), bottom = Math.min(innerHeight, rect.bottom);
+    if (left >= right || top >= bottom) return false;
+    const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    return hit !== null && !el.contains(hit);
+  };
   const text = (t) => ({ kind: 'text', text: t });
   // Merge adjacent text and collapse whitespace.
   const tidy = (items) => {
@@ -123,6 +132,7 @@
     for (const k of ['checked', 'disabled']) if (n.attrs[k]) head += ' [' + k + ']';
     if (n.attrs.selected) head += ' [selected]';
     if (controlHints) {
+      if (tapRoles.has(n.role) && tapCenterCovered(n.el)) head += ' [covered]';
       for (const attr of ['expanded', 'pressed', 'selected']) {
         const value = n.el.getAttribute('aria-' + attr);
         if (value === 'true' || value === 'false' || value === 'mixed') head += ' [' + attr + '=' + value + ']';
