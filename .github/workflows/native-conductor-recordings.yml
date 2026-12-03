@@ -31,34 +31,40 @@ jobs:
           echo "fixture_key=$BASELINE_KEY" >> "$GITHUB_OUTPUT"
           artifact="desktop-discovery-coverage-0.101.2-$BASELINE_KEY"
           list_runs() {
-            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact&per_page=100" \
+            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$1&per_page=100" \
               --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev" and
                 .workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id'
           }
-          if ! list_runs > "$RUNNER_TEMP/runs" 2> "$RUNNER_TEMP/lookup-error"; then
+          save_runs() {
+            if list_runs "$1" > "$2" 2> "$RUNNER_TEMP/lookup-error"; then return 0; fi
             cat "$RUNNER_TEMP/lookup-error" >&2
-            grep -q 'API rate limit exceeded for installation' "$RUNNER_TEMP/lookup-error" || exit 1
+            grep -q 'API rate limit exceeded for installation' "$RUNNER_TEMP/lookup-error" || return 1
             reset=$(gh api rate_limit --jq '.resources.core.reset')
             delay=$((reset - $(date +%s) + 1))
             if (( delay > 0 )); then
               echo "Waiting ${delay}s for the installation quota before allocating Macs."
               sleep "$delay"
             fi
-            list_runs > "$RUNNER_TEMP/runs"
-          fi
+            list_runs "$1" > "$2"
+          }
+          save_runs "$artifact" "$RUNNER_TEMP/runs"
           empty_runs=$(jq -Rsc 'split("\n") | map(select(length > 0))' "$RUNNER_TEMP/runs")
           echo "empty_runs=$empty_runs" >> "$GITHUB_OUTPUT"
           while read -r run; do
             gh run download "$run" -n "$artifact" -D "$RUNNER_TEMP/$run"
             if baseline=$(jq -ce --arg key "$BASELINE_KEY" 'select(.fixtureKey == $key and .flow == "workspace-chat" and
+                (.run | tostring | test("^[0-9]+$")) and
                 (.attempts.lua | type == "string" and length > 0) and (.attempts.agent | type == "string" and length > 0))' \
                 "$RUNNER_TEMP/$run/baseline.json"); then
+              pair_run=$(jq -r '.run' <<<"$baseline")
+              if ! test -f "$RUNNER_TEMP/pair-attempts"; then
+                save_runs workspace-chat-attempts "$RUNNER_TEMP/pair-attempts"
+                save_runs workspace-chat-cassettes "$RUNNER_TEMP/pair-cassettes"
+              fi
+              if ! grep -Fxq "$pair_run" "$RUNNER_TEMP/pair-attempts" ||
+                 ! grep -Fxq "$pair_run" "$RUNNER_TEMP/pair-cassettes"; then continue; fi
               if ! jq -e 'has("recordedCommands")' <<<"$baseline" >/dev/null; then
-                pair_run=$(jq -er '.run | tostring | select(test("^[0-9]+$"))' <<<"$baseline")
                 paired="$RUNNER_TEMP/paired-$pair_run"
-                available=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$pair_run/artifacts?per_page=100" \
-                  --jq '.artifacts[] | select(.name == "workspace-chat-cassettes" and (.expired | not)) | .id')
-                if test -z "$available"; then continue; fi
                 gh run download "$pair_run" -n workspace-chat-cassettes -D "$paired"
                 names=$(jq -n '[inputs.steps[]?.payload | objects | select(.type == "invoke") | .cmd | strings] | unique' \
                   "$paired/lua/cassette/interactions.jsonl" "$paired/agent/cassette/interactions.jsonl")

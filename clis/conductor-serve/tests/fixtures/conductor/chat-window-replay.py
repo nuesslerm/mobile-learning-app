@@ -519,9 +519,9 @@ def discover(args):
             baseline["routes"] = {}
             summarize_route(report["actions"], screens, baseline["routes"], recording)
     for route, recording in baseline.get("routes", {}).items():
-        routes.setdefault(route, recording)
+        routes[route] = recording
         if digest := recording.get("contentHash"):
-            captures.setdefault(route, {}).setdefault(digest, recording)
+            captures.setdefault(route, {})[digest] = recording
     commands.update(baseline.get("recordedCommands", []))
     (root / "baseline.json").write_text(json.dumps(baseline, indent=2))
     save_coverage(coverage, screens, source_runs, routes=routes, commands=commands, captures=captures)
