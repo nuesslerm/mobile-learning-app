@@ -50,6 +50,11 @@ const edits = [
       url2.searchParams.set("wfFixtureAccount", process.env.WF_CONDUCTOR_ACCOUNT_ORIGIN);
     }
     window2.loadURL(url2.toString())`],
+  ...["open", "save"].map((kind) => {
+    const handler = `"plugin:dialog|${kind}": async (context) => {`;
+    return [handler, `${handler}
+      if (process.env.WF_CONDUCTOR_BLOCK_FILE_DIALOGS === "1") return null;`];
+  }),
   ["function registerDeepLinkScheme() {",
    `function registerDeepLinkScheme() {
   if (isIsolatedTestMode()) return;`],

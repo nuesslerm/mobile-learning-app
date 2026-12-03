@@ -84,7 +84,8 @@ def prepare(args):
     (root / "renderer").mkdir()
     (root / "native").mkdir()
     (root / "fixture.json").write_text(json.dumps({"version": profile.VERSION, "pin": profile.PIN, "accountFixture": True,
-                                                   "offscreenFixture": True, "offscreenFatalExit": True}))
+                                                   "offscreenFixture": True, "offscreenFatalExit": True,
+                                                   "agentFileDialogGuard": True}))
     return {"version": profile.VERSION, "fixture": str(root), "sha256": profile.PIN}
 
 
@@ -259,6 +260,8 @@ def run(args):
     fixture = json.loads((root / "fixture.json").read_text())
     if not isinstance(fixture, dict) or fixture.get("version") != profile.VERSION or fixture.get("pin") != profile.PIN:
         raise ValueError("Run prepare for the pinned version")
+    if args.journey_driver and fixture.get("agentFileDialogGuard") is not True:
+        raise ValueError("Reprepare the fixture to disable native file dialogs during agent journeys")
     if args.offscreen and fixture.get("offscreenFixture") is not True:
         raise ValueError("Prepare the fixture with this launcher before using --offscreen")
     if args.offscreen and fixture.get("offscreenFatalExit") is not True:
@@ -281,6 +284,10 @@ def run(args):
         env = {**os.environ, "WF_BROWSER_SLOT": profile.SLOT, "WF_REGISTRY_DIR": str(session),
                "TMPDIR": str(session), **profile.environment(root, session, args.mode)}
         env.pop("WF_JOURNEY_PLANNER", None)
+        dialog_guard = f"{profile.ENV}_BLOCK_FILE_DIALOGS"
+        env.pop(dialog_guard, None)
+        if args.journey_driver:
+            env[dialog_guard] = "1"
         offscreen_proof = session / "offscreen.json"
         offscreen_error = session / "offscreen-error"
         env.pop(f"{profile.ENV}_OFFSCREEN_PROOF", None)
