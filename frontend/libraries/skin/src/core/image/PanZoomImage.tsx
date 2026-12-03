@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Image, View, type GestureResponderEvent } from 'react-native';
 import {
   containPanZoomView,
@@ -22,25 +22,19 @@ const middle = (a: PanZoomPoint, b: PanZoomPoint) => ({
   y: (a.y + b.y) / 2,
 });
 
-export function PanZoomImage({ uri, label }: { uri: string; label: string }) {
+type Props = { uri: string; label: string };
+
+export function PanZoomImage(props: Props) {
+  return <ZoomableImage key={props.uri} {...props} />;
+}
+
+function ZoomableImage({ uri, label }: Props) {
   const [content, setContent] = useState<PanZoomSize>();
   const [viewport, setViewport] = useState<PanZoomSize>();
   const [manual, setManual] = useState<PanZoomView>();
   const previous = useRef<PanZoomPoint[]>([]);
   const touchStart = useRef<PanZoomPoint | null>(null);
   const lastTap = useRef<{ point: PanZoomPoint; at: number } | null>(null);
-  useEffect(() => {
-    let active = true;
-    Image.getSize(uri).then(
-      (size) => {
-        if (active) setContent(size);
-      },
-      () => {}
-    );
-    return () => {
-      active = false;
-    };
-  }, [uri]);
   const geometry =
     content && viewport
       ? { content, viewport, fitScale: getPanZoomFitScale(content, viewport) }
@@ -128,20 +122,25 @@ export function PanZoomImage({ uri, label }: { uri: string; label: string }) {
         touchStart.current = null;
       }}
     >
-      {offset && content && (
-        <Image
-          accessible
-          accessibilityLabel={label}
-          source={{ uri }}
-          style={{
-            position: 'absolute',
-            left: offset.x,
-            top: offset.y,
-            width: content.width * scale,
-            height: content.height * scale,
-          }}
-        />
-      )}
+      <Image
+        accessible={Boolean(offset)}
+        accessibilityLabel={label}
+        source={{ uri }}
+        onLoad={({ nativeEvent: { source } }) => {
+          if (source.width > 0 && source.height > 0) setContent({ width: source.width, height: source.height });
+        }}
+        style={
+          offset && content
+            ? {
+                position: 'absolute',
+                left: offset.x,
+                top: offset.y,
+                width: content.width * scale,
+                height: content.height * scale,
+              }
+            : { position: 'absolute', width: 1, height: 1, opacity: 0 }
+        }
+      />
     </View>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import type { WorkspaceActionsProps } from '../ports/HostWorkspaceList';
@@ -23,8 +23,10 @@ export function useWorkspaceRename({ name, saving, onRename }: Pick<WorkspaceAct
  * returned setter takes the sheet's element: inside it a click counts only on the control the press began on. Nothing to set off the web.
  */
 export function useHeldTouchGuard(): ((element: unknown) => void) | undefined {
-  const [panel, setPanel] = useState<unknown>(null);
-  useEffect(() => {
+  const detach = useRef<(() => void) | undefined>(undefined);
+  const setPanel = useCallback((panel: unknown) => {
+    detach.current?.();
+    detach.current = undefined;
     if (Platform.OS !== 'web' || !(panel instanceof HTMLElement)) return;
     let pressed: Element | null = null;
     const control = (event: Event) => (event.target instanceof Element ? event.target.closest('[role="button"], [role="radio"], button, input') : null);
@@ -44,11 +46,11 @@ export function useHeldTouchGuard(): ((element: unknown) => void) | undefined {
     panel.addEventListener('pointerdown', down, true);
     panel.addEventListener('pointercancel', cancel, true);
     panel.addEventListener('click', click, true);
-    return () => {
+    detach.current = () => {
       panel.removeEventListener('pointerdown', down, true);
       panel.removeEventListener('pointercancel', cancel, true);
       panel.removeEventListener('click', click, true);
     };
-  }, [panel]);
+  }, []);
   return Platform.OS === 'web' ? setPanel : undefined;
 }

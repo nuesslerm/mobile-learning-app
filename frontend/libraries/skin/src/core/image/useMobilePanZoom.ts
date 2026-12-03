@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   type PanZoomPoint,
   type PanZoomSize,
@@ -48,7 +48,6 @@ export function useMobilePanZoom(
   content: PanZoomSize | null,
   upscale: boolean
 ): MobilePanZoom {
-  const [canvas, setCanvas] = useState<HTMLDivElement | null>(null);
   const [viewport, setViewport] = useState<PanZoomSize | null>(null);
   // null is the fitted view, so it follows the screen through rotation.
   const [manualView, setManualView] = useState<PanZoomView | null>(null);
@@ -66,17 +65,28 @@ export function useMobilePanZoom(
     setManualView(null);
   }
 
-  useEffect(() => {
-    if (!canvas) {
-      return;
-    }
-    // observe() delivers the initial size, so no synchronous measure is needed.
+  const manual = useRef(manualView);
+  manual.current = manualView;
+  const setCanvas = useCallback((canvas: HTMLDivElement | null) => {
+    if (!canvas) return;
+
     const observer = new ResizeObserver(() =>
       setViewport({ width: canvas.clientWidth, height: canvas.clientHeight })
     );
     observer.observe(canvas);
-    return () => observer.disconnect();
-  }, [canvas]);
+    const owner = canvas.ownerDocument.defaultView;
+    const reset = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !manual.current || manual.current.zoom === 1) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setManualView(null);
+    };
+    owner?.addEventListener('keydown', reset, true);
+    return () => {
+      observer.disconnect();
+      owner?.removeEventListener('keydown', reset, true);
+    };
+  }, []);
 
   const geometry = useMemo<Geometry | null>(
     () =>
@@ -96,18 +106,6 @@ export function useMobilePanZoom(
       : content
         ? getFittedPanZoomView(content)
         : null;
-
-  useEffect(() => {
-    if (!manualView || manualView.zoom === 1) return;
-    const reset = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      setManualView(null);
-    };
-    window.addEventListener('keydown', reset, true);
-    return () => window.removeEventListener('keydown', reset, true);
-  }, [manualView]);
 
   const handlers = useMemo<MobilePanZoom['handlers']>(() => {
     const local = (event: React.PointerEvent<HTMLDivElement>): PanZoomPoint => {
