@@ -254,6 +254,7 @@ struct Binding {
     live: Value,
     channels: Vec<(i64, i64)>,
     sidecar: Option<(i64, i64)>,
+    history_ids: Bindings,
     asked_at: usize,
     units: Vec<usize>,
     next: usize,
@@ -453,8 +454,20 @@ impl Session {
         }
         self.matched += 1;
         self.reused += u32::from(reused);
+        let mut history_ids = Bindings::default();
         let (channels, sidecar) = match &scripts[script].units[asked_at].payload {
             Payload::Json(recorded) => {
+                if let (Some((recorded_sql, from)), Some((live_sql, to))) = (
+                    conductor::history_lookup_values(recorded),
+                    conductor::history_lookup_values(envelope),
+                ) {
+                    if recorded_sql == live_sql {
+                        history_ids.learn(&from, &to);
+                        if history_ids.value(&from) != to {
+                            history_ids = Bindings::default();
+                        }
+                    }
+                }
                 if let (Some(from), Some(to)) = (conductor::inserted_chat(recorded), inserted_chat) {
                     self.request_values.bind(from, to);
                 }
@@ -476,7 +489,7 @@ impl Session {
             },
             _ => (Vec::new(), None),
         };
-        self.bindings.push(Binding { script, rid, live: envelope["id"].clone(), channels, sidecar, asked_at, units, next: 0 });
+        self.bindings.push(Binding { script, rid, live: envelope["id"].clone(), channels, sidecar, history_ids, asked_at, units, next: 0 });
         None
     }
 
@@ -529,8 +542,11 @@ impl Session {
             match binding {
                 Some(at) => {
                     let binding = &mut self.bindings[at];
-                    let payload = rebind(&scripts[binding.script].units[next].payload, &binding.rid, &binding.live, &binding.channels, binding.sidecar);
+                    let mut payload = rebind(&scripts[binding.script].units[next].payload, &binding.rid, &binding.live, &binding.channels, binding.sidecar);
                     binding.next += 1;
+                    if let Payload::Json(value) = &mut payload {
+                        conductor::project_history_ids(value, &binding.history_ids);
+                    }
                     out.push(Out::Send(self.project(payload)));
                 }
                 None => {
@@ -764,6 +780,42 @@ mod tests {
 
         // Then the response identifies the live message, as a real database would.
         assert_eq!(sent(&live.due(&scripts, 110, 300)), [reply(20, live_id)]);
+    }
+
+    #[test]
+    fn replayed_history_lookup_uses_the_ids_supplied_after_reconnect() {
+        let recorded = [
+            "917230e1-9c38-400a-a37b-c6599a868926",
+            "917230e1-9c38-400a-a37b-c6599a868927",
+            "917230e1-9c38-400a-a37b-c6599a868928",
+        ];
+        let live = [
+            "818120b2-0d49-411b-b48c-d7600b979a37",
+            "818120b2-0d49-411b-b48c-d7600b979a38",
+            "818120b2-0d49-411b-b48c-d7600b979a39",
+        ];
+        let unrelated = "719230b3-1e50-422c-c59d-e8711b089b48";
+        let lookup = |id, [message, turn, chat]: [&str; 3]| {
+            let identities = json!([{"id":message,"turnId":turn}]).to_string();
+            json!({"type":"invoke","id":id,"cmd":"plugin:sql|select","args":{
+                "query":"WITH requested_ids AS MATERIALIZED (SELECT value FROM json_each(?)) SELECT * FROM session_messages",
+                "values":[identities,chat,chat,chat,chat,chat,chat,chat]
+            }})
+        };
+        let reply = |id, [message, turn, chat]: [&str; 3]| {
+            json!({"type":"response","id":id,"ok":true,"result":[
+                {"id":message,"turn_id":turn,"session_id":chat,"role":"user","content":"Fixture prompt."},
+                {"id":unrelated,"role":"assistant","content":format!("Fixture text mentions {}.", recorded[0])}
+            ]})
+        };
+        let (scripts, keys) = script(vec![
+            frame(Dir::C2s, lookup(1, recorded)),
+            frame(Dir::S2c, reply(1, recorded)),
+        ]);
+        let mut reconnected = Session::new(0, Vec::new(), "c2".into(), 0);
+
+        assert!(reconnected.client(&scripts, &Payload::Json(lookup(20, live)), &keys, 100).is_empty());
+        assert_eq!(sent(&reconnected.due(&scripts, 100, 300)), [reply(20, live)]);
     }
 
     #[test]

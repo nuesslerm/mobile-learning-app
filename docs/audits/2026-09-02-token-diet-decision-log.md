@@ -5040,3 +5040,7 @@ A warm local pair on the same guarded closed-history cassette took 60.38 ms for 
 ### 2026-12-03 — Target agent discovery at the stock composer
 
 The targeted stock Conductor run used two planner choices and 16 recorded inputs in an 11.72-second H.264 recording. It typed and edited a two-line draft, filtered and dismissed the Goal picker, sent the scripted prompt and stopped its held reply. The provider observed one turn and one interrupt. All 12 CDP flow tests passed. Keep the fixture-owned composer actions separate from navigation discovery so the planner can exercise chat input without broadening the navigation filter.
+
+### 2026-12-03 — Scope replayed history IDs to the lookup request
+
+An A/B replay of the same freshly recorded stock queue cassette returned recorded user and turn IDs before the change. With the lookup's explicit IDs applied to its response, the renderer saw its live user and turn in the first two lookups and accepted the subsequent message writes. Mismatches fell from eight to seven with zero upstream connections. The first partial reply still timed out. All 58 proxy-core tests passed. Keep the lookup-scoped projection because it restores an observed identity invariant across a reconnect without carrying bindings from a different socket.

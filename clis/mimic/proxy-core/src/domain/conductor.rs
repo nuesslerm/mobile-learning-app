@@ -235,6 +235,42 @@ pub(super) fn normalize_sidecar_trace(value: &mut Value) {
     value["args"]["line"] = json!(canonical_string(&message));
 }
 
+pub(super) fn history_lookup_values(value: &Value) -> Option<(&str, Value)> {
+    if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|select" {
+        return None;
+    }
+    let sql = value["args"]["query"].as_str()?.trim_start();
+    if !sql.starts_with("WITH requested_ids AS MATERIALIZED (")
+        || !sql.contains("json_each(?)")
+        || !sql.contains("FROM session_messages")
+    {
+        return None;
+    }
+    let (identities, sessions) = value["args"]["values"].as_array()?.split_first()?;
+    let chat = sessions.first()?.as_str()?;
+    if sessions.len() != 7 || !super::bindings::is_uuid(chat)
+        || !sessions.iter().all(|arg| arg.as_str() == Some(chat))
+    {
+        return None;
+    }
+    let identities: Value = serde_json::from_str(identities.as_str()?).ok()?;
+    identities.is_array().then(|| (sql, json!([identities, chat])))
+}
+
+pub(super) fn project_history_ids(reply: &mut Value, bindings: &super::bindings::Bindings) {
+    if kind(reply) != Some("response") || bindings.is_empty() {
+        return;
+    }
+    let Some(rows) = reply["result"].as_array_mut() else { return };
+    for row in rows {
+        for field in ["id", "session_id", "turn_id", "sdk_message_id", "last_assistant_message_id"] {
+            if let Some(Value::String(id)) = row.get_mut(field) {
+                *id = bindings.text(id);
+            }
+        }
+    }
+}
+
 pub(super) fn inserted_chat(value: &Value) -> Option<&str> {
     if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|execute"
         || !value["args"]["query"].as_str()?.starts_with("INSERT INTO sessions (id, workspace_id, status,")
