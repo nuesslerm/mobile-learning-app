@@ -342,9 +342,10 @@ pub fn run_perf_frames(args: &[String]) -> Option<i32> {
         };
         if parsed.val("journey") != Some("tamil-review")
             || ["platform", "device", "journey"].iter().any(|key| report["env"][*key].as_str() != parsed.val(key))
+            || report["env"]["journeyVersion"] != frames::TAMIL_REVIEW_VERSION
             || report["metrics"].as_object().is_none_or(|metrics| metrics.is_empty())
         {
-            return failed_with_code("--baseline must be a Tamil Review report for the same platform and device\n", 2);
+            return failed_with_code("--baseline must use the same Tamil Review journey version, platform and device\n", 2);
         }
         Some(report)
     } else {

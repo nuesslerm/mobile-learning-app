@@ -3398,7 +3398,7 @@ wf perf frames --platform ios|android --device <id> --url <base> [--runs <n>] [-
 wf perf frames --platform ios|android --device <id> --url <base> --journey tamil-review [--baseline <report.json>] [--out <dir>] [--runs <n>] --json
 ```
 
-Tamil Review uses the same Lua journey on both platforms. It discards one warmup, measures scrolling, and samples memory after each of five review cycles. Save the JSON report and pass it as `--baseline` on a subsequent run to see median deltas. Keep the simulator or redroid settings and build mode fixed between runs. The comparison is report-only.
+Tamil Review uses the same Lua journey on both platforms. It discards one warmup, measures scrolling in the alphabet list, and samples memory after each of five Review cycles. Save the JSON report and pass it as `--baseline` on a subsequent run to see median deltas. Keep the simulator or redroid settings and build mode fixed between runs. The comparison is report-only.
 
 On the local Mac, run `wf test prepare-ios --fresh wf-perf-tamil-review --expo-go` and use the returned UDID. If idb returns an empty accessibility tree, use the harness's XCTest driver:
 

@@ -10,6 +10,7 @@ use std::thread::sleep;
 use std::time::Duration;
 
 type Res<T> = Result<T, String>;
+pub(super) const TAMIL_REVIEW_VERSION: u32 = 2;
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Gfx {
@@ -289,7 +290,6 @@ fn review_sample(params: &Value, target: &mut dyn Target, recording: &Path) -> R
         review_phase(params, "scroll", None)?;
         target.end_frames(&std::env::temp_dir())?
     };
-    review_phase(params, "exit", None)?;
     let mut memory = Vec::new();
     for cycle in 0..=5 {
         if cycle > 0 {
@@ -338,7 +338,7 @@ fn run_review(params: &Value, runs: f64) -> Res<Value> {
         "suite": "frames",
         "metrics": values,
         "memorySamplesBytes": memory_samples,
-        "env": { "platform": platform, "device": params["device"], "url": params["url"], "journey": "tamil-review", "discardedWarmups": 1 }
+        "env": { "platform": platform, "device": params["device"], "url": params["url"], "journey": "tamil-review", "journeyVersion": TAMIL_REVIEW_VERSION, "discardedWarmups": 1 }
     }))
 }
 

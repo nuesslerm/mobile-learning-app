@@ -15,30 +15,29 @@ local function leave()
 end
 
 if env.phase == "prepare" then
-  device:open_link(env.base .. "/tamil/alphabet")
-  local course, intro, menu = {id="TamilCourseHeroTitle"}, {text="This is the developer menu.*"}, {text="Reload"}
+  device:open_link(env.base .. "/tamil")
+  local library, intro, menu = {id="TamilAllTopics"}, {text="This is the developer menu.*"}, {text="Reload"}
   device:extended_wait_until{condition=function()
-    return device:get_element(course) or device:get_element(intro) or device:get_element(menu)
-  end, timeout=60000, label="Tamil alphabet opens"}
+    return device:get_element(library) or device:get_element(intro) or device:get_element(menu)
+  end, timeout=60000, label="Tamil library opens"}
   if device:get_element(intro) then
     device:tap_on({text="Continue"})
     device:extended_wait_until{condition=function()
-      return device:get_element(menu) or device:get_element(course)
+      return device:get_element(menu) or device:get_element(library)
     end}
   end
   if device:get_element(menu) then
     if device.platform == "ios" then device:tap_on({text="Close"}) else device:back() end
   end
+  show("TamilAllTopics")
+  device:open_link(env.base .. "/tamil/alphabet")
   show("TamilCourseHeroTitle")
-  enter()
 elseif env.phase == "scroll" then
-  show("TamilReviewPrompt")
+  show("TamilCourseHeroTitle")
   for _ = 1, 3 do
-    device:swipe("88%,75%", "88%,35%", {duration=650})
-    device:swipe("88%,35%", "88%,75%", {duration=650})
+    device:swipe("50%,75%", "50%,35%", {duration=650})
+    device:swipe("50%,35%", "50%,75%", {duration=650})
   end
-elseif env.phase == "exit" then
-  leave()
 elseif env.phase == "cycle" then
   enter()
   leave()
