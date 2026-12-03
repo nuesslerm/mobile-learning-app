@@ -192,7 +192,8 @@ def journey(args):
             report.setdefault("observedScreens", {}).setdefault(state, sorted(controls.values()))
             known = observe(memory, state, controls)
             context = None
-            recovery = None
+            automatic = None
+            selection = None
             if discovery:
                 untried = {ref: name for ref, name in controls.items() if not known[name]}
                 route = route_to_frontier(memory, state, repeats)
@@ -205,19 +206,20 @@ def journey(args):
                                if name.split(" ", 1)[1] in BACK_CONTROLS and repeats.get((state, name), 0) < 2}
                 if len(choices) == 1:
                     ref, name = next(iter(choices.items()))
-                    if name.partition(" ")[2] in BACK_CONTROLS:
-                        recovery = {"press": "Escape"} if ref == "escape" else {"tap": ref}
+                    automatic = {"press": "Escape"} if ref == "escape" else {"tap": ref}
+                    selection = "only-recovery-control" if name.partition(" ")[2] in BACK_CONTROLS else "only-discovery-control"
                 context = {"choices": choices, "recorded": {name: list(results) for name, results in known.items() if results},
                            "routeToFrontier": route, "previousFlows": discovery["previousFlows"]}
             elif set(controls) == {"escape"} and state not in known["press Escape"]:
-                recovery = {"press": "Escape"}
+                automatic = {"press": "Escape"}
+                selection = "only-recovery-control"
             if discovery and not controls and not report["actions"] and time.monotonic() - started < 8:
                 time.sleep(0.5)
                 continue
             if discovery and not context["choices"]:
                 action = {"reset": True}
-            elif recovery:
-                action = recovery
+            elif automatic:
+                action = automatic
             else:
                 try:
                     history = report["actions"][-6:] if discovery else report["actions"]
@@ -237,8 +239,8 @@ def journey(args):
                     continue
             rejection = None
             record = {**action, "elapsedMs": round((time.monotonic() - started) * 1000)}
-            if recovery:
-                record["selection"] = "only-recovery-control"
+            if selection:
+                record["selection"] = selection
             ref = action.get("tap")
             target = "escape" if "press" in action else ref
             if target:
