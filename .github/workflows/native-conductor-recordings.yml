@@ -8,7 +8,11 @@ permissions:
 
 jobs:
   capture:
-    name: native Conductor chat recordings
+    name: native Conductor ${{ matrix.journey }}
+    strategy:
+      fail-fast: false
+      matrix:
+        journey: [chat-recordings, stock-headed]
     runs-on: xcode-27
     timeout-minutes: 55
     env:
@@ -29,8 +33,7 @@ jobs:
           cargo build --locked --manifest-path clis/Cargo.toml --profile deploy -p wf -p wf-mimic
           echo "$PWD/clis/target/deploy" >> "$GITHUB_PATH"
           command -v ffmpeg >/dev/null || brew install ffmpeg
-      - name: Prepare a signed Conductor fixture
-        id: fixture
+      - name: Download and verify the pinned app
         run: |
           test "$(uname -m)" = arm64
           root="$RUNNER_TEMP/native-conductor"
@@ -39,9 +42,29 @@ jobs:
             'https://cdn.crabnebula.app/asset/01M8CB8WB848TETSBSB0ZWNKVY'
           printf '%s  %s\n' 48630bd92b5dff746f5ee31c0bde8af0406c427567d04fb1a762794561a5103b "$root/conductor.tar.gz" | shasum -a 256 -c -
           tar -xzf "$root/conductor.tar.gz" -C "$root/vendor"
+      - name: Observe stock headed startup with the browser harness
+        if: matrix.journey == 'stock-headed'
+        timeout-minutes: 3
+        run: |
+          root="$RUNNER_TEMP/native-conductor"
+          python3 clis/conductor-serve/tests/fixtures/conductor/stock-headed.py "$root"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() && matrix.journey == 'stock-headed' }}
+        with:
+          name: native-conductor-stock-headed
+          path: |
+            ${{ runner.temp }}/native-conductor/headed/status.json
+            ${{ runner.temp }}/native-conductor/headed/run.mp4
+          retention-days: 10
+      - name: Prepare a signed Conductor fixture
+        id: fixture
+        if: matrix.journey == 'chat-recordings'
+        run: |
+          root="$RUNNER_TEMP/native-conductor"
           python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-seed.py "$root/seed" \
             --app "$root/vendor/Conductor.app"
       - name: Record and replay the stock chat window
+        if: matrix.journey == 'chat-recordings'
         run: |
           root="$RUNNER_TEMP/native-conductor"
           python3 clis/conductor-serve/tests/fixtures/conductor/chat-window-replay.py \
@@ -122,7 +145,7 @@ jobs:
             exit 1
           fi
       - name: Publish scoped reports and recordings
-        if: ${{ always() && !cancelled() }}
+        if: ${{ always() && !cancelled() && matrix.journey == 'chat-recordings' }}
         run: |
           root="$RUNNER_TEMP/native-conductor"
           for phase in startup reference replay queue-resume mapper-scripted mapper-reopened mapper-no-quota-scripted mapper-no-quota-reopened \
@@ -174,7 +197,7 @@ jobs:
             cmp "$clean/report.json" "$(dirname "$bundle")/report.json"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: ${{ always() && !cancelled() }}
+        if: ${{ always() && !cancelled() && matrix.journey == 'chat-recordings' }}
         with:
           name: native-conductor-chat-recordings
           path: ${{ runner.temp }}/native-conductor/bundles

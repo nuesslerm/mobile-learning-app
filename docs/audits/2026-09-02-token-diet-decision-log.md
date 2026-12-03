@@ -4750,3 +4750,7 @@ Decision. Keep the floor at 8 ms. Re-measure on the next five hosted runs; if a 
 Filling the test gaps added 22 lines of unit tests to `clis/wf-kit/src/domain/js.rs`, and the `wf-kit-lines` budget (1,200 lines of `clis/wf-kit/src`) read 1,211 and refused the commit. The budget keeps the shared kit small; a test beside a function is not more kit. `rust_lines` now counts a file up to its `#[cfg(test)]` module (clippy keeps every item before it), so the number is 1,175 (the older unit tests already beside the code stop counting too) and a test no longer has a cost.
 
 Decision. Tests do not count toward the line budgets; the limit stays 1,200.
+
+## 2026-12-03 · Stock headed Conductor capture preflight (#108)
+
+One local loopback benchmark classified four DevTools target lists in 10.8 ms total. Empty, DevTools-only and ambiguous lists waited. One stock renderer was accepted. Run this bounded check alongside the existing hosted recording to measure actual headed startup before expanding the matrix.
