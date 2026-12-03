@@ -166,3 +166,38 @@ fn an_opencode_bash_pattern_map_reaches_opencode_json_and_a_pattern_that_asks_is
     assert_ne!(refused.code, 0);
     assert!(refused.stderr.contains("opencode permission \"bash\" pattern \"git push*\" must be allow or deny"), "{}", refused.stderr);
 }
+
+#[test]
+fn given_a_checkout_that_enables_basic_memory_when_synced_then_claude_keeps_its_memory_in_the_basic_memory_home_codex_stops_using_its_own_and_a_bad_switch_fails_loud() {
+    // Given a checkout that enables Basic Memory and a person's own local Claude setting
+    let c = Checkout::new(&[(".agents/config/memory.json", "{\"basicMemory\":true}")]);
+    c.write(".claude/settings.local.json", "{\"model\":\"opus\"}");
+
+    // When it is synced and checked
+    let out = c.run(&["sync"]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    // Then Claude's memory directory is inside the Basic Memory home of this checkout, the person's key survives,
+    // and the committed settings stay free of the absolute path
+    let local: Value = serde_json::from_str(&c.read(".claude/settings.local.json")).unwrap();
+    assert_eq!(local["autoMemoryDirectory"], format!("{}/.agents/tmp/basic-memory/claude", c.root.display()));
+    assert_eq!(local["model"], "opus");
+    assert!(!c.read(".claude/settings.json").contains("autoMemoryDirectory"));
+    // And Codex neither reads nor writes its machine-wide memory here
+    let codex = c.read(".codex/config.toml");
+    assert!(codex.contains("[memories]\nuse_memories = false\ngenerate_memories = false"), "{codex}");
+    // And a second sync changes nothing and the check is clean
+    assert_eq!(c.run(&["sync"]).stdout, "");
+    assert_eq!(c.run(&["--check"]).code, 0);
+
+    // When the switch is absent (the fixture) then neither file mentions memory
+    let plain = Checkout::new(&[]);
+    plain.run(&["sync"]);
+    assert!(!plain.path(".claude/settings.local.json").exists());
+    assert!(!plain.read(".codex/config.toml").contains("[memories]"));
+
+    // When the switch is not a boolean then the sync fails loud
+    let bad = Checkout::new(&[(".agents/config/memory.json", "{\"basicMemory\":\"yes\"}")]);
+    let failed = bad.run(&["sync"]);
+    assert_ne!(failed.code, 0);
+    assert!(failed.stderr.contains("memory.json"), "{}", failed.stderr);
+}

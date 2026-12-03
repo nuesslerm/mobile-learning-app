@@ -465,7 +465,17 @@ fn instructions(c: &Contract) -> Vec<Output> {
         .collect()
 }
 
-fn claude(c: &Contract, root: &str, existing: &Map<String, Value>) -> Vec<Output> {
+/// Where Claude Code keeps its own memory when Basic Memory replaces it: inside the Basic Memory home, which `save-memory` archives.
+fn claude_memory_dir(root: &str) -> String {
+    join(&[root, ".agents/tmp/basic-memory/claude"])
+}
+
+fn claude(
+    c: &Contract,
+    root: &str,
+    existing: &Map<String, Value>,
+    existing_local: &Map<String, Value>,
+) -> Vec<Output> {
     let mut settings = existing.clone();
     settings.shift_remove("permissions");
     settings.shift_remove("hooks");
@@ -494,6 +504,12 @@ fn claude(c: &Contract, root: &str, existing: &Map<String, Value>) -> Vec<Output
             ),
         },
     ];
+    if c.basic_memory {
+        // an absolute path, so it lives in the checkout's own local settings, never in the committed file
+        let mut local = existing_local.clone();
+        local.insert("autoMemoryDirectory".into(), Value::String(claude_memory_dir(root)));
+        outputs.push(out(".claude/settings.local.json".into(), json(&Value::Object(local))));
+    }
     outputs.extend(c.commands.iter().map(|cmd| {
         out(
             format!(".claude/commands/{}.md", cmd.name),
@@ -518,10 +534,18 @@ fn claude(c: &Contract, root: &str, existing: &Map<String, Value>) -> Vec<Output
 
 fn codex(c: &Contract) -> Res<Vec<Output>> {
     let perms = codex_permissions(&c.permissions);
+    // Codex keeps one memory store for the whole machine and offers no way to move it: in a checkout whose memory is
+    // Basic Memory it neither reads nor writes that store.
+    let memories = if c.basic_memory {
+        "[memories]\nuse_memories = false\ngenerate_memories = false".to_string()
+    } else {
+        String::new()
+    };
     let config = [
         format!("# {}\n{}", header(CONFIG), perms.top_level),
         render_codex_mcp(c)?,
         perms.tables,
+        memories,
     ]
     .iter()
     .map(|p| p.trim().to_string())
@@ -604,9 +628,10 @@ pub fn render_outputs(
     c: &Contract,
     root: &str,
     existing_claude_settings: &Map<String, Value>,
+    existing_claude_local: &Map<String, Value>,
 ) -> Res<Vec<Output>> {
     let mut all = instructions(c);
-    all.extend(claude(c, root, existing_claude_settings));
+    all.extend(claude(c, root, existing_claude_settings, existing_claude_local));
     all.extend(codex(c)?);
     all.extend(opencode(c));
     Ok(all)

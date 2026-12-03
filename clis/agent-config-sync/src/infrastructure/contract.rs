@@ -63,6 +63,8 @@ pub struct Contract {
     pub permissions: Permissions,
     pub plugins_opencode: Vec<Value>,
     pub claude_settings: Map<String, Value>,
+    /// The repository's Basic Memory takes the place of each tool's own memory store in this checkout.
+    pub basic_memory: bool,
     pub setup: String,
     pub instructions: Vec<Instruction>,
     pub commands: Vec<Doc>,
@@ -593,6 +595,20 @@ fn read_plugins(root: &str) -> Res<Vec<Value>> {
         .collect()
 }
 
+fn read_basic_memory(root: &str) -> Res<bool> {
+    let path = ".agents/config/memory.json";
+    let Some(raw) = read_text_or_null(Path::new(&join(&[root, path])))? else {
+        return Ok(false);
+    };
+    if raw.trim().is_empty() {
+        return Ok(false);
+    }
+    let v = parse_json(&raw, path)?;
+    let m = object(&v, path)?;
+    strict(m, &["basicMemory"], path)?;
+    Ok(opt_bool(m, "basicMemory", path)?.unwrap_or(false))
+}
+
 fn read_claude_settings(root: &str) -> Res<Map<String, Value>> {
     let path = ".agents/config/claude-settings.json";
     let Some(raw) = read_text_or_null(Path::new(&join(&[root, path])))? else {
@@ -902,6 +918,7 @@ pub fn load_contract(root: &str) -> Res<Contract> {
         permissions,
         plugins_opencode: read_plugins(root)?,
         claude_settings: read_claude_settings(root)?,
+        basic_memory: read_basic_memory(root)?,
         setup: sources.setup.clone(),
         instructions: load_instructions(root, &sources.instructions)?,
         commands: load_commands(root, &sources.commands)?,

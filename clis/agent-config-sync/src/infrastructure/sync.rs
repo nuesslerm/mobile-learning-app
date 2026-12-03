@@ -33,22 +33,28 @@ fn abs(root: &str, rel: &str) -> String {
     join(&[root, rel])
 }
 
-pub fn plan(root: &str) -> Res<Plan> {
-    let contract = load_contract(root)?;
-    let settings_path = abs(root, ".claude/settings.json");
-    let raw = match lstat(Path::new(&settings_path))? {
-        Some(m) if !m.symlink => read_text_or_null(Path::new(&settings_path))?,
+/// The keys a person already has in one of Claude's settings files; a missing file or a symlink has none.
+fn read_settings(root: &str, rel: &str) -> Res<Map<String, Value>> {
+    let path = abs(root, rel);
+    let raw = match lstat(Path::new(&path))? {
+        Some(m) if !m.symlink => read_text_or_null(Path::new(&path))?,
         _ => None,
     };
-    let existing: Map<String, Value> = match raw.filter(|r| !r.is_empty()) {
-        Some(raw) => match parse_json(&raw, ".claude/settings.json")? {
-            Value::Object(m) => m,
-            _ => return Err(".claude/settings.json: expected an object".into()),
+    match raw.filter(|r| !r.is_empty()) {
+        Some(raw) => match parse_json(&raw, rel)? {
+            Value::Object(m) => Ok(m),
+            _ => Err(format!("{rel}: expected an object")),
         },
-        None => Map::new(),
-    };
+        None => Ok(Map::new()),
+    }
+}
+
+pub fn plan(root: &str) -> Res<Plan> {
+    let contract = load_contract(root)?;
+    let existing = read_settings(root, ".claude/settings.json")?;
+    let existing_local = read_settings(root, ".claude/settings.local.json")?;
     Ok(Plan {
-        outputs: render_outputs(&contract, root, &existing)?,
+        outputs: render_outputs(&contract, root, &existing, &existing_local)?,
         owned: owned_dirs(&contract),
     })
 }
