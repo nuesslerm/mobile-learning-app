@@ -5373,6 +5373,7 @@ Output (schema mimic-conductor/1): {ok, version, fixture, sha256} or {ok, error}
 Usage: wf mimic electron conductor run <reference|replay|mapper> <fixture-dir> <script.lua>
        --out <new-dir> [--publish] [--offscreen] [--prepare-js <file>]
        [--set <cassette-dir>] [--listener 127.0.0.1:<port>]
+       [--journey-driver <executable>]
        [--account-listener 127.0.0.1:<port>]
        [--record-set <cassette-dir>] [--mask <value=stand-in,...>]
        [--reply-path <fixture-path=local-path,...>]
@@ -5381,6 +5382,9 @@ Run one browser harness script against the fixture renderer. Reference starts th
 vendor native server. Replay starts Mimic from the required --set. Mapper sends
 the renderer to the required --listener for a running local adapter. --publish
 publishes the browser report and recording for the synthetic fixture.
+--journey-driver treats the script argument as a task file and runs the named executable
+with --task, --daemon-url, --cdp-endpoint and --out. Its report goes in the new output
+directory. Publish it after checking the observed outcome.
 --offscreen keeps the Electron window hidden while the browser harness drives
 and records the renderer. The result includes its paint evidence.
 --prepare-js evaluates the fixture script in the renderer before recording.
@@ -5403,6 +5407,7 @@ Output (schema mimic-conductor/1): {ok, mode, cdpEndpoint, proxyListener,
 Usage: wf mimic electron conductor run <reference|replay|mapper> <fixture-dir> <script.lua>
        --out <new-dir> [--publish] [--offscreen] [--prepare-js <file>]
        [--set <cassette-dir>] [--listener 127.0.0.1:<port>]
+       [--journey-driver <executable>]
        [--account-listener 127.0.0.1:<port>]
        [--record-set <cassette-dir>] [--mask <value=stand-in,...>]
        [--reply-path <fixture-path=local-path,...>]
@@ -5411,6 +5416,9 @@ Run one browser harness script against the fixture renderer. Reference starts th
 vendor native server. Replay starts Mimic from the required --set. Mapper sends
 the renderer to the required --listener for a running local adapter. --publish
 publishes the browser report and recording for the synthetic fixture.
+--journey-driver treats the script argument as a task file and runs the named executable
+with --task, --daemon-url, --cdp-endpoint and --out. Its report goes in the new output
+directory. Publish it after checking the observed outcome.
 --offscreen keeps the Electron window hidden while the browser harness drives
 and records the renderer. The result includes its paint evidence.
 --prepare-js evaluates the fixture script in the renderer before recording.
