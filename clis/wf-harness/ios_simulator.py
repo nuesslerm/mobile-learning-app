@@ -137,16 +137,21 @@ def installed_app(udid, bundle):
 
 
 def fresh(name, source, bundles, schemes=(), reset=(), clear_keychain=False):
-    """A simulator of its own for one piece of work: the source's model and runtime, with the named apps copied from it.
-    The source is only read. A device of that name is used again, and gets the apps it lacks."""
+    """Prepare a separate simulator. A source supplies its model, runtime and requested apps."""
     devices = [dict(d, runtime=runtime) for runtime, rows in json.loads(sim("list", "devices", "available", "-j"))["devices"].items() for d in rows]
     origin = next((d for d in devices if source in (d["udid"], d["name"])), None)
-    if origin is None:
+    if source and origin is None:
         raise ValueError(f"No simulator is named {source}")
+    if bundles and not origin:
+        raise ValueError("--app needs --apps-from <device>")
+    model = origin["deviceTypeIdentifier"] if origin else MODEL
+    runtime = origin["runtime"] if origin else RUNTIME
     target = next((d for d in devices if d["name"] == name), None)
-    if target and target["udid"] == origin["udid"]:
+    if origin and target and target["udid"] == origin["udid"]:
         raise ValueError("The fresh simulator must differ from the read-only source")
-    udid = target["udid"] if target else sim("create", name, origin["deviceTypeIdentifier"], origin["runtime"])
+    if target and not source and (target["deviceTypeIdentifier"], target["runtime"]) != (model, runtime):
+        raise ValueError(f"{name} already exists with a different model or runtime")
+    udid = target["udid"] if target else sim("create", name, model, runtime)
     boot(udid)
     if clear_keychain:
         sim("keychain", udid, "reset")
@@ -171,8 +176,8 @@ def fresh(name, source, bundles, schemes=(), reset=(), clear_keychain=False):
     for scheme, bundle in (pair.split("=", 1) for pair in schemes):
         sim("spawn", udid, "defaults", "write", "com.apple.launchservices.schemeapproval",
             f"com.apple.CoreSimulator.CoreSimulatorBridge-->{scheme}", "-string", bundle)
-    print(json.dumps({"device": name, "udid": udid, "model": origin["deviceTypeIdentifier"], "runtime": origin["runtime"],
-                      "created": target is None, "appsFrom": origin["name"], "apps": apps, "schemes": list(schemes),
+    print(json.dumps({"device": name, "udid": udid, "model": model, "runtime": runtime,
+                      "created": target is None, "appsFrom": origin["name"] if origin else None, "apps": apps, "schemes": list(schemes),
                       **({"clearedKeychain": True} if clear_keychain else {})}))
 
 
@@ -413,8 +418,6 @@ def main():
             bridge = Path(__file__).parent / "src/infrastructure/ios/bridge.py"
             return subprocess.call([sys.executable, bridge, "--build-input"])
         if args.fresh:
-            if not args.apps_from:
-                raise ValueError("--fresh needs --apps-from <device>: the simulator whose model, runtime and apps it takes")
             fresh(args.fresh, args.apps_from, args.app, args.scheme, args.reset, args.clear_keychain)
             return 0
         prepare(args.device)

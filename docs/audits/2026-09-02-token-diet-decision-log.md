@@ -4850,3 +4850,7 @@ The hosted agent recorded four sidebar taps against one screen ID while the vide
 ## 2026-12-03 · Resume desktop planning after an installation quota reset (#108)
 
 GitHub exhausted the installation quota before the Ubuntu job could list saved coverage. The planner now waits until the reported reset and retries the lookup once before allocating a Mac. Three shell cases took 0.06 s with a synthetic clock. A normal empty index needed one lookup. A rate-limited partial index was replaced after the reset. A permission failure stopped immediately. Workflow lint passed.
+
+## 2026-12-03 · Prepare fresh simulators directly for native T3 recordings (#108)
+
+Hosted D9 spent over five minutes preparing a third simulator with Expo Go solely to read its model and runtime. It then hit the 230 s command timeout preparing the first recording simulator. The native job now requests the pinned iPhone and iOS runtime directly, skips the Expo Go device and download, and gives each fresh-device preparation up to 15 minutes. Appium installs the same verified native T3 build. Four local adapter checks with a simulated CoreSimulator verified the defaults, named-source compatibility, missing-source failure and app-copy source requirement in under 10 ms. Workflow lint passed. Actual boot and recording timings require the hosted run.

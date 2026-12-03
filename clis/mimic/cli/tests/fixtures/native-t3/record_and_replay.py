@@ -1,5 +1,6 @@
 """Record and replay a synthetic native T3 chat through the simulator harness."""
 
+import argparse
 from contextlib import ExitStack, contextmanager
 import json
 import os
@@ -7,7 +8,6 @@ from pathlib import Path
 import re
 import socket
 import subprocess
-import sys
 import tempfile
 import time
 from urllib.request import urlopen
@@ -20,9 +20,9 @@ REPO = HERE.parents[5]
 CONFIG = REPO / "docs/plans/orca-mobile-interface/reference/t3/native-pair-and-open"
 
 
-def run(args, env, cwd=REPO, *, startup_error=False):
+def run(args, env, cwd=REPO, *, startup_error=False, timeout=230):
     try:
-        result = subprocess.run(args, env=env, cwd=cwd, capture_output=True, text=True, timeout=230)
+        result = subprocess.run(args, env=env, cwd=cwd, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"{Path(args[0]).name} timed out") from None
     if result.returncode:
@@ -116,8 +116,9 @@ def seed(t3, scratch):
 
 @contextmanager
 def ready_simulator(wf, source, name, env):
-    prepared = json_line(run([wf, "test", "prepare-ios", "--fresh", name, "--apps-from", source,
-                              "--clear-keychain", "--scheme", f"t3code={BUNDLE}"], env))
+    source_args = ["--apps-from", source] if source else []
+    prepared = json_line(run([wf, "test", "prepare-ios", "--fresh", name, *source_args,
+                              "--clear-keychain", "--scheme", f"t3code={BUNDLE}"], env, timeout=900))
     device = prepared["udid"]
     assert prepared["created"] and prepared["clearedKeychain"]
 
@@ -218,4 +219,10 @@ def main(wf, t3, simulator, output):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("wf")
+    parser.add_argument("t3")
+    parser.add_argument("simulator", nargs="?", help="use this simulator’s model and runtime")
+    parser.add_argument("output")
+    args = parser.parse_args()
+    main(args.wf, args.t3, args.simulator, args.output)

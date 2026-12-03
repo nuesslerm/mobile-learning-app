@@ -97,7 +97,6 @@ jobs:
         id: record
         run: |
           command -v ffmpeg >/dev/null || brew install ffmpeg
-          source=$(wf test prepare-ios | jq -er .udid)
           caps=$(jq -cn --arg app "$NATIVE_T3_APP" --arg wda "$NATIVE_T3_WDA" \
             '{"appium:app":$app,"appium:isHeadless":true,"appium:usePreinstalledWDA":true,"appium:prebuiltWDAPath":$wda}')
           "$NATIVE_T3_APPIUM" --address 127.0.0.1 --port 4723 \
@@ -114,7 +113,7 @@ jobs:
           done
           test "$ready" = true
           python3 clis/mimic/cli/tests/fixtures/native-t3/record_and_replay.py \
-            "$(command -v wf)" "$NATIVE_T3_REFERENCE" "$source" "$RUNNER_TEMP/native-t3-bundles"
+            "$(command -v wf)" "$NATIVE_T3_REFERENCE" "$RUNNER_TEMP/native-t3-bundles"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() && steps.record.outcome != 'skipped' }}
         with:
