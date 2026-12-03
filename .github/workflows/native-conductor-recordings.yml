@@ -16,6 +16,7 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       baseline: ${{ steps.history.outputs.baseline }}
       fixture_key: ${{ steps.history.outputs.fixture_key }}
+      empty_runs: ${{ steps.history.outputs.empty_runs }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -45,6 +46,8 @@ jobs:
             fi
             list_runs > "$RUNNER_TEMP/runs"
           fi
+          empty_runs=$(jq -Rsc 'split("\n") | map(select(length > 0))' "$RUNNER_TEMP/runs")
+          echo "empty_runs=$empty_runs" >> "$GITHUB_OUTPUT"
           while read -r run; do
             gh run download "$run" -n "$artifact" -D "$RUNNER_TEMP/$run"
             if baseline=$(jq -ce --arg key "$BASELINE_KEY" 'select(.fixtureKey == $key and .flow == "workspace-chat" and
@@ -154,6 +157,7 @@ jobs:
         env:
           BASELINE_KEY: ${{ needs.plan.outputs.fixture_key }}
           VERIFIED_BASELINE: ${{ needs.plan.outputs.baseline }}
+          EMPTY_RUNS: ${{ needs.plan.outputs.empty_runs }}
           SEED_STATE: ${{ matrix.seed }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -169,10 +173,13 @@ jobs:
           artifact="desktop-discovery-coverage-0.101.2-$BASELINE_KEY$suffix"
           echo "COVERAGE_ARTIFACT=$artifact" >> "$GITHUB_ENV"
           echo "SEGMENT_ARTIFACT=desktop-discovery-segments$suffix" >> "$GITHUB_ENV"
-          if test -z "$VERIFIED_BASELINE"; then exit 0; fi
-          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact&per_page=100" \
-            --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev" and
-              .workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id' > "$prior/runs"
+          if test "$SEED_STATE" = empty; then
+            jq -r '.[]' <<<"$EMPTY_RUNS" > "$prior/runs"
+          else
+            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact&per_page=100" \
+              --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "dev" and
+                .workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id' > "$prior/runs"
+          fi
           sort -urn "$prior/runs" > "$prior/unique"
           touch "$prior/included"
           while read -r run; do

@@ -4870,3 +4870,7 @@ Six local job-selection cases took 0.11 s and workflow lint passed. Before basel
 ## 2026-12-03 · Carry paired capture commands into each discovery seed (#108)
 
 Discovery used to start its command inventory empty even after both baseline cassettes had passed verification. Using the two cassettes from hosted run 47033776435 with simulated successful task outcomes, a local orchestration check carried 30 distinct commands into the first session and a later seed. Repeating eight or thirty previously observed calls cannot add a command to this set. With one command deliberately absent, the next seed reported it exactly once. Seven verified segments took 0.83 s. Three Ubuntu planning cases with a simulated artifact service took 0.17 s. A legacy receipt recovered the 30 names from the original pair, an expired pair required fresh feasibility, and a current receipt needed no cassette download. Workflow lint passed.
+
+## 2026-12-03 · Reuse the planning job’s coverage lookup on the empty seed (#108)
+
+Ubuntu now hands the empty-seed Mac the same artifact run IDs it used to check feasibility. This removes one listing request on a resumed run and preserves historical screen transitions when an expired original pair needs fresh feasibility. Four local workflow cases took 0.17 s. A first run made zero Mac history requests, both resumed and replacement-pair cases downloaded only the latest index containing its ancestor, and a different seed made its own scoped lookup. Workflow lint passed.
