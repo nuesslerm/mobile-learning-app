@@ -314,8 +314,9 @@ jobs:
           mkdir -p "$root/commands"
           for journey in chat queue; do
             wf mimic verify "$root/$journey/cassette"
-            wf conductor-serve inspect-cassette --interactions "$root/$journey/cassette/interactions.jsonl" > "$root/commands/$journey.json"
-            jq -ce --arg journey "$journey" 'select(.ok and (.commands|length > 0)) | {journey:$journey,commands:(.commands|length),invokes:([.commands[].invokes]|add)}' "$root/commands/$journey.json" >> "$GITHUB_STEP_SUMMARY"
+            wf conductor-serve inspect-cassette --interactions "$root/$journey/cassette/interactions.jsonl" \
+              --baseline docs/plans/conductor-desktop-rca/workspace-chat-command-inventory.json > "$root/commands/$journey.json"
+            jq -ce --arg journey "$journey" 'select(.ok and (.commands|length > 0)) | {journey:$journey,commands:(.commands|length),invokes:([.commands[].invokes]|add),newCommands:.comparison.newCommands,unsupportedCommands:.comparison.unsupportedCommands}' "$root/commands/$journey.json" >> "$GITHUB_STEP_SUMMARY"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() && steps.commands.conclusion == 'success' }}

@@ -1162,3 +1162,43 @@ fn given_two_recorded_sockets_when_inspected_then_replies_count_only_for_their_o
     assert_eq!(commands[2]["mapperShapes"]["delegated"], 1);
     assert!(!report.to_string().contains("private-fixture-value"));
 }
+
+#[test]
+fn given_a_previous_inventory_when_comparing_captures_then_new_commands_and_new_mapper_shapes_are_distinct() {
+    use serde_json::{json, Value};
+    use std::{fs, process::Command};
+
+    // Given a prior capture that delegated SQL and a new capture with an unsupported lifecycle write.
+    let directory = tempfile::tempdir().unwrap();
+    let baseline = directory.path().join("baseline.json");
+    fs::write(&baseline, json!({"ok":true,"schema":"conductor-cassette-inventory/1","commands":[
+        {"command":"plugin:sql|execute","mapperShapes":{"delegated":3}},
+        {"command":"earlier","mapperShapes":{"delegated":1}}
+    ]}).to_string()).unwrap();
+    let interactions = directory.path().join("interactions.jsonl");
+    let invoke = |id, cmd, args| json!({"dir":"c2s","payload":{"type":"invoke","id":id,"cmd":cmd,"args":args}});
+    let steps = [invoke(1, "plugin:sql|execute", json!({"db":"sqlite:conductor.db", "query":"DELETE FROM sessions WHERE id = ?", "values":["private-fixture-value"]})),
+                 invoke(2, "later", json!({}))];
+    fs::write(&interactions, json!({"op":"ws","steps":steps}).to_string()).unwrap();
+
+    // When the public entry point compares the capture with the saved inventory.
+    let inspect = || Command::new(env!("CARGO_BIN_EXE_conductor-serve"))
+        .arg("inspect-cassette").arg("--interactions").arg(&interactions).arg("--baseline").arg(&baseline).output().unwrap();
+    let output = inspect();
+    assert!(output.status.success());
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+
+    // Then the comparison identifies a new command and a newly unsupported shape of a previously seen command.
+    assert_eq!(report["comparison"], json!({
+        "newCommands":["later"],"onlyInBaseline":["earlier"],
+        "newMapperShapes":[{"command":"later","shape":"delegated","invokes":1},{"command":"plugin:sql|execute","shape":"unsupported","invokes":1}],
+        "unsupportedCommands":[{"command":"plugin:sql|execute","invokes":1}]
+    }));
+    assert!(!report.to_string().contains("private-fixture-value"));
+    fs::write(&baseline, report.to_string()).unwrap();
+    let repeated: Value = serde_json::from_slice(&inspect().stdout).unwrap();
+    assert_eq!(repeated["comparison"]["newMapperShapes"], json!([]));
+    assert_eq!(repeated["comparison"]["unsupportedCommands"], report["comparison"]["unsupportedCommands"]);
+    fs::write(&baseline, "{}").unwrap();
+    assert!(!inspect().status.success());
+}
