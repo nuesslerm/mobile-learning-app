@@ -67,7 +67,7 @@ def decide(goal, snapshot, history, timeout, planner_dir, env, coverage=None):
         f"{dismiss}The fixture repository is already imported. "
         "Try a different control when an earlier tap on this screen left the choices unchanged. "
         "Before confirming a creation, verify each requested setting on screen. Inspect a setting if its value is unclear. "
-        "A selected option confirms that setting. Leave optional fields and source pickers at their defaults "
+        "In an open picker, tap the requested option to apply it. Leave optional fields and source pickers at their defaults "
         "unless the goal requires a change. Once the requested settings are confirmed, submit the form. "
         "Use done only when the goal is visible.\n"
         + json.dumps({"goal": goal, "screen": snapshot, "screenId": state, "choices": choices, "previous": history})

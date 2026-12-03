@@ -22,6 +22,7 @@ def screen(snapshot):
     controls = {}
     counts = {}
     landmarks = []
+    expanded_picker = False
     for line in snapshot.splitlines():
         named_panel = re.match(r'^\s*- (main|navigation|region|tabpanel) "([^"]+)"', line)
         if named_panel:
@@ -38,10 +39,16 @@ def screen(snapshot):
             continue
         name = f"{role} {label} icon" if match.re is NAVIGATION_GLYPH else f"{role} {label}"
         flags = re.findall(r"\[(?:selected|pressed|checked|expanded)(?:=[^\]]+)?\]", line)
+        if role == "combobox" and "[expanded=true]" in flags:
+            expanded_picker = True
         if flags:
             landmarks.append(name + " " + " ".join(flags))
         counts[name] = counts.get(name, 0) + 1
         controls[ref] = name if counts[name] == 1 else f"{name} #{counts[name]}"
+    if expanded_picker:
+        options = {ref: name for ref, name in controls.items() if name.startswith("option ")}
+        if options:
+            controls = {**options, "escape": "press Escape"}
     identity = json.dumps([landmarks, sorted(controls.values())], ensure_ascii=False)
     return sha256(identity.encode()).hexdigest()[:24], controls
 
