@@ -568,6 +568,9 @@ def discover(args):
             count, captured_commands = archive_recording(args.out, root / cassette, allow_empty=True)
             manifest = json.loads((root / cassette / "cassette.json").read_text())
             segment.update(interactions=count, cassette=str(cassette), contentHash=manifest["content_hash"])
+            if "error" in segment:
+                raise RuntimeError(f"Discovery segment {identifier} incomplete: {segment}")
+            observed = read_coverage(report_dir / "coverage.json")
             report = json.loads((report_dir / "report.json").read_text())
             segment["stop"] = report.get("stop", report.get("error"))
             if not (report_dir / "run.mp4").stat().st_size:
@@ -588,7 +591,7 @@ def discover(args):
                     variants[digest] = recording
             segment["newCommands"] = sorted(captured_commands - commands)
             commands.update(captured_commands)
-            merge_coverage(screens, read_coverage(report_dir / "coverage.json"))
+            merge_coverage(screens, observed)
             changed = segment["newTransitions"] or segment["newCommands"]
             save_coverage(coverage, screens, source_runs, routes=routes, commands=commands, captures=captures)
             empty_segments = 0 if changed else empty_segments + 1

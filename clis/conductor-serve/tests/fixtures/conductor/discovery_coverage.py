@@ -128,23 +128,27 @@ def compare_sessions(root, expected_seeds):
             raise ValueError(f"Unexpected or repeated discovery seed: {state}")
         screens = read_coverage(path.parent / "coverage.json")
         segments = session["segments"]
+        verified = [s for s in segments if "error" not in s and "recordingError" not in s]
         seeds[state] = {
             "stop": session.get("stop", "incomplete"),
             "segments": len(segments),
             "verifiedInputs": sum(segment["newTransitions"] + segment["repeatedTransitions"]
-                                  for segment in segments if "repeatedTransitions" in segment),
-            "newTransitions": sum(segment.get("newTransitions", 0) for segment in segments),
+                                  for segment in verified if "repeatedTransitions" in segment),
+            "newTransitions": sum(segment.get("newTransitions", 0) for segment in verified),
             "untriedControls": sum(not outcomes for actions in screens.values() for outcomes in actions.values()),
-            "newCommands": sorted({cmd for segment in segments for cmd in segment.get("newCommands", [])}),
+            "newCommands": sorted({cmd for segment in verified for cmd in segment.get("newCommands", [])}),
             "exhaustedScreens": [],
             "unclassifiedAttempts": [],
         }
         for segment in segments:
             recording = {"seed": state, "run": session["run"], "artifact": segment["artifact"],
                          "attempt": segment["attempt"], "cassette": segment.get("cassette")}
+            if "error" in segment or "recordingError" in segment:
+                seeds[state]["unclassifiedAttempts"].append(recording)
+                continue
             screen = segment.get("exhaustedStartingScreen")
             if (screen in screens and segment.get("stop") == "reset" and segment.get("contentHash")
-                    and not segment.get("route") and not segment.get("error")):
+                    and not segment.get("route")):
                 seeds[state]["exhaustedScreens"].append({
                     **recording, "screen": screen, "recordedActions": screens[screen],
                 })
