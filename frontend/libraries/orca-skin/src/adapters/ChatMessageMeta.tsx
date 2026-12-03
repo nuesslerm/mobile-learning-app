@@ -1,24 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCopyFeedback, type ChatMessageMetaProps } from '@lib/skin';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Copy from 'lucide-react-native/dist/esm/icons/copy.mjs';
 import Check from 'lucide-react-native/dist/esm/icons/check.mjs';
-import type { ChatMessageMetaProps } from '@lib/skin';
 import { useChatPalette } from './chatPalette';
 
 export function ChatMessageMeta({ time, accessibleTime, onCopy }: ChatMessageMetaProps) {
   const colors = useChatPalette();
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const { status, copy } = useCopyFeedback();
+  const copied = status === 'copied';
   return <View style={styles.meta}>
     {time && <Text accessibilityLabel={accessibleTime} style={[styles.time, {color: colors.textMuted}]}>{time}</Text>}
     {onCopy && <Pressable accessibilityRole="button" accessibilityLabel={copied ? 'Copied' : 'Copy message'}
-      hitSlop={6} style={styles.copy} onPress={async () => {
-        if (!await onCopy()) return;
-        setCopied(true);
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => setCopied(false), 1500);
-      }}>
+      hitSlop={6} style={styles.copy} onPress={() => void copy(onCopy)}>
       {copied ? <Check size={14} color={colors.textMuted}/> : <Copy size={14} color={colors.textMuted}/>}
     </Pressable>}
   </View>;

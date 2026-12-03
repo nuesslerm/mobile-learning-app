@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet } from 'react-native';
 import { useChatPalette } from './chatPalette';
 import { useOrcaScheme } from './appearance';
@@ -18,16 +18,19 @@ export function WorkspaceSwitch({
   const colors = useChatPalette();
   const scheme = useOrcaScheme();
   const reduced = useReducedMotionEnabled();
-  const progress = useRef(new Animated.Value(checked ? 1 : 0)).current;
-  useEffect(() => {
-    const motion = Animated.timing(progress, {
+  const [progress] = useState(() => new Animated.Value(checked ? 1 : 0));
+  const motion = useRef<Animated.CompositeAnimation | undefined>(undefined);
+  const bindTrack = useCallback((track: unknown) => {
+    motion.current?.stop();
+    motion.current = undefined;
+    if (!track) return;
+    motion.current = Animated.timing(progress, {
       toValue: checked ? 1 : 0,
       duration: reduced ? 0 : 260,
       easing: Easing.bezier(0.2, 0.8, 0.2, 1),
       useNativeDriver: false,
     });
-    motion.start();
-    return () => motion.stop();
+    motion.current.start();
   }, [checked, progress, reduced]);
   return (
     <Pressable
@@ -40,6 +43,7 @@ export function WorkspaceSwitch({
       hitSlop={{ top: 7, bottom: 7 }}
     >
       <Animated.View
+        ref={bindTrack}
         style={[
           styles.track,
           {

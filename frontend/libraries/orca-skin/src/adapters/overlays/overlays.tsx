@@ -1,18 +1,18 @@
 import { useAnnounceSheet, type AlertDialogProps, type ContentDialogProps, type PageSheetProps, type PromptDialogProps, type SheetHeaderProps, type SheetPagerProps, type SheetProps, type SheetScrollProps } from '@lib/skin';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import { homeRadii, homeSpacing } from '../appearance';
 import { BottomSheet } from '../BottomSheet';
 import { useChatPalette } from '../chatPalette';
 
+const subscribeToHydration = () => () => undefined;
+
 export function Sheet(props: SheetProps) {
   const colors = useChatPalette();
   const window = useWindowDimensions();
   const share = (props.snapPoints?.[0] ?? 45) / 100;
-  // a sheet that is open from the first render waits for the client: its window is a portal, which a static render cannot draw
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useSyncExternalStore(subscribeToHydration, () => true, () => false);
   const announceSheet = useAnnounceSheet();
   if (!props.open || !mounted) return null;
   return (

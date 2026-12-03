@@ -1,5 +1,5 @@
 import { KeyboardAvoidingSurface } from '@lib/skin';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
   Easing,
@@ -65,34 +65,49 @@ function SheetSurface({
       progress.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }),
     [height, progress]
   );
-  useEffect(() => {
-    if (!measured || closing.current) return;
-    const animation = Animated.timing(progress, {
+  const motion = useRef<Animated.CompositeAnimation | undefined>(undefined);
+  const started = useRef(false);
+  const surface = useRef<ComponentRef<typeof View> | null>(null);
+  const bindPanel = useCallback((panel: ComponentRef<typeof View> | null) => {
+    surface.current = panel;
+    if (typeof panelRef === 'function') panelRef(panel);
+    else if (panelRef) panelRef.current = panel;
+    if (!panel) queueMicrotask(() => {
+      if (!surface.current) motion.current?.stop();
+    });
+  }, [panelRef]);
+
+  function measure(event: Parameters<NonNullable<ViewProps['onLayout']>>[0]) {
+    const nextHeight = event.nativeEvent.layout.height;
+    setHeight(nextHeight);
+    onLayout?.(event);
+    if (nextHeight <= 0 || started.current || closing.current) return;
+    started.current = true;
+    motion.current = Animated.timing(progress, {
       toValue: 1,
       duration: reduced ? 160 : 320,
       easing: Easing.bezier(0.32, 0.72, 0, 1),
       useNativeDriver: Platform.OS !== 'web',
     });
-    animation.start();
-    return () => animation.stop();
-  }, [measured, progress, reduced]);
+    motion.current.start();
+  }
 
   function dismiss(after = onClose) {
     if (closing.current) return;
     closing.current = true;
-    Animated.timing(progress, {
+    motion.current?.stop();
+    motion.current = Animated.timing(progress, {
       toValue: 0,
       duration: reduced ? 120 : 200,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: Platform.OS !== 'web',
-    }).start(({ finished }) => {
+    });
+    motion.current.start(({ finished }) => {
       if (finished) after();
     });
   }
 
-  useEffect(() => {
-    backHandler.current = onBack ?? (() => dismiss());
-  });
+  backHandler.current = onBack ?? (() => dismiss());
   return (
     <KeyboardAvoidingSurface
       style={[
@@ -128,12 +143,9 @@ function SheetSurface({
         }}
       />
       <Animated.View
-        ref={panelRef}
+        ref={bindPanel}
         accessibilityViewIsModal
-        onLayout={(event) => {
-          setHeight(event.nativeEvent.layout.height);
-          onLayout?.(event);
-        }}
+        onLayout={measure}
         style={[
           style,
           {

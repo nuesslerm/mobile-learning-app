@@ -1,9 +1,9 @@
 // Adapted from Orca mobile at 2c0cbbc (MIT, Lovecast Inc.).
-import type { ChatMessageTextProps } from '@lib/skin';
+import { useCopyFeedback, type ChatMessageTextProps } from '@lib/skin';
 import Check from 'lucide-react-native/dist/esm/icons/check.mjs';
 import Copy from 'lucide-react-native/dist/esm/icons/copy.mjs';
 import WrapText from 'lucide-react-native/dist/esm/icons/text-wrap.mjs';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -29,24 +29,7 @@ function CopyCode({
   copy: NonNullable<ChatMessageTextProps['copyCode']>;
 }) {
   const colors = useChatPalette();
-  const [status, setStatus] = useState<'copied' | 'failed'>();
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const latest = useRef(0);
-  useEffect(
-    () => () => {
-      latest.current++;
-      clearTimeout(timer.current);
-    },
-    []
-  );
-  async function press() {
-    const attempt = ++latest.current;
-    clearTimeout(timer.current);
-    const ok = await copy(code).catch(() => false);
-    if (attempt !== latest.current) return;
-    setStatus(ok ? 'copied' : 'failed');
-    timer.current = setTimeout(() => setStatus(undefined), 1500);
-  }
+  const { status, copy: runCopy } = useCopyFeedback(true);
   const Icon = status === 'copied' ? Check : Copy;
   return (
     <Pressable
@@ -54,7 +37,7 @@ function CopyCode({
       accessibilityLabel={status === 'failed' ? "Couldn't copy" : 'Copy code'}
       accessibilityValue={status === 'copied' ? { text: 'Copied' } : undefined}
       hitSlop={10}
-      onPress={press}
+      onPress={() => void runCopy(() => copy(code))}
       style={styles.control}
     >
       <Icon

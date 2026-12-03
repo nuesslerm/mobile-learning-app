@@ -6,9 +6,10 @@ import CalendarClockIcon from 'lucide-react-native/dist/esm/icons/calendar-clock
 import GaugeIcon from 'lucide-react-native/dist/esm/icons/gauge.mjs';
 import LayoutListIcon from 'lucide-react-native/dist/esm/icons/layout-list.mjs';
 import SquareTerminalIcon from 'lucide-react-native/dist/esm/icons/square-terminal.mjs';
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import Animated, {
+  cancelAnimation,
   Easing,
   useAnimatedStyle,
   useSharedValue,
@@ -114,8 +115,15 @@ function TabBadge({ count }: { count: number }) {
   const scale = useSharedValue(reducedMotion ? 1 : 0.6);
   const opacity = useSharedValue(reducedMotion ? 1 : 0);
 
-  useEffect(() => {
+  const bindBadge = useCallback((badge: unknown) => {
+    if (!badge) {
+      cancelAnimation(opacity);
+      cancelAnimation(scale);
+      return;
+    }
     if (reducedMotion) {
+      opacity.value = 1;
+      scale.value = 1;
       return;
     }
     opacity.value = withTiming(1, { duration: 140, easing: HOME_EASE_OUT });
@@ -130,7 +138,7 @@ function TabBadge({ count }: { count: number }) {
     [opacity, scale]
   );
   return (
-    <Animated.View style={[styles.badge, style]} pointerEvents="none">
+    <Animated.View ref={bindBadge} style={[styles.badge, style]} pointerEvents="none">
       <Text style={styles.badgeText}>{count > 99 ? '99+' : count}</Text>
     </Animated.View>
   );

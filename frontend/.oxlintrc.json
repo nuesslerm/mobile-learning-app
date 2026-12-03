@@ -247,16 +247,6 @@
       // RATCHET (only shrinks, a glob never goes here): files that still call an effect hook, migrated away in batches
       "files": [
         "libraries/flow-test-harness/src/adapters/__tests__/prerender.test.tsx",
-        "libraries/orca-skin/src/adapters/BottomSheet.tsx",
-        "libraries/orca-skin/src/adapters/ChatCodeBlock.tsx",
-        "libraries/orca-skin/src/adapters/ChatImages.tsx",
-        "libraries/orca-skin/src/adapters/ChatMessageMeta.tsx",
-        "libraries/orca-skin/src/adapters/HomeTabBar.tsx",
-        "libraries/orca-skin/src/adapters/SessionWorkspaceTitle.tsx",
-        "libraries/orca-skin/src/adapters/WorkspaceActions.tsx",
-        "libraries/orca-skin/src/adapters/WorkspaceSwitch.tsx",
-        "libraries/orca-skin/src/adapters/overlays/overlays.tsx",
-        "libraries/orca-skin/src/adapters/useReducedMotion.ts",
         "libraries/tamagui-design-system/src/core/lib/reducedMotion/useReducedMotion.ts",
         "libraries/tamagui-design-system/src/ui/composites/keyboard-toolbar/index.tsx",
         "libraries/tamagui-design-system/src/ui/composites/marquee-label.tsx",

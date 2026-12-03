@@ -32,6 +32,8 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@lib/keyboard": "workspace:*",
+    "@lib/logging": "workspace:*",
     "@lib/skin": "workspace:*",
     "lowlight": "3.3.0",
     "react-native-markdown-display": "7.0.2"

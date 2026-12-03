@@ -609,6 +609,12 @@ importers:
 
   frontend/libraries/orca-skin:
     dependencies:
+      '@lib/keyboard':
+        specifier: workspace:*
+        version: link:../keyboard
+      '@lib/logging':
+        specifier: workspace:*
+        version: link:../logging
       '@lib/skin':
         specifier: workspace:*
         version: link:../skin

@@ -1,5 +1,5 @@
 import { sessionStatus, type SessionHeaderProps } from '@lib/skin';
-import { useEffect, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -38,19 +38,28 @@ export function SessionWorkspaceTitle({
   const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>('closed');
   const [progress] = useState(() => new Animated.Value(0));
   const reducedMotion = useReducedMotionEnabled();
-  useEffect(() => {
-    if (phase === 'closed') return;
-    const animation = Animated.timing(progress, {
-      toValue: phase === 'open' ? 1 : 0,
+  const motion = useRef<Animated.CompositeAnimation | undefined>(undefined);
+  const card = useRef<unknown>(null);
+  const bindCard = useCallback((surface: unknown) => {
+    card.current = surface;
+    if (!surface) queueMicrotask(() => {
+      if (!card.current) motion.current?.stop();
+    });
+  }, []);
+  const animate = (next: 'open' | 'closing') => {
+    if (phase === next || (phase === 'closed' && next === 'closing')) return;
+    motion.current?.stop();
+    setPhase(next);
+    motion.current = Animated.timing(progress, {
+      toValue: next === 'open' ? 1 : 0,
       duration: 150,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: Platform.OS !== 'web',
     });
-    animation.start(({ finished }) => {
-      if (finished && phase === 'closing') setPhase('closed');
+    motion.current.start(({ finished }) => {
+      if (finished && next === 'closing') setPhase('closed');
     });
-    return () => animation.stop();
-  }, [phase, progress]);
+  };
   const [titleWidth, setTitleWidth] = useState(0);
   const cardWidth = Math.min(256, Math.max(0, width - 16));
   const left = Math.max(
@@ -58,7 +67,7 @@ export function SessionWorkspaceTitle({
     Math.min((width - titleWidth) / 2, width - cardWidth - 8)
   );
   const top = topInset + 52;
-  const close = () => setPhase('closing');
+  const close = () => animate('closing');
   return (
     <View style={styles.center} pointerEvents="box-none">
       <View style={styles.trigger}>
@@ -68,7 +77,7 @@ export function SessionWorkspaceTitle({
           accessibilityHint="Shows the full workspace name and where it is"
           accessibilityState={{ expanded: phase === 'open' }}
           style={styles.trigger}
-          onPress={() => setPhase('open')}
+          onPress={() => animate('open')}
         >
           <Text
             numberOfLines={1}
@@ -121,6 +130,7 @@ export function SessionWorkspaceTitle({
               style={StyleSheet.absoluteFill}
             />
             <Animated.View
+              ref={bindCard}
               role="dialog"
               accessibilityLabel={workspace}
               style={[
