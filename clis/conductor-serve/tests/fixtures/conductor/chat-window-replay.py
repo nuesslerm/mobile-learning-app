@@ -552,6 +552,8 @@ def discover(args):
     deadline = time.monotonic() + 1200
     session = {"flow": "workspace-navigation", "run": task["hostedRun"], "seed": task["seed"], "segments": []}
     tried_controls = set(baseline.get("recordedControls", []))
+    failed_controls = {}
+    completed_segments = 0
     empty_segments = 0
     exhausted_start = False
     while not exhausted_start and empty_segments < 2 and deadline - time.monotonic() >= 30:
@@ -562,6 +564,7 @@ def discover(args):
                    "goal": "Explore previously unrecorded workspace, chat, history and composer navigation.",
                    "discovery": {"coverage": "../coverage.json", "seconds": int(deadline - time.monotonic()),
                                  "recordedControls": sorted(tried_controls),
+                                 "failedControls": {state: sorted(names) for state, names in failed_controls.items()},
                                  "previousFlows": [baseline["flow"]]}}
         (args.out / "attempt.json").write_text(json.dumps(attempt, indent=2))
         segment = {"attempt": identifier, "artifact": os.getenv("SEGMENT_ARTIFACT", "desktop-discovery-segments")}
@@ -580,10 +583,13 @@ def discover(args):
             count, captured_commands = archive_recording(args.out, root / cassette, allow_empty=True)
             manifest = json.loads((root / cassette / "cassette.json").read_text())
             segment.update(interactions=count, cassette=str(cassette), contentHash=manifest["content_hash"])
-            if "error" in segment:
-                raise RuntimeError(f"Discovery segment {identifier} incomplete: {segment}")
-            observed = read_coverage(report_dir / "coverage.json")
             report = json.loads((report_dir / "report.json").read_text())
+            if failed := report.get("failedInput"):
+                segment["failedInput"] = failed
+                failed_controls.setdefault(failed["screen"], set()).add(failed["target"])
+            if "error" in segment:
+                continue
+            observed = read_coverage(report_dir / "coverage.json")
             segment["stop"] = report.get("stop", report.get("error"))
             if not (report_dir / "run.mp4").stat().st_size:
                 raise ValueError("Missing discovery video")
@@ -619,12 +625,16 @@ def discover(args):
             segment["recordingError"] = type(error).__name__
         finally:
             (root / "session.json").write_text(json.dumps(session, indent=2))
-        if "error" in segment or "recordingError" in segment:
-            raise RuntimeError(f"Discovery segment {identifier} incomplete: {segment}")
+            if "error" in segment or "recordingError" in segment:
+                print(json.dumps({"discoveryRetry": segment}), flush=True)
+                time.sleep(min(5, max(0, deadline - time.monotonic() - 30)))
+        if "recordingError" in segment:
+            continue
+        completed_segments += 1
         if segment.get("deferredStartingScreen"):
             session["stop"] = "planner-stopped-at-seed"
             break
-        if segment["stop"] in ("time-budget", "action-budget"):
+        if segment["stop"] == "time-budget":
             session["stop"] = segment["stop"]
             break
     else:
@@ -632,8 +642,11 @@ def discover(args):
             session["stop"] = "loading-timeout"
         else:
             session["stop"] = "no-new-coverage" if exhausted_start or empty_segments == 2 else "time-budget"
+    if not completed_segments:
+        session["stop"] = "incomplete"
     (root / "session.json").write_text(json.dumps(session, indent=2))
-
+    if not completed_segments:
+        raise RuntimeError("Discovery budget ended without a verified segment")
 
 
 def main():

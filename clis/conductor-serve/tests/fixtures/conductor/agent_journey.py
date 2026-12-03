@@ -204,6 +204,7 @@ def journey(args):
         recorded_controls = {name for actions in memory.values() for name, outcomes in actions.items() if outcomes}
         if discovery:
             recorded_controls.update(discovery.get("recordedControls", []))
+        failed_controls = discovery.get("failedControls", {}) if discovery else {}
         repeats = {}
         consecutive_planner_failures = 0
         rejection = None
@@ -239,6 +240,14 @@ def journey(args):
                                if name.split(" ", 1)[1] in BACK_CONTROLS and repeats.get((state, name), 0) < 2}
                 else:
                     choices = {}
+                failed_here = failed_controls.get(state, ())
+                if failed_here:
+                    alternatives = {ref: name for ref, name in choices.items() if name not in failed_here}
+                    if choices and not alternatives:
+                        alternatives = {ref: name for ref, name in controls.items()
+                                        if name not in failed_here and name.partition(" ")[2] in BACK_CONTROLS
+                                        and repeats.get((state, name), 0) < 2}
+                    choices = alternatives or choices
                 if len(choices) == 1:
                     ref, name = next(iter(choices.items()))
                     automatic = control_action(ref)
@@ -319,10 +328,15 @@ def journey(args):
                     consecutive_waits = 0
                     waited_snapshot = None
             if target:
-                if ref:
-                    call("tap", ref=ref)
-                else:
-                    call("press", key="Escape")
+                try:
+                    if ref:
+                        call("tap", ref=ref)
+                    else:
+                        call("press", key="Escape")
+                except (JourneyError, OSError):
+                    if discovery and target in controls:
+                        report["failedInput"] = {"screen": state, "target": controls[target]}
+                    raise
                 sent_input = True
                 if target in controls:
                     time.sleep(0.35)
