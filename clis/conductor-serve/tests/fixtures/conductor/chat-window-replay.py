@@ -328,6 +328,19 @@ def archive_recording(directory, destination):
     return recorded["interactions"], names
 
 
+def compare_recordings(root):
+    result = subprocess.run(["wf", "mimic", "diff", root / "lua/cassette", root / "agent/cassette"],
+                            stdout=subprocess.PIPE, text=True)
+    if result.returncode not in (0, 1):
+        result.check_returncode()
+    diff = json.loads(result.stdout)
+    if diff.get("schema") != "mimic-diff/1":
+        raise ValueError("Missing Mimic exchange comparison")
+    return {"summary": diff["summary"],
+            "changedInteractions": [{"id": row["id"], "severity": row["severity"]}
+                                    for row in diff["results"] if row["severity"] != "clean"]}
+
+
 def compare_workspace_attempts(args):
     root = args.out
     task = json.loads((HERE / "workspace-chat.task.json").read_text())
@@ -370,9 +383,13 @@ def compare_workspace_attempts(args):
                 entry[label] = f"{kind}/{path}"
     if len(commands) == 2:
         summary["additionalAgentCommands"] = sorted(commands["agent"] - commands["lua"])
+        try:
+            summary["exchangeComparison"] = compare_recordings(root / "verified-cassettes")
+        except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
+            summary["comparisonError"] = type(error).__name__
     (root / "comparison.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary))
-    if not all(entry["ok"] for entry in summary["attempts"].values()):
+    if "comparisonError" in summary or not all(entry["ok"] for entry in summary["attempts"].values()):
         raise RuntimeError("Incomplete workspace-chat comparison")
 
 

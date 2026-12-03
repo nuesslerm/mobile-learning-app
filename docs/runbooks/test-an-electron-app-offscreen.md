@@ -106,6 +106,8 @@ git push origin dev
 
 The workflow runs the stock headed capture, agent workspace-chat journey and chat record/replay on GitHub-hosted Macs at the pushed SHA. It downloads the pinned arm64 0.101.2 archive and verifies the archive checksum before the fixture launcher verifies the app signature and component hashes. The job starts from a synthetic account and repository.
 
+For the workspace-chat task, open `comparison.json` in the `workspace-chat-attempts` artifact. Each attempt links its starting fixture, input trace, video and independent workspace/chat outcome when available. Follow its `cassette.path` inside `workspace-chat-cassettes` to inspect the recorded exchanges. When both cassettes pass verification, `additionalAgentCommands` lists newly observed command names and `exchangeComparison` lists changed interaction IDs from `wf mimic diff`. Compare the two input traces and videos to determine which UI actions account for a difference. A task can fail and still produce a verified recording.
+
 The `native-conductor-chat-recordings` artifact contains the startup, stock reference, offline replay and native queue resume reports and recordings. The queue fixture uses a scripted Codex provider to verify that Stop interrupts the active turn and Resume dispatches one follow-up to the original thread. The job summary records the replay mismatch and upstream connection counts. The artifact includes allowlisted report fields and video streams. The vendor bundle, fixture profile and raw cassette stay on the runner.
 
 ## Verify a stock fork from a checkpoint

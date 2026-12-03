@@ -4798,3 +4798,7 @@ The December 3 hosted recording showed the runner’s Bash prompt and no Command
 ## 2026-12-03 · Preserve verified recordings when a paired task fails (#108)
 
 Recorded one synthetic HTTP exchange with the real Mimic proxy, then exercised five paired outcomes. Two completed tasks archived both sets. An incomplete task with a finalized valid recording retained that set and still failed its task check. A damaged cassette, a missing recorder receipt and an unexpected file each excluded only that attempt's cassette. Every case retained the verified sibling. Actionlint passed.
+
+## 2026-12-03 · Compare verified desktop exchanges (#108)
+
+Two loopback recordings used the same GET route with different JSON replies. The agent and baseline command-name sets were identical, but the normal Mimic diff identified the changed interaction. Comparing one recording to itself produced one clean interaction. Six paired cases covered equal and different recordings, an incomplete journey, and three invalid or missing captures. All preserved the expected task verdict and artifact associations.
