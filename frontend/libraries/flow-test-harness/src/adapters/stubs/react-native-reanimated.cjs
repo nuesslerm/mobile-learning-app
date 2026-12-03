@@ -16,5 +16,6 @@ module.exports = {
   withTiming: (v) => v, withSpring: (v) => v, withDelay: (_d, v) => v, withSequence: (...a) => a[a.length - 1], withRepeat: (v) => v,
   runOnJS: (fn) => fn, runOnUI: (fn) => fn, interpolate: (v) => v, Extrapolation: { CLAMP: 'clamp' }, Easing: new Proxy({}, { get: () => (x) => x }),
   createAnimatedComponent: (c) => c, cancelAnimation: noop, useAnimatedProps: (fn) => (typeof fn === 'function' ? fn() : {}),
+  Keyframe: class { duration() { return this; } },
   FadeIn: { duration() { return this; } }, FadeOut: { duration() { return this; } }, Layout: {}, LinearTransition: {},
 };

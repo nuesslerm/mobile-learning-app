@@ -6,16 +6,9 @@ import CalendarClockIcon from 'lucide-react-native/dist/esm/icons/calendar-clock
 import GaugeIcon from 'lucide-react-native/dist/esm/icons/gauge.mjs';
 import LayoutListIcon from 'lucide-react-native/dist/esm/icons/layout-list.mjs';
 import SquareTerminalIcon from 'lucide-react-native/dist/esm/icons/square-terminal.mjs';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
-import Animated, {
-  cancelAnimation,
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import type { HomeTabBarProps, HomeTabId } from '@lib/skin';
 
 import { homePalettes, homeSpacing, useOrcaScheme } from './appearance';
@@ -108,38 +101,25 @@ function TabButton(props: {
   );
 }
 
-/** Pops in when it first appears, and nudges when the count changes so a new ask is noticed. */
+const BADGE_APPEAR = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.6 }] },
+  100: { opacity: 1, transform: [{ scale: 1 }], easing: HOME_EASE_OUT },
+}).duration(140);
+const BADGE_NUDGE = new Keyframe({
+  0: { transform: [{ scale: 1 }] },
+  47: { transform: [{ scale: 1.18 }], easing: HOME_EASE_OUT },
+  100: { transform: [{ scale: 1 }], easing: HOME_EASE_OUT },
+}).duration(300);
+
+/** Pops in when it first appears, and nudges when the count changes so a new ask is noticed: each count is its own element. */
 function TabBadge({ count }: { count: number }) {
   const styles = useHomeTabBarStyles();
   const reducedMotion = useReducedMotionEnabled() === true;
-  const scale = useSharedValue(reducedMotion ? 1 : 0.6);
-  const opacity = useSharedValue(reducedMotion ? 1 : 0);
-
-  const bindBadge = useCallback((badge: unknown) => {
-    if (!badge) {
-      cancelAnimation(opacity);
-      cancelAnimation(scale);
-      return;
-    }
-    if (reducedMotion) {
-      opacity.value = 1;
-      scale.value = 1;
-      return;
-    }
-    opacity.value = withTiming(1, { duration: 140, easing: HOME_EASE_OUT });
-    scale.value = withSequence(
-      withTiming(1.18, { duration: 140, easing: HOME_EASE_OUT }),
-      withTiming(1, { duration: 160, easing: HOME_EASE_OUT })
-    );
-  }, [count, opacity, reducedMotion, scale]);
-
-  const style = useAnimatedStyle(
-    () => ({ opacity: opacity.value, transform: [{ scale: scale.value }] }),
-    [opacity, scale]
-  );
   return (
-    <Animated.View ref={bindBadge} style={[styles.badge, style]} pointerEvents="none">
-      <Text style={styles.badgeText}>{count > 99 ? '99+' : count}</Text>
+    <Animated.View entering={reducedMotion ? undefined : BADGE_APPEAR} style={styles.badge} pointerEvents="none">
+      <Animated.View key={count} entering={reducedMotion ? undefined : BADGE_NUDGE}>
+        <Text style={styles.badgeText}>{count > 99 ? '99+' : count}</Text>
+      </Animated.View>
     </Animated.View>
   );
 }
