@@ -5086,3 +5086,5 @@ The shared checkpoint contract ran four tests in 0.07 s including adapter versio
 The sealed fixture coverage exported one three-sample iOS frame aggregate and one React commit count. It rejected the one-sample control, memory metrics, device identifiers, build identifiers, raw samples and component details. The export and suggestion threshold tests took 0.04 s with zero model calls. The suggestion path is report-only and skips the model unless a comparable workflow moved by at least 20 s and 15%.
 
 A direct OpenCode smoke run with DeepSeek V4.1 Flash returned a grounded timing suggestion. One request cost $0.000118326 and reported 181 input, 27 output, 116 reasoning and 1,792 cache-read tokens. The CI step now runs OpenCode on its Linux runner.
+
+The Linux redroid job installed Expo Go and reported success in 33.119 s, then its boot step waited until the 18-minute job timeout. The JSON stdout guard now saves its descriptors with close-on-exec. A subprocess test checks that an exec cannot retain the parent output pipe, with zero model calls.
