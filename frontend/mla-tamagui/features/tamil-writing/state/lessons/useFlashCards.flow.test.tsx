@@ -1,10 +1,8 @@
 import { act, renderHook, waitFor } from '@lib/flow-test-harness';
-import type { ReactNode } from 'react';
 import { Rating } from 'ts-fsrs';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { createCourseProgress, createFlashCardProgress, createMemoryTamilStorage, tamilTestCurriculum } from '../../testing';
-import { TamilWritingPortsProvider } from '../ports';
+import { createCourseProgress, createFlashCardProgress, createMemoryTamilStorage, tamilTestCurriculum, tamilWritingWrapper } from '../../testing';
 import { useFlashCards } from './useFlashCards';
 
 afterEach(() => vi.useRealTimers());
@@ -25,9 +23,7 @@ it('Given a revealed card, when a double tap meets a failed save, then one retry
     flashCards, curriculum: tamilTestCurriculum, courseProgress: createCourseProgress(storage),
     audio: { play: async () => {}, stop() {} },
   };
-  const { result } = renderHook(() => useFlashCards(task), {
-    wrapper: ({ children }: { children: ReactNode }) => <TamilWritingPortsProvider value={ports}>{children}</TamilWritingPortsProvider>,
-  });
+  const { result } = renderHook(() => useFlashCards(task), { wrapper: tamilWritingWrapper(ports) });
   await waitFor(() => expect(result.current.current?.id).toBe(first.id));
   act(() => result.current.reveal());
   let rating: Promise<void>;
@@ -47,4 +43,30 @@ it('Given a revealed card, when a double tap meets a failed save, then one retry
   const saved = (await flashCards.read([first.id], 'english-first'))[first.id];
   expect(saved.history.map((review) => [review.rating, new Date(review.review).toISOString()])).toEqual([[Rating.Good, now.toISOString()]]);
   expect(await flashCards.read([first.id], 'tamil-first')).toEqual({});
+});
+
+it('Given the only card rated and scheduled for later, when its due time passes, then the card is offered again and the recording was stopped on rating', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date('2026-01-10T12:00:00Z'));
+  const [section] = await tamilTestCurriculum.listSections();
+  const [whole] = section.topics[0].tasks;
+  const task = { ...whole, exercises: whole.exercises.slice(0, 1) };
+  const storage = createMemoryTamilStorage();
+  const stop = vi.fn();
+  const ports = {
+    flashCards: createFlashCardProgress(storage), curriculum: tamilTestCurriculum, courseProgress: createCourseProgress(storage),
+    audio: { play: async () => {}, stop },
+  };
+  const { result } = renderHook(() => useFlashCards(task), { wrapper: tamilWritingWrapper(ports) });
+  await waitFor(() => expect(result.current.current?.id).toBe(task.exercises[0].id));
+  act(() => result.current.reveal());
+  stop.mockClear();
+  await act(async () => { await result.current.rate(Rating.Good); });
+  expect(stop).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(result.current.current).toBeUndefined());
+  const nextDue = result.current.queue?.nextDue;
+  expect(nextDue).toBeGreaterThan(Date.now());
+
+  await act(async () => { await vi.advanceTimersByTimeAsync((nextDue ?? 0) - Date.now() + 1); });
+  await waitFor(() => expect(result.current.current?.id).toBe(task.exercises[0].id));
 });

@@ -1,34 +1,32 @@
 import { Logger } from '@lib/logging';
-import { useCallback, useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { CourseProgress, CourseUpdate, Section } from '../../domain/lessons/course';
+import { openUpdate, type CourseUpdate, type Task } from '../../domain/lessons/course';
 import { useTamilWritingPorts } from '../ports';
 
-type Course = { sections: readonly Section[]; progress: CourseProgress };
+import { courseQuery } from './courseQueries';
 
 export function useCourse() {
   const { curriculum, courseProgress } = useTamilWritingPorts();
-  const [course, setCourse] = useState<Course>();
-  const [error, setError] = useState(false);
+  const client = useQueryClient();
+  const options = courseQuery(curriculum, courseProgress);
+  const { data: course, isError: error, refetch: reload } = useQuery(options);
+  const { mutateAsync: save } = useMutation({
+    mutationFn: (update: CourseUpdate) => courseProgress.update(update),
+    onSuccess: (progress) => {
+      client.setQueryData(options.queryKey, (current) => current && { ...current, progress });
+    },
+  });
 
-  const reload = useCallback(async () => {
+  // resolves once the task is recorded as the topic's active one; the task screen then reads it on mount
+  async function open(topicId: string, task: Task) {
+    if (!course) return;
     try {
-      const [sections, progress] = await Promise.all([curriculum.listSections(), courseProgress.read()]);
-      setCourse({ sections, progress });
-      setError(false);
+      await courseProgress.update(openUpdate(topicId, task, course.progress));
     } catch (cause) {
-      Logger.withError(cause).error('tamil.course.load_failed');
-      setError(true);
+      Logger.withError(cause).error('tamil.task.open_failed');
     }
-  }, [curriculum, courseProgress]);
+  }
 
-  useEffect(() => { void reload(); }, [reload]);
-
-  const save = useCallback(async (update: CourseUpdate) => {
-    const progress = await courseProgress.update(update);
-    setCourse((current) => current && { ...current, progress });
-    return progress;
-  }, [courseProgress]);
-
-  return { course, error, reload, save };
+  return { course, error, reload, save, open };
 }

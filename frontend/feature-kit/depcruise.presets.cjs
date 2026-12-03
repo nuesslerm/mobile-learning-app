@@ -94,6 +94,12 @@ function tsFeature({ root = 'src', appPrefix = '', widgets = [], subFeatures = [
       ),
       rule('domain-pulls-no-node', 'domain/ imports no node built-in', { path: `^${root}/domain/`, ...production }, NODE_BUILTINS),
       rule(
+        'query-library-only-in-state-and-di',
+        'TanStack Query is named in state/ (query hooks) and di/ (the client) only',
+        { path: `^${root}/${dirs(['domain', 'data', 'ui', 'routes', ...widgets])}/`, ...production },
+        { path: pkgPath('@tanstack/[^/]+') },
+      ),
+      rule(
         'feature-is-a-leaf',
         'a feature imports no other feature',
         { path: `^${root}/` },

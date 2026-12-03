@@ -181,6 +181,23 @@
       }
     },
     {
+      // queries are declared with useQuery in state/, never fired imperatively from a screen, a route or the composition root
+      "files": [
+        "mla-tamagui/features/*/{domain,data,ui,di,routes}/**",
+        "mla-tamagui/features/*/src/{domain,data,ui,di,routes}/**",
+        "mla-tamagui/app/**",
+        "mla-tamagui/app-shell/**"
+      ],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          { "property": "fetchQuery", "message": "Declare the query with a useQuery hook in state/; no imperative fetch outside state/." },
+          { "property": "ensureQueryData", "message": "Declare the query with a useQuery hook in state/; no imperative fetch outside state/." },
+          { "property": "prefetchQuery", "message": "Declare the query with a useQuery hook in state/; no imperative fetch outside state/." }
+        ]
+      }
+    },
+    {
       // the core of a pure or hexagonal library is deterministic: no process, no ambient globals, no node I/O (node:path and node:crypto are pure)
       "files": [
         "libraries/{gesture-geometry,remote-chat-agent-contracts}/src/**",
@@ -327,10 +344,6 @@
         "mla-tamagui/features/shell/src/ui/AppDrawerContent.tsx",
         "mla-tamagui/features/shell/src/ui/NativeChromeBridge.tsx",
         "mla-tamagui/features/shell/src/ui/NavigationTouchBoundary.tsx",
-        "mla-tamagui/features/tamil-writing/di/TamilWritingContainer.tsx",
-        "mla-tamagui/features/tamil-writing/state/lessons/useCourse.ts",
-        "mla-tamagui/features/tamil-writing/state/lessons/useFlashCards.ts",
-        "mla-tamagui/features/tamil-writing/state/lessons/useTaskPractice.ts",
         "mla-tamagui/features/tamil-writing/ui/TamilReviewScreen.tsx",
         "mla-tamagui/features/tamil-writing/ui/TamilTrackScreen.tsx",
         "mla-tamagui/features/tamil-writing/ui/TamilWriteScreen.tsx",

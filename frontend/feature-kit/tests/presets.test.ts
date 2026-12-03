@@ -41,6 +41,7 @@ const CASES: { preset: string; config: unknown; rules: string[]; entries?: strin
       'no-circular',
       'only-di-reads-app-di',
       'production-does-not-import-testing',
+      'query-library-only-in-state-and-di',
       'routes-imports-di-ui',
       'state-imports-domain',
       'ui-imports-domain-state',
@@ -124,6 +125,7 @@ describe('oxlint arch overrides', () => {
     assert.deepEqual(oxlintRules('dirty'), {
       'mla-tamagui/features/f/ui/Net.tsx': ['no-restricted-globals'],
       'mla-tamagui/features/f/ui/Store.tsx': ['no-restricted-imports'],
+      'mla-tamagui/features/f/ui/Imperative.tsx': ['no-restricted-properties'],
       'libraries/gesture-geometry/src/p.ts': ['no-restricted-globals'],
       'libraries/gesture-geometry/src/g.ts': ['no-restricted-properties'],
       'libraries/gesture-geometry/src/f.ts': ['no-restricted-imports'],

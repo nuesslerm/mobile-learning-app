@@ -37,9 +37,9 @@ describe('Offline Tamil lessons', () => {
     await waitFor(() => screen.getByTestId('TamilTaskSearch'));
     await list.type('TamilTaskSearch', exercise.english);
     await list.tap(`TamilTask-${task.id}`);
-    expect(routerHarness().calls()).toContainEqual(['push', {
+    await waitFor(() => expect(routerHarness().calls()).toContainEqual(['push', {
       pathname: '/tamil/lessons/[groupId]/[taskId]', params: { groupId: topic.id, taskId: task.id },
-    }]);
+    }]));
   });
 
   it('Given the Tamil Library, When a section cover opens, Then only its lessons are listed', async () => {
@@ -62,7 +62,7 @@ describe('Offline Tamil lessons', () => {
   });
 
   it('Given the library, When a topic and Practice are opened, Then the first task is ready', async () => {
-    const { options, route, topic, task } = await setup();
+    const { options, route, topic, task, courseProgress } = await setup();
     const session = await app.render('/tamil', options);
     await waitFor(() => screen.getByTestId('TamilTopic-greetings'));
     await session.tap('TamilTopic-greetings');
@@ -72,9 +72,10 @@ describe('Offline Tamil lessons', () => {
     const group = await app.render(`/tamil/lessons/${topic.id}`, options);
     await waitFor(() => screen.getByTestId('TamilPractice'));
     await group.tap('TamilPractice');
-    expect(routerHarness().calls()).toContainEqual(['push', {
+    await waitFor(() => expect(routerHarness().calls()).toContainEqual(['push', {
       pathname: '/tamil/lessons/[groupId]/[taskId]', params: { groupId: topic.id, taskId: task.id },
-    }]);
+    }]));
+    expect((await courseProgress.read()).active).toEqual({ [topic.id]: task.id });
     await app.render(route, options);
     await waitFor(() => screen.getByTestId('TamilStartPractice'));
     expect(screen.getByText('Worked example')).toBeTruthy();
