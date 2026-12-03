@@ -81,7 +81,7 @@ def next_action(snapshot, history, timeout):
 def journey(args):
     task = json.loads(args.task.read_text())
     args.out.mkdir(mode=0o700, parents=True, exist_ok=False)
-    attempt = str(uuid4())
+    attempt = task.get("attempt") or str(uuid4())
     report = {"ok": False, "driver": "agent", "attempt": attempt, "flow": task["flow"],
               "baseline": task["baseline"], "goal": task["goal"], "actions": []}
     opener = build_opener(ProxyHandler({}))

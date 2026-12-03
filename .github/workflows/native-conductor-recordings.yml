@@ -95,6 +95,7 @@ jobs:
           name: workspace-chat-attempts
           path: |
             ${{ runner.temp }}/native-conductor/discovery/comparison.json
+            ${{ runner.temp }}/native-conductor/discovery/*/attempt.json
             ${{ runner.temp }}/native-conductor/discovery/*/outcome.json
             ${{ runner.temp }}/native-conductor/discovery/*/reference/run.inputs.jsonl
             ${{ runner.temp }}/native-conductor/discovery/*/reference/run.mp4

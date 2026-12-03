@@ -14,6 +14,7 @@ import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock, Thread
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 from fixture_process import run_fixture
 
@@ -199,7 +200,20 @@ def verify_queue_delivery(fixture):
 
 
 
-def run(mode, args, cassette, driver_kind=None):
+def workspace_outcome(database):
+    with contextlib.closing(sqlite3.connect(database)) as db:
+        workspaces = db.execute("SELECT id, intended_target_branch, active_session_id FROM workspaces").fetchall()
+        sessions = db.execute("SELECT id, workspace_id, is_hidden, closed_at FROM sessions").fetchall()
+    chats = [(session, workspace) for session, workspace, hidden, closed in sessions if not hidden and closed is None]
+    target = [w for w in workspaces if w[1] in ("fixture-target", "origin/fixture-target")]
+    active = len(target) == 1 and (target[0][2], target[0][0]) in chats
+    return {"ok": len(workspaces) == len(target) == 1 and len(chats) == len(sessions) == 2 and active
+            and all(chat[1] == target[0][0] for chat in chats),
+            "workspaces": len(workspaces), "targetWorkspaces": len(target), "openChats": len(chats),
+            "activeChatOpen": active}
+
+
+def run(mode, args, cassette, attempt=None):
     with tempfile.TemporaryDirectory(prefix="c3-chat-") as temporary, contextlib.ExitStack() as stack:
         trial = Path(temporary)
         fixture = trial / "fixture"
@@ -254,22 +268,20 @@ def run(mode, args, cassette, driver_kind=None):
         driver = []
         window = ["--offscreen"]
         environment = os.environ.copy()
-        if driver_kind:
+        if attempt:
             environment = {name: os.environ[name] for name in
                            ("PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL", "DEVELOPER_DIR",
                             "WF_USAGE", "WF_SITE", "WF_E2E_SHA") if name in os.environ}
-            task_file = HERE / "workspace-chat.task.json"
-            task = json.loads(task_file.read_text())
-            script = HERE / task["baseline"]
+            script = HERE / attempt["baseline"]
             window = []
-        if driver_kind == "agent":
+        if attempt and attempt["driver"] == "agent":
             from agent_journey import planner
 
-            script = task_file
+            script = args.out / "attempt.json"
             key = subprocess.check_output(["wf", "secret", "get", "MINIMAX_API_KEY"], text=True).strip()
             if not key:
                 raise RuntimeError("The planner credential is unavailable")
-            environment["WF_JOURNEY_PLANNER"] = stack.enter_context(planner(key, task))
+            environment["WF_JOURNEY_PLANNER"] = stack.enter_context(planner(key, attempt))
             driver = ["--journey-driver", HERE / "agent_journey.py"]
         command = [
             "wf", "mimic", "electron", "conductor", "run", mode, fixture, script,
@@ -278,24 +290,16 @@ def run(mode, args, cassette, driver_kind=None):
             *mode_options,
         ]
         environment.pop("SSH_AUTH_SOCK", None)
-        with (args.out / f"{mode}.json").open("w") as report:
-            run_fixture(command, stdout=report, timeout=480 if args.agent else 150, env=environment).check_returncode()
-        if driver_kind:
-            with contextlib.closing(sqlite3.connect(fixture / "native/conductor.db")) as db:
-                rows = db.execute("""SELECT w.id, w.intended_target_branch, w.active_session_id,
-                    s.id, s.is_hidden, s.closed_at FROM workspaces w
-                    LEFT JOIN sessions s ON s.workspace_id = w.id""").fetchall()
-                branch = {r[1] for r in rows}
-                if (len(rows) != 2 or len({r[0] for r in rows}) != 1
-                        or branch not in ({"fixture-target"}, {"origin/fixture-target"})
-                        or rows[0][2] not in {r[3] for r in rows}
-                        or any(r[3] is None or r[4] or r[5] is not None for r in rows)):
-                    raise RuntimeError("Expected one fixture-target workspace with two open chats")
-            (args.out / "outcome.json").write_text(json.dumps({"flow": task["flow"], "baseline": task["baseline"],
-                "driver": driver_kind, "attempt": (json.loads((args.out / mode / "report.json").read_text())["attempt"]
-                    if driver_kind == "agent" else f"lua-{os.environ.get('GITHUB_RUN_ID', 'local')}-{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}"),
-                "fixture": "conductor-fixture", "targetBranch": "fixture-target", "openChats": 2,
-                "cassette": "cassette", "video": "reference/run.mp4", "trace": "reference/report.json"}) + "\n")
+        try:
+            with (args.out / f"{mode}.json").open("w") as report:
+                run_fixture(command, stdout=report, timeout=480 if args.agent else 150, env=environment).check_returncode()
+        finally:
+            if attempt:
+                outcome = workspace_outcome(fixture / "native/conductor.db")
+                (args.out / "outcome.json").write_text(json.dumps({**outcome, "attempt": attempt["attempt"],
+                                                                  "flow": attempt["flow"]}) + "\n")
+        if attempt and not outcome["ok"]:
+            raise RuntimeError("Expected one fixture-target workspace with two open chats")
         if args.queue_resume:
             verify_queue_delivery(fixture)
         if mode == "replay" and server.checkout is None:
@@ -305,18 +309,30 @@ def run(mode, args, cassette, driver_kind=None):
 
 def compare_workspace_attempts(args):
     root = args.out
-    summary = {"flow": "workspace-chat", "attempts": {}}
+    task = json.loads((HERE / "workspace-chat.task.json").read_text())
+    seed = {"repository": "conductor-fixture", "branch": "fixture-target",
+            "commit": git(args.repository, "rev-parse", "refs/heads/fixture-target"),
+            "workspaces": 0, "openChats": 0}
+    summary = {"flow": task["flow"], "attempts": {}}
     commands = {}
     for kind in ("lua", "agent"):
         args.out = root / kind
         args.out.mkdir(mode=0o700)
         cassette = args.out / "cassette"
+        attempt = {**task, "driver": kind, "attempt": str(uuid4()), "seed": seed}
+        (args.out / "attempt.json").write_text(json.dumps(attempt, indent=2) + "\n")
+        entry = {"attempt": attempt["attempt"], "manifest": f"{kind}/attempt.json", "ok": False}
+        summary["attempts"][kind] = entry
         try:
-            reference = run("reference", args, cassette, driver_kind=kind)
+            reference = run("reference", args, cassette, attempt)
             subprocess.run(["wf", "mimic", "verify", cassette, "--files"], check=True)
             interactions = reference["recorded"]["interactions"]
             if not reference["recorded"]["ok"] or interactions < 1:
                 raise RuntimeError("Expected a recorded native exchange")
+            for filename in ("run.mp4", "run.inputs.jsonl"):
+                path = args.out / "reference" / filename
+                if not path.is_file() or path.stat().st_size == 0:
+                    raise RuntimeError(f"Missing desktop capture evidence: {filename}")
             names = set()
             for line in (cassette / "interactions.jsonl").read_text().splitlines():
                 for step in json.loads(line).get("steps", []):
@@ -324,12 +340,19 @@ def compare_workspace_attempts(args):
                     if isinstance(payload, dict) and payload.get("type") == "invoke" and isinstance(payload.get("cmd"), str):
                         names.add(payload["cmd"])
             commands[kind] = names
-            summary["attempts"][kind] = {"ok": True, "interactions": interactions, "commands": len(names),
-                                         "outcome": f"{kind}/outcome.json"}
+            entry.update(ok=True, interactions=interactions, commands=len(names))
         except (RuntimeError, ValueError, OSError, sqlite3.Error, subprocess.SubprocessError) as error:
-            summary["attempts"][kind] = {"ok": False, "error": type(error).__name__}
+            entry["error"] = type(error).__name__
             print(f"{kind} attempt failed: {error}", file=sys.stderr)
+        if kind == "agent" and (args.out / "reference/report.json").is_file():
+            entry["decisions"] = f"{kind}/reference/report.json"
+        for label, path in (("outcome", "outcome.json"), ("video", "reference/run.mp4"),
+                            ("trace", "reference/run.inputs.jsonl")):
+            if (args.out / path).is_file():
+                entry[label] = f"{kind}/{path}"
     if len(commands) == 2:
+        for kind, entry in summary["attempts"].items():
+            entry["cassette"] = {"artifact": "workspace-chat-cassettes", "path": f"{kind}/cassette"}
         summary["additionalAgentCommands"] = sorted(commands["agent"] - commands["lua"])
     (root / "comparison.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary))

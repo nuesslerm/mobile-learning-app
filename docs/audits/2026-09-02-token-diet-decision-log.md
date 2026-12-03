@@ -4774,3 +4774,7 @@ Checked four push cases locally. Both tagged messages selected the capture matri
 ## 2026-12-03 · Separate the paired capture environment from planner credentials (#108)
 
 Two synthetic launcher probes exercised the normal Lua and agent fixture paths. Both excluded the sentinel vault token, model key and SSH socket. The agent launcher received a live private planner socket and the Lua launcher received none. Seven focused Mimic flow tests passed in 1.15 s, including the Electron launch environment check.
+
+## 2026-12-03 · Identify incomplete workspace-chat captures (#108)
+
+A local paired run with a synthetic launcher that exits after producing an input trace retained both attempt IDs, both traces, the fixture Git revision and both independent database outcomes. Neither attempt claimed a video. A separate SQLite check accepted two open chats in the target workspace and rejected the same database after one chat closed.
