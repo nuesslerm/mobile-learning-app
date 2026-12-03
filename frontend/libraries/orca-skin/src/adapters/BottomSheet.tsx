@@ -1,5 +1,6 @@
+import { useOnUnmount } from '@lib/effects';
 import { KeyboardAvoidingSurface } from '@lib/skin';
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
   Easing,
@@ -67,15 +68,7 @@ function SheetSurface({
   );
   const motion = useRef<Animated.CompositeAnimation | undefined>(undefined);
   const started = useRef(false);
-  const surface = useRef<ComponentRef<typeof View> | null>(null);
-  const bindPanel = useCallback((panel: ComponentRef<typeof View> | null) => {
-    surface.current = panel;
-    if (typeof panelRef === 'function') panelRef(panel);
-    else if (panelRef) panelRef.current = panel;
-    if (!panel) queueMicrotask(() => {
-      if (!surface.current) motion.current?.stop();
-    });
-  }, [panelRef]);
+  useOnUnmount(() => motion.current?.stop());
 
   function measure(event: Parameters<NonNullable<ViewProps['onLayout']>>[0]) {
     const nextHeight = event.nativeEvent.layout.height;
@@ -143,7 +136,7 @@ function SheetSurface({
         }}
       />
       <Animated.View
-        ref={bindPanel}
+        ref={panelRef}
         accessibilityViewIsModal
         onLayout={measure}
         style={[

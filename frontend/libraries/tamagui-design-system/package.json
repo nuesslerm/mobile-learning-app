@@ -30,6 +30,7 @@
     "@gluestack-ui/core": "^5.0.15",
     "@gluestack-ui/utils": "^5.0.6",
     "@gorhom/bottom-sheet": "^5.2.14",
+    "@lib/effects": "workspace:*",
     "@lib/keyboard": "workspace:*",
     "@lib/logging": "workspace:*",
     "@lib/navigation": "workspace:*",

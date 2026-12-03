@@ -1,3 +1,4 @@
+import { useOnUnmount } from '@lib/effects';
 import { Logger } from '@lib/logging';
 import type { LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
@@ -101,15 +102,9 @@ export function KeyboardToolbarTarget({
   const [toolbarHeight, setToolbarHeightState] = useState(0);
 
   const target = useRef<string | null>(null);
-  const surfaceRef = useRef<unknown>(null);
   const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const cancelBlur = useCallback(() => clearTimeout(blurTimer.current), []);
-  const bindSurface = useCallback((surface: unknown) => {
-    surfaceRef.current = surface;
-    if (!surface) queueMicrotask(() => {
-      if (!surfaceRef.current) cancelBlur();
-    });
-  }, [cancelBlur]);
+  useOnUnmount(cancelBlur);
   const activate = useCallback((id: string) => {
     cancelBlur();
     target.current = id;
@@ -161,7 +156,7 @@ export function KeyboardToolbarTarget({
 
   return (
     <KeyboardToolbarContext.Provider value={value}>
-      <YStack ref={bindSurface} flex={1} position="relative" testID={testID}>
+      <YStack flex={1} position="relative" testID={testID}>
         {children}
         {keyboard.visible && !sheetOpen ? (
           <KeyboardToolbarPortal>

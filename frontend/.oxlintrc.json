@@ -262,9 +262,7 @@
     {
       // RATCHET (only shrinks): existing JSX refs bound to React callbacks with dependencies
       "files": [
-        "libraries/orca-skin/src/adapters/BottomSheet.tsx",
         "libraries/orca-skin/src/adapters/HomeTabBar.tsx",
-        "libraries/tamagui-design-system/src/ui/composites/keyboard-toolbar/index.tsx",
         "libraries/tamagui-design-system/src/ui/composites/marquee-label.tsx",
         "libraries/tamagui-design-system/src/ui/ui/sheet.tsx",
         "mla-tamagui/app/_layout.tsx",

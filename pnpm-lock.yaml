@@ -639,6 +639,9 @@ importers:
 
   frontend/libraries/orca-skin:
     dependencies:
+      '@lib/effects':
+        specifier: workspace:*
+        version: link:../effects
       '@lib/keyboard':
         specifier: workspace:*
         version: link:../keyboard
@@ -750,6 +753,9 @@ importers:
       '@gorhom/bottom-sheet':
         specifier: ^5.2.14
         version: 5.2.14(patch_hash=95207956157e962a74019be937430549b7dcdd1706ef0184f76a83311472f261)(85c8bd537ed074cef6a97b2f3d149d39)
+      '@lib/effects':
+        specifier: workspace:*
+        version: link:../effects
       '@lib/keyboard':
         specifier: workspace:*
         version: link:../keyboard

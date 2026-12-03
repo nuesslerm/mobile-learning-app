@@ -32,6 +32,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@lib/effects": "workspace:*",
     "@lib/keyboard": "workspace:*",
     "@lib/logging": "workspace:*",
     "@lib/skin": "workspace:*",
