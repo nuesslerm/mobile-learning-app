@@ -5104,3 +5104,7 @@ In the regression fixture, the earlier driver tried a second picker option and f
 ### 2026-12-04 — Verify native queue delivery across chat tabs
 
 On the pinned stock fixture the shared baseline passed 17 inputs in 14.2 s, and the two-tab variant passed 20 inputs in 21.6 s with zero model calls. The provider observed one interrupt and one follow-up dispatched to the original thread in both runs. The variant showed the draft only in the sibling tab and the recovered reply only in the original tab. Its 715 matched native replies and four unanswered shell-operation calls were recorded, and its sanitized video bundle passed readback. Keep the two-tab variant as a separate stock recording so the original replay retains its input sequence.
+
+### 2026-12-04 — Record native Claude Retry
+
+The guarded Sonnet 4.6 fixture passed six browser inputs in 10.5 s with zero live model calls. The provider observed one failed delivery, then a completed retry carrying the exact user text in the same provider session. The verifier rejects a changed prompt, changed session or second failure. All 556 native calls received replies, and the sanitized recording passed readback. Keep the provider variant in the stock action inventory.

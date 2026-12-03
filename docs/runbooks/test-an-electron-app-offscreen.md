@@ -122,6 +122,8 @@ The `native-conductor-chat-recordings` artifact contains the startup, stock refe
 
 Run `chat-window-replay.py <seed> <repository> <out> --stock-queue-scope` on the guarded Mac fixture to record the two-tab variant. While the original chat holds a queued follow-up, the journey switches to its sibling and types an unsent draft. Stop and Resume then restore the original chat's reply, while the sibling retains only its draft. The command verifies native provider delivery and cassette integrity.
 
+Run `chat-window-replay.py <seed> <repository> <out> --stock-claude-retry` to capture a failed Sonnet 4.6 turn and recovery through Retry in a disposable chat. The scripted Claude process verifies one failure and one completed retry with the exact original prompt in the same provider session. The command verifies the resulting Mimic cassette.
+
 ## Verify a stock fork from a checkpoint
 
 Copy the checkpoint helpers from the same signed Conductor bundle used to prepare the disposable profile. They belong in the fixture's renderer support directory.
