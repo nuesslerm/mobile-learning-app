@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 
 
-CONTROL = re.compile(r'^\s*-\s+(button|tab|link|option|menuitem|combobox|menuitemradio|radio|checkbox) "([^"]+)"[^\n]*?\[ref=(e\d+)\]')
+CONTROL = re.compile(r'^\s*-\s+(button|tab|link|option|menuitem|combobox|menuitemradio|menuitemcheckbox|radio|checkbox|switch) "([^"]+)"[^\n]*?\[ref=(e\d+)\]')
 NAVIGATION_GLYPH = re.compile(
     r'^\s*- (button) \[icon=(plus|chevron-left|chevron-right|history|panel-left|list-filter)\][^\n]*?\[ref=(e\d+)\]')
 # Follow in-app navigation in the disposable fixture. External and system integrations have separate fixtures.

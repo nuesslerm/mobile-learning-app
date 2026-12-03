@@ -1226,7 +1226,7 @@ fn an_attached_session_reads_pages_and_manages_its_lifecycle() {
     assert_eq!(hinted.replace(" [icon=plus]", ""), plain);
 
     // Given a popup with layout-only wrappers, when it opens, then the controller sees its state and nested choices.
-    a.go(r#"data:text/html,<button aria-expanded="false" onclick="this.setAttribute('aria-expanded','true'); document.querySelector('section').hidden=false">Actions</button><section hidden role="presentation"><div role="none"><div role="menu"><button role="menuitem">Add project</button></div></div></section>"#).unwrap();
+    a.go(r#"data:text/html,<button aria-expanded="false" onclick="this.setAttribute('aria-expanded','true'); document.querySelector('section').hidden=false">Actions</button><section hidden role="presentation"><div role="none"><div role="menu"><button role="menuitem">Add project</button><button role="menuitemcheckbox" aria-checked="true">Show closed chats</button></div></div></section>"#).unwrap();
     let closed = snapshot_text(&a.rpc("snapshot", json!({ "controlHints": true })));
     assert!(closed.contains("button \"Actions\" [expanded=false]"));
     assert!(!closed.contains("Add project"));
@@ -1234,6 +1234,7 @@ fn an_attached_session_reads_pages_and_manages_its_lifecycle() {
     a.rpc("tap", json!({ "ref": button }));
     let opened = snapshot_text(&a.rpc("snapshot", json!({ "controlHints": true })));
     assert!(opened.contains("[expanded=true]") && opened.contains("menuitem \"Add project\" [ref="), "{opened}");
+    assert!(opened.contains("menuitemcheckbox \"Show closed chats\" [checked] [ref="), "{opened}");
 
     // When a page cut off at the right edge is checked for clipping
     a.go("data:text/html,<body style=\"margin:0\"><button class=ok style=\"width:100px;height:30px\">ok</button><button class=cut style=\"position:absolute;top:60px;left:99999px;width:100px;height:30px\">cut</button>").unwrap();

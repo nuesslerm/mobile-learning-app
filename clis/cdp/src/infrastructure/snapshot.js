@@ -35,6 +35,9 @@
     return TAG_ROLES[el.tagName] || null;
   };
   const FROM_CONTENT = new Set(['button', 'link', 'heading', 'cell', 'columnheader', 'rowheader', 'option', 'tab', 'menuitem', 'checkbox', 'radio']);
+  if (controlHints) {
+    for (const role of ['switch', 'menuitemcheckbox', 'menuitemradio']) FROM_CONTENT.add(role);
+  }
   const text = (t) => ({ kind: 'text', text: t });
   // Merge adjacent text and collapse whitespace.
   const tidy = (items) => {
