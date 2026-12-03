@@ -1,3 +1,4 @@
+dofile("clis/conductor-serve/tests/fixtures/conductor/quick-start.lua")
 dofile("clis/conductor-serve/tests/fixtures/conductor/workspace-chat.lua")
 
 local tabs = "[role='tablist']:has([aria-label^='Close chat'])"

@@ -8,6 +8,7 @@ end
 
 device:assert_visible({text = "conductor-fixture"}, {timeout = 30000})
 device:tap_on({text = "Home"})
+dofile("clis/conductor-serve/tests/fixtures/conductor/quick-start.lua")
 device:tap_on({css = "button[aria-label='Create workspace']"})
 device:tap_on({css = "button[aria-label='Target branch']"})
 device:tap_on({css = "[role='option'][data-value='fixture-target']"})
