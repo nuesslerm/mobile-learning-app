@@ -127,6 +127,10 @@ def planner(key, task):
                 thread.join()
 
 
+def control_action(ref):
+    return {"press": "Escape"} if ref == "escape" else {"tap": ref}
+
+
 def next_action(snapshot, history, timeout, coverage=None):
     with socket.socket(socket.AF_UNIX) as client:
         client.settimeout(timeout + 2)
@@ -208,12 +212,14 @@ def journey(args):
                     choices = {ref: name for ref, name in untried.items() if name not in recorded_controls} or untried
                 elif route:
                     choices = {ref: name for ref, name in controls.items() if name == route}
-                else:
+                elif report["actions"]:
                     choices = {ref: name for ref, name in controls.items()
                                if name.split(" ", 1)[1] in BACK_CONTROLS and repeats.get((state, name), 0) < 2}
+                else:
+                    choices = {}
                 if len(choices) == 1:
                     ref, name = next(iter(choices.items()))
-                    automatic = {"press": "Escape"} if ref == "escape" else {"tap": ref}
+                    automatic = control_action(ref)
                     selection = "only-recovery-control" if name.partition(" ")[2] in BACK_CONTROLS else "only-discovery-control"
                 context = {"choices": choices, "recorded": {name: list(results) for name, results in known.items() if results},
                            "routeToFrontier": route, "previousFlows": discovery["previousFlows"]}
@@ -232,7 +238,7 @@ def journey(args):
                     history = report["actions"][-6:] if discovery else report["actions"]
                     if rejection:
                         history = [*history, {"decisionRejected": rejection}]
-                    action = next_action(snapshot, history, min(remaining, 90), context)
+                    action = next_action(snapshot, history, min(remaining, 30 if discovery else 90), context)
                     consecutive_planner_failures = 0
                 except (TimeoutError, InvalidDecision) as error:
                     consecutive_planner_failures += 1
@@ -241,9 +247,15 @@ def journey(args):
                     if isinstance(error, InvalidDecision):
                         rejection = str(error)
                         report.setdefault("rejections", []).append(rejection)
-                    if consecutive_planner_failures >= 2 or time.monotonic() >= deadline:
+                    if discovery and isinstance(error, TimeoutError) and time.monotonic() < deadline:
+                        ref = min(choices, key=lambda ref: choices[ref].partition(" ")[2] in BACK_CONTROLS)
+                        action = control_action(ref)
+                        selection = "planner-timeout-fallback"
+                        consecutive_planner_failures = 0
+                    elif consecutive_planner_failures >= 2 or time.monotonic() >= deadline:
                         raise
-                    continue
+                    else:
+                        continue
             rejection = None
             record = {**action, "elapsedMs": round((time.monotonic() - started) * 1000)}
             if selection:
