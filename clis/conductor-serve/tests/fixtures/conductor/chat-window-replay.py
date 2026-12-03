@@ -535,7 +535,8 @@ def discover(args):
     deadline = time.monotonic() + 1200
     session = {"flow": "workspace-navigation", "run": task["hostedRun"], "seed": task["seed"], "segments": []}
     empty_segments = 0
-    while empty_segments < 2 and deadline - time.monotonic() >= 30:
+    exhausted_start = False
+    while not exhausted_start and empty_segments < 2 and deadline - time.monotonic() >= 30:
         identifier = str(uuid4())
         args.out = root / identifier
         args.out.mkdir(mode=0o700)
@@ -583,13 +584,16 @@ def discover(args):
             changed = segment["newTransitions"] or segment["newCommands"]
             save_coverage(coverage, screens, source_runs, routes=routes, commands=commands, captures=captures)
             empty_segments = 0 if changed else empty_segments + 1
+            exhausted_start = bool(report.get("exhaustedStartingScreen")) and not changed
+            if exhausted_start:
+                segment["exhaustedStartingScreen"] = report["exhaustedStartingScreen"]
         except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
             segment["recordingError"] = type(error).__name__
         finally:
             (root / "session.json").write_text(json.dumps(session, indent=2))
         if "error" in segment or "recordingError" in segment:
             raise RuntimeError(f"Discovery segment {identifier} incomplete: {segment}")
-    session["stop"] = "no-new-coverage" if empty_segments == 2 else "time-budget"
+    session["stop"] = "no-new-coverage" if exhausted_start or empty_segments == 2 else "time-budget"
     (root / "session.json").write_text(json.dumps(session, indent=2))
 
 

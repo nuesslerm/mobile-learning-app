@@ -293,6 +293,8 @@ def journey(args):
                     save_coverage(args.out / "coverage.json", memory)
             elif "reset" in action:
                 report["stop"] = "reset"
+                if discovery and controls and not context["choices"] and len(report["actions"]) == 1:
+                    report["exhaustedStartingScreen"] = state
                 break
             elif "wait" in action:
                 time.sleep(1)
