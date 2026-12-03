@@ -3,6 +3,7 @@
 //! headless Chromium phone; `compare` checks the recorded baselines, `ab` times two cold-export arms side by side.
 mod domain;
 mod export;
+mod frames;
 mod lab;
 mod suites;
 
@@ -14,13 +15,18 @@ use serde_json::{json, Value};
 use std::io::Write;
 use std::path::PathBuf;
 
-const SUITES: [&str; 4] = ["build", "memory", "runtime", "startup"];
+const SUITES: [&str; 5] = ["build", "frames", "memory", "runtime", "startup"];
 
 const USAGE: &str = "wf bench <command> [options]
 
 Commands:
   build | memory | runtime | startup   Run one suite
     --runs <n>               Runs to take the median over (default: the scenario's)
+  frames                     Dropped frames and memory growth on a local simulator or emulator (the app must already be running there)
+    --platform <name>        ios or android (required)
+    --device <id>            Simulator UDID or adb serial (required)
+    --url <base>             Deep-link base of the running app, e.g. an EAS Update link (required); routes are appended
+    --runs, --record         As above
     --record <mode>          initial | current | both | none (default: none). \"both\" adds the metrics the initial block lacks and replaces current
   compare                    Check baselines, or a fresh result against them
     --suite <name|all>       Suite to check (default: all)
@@ -280,11 +286,14 @@ fn format_snapshot(scenario: &Value, suite: &str, snapshot: &Value) -> Option<St
     Some(lines.join("\n"))
 }
 
-fn run_suite_command(suite: &str, runs: Option<f64>, record: &str) -> Res<(String, bool)> {
+fn run_suite_command(suite: &str, runs: Option<f64>, record: &str, params: &[(&str, &String)]) -> Res<(String, bool)> {
     if !["initial", "current", "both", "none"].contains(&record) {
         return Err("--record must be initial, current, both or none".into());
     }
-    let scenario = read(suite, "scenarios").ok_or_else(|| format!("no scenario for {suite}"))?;
+    let mut scenario = read(suite, "scenarios").ok_or_else(|| format!("no scenario for {suite}"))?;
+    for (key, value) in params {
+        scenario["params"][*key] = json!(value);
+    }
     let runs = runs.unwrap_or_else(|| scenario["runs"].as_f64().unwrap_or(1.0));
     let result = suites::run(suite, &scenario, runs, &tmp_dir())?;
     let snapshot = json!({
@@ -339,7 +348,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         print!("{USAGE}");
         return Some(0);
     }
-    let Some(p) = parse_none(rest, &["runs", "record", "suite", "env", "platform", "pairs"], &["budgets"]) else {
+    let Some(p) = parse_none(rest, &["runs", "record", "suite", "env", "platform", "pairs", "device", "url"], &["budgets"]) else {
         return failed_with("Unknown option or unexpected argument; see `wf bench --help`\n");
     };
     let envs: Vec<String> = p.all.iter().filter(|(k, _)| k == "env").map(|(_, v)| v.clone()).collect();
@@ -373,7 +382,8 @@ pub fn run(args: &[String]) -> Option<i32> {
         }
         suite if SUITES.contains(&suite) => {
             let runs = p.opts.get("runs").map(|r| number(r));
-            match run_suite_command(suite, runs, p.opts.get("record").map_or("none", String::as_str)) {
+            let given: Vec<(&str, &String)> = ["platform", "device", "url"].into_iter().filter_map(|k| p.opts.get(k).map(|v| (k, v))).collect();
+            match run_suite_command(suite, runs, p.opts.get("record").map_or("none", String::as_str), &given) {
                 Ok((text, regressed)) => {
                     let _ = std::io::stdout().write_all(text.as_bytes());
                     if regressed { failed(1) } else { Some(0) }

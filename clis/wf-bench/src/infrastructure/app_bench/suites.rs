@@ -42,6 +42,7 @@ pub fn run(suite: &str, scenario: &Value, runs: f64, tmp: &Path) -> Res<Value> {
     let out_dir = tmp.join("export");
     match suite {
         "build" => build(scenario, runs, &out_dir),
+        "frames" => super::frames::run(scenario, runs, tmp),
         "memory" => memory(scenario, runs, &out_dir, tmp),
         "runtime" => runtime(scenario, runs, &out_dir, tmp),
         "startup" => startup(scenario, runs, &tmp.join("export-startup"), tmp),

@@ -1,21 +1,26 @@
 import { createFixturePorts as createCodingAgentPorts } from '@feature/coding-agent/testing';
-import { createRenderProfile, flowSkin, screen, userEvent, waitFor } from '@lib/flow-test-harness';
+import { act, createRenderProfile, flowSkin, renderScreen, screen, startLeakProbe, userEvent, waitFor } from '@lib/flow-test-harness';
+import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { app } from './app';
+import { ROUTE_BUDGETS, type RouteBudget } from './renderBudgets.data';
 
-// Commit counts are deterministic where wall-clock is not, so budgets count React commits. Measured 2026-12-02; raise one only with a reason.
-const MOUNT_BUDGETS: { path: string; maxCommits: number }[] = [
-  { path: '/settings', maxCommits: 3 },
-  { path: '/settings/appearance', maxCommits: 3 },
-  { path: '/tamil', maxCommits: 4 },
-  { path: '/tamil/tracks', maxCommits: 3 },
-  { path: '/dashboards', maxCommits: 4 },
-  { path: '/dashboards/infra', maxCommits: 4 },
-  { path: '/coding-agent', maxCommits: 5 },
-];
+// Commit counts are deterministic where wall-clock is not, so a budget counts React commits.
+const routePattern = (file: string): string =>
+  '/' +
+  file
+    .replace('../../app/', '')
+    .replace(/\.tsx$/, '')
+    .split('/')
+    .filter((segment) => !/^\(.*\)$/.test(segment))
+    .join('/')
+    .replace(/\/index$/, '')
+    .replace(/^index$/, '');
 
-const idle = () => new Promise((resolve) => setTimeout(resolve, 300));
+const routeFiles = Object.keys(import.meta.glob('../../app/**/*.tsx')).filter((file) => !/\/(_layout|\+[^/]+)\.tsx$/.test(file));
+const idle = (ms = 300) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+const budgeted = Object.entries(ROUTE_BUDGETS).filter((entry): entry is [string, Extract<RouteBudget, { path: string }>] => 'path' in entry[1]);
 
 async function mount(path: string) {
   const profile = createRenderProfile();
@@ -25,21 +30,42 @@ async function mount(path: string) {
   return { profile, session };
 }
 
-describe('render budgets: a route mounts in a bounded number of commits and then goes quiet', () => {
-  it.each(MOUNT_BUDGETS)('given $path, when it mounts and settles, then it committed at most $maxCommits times', async ({ path, maxCommits }) => {
-    const { profile } = await mount(path);
-
-    expect(profile.mounts()).toBe(1);
-    expect(profile.commits()).toBeLessThanOrEqual(maxCommits);
+describe('every screen has a render budget', () => {
+  it('given the route files of app/, when the budget table is read, then it lists exactly those routes and every exemption says why', () => {
+    expect(Object.keys(ROUTE_BUDGETS).sort()).toEqual(routeFiles.map(routePattern).sort());
+    for (const [route, budget] of Object.entries(ROUTE_BUDGETS)) {
+      if ('exempt' in budget) expect(budget.exempt.length, `${route} is exempt without a reason`).toBeGreaterThan(10);
+    }
   });
+});
 
-  it.each(MOUNT_BUDGETS)('given $path settled, when nothing happens, then it commits nothing more', async ({ path }) => {
-    const { profile } = await mount(path);
-    profile.reset();
+describe('render budgets: a route mounts in a bounded number of commits, goes quiet, and unmounts clean', () => {
+  it.each(budgeted)('given %s, when it mounts, settles, idles and unmounts, then it stayed in budget and left no listener or interval behind', async (_route, budget) => {
+    const leak = startLeakProbe();
+    try {
+      // the first mount may start process-wide singletons (a theme registry, a query client); only later mounts are held to leave nothing
+      (await mount(budget.path)).session.unmount();
+      await idle(50);
 
-    await idle();
+      const before = leak.outstanding();
+      const { profile, session } = await mount(budget.path);
+      const settled = profile.commits();
+      profile.reset();
+      await idle();
+      const stillCommitting = profile.commits();
+      session.unmount();
+      await idle(50);
+      const after = leak.outstanding();
 
-    expect(profile.commits()).toBe(0);
+      expect(settled).toBeLessThanOrEqual(budget.maxCommits);
+      expect(stillCommitting).toBe(0);
+      if (!budget.knownLeak) {
+        expect(after.listeners).toBeLessThanOrEqual(before.listeners);
+        expect(after.intervals).toBeLessThanOrEqual(before.intervals);
+      }
+    } finally {
+      leak.stop();
+    }
   });
 });
 
@@ -62,5 +88,27 @@ describe('render budgets: an interaction re-renders a bounded amount', () => {
     await idle();
 
     expect(profile.commits()).toBeLessThanOrEqual(7);
+  });
+});
+
+describe('the leak probe', () => {
+  it('given a screen that starts an interval and a window listener and never stops them, when it unmounts, then the probe still counts both', () => {
+    const Leaky = () => {
+      useState(() => {
+        setInterval(() => undefined, 1000);
+        window.addEventListener('resize', () => undefined);
+      });
+      return null;
+    };
+    const leak = startLeakProbe();
+    try {
+      renderScreen(<Leaky />).unmount();
+
+      const left = leak.outstanding();
+      expect(left.intervals).toBe(1);
+      expect(left.listeners).toBeGreaterThanOrEqual(1);
+    } finally {
+      leak.stop();
+    }
   });
 });

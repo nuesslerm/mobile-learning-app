@@ -192,3 +192,39 @@ fn repo_bench_runs_the_build_suite_from_the_export_records_baselines_once_and_fl
     assert!(r.exit_code == 1 && r.stderr.contains("ab needs --env KEY=VALUE for the candidate arm"), "{}", r.stderr);
 }
 
+
+#[test]
+fn repo_bench_frames_reads_jank_and_memory_growth_from_an_android_device() {
+    let dir = tempfile::Builder::new().prefix("wf-flow-bench-frames-").tempdir().unwrap();
+    let data = dir.path().join("data");
+    std::fs::create_dir_all(data.join("scenarios")).unwrap();
+    std::fs::write(
+        data.join("scenarios/frames.json"),
+        json!({
+            "suite": "frames", "runs": 1,
+            "params": { "settleMs": 0, "swipeMs": 10, "scrollsPerRoute": 1, "routes": ["/"], "loop": { "a": "/a", "b": "/b", "cycles": 2, "warmup": 1 }, "android": { "package": "app.test" } },
+            "metrics": { "android.jankyPct": { "better": "lower", "tolerance": 0.3, "scope": "device" } }
+        }).to_string(),
+    ).unwrap();
+    // A device that rendered 200 frames, 10 of them janky, and whose app grows by 2 MiB of PSS per meminfo read
+    let bin = dir.path().join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let counter = dir.path().join("reads");
+    create_stub(&bin.join("adb"), &format!(
+        "case \"$*\" in\n*gfxinfo*reset*) ;;\n*gfxinfo*) printf 'Total frames rendered: 200\\nJanky frames: 10 (5.00%%)\\n50th percentile: 6ms\\n90th percentile: 9ms\\n95th percentile: 12ms\\n99th percentile: 40ms\\n';;\n*meminfo*) echo x >> {c}; n=$(wc -l < {c}); printf '           TOTAL PSS:   %s            TOTAL RSS: 1\\n' $((100000 + n * 2048));;\nesac",
+        c = counter.display()
+    ));
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+    let opts = RunOpts::default().env("WF_APP_BENCH_DIR", &data.display().to_string()).env("PATH", &path);
+
+    // When the frames suite runs against the stub device, Then the janky share and the loop's memory growth are reported
+    let r = run_wf(&["bench", "frames", "--platform", "android", "--device", "emu-1", "--url", "exp://x"], &opts);
+    assert_eq!(r.exit_code, 0, "{}", r.stderr);
+    assert!(r.stdout.contains("android.jankyPct") && r.stdout.contains("median 5 percent"), "{}", r.stdout);
+    assert!(r.stdout.contains("android.loopGrowthBytes") && r.stdout.contains("median 2097152 bytes"), "{}", r.stdout);
+
+    // Given no device, Then it names the missing option instead of measuring nothing
+    let r = run_wf(&["bench", "frames", "--platform", "android", "--url", "exp://x"], &opts);
+    assert_ne!(r.exit_code, 0);
+    assert!(r.stderr.contains("set device"), "{}", r.stderr);
+}
