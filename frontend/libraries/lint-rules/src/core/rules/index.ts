@@ -1,3 +1,4 @@
+import noDependentRefCallback from '@/core/rules/no-dependent-ref-callback.js';
 import noDirectScreenHeader from '@/core/rules/no-direct-screen-header.js';
 import noHermesUnsupportedApi from '@/core/rules/no-hermes-unsupported-api.js';
 import noReactEffectHooks from '@/core/rules/no-react-effect-hooks.js';
@@ -31,6 +32,7 @@ export interface Rule {
 
 const rules: Record<string, Rule> = {
   'no-direct-screen-header': noDirectScreenHeader,
+  'no-dependent-ref-callback': noDependentRefCallback,
   'no-hermes-unsupported-api': noHermesUnsupportedApi,
   'no-react-effect-hooks': noReactEffectHooks,
   'no-unhandled-catch': noUnhandledCatch,

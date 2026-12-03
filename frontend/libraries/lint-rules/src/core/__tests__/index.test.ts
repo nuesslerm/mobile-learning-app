@@ -4,6 +4,7 @@ import rules from '../rules/index.js';
 describe('eslint-plugin ("./src/index.ts")', () => {
   const ruleKeys = [
     'no-direct-screen-header',
+    'no-dependent-ref-callback',
     'no-hermes-unsupported-api',
     'no-react-effect-hooks',
     'no-unhandled-catch',

@@ -100,6 +100,10 @@
       "rules": { "mobile-learn/no-react-effect-hooks": "error" }
     },
     {
+      "files": ["**/*.{tsx,jsx}"],
+      "rules": { "mobile-learn/no-dependent-ref-callback": "error" }
+    },
+    {
       // one skin contract (issue #106): a screen takes components from @lib/skin, so either skin can draw it
       "files": ["mla-tamagui/{app,lib,features}/**/*.{ts,tsx}", "**/libraries/skin/**/*.{ts,tsx}"],
       "rules": {
@@ -249,6 +253,29 @@
       // RATCHET (only shrinks, a glob never goes here): files that still call an effect hook, migrated away in batches
       "files": [],
       "rules": { "mobile-learn/no-react-effect-hooks": "off" }
+    },
+    {
+      // RATCHET (only shrinks): existing JSX refs bound to React callbacks with dependencies
+      "files": [
+        "libraries/orca-skin/src/adapters/BottomSheet.tsx",
+        "libraries/orca-skin/src/adapters/HomeTabBar.tsx",
+        "libraries/tamagui-design-system/src/ui/composites/keyboard-toolbar/index.tsx",
+        "libraries/tamagui-design-system/src/ui/composites/marquee-label.tsx",
+        "libraries/tamagui-design-system/src/ui/ui/sheet.tsx",
+        "mla-tamagui/app/_layout.tsx",
+        "mla-tamagui/features/coding-agent/src/ui/OrcaHome.tsx",
+        "mla-tamagui/features/coding-agent/src/ui/T3PairingScreen.tsx",
+        "mla-tamagui/features/coding-agent/src/ui/ThreadSettingsSheet.tsx",
+        "mla-tamagui/features/coding-agent/src/ui/workspaceTabs/TerminalMedia.tsx",
+        "mla-tamagui/features/leetcode/data/runner/DeviceRunnerProvider.tsx",
+        "mla-tamagui/features/leetcode/plan/ui/PlanTab.tsx",
+        "mla-tamagui/features/leetcode/ui/ProblemEditorScreen.tsx",
+        "mla-tamagui/features/leetcode/ui/console/CaseChips.tsx",
+        "mla-tamagui/features/leetcode/ui/console/CaseFields.tsx",
+        "mla-tamagui/features/leetcode/ui/editor/EditorInput.tsx",
+        "mla-tamagui/features/leetcode/ui/editor/EditorPage.tsx"
+      ],
+      "rules": { "mobile-learn/no-dependent-ref-callback": "off" }
     }
   ]
 }
