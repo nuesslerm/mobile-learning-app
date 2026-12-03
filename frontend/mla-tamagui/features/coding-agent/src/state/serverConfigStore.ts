@@ -11,6 +11,7 @@ import { queryOptions, skipToken, useQuery } from '@tanstack/react-query';
 import type { ServerProbeResult } from '@app/remote-chat-agent-contracts/orchestration';
 
 import type { OrchestrationGateway } from '../domain/ports';
+import { queryIdentity } from './queryIdentity';
 
 function probeToSummary(probe: ServerProbeResult): ServerProbeSummary {
   const models: Partial<
@@ -32,20 +33,9 @@ function probeToSummary(probe: ServerProbeResult): ServerProbeSummary {
   };
 }
 
-const gatewayIds = new WeakMap<OrchestrationGateway, number>();
-let nextGateway = 0;
-
-function gatewayId(gateway: OrchestrationGateway): number {
-  const known = gatewayIds.get(gateway);
-  if (known !== undefined) return known;
-  const id = nextGateway++;
-  gatewayIds.set(gateway, id);
-  return id;
-}
-
 function serverConfigQuery(gateway: OrchestrationGateway | null, enabled: boolean) {
   return queryOptions({
-    queryKey: ['coding-agent', 'server-config', gateway ? gatewayId(gateway) : null],
+    queryKey: ['coding-agent', 'server-config', gateway ? queryIdentity(gateway) : null],
     queryFn: gateway && enabled ? async () => {
       Logger.info('coding-agent.store.server_config.load', {});
       try {

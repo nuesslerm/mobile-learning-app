@@ -1,5 +1,5 @@
-import { Logger } from '@lib/logging';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { useSaveWorkspacePreferences, useWorkspacePreferences } from '../state/workspaceQueries';
 import { type WorkspaceOptionGroup, type WorkspaceOptionRow } from '@lib/skin';
 import { WorkspaceOptions } from '@lib/skin/ui';
 import type { Pairing } from '../domain/mobile';
@@ -99,74 +99,28 @@ export function T3WorkspaceOptions({
   api,
   pair,
   projects,
-  onChanged,
 }: {
   api: T3MobilePort;
   pair: Pairing;
   projects: T3Shell['projects'];
-  onChanged: (settings: WorkspacePreferences) => void;
 }) {
   const [visible, setVisible] = useState(false);
   const [page, setPage] = useState<Page>();
-  const [value, setValue] = useState<WorkspacePreferences>();
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [refresh, setRefresh] = useState(0);
-  const pending = useRef<Promise<void> | null>(null);
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
-  useEffect(() => {
-    const controller = new AbortController();
-    async function load() {
-      setLoading(true);
-      setError('');
-      try {
-        await pending.current;
-        if (controller.signal.aborted) return;
-        const result = await api.workspacePreferences(pair, controller.signal);
-        if (!controller.signal.aborted) {
-          setValue(result);
-          onChanged(result);
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          Logger.warn('coding_agent.workspace_preferences.load_failed');
-          setError('Could not load workspace options.');
-        }
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    }
-    void load();
-    return () => controller.abort();
-  }, [api, pair, refresh, onChanged]);
-
+  const query = useWorkspacePreferences(api, pair);
+  const mutation = useSaveWorkspacePreferences(api, pair);
+  const value = query.data;
+  const loading = query.isFetching;
+  const saving = mutation.isPending;
+  const error = mutation.isError
+    ? 'Could not save workspace options.'
+    : query.isError ? 'Could not load workspace options.' : '';
+  function reload() {
+    if (saving) return;
+    mutation.reset();
+    void query.refetch();
+  }
   function save(patch: WorkspacePatch) {
-    if (pending.current) return;
-    setSaving(true);
-    setError('');
-    pending.current = api
-      .saveWorkspacePreferences(pair, patch)
-      .then((result) => {
-        if (alive.current) {
-          setValue(result);
-          onChanged(result);
-        }
-      })
-      .catch(() => {
-        Logger.warn('coding_agent.workspace_preferences.save_failed');
-        if (alive.current) setError('Could not save workspace options.');
-      })
-      .finally(() => {
-        pending.current = null;
-        if (alive.current) setSaving(false);
-      });
+    if (!saving) mutation.mutate(patch);
   }
   const root: WorkspaceOptionGroup[] = [];
   const pages: Partial<Record<Page, WorkspaceOptionGroup[]>> = {};
@@ -305,7 +259,7 @@ export function T3WorkspaceOptions({
       resetEnabled={resetEnabled}
       onOpen={() => {
         setVisible(true);
-        setRefresh((x) => x + 1);
+        reload();
       }}
       onClose={() => {
         setVisible(false);
@@ -313,7 +267,7 @@ export function T3WorkspaceOptions({
       }}
       onBack={() => setPage(undefined)}
       onReset={() => save({ filters: clearFilters })}
-      onRetry={() => setRefresh((x) => x + 1)}
+      onRetry={reload}
     />
   );
 }

@@ -18,6 +18,6 @@ function createUpdateClock() {
 }
 
 export function useUpdateClock(): number {
-  const clock = useMemo(createUpdateClock, []);
+  const clock = useMemo(() => createUpdateClock(), []);
   return useSyncExternalStore(clock.subscribe, clock.snapshot, clock.snapshot);
 }

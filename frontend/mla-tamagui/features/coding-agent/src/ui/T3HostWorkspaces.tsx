@@ -4,7 +4,8 @@ import { type HostWorkspaceListProps } from '@lib/skin';
 import { HostWorkspaceList, WorkspaceActions } from '@lib/skin/ui';
 import { Logger } from '@lib/logging';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { View } from 'react-native';
 import type { Pairing } from '../domain/mobile';
 import { WorktreeMissing, RcaUnavailable, type T3MobilePort } from '../domain/t3Mobile';
 import {
@@ -17,7 +18,7 @@ import {
   type WorkspaceStatus,
   type CheckoutEdit,
 } from '../domain/workspaceCatalog';
-import type { WorkspacePreferences } from '../domain/workspacePreferences';
+import { useWorkspacePreferences, useWorkspaceStatuses } from '../state/workspaceQueries';
 import { T3WorkspaceOptions } from './T3WorkspaceOptions';
 
 import { useWorkspaceDisclosure } from '../state/useWorkspaceDisclosure';
@@ -43,7 +44,7 @@ export function T3HostWorkspaces({
   onBack: () => void;
 }) {
   const { workspaceTabs } = useCodingAgentPorts();
-  const [preferences, setPreferences] = useState<WorkspacePreferences>();
+  const { data: preferences, isPending: readingPreferences } = useWorkspacePreferences(api, pair);
   const disclosure = useWorkspaceDisclosure(api, pair);
   const [search, setSearch] = useState('');
   const [selected, setSelected] =
@@ -53,25 +54,14 @@ export function T3HostWorkspaces({
   const [mutationError, setMutationError] = useState('');
   const [statusPicker, setStatusPicker] = useState<{ choices?: WorkspaceStatus[]; selected?: string; failed: boolean }>();
   const statusRequest = useRef<AbortController | undefined>(undefined);
-  useEffect(() => () => statusRequest.current?.abort(), []);
   const groupByStatus = preferences?.groupBy === 'workspace-status';
-  const [statusGroups, setStatusGroups] = useState<WorkspaceStatus[]>();
-  const [groupError, setGroupError] = useState(false);
-  const [groupRetry, setGroupRetry] = useState(0);
-  useEffect(() => {
-    setStatusGroups(undefined);
-    setGroupError(false);
-    if (!groupByStatus) return;
-    const controller = new AbortController();
-    api.workspaceStatuses(pair, controller.signal).then(choices => {
-      if (!controller.signal.aborted) setStatusGroups(choices);
-    }).catch(cause => {
-      if (controller.signal.aborted) return;
-      Logger.withError(cause).warn('coding_agent.t3.status_groups_failed');
-      setGroupError(true);
-    });
-    return () => controller.abort();
-  }, [api, pair, groupByStatus, groupRetry]);
+  const {
+    statuses: statusGroups,
+    failed: groupError,
+    reload: reloadGroups,
+    remember: rememberStatuses,
+  } = useWorkspaceStatuses(api, pair, groupByStatus);
+  const readingGroups = readingPreferences || (groupByStatus && !statusGroups && !groupError) || (!disclosure.ready && !disclosure.error);
 
   async function openStatuses() {
     if (!actionRow) return;
@@ -83,10 +73,7 @@ export function T3HostWorkspaces({
     try {
       const choices = await api.workspaceStatuses(pair, controller.signal);
       if (controller.signal.aborted) return;
-      if (groupByStatus) {
-        setStatusGroups(choices);
-        setGroupError(false);
-      }
+      if (groupByStatus) rememberStatuses(choices);
       const selected = resolveWorkspaceStatus(choices, actionRow.workspaceStatus);
       setStatusPicker({ choices, selected: selected?.id, failed: false });
     } catch (cause) {
@@ -99,7 +86,7 @@ export function T3HostWorkspaces({
   const [saving, setSaving] = useState(false);
   const pending = useRef(false);
   const catalogRead = useRef<AbortController | undefined>(undefined);
-  useEffect(() => () => catalogRead.current?.abort(), []);
+
   async function returnFromSource(changed: boolean) {
     setSourceCheckout(undefined);
     if (!changed) return;
@@ -139,7 +126,12 @@ export function T3HostWorkspaces({
   const [error, setError] = useState('');
   const [availability, setAvailability] = useState<'missing' | 'offline'>();
   const request = useRef<AbortController | undefined>(undefined);
-  useEffect(() => () => request.current?.abort(), []);
+  const bindHost = useCallback((view: ComponentRef<typeof View> | null) => {
+    if (view) return;
+    statusRequest.current?.abort();
+    catalogRead.current?.abort();
+    request.current?.abort();
+  }, []);
   const open = async (id: string) => {
     const row = catalog.checkouts.find((r) => r.id === id);
     if (!row) return;
@@ -177,36 +169,42 @@ export function T3HostWorkspaces({
       setError(cause instanceof WorktreeMissing || cause instanceof RcaUnavailable ? cause.message : 'Could not load workspace chats.');
     }
   };
-  if (sourceCheckout) return <T3SourceControl api={api} pair={pair} checkout={sourceCheckout} onBack={(changed) => void returnFromSource(changed)} />;
+  if (sourceCheckout) return (
+    <View ref={bindHost} style={hostStyle}>
+      <T3SourceControl api={api} pair={pair} checkout={sourceCheckout} onBack={(changed) => void returnFromSource(changed)} />
+    </View>
+  );
   if (selected)
     return (
-      <HostWorkspaceList
-        key={selected.id}
-        title={selected.name}
-        sections={[{ key: 'chats', rows: (sessions?.sessions ?? []).map((s) => ({
-          id: s.id,
-          name: s.title,
-        })) }]}
-        notice={
-          availability ? undefined : error ||
-          (!sessions
-            ? 'Opening workspace…'
-            : sessions.sessions.length
-              ? undefined
-              : 'No chats in this workspace.')
-        }
-        availability={availability && <AvailabilityNotice missing={availability === 'missing'} onAction={() => {
-          if (availability === 'offline') void open(selected.id);
-          else { setSelected(undefined); void returnFromSource(true); }
-        }} />}
-        retry={!availability && error ? () => void open(selected.id) : undefined}
-        onBack={() => {
-          request.current?.abort();
-          setSelected(undefined);
-          if (availability === 'missing') void returnFromSource(true);
-        }}
-        onSelect={(id) => router.push(chatRoute(id, selected.name, selected.id))}
-      />
+      <View ref={bindHost} style={hostStyle}>
+        <HostWorkspaceList
+          key={selected.id}
+          title={selected.name}
+          sections={[{ key: 'chats', rows: (sessions?.sessions ?? []).map((s) => ({
+            id: s.id,
+            name: s.title,
+          })) }]}
+          notice={
+            availability ? undefined : error ||
+            (!sessions
+              ? 'Opening workspace…'
+              : sessions.sessions.length
+                ? undefined
+                : 'No chats in this workspace.')
+          }
+          availability={availability && <AvailabilityNotice missing={availability === 'missing'} onAction={() => {
+            if (availability === 'offline') void open(selected.id);
+            else { setSelected(undefined); void returnFromSource(true); }
+          }} />}
+          retry={!availability && error ? () => void open(selected.id) : undefined}
+          onBack={() => {
+            request.current?.abort();
+            setSelected(undefined);
+            if (availability === 'missing') void returnFromSource(true);
+          }}
+          onSelect={(id) => router.push(chatRoute(id, selected.name, selected.id))}
+        />
+      </View>
     );
   const filters = preferences?.filters;
   const query = search.trim().toLowerCase();
@@ -252,15 +250,15 @@ export function T3HostWorkspaces({
   }
   if (other.rows.length || projectGroup) sections.push(other);
   return (
-    <>
+    <View ref={bindHost} style={hostStyle}>
       <HostWorkspaceList
         title={catalog.host.name}
         platform={offline ? 'Offline' : desktopPlatform(catalog.host.os)}
         offline={offline}
         availability={offline && <AvailabilityNotice reconnecting onAction={onReconnect} />}
-        sections={sections}
+        sections={readingGroups ? [] : sections}
         disclosure={disclosure}
-        retry={disclosure.error ? disclosure.reload : groupError ? () => setGroupRetry(n => n + 1) : undefined}
+        retry={disclosure.error ? disclosure.reload : groupError ? () => { void reloadGroups(); } : undefined}
         onActions={(id) => {
           setMutationError('');
           statusRequest.current?.abort();
@@ -269,7 +267,7 @@ export function T3HostWorkspaces({
         }}
         onSelect={(id) => void open(id)}
         notice={
-          catalogError ?? disclosure.error ?? (groupError ? 'Could not load status groups.' : undefined) ?? (rows.length
+          catalogError ?? disclosure.error ?? (groupError ? 'Could not load status groups.' : undefined) ?? (readingGroups ? 'Loading workspaces…' : rows.length
             ? undefined
             : query
               ? 'No matching workspaces.'
@@ -282,7 +280,6 @@ export function T3HostWorkspaces({
             api={api}
             pair={pair}
             projects={[{ id: catalog.repo, title: catalog.repo }]}
-            onChanged={setPreferences}
           />
         }
       />
@@ -317,6 +314,8 @@ export function T3HostWorkspaces({
           }
         />
       )}
-    </>
+    </View>
   );
 }
+
+const hostStyle = { flex: 1 };
