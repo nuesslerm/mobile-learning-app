@@ -1131,6 +1131,39 @@ fn lines(items: &[&str]) -> String {
 }
 
 #[test]
+fn given_a_focused_page_when_find_and_escape_are_pressed_then_search_opens_and_closes() {
+    let page = r#"<!doctype html><button data-testid="transcript">Chat history</button>
+        <input hidden data-testid="find" placeholder="Find in messages">
+        <script>
+        const find = document.querySelector('input');
+        document.addEventListener('keydown', event => {
+            if (event.metaKey && event.key === 'f') {
+                event.preventDefault();
+                find.hidden = false;
+                find.focus();
+            }
+            if (event.key === 'Escape' && find.value === 'segment') find.hidden = true;
+        });
+        </script>"#;
+    let s = Attached::start();
+    let html = s.repo.join("history.html");
+    std::fs::write(&html, page).unwrap();
+    let script = s.repo.join("find.lua");
+    let journey = r#"
+        device:tap_on({id='transcript'})
+        device:press_key('Meta+F')
+        device:assert_visible({id='find'})
+        device:input_text('segment')
+        device:press_key('Escape')
+        device:assert_not_visible({id='find'})
+        device:assert_visible({id='transcript'})
+    "#;
+    std::fs::write(&script, format!("device:open_link('file://{}')\n{journey}", html.display())).unwrap();
+    let run = s.wf(&["test", script.to_str().unwrap(), "--cdp-endpoint", &s.endpoint, "--test-output-dir", "rec"]);
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+}
+
+#[test]
 fn an_attached_session_reads_pages_and_manages_its_lifecycle() {
     let a = Attached::start();
 

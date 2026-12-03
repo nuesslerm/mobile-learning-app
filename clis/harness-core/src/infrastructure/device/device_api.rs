@@ -213,12 +213,12 @@ pub static COMMANDS: &[Command] = &[
     Command {
         name: "press_key",
         maestro: Some("pressKey"),
-        params: &[pos("key", Kind::Enum(&["Enter", "Backspace", "Tab", "Remote Dpad Left", "Remote Dpad Right", "Remote Dpad Up", "Remote Dpad Down", "Ctrl+End", "Select all"]), "case-insensitive"), OPTIONAL, LABEL],
+        params: &[pos("key", Kind::Enum(&["Enter", "Backspace", "Tab", "Remote Dpad Left", "Remote Dpad Right", "Remote Dpad Up", "Remote Dpad Down", "Ctrl+End", "Select all", "Meta+F", "Escape"]), "case-insensitive"), OPTIONAL, LABEL],
         platforms: Platforms::Both,
         action: true,
         surface: Surface::Both,
         result: "{key}",
-        doc: "Presses one named key: Enter, Backspace, Tab, the arrows by Maestro's names (Remote Dpad Left, Right, Up, Down) and Ctrl+End. Letters go through input_text. It refuses while the keyboard is down: tap the field first.",
+        doc: "Presses a named key. Browser shortcuts Meta+F and Escape work with page focus. For editing keys, tap the field first. Letters go through input_text.",
     },
     Command {
         name: "back",

@@ -66,7 +66,7 @@ impl Part {
     }
 }
 
-/// Maestro's pressKey names, plus Ctrl+End.
+/// Named keys and shortcuts supported by the device drivers.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Key {
     Enter,
@@ -77,11 +77,13 @@ pub enum Key {
     Up,
     Down,
     CtrlEnd,
+    MetaF,
+    Escape,
     SelectAll,
 }
 
 impl Key {
-    pub const ALL: [Key; 9] = [Key::Enter, Key::Backspace, Key::Tab, Key::Left, Key::Right, Key::Up, Key::Down, Key::CtrlEnd, Key::SelectAll];
+    pub const ALL: [Key; 11] = [Key::Enter, Key::Backspace, Key::Tab, Key::Left, Key::Right, Key::Up, Key::Down, Key::CtrlEnd, Key::SelectAll, Key::MetaF, Key::Escape];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -93,6 +95,8 @@ impl Key {
             Key::Up => "Remote Dpad Up",
             Key::Down => "Remote Dpad Down",
             Key::CtrlEnd => "Ctrl+End",
+            Key::MetaF => "Meta+F",
+            Key::Escape => "Escape",
             Key::SelectAll => "Select all",
         }
     }
@@ -112,6 +116,8 @@ impl Key {
             Key::Up => "up",
             Key::Down => "down",
             Key::CtrlEnd => "ctrl-end",
+            Key::MetaF => "meta-f",
+            Key::Escape => "escape",
             Key::SelectAll => "select-all",
         }
     }
@@ -347,7 +353,7 @@ mod tests {
     fn given_maestros_key_names_when_parsed_then_case_is_ignored_and_letters_are_refused() {
         assert_eq!((Key::parse("remote dpad left"), Key::parse(" ctrl+end ")), (Ok(Key::Left), Ok(Key::CtrlEnd)));
         assert!(Key::parse("left").unwrap_err().contains("Remote Dpad Left") && Key::parse("a").unwrap_err().contains("input_text"));
-        assert_eq!(Key::ALL.map(Key::short), ["enter", "backspace", "tab", "left", "right", "up", "down", "ctrl-end", "select-all"]);
+        assert_eq!(Key::ALL.map(Key::short), ["enter", "backspace", "tab", "left", "right", "up", "down", "ctrl-end", "select-all", "meta-f", "escape"]);
     }
 
     #[test]

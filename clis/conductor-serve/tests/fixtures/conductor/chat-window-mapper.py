@@ -404,8 +404,6 @@ def main():
             verify_search = workflow == "mapper" and label == "reopened"
             journey = "mapper-reopened-search.lua" if verify_search else f"{workflow}-{label}.lua"
             controller = None
-            if verify_search:
-                controller = "mapper-search-keys.mjs"
             if (args.file_tree or args.file_mentions) and label == "scripted":
                 controller = f"{workflow}.mjs"
             command = [str(binaries / "wf"), "mimic", "conductor", "run", "mapper", str(fixture), str(HERE / journey),

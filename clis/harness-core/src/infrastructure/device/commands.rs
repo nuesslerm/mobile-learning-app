@@ -230,7 +230,9 @@ impl Run<'_> {
             }
             "press_key" => {
                 let key = Key::parse(self.str("key").unwrap_or_default()).map_err(Failure::usage)?;
-                self.keyboard_must_be(true)?;
+                if dev.platform() != "browser" || !matches!(key, Key::MetaF | Key::Escape) {
+                    self.keyboard_must_be(true)?;
+                }
                 dev.press_key(key)?;
                 Ok(json!({ "key": key.name() }))
             }
@@ -943,7 +945,7 @@ mod tests {
         assert_eq!(call(&dev, &ctx, "get_device_state", &args(json!({ "part": "screen" })), None).unwrap(), json!({ "width": 400, "height": 800, "dpr": 1 }));
         let up = call(&dev, &ctx, "back", &args(json!({})), None).unwrap_err();
         assert!(up.error.contains("keyboard is up") && up.next.as_deref().is_some_and(|n| n.starts_with("tap Done")) && up.evidence.is_some(), "{up:?}");
-        assert!(call(&dev, &ctx, "press_key", &args(json!({ "key": "Escape" })), None).unwrap_err().usage);
+        assert!(call(&dev, &ctx, "press_key", &args(json!({ "key": "Unknown" })), None).unwrap_err().usage);
     }
 
     #[test]

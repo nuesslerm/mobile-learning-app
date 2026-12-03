@@ -2,6 +2,7 @@ dofile("clis/conductor-serve/tests/fixtures/conductor/mapper-reopened.lua")
 
 run_flow("Given reopened chat history, when searching for messages, then Enter wraps, missing terms show zero, and Escape preserves the transcript", function()
   local search = {css = "input[placeholder='Find in messages and thinking']"}
+  device:press_key("Meta+F")
   device:assert_visible(search, {timeout = 30000})
   device:tap_on(search)
   device:input_text("segment")
@@ -14,7 +15,7 @@ run_flow("Given reopened chat history, when searching for messages, then Enter w
   device:assert_visible({text = "^1 of 3$"})
   device:input_text("zzz")
   device:assert_visible({text = "^0 of 0$"})
-  device:input_text("dismiss")
+  device:press_key("Escape")
   device:assert_not_visible(search, {timeout = 10000})
   device:assert_visible({text = "Send the two synthetic stream segments."})
   device:assert_visible({text = "Fixture stream: second segment."})

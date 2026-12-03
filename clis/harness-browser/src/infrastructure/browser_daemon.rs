@@ -552,7 +552,7 @@ impl Daemon {
                 let key = text(args, "key").ok_or("key is required")?.to_string();
                 let repeat = args.get("repeat").and_then(Value::as_u64).unwrap_or(1);
                 let b = self.find_app(args, false)?;
-                if key != "Escape" && !b.page().editable_has_focus()? {
+                if !matches!(key.as_str(), "Escape" | "Meta+f") && !b.page().editable_has_focus()? {
                     return Err("press: nothing editable has focus -- tap a field first".into());
                 }
                 for _ in 0..repeat {
