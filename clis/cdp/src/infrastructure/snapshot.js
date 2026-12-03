@@ -1,4 +1,4 @@
-(() => {
+((controlHints) => {
   const refs = {};
   let counter = 0;
   const norm = (s) => s.replace(/\s+/g, ' ').trim();
@@ -102,6 +102,17 @@
     }
     const isOption = n.el.tagName === 'OPTION';
     let head = n.role + (n.name ? ' "' + n.name.replace(/"/g, '\\"') + '"' : '');
+    if (controlHints && !n.name && n.role === 'button') {
+      if (n.el.title) head += ' ' + JSON.stringify(norm(n.el.title));
+      else {
+        const icons = Array.from(n.el.querySelectorAll('svg.lucide')).filter((svg) =>
+          svg.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && svg.getBoundingClientRect().width > 0);
+        if (icons.length === 1) {
+          const glyph = Array.from(icons[0].classList).find((token) => /^lucide-[a-z][a-z0-9-]*$/.test(token));
+          if (glyph) head += ' [icon=' + glyph.slice(7) + ']';
+        }
+      }
+    }
     if (document.activeElement === n.el) head += ' [active]';
     for (const k of ['checked', 'disabled']) if (n.attrs[k]) head += ' [' + k + ']';
     if (n.attrs.selected) head += ' [selected]';
@@ -128,4 +139,4 @@
   for (const n of top) emit(n, 0);
   window.__wfRefs = refs;
   return lines.join('\n');
-})()
+})

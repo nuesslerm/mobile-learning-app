@@ -456,7 +456,8 @@ impl Daemon {
                 if args.get("outer").and_then(Value::as_bool) == Some(true) {
                     return Err("snapshot --outer is a device-frame option; attached sessions have no frame".into());
                 }
-                Ok(json!({ "yaml": self.find_app(args, false)?.page().snapshot()? }))
+                let hints = args["controlHints"] == true;
+                Ok(json!({ "yaml": self.find_app(args, false)?.page().snapshot_with_control_hints(hints)? }))
             }
             "tap" if text(args, "ref").is_none() && args.get("x").is_some() => {
                 let (mut x, mut y) = (args["x"].as_f64().ok_or("tap: x must be a number")?, args["y"].as_f64().ok_or("tap: y must be a number")?);

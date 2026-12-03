@@ -6,6 +6,8 @@ import re
 
 
 CONTROL = re.compile(r'^\s*-\s+(button|tab|link|option|menuitem|combobox|menuitemradio|radio|checkbox) "([^"]+)"[^\n]*?\[ref=(e\d+)\]')
+NAVIGATION_GLYPH = re.compile(
+    r'^\s*- (button) \[icon=(plus|chevron-left|chevron-right|history|panel-left|list-filter)\][^\n]*?\[ref=(e\d+)\]')
 # Follow in-app navigation in the disposable fixture. External and system integrations have separate fixtures.
 EXTERNAL_OR_SYSTEM = re.compile(
     r"\b(?:terminal|shell|command palette|developer tools|execute|script|sudo|permissions?|"
@@ -24,13 +26,13 @@ def screen(snapshot):
             landmarks.append(re.sub(r'\s*\[ref=e\d+\]', '', line.strip()))
         if re.match(r'^\s*- (menu|menuitem|dialog|listbox)\b', line):
             controls["escape"] = "press Escape"
-        match = CONTROL.match(line)
+        match = CONTROL.match(line) or NAVIGATION_GLYPH.match(line)
         if not match or '[disabled]' in line:
             continue
         role, label, ref = match.groups()
         if EXTERNAL_OR_SYSTEM.search(label) or (role == "link" and not FIXTURE_LINK.fullmatch(label)):
             continue
-        name = f"{role} {label}"
+        name = f"{role} {label} icon" if match.re is NAVIGATION_GLYPH else f"{role} {label}"
         flags = re.findall(r"\[(?:selected|pressed|checked|expanded)(?:=[^\]]+)?\]", line)
         if flags:
             landmarks.append(name + " " + " ".join(flags))

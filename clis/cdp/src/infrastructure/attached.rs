@@ -1265,7 +1265,11 @@ impl Attached {
 
     /// An accessibility-style snapshot of the page with `eN` refs (see `snapshot.js` for the supported subset).
     pub fn snapshot(&mut self) -> Result<String, String> {
-        match self.eval(SNAPSHOT_JS)? {
+        self.snapshot_with_control_hints(false)
+    }
+
+    pub fn snapshot_with_control_hints(&mut self, control_hints: bool) -> Result<String, String> {
+        match self.eval(&format!("{SNAPSHOT_JS}({control_hints})"))? {
             Value::String(s) => Ok(s),
             other => Err(format!("snapshot returned {other}")),
         }

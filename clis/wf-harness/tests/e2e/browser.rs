@@ -1183,6 +1183,15 @@ fn an_attached_session_reads_pages_and_manages_its_lifecycle() {
         ])
     );
 
+    // Given two icon-only controls, when the caller requests hints
+    a.go(r#"data:text/html,<button><svg class="lucide lucide-plus" width="24" height="24"><circle r="8"/></svg></button><button><svg class="lucide lucide-history" style="display:none"></svg></button>"#).unwrap();
+    let plain = snapshot_text(&a.rpc("snapshot", json!({})));
+    let hinted = snapshot_text(&a.rpc("snapshot", json!({ "controlHints": true })));
+    // Then only the visible glyph annotates its existing ref.
+    assert!(hinted.contains("button [icon=plus] [ref="));
+    assert!(!hinted.contains("history"));
+    assert_eq!(hinted.replace(" [icon=plus]", ""), plain);
+
     // When a page cut off at the right edge is checked for clipping
     a.go("data:text/html,<body style=\"margin:0\"><button class=ok style=\"width:100px;height:30px\">ok</button><button class=cut style=\"position:absolute;top:60px;left:99999px;width:100px;height:30px\">cut</button>").unwrap();
     let clipping = a.rpc("checkClipping", json!({}));
