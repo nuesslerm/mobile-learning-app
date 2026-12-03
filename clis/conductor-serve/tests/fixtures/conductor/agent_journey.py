@@ -19,7 +19,7 @@ from discovery_coverage import observe, read_coverage, route_to_frontier, save_c
 
 
 MODEL = "minimax/MiniMax-M3"
-BACK_CONTROLS = {"Back", "Close", "Home", "Cancel", "Escape"}
+BACK_CONTROLS = {"Back", "Go back", "Close", "Home", "Cancel", "Escape"}
 
 
 WORKSPACE_CHAT_VIEW = """(() => {
