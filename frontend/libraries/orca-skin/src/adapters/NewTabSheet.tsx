@@ -1,14 +1,12 @@
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import {
-  Asterisk,
-  ChevronRight,
-  FileText,
-  Globe,
-  Hexagon,
-  SquareTerminal,
-  X,
-} from 'lucide-react-native';
+import Asterisk from 'lucide-react-native/dist/esm/icons/asterisk.mjs';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right.mjs';
+import FileText from 'lucide-react-native/dist/esm/icons/file-text.mjs';
+import Globe from 'lucide-react-native/dist/esm/icons/globe.mjs';
+import Hexagon from 'lucide-react-native/dist/esm/icons/hexagon.mjs';
+import SquareTerminal from 'lucide-react-native/dist/esm/icons/square-terminal.mjs';
+import X from 'lucide-react-native/dist/esm/icons/x.mjs';
 import type { NewTabSheetProps } from '@lib/skin';
 import { BottomSheet } from './BottomSheet';
 import { homePalettes, useOrcaScheme } from './appearance';

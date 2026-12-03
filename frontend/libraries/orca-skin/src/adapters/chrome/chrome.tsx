@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { OrcaNavigatorHeader } from '../composites/native-header/OrcaNavigatorHeader';
 import type {
   CompactHeaderProps,
   CompactIconButtonProps,
@@ -38,7 +38,7 @@ export function ScreenScroll(props: ScreenScrollProps) {
 }
 
 export function ScreenHeader({ placement, ...props }: ScreenHeaderProps) {
-  if (placement === 'navigator') return <Stack.Screen options={{ headerShown: true, header: () => <ScreenHeader {...props} /> }} />;
+  if (placement === 'navigator') return <OrcaNavigatorHeader render={() => <ScreenHeader {...props} />} />;
   return <ScreenHeaderBar {...props} />;
 }
 

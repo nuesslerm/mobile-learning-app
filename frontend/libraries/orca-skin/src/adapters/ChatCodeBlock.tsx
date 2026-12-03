@@ -1,6 +1,8 @@
 // Adapted from Orca mobile at 2c0cbbc (MIT, Lovecast Inc.).
 import type { ChatMessageTextProps } from '@lib/skin';
-import { Check, Copy, WrapText } from 'lucide-react-native';
+import Check from 'lucide-react-native/dist/esm/icons/check.mjs';
+import Copy from 'lucide-react-native/dist/esm/icons/copy.mjs';
+import WrapText from 'lucide-react-native/dist/esm/icons/text-wrap.mjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Platform,

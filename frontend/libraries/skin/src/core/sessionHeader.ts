@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import type { ScrollView } from 'react-native';
 
 import type { SessionHeaderProps } from '../ports/ChatComponents';
+import { useWorkspaceFile, useWorkspaceFolders } from './state/controlQueries';
 
 export type SessionFileSource = NonNullable<SessionHeaderProps['files']>;
 type Listing = Awaited<ReturnType<SessionFileSource['listDirectory']>>;
 export type SessionFileEntry = Listing['entries'][number];
-type FolderState = { result?: Listing; failed?: boolean };
 
 export type FileTreeRow =
   | { entry: SessionFileEntry; depth: number }
@@ -20,52 +20,27 @@ export function fileName(path: string): string {
 
 /** A workspace's files as rows, whatever they look like: folders load when first opened, and stay open and loaded for as long as the tree is mounted. */
 export function useFileTree(source: SessionFileSource) {
-  const [folders, setFolders] = useState<Record<string, FolderState>>({});
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const generation = useRef(0);
-  const requested = useRef(new Set<string>());
-  const load = useCallback(
-    (path: string) => {
-      if (requested.current.has(path)) return;
-      requested.current.add(path);
-      const active = generation.current;
-      setFolders((prev) => ({ ...prev, [path]: {} }));
-      void source.listDirectory(path).then(
-        (result) => {
-          if (active === generation.current) setFolders((prev) => ({ ...prev, [path]: { result } }));
-        },
-        () => {
-          if (active !== generation.current) return;
-          requested.current.delete(path);
-          setFolders((prev) => ({ ...prev, [path]: { failed: true } }));
-        }
-      );
-    },
-    [source]
-  );
-  useEffect(() => {
-    requested.current.clear();
-    setExpanded(new Set());
-    setFolders({});
-    load('');
-    return () => {
-      generation.current++;
-    };
-  }, [load]);
+  const [tree, setTree] = useState(() => fileTree(source));
+  if (tree.source !== source) setTree(fileTree(source));
+
+  const { expanded, paths } = tree;
+  const queries = useWorkspaceFolders(source, paths);
+  const folders = new Map(paths.map((path, index) => [path, queries[index]]));
 
   const rows: FileTreeRow[] = [];
   function append(path: string, depth: number) {
-    const folder = folders[path];
-    if (!folder?.result) {
+    const folder = folders.get(path);
+    if (!folder?.data) {
+      const retry = folder?.isError && !folder.isFetching;
       rows.push({
-        status: folder?.failed ? 'Could not load files. Try again' : 'Loading files…',
+        status: retry ? 'Could not load files. Try again' : 'Loading files…',
         parent: path,
         depth,
-        retry: folder?.failed,
+        retry,
       });
       return;
     }
-    const entries = folder.result.entries
+    const entries = folder.data.entries
       .filter((entry) => !HIDDEN.has(fileName(entry.path)))
       .sort((a, b) =>
         a.kind === b.kind
@@ -78,51 +53,39 @@ export function useFileTree(source: SessionFileSource) {
       rows.push({ entry, depth });
       if (entry.kind === 'directory' && expanded.has(entry.path)) append(entry.path, depth + 1);
     }
-    if (folder.result.truncated || entries.length === 0)
-      rows.push({ status: folder.result.truncated ? 'Listing truncated' : 'No files found', parent: path, depth });
+    if (folder.data.truncated || entries.length === 0)
+      rows.push({ status: folder.data.truncated ? 'Listing truncated' : 'No files found', parent: path, depth });
   }
   append('', 0);
 
-  function toggle(path: string) {
-    const next = new Set(expanded);
-    if (next.has(path)) next.delete(path);
-    else {
-      next.add(path);
-      load(path);
-    }
-    setExpanded(next);
-  }
+  const root = folders.get('');
   return {
-    loading: !folders['']?.result && !folders['']?.failed,
+    loading: !root?.data && (!root?.isError || root.isFetching),
     rows,
     expanded,
-    load,
-    toggle,
+    load: (path: string) => void folders.get(path)?.refetch(),
+    toggle(path: string) {
+      setTree((current) => {
+        const next = new Set(current.expanded);
+        if (!next.delete(path)) next.add(path);
+        const paths = current.paths.includes(path) ? current.paths : [...current.paths, path];
+        return { ...current, expanded: next, paths };
+      });
+    },
   };
 }
 
-/** One file's contents as they load; a failed read can be tried again. */
+function fileTree(source: SessionFileSource) {
+  return { source, paths: [''], expanded: new Set<string>() };
+}
+
 export function useFilePreview(source: SessionFileSource, path: string) {
-  const [file, setFile] = useState<Awaited<ReturnType<SessionFileSource['readFile']>>>();
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let active = true;
-    setFile(undefined);
-    setFailed(false);
-    void source.readFile(path).then(
-      (value) => {
-        if (active) setFile(value);
-      },
-      () => {
-        if (active) setFailed(true);
-      }
-    );
-    return () => {
-      active = false;
-    };
-  }, [source, path, attempt]);
-  return { file, failed, retry: () => setAttempt((value) => value + 1) };
+  const query = useWorkspaceFile(source, path);
+  return {
+    file: query.data,
+    failed: query.isError && !query.isFetching && !query.data,
+    retry: () => void query.refetch(),
+  };
 }
 
 export type SessionMenuPage = 'menu' | 'files' | 'text';
@@ -150,13 +113,16 @@ export function useSessionMenu() {
 
 /** Keeps the picked tab in sight in a strip that scrolls sideways. */
 export function useTabStrip(activeId: string | undefined) {
-  const strip = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const positions = useRef(new Map<string, number>());
-  const reveal = () => {
+  const reveal = useCallback(() => {
     const x = activeId ? positions.current.get(activeId) : undefined;
-    if (x !== undefined) strip.current?.scrollTo({ x: Math.max(0, x - 12), animated: false });
-  };
-  useEffect(reveal, [activeId]);
+    if (x !== undefined) scroll.current?.scrollTo({ x: Math.max(0, x - 12), animated: false });
+  }, [activeId]);
+  const strip = useCallback((node: ComponentRef<typeof ScrollView> | null) => {
+    scroll.current = node;
+    if (node) reveal();
+  }, [reveal]);
   return {
     strip,
     reveal,

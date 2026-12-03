@@ -1,5 +1,5 @@
+import { OrcaNavigatorHeader } from '../composites/native-header/OrcaNavigatorHeader';
 import type { HeaderGroupItem, MenuConfirmNode, MenuNode, MenuPanelProps, ScreenHeaderSpec } from '@lib/skin';
-import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -137,7 +137,7 @@ function HeaderBar(spec: ScreenHeaderSpec) {
 }
 
 export function MenuScreenHeader({ placement, ...spec }: ScreenHeaderSpec) {
-  if (placement === 'navigator') return <Stack.Screen options={{ headerShown: true, header: () => <HeaderBar {...spec} /> }} />;
+  if (placement === 'navigator') return <OrcaNavigatorHeader render={() => <HeaderBar {...spec} />} />;
   return <HeaderBar {...spec} />;
 }
 

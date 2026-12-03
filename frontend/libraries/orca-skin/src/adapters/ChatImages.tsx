@@ -4,7 +4,7 @@ import {
   type ChatImageProps,
   type ChatImageViewerProps,
 } from '@lib/skin';
-import { X } from 'lucide-react-native';
+import X from 'lucide-react-native/dist/esm/icons/x.mjs';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,

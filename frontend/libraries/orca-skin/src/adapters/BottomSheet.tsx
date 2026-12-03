@@ -1,8 +1,8 @@
+import { KeyboardAvoidingSurface } from '@lib/skin';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
   Easing,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -94,7 +94,7 @@ function SheetSurface({
     backHandler.current = onBack ?? (() => dismiss());
   });
   return (
-    <KeyboardAvoidingView
+    <KeyboardAvoidingSurface
       style={[
         styles.overlay,
         keyboardInset ? { paddingBottom: keyboardInset } : undefined,
@@ -144,7 +144,7 @@ function SheetSurface({
       >
         {children(dismiss)}
       </Animated.View>
-    </KeyboardAvoidingView>
+    </KeyboardAvoidingSurface>
   );
 }
 

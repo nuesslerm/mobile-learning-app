@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect } from 'react';
+import { createContext, useCallback, useContext, useRef } from 'react';
 
 /** What the app does while any sheet is up, as taking the keyboard's rail away. */
 export interface SheetPresence {
@@ -12,13 +12,17 @@ const SheetPresenceContext = createContext<SheetPresence | null>(null);
 export const SheetPresenceProvider = SheetPresenceContext.Provider;
 
 /** Tells the app a sheet is up for as long as `open` is true; a skin's sheet calls it. */
-export function useAnnounceSheet(open: boolean): void {
+export function useAnnounceSheet() {
   const presence = useContext(SheetPresenceContext);
-  useEffect(() => {
-    if (!open || !presence) return;
-    presence.open();
-    return () => presence.close();
-  }, [open, presence]);
+  const close = useRef<(() => void) | undefined>(undefined);
+  return useCallback((surface: unknown) => {
+    close.current?.();
+    close.current = undefined;
+    if (surface && presence) {
+      presence.open();
+      close.current = () => presence.close();
+    }
+  }, [presence]);
 }
 
 const none = () => false;

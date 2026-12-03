@@ -1,9 +1,10 @@
+import { nativePullToRefresh } from '@lib/skin';
 import { pullRequestFacts, useLinkPullRequest, type SourceControlProps, type SourcePullRequest } from '@lib/skin';
 import { Button, Icon, InsetGroup, ListItem, Spinner, Text, TextField } from '@lib/tamagui-design-system';
 import { ArrowRight, Circle, CircleCheck, GitMerge, GitPullRequest, Link2 } from '@lib/tamagui-design-system/icons';
 import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
 import { useState } from 'react';
-import { RefreshControl, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
 
 import { SELECTABLE } from '../selectable';
 
@@ -162,7 +163,7 @@ export function PullRequestPanel({ panel }: { panel: Panel }) {
     );
   const pr = result.pullRequest;
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={BODY} refreshControl={<RefreshControl refreshing={false} onRefresh={panel.refresh} />}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={BODY} refreshControl={nativePullToRefresh(panel.refresh)}>
       {pr ? (
         <PullRequestSummary pr={pr} open={panel.open} />
       ) : linking ? (

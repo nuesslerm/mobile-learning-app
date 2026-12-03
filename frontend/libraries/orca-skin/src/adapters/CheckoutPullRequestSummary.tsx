@@ -1,12 +1,10 @@
 import { pullRequestFacts, type SourceControlProps } from '@lib/skin';
-import {
-  ArrowRight,
-  CheckCircle2,
-  ChevronRight,
-  Circle,
-  GitMerge,
-  GitPullRequest,
-} from 'lucide-react-native';
+import ArrowRight from 'lucide-react-native/dist/esm/icons/arrow-right.mjs';
+import CheckCircle2 from 'lucide-react-native/dist/esm/icons/circle-check.mjs';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right.mjs';
+import Circle from 'lucide-react-native/dist/esm/icons/circle.mjs';
+import GitMerge from 'lucide-react-native/dist/esm/icons/git-merge.mjs';
+import GitPullRequest from 'lucide-react-native/dist/esm/icons/git-pull-request.mjs';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useChatPalette } from './chatPalette';
 

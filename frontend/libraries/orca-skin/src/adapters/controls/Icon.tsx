@@ -109,7 +109,7 @@ import Zap from 'lucide-react-native/dist/esm/icons/zap.mjs';
 
 import { useChatPalette } from '../chatPalette';
 
-const ICONS: Record<IconName, LucideIcon> = {
+export const ICONS: Record<IconName, LucideIcon> = {
   'arrow-left': ArrowLeft,
   'arrow-left-to-line': ArrowLeftToLine,
   'arrow-right': ArrowRight,
@@ -219,8 +219,6 @@ const ICONS: Record<IconName, LucideIcon> = {
 };
 
 /** The glyph for a name, for a part that draws it in a color of its own. */
-export const glyph = (name: IconName) => ICONS[name];
-
 /** An icon by what it shows, in Orca's line weight and palette. */
 export function Icon({ name, size = 18, tone = 'default', color: picked, filled, testID }: IconProps) {
   const colors = useChatPalette();

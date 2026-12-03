@@ -111,7 +111,7 @@ import {
 } from '@lib/tamagui-design-system/icons';
 import type { LucideIcon } from 'lucide-react-native';
 
-const ICONS: Record<IconName, LucideIcon> = {
+export const ICONS: Record<IconName, LucideIcon> = {
   'arrow-left': ArrowLeft,
   'arrow-left-to-line': ArrowLeftToLine,
   'arrow-right': ArrowRight,

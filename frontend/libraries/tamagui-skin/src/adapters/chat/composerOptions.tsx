@@ -15,7 +15,7 @@ const PERMISSION_ICONS = {
 
 /** The composer's model, effort and permission choices: a pill that names the model and opens a sheet of list rows. */
 export function ComposerOptions(props: ComposerOptionsProps) {
-  const { page, setPage, error, busy, load, returnToModels, select, permission, label, choices, selected } = useComposerOptions(props);
+  const { page, setPage, sheetRef, error, busy, load, returnToModels, select, permission, label, choices, selected } = useComposerOptions(props);
   const fullAccess = props.permission === 'full-access';
   const close = () => props.onVisibleChange(false);
   return (
@@ -36,7 +36,7 @@ export function ComposerOptions(props: ComposerOptionsProps) {
       </Button>
       {props.visible ? (
         <ScreenSheet onClose={close} snapPoints={[70]} handleLabel="Close" testID="skin-composer-options-sheet">
-          <YStack gap="3" pb="4" flex={1}>
+          <YStack ref={sheetRef} gap="3" pb="4" flex={1}>
             <XStack items="center" px="4" gap="2">
               {page !== 'Model' ? (
                 <XStack role="button" accessible aria-label="Back to models" p="1" opacity="press:0.7" cursor="pointer" onPress={returnToModels}>

@@ -1,84 +1,81 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
 
 import type { ComposerOptionsProps } from '../ports/ChatComponents';
+import { useComposerModels } from './state/controlQueries';
 
-type Choice = { slug: string; name: string };
 export type ComposerOptionsPage = 'Model' | 'Permissions' | 'Effort';
 
-/** What the composer's options do, whatever they look like: which page shows, the models as they load, and a choice as it is saved. */
+type Presentation = {
+  id: symbol;
+  visible: boolean;
+  opensEffort: boolean;
+  loadModels: ComposerOptionsProps['loadModels'];
+  page: ComposerOptionsPage;
+  busy: boolean;
+  error: string;
+};
+
+function presentation(visible: boolean, opensEffort: boolean, loadModels: ComposerOptionsProps['loadModels']): Presentation {
+  const page: ComposerOptionsPage = visible && opensEffort ? 'Effort' : 'Model';
+  return { id: Symbol(), visible, opensEffort, loadModels, page, busy: false, error: '' };
+}
+
 export function useComposerOptions(props: ComposerOptionsProps) {
-  const [page, setPage] = useState<ComposerOptionsPage>('Model');
-  const [models, setModels] = useState<readonly Choice[]>();
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const operation = useRef(0);
   const { visible, loadModels } = props;
   const opensEffort = Boolean(props.effort);
-  const load = useCallback(() => {
-    setError('');
-    setModels(undefined);
-    const request = ++operation.current;
-    void loadModels().then(
-      (choices) => {
-        if (request === operation.current) setModels(choices);
-      },
-      () => {
-        if (request === operation.current) setError('Could not load models.');
-      }
-    );
-  }, [loadModels]);
-  useEffect(() => {
-    if (!visible) return;
-    Keyboard.dismiss();
-    setPage(opensEffort ? 'Effort' : 'Model');
-    setBusy(false);
-    setError('');
-    if (!opensEffort) load();
-    return () => {
-      operation.current += 1;
-    };
-  }, [visible, load, opensEffort]);
+  const [view, setView] = useState(() => presentation(visible, opensEffort, loadModels));
+  if (view.visible !== visible || view.opensEffort !== opensEffort || view.loadModels !== loadModels) {
+    setView(presentation(visible, opensEffort, loadModels));
+  }
+
+  const operation = useRef<{ viewId: symbol; request: symbol } | undefined>(undefined);
+  const sheetRef = useCallback((surface: unknown) => {
+    if (surface) Keyboard.dismiss();
+  }, []);
+  const { page, busy } = view;
+  const models = useComposerModels(loadModels, visible && page === 'Model');
+  const error = view.error || (page === 'Model' && models.isError && !models.isFetching ? 'Could not load models.' : '');
+  function setPage(next: ComposerOptionsPage) {
+    setView((current) => ({ ...current, page: next, error: '' }));
+  }
   function returnToModels() {
-    if (page === 'Effort') load();
     setPage('Model');
   }
   function select(slug: string) {
-    if (busy) return;
-    setError('');
-    setBusy(true);
-    const request = ++operation.current;
+    if (operation.current?.viewId === view.id) return;
     const save = page === 'Effort' ? props.effort?.select : page === 'Model' ? props.setModel : props.setPermission;
-    if (!save) {
-      setBusy(false);
-      return;
-    }
+    if (!save) return;
+
+    const request = Symbol();
+    operation.current = { viewId: view.id, request };
+    setView((current) => ({ ...current, busy: true, error: '' }));
     void save(slug).then(
       () => {
-        if (request !== operation.current) return;
-        setBusy(false);
-        returnToModels();
+        if (operation.current?.request !== request) return;
+        operation.current = undefined;
+        setView((current) => current.id === view.id ? { ...current, page: 'Model', busy: false } : current);
       },
       () => {
-        if (request !== operation.current) return;
-        setError('Could not save this choice.');
-        setBusy(false);
+        if (operation.current?.request !== request) return;
+        operation.current = undefined;
+        setView((current) => current.id === view.id ? { ...current, busy: false, error: 'Could not save this choice.' } : current);
       }
     );
   }
-  const modelName = models?.find((item) => item.slug === props.selectedModel)?.name;
+  const modelName = models.data?.find((item) => item.slug === props.selectedModel)?.name;
   return {
     page,
     setPage,
+    sheetRef,
     error,
     busy,
-    load,
+    load: () => void models.refetch(),
     returnToModels,
     select,
     permission: props.permissions.find((item) => item.slug === props.permission),
-    /** The name on the control that opens the options. */
     label: props.selectedModel && props.selectedModel !== 'default' ? (modelName ?? props.selectedModel) : 'Model',
-    choices: page === 'Effort' ? props.effort?.choices : page === 'Permissions' ? props.permissions : models,
+    choices: page === 'Effort' ? props.effort?.choices : page === 'Permissions' ? props.permissions : models.data,
     selected: page === 'Effort' ? props.effort?.current : page === 'Permissions' ? props.permission : props.selectedModel,
   };
 }

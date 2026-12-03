@@ -1,10 +1,12 @@
+import { nativePullToRefresh } from '@lib/skin';
 import { useLinkPullRequest, type SourceControlProps } from '@lib/skin';
-import { ChevronRight, GitPullRequest, Link2 } from 'lucide-react-native';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right.mjs';
+import GitPullRequest from 'lucide-react-native/dist/esm/icons/git-pull-request.mjs';
+import Link2 from 'lucide-react-native/dist/esm/icons/link-2.mjs';
 import { useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -139,7 +141,7 @@ export function PullRequestPanel({ panel }: { panel: Panel }) {
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={s.body}
       refreshControl={
-        <RefreshControl refreshing={false} onRefresh={panel.refresh} />
+        nativePullToRefresh(panel.refresh)
       }
     >
       {pr ? (

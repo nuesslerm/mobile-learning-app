@@ -13,7 +13,7 @@ export function Sheet(props: SheetProps) {
   // a sheet that is open from the first render waits for the client: its window is a portal, which a static render cannot draw
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  useAnnounceSheet(props.open);
+  const announceSheet = useAnnounceSheet();
   if (!props.open || !mounted) return null;
   return (
     <BottomSheet
@@ -22,7 +22,7 @@ export function Sheet(props: SheetProps) {
       style={[styles.sheet, { height: window.height * share, backgroundColor: colors.sheetSurface }, props.appearance?.surfaceStyle]}
     >
       {(dismiss) => (
-        <View testID={props.testID} accessible={props.accessible} style={styles.fill}>
+        <View ref={announceSheet} testID={props.testID} accessible={props.accessible} style={styles.fill}>
           {props.handleLabel ? (
             <Pressable testID={`${props.testID}Handle`} accessibilityRole="button" accessibilityLabel={props.handleLabel} onPress={() => dismiss()} style={styles.handle}>
               <View style={[styles.handleBar, { backgroundColor: colors.borderSubtle }]} />
