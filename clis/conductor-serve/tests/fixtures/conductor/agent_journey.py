@@ -205,6 +205,8 @@ def journey(args):
         consecutive_planner_failures = 0
         rejection = None
         reset_requested_at = None
+        waited_snapshot = None
+        consecutive_waits = 0
         started = time.monotonic()
         deadline = started + (discovery["seconds"] if discovery else 360)
         for _ in range(80 if discovery else 16):
@@ -237,6 +239,10 @@ def journey(args):
                     ref, name = next(iter(choices.items()))
                     automatic = control_action(ref)
                     selection = "only-recovery-control" if name.partition(" ")[2] in BACK_CONTROLS else "only-discovery-control"
+                elif choices and snapshot == waited_snapshot and consecutive_waits >= 2:
+                    ref = min(choices, key=lambda ref: choices[ref].partition(" ")[2] in BACK_CONTROLS)
+                    automatic = control_action(ref)
+                    selection = "unchanged-screen-after-waits"
                 context = {"choices": choices, "recorded": {name: list(results) for name, results in known.items() if results},
                            "routeToFrontier": route, "previousFlows": discovery["previousFlows"]}
             elif set(controls) == {"escape"} and state not in known["press Escape"]:
@@ -300,6 +306,13 @@ def journey(args):
                     report["staleDecisions"] = report.get("staleDecisions", 0) + 1
                     continue
             report["actions"].append(record)
+            if discovery:
+                if "wait" in action:
+                    consecutive_waits = consecutive_waits + 1 if waited_snapshot == snapshot else 1
+                    waited_snapshot = snapshot
+                else:
+                    consecutive_waits = 0
+                    waited_snapshot = None
             if target:
                 if ref:
                     call("tap", ref=ref)
