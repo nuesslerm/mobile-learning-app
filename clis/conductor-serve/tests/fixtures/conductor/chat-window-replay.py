@@ -457,6 +457,21 @@ def compare_workspace_attempts(args):
         raise RuntimeError("Incomplete workspace-chat comparison")
 
 
+def verify_zero_exchange_segment(report, trace):
+    inputs = []
+    for action in report["actions"]:
+        if "tap" in action or "press" in action:
+            if not all(action.get(field) for field in ("screen", "target", "nextScreen")):
+                raise ValueError("Missing discovery input outcome")
+            kind = "tap" if "tap" in action else "press"
+            inputs.append((kind, action[kind]))
+    events = [json.loads(line) for line in trace.read_text().splitlines()] if trace.exists() else []
+    observed = [(event["kind"], event.get("ref") if event["kind"] == "tap" else event.get("key"))
+                for event in events]
+    if not report.get("ok") or observed != inputs or (not inputs and report.get("stop") != "reset"):
+        raise ValueError("Unverified UI journey with zero recorded exchanges")
+
+
 def discover(args):
     paired = args.discover
     root = args.out
@@ -535,11 +550,11 @@ def discover(args):
             if not (report_dir / "run.mp4").stat().st_size:
                 raise ValueError("Missing discovery video")
             has_input = any("tap" in action or "press" in action for action in report["actions"])
-            if count == 0 and (not report.get("ok") or segment["stop"] != "reset" or has_input):
-                raise ValueError("An empty discovery capture requires an input-free reset")
-            if has_input:
-                if not (report_dir / "run.inputs.jsonl").stat().st_size:
-                    raise ValueError("Missing discovery trace")
+            trace = report_dir / "run.inputs.jsonl"
+            if count == 0:
+                verify_zero_exchange_segment(report, trace)
+            elif has_input and not trace.stat().st_size:
+                raise ValueError("Missing discovery trace")
             recording = {"run": task["hostedRun"], "attempt": identifier, "artifact": segment["artifact"]}
             segment.update(summarize_route(report["actions"], screens, routes, recording))
             segment["newCommands"] = sorted(captured_commands - commands)
