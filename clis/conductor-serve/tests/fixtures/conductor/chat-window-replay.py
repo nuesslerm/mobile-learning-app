@@ -414,8 +414,14 @@ def compare_workspace_attempts(args):
                 path = args.out / "reference" / filename
                 if not path.is_file() or path.stat().st_size == 0:
                     raise RuntimeError(f"Missing desktop capture evidence: {filename}")
+            if kind == "agent":
+                reference = args.out / "reference"
+                report = json.loads((reference / "report.json").read_text())
+                inputs = verify_agent_inputs(report, reference / "run.inputs.jsonl", attempt)
+                if not inputs or not report.get("agentFinished"):
+                    raise ValueError("The paired agent did not finish its task")
             entry["ok"] = True
-        except (RuntimeError, ValueError, OSError, sqlite3.Error, subprocess.SubprocessError) as error:
+        except (KeyError, RuntimeError, ValueError, OSError, sqlite3.Error, subprocess.SubprocessError) as error:
             entry["error"] = type(error).__name__
             print(f"{kind} attempt failed: {error}", file=sys.stderr)
         relative = f"{kind}/cassette"
@@ -445,21 +451,22 @@ def compare_workspace_attempts(args):
         raise RuntimeError("Incomplete workspace-chat comparison")
 
 
-def verify_discovery_inputs(report, trace, interactions):
+def verify_agent_inputs(report, trace, attempt):
+    if any(report.get(key) != attempt[key] for key in ("driver", "attempt", "flow")):
+        raise ValueError("The agent report belongs to a different attempt")
     inputs = []
     for action in report["actions"]:
         if "tap" in action or "press" in action:
             if not all(action.get(field) for field in ("screen", "target", "nextScreen")):
-                raise ValueError("Missing discovery input outcome")
+                raise ValueError("Missing agent input outcome")
             kind = "tap" if "tap" in action else "press"
             inputs.append((kind, action[kind]))
-    events = [json.loads(line) for line in trace.read_text().splitlines()] if trace.exists() else []
+    events = [json.loads(line) for line in trace.read_text().splitlines()]
     observed = [(event["kind"], event.get("ref") if event["kind"] == "tap" else event.get("key"))
                 for event in events]
     if not report.get("ok") or observed != inputs:
-        raise ValueError("Discovery input trace disagrees with the completed journey")
-    if not interactions and not inputs and report.get("stop") != "reset":
-        raise ValueError("Empty discovery segment without a reset")
+        raise ValueError("Agent input trace disagrees with the completed journey")
+    return len(inputs)
 
 
 def discover(args):
@@ -554,7 +561,9 @@ def discover(args):
             if not (report_dir / "run.mp4").stat().st_size:
                 raise ValueError("Missing discovery video")
             trace = report_dir / "run.inputs.jsonl"
-            verify_discovery_inputs(report, trace, count)
+            inputs = verify_agent_inputs(report, trace, attempt)
+            if not count and not inputs and report.get("stop") != "reset":
+                raise ValueError("Empty discovery segment without a reset")
             recording = {"run": task["hostedRun"], "attempt": identifier, "artifact": segment["artifact"],
                          "cassette": segment["cassette"], **evidence}
             segment.update(summarize_route(report["actions"], screens, routes, recording))
