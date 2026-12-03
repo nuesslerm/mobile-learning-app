@@ -1,65 +1,78 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
 import { Logger } from '@lib/logging';
-import type { Pairing } from '../../domain/mobile';
-import type {
-  TabAction,
-  WorkspaceLayout,
-  WorkspaceTabsPort,
-} from '../../domain/workspaceTabs/tabs';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useRef, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 
-export function useWorkspaceTabs(
-  api: WorkspaceTabsPort,
-  pair: Pairing,
-  checkout: string
-) {
-  const [layout, setLayout] = useState<WorkspaceLayout>();
-  const [error, setError] = useState<Error>();
-  const [busy, setBusy] = useState(false);
-  const [foreground, setForeground] = useState(
-    AppState.currentState !== 'background'
-  );
-  const epoch = useRef(0);
-  const inflight = useRef(false);
-  const run = useCallback(
-    async (action?: TabAction) => {
-      if (action && inflight.current) return;
-      if (action) inflight.current = true;
-      const token = ++epoch.current;
-      setBusy(true);
+import type { Pairing } from '../../domain/mobile';
+import type { TabAction, WorkspaceTabsPort } from '../../domain/workspaceTabs/tabs';
+import { queryIdentity } from '../queryIdentity';
+
+function layoutQuery(api: WorkspaceTabsPort, pair: Pairing, checkout: string) {
+  return queryOptions({
+    queryKey: ['coding-agent', 'workspace-layout', queryIdentity(api), queryIdentity(pair), checkout],
+    queryFn: async ({ signal }) => {
       try {
-        const next = await api.layout(pair, checkout, action);
-        if (token === epoch.current) {
-          setLayout(next);
-          setError(undefined);
-        }
-        return next;
-      } catch (cause) {
-        Logger.withError(cause).warn('coding_agent.workspace_tabs_failed');
-        if (token === epoch.current)
-          setError(
-            cause instanceof Error
-              ? cause
-              : new Error('Could not load workspace tabs.')
-          );
-      } finally {
-        if (action) inflight.current = false;
-        if (token === epoch.current) setBusy(false);
+        return await api.layout(pair, checkout);
+      } catch (error) {
+        if (!signal.aborted) Logger.withError(error).warn('coding_agent.workspace_tabs_failed');
+        throw error;
       }
     },
-    [api, pair, checkout]
-  );
-  useEffect(() => {
-    if (foreground) void run();
-    return () => {
-      epoch.current++;
-    };
-  }, [run, foreground]);
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) =>
-      setForeground(state === 'active')
-    );
+  });
+}
+
+const foregroundSnapshot = () => AppState.currentState !== 'background' && AppState.currentState !== 'inactive';
+const foregroundServerSnapshot = () => true;
+
+export function useWorkspaceTabs(api: WorkspaceTabsPort, pair: Pairing, checkout: string) {
+  const client = useQueryClient();
+  const options = layoutQuery(api, pair, checkout);
+  const subscribe = useCallback((listener: () => void) => {
+    const subscription = AppState.addEventListener('change', listener);
     return () => subscription.remove();
   }, []);
-  return { layout, error, busy, run, foreground };
+  const foreground = useSyncExternalStore(subscribe, foregroundSnapshot, foregroundServerSnapshot);
+  const query = useQuery({ ...options, enabled: foreground });
+  const mutation = useMutation({
+    scope: { id: JSON.stringify(options.queryKey) },
+    mutationFn: async (action: TabAction) => {
+      try {
+        return await api.layout(pair, checkout, action);
+      } catch (error) {
+        Logger.withError(error).warn('coding_agent.workspace_tabs_failed');
+        throw error;
+      }
+    },
+    onMutate: () => client.cancelQueries({ queryKey: options.queryKey, exact: true }),
+    onSuccess: (layout) => {
+      client.setQueryData(options.queryKey, layout);
+    },
+  });
+  const applying = useRef(false);
+  const { mutateAsync, reset } = mutation;
+  const { refetch } = query;
+  const run = useCallback(async (action?: TabAction) => {
+    if (applying.current) return;
+    if (!action) {
+      reset();
+      const next = await refetch();
+      return next.isSuccess ? next.data : undefined;
+    }
+    applying.current = true;
+    try {
+      return await mutateAsync(action);
+    } catch (error) {
+      Logger.withError(error).debug('coding_agent.workspace_tabs_action_refused');
+    } finally {
+      applying.current = false;
+    }
+  }, [mutateAsync, refetch, reset]);
+
+  return {
+    layout: query.data,
+    error: mutation.error ?? query.error ?? undefined,
+    busy: query.isFetching || mutation.isPending,
+    run,
+    foreground,
+  };
 }

@@ -1,74 +1,85 @@
 'use dom';
 
-import { useEffect, useRef } from 'react';
+import { createElement, useCallback, useRef } from 'react';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import type { DOMProps } from 'expo/dom';
 
-type Props = {
+type Frame = {
   output: string;
   snapshot: number;
   fontSize: number;
   cols: number;
   rows: number;
   theme: { background: string; foreground: string; cursor: string };
-  dom?: DOMProps;
 };
 
-export default function TerminalScreen({
-  output,
-  snapshot,
-  fontSize,
-  cols,
-  rows,
-  theme,
-}: Props) {
-  const host = useRef<HTMLDivElement>(null);
-  const terminal = useRef<Terminal | null>(null);
-  const previous = useRef({ snapshot: -1, output: '' });
-  useEffect(() => {
-    if (!host.current) return;
-    const screen = new Terminal({
-      disableStdin: true,
-      fontFamily: 'Menlo, monospace',
-      cursorBlink: false,
-      allowTransparency: false,
-      scrollback: 5000,
-      theme,
-    });
-    terminal.current = screen;
-    screen.open(host.current);
-    screen.textarea?.setAttribute('aria-hidden', 'true');
-    return () => {
-      screen.dispose();
-      terminal.current = null;
-      previous.current = { snapshot: -1, output: '' };
-    };
+const tag = 'coding-agent-terminal';
+type TerminalHost = HTMLElement & { terminalFrame: Frame };
+
+if (typeof customElements !== 'undefined' && !customElements.get(tag)) {
+  customElements.define(tag, class extends HTMLElement {
+    private terminal?: Terminal;
+    private pending?: Frame;
+    private rendered?: Frame;
+
+    set terminalFrame(frame: Frame) {
+      this.pending = frame;
+      this.renderFrame();
+    }
+
+    connectedCallback() {
+      this.renderFrame();
+    }
+
+    disconnectedCallback() {
+      this.terminal?.dispose();
+      this.terminal = undefined;
+      this.rendered = undefined;
+    }
+
+    private renderFrame() {
+      const current = this.pending;
+      if (!current || !this.isConnected) return;
+      if (!this.terminal) {
+        const terminal = new Terminal({
+          disableStdin: true,
+          fontFamily: 'Menlo, monospace',
+          cursorBlink: false,
+          allowTransparency: false,
+          scrollback: 5000,
+          theme: current.theme,
+        });
+        terminal.open(this);
+        terminal.textarea?.setAttribute('aria-hidden', 'true');
+        this.terminal = terminal;
+      }
+      const terminal = this.terminal;
+      const previous = this.rendered;
+      if (previous?.fontSize !== current.fontSize) terminal.options.fontSize = current.fontSize;
+      if (previous?.cols !== current.cols || previous?.rows !== current.rows) terminal.resize(current.cols, current.rows);
+      if (previous?.theme.background !== current.theme.background || previous.theme.foreground !== current.theme.foreground || previous.theme.cursor !== current.theme.cursor) {
+        terminal.options.theme = current.theme;
+      }
+      if (previous?.snapshot !== current.snapshot || previous.output !== current.output) {
+        const append = previous?.snapshot === current.snapshot && current.output.startsWith(previous.output);
+        terminal.write(append ? current.output.slice(previous.output.length) : '\x1bc' + current.output);
+      }
+      this.rendered = current;
+    }
+  });
+}
+
+export default function TerminalScreen({ dom: _dom, ...frame }: Frame & { dom?: DOMProps }) {
+  const latestFrame = useRef(frame);
+  latestFrame.current = frame;
+  const bindInitialFrame = useCallback((host: TerminalHost | null) => {
+    if (host) host.terminalFrame = latestFrame.current;
   }, []);
-  useEffect(() => {
-    const screen = terminal.current;
-    if (!screen) return;
-    screen.options.fontSize = fontSize;
-    screen.resize(cols, rows);
-  }, [cols, rows, fontSize]);
-  useEffect(() => {
-    const screen = terminal.current;
-    if (!screen) return;
-    const last = previous.current;
-    const append = last.snapshot === snapshot && output.startsWith(last.output);
-    screen.write(append ? output.slice(last.output.length) : '\x1bc' + output);
-    previous.current = { output, snapshot };
-  }, [output, snapshot]);
-  return (
-    <div
-      aria-label="Terminal output"
-      ref={host}
-      style={{
-        position: 'absolute',
-        inset: 0,
-        overflow: 'hidden',
-        background: theme.background,
-      }}
-    />
-  );
+  return createElement(tag, {
+    'aria-label': 'Terminal output',
+    ref: bindInitialFrame,
+    terminalFrame: frame,
+    style: { position: 'absolute', inset: 0, overflow: 'hidden', background: frame.theme.background },
+  });
 }

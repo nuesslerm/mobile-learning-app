@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   Platform,
   ScrollView,
@@ -20,10 +20,10 @@ import {
   type T3MobilePort,
 } from '../../domain/t3Mobile';
 import type {
-  TabAgent,
   WorkspaceTabsPort,
 } from '../../domain/workspaceTabs/tabs';
 import { useWorkspaceTabs } from '../../state/workspaceTabs/useWorkspaceTabs';
+import { useWorkspaceAgents, useWorkspaceChats } from '../../state/workspaceTabs/workspaceTabQueries';
 import { ChatKeyboardArea } from '../ChatKeyboardArea';
 import { AvailabilityNotice } from '../AvailabilityNotice';
 import { TerminalTab } from './TerminalTab';
@@ -54,48 +54,26 @@ export function WorkspaceTabsScreen({
     pair,
     checkout
   );
-  const [sheet, setSheet] = useState<'new' | 'tabs'>();
-  const [agents, setAgents] = useState<TabAgent[]>([]);
-  const [chats, setChats] = useState<{ id: string; title: string }[]>([]);
-  const [agentError, setAgentError] = useState('');
+  const [sheet, setSheet] = useState<'new' | 'tabs' | undefined>(() => showNew ? 'new' : undefined);
+  const [previousShowNew, setPreviousShowNew] = useState(showNew);
+  if (showNew !== previousShowNew) {
+    setPreviousShowNew(showNew);
+    if (showNew) setSheet('new');
+  }
+  const { agents, agentError: agentsError } = useWorkspaceAgents(api, pair, sheet === 'new');
+  const chats = useWorkspaceChats(mobile, pair, checkout, sheet);
+  const [startError, setAgentError] = useState('');
+  const agentError = startError || agentsError;
   const { top, bottom } = useSafeAreaInsets();
   const color = useSkinTheme().tabs.headerInk;
-  useEffect(() => {
-    if (showNew) setSheet('new');
-  }, [showNew]);
-  useEffect(() => {
-    let live = true;
-    if (sheet === 'new')
-      api
-        .agents(pair)
-        .then((rows) => {
-          if (live) setAgents(rows);
-        })
-        .catch((cause) => {
-          Logger.withError(cause).warn('coding_agent.workspace_agents_failed');
-          if (live) setAgentError('Could not load desktop agents.');
-        });
-    return () => {
-      live = false;
-    };
-  }, [api, pair, sheet]);
-  useEffect(() => {
-    const abort = new AbortController();
-    mobile
-      .checkoutSessions(pair, checkout, abort.signal)
-      .then((result) => {
-        if (!abort.signal.aborted) setChats(result.sessions);
-      })
-      .catch((cause) => {
-        if (!abort.signal.aborted)
-          Logger.withError(cause).warn('coding_agent.workspace_chats_failed');
-      });
-    return () => abort.abort();
-  }, [mobile, pair, checkout, sheet]);
-  const active = layout?.tabs.find((t) => t.id === layout.active);
+  const active = layout?.tabs.find((tab) => tab.id === layout.active);
+  const [previousActive, setPreviousActive] = useState(active?.id);
   const [fullscreenTab, setFullscreenTab] = useState<string>();
+  if (previousActive !== active?.id) {
+    setPreviousActive(active?.id);
+    setFullscreenTab(undefined);
+  }
   const fullscreen = active?.kind === 'browser' && fullscreenTab === active.id;
-  useEffect(() => setFullscreenTab(undefined), [active?.id]);
   const tabs = [...chats, ...(layout?.tabs ?? [])];
   const select = async (id: string) => {
     setSheet(undefined);

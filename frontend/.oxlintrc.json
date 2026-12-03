@@ -279,13 +279,8 @@
         "libraries/tamagui-skin/src/adapters/overlays/overlays.tsx",
         "libraries/tamagui-skin/src/adapters/showcase/ShowcaseScreen.tsx",
         "libraries/tamagui-skin/src/adapters/showcase/overlayHost.tsx",
-        "mla-tamagui/features/coding-agent/src/state/workspaceTabs/useWorkspaceTabs.ts",
-        "mla-tamagui/features/coding-agent/src/ui/workspaceTabs/BrowserTab.tsx",
         "mla-tamagui/features/coding-agent/src/ui/workspaceTabs/MarkdownNoteTab.tsx",
-        "mla-tamagui/features/coding-agent/src/ui/workspaceTabs/RichNoteEditor.tsx",
-        "mla-tamagui/features/coding-agent/src/ui/workspaceTabs/TerminalScreen.tsx",
-        "mla-tamagui/features/coding-agent/src/ui/workspaceTabs/TerminalTab.tsx",
-        "mla-tamagui/features/coding-agent/src/ui/workspaceTabs/WorkspaceTabsScreen.tsx"
+        "mla-tamagui/features/coding-agent/src/ui/workspaceTabs/RichNoteEditor.tsx"
       ],
       "rules": { "mobile-learn/no-react-effect-hooks": "off" }
     }
