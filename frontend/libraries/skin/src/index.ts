@@ -139,3 +139,4 @@ export type {
 } from './ports/Chrome';
 export type { BarChartProps, ChartColor, LineChartProps, PieChartProps, StackedBar, StackedBarChartProps, StackedBarSegment, TimeSeriesChartProps } from './ports/Charts';
 export { KeyboardAvoidingSurface, nativePullToRefresh } from './adapters/nativeControls';
+export { useCopyFeedback } from './core/copyFeedback';

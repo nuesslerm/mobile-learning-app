@@ -25,7 +25,7 @@ export { type ButtonProps } from 'tamagui/button';
 // Tamagui 3 keeps a control's look in `tamagui/<name>`; the package of the same name is the bare behaviour.
 export { type InputProps, type TextAreaProps } from 'tamagui/input';
 export { Label } from 'tamagui/label';
-export { PortalProvider } from '@tamagui/portal';
+export { PortalHost, PortalItem, PortalProvider } from '@tamagui/portal';
 export { Popover } from 'tamagui/popover';
 export { ScrollView } from '@tamagui/scroll-view';
 export { Separator } from 'tamagui/separator';

@@ -1,8 +1,8 @@
-import { useChatText, type ChatMessageMetaProps, type ChatMessageTextProps, type ChatToolActivityProps, type MessageBubbleProps } from '@lib/skin';
+import { useChatText, useCopyFeedback, type ChatMessageMetaProps, type ChatMessageTextProps, type ChatToolActivityProps, type MessageBubbleProps } from '@lib/skin';
 import { Icon, Markdown, Text } from '@lib/tamagui-design-system';
 import { Check, ChevronDown, ChevronRight, Copy, Wrench } from '@lib/tamagui-design-system/icons';
 import { XStack, YStack } from '@lib/tamagui-design-system/primitives';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Platform, ScrollView } from 'react-native';
 
 export function ChatSurface({ children }: { children: ReactNode }) {
@@ -51,9 +51,8 @@ export function ChatMessageText({ text, copyCode }: ChatMessageTextProps) {
 }
 
 export function ChatMessageMeta({ time, accessibleTime, onCopy }: ChatMessageMetaProps) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const { status, copy } = useCopyFeedback();
+  const copied = status === 'copied';
   return (
     <XStack items="center" gap="1-5">
       {time ? (
@@ -71,12 +70,7 @@ export function ChatMessageMeta({ time, accessibleTime, onCopy }: ChatMessageMet
           justify="center"
           opacity="press:0.7"
           cursor="pointer"
-          onPress={async () => {
-            if (!(await onCopy())) return;
-            setCopied(true);
-            clearTimeout(timer.current);
-            timer.current = setTimeout(() => setCopied(false), 1500);
-          }}
+          onPress={() => void copy(onCopy)}
         >
           <Icon as={copied ? Check : Copy} size={14} color="color10" />
         </XStack>

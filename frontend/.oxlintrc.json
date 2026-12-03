@@ -264,11 +264,7 @@
         "libraries/tamagui-design-system/src/ui/ui/charts/TimeSeriesChart.tsx",
         "libraries/tamagui-design-system/src/ui/ui/prompt-dialog.tsx",
         "libraries/tamagui-design-system/src/ui/ui/segmented-control.tsx",
-        "libraries/tamagui-design-system/src/ui/ui/sheet.tsx",
-        "libraries/tamagui-skin/src/adapters/chat/messages.tsx",
-        "libraries/tamagui-skin/src/adapters/overlays/overlays.tsx",
-        "libraries/tamagui-skin/src/adapters/showcase/ShowcaseScreen.tsx",
-        "libraries/tamagui-skin/src/adapters/showcase/overlayHost.tsx"
+        "libraries/tamagui-design-system/src/ui/ui/sheet.tsx"
       ],
       "rules": { "mobile-learn/no-react-effect-hooks": "off" }
     }
