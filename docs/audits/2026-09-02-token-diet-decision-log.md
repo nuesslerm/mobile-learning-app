@@ -5036,3 +5036,7 @@ A workspace and two open database rows can survive navigation back to Home. The 
 ### 2026-12-03 — Compare Conductor cassette commands to pinned handler symbols
 
 A warm local pair on the same guarded closed-history cassette took 60.38 ms for the existing inventory and 62.46 ms with the pinned symbol comparison. The comparison identified 35 observed and 72 unobserved handlers with no unmatched names. The existing report fields matched exactly, and all 32 Conductor mapper flow tests passed. Keep the optional comparison in the existing command so offline audits reuse the same classifier.
+
+### 2026-12-03 — Target agent discovery at the stock composer
+
+The targeted stock Conductor run used two planner choices and 16 recorded inputs in an 11.72-second H.264 recording. It typed and edited a two-line draft, filtered and dismissed the Goal picker, sent the scripted prompt and stopped its held reply. The provider observed one turn and one interrupt. All 12 CDP flow tests passed. Keep the fixture-owned composer actions separate from navigation discovery so the planner can exercise chat input without broadening the navigation filter.

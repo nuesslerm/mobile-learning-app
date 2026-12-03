@@ -264,6 +264,7 @@ def workspace_outcome(database, repository, worktrees, pinned_commit):
 
 
 def run(mode, args, cassette, attempt=None):
+    composer = bool(attempt and attempt["flow"] == "composer-discovery")
     with fixture_directory(prefix="c3-chat-") as temporary, contextlib.ExitStack() as stack:
         trial = Path(temporary)
         fixture = trial / "fixture"
@@ -290,8 +291,8 @@ def run(mode, args, cassette, attempt=None):
 
         stack.callback(cleanup)
         stream_turn = attempt is None and not args.queue_resume
-        seed_profile(fixture, repository, args.repository, args.queue_resume, stream_turn=stream_turn)
-        if attempt and "discovery" in attempt:
+        seed_profile(fixture, repository, args.repository, args.queue_resume or composer, stream_turn=stream_turn)
+        if attempt and ("discovery" in attempt or composer):
             prepare_discovery_state(attempt["seed"]["state"], fixture / "native/conductor.db",
                                     repository, worktrees, pinned_commit)
         server = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), FixtureRequests))
@@ -351,14 +352,24 @@ def run(mode, args, cassette, attempt=None):
                 timeout = attempt.get("discovery", {}).get("seconds", 360) + 120 if attempt else 150
                 run_fixture(command, stdout=report, timeout=timeout, env=environment).check_returncode()
         finally:
-            if attempt:
+            if attempt and not composer:
                 outcome = workspace_outcome(fixture / "native/conductor.db", repository, worktrees, pinned_commit)
                 if "discovery" in attempt:
                     outcome.pop("ok")
                 (args.out / "outcome.json").write_text(json.dumps({**outcome, "attempt": attempt["attempt"],
                                                                   "flow": attempt["flow"]}) + "\n")
-        if attempt and "discovery" not in attempt and not outcome["ok"]:
+        if attempt and not composer and "discovery" not in attempt and not outcome["ok"]:
             raise RuntimeError("Expected one fixture-target workspace with two open chats")
+        if composer:
+            from composer_discovery import verify_inputs, verify_turn
+
+            reference = args.out / "reference"
+            report = json.loads((reference / "report.json").read_text())
+            if not report["ok"] or not report["agentFinished"] or report["attempt"] != attempt["attempt"]:
+                raise RuntimeError("The composer journey did not finish")
+            outcome = verify_turn(fixture / "native/fixture-agent/turns.jsonl")
+            outcome["inputs"] = verify_inputs(reference / "run.inputs.jsonl", report["composerInputs"])
+            (args.out / "outcome.json").write_text(json.dumps(outcome) + "\n")
         if stream_turn:
             turns = fixture / "native/fixture-agent/turns.log"
             if mode == "reference" and turns.read_text().splitlines() != ["turn/start"]:
@@ -662,6 +673,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
     modes.add_argument("--queue-resume", action="store_true", help="record the native queued follow-up scenario")
+    modes.add_argument("--composer-discovery", action="store_true", help="explore typing, slash commands, send and stop")
     modes.add_argument("--discover", type=Path, help="continue discovery from a verified paired attempt directory")
     parser.add_argument("--seed-state", choices=DISCOVERY_SEEDS, default="empty", help="starting desktop state for discovery")
     parser.add_argument("--prior", type=Path, help="directory of previously published coverage indexes")
@@ -682,6 +694,17 @@ def main():
         return
     if args.agent:
         compare_workspace_attempts(args)
+        return
+    if args.composer_discovery:
+        attempt = {
+            "attempt": str(uuid4()), "driver": "agent", "flow": "composer-discovery",
+            "baseline": "queue-resume.lua", "seed": {"state": "closed-history"},
+            "goal": "Explore multiline editing and the slash picker, then send and stop one held fixture prompt.",
+        }
+        (args.out / "attempt.json").write_text(json.dumps(attempt, indent=2) + "\n")
+        cassette = args.out / "cassette"
+        run("reference", args, cassette, attempt)
+        archive_recording(args.out, args.out / "verified-cassette" / "cassette")
         return
     cassette = args.out / "cassette"
     run("reference", args, cassette)
