@@ -472,10 +472,16 @@ jobs:
           path: ${{ runner.temp }}/discovery-indexes
       - name: Group verified captures by flow and UI route
         run: |
+          comparison="$RUNNER_TEMP/discovery-comparison.json"
+          status=0
           python3 clis/conductor-serve/tests/fixtures/conductor/discovery_coverage.py \
-            "$RUNNER_TEMP/discovery-indexes" empty open-tabs closed-history > "$RUNNER_TEMP/discovery-comparison.json"
-          jq -r '.flowTotals | to_entries[] | "\(.key) recorded \(.value.distinctRoutes) distinct routes (\(.value.newRoutes) new) and \(.value.distinctRouteCaptures) route/cassette variants (\(.value.newRouteCaptures) new)."' \
-            "$RUNNER_TEMP/discovery-comparison.json" >> "$GITHUB_STEP_SUMMARY"
+            "$RUNNER_TEMP/discovery-indexes" empty open-tabs closed-history > "$comparison" || status=$?
+          jq -r '
+            (.flowTotals | to_entries[] | "\(.key) — distinct routes \(.value.distinctRoutes) (\(.value.newRoutes) new), route/cassette variants \(.value.distinctRouteCaptures) (\(.value.newRouteCaptures) new)."),
+            (.seeds | to_entries[] | "- \(.key) (\(.value.stop)), \(.value.verifiedInputs) verified inputs and \(.value.newTransitions) new transitions."),
+            (.missingSeeds | select(length > 0) | "Missing recordings for \(join(", ")).")
+          ' "$comparison" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() }}
         with:
