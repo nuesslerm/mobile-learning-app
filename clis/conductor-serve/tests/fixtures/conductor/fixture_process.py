@@ -1,4 +1,8 @@
+from contextlib import contextmanager
+import errno
 import subprocess
+import tempfile
+import time
 
 
 def run_fixture(command, *, timeout, **options):
@@ -15,3 +19,19 @@ def run_fixture(command, *, timeout, **options):
                     child.kill()
                     child.wait()
             raise
+
+
+@contextmanager
+def fixture_directory(**options):
+    directory = tempfile.TemporaryDirectory(**options)
+    try:
+        yield directory.name
+    finally:
+        for attempt in range(4):
+            try:
+                directory.cleanup()
+                break
+            except OSError as error:
+                if error.errno != errno.ENOTEMPTY or attempt == 3:
+                    raise
+                time.sleep(0.1)

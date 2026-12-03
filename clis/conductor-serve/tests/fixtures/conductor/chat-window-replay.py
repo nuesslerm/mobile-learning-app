@@ -10,15 +10,15 @@ import shutil
 import sqlite3
 import subprocess
 import sys
-import tempfile
 import time
+import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock, Thread
 from urllib.parse import urlsplit
 from uuid import uuid4
 
 from discovery_coverage import merge_coverage, read_coverage, save_coverage, summarize_route
-from fixture_process import run_fixture
+from fixture_process import fixture_directory, run_fixture
 from queue_fixture import QUEUE_SETTINGS, verify_queue_delivery
 
 
@@ -264,7 +264,7 @@ def workspace_outcome(database, repository, worktrees, pinned_commit):
 
 
 def run(mode, args, cassette, attempt=None):
-    with tempfile.TemporaryDirectory(prefix="c3-chat-") as temporary, contextlib.ExitStack() as stack:
+    with fixture_directory(prefix="c3-chat-") as temporary, contextlib.ExitStack() as stack:
         trial = Path(temporary)
         fixture = trial / "fixture"
         repository = trial / "conductor-fixture"
@@ -573,6 +573,9 @@ def discover(args):
             run("reference", args, args.out / "cassette", attempt)
         except (RuntimeError, ValueError, OSError, sqlite3.Error, subprocess.SubprocessError) as error:
             segment["error"] = type(error).__name__
+            if isinstance(error, OSError):
+                segment["errorErrno"] = error.errno
+                segment["errorOrigin"] = traceback.extract_tb(error.__traceback__)[-1].name
         report_dir = args.out / "reference"
         evidence = {key: str(path.relative_to(root)) for key, filename in
                     (("video", "run.mp4"), ("trace", "run.inputs.jsonl"), ("decisions", "report.json"))
