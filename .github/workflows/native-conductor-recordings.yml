@@ -37,9 +37,10 @@ jobs:
           command -v ffmpeg >/dev/null || brew install ffmpeg
           if ! command -v timeout >/dev/null; then
             brew list --versions coreutils >/dev/null || brew install coreutils
-            gnubin="$(brew --prefix coreutils)/libexec/gnubin"
-            "$gnubin/timeout" 2 true
-            echo "$gnubin" >> "$GITHUB_PATH"
+            mkdir -p "$RUNNER_TEMP/timeout-bin"
+            ln -s "$(brew --prefix coreutils)/bin/gtimeout" "$RUNNER_TEMP/timeout-bin/timeout"
+            "$RUNNER_TEMP/timeout-bin/timeout" 2 true
+            echo "$RUNNER_TEMP/timeout-bin" >> "$GITHUB_PATH"
           fi
       - name: Download and verify the pinned app
         run: |

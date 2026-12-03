@@ -4778,3 +4778,7 @@ Two synthetic launcher probes exercised the normal Lua and agent fixture paths. 
 ## 2026-12-03 · Identify incomplete workspace-chat captures (#108)
 
 A local paired run with a synthetic launcher that exits after producing an input trace retained both attempt IDs, both traces, the fixture Git revision and both independent database outcomes. Neither attempt claimed a video. A separate SQLite check accepted two open chats in the target workspace and rejected the same database after one chat closed.
+
+## 2026-12-03 · Preserve native macOS fixture cloning (#108)
+
+Hosted job 143970687988 failed both chat fixtures and all 15 mapper cases before any journey because the coreutils PATH entry selected GNU cp. Locally GNU cp rejected the fixture clone flag. With only timeout on the added PATH, the same fixture cloned through /bin/cp in 61 ms and editing the copy preserved the seed. Actionlint passed.
