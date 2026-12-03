@@ -24,7 +24,7 @@ function ImageAttachment({
   return (
     <>
       <ChatImage
-        label={name}
+        label={source || failed ? name : `Loading ${name}`}
         uri={source?.uri}
         unavailable={failed}
         onOpen={() => setViewing(true)}
