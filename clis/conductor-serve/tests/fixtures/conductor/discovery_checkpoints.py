@@ -13,7 +13,8 @@ from discovery_coverage import screen
 
 
 def checkpoint_screen(snapshot):
-    lines = (line for line in snapshot.splitlines() if not line.lstrip().startswith('- button "More details →"'))
+    announcement = ('- heading "Conductor is back"', '- button "More details →"')
+    lines = (line for line in snapshot.splitlines() if not line.lstrip().startswith(announcement))
     return screen("\n".join(lines))
 
 

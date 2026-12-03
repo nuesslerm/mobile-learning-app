@@ -1236,3 +1236,33 @@ fn given_stock_symbols_when_inspecting_a_cassette_then_only_observed_shapes_rece
     fs::write(&symbols, "conductor_native_server::sql::__native_cmd_select\nconductor_native_server::sql::__native_cmd_select\n").unwrap();
     assert!(!inspect().status.success());
 }
+
+#[test]
+fn discovery_checkpoint_restores_across_the_release_announcement() {
+    // Given a route saved before the release announcement appeared.
+    let script = r#"
+from discovery_checkpoints import checkpoint_screen, checkpoints
+
+home = '- button "Settings" [ref=e1]'
+settings = '- button "Back" [ref=e6]'
+start = checkpoint_screen(home)[0]
+end = checkpoint_screen(settings)[0]
+route = [{"screen": start, "target": "button Settings", "nextScreen": end}]
+announcement = '''
+    - heading "Conductor is back" [level=3] [ref=e3]
+    - button "More details →" [ref=e4]
+'''
+screens = iter([checkpoint_screen(announcement + home), checkpoint_screen(settings)])
+clicked = []
+# When the route restores, then the live control is reached and its destination still matches.
+assert checkpoints.restore_route(route, lambda: next(screens), clicked.append, lambda: None, wait_seconds=0) == end
+assert clicked == ["e1"], clicked
+assert checkpoint_screen(home + '\n- heading "History" [ref=e8]')[0] != start
+"#;
+    let result = std::process::Command::new("python3")
+        .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/conductor"))
+        .args(["-B", "-c", script])
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}

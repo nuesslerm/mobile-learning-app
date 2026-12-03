@@ -5088,3 +5088,7 @@ The sealed fixture coverage exported one three-sample iOS frame aggregate and on
 A direct OpenCode smoke run with DeepSeek V4.1 Flash returned a grounded timing suggestion. One request cost $0.000118326 and reported 181 input, 27 output, 116 reasoning and 1,792 cache-read tokens. The CI step now runs OpenCode on its Linux runner.
 
 The Linux redroid job installed Expo Go and reported success in 33.119 s, then its boot step waited until the 18-minute job timeout. The JSON stdout guard now saves its descriptors with close-on-exec. A subprocess test checks that an exec cannot retain the parent output pipe, with zero model calls.
+
+### 2026-12-04 — Keep the Conductor release announcement out of checkpoint fingerprints
+
+The guarded fixture showed a release heading above the same controls. Excluding that heading reproduced the original saved fingerprint exactly. Across five samples of 1,000 calls on the captured snapshot, median fingerprint time was 68.7 µs before and 64.7 µs after, with zero model calls. Keep the exclusion in the Conductor adapter and retain ordinary screen headings in the fingerprint.
