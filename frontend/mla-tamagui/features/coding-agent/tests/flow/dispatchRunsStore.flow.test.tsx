@@ -1,6 +1,6 @@
 import { DependencyOverridesProvider } from '@lib/app-di';
 import { FlowProviders, renderHook, waitFor } from '@lib/flow-test-harness';
-import { createElement, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CodingAgentContainer } from '../../src/di/CodingAgentContainer';
@@ -12,14 +12,15 @@ import { SkinHarness } from '../../src/testing/SkinHarness';
 function wrapperFor(gateway: DispatchRunsGateway) {
   const overrides = { 'coding-agent': { dispatchRuns: { gateway } } };
   return function Wrapper({ children }: { children: ReactNode }) {
-    return createElement(FlowProviders, {
-      children: createElement(SkinHarness, {
-        children: createElement(DependencyOverridesProvider, {
-          overrides,
-          children: createElement(CodingAgentContainer, { children }),
-        }),
-      }),
-    });
+    return (
+      <FlowProviders>
+        <SkinHarness>
+          <DependencyOverridesProvider overrides={overrides}>
+            <CodingAgentContainer>{children}</CodingAgentContainer>
+          </DependencyOverridesProvider>
+        </SkinHarness>
+      </FlowProviders>
+    );
   };
 }
 
