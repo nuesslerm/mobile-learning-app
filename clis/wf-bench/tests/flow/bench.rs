@@ -69,7 +69,14 @@ fn repo_bench_cli_times_every_startup_target_of_a_binary_and_counts_the_reposito
     assert!(r.stdout.contains("bundle alpha/index.js: 1.00 MB\n") && !r.stdout.contains("beta") && r.stdout.ends_with("node_modules files: 4\n"), "{}", r.stdout);
 }
 
-const SUITES: [&str; 4] = ["build", "memory", "runtime", "startup"];
+const SUITES: [&str; 5] = ["build", "frames", "memory", "runtime", "startup"];
+
+/// The commit of a suite's initial baseline, or none while a suite has been listed and not yet measured (`frames`).
+fn initial_of(suite: &str) -> Option<String> {
+    let file = wf_testkit::repo_root().join("clis/app-bench/baselines").join(format!("{suite}.json"));
+    let baseline: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(file).ok()?).ok()?;
+    baseline["initial"]["commit"].as_str().map(|c| c[..9].to_string())
+}
 
 fn suite_metrics(suite: &str) -> Vec<String> {
     committed("scenarios", suite)["metrics"].as_object().unwrap().keys().cloned().collect()
@@ -86,7 +93,7 @@ fn repo_bench_lists_and_compares_the_committed_suites_against_their_baselines() 
     // When the suites are listed, Then each shows its metrics and the commit of its initial baseline
     let r = bench(&["list"]);
     assert_eq!(r.exit_code, 0);
-    let expected: Vec<String> = SUITES.iter().map(|s| format!("{s}: {} | initial {}", suite_metrics(s).join(", "), &committed("baselines", s)["initial"]["commit"].as_str().unwrap()[..9])).collect();
+    let expected: Vec<String> = SUITES.iter().map(|s| format!("{s}: {} | initial {}", suite_metrics(s).join(", "), initial_of(s).unwrap_or_else(|| "none".into()))).collect();
     assert_eq!(r.stdout.trim_end().split('\n').map(str::to_string).collect::<Vec<_>>(), expected);
 
     // When all are compared, Then every metric of every suite gets one verdict line under its suite's header, and the exit code follows the verdicts
@@ -95,9 +102,15 @@ fn repo_bench_lists_and_compares_the_committed_suites_against_their_baselines() 
     let lines: Vec<&str> = out.split('\n').collect();
     let header = Regex::new(r"^(PASS|FAIL) ").unwrap();
     let headers: Vec<&&str> = lines.iter().filter(|l| header.is_match(l)).collect();
+    // a suite with no baseline yet fails with a header that says so and no metric lines
+    let compared: Vec<&str> = SUITES.iter().copied().filter(|s| initial_of(s).is_some()).collect();
     assert_eq!(headers.iter().map(|l| l.split(' ').nth(1).unwrap()).collect::<Vec<_>>(), SUITES);
-    assert!(headers.iter().all(|l| l.ends_with("(current vs initial baseline)")));
-    let all: Vec<String> = SUITES.iter().flat_map(|s| suite_metrics(s)).collect();
+    for header in &headers {
+        let suite = header.split(' ').nth(1).unwrap();
+        let wanted = if compared.contains(&suite) { "(current vs initial baseline)".to_string() } else { "(no baseline recorded; run the suite with --record initial)".to_string() };
+        assert!(header.ends_with(&wanted) && (compared.contains(&suite) || header.starts_with("FAIL")), "{header}");
+    }
+    let all: Vec<String> = compared.iter().flat_map(|s| suite_metrics(s)).collect();
     assert_eq!(lines.len(), headers.len() + all.len());
     for m in &all {
         assert!(lines.iter().any(|l| Regex::new(&format!(r"^  \S+\s+{}\s+ref=", regex::escape(m))).unwrap().is_match(l)), "no verdict line for {m}");
