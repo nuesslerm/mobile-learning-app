@@ -372,6 +372,8 @@ nm -j "$native" | rustfilt |
   LC_ALL=C sort -u
 ```
 
+Pass `--stock-symbols docs/plans/conductor-desktop-rca/stock-native-handler-symbols.txt` to `wf conductor-serve inspect-cassette --interactions <interactions.jsonl>` to list observed handlers, unobserved handlers and recorded names without an indexed handler. The existing per-command counts still report mapper classification for observed payloads.
+
 The paired workspace-chat inventory and ten credited guarded discovery cassettes observed 35 commands. All 35 match a handler in this index, with `plugin:sql|<name>` matched to the `sql` module's handler. This sample has no unmatched recorded command or unanswered request. The other 72 indexed handlers still need runtime evidence. Renderer and main-process references, schema coverage and mapper status for unobserved inputs remain open under F3.
 
 ### Recorded native commands

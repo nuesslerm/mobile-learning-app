@@ -1202,3 +1202,37 @@ fn given_a_previous_inventory_when_comparing_captures_then_new_commands_and_new_
     fs::write(&baseline, "{}").unwrap();
     assert!(!inspect().status.success());
 }
+
+#[test]
+fn given_stock_symbols_when_inspecting_a_cassette_then_only_observed_shapes_receive_mapper_counts() {
+    use serde_json::{json, Value};
+    use std::{fs, process::Command};
+
+    let directory = tempfile::tempdir().unwrap();
+    let symbols = directory.path().join("symbols.txt");
+    fs::write(&symbols, concat!(
+        "conductor_native_server::sql::__native_cmd_select\n",
+        "conductor_native_server::sql::__native_cmd_close\n",
+    )).unwrap();
+    let interactions = directory.path().join("interactions.jsonl");
+    let invoke = |id, cmd| json!({"dir":"c2s","payload":{"type":"invoke","id":id,"cmd":cmd,"args":{"marker":"private-fixture-value"}}});
+    let steps = [invoke(1, "plugin:sql|select"), invoke(2, "extra")];
+    fs::write(&interactions, json!({"op":"ws","steps":steps}).to_string()).unwrap();
+
+    let inspect = || Command::new(env!("CARGO_BIN_EXE_conductor-serve"))
+        .args(["inspect-cassette", "--interactions"]).arg(&interactions)
+        .arg("--stock-symbols").arg(&symbols).output().unwrap();
+    let output = inspect();
+    assert!(output.status.success());
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["stockSymbols"], json!({
+        "handlerCount":2,
+        "observedHandlers":[{"command":"plugin:sql|select","symbol":"conductor_native_server::sql::__native_cmd_select"}],
+        "unobservedHandlers":[{"command":"plugin:sql|close","symbol":"conductor_native_server::sql::__native_cmd_close"}],
+        "observedWithoutHandler":["extra"]
+    }));
+    assert!(!report.to_string().contains("private-fixture-value"));
+
+    fs::write(&symbols, "conductor_native_server::sql::__native_cmd_select\nconductor_native_server::sql::__native_cmd_select\n").unwrap();
+    assert!(!inspect().status.success());
+}

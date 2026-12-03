@@ -58,7 +58,47 @@ fn compare(commands: &BTreeMap<String, Counts>, baseline: &Path) -> Result<Value
               "newMapperShapes": new_shapes, "unsupportedCommands": unsupported}))
 }
 
-pub fn inventory(path: &Path, baseline: Option<&Path>) -> Result<Value, String> {
+fn compare_stock_symbols(commands: &BTreeMap<String, Counts>, path: &Path) -> Result<Value, String> {
+    let source = File::open(path).map_err(|error| error.to_string())?;
+    let mut handlers = BTreeMap::new();
+    let valid_name = |name: &str| {
+        !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+    };
+    for (index, line) in BufReader::new(source).lines().enumerate() {
+        let line = line.map_err(|error| error.to_string())?;
+        let (module, name) = line
+            .strip_prefix("conductor_native_server::")
+            .and_then(|symbol| symbol.rsplit_once("::__native_cmd_"))
+            .filter(|(module, name)| module.split("::").all(valid_name) && valid_name(name))
+            .ok_or_else(|| format!("Invalid stock handler symbol on line {}", index + 1))?;
+        let command = if module == "sql" { format!("plugin:sql|{name}") } else { name.to_string() };
+        if handlers.insert(command, line).is_some() {
+            return Err(format!("Duplicate stock handler on line {}", index + 1));
+        }
+    }
+    if handlers.is_empty() {
+        return Err("The stock handler index is empty".into());
+    }
+    let mut observed = Vec::new();
+    let mut unobserved = Vec::new();
+    for (command, symbol) in &handlers {
+        let row = json!({"command": command, "symbol": symbol});
+        if commands.contains_key(command) {
+            observed.push(row);
+        } else {
+            unobserved.push(row);
+        }
+    }
+    let unmatched: Vec<_> = commands.keys().filter(|command| !handlers.contains_key(*command)).collect();
+    Ok(json!({
+        "handlerCount":handlers.len(),
+        "observedHandlers":observed,
+        "unobservedHandlers":unobserved,
+        "observedWithoutHandler":unmatched,
+    }))
+}
+
+pub fn inventory(path: &Path, baseline: Option<&Path>, stock_symbols: Option<&Path>) -> Result<Value, String> {
     let source = File::open(path).map_err(|error| error.to_string())?;
     let mut commands: BTreeMap<String, Counts> = BTreeMap::new();
     for (index, line) in BufReader::new(source).lines().enumerate() {
@@ -104,6 +144,7 @@ pub fn inventory(path: &Path, baseline: Option<&Path>) -> Result<Value, String> 
         }
     }
     let comparison = baseline.map(|path| compare(&commands, path)).transpose()?;
+    let stock = stock_symbols.map(|path| compare_stock_symbols(&commands, path)).transpose()?;
     let commands = commands.into_iter().map(|(command, counts)| json!({
         "command": command, "invokes": counts.invokes, "successfulReplies": counts.success,
         "errorReplies": counts.errors, "unanswered": counts.invokes - counts.success - counts.errors,
@@ -112,6 +153,9 @@ pub fn inventory(path: &Path, baseline: Option<&Path>) -> Result<Value, String> 
     let mut report = json!({"ok":true,"schema":SCHEMA,"commands":commands});
     if let Some(comparison) = comparison {
         report["comparison"] = comparison;
+    }
+    if let Some(stock) = stock {
+        report["stockSymbols"] = stock;
     }
     Ok(report)
 }
