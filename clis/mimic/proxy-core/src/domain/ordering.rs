@@ -95,6 +95,24 @@ fn unbound_push(unit: &Unit) -> bool {
     unit.dir == Dir::S2c && unit.rid.is_none() && unit.close.is_none()
 }
 
+fn gate_cancellation_pushes(units: &[Unit], delays: &mut HashMap<usize, (usize, u64)>) {
+    let mut cancelled = HashMap::new();
+    for (index, unit) in units.iter().enumerate() {
+        let Payload::Json(value) = &unit.payload else { continue };
+        if unit.asked.is_some() {
+            if let Some((chat, _)) = conductor::cancel_target(value) {
+                cancelled.insert(chat, index);
+            } else if let Some(chat) = conductor::query_chat(value) {
+                cancelled.remove(&chat);
+            }
+        } else if unbound_push(unit) {
+            if let Some(cancel) = conductor::user_abort_chat(value).and_then(|chat| cancelled.get(&chat)) {
+                delays.entry(index).or_insert((*cancel, 0));
+            }
+        }
+    }
+}
+
 fn unit(step: usize, dir: Dir, payload: Payload) -> Unit {
     Unit { step, dir, payload, rid: None, asked: None, key: None, tag: String::new(), close: None }
 }
@@ -146,7 +164,7 @@ impl Script {
         let unit_at_step: HashMap<_, _> = units.iter().enumerate()
             .filter(|(_, unit)| unit.asked.is_some() || unbound_push(unit))
             .map(|(index, unit)| (unit.step as u64, index)).collect();
-        let push_delays = it.input["pushDelays"].as_array().into_iter().flatten().filter_map(|delay| {
+        let mut push_delays = it.input["pushDelays"].as_array().into_iter().flatten().filter_map(|delay| {
             let step = delay["step"].as_u64()?;
             let after = delay["afterStep"].as_u64()?;
             let ms = delay["ms"].as_u64()?;
@@ -155,6 +173,7 @@ impl Script {
             if after >= step || !unbound_push(&units[target]) || (ms > 0) != unbound_push(&units[source]) { return None; }
             Some((target, (source, ms)))
         }).collect();
+        gate_cancellation_pushes(&units, &mut push_delays);
         let mut request_bindings: HashMap<usize, Vec<String>> = HashMap::new();
         for binding in it.input["requestBindings"].as_array().into_iter().flatten() {
             let (Some(step), Some(path)) = (binding["step"].as_u64(), binding["path"].as_str()) else { continue };
@@ -921,6 +940,36 @@ mod tests {
         // Then the second push is only released at its recorded interval.
         assert!(live.due(&scripts, 5599, 300).is_empty());
         assert_eq!(sent(&live.due(&scripts, 5600, 300)), [second]);
+    }
+
+    #[test]
+    fn replay_keeps_cancellation_notifications_behind_stop_even_when_idle() {
+        let request = |id, name, params: Value| json!({
+            "type":"invoke","id":id,"cmd":"rpc_to_sidecar",
+            "args":{"line":json!({"jsonrpc":"2.0","method":name,"params":params}).to_string()}
+        });
+        let reply = |id| json!({"type":"response","id":id,"ok":true,"result":null});
+        let event = |name, params: Value| json!({
+            "type":"event","event":"rpc_from_sidecar",
+            "payload":{"line":json!({"jsonrpc":"2.0","method":name,"params":params}).to_string()}
+        });
+        let query = |id| request(id, "query", json!({"type":"query","id":"chat-a","options":{"turnId":"turn-a"}}));
+        let cancel = |id| request(id, "cancel", json!({"type":"cancel","id":"chat-a","turnId":"turn-a"}));
+        let partial = event("sessionEventNotification", json!({"id":"chat-a","event":{"turnId":"turn-a","type":"agent"}}));
+        let state = event("sessionStateNotification", json!({"id":"chat-a","updatedLiveState":{"error":"aborted by user"}}));
+        let terminal = event("queryError", json!({"id":"chat-a","error":"aborted by user"}));
+        let (scripts, keys) = script(vec![
+            frame(Dir::C2s, query(1)), frame(Dir::S2c, reply(1)), frame(Dir::S2c, partial.clone()),
+            frame(Dir::C2s, cancel(2)), frame(Dir::S2c, reply(2)), frame(Dir::S2c, state.clone()),
+            frame(Dir::S2c, terminal.clone()),
+        ]);
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+
+        assert!(live.client(&scripts, &Payload::Json(query(10)), &keys, 100).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 3000, 300)), [reply(10), partial]);
+
+        assert!(live.client(&scripts, &Payload::Json(cancel(20)), &keys, 3100).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 3100, 300)), [reply(20), state, terminal]);
     }
 
     #[test]

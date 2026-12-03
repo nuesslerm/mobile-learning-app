@@ -5044,3 +5044,7 @@ The targeted stock Conductor run used two planner choices and 16 recorded inputs
 ### 2026-12-03 — Scope replayed history IDs to the lookup request
 
 An A/B replay of the same freshly recorded stock queue cassette returned recorded user and turn IDs before the change. With the lookup's explicit IDs applied to its response, the renderer saw its live user and turn in the first two lookups and accepted the subsequent message writes. Mismatches fell from eight to seven with zero upstream connections. The first partial reply still timed out. All 58 proxy-core tests passed. Keep the lookup-scoped projection because it restores an observed identity invariant across a reconnect without carrying bindings from a different socket.
+
+### 2026-12-03 — Hold cancellation events until Stop is replayed
+
+A stock desktop queue cassette recorded “aborted by user” only after the cancel request. The regression test showed that waiting for the client to go quiet released those events before Stop. With the cancel dependency applied, replay displayed the first partial reply and reached the queued-message assertion. The same cassette went from seven mismatches to two, with zero upstream connections. The queued follow-up remains open. All 59 proxy-core tests passed.

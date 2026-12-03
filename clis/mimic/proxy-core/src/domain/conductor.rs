@@ -216,6 +216,29 @@ pub(super) fn cancel_target(value: &Value) -> Option<(String, Option<String>)> {
     Some((params["id"].as_str()?.to_owned(), params["turnId"].as_str().map(str::to_owned)))
 }
 
+pub(super) fn query_chat(value: &Value) -> Option<String> {
+    let message = sidecar_call(value)?;
+    if message["method"] != "query" {
+        return None;
+    }
+    message["params"]["id"].as_str().map(str::to_owned)
+}
+
+pub(super) fn user_abort_chat(value: &Value) -> Option<String> {
+    if kind(value) != Some("event") || value["event"] != "rpc_from_sidecar" {
+        return None;
+    }
+    let message: Value = serde_json::from_str(value["payload"]["line"].as_str()?).ok()?;
+    let params = &message["params"];
+    let reason = match message["method"].as_str()? {
+        "queryError" => &params["error"],
+        "sessionStateNotification" => &params["updatedLiveState"]["error"],
+        _ => return None,
+    };
+    (message["jsonrpc"] == "2.0" && reason == "aborted by user")
+        .then(|| params["id"].as_str().map(str::to_owned)).flatten()
+}
+
 pub(super) fn normalize_sidecar_trace(value: &mut Value) {
     let Some(mut message) = sidecar_call(value) else { return };
     let trace_field = match message["method"].as_str() {
