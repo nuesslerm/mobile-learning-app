@@ -4,7 +4,7 @@
   const norm = (s) => s.replace(/\s+/g, ' ').trim();
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'META', 'LINK', 'TITLE']);
   const hidden = (el) => {
-    if (SKIP.has(el.tagName) || el.hidden || el.getAttribute('aria-hidden') === 'true') return true;
+    if (SKIP.has(el.tagName) || el.hidden || el.inert || el.getAttribute('aria-hidden') === 'true') return true;
     const cs = getComputedStyle(el);
     return cs.display === 'none' || cs.visibility === 'hidden';
   };
@@ -100,7 +100,7 @@
       lines.push(pad + 'text: ' + yaml(n.text));
       return;
     }
-    const isOption = n.role === 'option';
+    const isOption = n.el.tagName === 'OPTION';
     let head = n.role + (n.name ? ' "' + n.name.replace(/"/g, '\\"') + '"' : '');
     if (document.activeElement === n.el) head += ' [active]';
     for (const k of ['checked', 'disabled']) if (n.attrs[k]) head += ' [' + k + ']';

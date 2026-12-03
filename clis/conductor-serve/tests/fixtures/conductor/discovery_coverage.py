@@ -22,6 +22,8 @@ def screen(snapshot):
     for line in snapshot.splitlines():
         if re.match(r'^\s*- (heading|dialog|tablist)\b', line):
             landmarks.append(re.sub(r'\s*\[ref=e\d+\]', '', line.strip()))
+        if re.match(r'^\s*- (menu|menuitem|dialog|listbox)\b', line):
+            controls["escape"] = "press Escape"
         match = CONTROL.match(line)
         if not match or '[disabled]' in line:
             continue

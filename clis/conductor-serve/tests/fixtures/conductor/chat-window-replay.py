@@ -457,7 +457,7 @@ def discover(args):
             segment["stop"] = report.get("stop", report.get("error"))
             if not (report_dir / "run.mp4").stat().st_size:
                 raise ValueError("Missing discovery video")
-            if any("tap" in action for action in report["actions"]):
+            if any("tap" in action or "press" in action for action in report["actions"]):
                 if not (report_dir / "run.inputs.jsonl").stat().st_size:
                     raise ValueError("Missing discovery trace")
             previous = read_coverage(coverage)
