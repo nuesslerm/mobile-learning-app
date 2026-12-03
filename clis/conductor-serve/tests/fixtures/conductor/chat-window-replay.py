@@ -600,6 +600,8 @@ def discover(args):
                 raise ValueError("Empty discovery segment without a reset")
             recording = {"run": task["hostedRun"], "attempt": identifier, "artifact": segment["artifact"],
                          "cassette": segment["cassette"], **evidence}
+            if segment["stop"] == "input-rejected":
+                recording["stop"] = segment["stop"]
             segment.update(summarize_route(report["actions"], screens, routes, recording))
             if pending := segment.get("pendingNavigation"):
                 tried_controls.add(pending["target"])

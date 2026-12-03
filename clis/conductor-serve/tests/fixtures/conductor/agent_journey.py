@@ -204,7 +204,8 @@ def journey(args):
         recorded_controls = {name for actions in memory.values() for name, outcomes in actions.items() if outcomes}
         if discovery:
             recorded_controls.update(discovery.get("recordedControls", []))
-        failed_controls = discovery.get("failedControls", {}) if discovery else {}
+        failed_controls = {name for names in discovery.get("failedControls", {}).values()
+                           for name in names} if discovery else set()
         repeats = {}
         consecutive_planner_failures = 0
         rejection = None
@@ -240,12 +241,11 @@ def journey(args):
                                if name.split(" ", 1)[1] in BACK_CONTROLS and repeats.get((state, name), 0) < 2}
                 else:
                     choices = {}
-                failed_here = failed_controls.get(state, ())
-                if failed_here:
-                    alternatives = {ref: name for ref, name in choices.items() if name not in failed_here}
+                if failed_controls:
+                    alternatives = {ref: name for ref, name in choices.items() if name not in failed_controls}
                     if choices and not alternatives:
                         alternatives = {ref: name for ref, name in controls.items()
-                                        if name not in failed_here and name.partition(" ")[2] in BACK_CONTROLS
+                                        if name not in failed_controls and name.partition(" ")[2] in BACK_CONTROLS
                                         and repeats.get((state, name), 0) < 2}
                     choices = alternatives or choices
                 if len(choices) == 1:
@@ -333,10 +333,16 @@ def journey(args):
                         call("tap", ref=ref)
                     else:
                         call("press", key="Escape")
-                except (JourneyError, OSError):
-                    if discovery and target in controls:
-                        report["failedInput"] = {"screen": state, "target": controls[target]}
-                    raise
+                except JourneyError:
+                    if not discovery or target not in controls:
+                        raise
+                    report["failedInput"] = {"screen": state, "target": controls[target]}
+                    if not sent_input:
+                        raise
+                    report["actions"].pop()
+                    report["stop"] = "input-rejected"
+                    save_coverage(args.out / "coverage.json", memory)
+                    break
                 sent_input = True
                 if target in controls:
                     time.sleep(0.35)
