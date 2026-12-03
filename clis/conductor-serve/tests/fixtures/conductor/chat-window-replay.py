@@ -512,6 +512,7 @@ def discover(args):
         attempt = {**task, "attempt": identifier, "flow": session["flow"],
                    "goal": "Explore previously unrecorded workspace, chat, history and composer navigation.",
                    "discovery": {"coverage": "../coverage.json", "seconds": min(360, int(deadline - time.monotonic())),
+                                 "recordedControls": baseline.get("recordedControls", []),
                                  "previousFlows": [baseline["flow"]]}}
         (args.out / "attempt.json").write_text(json.dumps(attempt, indent=2))
         segment = {"attempt": identifier, "artifact": os.getenv("SEGMENT_ARTIFACT", "desktop-discovery-segments")}

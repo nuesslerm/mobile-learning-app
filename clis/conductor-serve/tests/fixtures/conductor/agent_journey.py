@@ -175,6 +175,8 @@ def journey(args):
         discovery = task.get("discovery")
         memory = read_coverage(args.task.parent / discovery["coverage"]) if discovery else {}
         recorded_controls = {name for actions in memory.values() for name, outcomes in actions.items() if outcomes}
+        if discovery:
+            recorded_controls.update(discovery.get("recordedControls", []))
         repeats = {}
         consecutive_planner_failures = 0
         rejection = None
