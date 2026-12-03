@@ -527,12 +527,15 @@ def discover(args):
         if "decisions" in agent:
             report = json.loads((paired / agent["decisions"]).read_text())
             recording = {"run": baseline["run"], "attempt": agent["attempt"], "artifact": "workspace-chat-attempts",
-                         "video": agent["video"], "trace": agent["trace"], "cassette": agent["cassette"]}
+                         "video": agent["video"], "trace": agent["trace"], "decisions": agent["decisions"],
+                         "cassette": agent["cassette"]}
             manifest = paired / "verified-cassettes" / agent["cassette"]["path"] / "cassette.json"
             recording["contentHash"] = json.loads(manifest.read_text())["content_hash"]
             baseline["routes"] = {}
             summarize_route(report["actions"], screens, baseline["routes"], recording)
     for route, recording in baseline.get("routes", {}).items():
+        # Earlier paired indexes stored the trace but omitted the adjacent agent report.
+        recording.setdefault("decisions", str(Path(recording["trace"]).with_name("report.json")))
         routes[route] = recording
         if digest := recording.get("contentHash"):
             captures.setdefault(route, {})[digest] = recording
