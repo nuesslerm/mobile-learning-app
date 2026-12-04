@@ -114,3 +114,31 @@ fn given_the_seal_filter_when_a_database_is_committed_then_git_holds_it_sealed_a
     git(&["checkout", "--", "history.sqlite"]);
     assert_eq!(std::fs::read(root.join("history.sqlite")).unwrap(), plain);
 }
+
+#[test]
+fn given_more_runs_than_the_cap_when_pruned_then_every_run_keeps_a_rollup_and_only_the_newest_keep_raw_spans() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let scenarios = root.join("clis/app-bench/scenarios");
+    std::fs::create_dir_all(&scenarios).unwrap();
+    std::fs::write(scenarios.join("rca-hosts-trace.json"), r#"{"suite":"fixture","min_samples":1,"p95_ms":{"read":100}}"#).unwrap();
+    create_stub(&root.join("cargo"), r#"set -eu
+exec python3 - <<'PY'
+import json,os,urllib.request
+span = dict(traceId="a"*32, spanId="b"*16, name="read", startTimeUnixNano="1", endTimeUnixNano=str(1+int(os.environ["MS"])*1000000), kind=1, attributes=[dict(key="screen", value=dict(stringValue="home"))])
+body = {"resourceSpans":[{"scopeSpans":[{"spans":[span]}]}]}
+urllib.request.urlopen(urllib.request.Request(os.environ["OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"],json.dumps(body).encode(),{"Content-Type":"application/json"})).read()
+PY"#);
+    let db = root.join("samples.sqlite");
+    let opts = RunOpts::default().bin_dir(root).cwd(root);
+    for ms in ["10", "11", "12"] {
+        let run = run_wf(&["test", "run", "--performance", "--db", db.to_str().unwrap()], &opts.clone().env("MS", ms));
+        assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    }
+    let pruned = run_wf(&["test", "run", "--performance", "--db", db.to_str().unwrap(), "--prune", "--keep-runs", "1"], &opts);
+    assert_eq!(pruned.exit_code, 0, "{}", pruned.stderr);
+    let counts: Value = serde_json::from_str(&pruned.stdout).unwrap();
+    assert_eq!((counts["pruned_runs"].as_u64(), counts["runs_with_raw_spans"].as_u64()), (Some(2), Some(1)));
+    let stored = std::process::Command::new("python3").args(["-c", "import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); print(d.execute(\"SELECT count(*), group_concat(DISTINCT screen), max(p95_ms) FROM span_rollup\").fetchone())", db.to_str().unwrap()]).output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&stored.stdout).trim(), "(3, 'home', 12.0)");
+}

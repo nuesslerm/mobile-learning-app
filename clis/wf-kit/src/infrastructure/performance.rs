@@ -22,15 +22,20 @@ pub(crate) fn command(args: &[String]) -> i32 {
 
 /// Record the RCA integration suite or import a previously captured CI database.
 pub fn integration(args: &[String]) -> Option<i32> {
-    let opts = crate::infrastructure::args::parse_none(args, &["db", "profile", "merge", "report"], &["performance", "send", "catalog"])?;
-    if [opts.flag("catalog"), opts.val("report").is_some(), opts.val("merge").is_some()].into_iter().filter(|active| *active).count() > 1 { return None; }
+    let opts = crate::infrastructure::args::parse_none(args, &["db", "profile", "merge", "report", "keep-days", "keep-runs"], &["performance", "send", "catalog", "prune"])?;
+    if [opts.flag("catalog"), opts.val("report").is_some(), opts.val("merge").is_some(), opts.flag("prune")].into_iter().filter(|active| *active).count() > 1 { return None; }
     let root = crate::infrastructure::root::repo_root();
     let mut cmd = runner();
     for key in ["db", "profile"] {
         if let Some(value) = opts.val(key) { cmd.arg(format!("--{key}")).arg(value); }
     }
     if opts.flag("send") { cmd.arg("--send"); }
-    if let Some(path) = opts.val("report") {
+    if opts.flag("prune") {
+        cmd.arg("--prune");
+        for key in ["keep-days", "keep-runs"] {
+            if let Some(value) = opts.val(key) { cmd.arg(format!("--{key}")).arg(value); }
+        }
+    } else if let Some(path) = opts.val("report") {
         cmd.arg("--report").arg(path);
     } else if opts.val("merge").is_some() {
         cmd.arg("--merge").args(opts.values("merge"));

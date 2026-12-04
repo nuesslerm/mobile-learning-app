@@ -10,6 +10,15 @@ use std::process::Command;
 
 pub const MAGIC: &[u8] = b"WFSEAL1\n";
 pub const FILTER: &str = "wfseal";
+/// GitHub refuses a file over 100 MB; the filter stops a commit well before that.
+pub const MAX_SEALED_BYTES: usize = 90 * 1024 * 1024;
+
+pub fn ensure_fits(sealed: usize, limit: usize) -> Result<(), String> {
+    if sealed <= limit {
+        return Ok(());
+    }
+    Err(format!("the sealed database is {} MB, over the {} MB git limit: run `wf test run --performance --prune` to roll old spans up first", sealed >> 20, limit >> 20))
+}
 
 fn nonce(key: &[u8; 32], plain: &[u8]) -> [u8; 24] {
     let digest = Sha256::new().chain_update(b"wfseal-nonce\0").chain_update(key).chain_update(plain).finalize();
@@ -30,6 +39,7 @@ pub fn clean(key: &[u8; 32], bytes: &[u8]) -> Result<Vec<u8>, String> {
     let packed = packer.finish().map_err(|e| e.to_string())?;
     let nonce = nonce(key, bytes);
     let sealed = XChaCha20Poly1305::new(key.into()).encrypt(XNonce::from_slice(&nonce), packed.as_slice()).map_err(|_| "sealing failed".to_string())?;
+    ensure_fits(MAGIC.len() + nonce.len() + sealed.len(), MAX_SEALED_BYTES)?;
     Ok([MAGIC, &nonce, &sealed].concat())
 }
 
@@ -85,6 +95,13 @@ mod tests {
         assert_eq!(first, clean(&KEY, &plain).unwrap());
         assert!(is_sealed(&first) && first.len() < plain.len());
         assert_eq!(smudge(Some(&KEY), &first), (plain, None));
+    }
+
+    #[test]
+    fn given_a_sealed_size_over_the_limit_when_checked_then_the_commit_is_refused_with_the_way_out() {
+        assert!(ensure_fits(10, 10).is_ok());
+        let refused = ensure_fits(11 << 20, 10 << 20).unwrap_err();
+        assert!(refused.contains("11 MB") && refused.contains("--prune"));
     }
 
     #[test]

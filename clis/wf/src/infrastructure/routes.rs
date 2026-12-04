@@ -52,7 +52,7 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
 fn fuzzer(args: &[String]) -> Option<i32> {
     let binary = std::env::current_exe().ok()?;
     let status = std::process::Command::new("python3")
-        .current_dir(wf_kit::root::repo_root().join("clis"))
+        .env("PYTHONPATH", wf_kit::root::repo_root().join("clis"))
         .args(["-B", "-m", "fuzzer", "--wf"])
         .arg(binary)
         .args(args)

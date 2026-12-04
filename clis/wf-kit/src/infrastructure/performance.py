@@ -39,6 +39,10 @@ CREATE TABLE IF NOT EXISTS span_results (
     run_id TEXT, trace_id TEXT, span_id TEXT, outcome TEXT, http_status INTEGER,
     PRIMARY KEY(run_id, trace_id, span_id)
 );
+CREATE TABLE IF NOT EXISTS span_rollup (
+    run_id TEXT, name TEXT, screen TEXT, calls INTEGER, p50_ms REAL, p95_ms REAL, max_ms REAL,
+    PRIMARY KEY(run_id, name, screen)
+);
 CREATE TABLE IF NOT EXISTS run_notes (run_id TEXT PRIMARY KEY, note TEXT);
 CREATE TABLE IF NOT EXISTS sample_requirements (run_id TEXT PRIMARY KEY, minimum INTEGER);
 CREATE TABLE IF NOT EXISTS catalog (
@@ -174,6 +178,43 @@ def publish(metrics, suite, profile):
             raise ValueError("Better Stack rejected data points")
 
 
+def percentile(values, fraction):
+    ordered = sorted(values)
+    return ordered[max(0, math.ceil(fraction * len(ordered)) - 1)]
+
+
+def prune(database, keep_days, keep_runs):
+    """Rolls every run's raw spans up to one row per span name (and screen), then drops the raw spans of runs outside the newest `keep_runs`
+    per suite or older than `keep_days`. The rollup is what the dashboard trends over commits; the raw spans are what makes the file large."""
+    with sqlite3.connect(database, timeout=30) as db:
+        db.executescript(SCHEMA)
+        rows = db.execute(
+            "SELECT s.run_id, s.name, COALESCE(json_extract(a.attributes, '$.screen'), ''), (s.end_ns - s.start_ns) / 1e6 "
+            "FROM spans s LEFT JOIN span_attributes a USING(run_id, trace_id, span_id)"
+        ).fetchall()
+        groups = {}
+        for run_id, name, screen, ms in rows:
+            groups.setdefault((run_id, name, screen), []).append(ms)
+        db.executemany(
+            "INSERT OR REPLACE INTO span_rollup VALUES (?,?,?,?,?,?,?)",
+            [(r, n, sc, len(v), percentile(v, 0.5), percentile(v, 0.95), max(v)) for (r, n, sc), v in groups.items()],
+        )
+        stale = [
+            run_id
+            for (run_id,) in db.execute(
+                "SELECT id FROM (SELECT id, started, ROW_NUMBER() OVER (PARTITION BY suite ORDER BY started DESC, rowid DESC) AS recent FROM runs) "
+                "WHERE recent > ? OR started < datetime('now', ?)",
+                (keep_runs, f"-{keep_days} days"),
+            )
+        ]
+        for table in ("spans", "span_sources", "span_attributes", "span_results"):
+            db.executemany(f"DELETE FROM {table} WHERE run_id = ?", [(r,) for r in stale])
+        remaining = db.execute("SELECT count(DISTINCT run_id) FROM spans").fetchone()[0]
+    with sqlite3.connect(database) as vacuum:
+        vacuum.execute("VACUUM")
+    return dict(ok=True, rolled_up=len(groups), pruned_runs=len(stale), runs_with_raw_spans=remaining, bytes=os.path.getsize(database))
+
+
 def main():
     parser = argparse.ArgumentParser(prog="wf --performance")
     mode = parser.add_mutually_exclusive_group()
@@ -181,6 +222,9 @@ def main():
     mode.add_argument("--report", type=Path)
     mode.add_argument("--budgets", type=Path)
     mode.add_argument("--merge", type=Path, nargs="+", help="merge downloaded performance databases")
+    mode.add_argument("--prune", action="store_true", help="roll raw spans up and drop old ones to keep the database small")
+    parser.add_argument("--keep-days", type=int, default=14)
+    parser.add_argument("--keep-runs", type=int, default=2)
     parser.add_argument(
         "--db", type=Path, default=Path(os.environ.get("WF_PERFORMANCE_DB", Path(os.environ["WF_PERFORMANCE_ROOT"]) / "clis/app-bench/history.sqlite"))
     )
@@ -197,6 +241,9 @@ def main():
         from performance_report import report
         print(json.dumps(report(args.db, args.report, root)))
         return 0
+    if args.prune:
+        print(json.dumps(prune(args.db, args.keep_days, args.keep_runs)))
+        return 0
     if args.merge:
         args.db.parent.mkdir(parents=True, exist_ok=True)
         with sqlite3.connect(args.db, timeout=30) as db:
@@ -207,7 +254,7 @@ def main():
                 db.execute("ATTACH DATABASE ? AS imported", (str(source),))
                 with db:
                     tables = ["runs", "spans", "metrics"]
-                    for extra in ("span_sources", "span_attributes", "span_results", "catalog", "sample_requirements", "run_notes"):
+                    for extra in ("span_sources", "span_attributes", "span_rollup", "span_results", "catalog", "sample_requirements", "run_notes"):
                         if db.execute("SELECT 1 FROM imported.sqlite_master WHERE type='table' AND name=?", (extra,)).fetchone():
                             tables.append(extra)
                     for table in tables:

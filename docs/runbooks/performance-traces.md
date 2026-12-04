@@ -28,6 +28,10 @@ ORDER BY started DESC;
 
 Set `WF_PERFORMANCE_DB` to choose another file and `WF_PERFORMANCE_PROFILE` to name a comparable machine and build profile. For the suite, `--db` and `--profile` also work. Set `WF_PERFORMANCE_SEND=1` or pass `--send` to the performance suite to export p95 gauges using `BETTERSTACK_METRICS_HOST` and `BETTERSTACK_METRICS_TOKEN`. The verdict reports the delivery status. SQLite commits before export.
 
+### Keeping the file small
+
+Raw spans make the database large, and GitHub refuses a file over 100 MB. `wf test run --performance --prune` rolls every run's spans up into `span_rollup` (calls, p50, p95 and max per span name and screen), then drops the raw spans of runs outside the newest two per suite (`--keep-runs`) or older than 14 days (`--keep-days`), and vacuums the file. The dashboard trends the rollup. The seal filter (`wf perf seal`) refuses a commit whose sealed file would pass 90 MB and names this command.
+
 ## CI
 
 The CLI build pipeline runs these integration cases on Ubuntu x64 on pushes to dev. The first passing run pins a baseline for this fixture and runner. Each required operation must meet the ceiling in `clis/app-bench/scenarios/rca-hosts-trace.json` and stay within the baseline p95 plus the greater of 50% or the minimum change for that operation. The default minimum is 0.10 ms. Executor file reads and artifact stats use 3 ms because consecutive local runs showed 1–2 ms of p95 variation in those operations. The fixed reference catches cumulative drift. If GitHub evicts the baseline cache, the absolute limits still apply and the next passing run reseeds it.
