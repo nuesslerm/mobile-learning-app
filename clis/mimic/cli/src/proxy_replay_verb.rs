@@ -15,7 +15,7 @@ use mimic_proxy_core::domain::sanitize::Policy;
 use serde_json::{json, Value};
 use std::net::{Ipv4Addr, SocketAddrV4};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use wf_kit::args::Parsed;
 
@@ -120,12 +120,9 @@ pub fn replay_verb(p: &Parsed) -> Done {
         eprintln!("mimic proxy replay: enrollment {enrollment}");
     }
     let fail_fast = p.flag("fail-fast");
-    serve_until(&stop, duration, &|| {
-        if fail_fast && !replayer.lock().unwrap_or_else(|e| e.into_inner()).mismatches().is_empty() {
-            stop.store(true, Ordering::SeqCst);
-        }
-        server.live()
-    });
+    serve_until(&stop, duration, || {
+        fail_fast && !replayer.lock().unwrap_or_else(|e| e.into_inner()).mismatches().is_empty()
+    }, || server.live());
     if let Some(session) = &mut session {
         session.finish()?;
     }

@@ -81,6 +81,23 @@ fn given_a_replay_when_a_client_asks_for_what_was_not_recorded_then_the_run_fail
 }
 
 #[test]
+fn given_fail_fast_when_a_request_mismatches_then_the_proxy_exits_before_its_deadline() {
+    // Given a fresh replay with a deadline longer than the wait budget for a mismatch.
+    let dir = tempfile::tempdir().unwrap();
+    let set = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../docs/plans/orca-mobile-interface/reference/t3/native-open-chat");
+    let mut replay = Tool::start(dir.path(), &["replay", &text(&set), "--fail-fast", "--duration", "6"], &[]);
+
+    // When the client asks for a route outside the recording.
+    let started = std::time::Instant::now();
+    let (status, _, _) = http(replay.addr, "GET", "/api/not-recorded", &[], "");
+    let ended = replay.wait();
+
+    // Then the mismatch stops the replay without a signal or a full deadline wait.
+    assert_eq!((status, ended.code, &ended.json["mismatch_count"]), (502, 1, &json!(1)));
+    assert!(started.elapsed() < std::time::Duration::from_secs(3), "{}", ended.stdout);
+}
+
+#[test]
 fn given_the_recorded_native_t3_set_when_it_is_replayed_then_it_answers_the_first_request_of_the_app_and_opens_no_connection() {
     // Given the committed recording of T3 Code against the pinned T3 server
     let dir = tempfile::tempdir().unwrap();

@@ -370,6 +370,21 @@ pub(super) fn project_history_ids(reply: &mut Value, bindings: &super::bindings:
     }
 }
 
+pub(super) fn normalize_workspace_session_read(value: &mut Value) {
+    if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|select" {
+        return;
+    }
+    let args = &mut value["args"];
+    let Some(sql) = args["query"].as_str() else { return };
+    let Some([first, second]) = args["values"].as_array().map(Vec::as_slice) else { return };
+    let workspace_read = sql.starts_with("SELECT * FROM sessions WHERE (workspace_id IN (?,?)) AND NOT EXISTS (");
+    let cache_read = args["db"] == "sqlite:cache.db" && sql == "SELECT * FROM sessions WHERE workspace_id IN (?,?)";
+    if first.is_string() && first == second && (workspace_read || cache_read) {
+        args["query"] = json!(sql.replacen("IN (?,?)", "IN (?)", 1));
+        args["values"].as_array_mut().expect("query args are an array").truncate(1);
+    }
+}
+
 pub(super) fn outbox_snapshot_chat(value: &Value) -> Option<&str> {
     const QUERY: &str = "SELECT * FROM session_messages_outbox WHERE session_id = ? ORDER BY COALESCE(queue_order, 0) ASC, created_at ASC, message_id ASC";
     if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|select"

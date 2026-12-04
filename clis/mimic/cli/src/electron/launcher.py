@@ -119,7 +119,13 @@ def wait_for_group_exit(child, timeout):
 
 
 def reap_group(child):
-    if signal_group(child.pid, signal.SIGTERM) and not wait_for_group_exit(child, 4):
+    try:
+        signalled = signal_group(child.pid, signal.SIGTERM)
+    except PermissionError:
+        if not wait_for_group_exit(child, 4):
+            raise
+        signalled = False
+    if signalled and not wait_for_group_exit(child, 4):
         signal_group(child.pid, signal.SIGKILL)
         if not wait_for_group_exit(child, 4):
             raise ValueError(f"Fixture process group {child.pid} did not exit after SIGKILL")
@@ -195,7 +201,7 @@ def prepare_renderer(app, daemon, cdp, expression, opener):
              True if call("eval", expression=expression).get("result") == "true" else None)
 
 
-def browser_journey(app, port_file, session, script, output, publish, env, prepare_js, journey_driver):
+def browser_journey(app, port_file, session, script, output, publish, env, prepare_js, journey_driver, replay):
     with ExitStack() as stack:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         cdp = wait_for(app, f"{profile.NAME} renderer", lambda: endpoint(port_file, opener))
@@ -222,6 +228,8 @@ def browser_journey(app, port_file, session, script, output, publish, env, prepa
                 stdout, _ = test.communicate(timeout=0.25)
                 break
             except subprocess.TimeoutExpired as error:
+                if replay is not None and replay.poll() is not None:
+                    return cdp, 2, None
                 if app.poll() is not None:
                     raise ValueError(f"{profile.NAME} fixture exited during the browser journey (exit {app.returncode})") from error
         bundle = next((line.removeprefix("bundle: ") for line in reversed(stdout.decode(errors="replace").splitlines())
@@ -360,12 +368,16 @@ def run(args):
                 if args.record_set:
                     listener, recorder = start_recorder(app, stack, env, session, args.record_set.resolve(), masks, bool(args.journey_driver))
                 cdp, status, bundle = browser_journey(app, port_file, session, script, output,
-                                                     args.publish, env, prepare_js, args.journey_driver)
+                                                     args.publish, env, prepare_js, args.journey_driver, replay)
         except (OSError, ValueError):
             if not offscreen_error.is_file():
                 raise
-        if offscreen_error.is_file():
-            raise ValueError(offscreen_error.read_text())
+        fixture_error = offscreen_error.read_text() if offscreen_error.is_file() else None
+        replay_summary = proxy_result(replay) if replay is not None and replay.poll() is not None else None
+        if fixture_error and not (replay_summary and replay_summary.get("mismatch_count")):
+            raise ValueError(fixture_error)
+        if fixture_error:
+            cdp, status, bundle = None, 2, None
         valid = (output / "report.json").is_file()
         native = session / "native-port"
         result = {"mode": args.mode, "cdpEndpoint": cdp, "proxyListener": listener,
@@ -395,7 +407,9 @@ def run(args):
             if recorder.returncode != 0 or not summary.get("ok"):
                 result["error"] = summary.get("error", "Mimic recording failed")
         if replay is not None:
-            summary = proxy_result(replay)
+            summary = replay_summary if replay_summary is not None else proxy_result(replay)
+            if fixture_error:
+                result["fixtureError"] = fixture_error
             if "mismatch_count" not in summary:
                 result["error"] = "Mimic replay did not produce a summary"
             else:

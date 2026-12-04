@@ -38,7 +38,7 @@ from model_fixture import (
     ACCOUNT, LOADOUT_MODES, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
     organization_response, verify_loadout_state, verify_loadout_turns,
 )
-from queue_fixture import QUEUE_SETTINGS, verify_queue_delivery
+from queue_fixture import QUEUE_SETTINGS, isolate_queue_scope, verify_queue_delivery, verify_queue_scope
 
 HERE = Path(__file__).resolve().parent
 NATIVE_SHA256 = "cc7a9398cae89e819fda7485276b8e0c3382d2285460169790721d64558e56f7"
@@ -238,9 +238,11 @@ def main():
     scenarios.add_argument("--task-list", action="store_true")
     scenarios.add_argument("--plan-approval", action="store_true")
     scenarios.add_argument("--queue-resume", action="store_true")
+    scenarios.add_argument("--queue-scope", action="store_true", help="compare queue isolation across two tabs and restart")
     scenarios.add_argument("--tab-reset", action="store_true")
     parser.add_argument("--current-terminal", action="store_true", help="attach the active terminal screen with --terminal-attachment")
     args = parser.parse_args()
+    queue_resume = args.queue_resume or args.queue_scope
     if args.current_terminal and not args.terminal_attachment:
         parser.error("--current-terminal requires --terminal-attachment")
     root, binaries, rca_service, output = (path.resolve() for path in (args.seed, args.binaries, args.service, args.out))
@@ -280,7 +282,7 @@ def main():
         agent = folder / "agent"
         agent.mkdir()
         shutil.copy2(HERE / "queue-resume-agent/thread.json", agent)
-        provider_fixture = "queue-resume-agent" if args.queue_resume or args.mcp_status else "mapper-agent"
+        provider_fixture = "queue-resume-agent" if queue_resume or args.mcp_status else "mapper-agent"
         shutil.copy2(HERE / provider_fixture / "codex", agent)
         if args.mcp_status:
             (agent / "mcp-status-mode").write_text(args.mcp_status)
@@ -332,8 +334,10 @@ def main():
                 ("codex_executable_path", str(agent / "codex")),
                 ("local_control_plane_enabled", "false"),
                 *([("default_model", "gpt-5.6-terra")] if args.terra_default else []),
-                *(QUEUE_SETTINGS.items() if args.queue_resume else []),
+                *(QUEUE_SETTINGS.items() if queue_resume else []),
             ])
+        if args.queue_scope:
+            isolate_queue_scope(native_db)
         if args.voice:
             voice_fixture.configure(native_db, agent)
         if args.todo_mention:
@@ -474,7 +478,7 @@ def main():
             workflow = "mapper-task-list"
         if args.plan_approval:
             workflow = "mapper-plan-approval"
-        if args.queue_resume:
+        if queue_resume:
             workflow = "mapper-queue-resume"
         if args.tab_reset:
             workflow = "mapper-tab-reset"
@@ -512,15 +516,19 @@ def main():
         scripted_loadout = None
         capture_kind = (
             "mcp" if args.mcp_status else "composer-controls" if args.composer_controls
-            else "claude-controls" if args.claude_controls else "codex-controls" if args.codex_controls else None
+            else "claude-controls" if args.claude_controls else "codex-controls" if args.codex_controls
+            else "queue-scope" if args.queue_scope else None
         )
         for label in ("scripted", "reopened"):
             native, native_port = start_native("native-" + label)
             gateway, listener = gateway_at("gateway-" + label, native_port)
             verify_search = workflow == "mapper" and label == "reopened"
             journey = "mapper-reopened-search.lua" if verify_search else f"{workflow}-{label}.lua"
-            if args.queue_resume:
-                journey = "queue-resume.lua" if label == "scripted" else "queue-history.lua"
+            if queue_resume:
+                if args.queue_scope:
+                    journey = "queue-tab-scope.lua"
+                else:
+                    journey = "queue-resume.lua" if label == "scripted" else "queue-history.lua"
             if args.tab_reset and label == "scripted":
                 journey = "workspace-chat.lua"
             if args.mcp_status:
@@ -540,6 +548,8 @@ def main():
             if args.mcp_status and label == "scripted":
                 environment["WF_CONDUCTOR_FIXTURE_MCP_CREATE"] = "1"
                 environment["WF_CONDUCTOR_FIXTURE_ONE_CHAT"] = "1"
+            if args.queue_scope and label == "reopened":
+                environment["WF_CONDUCTOR_FIXTURE_QUEUE_SCOPE_REOPEN"] = "1"
             if args.terra_default:
                 environment["WF_CONDUCTOR_FIXTURE_CODEX_LABEL"] = "GPT-5.6 Terra"
             if args.codex_loadout:
@@ -660,7 +670,7 @@ def main():
                 else:
                     verify_reset(native_db, state, scripted_tabs)
 
-            if args.queue_resume:
+            if queue_resume:
                 verify_queue_delivery(agent / "turns.jsonl")
                 tabs = open_tab_state(native_db, state, provider_turns=2, cancels=1)
                 if label == "scripted":
@@ -669,6 +679,11 @@ def main():
                     assert tabs == scripted_tabs
                 with contextlib.closing(sqlite3.connect(native_db)) as db:
                     assert db.execute("SELECT COUNT(*) FROM session_messages_outbox").fetchone() == (0,)
+                    if args.queue_scope:
+                        active, _ = tabs
+                        prompts = db.execute("SELECT session_id, content FROM session_messages WHERE role = 'user'").fetchall()
+                        assert len(prompts) == 2 and all(chat == active for chat, _ in prompts)
+                        verify_queue_scope(corpus, active=active, reopened=label == "reopened")
 
             if args.file_mentions and label == "scripted":
                 workspaces, _ = workspace_chat_state(native_db)
@@ -730,9 +745,12 @@ def main():
         if args.composer_controls or args.claude_controls or args.codex_controls:
             print(json.dumps({"ok": True, **proof, "reopenedAfterGatewayRestart": True}), flush=True)
             return
-        if args.queue_resume:
-            print(json.dumps({"ok": True, "queueResume": True, "providerTurns": 2, "interrupts": 1,
-                              "reopenedAfterGatewayRestart": True}), flush=True)
+        if queue_resume:
+            proof = {"ok": True, "queueResume": True, "providerTurns": 2, "interrupts": 1,
+                     "reopenedAfterGatewayRestart": True}
+            if args.queue_scope:
+                proof["queueScope"] = True
+            print(json.dumps(proof), flush=True)
             return
         if args.plan_approval:
             active, _ = scripted_tabs

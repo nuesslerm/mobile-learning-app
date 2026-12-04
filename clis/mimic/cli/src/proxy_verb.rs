@@ -326,9 +326,9 @@ fn direction_name(direction: Dir) -> &'static str {
 }
 
 /// Waits until the run is stopped or its duration is spent, then up to three seconds for the connections still open.
-pub(super) fn serve_until(stop: &AtomicBool, duration: Option<u64>, live: &dyn Fn() -> u32) {
+pub(super) fn serve_until(stop: &AtomicBool, duration: Option<u64>, done: impl Fn() -> bool, live: impl Fn() -> u32) {
     let started = Instant::now();
-    while !stop.load(Ordering::SeqCst) {
+    while !stop.load(Ordering::SeqCst) && !done() {
         if duration.is_some_and(|limit| started.elapsed() >= Duration::from_secs(limit)) {
             break;
         }
@@ -393,7 +393,7 @@ pub fn proxy_verb(p: &Parsed) -> Done {
         std::fs::write(ready, format!("{note}\n")).map_err(|e| fail(format!("{ready}: {e}"), "name a writable --ready file"))?;
     }
     eprintln!("mimic proxy: listening on {bound}, forwarding to {public}, writing {out}");
-    serve_until(&stop, duration, &|| proxy.live());
+    serve_until(&stop, duration, || false, || proxy.live());
     drop(proxy);
     let mut recorder = recorder.lock().unwrap_or_else(|e| e.into_inner());
     recorder.footer();

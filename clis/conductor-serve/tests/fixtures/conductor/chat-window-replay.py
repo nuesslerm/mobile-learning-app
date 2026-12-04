@@ -37,7 +37,7 @@ from model_fixture import (
     ACCOUNT, LOADOUT_MODES, ACCOUNT_ALIAS, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
     organization_response, prepare_model_replay, verify_approval_capture, verify_loadout_capture, verify_loadout_state, verify_loadout_turns,
 )
-from queue_fixture import QUEUE_SETTINGS, verify_queue_delivery
+from queue_fixture import QUEUE_SETTINGS, isolate_queue_scope, verify_queue_delivery, verify_queue_scope
 
 
 HERE = Path(__file__).resolve().parent
@@ -329,13 +329,14 @@ def run(mode, args, cassette, attempt=None):
     terminal_current = getattr(args, "current_terminal", False)
     send_and_reopen = getattr(args, "send_and_reopen", False)
     terra_default = getattr(args, "terra_default", False)
+    queue_scope = getattr(args, "queue_scope", False)
     stock_queue_scope = getattr(args, "stock_queue_scope", False)
     stock_claude_retry = getattr(args, "stock_claude_retry", False)
     stock_claude_queue = getattr(args, "stock_claude_queue", False)
     stock_mcp = getattr(args, "stock_mcp", None)
     mcp = getattr(args, "mcp_status", None) or stock_mcp
     assistant_fork = getattr(args, "assistant_fork", False) or getattr(args, "stock_assistant_fork", False)
-    queue_resume = args.queue_resume or stock_queue_scope
+    queue_resume = args.queue_resume or queue_scope or stock_queue_scope
     composer = bool(attempt and attempt["flow"] == "composer-discovery")
     with fixture_directory(prefix="c3-chat-") as temporary, contextlib.ExitStack() as stack:
         trial = Path(temporary)
@@ -403,7 +404,10 @@ def run(mode, args, cassette, attempt=None):
             (agent / "closed-transcript").touch()
             (agent / "stock-profile").touch()
         state_context = FixtureState(fixture / "native/conductor.db", repository, worktrees, pinned_commit, git)
-        seeded_checkout = composer_controls_proof.seed_draft_workspace(state_context) if draft_restart or composer_controls or claude_controls or codex_controls else None
+        seeded = draft_restart or composer_controls or claude_controls or codex_controls or queue_scope
+        seeded_checkout = composer_controls_proof.seed_draft_workspace(state_context) if seeded else None
+        if queue_scope:
+            isolate_queue_scope(state_context.database)
         if stock_claude_retry or stock_claude_queue:
             from claude_retry_fixture import configure
 
@@ -509,7 +513,7 @@ def run(mode, args, cassette, attempt=None):
                 "--set", cassette, "--reply-path",
                 f"/fixture/trial={trial},/fixture/conductor={fixture},/fixture/reference={args.repository.parent}",
             ]
-            if claude_controls or codex_controls:
+            if claude_controls or codex_controls or queue_scope:
                 mode_options[-1] += f",/fixture/conductor/renderer/={fixture.resolve() / 'renderer'}/"
             if terminal_attachment:
                 mode_options[-1] += f",/fixture/conductor/native/={fixture.resolve() / 'native'}/"
@@ -549,7 +553,7 @@ def run(mode, args, cassette, attempt=None):
         prepare = trial / "prepare.js"
         prepare.write_text(expression)
         script = HERE / ("queue-resume.lua" if args.queue_resume else "chat-window.lua")
-        if stock_queue_scope:
+        if queue_scope or stock_queue_scope:
             script = HERE / "queue-tab-scope.lua"
         if stock_claude_retry:
             script = HERE / "claude-retry.lua"
@@ -625,7 +629,7 @@ def run(mode, args, cassette, attempt=None):
         if mcp and not stock_mcp:
             environment["WF_CONDUCTOR_FIXTURE_MCP_CREATE"] = "1"
             environment["WF_CONDUCTOR_FIXTURE_ONE_CHAT"] = "1"
-        if composer_controls or claude_controls or codex_controls:
+        if composer_controls or claude_controls or codex_controls or queue_scope:
             environment["WF_CONDUCTOR_FIXTURE_OPEN_CHAT"] = "1"
         if attempt:
             environment = {name: os.environ[name] for name in
@@ -837,6 +841,8 @@ def run(mode, args, cassette, attempt=None):
         if queue_resume:
             if mode == "reference":
                 verify_queue_delivery(fixture / "native/fixture-agent/turns.jsonl")
+                if queue_scope:
+                    verify_queue_scope(cassette)
             elif (fixture / "native/fixture-agent/turns.jsonl").exists():
                 raise RuntimeError("The offline queue replay invoked the fixture provider")
         if stock_claude_retry:
@@ -1225,6 +1231,7 @@ def main():
     modes.add_argument("--terminal-attachment", action="store_true", help="record and replay attaching a command from a different terminal")
     modes.add_argument("--send-and-reopen", action="store_true", help="record and replay two streamed reply segments and reopen the same transcript")
     modes.add_argument("--queue-resume", action="store_true", help="record the native queued follow-up scenario")
+    modes.add_argument("--queue-scope", action="store_true", help="compare two-tab queue isolation on stock and replay")
     modes.add_argument("--stock-queue-scope", action="store_true", help="record native queue isolation across two chat tabs")
     modes.add_argument("--stock-claude-retry", action="store_true", help="record retry of a failed stock Claude turn")
     modes.add_argument("--stock-claude-queue", action="store_true", help="record Stop and Resume on a stock Claude queue")
@@ -1325,7 +1332,7 @@ def main():
         if replay_http["http"]["matched"] != reference_http["http"] or replay_http["http"]["reused"]:
             raise ValueError("Offline replay did not consume each recorded snippet exchange exactly once")
         result["snippetHttp"] = replay_http
-    if args.queue_resume:
+    if args.queue_resume or args.queue_scope:
         result["queueResume"] = {"interrupts": 1, "queuedTurns": 1, "sameThread": True}
     print(json.dumps(result))
 

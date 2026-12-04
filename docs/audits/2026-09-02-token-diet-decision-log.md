@@ -5260,3 +5260,7 @@ The Codex shortcut case took 9.9 s on stock and 13.8 s offline for 18 inputs plu
 ### 2026-12-04 — Verify Stop and Resume from the existing queue cassette
 
 One local journey per mode, zero planner calls. The stock run passed 17 inputs in 13.3 s. Replay of the same cassette passed those inputs in 16.9 s with zero upstream connections. RCA took 14.3 s plus 0.9 s to reopen after restart. The fresh stock and replay pair took 13.9 s and 18.2 s. Reuse the failing cassette to verify each ordering fix and keep a fresh serial pair as a check on timing. Queue reads follow their own chat's writes, and cancellation notifications wait for Stop without waiting for unrelated requests.
+
+### 2026-12-04 — Verify queue isolation in two chats
+
+One local journey per mode, zero planner calls. Both seeded stock and offline runs passed 18 inputs in 20.6 s and 22.5 s. RCA passed 20 inputs in 22.7 s plus five inputs in 1.4 s after restart. Use the same seeded workspace on the stock and offline comparison to control name generation. The original workspace-creation capture remains useful as a second reference. A fail-fast negative probe stopped after one mismatch with zero upstream connections. The earlier replay of that input produced 2,136 mismatches while the client reconnected.

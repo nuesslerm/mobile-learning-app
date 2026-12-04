@@ -177,6 +177,7 @@ pub fn without_id(envelope: &Value) -> Value {
     conductor::normalize_sidecar_request_id(&mut copy);
     conductor::normalize_sidecar_trace(&mut copy);
     conductor::normalize_shell_exports(&mut copy);
+    conductor::normalize_workspace_session_read(&mut copy);
     if let Some(fields) = copy.as_object_mut() {
         fields.remove("id");
     }
@@ -211,6 +212,28 @@ mod tests {
         assert_ne!(recorded, key("Resume", trace));
         assert_ne!(recorded, key("Hold", "00-34343434343434343434343434343434-5656565656565656-00"));
         assert_ne!(recorded, key("Hold", "malformed"));
+    }
+
+    #[test]
+    fn given_a_workspace_session_query_when_the_workspace_id_repeats_then_the_replay_key_matches() {
+        // Given a recorded session read for one workspace.
+        let request = |parameters, ids| json!({"type":"invoke", "id":1, "cmd":"plugin:sql|select", "args":{
+            "query":format!("SELECT * FROM sessions WHERE (workspace_id IN ({parameters})) AND NOT EXISTS (SELECT 1 FROM workspaces WHERE workspaces.local_id = sessions.workspace_id AND (hosting_server_url IS NOT NULL AND hosting_server_url != '' AND hosting_server_url != '/'))"),
+            "values":ids
+        }});
+        let key = |value| keys().frame(&without_id(&value));
+        let recorded = key(request("?", json!(["workspace-a"])));
+
+        // When the renderer batches two reads for the same workspace, the query is equivalent.
+        assert_eq!(recorded, key(request("?,?", json!(["workspace-a","workspace-a"]))));
+        // Then a read covering a different workspace still has a different key.
+        assert_ne!(recorded, key(request("?,?", json!(["workspace-a","workspace-b"]))));
+        let cache = |parameters, ids| json!({"type":"invoke", "id":1, "cmd":"plugin:sql|select", "args":{
+            "db":"sqlite:cache.db", "query":format!("SELECT * FROM sessions WHERE workspace_id IN ({parameters})"),
+            "values":ids
+        }});
+        assert_eq!(key(cache("?", json!(["workspace-a"]))), key(cache("?,?", json!(["workspace-a","workspace-a"]))));
+
     }
 
     #[test]
