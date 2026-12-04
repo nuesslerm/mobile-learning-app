@@ -51,6 +51,7 @@ pub struct Script {
     request_bindings: HashMap<usize, Vec<String>>,
     workspace_preflights: Vec<WorkspacePreflight>,
     outbox_reads: HashMap<usize, OutboxRead>,
+    branch_reads: HashMap<usize, Vec<(usize, bool)>>,
     checkpoint_reads: HashMap<usize, CheckpointRead>,
 }
 
@@ -104,33 +105,57 @@ fn unbound_push(unit: &Unit) -> bool {
 
 fn gate_cancellation_pushes(units: &[Unit], delays: &mut HashMap<usize, (usize, u64)>) {
     let mut cancelled = HashMap::new();
+    let mut aborted = HashSet::new();
     for (index, unit) in units.iter().enumerate() {
         let Payload::Json(value) = &unit.payload else { continue };
         if unit.asked.is_some() {
             if let Some((chat, _)) = conductor::cancel_target(value) {
+                aborted.remove(&chat);
                 cancelled.insert(chat, index);
             } else if let Some(chat) = conductor::query_chat(value) {
                 cancelled.remove(&chat);
+                aborted.remove(&chat);
             }
         } else if unbound_push(unit) {
-            if let Some(cancel) = conductor::user_abort_chat(value).and_then(|chat| cancelled.get(&chat)) {
-                delays.entry(index).or_insert((*cancel, 0));
+            if let Some(chat) = conductor::user_abort_chat(value) {
+                if let Some(cancel) = cancelled.get(&chat) {
+                    aborted.insert(chat);
+                    delays.entry(index).or_insert((*cancel, 0));
+                }
+            } else if let Some(chat) = conductor::idle_status_chat(value).filter(|chat| aborted.remove(chat)) {
+                if let Some(cancel) = cancelled.remove(&chat) {
+                    delays.entry(index).or_insert((cancel, 0));
+                }
             }
         }
     }
 }
 
+#[derive(Default)]
 struct OutboxRead {
     requires_inserts: Vec<usize>,
     replaced_by_insert: Option<usize>,
     requires_deletes: Vec<usize>,
     replaced_by_deletes: Vec<usize>,
+    delivery_phase: Vec<(usize, bool)>,
+}
+
+fn outbox_delivery_phase(writes: &[(usize, &str)], request: usize, state: &str) -> impl Iterator<Item = (usize, bool)> {
+    let next = writes.partition_point(|(write, _)| *write < request);
+    let previous = writes[..next].last().filter(|(_, observed)| *observed == state);
+    let supersedes = writes[next..].iter().find(|(_, observed)| *observed != state);
+    let previous = previous.map(|(write, _)| (*write, true));
+    let supersedes = supersedes.map(|(write, _)| (*write, false));
+    previous.into_iter().chain(supersedes)
 }
 
 fn outbox_reads(units: &[Unit]) -> HashMap<usize, OutboxRead> {
     let mut inserts = HashMap::new();
     let mut pending = HashMap::new();
     let mut pending_deletes = HashMap::new();
+    let mut pending_updates = HashMap::new();
+    let mut updates: HashMap<(bool, &str), Vec<(usize, &str)>> = HashMap::new();
+    let mut pause_reads = Vec::new();
     let mut deleted = HashMap::new();
     let mut snapshots = Vec::new();
     let mut visible_inserts: HashMap<&str, HashSet<usize>> = HashMap::new();
@@ -142,7 +167,14 @@ fn outbox_reads(units: &[Unit]) -> HashMap<usize, OutboxRead> {
                 inserts.entry(keys).or_insert(index);
             }
             if let Some(chat) = conductor::outbox_snapshot_chat(value) {
-                pending.insert(id, (index, chat));
+                pending.insert(id, (index, chat, false));
+            } else if let Some(chat) = conductor::outbox_pause_chat(value) {
+                pending.insert(id, (index, chat, true));
+            }
+            if let Some((message, state)) = conductor::updated_outbox_state(value) {
+                pending_updates.insert(id, ((false, message), state, index));
+            } else if let Some((chat, state)) = conductor::updated_outbox_pause(value) {
+                pending_updates.insert(id, ((true, chat), state, index));
             }
             if let Some(message) = conductor::deleted_outbox_message(value) {
                 pending_deletes.insert(id, (message, index));
@@ -151,15 +183,23 @@ fn outbox_reads(units: &[Unit]) -> HashMap<usize, OutboxRead> {
             if let Some((message, request)) = pending_deletes.remove(id).filter(|_| value["ok"] == true) {
                 deleted.entry(message).or_insert(request);
             }
-            let Some((request, chat)) = pending.remove(id) else { continue };
+            if let Some((message, state, request)) = pending_updates.remove(id).filter(|_| value["ok"] == true) {
+                updates.entry(message).or_default().push((request, state));
+            }
+            let Some((request, chat, paused)) = pending.remove(id) else { continue };
             let Some(rows) = value["result"].as_array().filter(|_| value["ok"] == true) else { continue };
+            if paused {
+                let state = if rows.iter().any(|row| !row["paused_at"].is_null()) { "paused" } else { "active" };
+                pause_reads.push((request, chat, state));
+                continue;
+            }
             let requires_inserts: Vec<_> = rows.iter().filter_map(|row| {
                 let message = row["message_id"].as_str()?;
                 inserts.get(&(chat, message)).copied()
             }).collect();
             if rows.is_empty() || !requires_inserts.is_empty() {
                 visible_inserts.entry(chat).or_default().extend(&requires_inserts);
-                snapshots.push((request, chat, requires_inserts));
+                snapshots.push((request, chat, requires_inserts, rows));
             }
         }
     }
@@ -167,7 +207,10 @@ fn outbox_reads(units: &[Unit]) -> HashMap<usize, OutboxRead> {
         let delete = *deleted.get(message)?;
         (delete > insert).then_some((insert, delete))
     }).collect();
-    snapshots.into_iter().map(|(request, chat, requires_inserts)| {
+    for writes in updates.values_mut() {
+        writes.sort_unstable_by_key(|(index, _)| *index);
+    }
+    snapshots.into_iter().map(|(request, chat, requires_inserts, rows)| {
         let inserts = &visible_inserts[chat];
         let replaced_by_insert = if requires_inserts.is_empty() {
             inserts.iter().copied().filter(|insert| *insert > request).min()
@@ -178,7 +221,55 @@ fn outbox_reads(units: &[Unit]) -> HashMap<usize, OutboxRead> {
             .filter(|delete| *delete < request).collect();
         let replaced_by_deletes = requires_inserts.iter()
             .filter_map(|insert| deletes_by_insert.get(insert).copied()).collect();
-        (request, OutboxRead { requires_inserts, replaced_by_insert, requires_deletes, replaced_by_deletes })
+        let delivery_phase = rows.iter().filter_map(|row| {
+            let state = row["state"].as_str()?;
+            let writes = updates.get(&(false, row["message_id"].as_str()?))?;
+            Some(outbox_delivery_phase(writes, request, state))
+        }).flatten().collect();
+        (request, OutboxRead { requires_inserts, replaced_by_insert, requires_deletes, replaced_by_deletes, delivery_phase })
+    }).chain(pause_reads.into_iter().filter_map(|(request, chat, state)| {
+        let writes = updates.get(&(true, chat))?;
+        let delivery_phase = outbox_delivery_phase(writes, request, state).collect();
+        Some((request, OutboxRead { delivery_phase, ..OutboxRead::default() }))
+    })).collect()
+}
+
+fn branch_reads(units: &[Unit]) -> HashMap<usize, Vec<(usize, bool)>> {
+    let mut pending_renames = HashMap::new();
+    let mut pending_probes = HashMap::new();
+    let mut renames: HashMap<&str, Vec<(usize, &str, &str)>> = HashMap::new();
+    let mut probes = Vec::new();
+    for (index, unit) in units.iter().enumerate() {
+        let Payload::Json(value) = &unit.payload else { continue };
+        let Some(id) = unit.rid.as_deref() else { continue };
+        if unit.asked.is_some() {
+            if let Some((directory, before, after)) = conductor::workspace_branch_change(value) {
+                pending_renames.insert(id, (directory, index, before, after));
+            }
+            if let Some(directory) = conductor::workspace_branch_probe(value) {
+                pending_probes.insert(id, (directory, index));
+            }
+        } else if conductor::kind(value) == Some("response") {
+            let rename = pending_renames.remove(id);
+            let probe = pending_probes.remove(id);
+            if value["ok"] != true || value["result"]["code"] != 0 { continue; }
+            if let Some((directory, request, before, after)) = rename {
+                renames.entry(directory).or_default().push((request, before, after));
+            }
+            if let Some((directory, request)) = probe {
+                if let Some(branch) = value["result"]["stdout"].as_str() {
+                    probes.push((directory, request, branch.trim_end()));
+                }
+            }
+        }
+    }
+    probes.into_iter().filter_map(|(directory, request, branch)| {
+        let changes = renames.get(directory)?;
+        let previous = changes.iter().filter(|(index, _, _)| *index < request).max_by_key(|(index, _, _)| *index)
+            .filter(|(_, _, after)| *after == branch).map(|(index, _, _)| (*index, true));
+        let next = changes.iter().filter(|(index, _, _)| *index > request).min_by_key(|(index, _, _)| *index)
+            .filter(|(_, before, _)| *before == branch).map(|(index, _, _)| (*index, false));
+        Some((request, previous.into_iter().chain(next).collect()))
     }).collect()
 }
 
@@ -331,8 +422,9 @@ impl Script {
         }
         let workspace_preflights = workspace_preflights(&units, keys);
         let outbox_reads = outbox_reads(&units);
+        let branch_reads = branch_reads(&units);
         let checkpoint_reads = checkpoint_reads(&units);
-        Script { interaction, id: it.id.clone(), correlated, units, push_delays, push_dependencies, request_bindings, workspace_preflights, outbox_reads, checkpoint_reads }
+        Script { interaction, id: it.id.clone(), correlated, units, push_delays, push_dependencies, request_bindings, workspace_preflights, outbox_reads, branch_reads, checkpoint_reads }
     }
 }
 
@@ -537,6 +629,7 @@ impl Session {
         let workspace = conductor::WorkspaceIdentity::from_insert(envelope);
         let inserted_chat = conductor::inserted_chat(envelope);
         let cancel_target = conductor::cancel_target(envelope);
+        let outbox_chat = conductor::outbox_snapshot_chat(envelope).or_else(|| conductor::outbox_pause_chat(envelope));
         let preflight_candidate = probe.as_ref().and_then(|probe| {
             let mut masked = normalized.clone();
             probe.mask(&mut masked)?;
@@ -554,11 +647,24 @@ impl Session {
         let candidates: Vec<Candidate> = recorded.iter().enumerate().filter_map(|(at, (s, u, asked))| {
             let used = self.used.contains(&(*s, *u));
             let payload = &scripts[*s].units[*u].payload;
+            if let Some(chat) = outbox_chat {
+                let Payload::Json(recorded) = payload else { return None };
+                let recorded_chat = conductor::outbox_snapshot_chat(recorded).or_else(|| conductor::outbox_pause_chat(recorded))?;
+                if self.request_values.text(recorded_chat) != chat {
+                    return None;
+                }
+            }
             if scripts[*s].outbox_reads.get(u).is_some_and(|read| {
                 read.requires_inserts.iter().any(|write| !self.used.contains(&(*s, *write)))
                     || read.replaced_by_insert.is_some_and(|write| self.used.contains(&(*s, write)))
                     || read.requires_deletes.iter().any(|write| !self.used.contains(&(*s, *write)))
                     || read.replaced_by_deletes.iter().any(|write| self.used.contains(&(*s, *write)))
+                    || read.delivery_phase.iter().any(|(write, required)| self.used.contains(&(*s, *write)) != *required)
+            }) {
+                return None;
+            }
+            if scripts[*s].branch_reads.get(u).is_some_and(|phase| {
+                phase.iter().any(|(write, required)| self.used.contains(&(*s, *write)) != *required)
             }) {
                 return None;
             }
@@ -675,8 +781,8 @@ impl Session {
                     conductor::renamed_workspace_branch(recorded),
                     conductor::renamed_workspace_branch(envelope),
                 ) {
-                    self.workspace_requests.bind_whole(to, from);
-                    self.request_values.bind_whole(from, to);
+                    self.workspace_requests.bind(to, from);
+                    self.request_values.bind(from, to);
                 }
                 if let (Some(from), Some(to)) = (
                     conductor::artifact_comment_ids(recorded),
@@ -740,11 +846,12 @@ impl Session {
             });
             let unasked = own.units.iter().enumerate().find(|(i, u)| unbound_push(u) && !self.pushed.contains_key(i));
             let pushed = unasked.filter(|(unit, _)| {
+                let delay = own.push_delays.get(unit);
                 let ready = own.push_dependencies.get(unit).map_or_else(
-                    || self.open(own, None, *unit, quiet),
+                    || delay.is_some_and(|(_, ms)| *ms == 0) || self.open(own, None, *unit, quiet),
                     |requests| requests.iter().all(|request| self.satisfied.contains(request)),
                 );
-                ready && own.push_delays.get(unit).is_none_or(|(after, delay)| {
+                ready && delay.is_none_or(|(after, delay)| {
                     if *delay == 0 {
                         self.satisfied.contains(after)
                     } else {
@@ -1087,6 +1194,120 @@ mod tests {
         let mut live = Session::new(0, Vec::new(), "c2".into(), 0);
         assert_eq!(request(&mut live, insert(21)), [reply(21, json!([1,1]))]);
         assert_eq!(request(&mut live, read(22)), [reply(22, ready)]);
+    }
+
+    #[test]
+    fn given_a_paused_queue_when_replaying_then_the_pause_stays_visible_until_resume() {
+        // Given a queue whose pause is cleared later by the renderer.
+        let chat = "24b71d45-3f93-4c97-9435-c76d41472a52";
+        let read = |id| json!({"type":"invoke", "id":id, "cmd":"plugin:sql|select", "args":{
+            "query":"SELECT paused_at FROM session_messages_outbox_state WHERE session_id = ?", "values":[chat]
+        }});
+        let write = |id, paused: Value| json!({"type":"invoke", "id":id, "cmd":"plugin:sql|execute", "args":{
+            "query":"INSERT OR REPLACE INTO session_messages_outbox_state (session_id, paused_at, updated_at) VALUES (?, ?, ?)",
+            "values":[chat, paused, "2026-12-04T11:00:00Z"]
+        }});
+        let reply = |id, result| json!({"type":"response", "id":id, "ok":true, "result":result});
+        let paused = json!("2026-12-04T11:00:00Z");
+        let (scripts, keys) = script(vec![
+            frame(Dir::C2s, read(1)), frame(Dir::S2c, reply(1, json!([]))),
+            frame(Dir::C2s, write(2, paused.clone())), frame(Dir::S2c, reply(2, json!([1, 1]))),
+            frame(Dir::C2s, read(3)), frame(Dir::S2c, reply(3, json!([{"paused_at":paused}]))),
+            frame(Dir::C2s, write(4, Value::Null)), frame(Dir::S2c, reply(4, json!([1, 2]))),
+            frame(Dir::C2s, read(5)), frame(Dir::S2c, reply(5, json!([{"paused_at":null}]))),
+        ]);
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+        let mut request = |payload| {
+            assert!(live.client(&scripts, &Payload::Json(payload), &keys, 100).is_empty());
+            sent(&live.due(&scripts, 400, 300))
+        };
+        // When the renderer probes while it is still paused.
+        assert_eq!(request(read(11)), [reply(11, json!([]))]);
+        assert_eq!(request(write(12, paused.clone())), [reply(12, json!([1, 1]))]);
+        for id in [13, 14] {
+            assert_eq!(request(read(id)), [reply(id, json!([{"paused_at":paused}]))]);
+        }
+        // Then only the resume write clears the pause.
+        assert_eq!(request(write(15, Value::Null)), [reply(15, json!([1, 2]))]);
+        assert_eq!(request(read(16)), [reply(16, json!([{"paused_at":null}]))]);
+    }
+
+    #[test]
+    fn given_a_workspace_rename_when_replaying_then_the_branch_probe_follows_the_rename() {
+        // Given a Git branch probe before and after a recorded rename.
+        let shell = |id, operation: &str| {
+            let command = format!("cd \"/fixture/workspaces/macau\" && {operation}");
+            json!({"type":"invoke","id":id,"cmd":"execute_shell_command","args":{"command":command,"resourceCommand":command}})
+        };
+        let read = |id| shell(id, "git -c core.quotePath=false branch --show-current");
+        let rename = |id| shell(id, "git branch -m 'macau/czyt2' 'macau/held-turn-start'");
+        let reply = |id, stdout| json!({"type":"response","id":id,"ok":true,"result":{"code":0,"stdout":stdout}});
+        let (scripts, keys) = script(vec![
+            frame(Dir::C2s, read(1)), frame(Dir::S2c, reply(1, "macau/czyt2\n")),
+            frame(Dir::C2s, rename(2)), frame(Dir::S2c, reply(2, "")),
+            frame(Dir::C2s, read(3)), frame(Dir::S2c, reply(3, "macau/held-turn-start\n")),
+        ]);
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+        let mut request = |payload| {
+            assert!(live.client(&scripts, &Payload::Json(payload), &keys, 100).is_empty());
+            sent(&live.due(&scripts, 400, 300))
+        };
+        // When the renderer probes twice before renaming.
+        assert_eq!(request(read(11)), [reply(11, "macau/czyt2\n")]);
+        assert_eq!(request(read(12)), [reply(12, "macau/czyt2\n")]);
+        // Then the renamed branch remains current on subsequent reads.
+        assert_eq!(request(rename(13)), [reply(13, "")]);
+        assert_eq!(request(read(14)), [reply(14, "macau/held-turn-start\n")]);
+        assert_eq!(request(read(15)), [reply(15, "macau/held-turn-start\n")]);
+    }
+
+    #[test]
+    fn given_a_queued_message_when_replaying_then_reads_follow_its_delivery_state() {
+        // Given a message that is queued, sent, and put back in the queue.
+        let chat = "24b71d45-3f93-4c97-9435-c76d41472a52";
+        let message = "cdbe0010-9f21-4634-ae7a-d38af363a4b2";
+        let read = |id| json!({"type":"invoke", "id":id, "cmd":"plugin:sql|select", "args":{
+            "query":"SELECT * FROM session_messages_outbox WHERE session_id = ? ORDER BY COALESCE(queue_order, 0) ASC, created_at ASC, message_id ASC",
+            "values":[chat]
+        }});
+        let insert = json!({"type":"invoke", "id":1, "cmd":"plugin:sql|execute", "args":{
+            "query":"INSERT OR IGNORE INTO session_messages_outbox (message_id, session_id) VALUES (?, ?)",
+            "values":[message, chat]
+        }});
+        let update = |id, state| json!({"type":"invoke", "id":id, "cmd":"plugin:sql|execute", "args":{
+            "query":"UPDATE session_messages_outbox SET state = ? WHERE message_id = ?", "values":[state, message]
+        }});
+        let sibling = "87e9588c-89e2-4962-810d-37a635d66971";
+        let mut sibling_read = read(7);
+        sibling_read["args"]["values"][0] = json!(sibling);
+        let row = |state| json!([{"message_id":message,"session_id":chat,"state":state}]);
+        let reply = |id, result: Value| json!({"type":"response", "id":id, "ok":true, "result":result});
+        let (scripts, keys) = script(vec![
+            frame(Dir::C2s, insert.clone()), frame(Dir::S2c, reply(1, json!([1, 1]))),
+            frame(Dir::C2s, read(2)), frame(Dir::S2c, reply(2, row("ready"))),
+            frame(Dir::C2s, update(3, "sending")), frame(Dir::S2c, reply(3, json!([1, 1]))),
+            frame(Dir::C2s, read(4)), frame(Dir::S2c, reply(4, row("sending"))),
+            frame(Dir::C2s, update(5, "ready")), frame(Dir::S2c, reply(5, json!([1, 1]))),
+            frame(Dir::C2s, read(6)), frame(Dir::S2c, reply(6, row("ready"))),
+            frame(Dir::C2s, sibling_read.clone()), frame(Dir::S2c, reply(7, json!([]))),
+        ]);
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+        let mut request = |payload| {
+            assert!(live.client(&scripts, &Payload::Json(payload), &keys, 100).is_empty());
+            sent(&live.due(&scripts, 400, 300))
+        };
+        assert_eq!(request(insert), [reply(1, json!([1, 1]))]);
+
+        // When the renderer reads twice before it writes, both reads still see the ready message.
+        for id in [21, 22] {
+            assert_eq!(request(read(id)), [reply(id, row("ready"))]);
+        }
+        // Then each chat sees only its own queue and each write advances its state.
+        assert_eq!(request(sibling_read), [reply(7, json!([]))]);
+        assert_eq!(request(update(23, "sending")), [reply(23, json!([1, 1]))]);
+        assert_eq!(request(read(24)), [reply(24, row("sending"))]);
+        assert_eq!(request(update(25, "ready")), [reply(25, json!([1, 1]))]);
+        assert_eq!(request(read(26)), [reply(26, row("ready"))]);
     }
 
     #[test]
@@ -1461,10 +1682,13 @@ mod tests {
         let partial = event("sessionEventNotification", json!({"id":"chat-a","event":{"turnId":"turn-a","type":"agent"}}));
         let state = event("sessionStateNotification", json!({"id":"chat-a","updatedLiveState":{"error":"aborted by user"}}));
         let terminal = event("queryError", json!({"id":"chat-a","error":"aborted by user"}));
+        let idle = event("sessionStatusNotification", json!({"id":"chat-a","status":"idle"}));
         let (scripts, keys) = script(vec![
             frame(Dir::C2s, query(1)), frame(Dir::S2c, reply(1)), frame(Dir::S2c, partial.clone()),
-            frame(Dir::C2s, cancel(2)), frame(Dir::S2c, reply(2)), frame(Dir::S2c, state.clone()),
-            frame(Dir::S2c, terminal.clone()),
+            frame(Dir::C2s, cancel(2)), frame(Dir::S2c, reply(2)),
+            frame(Dir::C2s, json!({"type":"invoke","id":3,"cmd":"unrelated_read","args":{}})),
+            frame(Dir::S2c, reply(3)), frame(Dir::S2c, state.clone()),
+            frame(Dir::S2c, terminal.clone()), frame(Dir::S2c, idle.clone()),
         ]);
         let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
 
@@ -1472,7 +1696,7 @@ mod tests {
         assert_eq!(sent(&live.due(&scripts, 3000, 300)), [reply(10), partial]);
 
         assert!(live.client(&scripts, &Payload::Json(cancel(20)), &keys, 3100).is_empty());
-        assert_eq!(sent(&live.due(&scripts, 3100, 300)), [reply(20), state, terminal]);
+        assert_eq!(sent(&live.due(&scripts, 3100, 300)), [reply(20), state, terminal, idle]);
     }
 
     #[test]

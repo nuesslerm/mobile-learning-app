@@ -302,6 +302,19 @@ pub(super) fn user_abort_chat(value: &Value) -> Option<String> {
         .then(|| params["id"].as_str().map(str::to_owned)).flatten()
 }
 
+pub(super) fn idle_status_chat(value: &Value) -> Option<String> {
+    if kind(value) != Some("event") || value["event"] != "rpc_from_sidecar" {
+        return None;
+    }
+    let message: Value = serde_json::from_str(value["payload"]["line"].as_str()?).ok()?;
+    if message["jsonrpc"] != "2.0" || message["method"] != "sessionStatusNotification"
+        || message["params"]["status"] != "idle"
+    {
+        return None;
+    }
+    message["params"]["id"].as_str().map(str::to_owned)
+}
+
 pub(super) fn normalize_sidecar_trace(value: &mut Value) {
     let Some(mut message) = sidecar_call(value) else { return };
     let trace_field = match message["method"].as_str() {
@@ -380,6 +393,42 @@ pub(super) fn inserted_outbox_message(value: &Value) -> Option<(&str, &str)> {
         return None;
     }
     Some((value["args"]["values"][1].as_str()?, value["args"]["values"][0].as_str()?))
+}
+
+pub(super) fn outbox_pause_chat(value: &Value) -> Option<&str> {
+    if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|select"
+        || !value["args"]["query"].as_str()?.split_whitespace().eq(
+            "SELECT paused_at FROM session_messages_outbox_state WHERE session_id = ?".split_whitespace())
+    {
+        return None;
+    }
+    let [chat] = value["args"]["values"].as_array()?.as_slice() else { return None };
+    chat.as_str()
+}
+
+pub(super) fn updated_outbox_pause(value: &Value) -> Option<(&str, &str)> {
+    if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|execute" {
+        return None;
+    }
+    let sql = value["args"]["query"].as_str()?.split_whitespace().collect::<Vec<_>>().join(" ");
+    if sql != "INSERT OR REPLACE INTO session_messages_outbox_state ( session_id, paused_at, updated_at ) VALUES (?, ?, ?)"
+        && sql != "INSERT OR REPLACE INTO session_messages_outbox_state (session_id, paused_at, updated_at) VALUES (?, ?, ?)"
+    {
+        return None;
+    }
+    let [chat, paused, _] = value["args"]["values"].as_array()?.as_slice() else { return None };
+    Some((chat.as_str()?, if paused.is_null() { "active" } else { "paused" }))
+}
+
+pub(super) fn updated_outbox_state(value: &Value) -> Option<(&str, &str)> {
+    const QUERY: &str = "UPDATE session_messages_outbox SET state = ? WHERE message_id = ?";
+    if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|execute"
+        || !value["args"]["query"].as_str()?.split_whitespace().eq(QUERY.split_whitespace())
+    {
+        return None;
+    }
+    let [state, message] = value["args"]["values"].as_array()?.as_slice() else { return None };
+    Some((message.as_str()?, state.as_str()?))
 }
 
 pub(super) fn deleted_outbox_message(value: &Value) -> Option<&str> {
@@ -511,18 +560,29 @@ pub fn normalize_shell_exports(value: &mut Value) {
     }
 }
 
-fn workspace_branch_rename(command: &str) -> Option<(&str, &str)> {
+fn workspace_branch_rename(command: &str) -> Option<(&str, &str, &str)> {
     let (directory, refs) = command.strip_prefix("cd \"")?.split_once("\" && git branch -m '")?;
-    let (_, renamed) = refs.split_once("' '")?;
-    Some((directory, renamed.strip_suffix('\'')?))
+    let (previous, renamed) = refs.split_once("' '")?;
+    Some((directory, previous, renamed.strip_suffix('\'')?))
 }
 
-pub(super) fn renamed_workspace_branch(invoke: &Value) -> Option<&str> {
+pub(super) fn workspace_branch_change(invoke: &Value) -> Option<(&str, &str, &str)> {
     if kind(invoke) != Some("invoke") || invoke["cmd"] != "execute_shell_command" {
         return None;
     }
-    let (_, branch) = workspace_branch_rename(invoke["args"]["resourceCommand"].as_str()?)?;
-    Some(branch)
+    workspace_branch_rename(invoke["args"]["resourceCommand"].as_str()?)
+}
+
+pub(super) fn renamed_workspace_branch(invoke: &Value) -> Option<&str> {
+    workspace_branch_change(invoke).map(|(_, _, branch)| branch)
+}
+
+pub(super) fn workspace_branch_probe(invoke: &Value) -> Option<&str> {
+    if kind(invoke) != Some("invoke") || invoke["cmd"] != "execute_shell_command" {
+        return None;
+    }
+    invoke["args"]["resourceCommand"].as_str()?.strip_prefix("cd \"")?
+        .strip_suffix("\" && git -c core.quotePath=false branch --show-current")
 }
 
 pub(super) fn bind_workspace_branch_tail(raw: &Value, request: &mut Value, bindings: &super::bindings::Bindings) -> Option<()> {
@@ -536,7 +596,7 @@ pub(super) fn bind_workspace_branch_tail(raw: &Value, request: &mut Value, bindi
         let tail = "' --state all --json state";
         (directory, head.strip_suffix(tail)?, tail)
     } else {
-        let (directory, renamed) = workspace_branch_rename(body)?;
+        let (directory, _, renamed) = workspace_branch_rename(body)?;
         (directory, renamed, "'")
     };
     let (name, suffix) = head.split_once('/')?;

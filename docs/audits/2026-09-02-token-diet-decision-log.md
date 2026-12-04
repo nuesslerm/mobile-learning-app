@@ -5256,3 +5256,7 @@ One local stock and offline run, zero planner calls. Both entered a two-line dra
 One local journey per mode, zero planner calls. The 40-input Claude case took 17.4 s on stock and 25.5 s offline. RCA took 19.3 s plus 1.5 s for restart. Keep model capability and both settings transitions together to verify four delivered prompts and both chat identities in one run. Replay restores renderer paths with their resolved macOS spelling to match recorded event writes.
 
 The Codex shortcut case took 9.9 s on stock and 13.8 s offline for 18 inputs plus five trusted key presses each. RCA took 11.6 s plus 1.0 s for restart. Keep effort, Fast and Plan in one two-turn case so the provider can verify the exact settings sequence on a single thread.
+
+### 2026-12-04 — Verify Stop and Resume from the existing queue cassette
+
+One local journey per mode, zero planner calls. The stock run passed 17 inputs in 13.3 s. Replay of the same cassette passed those inputs in 16.9 s with zero upstream connections. RCA took 14.3 s plus 0.9 s to reopen after restart. The fresh stock and replay pair took 13.9 s and 18.2 s. Reuse the failing cassette to verify each ordering fix and keep a fresh serial pair as a check on timing. Queue reads follow their own chat's writes, and cancellation notifications wait for Stop without waiting for unrelated requests.
