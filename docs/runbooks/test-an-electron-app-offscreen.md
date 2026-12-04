@@ -73,6 +73,12 @@ python3 "$recovery" reconnect mapper "$seed" "$binaries" "$binaries/rca-service"
 
 The relay holds the replacement socket until the provider emits the outage item. Stock and offline show the first and final items. The RCA mapper resumes from its last delivered sequence, delivers the outage item once before the final item, and restores all three items after restart.
 
+### Same-user parallel replay qualification
+
+The direct Codex goal and Goal picker journeys matched their serial input sequences when two offline workers ran together. The concurrent recordings are `run-9e3ad313fdad1240` and `run-64f4db9dccbb2ea0`. Both finished with zero mismatches, upstream connections or provider turns. The corresponding RCA workers passed the same scripted and restart sequences as their serial controls and each kept one provider turn in its own thread. The four RCA reports are `run-bd3ce7576771a504`, `run-dd1dd958fc667cc7`, `run-c62deeb62d6911ed` and `run-36761479809768da`.
+
+A third worker deliberately waited for an element that never appeared. Its supervisor timed it out after 20 seconds. The direct and Goal picker workers still passed with zero mismatches or upstream connections. Sampled process-tree peak RSS ranged from 1.35 to 1.62 GiB per worker. The held profile was removed, all sampled worker processes exited, and all checked app and proxy listeners closed. The successful sibling recordings are `run-d8a2540f4783dc68` and `run-e1521e741b6085c6`. The held worker's report is `run-df881b62b06e9cb5`. This trial used separate disposable profiles and ports under one user. The isolated pool comparison requires two provisioned accounts.
+
 ### Transparent routing qualification
 
 The 4 December 2026 Mac qualification on Conductor 0.101.2 preserved the native companion's announced port while keeping Mimic on a separate port. A disposable upstream received two HTTP requests and one WebSocket exchange through the recorder. Offline replay returned all three with zero mismatches and zero upstream connections. An unrelated loopback listener stayed direct, and the original route was restored after normal exit, timeout, and killing the launcher.

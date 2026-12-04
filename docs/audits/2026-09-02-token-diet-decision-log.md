@@ -5310,3 +5310,7 @@ One accepted local journey per mode, zero planner calls. Stock and offline took 
 ### 2026-12-04 — Verify the iOS device-network entry point
 
 One isolated CLI flow took 0.19 s and one live Wi-Fi proxy snapshot took 3.18 s on the Mac. Both used zero planner calls. The previous entry point exited before parsing its command because it looked under the wrong source directory. Verify the import from a separate working directory and keep the live snapshot and certificate checks on the disposable simulator.
+
+### 2026-12-04 — Compare same-user parallel goal replay
+
+The direct goal and Goal picker commands finished concurrently in 25.78 s and 26.84 s with zero planner calls, replay mismatches or upstream connections. Concurrent RCA runs including restart took 45.25 s and 38.85 s and kept one provider turn in each original thread. A 20-second timeout removed a third worker while both siblings completed. Reuse verified serial cassettes for the offline comparison and contain each worker's timeout within its own disposable profile.
