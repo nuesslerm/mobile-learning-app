@@ -50,6 +50,7 @@ pub struct Script {
     request_bindings: HashMap<usize, Vec<String>>,
     workspace_preflights: Vec<WorkspacePreflight>,
     outbox_reads: HashMap<usize, OutboxRead>,
+    checkpoint_reads: HashMap<usize, CheckpointRead>,
 }
 
 struct WorkspacePreflight {
@@ -165,6 +166,48 @@ fn outbox_reads(units: &[Unit]) -> HashMap<usize, OutboxRead> {
     reads
 }
 
+struct CheckpointRead {
+    creation: usize,
+    after_creation: bool,
+}
+
+fn checkpoint_reads(units: &[Unit]) -> HashMap<usize, CheckpointRead> {
+    let mut created = HashMap::new();
+    let mut pending = HashMap::new();
+    let mut probes = Vec::new();
+    let mut found = HashSet::new();
+    for (index, unit) in units.iter().enumerate() {
+        let Payload::Json(value) = &unit.payload else { continue };
+        if unbound_push(unit) {
+            if let Some(checkpoint) = conductor::end_checkpoint_created(value) {
+                created.entry(checkpoint).or_insert(index);
+            }
+            continue;
+        }
+        let Some(id) = unit.rid.as_deref() else { continue };
+        if unit.asked.is_some() {
+            if let Some(reference) = conductor::end_checkpoint_ref_probe(value) {
+                pending.insert(id, (index, reference));
+            }
+        } else if conductor::kind(value) == Some("response") {
+            let Some((request, reference)) = pending.remove(id) else { continue };
+            let result = &value["result"];
+            let code = result["code"].as_i64();
+            if value["ok"] != true || !matches!(code, Some(0 | 1)) || result["stdout"] != "" || result["stderr"] != "" {
+                continue;
+            }
+            if code == Some(0) && created.get(reference.1).is_some_and(|creation| *creation < request) {
+                found.insert(reference);
+            }
+            probes.push((request, reference));
+        }
+    }
+    probes.into_iter().filter_map(|(request, reference)| {
+        let creation = *created.get(reference.1)?;
+        found.contains(&reference).then_some((request, CheckpointRead { creation, after_creation: request > creation }))
+    }).collect()
+}
+
 fn unit(step: usize, dir: Dir, payload: Payload) -> Unit {
     Unit { step, dir, payload, rid: None, asked: None, key: None, tag: String::new(), close: None }
 }
@@ -243,7 +286,8 @@ impl Script {
         }
         let workspace_preflights = workspace_preflights(&units, keys);
         let outbox_reads = outbox_reads(&units);
-        Script { interaction, id: it.id.clone(), correlated, units, push_delays, request_bindings, workspace_preflights, outbox_reads }
+        let checkpoint_reads = checkpoint_reads(&units);
+        Script { interaction, id: it.id.clone(), correlated, units, push_delays, request_bindings, workspace_preflights, outbox_reads, checkpoint_reads }
     }
 }
 
@@ -468,6 +512,11 @@ impl Session {
             if scripts[*s].outbox_reads.get(u).is_some_and(|read| {
                 read.requires_inserts.iter().any(|write| !self.used.contains(&(*s, *write)))
                     || read.replaced_by_insert.is_some_and(|write| self.used.contains(&(*s, write)))
+            }) {
+                return None;
+            }
+            if *s == self.script && scripts[*s].checkpoint_reads.get(u).is_some_and(|read| {
+                self.pushed.contains_key(&read.creation) != read.after_creation
             }) {
                 return None;
             }
@@ -986,6 +1035,46 @@ mod tests {
         let mut live = Session::new(0, Vec::new(), "c2".into(), 0);
         assert_eq!(request(&mut live, insert(21)), [reply(21, json!([1,1]))]);
         assert_eq!(request(&mut live, read(22)), [reply(22, ready)]);
+    }
+
+    #[test]
+    fn given_a_checkpoint_notification_when_the_first_probe_follows_it_then_replay_returns_the_existing_ref() {
+        // Given a recorded checkpoint probe failed before creation and succeeded afterward.
+        let checkpoint = "session-24b71d45-3f93-4c97-9435-c76d41472a52-turn-cdbe0010-9f21-4634-ae7a-d38af363a4b2-end";
+        let probe = |id, repository| {
+            let command = format!(r#"cd "{repository}" && git -c core.quotePath=false show-ref --verify --quiet 'refs/conductor-checkpoints/{checkpoint}'"#);
+            json!({"type":"invoke","id":id,"cmd":"execute_shell_command","args":{"command":command,"resourceCommand":command}})
+        };
+        let reply = |id, code| json!({"type":"response","id":id,"ok":true,"result":{"code":code,"stdout":"","stderr":""}});
+        let line = json!({"jsonrpc":"2.0","method":"sessionEventNotification","params":{
+            "id":"24b71d45-3f93-4c97-9435-c76d41472a52","event":{"type":"checkpointCreated","checkpointType":"end","checkpointId":checkpoint}
+        }});
+        let created = json!({"type":"event","event":"rpc_from_sidecar","payload":{"line":line.to_string()}});
+        let repo = "/fixture/workspaces/source";
+        let (scripts, keys) = script(vec![
+            frame(Dir::C2s, probe(1, repo)),
+            frame(Dir::S2c, reply(1, 1)),
+            frame(Dir::S2c, created.clone()),
+            frame(Dir::C2s, probe(2, repo)),
+            frame(Dir::S2c, reply(2, 0)),
+            frame(Dir::C2s, probe(3, repo)),
+            frame(Dir::S2c, reply(3, 1)),
+        ]);
+
+        // When the renderer probes during the turn, it sees the absent ref.
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+        assert!(live.client(&scripts, &Payload::Json(probe(10, repo)), &keys, 100).is_empty());
+        assert!(sent(&live.due(&scripts, 100, 300)).contains(&reply(10, 1)));
+
+        // When the first probe follows the notification instead, it sees the created checkpoint.
+        let mut live = Session::new(0, Vec::new(), "c2".into(), 0);
+        assert_eq!(sent(&live.due(&scripts, 400, 300)), [created]);
+        assert!(live.client(&scripts, &Payload::Json(probe(20, repo)), &keys, 410).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 710, 300)), [reply(20, 0)]);
+
+        // Then the later recorded missing result still plays after the successful probe.
+        assert!(live.client(&scripts, &Payload::Json(probe(21, repo)), &keys, 720).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 1020, 300)), [reply(21, 1)]);
     }
 
     #[test]

@@ -226,6 +226,33 @@ pub(super) fn bind_query_workspace_name(value: &mut Value, bindings: &super::bin
     }
 }
 
+pub(super) fn end_checkpoint_ref_probe(value: &Value) -> Option<(&str, &str)> {
+    if kind(value) != Some("invoke") || value["cmd"] != "execute_shell_command" {
+        return None;
+    }
+    let resource = value["args"]["resourceCommand"].as_str()?.strip_prefix("cd \"")?;
+    let (repository, reference) = resource.split_once("\" && git -c core.quotePath=false show-ref --verify --quiet 'refs/conductor-checkpoints/")?;
+    let reference = reference.strip_suffix('\'')?;
+    let (session, turn) = reference.strip_prefix("session-")?.strip_suffix("-end")?.split_once("-turn-")?;
+    (super::bindings::is_uuid(session) && super::bindings::is_uuid(turn)).then_some((repository, reference))
+}
+
+pub(super) fn end_checkpoint_created(value: &Value) -> Option<String> {
+    if kind(value) != Some("event") || value["event"] != "rpc_from_sidecar" {
+        return None;
+    }
+    let line = value["payload"]["line"].as_str()?;
+    if !line.contains("\"checkpointCreated\"") {
+        return None;
+    }
+    let message: Value = serde_json::from_str(line).ok()?;
+    let event = &message["params"]["event"];
+    if message["method"] != "sessionEventNotification" || event["type"] != "checkpointCreated" || event["checkpointType"] != "end" {
+        return None;
+    }
+    event["checkpointId"].as_str().map(str::to_owned)
+}
+
 pub(super) fn query_turn(value: &Value) -> Option<String> {
     let message = sidecar_call(value)?;
     if message["method"] != "query" { return None }
