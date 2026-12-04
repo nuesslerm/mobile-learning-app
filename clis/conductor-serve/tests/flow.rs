@@ -1081,6 +1081,36 @@ fn given_a_pending_tool_approval_when_reopening_the_gateway_then_the_request_kee
 }
 
 #[test]
+fn given_plan_feedback_when_the_previous_decision_is_saved_then_only_a_decline_can_defer_it() {
+    use agent_api_agent::requests::{ApprovalAnswerParams, Decision};
+    use conductor_serve::application::ports::{State, Write};
+    use conductor_serve::infrastructure::state::{Store, Track};
+    use serde_json::{json, Value};
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("mapper.sqlite");
+    let mut store = Store::open(&path).unwrap();
+    for (chat, method, decision, expected) in [
+        ("declined", "exitPlanMode", Decision::Decline, true),
+        ("accepted", "exitPlanMode", Decision::Accept, false),
+        ("tool", "toolApproval", Decision::Decline, false),
+    ] {
+        let track = Track { chat: chat.into(), turn: format!("{chat}-turn"), user_message: "user".into(),
+            thread: format!("{chat}-thread"), rca_turn: format!("{chat}-rca-turn") };
+        store.track(&track).unwrap();
+        let request = json!({"sessionId":chat,"toolInput":{"plan":"Check fixture"}});
+        let frame = store.open_request(&track, 3, "proposal", method, &request).unwrap().unwrap();
+        let rpc: Value = serde_json::from_str(frame["payload"]["line"].as_str().unwrap()).unwrap();
+        let id = rpc["id"].as_i64().unwrap().to_string();
+        let args = ApprovalAnswerParams { thread: track.thread.clone(), approval: "proposal".into(), decision };
+        store.claim(Write::ApprovalReply, &id, &json!({"params":args.to_value(),"context":null})).unwrap();
+        assert!(!store.plan_declined(&track).unwrap());
+        store.complete(Write::ApprovalReply, &id, &Value::Null, &Value::Null).unwrap();
+        assert_eq!(Store::open(&path).unwrap().plan_declined(&track).unwrap(), expected);
+    }
+}
+
+#[test]
 fn given_a_codex_proposal_when_reconnecting_then_the_plan_and_original_approval_are_replayed() {
     use conductor_serve::infrastructure::state::{Store, Track};
     use conductor_serve::application::ports::State;

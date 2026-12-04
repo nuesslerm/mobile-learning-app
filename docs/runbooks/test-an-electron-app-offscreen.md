@@ -166,6 +166,8 @@ Use `--plan-approval` on the paired replay and mapper commands to verify the Cod
 
 Use `--plan-handoff` on both commands to verify the unread plan status on Home and the unsent `plan.md` in a new chat. The RCA run checks the original cancel, the copied Markdown and the draft after restart. Use `--plan-handoff-send` to send that attachment explicitly. The provider verifies the copied Markdown on a distinct thread and the RCA restart reopens the reply without another send.
 
+Use `--plan-feedback` on both commands to compare copying a proposal and sending feedback in the original chat. The fixture intercepts the clipboard write, verifies the full Markdown and lets the renderer show its normal copy confirmation. The mapper reopens the revised proposal and verifies the pending approval keeps its original identity.
+
 Run `chat-window-replay.py <seed> <repository> <out> --stock-claude-retry` to capture a failed Sonnet 4.6 turn and recovery through Retry in a disposable chat. The scripted Claude process verifies one failure and one completed retry with the exact original prompt in the same provider session. The command verifies the resulting Mimic cassette.
 
 Use `--agent-retry claude` or `--agent-retry codex` on the paired replay and mapper commands to compare the original error and same-chat Retry. Use `--agent-retry new-chat` for the Codex transcript handoff. That journey checks the unsent attachment in the destination and the error in the original chat. The mapper reopens both outcomes after restarting RCA and checks that reopening starts no provider turn.
