@@ -8,13 +8,18 @@ import shutil
 TERMINAL_PATH_RULES = [
     {
         "kind": "token",
-        "pattern": r"(draft-attachments/(?:<uuid:[0-9]+>|[a-f0-9-]{36})/|\.context(?:/|%2F)attachments(?:/|%2F))[A-Za-z0-9]{6}(/|%2F)(terminal-output-pwd-)",
+        "pattern": r"(draft-attachments/(?:<uuid:[0-9]+>|[a-f0-9-]{36})/|\.context(?:/|%2F)attachments(?:/|%2F))[A-Za-z0-9]{6}(/|%2F)(terminal-output-(?:pwd|terminal)-)",
         "placeholder": "$1<terminal-attachment-folder>$2$3",
     },
     {
         "kind": "token",
         "pattern": r"terminal-output-pwd-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.txt",
         "placeholder": "terminal-output-pwd-<capture-time>.txt",
+    },
+    {
+        "kind": "token",
+        "pattern": r"terminal-output-terminal-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.txt",
+        "placeholder": "terminal-output-terminal-<capture-time>.txt",
     },
 ]
 
@@ -23,7 +28,7 @@ def canonical(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
 
 
-def annotate_terminal_capture(source, destination):
+def annotate_terminal_capture(source, destination, *, terminals):
     shutil.copytree(source, destination)
     recording = destination / "interactions.jsonl"
     rows = [json.loads(line) for line in recording.read_text().splitlines()]
@@ -55,8 +60,8 @@ def annotate_terminal_capture(source, destination):
                 row["input"].setdefault("pushDependencies", []).append({"step": index, "requestSteps": sorted(requests)})
         spawns += len(spawn_steps)
         output_terminals += len(data_handles)
-    if (spawns, output_terminals) != (2, 2):
-        raise ValueError("The terminal cassette must include two distinct terminals with output")
+    if (spawns, output_terminals) != (terminals, terminals):
+        raise ValueError(f"The terminal cassette must include {terminals} distinct terminals with output")
 
     recording.write_bytes(b"\n".join(map(canonical, rows)) + b"\n")
     manifest = destination / "cassette.json"

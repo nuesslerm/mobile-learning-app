@@ -1,6 +1,11 @@
 dofile("clis/conductor-serve/tests/fixtures/conductor/workspace-chat.lua")
 
-run_flow("Given two terminals with distinct output, when attaching pwd from the inactive terminal and sending, then Codex reads the selected snapshot", function()
+local current = os.getenv("WF_CONDUCTOR_FIXTURE_CURRENT_TERMINAL") == "1"
+local description = current
+  and "Given a terminal with pwd output, when attaching the current terminal and sending, then Codex reads the screen snapshot"
+  or "Given two terminals with distinct output, when attaching pwd from the inactive terminal and sending, then Codex reads the selected snapshot"
+
+run_flow(description, function()
   device:assert_not_visible({text = "Waiting for workspace"}, {timeout = 30000})
   if os.getenv("WF_CONDUCTOR_FIXTURE_STOCK_TERMINAL") == "1" then
     device:assert_visible({text = "^origin/fixture-target$"}, {timeout = 15000})
@@ -16,22 +21,27 @@ run_flow("Given two terminals with distinct output, when attaching pwd from the 
   device:input_text("pwd")
   device:press_key("Enter")
   device:assert_visible({text = "^.*workspaces/conductor-fixture/[^ ]+$"})
-  device:tap_on({css = "button[aria-label='New terminal']"})
-  device:assert_visible({css = "[aria-label='Terminal 2']"}, {timeout = 12000})
-  device:tap_on(terminal)
-  device:input_text("uname")
-  device:press_key("Enter")
-  device:assert_visible({text = "^Darwin$"})
+  if not current then
+    device:tap_on({css = "button[aria-label='New terminal']"})
+    device:assert_visible({css = "[aria-label='Terminal 2']"}, {timeout = 12000})
+    device:tap_on(terminal)
+    device:input_text("uname")
+    device:press_key("Enter")
+    device:assert_visible({text = "^Darwin$"})
+  end
   dofile("clis/conductor-serve/tests/fixtures/conductor/focus-composer.lua")
   device:input_text("@terminal")
   device:assert_visible({text = "^terminal$"})
-  device:press_key("Remote Dpad Right")
-  device:assert_visible({text = "^Terminal panel$"})
-  device:press_key("Remote Dpad Right")
-  device:assert_visible({text = "^Commands$"})
-  device:assert_visible({text = "^pwd$"})
+  if not current then
+    device:press_key("Remote Dpad Right")
+    device:assert_visible({text = "^Terminal panel$"})
+    device:press_key("Remote Dpad Right")
+    device:assert_visible({text = "^Commands$"})
+    device:assert_visible({text = "^pwd$"})
+  end
   device:press_key("Enter")
-  device:assert_visible({text = ".*terminal-output-pwd.*"})
+  local attachment = current and "terminal-output-terminal" or "terminal-output-pwd"
+  device:assert_visible({text = ".*" .. attachment .. ".*"})
   dofile("clis/conductor-serve/tests/fixtures/conductor/focus-composer.lua")
   device:input_text(" Inspect this fixture terminal snapshot.")
   device:tap_on({id = "composer-send-button"})

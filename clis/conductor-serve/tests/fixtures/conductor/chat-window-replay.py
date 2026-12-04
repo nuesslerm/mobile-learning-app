@@ -240,6 +240,7 @@ def workspace_outcome(database, repository, worktrees, pinned_commit):
 def run(mode, args, cassette, attempt=None):
     terminal_history = getattr(args, "terminal_history", False)
     terminal_attachment = getattr(args, "terminal_attachment", False)
+    terminal_current = getattr(args, "current_terminal", False)
     send_and_reopen = getattr(args, "send_and_reopen", False)
     stock_queue_scope = getattr(args, "stock_queue_scope", False)
     stock_claude_retry = getattr(args, "stock_claude_retry", False)
@@ -278,6 +279,8 @@ def run(mode, args, cassette, attempt=None):
         if terminal_attachment:
             agent = fixture / "native/fixture-agent"
             (agent / "terminal-attachment").touch()
+            if terminal_current:
+                (agent / "current-terminal-attachment").touch()
             (agent / "stock-transcript").touch()
         if assistant_fork:
             agent = fixture / "native/fixture-agent"
@@ -365,6 +368,8 @@ def run(mode, args, cassette, attempt=None):
         environment = os.environ.copy()
         if terminal_attachment:
             environment.update(SHELL="/bin/zsh", WF_CONDUCTOR_FIXTURE_STOCK_TERMINAL="1")
+            if terminal_current:
+                environment["WF_CONDUCTOR_FIXTURE_CURRENT_TERMINAL"] = "1"
         if terminal_history or send_and_reopen or terminal_attachment:
             shell = trial / "shell"
             shell.mkdir(mode=0o700)
@@ -816,7 +821,10 @@ def main():
     modes.add_argument("--discover", type=Path, help="continue discovery from a verified paired attempt directory")
     parser.add_argument("--seed-state", choices=DISCOVERY_SEEDS, default="empty", help="starting desktop state for discovery")
     parser.add_argument("--prior", type=Path, help="directory of previously published coverage indexes")
+    parser.add_argument("--current-terminal", action="store_true", help="attach the active terminal screen with --terminal-attachment")
     args = parser.parse_args()
+    if args.current_terminal and not args.terminal_attachment:
+        parser.error("--current-terminal requires --terminal-attachment")
     if args.seed_state != "empty" and not args.discover:
         parser.error("--seed-state requires --discover")
     if args.discover and not args.prior:
@@ -854,7 +862,7 @@ def main():
         from terminal_attachment_fixture import annotate_terminal_capture
 
         replay_cassette = args.out / "terminal-replay-cassette"
-        annotate_terminal_capture(cassette, replay_cassette)
+        annotate_terminal_capture(cassette, replay_cassette, terminals=1 if args.current_terminal else 2)
         subprocess.run(["wf", "mimic", "verify", replay_cassette, "--files"], check=True)
         cassette = replay_cassette
     replay = run("replay", args, cassette)

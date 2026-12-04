@@ -233,7 +233,10 @@ def main():
     scenarios.add_argument("--plan-approval", action="store_true")
     scenarios.add_argument("--queue-resume", action="store_true")
     scenarios.add_argument("--tab-reset", action="store_true")
+    parser.add_argument("--current-terminal", action="store_true", help="attach the active terminal screen with --terminal-attachment")
     args = parser.parse_args()
+    if args.current_terminal and not args.terminal_attachment:
+        parser.error("--current-terminal requires --terminal-attachment")
     root, binaries, rca_service, output = (path.resolve() for path in (args.seed, args.binaries, args.service, args.out))
     os.umask(0o077)
     tokens = json.loads((root / "profile/native/secrets.json").read_text())
@@ -289,6 +292,8 @@ def main():
             (agent / "message-menus").touch()
         if args.terminal_attachment:
             (agent / "terminal-attachment").touch()
+            if args.current_terminal:
+                (agent / "current-terminal-attachment").touch()
         if args.file_tree:
             (agent / "file-tree").touch()
         if args.task_list:
@@ -447,6 +452,8 @@ def main():
             environment = {**os.environ, "WF_CONDUCTOR_FIXTURE_QUOTA": quota}
             if args.terminal_attachment:
                 environment["SHELL"] = native_settings["SHELL"]
+                if args.current_terminal:
+                    environment["WF_CONDUCTOR_FIXTURE_CURRENT_TERMINAL"] = "1"
             if args.workspace_fork:
                 environment["WF_CONDUCTOR_FIXTURE_CHECKOUT"] = str(repo)
             if args.closed_transcript:

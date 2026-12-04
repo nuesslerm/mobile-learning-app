@@ -62,8 +62,9 @@ def transcript_reply(params, checkouts):
 def terminal_reply(params, checkout):
     text = unquote("\n".join(item["text"] for item in params["input"] if item["type"] == "text"))
     assert "Inspect this fixture terminal snapshot." in text
+    source = "terminal" if (HOME / "current-terminal-attachment").exists() else "pwd"
     attachment, = [
-        path for path in (checkout / ".context/attachments").rglob("terminal-output-pwd*.txt")
+        path for path in (checkout / ".context/attachments").rglob(f"terminal-output-{source}-*.txt")
         if path.is_file() and path.resolve().is_relative_to(checkout)
         and path.relative_to(checkout).as_posix() in text
     ]
