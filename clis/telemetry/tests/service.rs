@@ -5,7 +5,7 @@ use serde_json::Value;
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
-use telemetry::{build, Destination, Source};
+use telemetry::{build, build_with, chain, Destination, Source, SpanSink};
 
 type Received = Arc<Mutex<Vec<(String, String, Value)>>>;
 
@@ -136,4 +136,22 @@ fn given_no_ingest_when_a_request_is_traced_then_nothing_is_exported() {
     tracing::dispatcher::with_default(&dispatch, || request_under(None));
 
     assert!(!telemetry.is_exporting());
+}
+
+#[test]
+fn given_a_dead_sink_and_a_loopback_receiver_in_a_chain_when_a_span_closes_then_the_receiver_still_gets_it_without_a_token() {
+    // Given a chain of an unreachable remote ingest and the local receiver
+    let (host, received) = collector();
+    let dead = Destination::new("http://127.0.0.1:1", "remote-token");
+    let local = Destination::loopback(&format!("http://{host}")).unwrap();
+    let sinks: Vec<Box<dyn SpanSink>> = vec![Box::new(dead), Box::new(local)];
+    let (dispatch, telemetry) = build_with(source(), Vec::new(), chain(sinks));
+
+    // When a request span closes
+    tracing::dispatcher::with_default(&dispatch, || request_under(None));
+    telemetry.shutdown();
+
+    // Then the local receiver has the span, and no bearer token was sent to it
+    assert_eq!(bodies(&received, "/v1/traces").len(), 1);
+    assert!(received.lock().unwrap().iter().all(|(_, auth, _)| auth.is_empty()));
 }

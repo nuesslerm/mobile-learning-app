@@ -4,6 +4,7 @@
 
 use crate::infrastructure::redact::{key_is_sensitive, Redactor, REDACTED};
 use super::otlp;
+use crate::sink::SpanSink;
 use crate::{Destination, Source};
 use serde_json::{json, Value};
 use std::collections::hash_map::RandomState;
@@ -66,8 +67,8 @@ impl Drop for Telemetry {
     }
 }
 
-fn post_batch(destination: &Destination, path: &str, body: &Value, failing: &mut bool) {
-    match otlp::post(destination, path, body) {
+fn post_batch(sink: &dyn SpanSink, path: &str, body: &Value, failing: &mut bool) {
+    match sink.send(path, body) {
         Ok(()) => *failing = false,
         Err(error) if !*failing => {
             *failing = true;
@@ -78,7 +79,7 @@ fn post_batch(destination: &Destination, path: &str, body: &Value, failing: &mut
     }
 }
 
-fn export_loop(rx: std::sync::mpsc::Receiver<Item>, destination: Destination, source: Source) {
+fn export_loop(rx: std::sync::mpsc::Receiver<Item>, sink: Box<dyn SpanSink>, source: Source) {
     let resource = otlp::resource(&source);
     let (mut logs, mut spans, mut failing) = (Vec::new(), Vec::new(), false);
     let mut deadline = Instant::now() + FLUSH;
@@ -97,10 +98,10 @@ fn export_loop(rx: std::sync::mpsc::Receiver<Item>, destination: Destination, so
         };
         if stop || logs.len() + spans.len() >= BATCH || Instant::now() >= deadline {
             if !logs.is_empty() {
-                post_batch(&destination, "/v1/logs", &otlp::logs_body(resource.clone(), &source.service, std::mem::take(&mut logs)), &mut failing);
+                post_batch(sink.as_ref(), "/v1/logs", &otlp::logs_body(resource.clone(), &source.service, std::mem::take(&mut logs)), &mut failing);
             }
             if !spans.is_empty() {
-                post_batch(&destination, "/v1/traces", &otlp::spans_body(resource.clone(), &source.service, std::mem::take(&mut spans)), &mut failing);
+                post_batch(sink.as_ref(), "/v1/traces", &otlp::spans_body(resource.clone(), &source.service, std::mem::take(&mut spans)), &mut failing);
             }
             deadline = Instant::now() + FLUSH;
         }
@@ -384,11 +385,16 @@ fn export_filter() -> Targets {
 
 /// The subscriber and the exporter for `source`, without installing anything (tests run it under `with_default`).
 pub fn build(source: Source, extra_secrets: Vec<String>, destination: Option<Destination>) -> (Dispatch, Telemetry) {
+    build_with(source, extra_secrets, destination.map(|d| Box::new(d) as Box<dyn SpanSink>))
+}
+
+/// [`build`] over any sink, such as a [`crate::sink::chain`] of several.
+pub fn build_with(source: Source, extra_secrets: Vec<String>, sink: Option<Box<dyn SpanSink>>) -> (Dispatch, Telemetry) {
     let redactor = Arc::new(Redactor::from_env(extra_secrets));
-    let worker = destination.map(|destination| {
+    let worker = sink.map(|sink| {
         let (tx, rx) = sync_channel(QUEUE);
         let name = source.service.clone();
-        (tx, std::thread::Builder::new().name(format!("{name}-telemetry")).spawn(move || export_loop(rx, destination, source)))
+        (tx, std::thread::Builder::new().name(format!("{name}-telemetry")).spawn(move || export_loop(rx, sink, source)))
     });
     let worker = worker.and_then(|(tx, spawned)| match spawned {
         Ok(handle) => Some((tx, handle)),
@@ -414,7 +420,7 @@ pub fn build(source: Source, extra_secrets: Vec<String>, destination: Option<Des
 /// Installs the subscriber for the process, exporting to the ingest the environment names (if any). Keep the result alive until
 /// exit. `init!` calls it with the source inferred.
 pub fn install(source: Source, extra_secrets: Vec<String>) -> Telemetry {
-    let (dispatch, telemetry) = build(source, extra_secrets, Destination::from_env());
+    let (dispatch, telemetry) = build_with(source, extra_secrets, crate::sink::from_env());
     let _ = tracing::dispatcher::set_global_default(dispatch);
     telemetry
 }

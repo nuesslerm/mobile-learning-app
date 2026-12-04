@@ -13,9 +13,11 @@ pub use infrastructure::metrics::{MetricsSink, Reading};
 #[cfg(feature = "metrics")]
 pub use infrastructure::otlp_metrics::OtlpMetricsSink;
 pub use infrastructure::spans;
+#[cfg(feature = "oneshot")]
+pub use infrastructure::sink::{self, chain, SpanSink};
 pub use infrastructure::source::{function_of, Site, Source};
 #[cfg(feature = "service")]
-pub use infrastructure::subscriber::{build, install, Telemetry};
+pub use infrastructure::subscriber::{build, build_with, install, Telemetry};
 
 /// This process's identity for `service`: the calling crate's version, and the commit and host it runs on.
 #[macro_export]
