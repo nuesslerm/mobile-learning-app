@@ -179,6 +179,10 @@ Mint a fresh pairing offer at the fixture's address, or give the pairing command
 
 The loopback observer saw two HTTP 101 upgrades and 784 WebSocket text frames, 392 in each direction. Appium opened the fixture desktop and saw its workspace picker. The observer found zero named RPC methods in the captured frames. Orca's paired WebSocket carries encrypted application messages. The managed explicit-proxy run collects intercepted, tunnelled, and refused connection counts separately from this direct loopback trace.
 
+The transparent simulator run rebuilt the pinned Orca Mobile 0.0.68 source with Xcode's simulator signing. The unsigned build authenticated to the fixture and failed when SecureStore tried to save pairing. The Xcode-signed build passed the pairing confirmation, onboarding and the Create worktree picker with `fixture-repo` selected. The local reports and recordings are `run-85c552ddcf5fd135`, `run-543b7f891caa2c9d` and `run-a9ca97bd34ccc804`.
+
+The signed run used the fixture's original loopback endpoint. The PF lease redirected two WebSocket upgrades and a separate HTTP health probe to Mimic. The record proxy bound its upstream connection to the lease's loopback alias. The validated cassette contains 435 encrypted frames in each direction and zero visible RPC method names. We closed the lease, stopped the fixture and read the same health response from offline replay with zero mismatches or upstream connections. The encrypted socket entries remained unused. The offline result is `run-4d7106a3846e9865`. The app, proxy and Appium listeners closed and the fixture state directory was removed.
+
 ### Prepare Appium for a physical iPhone
 
 1. Connect the iPhone to the Mac over USB and confirm it appears in Xcode's **Devices and Simulators** window. The owner approves the trust prompt and enables Developer Mode if required. Record the hardware UDID from Xcode for the test session. [Appium device preparation](https://appium.github.io/appium-xcuitest-driver/latest/getting-started/device-setup/)
