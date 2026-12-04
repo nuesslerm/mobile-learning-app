@@ -4,6 +4,7 @@ use wf_kit::args::{parse_spec, Positional, Spec};
 
 use super::{fail, finish};
 
+const PF_LEASE_SOURCE: &str = include_str!("pf_lease.py");
 const PREPARE: Spec = Spec {
     positional: Positional::Exactly(1),
     values: &["app"],
@@ -28,6 +29,7 @@ pub(super) fn run(profile: &str, args: &[String]) -> Option<i32> {
     };
     let (verb, rest) = args.split_first()?;
     let spec = match verb.as_str() {
+        "setup-transparent" => return setup_transparent(rest),
         "prepare" => &PREPARE,
         "run" => &RUN,
         _ => return None,
@@ -41,8 +43,32 @@ pub(super) fn run(profile: &str, args: &[String]) -> Option<i32> {
         .arg(wf)
         .arg(executable)
         .args([profile, patch, offscreen_errors, bridge])
-        .env("WF_MIMIC_PF_LEASE_SOURCE", include_str!("pf_lease.py"))
+        .env("WF_MIMIC_PF_LEASE_SOURCE", PF_LEASE_SOURCE)
         .args(args)
         .exec();
     finish("mimic-conductor/1", Err(fail(error.to_string(), "install Python 3.11 or later")))
+}
+
+fn setup_transparent(args: &[String]) -> Option<i32> {
+    let noninteractive = match args {
+        [] => false,
+        [arg] if arg == "--noninteractive" => true,
+        _ => return None,
+    };
+    let schema = "mimic-conductor-setup-transparent/1";
+    if !cfg!(target_os = "macos") {
+        return finish(schema, Err(fail("transparent mode requires macOS", "run setup on the macOS host")));
+    }
+    let mut sudo = std::process::Command::new("/usr/bin/sudo");
+    if noninteractive {
+        sudo.arg("-n");
+    }
+    let status = sudo
+        .args(["/usr/bin/python3", "-I", "-c", PF_LEASE_SOURCE, "--install", PF_LEASE_SOURCE])
+        .status();
+    match status {
+        Ok(status) if status.success() => Some(0),
+        Ok(status) => finish(schema, Err(fail(format!("loopback helper setup failed ({status})"), "check sudo and the installer diagnostics"))),
+        Err(error) => finish(schema, Err(fail(error.to_string(), "check macOS sudo availability"))),
+    }
 }

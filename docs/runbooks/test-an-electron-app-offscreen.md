@@ -49,7 +49,17 @@ jq -e '.ok and (.nativePort == null) and
   (.replay.mismatchCount == 0) and (.replay.upstreamConnections == 0)' "$out/replay.json"
 ~~~
 
-On macOS, add `--transparent` to the record and replay commands to route the fixture through a temporary PF lease. Run `sudo -v` in the Terminal that will start the fixtures. During recording, the address in `transparent.appEndpoint` is the original address chosen by the native companion. Mimic listens at `transparent.proxyEndpoint` and uses a separate loopback source address for its connections back to the companion. Replay and mapper use a reserved app-facing loopback port. In replay, also require `nativePort` to be null and `replay.upstreamConnections` to be zero. The lease removes the temporary redirect and source address when the launcher closes its pipe or the lease expires.
+On macOS, `--transparent` routes the fixture through a temporary PF lease and requires the Mimic loopback helper. Set it up before your first transparent run.
+
+```sh
+wf mimic conductor setup-transparent
+```
+
+Setup asks for administrator authentication, puts a root-owned copy in `/Library/PrivilegedHelperTools`, and grants your account passwordless access to that exact command. Transparent runs use the helper without relying on the sudo cache. Run setup again to update the installed copy after a helper change.
+
+The native Conductor CI workflow currently uses explicit routing. For a transparent CI leg, add `wf mimic conductor setup-transparent --noninteractive` after building Mimic on the macOS runner. Use `sudo -n -k /usr/bin/python3 -I /Library/PrivilegedHelperTools/wf-mimic-loopback.py </dev/null` to check that the helper starts and releases its loopback alias without cached credentials.
+
+During recording, the address in `transparent.appEndpoint` is the original address chosen by the native companion. Mimic listens at `transparent.proxyEndpoint` and uses a separate loopback source address for its connections back to the companion. Replay and mapper use a reserved app-facing loopback port. In replay, also require `nativePort` to be null and `replay.upstreamConnections` to be zero. The lease removes the temporary redirect and source address when the launcher closes its pipe or the lease expires.
 
 ### Transparent routing qualification
 

@@ -244,7 +244,7 @@ def browser_journey(app, port_file, session, script, output, publish, env, prepa
 def transparent_lease(stack):
     module = ModuleType("mimic_pf_lease")
     exec(compile(PF_LEASE_SOURCE, "pf_lease.py", "exec"), module.__dict__)
-    return stack.enter_context(module.lease(PF_LEASE_SOURCE))
+    return stack.enter_context(module.lease())
 
 
 def start_recorder(app, stack, env, session, record_set, masks, trace_live, transport=None):

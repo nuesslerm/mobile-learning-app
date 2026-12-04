@@ -17,7 +17,7 @@ directory. Publish it after checking the observed outcome.
 --offscreen keeps the Electron window hidden while the browser harness drives
 and records the renderer. The result includes its paint evidence.
 --transparent uses a temporary macOS PF lease for record, replay or mapper.
-Run sudo -v from the same Terminal first.
+It requires the loopback helper installed by wf mimic conductor setup-transparent.
 --startup-link passes a copied Conductor workspace chat URL to the private
 fixture at startup. Prepare the fixture again if it predates the offscreen focus guard.
 --prepare-js evaluates the fixture script in the renderer before recording.

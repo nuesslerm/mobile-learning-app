@@ -5424,6 +5424,26 @@ once before recording. Requires Python 3.11 or later, Node 22.12 or later, and p
 Output (schema mimic-conductor/1): {ok, version, fixture, sha256} or {ok, error}.
 ```
 
+### `wf mimic conductor setup-transparent`
+
+```text
+Usage: wf mimic electron conductor setup-transparent [--noninteractive]
+
+Install or update the required macOS helper for Mimic's --transparent runs.
+Setup authorizes exactly the installed loopback helper for your macOS account.
+Use --noninteractive on a macOS CI runner with administrator access via sudo.
+```
+
+### `wf mimic electron conductor setup-transparent`
+
+```text
+Usage: wf mimic electron conductor setup-transparent [--noninteractive]
+
+Install or update the required macOS helper for Mimic's --transparent runs.
+Setup authorizes exactly the installed loopback helper for your macOS account.
+Use --noninteractive on a macOS CI runner with administrator access via sudo.
+```
+
 ### `wf mimic conductor run`
 
 ```text
@@ -5446,7 +5466,7 @@ directory. Publish it after checking the observed outcome.
 --offscreen keeps the Electron window hidden while the browser harness drives
 and records the renderer. The result includes its paint evidence.
 --transparent uses a temporary macOS PF lease for record, replay or mapper.
-Run sudo -v from the same Terminal first.
+It requires the loopback helper installed by wf mimic conductor setup-transparent.
 --startup-link passes a copied Conductor workspace chat URL to the private
 fixture at startup. Prepare the fixture again if it predates the offscreen focus guard.
 --prepare-js evaluates the fixture script in the renderer before recording.
@@ -5486,7 +5506,7 @@ directory. Publish it after checking the observed outcome.
 --offscreen keeps the Electron window hidden while the browser harness drives
 and records the renderer. The result includes its paint evidence.
 --transparent uses a temporary macOS PF lease for record, replay or mapper.
-Run sudo -v from the same Terminal first.
+It requires the loopback helper installed by wf mimic conductor setup-transparent.
 --startup-link passes a copied Conductor workspace chat URL to the private
 fixture at startup. Prepare the fixture again if it predates the offscreen focus guard.
 --prepare-js evaluates the fixture script in the renderer before recording.

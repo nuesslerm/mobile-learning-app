@@ -299,6 +299,51 @@ with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
 }
 
 #[test]
+fn transparent_lease_uses_the_installed_helper_without_prompting() {
+    let result = Command::new("python3")
+        .args(["-c", r#"
+import io
+import sys
+from unittest.mock import MagicMock, patch
+
+# Given that the Mac administrator has installed the loopback helper.
+module = {"__name__": "lease_test"}
+exec(sys.argv[1], module)
+helper = "/Library/PrivilegedHelperTools/wf-mimic-loopback.py"
+worker = MagicMock(stdin=io.BytesIO())
+worker.wait.return_value = 0
+
+# When a transparent run opens a lease from a background process.
+with patch.object(module["os"].path, "isfile", side_effect=lambda path: path == helper), \
+        patch.object(module["subprocess"], "Popen") as launch, \
+        patch.dict(module, {"read_line": lambda *_: "127.127.1.1"}):
+    launch.return_value.__enter__.return_value = worker
+    with module["lease"]() as lease:
+        assert lease.source == "127.127.1.1"
+
+# Then it invokes only the installed helper with noninteractive authorization and closes its pipe.
+assert launch.call_args.args[0] == [
+    "/usr/bin/sudo", "-n", "-k", "/usr/bin/python3", "-I", helper,
+], launch.call_args.args[0][:5]
+assert worker.stdin.closed
+
+# Given that the helper has not been installed, a run reports the setup command before invoking sudo.
+with patch.object(module["os"].path, "isfile", return_value=False), \
+        patch.object(module["subprocess"], "Popen") as launch:
+    try:
+        with module["lease"]():
+            raise AssertionError("A transparent lease started without the installed helper")
+    except ValueError as error:
+        assert "wf mimic conductor setup-transparent" in str(error), error
+    launch.assert_not_called()
+"#])
+        .arg(include_str!("../../src/electron/pf_lease.py"))
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
+#[test]
 fn the_transparent_lease_restores_its_own_network_changes_after_worker_loss() {
     // Given a lease that owns one loopback alias and one packet-filter anchor.
     let result = Command::new("python3")

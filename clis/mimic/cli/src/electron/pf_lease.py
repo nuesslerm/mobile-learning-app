@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import secrets
@@ -5,13 +6,18 @@ import select
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from contextlib import contextmanager
+from pathlib import Path
 
 IFCONFIG = "/sbin/ifconfig"
 PFCTL = "/sbin/pfctl"
 LOOPBACK = "127.0.0.1"
 LEASE_SECONDS = 1800
+INSTALLED_HELPER = "/Library/PrivilegedHelperTools/wf-mimic-loopback.py"
+SUDOERS_FILE = "/private/etc/sudoers.d/wf-mimic-loopback"
+PYTHON = ("/usr/bin/python3", "-I")
 
 
 def command(*args, rule=None):
@@ -52,6 +58,35 @@ def rule_for(message):
 
 def terminate(_signum, _frame):
     raise SystemExit(1)
+
+
+def install_file(destination, data, mode, check=None):
+    destination = Path(destination)
+    if not destination.parent.is_dir():
+        raise ValueError(f"Missing system directory {destination.parent}")
+    staged = tempfile.NamedTemporaryFile(dir=destination.parent, prefix=".wf-mimic-", delete=False)
+    try:
+        with staged:
+            staged.write(data)
+            os.fchown(staged.fileno(), 0, 0)
+            os.fchmod(staged.fileno(), mode)
+        if check:
+            command(*check, staged.name)
+        os.replace(staged.name, destination)
+    finally:
+        Path(staged.name).unlink(missing_ok=True)
+
+
+def install(source):
+    if sys.platform != "darwin" or os.geteuid() != 0:
+        raise ValueError("Installing the transparent loopback helper requires macOS administrator access")
+    owner = os.environ.get("SUDO_USER", "")
+    if not re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_-]*", owner) or owner == "root":
+        raise ValueError("Run the installer with sudo from the account that will use the helper")
+    rule = f"{owner} ALL=(root) NOPASSWD: {' '.join((*PYTHON, INSTALLED_HELPER))}\n"
+    install_file(INSTALLED_HELPER, source, 0o644)
+    install_file(SUDOERS_FILE, rule.encode("ascii"), 0o440, ("/usr/sbin/visudo", "-cf"))
+    print(json.dumps({"schema": "mimic-conductor-setup-transparent/1", "ok": True, "helper": INSTALLED_HELPER}))
 
 
 def serve():
@@ -97,7 +132,7 @@ class Lease:
     def receive(self):
         message = read_line(self.process.stdout, time.monotonic() + 30)
         if not message:
-            raise ValueError("Transparent loopback helper could not start. Run sudo -v in this Terminal first")
+            raise ValueError("Transparent loopback helper could not start. Run wf mimic conductor setup-transparent")
         return message
 
     def redirect(self, original_port, target_port):
@@ -112,8 +147,10 @@ class Lease:
 
 
 @contextmanager
-def lease(source, timeout=LEASE_SECONDS):
-    with subprocess.Popen(["/usr/bin/sudo", "-n", "/usr/bin/python3", "-I", "-c", source, str(timeout)],
+def lease():
+    if not os.path.isfile(INSTALLED_HELPER):
+        raise ValueError("Transparent mode requires the loopback helper. Run wf mimic conductor setup-transparent")
+    with subprocess.Popen(["/usr/bin/sudo", "-n", "-k", *PYTHON, INSTALLED_HELPER],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
         active = None
         try:
@@ -130,7 +167,11 @@ def lease(source, timeout=LEASE_SECONDS):
 
 if __name__ == "__main__":
     try:
-        serve()
+        if sys.argv[1:2] == ["--install"]:
+            source = sys.argv[2].encode("utf-8") if len(sys.argv) == 3 else Path(__file__).read_bytes()
+            install(source)
+        else:
+            serve()
     except (OSError, TimeoutError, ValueError, subprocess.SubprocessError) as error:
         print(error, file=sys.stderr)
         sys.exit(1)

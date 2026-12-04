@@ -21,6 +21,8 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("mimic export", false, include_str!("help/wf__mimic__export.txt")),
     ("mimic conductor prepare", false, include_str!("help/wf__mimic__conductor__prepare.txt")),
     ("mimic electron conductor prepare", false, include_str!("help/wf__mimic__conductor__prepare.txt")),
+    ("mimic conductor setup-transparent", false, include_str!("help/wf__mimic__conductor__setup_transparent.txt")),
+    ("mimic electron conductor setup-transparent", false, include_str!("help/wf__mimic__conductor__setup_transparent.txt")),
     ("mimic conductor run", false, include_str!("help/wf__mimic__conductor__run.txt")),
     ("mimic electron conductor run", false, include_str!("help/wf__mimic__conductor__run.txt")),
     ("mimic proxy", false, include_str!("help/wf__mimic__proxy.txt")),
