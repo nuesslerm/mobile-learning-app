@@ -5294,3 +5294,7 @@ One accepted local journey per mode, zero planner calls. Stock took 11.1 s, offl
 ### 2026-12-04 — Compare explicitly sending the handed-off plan
 
 One accepted local journey per mode, zero planner calls. Stock took 16.9 s, offline replay took 19.6 s, and RCA took 18.0 s plus 1.5 s to reopen. The three main runs each used 19 inputs. Use recorded handoff and Send requests to release their dependent events so offline playback preserves the unread plan before the handoff and leaves the destination unsent until the Send click.
+
+### 2026-12-04 — Compare copying a Codex plan and sending feedback
+
+One accepted local journey per mode, zero planner calls. Stock took 16.2 s, offline replay took 20.0 s, and RCA took 18.2 s plus 1.2 s to reopen. The three main runs each used 15 inputs. Verify clipboard contents and same-chat feedback in the same journey, then reopen the revised approval to catch a repeated send or a changed approval identity.

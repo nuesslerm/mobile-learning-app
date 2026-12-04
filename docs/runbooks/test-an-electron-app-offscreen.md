@@ -49,6 +49,16 @@ jq -e '.ok and (.nativePort == null) and
   (.replay.mismatchCount == 0) and (.replay.upstreamConnections == 0)' "$out/replay.json"
 ~~~
 
+On macOS, add `--transparent` to the record and replay commands to route the fixture through a temporary PF lease. Run `sudo -v` in the Terminal that will start the fixtures. During recording, the address in `transparent.appEndpoint` is the original address chosen by the native companion. Mimic listens at `transparent.proxyEndpoint` and uses a separate loopback source address for its connections back to the companion. Replay and mapper use a reserved app-facing loopback port. In replay, also require `nativePort` to be null and `replay.upstreamConnections` to be zero. The lease removes the temporary redirect and source address when the launcher closes its pipe or the lease expires.
+
+### Transparent routing qualification
+
+The 4 December 2026 Mac qualification on Conductor 0.101.2 preserved the native companion's announced port while keeping Mimic on a separate port. A disposable upstream received two HTTP requests and one WebSocket exchange through the recorder. Offline replay returned all three with zero mismatches and zero upstream connections. An unrelated loopback listener stayed direct, and the original route was restored after normal exit, timeout, and killing the launcher.
+
+The desktop composer scenario passed on stock Conductor and in offline replay with 19 browser steps each. The native companion was stopped during replay. The same fixture passed against the local RCA adapter with 21 steps and passed three more checks after reopening. The cassette file verification and all four video decodes passed. The local bundles are `run-457a59afdd97b865` for stock, `run-4882915c6e34cdbf` for replay, and `run-01eb3625cabf3ef0` and `run-0f7f2a735da4d8ec` for RCA.
+
+HTTPS was tested separately in approved loopback fixtures using Mimic's explicit TLS proxy. All seven TLS flow tests passed, including TLS WebSocket capture and offline replay.
+
 If a replayed reply contains a path the app must open locally, use `--reply-path <fixture-path=local-path>` on replay and mask that local path in matching requests. For a synthetic HTTP origin, use `--reply-path <fixture-path=http://127.0.0.1:port>` and mask the same origin. Remove only the trial worktrees before restoring the fixture or deleting it.
 
 Conductor 0.101.2 passed this record-and-replay pattern for workspace creation, chat creation, a streamed turn, and reopening history. All four used the real Electron renderer with the native companion stopped on replay. The streaming scenario showed two items separately after Send, and workspace creation checked the checkout against its pinned Git commit. See the B3 evidence in [issue #108](https://github.com/nuesslerm/mobile-learning-app/issues/108).
@@ -165,6 +175,8 @@ Use `--queue-failure` to seed two failed outbox rows after Stop pauses the queue
 Use `--plan-approval` on the paired replay and mapper commands to verify the Codex proposal and its approval. Replay holds the implementation until the original approval response is sent. The mapper checks the saved plan Markdown and reopens the original proposal and implementation after RCA restarts.
 
 Use `--plan-handoff` on both commands to verify the unread plan status on Home and the unsent `plan.md` in a new chat. The RCA run checks the original cancel, the copied Markdown and the draft after restart. Use `--plan-handoff-send` to send that attachment explicitly. The provider verifies the copied Markdown on a distinct thread and the RCA restart reopens the reply without another send.
+
+Use `--plan-feedback` on both commands to compare copying a proposal and sending feedback in the original chat. The fixture intercepts the clipboard write, verifies the full Markdown and lets the renderer show its normal copy confirmation. The mapper reopens the revised proposal and verifies the pending approval keeps its original identity.
 
 Run `chat-window-replay.py <seed> <repository> <out> --stock-claude-retry` to capture a failed Sonnet 4.6 turn and recovery through Retry in a disposable chat. The scripted Claude process verifies one failure and one completed retry with the exact original prompt in the same provider session. The command verifies the resulting Mimic cassette.
 

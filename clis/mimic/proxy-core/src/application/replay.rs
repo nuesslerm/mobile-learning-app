@@ -51,6 +51,7 @@ struct Socket {
     route: String,
     key: Key,
     used: u32,
+    resume_from: Option<usize>,
 }
 
 pub struct Replayer {
@@ -62,6 +63,7 @@ pub struct Replayer {
     sockets: Vec<Socket>,
     sessions: BTreeMap<u64, Session>,
     opened: u64,
+    disconnected: Option<(usize, Bindings)>,
     settle_ms: u64,
     mismatches: Vec<Mismatch>,
     http: Counts,
@@ -119,19 +121,28 @@ fn exchange(at: usize, it: &Interaction, keys: &Keys) -> Option<Exchange> {
 impl Replayer {
     pub fn new(set: &CassetteSet, secret_keys: &[String], tolerance: Tolerance, settle_ms: u64) -> Result<Replayer, String> {
         let keys = Keys::new(&set.rules, secret_keys, tolerance).map_err(|e| e.to_string())?;
-        let (mut exchanges, mut scripts, mut sockets) = (Vec::new(), Vec::new(), Vec::new());
+        let mut exchanges = Vec::new();
+        let mut scripts: Vec<Script> = Vec::new();
+        let mut sockets: Vec<Socket> = Vec::new();
         for (at, it) in set.cassette.interactions.iter().enumerate() {
             match it.op.as_deref() {
                 Some(OP_HTTP) => exchanges.extend(exchange(at, it, &keys)),
                 Some(OP_WS) => {
                     let Some(target) = it.steps.iter().find(|s| s.channel.as_deref() == Some(CHANNEL_OPEN)).and_then(|s| s.payload["path"].as_str()) else { continue };
-                    sockets.push(Socket { script: scripts.len(), route: route(target).to_string(), key: keys.target(target), used: 0 });
+                    let key = keys.target(target);
+                    let resume_from = it.input["reconnectFrom"].as_str().and_then(|previous| {
+                        sockets.iter().rev().find(|socket| {
+                            let prior = &set.cassette.interactions[scripts[socket.script].interaction];
+                            prior.input["connection"] == previous && socket.key.strict == key.strict
+                        }).map(|socket| socket.script)
+                    });
+                    sockets.push(Socket { script: scripts.len(), route: route(target).to_string(), key, used: 0, resume_from });
                     scripts.push(Script::of(at, it, &keys));
                 }
                 _ => {}
             }
         }
-        Ok(Replayer { keys, reply_paths: None, reply_time: None, exchanges, scripts, sockets, sessions: BTreeMap::new(), opened: 0, settle_ms, mismatches: Vec::new(), http: Counts::default(), ws: Counts::default() })
+        Ok(Replayer { keys, reply_paths: None, reply_time: None, exchanges, scripts, sockets, sessions: BTreeMap::new(), opened: 0, disconnected: None, settle_ms, mismatches: Vec::new(), http: Counts::default(), ws: Counts::default() })
     }
 
     pub fn rebase_reply_time(&mut self, keys: Vec<String>, recorded_at: Option<&str>, replay_ms: i64) -> Result<(), String> {
@@ -192,13 +203,18 @@ impl Replayer {
     pub fn upgrade(&mut self, target: &str, now_ms: u64) -> Upgrade {
         let key = self.keys.target(target);
         let candidates: Vec<Candidate> = self.sockets.iter().enumerate().map(|(at, s)| Candidate { at, key: &s.key, used: s.used > 0 }).collect();
+        let disconnected = self.disconnected.take();
         if let Some((at, reused)) = pick(&candidates, &key) {
             self.sockets[at].used += 1;
             self.ws.reused += u32::from(reused);
             self.opened += 1;
             let (script, wanted) = (self.sockets[at].script, self.sockets[at].route.clone());
             let peers = self.sockets.iter().filter(|s| s.script != script && s.route == wanted).map(|s| s.script).collect();
-            self.sessions.insert(self.opened, Session::new(script, peers, format!("c{}", self.opened), now_ms));
+            let mut session = Session::new(script, peers, format!("c{}", self.opened), now_ms);
+            if let Some((_, bindings)) = disconnected.filter(|(previous, _)| !reused && self.sockets[at].resume_from == Some(*previous)) {
+                session.request_values = bindings;
+            }
+            self.sessions.insert(self.opened, session);
             return Upgrade::Accept(self.opened);
         }
         let refusal = self.keys.http("GET", target, "", "");
@@ -247,6 +263,9 @@ impl Replayer {
         if let Some(live) = self.sessions.remove(&session) {
             self.ws.matched += live.matched;
             self.ws.reused += live.reused;
+            if session == self.opened && self.sockets.iter().any(|socket| socket.resume_from == Some(live.script) && socket.used == 0) {
+                self.disconnected = Some((live.script, live.request_values));
+            }
         }
     }
 
@@ -303,6 +322,45 @@ mod tests {
         let recorded = record(&events, default_rules(), &Policy::default(), meta).expect("recorded");
         let secret: Vec<String> = SECRET_KEYS.iter().map(|s| s.to_string()).collect();
         Replayer::new(&recorded.set, &secret, Tolerance::default(), 300).expect("a replayer")
+    }
+
+    #[test]
+    fn a_replacement_socket_projects_the_live_turn_id() {
+        // Given a recorded turn whose completion arrives after a transport disconnect.
+        let recorded_turn = "a0000000-0000-4000-8000-000000000001";
+        let live_turn = "a0000000-0000-4000-8000-000000000002";
+        let query = |turn| json!({"type":"invoke","id":1,"cmd":"rpc_to_sidecar","args":{"line":
+            json!({"jsonrpc":"2.0","method":"query","params":{"type":"query","id":"fixture-chat","options":{"turnId":turn}}}).to_string()
+        }});
+        let response = json!({"type":"response","id":1,"ok":true});
+        let completed = |turn| json!({"type":"event","event":"rpc_from_sidecar","payload":{"line":
+            json!({"jsonrpc":"2.0","method":"sessionEventNotification","params":{"event":{"turnId":turn,"text":"Finished"}}}).to_string()
+        }});
+        let on_replacement = |direction, value: Value| Event::WsFrame {
+            connection: 2, direction, opcode: 1, data: value.to_string().into_bytes(),
+        };
+        let events = vec![
+            Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+            frame(Dir::C2s, query(recorded_turn)),
+            frame(Dir::S2c, response.clone()),
+            Event::WsClose { connection: 1, direction: None, code: None },
+            Event::WsOpen { connection: 2, target: "/v1/events".into(), status: 101 },
+            on_replacement(Dir::S2c, completed(recorded_turn)),
+            on_replacement(Dir::C2s, json!({"type":"invoke","id":1,"cmd":"status"})),
+            on_replacement(Dir::S2c, response),
+        ];
+        let meta = Meta { kind: Kind::Authored, target: None, tool: ToolInfo { mimic: "0".into(), git: None }, recorded_at: None, recorded_on: None, source: None, note: None };
+        let recording = record(&events, default_rules(), &Policy::default(), meta).expect("recorded");
+        let mut replay = Replayer::new(&recording.set, &[], Tolerance::default(), 300).expect("replay");
+
+        // When the live client starts the turn and reconnects.
+        let Upgrade::Accept(first) = replay.upgrade("/v1/events", 0) else { panic!("expected first socket") };
+        replay.frame(first, &Payload::Json(query(live_turn)), 1);
+        replay.closed(first);
+        let Upgrade::Accept(replacement) = replay.upgrade("/v1/events", 2) else { panic!("expected replacement") };
+
+        // Then the completion still refers to the live turn.
+        assert_eq!(replay.tick(replacement, 2), [Out::Send(Payload::Json(completed(live_turn)))]);
     }
 
     #[test]

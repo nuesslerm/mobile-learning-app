@@ -33,14 +33,14 @@ HANDOFF_PATH_RULES = [
 ]
 
 
-def verify_provider(agent, *, offline=False, handoff=False, sent=False):
+def verify_provider(agent, *, offline=False, handoff=False, sent=False, feedback=False):
     log = agent / "plan-inputs.log"
     if offline:
         if log.exists():
             raise ValueError("Offline approval started the provider")
         return
     receipts = [json.loads(line) for line in log.read_text().splitlines()]
-    expected = ["plan"] if handoff and not sent else ["plan", "default"]
+    expected = ["plan", "plan"] if feedback else ["plan"] if handoff and not sent else ["plan", "default"]
     thread_count = 2 if sent else 1
     if ([receipt["mode"] for receipt in receipts] != expected
             or len({receipt["thread"] for receipt in receipts}) != thread_count):
@@ -109,8 +109,11 @@ def prepare_replay(source, destination):
     write_cassette(destination, rows)
 
 
-def prepare_handoff_replay(source, destination):
-    verify_handoff_wire(source, sent=True)
+def prepare_followup_replay(source, destination, *, feedback=False):
+    if feedback:
+        verify_feedback_wire(source)
+    else:
+        verify_handoff_wire(source, sent=True)
     rows = read_rows(source)
     for row in rows:
         chats = set()
@@ -136,6 +139,61 @@ def prepare_handoff_replay(source, destination):
             row["input"].setdefault("pushDependencies", []).extend(dependencies)
     shutil.copytree(source, destination)
     write_cassette(destination, rows)
+
+
+def verify_feedback_wire(directory, *, reopened=False):
+    queries, decisions, proposals, replies = [], [], [], []
+    for socket, row in enumerate(read_rows(directory)):
+        pending = set()
+        for index, step in enumerate(row.get("steps", [])):
+            payload = step.get("payload")
+            if not isinstance(payload, dict):
+                continue
+            if payload.get("cmd") == "rpc_to_sidecar":
+                rpc = json.loads(payload["args"]["line"])
+                if rpc.get("method") == "query":
+                    queries.append((socket, index, rpc["params"]))
+                    pending.add(payload["id"])
+                elif rpc.get("result") == {"approved": False}:
+                    decisions.append((socket, index, rpc["id"]))
+                    pending.add(payload["id"])
+            elif payload.get("type") == "response" and payload["id"] in pending:
+                pending.remove(payload["id"])
+                if payload.get("ok") is not True:
+                    raise ValueError(f"Plan feedback request failed: {payload.get('error')}")
+            elif payload.get("event") == "rpc_from_sidecar":
+                rpc = json.loads(payload["payload"]["line"])
+                params = rpc.get("params", {})
+                if rpc.get("method") == "exitPlanMode":
+                    proposals.append((socket, index, rpc["id"], params))
+                event = params.get("event", {}).get("rawPayload", {}).get("event", {})
+                if event.get("type") == "item.completed" and event.get("item", {}).get("text") == "Fixture received the plan feedback.":
+                    replies.append((socket, index, params["id"]))
+        if pending:
+            raise ValueError("Missing native feedback acknowledgment")
+    if reopened:
+        if queries or decisions:
+            raise ValueError("Restart repeated the plan feedback")
+        restored, = proposals
+        if restored[3]["toolInput"]["plan"] != "Fixture received the plan feedback.":
+            raise ValueError("Restart restored the wrong plan")
+        return restored[2:]
+    if len(queries) != 2 or len(proposals) != 2 or not len(decisions) == len(replies) == 1:
+        raise ValueError("Expected the original and revised proposals, one decline and one feedback reply")
+    (socket, initial_at, initial), (feedback_socket, feedback_at, feedback) = queries
+    (proposal_socket, proposal_at, rpc_id, proposal), (revised_socket, revised_at, revised_id, revised) = proposals
+    decision_socket, decision_at, decision_id = decisions[0]
+    reply_socket, reply_at, reply_chat = replies[0]
+    if (not socket == proposal_socket == decision_socket == feedback_socket == reply_socket == revised_socket
+            or not initial_at < proposal_at < decision_at < feedback_at < reply_at < revised_at
+            or initial["prompt"] != PROMPT or feedback["prompt"] != "Add a rollback check."
+            or not initial["id"] == proposal["sessionId"] == feedback["id"] == reply_chat
+            or initial["options"]["turnId"] == feedback["options"]["turnId"]
+            or proposal["toolInput"]["plan"] != PLAN or rpc_id != decision_id
+            or revised["sessionId"] != reply_chat or revised_id == rpc_id
+            or revised["toolInput"]["plan"] != "Fixture received the plan feedback."):
+        raise ValueError("Feedback did not follow the decline in the original chat")
+    return revised_id, revised
 
 
 def verify_handoff_state(database, worktrees, *, sent=False):

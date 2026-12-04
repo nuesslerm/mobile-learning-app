@@ -88,7 +88,8 @@ del legacy["offscreenFatalExit"]
 manifest.write_text(json.dumps(legacy))
 try:
     run(argparse.Namespace(mode="reference", root=root, journey_driver=None, set=None, listener=None, record_set=None,
-        reply_path=None, mask=None, account_listener=None, offscreen=True, startup_link=None))
+        reply_path=None, mask=None, account_listener=None, offscreen=True, startup_link=None,
+        settle_ms=None, transparent=False))
 except ValueError as error:
     assert str(error) == "Reprepare the fixture to enable non-interactive offscreen error handling"
 else:
@@ -99,7 +100,8 @@ for offscreen in (True, False):
     args = argparse.Namespace(mode="reference", root=root, script=script,
         out=root / "report", offscreen=offscreen, set=None, listener=None,
         record_set=None, reply_path=None, mask=None, account_listener=None,
-        prepare_js=None, publish=False, journey_driver=None, startup_link=startup_link)
+        prepare_js=None, publish=False, journey_driver=None, startup_link=startup_link,
+        settle_ms=None, transparent=False)
     process = Mock(side_effect=RuntimeError("captured launch"))
     with patch.dict(os.environ, {"WF_JOURNEY_PLANNER": "/synthetic/planner.sock"}), patch.dict(
             config, {"checked": lambda _: None, "process": process}):
@@ -242,6 +244,118 @@ assert opener.methods == ["open", "eval"], opener.methods
 "#])
         .arg(include_str!("../../src/electron/launcher.py"))
         .arg(include_str!("../../src/conductor/profile.py"))
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
+#[test]
+fn conductor_transparent_recording_preserves_the_native_endpoint() {
+    // Given a native companion and a recorder that announce different ports.
+    let result = Command::new("python3")
+        .args(["-c", r#"
+from contextlib import ExitStack, contextmanager
+from pathlib import Path
+import sys
+import tempfile
+from unittest.mock import Mock
+
+source = sys.argv[1]
+sys.argv = ["launcher.py", "wf", "wf-mimic", sys.argv[2], "", "", ""]
+module = {"__name__": "launcher_test"}
+exec(source, module)
+
+with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
+    root = Path(directory)
+    (root / "native-port").write_text("49161")
+    record = Mock()
+    record.poll.return_value = None
+    native = Mock()
+    native.poll.return_value = None
+    transport = Mock(source="127.127.1.1")
+    fake = Mock()
+
+    @contextmanager
+    def process(command, _env, **_options):
+        fake(command)
+        (root / "record-ready").write_text('{"listen":"127.0.0.1:49162"}')
+        yield record
+
+    module["process"] = process
+    # When the recorder starts under the transparent lease.
+    module["start_recorder"](native, stack, {}, root, root / "cassette", "", False, transport)
+
+    # Then only the readiness barrier is released and the original port reaches Electron.
+    assert (root / "record-port").read_text() == "49161"
+    transport.redirect.assert_called_once_with(49161, 49162)
+    command = fake.call_args.args[0]
+    assert command[command.index("--upstream-source") + 1] == "127.127.1.1"
+"#])
+        .arg(include_str!("../../src/electron/launcher.py"))
+        .arg(include_str!("../../src/conductor/profile.py"))
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
+#[test]
+fn the_transparent_lease_restores_its_own_network_changes_after_worker_loss() {
+    // Given a lease that owns one loopback alias and one packet-filter anchor.
+    let result = Command::new("python3")
+        .args(["-c", r#"
+from contextlib import redirect_stdout
+import io
+import sys
+from unittest.mock import patch
+
+source = sys.argv[1]
+module = {"__name__": "lease_test"}
+exec(source, module)
+
+for disruption in ("eof", "timeout", "install failure"):
+    calls = []
+
+    def command(*args, rule=None):
+        calls.append((args, rule))
+        if args == ("/sbin/pfctl", "-E"):
+            return "Token : 42"
+        if disruption == "install failure" and args[-2:] == ("-f", "-"):
+            raise ValueError("PF rejected the redirect")
+        return ""
+
+    def wait_for_worker(_stream, _deadline):
+        if not any(args[-2:] == ("-f", "-") for args, _ in calls):
+            return "49161 49162"
+        if disruption == "timeout":
+            raise TimeoutError("lease expired")
+        return ""
+
+    # When the worker pipe closes, the lease expires, or installation fails partway through.
+    with patch.dict(module, {"command": command, "read_line": wait_for_worker,
+                             "free_alias": lambda: "127.127.1.1"}), patch.multiple(
+            sys, platform="darwin", argv=["lease", "1"]), patch.object(
+            module["os"], "geteuid", return_value=0), patch.object(
+            module["signal"], "signal"), redirect_stdout(io.StringIO()) as output:
+        try:
+            module["serve"]()
+        except (ValueError, TimeoutError):
+            assert disruption != "eof"
+        else:
+            assert disruption == "eof"
+
+    # Then only this lease's anchor, enable reference and alias are released.
+    install, rule = calls[2]
+    assert install[0:2] == ("/sbin/pfctl", "-a")
+    assert install[2].startswith("com.apple/mimic-loopback-")
+    assert rule == "rdr pass on lo0 inet proto tcp from 127.0.0.1 to 127.0.0.1 port 49161 -> 127.0.0.1 port 49162\n"
+    assert calls[3:] == [
+        (("/sbin/pfctl", "-a", install[2], "-F", "nat"), None),
+        (("/sbin/pfctl", "-X", "42"), None),
+        (("/sbin/ifconfig", "lo0", "inet", "127.127.1.1", "-alias"), None),
+    ]
+    assert ("active" in output.getvalue()) == (disruption != "install failure")
+"#])
+        .arg(include_str!("../../src/electron/pf_lease.py"))
         .output()
         .unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));

@@ -12,7 +12,7 @@ const PREPARE: Spec = Spec {
 const RUN: Spec = Spec {
     positional: Positional::Exactly(3),
     values: &["set", "listener", "account-listener", "out", "prepare-js", "record-set", "mask", "reply-path", "settle-ms", "journey-driver", "startup-link"],
-    flags: &["publish", "offscreen"],
+    flags: &["publish", "offscreen", "transparent"],
     ..Spec::NONE
 };
 
@@ -41,6 +41,7 @@ pub(super) fn run(profile: &str, args: &[String]) -> Option<i32> {
         .arg(wf)
         .arg(executable)
         .args([profile, patch, offscreen_errors, bridge])
+        .env("WF_MIMIC_PF_LEASE_SOURCE", include_str!("pf_lease.py"))
         .args(args)
         .exec();
     finish("mimic-conductor/1", Err(fail(error.to_string(), "install Python 3.11 or later")))

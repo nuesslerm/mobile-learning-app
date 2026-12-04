@@ -543,7 +543,7 @@ pub struct Session {
     satisfied: HashMap<usize, u64>,
     used: HashSet<(usize, usize)>,
     pushed: HashMap<usize, u64>,
-    request_values: Bindings,
+    pub(crate) request_values: Bindings,
     chat_creation: HashMap<String, (String, String)>,
     workspace_requests: Bindings,
     pending_workspaces: HashMap<(usize, usize), PendingWorkspace>,

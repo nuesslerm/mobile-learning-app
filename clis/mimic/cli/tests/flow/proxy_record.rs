@@ -19,6 +19,28 @@ fn recorded(dir: &Path, upstream: &Upstream) -> (Seen, Ended, PathBuf) {
 }
 
 #[test]
+fn a_bound_loopback_source_records_http_and_websocket_traffic() {
+    // Given a local upstream and an explicit source address for recorder connections.
+    let dir = tempfile::tempdir().unwrap();
+    let upstream = Upstream::start();
+    let set = dir.path().join("set");
+    let source = if cfg!(target_os = "linux") { "127.0.0.2" } else { "127.0.0.1" };
+    let mut recorder = Tool::start(dir.path(), &[
+        "record", "--set", &text(&set), "--upstream", &format!("http://{}", upstream.addr),
+        "--upstream-source", source,
+    ], &[]);
+
+    // When the client completes the full HTTP and socket journey.
+    let first = journey(recorder.addr, FIRST_RUN);
+    let ended = recorder.stop();
+    upstream.stop();
+
+    // Then both types of exchange are present in the saved recording.
+    assert_eq!(first.thread["messages"], messages());
+    assert_eq!((ended.code, &ended.json["http"], &ended.json["ws"]), (0, &json!(4), &json!(1)));
+}
+
+#[test]
 fn given_a_recorded_journey_when_the_server_is_stopped_and_a_second_client_makes_it_with_other_ids_then_it_sees_the_same_messages_and_nothing_reaches_the_server() {
     // Given a journey recorded against the upstream, which is then stopped
     let dir = tempfile::tempdir().unwrap();

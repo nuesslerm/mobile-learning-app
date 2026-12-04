@@ -5430,7 +5430,7 @@ Output (schema mimic-conductor/1): {ok, version, fixture, sha256} or {ok, error}
 Usage: wf mimic electron conductor run <reference|replay|mapper> <fixture-dir> <script.lua>
        --out <new-dir> [--publish] [--offscreen] [--prepare-js <file>]
        [--set <cassette-dir>] [--listener 127.0.0.1:<port>]
-       [--journey-driver <executable>]
+       [--journey-driver <executable>] [--transparent]
        [--account-listener 127.0.0.1:<port>]
        [--record-set <cassette-dir>] [--mask <value=stand-in,...>]
        [--reply-path <fixture-path=local-path,...>] [--settle-ms <ms>]
@@ -5445,6 +5445,8 @@ with --task, --daemon-url, --cdp-endpoint and --out. Its report goes in the new 
 directory. Publish it after checking the observed outcome.
 --offscreen keeps the Electron window hidden while the browser harness drives
 and records the renderer. The result includes its paint evidence.
+--transparent uses a temporary macOS PF lease for record, replay or mapper.
+Run sudo -v from the same Terminal first.
 --startup-link passes a copied Conductor workspace chat URL to the private
 fixture at startup. Prepare the fixture again if it predates the offscreen focus guard.
 --prepare-js evaluates the fixture script in the renderer before recording.
@@ -5468,7 +5470,7 @@ Output (schema mimic-conductor/1): {ok, mode, cdpEndpoint, proxyListener,
 Usage: wf mimic electron conductor run <reference|replay|mapper> <fixture-dir> <script.lua>
        --out <new-dir> [--publish] [--offscreen] [--prepare-js <file>]
        [--set <cassette-dir>] [--listener 127.0.0.1:<port>]
-       [--journey-driver <executable>]
+       [--journey-driver <executable>] [--transparent]
        [--account-listener 127.0.0.1:<port>]
        [--record-set <cassette-dir>] [--mask <value=stand-in,...>]
        [--reply-path <fixture-path=local-path,...>] [--settle-ms <ms>]
@@ -5483,6 +5485,8 @@ with --task, --daemon-url, --cdp-endpoint and --out. Its report goes in the new 
 directory. Publish it after checking the observed outcome.
 --offscreen keeps the Electron window hidden while the browser harness drives
 and records the renderer. The result includes its paint evidence.
+--transparent uses a temporary macOS PF lease for record, replay or mapper.
+Run sudo -v from the same Terminal first.
 --startup-link passes a copied Conductor workspace chat URL to the private
 fixture at startup. Prepare the fixture again if it predates the offscreen focus guard.
 --prepare-js evaluates the fixture script in the renderer before recording.
@@ -5699,6 +5703,7 @@ with --listen and configure the phone's proxy manually.
 Options:
   --set <dir>             the cassette set to write
   --upstream <url>        the server to record (http://127.0.0.1:<port>)
+  --upstream-source <IP> bind outgoing connections to this loopback address
   --allow-host <host[:port]>,...  be an explicit proxy, and read these hosts only
   --device <UDID>        manage trust and proxy for this disposable simulator
   --proxy-service <name> with --device: Mac network service to change and restore

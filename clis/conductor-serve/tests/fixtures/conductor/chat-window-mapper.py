@@ -214,6 +214,7 @@ def verify_transcript(database, state, agent, variant, tabs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--transparent", action="store_true", help="route the original app endpoint through the macOS PF lease")
     parser.add_argument("seed", type=Path)
     parser.add_argument("binaries", type=Path)
     parser.add_argument("service", type=Path)
@@ -244,6 +245,7 @@ def main():
     scenarios.add_argument("--file-mentions", action="store_true")
     scenarios.add_argument("--task-list", action="store_true")
     scenarios.add_argument("--plan-approval", action="store_true")
+    scenarios.add_argument("--plan-feedback", action="store_true")
     scenarios.add_argument("--plan-handoff-send", action="store_true")
     scenarios.add_argument("--plan-handoff", action="store_true")
     scenarios.add_argument("--steering", choices=STEERING_MODES, help="compare one steer through RCA and restart")
@@ -339,8 +341,10 @@ def main():
             (agent / "file-tree").touch()
         if args.task_list:
             (agent / "task-list").touch()
-        if args.plan_approval or args.plan_handoff:
+        if args.plan_approval or args.plan_handoff or args.plan_feedback:
             (agent / "plan-approval").touch()
+        if args.plan_feedback:
+            (agent / "plan-feedback").touch()
         if args.plan_handoff_send:
             (agent / "plan-handoff-send").touch()
         if args.quota_unavailable:
@@ -504,6 +508,8 @@ def main():
             workflow = "mapper-plan-approval"
         if args.plan_handoff:
             workflow = "mapper-plan-handoff"
+        if args.plan_feedback:
+            workflow = "mapper-plan-feedback"
         if queue_resume or args.steering or args.queue_delivery or args.queue_failure:
             workflow = "mapper-queue-resume"
         if args.agent_retry:
@@ -518,6 +524,8 @@ def main():
             if args.closed_transcript or args.message_menus or args.workspace_fork or args.task_list:
                 scripts.append(f"{workflow}.js")
             prep = [(HERE / name).read_text().strip() for name in scripts]
+            if args.plan_feedback:
+                prep.append((HERE / "plan-feedback-clipboard.js").read_text().strip())
             if args.queue_failure:
                 prep.append((HERE / "queue-failure.js").read_text().strip())
             if args.snippets == "team":
@@ -551,7 +559,8 @@ def main():
             else "queue-delivery" if args.queue_delivery else "queue-failure" if args.queue_failure
             else "agent-retry" if args.agent_retry
             else "plan-approval" if args.plan_approval
-            else "plan-handoff" if args.plan_handoff else None
+            else "plan-handoff" if args.plan_handoff
+            else "plan-feedback" if args.plan_feedback else None
         )
         for label in ("scripted", "reopened"):
             native, native_port = start_native("native-" + label)
@@ -585,6 +594,8 @@ def main():
                        "--listener", listener, "--account-listener", account_addr, "--offscreen",
                        "--prepare-js", str(scripted_prepare if label == "scripted" else prepare),
                        "--out", str(output / label)]
+            if args.transparent:
+                command.append("--transparent")
             environment = {**os.environ, "WF_CONDUCTOR_FIXTURE_QUOTA": quota}
             if args.plan_handoff_send:
                 environment["WF_CONDUCTOR_FIXTURE_PLAN_HANDOFF_SEND"] = "1"
@@ -750,6 +761,15 @@ def main():
 
             if args.plan_approval:
                 plan_approval_fixture.verify_wire(corpus, reopened=label == "reopened")
+            if args.plan_feedback:
+                tabs = open_tab_state(native_db, state, provider_turns=2, approval_replies=1)
+                plan_approval_fixture.verify_provider(agent, feedback=True)
+                pending_plan = plan_approval_fixture.verify_feedback_wire(corpus, reopened=label == "reopened")
+                if label == "scripted":
+                    scripted_tabs = tabs
+                    scripted_plan = pending_plan
+                else:
+                    assert tabs == scripted_tabs and pending_plan == scripted_plan
             if args.plan_handoff:
                 tabs = open_tab_state(native_db, state, provider_turns=1 + int(args.plan_handoff_send), approval_replies=1, cancels=1, chat_count=3)
                 plan_approval_fixture.verify_provider(agent, handoff=True, sent=args.plan_handoff_send)
@@ -883,6 +903,10 @@ def main():
             if args.queue_scope:
                 proof["queueScope"] = True
             print(json.dumps(proof), flush=True)
+            return
+        if args.plan_feedback:
+            print(json.dumps({"ok": True, "planFeedback": True, "providerTurns": 2,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if args.plan_handoff:
             print(json.dumps({"ok": True, "planHandoff": True, "sent": args.plan_handoff_send,

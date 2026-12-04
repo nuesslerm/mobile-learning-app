@@ -341,6 +341,7 @@ def run(mode, args, cassette, attempt=None):
     stock_queue_scope = getattr(args, "stock_queue_scope", False)
     agent_retry = getattr(args, "agent_retry", None)
     plan_approval = getattr(args, "plan_approval", False)
+    plan_feedback = getattr(args, "plan_feedback", False)
     plan_handoff_send = getattr(args, "plan_handoff_send", False)
     plan_handoff = getattr(args, "plan_handoff", False) or plan_handoff_send
     stock_claude_retry = getattr(args, "stock_claude_retry", False) or agent_retry == "claude"
@@ -381,9 +382,11 @@ def run(mode, args, cassette, attempt=None):
                      stream_turn=stream_turn or assistant_fork or approval_settings or composer_controls or claude_controls or codex_controls, **model)
         if terra_default:
             (fixture / "native/fixture-agent/verify-terra-default").touch()
-        if plan_approval or plan_handoff:
+        if plan_approval or plan_handoff or plan_feedback:
             (fixture / "native/fixture-agent/plan-approval").touch()
             (fixture / "native/fixture-agent/stock-plan-approval").touch()
+        if plan_feedback:
+            (fixture / "native/fixture-agent/plan-feedback").touch()
         if plan_handoff_send:
             (fixture / "native/fixture-agent/plan-handoff-send").touch()
             (fixture / "native/fixture-agent/stock-profile").touch()
@@ -581,6 +584,8 @@ def run(mode, args, cassette, attempt=None):
             expression = voice_fixture.prepare(expression)
         if queue_failure:
             expression = f"({expression}) && ({(HERE / 'queue-failure.js').read_text()})"
+        if plan_feedback:
+            expression = f"({expression}) && ({(HERE / 'plan-feedback-clipboard.js').read_text()})"
         prepare = trial / "prepare.js"
         prepare.write_text(expression)
         script = HERE / ("queue-resume.lua" if args.queue_resume else "chat-window.lua")
@@ -620,6 +625,8 @@ def run(mode, args, cassette, attempt=None):
             script = HERE / "mapper-plan-approval-scripted.lua"
         if plan_handoff:
             script = HERE / "mapper-plan-handoff-scripted.lua"
+        if plan_feedback:
+            script = HERE / "mapper-plan-feedback-scripted.lua"
         if composer_controls:
             script = HERE / "mapper-composer-controls-scripted.lua"
         if draft_restart:
@@ -709,6 +716,8 @@ def run(mode, args, cassette, attempt=None):
             "--account-listener", address, *window, *driver, "--prepare-js", prepare, "--out", args.out / mode,
             "--mask", masks, *mode_options,
         ]
+        if getattr(args, "transparent", False):
+            command.append("--transparent")
         environment.pop("SSH_AUTH_SOCK", None)
         try:
             with (args.out / f"{mode}.json").open("w") as report, contextlib.ExitStack() as controller:
@@ -746,7 +755,7 @@ def run(mode, args, cassette, attempt=None):
                 timeout = attempt.get("discovery", {}).get("seconds", 360) + 120 if attempt else 150
                 result = run_fixture(command, stdout=report, timeout=timeout, env=environment)
                 if (file_tree or attachments or issues or link_context or todo_mention or voice or snippets
-                        or claude_controls or codex_controls or plan_handoff_send) and result.returncode:
+                        or claude_controls or codex_controls or plan_handoff_send or plan_feedback) and result.returncode:
                     error = fixture / "native/fixture-agent/fixture-error.log"
                     if error.is_file():
                         print(error.read_text(), file=sys.stderr, end="")
@@ -772,7 +781,7 @@ def run(mode, args, cassette, attempt=None):
             outcome = verify_turn(fixture / "native/fixture-agent/turns.jsonl")
             outcome["inputs"] = verify_inputs(reference / "run.inputs.jsonl", report["composerInputs"])
             (args.out / "outcome.json").write_text(json.dumps(outcome) + "\n")
-        if stream_turn and not plan_handoff:
+        if stream_turn and not (plan_handoff or plan_feedback):
             turns = fixture / "native/fixture-agent/turns.log"
             if mode == "reference" and not (codex_loadout or file_tree or attachments or issues or link_context or snippets) and turns.read_text().splitlines() != ["turn/start"]:
                 raise RuntimeError("The reference stream must use exactly one provider turn")
@@ -913,8 +922,8 @@ def run(mode, args, cassette, attempt=None):
             verify_steering_provider(fixture / "native/fixture-agent", steering, offline=mode == "replay")
             if mode == "reference":
                 verify_steering_capture(cassette, steering)
-        if plan_approval or plan_handoff:
-            plan_approval_fixture.verify_provider(fixture / "native/fixture-agent", offline=mode == "replay", handoff=plan_handoff, sent=plan_handoff_send)
+        if plan_approval or plan_handoff or plan_feedback:
+            plan_approval_fixture.verify_provider(fixture / "native/fixture-agent", offline=mode == "replay", handoff=plan_handoff, sent=plan_handoff_send, feedback=plan_feedback)
         if plan_handoff and mode == "reference":
             plan_approval_fixture.verify_handoff_state(state_context.database, worktrees, sent=plan_handoff_send)
             plan_approval_fixture.verify_handoff_wire(cassette, sent=plan_handoff_send)
@@ -1288,6 +1297,7 @@ def discover(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--transparent", action="store_true", help="route the original app endpoint through the macOS PF lease")
     parser.add_argument("seed", type=Path, help="private pinned seed with a synthetic account")
     parser.add_argument("repository", type=Path, help="synthetic Git repository with a fixture-target branch")
     parser.add_argument("out", type=Path, help="new directory for the reference, replay and cassette")
@@ -1319,6 +1329,7 @@ def main():
     modes.add_argument("--stock-claude-retry", action="store_true", help="record retry of a failed stock Claude turn")
     modes.add_argument("--plan-handoff-send", action="store_true", help="compare explicit delivery of the handed-off plan")
     modes.add_argument("--plan-handoff", action="store_true", help="compare an unsent Codex plan handoff")
+    modes.add_argument("--plan-feedback", action="store_true", help="compare copying a Codex plan and sending feedback")
     modes.add_argument("--plan-approval", action="store_true", help="compare stock and offline Codex plan approval")
     modes.add_argument("--agent-retry", choices=agent_retry_fixture.MODES, help="compare terminal errors and Retry")
     modes.add_argument("--stock-claude-queue", action="store_true", help="record Stop and Resume on a stock Claude queue")
@@ -1377,9 +1388,10 @@ def main():
         plan_approval_fixture.prepare_replay(cassette, derived)
         subprocess.run(["wf", "mimic", "verify", derived, "--files"], check=True)
         cassette = derived
-    if args.plan_handoff_send:
-        derived = args.out / "plan-handoff-send-replay-cassette"
-        plan_approval_fixture.prepare_handoff_replay(cassette, derived)
+    if args.plan_handoff_send or args.plan_feedback:
+        name = "plan-feedback" if args.plan_feedback else "plan-handoff-send"
+        derived = args.out / f"{name}-replay-cassette"
+        plan_approval_fixture.prepare_followup_replay(cassette, derived, feedback=args.plan_feedback)
         subprocess.run(["wf", "mimic", "verify", derived, "--files"], check=True)
         cassette = derived
     if args.queue_delivery:
