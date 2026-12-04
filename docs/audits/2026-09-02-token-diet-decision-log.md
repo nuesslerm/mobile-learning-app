@@ -5286,3 +5286,7 @@ One accepted local journey per mode, zero planner calls. Codex Retry took 10.5 s
 ### 2026-12-04 — Compare Codex plan approval
 
 One accepted local journey per mode, zero planner calls. Stock took 10.8 s, offline replay took 11.1 s and RCA took 10.7 s plus 1.1 s to reopen. All three live journeys used 12 inputs. Hold the implementation behind the recorded approval response so playback keeps the same user decision even when the renderer takes longer to expose the button.
+
+### 2026-12-04 — Compare unsent Codex plan handoff
+
+One accepted local journey per mode, zero planner calls. Stock took 11.1 s, offline replay took 14.2 s, and RCA took 12.0 s plus 1.5 s to reopen. The three main runs each used 16 inputs. Reuse one journey to verify Home attention and plan handoff. Save the original proposal and attachment checks for reopen so the draft remains unsent throughout.

@@ -341,6 +341,7 @@ def run(mode, args, cassette, attempt=None):
     stock_queue_scope = getattr(args, "stock_queue_scope", False)
     agent_retry = getattr(args, "agent_retry", None)
     plan_approval = getattr(args, "plan_approval", False)
+    plan_handoff = getattr(args, "plan_handoff", False)
     stock_claude_retry = getattr(args, "stock_claude_retry", False) or agent_retry == "claude"
     stock_claude_queue = getattr(args, "stock_claude_queue", False)
     stock_mcp = getattr(args, "stock_mcp", None)
@@ -379,7 +380,7 @@ def run(mode, args, cassette, attempt=None):
                      stream_turn=stream_turn or assistant_fork or approval_settings or composer_controls or claude_controls or codex_controls, **model)
         if terra_default:
             (fixture / "native/fixture-agent/verify-terra-default").touch()
-        if plan_approval:
+        if plan_approval or plan_handoff:
             (fixture / "native/fixture-agent/plan-approval").touch()
             (fixture / "native/fixture-agent/stock-plan-approval").touch()
         if file_tree:
@@ -507,6 +508,8 @@ def run(mode, args, cassette, attempt=None):
                 from assistant_fork_fixture import TRANSCRIPT_PATH_RULES
 
                 rules = {**rules, "rules": [*rules["rules"], *TRANSCRIPT_PATH_RULES]}
+            if plan_handoff:
+                rules = {**rules, "rules": [*rules["rules"], *plan_approval_fixture.HANDOFF_PATH_RULES]}
             if terminal_attachment:
                 from terminal_attachment_fixture import TERMINAL_PATH_RULES
 
@@ -611,6 +614,8 @@ def run(mode, args, cassette, attempt=None):
             script = HERE / "mapper-approval-settings-scripted.lua"
         if plan_approval:
             script = HERE / "mapper-plan-approval-scripted.lua"
+        if plan_handoff:
+            script = HERE / "mapper-plan-handoff-scripted.lua"
         if composer_controls:
             script = HERE / "mapper-composer-controls-scripted.lua"
         if draft_restart:
@@ -761,7 +766,7 @@ def run(mode, args, cassette, attempt=None):
             outcome = verify_turn(fixture / "native/fixture-agent/turns.jsonl")
             outcome["inputs"] = verify_inputs(reference / "run.inputs.jsonl", report["composerInputs"])
             (args.out / "outcome.json").write_text(json.dumps(outcome) + "\n")
-        if stream_turn:
+        if stream_turn and not plan_handoff:
             turns = fixture / "native/fixture-agent/turns.log"
             if mode == "reference" and not (codex_loadout or file_tree or attachments or issues or link_context or snippets) and turns.read_text().splitlines() != ["turn/start"]:
                 raise RuntimeError("The reference stream must use exactly one provider turn")
@@ -902,8 +907,11 @@ def run(mode, args, cassette, attempt=None):
             verify_steering_provider(fixture / "native/fixture-agent", steering, offline=mode == "replay")
             if mode == "reference":
                 verify_steering_capture(cassette, steering)
-        if plan_approval:
-            plan_approval_fixture.verify_provider(fixture / "native/fixture-agent", offline=mode == "replay")
+        if plan_approval or plan_handoff:
+            plan_approval_fixture.verify_provider(fixture / "native/fixture-agent", offline=mode == "replay", handoff=plan_handoff)
+        if plan_handoff and mode == "reference":
+            plan_approval_fixture.verify_handoff_draft(state_context.database, worktrees)
+            plan_approval_fixture.verify_handoff_wire(cassette)
         if agent_retry:
             agent_retry_fixture.verify_provider(fixture / "native/fixture-agent", agent_retry, offline=mode == "replay")
             if mode == "reference":
@@ -1303,6 +1311,7 @@ def main():
     modes.add_argument("--queue-scope", action="store_true", help="compare two-tab queue isolation on stock and replay")
     modes.add_argument("--stock-queue-scope", action="store_true", help="record native queue isolation across two chat tabs")
     modes.add_argument("--stock-claude-retry", action="store_true", help="record retry of a failed stock Claude turn")
+    modes.add_argument("--plan-handoff", action="store_true", help="compare an unsent Codex plan handoff")
     modes.add_argument("--plan-approval", action="store_true", help="compare stock and offline Codex plan approval")
     modes.add_argument("--agent-retry", choices=agent_retry_fixture.MODES, help="compare terminal errors and Retry")
     modes.add_argument("--stock-claude-queue", action="store_true", help="record Stop and Resume on a stock Claude queue")

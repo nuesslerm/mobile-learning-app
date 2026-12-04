@@ -244,6 +244,7 @@ def main():
     scenarios.add_argument("--file-mentions", action="store_true")
     scenarios.add_argument("--task-list", action="store_true")
     scenarios.add_argument("--plan-approval", action="store_true")
+    scenarios.add_argument("--plan-handoff", action="store_true")
     scenarios.add_argument("--steering", choices=STEERING_MODES, help="compare one steer through RCA and restart")
     scenarios.add_argument("--agent-retry", choices=agent_retry_fixture.MODES, help="compare Retry and reopen through RCA")
     scenarios.add_argument("--queue-failure", action="store_true", help="verify failed-queue recovery and restart")
@@ -336,7 +337,7 @@ def main():
             (agent / "file-tree").touch()
         if args.task_list:
             (agent / "task-list").touch()
-        if args.plan_approval:
+        if args.plan_approval or args.plan_handoff:
             (agent / "plan-approval").touch()
         if args.quota_unavailable:
             (agent / "quota-unavailable").touch()
@@ -497,6 +498,8 @@ def main():
             workflow = "mapper-task-list"
         if args.plan_approval:
             workflow = "mapper-plan-approval"
+        if args.plan_handoff:
+            workflow = "mapper-plan-handoff"
         if queue_resume or args.steering or args.queue_delivery or args.queue_failure:
             workflow = "mapper-queue-resume"
         if args.agent_retry:
@@ -543,7 +546,8 @@ def main():
             else "queue-scope" if args.queue_scope else "steering" if args.steering
             else "queue-delivery" if args.queue_delivery else "queue-failure" if args.queue_failure
             else "agent-retry" if args.agent_retry
-            else "plan-approval" if args.plan_approval else None
+            else "plan-approval" if args.plan_approval
+            else "plan-handoff" if args.plan_handoff else None
         )
         for label in ("scripted", "reopened"):
             native, native_port = start_native("native-" + label)
@@ -740,6 +744,15 @@ def main():
 
             if args.plan_approval:
                 plan_approval_fixture.verify_wire(corpus, reopened=label == "reopened")
+            if args.plan_handoff:
+                tabs = open_tab_state(native_db, state, provider_turns=1, approval_replies=1, cancels=1, chat_count=3)
+                plan_approval_fixture.verify_provider(agent, handoff=True)
+                plan_approval_fixture.verify_handoff_draft(native_db, worktrees)
+                plan_approval_fixture.verify_handoff_wire(corpus, reopened=label == "reopened")
+                if label == "scripted":
+                    scripted_tabs = tabs
+                else:
+                    assert tabs == scripted_tabs
 
             if args.agent_retry:
                 count = 3 if args.agent_retry == "new-chat" else 2
@@ -864,6 +877,10 @@ def main():
             if args.queue_scope:
                 proof["queueScope"] = True
             print(json.dumps(proof), flush=True)
+            return
+        if args.plan_handoff:
+            print(json.dumps({"ok": True, "planHandoff": True, "providerTurns": 1,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if args.plan_approval:
             active, _ = scripted_tabs
