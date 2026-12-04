@@ -28,6 +28,8 @@ The offscreen window setup is reusable across Electron apps that expose the targ
 4. Replace variable paths and IDs with fixture values where needed. Keep paths, generated IDs, and their later references consistent across requests and replies. Keep raw captures private. Check what the cassette actually stores, including shell output and response payloads, before publishing it.
 5. Restore the snapshot, stop the reference backend, and repeat the same UI assertions against replay. Require zero protocol mismatches, zero upstream connections, and the expected visible state. Check local side effects separately where the renderer still uses the filesystem or Git.
 
+For a restart journey, record the cold launch separately using the profile left by the first leg. Keep recording through the workspace and feature readiness checks, then immediately replay the same restart with the upstream stopped. Check the first unmatched request in the replay report. If the stock recording lacks that request, capture its real stock reply. If it already contains the request, compare the payload and fixture path bindings before recording again.
+
 For the pinned Conductor harness, set `fixture` to a prepared private fixture directory, `journey` to its Lua scenario, and `out` to a new output root. Save the fixture snapshot before running the reference. For signed-in scenarios pass the same `--account-listener 127.0.0.1:<port>` for a synthetic account stub in both commands.
 
 ~~~sh
