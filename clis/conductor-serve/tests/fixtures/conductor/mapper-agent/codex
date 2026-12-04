@@ -157,6 +157,20 @@ def issue_picker_reply(params, checkout, issue):
     return issue["replies"][len(previous)]
 
 
+def linked_context_reply(params, checkout, config):
+    log = HOME / "linked-context.log"
+    index = len(log.read_text().splitlines()) if log.is_file() else 0
+    prompt = config["prompts"][index]
+    text = "\n".join(item["text"] for item in params["input"] if item["type"] == "text")
+    lines = text.splitlines()
+    directories = [line.removeprefix("- ") for line in lines if line.removeprefix("- ") in config["candidates"]]
+    assert lines[-1] == prompt and directories == config["contexts"][index], (prompt, directories)
+    with log.open("a") as out:
+        out.write(json.dumps({"prompt": prompt, "thread": params["threadId"], "checkout": str(checkout),
+                              "directories": directories}) + "\n")
+    return config["replies"][index]
+
+
 def main():
     if "--version" in sys.argv:
         print("codex-cli 0.157.0")
@@ -196,6 +210,8 @@ def main():
     message_menus = (HOME / "message-menus").exists()
     terminal_attachment = (HOME / "terminal-attachment").exists()
     file_tree = (HOME / "file-tree").exists()
+    linked_config = HOME / "linked-context.json"
+    linked_context = json.loads(linked_config.read_text()) if linked_config.is_file() else None
     issue_config = HOME / "issue-picker.json"
     issue = json.loads(issue_config.read_text()) if issue_config.is_file() else None
     attachment_fixture = HOME / "composer-attachments.json"
@@ -221,7 +237,7 @@ def main():
             if transcript or file_tree or loadout_turns:
                 thread_id = str(uuid4()) if method == "thread/start" else params.get("threadId", THREAD_ID)
                 result["thread"].update(id=thread_id, sessionId=thread_id)
-            if transcript or message_menus or terminal_attachment or file_tree or attachment_scenarios or issue:
+            if transcript or message_menus or terminal_attachment or file_tree or attachment_scenarios or issue or linked_context:
                 checkout = Path(params.get("cwd") or Path.cwd()).resolve()
                 fixture = HOME.parent.parent if (HOME / "stock-profile").exists() else HOME.parent / "fixture"
                 workspace_root = (fixture / "renderer/conductor/workspaces").resolve()
@@ -273,6 +289,8 @@ def main():
                 segments = [file_tree_reply(params, checkouts[thread_id])]
             elif issue:
                 segments = [issue_picker_reply(params, checkouts[thread_id], issue)]
+            elif linked_context:
+                segments = [linked_context_reply(params, checkouts[thread_id], linked_context)]
             elif attachment_scenarios:
                 segments = [composer_attachment_reply(params, checkouts[thread_id], attachment_scenarios)]
             elif terminal_attachment:

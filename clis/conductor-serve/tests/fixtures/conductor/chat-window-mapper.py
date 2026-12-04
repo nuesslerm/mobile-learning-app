@@ -24,6 +24,7 @@ from urllib.parse import urlsplit
 import composer_attachments_fixture as composer_attachments
 from fixture_process import renderer_input, run_fixture
 import issue_picker_fixture as issue_picker
+import linked_context_fixture as linked_context
 from loadout_share_fixture import LoadoutShare
 from model_fixture import (
     ACCOUNT, LOADOUT_MODES, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
@@ -121,7 +122,7 @@ def tab_state(database):
 
 def open_tab_state(database, state, provider_turns, approval_replies=0, cancels=0, chat_count=2):
     with contextlib.closing(sqlite3.connect(database)) as db:
-        active, = (value for value, in db.execute("SELECT active_session_id FROM workspaces"))
+        active, = (value for value, in db.execute("SELECT active_session_id FROM workspaces WHERE active_session_id IS NOT NULL"))
         chats = {chat for chat, in db.execute("SELECT id FROM sessions WHERE NOT is_hidden AND closed_at IS NULL")}
         assert db.execute("SELECT count(*) FROM sessions").fetchone() == (chat_count,)
         if provider_turns == 0:
@@ -204,6 +205,7 @@ def main():
     scenarios.add_argument("--codex-loadout", choices=LOADOUT_MODES)
     scenarios.add_argument("--terminal-attachment", action="store_true")
     scenarios.add_argument("--terra-default", action="store_true", help="send and reopen in a chat configured to default to Terra")
+    scenarios.add_argument("--linked-context", action="store_true")
     scenarios.add_argument("--issue-picker", choices=issue_picker.MODES)
     scenarios.add_argument("--composer-attachments", action="store_true")
     scenarios.add_argument("--file-tree", action="store_true")
@@ -301,6 +303,7 @@ def main():
                 *([("default_model", "gpt-5.6-terra")] if args.terra_default else []),
                 *(QUEUE_SETTINGS.items() if args.queue_resume else []),
             ])
+        linked_config = linked_context.configure(native_db, repo, worktrees, agent) if args.linked_context else None
         env = {"PATH": os.environ["PATH"], "TMPDIR": str(folder), "WF_TEST_OUTPUT_DIR": str(folder)}
 
         def start(label, binary, args, extra, *, pipe_input=False, pipe_output=True):
@@ -409,6 +412,8 @@ def main():
             workflow = "mapper-composer-attachments"
         if args.issue_picker:
             workflow = "mapper-issue-picker"
+        if args.linked_context:
+            workflow = "mapper-linked-context"
         if args.file_mentions:
             workflow = "mapper-file-mentions"
         if args.task_list:
@@ -442,6 +447,8 @@ def main():
                 prepare.read_text(), f"http://{account_addr}", args.issue_picker,
                 repo if args.issue_picker == "github" else None,
             ))
+        if linked_config:
+            prepare.write_text(linked_context.prepare(prepare.read_text(), linked_config))
         scripted_tabs = None
         scripted_workspaces = None
         scripted_loadout = None
@@ -529,6 +536,12 @@ def main():
                 else:
                     assert tabs == scripted_tabs
 
+            if args.linked_context:
+                tabs = open_tab_state(native_db, state, len(linked_context.PROMPTS))
+                if label == "scripted":
+                    scripted_tabs = tabs
+                else:
+                    assert tabs == scripted_tabs
             if args.issue_picker:
                 turns = len(issue_picker.TURN_PROMPTS[args.issue_picker])
                 tabs = open_tab_state(native_db, state, turns)
@@ -622,6 +635,15 @@ def main():
             assert (agent / "turns.log").read_text().splitlines() == ["turn/start"]
             print(json.dumps({"ok": True, "taskList": True, "providerTurns": 1,
                               "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.linked_context:
+            active, _ = scripted_tabs
+            with contextlib.closing(sqlite3.connect(state)) as db:
+                threads = {json.loads(value)["thread"] for value, in db.execute(
+                    "SELECT result FROM commands WHERE kind = 'turn'")}
+            assert threads == {active}
+            proof = linked_context.verify_turns(agent, native_db, worktrees)
+            print(json.dumps({"ok": True, **proof, "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if args.issue_picker:
             active, _ = scripted_tabs

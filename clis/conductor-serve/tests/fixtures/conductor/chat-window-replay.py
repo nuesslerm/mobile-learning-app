@@ -23,6 +23,7 @@ from discovery_checkpoints import ConductorState, FixtureState, checkpoints
 from discovery_coverage import merge_coverage, read_coverage, save_coverage, summarize_route
 from fixture_process import fixture_directory, renderer_input, run_fixture
 import issue_picker_fixture as issue_picker
+import linked_context_fixture as linked_context
 from loadout_share_fixture import LoadoutShare
 from model_fixture import (
     ACCOUNT, LOADOUT_MODES, ACCOUNT_ALIAS, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
@@ -287,6 +288,7 @@ def workspace_outcome(database, repository, worktrees, pinned_commit):
 
 def run(mode, args, cassette, attempt=None):
     issues = getattr(args, "issue_picker", None)
+    link_context = getattr(args, "linked_context", False)
     claude_usage = getattr(args, "claude_usage", False)
     approval_settings = getattr(args, "approval_settings", False)
     codex_loadout = getattr(args, "codex_loadout", None)
@@ -354,6 +356,11 @@ def run(mode, args, cassette, attempt=None):
         if issues:
             agent = fixture / "native/fixture-agent"
             issue_picker.configure(issues, fixture / "native", fixture / "native/conductor.db", agent)
+            (agent / "stock-profile").touch()
+        linked_config = None
+        if link_context:
+            agent = fixture / "native/fixture-agent"
+            linked_config = linked_context.configure(fixture / "native/conductor.db", repository, worktrees, agent)
             (agent / "stock-profile").touch()
         if assistant_fork:
             agent = fixture / "native/fixture-agent"
@@ -447,7 +454,7 @@ def run(mode, args, cassette, attempt=None):
             ]
             if terminal_attachment:
                 mode_options[-1] += f",/fixture/conductor/native/={fixture.resolve() / 'native'}/"
-        if assistant_fork or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments or issues:
+        if assistant_fork or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments or issues or link_context:
             composer_ready = (HERE / "mapper-composer-ready.js").read_text()
             expression = f"({expression}) && ({composer_ready})"
         if server.loadout_share:
@@ -468,6 +475,8 @@ def run(mode, args, cassette, attempt=None):
             )
             if server.attachment_replay:
                 expression = composer_attachments.prepare_restore(expression, account_origin)
+        if linked_config:
+            expression = linked_context.prepare(expression, linked_config)
         prepare = trial / "prepare.js"
         prepare.write_text(expression)
         script = HERE / ("queue-resume.lua" if args.queue_resume else "chat-window.lua")
@@ -499,6 +508,8 @@ def run(mode, args, cassette, attempt=None):
             script = HERE / "mapper-composer-attachments-scripted.lua"
         if issues:
             script = HERE / "mapper-issue-picker-scripted.lua"
+        if link_context:
+            script = HERE / "mapper-linked-context-scripted.lua"
         driver = []
         window = ["--offscreen"]
         environment = os.environ.copy()
@@ -518,7 +529,7 @@ def run(mode, args, cassette, attempt=None):
             environment["WF_CONDUCTOR_FIXTURE_ATTACHMENTS_WAIT_RENAME"] = "1"
         if issues:
             environment["WF_CONDUCTOR_FIXTURE_ISSUE_PICKER"] = issues
-        if terminal_history or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments or issues:
+        if terminal_history or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments or issues or link_context:
             shell = trial / "shell"
             shell.mkdir(mode=0o700)
             (shell / ".zshrc").write_text("PROMPT='fixture%# '\nunset HISTFILE\n")
@@ -568,7 +579,7 @@ def run(mode, args, cassette, attempt=None):
                     ))
                 timeout = attempt.get("discovery", {}).get("seconds", 360) + 120 if attempt else 150
                 result = run_fixture(command, stdout=report, timeout=timeout, env=environment)
-                if (file_tree or attachments or issues) and result.returncode:
+                if (file_tree or attachments or issues or link_context) and result.returncode:
                     error = fixture / "native/fixture-agent/fixture-error.log"
                     if error.is_file():
                         print(error.read_text(), file=sys.stderr, end="")
@@ -596,7 +607,7 @@ def run(mode, args, cassette, attempt=None):
             (args.out / "outcome.json").write_text(json.dumps(outcome) + "\n")
         if stream_turn:
             turns = fixture / "native/fixture-agent/turns.log"
-            if mode == "reference" and not (codex_loadout or file_tree or attachments or issues) and turns.read_text().splitlines() != ["turn/start"]:
+            if mode == "reference" and not (codex_loadout or file_tree or attachments or issues or link_context) and turns.read_text().splitlines() != ["turn/start"]:
                 raise RuntimeError("The reference stream must use exactly one provider turn")
             if mode == "replay" and turns.exists():
                 raise RuntimeError("Offline stream replay invoked the fixture provider")
@@ -656,6 +667,16 @@ def run(mode, args, cassette, attempt=None):
                     if branch != issue_picker.LINEAR_BRANCH:
                         raise ValueError("The replayed issue branch did not reach the checkout")
                     proof["restoredBranch"] = branch
+            (args.out / f"{mode}-proof.json").write_text(json.dumps(proof) + "\n")
+        if link_context:
+            proof = linked_context.verify_capture(cassette)
+            agent = fixture / "native/fixture-agent"
+            if mode == "reference":
+                proof.update(linked_context.verify_turns(agent, fixture / "native/conductor.db", worktrees))
+            else:
+                if (agent / "linked-context.log").exists():
+                    raise RuntimeError("The offline linked-context journey invoked the provider")
+                proof["providerTurns"] = 0
             (args.out / f"{mode}-proof.json").write_text(json.dumps(proof) + "\n")
         if file_tree:
             from file_tree_fixture import verify_capture, verify_deliveries
@@ -1046,6 +1067,7 @@ def main():
     modes.add_argument("--approval-settings", action="store_true", help="compare provider settings and saved approval choices")
     modes.add_argument("--codex-loadout", choices=LOADOUT_MODES, help="compare a Codex Terra favorite on stock and replay")
     modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
+    modes.add_argument("--linked-context", action="store_true")
     modes.add_argument("--issue-picker", choices=issue_picker.MODES, help="compare GitHub or Linear issue attachments")
     modes.add_argument("--composer-attachments", action="store_true", help="compare external files and clipboard attachments")
     modes.add_argument("--file-tree", action="store_true", help="compare two file-tree mention actions and a copied attachment")
