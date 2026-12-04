@@ -346,6 +346,8 @@ The named Lua key adapter rejected Escape during discovery. The search reference
 
 ## Local and hosted parity evidence
 
+The current local chat-window checkpoint passed all 60 stock and offline replay inputs, including tab switching and drafts, close and reopen, `/clear`, history reopen and transcript search. Mimic replay reported zero mismatches and zero upstream connections. The disposable RCA tab-reset check also created a fresh thread and reopened after the gateway restart with zero provider turns. Local bundles: stock `run-19d4734cb690abb1`, replay `run-fb3e013ff1bd615b`, RCA reset `run-29e717a1814d8398`, and RCA reopen `run-12b5656c734f542c`.
+
 Nine rows have matching local and GitHub-hosted evidence across stock, offline replay and the RCA mapper. This audit covers 7 of 79 core rows (8.9%) and 9 of 183 total rows (4.9%). The acceptance threshold is 79 core rows and at least 147 total. The [local evidence archive](issue-108-evidence-archive.md) records the producing runs. The [hosted bundle](https://github.com/nuesslerm/mobile-learning-app/actions/runs/47021708724/artifacts/15680544811) contains the first six rows’ reports and recordings.
 
 | Row | Local stock and offline replay | Local RCA mapper | Hosted evidence |
