@@ -23,6 +23,10 @@ pub(crate) fn visible_hierarchy() -> String {
     format!("({}).tree", finder(&json!({ "mode": "tree" })))
 }
 
+pub(crate) fn visible_hierarchy_with_markup() -> String {
+    format!("({}).tree", finder(&json!({ "mode": "tree", "markup": true })))
+}
+
 /// The page finder as a function of its spec.
 fn find_fn() -> &'static str {
     FIND.trim().trim_end_matches(';').trim_end_matches("(WF_FIND_SPEC)")

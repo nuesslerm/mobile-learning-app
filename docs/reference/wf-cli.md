@@ -619,7 +619,7 @@ screens: [{id, label, viewport: {width, height}, dpr, ...}]}
 
 The screen's elements as JSON (Maestro's `maestro hierarchy`), so an agent can write a selector: every on-screen element with a test id, an accessibility label, its own text or a field value, the app page first, then its same-origin frames (the editor's web view), at most 500. Bounds are clipped to the screen; text is a field's value for an input. Every failed wait writes the same dump as evidence.
 
-Usage: `wf browser hierarchy [--device N] [--interactive] [--diff]`
+Usage: `wf browser hierarchy [--device N] [--interactive] [--diff] [--markup]`
 
 Examples:
 
@@ -627,12 +627,13 @@ Examples:
 wf browser hierarchy
 wf browser hierarchy --device code
 wf browser hierarchy --interactive --diff
+wf browser hierarchy --markup
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf browser hierarchy [--device N] [--interactive] [--diff]
+Usage: wf browser hierarchy [--device N] [--interactive] [--diff] [--markup]
 
 The screen's elements as JSON (Maestro's `maestro hierarchy`), so an agent can write a selector: every on-screen element
 with a test id, an accessibility label, its own text or a field value, the app page first, then its same-origin frames
@@ -647,6 +648,10 @@ unnamed controls, with a test id when available. Result: {platform, scope, eleme
 `--diff` compares with the previous diff read for this device and scope. Its first read establishes the baseline. It ignores
 bounds changes and reports visible elements or, with `--interactive`, accessibility controls.
 Result: {platform, scope, baseline, added, removed, changed: [{before, after}]}.
+
+Use --markup for a bounded HTML fragment on each visible DOM element. The
+fragment contains the opening tag and selector attributes. The visible DOM
+view with markup omits form field values.
 ```
 
 </details>
@@ -3053,7 +3058,7 @@ wf fuzzer probe --platform ios --device "$SIMULATOR_UDID" --ios-driver appium --
 ```
 
 ```text
-Usage: wf fuzzer probe|explore --platform browser|ios|android [options]
+Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
 
 Observe a fixture through a platform harness. Optionally open its URL and tap
 one element, then observe again. The result is one JSON object with the
@@ -3062,6 +3067,10 @@ fuzzer-probe/1 schema and the native harness observations.
 Explore uses MiniMax through OpenCode to choose one visible control from
 the approved labels. It reports the chosen action and the result using
 fuzzer-explore/1. Set MINIMAX_API_KEY in the process environment.
+
+Record saves a verified segment from a JSON plan. Replay looks up that segment
+by fixture, platform, starting checkpoint and feature. Provision the fixture
+at the requested checkpoint before replay.
 
 Options:
   --device NAME       Attach to a provisioned device or browser session.
@@ -3072,6 +3081,31 @@ Options:
   --tap-text PATTERN  Tap by text or accessibility label.
   --goal TEXT         Describe what to reach with explore.
   --candidate-text T  Approve one visible label for explore. Repeat for more.
+  --store DIRECTORY   Path store for record and replay.
+  --fixture NAME      Fixture identity for record and replay.
+  --feature NAME      Feature reached by the segment.
+  --plan FILE         JSON recording plan with start and steps.
+  --checkpoint NAME   Starting screen to use for replay.
+```
+
+Record a segment by naming its starting screen, selectors and destination
+landmarks. The replay starts from the named checkpoint.
+
+```json
+{
+  "start": {"screen": "workspace-list", "visible": [{"id": "new-workspace"}]},
+  "steps": [
+    {
+      "tap": {"id": "new-workspace"},
+      "arrive": {"screen": "workspace-picker", "visible": [{"id": "workspace-options"}]}
+    }
+  ]
+}
+```
+
+```sh
+wf fuzzer record --platform browser --device fixture --store .context/paths --fixture browser-fixture --feature picker --plan .context/picker.json
+wf fuzzer replay --platform browser --device fixture --store .context/paths --fixture browser-fixture --feature picker --checkpoint workspace-list
 ```
 
 ## ios

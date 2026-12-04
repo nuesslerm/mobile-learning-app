@@ -128,7 +128,17 @@
         if (tid === null && label === null && !text && !field(e)) continue;
         const c = onScreen(e, frame);
         if (!c) continue;
-        out.push({ id: tid, label, text: (field(e) ? e.value : text).slice(0, 80), bounds: rect(c), frame: frame.name });
+        const value = field(e) ? (spec.markup ? '' : e.value) : text;
+        const entry = { id: tid, label, text: value.slice(0, 80), bounds: rect(c), frame: frame.name };
+        if (spec.markup) {
+          const escape = (value) => value.replace(/[&"<>]/g, (char) => ({'&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;'})[char]);
+          const attributes = ['data-testid', 'id', 'role', 'type', 'aria-label']
+            .filter((name) => e.hasAttribute(name))
+            .map((name) => ' ' + name + '="' + escape(e.getAttribute(name).slice(0, 128)) + '"')
+            .join('');
+          entry.html = '<' + e.localName + attributes + '>';
+        }
+        out.push(entry);
       }
     }
     return { tree: out };

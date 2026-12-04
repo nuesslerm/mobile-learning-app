@@ -55,7 +55,6 @@ const PRINTERS = new Set(['echo', 'printf']);
 
 // Excludes /dev/null (the safe-discard target) and &<digit> (fd duplication
 // like `2>&1`, which redirects to another stream, never to a real file).
-const FILE_REDIRECT_RE = />>?\s*(?!\/dev\/null)(?!&\d)\S/;
 // A secret may be written to this repo's own gitignored env files (`.env`, `.env.local`, `.env.<name>.local`, the `.gitignore` line
 // `.env*.local`): that is where a tool that reads a key from the environment looks for it. `.env.example` and any other name stay blocked.
 const REDIRECT_TARGET_RE = />>?\s*(?!\/dev\/null)(?!&\d)(\S+)/g;

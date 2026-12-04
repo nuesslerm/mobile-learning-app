@@ -5346,3 +5346,7 @@ One local browser probe started a disposable session, opened the Options fixture
 ### 2026-12-05 — Choose one visible fixture control with a text model
 
 One live MiniMax decision selected Options and the browser driver reached Branch name in 7.20 s, including provisioning and teardown. Keep the model on the visible subset of caller-approved labels and reserve full path exploration for the checkpoint runner. The Android driver also recorded a tap and the resulting DevTools overlay, then closed the overlay and verified the editor was visible again. A separate Android probe opened the editor console, observed its test case controls, and restored the closed console state.
+
+### 2026-12-05 — Record and reuse fuzzer segments
+
+The local Chromium fixture paired once, saved two actions and three normalized observations, then replayed from the workspace checkpoint in a fresh session. The full check took 8.63 s and verified visible HTML and accessibility records with form values omitted from the saved DOM. The Android console fixture recorded and replayed one action with two observations in 5.09 s and restored the closed console. The Appium Orca fixture recorded and replayed two actions with three observations. All three used zero model calls. Keep observations content-addressed so adjacent steps share the same screen record.

@@ -1,4 +1,4 @@
-Usage: wf browser hierarchy [--device N] [--interactive] [--diff]
+Usage: wf browser hierarchy [--device N] [--interactive] [--diff] [--markup]
 
 The screen's elements as JSON (Maestro's `maestro hierarchy`), so an agent can write a selector: every on-screen element
 with a test id, an accessibility label, its own text or a field value, the app page first, then its same-origin frames
@@ -13,3 +13,7 @@ unnamed controls, with a test id when available. Result: {platform, scope, eleme
 `--diff` compares with the previous diff read for this device and scope. Its first read establishes the baseline. It ignores
 bounds changes and reports visible elements or, with `--interactive`, accessibility controls.
 Result: {platform, scope, baseline, added, removed, changed: [{before, after}]}.
+
+Use --markup for a bounded HTML fragment on each visible DOM element. The
+fragment contains the opening tag and selector attributes. The visible DOM
+view with markup omits form field values.

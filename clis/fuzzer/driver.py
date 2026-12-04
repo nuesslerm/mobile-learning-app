@@ -28,6 +28,7 @@ def literal_selector(label):
 
 class HarnessDriver:
     def __init__(self, wf, platform, device, *, ios_driver=None):
+        self.platform = platform
         self.command = [str(wf), platform]
         self.target = ["--device", device]
         if ios_driver is not None:
@@ -57,6 +58,17 @@ class HarnessDriver:
 
     def observe(self):
         return self._run("hierarchy")
+
+    def observe_for_path(self):
+        if self.platform == "browser":
+            return {
+                "dom": self._run("hierarchy", "--markup")["elements"],
+                "accessibility": self._run("hierarchy", "--interactive")["elements"],
+            }
+        return self.observe()
+
+    def assert_visible(self, strategy, selector):
+        return self._run("assert-visible", f"--{strategy}", selector)
 
     def tap(self, strategy, selector):
         if strategy not in ("id", "text"):

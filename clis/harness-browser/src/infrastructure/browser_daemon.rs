@@ -440,7 +440,12 @@ impl Daemon {
                 let (scope, elements) = if interactive {
                     ("interactive", b.page().interactive_controls()?)
                 } else {
-                    let elements = b.page().eval(&crate::infrastructure::driver::visible_hierarchy())?;
+                    let expression = if args["markup"] == true {
+                        crate::infrastructure::driver::visible_hierarchy_with_markup()
+                    } else {
+                        crate::infrastructure::driver::visible_hierarchy()
+                    };
+                    let elements = b.page().eval(&expression)?;
                     ("visible", serde_json::from_value(elements).map_err(|e| e.to_string())?)
                 };
                 if args["diff"] != true {

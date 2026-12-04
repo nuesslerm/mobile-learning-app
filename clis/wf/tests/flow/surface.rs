@@ -103,6 +103,22 @@ fn only_json_line(stdout: &str) -> Value {
 }
 
 #[test]
+fn fuzzer_saves_and_reuses_path_segments() {
+    // Given a fixture that exposes two successive screens.
+    let root = repo_root();
+
+    // When the fuzzer records and reuses a saved segment, then its normalized
+    // observations are deduplicated and replay stays within that fixture.
+    let result = Command::new("python3")
+        .current_dir(&root)
+        .env("PYTHONPATH", root.join("clis"))
+        .args(["-B", "-m", "unittest", "discover", "-s", "clis/fuzzer/tests"])
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
+#[test]
 fn fuzzer_probe_requires_an_explicit_device_for_mobile() {
     // Given a checkout with the fuzzer library.
     let root = repo_root();
