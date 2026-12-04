@@ -163,6 +163,22 @@ tbody tr:hover { background: #19212e; }
 .commit-list button[aria-pressed="true"] { border-color: #46786f; background: #19302f; }
 .commit-list span { color: var(--text-secondary); font-size: 12px; }
 .commit-list strong { font-size: 17px; }
+.explorer-body { display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; }
+.explorer-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 0 18px; }
+.explorer-crumbs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }
+.explorer-back, .crumb-btn, .raw-toggle { background: #171d29; color: var(--text-secondary); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font-size: 11px; cursor: pointer; }
+.explorer-back:hover, .crumb-btn:hover, .raw-toggle:hover { color: var(--text-primary); border-color: #3a4559; }
+.crumb-btn.active { color: var(--mint); border-color: #2f6c5d; background: #142a26; }
+.crumb-sep { color: var(--text-secondary); font-size: 12px; }
+.crumb-leaf { color: var(--text-primary); font-weight: 600; font-size: 12px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.explorer-view-switch { display: flex; gap: 6px; }
+.explorer-hint { margin: 0 18px; color: var(--text-secondary); font-size: 11px; }
+.explorer-table { margin-top: 4px; }
+.failure-readable { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.failure-headline { margin: 0; color: #f8d4dc; font-size: 13px; font-weight: 600; line-height: 1.4; }
+.failure-bullets { margin: 0; padding-left: 16px; color: var(--text-secondary); font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
+.failure-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.failure-rerun { font-size: 11px; padding: 3px 7px; border-radius: 5px; background: #141a24; border: 1px solid var(--border); color: var(--mint); }
 footer { display: flex; justify-content: space-between; padding: 20px 0 28px; color: var(--text-secondary); font-size: 11px; }
 footer a { display: flex; align-items: center; gap: 4px; }
 .signin { min-height: 100vh; display: grid; align-items: center; justify-content: center; padding: 0; }

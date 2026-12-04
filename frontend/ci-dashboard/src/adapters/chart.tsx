@@ -134,6 +134,7 @@ export function BarCompare({
   empty,
   height = 240,
   stacked = false,
+  showLegend = true,
   onBarClick,
 }: {
   groups: BarGroup[];
@@ -141,6 +142,7 @@ export function BarCompare({
   empty: string;
   height?: number;
   stacked?: boolean;
+  showLegend?: boolean;
   onBarClick?: (index: number, label: string, seriesName?: string) => void;
 }) {
   const target = useRef<HTMLDivElement>(null);
@@ -160,12 +162,14 @@ export function BarCompare({
         clickRef.current(params.dataIndex, String(params.name ?? ""), params.seriesName);
       }
     });
+    const legendVisible = showLegend && seriesMeta.length > 1;
+    const rotateLabels = groups.length > 4 || groups.some((g) => g.label.length > 12);
     chart.setOption({
       animation: !reduced,
-      animationDuration: 500,
-      grid: { top: seriesMeta.length > 1 ? 30 : 16, right: 16, bottom: groups.length > 5 ? 58 : 34, left: 48 },
-      legend: seriesMeta.length > 1
-        ? { top: 0, right: 8, textStyle: { color: "#a3adbf", fontSize: 11 }, itemWidth: 10, itemHeight: 8 }
+      animationDuration: 360,
+      grid: { top: legendVisible ? 30 : 14, right: 16, bottom: rotateLabels ? 62 : 36, left: 48 },
+      legend: legendVisible
+        ? { top: 0, right: 8, selectedMode: clickRef.current ? false : true, textStyle: { color: "#a3adbf", fontSize: 11 }, itemWidth: 10, itemHeight: 8 }
         : undefined,
       tooltip: {
         trigger: "axis",
@@ -181,7 +185,13 @@ export function BarCompare({
         data: groups.map((g) => g.label),
         axisLine: { lineStyle: { color: "#2b3240" } },
         axisTick: { show: false },
-        axisLabel: { color: "#a3adbf", fontSize: 11, interval: 0, rotate: groups.length > 5 ? 20 : 0 },
+        axisLabel: {
+          color: "#a3adbf",
+          fontSize: 11,
+          interval: 0,
+          rotate: rotateLabels ? 22 : 0,
+          formatter: (val: string) => (val.length > 20 ? `${val.slice(0, 18)}…` : val),
+        },
       },
       yAxis: {
         type: "value",
@@ -193,6 +203,7 @@ export function BarCompare({
       series: seriesMeta.map((meta, idx) => ({
         name: meta.name,
         type: "bar",
+        cursor: clickRef.current ? "pointer" : "default",
         ...(stacked ? { stack: "total" } : {}),
         barMaxWidth: stacked ? 34 : 26,
         itemStyle: { color: meta.color, borderRadius: stacked ? (idx === seriesMeta.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]) : [4, 4, 0, 0] },
@@ -203,7 +214,7 @@ export function BarCompare({
       observer.disconnect();
       chart.dispose();
     };
-  }, [groups, unit, reduced, stacked]);
+  }, [groups, unit, reduced, stacked, showLegend]);
 
   return groups.length
     ? <div key="bars" ref={target} className="trend" style={{ height, cursor: onBarClick ? "pointer" : undefined }} role="img" aria-label={`Comparison chart across ${groups.length} items.`} />

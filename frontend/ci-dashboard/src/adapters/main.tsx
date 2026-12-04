@@ -9,14 +9,16 @@ import {
 import { motion, MotionConfig } from "motion/react";
 import { StrictMode, useCallback, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { createHashRouter, Link, RouterProvider, useLocation, useParams } from "react-router";
+import { createHashRouter, Link, RouterProvider, useLocation, useNavigate, useParams } from "react-router";
 import { BarCompare, Trend, type BarGroup, type TrendSeries } from "./chart";
 import { preview, readJobs, readRuns, readSnapshot, repository, shortDate, shortTime, snapshotUrl, usePolling } from "./data";
 import {
-  buildPhaseDrilldown, buildRunStageDetails, buildWallTimeBreakdown, bytesLabel, groupJobHealth, journeyLabel,
-  parseJobName, ratioPct, screenOf, seconds, summarizeSetupByStage, WALL_PHASES,
-  type CacheLayer, type Frame, type JobHealthSummary, type JobMetric, type ReactCommit, type Run,
-  type Snapshot, type SubStep, type Timing, type WallPhaseId, type WallTimeBreakdown,
+  buildPhaseDrilldown, buildRunStageDetails, buildWallExplorer, buildWallTimeBreakdown, bytesLabel, groupJobHealth,
+  humanizeFailure, journeyLabel, parseJobName, phaseLabelToCategory, ratioPct, resolveCommandRecords, screenOf,
+  seconds, summarizeSetupByStage, WALL_CATEGORIES, WALL_PHASES,
+  type CacheLayer, type CommandRecord, type Frame, type JobHealthSummary, type JobMetric, type NxTaskRecord,
+  type ReactCommit, type Run, type Snapshot, type SubStep, type Timing, type WallCategoryId,
+  type WallExplorerLevel, type WallPhaseId, type WallTimeBreakdown,
 } from "../core/contracts";
 import "./style.css";
 
@@ -168,7 +170,48 @@ function RunsTable({ runs, timings, limit = 16 }: { runs: Run[]; timings: Map<st
   );
 }
 
-function FailureAlerts({ jobs, runs }: { jobs: JobMetric[]; runs: Run[] }) {
+function FailureExcerptBox({
+  job,
+  failedStep,
+  excerpt,
+  runId,
+  nxTasks,
+}: {
+  job: string;
+  failedStep: string | null;
+  excerpt: string | null;
+  runId: string;
+  nxTasks: NxTaskRecord[];
+}) {
+  const [showRaw, setShowRaw] = useState(false);
+  const summary = useMemo(
+    () => humanizeFailure({ job, failedStep, excerpt, runId, nxTasks }),
+    [job, failedStep, excerpt, runId, nxTasks],
+  );
+  if (!excerpt && !summary.details.length) return null;
+  const hasDistinctRaw = Boolean(summary.raw && summary.raw !== summary.headline);
+  return (
+    <div className="failure-readable">
+      <p className="failure-headline">{summary.headline}</p>
+      {summary.details.length > 0 && (
+        <ul className="failure-bullets">
+          {summary.details.map((d, i) => <li key={`${i}-${d}`}>{d}</li>)}
+        </ul>
+      )}
+      <div className="failure-actions">
+        {summary.rerun && <code className="failure-rerun">rerun: {summary.rerun}</code>}
+        {hasDistinctRaw && (
+          <button type="button" className="raw-toggle" onClick={() => setShowRaw((v) => !v)}>
+            {showRaw ? "Hide raw log" : "Raw log"}
+          </button>
+        )}
+      </div>
+      {showRaw && summary.raw && <pre className="failure-excerpt">{summary.raw}</pre>}
+    </div>
+  );
+}
+
+function FailureAlerts({ jobs, runs, nxTasks = [] }: { jobs: JobMetric[]; runs: Run[]; nxTasks?: NxTaskRecord[] }) {
   const runById = useMemo(() => new Map(runs.map((r) => [String(r.id), r])), [runs]);
   const failed = useMemo(
     () => jobs.filter((j) => j.conclusion === "failure" || j.conclusion === "timed_out").slice(0, 6),
@@ -180,7 +223,7 @@ function FailureAlerts({ jobs, runs }: { jobs: JobMetric[]; runs: Run[] }) {
       <div className="panel-heading">
         <div>
           <h2><AlertTriangle size={17} className="rose" /> Failure diagnosis</h2>
-          <p>Failed jobs, failing steps, and redacted log excerpts from the CI ledger.</p>
+          <p>Human-readable cause, failing step, and rerun hint for recent red jobs.</p>
         </div>
         <span className="counter">{failed.length} failed job{failed.length === 1 ? "" : "s"}</span>
       </div>
@@ -202,7 +245,13 @@ function FailureAlerts({ jobs, runs }: { jobs: JobMetric[]; runs: Run[] }) {
                 </div>
                 <Status item={{ conclusion: item.conclusion }} />
               </div>
-              {item.excerpt && <pre className="failure-excerpt">{item.excerpt}</pre>}
+              <FailureExcerptBox
+                job={item.job}
+                failedStep={item.failedStep}
+                excerpt={item.excerpt}
+                runId={item.runId}
+                nxTasks={nxTasks}
+              />
             </article>
           );
         })}
@@ -426,7 +475,7 @@ function RunInspector({
         )}
       </div>
 
-      {failedLedger.length > 0 && <FailureAlerts jobs={failedLedger} runs={runs} />}
+      {failedLedger.length > 0 && <FailureAlerts jobs={failedLedger} runs={runs} nxTasks={snapshot?.nxTasks} />}
 
       {unavailable && <p className="notice">Live GitHub job status is temporarily unavailable; ledger telemetry is still shown.</p>}
 
@@ -637,7 +686,7 @@ function buildScreenMatrix(frames: Frame[], react: ReactCommit[]): ScreenRow[] {
   });
 }
 
-function JobHealthCard({ summary }: { summary: JobHealthSummary }) {
+function JobHealthCard({ summary, nxTasks = [] }: { summary: JobHealthSummary; nxTasks?: NxTaskRecord[] }) {
   return (
     <section className={`panel job-panel${summary.failed > 0 ? " job-panel-failing" : ""}`}>
       <div className="panel-heading">
@@ -706,7 +755,13 @@ function JobHealthCard({ summary }: { summary: JobHealthSummary }) {
                 </div>
                 <Status item={{ conclusion: f.conclusion }} />
               </div>
-              {f.excerpt && <pre className="failure-excerpt">{f.excerpt}</pre>}
+              <FailureExcerptBox
+                job={f.job}
+                failedStep={f.failedStep}
+                excerpt={f.excerpt}
+                runId={f.runId}
+                nxTasks={nxTasks}
+              />
             </article>
           ))}
         </div>
@@ -1075,8 +1130,240 @@ function WallDrilldown({
   );
 }
 
+function WallTimeExplorerBody({
+  level,
+  onChange,
+  commands,
+  breakdowns,
+  nxTasks,
+  height = 220,
+  empty = "Awaiting per-job command & step durations for recent runs.",
+  onOpenRun,
+}: {
+  level: WallExplorerLevel;
+  onChange: (next: WallExplorerLevel) => void;
+  commands: CommandRecord[];
+  breakdowns: WallTimeBreakdown[];
+  nxTasks: NxTaskRecord[];
+  height?: number;
+  empty?: string;
+  onOpenRun?: (runId: string) => void;
+}) {
+  const explorer = useMemo(
+    () => buildWallExplorer({ level, commands, breakdowns, nxTasks }),
+    [level, commands, breakdowns, nxTasks],
+  );
+  const rootCategories = useMemo(
+    () => buildWallExplorer({ level: { kind: "root", view: "categories", runId: level.runId }, commands, breakdowns, nxTasks }),
+    [level.runId, commands, breakdowns, nxTasks],
+  );
+
+  const stepBack = () => {
+    if (level.kind === "command") {
+      onChange({ kind: "subcategory", category: level.category, subcategory: level.subcategory, runId: level.runId });
+    } else if (level.kind === "subcategory") {
+      onChange({ kind: "category", category: level.category, runId: level.runId });
+    } else if (level.kind === "category") {
+      onChange({ kind: "root", view: "runs", runId: level.runId });
+    } else if (level.runId) {
+      onChange({ kind: "root", view: "runs" });
+    }
+  };
+
+  const handleBarClick = (index: number, _label: string, seriesName?: string) => {
+    const row = explorer.groups[index];
+    if (!row) return;
+    if (level.kind === "root" && level.view === "runs") {
+      const cat = phaseLabelToCategory(seriesName);
+      if (cat) {
+        onChange({ kind: "category", category: cat, runId: level.runId });
+        return;
+      }
+      onChange({ kind: "root", view: "categories", runId: row.key });
+      return;
+    }
+    if (level.kind === "root") {
+      onChange({ kind: "category", category: row.key as WallCategoryId, runId: level.runId });
+      return;
+    }
+    if (level.kind === "category") {
+      onChange({ kind: "subcategory", category: level.category, subcategory: row.key, runId: level.runId });
+      return;
+    }
+    if (level.kind === "subcategory") {
+      onChange({ kind: "command", category: level.category, subcategory: level.subcategory, command: row.key, runId: level.runId });
+      return;
+    }
+    if (level.kind === "command" && row.key && onOpenRun) {
+      onOpenRun(row.key);
+    }
+  };
+
+  const activeCategoryMeta = level.kind !== "root" ? WALL_CATEGORIES.find((c) => c.id === level.category) : null;
+
+  return (
+    <div className="explorer-body">
+      <div className="explorer-nav">
+        <div className="explorer-crumbs">
+          {(level.kind !== "root" || level.runId) && (
+            <button type="button" className="explorer-back" onClick={stepBack}>&larr; Back</button>
+          )}
+          <button
+            type="button"
+            className={`crumb-btn${level.kind === "root" && !level.runId ? " active" : ""}`}
+            onClick={() => onChange({ kind: "root", view: "runs" })}
+          >
+            All Wall Time
+          </button>
+          {level.runId && (
+            <>
+              <span className="crumb-sep">&rsaquo;</span>
+              <button
+                type="button"
+                className={`crumb-btn${level.kind === "root" ? " active" : ""}`}
+                onClick={() => onChange({ kind: "root", view: "categories", runId: level.runId })}
+              >
+                Run {level.runId.slice(-5)}
+              </button>
+            </>
+          )}
+          {activeCategoryMeta && (
+            <>
+              <span className="crumb-sep">&rsaquo;</span>
+              <button
+                type="button"
+                className={`crumb-btn${level.kind === "category" ? " active" : ""}`}
+                onClick={() => onChange({ kind: "category", category: activeCategoryMeta.id, runId: level.runId })}
+              >
+                {activeCategoryMeta.label}
+              </button>
+            </>
+          )}
+          {(level.kind === "subcategory" || level.kind === "command") && (
+            <>
+              <span className="crumb-sep">&rsaquo;</span>
+              <button
+                type="button"
+                className={`crumb-btn${level.kind === "subcategory" ? " active" : ""}`}
+                onClick={() => onChange({ kind: "subcategory", category: level.category, subcategory: level.subcategory, runId: level.runId })}
+              >
+                {level.subcategory}
+              </button>
+            </>
+          )}
+          {level.kind === "command" && (
+            <>
+              <span className="crumb-sep">&rsaquo;</span>
+              <span className="crumb-leaf">{level.command}</span>
+            </>
+          )}
+        </div>
+        {level.kind === "root" && !level.runId && (
+          <div className="explorer-view-switch">
+            <button
+              type="button"
+              className={`pill${level.view === "runs" ? " active" : ""}`}
+              onClick={() => onChange({ kind: "root", view: "runs" })}
+            >
+              By Run
+            </button>
+            <button
+              type="button"
+              className={`pill${level.view === "categories" ? " active" : ""}`}
+              onClick={() => onChange({ kind: "root", view: "categories" })}
+            >
+              By Category
+            </button>
+          </div>
+        )}
+      </div>
+
+      {level.kind === "root" && rootCategories.rows.length > 0 && (
+        <div className="pill-row">
+          {rootCategories.rows.map((r) => {
+            const meta = WALL_CATEGORIES.find((c) => c.id === r.category);
+            return (
+              <button
+                key={r.key}
+                type="button"
+                className="legend-chip"
+                onClick={() => onChange({ kind: "category", category: r.category, runId: level.runId })}
+                title={`${meta?.hint ?? ""} — click to drill into subcategories`}
+              >
+                <i className="dot" style={{ background: meta?.color ?? "#8c96ab" }} />
+                <span>{r.label}</span>
+                <strong>{seconds(r.avgS)}</strong>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <BarCompare
+        groups={explorer.groups}
+        unit={explorer.unit}
+        height={height}
+        stacked={explorer.stacked}
+        showLegend={false}
+        empty={empty}
+        onBarClick={handleBarClick}
+      />
+
+      <p className="explorer-hint">
+        {level.kind === "root"
+          ? "Click any bar segment or category pill above to inspect subcategories and exact commands inside the chart."
+          : level.kind === "category"
+            ? "Click any subcategory bar or row to inspect individual commands."
+            : level.kind === "subcategory"
+              ? "Click any command bar or row to inspect per-run and per-job durations."
+              : "Click any execution bar or row to inspect that full CI run."}
+      </p>
+
+      {level.kind !== "root" && explorer.rows.length > 0 && (
+        <div className="table-scroll explorer-table">
+          <table className="table-compact">
+            <thead>
+              <tr>
+                <th>{level.kind === "category" ? "Subcategory" : level.kind === "subcategory" ? "Command" : "Run · Job"}</th>
+                <th>{level.kind === "command" ? "Parent step" : level.kind === "subcategory" ? "Parent step" : "Commands"}</th>
+                <th>{level.kind === "command" ? "Source" : "Runs / Hits"}</th>
+                <th>Avg</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {explorer.rows.slice(0, 10).map((r) => (
+                <tr
+                  key={r.key}
+                  className="clickable-row"
+                  onClick={() => {
+                    if (level.kind === "category") {
+                      onChange({ kind: "subcategory", category: level.category, subcategory: r.subcategory, runId: level.runId });
+                    } else if (level.kind === "subcategory") {
+                      onChange({ kind: "command", category: level.category, subcategory: level.subcategory, command: r.command, runId: level.runId });
+                    } else if (level.kind === "command" && r.runId && onOpenRun) {
+                      onOpenRun(r.runId);
+                    }
+                  }}
+                >
+                  <td className="step-cell" title={r.label}><code>{r.label}</code></td>
+                  <td className="step-cell">{level.kind === "category" ? r.command : (r.parentStep ?? "—")}</td>
+                  <td>{level.kind === "command" ? (r.source ?? "—") : r.count}</td>
+                  <td>{r.avgS < 10 ? `${r.avgS.toFixed(1)}s` : seconds(r.avgS)}</td>
+                  <td><strong>{r.totalS < 10 ? `${r.totalS.toFixed(1)}s` : seconds(r.totalS)}</strong></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Dashboard() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { id, sha } = useParams();
   const [period, setPeriod] = useState("30");
   const [lane, setLane] = useState<NativeLane>("ios-simulator");
@@ -1086,7 +1373,7 @@ function Dashboard() {
   const [interaction, setInteraction] = useState<string>("reveal");
   const [ciChartMode, setCiChartMode] = useState<"breakdown" | "time" | "cache">("breakdown");
   const [wallWorkflowFilter, setWallWorkflowFilter] = useState<string>("all");
-  const [wallBreakdownMode, setWallBreakdownMode] = useState<"phase" | "stage">("phase");
+  const [wallExplorerLevel, setWallExplorerLevel] = useState<WallExplorerLevel>({ kind: "root", view: "runs" });
   const [drillTarget, setDrillTarget] = useState<DrillTarget>({ kind: "phase", phase: "setupJobS" });
   const [screenChartMetric, setScreenChartMetric] = useState<"frames" | "react">("frames");
   const [screenFilter, setScreenFilter] = useState<string>("all");
@@ -1159,52 +1446,6 @@ function Dashboard() {
     }
     return out;
   }, [recentTimings, snapshot, sha, scopedRunIds, wallWorkflowFilter]);
-  const wallBreakdownGroups = useMemo<BarGroup[]>(() => {
-    if (!wallBreakdowns.length) return [];
-    if (wallBreakdownMode === "phase") {
-      return wallBreakdowns.map((b) => ({
-        label: `${b.workflow} · ${seconds(b.wallS)}`,
-        values: [
-          { name: "Checkout", value: Number((b.checkoutS / 60).toFixed(2)), color: "#d2a8ff" },
-          { name: "Setup Job", value: Number((b.setupJobS / 60).toFixed(2)), color: "#9575ff" },
-          { name: "Install Deps", value: Number((b.installDepsS / 60).toFixed(2)), color: "#78b7ff" },
-          { name: "Cache", value: Number((b.cacheS / 60).toFixed(2)), color: "#5ce1e6" },
-          { name: "Build & Tests", value: Number((b.buildTestsS / 60).toFixed(2)), color: "#6ee7c0" },
-          { name: "Other / <5s", value: Number((b.otherShortS / 60).toFixed(2)), color: "#8c96ab" },
-          { name: "Queue & Handover", value: Number((b.queueHandoverS / 60).toFixed(2)), color: "#f3c878" },
-        ],
-      }));
-    }
-    // Stage view: aggregate top critical-path jobs across visible runs + Queue & Handover
-    const stageNames = new Set<string>();
-    for (const b of wallBreakdowns) {
-      for (const st of b.criticalStages) stageNames.add(st.label);
-    }
-    const orderedStages = [...stageNames].slice(0, 5);
-    return wallBreakdowns.map((b) => {
-      const byStage = new Map<string, number>();
-      let restS = 0;
-      for (const st of b.criticalStages) {
-        if (orderedStages.includes(st.label)) {
-          byStage.set(st.label, (byStage.get(st.label) ?? 0) + st.secs);
-        } else {
-          restS += st.secs;
-        }
-      }
-      return {
-        label: `${b.workflow} · ${seconds(b.wallS)}`,
-        values: [
-          ...orderedStages.map((name, idx) => ({
-            name,
-            value: Number(((byStage.get(name) ?? 0) / 60).toFixed(2)),
-            color: workflowColors[idx % workflowColors.length],
-          })),
-          { name: "Other stages", value: Number((restS / 60).toFixed(2)), color: "#8c96ab" },
-          { name: "Queue & Handover", value: Number((b.queueHandoverS / 60).toFixed(2)), color: "#f3c878" },
-        ],
-      };
-    });
-  }, [wallBreakdowns, wallBreakdownMode]);
   const wallPhaseShareSummary = useMemo(() => {
     if (!wallBreakdowns.length) return null;
     const totalWall = wallBreakdowns.reduce((s, b) => s + b.wallS, 0);
@@ -1236,6 +1477,15 @@ function Dashboard() {
   const nxReplaySeries = useMemo<[number, number][]>(
     () => recentTimings.filter((r) => r.nxTotal).map((r) => [Date.parse(r.recordedAt!), ((r.nxHits ?? 0) / r.nxTotal!) * 100]),
     [recentTimings],
+  );
+
+  const relevantCommands = useMemo(
+    () => resolveCommandRecords({ snapshot, runIds: sha ? scopedRunIds : new Set() }),
+    [snapshot, sha, scopedRunIds],
+  );
+  const relevantNxTasks = useMemo(
+    () => (snapshot?.nxTasks ?? []).filter((t) => !sha || scopedRunIds.has(t.runId)),
+    [snapshot, sha, scopedRunIds],
   );
 
   // Aggregate CI metrics across visible runs
@@ -1552,19 +1802,27 @@ function Dashboard() {
               ))}
             </section>
 
-            <FailureAlerts jobs={relevantJobs} runs={allRuns} />
+            <FailureAlerts jobs={relevantJobs} runs={allRuns} nxTasks={relevantNxTasks} />
 
             <div className="charts">
               <section className="panel">
                 <div className="panel-heading">
                   <div>
                     <h2>{ciChartMode === "breakdown" ? "Where wall time went" : ciChartMode === "time" ? "Wall time by pipeline" : "Cache & Nx replay rate"}</h2>
-                    <p>{ciChartMode === "breakdown" ? (wallPhaseShareSummary ?? "Additive breakdown along critical path") : ciChartMode === "time" ? "Each pipeline plotted separately (minutes)" : "Build cache hits vs Nx task replays"}</p>
+                    <p>{ciChartMode === "breakdown" ? (wallPhaseShareSummary ?? "Click bars or categories to drill into subcategories and commands") : ciChartMode === "time" ? "Each pipeline plotted separately (minutes)" : "Build cache hits vs Nx task replays"}</p>
                   </div>
                   <Tabs label="CI chart mode" value={ciChartMode} options={[["breakdown", "Breakdown"], ["time", "Pipelines"], ["cache", "Cache %"]]} onChange={setCiChartMode} />
                 </div>
                 {ciChartMode === "breakdown" ? (
-                  <BarCompare groups={wallBreakdownGroups} unit="min" height={207} stacked empty="Awaiting per-job wall breakdown telemetry." />
+                  <WallTimeExplorerBody
+                    level={wallExplorerLevel}
+                    onChange={setWallExplorerLevel}
+                    commands={relevantCommands}
+                    breakdowns={wallBreakdowns}
+                    nxTasks={relevantNxTasks}
+                    height={215}
+                    onOpenRun={(rid) => { void navigate(`/run/${rid}`); }}
+                  />
                 ) : ciChartMode === "time" ? (
                   <Trend
                     unit="min"
@@ -1761,31 +2019,29 @@ function Dashboard() {
                 <div className="panel-heading">
                   <div>
                     <h2>Where wall time went (100% of Wall)</h2>
-                    <p>{wallPhaseShareSummary ?? "Additive critical-path breakdown summing to exact Wall Time (minutes)"}</p>
+                    <p>{wallPhaseShareSummary ?? "Interactive breakdown from categories down to exact CI commands"}</p>
                   </div>
-                  <Tabs
-                    label="Wall breakdown grouping"
-                    value={wallBreakdownMode}
-                    options={[["phase", "By phase"], ["stage", "By stage"]]}
-                    onChange={setWallBreakdownMode}
-                  />
                 </div>
-                <BarCompare
-                  groups={wallBreakdownGroups}
-                  unit="min"
-                  height={235}
-                  stacked
-                  empty="Awaiting per-job step durations for recent runs."
-                  onBarClick={(idx, _lbl, seriesName) => {
-                    const b = wallBreakdowns[idx];
-                    if (!b) return;
-                    const clickedPhase = WALL_PHASES.find((p) => p.label === seriesName)?.id;
-                    if (wallBreakdownMode === "phase" && clickedPhase) {
-                      setDrillTarget({ kind: "phase", phase: clickedPhase });
-                    } else {
-                      setDrillTarget({ kind: "run", runId: b.runId, phase: clickedPhase, stage: wallBreakdownMode === "stage" ? seriesName : undefined });
+                <WallTimeExplorerBody
+                  level={wallExplorerLevel}
+                  onChange={(next) => {
+                    setWallExplorerLevel(next);
+                    if (next.kind === "category" || next.kind === "subcategory" || next.kind === "command") {
+                      const mapped: WallPhaseId =
+                        next.category === "checkout" ? "checkoutS"
+                          : next.category === "setup" ? "setupJobS"
+                            : next.category === "install" ? "installDepsS"
+                              : next.category === "cache" ? "cacheS"
+                                : next.category === "build" || next.category === "test" ? "buildTestsS"
+                                  : "otherShortS";
+                      setDrillTarget({ kind: "phase", phase: mapped });
                     }
                   }}
+                  commands={relevantCommands}
+                  breakdowns={wallBreakdowns}
+                  nxTasks={relevantNxTasks}
+                  height={235}
+                  onOpenRun={(rid) => { void navigate(`/run/${rid}`); }}
                 />
               </section>
               <section className="panel">
@@ -2033,7 +2289,7 @@ function Dashboard() {
             {visibleJobSummaries.length > 0 && (
               <div className="job-split-stack">
                 {visibleJobSummaries.map((summary) => (
-                  <JobHealthCard key={summary.job} summary={summary} />
+                  <JobHealthCard key={summary.job} summary={summary} nxTasks={relevantNxTasks} />
                 ))}
               </div>
             )}

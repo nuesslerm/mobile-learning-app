@@ -167,6 +167,10 @@ pub fn ensure_ledger(conn: &Connection) -> Result<(), String> {
            MS INTEGER NOT NULL, OUTCOME TEXT NOT NULL, BASIS TEXT NOT NULL, PRIMARY KEY (RUN_ID, JOB, STAGE, UNIT, SUITE, TEST));
          CREATE TABLE IF NOT EXISTS CI_CONCURRENCY (TS INTEGER NOT NULL, RUN_ID TEXT NOT NULL, PHASE TEXT NOT NULL, WORKFLOW TEXT NOT NULL, BUSY INTEGER NOT NULL, QUEUED INTEGER NOT NULL,
            RUNS_ACTIVE INTEGER NOT NULL, CAP INTEGER NOT NULL, HEADROOM INTEGER NOT NULL, PRIMARY KEY (RUN_ID, PHASE, TS, WORKFLOW));
+         CREATE TABLE IF NOT EXISTS CI_COMMANDS (RUN_ID TEXT NOT NULL, JOB TEXT NOT NULL, STEP_NO INTEGER NOT NULL, SEQ INTEGER NOT NULL, PARENT_STEP TEXT NOT NULL, COMMAND TEXT NOT NULL,
+           CATEGORY TEXT NOT NULL, SUBCATEGORY TEXT NOT NULL, SOURCE TEXT NOT NULL, STARTED_MS INTEGER, ENDED_MS INTEGER, DURATION_MS INTEGER NOT NULL, OUTCOME TEXT,
+           PRIMARY KEY (RUN_ID, JOB, STEP_NO, SEQ));
+         CREATE INDEX IF NOT EXISTS CI_COMMANDS_RUN_CAT ON CI_COMMANDS (RUN_ID, CATEGORY, SUBCATEGORY);
          CREATE TABLE IF NOT EXISTS CI_CACHE_EVENTS (RUN_ID TEXT NOT NULL, TS INTEGER NOT NULL, ATTEMPT TEXT, WORKFLOW TEXT, JOB TEXT NOT NULL, STAGE TEXT NOT NULL, SHARD TEXT NOT NULL,
            LAYER TEXT NOT NULL, PHASE TEXT NOT NULL, KEY_REQUESTED TEXT, KEY_MATCHED TEXT, MATCH_KIND TEXT NOT NULL, SIZE_BYTES INTEGER, DURATION_MS INTEGER, OUTCOME TEXT NOT NULL,
            REASON TEXT, ENTRIES INTEGER, DB_ROWS INTEGER, WAL_BYTES INTEGER, PRIMARY KEY (RUN_ID, JOB, STAGE, SHARD, LAYER, PHASE, TS));",
@@ -699,6 +703,54 @@ pub fn record_steps_local(rows: &[StepRow]) -> Result<bool, String> {
     insert_local("INSERT OR IGNORE INTO CI_STEPS (RUN_ID, JOB, STEP_NO, STEP, STARTED, COMPLETED, DURATION_S, CONCLUSION) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)", cells)
 }
 
+/// One categorized command or composite sub-step of a CI job (`CI_COMMANDS`): tracks exact commands with `(category, subcategory)` for every run.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CommandRow {
+    pub run: String,
+    pub job: String,
+    pub step_no: i64,
+    pub seq: i64,
+    pub parent_step: String,
+    pub command: String,
+    pub category: String,
+    pub subcategory: String,
+    pub source: String,
+    pub started_ms: Option<i64>,
+    pub ended_ms: Option<i64>,
+    pub duration_ms: i64,
+    pub outcome: Option<String>,
+}
+
+pub fn record_commands_local(rows: &[CommandRow]) -> Result<bool, String> {
+    let opt_int = |v: Option<i64>| v.map_or(rusqlite::types::Value::Null, int);
+    let opt_text = |v: &Option<String>| v.as_deref().map_or(rusqlite::types::Value::Null, text);
+    let cells = rows
+        .iter()
+        .map(|r| {
+            vec![
+                text(&r.run),
+                text(&r.job),
+                int(r.step_no),
+                int(r.seq),
+                text(&r.parent_step),
+                text(&r.command),
+                text(&r.category),
+                text(&r.subcategory),
+                text(&r.source),
+                opt_int(r.started_ms),
+                opt_int(r.ended_ms),
+                int(r.duration_ms),
+                opt_text(&r.outcome),
+            ]
+        })
+        .collect();
+    insert_local(
+        "INSERT OR REPLACE INTO CI_COMMANDS (RUN_ID, JOB, STEP_NO, SEQ, PARENT_STEP, COMMAND, CATEGORY, SUBCATEGORY, SOURCE, STARTED_MS, ENDED_MS, DURATION_MS, OUTCOME) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+        cells,
+    )
+}
+
 /// What the machine did during one step of one job (`CI_STEP_RESOURCES`): the job's samples laid over the step's interval. `job` is the job's name as `CI_STEPS` has it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct StepResources {
@@ -1132,5 +1184,37 @@ mod tests {
         let tasks = tasks_of(&old).unwrap();
         assert_eq!((n, queued_s, runner.as_str()), (2, 4, "GitHub Actions 3"));
         assert_eq!(tasks.iter().map(|t| (t.started_ms, t.ended_ms, t.cpu_s)).collect::<Vec<_>>(), [(0, 0, 0.0), (1000, 10000, 18.0)]);
+    }
+
+    #[test]
+    fn given_command_rows_when_recorded_and_merged_then_categories_and_subcategories_survive() {
+        let _env = ENV.lock().unwrap_or_else(|p| p.into_inner());
+        let dir = tempfile::tempdir().unwrap();
+        let (db, sealed) = (dir.path().join("rows.sqlite"), dir.path().join("sealed.sqlite"));
+        std::env::set_var("WF_CI_DB", &db);
+        let cmd = CommandRow {
+            run: "12".into(),
+            job: "core-tests (1/6)".into(),
+            step_no: 3,
+            seq: 1,
+            parent_step: "Run ./.github/actions/setup-job".into(),
+            command: "rustup toolchain install".into(),
+            category: "setup".into(),
+            subcategory: "toolchain-rust".into(),
+            source: "gh-log-group".into(),
+            started_ms: Some(1000),
+            ended_ms: Some(9500),
+            duration_ms: 8500,
+            outcome: Some("success".into()),
+        };
+        assert_eq!(record_commands_local(&[cmd]), Ok(true));
+        std::env::remove_var("WF_CI_DB");
+
+        let into = open_at(&sealed).unwrap();
+        merge(&into, &db).unwrap();
+        let (command, cat, sub, ms): (String, String, String, i64) = into
+            .query_row("SELECT COMMAND, CATEGORY, SUBCATEGORY, DURATION_MS FROM CI_COMMANDS WHERE RUN_ID = '12'", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .unwrap();
+        assert_eq!((command.as_str(), cat.as_str(), sub.as_str(), ms), ("rustup toolchain install", "setup", "toolchain-rust", 8500));
     }
 }

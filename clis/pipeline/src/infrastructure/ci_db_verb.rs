@@ -186,6 +186,41 @@ const DASHBOARD_SLOW_STEPS: &str = "
     FROM ranked WHERE rank <= 60
     ORDER BY CAST(runId AS INTEGER) DESC, durationS DESC";
 
+const DASHBOARD_COMMANDS: &str = "
+    WITH latest_runs AS (
+        SELECT DISTINCT RUN_ID FROM CI_COMMANDS
+        WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
+        ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
+    )
+    SELECT c.RUN_ID AS runId, c.JOB AS job, c.STEP_NO AS stepNo, c.SEQ AS seq,
+           c.PARENT_STEP AS parentStep, c.COMMAND AS command,
+           c.CATEGORY AS category, c.SUBCATEGORY AS subcategory,
+           c.SOURCE AS source, c.DURATION_MS AS durationMs, c.OUTCOME AS outcome
+    FROM latest_runs JOIN CI_COMMANDS c USING (RUN_ID)
+    WHERE c.DURATION_MS >= 100
+    ORDER BY CAST(c.RUN_ID AS INTEGER) DESC, c.DURATION_MS DESC
+    LIMIT 2500";
+
+const DASHBOARD_NX_TASKS: &str = "
+    WITH latest_runs AS (
+        SELECT DISTINCT RUN_ID FROM NX_TASKS
+        WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
+        ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
+    ), ranked AS (
+        SELECT n.RUN_ID AS runId,
+               COALESCE(NULLIF(n.GH_JOB, ''), n.JOB) AS job,
+               n.TASK AS task,
+               n.OUTCOME AS outcome,
+               n.MS AS ms,
+               n.PASSED != 0 AS passed,
+               n.MISS_REASON AS missReason,
+               ROW_NUMBER() OVER (PARTITION BY n.RUN_ID ORDER BY n.PASSED ASC, n.MS DESC) AS rank
+        FROM latest_runs JOIN NX_TASKS n USING (RUN_ID)
+    )
+    SELECT runId, job, task, outcome, ms, passed, missReason
+    FROM ranked WHERE rank <= 60
+    ORDER BY CAST(runId AS INTEGER) DESC, passed ASC, ms DESC";
+
 const DASHBOARD_FRAMES: &str = "
     WITH points AS (
         SELECT strftime('%Y-%m-%dT%H:%M:%fZ', RECORDED_AT) AS recordedAt,
@@ -315,6 +350,8 @@ fn dashboard(work: Working) -> Result<Value, String> {
         "cacheLayers": ci_db::query(&conn, DASHBOARD_CACHE_LAYERS)?,
         "nxMisses": ci_db::query(&conn, DASHBOARD_NX_MISSES)?,
         "slowSteps": ci_db::query(&conn, DASHBOARD_SLOW_STEPS)?,
+        "commands": ci_db::query(&conn, DASHBOARD_COMMANDS)?,
+        "nxTasks": ci_db::query(&conn, DASHBOARD_NX_TASKS)?,
         "tests": tests,
         "frames": ci_db::query(&conn, DASHBOARD_FRAMES)?,
         "react": ci_db::query(&conn, DASHBOARD_REACT)?,
@@ -480,6 +517,7 @@ mod tests {
              INSERT INTO CI_JOB_RESOURCES (RUN_ID, JOB, WORKFLOW, RUNNER, CORES, SAMPLES, CPU_AVG, CPU_P95, CPU_MAX, MEM_AVG_MB, MEM_PEAK_MB, MEM_TOTAL_MB, IDLE_S, SATURATED_S)
              VALUES ('500','flow-tests','cli-core','private-runner',4,12,68.5,95.0,99.0,1800,2400,8000,15,40);
              INSERT INTO CI_STEPS VALUES ('500','flow-tests',1,'Run flow tests',100,320,220,'failure');
+             INSERT INTO CI_COMMANDS VALUES ('500','flow-tests',3,1,'Run ./.github/actions/setup-job','rustup toolchain install','setup','toolchain-rust','gh-log-group',1000,9500,8500,'success');
              INSERT INTO CI_CACHE_EVENTS (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, SIZE_BYTES, DURATION_MS, OUTCOME)
              VALUES ('500',1,'1','cli-core','flow-tests','flow','1','nx','restore','private-req','private-match','exact',1024,420,'ok');
              INSERT INTO NX_TASKS (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, GH_JOB, MISS_REASON)
@@ -498,6 +536,10 @@ mod tests {
         assert_eq!(snapshot["nxMisses"][0]["job"], "flow-tests");
         assert_eq!(snapshot["nxMisses"][0]["reason"], "never-stored");
         assert_eq!(snapshot["slowSteps"][0]["step"], "Run flow tests");
+        assert_eq!(snapshot["commands"][0]["command"], "rustup toolchain install");
+        assert_eq!(snapshot["commands"][0]["category"], "setup");
+        assert_eq!(snapshot["commands"][0]["subcategory"], "toolchain-rust");
+        assert_eq!(snapshot["nxTasks"][0]["task"], "cli:flow");
         assert!(!snapshot.to_string().contains("private-"));
     }
 }

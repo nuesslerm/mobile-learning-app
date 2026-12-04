@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildPhaseDrilldown, buildRunStageDetails, buildWallTimeBreakdown, bytesLabel, groupJobHealth, journeyLabel, parseJobName, parseSnapshot, ratioPct, screenOf, seconds, summarizeSetupByStage } from "./contracts";
+import {
+  buildPhaseDrilldown, buildRunStageDetails, buildWallExplorer, buildWallTimeBreakdown, bytesLabel, groupJobHealth,
+  humanizeFailure, journeyLabel, parseJobName, parseSnapshot, ratioPct, resolveCommandRecords, screenOf, seconds,
+  summarizeSetupByStage,
+} from "./contracts";
 
 describe("dashboard metrics", () => {
   it("Given an export with a future schema, when it is opened, then it cannot be mistaken for v1", () => {
@@ -213,5 +217,63 @@ describe("dashboard metrics", () => {
 
     const stageDetails = buildRunStageDetails({ run, jobs, slowSteps, subSteps });
     expect(stageDetails.find((s) => s.stage === "core-tests")?.steps[0].subSteps.length).toBe(2);
+  });
+
+  it("Given noisy telemetry JSON in a failure excerpt, when humanized, then human-readable cause and rerun remain", () => {
+    const cliFlag = humanizeFailure({
+      job: "react-performance (tamagui)",
+      failedStep: "Measure screen commits",
+      excerpt: [
+        "error: unexpected argument '--report' found",
+        '{"ok":true,"run":"47350429517","job":"react-performance (tamagui)","failed_steps":["Measure screen commits"],"live":{"ok":false}}',
+        "react-performance (tamagui): Measure screen commits",
+      ].join("\n"),
+    });
+    expect(cliFlag.headline).toBe("Unexpected CLI flag '--report' in Measure screen commits");
+    expect(cliFlag.details).toEqual([]);
+
+    const rustFail = humanizeFailure({
+      job: "core-tests (4/6)",
+      failedStep: "Flow, typecheck, lint and unit tests",
+      excerpt: [
+        "test result: FAILED. 253 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.89s",
+        "error: test failed, to rerun pass `-p wf-mimic --test flow`",
+        'wf: nx ledger {"tasks":[{"task":"crate-wf-mimic:cargo-flow","ms":64875,"passed":false}]}',
+        'wf: nx why {"schema":2,"ok":true}',
+      ].join("\n"),
+    });
+    expect(rustFail.headline).toContain("253 passed; 1 failed");
+    expect(rustFail.rerun).toBe("-p wf-mimic --test flow");
+    expect(rustFail.details).toContain("Failed Nx task: crate-wf-mimic:cargo-flow (64.9s)");
+  });
+
+  it("Given categorized SQLite commands, when drilling from category to subcategory to command, then bars reflect each level", () => {
+    const commands = resolveCommandRecords({
+      runIds: new Set(["900"]),
+      snapshot: {
+        ok: true,
+        schemaVersion: 1,
+        runs: [],
+        frames: [],
+        react: [],
+        suggestions: [],
+        commands: [
+          { runId: "900", job: "core-tests (1/6)", stepNo: 3, seq: 1, parentStep: "setup-job", command: "rustup toolchain install", category: "setup", subcategory: "toolchain-rust", source: "gh-log-group", durationMs: 9000, outcome: "success" },
+          { runId: "900", job: "core-tests (1/6)", stepNo: 3, seq: 2, parentStep: "setup-job", command: "tailscale/github-action", category: "setup", subcategory: "tailnet", source: "gh-log-group", durationMs: 4000, outcome: "success" },
+          { runId: "900", job: "core-tests (1/6)", stepNo: 1, seq: 0, parentStep: "checkout", command: "Fetching the repository", category: "checkout", subcategory: "git-fetch", source: "gh-log-group", durationMs: 7000, outcome: "success" },
+        ],
+      },
+    });
+    expect(commands).toHaveLength(3);
+
+    const catLevel = buildWallExplorer({ level: { kind: "category", category: "setup" }, commands, breakdowns: [] });
+    expect(catLevel.groups.map((g) => g.key)).toEqual(["toolchain-rust", "tailnet"]);
+
+    const subLevel = buildWallExplorer({ level: { kind: "subcategory", category: "setup", subcategory: "toolchain-rust" }, commands, breakdowns: [] });
+    expect(subLevel.groups.map((g) => g.key)).toEqual(["rustup toolchain install"]);
+
+    const cmdLevel = buildWallExplorer({ level: { kind: "command", category: "setup", subcategory: "toolchain-rust", command: "rustup toolchain install" }, commands, breakdowns: [] });
+    expect(cmdLevel.rows).toHaveLength(1);
+    expect(cmdLevel.rows[0].runId).toBe("900");
   });
 });

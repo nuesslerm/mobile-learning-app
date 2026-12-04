@@ -98,6 +98,30 @@ export type SubStep = {
   durationS: number;
 };
 
+export type CommandRecord = {
+  runId: string;
+  job: string;
+  stepNo: number;
+  seq: number;
+  parentStep: string;
+  command: string;
+  category: string;
+  subcategory: string;
+  source: string;
+  durationMs: number;
+  outcome: string | null;
+};
+
+export type NxTaskRecord = {
+  runId: string;
+  job: string;
+  task: string;
+  outcome: string;
+  ms: number;
+  passed: boolean;
+  missReason: string | null;
+};
+
 export type TestSummary = {
   runId: string;
   harness: string | null;
@@ -140,6 +164,8 @@ export type Snapshot = {
   nxMisses?: NxMissReason[];
   slowSteps?: SlowStep[];
   subSteps?: SubStep[];
+  commands?: CommandRecord[];
+  nxTasks?: NxTaskRecord[];
   tests?: TestSummary[];
   frames: Frame[];
   react: ReactCommit[];
@@ -848,4 +874,480 @@ export function buildRunStageDetails({
       residualS: Math.max(0, (job.secs ?? 0) - measured),
     };
   });
+}
+
+export type FailureSummary = {
+  headline: string;
+  details: string[];
+  rerun: string | null;
+  raw: string | null;
+};
+
+export function humanizeFailure({
+  job,
+  failedStep,
+  excerpt,
+  runId,
+  nxTasks = [],
+}: {
+  job: string;
+  failedStep: string | null;
+  excerpt: string | null;
+  runId?: string;
+  nxTasks?: NxTaskRecord[];
+}): FailureSummary {
+  const details: string[] = [];
+  let headline = "";
+  let rerun: string | null = null;
+  const raw = excerpt?.trim() ? excerpt.trim() : null;
+
+  const normalizedJob = parseJobName(job).job;
+  const redTasks = nxTasks.filter((t) => (!runId || t.runId === runId) && !t.passed && parseJobName(t.job).job === normalizedJob);
+  for (const t of redTasks) {
+    details.push(`Failed Nx task: ${t.task} (${(t.ms / 1000).toFixed(1)}s${t.missReason ? ` · ${t.missReason}` : ""})`);
+  }
+
+  const lines = (excerpt ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+  for (const line of lines) {
+    if (line.startsWith("wf: nx why") || line.startsWith('{"schema":')) {
+      continue;
+    }
+    if (line.startsWith("wf: nx ledger ")) {
+      const jsonPart = line.slice("wf: nx ledger ".length).trim();
+      try {
+        const parsed = JSON.parse(jsonPart) as { tasks?: { task?: string; ms?: number; passed?: boolean }[] };
+        for (const t of parsed.tasks ?? []) {
+          if (t.passed === false && t.task) {
+            const note = `Failed Nx task: ${t.task}${t.ms != null ? ` (${(t.ms / 1000).toFixed(1)}s)` : ""}`;
+            if (!details.includes(note)) details.push(note);
+          }
+        }
+      } catch {
+        // Truncated ledger JSON blob — extract failed task name if visible
+        const match = jsonPart.match(/"task"\s*:\s*"([^"]+)"[^}]*"passed"\s*:\s*false/);
+        if (match && !details.some((d) => d.includes(match[1]))) {
+          details.push(`Failed Nx task: ${match[1]}`);
+        }
+      }
+      continue;
+    }
+    if (line.startsWith("{")) {
+      try {
+        const obj = JSON.parse(line) as { error?: string; next?: string; failed_steps?: string[]; live?: { reason?: string } };
+        if (obj.error) {
+          if (!headline) headline = obj.error;
+          if (obj.next) details.push(`Next: ${obj.next}`);
+          continue;
+        }
+        if (obj.failed_steps?.length && !headline) {
+          headline = `Step failed: ${obj.failed_steps.join(", ")}`;
+        }
+      } catch {
+        // Truncated wf ci failed JSON blob — ignore machine wrapper noise
+      }
+      continue;
+    }
+    if (failedStep && (line === `${job}: ${failedStep}` || line === `${normalizedJob}: ${failedStep}`)) {
+      continue;
+    }
+    const rerunMatch = line.match(/to rerun pass `([^`]+)`/);
+    if (rerunMatch) {
+      rerun = rerunMatch[1];
+      continue;
+    }
+    const argMatch = line.match(/^error:\s*unexpected argument '([^']+)' found/i);
+    if (argMatch) {
+      headline = `Unexpected CLI flag '${argMatch[1]}' in ${failedStep ?? normalizedJob}`;
+      continue;
+    }
+    const testResultMatch = line.match(/test result:\s*FAILED\.\s*(.+)/i);
+    if (testResultMatch) {
+      if (!headline) headline = `Tests failed: ${testResultMatch[1].replace(/;?\s*finished in.*$/i, "")}`;
+      continue;
+    }
+    if (/^error:\s*test failed/i.test(line)) {
+      continue;
+    }
+    if (!headline) {
+      headline = line;
+    } else if (!details.includes(line) && details.length < 4) {
+      details.push(line);
+    }
+  }
+
+  if (!headline) {
+    if (details.length > 0) {
+      headline = details.shift()!;
+    } else if (failedStep) {
+      headline = `${failedStep} failed`;
+    } else {
+      headline = "Job failed without a recorded log error";
+    }
+  }
+
+  return { headline, details, rerun, raw };
+}
+
+export type WallCategoryId = "checkout" | "setup" | "install" | "cache" | "build" | "test" | "deploy" | "teardown" | "other";
+
+export const WALL_CATEGORIES: { id: WallCategoryId; label: string; color: string; hint: string }[] = [
+  { id: "checkout", label: "Checkout", color: "#d2a8ff", hint: "git fetch, auth, checkout & submodules" },
+  { id: "setup", label: "Setup", color: "#9575ff", hint: "tailnet, rustup, node, bun, pnpm, bws & wf binary" },
+  { id: "install", label: "Install", color: "#78b7ff", hint: "pnpm install, test deps & playwright" },
+  { id: "cache", label: "Cache", color: "#5ce1e6", hint: "azure-nx-cache, pnpm store, sccache & playwright cache" },
+  { id: "build", label: "Build", color: "#4ade80", hint: "wf-build, cargo build, expo export & docker builds" },
+  { id: "test", label: "Tests", color: "#6ee7c0", hint: "cargo-flow, integration, typecheck, lint, vitest & e2e" },
+  { id: "deploy", label: "Deploy", color: "#fb923c", hint: "EAS update, GitHub Pages & artifact transfers" },
+  { id: "teardown", label: "Teardown", color: "#a78bfa", hint: "post-job cache saves, stats upload & cleanup" },
+  { id: "other", label: "Other & Queue", color: "#f3c878", hint: "plan, reporting, queue wait & scheduling gaps" },
+];
+
+export function phaseLabelToCategory(label?: string | null): WallCategoryId | null {
+  if (!label) return null;
+  const match = WALL_CATEGORIES.find((c) => c.label === label || c.id === label);
+  if (match) return match.id;
+  switch (label) {
+    case "Setup Job": return "setup";
+    case "Install Deps": return "install";
+    case "Build & Tests": return "test";
+    case "Other / <5s":
+    case "Queue & Handover": return "other";
+    default: return null;
+  }
+}
+
+export function classifyFallbackStep(parentStep: string, commandName?: string): { category: WallCategoryId; subcategory: string } {
+  const s = `${parentStep} ${commandName ?? ""}`.toLowerCase();
+  if (s.startsWith("post ") || s === "complete job" || s.includes("post checkout") || s.includes("post run")) {
+    if (s.includes("cache") || s.includes("pnpm") || s.includes("sccache")) return { category: "teardown", subcategory: "post-cache-save" };
+    if (s.includes("checkout")) return { category: "teardown", subcategory: "post-checkout" };
+    if (s.includes("stats") || s.includes("upload")) return { category: "teardown", subcategory: "stats-upload" };
+    return { category: "teardown", subcategory: "complete-job" };
+  }
+  if (s.includes("checkout") || s.includes("fetch repo") || s.includes("init & auth")) {
+    if (s.includes("fetch")) return { category: "checkout", subcategory: "git-fetch" };
+    if (s.includes("auth")) return { category: "checkout", subcategory: "git-auth" };
+    return { category: "checkout", subcategory: "git-checkout" };
+  }
+  if (s.includes("cache") || s.includes("sccache") || s.includes("azure-nx") || s.includes("azure login")) {
+    if (s.includes("pnpm")) return { category: "cache", subcategory: "pnpm-cache" };
+    if (s.includes("sccache")) return { category: "cache", subcategory: "sccache" };
+    if (s.includes("nx") || s.includes("azure")) return { category: "cache", subcategory: "nx-cache" };
+    if (s.includes("playwright")) return { category: "cache", subcategory: "playwright-cache" };
+    return { category: "cache", subcategory: "cache-misc" };
+  }
+  if (s.includes("pnpm install") || s.includes("install-test-deps") || s.includes("install test dependencies")) {
+    if (s.includes("pnpm install")) return { category: "install", subcategory: "pnpm-install" };
+    if (s.includes("playwright")) return { category: "install", subcategory: "playwright-install" };
+    return { category: "install", subcategory: "install-test-deps" };
+  }
+  if (s.includes("setup-job") || s.includes("hosted-setup") || s.includes("tailscale") || s.includes("rustup") || s.includes("rust toolchain") || s.includes("node") || s.includes("bun") || s.includes("bws") || s.includes("wf ") || s.includes("dns") || s.includes("apt") || s.includes("disk")) {
+    if (s.includes("tailscale") || s.includes("tailnet")) return { category: "setup", subcategory: "tailnet" };
+    if (s.includes("rust")) return { category: "setup", subcategory: "toolchain-rust" };
+    if (s.includes("node")) return { category: "setup", subcategory: "toolchain-node" };
+    if (s.includes("bun")) return { category: "setup", subcategory: "toolchain-bun" };
+    if (s.includes("pnpm")) return { category: "setup", subcategory: "toolchain-pnpm" };
+    if (s.includes("bws")) return { category: "setup", subcategory: "bws" };
+    if (s.includes("wf")) return { category: "setup", subcategory: "wf-binary" };
+    if (s.includes("dns")) return { category: "setup", subcategory: "dns" };
+    return { category: "setup", subcategory: "runner-setup" };
+  }
+  if (s.includes("eas") || s.includes("pages") || s.includes("upload") || s.includes("download")) {
+    if (s.includes("eas")) return { category: "deploy", subcategory: "eas-update" };
+    if (s.includes("pages")) return { category: "deploy", subcategory: "gh-pages" };
+    return { category: "deploy", subcategory: "artifact-transfer" };
+  }
+  if (s.includes("flow") || s.includes("test") || s.includes("typecheck") || s.includes("lint") || s.includes("e2e") || s.includes("perf")) {
+    if (s.includes("flow")) return { category: "test", subcategory: "flow-tests" };
+    if (s.includes("integration")) return { category: "test", subcategory: "integration-tests" };
+    if (s.includes("browser")) return { category: "test", subcategory: "browser-e2e-tests" };
+    if (s.includes("android")) return { category: "test", subcategory: "android-e2e-tests" };
+    if (s.includes("perf") || s.includes("commit")) return { category: "test", subcategory: "perf-bench" };
+    if (s.includes("typecheck") || s.includes("lint") || s.includes("unit")) return { category: "test", subcategory: "lint-typecheck-unit" };
+    return { category: "test", subcategory: "tests-misc" };
+  }
+  if (s.includes("build") || s.includes("export") || s.includes("docker")) {
+    if (s.includes("wf")) return { category: "build", subcategory: "wf-build" };
+    if (s.includes("docker")) return { category: "build", subcategory: "docker-build" };
+    return { category: "build", subcategory: "cargo-build" };
+  }
+  return { category: "other", subcategory: "misc" };
+}
+
+export function resolveCommandRecords({
+  snapshot,
+  runIds,
+}: {
+  snapshot?: Snapshot;
+  runIds: Set<string>;
+}): CommandRecord[] {
+  const real = (snapshot?.commands ?? []).filter((c) => !runIds.size || runIds.has(c.runId));
+  const coveredRuns = new Set(real.map((c) => c.runId));
+  const fallback: CommandRecord[] = [];
+  const subByRunJob = new Map<string, SubStep[]>();
+  for (const sub of snapshot?.subSteps ?? []) {
+    if (runIds.size && !runIds.has(sub.runId)) continue;
+    if (coveredRuns.has(sub.runId)) continue;
+    const tail = sub.job.includes(" / ") ? sub.job.split(" / ").slice(1).join(" / ") : sub.job;
+    const key = `${sub.runId}::${tail}`;
+    const list = subByRunJob.get(key) ?? [];
+    list.push(sub);
+    subByRunJob.set(key, list);
+  }
+  const seenRunJobParent = new Set<string>();
+  let seq = 0;
+  for (const st of snapshot?.slowSteps ?? []) {
+    if (runIds.size && !runIds.has(st.runId)) continue;
+    if (coveredRuns.has(st.runId)) continue;
+    const tail = st.job.includes(" / ") ? st.job.split(" / ").slice(1).join(" / ") : st.job;
+    const subs = (subByRunJob.get(`${st.runId}::${tail}`) ?? []).filter((sub) => stepMatchesParent(st.step, sub.parentStep));
+    if (subs.length > 0 && !seenRunJobParent.has(`${st.runId}::${tail}::${st.step}`)) {
+      seenRunJobParent.add(`${st.runId}::${tail}::${st.step}`);
+      for (const sub of subs) {
+        const { category, subcategory } = classifyFallbackStep(st.step, sub.name);
+        fallback.push({
+          runId: st.runId,
+          job: tail,
+          stepNo: 0,
+          seq: seq++,
+          parentStep: st.step,
+          command: sub.name,
+          category,
+          subcategory,
+          source: "composite-log",
+          durationMs: Math.round(sub.durationS * 1000),
+          outcome: st.conclusion,
+        });
+      }
+      continue;
+    }
+    const { category, subcategory } = classifyFallbackStep(st.step);
+    fallback.push({
+      runId: st.runId,
+      job: tail,
+      stepNo: 0,
+      seq: seq++,
+      parentStep: st.step,
+      command: st.step.replace(/^Run\s+/i, ""),
+      category,
+      subcategory,
+      source: "gh-step",
+      durationMs: Math.round(st.durationS * 1000),
+      outcome: st.conclusion,
+    });
+  }
+  return [...real, ...fallback];
+}
+
+export type WallExplorerLevel =
+  | { kind: "root"; view: "runs" | "categories"; runId?: string }
+  | { kind: "category"; category: WallCategoryId; runId?: string }
+  | { kind: "subcategory"; category: WallCategoryId; subcategory: string; runId?: string }
+  | { kind: "command"; category: WallCategoryId; subcategory: string; command: string; runId?: string };
+
+export type CommandRollupRow = {
+  key: string;
+  label: string;
+  category: WallCategoryId;
+  subcategory: string;
+  command: string;
+  count: number;
+  totalS: number;
+  avgS: number;
+  maxS: number;
+  runId?: string;
+  job?: string;
+  parentStep?: string;
+  source?: string;
+  outcome?: string | null;
+};
+
+export function buildWallExplorer({
+  level,
+  commands,
+  breakdowns,
+  nxTasks = [],
+}: {
+  level: WallExplorerLevel;
+  commands: CommandRecord[];
+  breakdowns: WallTimeBreakdown[];
+  nxTasks?: NxTaskRecord[];
+}): {
+  unit: "min" | "s";
+  stacked: boolean;
+  groups: { label: string; key: string; values: { name: string; value: number | null; color: string }[] }[];
+  rows: CommandRollupRow[];
+  totalS: number;
+  runCount: number;
+} {
+  const scopedBreakdowns = level.runId ? breakdowns.filter((b) => b.runId === level.runId) : breakdowns;
+  const scopedCommands = commands.filter((c) => !level.runId || c.runId === level.runId);
+  const runCount = Math.max(scopedBreakdowns.length, new Set(scopedCommands.map((c) => c.runId)).size, 1);
+
+  if (level.kind === "root" && level.view === "runs" && scopedBreakdowns.length > 0 && !level.runId) {
+    const groups = scopedBreakdowns.map((b) => {
+      const m = (s: number) => Number((s / 60).toFixed(2));
+      return {
+        label: `${b.workflow} · ${seconds(b.wallS)}`,
+        key: b.runId,
+        values: WALL_PHASES.map((p) => ({ name: p.label, value: m(b[p.id]), color: p.color })),
+      };
+    });
+    const totalS = scopedBreakdowns.reduce((s, b) => s + b.wallS, 0);
+    const byCat = new Map<WallCategoryId, number>();
+    for (const c of scopedCommands) {
+      const cat = (WALL_CATEGORIES.some((x) => x.id === c.category) ? c.category : "other") as WallCategoryId;
+      byCat.set(cat, (byCat.get(cat) ?? 0) + c.durationMs / 1000);
+    }
+    const rows: CommandRollupRow[] = WALL_CATEGORIES
+      .filter((c) => (byCat.get(c.id) ?? 0) > 0)
+      .map((c) => {
+        const catTotal = byCat.get(c.id) ?? 0;
+        const cnt = scopedCommands.filter((r) => r.category === c.id).length || runCount;
+        return { key: c.id, label: c.label, category: c.id, subcategory: "all", command: c.hint, count: cnt, totalS: catTotal, avgS: catTotal / runCount, maxS: catTotal };
+      })
+      .sort((a, b) => b.totalS - a.totalS);
+    return { unit: "min", stacked: true, groups, rows, totalS, runCount };
+  }
+
+  if (level.kind === "root") {
+    const byCat = new Map<WallCategoryId, { totalS: number; count: number; maxS: number }>();
+    for (const c of scopedCommands) {
+      const cat = (WALL_CATEGORIES.some((x) => x.id === c.category) ? c.category : "other") as WallCategoryId;
+      const cur = byCat.get(cat) ?? { totalS: 0, count: 0, maxS: 0 };
+      const s = c.durationMs / 1000;
+      cur.totalS += s;
+      cur.count += 1;
+      cur.maxS = Math.max(cur.maxS, s);
+      byCat.set(cat, cur);
+    }
+    const ordered = WALL_CATEGORIES
+      .filter((c) => (byCat.get(c.id)?.totalS ?? 0) > 0)
+      .sort((a, b) => (byCat.get(b.id)?.totalS ?? 0) - (byCat.get(a.id)?.totalS ?? 0));
+    const totalS = ordered.reduce((s, c) => s + (byCat.get(c.id)?.totalS ?? 0), 0);
+    const groups = ordered.map((c) => {
+      const avgPerRun = (byCat.get(c.id)?.totalS ?? 0) / runCount;
+      return {
+        label: c.label,
+        key: c.id,
+        values: [{ name: "Avg / run (s)", value: Number(avgPerRun.toFixed(1)), color: c.color }],
+      };
+    });
+    const rows: CommandRollupRow[] = ordered.map((c) => {
+      const st = byCat.get(c.id)!;
+      return { key: c.id, label: c.label, category: c.id, subcategory: "all", command: c.hint, count: st.count, totalS: st.totalS, avgS: st.totalS / runCount, maxS: st.maxS };
+    });
+    return { unit: "s", stacked: false, groups, rows, totalS, runCount };
+  }
+
+  if (level.kind === "category") {
+    const catMeta = WALL_CATEGORIES.find((c) => c.id === level.category) ?? WALL_CATEGORIES[WALL_CATEGORIES.length - 1];
+    const matching = scopedCommands.filter((c) => c.category === level.category);
+    const bySub = new Map<string, { totalS: number; count: number; maxS: number }>();
+    for (const c of matching) {
+      const s = c.durationMs / 1000;
+      const cur = bySub.get(c.subcategory) ?? { totalS: 0, count: 0, maxS: 0 };
+      cur.totalS += s;
+      cur.count += 1;
+      cur.maxS = Math.max(cur.maxS, s);
+      bySub.set(c.subcategory, cur);
+    }
+    const sorted = [...bySub.entries()].sort((a, b) => b[1].totalS - a[1].totalS);
+    const totalS = sorted.reduce((s, [, v]) => s + v.totalS, 0);
+    const groups = sorted.slice(0, 12).map(([sub, v]) => ({
+      label: sub,
+      key: sub,
+      values: [{ name: `${catMeta.label} total (s)`, value: Number((v.totalS / runCount).toFixed(1)), color: catMeta.color }],
+    }));
+    const rows: CommandRollupRow[] = sorted.map(([sub, v]) => ({
+      key: sub,
+      label: sub,
+      category: level.category,
+      subcategory: sub,
+      command: `${v.count} command execution${v.count === 1 ? "" : "s"}`,
+      count: v.count,
+      totalS: v.totalS,
+      avgS: v.totalS / v.count,
+      maxS: v.maxS,
+    }));
+    return { unit: "s", stacked: false, groups, rows, totalS, runCount };
+  }
+
+  if (level.kind === "subcategory") {
+    const catMeta = WALL_CATEGORIES.find((c) => c.id === level.category) ?? WALL_CATEGORIES[WALL_CATEGORIES.length - 1];
+    const matching = scopedCommands.filter((c) => c.category === level.category && c.subcategory === level.subcategory);
+    const byCmd = new Map<string, { totalS: number; count: number; maxS: number; parentStep: string; source: string }>();
+    for (const c of matching) {
+      const s = c.durationMs / 1000;
+      const cur = byCmd.get(c.command) ?? { totalS: 0, count: 0, maxS: 0, parentStep: c.parentStep, source: c.source };
+      cur.totalS += s;
+      cur.count += 1;
+      cur.maxS = Math.max(cur.maxS, s);
+      byCmd.set(c.command, cur);
+    }
+    // If drilling into a test/build subcategory and only 1 coarse command exists, surface underlying Nx tasks as commands too
+    if (byCmd.size <= 1 && (level.category === "test" || level.category === "build") && nxTasks.length > 0) {
+      for (const t of nxTasks) {
+        if (level.runId && t.runId !== level.runId) continue;
+        if (t.outcome !== "ran" && t.passed) continue;
+        const label = t.task;
+        const s = t.ms / 1000;
+        const cur = byCmd.get(label) ?? { totalS: 0, count: 0, maxS: 0, parentStep: "Nx task", source: "nx-task" };
+        cur.totalS += s;
+        cur.count += 1;
+        cur.maxS = Math.max(cur.maxS, s);
+        byCmd.set(label, cur);
+      }
+    }
+    const sorted = [...byCmd.entries()].sort((a, b) => b[1].totalS - a[1].totalS);
+    const totalS = sorted.reduce((s, [, v]) => s + v.totalS, 0);
+    const groups = sorted.slice(0, 12).map(([cmd, v]) => ({
+      label: cmd.length > 26 ? `${cmd.slice(0, 24)}…` : cmd,
+      key: cmd,
+      values: [{ name: "Avg duration (s)", value: Number((v.totalS / v.count).toFixed(1)), color: catMeta.color }],
+    }));
+    const rows: CommandRollupRow[] = sorted.map(([cmd, v]) => ({
+      key: cmd,
+      label: cmd,
+      category: level.category,
+      subcategory: level.subcategory,
+      command: cmd,
+      count: v.count,
+      totalS: v.totalS,
+      avgS: v.totalS / v.count,
+      maxS: v.maxS,
+      parentStep: v.parentStep,
+      source: v.source,
+    }));
+    return { unit: "s", stacked: false, groups, rows, totalS, runCount };
+  }
+
+  // level.kind === "command" -> individual run/job executions
+  const catMeta = WALL_CATEGORIES.find((c) => c.id === level.category) ?? WALL_CATEGORIES[WALL_CATEGORIES.length - 1];
+  const execs = scopedCommands
+    .filter((c) => c.category === level.category && c.subcategory === level.subcategory && c.command === level.command)
+    .sort((a, b) => b.durationMs - a.durationMs);
+  const totalS = execs.reduce((s, c) => s + c.durationMs / 1000, 0);
+  const groups = execs.slice(0, 14).map((e) => ({
+    label: `${e.runId.slice(-4)} · ${parseJobName(e.job).job}`,
+    key: e.runId,
+    values: [{ name: "Duration (s)", value: Number((e.durationMs / 1000).toFixed(1)), color: catMeta.color }],
+  }));
+  const rows: CommandRollupRow[] = execs.map((e, idx) => ({
+    key: `${e.runId}-${e.job}-${idx}`,
+    label: `${e.runId} · ${e.job}`,
+    category: level.category,
+    subcategory: level.subcategory,
+    command: e.command,
+    count: 1,
+    totalS: e.durationMs / 1000,
+    avgS: e.durationMs / 1000,
+    maxS: e.durationMs / 1000,
+    runId: e.runId,
+    job: parseJobName(e.job).job,
+    parentStep: e.parentStep,
+    source: e.source,
+    outcome: e.outcome,
+  }));
+  return { unit: "s", stacked: false, groups, rows, totalS, runCount };
 }

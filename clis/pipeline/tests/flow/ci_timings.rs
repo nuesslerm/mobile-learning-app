@@ -429,3 +429,56 @@ fn given_a_plan_with_several_empty_shards_when_the_timings_of_two_runs_are_kept_
     // And the same shard index with the same key in the later run has the same group, so it queues behind the earlier one
     assert_eq!(first, second);
 }
+
+#[test]
+fn given_a_job_with_step_logs_when_timings_are_kept_then_commands_record_category_and_subcategory() {
+    let run = json!({"id": 92, "status": "completed", "created_at": "2026-11-19T10:00:00Z", "run_started_at": "2026-11-19T10:00:00Z", "head_sha": "cafe"});
+    let mut j = job(
+        "run / wf-build",
+        "10:00:00",
+        "10:00:01",
+        "10:01:00",
+        vec![step("Run ./.github/actions/setup-job", "10:00:02", "10:00:20"), step("Build wf", "10:00:20", "10:01:00")],
+    );
+    j["id"] = json!(702);
+    let server = MockServer::start(None);
+    server.routes(&[
+        ("GET /repos/o/r/actions/runs/92", MockReply::json(200, run)),
+        ("GET /repos/o/r/actions/runs/92/jobs?per_page=100&page=1", MockReply::json(200, json!({"total_count": 1, "jobs": [j]}))),
+        (
+            "GET /repos/o/r/actions/jobs/702/logs",
+            MockReply::text(
+                200,
+                concat!(
+                    "2026-11-19T10:00:02.100Z ##[group]Run ./.github/actions/setup-job\n",
+                    "2026-11-19T10:00:03.000Z ##[group]Run ./.github/actions/hosted-dns\n",
+                    "2026-11-19T10:00:11.000Z ##[group]Run rustup toolchain install --profile minimal\n",
+                ),
+            ),
+        ),
+    ]);
+    let dir = tempfile::tempdir().unwrap();
+    let (local, sealed) = (dir.path().join("rows.sqlite"), dir.path().join("ci.sealed"));
+    let key = "0707070707070707070707070707070707070707070707070707070707070707";
+
+    let r = wf(&server, &["timings", "--run", "92"], &[("WF_CI_DB", &local.display().to_string())]);
+    let merged = wf(&server, &["db", "merge", "--sealed-file", &sealed.display().to_string(), &local.display().to_string()], &[("CI_DB_KEY", key)]);
+    assert_eq!((r.exit_code, merged.exit_code), (0, 0), "{}{}{}{}", r.stdout, r.stderr, merged.stdout, merged.stderr);
+
+    let q = wf(
+        &server,
+        &["db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT COMMAND, CATEGORY, SUBCATEGORY, DURATION_MS FROM CI_COMMANDS ORDER BY STEP_NO, SEQ"],
+        &[("CI_DB_KEY", key)],
+    );
+    assert_eq!(
+        line(&q)["rows"],
+        json!([
+            {"COMMAND": "hosted-dns", "CATEGORY": "setup", "SUBCATEGORY": "dns", "DURATION_MS": 8000},
+            {"COMMAND": "rustup toolchain install", "CATEGORY": "setup", "SUBCATEGORY": "toolchain-rust", "DURATION_MS": 9000},
+            {"COMMAND": "Build wf", "CATEGORY": "build", "SUBCATEGORY": "wf-build", "DURATION_MS": 40000}
+        ]),
+        "{}{}",
+        q.stdout,
+        q.stderr
+    );
+}
