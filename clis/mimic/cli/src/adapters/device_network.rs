@@ -7,6 +7,7 @@ use std::process::{Command, Stdio};
 pub struct IosNetwork {
     pub device: String,
     pub service: String,
+    pub session: String,
 }
 
 impl IosNetwork {
@@ -17,10 +18,7 @@ impl IosNetwork {
             .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
             .stdout(Stdio::piped()).stderr(Stdio::inherit());
         if action[0] == "proxy" {
-            cmd.args(["--service", &self.service]);
-            if action[1] != "get" {
-                cmd.arg("--allow-host-proxy");
-            }
+            cmd.args(["--service", &self.service, "--managed-session", &self.session, "--allow-host-proxy"]);
         }
         let mut child = cmd.spawn().map_err(|e| format!("Could not start wf ios {} {}: {e}", action[0], action[1]))?;
         let written = input.map_or(Ok(()), |bytes| child.stdin.take().expect("piped input").write_all(bytes));
@@ -47,7 +45,11 @@ impl DeviceNetwork for IosNetwork {
     }
 
     fn restore_proxy(&mut self, snapshot: &Self::Proxy) -> Result<(), String> {
-        self.call(&["proxy", "restore", "--snapshot", "-"], Some(snapshot.to_string().as_bytes())).map(|_| ())
+        let result = self.call(&["proxy", "restore"], None)?;
+        if result["restored"] == true || result.get("proxy") == Some(snapshot) {
+            return Ok(());
+        }
+        Err("No matching protected snapshot. Restore the earlier session's snapshot with wf ios proxy restore before retrying".into())
     }
 
     fn is_trusted(&mut self, fingerprint: &str) -> Result<bool, String> {

@@ -70,6 +70,7 @@ const FETCH: Spec = Spec { values: &["set", "root"], positional: Positional::Exa
 const VERIFY: Spec = Spec { values: &["root", "fixtures", "rules"], flags: &["all", "live", "files"], positional: Positional::Any, ..Spec::NONE };
 const PROXY_RECORD: Spec = Spec { values: &["set", "upstream", "upstream-source", "allow-host", "client-ip", "ca-out", "upstream-ca", "listen", "duration", "max-events", "ready", "trace", "preset", "secret-env", "mask", "source", "recorded-on", "device", "proxy-service"], flags: &["allow-host-proxy"], positional: Positional::None, ..Spec::NONE };
 const PROXY_REPLAY: Spec = Spec { values: &["listen", "duration", "ready", "suite", "settle-ms", "mask", "reply-path", "allow-host", "client-ip", "ca-out", "device", "proxy-service"], flags: &["fail-fast", "allow-host-proxy"], positional: Positional::Exactly(1), ..Spec::NONE };
+const PROXY_SETUP: Spec = Spec { values: &["service"], flags: &["noninteractive"], positional: Positional::None, ..Spec::NONE };
 const PROXY_RESTORE: Spec = Spec { values: &["device", "proxy-service"], flags: &["allow-host-proxy"], positional: Positional::None, ..Spec::NONE };
 const PROXY_CHECK: Spec = Spec { values: &["addr", "bind-env", "settle-ms", "suite", "allowlist"], positional: Positional::Exactly(1), ..Spec::NONE };
 const PROXY: Spec = Spec { values: &["upstream", "out", "listen", "duration", "max-events", "ready"], positional: Positional::None, ..Spec::NONE };
@@ -126,6 +127,19 @@ pub fn run(args: &[String]) -> Option<i32> {
             electron::run(profile, args)
         }
         "proxy" => match rest.split_first() {
+            Some((sub, more)) if sub == "setup" => {
+                let setup = parse_spec(more, &PROXY_SETUP)?;
+                let service = setup.val("service").unwrap_or("Wi-Fi");
+                let mut command = std::process::Command::new("wf");
+                command.args(["ios", "proxy", "setup", "--service", service]);
+                if setup.flag("noninteractive") {
+                    command.arg("--noninteractive");
+                }
+                match command.status() {
+                    Ok(status) => Some(status.code().unwrap_or(1)),
+                    Err(error) => finish("mimic-proxy-setup/1", Err(fail(error.to_string(), "make wf available on PATH"))),
+                }
+            }
             Some((sub, more)) if sub == "record" => finish("mimic-proxy-record/1", proxy_record_verb::record_verb(&parse_spec(more, &PROXY_RECORD)?)),
             Some((sub, more)) if sub == "replay" => finish("mimic-proxy-replay/1", proxy_replay_verb::replay_verb(&parse_spec(more, &PROXY_REPLAY)?)),
             Some((sub, more)) if sub == "restore" => finish("mimic-proxy-restore/1", proxy_session_verb::restore(&parse_spec(more, &PROXY_RESTORE)?)),

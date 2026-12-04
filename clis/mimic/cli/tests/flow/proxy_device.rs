@@ -20,11 +20,21 @@ assert val("--device") == "4A870D23-C9FC-471B-A279-F5BF2736C28B"
 result = None
 if command == "proxy":
     assert val("--service") == "Fixture Network"
+    session = val("--managed-session")
+    assert len(session) == 64 and "--allow-host-proxy" in args
     if action == "get":
         result = state["proxy"]
+    elif action == "set":
+        assert "protected" not in state
+        state["protected"] = [session, state["proxy"]]
+        state["proxy"] = {"address": val("--address")}
     else:
-        assert "--allow-host-proxy" in args
-        state["proxy"] = {"address": val("--address")} if action == "set" else json.load(sys.stdin)
+        point = state.pop("protected", None)
+        if point:
+            assert point[0] == session
+            state["proxy"] = point[1]
+        assert not sys.stdin.read()
+        result = {"restored": point is not None, "proxy": state["proxy"]}
 elif command == "trust":
     if action == "add":
         cert = sys.stdin.buffer.read()

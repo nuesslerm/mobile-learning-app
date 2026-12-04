@@ -5314,3 +5314,7 @@ One isolated CLI flow took 0.19 s and one live Wi-Fi proxy snapshot took 3.18 s 
 ### 2026-12-04 — Compare same-user parallel goal replay
 
 The direct goal and Goal picker commands finished concurrently in 25.78 s and 26.84 s with zero planner calls, replay mismatches or upstream connections. Concurrent RCA runs including restart took 45.25 s and 38.85 s and kept one provider turn in each original thread. A 20-second timeout removed a third worker while both siblings completed. Reuse verified serial cassettes for the offline comparison and contain each worker's timeout within its own disposable profile.
+
+### 2026-12-04 — Qualify the managed simulator proxy setup command
+
+One setup help invocation took 0.20 s, the helper's scope and restore test took 0.10 s, and the two managed lifecycle flows took 2.94 s. All used zero planner calls. Require one setup for the selected Mac service and keep its HTTP and HTTPS recovery snapshot under root ownership. A non-interactive setup on the development Mac returned the expected authorization error. The live managed smoke check remains pending installation.

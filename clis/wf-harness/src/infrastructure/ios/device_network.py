@@ -109,12 +109,49 @@ def proxy_snapshot(file):
     return value
 
 
+def setup(args):
+    source = Path(__file__).with_name("managed_proxy.py").read_text()
+    swift = Path(__file__).with_name("network_proxy.swift").read_text()
+    sudo = ["/usr/bin/sudo"]
+    if args.noninteractive:
+        sudo.append("-n")
+    result = subprocess.run([*sudo, "/usr/bin/python3", "-I", "-c", source,
+                             "--install", args.service, source, swift])
+    if result.returncode:
+        print(json.dumps({"schema": "mimic-proxy-setup/1", "ok": False,
+                          "error": "Managed proxy setup failed. See the installer diagnostics."}))
+    return result.returncode
+
+
+def managed_proxy(args):
+    helper = "/Library/PrivilegedHelperTools/wf-mimic-ios-proxy.py"
+    request = {"action": args.action, "service": args.service, "session": args.managed_session}
+    if args.action == "set":
+        request["address"] = args.address
+    if not Path(helper).is_file():
+        raise ValueError(f"Run wf mimic proxy setup --service {args.service!r} to install the managed proxy helper")
+    result = subprocess.run(["/usr/bin/sudo", "-n", "-k", "/usr/bin/python3", "-I", helper],
+                            input=json.dumps(request), text=True, capture_output=True, timeout=100)
+    if result.returncode:
+        error = result.stderr.strip() or "macOS did not apply the proxy settings"
+        if error.startswith("sudo:"):
+            error += f". Run wf mimic proxy setup --service {args.service!r}"
+        raise ValueError(error)
+    return json.loads(result.stdout)
+
+
 def proxy(args):
+    if args.managed_session:
+        if not args.allow_host_proxy:
+            raise ValueError("Managed Mac proxy access requires --allow-host-proxy")
+        return managed_proxy(args)
     settings = None
     if args.action != "get":
         if not args.allow_host_proxy and os.getenv("GITHUB_ACTIONS") != "true":
             raise ValueError("Changing the Mac proxy requires --allow-host-proxy")
         if args.action == "restore":
+            if args.snapshot is None:
+                raise ValueError("Use --snapshot with the result from wf ios proxy get")
             settings = proxy_snapshot(args.snapshot)
         else:
             host, _, port = args.address.rpartition(":")
@@ -143,17 +180,27 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     for command, actions in (("trust", ("get", "add", "remove")), ("proxy", ("get", "set", "restore"))):
         sub = commands.add_parser(command).add_subparsers(dest="action", required=True)
+        if command == "proxy":
+            installer = sub.add_parser("setup")
+            installer.add_argument("--service", default="Wi-Fi")
+            installer.add_argument("--noninteractive", action="store_true")
         for action in actions:
             child = sub.add_parser(action)
             child.add_argument("--device", required=True)
             if command == "proxy":
                 child.add_argument("--service", required=True)
                 child.add_argument("--allow-host-proxy", action="store_true")
+                child.add_argument("--managed-session", help=argparse.SUPPRESS)
             if command == "trust":
                 child.add_argument("--certificate" if action == "add" else "--fingerprint", required=True)
             if action in ("set", "restore"):
-                child.add_argument("--address" if action == "set" else "--snapshot", required=True)
+                child.add_argument("--address" if action == "set" else "--snapshot", required=action == "set")
     args = parser.parse_args()
+    if args.action == "setup":
+        if sys.platform != "darwin":
+            print(json.dumps({"schema": "mimic-proxy-setup/1", "ok": False, "error": "Managed proxy setup requires macOS"}))
+            return 1
+        return setup(args)
     result = {"platform": "ios", "command": args.command, "action": args.action, "device": args.device}
     try:
         if sys.platform != "darwin":

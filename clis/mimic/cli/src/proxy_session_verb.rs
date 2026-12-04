@@ -30,7 +30,9 @@ impl DeviceSession {
         let service_key = sha256_label(service.to_ascii_lowercase().as_bytes());
         let dir = state.join("wf/mimic-proxy").join(&service_key["sha256:".len()..]);
         let journal = FileJournal::open(&dir, json!([device, service]).to_string()).map_err(|e| fail(e, RESTORE))?;
-        let network = IosNetwork { device, service: service.into() };
+        let canonical_dir = dir.canonicalize().map_err(|error| fail(error.to_string(), RESTORE))?;
+        let session = sha256_label(json!([canonical_dir, &device]).to_string().as_bytes());
+        let network = IosNetwork { device, service: service.into(), session: session["sha256:".len()..].to_string() };
         Ok(Self { network, journal, active: false })
     }
 

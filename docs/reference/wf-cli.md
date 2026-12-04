@@ -4473,6 +4473,7 @@ Commands:
   electron conductor prepare <fixture-dir>  Prepare a private copy of pinned Conductor Desktop
   electron conductor run <mode> <fixture-dir> <script.lua>  Drive the fixture through the browser harness
   proxy [options] --upstream <url> --out <file>  Observe the native T3 mobile app against its own server
+  proxy setup [--service <name>]  Install the scoped macOS managed simulator proxy helper
   proxy record [options] --set <dir> --upstream <url>  Record a client against its server as a replayable cassette set
   proxy replay [options] <set>  Answer an unmodified client from a cassette set, with no server
   proxy restore [options]  Recover device settings after an interrupted Mimic run
@@ -5623,6 +5624,23 @@ Exit 0 clean, 1 a connection failed, 2 a usage or environment error.
 
 </details>
 
+### `wf mimic proxy setup`
+
+```text
+Usage: wf mimic proxy setup [--service <Mac network service>] [--noninteractive]
+
+Install the managed simulator proxy helper on macOS. Setup needs administrator
+access once per Mac and authorized account and defaults to the Wi-Fi service.
+The helper changes HTTP and HTTPS settings only on the selected network service.
+It accepts loopback proxy addresses and restores only its own protected snapshot.
+
+Use the same service with --proxy-service for managed record, replay, and restore.
+These commands reuse the installed helper without asking for a password.
+On hosted macOS CI, use --noninteractive when the runner already has sudo access.
+
+Output (schema mimic-proxy-setup/1): {ok, service} or {ok: false, error}.
+```
+
 ### `wf mimic proxy record`
 
 Record a client against its server as a replayable cassette set
@@ -5711,6 +5729,7 @@ A new set recorded with --preset t3 gets [proxy.replay] ignore_keys =
 ["httpSnapshotFallback", "afterSequence"] in its mimic.toml (see
 `wf mimic proxy replay`).
 
+Run `wf mimic proxy setup --service <name>` once before a managed simulator session.
 The managed simulator session journals its previous proxy and trust before
 changing them. The proxy restores that state on exit or SIGTERM. If the
 process is killed, use `wf mimic proxy restore` with the same device and
@@ -5830,6 +5849,7 @@ exits 1, and "mismatches" names the route or method, why, the request as
 received (credentials masked) and the nearest recording with its place in the
 cassette (interactions.jsonl:<line>, step <n>) and the fields that differ.
 
+Run `wf mimic proxy setup --service <name>` once before a managed simulator session.
 The managed simulator session journals its previous proxy and trust before
 changing them. The proxy restores that state on exit or SIGTERM. If the
 process is killed, use `wf mimic proxy restore` with the same device and
@@ -5875,7 +5895,8 @@ Usage: wf mimic proxy restore --device <UDID> --proxy-service <name> [--allow-ho
 Restore the HTTP and HTTPS proxy settings and CA trust from an interrupted
 managed simulator recording or replay. Use the same simulator, network
 service and XDG_STATE_HOME as the original run. On a developer Mac, specify
---allow-host-proxy. An active run holds the journal lock.
+--allow-host-proxy. Keep the helper installed for the configured network service.
+An active run holds the journal lock.
 
 Output (schema mimic-proxy-restore/1):
   {schema, ok, restored, device_session: {device, proxy_service}}

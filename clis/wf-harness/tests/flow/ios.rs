@@ -215,3 +215,50 @@ fn given_the_ios_network_entry_when_started_from_another_directory_then_the_prox
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
     assert!(String::from_utf8_lossy(&result.stdout).contains("{get,set,restore}"));
 }
+
+#[test]
+fn given_managed_proxy_setup_when_a_session_ends_then_only_its_saved_settings_can_be_restored() {
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src/infrastructure/ios/managed_proxy.py");
+    let test = r#"
+from pathlib import Path
+import runpy, sys, tempfile
+handle = runpy.run_path(sys.argv[1])["handle"]
+previous = {"HTTPProxy": "old.fixture", "HTTPPort": 8080, "HTTPEnable": 1}
+current = previous
+def configure(service, new=None):
+    global current
+    assert service == "Wi-Fi"
+    if new is not None:
+        current = new
+    return current
+def rejects(request):
+    try:
+        handle(request, "Wi-Fi", journal, configure)
+    except ValueError:
+        return
+    raise AssertionError("an invalid proxy change was accepted")
+with tempfile.TemporaryDirectory() as work:
+    journal = Path(work) / "restore.json"
+    owner = {"service": "Wi-Fi", "session": "a" * 64}
+    # Given an existing network snapshot, reserve the service and set loopback.
+    rejects(dict(owner, action="set", address="192.0.2.1:8080"))
+    rejects(dict(owner, action="set", address="127.0.0.1:8080", service="Ethernet"))
+    active = handle(dict(owner, action="set", address="127.0.0.1:9001"), "Wi-Fi", journal, configure)
+    assert active["HTTPPort"] == active["HTTPSPort"] == 9001 and journal.is_file()
+    # When a different session or a caller-provided snapshot tries to restore.
+    rejects(dict(owner, action="restore", session="b" * 64))
+    rejects(dict(owner, action="restore", snapshot={"HTTPProxy": "other.fixture"}))
+    assert current == active and journal.is_file()
+    # Then only the owning session can recover the exact saved values.
+    assert handle(dict(owner, action="restore"), "Wi-Fi", journal, configure)["restored"]
+    assert current == previous and not journal.exists()
+    assert not handle(dict(owner, action="restore"), "Wi-Fi", journal, configure)["restored"]
+"#;
+    let result = std::process::Command::new("python3")
+        .args(["-I", "-B", "-c", test])
+        .arg(source)
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
