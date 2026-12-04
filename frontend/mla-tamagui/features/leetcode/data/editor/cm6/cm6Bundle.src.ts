@@ -427,7 +427,6 @@ function buildState(cfg: EditorConfig, doc: string, selection?: SelRange) {
       Logger.withError(error).warn('editor.api.ingest_failed');
     }
   });
-  let selectionAtTouch = -1;
   const touchHandler = EditorView.domEventHandlers({
     focus: () => {
       Logger.info('cm6.focus', {
@@ -447,20 +446,11 @@ function buildState(cfg: EditorConfig, doc: string, selection?: SelRange) {
         type: 'blurred',
       });
     },
-    touchstart: (_event, v) => {
-      selectionAtTouch = v.state.selection.main.head;
-    },
-    touchend: (event, v) => {
+    touchend: () => {
       Logger.info('cm6.touchend', {
         method: 'touchend',
       });
-      const point = event.changedTouches[0];
       setTimeout(() => {
-        // CodeMirror drops the mouse events after a touch and waits for the browser to move the caret; if it still has not, the tap's own position is taken.
-        const anchor = point ? v.posAtCoords({ x: point.clientX, y: point.clientY }, false) : null;
-        if (anchor !== null && v.hasFocus && v.state.selection.main.empty && v.state.selection.main.head === selectionAtTouch) {
-          v.dispatch({ selection: { anchor }, userEvent: 'select.pointer' });
-        }
         if (view) {
           postToRN({
             type: 'selectionChanged',
