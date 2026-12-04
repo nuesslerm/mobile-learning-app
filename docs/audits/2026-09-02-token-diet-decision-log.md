@@ -5148,3 +5148,7 @@ The local stock capture passed 11 inputs in 22.4 s with zero live model calls. A
 ### 2026-12-04 — Compare the assistant-reply fork across stock, replay and RCA
 
 One stock capture passed 14 browser inputs in 16.5 s. The fixture verified separate chats and two provider threads. RCA passed the fork in 18.3 s and the reopen in 1.5 s with exactly two provider turns. The scoped transcript path rules moved offline replay from the attachment request to the queued-send SQL insert. It showed the attachment and reached Send, with zero upstream connections. Keep the stock capture fixture and hold parity credit until offline delivery completes.
+
+### 2026-12-04 — Match the encoded transcript path in the fork send
+
+Matching the generated folder inside the URL-encoded transcript path let the 14-input offline assistant fork complete in 18.3 s with zero upstream connections and zero provider turns. The fresh fixture replay still diverged on the outbox insert, with a different numeric queue order. Keep the narrow path rule and require a repeatable pass with the recorded outbox state before adding parity credit.

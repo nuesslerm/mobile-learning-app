@@ -15,6 +15,11 @@ TRANSCRIPT_PATH_RULES = [
         "pattern": r"\.context/attachments/[A-Za-z0-9]{6}/Transcript of ",
         "placeholder": ".context/attachments/<transcript-folder>/Transcript of ",
     },
+    {
+        "kind": "token",
+        "pattern": r"\.context%2Fattachments%2F[A-Za-z0-9]{6}%2FTranscript%20of%20",
+        "placeholder": ".context%2Fattachments%2F<transcript-folder>%2FTranscript%20of%20",
+    },
 ]
 
 
