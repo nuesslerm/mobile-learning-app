@@ -26,4 +26,10 @@ run_flow("Given a plan in another tab, when returning through Home and choosing 
   device:assert_visible(third)
   device:assert_visible({css = "[aria-label='Remove plan.md']"})
   device:assert_not_visible({text = "^Executed fixture plan[.]$"})
+  if os.getenv("WF_CONDUCTOR_FIXTURE_PLAN_HANDOFF_SEND") == "1" then
+    device:tap_on({css = editor})
+    device:input_text("Read the handed-off plan.")
+    device:tap_on({id = "composer-send-button"})
+    device:assert_visible({text = "^Fixture read the handed-off plan[.]$"}, {timeout = 30000})
+  end
 end)

@@ -341,7 +341,8 @@ def run(mode, args, cassette, attempt=None):
     stock_queue_scope = getattr(args, "stock_queue_scope", False)
     agent_retry = getattr(args, "agent_retry", None)
     plan_approval = getattr(args, "plan_approval", False)
-    plan_handoff = getattr(args, "plan_handoff", False)
+    plan_handoff_send = getattr(args, "plan_handoff_send", False)
+    plan_handoff = getattr(args, "plan_handoff", False) or plan_handoff_send
     stock_claude_retry = getattr(args, "stock_claude_retry", False) or agent_retry == "claude"
     stock_claude_queue = getattr(args, "stock_claude_queue", False)
     stock_mcp = getattr(args, "stock_mcp", None)
@@ -383,6 +384,9 @@ def run(mode, args, cassette, attempt=None):
         if plan_approval or plan_handoff:
             (fixture / "native/fixture-agent/plan-approval").touch()
             (fixture / "native/fixture-agent/stock-plan-approval").touch()
+        if plan_handoff_send:
+            (fixture / "native/fixture-agent/plan-handoff-send").touch()
+            (fixture / "native/fixture-agent/stock-profile").touch()
         if file_tree:
             agent = fixture / "native/fixture-agent"
             (agent / "file-tree").touch()
@@ -639,6 +643,8 @@ def run(mode, args, cassette, attempt=None):
         driver = []
         window = ["--offscreen"]
         environment = os.environ.copy()
+        if plan_handoff_send:
+            environment["WF_CONDUCTOR_FIXTURE_PLAN_HANDOFF_SEND"] = "1"
         if terra_default:
             environment["WF_CONDUCTOR_FIXTURE_CODEX_LABEL"] = "GPT-5.6 Terra"
         if terminal_attachment:
@@ -740,7 +746,7 @@ def run(mode, args, cassette, attempt=None):
                 timeout = attempt.get("discovery", {}).get("seconds", 360) + 120 if attempt else 150
                 result = run_fixture(command, stdout=report, timeout=timeout, env=environment)
                 if (file_tree or attachments or issues or link_context or todo_mention or voice or snippets
-                        or claude_controls or codex_controls) and result.returncode:
+                        or claude_controls or codex_controls or plan_handoff_send) and result.returncode:
                     error = fixture / "native/fixture-agent/fixture-error.log"
                     if error.is_file():
                         print(error.read_text(), file=sys.stderr, end="")
@@ -908,10 +914,10 @@ def run(mode, args, cassette, attempt=None):
             if mode == "reference":
                 verify_steering_capture(cassette, steering)
         if plan_approval or plan_handoff:
-            plan_approval_fixture.verify_provider(fixture / "native/fixture-agent", offline=mode == "replay", handoff=plan_handoff)
+            plan_approval_fixture.verify_provider(fixture / "native/fixture-agent", offline=mode == "replay", handoff=plan_handoff, sent=plan_handoff_send)
         if plan_handoff and mode == "reference":
-            plan_approval_fixture.verify_handoff_draft(state_context.database, worktrees)
-            plan_approval_fixture.verify_handoff_wire(cassette)
+            plan_approval_fixture.verify_handoff_state(state_context.database, worktrees, sent=plan_handoff_send)
+            plan_approval_fixture.verify_handoff_wire(cassette, sent=plan_handoff_send)
         if agent_retry:
             agent_retry_fixture.verify_provider(fixture / "native/fixture-agent", agent_retry, offline=mode == "replay")
             if mode == "reference":
@@ -1311,6 +1317,7 @@ def main():
     modes.add_argument("--queue-scope", action="store_true", help="compare two-tab queue isolation on stock and replay")
     modes.add_argument("--stock-queue-scope", action="store_true", help="record native queue isolation across two chat tabs")
     modes.add_argument("--stock-claude-retry", action="store_true", help="record retry of a failed stock Claude turn")
+    modes.add_argument("--plan-handoff-send", action="store_true", help="compare explicit delivery of the handed-off plan")
     modes.add_argument("--plan-handoff", action="store_true", help="compare an unsent Codex plan handoff")
     modes.add_argument("--plan-approval", action="store_true", help="compare stock and offline Codex plan approval")
     modes.add_argument("--agent-retry", choices=agent_retry_fixture.MODES, help="compare terminal errors and Retry")
@@ -1368,6 +1375,11 @@ def main():
     if args.plan_approval:
         derived = args.out / "plan-approval-replay-cassette"
         plan_approval_fixture.prepare_replay(cassette, derived)
+        subprocess.run(["wf", "mimic", "verify", derived, "--files"], check=True)
+        cassette = derived
+    if args.plan_handoff_send:
+        derived = args.out / "plan-handoff-send-replay-cassette"
+        plan_approval_fixture.prepare_handoff_replay(cassette, derived)
         subprocess.run(["wf", "mimic", "verify", derived, "--files"], check=True)
         cassette = derived
     if args.queue_delivery:

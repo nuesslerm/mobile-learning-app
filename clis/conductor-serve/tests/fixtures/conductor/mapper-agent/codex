@@ -236,6 +236,7 @@ def main():
     attachment_scenarios = json.loads(attachment_fixture.read_text())["scenarios"] if attachment_fixture.is_file() else []
     task_list = (HOME / "task-list").exists()
     plan_approval = (HOME / "plan-approval").exists()
+    plan_handoff_send = (HOME / "plan-handoff-send").exists()
     loadout_fixture = HOME / "loadout-turns.json"
     loadout_turns = json.loads(loadout_fixture.read_text()) if loadout_fixture.is_file() else []
     checkouts = {}
@@ -252,10 +253,10 @@ def main():
             result = json.loads((HOME / "thread.json").read_text())
             result["cwd"] = result["thread"]["cwd"] = params.get("cwd", str(HOME))
             thread_id = THREAD_ID
-            if transcript or file_tree or loadout_turns:
+            if transcript or file_tree or loadout_turns or plan_handoff_send:
                 thread_id = str(uuid4()) if method == "thread/start" else params.get("threadId", THREAD_ID)
                 result["thread"].update(id=thread_id, sessionId=thread_id)
-            if transcript or message_menus or terminal_attachment or file_tree or attachment_scenarios or issue or linked_context or todo_mention:
+            if transcript or message_menus or terminal_attachment or file_tree or attachment_scenarios or issue or linked_context or todo_mention or plan_handoff_send:
                 checkout = Path(params.get("cwd") or Path.cwd()).resolve()
                 fixture = HOME.parent.parent if (HOME / "stock-profile").exists() else HOME.parent / "fixture"
                 workspace_root = (fixture / "renderer/conductor/workspaces").resolve()
@@ -287,8 +288,18 @@ def main():
                     event("item/completed", threadId=thread_id, turnId=turn_id, item=proposal)
                     event("turn/completed", threadId=thread_id, turn=turn(turn_id, "completed", [proposal]))
                     continue
-                assert mode == "default" and inputs == [f"PLEASE IMPLEMENT THIS PLAN:\n{PLAN}"]
-                segments = ["Executed fixture plan."]
+                if plan_handoff_send:
+                    assert mode == "default"
+                    checkout = checkouts[thread_id]
+                    attachment, = (checkout / ".context/attachments").glob("*/plan.md")
+                    text = unquote("\n".join(inputs))
+                    assert "Read the handed-off plan." in text, "Missing handoff prompt"
+                    assert attachment.relative_to(checkout).as_posix() in text, "Missing handoff attachment path"
+                    assert attachment.resolve(strict=True) == attachment and attachment.read_text().strip() == PLAN
+                    segments = ["Fixture read the handed-off plan."]
+                else:
+                    assert mode == "default" and inputs == [f"PLEASE IMPLEMENT THIS PLAN:\n{PLAN}"]
+                    segments = ["Executed fixture plan."]
             elif loadout_turns:
                 log = HOME / "loadout-threads.log"
                 prior = log.read_text().splitlines() if log.is_file() else []

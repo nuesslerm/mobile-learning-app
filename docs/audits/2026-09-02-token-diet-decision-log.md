@@ -5290,3 +5290,7 @@ One accepted local journey per mode, zero planner calls. Stock took 10.8 s, offl
 ### 2026-12-04 — Compare unsent Codex plan handoff
 
 One accepted local journey per mode, zero planner calls. Stock took 11.1 s, offline replay took 14.2 s, and RCA took 12.0 s plus 1.5 s to reopen. The three main runs each used 16 inputs. Reuse one journey to verify Home attention and plan handoff. Save the original proposal and attachment checks for reopen so the draft remains unsent throughout.
+
+### 2026-12-04 — Compare explicitly sending the handed-off plan
+
+One accepted local journey per mode, zero planner calls. Stock took 16.9 s, offline replay took 19.6 s, and RCA took 18.0 s plus 1.5 s to reopen. The three main runs each used 19 inputs. Use recorded handoff and Send requests to release their dependent events so offline playback preserves the unread plan before the handoff and leaves the destination unsent until the Send click.

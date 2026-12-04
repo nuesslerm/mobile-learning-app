@@ -164,7 +164,7 @@ Use `--queue-failure` to seed two failed outbox rows after Stop pauses the queue
 
 Use `--plan-approval` on the paired replay and mapper commands to verify the Codex proposal and its approval. Replay holds the implementation until the original approval response is sent. The mapper checks the saved plan Markdown and reopens the original proposal and implementation after RCA restarts.
 
-Use `--plan-handoff` on both commands to verify the unread plan status on Home and the unsent `plan.md` in a new chat. The RCA run checks the original cancel, the copied Markdown and the draft after restart.
+Use `--plan-handoff` on both commands to verify the unread plan status on Home and the unsent `plan.md` in a new chat. The RCA run checks the original cancel, the copied Markdown and the draft after restart. Use `--plan-handoff-send` to send that attachment explicitly. The provider verifies the copied Markdown on a distinct thread and the RCA restart reopens the reply without another send.
 
 Run `chat-window-replay.py <seed> <repository> <out> --stock-claude-retry` to capture a failed Sonnet 4.6 turn and recovery through Retry in a disposable chat. The scripted Claude process verifies one failure and one completed retry with the exact original prompt in the same provider session. The command verifies the resulting Mimic cassette.
 

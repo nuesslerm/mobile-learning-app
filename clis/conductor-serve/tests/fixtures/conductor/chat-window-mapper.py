@@ -244,6 +244,7 @@ def main():
     scenarios.add_argument("--file-mentions", action="store_true")
     scenarios.add_argument("--task-list", action="store_true")
     scenarios.add_argument("--plan-approval", action="store_true")
+    scenarios.add_argument("--plan-handoff-send", action="store_true")
     scenarios.add_argument("--plan-handoff", action="store_true")
     scenarios.add_argument("--steering", choices=STEERING_MODES, help="compare one steer through RCA and restart")
     scenarios.add_argument("--agent-retry", choices=agent_retry_fixture.MODES, help="compare Retry and reopen through RCA")
@@ -254,6 +255,7 @@ def main():
     scenarios.add_argument("--tab-reset", action="store_true")
     parser.add_argument("--current-terminal", action="store_true", help="attach the active terminal screen with --terminal-attachment")
     args = parser.parse_args()
+    args.plan_handoff = args.plan_handoff or args.plan_handoff_send
     queue_resume = args.queue_resume or args.queue_scope
     if args.current_terminal and not args.terminal_attachment:
         parser.error("--current-terminal requires --terminal-attachment")
@@ -339,6 +341,8 @@ def main():
             (agent / "task-list").touch()
         if args.plan_approval or args.plan_handoff:
             (agent / "plan-approval").touch()
+        if args.plan_handoff_send:
+            (agent / "plan-handoff-send").touch()
         if args.quota_unavailable:
             (agent / "quota-unavailable").touch()
         quota = "unavailable" if args.quota_unavailable else "available"
@@ -582,6 +586,8 @@ def main():
                        "--prepare-js", str(scripted_prepare if label == "scripted" else prepare),
                        "--out", str(output / label)]
             environment = {**os.environ, "WF_CONDUCTOR_FIXTURE_QUOTA": quota}
+            if args.plan_handoff_send:
+                environment["WF_CONDUCTOR_FIXTURE_PLAN_HANDOFF_SEND"] = "1"
             if args.snippets:
                 environment["WF_CONDUCTOR_FIXTURE_SNIPPETS"] = args.snippets
                 environment["WF_CONDUCTOR_FIXTURE_ONE_CHAT"] = "1"
@@ -745,10 +751,10 @@ def main():
             if args.plan_approval:
                 plan_approval_fixture.verify_wire(corpus, reopened=label == "reopened")
             if args.plan_handoff:
-                tabs = open_tab_state(native_db, state, provider_turns=1, approval_replies=1, cancels=1, chat_count=3)
-                plan_approval_fixture.verify_provider(agent, handoff=True)
-                plan_approval_fixture.verify_handoff_draft(native_db, worktrees)
-                plan_approval_fixture.verify_handoff_wire(corpus, reopened=label == "reopened")
+                tabs = open_tab_state(native_db, state, provider_turns=1 + int(args.plan_handoff_send), approval_replies=1, cancels=1, chat_count=3)
+                plan_approval_fixture.verify_provider(agent, handoff=True, sent=args.plan_handoff_send)
+                plan_approval_fixture.verify_handoff_state(native_db, worktrees, sent=args.plan_handoff_send)
+                plan_approval_fixture.verify_handoff_wire(corpus, reopened=label == "reopened", sent=args.plan_handoff_send)
                 if label == "scripted":
                     scripted_tabs = tabs
                 else:
@@ -879,7 +885,8 @@ def main():
             print(json.dumps(proof), flush=True)
             return
         if args.plan_handoff:
-            print(json.dumps({"ok": True, "planHandoff": True, "providerTurns": 1,
+            print(json.dumps({"ok": True, "planHandoff": True, "sent": args.plan_handoff_send,
+                              "providerTurns": 1 + int(args.plan_handoff_send),
                               "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if args.plan_approval:
