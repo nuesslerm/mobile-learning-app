@@ -5433,7 +5433,8 @@ Usage: wf mimic electron conductor run <reference|replay|mapper> <fixture-dir> <
        [--journey-driver <executable>]
        [--account-listener 127.0.0.1:<port>]
        [--record-set <cassette-dir>] [--mask <value=stand-in,...>]
-       [--reply-path <fixture-path=local-path,...>] [--startup-link <workspace-chat-url>]
+       [--reply-path <fixture-path=local-path,...>] [--settle-ms <ms>]
+       [--startup-link <workspace-chat-url>]
 
 Run one browser harness script against the fixture renderer. Reference starts the
 vendor native server. Replay starts Mimic from the required --set. Mapper sends
@@ -5455,6 +5456,7 @@ account API calls to --account-listener. Use this option with an account stub an
 synthetic account values in the disposable profile. During replay, --reply-path restores
 selected workspace paths in socket replies for local file reads. Use --mask for
 matching those local paths in requests. The saved cassette keeps the fixture paths.
+--settle-ms overrides the replay proxy quiet interval for held replies.
 
 Output (schema mimic-conductor/1): {ok, mode, cdpEndpoint, proxyListener,
   nativePort, accountListener?, report, exit, offscreen?, bundle?, replay?, recorded?, error?}. The private fixture persists.
@@ -5469,7 +5471,8 @@ Usage: wf mimic electron conductor run <reference|replay|mapper> <fixture-dir> <
        [--journey-driver <executable>]
        [--account-listener 127.0.0.1:<port>]
        [--record-set <cassette-dir>] [--mask <value=stand-in,...>]
-       [--reply-path <fixture-path=local-path,...>] [--startup-link <workspace-chat-url>]
+       [--reply-path <fixture-path=local-path,...>] [--settle-ms <ms>]
+       [--startup-link <workspace-chat-url>]
 
 Run one browser harness script against the fixture renderer. Reference starts the
 vendor native server. Replay starts Mimic from the required --set. Mapper sends
@@ -5491,6 +5494,7 @@ account API calls to --account-listener. Use this option with an account stub an
 synthetic account values in the disposable profile. During replay, --reply-path restores
 selected workspace paths in socket replies for local file reads. Use --mask for
 matching those local paths in requests. The saved cassette keeps the fixture paths.
+--settle-ms overrides the replay proxy quiet interval for held replies.
 
 Output (schema mimic-conductor/1): {ok, mode, cdpEndpoint, proxyListener,
   nativePort, accountListener?, report, exit, offscreen?, bundle?, replay?, recorded?, error?}. The private fixture persists.

@@ -273,6 +273,8 @@ def replay_mismatch_event(mismatch):
 def run(args):
     if (args.mode == "replay") != (args.set is not None):
         raise ValueError("--set is required for replay")
+    if args.settle_ms is not None and (args.mode != "replay" or args.settle_ms < 0):
+        raise ValueError("--settle-ms requires replay mode and a nonnegative delay")
     if (args.mode == "mapper") != (args.listener is not None):
         raise ValueError("--listener is required for mapper")
     if args.record_set and args.mode != "reference":
@@ -346,6 +348,8 @@ def run(args):
                        "--ready", ready, "--fail-fast", "--mask", masks]
             if args.reply_path:
                 command.extend(["--reply-path", args.reply_path])
+            if args.settle_ms is not None:
+                command.extend(["--settle-ms", str(args.settle_ms)])
             replay = stack.enter_context(process(command, env, stdout=subprocess.PIPE))
             listener = wait_for(replay, "Mimic replay", lambda: json.loads(ready.read_text())["listen"])
         if listener is not None:
@@ -448,6 +452,7 @@ def main():
     journey.add_argument("--record-set", type=Path)
     journey.add_argument("--mask")
     journey.add_argument("--reply-path")
+    journey.add_argument("--settle-ms", type=int)
     journey.add_argument("--startup-link")
     journey.add_argument("--publish", action="store_true")
     journey.add_argument("--offscreen", action="store_true")

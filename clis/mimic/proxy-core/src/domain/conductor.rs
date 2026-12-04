@@ -468,6 +468,9 @@ pub(super) fn updated_outbox_field(value: &Value) -> Option<(&str, &'static str,
         [state, message] if sql.clone().eq("UPDATE session_messages_outbox SET state = ? WHERE message_id = ?".split_whitespace()) => {
             Some((message.as_str()?, "state", state))
         }
+        [state, _, _, _, message] if sql.clone().eq("UPDATE session_messages_outbox SET state = ?, send_attempt_count = ?, next_send_attempt_at = ?, last_error = ? WHERE message_id = ?".split_whitespace()) => {
+            Some((message.as_str()?, "state", state))
+        }
         [mode, message] if sql.clone().eq("UPDATE session_messages_outbox SET mode = ? WHERE message_id = ?".split_whitespace()) => {
             Some((message.as_str()?, "mode", mode))
         }

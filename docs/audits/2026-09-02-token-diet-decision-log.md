@@ -5274,3 +5274,7 @@ The edit case combined collapse and expand, save and delete, and Save and steer.
 ### 2026-12-04 — Verify reordered automatic delivery
 
 One local journey per mode, zero planner calls. Stock passed 22 inputs in 20.4 s and offline passed the same 22 in 25.0 s. RCA passed 24 inputs in 22.1 s plus three inputs in 1.0 s after restart. Keep the streamed reply, edit cancellation and drag in one journey. Reuse the stock cassette for replay debugging and tie turn completion to the two reorder writes so the renderer can observe the updated queue before it drains.
+
+### 2026-12-04 — Verify queue shortcuts and failed rows
+
+One accepted local journey per mode, zero planner calls. Navigation and discard took 20.9 s stock, 23.4 s offline and 22.5 s on RCA, plus 1.0 s for restart. Save and steer took 18.8 s stock, 19.9 s offline and 21.1 s on RCA, plus 1.0 s for restart. Failed-row recovery took 19.5 s stock, 19.9 s offline and 21.2 s on RCA, plus 1.1 s for restart. Keep Copy, Discard, Retry and Resume in one failed-row run. Use the existing stock cassette to check the shorter replay quiet interval and keep the default interval for other journeys.

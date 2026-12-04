@@ -13,7 +13,8 @@ QUEUE_SETTINGS = {
 }
 
 
-STEERING_MODES = ("direct", "queued", "edit")
+STEERING_KEYS = ("keyboard", "keyboard-edit")
+STEERING_MODES = ("direct", "queued", "edit", *STEERING_KEYS)
 QUEUE_DELIVERY_PROMPTS = ("Start held turn.", "Second queued.", "First queued.")
 QUEUE_INSERT = "INSERT OR IGNORE INTO session_messages_outbox ("
 QUEUE_REORDER = "UPDATE session_messages_outbox SET queue_order = ? WHERE message_id = ?"
@@ -66,6 +67,43 @@ def verify_queue_scope(cassette, *, active=None, reopened=False):
                 or resumed["options"]["turnId"] == stopped["turnId"]
                 or held["prompt"] != "Start held turn." or resumed["prompt"] != "Resume this queued message."):
             raise ValueError("The queue wire changed the prompt, chat or turn identity")
+
+
+def verify_queue_failure_wire(cassette, *, active=None, reopened=False):
+    verify_queue_scope(cassette, active=active, reopened=reopened)
+    if reopened:
+        return
+    inserts, failed, ready, deletes, pauses = {}, [], [], [], []
+    rows = (cassette / "interactions.jsonl").read_text().splitlines()
+    for row in map(json.loads, rows):
+        for index, step in enumerate(row["steps"]):
+            payload = step.get("payload")
+            if step["dir"] != "c2s" or not isinstance(payload, dict) or payload.get("cmd") != "plugin:sql|execute":
+                continue
+            query = " ".join(payload["args"]["query"].split())
+            values = payload["args"]["values"]
+            if query.startswith(QUEUE_INSERT):
+                inserts[json.loads(values[2])["message"]] = values[0]
+            elif query.startswith("UPDATE session_messages_outbox SET state = ?"):
+                if values[0] == "failed":
+                    failed.append(values[-1])
+                elif values[0] == "ready":
+                    ready.append((index, values[-1]))
+            elif query == QUEUE_DELETE:
+                deletes.extend(values)
+            elif query.startswith("INSERT OR REPLACE INTO session_messages_outbox_state ("):
+                pauses.append((index, values[1] is not None))
+    resumed = inserts["Resume this queued message."]
+    discarded = inserts["Discard this failed message."]
+    if failed != [resumed, discarded] or deletes != [inserts["Start held turn."], discarded, resumed]:
+        raise ValueError("The failed and discarded rows must retain their original outbox IDs")
+    if len(ready) != 1 or ready[0][1] != resumed:
+        raise ValueError("Retry must reset only the retained outbox row")
+    retry, _ = ready[0]
+    if not any(paused and index < retry for index, paused in pauses) or not any(
+        not paused and index > retry for index, paused in pauses
+    ):
+        raise ValueError("Retry must reset the row before Resume unpauses the queue")
 
 
 def verify_queue_autodelivery(agent, cassette, *, active=None, reopened=False, offline=False):
@@ -170,7 +208,8 @@ def queue_delivery_replay(source, destination):
 
 
 def steering_prompt(mode):
-    return "Steer this fixture. Revised." if mode == "edit" else "Steer this fixture."
+    return {"edit": "Steer this fixture. Revised.",
+            "keyboard-edit": "Steer this fixture. Revised. Again."}.get(mode, "Steer this fixture.")
 
 
 def verify_steering_provider(agent, mode, *, offline=False):
@@ -228,8 +267,8 @@ def verify_steering_capture(cassette, mode, *, active=None, reopened=False):
 def verify_steering_outbox(writes, steer, mode):
     inserted = {json.loads(values[2])["message"]: values[0] for query, values in writes
                 if query.startswith("INSERT OR IGNORE INTO session_messages_outbox (")}
-    edited = {values[-1]: json.loads(values[0])["message"] for query, values in writes
-              if query.startswith("UPDATE session_messages_outbox SET delivery_payload")}
+    edited = [(values[-1], json.loads(values[0])["message"]) for query, values in writes
+              if query.startswith("UPDATE session_messages_outbox SET delivery_payload")]
     changed = [values[1] for query, values in writes
                if query.startswith("UPDATE session_messages_outbox SET mode =") and values[0] == "steer"]
     deleted = [values[0] for query, values in writes
@@ -239,6 +278,12 @@ def verify_steering_outbox(writes, steer, mode):
         raise ValueError("Steer must change and clear the original queued message")
     if mode == "edit":
         discarded = inserted.get("Discard this queued draft.")
-        if (discarded is None or edited.get(discarded) != "Discard this queued draft. Revised."
-                or deleted.count(discarded) != 1 or edited.get(message) != steering_prompt(mode)):
+        if (discarded is None or deleted.count(discarded) != 1
+                or edited != [(discarded, "Discard this queued draft. Revised."), (message, steering_prompt(mode))]):
             raise ValueError("Queue edits must preserve both original outbox IDs")
+    if mode == "keyboard":
+        discarded = inserted.get("Discard this queued draft.")
+        if discarded is None or deleted.count(discarded) != 1 or edited:
+            raise ValueError("Keyboard Edit cancellation and Backspace changed the wrong outbox rows")
+    if mode == "keyboard-edit" and edited != [(message, "Steer this fixture. Revised."), (message, steering_prompt(mode))]:
+        raise ValueError("Both keyboard edits must update the original outbox ID in order")

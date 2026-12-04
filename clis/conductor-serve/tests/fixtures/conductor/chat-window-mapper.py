@@ -39,8 +39,8 @@ from model_fixture import (
     organization_response, verify_loadout_state, verify_loadout_turns,
 )
 from queue_fixture import (
-    QUEUE_SETTINGS, STEERING_MODES, isolate_queue_scope, steering_prompt, verify_queue_delivery,
-    verify_queue_autodelivery, verify_queue_scope, verify_steering_capture, verify_steering_provider,
+    QUEUE_SETTINGS, STEERING_KEYS, STEERING_MODES, isolate_queue_scope, steering_prompt, verify_queue_delivery,
+    verify_queue_autodelivery, verify_queue_failure_wire, verify_queue_scope, verify_steering_capture, verify_steering_provider,
 )
 
 HERE = Path(__file__).resolve().parent
@@ -243,6 +243,7 @@ def main():
     scenarios.add_argument("--task-list", action="store_true")
     scenarios.add_argument("--plan-approval", action="store_true")
     scenarios.add_argument("--steering", choices=STEERING_MODES, help="compare one steer through RCA and restart")
+    scenarios.add_argument("--queue-failure", action="store_true", help="verify failed-queue recovery and restart")
     scenarios.add_argument("--queue-delivery", action="store_true", help="verify reordered automatic delivery and restart")
     scenarios.add_argument("--queue-resume", action="store_true")
     scenarios.add_argument("--queue-scope", action="store_true", help="compare queue isolation across two tabs and restart")
@@ -289,7 +290,7 @@ def main():
         agent = folder / "agent"
         agent.mkdir()
         shutil.copy2(HERE / "queue-resume-agent/thread.json", agent)
-        provider_fixture = "queue-resume-agent" if queue_resume or args.steering or args.queue_delivery or args.mcp_status else "mapper-agent"
+        provider_fixture = "queue-resume-agent" if queue_resume or args.steering or args.queue_delivery or args.queue_failure or args.mcp_status else "mapper-agent"
         shutil.copy2(HERE / provider_fixture / "codex", agent)
         if args.steering:
             (agent / "steering-prompt").write_text(steering_prompt(args.steering))
@@ -345,9 +346,9 @@ def main():
                 ("codex_executable_path", str(agent / "codex")),
                 ("local_control_plane_enabled", "false"),
                 *([("default_model", "gpt-5.6-terra")] if args.terra_default else []),
-                *(QUEUE_SETTINGS.items() if queue_resume or args.steering or args.queue_delivery else []),
+                *(QUEUE_SETTINGS.items() if queue_resume or args.steering or args.queue_delivery or args.queue_failure else []),
             ])
-        if args.queue_scope or args.steering or args.queue_delivery:
+        if args.queue_scope or args.steering or args.queue_delivery or args.queue_failure:
             isolate_queue_scope(native_db, steering=args.steering)
         if args.voice:
             voice_fixture.configure(native_db, agent)
@@ -489,7 +490,7 @@ def main():
             workflow = "mapper-task-list"
         if args.plan_approval:
             workflow = "mapper-plan-approval"
-        if queue_resume or args.steering or args.queue_delivery:
+        if queue_resume or args.steering or args.queue_delivery or args.queue_failure:
             workflow = "mapper-queue-resume"
         if args.tab_reset:
             workflow = "mapper-tab-reset"
@@ -501,6 +502,8 @@ def main():
             if args.closed_transcript or args.message_menus or args.workspace_fork or args.task_list:
                 scripts.append(f"{workflow}.js")
             prep = [(HERE / name).read_text().strip() for name in scripts]
+            if args.queue_failure:
+                prep.append((HERE / "queue-failure.js").read_text().strip())
             if args.snippets == "team":
                 prep.insert(0, "window.__wfShowAccountMenu = true")
             prepare.write_text(" && ".join(f"({expression})" for expression in prep))
@@ -529,7 +532,7 @@ def main():
             "mcp" if args.mcp_status else "composer-controls" if args.composer_controls
             else "claude-controls" if args.claude_controls else "codex-controls" if args.codex_controls
             else "queue-scope" if args.queue_scope else "steering" if args.steering
-            else "queue-delivery" if args.queue_delivery else None
+            else "queue-delivery" if args.queue_delivery else "queue-failure" if args.queue_failure else None
         )
         for label in ("scripted", "reopened"):
             native, native_port = start_native("native-" + label)
@@ -545,6 +548,8 @@ def main():
                 journey = "queue-steering.lua"
             if args.queue_delivery:
                 journey = "queue-delivery.lua"
+            if args.queue_failure:
+                journey = "queue-failure.lua"
             if args.tab_reset and label == "scripted":
                 journey = "workspace-chat.lua"
             if args.mcp_status:
@@ -552,6 +557,8 @@ def main():
             controller = None
             if (args.file_tree or args.file_mentions or args.composer_attachments or args.issue_picker == "plain" or args.voice or args.codex_controls or args.snippets in ("personal", "team")) and label == "scripted":
                 controller = f"{workflow}.mjs"
+            if args.steering in STEERING_KEYS and label == "scripted":
+                controller = "queue-keyboard.mjs"
             scripted_prepare = attachment_prepare if attachment_config else share_prepare
             command = [str(binaries / "wf"), "mimic", "conductor", "run", "mapper", str(fixture), str(HERE / journey),
                        "--listener", listener, "--account-listener", account_addr, "--offscreen",
@@ -574,6 +581,8 @@ def main():
                 environment["WF_CONDUCTOR_FIXTURE_QUEUE_DELIVERY"] = str(agent)
                 if label == "reopened":
                     environment["WF_CONDUCTOR_FIXTURE_QUEUE_DELIVERY_REOPEN"] = "1"
+            if args.queue_failure and label == "reopened":
+                environment["WF_CONDUCTOR_FIXTURE_QUEUE_FAILURE_REOPEN"] = "1"
             if args.terra_default:
                 environment["WF_CONDUCTOR_FIXTURE_CODEX_LABEL"] = "GPT-5.6 Terra"
             if args.codex_loadout:
@@ -603,6 +612,8 @@ def main():
                             inputs = [issue_picker.GITHUB_URL]
                         if args.snippets:
                             inputs = [args.snippets]
+                        if args.steering in STEERING_KEYS:
+                            inputs = [args.steering]
                         input_driver = renderer.enter_context(renderer_input(
                             HERE / controller, fixture, output / f"{label}-renderer-inputs.jsonl", *inputs,
                         ))
@@ -709,6 +720,17 @@ def main():
                         assert len(prompts) == 2 and all(chat == active for chat, _ in prompts)
                         verify_queue_scope(corpus, active=active, reopened=label == "reopened")
 
+            if args.queue_failure:
+                verify_queue_delivery(agent / "turns.jsonl")
+                tabs = open_tab_state(native_db, state, provider_turns=2, cancels=1)
+                if label == "scripted":
+                    scripted_tabs = tabs
+                else:
+                    assert tabs == scripted_tabs
+                verify_queue_failure_wire(corpus, active=tabs[0], reopened=label == "reopened")
+                with contextlib.closing(sqlite3.connect(native_db)) as db:
+                    assert db.execute("SELECT COUNT(*) FROM session_messages_outbox").fetchone() == (0,)
+
             if args.queue_delivery:
                 tabs = open_tab_state(native_db, state, provider_turns=3)
                 if label == "scripted":
@@ -789,6 +811,10 @@ def main():
             return
         if args.composer_controls or args.claude_controls or args.codex_controls:
             print(json.dumps({"ok": True, **proof, "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.queue_failure:
+            print(json.dumps({"ok": True, "providerTurns": 2, "interrupts": 1,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if args.queue_delivery:
             print(json.dumps({"ok": True, "providerTurns": 3, "reopenedAfterGatewayRestart": True}), flush=True)

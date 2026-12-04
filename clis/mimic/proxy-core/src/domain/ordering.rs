@@ -1306,7 +1306,12 @@ mod tests {
             "values":[message, chat]
         }});
         let update = |id, state| json!({"type":"invoke", "id":id, "cmd":"plugin:sql|execute", "args":{
-            "query":"UPDATE session_messages_outbox SET state = ? WHERE message_id = ?", "values":[state, message]
+            "query": if state == "ready" {
+                "UPDATE session_messages_outbox SET state = ?, send_attempt_count = ?, next_send_attempt_at = ?, last_error = ? WHERE message_id = ?"
+            } else {
+                "UPDATE session_messages_outbox SET state = ? WHERE message_id = ?"
+            },
+            "values": if state == "ready" { json!([state, 0, null, null, message]) } else { json!([state, message]) }
         }});
         let sibling = "87e9588c-89e2-4962-810d-37a635d66971";
         let mut sibling_read = read(7);

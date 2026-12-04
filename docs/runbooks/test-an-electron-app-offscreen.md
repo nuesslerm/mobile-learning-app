@@ -158,6 +158,10 @@ Use `--steering direct|queued|edit` with both chat-window runners to steer a hel
 
 Use `--queue-delivery` with both runners to cancel an edit, drag a second message above the first, and let both dispatch in the resulting order. The local fixture resumes streaming after the first enqueue and finishes the held turn after the drag and draft entry. The stock cassette stays intact. The derived replay waits for the enqueue and reorder writes and gives the harness four seconds after the last reorder write to observe the queue and type the draft. RCA checks all three provider turns on one thread and reopens the draft and replies after restart.
 
+Use `--steering keyboard|keyboard-edit` for queue focus, Escape, Backspace, Enter, and Command–Enter. The accompanying keyboard receipts record the trusted presses and selected rows. Both edits in `keyboard-edit` must update the original outbox ID, and the provider must receive the final text in a single steer.
+
+Use `--queue-failure` to seed two failed outbox rows after Stop pauses the queue. The renderer fixture intercepts Copy so the Mac clipboard stays untouched and verifies the exact discarded text. Retry restores the other row to ready while paused. Resume dispatches it once on the original thread. The offline leg uses a 35 ms reply quiet interval through `--settle-ms` so the pending launch configuration can return during Resume.
+
 Run `chat-window-replay.py <seed> <repository> <out> --stock-claude-retry` to capture a failed Sonnet 4.6 turn and recovery through Retry in a disposable chat. The scripted Claude process verifies one failure and one completed retry with the exact original prompt in the same provider session. The command verifies the resulting Mimic cassette.
 
 Run `chat-window-replay.py <seed> <repository> <out> --stock-claude-queue` for Stop and Resume in an established Sonnet 4.6 chat. The fixture checks one queued delivery and the exact message history in the original chat. The run report also records whether the follow-up used the original provider session.
