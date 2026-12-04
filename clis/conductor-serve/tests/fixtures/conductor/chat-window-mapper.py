@@ -22,22 +22,11 @@ from threading import Thread
 from urllib.parse import urlsplit
 
 from fixture_process import run_fixture
+from model_fixture import ACCOUNT, configure_model_favorites, organization_response
 from queue_fixture import QUEUE_SETTINGS, verify_queue_delivery
 
 HERE = Path(__file__).resolve().parent
 NATIVE_SHA256 = "cc7a9398cae89e819fda7485276b8e0c3382d2285460169790721d64558e56f7"
-ACCOUNT = {
-    "id": "fx-user-id-1", "name": "Fixture User", "email": "fx-fixture-email",
-    "avatar_url": None, "created_at": "2026-01-01T00:00:00Z", "github_installations": [],
-    "github_username": "fixture-user", "requires_tool_approvals": False,
-}
-
-
-MODEL_ORGANIZATION = {
-    "id": "fx-org-loadout", "slug": "fixture-loadout", "name": "Fixture Loadouts",
-    "kind": "personal", "supportsLocal": True, "onboardingComplete": True,
-    "newMemberOnboardingComplete": True, "plan": "free", "entitlements": [],
-}
 
 
 class Account(BaseHTTPRequestHandler):
@@ -64,43 +53,10 @@ class Account(BaseHTTPRequestHandler):
         fixture=self.headers.get('Conductor-Token','').startswith('Bearer fx-')
         if known and fixture:
             self.reply(200, ACCOUNT)
-        elif self.server.model_favorites and fixture and path.rstrip("/").endswith("/organizations"):
-            self.reply(200, {"organizations": [MODEL_ORGANIZATION]})
-        elif self.server.model_favorites and fixture and path.endswith(f"/organizations/{MODEL_ORGANIZATION['id']}/members"):
-            self.reply(200, {"members": [{
-                "id": ACCOUNT["id"], "name": ACCOUNT["name"], "email": "fixture@example.test",
-                "createdAt": ACCOUNT["created_at"],
-            }]})
+        elif self.server.model_favorites and fixture and (body := organization_response(path, ACCOUNT)):
+            self.reply(200, body)
         else:
             self.reply(404)
-
-
-def configure_model_favorites(native_home, database, agent, account_origin, favorites):
-    secrets_file = native_home / "secrets.json"
-    values = json.loads(secrets_file.read_text())
-    token = values["conductor_api_token"]
-    assert token.startswith("fx-")
-    values["cached_organizations_2"] = json.dumps({
-        "apiToken": token, "roundhouseBaseUrl": account_origin, "organizations": [MODEL_ORGANIZATION],
-    })
-    secrets_file.write_text(json.dumps(values))
-    with contextlib.closing(sqlite3.connect(database)) as db, db:
-        db.executemany(
-            "INSERT OR REPLACE INTO settings (key,value,created_at,value_changed_at,updated_at) "
-            "VALUES (?, ?, datetime('now'), datetime('now'), datetime('now'))",
-            [("claude_executable_path", str(agent / "claude")), ("default_model", "gpt-5.6-sol"),
-             ("roundhouse_client_url_override", account_origin)],
-        )
-        for position, (provider, model) in enumerate(favorites):
-            configuration = json.dumps({
-                "type": "built-in", "agent": provider, "model": model, "thinkingLevel": "medium", "fastMode": False,
-            })
-            db.execute(
-                "INSERT INTO favorite_models (organization_id,user_id,id,position,configuration,created_at) "
-                "VALUES (?,?,?,?,?,datetime('now'))",
-                (MODEL_ORGANIZATION["id"], ACCOUNT["id"], f"00000000-0000-4000-8000-00000000020{position}",
-                 position, configuration),
-            )
 
 
 def free_port():

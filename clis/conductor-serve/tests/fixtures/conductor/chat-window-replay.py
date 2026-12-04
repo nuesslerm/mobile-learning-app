@@ -17,23 +17,15 @@ from threading import Lock, Thread
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+from claude_usage_fixture import ACCOUNT_ALIAS, prepare_usage_replay, verify_usage_turns
 from discovery_checkpoints import ConductorState, FixtureState, checkpoints
 from discovery_coverage import merge_coverage, read_coverage, save_coverage, summarize_route
 from fixture_process import fixture_directory, run_fixture
+from model_fixture import ACCOUNT, configure_model_favorites, organization_response
 from queue_fixture import QUEUE_SETTINGS, verify_queue_delivery
 
 
 HERE = Path(__file__).resolve().parent
-ACCOUNT = {
-    "id": "fx-user-id-1",
-    "name": "Fixture User",
-    "email": "fx-fixture-email",
-    "avatar_url": None,
-    "created_at": "2026-01-01T00:00:00Z",
-    "github_installations": [],
-    "github_username": "fixture-user",
-    "requires_tool_approvals": False,
-}
 WORKTREE_NAME = re.compile(r"[a-z][a-z0-9-]{1,63}")
 INSERT = "INSERT INTO workspaces (local_id, id, project_id,"
 RULES = {
@@ -96,10 +88,15 @@ class FixtureRequests(BaseHTTPRequestHandler):
 
     def do_GET(self):
         token = self.headers.get("Conductor-Token", "")
-        if urlsplit(self.path).path != "/v1/me" or not token.startswith("Bearer fx-"):
-            self.send_fixture(404)
-            return
-        self.send_fixture(200, ACCOUNT)
+        path = urlsplit(self.path).path
+        if token.startswith("Bearer fx-"):
+            if path == "/v1/me":
+                self.send_fixture(200, ACCOUNT)
+                return
+            if self.server.model_favorites and (body := organization_response(path, ACCOUNT)):
+                self.send_fixture(200, body)
+                return
+        self.send_fixture(404)
 
     def do_POST(self):
         if urlsplit(self.path).path != "/fixture/worktree" or self.server.recorded_name is None:
@@ -240,6 +237,7 @@ def workspace_outcome(database, repository, worktrees, pinned_commit):
 
 
 def run(mode, args, cassette, attempt=None):
+    claude_usage = getattr(args, "claude_usage", False)
     terminal_history = getattr(args, "terminal_history", False)
     terminal_attachment = getattr(args, "terminal_attachment", False)
     terminal_current = getattr(args, "current_terminal", False)
@@ -313,6 +311,7 @@ def run(mode, args, cassette, attempt=None):
                     raise checkpoints.CheckpointError("Checkpoint uses an unknown Conductor seed")
                 prepare_discovery_state(seed_state, state_context.database, repository, worktrees, pinned_commit)
         server = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), FixtureRequests))
+        server.model_favorites = claude_usage
         server.recorded_name = recorded_workspace_name(cassette) if mode == "replay" else None
         server.worktree_lock = Lock()
         server.checkout = None
@@ -321,6 +320,12 @@ def run(mode, args, cassette, attempt=None):
         stack.callback(server.shutdown)
 
         address = f"127.0.0.1:{server.server_port}"
+        account_origin = f"http://{address}"
+        if claude_usage:
+            agent = fixture / "native/fixture-agent"
+            shutil.copy2(HERE / "mapper-agent/claude", agent)
+            configure_model_favorites(fixture / "native", fixture / "native/conductor.db", agent,
+                                      account_origin, [("codex", "gpt-5.6-sol"), ("claude", "sonnet-4-6")])
         workspace_prepare = (HERE / "workspace-chat.js").read_text()
         if mode == "reference":
             bootstrap = (HERE / "chat-window-bootstrap.js").read_text()
@@ -345,9 +350,11 @@ def run(mode, args, cassette, attempt=None):
             ]
             if terminal_attachment:
                 mode_options[-1] += f",/fixture/conductor/native/={fixture.resolve() / 'native'}/"
-        if assistant_fork or send_and_reopen or terminal_attachment:
+        if assistant_fork or send_and_reopen or terminal_attachment or claude_usage:
             composer_ready = (HERE / "mapper-composer-ready.js").read_text()
             expression = f"({expression}) && ({composer_ready})"
+        if claude_usage and mode == "replay":
+            mode_options[-1] += f",{ACCOUNT_ALIAS}={account_origin}"
         if terminal_attachment:
             terminal_ready = (HERE / "terminal-attachment-ready.js").read_text()
             expression = f"({expression}) && ({terminal_ready})"
@@ -370,6 +377,8 @@ def run(mode, args, cassette, attempt=None):
             script = HERE / f"mcp-status-{stock_mcp}.lua"
         if assistant_fork:
             script = HERE / "mapper-assistant-fork-scripted.lua"
+        if claude_usage:
+            script = HERE / "mapper-claude-usage-scripted.lua"
         driver = []
         window = ["--offscreen"]
         environment = os.environ.copy()
@@ -379,7 +388,9 @@ def run(mode, args, cassette, attempt=None):
             environment.update(SHELL="/bin/zsh", WF_CONDUCTOR_FIXTURE_STOCK_TERMINAL="1")
             if terminal_current:
                 environment["WF_CONDUCTOR_FIXTURE_CURRENT_TERMINAL"] = "1"
-        if terminal_history or send_and_reopen or terminal_attachment:
+        if claude_usage:
+            environment["WF_CONDUCTOR_FIXTURE_STOCK_CLAUDE_USAGE"] = "1"
+        if terminal_history or send_and_reopen or terminal_attachment or claude_usage:
             shell = trial / "shell"
             shell.mkdir(mode=0o700)
             (shell / ".zshrc").write_text("PROMPT='fixture%# '\nunset HISTFILE\n")
@@ -401,11 +412,13 @@ def run(mode, args, cassette, attempt=None):
                 raise RuntimeError("The planner credential is unavailable")
             environment["WF_JOURNEY_PLANNER"] = stack.enter_context(planner(key, attempt))
             driver = ["--journey-driver", HERE / "agent_journey.py"]
+        masks = f"{trial}=/fixture/trial,{args.repository.parent}=/fixture/reference"
+        if claude_usage:
+            masks += f",{account_origin}={ACCOUNT_ALIAS}"
         command = [
             "wf", "mimic", "electron", "conductor", "run", mode, fixture, script,
             "--account-listener", address, *window, *driver, "--prepare-js", prepare, "--out", args.out / mode,
-            "--mask", f"{trial}=/fixture/trial,{args.repository.parent}=/fixture/reference",
-            *mode_options,
+            "--mask", masks, *mode_options,
         ]
         environment.pop("SSH_AUTH_SOCK", None)
         try:
@@ -437,6 +450,9 @@ def run(mode, args, cassette, attempt=None):
                 raise RuntimeError("The reference stream must use exactly one provider turn")
             if mode == "replay" and turns.exists():
                 raise RuntimeError("Offline stream replay invoked the fixture provider")
+        if claude_usage:
+            counts = verify_usage_turns(fixture / "native/fixture-agent", mode)
+            (args.out / f"{mode}-proof.json").write_text(json.dumps(counts) + "\n")
         if terminal_attachment:
             snapshot = fixture / "native/fixture-agent/terminal-snapshot.log"
             if mode == "reference" and snapshot.read_text() != "pwd\n":
@@ -815,6 +831,7 @@ def main():
     parser.add_argument("repository", type=Path, help="synthetic Git repository with a fixture-target branch")
     parser.add_argument("out", type=Path, help="new directory for the reference, replay and cassette")
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--claude-usage", action="store_true", help="compare Sonnet tab switches and context usage on stock and replay")
     modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
     modes.add_argument("--terminal-history", action="store_true", help="capture terminal output retained across panel hide and reopen")
     modes.add_argument("--terminal-attachment", action="store_true", help="record and replay attaching a command from a different terminal")
@@ -877,6 +894,11 @@ def main():
         annotate_terminal_capture(cassette, replay_cassette, terminals=1 if args.current_terminal else 2)
         subprocess.run(["wf", "mimic", "verify", replay_cassette, "--files"], check=True)
         cassette = replay_cassette
+    if args.claude_usage:
+        usage_cassette = args.out / "claude-usage-replay-cassette"
+        prepare_usage_replay(cassette, usage_cassette, secrets["conductor_api_token"])
+        subprocess.run(["wf", "mimic", "verify", usage_cassette, "--files"], check=True)
+        cassette = usage_cassette
     replay = run("replay", args, cassette)
     if not replay["ok"] or replay["nativePort"] is not None or replay["replay"] != {"mismatchCount": 0, "upstreamConnections": 0}:
         raise RuntimeError("The chat window replay did not qualify")
