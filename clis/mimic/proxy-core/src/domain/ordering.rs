@@ -169,13 +169,16 @@ fn outbox_reads(units: &[Unit]) -> HashMap<usize, OutboxRead> {
 struct CheckpointRead {
     creation: usize,
     after_creation: bool,
+    after_restore: Option<usize>,
 }
 
 fn checkpoint_reads(units: &[Unit]) -> HashMap<usize, CheckpointRead> {
     let mut created = HashMap::new();
     let mut pending = HashMap::new();
+    let mut pending_restores = HashMap::new();
+    let mut restores = Vec::new();
     let mut probes = Vec::new();
-    let mut found = HashSet::new();
+    let mut found = HashMap::new();
     for (index, unit) in units.iter().enumerate() {
         let Payload::Json(value) = &unit.payload else { continue };
         if unbound_push(unit) {
@@ -188,23 +191,40 @@ fn checkpoint_reads(units: &[Unit]) -> HashMap<usize, CheckpointRead> {
         if unit.asked.is_some() {
             if let Some(reference) = conductor::end_checkpoint_ref_probe(value) {
                 pending.insert(id, (index, reference));
+            } else if let Some((destination, reference)) = conductor::restore_end_checkpoint(value) {
+                pending_restores.insert(id, (destination, reference, index));
             }
         } else if conductor::kind(value) == Some("response") {
-            let Some((request, reference)) = pending.remove(id) else { continue };
             let result = &value["result"];
             let code = result["code"].as_i64();
+            if let Some(restore) = pending_restores.remove(id) {
+                if value["ok"] == true && code == Some(0) {
+                    restores.push(restore);
+                }
+                continue;
+            }
+            let Some((request, reference)) = pending.remove(id) else { continue };
             if value["ok"] != true || !matches!(code, Some(0 | 1)) || result["stdout"] != "" || result["stderr"] != "" {
                 continue;
             }
-            if code == Some(0) && created.get(reference.1).is_some_and(|creation| *creation < request) {
-                found.insert(reference);
+            let present = code == Some(0);
+            if present && created.get(reference.1).is_some_and(|creation| *creation < request) {
+                found.entry(reference).or_insert(request);
             }
-            probes.push((request, reference));
+            probes.push((request, reference, present));
         }
     }
-    probes.into_iter().filter_map(|(request, reference)| {
+    probes.into_iter().filter_map(|(request, reference, present)| {
         let creation = *created.get(reference.1)?;
-        found.contains(&reference).then_some((request, CheckpointRead { creation, after_creation: request > creation }))
+        let first_present = *found.get(&reference)?;
+        let after_restore = if !present && first_present < request {
+            restores.iter().filter(|(destination, restored, step)| {
+                *destination != reference.0 && *restored == reference.1 && (first_present..request).contains(step)
+            }).map(|(_, _, step)| *step).max()
+        } else {
+            None
+        };
+        Some((request, CheckpointRead { creation, after_creation: request > creation, after_restore }))
     }).collect()
 }
 
@@ -517,6 +537,7 @@ impl Session {
             }
             if *s == self.script && scripts[*s].checkpoint_reads.get(u).is_some_and(|read| {
                 self.pushed.contains_key(&read.creation) != read.after_creation
+                    || read.after_restore.is_some_and(|restore| !self.used.contains(&(*s, restore)))
             }) {
                 return None;
             }
@@ -1046,6 +1067,10 @@ mod tests {
             json!({"type":"invoke","id":id,"cmd":"execute_shell_command","args":{"command":command,"resourceCommand":command}})
         };
         let reply = |id, code| json!({"type":"response","id":id,"ok":true,"result":{"code":code,"stdout":"","stderr":""}});
+        let restore = |id| {
+            let command = format!("cd '/fixture/workspaces/destination' && '/fixture/bin/checkpointer.sh' restore '{checkpoint}'");
+            json!({"type":"invoke","id":id,"cmd":"execute_shell_command","args":{"command":command,"resourceCommand":command}})
+        };
         let line = json!({"jsonrpc":"2.0","method":"sessionEventNotification","params":{
             "id":"24b71d45-3f93-4c97-9435-c76d41472a52","event":{"type":"checkpointCreated","checkpointType":"end","checkpointId":checkpoint}
         }});
@@ -1057,6 +1082,8 @@ mod tests {
             frame(Dir::S2c, created.clone()),
             frame(Dir::C2s, probe(2, repo)),
             frame(Dir::S2c, reply(2, 0)),
+            frame(Dir::C2s, restore(4)),
+            frame(Dir::S2c, reply(4, 0)),
             frame(Dir::C2s, probe(3, repo)),
             frame(Dir::S2c, reply(3, 1)),
         ]);
@@ -1072,9 +1099,15 @@ mod tests {
         assert!(live.client(&scripts, &Payload::Json(probe(20, repo)), &keys, 410).is_empty());
         assert_eq!(sent(&live.due(&scripts, 710, 300)), [reply(20, 0)]);
 
-        // Then the later recorded missing result still plays after the successful probe.
+        // A second probe before the destination restore still sees the existing source checkpoint.
         assert!(live.client(&scripts, &Payload::Json(probe(21, repo)), &keys, 720).is_empty());
-        assert_eq!(sent(&live.due(&scripts, 1020, 300)), [reply(21, 1)]);
+        assert_eq!(sent(&live.due(&scripts, 1020, 300)), [reply(21, 0)]);
+
+        // Then the recorded missing result is available after the restore.
+        assert!(live.client(&scripts, &Payload::Json(restore(22)), &keys, 1030).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 1330, 300)), [reply(22, 0)]);
+        assert!(live.client(&scripts, &Payload::Json(probe(23, repo)), &keys, 1340).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 1640, 300)), [reply(23, 1)]);
     }
 
     #[test]

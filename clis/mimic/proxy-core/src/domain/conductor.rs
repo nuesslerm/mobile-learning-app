@@ -232,9 +232,22 @@ pub(super) fn end_checkpoint_ref_probe(value: &Value) -> Option<(&str, &str)> {
     }
     let resource = value["args"]["resourceCommand"].as_str()?.strip_prefix("cd \"")?;
     let (repository, reference) = resource.split_once("\" && git -c core.quotePath=false show-ref --verify --quiet 'refs/conductor-checkpoints/")?;
-    let reference = reference.strip_suffix('\'')?;
+    Some((repository, end_checkpoint_id(reference.strip_suffix('\'')?)?))
+}
+
+pub(super) fn restore_end_checkpoint(value: &Value) -> Option<(&str, &str)> {
+    if kind(value) != Some("invoke") || value["cmd"] != "execute_shell_command" {
+        return None;
+    }
+    let resource = value["args"]["resourceCommand"].as_str()?.strip_prefix("cd '")?;
+    let (destination, helper) = resource.split_once("' && '")?;
+    let (_, reference) = helper.split_once("/checkpointer.sh' restore '")?;
+    Some((destination, end_checkpoint_id(reference.strip_suffix('\'')?)?))
+}
+
+fn end_checkpoint_id(reference: &str) -> Option<&str> {
     let (session, turn) = reference.strip_prefix("session-")?.strip_suffix("-end")?.split_once("-turn-")?;
-    (super::bindings::is_uuid(session) && super::bindings::is_uuid(turn)).then_some((repository, reference))
+    (super::bindings::is_uuid(session) && super::bindings::is_uuid(turn)).then_some(reference)
 }
 
 pub(super) fn end_checkpoint_created(value: &Value) -> Option<String> {
