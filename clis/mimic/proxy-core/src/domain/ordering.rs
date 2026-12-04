@@ -47,6 +47,7 @@ pub struct Script {
     pub correlated: bool,
     pub units: Vec<Unit>,
     push_delays: HashMap<usize, (usize, u64)>,
+    push_dependencies: HashMap<usize, Vec<usize>>,
     request_bindings: HashMap<usize, Vec<String>>,
     workspace_preflights: Vec<WorkspacePreflight>,
     outbox_reads: HashMap<usize, OutboxRead>,
@@ -289,6 +290,15 @@ impl Script {
             Some((target, (source, ms)))
         }).collect();
         gate_cancellation_pushes(&units, &mut push_delays);
+        let push_dependencies = it.input["pushDependencies"].as_array().into_iter().flatten().filter_map(|gate| {
+            let at = *unit_at_step.get(&gate["step"].as_u64()?)?;
+            if !unbound_push(&units[at]) { return None; }
+            let requests = gate["requestSteps"].as_array()?.iter().map(|step| {
+                let request = *unit_at_step.get(&step.as_u64()?)?;
+                (request < at && units[request].asked.is_some()).then_some(request)
+            }).collect::<Option<Vec<_>>>()?;
+            (!requests.is_empty()).then_some((at, requests))
+        }).collect();
         let mut request_bindings: HashMap<usize, Vec<String>> = HashMap::new();
         for binding in it.input["requestBindings"].as_array().into_iter().flatten() {
             let (Some(step), Some(path)) = (binding["step"].as_u64(), binding["path"].as_str()) else { continue };
@@ -307,7 +317,7 @@ impl Script {
         let workspace_preflights = workspace_preflights(&units, keys);
         let outbox_reads = outbox_reads(&units);
         let checkpoint_reads = checkpoint_reads(&units);
-        Script { interaction, id: it.id.clone(), correlated, units, push_delays, request_bindings, workspace_preflights, outbox_reads, checkpoint_reads }
+        Script { interaction, id: it.id.clone(), correlated, units, push_delays, push_dependencies, request_bindings, workspace_preflights, outbox_reads, checkpoint_reads }
     }
 }
 
@@ -713,7 +723,11 @@ impl Session {
             });
             let unasked = own.units.iter().enumerate().find(|(i, u)| unbound_push(u) && !self.pushed.contains_key(i));
             let pushed = unasked.filter(|(unit, _)| {
-                self.open(own, None, *unit, quiet) && own.push_delays.get(unit).is_none_or(|(after, delay)| {
+                let ready = own.push_dependencies.get(unit).map_or_else(
+                    || self.open(own, None, *unit, quiet),
+                    |requests| requests.iter().all(|request| self.satisfied.contains(request)),
+                );
+                ready && own.push_delays.get(unit).is_none_or(|(after, delay)| {
                     if *delay == 0 {
                         self.satisfied.contains(after)
                     } else {
@@ -1309,6 +1323,34 @@ mod tests {
             assert!(matches!(session.client(&scripts, &Payload::Json(cancel(20, recorded)), &keys, 110).as_slice(), [Out::Miss(_)]));
             assert!(session.client(&scripts, &Payload::Json(cancel(21, live_id)), &keys, 120).is_empty());
         }
+    }
+
+    #[test]
+    fn a_push_waits_for_all_declared_requests_instead_of_unrelated_traffic() {
+        // Given a push caused by a write and an acknowledgment, with unrelated traffic between them.
+        let invoke = |id, command| json!({"type":"invoke","id":id,"cmd":command,"args":{}});
+        let reply = |id| json!({"type":"response","id":id,"ok":true});
+        let output = json!({"type":"event","event":"data","payload":{"text":"fixture output"}});
+        let steps = [
+            Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+            frame(Dir::C2s, invoke(1, "write")), frame(Dir::S2c, reply(1)),
+            frame(Dir::C2s, invoke(2, "status")), frame(Dir::S2c, reply(2)),
+            frame(Dir::C2s, invoke(3, "ack")), frame(Dir::S2c, reply(3)),
+            frame(Dir::S2c, output.clone()),
+        ];
+        let keys = Keys::new(&RuleSet::new(vec![]), &[], Default::default()).expect("rules");
+        let mut cassette = interactions(&steps).pop().expect("socket");
+        cassette.input["pushDependencies"] = json!([{"step":7,"requestSteps":[1,5]}]);
+        let scripts = [Script::of(0, &cassette, &keys)];
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+
+        // When the acknowledgment arrives before the write.
+        live.client(&scripts, &Payload::Json(invoke(13, "ack")), &keys, 100);
+        assert!(sent(&live.due(&scripts, 1000, 300)).iter().all(|value| *value != output));
+        live.client(&scripts, &Payload::Json(invoke(11, "write")), &keys, 1100);
+
+        // Then the output is released as soon as both causes match, while status is still pending.
+        assert_eq!(sent(&live.due(&scripts, 1100, 300)), [reply(11), output]);
     }
 
     #[test]
