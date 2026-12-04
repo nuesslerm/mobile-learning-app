@@ -3390,7 +3390,10 @@ Run the render-budget and unmount leak flow tests from the app and its feature p
 
 ```text
 wf perf renders [--skin tamagui|orca] [--json]
+wf perf renders --journey tamil-review [--skin tamagui|orca] [--out <report.json>] [--json]
 ```
+
+Tamil Review uses the same flow benchmark locally and in CI. The artifact records open and Reveal counts and breaks pointer input into hover, press, release and leave.
 
 ### `wf perf frames`
 

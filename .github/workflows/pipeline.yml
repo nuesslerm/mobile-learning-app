@@ -1690,7 +1690,7 @@ jobs:
           FLOW_SKIN: ${{ matrix.skin }}
           WF_REACT_PERF_REPORT: ${{ runner.temp }}/review-performance.json
         run: |
-          pnpm --dir frontend/mla-tamagui exec vitest run --config vitest.flow.config.ts --configLoader runner features/tamil-writing/ui/__tests__/reviewPerformance.flow.test.tsx
+          wf perf renders --journey tamil-review --skin "$FLOW_SKIN" --out "$WF_REACT_PERF_REPORT" --json
           wf ci db record-react "$WF_REACT_PERF_REPORT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()

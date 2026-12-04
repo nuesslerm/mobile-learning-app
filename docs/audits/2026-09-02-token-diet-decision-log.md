@@ -5132,3 +5132,7 @@ The PR-open workflow ran against a stub GitHub API in 0.20 seconds with zero mod
 ### 2026-12-04 — Keep issue status on the checklist
 
 One pass over 11 open issues compared the live Markdown with the proposed task lists. Combined size went from 406,049 to 33,671 bytes. The local format check verified visible checkboxes and at most one trailing history section per issue. Keep open criteria and blockers on their bullets and use linked evidence and issue edit history for older details.
+
+### Tamil Review local pointer diagnosis (2026-12-04)
+
+Three local iterations per skin agreed on two open commits and one screen and canvas render during Reveal. Tamagui recorded seven full-click commits, with hover, press, release and leave contributing 1, 2, 3 and 1. Orca recorded five, split 1, 1, 2 and 1. Direct activation recorded two and one commits respectively. Zero model calls were used. Keep the end-to-end tap as the headline and publish the input phases in its artifact so the extra interaction work can be traced to press and release.

@@ -4,7 +4,7 @@ use wf_kit::args::{parse_spec, Positional, Spec};
 
 const RENDER_PACKAGES: &[&str] = &["mla-tamagui", "@feature/coding-agent", "@feature/settings"];
 const RENDER_OPTIONS: Spec = Spec {
-    values: &["skin"],
+    values: &["skin", "journey", "out"],
     positional: Positional::None,
     ..Spec::NONE
 };
@@ -106,6 +106,30 @@ fn renders(args: &[String]) -> Option<i32> {
         eprintln!("--skin must be tamagui or orca");
         return Some(2);
     }
+    if let Some(journey) = parsed.val("journey") {
+        if journey != "tamil-review" {
+            eprintln!("--journey must be tamil-review");
+            return Some(2);
+        }
+        let result = review_renders(skin, parsed.val("out"));
+        return Some(match result {
+            Ok(report) => {
+                if !args.iter().any(|arg| arg == "--json") {
+                    println!("{report}");
+                }
+                wf_kit::json_mode::set_result(report);
+                0
+            }
+            Err(error) => {
+                eprintln!("{error}");
+                1
+            }
+        });
+    }
+    if parsed.val("out").is_some() {
+        eprintln!("--out requires --journey tamil-review");
+        return Some(2);
+    }
     let root = wf_kit::root::repo_root();
     let mut failed = Vec::new();
     for package in RENDER_PACKAGES {
@@ -143,4 +167,26 @@ fn renders(args: &[String]) -> Option<i32> {
     }
     wf_kit::json_mode::set_result(json!({ "skin": skin, "packages": RENDER_PACKAGES }));
     Some(0)
+}
+
+fn review_renders(skin: &str, output: Option<&str>) -> Result<Value, String> {
+    let temp = tempfile::tempdir().map_err(|error| error.to_string())?;
+    let report = temp.path().join("review-performance.json");
+    let status = Command::new("pnpm")
+        .current_dir(wf_kit::root::repo_root())
+        .args(["--dir", "frontend/mla-tamagui", "exec", "vitest", "run"])
+        .args(["--config", "vitest.flow.config.ts", "--configLoader", "runner"])
+        .arg("features/tamil-writing/ui/__tests__/reviewPerformance.flow.test.tsx")
+        .env("FLOW_SKIN", skin)
+        .env("WF_REACT_PERF_REPORT", &report)
+        .status().map_err(|error| format!("cannot run pnpm: {error}"))?;
+    if !status.success() {
+        return Err(format!("Tamil Review benchmark exited with {status}"));
+    }
+    let bytes = std::fs::read(report).map_err(|error| format!("cannot read Tamil Review report: {error}"))?;
+    let data = serde_json::from_slice(&bytes).map_err(|error| format!("invalid Tamil Review report: {error}"))?;
+    if let Some(path) = output {
+        std::fs::write(path, bytes).map_err(|error| format!("cannot write {path}: {error}"))?;
+    }
+    Ok(data)
 }
