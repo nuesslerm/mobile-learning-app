@@ -1685,13 +1685,16 @@ jobs:
         with:
           job: react-performance-${{ matrix.skin }}
           tailnet: 'false'
-      - name: Measure Tamil Review screen commits
+      - name: Measure screen commits
         env:
           FLOW_SKIN: ${{ matrix.skin }}
           WF_REACT_PERF_REPORT: ${{ runner.temp }}/review-performance.json
+          WF_SCREEN_PERF_REPORT: ${{ runner.temp }}/screen-commits.json
         run: |
           wf perf renders --journey tamil-review --skin "$FLOW_SKIN" --out "$WF_REACT_PERF_REPORT" --json
           wf ci db record-react "$WF_REACT_PERF_REPORT"
+          wf perf renders --skin "$FLOW_SKIN" --report "$WF_SCREEN_PERF_REPORT" --json
+          wf ci db record-react "$WF_SCREEN_PERF_REPORT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
@@ -1748,7 +1751,7 @@ jobs:
           adb version
           echo "$platform_tools" >> "$GITHUB_PATH"
           wf android start-device --provider redroid --expo-go | tee "$RUNNER_TEMP/redroid-performance/device.json"
-      - name: Measure Tamil Review
+      - name: Measure app screens
         shell: bash
         env:
           WF_REVIEW_REPORT_DIR: ${{ runner.temp }}/redroid-performance/review
@@ -1756,6 +1759,9 @@ jobs:
           base=$(jq -er '.served.url | sub("^https://"; "exp://") + "/--"' "$RUNNER_TEMP/eas-pointer/latest-$WF_NATIVE_UPDATE_BRANCH.json")
           wf perf frames --platform android --device "$WF_ANDROID_SERIAL" --url "$base" --journey tamil-review --json | tee "$RUNNER_TEMP/redroid-performance/frames.json"
           jq -e '.history.rowsAdded >= 0' "$RUNNER_TEMP/redroid-performance/frames.json"
+          for j in home blind75 leetcode-collection leetcode-editor tamil-library tamil-write tamil-tracks coding-agent dashboards settings; do
+            wf perf frames --platform android --device "$WF_ANDROID_SERIAL" --url "$base" --journey "$j" --runs 2 --json > "$RUNNER_TEMP/redroid-performance/frames-$j.json" || true
+          done
       - name: Stop the benchmark device
         if: always()
         run: wf android stop-device --provider redroid
