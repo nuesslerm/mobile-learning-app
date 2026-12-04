@@ -22,7 +22,7 @@ from discovery_checkpoints import ConductorState, FixtureState, checkpoints
 from discovery_coverage import merge_coverage, read_coverage, save_coverage, summarize_route
 from fixture_process import fixture_directory, run_fixture
 from model_fixture import (
-    ACCOUNT, ACCOUNT_ALIAS, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
+    ACCOUNT, LOADOUT_MODES, ACCOUNT_ALIAS, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
     organization_response, prepare_model_replay, verify_approval_capture, verify_loadout_capture, verify_loadout_state, verify_loadout_turns,
 )
 from queue_fixture import QUEUE_SETTINGS, verify_queue_delivery
@@ -870,7 +870,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--claude-usage", action="store_true", help="compare Sonnet tab switches and context usage on stock and replay")
     modes.add_argument("--approval-settings", action="store_true", help="compare provider settings and saved approval choices")
-    modes.add_argument("--codex-loadout", choices=("select", "drag-add", "shortcut", "remove"), help="compare a Codex Terra favorite on stock and replay")
+    modes.add_argument("--codex-loadout", choices=LOADOUT_MODES, help="compare a Codex Terra favorite on stock and replay")
     modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
     modes.add_argument("--terminal-history", action="store_true", help="capture terminal output retained across panel hide and reopen")
     modes.add_argument("--terminal-attachment", action="store_true", help="record and replay attaching a command from a different terminal")

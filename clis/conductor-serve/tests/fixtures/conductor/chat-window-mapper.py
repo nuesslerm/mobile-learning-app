@@ -23,7 +23,7 @@ from urllib.parse import urlsplit
 
 from fixture_process import run_fixture
 from model_fixture import (
-    ACCOUNT, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
+    ACCOUNT, LOADOUT_MODES, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
     organization_response, verify_loadout_state, verify_loadout_turns,
 )
 from queue_fixture import QUEUE_SETTINGS, verify_queue_delivery
@@ -185,7 +185,7 @@ def main():
     scenarios.add_argument("--workspace-fork", action="store_true")
     scenarios.add_argument("--claude-usage", action="store_true")
     scenarios.add_argument("--approval-settings", action="store_true")
-    scenarios.add_argument("--codex-loadout", choices=("select", "drag-add", "shortcut", "remove"))
+    scenarios.add_argument("--codex-loadout", choices=LOADOUT_MODES)
     scenarios.add_argument("--terminal-attachment", action="store_true")
     scenarios.add_argument("--terra-default", action="store_true", help="send and reopen in a chat configured to default to Terra")
     scenarios.add_argument("--file-tree", action="store_true")
@@ -237,7 +237,7 @@ def main():
         shutil.copy2(HERE / "queue-resume-agent/thread.json", agent)
         provider_fixture = "queue-resume-agent" if args.queue_resume else "mapper-agent"
         shutil.copy2(HERE / provider_fixture / "codex", agent)
-        if args.claude_usage or args.approval_settings:
+        if args.claude_usage or args.approval_settings or args.codex_loadout == "replace-agent":
             shutil.copy2(HERE / "mapper-agent/claude", agent)
         if args.approval_settings:
             (agent / "claude-signed-out").touch()

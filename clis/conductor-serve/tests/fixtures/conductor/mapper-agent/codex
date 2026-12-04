@@ -142,8 +142,8 @@ def main():
     file_tree = (HOME / "file-tree").exists()
     task_list = (HOME / "task-list").exists()
     plan_approval = (HOME / "plan-approval").exists()
-    shortcut_fixture = HOME / "loadout-shortcut.json"
-    shortcut_turns = json.loads(shortcut_fixture.read_text()) if shortcut_fixture.is_file() else []
+    loadout_fixture = HOME / "loadout-turns.json"
+    loadout_turns = json.loads(loadout_fixture.read_text()) if loadout_fixture.is_file() else []
     checkouts = {}
     for line in sys.stdin:
         request = json.loads(line)
@@ -158,7 +158,7 @@ def main():
             result = json.loads((HOME / "thread.json").read_text())
             result["cwd"] = result["thread"]["cwd"] = params.get("cwd", str(HOME))
             thread_id = THREAD_ID
-            if transcript or file_tree or shortcut_turns:
+            if transcript or file_tree or loadout_turns:
                 thread_id = str(uuid4()) if method == "thread/start" else params.get("threadId", THREAD_ID)
                 result["thread"].update(id=thread_id, sessionId=thread_id)
             if transcript or message_menus or terminal_attachment or file_tree:
@@ -192,14 +192,17 @@ def main():
                     continue
                 assert mode == "default" and inputs == [f"PLEASE IMPLEMENT THIS PLAN:\n{PLAN}"]
                 segments = ["Executed fixture plan."]
-            elif shortcut_turns:
+            elif loadout_turns:
                 log = HOME / "loadout-threads.log"
                 prior = log.read_text().splitlines() if log.is_file() else []
-                expected = shortcut_turns[len(prior)]
+                expected = loadout_turns[len(prior)]
                 inputs = [item["text"] for item in params["input"] if item["type"] == "text"]
                 context = r"(?:<system_instruction>\n.*?\n</system_instruction>\n\n)*"
                 assert len(inputs) == 1 and re.fullmatch(context + re.escape(expected["prompt"]), inputs[0], re.S), repr(inputs)
                 assert params.get("model") == expected["model"]
+                if "effort" in expected:
+                    assert params.get("effort") == expected["effort"]
+                    assert (params.get("serviceTier") == "fast") == expected["fast"]
                 assert not prior or prior == [thread_id]
                 with log.open("a") as out:
                     out.write(thread_id + "\n")
@@ -248,7 +251,7 @@ def main():
                           plan=[{"step": "Inspect fixture input", "status": "completed"},
                                 {"step": "Verify fixture output", "status": "pending" if index == 0 else "completed"}])
                 reply = {
-                    "type": "agentMessage", "id": f"{turn_id}-message-{index}" if transcript or message_menus or file_tree or shortcut_turns else f"fixture-message-{index}", "text": text,
+                    "type": "agentMessage", "id": f"{turn_id}-message-{index}" if transcript or message_menus or file_tree or loadout_turns else f"fixture-message-{index}", "text": text,
                     "phase": "final_answer", "memoryCitation": None,
                 }
                 event("item/started", threadId=thread_id, turnId=turn_id, item={**reply, "text": ""})

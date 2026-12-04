@@ -133,6 +133,15 @@ def codex_loadout_favorites(mode):
     return [sol] if mode == "drag-add" else [sol, ("codex", "gpt-5.6-terra")]
 
 
+LOADOUT_EDITS = {
+    "replace-model": {"agent": "codex", "model": "gpt-5.6-luna", "thinkingLevel": "medium", "fastMode": False},
+    "replace-agent": {"agent": "claude", "model": "fable-5-2"},
+    "effort-fast": {"agent": "codex", "model": "gpt-5.6-terra", "thinkingLevel": "high", "fastMode": True},
+}
+LOADOUT_MODES = ("select", "drag-add", "shortcut", "remove", *LOADOUT_EDITS)
+LOADOUT_DRAFT = "Keep this Sol draft."
+
+
 LOADOUT_SHORTCUT_TURNS = [
     {"model": "gpt-5.6-sol", "prompt": "Use the first loadout.", "reply": "Fixture used Sol."},
     {"model": "gpt-5.6-terra", "prompt": "Use the second loadout.", "reply": "Fixture used Terra."},
@@ -140,19 +149,29 @@ LOADOUT_SHORTCUT_TURNS = [
 
 
 def configure_loadout_provider(agent, mode):
+    if mode in ("remove", "replace-agent"):
+        return
+    if mode in LOADOUT_EDITS:
+        config = LOADOUT_EDITS[mode]
+        (agent / "loadout-turns.json").write_text(json.dumps([{
+            "model": config["model"], "effort": config["thinkingLevel"],
+            "fast": config["fastMode"], "prompt": LOADOUT_DRAFT,
+            "reply": "Fixture used the edited loadout.",
+        }]))
+        return
     (agent / "verify-medium-effort").touch()
     if mode == "shortcut":
-        (agent / "loadout-shortcut.json").write_text(json.dumps(LOADOUT_SHORTCUT_TURNS))
-    elif mode != "remove":
+        (agent / "loadout-turns.json").write_text(json.dumps(LOADOUT_SHORTCUT_TURNS))
+    else:
         (agent / "verify-terra-default").touch()
 
 
 def verify_loadout_turns(agent, mode):
-    expected = {"shortcut": 2, "remove": 0}.get(mode, 1)
+    expected = {"shortcut": 2, "remove": 0, "replace-agent": 0}.get(mode, 1)
     log = agent / "turns.log"
     turns = log.read_text().splitlines() if log.is_file() else []
-    if turns != ["turn/start"] * expected:
-        raise ValueError(f"Expected {expected} fixture provider turns")
+    if turns != ["turn/start"] * expected or (agent / "claude-user.log").exists():
+        raise ValueError(f"Expected {expected} Codex fixture turns and zero Claude turns")
     if mode == "shortcut":
         threads = (agent / "loadout-threads.log").read_text().splitlines()
         if len(threads) != expected or len(set(threads)) != 1:
@@ -168,22 +187,31 @@ def verify_loadout_state(database, mode):
         ).fetchall()
         active, = (value for value, in db.execute("SELECT active_session_id FROM workspaces"))
         sessions = db.execute("SELECT id, model, codex_thinking_level FROM sessions").fetchall()
-        if mode == "remove" and db.execute("SELECT COUNT(*) FROM session_messages").fetchone() != (0,):
-            raise ValueError("The removal journey must leave both chats unsent")
+        if mode in ("remove", "replace-agent") and db.execute("SELECT COUNT(*) FROM session_messages").fetchone() != (0,):
+            raise ValueError("The loadout journey must leave both chats unsent")
     models = [(pos, json.loads(configuration)["model"]) for _, pos, configuration in favorites]
     expected = [(0, "gpt-5.6-sol")]
+    edit = LOADOUT_EDITS.get(mode)
     if mode != "remove":
-        expected.append((1, "gpt-5.6-terra"))
+        expected.append((1, edit["model"] if edit else "gpt-5.6-terra"))
     if models != expected:
         raise ValueError(f"Unexpected favorites after {mode}: {models}")
     ids = tuple(favorite[0] for favorite in favorites)
     if ids[0] != SOL_FAVORITE:
         raise ValueError("The original Sol favorite was replaced")
-    if mode in ("select", "shortcut") and ids[1] != TERRA_FAVORITE:
+    if mode not in ("remove", "drag-add") and ids[1] != TERRA_FAVORITE:
         raise ValueError("The original Terra favorite was replaced")
-    active_model = expected[-1][1]
-    if len(sessions) != 2 or (active, active_model, "medium") not in sessions:
-        raise ValueError(f"Expected {active_model} at Medium in the existing active tab")
+    if edit:
+        sol = json.loads(favorites[0][2])
+        secondary = json.loads(favorites[1][2])
+        if (sol["agent"], sol["thinkingLevel"], sol["fastMode"]) != ("codex", "medium", False):
+            raise ValueError("The default Sol settings changed")
+        if any(secondary.get(key) != value for key, value in edit.items()):
+            raise ValueError(f"The secondary favorite does not match {mode}")
+    active_model = "gpt-5.6-sol" if mode == "replace-agent" else expected[-1][1]
+    effort = "high" if mode == "effort-fast" else "medium"
+    if len(sessions) != 2 or (active, active_model, effort) not in sessions:
+        raise ValueError(f"Expected {active_model} at {effort} in the existing active tab")
     return active, ids
 
 
@@ -202,13 +230,18 @@ def verify_loadout_capture(rows, mode):
                 params = json.loads(args["line"]).get("params", {})
                 if params.get("type") == "query":
                     queries.append(params)
-    if mode == "remove":
+    edit = LOADOUT_EDITS.get(mode)
+    if edit:
+        verify_edited_favorite(rows, edit)
+    if mode in ("remove", "replace-agent"):
         if len(set(sessions)) != 2 or len(sessions) != 2 or queries:
-            raise ValueError("Loadout removal must preserve both original chats without a provider query")
-        verify_removed_favorites(rows)
+            raise ValueError("The loadout change must preserve both original chats without a provider query")
+        if mode == "remove":
+            verify_removed_favorites(rows)
         return
     expected = LOADOUT_SHORTCUT_TURNS if mode == "shortcut" else [
-        {"model": "gpt-5.6-terra", "prompt": "Send the two synthetic stream segments."},
+        {"model": edit["model"] if edit else "gpt-5.6-terra",
+         "prompt": LOADOUT_DRAFT if edit else "Send the two synthetic stream segments."},
     ]
     if len(sessions) != 2 or len(set(sessions)) != 2 or len(queries) != len(expected):
         raise ValueError("Unexpected number of original chats or provider queries")
@@ -219,6 +252,34 @@ def verify_loadout_capture(rows, mode):
         if (query["agentType"] != "codex" or query["options"]["model"] != turn["model"]
                 or turn["prompt"] not in query["prompt"]):
             raise ValueError("The original chat did not request the selected model and fixture prompt")
+        if edit:
+            opts = query["options"]
+            agent = opts["agentParams"]
+            if agent["modelReasoningEffort"] != edit["thinkingLevel"] or (
+                    opts.get("fastMode", agent.get("fastMode", False)) != edit["fastMode"]):
+                raise ValueError("The stock query did not carry the saved effort and Fast settings")
+
+
+def verify_edited_favorite(rows, configuration):
+    writes = []
+    for row in rows:
+        pending = {}
+        for step in row.get("steps", []):
+            payload = step.get("payload")
+            if not isinstance(payload, dict):
+                continue
+            if step["dir"] == "c2s" and payload.get("cmd") == "plugin:sql|execute":
+                query, values = (payload["args"][key] for key in ("query", "values"))
+                if query.startswith("INSERT INTO favorite_models"):
+                    raise ValueError("Editing a favorite must preserve its ID")
+                if query.startswith("UPDATE favorite_models") and values[-1] == TERRA_FAVORITE:
+                    pending[step["rid"]] = json.loads(values[1])
+            if (step["dir"] == "s2c" and payload.get("type") == "response"
+                    and payload.get("ok") is True and step.get("rid") in pending):
+                writes.append(pending.pop(step["rid"]))
+    if not writes or any(writes[-1].get(key) != value for key, value in configuration.items()):
+        raise ValueError("Expected the saved configuration on the original secondary favorite")
+
 
 def verify_removed_favorites(rows):
     saves, additions = [], []

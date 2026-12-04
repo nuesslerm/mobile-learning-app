@@ -17,6 +17,53 @@ local function type_prompt(prompt)
   device:input_text(prompt)
 end
 
+if mode == "replace-model" or mode == "replace-agent" or mode == "effort-fast" then
+  local draft = {id = "composer-input", text = "^Keep this Sol draft[.]$"}
+  local tile = {css = "button[aria-label='Change agent (GPT-5.6 Terra)']"}
+  local add_models = {text = "^Add models$"}
+  run_flow("Given a saved Terra favorite and a Sol draft, when editing the favorite, then the original draft and slot are retained", function()
+    device:assert_not_visible({text = "^Waiting for workspace$"}, {timeout = 30000})
+    type_prompt("Keep this Sol draft.")
+    device:tap_on(sol)
+    device:tap_on(add_models)
+    device:tap_on(tile)
+    if mode == "replace-model" then
+      device:tap_on({text = "^Model$"})
+      device:tap_on({css = "[role^='menuitem']", text = "^GPT-5[.]6 Luna$"})
+    elseif mode == "replace-agent" then
+      device:tap_on({text = "^Agent$"})
+      device:tap_on({css = "[role^='menuitem']", text = "^Claude Code$"})
+    else
+      local effort = {text = "^Effort$"}
+      device:tap_on({text = "^Fast$"})
+      if not device:get_element(effort) then
+        device:tap_on(tile)
+      end
+      device:tap_on(effort)
+      device:tap_on({text = "^High$"})
+    end
+    device:tap_on({css = "button", text = "^Back$"})
+    device:assert_visible(draft)
+    device:tap_on(sol)
+    if mode ~= "effort-fast" then
+      device:assert_not_visible(terra)
+    end
+    if mode == "replace-agent" then
+      device:assert_visible({text = "^Fable 5[.]2.*$"})
+      device:press_key("Escape")
+      device:assert_visible(draft)
+      device:assert_visible(sol)
+      return
+    end
+    local selected = mode == "replace-model" and {text = "^GPT-5[.]6 Luna.*$"} or terra
+    device:tap_on(selected)
+    device:assert_visible(selected)
+    device:tap_on({id = "composer-send-button"})
+    device:assert_visible({text = "^Fixture used the edited loadout[.]$"}, {timeout = 30000})
+  end)
+  return
+end
+
 if mode == "remove" then
   local default_delete = {css = "button[aria-label='Delete loadout 1']"}
   local secondary_delete = {css = "button[aria-label='Delete loadout 2']"}
