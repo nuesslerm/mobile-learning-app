@@ -23,6 +23,7 @@ from urllib.parse import urlsplit
 
 import composer_attachments_fixture as composer_attachments
 from fixture_process import renderer_input, run_fixture
+import issue_picker_fixture as issue_picker
 from loadout_share_fixture import LoadoutShare
 from model_fixture import (
     ACCOUNT, LOADOUT_MODES, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
@@ -53,17 +54,24 @@ class Account(BaseHTTPRequestHandler):
         self.reply(204)
 
     def do_POST(self):
+        if self.server.issue_provider and self.server.issue_provider.post(self, self.reply):
+            return
         if not (self.server.loadout_share and self.server.loadout_share.post(self, self.reply)):
             self.reply(404)
 
     def do_GET(self):
+        if self.server.issue_provider and self.server.issue_provider.get(self, self.reply):
+            return
         if self.server.loadout_share and self.server.loadout_share.get(self, self.reply):
             return
         path=urlsplit(self.path).path
         known=path=='/v1/me'
         fixture=self.headers.get('Conductor-Token','').startswith('Bearer fx-')
         if known and fixture:
-            self.reply(200, ACCOUNT)
+            account = ACCOUNT
+            if self.server.issue_provider and self.server.issue_provider.mode == "linear":
+                account = {**ACCOUNT, "linear_oauth_token": issue_picker.LINEAR_TOKEN}
+            self.reply(200, account)
         elif self.server.model_favorites and fixture and (body := organization_response(path, ACCOUNT)):
             self.reply(200, body)
         else:
@@ -196,6 +204,7 @@ def main():
     scenarios.add_argument("--codex-loadout", choices=LOADOUT_MODES)
     scenarios.add_argument("--terminal-attachment", action="store_true")
     scenarios.add_argument("--terra-default", action="store_true", help="send and reopen in a chat configured to default to Terra")
+    scenarios.add_argument("--issue-picker", choices=issue_picker.MODES)
     scenarios.add_argument("--composer-attachments", action="store_true")
     scenarios.add_argument("--file-tree", action="store_true")
     scenarios.add_argument("--file-mentions", action="store_true")
@@ -337,11 +346,14 @@ def main():
         ready(executor, "executor", rb'"event"\s*:\s*"(attached)"')
         account_fixture = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Account))
         account_fixture.model_favorites = args.claude_usage or args.approval_settings or bool(args.codex_loadout)
+        account_fixture.issue_provider = issue_picker.IssueProvider(args.issue_picker) if args.issue_picker else None
         account_fixture.loadout_share = LoadoutShare() if args.codex_loadout == "share" else None
         account_thread = Thread(target=account_fixture.serve_forever, daemon=True)
         account_thread.start()
         stack.callback(account_fixture.shutdown)
         account_addr = f"127.0.0.1:{account_fixture.server_port}"
+        if args.issue_picker:
+            issue_picker.configure(args.issue_picker, homes["native"], native_db, agent)
         if account_fixture.model_favorites:
             favorites = codex_loadout_favorites(args.codex_loadout)
             if args.claude_usage:
@@ -395,6 +407,8 @@ def main():
             workflow = "mapper-file-tree"
         if args.composer_attachments:
             workflow = "mapper-composer-attachments"
+        if args.issue_picker:
+            workflow = "mapper-issue-picker"
         if args.file_mentions:
             workflow = "mapper-file-mentions"
         if args.task_list:
@@ -423,6 +437,11 @@ def main():
         if attachment_config:
             attachment_prepare = folder / "prepare-attachments.js"
             attachment_prepare.write_text(composer_attachments.prepare(prepare.read_text(), attachment_config))
+        if args.issue_picker:
+            prepare.write_text(issue_picker.prepare(
+                prepare.read_text(), f"http://{account_addr}", args.issue_picker,
+                repo if args.issue_picker == "github" else None,
+            ))
         scripted_tabs = None
         scripted_workspaces = None
         scripted_loadout = None
@@ -436,7 +455,7 @@ def main():
             if args.tab_reset and label == "scripted":
                 journey = "workspace-chat.lua"
             controller = None
-            if (args.file_tree or args.file_mentions or args.composer_attachments) and label == "scripted":
+            if (args.file_tree or args.file_mentions or args.composer_attachments or args.issue_picker == "plain") and label == "scripted":
                 controller = f"{workflow}.mjs"
             scripted_prepare = attachment_prepare if attachment_config else share_prepare
             command = [str(binaries / "wf"), "mimic", "conductor", "run", "mapper", str(fixture), str(HERE / journey),
@@ -448,6 +467,8 @@ def main():
                 environment["WF_CONDUCTOR_FIXTURE_CODEX_LABEL"] = "GPT-5.6 Terra"
             if args.codex_loadout:
                 environment["WF_CONDUCTOR_FIXTURE_CODEX_LOADOUT"] = args.codex_loadout
+            if args.issue_picker:
+                environment["WF_CONDUCTOR_FIXTURE_ISSUE_PICKER"] = args.issue_picker
             if args.terminal_attachment:
                 environment["SHELL"] = native_settings["SHELL"]
                 if args.current_terminal:
@@ -461,6 +482,8 @@ def main():
                     input_driver = None
                     if controller:
                         inputs = [attachment_config] if attachment_config else []
+                        if args.issue_picker == "plain":
+                            inputs = [issue_picker.GITHUB_URL]
                         input_driver = renderer.enter_context(renderer_input(
                             HERE / controller, fixture, output / f"{label}-renderer-inputs.jsonl", *inputs,
                         ))
@@ -506,6 +529,13 @@ def main():
                 else:
                     assert tabs == scripted_tabs
 
+            if args.issue_picker:
+                turns = len(issue_picker.TURN_PROMPTS[args.issue_picker])
+                tabs = open_tab_state(native_db, state, turns)
+                if label == "scripted":
+                    scripted_tabs = tabs
+                else:
+                    assert tabs == scripted_tabs
             if args.tab_reset:
                 if label == "scripted":
                     scripted_tabs = open_tab_state(native_db, state, provider_turns=0)
@@ -591,6 +621,17 @@ def main():
             assert turn["thread"] == active
             assert (agent / "turns.log").read_text().splitlines() == ["turn/start"]
             print(json.dumps({"ok": True, "taskList": True, "providerTurns": 1,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.issue_picker:
+            active, _ = scripted_tabs
+            with contextlib.closing(sqlite3.connect(state)) as db:
+                threads = {json.loads(value)["thread"] for value, in db.execute(
+                    "SELECT result FROM commands WHERE kind = 'turn'")}
+            assert threads == {active}
+            turns = issue_picker.verify_turns(agent, native_db, worktrees, args.issue_picker)
+            requests = account_fixture.issue_provider.verify()
+            print(json.dumps({"ok": True, "providerTurns": turns, "issueRequests": requests,
                               "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if args.composer_attachments:

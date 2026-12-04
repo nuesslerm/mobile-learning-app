@@ -53,7 +53,6 @@ def prepare(source, config, restore_origin=None):
   if (!bridge?.invoke || !document.body) return false;
   const invoke = bridge.invoke;
   let opens = 0;
-  const restoreOrigin = __RESTORE_ORIGIN__;
   bridge.invoke = async function(command, args, options) {
     if (command === "plugin:dialog|open") {
       opens++;
@@ -62,9 +61,26 @@ def prepare(source, config, restore_origin=None):
       if (opens === 1 || opens === 3) return __FILES__;
       throw new Error("Unexpected attachment chooser call");
     }
+    return invoke.call(this, command, args, options);
+  };
+  return true;
+})()
+"""
+    files = json.dumps(json.loads(config.read_text())["files"])
+    expression = f"({source}) && ({chooser.replace('__FILES__', files)})"
+    return prepare_restore(expression, restore_origin) if restore_origin else expression
+
+
+def prepare_restore(source, origin):
+    restore = """
+(() => {
+  const bridge = window.__CONDUCTOR_DESKTOP_INTERNALS__;
+  if (!bridge?.invoke) return false;
+  const invoke = bridge.invoke;
+  bridge.invoke = async function(command, args, options) {
     const result = await invoke.call(this, command, args, options);
-    if (restoreOrigin && command === "materialize_local_path_attachment" && result?.kind === "written") {
-      const restored = await fetch(restoreOrigin + "/fixture/attachment-copy", {
+    if (command === "materialize_local_path_attachment" && result?.kind === "written") {
+      const restored = await fetch(__RESTORE_URL__, {
         method: "POST",
         body: JSON.stringify([args.sourcePath, args.destinationPath]),
       });
@@ -75,14 +91,14 @@ def prepare(source, config, restore_origin=None):
   return true;
 })()
 """
-    files = json.dumps(json.loads(config.read_text())["files"])
-    chooser = chooser.replace("__FILES__", files).replace("__RESTORE_ORIGIN__", json.dumps(restore_origin))
-    return f"({source}) && ({chooser})"
+    url = json.dumps(origin + "/fixture/attachment-copy")
+    return f"({source}) && ({restore.replace('__RESTORE_URL__', url)})"
 
 
 class ReplayFiles:
-    def __init__(self, config, worktrees, profile, cassette):
-        self.inputs = {Path(path).resolve() for path in json.loads(config.read_text())["files"]}
+    def __init__(self, config, worktrees, profile, cassette, *, generated_files=None):
+        self.inputs = {Path(path).resolve() for path in json.loads(config.read_text())["files"]} if config else set()
+        self.generated_files = {"clipboard-image.png": PNG, **(generated_files or {})}
         self.worktrees = worktrees.resolve()
         self.drafts = (
             profile / "renderer/Library/Application Support/com.conductor.app/draft-attachments"
@@ -125,8 +141,10 @@ class ReplayFiles:
         name = source.name
         if name == "fixture-note.txt":
             blob = NOTE
-        elif name in ("fixture-image.png", "clipboard-image.png"):
+        elif name == "fixture-image.png":
             blob = PNG
+        elif name in self.generated_files:
+            blob = self.generated_files[name]
         elif re.fullmatch(r"pasted_text_[0-9T:_.-]+Z?\.txt", name):
             blob = LONG.encode()
         else:

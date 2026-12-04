@@ -5218,3 +5218,7 @@ The shortcut cassette initially moved the populated third tab to second after th
 - #108 file-tree attachments. Stock, offline replay and RCA took 25.4, 31.6 and 25.9 seconds across 26 harness inputs and three CDP gestures. RCA reopened in 1.4 seconds. Stock captured all 913 native replies. Offline had zero mismatches and upstream connections. The regression test initially returned a stale ready row after its recorded delete, then passed with the snapshot lifetime check. The cassette verifier also rejects a changed README reference. Use the same journey for both core rows.
 
 - #108 chooser, drop and clipboard. One 27-input journey covered six core rows in 21.3 seconds on stock, 24.1 seconds offline and 22.4 seconds on RCA. RCA reopened in 1.0 seconds. Stock captured all 884 native replies. Offline restored 14 acknowledged local copies and reported zero mismatches or upstream connections. The provider verified all six delivered payloads in each live run. A changed cassette filename and an attempt to restore outside the fixture failed validation.
+
+### 2026-12-04 — Batch desktop issue-picker comparisons
+
+Local Conductor 0.101.2, one run per mode and no model calls. The GitHub stock run took 20.2 s for 24 inputs and 13 issue HTTP exchanges. Its offline run took 22.9 s and replayed all 13 HTTP exchanges with no upstream or native provider. The disconnected picker and plain URL used one 16-input run per mode. Keep keyword search and both exact number lookups in one journey. Capture issue HTTP alongside the native WebSocket so both can replay offline.

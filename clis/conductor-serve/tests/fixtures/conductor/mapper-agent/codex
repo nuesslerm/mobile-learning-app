@@ -134,6 +134,29 @@ def composer_attachment_reply(params, checkout, scenarios):
     return reply
 
 
+def issue_picker_reply(params, checkout, issue):
+    log = HOME / "issue-picker.log"
+    previous = log.read_text().splitlines() if log.is_file() else []
+    prompt = issue["prompts"][len(previous)]
+    text = unquote("\n".join(item["text"] for item in params["input"] if item["type"] == "text"))
+    assert prompt in text and not any(other in text for other in issue["prompts"] if other != prompt)
+    if "file" in issue:
+        matches = [
+            path for path in (checkout / ".context/attachments").rglob("*.md")
+            if path.name == issue["file"] and path.is_file() and path.resolve(strict=True) == path
+            and path.relative_to(checkout).as_posix() in text
+        ]
+        attachment, = matches
+        contents = attachment.read_text()
+        assert all(value in contents for value in (issue["title"], issue["body"], issue["url"], "**Status:** Open"))
+    else:
+        assert text.splitlines()[-1] == prompt and [item["type"] for item in params["input"]] == ["text"]
+        assert not any(path.is_file() for path in (checkout / ".context/attachments").rglob("*"))
+    with log.open("a") as out:
+        out.write(json.dumps({"prompt": prompt, "thread": params["threadId"]}) + "\n")
+    return issue["replies"][len(previous)]
+
+
 def main():
     if "--version" in sys.argv:
         print("codex-cli 0.157.0")
@@ -173,6 +196,8 @@ def main():
     message_menus = (HOME / "message-menus").exists()
     terminal_attachment = (HOME / "terminal-attachment").exists()
     file_tree = (HOME / "file-tree").exists()
+    issue_config = HOME / "issue-picker.json"
+    issue = json.loads(issue_config.read_text()) if issue_config.is_file() else None
     attachment_fixture = HOME / "composer-attachments.json"
     attachment_scenarios = json.loads(attachment_fixture.read_text())["scenarios"] if attachment_fixture.is_file() else []
     task_list = (HOME / "task-list").exists()
@@ -196,7 +221,7 @@ def main():
             if transcript or file_tree or loadout_turns:
                 thread_id = str(uuid4()) if method == "thread/start" else params.get("threadId", THREAD_ID)
                 result["thread"].update(id=thread_id, sessionId=thread_id)
-            if transcript or message_menus or terminal_attachment or file_tree or attachment_scenarios:
+            if transcript or message_menus or terminal_attachment or file_tree or attachment_scenarios or issue:
                 checkout = Path(params.get("cwd") or Path.cwd()).resolve()
                 fixture = HOME.parent.parent if (HOME / "stock-profile").exists() else HOME.parent / "fixture"
                 workspace_root = (fixture / "renderer/conductor/workspaces").resolve()
@@ -246,6 +271,8 @@ def main():
                 segments = [transcript_reply(params, checkouts)]
             elif file_tree:
                 segments = [file_tree_reply(params, checkouts[thread_id])]
+            elif issue:
+                segments = [issue_picker_reply(params, checkouts[thread_id], issue)]
             elif attachment_scenarios:
                 segments = [composer_attachment_reply(params, checkouts[thread_id], attachment_scenarios)]
             elif terminal_attachment:
@@ -288,7 +315,7 @@ def main():
                           plan=[{"step": "Inspect fixture input", "status": "completed"},
                                 {"step": "Verify fixture output", "status": "pending" if index == 0 else "completed"}])
                 reply = {
-                    "type": "agentMessage", "id": f"{turn_id}-message-{index}" if transcript or message_menus or file_tree or attachment_scenarios or loadout_turns else f"fixture-message-{index}", "text": text,
+                    "type": "agentMessage", "id": f"{turn_id}-message-{index}" if transcript or message_menus or file_tree or attachment_scenarios or issue or loadout_turns else f"fixture-message-{index}", "text": text,
                     "phase": "final_answer", "memoryCitation": None,
                 }
                 event("item/started", threadId=thread_id, turnId=turn_id, item={**reply, "text": ""})

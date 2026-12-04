@@ -22,6 +22,7 @@ from claude_usage_fixture import verify_usage_capture, verify_usage_turns
 from discovery_checkpoints import ConductorState, FixtureState, checkpoints
 from discovery_coverage import merge_coverage, read_coverage, save_coverage, summarize_route
 from fixture_process import fixture_directory, renderer_input, run_fixture
+import issue_picker_fixture as issue_picker
 from loadout_share_fixture import LoadoutShare
 from model_fixture import (
     ACCOUNT, LOADOUT_MODES, ACCOUNT_ALIAS, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
@@ -92,13 +93,18 @@ class FixtureRequests(BaseHTTPRequestHandler):
         self.send_fixture(204)
 
     def do_GET(self):
+        if self.server.issue_provider and self.server.issue_provider.get(self, self.send_fixture):
+            return
         if self.server.loadout_share and self.server.loadout_share.get(self, self.send_fixture):
             return
         token = self.headers.get("Conductor-Token", "")
         path = urlsplit(self.path).path
         if token.startswith("Bearer fx-"):
             if path == "/v1/me":
-                self.send_fixture(200, ACCOUNT)
+                account = ACCOUNT
+                if self.server.issue_provider and self.server.issue_provider.mode == "linear":
+                    account = {**ACCOUNT, "linear_oauth_token": issue_picker.LINEAR_TOKEN}
+                self.send_fixture(200, account)
                 return
             if self.server.model_favorites and (body := organization_response(path, ACCOUNT)):
                 self.send_fixture(200, body)
@@ -106,6 +112,27 @@ class FixtureRequests(BaseHTTPRequestHandler):
         self.send_fixture(404)
 
     def do_POST(self):
+        if self.path == "/fixture/issue-branch" and self.server.restore_issue_branch:
+            try:
+                length = int(self.headers["Content-Length"])
+                if not 0 < length < 4096:
+                    raise ValueError("Invalid fixture branch request length")
+                command = json.loads(self.rfile.read(length))
+                match = re.fullmatch(r"""cd "([^"]+)" && git branch -m 'fixture-linear-418'""", command)
+                with self.server.worktree_lock:
+                    checkout, original = self.server.checkout
+                    if not match or Path(match[1]).resolve() != checkout.resolve() or (
+                        git(checkout, "branch", "--show-current") != original
+                    ):
+                        raise ValueError("Unexpected issue branch checkout")
+                    git(checkout, "branch", "-m", issue_picker.LINEAR_BRANCH)
+            except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError):
+                self.send_fixture(409)
+                return
+            self.send_fixture(204)
+            return
+        if self.server.issue_provider and self.server.issue_provider.post(self, self.send_fixture):
+            return
         if self.server.loadout_share and self.server.loadout_share.post(self, self.send_fixture):
             return
         if self.path == "/fixture/attachment-copy" and self.server.attachment_replay:
@@ -259,6 +286,7 @@ def workspace_outcome(database, repository, worktrees, pinned_commit):
 
 
 def run(mode, args, cassette, attempt=None):
+    issues = getattr(args, "issue_picker", None)
     claude_usage = getattr(args, "claude_usage", False)
     approval_settings = getattr(args, "approval_settings", False)
     codex_loadout = getattr(args, "codex_loadout", None)
@@ -323,6 +351,10 @@ def run(mode, args, cassette, attempt=None):
             agent = fixture / "native/fixture-agent"
             attachment_config = composer_attachments.configure(agent)
             (agent / "stock-profile").touch()
+        if issues:
+            agent = fixture / "native/fixture-agent"
+            issue_picker.configure(issues, fixture / "native", fixture / "native/conductor.db", agent)
+            (agent / "stock-profile").touch()
         if assistant_fork:
             agent = fixture / "native/fixture-agent"
             (agent / "closed-transcript").touch()
@@ -347,11 +379,15 @@ def run(mode, args, cassette, attempt=None):
                     raise checkpoints.CheckpointError("Checkpoint uses an unknown Conductor seed")
                 prepare_discovery_state(seed_state, state_context.database, repository, worktrees, pinned_commit)
         server = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), FixtureRequests))
-        server.attachment_replay = (
-            composer_attachments.ReplayFiles(attachment_config, worktrees, fixture, cassette)
-            if attachment_config and mode == "replay" else None
-        )
+        server.attachment_replay = None
+        if mode == "replay" and (attachment_config or issues in issue_picker.ISSUES):
+            files = issue_picker.markdown_files(issues) if issues in issue_picker.ISSUES else None
+            server.attachment_replay = composer_attachments.ReplayFiles(
+                attachment_config, worktrees, fixture, cassette, generated_files=files,
+            )
         server.model_favorites = model_favorites
+        server.issue_provider = issue_picker.IssueProvider(issues, offline=mode == "replay") if issues else None
+        server.restore_issue_branch = mode == "replay" and issues == "linear"
         server.loadout_share = LoadoutShare() if codex_loadout == "share" else None
         server.recorded_name = recorded_workspace_name(cassette) if mode == "replay" else None
         server.worktree_lock = Lock()
@@ -362,6 +398,10 @@ def run(mode, args, cassette, attempt=None):
 
         address = f"127.0.0.1:{server.server_port}"
         account_origin = f"http://{address}"
+        issue_origin = (
+            stack.enter_context(issue_picker.http_proxy(mode, args.out, account_origin))
+            if issues in issue_picker.ISSUES else None
+        )
         if model_favorites:
             agent = fixture / "native/fixture-agent"
             shutil.copy2(HERE / "mapper-agent/claude", agent)
@@ -394,6 +434,9 @@ def run(mode, args, cassette, attempt=None):
                 rules = {**rules, "rules": [*rules["rules"], ATTACHMENT_PATH_RULE]}
             if attachments:
                 rules = {**rules, "rules": [*rules["rules"], *composer_attachments.ATTACHMENT_PATH_RULES]}
+            if issues in issue_picker.ISSUES:
+                rules = {**rules, "rules": [*rules["rules"], issue_picker.ATTACHMENT_PATH_RULE,
+                                          issue_picker.WORKSPACE_PATH_RULE]}
             (cassette / "rules.json").write_text(json.dumps(rules, indent=2) + "\n")
             mode_options = ["--record-set", cassette]
         else:
@@ -404,7 +447,7 @@ def run(mode, args, cassette, attempt=None):
             ]
             if terminal_attachment:
                 mode_options[-1] += f",/fixture/conductor/native/={fixture.resolve() / 'native'}/"
-        if assistant_fork or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments:
+        if assistant_fork or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments or issues:
             composer_ready = (HERE / "mapper-composer-ready.js").read_text()
             expression = f"({expression}) && ({composer_ready})"
         if server.loadout_share:
@@ -418,6 +461,13 @@ def run(mode, args, cassette, attempt=None):
         if attachment_config:
             restore_origin = account_origin if server.attachment_replay else None
             expression = composer_attachments.prepare(expression, attachment_config, restore_origin)
+        if issue_origin:
+            expression = issue_picker.prepare(
+                expression, issue_origin, issues, repository if issues == "github" else None,
+                restore_branch=account_origin + "/fixture/issue-branch" if server.restore_issue_branch else None,
+            )
+            if server.attachment_replay:
+                expression = composer_attachments.prepare_restore(expression, account_origin)
         prepare = trial / "prepare.js"
         prepare.write_text(expression)
         script = HERE / ("queue-resume.lua" if args.queue_resume else "chat-window.lua")
@@ -447,6 +497,8 @@ def run(mode, args, cassette, attempt=None):
             script = HERE / "mapper-file-tree-scripted.lua"
         if attachments:
             script = HERE / "mapper-composer-attachments-scripted.lua"
+        if issues:
+            script = HERE / "mapper-issue-picker-scripted.lua"
         driver = []
         window = ["--offscreen"]
         environment = os.environ.copy()
@@ -464,7 +516,9 @@ def run(mode, args, cassette, attempt=None):
             environment["WF_CONDUCTOR_FIXTURE_FILE_TREE_WAIT_RENAME"] = "1"
         if attachments:
             environment["WF_CONDUCTOR_FIXTURE_ATTACHMENTS_WAIT_RENAME"] = "1"
-        if terminal_history or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments:
+        if issues:
+            environment["WF_CONDUCTOR_FIXTURE_ISSUE_PICKER"] = issues
+        if terminal_history or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments or issues:
             shell = trial / "shell"
             shell.mkdir(mode=0o700)
             (shell / ".zshrc").write_text("PROMPT='fixture%# '\nunset HISTFILE\n")
@@ -507,9 +561,14 @@ def run(mode, args, cassette, attempt=None):
                         HERE / "mapper-composer-attachments.mjs", fixture,
                         args.out / f"{mode}-attachment-inputs.jsonl", attachment_config,
                     ))
+                if issues == "plain":
+                    inputs = controller.enter_context(renderer_input(
+                        HERE / "mapper-issue-picker.mjs", fixture,
+                        args.out / f"{mode}-issue-url-inputs.jsonl", issue_picker.GITHUB_URL,
+                    ))
                 timeout = attempt.get("discovery", {}).get("seconds", 360) + 120 if attempt else 150
                 result = run_fixture(command, stdout=report, timeout=timeout, env=environment)
-                if (file_tree or attachments) and result.returncode:
+                if (file_tree or attachments or issues) and result.returncode:
                     error = fixture / "native/fixture-agent/fixture-error.log"
                     if error.is_file():
                         print(error.read_text(), file=sys.stderr, end="")
@@ -537,7 +596,7 @@ def run(mode, args, cassette, attempt=None):
             (args.out / "outcome.json").write_text(json.dumps(outcome) + "\n")
         if stream_turn:
             turns = fixture / "native/fixture-agent/turns.log"
-            if mode == "reference" and not (codex_loadout or file_tree or attachments) and turns.read_text().splitlines() != ["turn/start"]:
+            if mode == "reference" and not (codex_loadout or file_tree or attachments or issues) and turns.read_text().splitlines() != ["turn/start"]:
                 raise RuntimeError("The reference stream must use exactly one provider turn")
             if mode == "replay" and turns.exists():
                 raise RuntimeError("Offline stream replay invoked the fixture provider")
@@ -574,6 +633,29 @@ def run(mode, args, cassette, attempt=None):
                 if restored != wire["acknowledgedLocalCopies"]:
                     raise ValueError(f"Replay restored {restored} recorded attachment copies")
                 proof["restoredLocalCopies"] = restored
+            (args.out / f"{mode}-proof.json").write_text(json.dumps(proof) + "\n")
+        if issues:
+            agent = fixture / "native/fixture-agent"
+            turns = 0
+            if mode == "reference":
+                turns = issue_picker.verify_turns(agent, fixture / "native/conductor.db", worktrees, issues)
+            elif (agent / "turns.log").exists():
+                raise RuntimeError("The offline issue picker invoked the provider")
+            proof = {"providerTurns": turns, "issueRequests": server.issue_provider.verify()}
+            wire = issue_picker.verify_capture(cassette, issues)
+            if mode == "reference":
+                proof.update(wire)
+            elif server.attachment_replay:
+                restored = len(server.attachment_replay.restored)
+                if restored != wire["recordedCopies"]:
+                    raise ValueError(f"Replay restored {restored} recorded issue attachment copies")
+                proof["restoredLocalCopies"] = restored
+                if server.restore_issue_branch:
+                    checkout, _ = server.checkout
+                    branch = git(checkout, "branch", "--show-current")
+                    if branch != issue_picker.LINEAR_BRANCH:
+                        raise ValueError("The replayed issue branch did not reach the checkout")
+                    proof["restoredBranch"] = branch
             (args.out / f"{mode}-proof.json").write_text(json.dumps(proof) + "\n")
         if file_tree:
             from file_tree_fixture import verify_capture, verify_deliveries
@@ -964,6 +1046,7 @@ def main():
     modes.add_argument("--approval-settings", action="store_true", help="compare provider settings and saved approval choices")
     modes.add_argument("--codex-loadout", choices=LOADOUT_MODES, help="compare a Codex Terra favorite on stock and replay")
     modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
+    modes.add_argument("--issue-picker", choices=issue_picker.MODES, help="compare GitHub or Linear issue attachments")
     modes.add_argument("--composer-attachments", action="store_true", help="compare external files and clipboard attachments")
     modes.add_argument("--file-tree", action="store_true", help="compare two file-tree mention actions and a copied attachment")
     modes.add_argument("--terminal-history", action="store_true", help="capture terminal output retained across panel hide and reopen")
@@ -1018,6 +1101,8 @@ def main():
     cassette = args.out / "cassette"
     run("reference", args, cassette)
     subprocess.run(["wf", "mimic", "verify", cassette, "--files"], check=True)
+    if args.issue_picker in issue_picker.ISSUES:
+        issue_picker.verify_http("reference", args.out)
     if args.terminal_history or args.stock_queue_scope or args.stock_claude_retry or args.stock_claude_queue or args.stock_mcp or args.stock_assistant_fork:
         return
     if args.terminal_attachment:
@@ -1037,10 +1122,17 @@ def main():
         prepare_model_replay(cassette, derived, secrets["conductor_api_token"], verify)
         subprocess.run(["wf", "mimic", "verify", derived, "--files"], check=True)
         cassette = derived
+    if args.issue_picker == "linear":
+        derived = args.out / "issue-replay-cassette"
+        issue_picker.prepare_replay(cassette, derived, secrets["conductor_api_token"])
+        subprocess.run(["wf", "mimic", "verify", derived, "--files"], check=True)
+        cassette = derived
     replay = run("replay", args, cassette)
     if not replay["ok"] or replay["nativePort"] is not None or replay["replay"] != {"mismatchCount": 0, "upstreamConnections": 0}:
         raise RuntimeError("The chat window replay did not qualify")
     result = {"ok": True, "replay": replay["replay"]}
+    if args.issue_picker in issue_picker.ISSUES:
+        result["issueHttp"] = issue_picker.verify_http("replay", args.out)
     if args.queue_resume:
         result["queueResume"] = {"interrupts": 1, "queuedTurns": 1, "sameThread": True}
     print(json.dumps(result))
