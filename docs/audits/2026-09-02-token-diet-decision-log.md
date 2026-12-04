@@ -5124,3 +5124,7 @@ The established Sonnet stock fixture passed 13 browser inputs in 18.8 s with zer
 ### 2026-12-04 — Protect the dev branch from local rebases
 
 A disposable Git repository verified that both rebase forms targeting `dev` failed without moving its commit. A feature-branch rebase and a merge into `dev` succeeded. The installed Lefthook guard refused five direct calls at a median 525 ms with zero model calls. Keep the guard scoped to `dev`.
+
+### Seed the CI Observatory link on the standing PR
+
+The PR-open workflow ran against a stub GitHub API in 0.20 seconds with zero model calls. The first call produced one commit-scoped link. The second call detected the bot's comment and made no write. CI uses the configured link directly so a Pages probe cannot restore per-workflow comments.

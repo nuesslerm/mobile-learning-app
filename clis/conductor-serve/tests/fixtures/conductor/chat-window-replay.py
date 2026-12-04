@@ -178,6 +178,8 @@ def seed_profile(fixture, repository, source, queue_resume, *, stream_turn=False
         "local_control_plane_enabled": "false",
         "codex_executable_path": str(agent / "codex"),
     }
+    if stream_turn:
+        settings["enterprise_data_privacy"] = "true"
     if queue_resume:
         settings.update(QUEUE_SETTINGS)
     with contextlib.closing(sqlite3.connect(database)) as db, db:

@@ -377,6 +377,7 @@ impl Session {
         } else {
             let mut bound = self.workspace_requests.value(envelope);
             conductor::bind_query_workspace_name(&mut bound, &self.workspace_requests);
+            conductor::bind_workspace_branch_tail(envelope, &mut bound, &self.workspace_requests);
             if let Some(probe) = &probe {
                 probe.bind_renamed_ref(&mut bound, &self.workspace_requests);
             }
@@ -495,6 +496,13 @@ impl Session {
                         from.bind(&to, &mut self.request_values);
                         to.bind(&from, &mut self.workspace_requests);
                     }
+                }
+                if let (Some(from), Some(to)) = (
+                    conductor::renamed_workspace_branch(recorded),
+                    conductor::renamed_workspace_branch(envelope),
+                ) {
+                    self.workspace_requests.bind_whole(to, from);
+                    self.request_values.bind_whole(from, to);
                 }
                 for path in scripts[script].request_bindings.get(&asked_at).into_iter().flatten() {
                     if let (Some(from), Some(to)) = (recorded.pointer(path), envelope.pointer(path)) {
@@ -662,6 +670,18 @@ mod tests {
             json!({"type":"invoke","id":id,"cmd":"execute_shell_command",
                 "args":{"resourceCommand":command,"command":command}})
         };
+        let pr_status = |id, directory: &str, branch: &str| {
+            let resource = format!("cd '{directory}' && '/fixture/bin/gh' pr list --head '{branch}' --state all --json state");
+            json!({"type":"invoke","id":id,"cmd":"execute_shell_command",
+                "args":{"resourceCommand":resource,"command":format!("export PATH='/bin' && {resource}")}})
+        };
+        let rename = |id, directory: &str, old: &str, new: &str| {
+            let resource = format!(r#"cd "{directory}" && git branch -m '{old}' '{new}'"#);
+            json!({"type":"invoke","id":id,"cmd":"execute_shell_command",
+                "args":{"resourceCommand":resource,"command":resource}})
+        };
+        let save_branch = |id, branch| json!({"type":"invoke","id":id,"cmd":"plugin:sql|execute",
+            "args":{"query":"UPDATE workspaces SET branch = ? WHERE local_id = ?","values":[branch,"workspace"]}});
         let steps = [
             Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
             frame(Dir::C2s, insert(1, "minnetonka", "voum3", "fixture-target")),
@@ -672,6 +692,12 @@ mod tests {
             frame(Dir::S2c, reply(3, json!(null))),
             frame(Dir::C2s, show_ref(4, "/fixture/workspaces/minnetonka", "refs/heads/minnetonka/held-turn")),
             frame(Dir::S2c, reply(4, json!({"code":1,"stdout":"","stderr":""}))),
+            frame(Dir::C2s, pr_status(5, "/fixture/workspaces/minnetonka", "minnetonka/mapper-stream-fixture")),
+            frame(Dir::S2c, reply(5, json!({"code":0,"stdout":"[]","stderr":""}))),
+            frame(Dir::C2s, rename(6, "/fixture/workspaces/minnetonka", "minnetonka/voum3", "minnetonka/mapper-stream-fixture")),
+            frame(Dir::S2c, reply(6, json!({"code":0,"stdout":"","stderr":""}))),
+            frame(Dir::C2s, save_branch(7, "minnetonka/mapper-stream-fixture")),
+            frame(Dir::S2c, reply(7, json!([1,1]))),
         ];
         let keys = Keys::new(&RuleSet::new(vec![]), &[], Default::default()).expect("rules");
         let mut cassette = interactions(&steps).pop().expect("socket");
@@ -707,6 +733,22 @@ mod tests {
         for wrong in [changed_suffix, other_path] {
             assert!(matches!(live.client(&scripts, &Payload::Json(wrong), &keys, 115).as_slice(), [Out::Miss(_)]));
         }
+        for wrong in [
+            pr_status(21, "/fixture/workspaces/thimphu", "thimphu/other-turn"),
+            pr_status(22, "/fixture/else/thimphu", "thimphu/mapper-stream-fixture"),
+        ] {
+            assert!(matches!(live.client(&scripts, &Payload::Json(wrong), &keys, 116).as_slice(), [Out::Miss(_)]));
+        }
+        let wrong_rename = rename(19, "/fixture/workspaces/thimphu", "thimphu/unrelated", "thimphu/mapper-stream-fixture");
+        assert!(matches!(live.client(&scripts, &Payload::Json(wrong_rename), &keys, 116).as_slice(), [Out::Miss(_)]));
+        let same_pr = pr_status(23, "/fixture/workspaces/thimphu", "thimphu/mapper-stream-fixture");
+        assert!(live.client(&scripts, &Payload::Json(same_pr), &keys, 117).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 117, 300)), [reply(23, json!({"code":0,"stdout":"[]","stderr":""}))]);
+        let same_rename = rename(18, "/fixture/workspaces/thimphu", "thimphu/pdni2", "thimphu/mapper-stream-fixture");
+        assert!(live.client(&scripts, &Payload::Json(same_rename), &keys, 118).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 118, 300)), [reply(18, json!({"code":0,"stdout":"","stderr":""}))]);
+        assert!(live.client(&scripts, &Payload::Json(save_branch(17, "thimphu/mapper-stream-fixture")), &keys, 119).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 119, 300)), [reply(17, json!([1,1]))]);
         assert!(live.client(&scripts, &Payload::Json(insert(30, "thimphu", "pdni2", "fixture-target")), &keys, 120).is_empty());
         assert!(matches!(live.client(&scripts, &Payload::Json(insert(31, "wellington", "abcd1", "fixture-target")), &keys, 130).as_slice(), [Out::Miss(_)]));
         assert!(matches!(live.client(&scripts, &Payload::Json(insert(32, "minnetonka", "voum3", "fixture-target")), &keys, 140).as_slice(), [Out::Miss(_)]));

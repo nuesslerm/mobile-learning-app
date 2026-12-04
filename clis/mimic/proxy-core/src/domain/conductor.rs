@@ -376,7 +376,61 @@ pub fn normalize_shell_exports(value: &mut Value) {
     }
 }
 
+fn workspace_branch_rename(command: &str) -> Option<(&str, &str)> {
+    let (directory, refs) = command.strip_prefix("cd \"")?.split_once("\" && git branch -m '")?;
+    let (_, renamed) = refs.split_once("' '")?;
+    Some((directory, renamed.strip_suffix('\'')?))
+}
+
+pub(super) fn renamed_workspace_branch(invoke: &Value) -> Option<&str> {
+    if kind(invoke) != Some("invoke") || invoke["cmd"] != "execute_shell_command" {
+        return None;
+    }
+    let (_, branch) = workspace_branch_rename(invoke["args"]["resourceCommand"].as_str()?)?;
+    Some(branch)
+}
+
+pub(super) fn bind_workspace_branch_tail(raw: &Value, request: &mut Value, bindings: &super::bindings::Bindings) -> Option<()> {
+    if kind(raw) != Some("invoke") || raw["cmd"] != "execute_shell_command" {
+        return None;
+    }
+    let body = raw["args"]["resourceCommand"].as_str()?;
+    let (directory, head, tail) = if let Some(body) = body.strip_prefix("cd '") {
+        let (directory, tool) = body.split_once("' && '")?;
+        let (_, head) = tool.split_once("/bin/gh' pr list --head '")?;
+        let tail = "' --state all --json state";
+        (directory, head.strip_suffix(tail)?, tail)
+    } else {
+        let (directory, renamed) = workspace_branch_rename(body)?;
+        (directory, renamed, "'")
+    };
+    let (name, suffix) = head.split_once('/')?;
+    if suffix.is_empty() || !suffix.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')) {
+        return None;
+    }
+
+    let recorded_directory = bindings.text(directory);
+    let recorded_name = bindings.text(name);
+    if recorded_directory == directory || recorded_name == name
+        || directory.rsplit('/').next() != Some(name)
+        || recorded_directory.rsplit('/').next() != Some(recorded_name.as_str())
+    {
+        return None;
+    }
+
+    let live_end = format!("'{name}/{suffix}{tail}");
+    let recorded_end = format!("'{recorded_name}/{suffix}{tail}");
+    for field in ["resourceCommand", "command"] {
+        let command = request["args"][field].as_str()?;
+        if let Some(prefix) = command.strip_suffix(&live_end) {
+            request["args"][field] = json!(format!("{prefix}{recorded_end}"));
+        }
+    }
+    Some(())
+}
+
 pub(super) struct WorkspaceIdentity<'a> {
+    local_id: &'a str,
     pub(super) name: &'a str,
     pub(super) branch: &'a str,
     path: &'a str,
@@ -449,7 +503,7 @@ impl<'a> WorkspaceIdentity<'a> {
         let name_ok = !name.is_empty() && name.as_bytes().iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-');
         let suffix_ok = !suffix.is_empty() && suffix.as_bytes().iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
         (name_ok && suffix_ok && name == prefix && name == directory && values[7] == branch)
-            .then_some(Self { name, branch, path, parent })
+            .then_some(Self { local_id: values[0].as_str()?, name, branch, path, parent })
     }
 
     pub(super) fn mask(&self, invoke: &mut Value) {
@@ -465,6 +519,7 @@ impl<'a> WorkspaceIdentity<'a> {
     }
 
     pub(super) fn bind(&self, other: &Self, bindings: &mut super::bindings::Bindings) {
+        bindings.bind_whole(self.local_id, other.local_id);
         bindings.bind_whole(self.name, other.name);
         bindings.bind(self.branch, other.branch);
         bindings.bind(self.path, other.path);
