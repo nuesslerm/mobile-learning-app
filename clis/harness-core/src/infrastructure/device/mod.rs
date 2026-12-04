@@ -70,6 +70,7 @@ impl Part {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Key {
     Enter,
+    ShiftEnter,
     Backspace,
     Tab,
     Left,
@@ -87,11 +88,12 @@ pub enum Key {
 }
 
 impl Key {
-    pub const ALL: [Key; 15] = [Key::Enter, Key::Backspace, Key::Tab, Key::Left, Key::Right, Key::Up, Key::Down, Key::CtrlEnd, Key::CtrlMeta2, Key::SelectAll, Key::MetaF, Key::MetaG, Key::MetaShiftG, Key::MetaL, Key::Escape];
+    pub const ALL: [Key; 16] = [Key::Enter, Key::ShiftEnter, Key::Backspace, Key::Tab, Key::Left, Key::Right, Key::Up, Key::Down, Key::CtrlEnd, Key::CtrlMeta2, Key::SelectAll, Key::MetaF, Key::MetaG, Key::MetaShiftG, Key::MetaL, Key::Escape];
 
     pub fn name(self) -> &'static str {
         match self {
             Key::Enter => "Enter",
+            Key::ShiftEnter => "Shift+Enter",
             Key::Backspace => "Backspace",
             Key::Tab => "Tab",
             Key::Left => "Remote Dpad Left",
@@ -117,6 +119,7 @@ impl Key {
     pub fn short(self) -> &'static str {
         match self {
             Key::Enter => "enter",
+            Key::ShiftEnter => "shift-enter",
             Key::Backspace => "backspace",
             Key::Tab => "tab",
             Key::Left => "left",
@@ -368,7 +371,7 @@ mod tests {
     fn given_maestros_key_names_when_parsed_then_case_is_ignored_and_letters_are_refused() {
         assert_eq!((Key::parse("remote dpad left"), Key::parse(" ctrl+end ")), (Ok(Key::Left), Ok(Key::CtrlEnd)));
         assert!(Key::parse("left").unwrap_err().contains("Remote Dpad Left") && Key::parse("a").unwrap_err().contains("input_text"));
-        assert_eq!(Key::ALL.map(Key::short), ["enter", "backspace", "tab", "left", "right", "up", "down", "ctrl-end", "ctrl-meta-2", "select-all", "meta-f", "meta-g", "meta-shift-g", "meta-l", "escape"]);
+        assert_eq!(Key::ALL.map(Key::short), ["enter", "shift-enter", "backspace", "tab", "left", "right", "up", "down", "ctrl-end", "ctrl-meta-2", "select-all", "meta-f", "meta-g", "meta-shift-g", "meta-l", "escape"]);
     }
 
     #[test]

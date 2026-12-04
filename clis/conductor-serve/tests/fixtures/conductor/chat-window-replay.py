@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 import composer_attachments_fixture as composer_attachments
+import composer_controls_fixture as composer_controls_proof
 from claude_usage_fixture import verify_usage_capture, verify_usage_turns
 from discovery_checkpoints import ConductorState, FixtureState, checkpoints
 from discovery_coverage import merge_coverage, read_coverage, save_coverage, summarize_route
@@ -313,8 +314,9 @@ def run(mode, args, cassette, attempt=None):
     voice = getattr(args, "voice", False)
     claude_usage = getattr(args, "claude_usage", False)
     approval_settings = getattr(args, "approval_settings", False)
+    composer_controls = getattr(args, "composer_controls", False)
     codex_loadout = getattr(args, "codex_loadout", None)
-    model_favorites = claude_usage or approval_settings or bool(codex_loadout)
+    model_favorites = claude_usage or approval_settings or composer_controls or bool(codex_loadout)
     file_tree = getattr(args, "file_tree", False)
     attachments = getattr(args, "composer_attachments", False)
     terminal_history = getattr(args, "terminal_history", False)
@@ -355,10 +357,10 @@ def run(mode, args, cassette, attempt=None):
                     git(repository, "worktree", "remove", "--force", str(path))
 
         stack.callback(cleanup)
-        stream_turn = attempt is None and not (queue_resume or terminal_history or stock_claude_retry or stock_claude_queue or mcp or assistant_fork or approval_settings)
+        stream_turn = attempt is None and not (queue_resume or terminal_history or stock_claude_retry or stock_claude_queue or mcp or assistant_fork or approval_settings or composer_controls)
         model = {"default_model": "gpt-5.6-terra"} if terra_default else {}
         seed_profile(fixture, repository, args.repository, queue_resume or composer or stock_claude_queue,
-                     stream_turn=stream_turn or assistant_fork or approval_settings, **model)
+                     stream_turn=stream_turn or assistant_fork or approval_settings or composer_controls, **model)
         if terra_default:
             (fixture / "native/fixture-agent/verify-terra-default").touch()
         if file_tree:
@@ -396,6 +398,7 @@ def run(mode, args, cassette, attempt=None):
             (agent / "closed-transcript").touch()
             (agent / "stock-profile").touch()
         state_context = FixtureState(fixture / "native/conductor.db", repository, worktrees, pinned_commit, git)
+        seeded_checkout = composer_controls_proof.seed_draft_workspace(state_context) if composer_controls else None
         if stock_claude_retry or stock_claude_queue:
             from claude_retry_fixture import configure
 
@@ -427,9 +430,9 @@ def run(mode, args, cassette, attempt=None):
         server.issue_provider = issue_picker.IssueProvider(issues, offline=mode == "replay") if issues else None
         server.restore_issue_branch = mode == "replay" and issues == "linear"
         server.loadout_share = LoadoutShare() if codex_loadout == "share" else None
-        server.recorded_name = recorded_workspace_name(cassette) if mode == "replay" else None
+        server.recorded_name = recorded_workspace_name(cassette) if mode == "replay" and not seeded_checkout else None
         server.worktree_lock = Lock()
-        server.checkout = None
+        server.checkout = seeded_checkout
         server.repository, server.worktrees, server.commit = repository, worktrees, pinned_commit
         Thread(target=server.serve_forever, daemon=True).start()
         stack.callback(server.shutdown)
@@ -449,7 +452,7 @@ def run(mode, args, cassette, attempt=None):
         if model_favorites:
             agent = fixture / "native/fixture-agent"
             shutil.copy2(HERE / "mapper-agent/claude", agent)
-            if approval_settings:
+            if approval_settings or composer_controls:
                 (agent / "claude-signed-out").touch()
             favorites = codex_loadout_favorites(codex_loadout)
             if claude_usage:
@@ -501,6 +504,12 @@ def run(mode, args, cassette, attempt=None):
         if assistant_fork or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments or issues or link_context or todo_mention or voice or snippets:
             composer_ready = (HERE / "mapper-composer-ready.js").read_text()
             expression = f"({expression}) && ({composer_ready})"
+        if snippets == "team" or composer_controls:
+            session_reads = (HERE / "workspace-session-reads.js").read_text()
+            expression = f"({expression}) && ({session_reads})"
+        if seeded_checkout:
+            identity_reads = composer_controls_proof.seeded_identity_reads(state_context.database)
+            expression = f"({identity_reads}) && ({expression})"
         if server.loadout_share:
             share = (HERE / "loadout-share.js").read_text()
             expression = f"({expression}) && ({share})"
@@ -522,7 +531,7 @@ def run(mode, args, cassette, attempt=None):
         if linked_config:
             expression = linked_context.prepare(expression, linked_config)
         if snippet_origin:
-            expression = snippet_fixture.redirect(expression, account_origin, snippet_origin, snippets)
+            expression = snippet_fixture.redirect(expression, account_origin, snippet_origin)
         if voice:
             expression = voice_fixture.prepare(expression)
         prepare = trial / "prepare.js"
@@ -548,6 +557,8 @@ def run(mode, args, cassette, attempt=None):
             script = HERE / "mapper-claude-usage-scripted.lua"
         if approval_settings:
             script = HERE / "mapper-approval-settings-scripted.lua"
+        if composer_controls:
+            script = HERE / "mapper-composer-controls-scripted.lua"
         if codex_loadout:
             script = HERE / "mapper-codex-loadout-scripted.lua"
         if file_tree:
@@ -596,6 +607,8 @@ def run(mode, args, cassette, attempt=None):
         if mcp and not stock_mcp:
             environment["WF_CONDUCTOR_FIXTURE_MCP_CREATE"] = "1"
             environment["WF_CONDUCTOR_FIXTURE_ONE_CHAT"] = "1"
+        if composer_controls:
+            environment["WF_CONDUCTOR_FIXTURE_OPEN_CHAT"] = "1"
         if attempt:
             environment = {name: os.environ[name] for name in
                            ("PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL", "DEVELOPER_DIR",
@@ -696,6 +709,10 @@ def run(mode, args, cassette, attempt=None):
                 if preferences != {"codex_tool_approval_policy": "default", "tool_approvals_enabled": "true"}:
                     raise RuntimeError("The fixture database is missing the approval preferences")
                 proof["preferences"] = preferences
+            (args.out / f"{mode}-proof.json").write_text(json.dumps(proof) + "\n")
+        if composer_controls:
+            database = fixture / "native/conductor.db" if mode == "reference" else None
+            proof = composer_controls_proof.verify_idle(fixture / "native/fixture-agent", database)
             (args.out / f"{mode}-proof.json").write_text(json.dumps(proof) + "\n")
         if codex_loadout:
             provider_turns = 0
@@ -1158,6 +1175,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--claude-usage", action="store_true", help="compare Sonnet tab switches and context usage on stock and replay")
     modes.add_argument("--approval-settings", action="store_true", help="compare provider settings and saved approval choices")
+    modes.add_argument("--composer-controls", action="store_true", help="compare composer menus and the unsent draft")
     modes.add_argument("--codex-loadout", choices=LOADOUT_MODES, help="compare a Codex Terra favorite on stock and replay")
     modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
     modes.add_argument("--snippets", choices=snippet_fixture.MODES)
@@ -1231,11 +1249,13 @@ def main():
         annotate_terminal_capture(cassette, replay_cassette, terminals=1 if args.current_terminal else 2)
         subprocess.run(["wf", "mimic", "verify", replay_cassette, "--files"], check=True)
         cassette = replay_cassette
-    if args.claude_usage or args.approval_settings or args.codex_loadout:
+    if args.claude_usage or args.approval_settings or args.codex_loadout or args.composer_controls:
         derived = args.out / "model-replay-cassette"
         if args.codex_loadout:
             def verify(rows):
                 verify_loadout_capture(rows, args.codex_loadout)
+        elif args.composer_controls:
+            verify = composer_controls_proof.verify_capture
         else:
             verify = verify_usage_capture if args.claude_usage else verify_approval_capture
         prepare_model_replay(cassette, derived, secrets["conductor_api_token"], verify)

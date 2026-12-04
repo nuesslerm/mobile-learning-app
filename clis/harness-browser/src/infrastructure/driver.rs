@@ -145,6 +145,7 @@ fn absolute(path: &str) -> String {
 fn dom_key(key: Key) -> &'static str {
     match key {
         Key::Enter => "Enter",
+        Key::ShiftEnter => "Shift+Enter",
         Key::Backspace => "Backspace",
         Key::Tab => "Tab",
         Key::Left => "ArrowLeft",

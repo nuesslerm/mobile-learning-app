@@ -22,6 +22,7 @@ from threading import Thread
 from urllib.parse import urlsplit
 
 import composer_attachments_fixture as composer_attachments
+import composer_controls_fixture as composer_controls_proof
 import fixture_http
 from fixture_process import renderer_input, run_fixture
 import issue_picker_fixture as issue_picker
@@ -217,6 +218,7 @@ def main():
     scenarios.add_argument("--workspace-fork", action="store_true")
     scenarios.add_argument("--claude-usage", action="store_true")
     scenarios.add_argument("--approval-settings", action="store_true")
+    scenarios.add_argument("--composer-controls", action="store_true")
     scenarios.add_argument("--codex-loadout", choices=LOADOUT_MODES)
     scenarios.add_argument("--terminal-attachment", action="store_true")
     scenarios.add_argument("--terra-default", action="store_true", help="send and reopen in a chat configured to default to Terra")
@@ -278,9 +280,9 @@ def main():
         shutil.copy2(HERE / provider_fixture / "codex", agent)
         if args.mcp_status:
             (agent / "mcp-status-mode").write_text(args.mcp_status)
-        if args.claude_usage or args.approval_settings or args.codex_loadout == "replace-agent":
+        if args.claude_usage or args.approval_settings or args.composer_controls or args.codex_loadout == "replace-agent":
             shutil.copy2(HERE / "mapper-agent/claude", agent)
-        if args.approval_settings:
+        if args.approval_settings or args.composer_controls:
             (agent / "claude-signed-out").touch()
         if args.closed_transcript or args.assistant_fork or args.workspace_fork:
             (agent / "closed-transcript").touch()
@@ -373,7 +375,7 @@ def main():
         ], {"C1_FIXTURE_EXEC_SECRET": shared_secret, "GIT_CONFIG_NOSYSTEM": "1", "PATH": os.pathsep.join((str(agent), env["PATH"]))})
         ready(executor, "executor", rb'"event"\s*:\s*"(attached)"')
         account_fixture = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Account))
-        account_fixture.model_favorites = args.claude_usage or args.approval_settings or bool(args.codex_loadout)
+        account_fixture.model_favorites = args.claude_usage or args.approval_settings or args.composer_controls or bool(args.codex_loadout)
         account_fixture.issue_provider = issue_picker.IssueProvider(args.issue_picker) if args.issue_picker else None
         account_fixture.snippets = snippet_fixture.Snippets(args.snippets) if args.snippets else None
         account_fixture.loadout_share = LoadoutShare() if args.codex_loadout == "share" else None
@@ -430,6 +432,8 @@ def main():
             workflow = "mapper-claude-usage"
         if args.approval_settings:
             workflow = "mapper-approval-settings"
+        if args.composer_controls:
+            workflow = "mapper-composer-controls"
         if args.codex_loadout:
             workflow = "mapper-codex-loadout"
         if args.terminal_attachment:
@@ -492,6 +496,7 @@ def main():
         scripted_tabs = None
         scripted_workspaces = None
         scripted_loadout = None
+        capture_kind = "mcp" if args.mcp_status else "composer-controls" if args.composer_controls else None
         for label in ("scripted", "reopened"):
             native, native_port = start_native("native-" + label)
             gateway, listener = gateway_at("gateway-" + label, native_port)
@@ -534,9 +539,9 @@ def main():
                 environment["WF_CONDUCTOR_FIXTURE_TRANSCRIPT"] = args.closed_transcript
             with (output / f"{label}.json").open("w") as report:
                 with contextlib.ExitStack() as renderer:
-                    if args.mcp_status:
+                    if capture_kind:
                         proxy_address = renderer.enter_context(fixture_http.proxy(
-                            "reference", output, f"http://{listener}", f"{label}-mcp",
+                            "reference", output, f"http://{listener}", f"{label}-{capture_kind}",
                             mask=f"{folder.resolve()}=/fixture/trial,{folder}=/fixture/trial,{root}=/fixture/reference",
                         ))
                         command[command.index("--listener") + 1] = proxy_address.removeprefix("http://")
@@ -577,6 +582,11 @@ def main():
             result = json.loads((output / f"{label}.json").read_text())
             assert result["ok"] and result["nativePort"] is None
             assert result["offscreen"]["offscreen"] and not result["offscreen"]["windowVisible"]
+            if capture_kind:
+                corpus = output / f"{label}-{capture_kind}-http-cassette"
+                if not json.loads((output / f"reference-{label}-{capture_kind}-http-proof.json").read_text())["ok"]:
+                    raise RuntimeError(f"Mimic could not record the {label} {capture_kind} exchange")
+                subprocess.run([binaries / "wf", "mimic", "verify", corpus, "--files"], check=True, stdout=subprocess.DEVNULL)
             if workflow == "mapper":
                 with contextlib.closing(sqlite3.connect(native_db)) as db:
                     assert db.execute("SELECT codex_thinking_level FROM sessions").fetchall() == [("medium",)]
@@ -613,11 +623,7 @@ def main():
             if args.mcp_status:
                 is_first = label == "scripted"
                 verify_mcp_provider(agent / "turns.jsonl", 2 if is_first else 4)
-                cassette = output / f"{label}-mcp-http-cassette"
-                if not json.loads((output / f"reference-{label}-mcp-http-proof.json").read_text())["ok"]:
-                    raise RuntimeError(f"Mimic could not record the {label} MCP exchange")
-                proof = verify_mcp_cassette(cassette, args.mcp_status)
-                subprocess.run([binaries / "wf", "mimic", "verify", cassette, "--files"], check=True, stdout=subprocess.DEVNULL)
+                proof = verify_mcp_cassette(corpus, args.mcp_status)
                 (output / f"{label}-proof.json").write_text(json.dumps({**proof, "providerTurns": 0}) + "\n")
                 tabs = open_tab_state(native_db, state, provider_turns=0, chat_count=1)
                 if is_first:
@@ -676,11 +682,25 @@ def main():
                 assert approval_preferences(native_db) == {
                     "codex_tool_approval_policy": "default", "tool_approvals_enabled": "true",
                 }
+            if args.composer_controls:
+                proof = composer_controls_proof.verify_idle(agent, native_db)
+                rows = [json.loads(line) for line in (corpus / "interactions.jsonl").read_text().splitlines()]
+                chats = open_tab_state(native_db, state, provider_turns=0)
+                if label == "scripted":
+                    scripted_tabs = chats
+                    proof.update(composer_controls_proof.verify_capture(rows))
+                else:
+                    assert chats == scripted_tabs
+                    composer_controls_proof.verify_unshared_draft(rows)
+                (output / f"{label}-proof.json").write_text(json.dumps(proof) + "\n")
 
         if args.tab_reset:
             assert not (agent / "turns.log").exists()
             print(json.dumps({"ok": True, "tabReset": True, "chats": 3, "providerTurns": 0,
                               "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.composer_controls:
+            print(json.dumps({"ok": True, **proof, "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if args.queue_resume:
             print(json.dumps({"ok": True, "queueResume": True, "providerTurns": 2, "interrupts": 1,

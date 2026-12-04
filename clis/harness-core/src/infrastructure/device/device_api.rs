@@ -223,7 +223,7 @@ pub static COMMANDS: &[Command] = &[
     Command {
         name: "press_key",
         maestro: Some("pressKey"),
-        params: &[pos("key", Kind::Enum(&["Enter", "Backspace", "Tab", "Remote Dpad Left", "Remote Dpad Right", "Remote Dpad Up", "Remote Dpad Down", "Ctrl+End", "Ctrl+Meta+2", "Select all", "Meta+F", "Meta+G", "Meta+Shift+G", "Meta+L", "Escape"]), "case-insensitive"), OPTIONAL, LABEL],
+        params: &[pos("key", Kind::Enum(&["Enter", "Shift+Enter", "Backspace", "Tab", "Remote Dpad Left", "Remote Dpad Right", "Remote Dpad Up", "Remote Dpad Down", "Ctrl+End", "Ctrl+Meta+2", "Select all", "Meta+F", "Meta+G", "Meta+Shift+G", "Meta+L", "Escape"]), "case-insensitive"), OPTIONAL, LABEL],
         platforms: Platforms::Both,
         action: true,
         surface: Surface::Both,

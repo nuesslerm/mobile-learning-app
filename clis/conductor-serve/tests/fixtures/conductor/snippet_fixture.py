@@ -43,18 +43,13 @@ def cached_organizations(token, origin, mode):
                       separators=(",", ":"))
 
 
-def redirect(source, account_origin, snippet_origin, mode):
+def redirect(source, account_origin, snippet_origin):
     script = """
 (() => {
   const bridge = window.__CONDUCTOR_DESKTOP_INTERNALS__;
   if (!bridge?.invoke) return false;
   const invoke = bridge.invoke;
   bridge.invoke = async function(command, args, options) {
-    if (__TEAM__ && command === "plugin:sql|select" &&
-        args.query.startsWith("SELECT * FROM sessions WHERE (workspace_id IN (?,?))") &&
-        args.values.length === 2 && args.values[0] === args.values[1]) {
-      args = {...args, query: args.query.replace("IN (?,?)", "IN (?)"), values: args.values.slice(0, 1)};
-    }
     if (command === "plugin:http|fetch") {
       const url = new URL(args.clientConfig.url);
       if (url.origin === __ACCOUNT__ && url.pathname.includes("/prompt-snippets")) {
@@ -67,8 +62,7 @@ def redirect(source, account_origin, snippet_origin, mode):
   return true;
 })()
 """
-    script = (script.replace("__TEAM__", json.dumps(mode == "team"))
-              .replace("__ACCOUNT__", json.dumps(account_origin))
+    script = (script.replace("__ACCOUNT__", json.dumps(account_origin))
               .replace("__SNIPPETS__", json.dumps(snippet_origin)))
     return f"({source}) && ({script})"
 

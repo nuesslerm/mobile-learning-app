@@ -5242,3 +5242,7 @@ One local team run per mode, zero planner calls. The 55-input journey took 34.6 
 ### 2026-12-04 — Compare MCP status and forced refresh
 
 One local stock, offline and RCA journey per status, zero planner calls. The empty, configured and error journeys took 3.6 s, 3.7 s and 3.6 s on stock, 3.2 s, 2.6 s and 4.0 s offline, and 2.4 s, 2.6 s and 2.6 s on RCA. RCA reopen took 1.2–1.3 s per state. Reuse the same browser journey across variants and verify both terminal replies in the cassette. The native companion must exit cleanly before the RCA restart leg reuses its profile.
+
+### 2026-12-04 — Compare composer menus and the Shift–Enter draft
+
+One local stock, offline and RCA journey, zero planner calls. The stock and offline menu checks passed 19 inputs in 12.0 s and 11.6 s. RCA passed 21 inputs in 12.5 s, then reopened the original draft with three inputs in 1.0 s. The browser integration check took 4.91 s and confirmed a trusted Shift–Enter inserts a newline. Reuse the same menu journey across modes and keep draft content checks in the renderer.
