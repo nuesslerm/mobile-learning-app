@@ -262,3 +262,62 @@ with tempfile.TemporaryDirectory() as work:
         .unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
 }
+
+#[test]
+fn given_combined_mimic_setup_when_requested_then_both_installers_use_one_sudo_invocation() {
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src/infrastructure/ios/device_network.py");
+    let test = r#"
+from argparse import Namespace
+import runpy, subprocess, sys
+from unittest.mock import patch
+
+setup = runpy.run_path(sys.argv[1])["setup"]
+args = Namespace(service="Wi-Fi", noninteractive=True, transparent_helper_source="transparent fixture")
+with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
+    assert setup(args) == 0
+    run.assert_called_once()
+    command = run.call_args.args[0]
+    assert command[:5] == ["/usr/bin/sudo", "-n", "/usr/bin/python3", "-I", "-c"]
+    assert command[6:8] == ["--install", "Wi-Fi"]
+    assert "def handle(" in command[8] and "func networkProxy(" in command[9]
+    assert command[10:] == ["transparent fixture"]
+
+from contextlib import redirect_stdout
+from io import StringIO
+import json, os, stat, tempfile
+from pathlib import Path
+from types import SimpleNamespace
+installer = runpy.run_path(str(Path(sys.argv[1]).with_name("managed_proxy.py")))["main"]
+with tempfile.TemporaryDirectory() as work:
+    # Drive the elevated program with a private stand-in for its root-owned state directory.
+    class State:
+        def mkdir(self, **options):
+            pass
+        def lstat(self):
+            return SimpleNamespace(st_mode=stat.S_IFDIR | 0o700, st_uid=0)
+        def __truediv__(self, path):
+            return Path(work) / path
+
+    out = StringIO()
+    with patch.dict(installer.__globals__, {"STATE": State(), "settings": lambda name: None}), \
+         patch.dict(os.environ, {"SUDO_USER": "fixture"}), patch.object(os, "geteuid", return_value=0), \
+         patch.object(sys, "platform", "darwin"), patch.object(sys, "argv", ["-c", *command[6:]]), \
+         patch.object(subprocess, "run") as run, redirect_stdout(out):
+        with patch.dict(installer.__globals__, {"install_file": lambda *args: None}):
+            installer()
+        run.assert_called_once()
+        assert run.call_args.args[0] == [
+            "/usr/bin/python3", "-I", "-c", "transparent fixture", "--install", "transparent fixture"
+        ]
+    assert json.loads(out.getvalue()) == {
+        "schema": "mimic-setup/1", "ok": True, "service": "Wi-Fi", "transparent": True, "managed_proxy": True,
+    }
+"#;
+    let result = std::process::Command::new("python3")
+        .args(["-I", "-B", "-c", test])
+        .arg(source)
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}

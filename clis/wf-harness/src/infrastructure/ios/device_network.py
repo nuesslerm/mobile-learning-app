@@ -109,24 +109,30 @@ def proxy_snapshot(file):
     return value
 
 
+def setup_schema(args):
+    return "mimic-setup/1" if args.transparent_helper_source else "mimic-proxy-setup/1"
+
+
 def setup(args):
     source = Path(__file__).with_name("managed_proxy.py").read_text()
     swift = Path(__file__).with_name("network_proxy.swift").read_text()
     sudo = ["/usr/bin/sudo"]
     if args.noninteractive:
         sudo.append("-n")
-    result = subprocess.run([*sudo, "/usr/bin/python3", "-I", "-c", source,
-                             "--install", args.service, source, swift])
+    install = ["/usr/bin/python3", "-I", "-c", source, "--install", args.service, source, swift]
+    if args.transparent_helper_source:
+        install.append(args.transparent_helper_source)
+    result = subprocess.run([*sudo, *install])
     if result.returncode:
-        print(json.dumps({"schema": "mimic-proxy-setup/1", "ok": False,
-                          "error": "Managed proxy setup failed. See the installer diagnostics."}))
+        print(json.dumps({"schema": setup_schema(args), "ok": False,
+                          "error": "Mimic setup failed. See the installer diagnostics."}))
     return result.returncode
 
 
 def managed_proxy(args):
     helper = "/Library/PrivilegedHelperTools/wf-mimic-ios-proxy.py"
     service_flag = "wifi" if args.service.casefold() == "wi-fi" else args.service
-    setup_hint = f"Run wf mimic proxy setup --service {service_flag!r}"
+    setup_hint = f"Run wf mimic setup --service {service_flag!r}"
     request = {"action": args.action, "service": args.service, "session": args.managed_session}
     if args.action == "set":
         request["address"] = args.address
@@ -186,6 +192,7 @@ def main():
             installer = sub.add_parser("setup")
             installer.add_argument("--service", default="Wi-Fi")
             installer.add_argument("--noninteractive", action="store_true")
+            installer.add_argument("--transparent-helper-source", help=argparse.SUPPRESS)
         for action in actions:
             child = sub.add_parser(action)
             child.add_argument("--device", required=True)
@@ -200,7 +207,7 @@ def main():
     args = parser.parse_args()
     if args.action == "setup":
         if sys.platform != "darwin":
-            print(json.dumps({"schema": "mimic-proxy-setup/1", "ok": False, "error": "Managed proxy setup requires macOS"}))
+            print(json.dumps({"schema": setup_schema(args), "ok": False, "error": "Mimic setup requires macOS"}))
             return 1
         return setup(args)
     result = {"platform": "ios", "command": args.command, "action": args.action, "device": args.device}

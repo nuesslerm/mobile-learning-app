@@ -86,6 +86,7 @@ Commands:
   electron conductor prepare <fixture-dir>  Prepare a private copy of pinned Conductor Desktop
   electron conductor run <mode> <fixture-dir> <script.lua>  Drive the fixture through the browser harness
   proxy [options] --upstream <url> --out <file>  Observe the native T3 mobile app against its own server
+  setup [--service <name>]        Install both macOS proxy helpers with one administrator authorization
   proxy setup [--service <name>]  Install the scoped macOS managed simulator proxy helper
   proxy record [options] --set <dir> --upstream <url>  Record a client against its server as a replayable cassette set
   proxy replay [options] <set>  Answer an unmodified client from a cassette set, with no server

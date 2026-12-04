@@ -98,9 +98,28 @@ fn finish(schema: &str, done: Done) -> Option<i32> {
     Some(code)
 }
 
+fn setup(args: &[String], include_transparent: bool) -> Option<i32> {
+    let setup = parse_spec(args, &PROXY_SETUP)?;
+    let service = proxy_session_verb::mac_service_name(setup.val("service").unwrap_or("wifi"));
+    let mut command = std::process::Command::new("wf");
+    command.args(["ios", "proxy", "setup", "--service", service]);
+    if setup.flag("noninteractive") {
+        command.arg("--noninteractive");
+    }
+    if include_transparent {
+        command.args(["--transparent-helper-source", electron::PF_LEASE_SOURCE]);
+    }
+    let schema = if include_transparent { "mimic-setup/1" } else { "mimic-proxy-setup/1" };
+    match command.status() {
+        Ok(status) => Some(status.code().unwrap_or(1)),
+        Err(error) => finish(schema, Err(fail(error.to_string(), "make wf available on PATH"))),
+    }
+}
+
 pub fn run(args: &[String]) -> Option<i32> {
     let (verb, rest) = args.split_first()?;
     match verb.as_str() {
+        "setup" => setup(rest, true),
         "coverage" => coverage_verb::coverage(rest),
         "scan-release" => release_scan::run(rest),
         "track" => coverage_verb::track(rest),
@@ -127,19 +146,7 @@ pub fn run(args: &[String]) -> Option<i32> {
             electron::run(profile, args)
         }
         "proxy" => match rest.split_first() {
-            Some((sub, more)) if sub == "setup" => {
-                let setup = parse_spec(more, &PROXY_SETUP)?;
-                let service = proxy_session_verb::mac_service_name(setup.val("service").unwrap_or("wifi"));
-                let mut command = std::process::Command::new("wf");
-                command.args(["ios", "proxy", "setup", "--service", service]);
-                if setup.flag("noninteractive") {
-                    command.arg("--noninteractive");
-                }
-                match command.status() {
-                    Ok(status) => Some(status.code().unwrap_or(1)),
-                    Err(error) => finish("mimic-proxy-setup/1", Err(fail(error.to_string(), "make wf available on PATH"))),
-                }
-            }
+            Some((sub, more)) if sub == "setup" => setup(more, false),
             Some((sub, more)) if sub == "record" => finish("mimic-proxy-record/1", proxy_record_verb::record_verb(&parse_spec(more, &PROXY_RECORD)?)),
             Some((sub, more)) if sub == "replay" => finish("mimic-proxy-replay/1", proxy_replay_verb::replay_verb(&parse_spec(more, &PROXY_REPLAY)?)),
             Some((sub, more)) if sub == "restore" => finish("mimic-proxy-restore/1", proxy_session_verb::restore(&parse_spec(more, &PROXY_RESTORE)?)),

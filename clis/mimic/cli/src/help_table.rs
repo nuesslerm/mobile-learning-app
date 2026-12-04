@@ -2,6 +2,7 @@
 //! `(command path, bare invocation prints the help to stderr and exits 1, help text)`.
 pub const HELP: &[(&str, bool, &str)] = &[
     ("mimic", true, include_str!("help/wf__mimic.txt")),
+    ("mimic setup", false, include_str!("help/wf__mimic__setup.txt")),
     ("mimic record", false, include_str!("help/wf__mimic__record.txt")),
     ("mimic replay", false, include_str!("help/wf__mimic__replay.txt")),
     ("mimic diff", false, include_str!("help/wf__mimic__diff.txt")),

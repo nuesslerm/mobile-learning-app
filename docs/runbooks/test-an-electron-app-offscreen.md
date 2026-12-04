@@ -52,10 +52,10 @@ jq -e '.ok and (.nativePort == null) and
 On macOS, `--transparent` routes the fixture through a temporary PF lease and requires the Mimic loopback helper. Set it up before your first transparent run.
 
 ```sh
-wf mimic conductor setup-transparent
+wf mimic setup
 ```
 
-Setup asks for administrator authentication, puts a root-owned copy in `/Library/PrivilegedHelperTools`, and grants your account passwordless access to that exact command. Transparent runs use the helper without relying on the sudo cache. Run setup again to update the installed copy after a helper change.
+Setup asks for administrator authentication once, installs both root-owned helpers in `/Library/PrivilegedHelperTools`, and grants your account passwordless access to those exact helpers. Transparent runs use the loopback helper without relying on the sudo cache. Use `wf mimic conductor setup-transparent` if you only need the desktop helper.
 
 The native Conductor CI workflow currently uses explicit routing. For a transparent CI leg, add `wf mimic conductor setup-transparent --noninteractive` after building Mimic on the macOS runner. Use `sudo -n -k /usr/bin/python3 -I /Library/PrivilegedHelperTools/wf-mimic-loopback.py </dev/null` to check that the helper starts and releases its loopback alias without cached credentials.
 

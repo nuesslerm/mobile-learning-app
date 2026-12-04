@@ -4,7 +4,7 @@ use wf_kit::args::{parse_spec, Positional, Spec};
 
 use super::{fail, finish};
 
-const PF_LEASE_SOURCE: &str = include_str!("pf_lease.py");
+pub(super) const PF_LEASE_SOURCE: &str = include_str!("pf_lease.py");
 const PREPARE: Spec = Spec {
     positional: Positional::Exactly(1),
     values: &["app"],

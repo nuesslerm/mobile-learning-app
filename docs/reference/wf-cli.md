@@ -4473,6 +4473,7 @@ Commands:
   electron conductor prepare <fixture-dir>  Prepare a private copy of pinned Conductor Desktop
   electron conductor run <mode> <fixture-dir> <script.lua>  Drive the fixture through the browser harness
   proxy [options] --upstream <url> --out <file>  Observe the native T3 mobile app against its own server
+  setup [--service <name>]        Install both macOS proxy helpers with one administrator authorization
   proxy setup [--service <name>]  Install the scoped macOS managed simulator proxy helper
   proxy record [options] --set <dir> --upstream <url>  Record a client against its server as a replayable cassette set
   proxy replay [options] <set>  Answer an unmodified client from a cassette set, with no server
@@ -5623,6 +5624,22 @@ Exit 0 clean, 1 a connection failed, 2 a usage or environment error.
 ```
 
 </details>
+
+### `wf mimic setup`
+
+```text
+Usage: wf mimic setup [--service <Mac network service>] [--noninteractive]
+
+Install the transparent desktop and managed simulator proxy helpers together
+on macOS with one administrator authorization. Subsequent capture and restore
+commands use their scoped helpers without a password prompt.
+
+The managed simulator helper defaults to wifi, the macOS Wi-Fi service.
+Use --service to select a custom macOS network service. On hosted macOS CI,
+pass --noninteractive when the runner already has sudo access.
+
+Output (schema mimic-setup/1): {ok, service, transparent, managed_proxy} or {ok: false, error}.
+```
 
 ### `wf mimic proxy setup`
 

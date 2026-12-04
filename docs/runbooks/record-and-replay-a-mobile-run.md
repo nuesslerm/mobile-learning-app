@@ -157,7 +157,7 @@ The key stays in Mimic's process. `gaps.intercepted` counts approved connections
 
 ### Manage a simulator session with Mimic
 
-Run `wf mimic proxy setup` on the Mac before the first managed simulator capture. The default `wifi` selects the macOS Wi-Fi service. Pass `--service <name>` if the simulator uses a different network service. Setup asks for administrator authentication once for the current account and scopes the helper to that service. On a GitHub-hosted macOS runner with sudo access, pass `--noninteractive` in the job that uses managed capture.
+Run `wf mimic setup` on the Mac before the first managed simulator capture. It installs both the transparent desktop helper and the managed simulator helper with one administrator authorization. Use `wf mimic proxy setup` when you only need the simulator helper. The default `wifi` selects the macOS Wi-Fi service. Pass `--service <name>` if the simulator uses a different network service. Setup asks for administrator authentication once for the current account and scopes the helper to that service. On a GitHub-hosted macOS runner with sudo access, pass `--noninteractive` in the job that uses managed capture.
 
 Pass `--device <UDID> --proxy-service wifi --allow-host-proxy` to explicit record or replay on Wi-Fi. Use the same name you chose at setup for a custom service. The installed helper applies loopback settings and keeps the original HTTP and HTTPS settings in a protected journal. The per-user journal under `$XDG_STATE_HOME/wf/mimic-proxy` (default `~/.local/state/wf/mimic-proxy`) tracks simulator trust and recovery. The ready file is written after both are configured. Complete any active session before installing or changing the selected service.
 

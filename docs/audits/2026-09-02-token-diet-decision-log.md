@@ -5322,3 +5322,7 @@ One setup help invocation took 0.20 s, the helper's scope and restore test took 
 ### 2026-12-04 — Check the managed proxy service spelling
 
 Four local setup calls through a stubbed iOS adapter took 0.52 s total with zero planner calls. The default, `wifi` and the existing `Wi-Fi` spelling reached the same macOS service. A custom service name passed through unchanged. The two managed recovery flows took 2.88 s, including recording with `wifi` and restoring with `Wi-Fi` after a forced stop.
+
+### 2026-12-04 — Check combined Mimic proxy setup
+
+The setup help returned in 0.18 s with zero planner calls. The iOS setup flow verified one sudo invocation and both installers inside it. The CLI help suite passed in 2.71 s. Make the combined command the default setup path and keep the individual commands for single-helper jobs. Non-interactive setup on the development Mac returned the expected authorization error before installing either helper.

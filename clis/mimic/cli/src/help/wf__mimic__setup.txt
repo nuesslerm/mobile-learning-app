@@ -1,0 +1,11 @@
+Usage: wf mimic setup [--service <Mac network service>] [--noninteractive]
+
+Install the transparent desktop and managed simulator proxy helpers together
+on macOS with one administrator authorization. Subsequent capture and restore
+commands use their scoped helpers without a password prompt.
+
+The managed simulator helper defaults to wifi, the macOS Wi-Fi service.
+Use --service to select a custom macOS network service. On hosted macOS CI,
+pass --noninteractive when the runner already has sudo access.
+
+Output (schema mimic-setup/1): {ok, service, transparent, managed_proxy} or {ok: false, error}.

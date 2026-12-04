@@ -97,8 +97,8 @@ def main():
     journal = STATE / "restore.json"
     with (STATE / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if sys.argv[1:2] == ["--install"] and len(sys.argv) == 5:
-            _, _, service, helper_source, swift_source = sys.argv
+        if sys.argv[1:2] == ["--install"] and len(sys.argv) in (5, 6):
+            _, _, service, helper_source, swift_source, *transparent = sys.argv
             owner = os.environ.get("SUDO_USER", "")
             if not re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_-]*", owner) or owner == "root":
                 raise ValueError("Run setup with sudo from the account that will use the helper")
@@ -110,7 +110,17 @@ def main():
             install_file(STATE / "service", service.encode(), 0o600)
             rule = f"{owner} ALL=(root) NOPASSWD: /usr/bin/python3 -I {HELPER}\n"
             install_file(SUDOERS, rule.encode(), 0o440, ("/usr/sbin/visudo", "-cf"))
-            print(json.dumps({"schema": "mimic-proxy-setup/1", "ok": True, "service": service}))
+            result = {"schema": "mimic-proxy-setup/1", "ok": True, "service": service}
+            if transparent:
+                try:
+                    subprocess.run(
+                        ["/usr/bin/python3", "-I", "-c", transparent[0], "--install", transparent[0]],
+                        stdout=subprocess.DEVNULL, check=True, cwd="/", timeout=30,
+                    )
+                except (OSError, subprocess.SubprocessError) as error:
+                    raise ValueError("The managed helper is installed. Transparent helper setup failed.") from error
+                result.update(schema="mimic-setup/1", transparent=True, managed_proxy=True)
+            print(json.dumps(result))
         elif len(sys.argv) == 1:
             raw = sys.stdin.buffer.read(4097)
             if len(raw) > 4096:
