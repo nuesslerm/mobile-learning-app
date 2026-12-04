@@ -38,14 +38,7 @@ fn history(args: &[String]) -> Option<i32> {
             None if parsed.val("ci-run").is_some() || parsed.val("profile").is_some() => return Err("--ci-run and --profile require --import".into()),
             None => 0,
         };
-        let mut shared = 0;
-        if parsed.flag("share") {
-            let work = ci_db::Working::fetch()?;
-            shared = frame_history::copy(&work.connect()?, &path, true)?;
-            if shared > 0 {
-                work.publish("ci db: share local frame benchmarks")?;
-            }
-        }
+        let shared = if parsed.flag("share") { share_history(&path)? } else { 0 };
         let sync = if parsed.flag("sync") { sync_history(&conn)? } else { Value::Null };
         let rows = ci_db::query(&conn, "SELECT SOURCE, PLATFORM, PROFILE, COUNT(*) AS METRICS, COUNT(DISTINCT RUN_KEY) AS RUNS FROM APP_FRAME_METRICS GROUP BY SOURCE, PLATFORM, PROFILE ORDER BY SOURCE, PLATFORM, PROFILE")?;
         Ok(json!({ "ok": true, "database": path, "imported": imported, "sync": sync, "shared": shared, "series": rows }))
@@ -54,6 +47,26 @@ fn history(args: &[String]) -> Option<i32> {
         Ok(result) => { println!("{result}"); Some(0) }
         Err(error) => { println!("{}", json!({ "ok": false, "error": error })); Some(1) }
     }
+}
+
+fn share_history(path: &std::path::Path) -> Result<usize, String> {
+    use wf_bucket::{ci_db, frame_history};
+    let attempt = || {
+        let work = ci_db::Working::fetch()?;
+        let shared = frame_history::copy(&work.connect()?, path, true)?;
+        if shared > 0 {
+            work.publish("ci db: share local frame benchmarks")?;
+        }
+        Ok(shared)
+    };
+    let mut result = attempt();
+    for _ in 0..2 {
+        if !result.as_ref().is_err_and(|error: &String| error.contains("changed while preparing the update")) {
+            break;
+        }
+        result = attempt();
+    }
+    result
 }
 
 fn sync_history(conn: &wf_bucket::ci_db::Connection) -> Result<Value, String> {

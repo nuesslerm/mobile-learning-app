@@ -1933,6 +1933,11 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: wf ci cache-misses --send
       # what CI used to send to HEALTH_RPT (test runs, usage of the commands): the jobs' rows into the sealed CI database on refs/wf/state
+      - uses: ./.github/actions/install-test-deps
+        if: ${{ vars.CI_DASHBOARD_OPENCODE_MODEL != '' && (inputs.stages == 'e2e' || inputs.area == 'mobile') }}
+        continue-on-error: true
+        with:
+          opencode: 'true'
       - name: Generate the CI observation
         if: ${{ vars.CI_DASHBOARD_OPENCODE_MODEL != '' && (inputs.stages == 'e2e' || inputs.area == 'mobile') }}
         continue-on-error: true
