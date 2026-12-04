@@ -71,7 +71,7 @@ never touched:
 git fetch origin dev && git worktree add -f "$SCRATCH/report-wt" origin/dev && cd "$SCRATCH/report-wt"
 # edit the two files, then:
 git add -A && env -u CLAUDE_CODE_REMOTE git commit -m "Test report: <n> runs (<p> passed, <f> failed, <e> errored) [skip ci]"
-git push origin HEAD:dev   # on a rejected push: git fetch origin dev && git rebase origin/dev, then push again
+git push origin HEAD:dev   # on a rejected push: git fetch origin dev && git merge origin/dev, then push again
 cd - && git worktree remove "$SCRATCH/report-wt"
 ```
 

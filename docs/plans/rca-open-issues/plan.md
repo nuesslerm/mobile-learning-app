@@ -269,7 +269,7 @@ CI budget: 8-10 min (rca) plus the `wf rca` e2e if its inputs change; do not tou
 
 Why "fixes first, split after" for steps 1-13: the split's R6-R8 mostly move `rs` construction, env reads and fs calls (`app.rs`, `diff.rs` file reads, `runs.rs` host), while steps 4-7, 9 and 12 edit `core` use cases and ports that R6-R8 do not move, and steps 1, 3, 5 and 13 are small route edits whose tests become the safety net for the move. The only steps that conflict with moving code are 1 (the `expand` fs read, which R8 puts behind `WorkspaceFiles`) and 15 (the `RunHost`); step 1 is kept before R8 because the security exposure outweighs a trivial merge, step 15 waits.
 
-Landing rule for every step: `git fetch origin dev && git rebase origin/dev`, lefthook suite, push; confirm the remote head equals the pushed commit before the deployment-verification tier; one step per push; never combine two.
+Landing rule for every step: `git fetch origin dev && git merge origin/dev`, lefthook suite, push; confirm the remote head equals the pushed commit before the deployment-verification tier; one step per push; never combine two.
 
 ## Open questions
 

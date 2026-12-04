@@ -193,7 +193,7 @@ Each CI run publishes a run bundle (`wf test publish`), including a report with 
 
 ## 5. Migration: milestones X0 to X7
 
-Every milestone ends with: the named old scripts and fixtures deleted (or a stated reason not), each consumer replaying cassettes, `verify` green, the run bundle published, the numbers quoted from `wf mimic` output rather than added by hand, and landed on `dev` (`git fetch origin dev && git rebase origin/dev`, lefthook, push; confirm remote head equals pushed commit before any trunk-tied tier). Never delete branches.
+Every milestone ends with: the named old scripts and fixtures deleted (or a stated reason not), each consumer replaying cassettes, `verify` green, the run bundle published, the numbers quoted from `wf mimic` output rather than added by hand, and landed on `dev` (`git fetch origin dev && git merge origin/dev`, lefthook, push; confirm remote head equals pushed commit before any trunk-tied tier). Never delete branches.
 
 ### X0. Core, toy and skeleton (small; a spike's foundation)
 

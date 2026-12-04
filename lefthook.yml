@@ -19,6 +19,11 @@
 # permissions deny entry blocks the `LEFTHOOK=0` env-prefix form — so the agent
 # always runs this hook.
 
+pre-rebase:
+  scripts:
+    keep-dev-history.sh:
+      runner: sh
+
 pre-commit:
   parallel: true
   jobs:

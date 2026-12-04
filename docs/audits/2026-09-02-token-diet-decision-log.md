@@ -5120,3 +5120,7 @@ The last input in one guarded Search run showed 172 matched replies. Four additi
 ### 2026-12-04 — Verify Sonnet queue Stop and Resume
 
 The established Sonnet stock fixture passed 13 browser inputs in 18.8 s with zero live model calls. All 748 native invocations received replies, and the sanitized recording passed readback. The first probe did not parse every resume flag form. After the parser correction, the provider verifier proved the queued follow-up was sent once to the original session, and all three user messages remained in the original Conductor chat. Keep Sonnet as a separate stock variant alongside the existing Codex queue cases.
+
+### 2026-12-04 — Protect the dev branch from local rebases
+
+A disposable Git repository verified that both rebase forms targeting `dev` failed without moving its commit. A feature-branch rebase and a merge into `dev` succeeded. The installed Lefthook guard refused five direct calls at a median 525 ms with zero model calls. Keep the guard scoped to `dev`.

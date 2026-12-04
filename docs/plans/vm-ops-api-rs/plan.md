@@ -457,7 +457,7 @@ Until the dev to main PR merges, a recreated VM provisions main's compose file, 
 
 ## 6. Units
 
-Each unit is one draft-PR-sized change landed on `dev` (`git fetch origin dev && git rebase origin/dev`, lefthook, push). "Sandbox" means the change is checked in the sandbox; landing may still ship vm-ops-api with unchanged behaviour, because any change under `vm-ops-api/` or `backend/Cargo.toml` is in its leg (`wf/deploy.rs:380`). "Deploy" means the done-when reads the VM after the pipeline, once the remote head equals the pushed commit (`docs/solutions/workflow/stale-checkout-mistaken-for-missing-code.md`). Commands run from the repo root.
+Each unit is one draft-PR-sized change landed on `dev` (`git fetch origin dev && git merge origin/dev`, lefthook, push). "Sandbox" means the change is checked in the sandbox; landing may still ship vm-ops-api with unchanged behaviour, because any change under `vm-ops-api/` or `backend/Cargo.toml` is in its leg (`wf/deploy.rs:380`). "Deploy" means the done-when reads the VM after the pipeline, once the remote head equals the pushed commit (`docs/solutions/workflow/stale-checkout-mistaken-for-missing-code.md`). Commands run from the repo root.
 
 Every done-when carries one tag:
 - **[read]**: reads only, from the sandbox (tests, files, GETs to the VM).

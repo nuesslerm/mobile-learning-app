@@ -34,7 +34,7 @@ The scheduled task itself is "Nightly audit clock (daily)" (cron `CRON_TZ=Europe
 1. **Check the earlier fixes first.** For each fix the log lists as applied in the last 7 days, compare the number it promised (minutes per run, CPU-seconds per run, replay ratio of a stage) with the measured numbers of the runs since. A fix that did not help, or made a number worse, is reverted the same night (a revert commit through the normal gate) and logged as such.
 2. **Read the verdict.** Correctness (`hard`) findings first, then cost findings by `wasteSeconds` and by how many runs repeat them. One run's outlier is a note, not a finding to fix.
 3. **Pick at most two fixes**, the largest avoidable cost first, only from what is safe (below). Each fix states the number it should move.
-4. **Land them** through the normal gate: work on `dev` (never a session branch, never delete a branch), run the lefthook suite (never bypass), `git fetch origin dev && git rebase origin/dev`, push; confirm the remote head equals the pushed commit. Deploy is automatic. A later night checks the result (step 1).
+4. **Land them** through the normal gate: work on `dev` (never a session branch, never delete a branch), run the lefthook suite (never bypass), `git fetch origin dev && git merge origin/dev`, push; confirm the remote head equals the pushed commit. Deploy is automatic. A later night checks the result (step 1).
 5. **Record what you cannot fix** in issue #80, section "H. Owner" (#79 is closed), as one new checkbox per problem:
 
    `- [ ] YYYY-MM-DD [audit] what is wrong — evidence (run id, sha or file) — why it was not fixed`

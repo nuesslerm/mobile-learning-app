@@ -154,7 +154,11 @@ step_pnpm() {
 }
 
 step_lefthook() {
-  grep -qs lefthook "$(git rev-parse --git-path hooks/pre-commit)" && return
+  git config --local branch.dev.rebase false || warn "could not set dev to merge on pull"
+  if grep -qs lefthook "$(git rev-parse --git-path hooks/pre-commit)" &&
+     test -x "$(git rev-parse --git-path hooks/pre-rebase)"; then
+    return
+  fi
   pnpm exec lefthook install --force >/dev/null || warn "lefthook install failed"
 }
 
