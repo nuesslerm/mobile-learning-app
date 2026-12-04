@@ -5164,3 +5164,7 @@ One pinned stock closed-chat launch before and after the focus guard passed the 
 ### 2026-12-04 — Match redacted Roundhouse credential cache writes
 
 The first artifact-share replay diverged at a refresh write and reported 12 mismatches. A focused unit test reproduced the mismatch between a valid Roundhouse cache write and its recorded redacted value. It passed after normalization recognized only the Roundhouse cache key and valid cache shape, alongside all 60 existing proxy-core tests. A fresh pair using a canonical fixture path passed all 26 inputs with zero mismatches, upstream connections or replay provider turns. Its loopback fixture verified two version uploads and one unpublish in each lane.
+
+### 2026-12-04 — Reopen artifact comments in replay
+
+The attachment path rule cleared six mismatches from generated folder and timestamp values. The next run reached the artifact but could not select the comment because the recorded reply still used the stock ID. A focused test reproduced the stale ID. All 62 proxy-core tests passed after binding the comment ID from the write. A fresh replay passed 25 inputs with zero mismatches, upstream connections or provider turns. RCA restart preserved the deletion.

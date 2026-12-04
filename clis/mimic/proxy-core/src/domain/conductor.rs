@@ -183,6 +183,16 @@ pub fn sidecar_request_id(value: &Value) -> Option<i64> {
     sidecar_request(value)?["id"].as_i64()
 }
 
+pub(super) fn artifact_comment_ids(value: &Value) -> Option<Vec<String>> {
+    let request = sidecar_request(value)?;
+    if request["method"] != "artifactsSetVersionComments" {
+        return None;
+    }
+    request["params"]["comments"].as_array()?.iter()
+        .map(|comment| comment["id"].as_str().filter(|id| super::bindings::is_uuid(id)).map(str::to_owned))
+        .collect()
+}
+
 pub fn sidecar_reply_id(value: &Value) -> Option<i64> {
     sidecar_response(value)?["id"].as_i64()
 }

@@ -540,6 +540,16 @@ impl Session {
                     self.workspace_requests.bind_whole(to, from);
                     self.request_values.bind_whole(from, to);
                 }
+                if let (Some(from), Some(to)) = (
+                    conductor::artifact_comment_ids(recorded),
+                    conductor::artifact_comment_ids(envelope),
+                ) {
+                    if from.len() == to.len() {
+                        for (recorded, live) in from.iter().zip(&to) {
+                            self.request_values.bind(recorded, live);
+                        }
+                    }
+                }
                 for path in scripts[script].request_bindings.get(&asked_at).into_iter().flatten() {
                     if let (Some(from), Some(to)) = (recorded.pointer(path), envelope.pointer(path)) {
                         self.request_values.learn(from, to);
@@ -1134,6 +1144,44 @@ mod tests {
 
         // Then only the corresponding acknowledgement and response IDs change.
         assert_eq!(sent(&live.due(&scripts, 1, 300)), [ack(40), reply(57), unsolicited]);
+    }
+
+    #[test]
+    fn conductor_reopens_a_recorded_artifact_comment_using_the_live_comment_id() {
+        // Given a comment registered in a recorded write and retrieved by a later read.
+        let recorded_id = "00000000-0000-4000-8000-000000000101";
+        let live_id = "00000000-0000-4000-8000-000000000202";
+        let unrelated = "00000000-0000-4000-8000-000000000303";
+        let rpc = |outer, inner, method: &str, params: Value| json!({
+            "type":"invoke","id":outer,"cmd":"rpc_to_sidecar",
+            "args":{"line":json!({"jsonrpc":"2.0","id":inner,"method":method,"params":params}).to_string()},
+        });
+        let write = |outer, inner, id: &str| rpc(outer, inner, "artifactsSetVersionComments",
+            json!({"artifactId":"fixture","version":2,"comments":[{"id":id,"comment":"One"}]}));
+        let read = |outer, inner| rpc(outer, inner, "artifactsReadComments", json!({"artifactId":"fixture"}));
+        let ack = |outer| json!({"type":"response","id":outer,"ok":true,"result":null});
+        let reply = |inner, id: &str| json!({
+            "type":"event","event":"rpc_from_sidecar",
+            "payload":{"line":json!({"jsonrpc":"2.0","id":inner,"result":{"comments":[
+                {"id":id,"comment":"One"},{"id":unrelated,"comment":"Keep"}
+            ]}}).to_string()},
+        });
+        let (scripts, keys) = script(vec![
+            frame(Dir::C2s, write(2, 10, recorded_id)),
+            frame(Dir::S2c, ack(2)),
+            frame(Dir::C2s, read(3, 11)),
+            frame(Dir::S2c, ack(3)),
+            frame(Dir::S2c, reply(11, recorded_id)),
+        ]);
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+
+        // When the renderer creates its own ID and opens the comment from its attachment.
+        assert!(live.client(&scripts, &Payload::Json(write(40, 57, live_id)), &keys, 1).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 1, 300)), [ack(40)]);
+        assert!(live.client(&scripts, &Payload::Json(read(41, 58)), &keys, 2).is_empty());
+
+        // Then the reply points to the live comment and keeps the unrelated comment unchanged.
+        assert_eq!(sent(&live.due(&scripts, 2, 300)), [ack(41), reply(58, live_id)]);
     }
 
     fn recorded() -> (Vec<Script>, Keys) {
