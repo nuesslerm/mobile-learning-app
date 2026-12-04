@@ -239,6 +239,7 @@ def workspace_outcome(database, repository, worktrees, pinned_commit):
 
 def run(mode, args, cassette, attempt=None):
     terminal_history = getattr(args, "terminal_history", False)
+    send_and_reopen = getattr(args, "send_and_reopen", False)
     stock_queue_scope = getattr(args, "stock_queue_scope", False)
     stock_claude_retry = getattr(args, "stock_claude_retry", False)
     stock_claude_queue = getattr(args, "stock_claude_queue", False)
@@ -323,7 +324,7 @@ def run(mode, args, cassette, attempt=None):
                 "--set", cassette, "--reply-path",
                 f"/fixture/trial={trial},/fixture/conductor={fixture},/fixture/reference={args.repository.parent}",
             ]
-        if assistant_fork:
+        if assistant_fork or send_and_reopen:
             composer_ready = (HERE / "mapper-composer-ready.js").read_text()
             expression = f"({expression}) && ({composer_ready})"
         prepare = trial / "prepare.js"
@@ -337,6 +338,8 @@ def run(mode, args, cassette, attempt=None):
             script = HERE / "claude-queue.lua"
         if terminal_history:
             script = HERE / "terminal-history.lua"
+        if send_and_reopen:
+            script = HERE / "send-and-reopen.lua"
         if stock_mcp:
             script = HERE / f"mcp-status-{stock_mcp}.lua"
         if assistant_fork:
@@ -344,7 +347,7 @@ def run(mode, args, cassette, attempt=None):
         driver = []
         window = ["--offscreen"]
         environment = os.environ.copy()
-        if terminal_history:
+        if terminal_history or send_and_reopen:
             shell = trial / "shell"
             shell.mkdir(mode=0o700)
             (shell / ".zshrc").write_text("PROMPT='fixture%# '\nunset HISTFILE\n")
@@ -778,6 +781,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
     modes.add_argument("--terminal-history", action="store_true", help="capture terminal output retained across panel hide and reopen")
+    modes.add_argument("--send-and-reopen", action="store_true", help="record and replay two streamed reply segments and reopen the same transcript")
     modes.add_argument("--queue-resume", action="store_true", help="record the native queued follow-up scenario")
     modes.add_argument("--stock-queue-scope", action="store_true", help="record native queue isolation across two chat tabs")
     modes.add_argument("--stock-claude-retry", action="store_true", help="record retry of a failed stock Claude turn")

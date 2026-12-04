@@ -70,6 +70,15 @@ impl Bindings {
         if let Some((_, live)) = self.whole_strings.iter().find(|(recorded, _)| recorded == text) {
             return live.clone();
         }
+        if let Some((prefix, remaining)) = text.split_at_checked(36) {
+            if let Some(suffix) = remaining.strip_prefix('-').filter(|suffix| is_uuid(suffix)) {
+                if let Some((_, live)) = self.whole_strings.iter().find(|(recorded, live)| {
+                    recorded == prefix && is_uuid(recorded) && is_uuid(live)
+                }) {
+                    return format!("{live}-{suffix}");
+                }
+            }
+        }
         self.pairs.iter().fold(text.to_string(), |out, (recorded, live)| out.replace(recorded.as_str(), live))
     }
 
@@ -87,6 +96,34 @@ impl Bindings {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn given_a_bound_uuid_when_projecting_compound_ids_then_only_the_known_component_changes() {
+        // Given
+        let recorded = "00000000-0000-4000-8000-000000000001";
+        let live = "00000000-0000-4000-8000-000000000002";
+        let first = "00000000-0000-4000-8000-000000000003";
+        let second = "00000000-0000-4000-8000-000000000004";
+        let mut bindings = Bindings::default();
+        bindings.bind_whole(recorded, live);
+        let input = json!({
+            "workspace": recorded,
+            "first": format!("{recorded}-{first}"),
+            "second": format!("{recorded}-{second}"),
+            "text": format!("{recorded}-ordinary-text"),
+        });
+
+        // When
+        let projected = bindings.value(&input);
+
+        // Then
+        assert_eq!(projected, json!({
+            "workspace": live,
+            "first": format!("{live}-{first}"),
+            "second": format!("{live}-{second}"),
+            "text": format!("{recorded}-ordinary-text"),
+        }));
+    }
 
     #[test]
     fn given_a_recorded_answer_and_a_candidates_answer_when_read_side_by_side_then_later_requests_carry_the_candidates_values() {
