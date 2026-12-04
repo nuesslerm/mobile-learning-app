@@ -45,7 +45,7 @@ pub fn import(conn: &Connection, report: &Value, ci_run: Option<&str>, profile: 
     let build = env["url"].as_str().and_then(|url| url.split_once("/group/"))
         .and_then(|(_, path)| path.split(['/', '?', '#']).next())
         .filter(|id| id.len() == 36 && id.bytes().all(|byte| byte.is_ascii_hexdigit() || byte == b'-'));
-    let key = format!("{source}/{}/{platform}/{profile}/{timestamp}/{sha}", ci_run.unwrap_or(""));
+    let key = format!("{source}/{}/{platform}/{profile}/{journey}/{timestamp}/{sha}", ci_run.unwrap_or(""));
     let metrics = report["metrics"].as_object().filter(|m| !m.is_empty()).ok_or("frame report has no metrics")?;
     ensure(conn)?;
     let transaction = conn.unchecked_transaction().map_err(|e| e.to_string())?;

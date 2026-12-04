@@ -173,10 +173,11 @@ pub fn without_id(envelope: &Value) -> Value {
     conductor::canonical_channels(&mut copy);
     conductor::omit_diagnostics(&mut copy);
     conductor::normalize_shell_environment_id(&mut copy);
-    conductor::normalize_cached_user_write(&mut copy);
+    conductor::normalize_keychain_cache_write(&mut copy);
     conductor::normalize_sidecar_request_id(&mut copy);
     conductor::normalize_sidecar_trace(&mut copy);
     conductor::normalize_shell_exports(&mut copy);
+    conductor::normalize_workspace_session_read(&mut copy);
     if let Some(fields) = copy.as_object_mut() {
         fields.remove("id");
     }
@@ -196,21 +197,44 @@ mod tests {
     #[test]
     fn given_a_recorded_turn_when_replayed_under_a_new_trace_then_only_trace_ids_are_ignored() {
         // Given a recorded chat query carrying distributed trace context.
-        let key = |prompt: &str, trace: &str| {
-            let line = json!({"jsonrpc":"2.0","method":"query","params":{"type":"query","id":"fixture-chat",
+        let key = |method: &str, prompt: &str, trace: &str| {
+            let line = json!({"jsonrpc":"2.0","method":method,"params":{"type":"query","id":"fixture-chat",
                 "prompt":prompt,"options":{"traceparent":trace}}});
             let request = json!({"type":"invoke","id":1,"cmd":"rpc_to_sidecar","args":{"line":line.to_string()}});
             keys().frame(&without_id(&request)).loose
         };
-        let recorded = key("Hold", "00-15151515151515151515151515151515-4242424242424242-01");
         let trace = "00-34343434343434343434343434343434-5656565656565656-01";
+        for method in ["query", "steer"] {
+            let recorded = key(method, "Hold", "00-15151515151515151515151515151515-4242424242424242-01");
+            // When the next recording has a fresh trace, the same request still matches.
+            assert_eq!(recorded, key(method, "Hold", trace));
+            // Then a different prompt, trace flags or malformed context remains distinguishable.
+            assert_ne!(recorded, key(method, "Resume", trace));
+            assert_ne!(recorded, key(method, "Hold", "00-34343434343434343434343434343434-5656565656565656-00"));
+            assert_ne!(recorded, key(method, "Hold", "malformed"));
+        }
+    }
 
-        // When the next recording has a fresh trace, the same turn still matches.
-        assert_eq!(recorded, key("Hold", trace));
-        // Then a different turn, trace flags or malformed context remains distinguishable.
-        assert_ne!(recorded, key("Resume", trace));
-        assert_ne!(recorded, key("Hold", "00-34343434343434343434343434343434-5656565656565656-00"));
-        assert_ne!(recorded, key("Hold", "malformed"));
+    #[test]
+    fn given_a_workspace_session_query_when_the_workspace_id_repeats_then_the_replay_key_matches() {
+        // Given a recorded session read for one workspace.
+        let request = |parameters, ids| json!({"type":"invoke", "id":1, "cmd":"plugin:sql|select", "args":{
+            "query":format!("SELECT * FROM sessions WHERE (workspace_id IN ({parameters})) AND NOT EXISTS (SELECT 1 FROM workspaces WHERE workspaces.local_id = sessions.workspace_id AND (hosting_server_url IS NOT NULL AND hosting_server_url != '' AND hosting_server_url != '/'))"),
+            "values":ids
+        }});
+        let key = |value| keys().frame(&without_id(&value));
+        let recorded = key(request("?", json!(["workspace-a"])));
+
+        // When the renderer batches two reads for the same workspace, the query is equivalent.
+        assert_eq!(recorded, key(request("?,?", json!(["workspace-a","workspace-a"]))));
+        // Then a read covering a different workspace still has a different key.
+        assert_ne!(recorded, key(request("?,?", json!(["workspace-a","workspace-b"]))));
+        let cache = |parameters, ids| json!({"type":"invoke", "id":1, "cmd":"plugin:sql|select", "args":{
+            "db":"sqlite:cache.db", "query":format!("SELECT * FROM sessions WHERE workspace_id IN ({parameters})"),
+            "values":ids
+        }});
+        assert_eq!(key(cache("?", json!(["workspace-a"]))), key(cache("?,?", json!(["workspace-a","workspace-a"]))));
+
     }
 
     #[test]
@@ -288,6 +312,24 @@ mod tests {
         assert_eq!(key(&recorded), key(&live));
         assert_ne!(key(&recorded), key(&write("cached_user_data", "wrong shape")));
         assert_ne!(key(&recorded), key(&write("conductor_api_token", "fx-conductor-keychain-2")));
+    }
+
+    #[test]
+    fn conductor_matches_a_roundhouse_credential_cache_write_to_its_redacted_recording() {
+        // Given a recorded private cache and a client refreshing its short-lived credentials.
+        let write = |key: &str, value: &str| json!({
+            "type": "invoke", "id": 1, "cmd": "set_keychain_setting",
+            "args": {"key": key, "value": value}
+        });
+        let name = "roundhouse_credentials";
+        let recorded = write(name, "fx-conductor-keychain-4");
+        let refreshed = r#"{"http://127.0.0.1:8080":{"apiToken":"fx-local","accessToken":"fx-access","accessTokenExpiresAtMs":4102444800000,"refreshToken":"fx-refresh"}}"#;
+
+        // When comparing cache writes, then the private contents vary but the key and shape still matter.
+        let key = |frame: &Value| keys().frame(&without_id(frame));
+        assert_eq!(key(&recorded), key(&write(name, refreshed)));
+        assert_ne!(key(&recorded), key(&write(name, r#"{"http://127.0.0.1:8080":{"accessToken":"fx-access"}}"#)));
+        assert_ne!(key(&recorded), key(&write("conductor_api_token", refreshed)));
     }
 
     #[test]

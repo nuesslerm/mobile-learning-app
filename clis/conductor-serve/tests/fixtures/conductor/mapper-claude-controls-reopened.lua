@@ -1,0 +1,12 @@
+local home = dofile("clis/conductor-serve/tests/fixtures/conductor/composer-controls-draft.lua")
+run_flow("Given both Claude chats after restart, when reopening each chat, then their original replies are present", function()
+  home.open()
+  device:assert_visible({text = "^Fixture verified control 3[.]$"})
+  device:assert_visible({text = "^Fixture verified control 4[.]$"})
+  local chats = "[role='tablist'] div.contents:has(> button[role='tab'][aria-label^='Close chat'])"
+  device:tap_on({css = chats .. ":has(~ div.contents > button[role='tab']) > button[role='tab']"})
+  device:assert_visible({text = "^Fixture verified control 1[.]$"})
+  device:assert_visible({text = "^Fixture verified control 2[.]$"})
+  device:tap_on({css = chats .. " ~ div.contents > button[role='tab']"})
+  device:assert_visible({text = "^Fixture verified control 4[.]$"})
+end)

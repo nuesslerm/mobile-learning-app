@@ -13,8 +13,9 @@ use mimic_proxy_core::application::replay::Replayer;
 use mimic_proxy_core::domain::matching::Tolerance;
 use mimic_proxy_core::domain::sanitize::Policy;
 use serde_json::{json, Value};
+use std::net::{Ipv4Addr, SocketAddrV4};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use wf_kit::args::Parsed;
 
@@ -63,10 +64,17 @@ pub fn replay_verb(p: &Parsed) -> Done {
     replayer.rebase_reply_time(rebase_time, content.cassette.header.provenance.recorded_at.as_deref(), started)
         .map_err(|e| fail(e, "check the cassette provenance before setting [proxy.replay] rebase_time"))?;
     if let Some(raw) = p.val("reply-path") {
-        let invalid = || fail("--reply-path expects absolute fixture-path=local-path pairs", "wf mimic proxy replay --help");
+        let invalid = || fail(
+            "--reply-path expects fixture-path=absolute-path or fixture-path=http://127.0.0.1:port pairs",
+            "wf mimic proxy replay --help",
+        );
         let paths = raw.split(',').map(|pair| {
             let (fixture, local) = pair.split_once('=').ok_or_else(invalid)?;
-            if !fixture.starts_with("/fixture/") || !Path::new(local).is_absolute() || local == "/" {
+            let absolute_path = Path::new(local).is_absolute() && local != "/";
+            let loopback_origin = local.strip_prefix("http://")
+                .and_then(|authority| authority.parse::<SocketAddrV4>().ok())
+                .is_some_and(|address| *address.ip() == Ipv4Addr::LOCALHOST && address.port() != 0);
+            if !fixture.starts_with("/fixture/") || !(absolute_path || loopback_origin) {
                 return Err(invalid());
             }
             Ok((fixture.to_owned(), local.to_owned()))
@@ -112,12 +120,9 @@ pub fn replay_verb(p: &Parsed) -> Done {
         eprintln!("mimic proxy replay: enrollment {enrollment}");
     }
     let fail_fast = p.flag("fail-fast");
-    serve_until(&stop, duration, &|| {
-        if fail_fast && !replayer.lock().unwrap_or_else(|e| e.into_inner()).mismatches().is_empty() {
-            stop.store(true, Ordering::SeqCst);
-        }
-        server.live()
-    });
+    serve_until(&stop, duration, || {
+        fail_fast && !replayer.lock().unwrap_or_else(|e| e.into_inner()).mismatches().is_empty()
+    }, || server.live());
     if let Some(session) = &mut session {
         session.finish()?;
     }

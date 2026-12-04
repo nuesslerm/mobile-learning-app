@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Scripted local Claude process for a held turn and a queued follow-up."""
+import json
+from pathlib import Path
+import sys
+from uuid import uuid4
+
+args = sys.argv[1:]
+log = Path(__file__).with_name("claude-queue.jsonl")
+if "--version" in args:
+    print("2.1.331 (Claude Code)")
+    raise SystemExit(0)
+
+def emit(frame):
+    print(json.dumps(frame), flush=True)
+
+if args[:2] == ["auth", "status"]:
+    emit({"loggedIn": True, "authMethod": "claude.ai", "email": "fixture@example.test", "subscriptionType": "pro"})
+    raise SystemExit(0)
+
+launch_mode = "--continue" if any(option in args for option in ("--continue", "-c")) else "new"
+session = str(uuid4())
+for option in ("--session-id", "--resume", "-r"):
+    assigned = next((arg.split("=", 1)[1] for arg in args if arg.startswith(option + "=")), None)
+    if option in args:
+        assigned = args[args.index(option) + 1]
+    if assigned:
+        launch_mode = "--resume" if option == "-r" else option
+        session = assigned
+model = "claude-sonnet-4-6"
+usage = {"input_tokens": 25, "output_tokens": 6, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
+
+def mark(outcome, prompt=None):
+    with log.open("a") as sink:
+        sink.write(json.dumps({"session": session, "prompt": prompt, "outcome": outcome, "launch": launch_mode}) + "\n")
+
+def result(message, interrupted):
+    emit({"type": "result", "subtype": "error_during_execution" if interrupted else "success",
+          "is_error": interrupted, "terminal_reason": "aborted_streaming" if interrupted else "completed",
+          "result": None if interrupted else "Fixture recovered after interruption.", "session_id": session,
+          "duration_ms": 100, "duration_api_ms": 100, "num_turns": 1, "uuid": str(uuid4()),
+          "user_message_uuids": [message] if message else [], "total_cost_usd": 0, "usage": usage,
+          "permission_denials": [], "modelUsage": {}})
+
+active_message = None
+for line in sys.stdin:
+    request = json.loads(line)
+    kind = request.get("type")
+    if kind == "control_request":
+        mode = request.get("request", {}).get("subtype")
+        emit({"type": "control_response", "response": {"subtype": "success", "request_id": request["request_id"],
+              "response": {"commands": [], "agents": [], "models": [], "account": {"subscriptionType": "pro"},
+                           "still_queued": [], "cancelled": []}}})
+        if mode == "interrupt":
+            mark("interrupt")
+            result(active_message, True)
+            active_message = None
+    if kind != "user":
+        continue
+    content = request["message"]["content"]
+    prompt = content if isinstance(content, str) else "\n".join(part["text"] for part in content if part["type"] == "text")
+    held = prompt.endswith("Start held turn.")
+    priming = prompt.endswith("Prime this fixture conversation.")
+    active_message = request.get("uuid")
+    mark("held" if held else ("primed" if priming else "completed"), prompt)
+    emit({"type": "system", "subtype": "init", "cwd": str(Path.cwd()), "session_id": session, "model": model,
+          "permissionMode": "default", "tools": [], "mcp_servers": [], "slash_commands": [], "uuid": str(uuid4())})
+    reply = "Fixture partial response." if held else ("Fixture Claude is ready." if priming else "Fixture recovered after interruption.")
+    emit({"type": "assistant", "message": {"id": str(uuid4()),
+          "type": "message", "role": "assistant", "model": model, "content": [{"type":"text","text":reply}],
+          "stop_reason": None if held else "end_turn", "usage": usage}, "session_id": session, "uuid": str(uuid4()),
+          "parent_tool_use_id": None})
+    if not held:
+        result(active_message, False)
+        active_message = None

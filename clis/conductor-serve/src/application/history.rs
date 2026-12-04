@@ -139,18 +139,29 @@ pub fn event_rows(
                 }
             }
             "turn.finished" if !claude => {
-                let Some(completion) = event.data.get("provider_completion").filter(|completion| completion.get("error").is_none()) else {
+                let Some(completion) = event.data.get("provider_completion") else {
                     continue;
                 };
-                let mut result = codex_completion(Some(config), completion);
-                result["type"] = json!("result");
-                result["session_id"] = completion["thread_id"].clone();
-                result["usage"] = json!({
-                    "input_tokens": completion["usage"]["input_tokens"],
-                    "output_tokens": completion["usage"]["output_tokens"],
-                    "cache_read_input_tokens": completion["usage"]["cached_input_tokens"],
-                });
-                result
+                if let Some(error) = completion.get("error") {
+                    let Some(message) = error["message"].as_str() else { continue; };
+                    let mut row = json!({
+                        "type":"error","content":message,"session_id":completion["thread_id"],"willRetry":false
+                    });
+                    if let Some(info) = error.get("codexErrorInfo") {
+                        row["errorInfo"] = info.clone();
+                    }
+                    row
+                } else {
+                    let mut result = codex_completion(Some(config), completion);
+                    result["type"] = json!("result");
+                    result["session_id"] = completion["thread_id"].clone();
+                    result["usage"] = json!({
+                        "input_tokens": completion["usage"]["input_tokens"],
+                        "output_tokens": completion["usage"]["output_tokens"],
+                        "cache_read_input_tokens": completion["usage"]["cached_input_tokens"],
+                    });
+                    result
+                }
             }
             _ => continue,
         };

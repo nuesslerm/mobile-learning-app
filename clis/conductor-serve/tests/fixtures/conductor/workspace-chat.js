@@ -4,7 +4,7 @@
   const account = 'button[aria-label="Account menu"]';
   const hideAccount = () => {
     for (const button of document.querySelectorAll(account)) {
-      button.style.visibility = "hidden";
+      if (!window.__wfShowAccountMenu) button.style.visibility = "hidden";
     }
   };
   hideAccount();

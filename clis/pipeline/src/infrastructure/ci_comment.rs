@@ -1182,10 +1182,29 @@ fn pr_comments(env: &Env, pr: u64) -> Result<Vec<Value>, String> {
     Ok(found)
 }
 
-/// The ids of this run's comments of this pipeline on the pull request, lowest first.
+const DASHBOARD_FLAVOR: &str = ":ci-observatory";
+const RETIRED_PIPELINES: &[&str] = &[
+    ":mobile-build-publish-release-testing",
+    ":mobile-core-lint-pre-release-testing",
+    ":backend-build-deploy-release-testing",
+    ":backend-core-lint-pre-release-testing",
+    ":cli-build-publish-release-testing",
+    ":cli-core-lint-pre-release-testing",
+];
+
+fn bot_marker(comment: &Value) -> Option<(String, u64)> {
+    if !crate::infrastructure::ci_prune::is_bot(comment) {
+        return None;
+    }
+    crate::infrastructure::ci_prune::marker_parts(comment["body"].as_str()?)
+}
+
+/// The ids of this pipeline's comments on the pull request, lowest first.
 fn mine_of(env: &Env, comments: &[Value]) -> Vec<u64> {
     let (flavor, run) = (flavor(env), env.run.parse::<u64>().unwrap_or(0));
-    let mut ids: Vec<u64> = comments.iter().filter(|c| crate::infrastructure::ci_prune::is_bot(c)).filter(|c| c["body"].as_str().and_then(crate::infrastructure::ci_prune::marker_parts).is_some_and(|(f, r)| f == flavor && r == run)).filter_map(|c| c["id"].as_u64()).collect();
+    let mut ids: Vec<u64> = comments.iter()
+        .filter(|comment| bot_marker(comment).is_some_and(|(name, id)| name == flavor && (flavor == DASHBOARD_FLAVOR || id == run)))
+        .filter_map(|comment| comment["id"].as_u64()).collect();
     ids.sort_unstable();
     ids
 }
@@ -1200,7 +1219,7 @@ pub(crate) fn sync_live(env: &Env, pr: u64, head: Option<&str>, body: &str) -> R
     let comments_url = format!("{}/repos/{}/issues/comments", env.api, env.repo);
     let all = pr_comments(env, pr)?;
     let (flavor, run) = (flavor(env), env.run.parse::<u64>().unwrap_or(0));
-    let newer = all.iter().filter(|c| crate::infrastructure::ci_prune::is_bot(c)).any(|c| c["body"].as_str().and_then(crate::infrastructure::ci_prune::marker_parts).is_some_and(|(f, r)| f == flavor && r > run));
+    let newer = all.iter().any(|comment| bot_marker(comment).is_some_and(|(name, id)| name == flavor && id > run));
     if newer {
         // a newer run of this workflow owns the comment: writing would only be pruned and re-posted
         return Ok(("skipped", Value::Null));
@@ -1229,7 +1248,13 @@ pub(crate) fn sync_live(env: &Env, pr: u64, head: Option<&str>, body: &str) -> R
             ("created", id)
         }
     };
-    if let Some(head) = head {
+    if flavor == DASHBOARD_FLAVOR {
+        for comment in all.iter().filter(|comment| bot_marker(comment).is_some_and(|(name, _)| RETIRED_PIPELINES.contains(&name.as_str()))) {
+            if let Some(id) = comment["id"].as_u64() {
+                delete_comment(env, id)?;
+            }
+        }
+    } else if let Some(head) = head {
         crate::infrastructure::ci_prune::prune_pr(env, pr, head, true, false);
     }
     Ok(result)
@@ -1267,14 +1292,8 @@ fn dashboard_comment(mut env: Env, url: &str) -> Result<(Env, String), String> {
     Ok((env, body))
 }
 
-fn dashboard_available(url: &str) -> bool {
-    Request::new("HEAD", &format!("{url}metrics.v1.json"))
-        .timeout(Duration::from_secs(3))
-        .send().is_ok_and(|response| response.ok())
-}
-
 pub(crate) fn update_dashboard_comment(env: &Env, pr: u64, head: Option<&str>, fallback: impl FnOnce(&Env) -> Result<String, String>) -> Result<(&'static str, Value), String> {
-    if let Some(url) = dashboard_url().filter(|url| dashboard_available(url)) {
+    if let Some(url) = dashboard_url() {
         let (env, body) = dashboard_comment(env.clone(), &url)?;
         return sync_live(&env, pr, head, &body);
     }

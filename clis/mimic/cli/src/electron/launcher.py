@@ -84,7 +84,7 @@ def prepare(args):
     (root / "renderer").mkdir()
     (root / "native").mkdir()
     (root / "fixture.json").write_text(json.dumps({"version": profile.VERSION, "pin": profile.PIN, "accountFixture": True,
-                                                   "offscreenFixture": True, "offscreenFatalExit": True,
+                                                   "offscreenFixture": True, "offscreenFatalExit": True, "offscreenFocusGuard": True,
                                                    "agentFileDialogGuard": True}))
     return {"version": profile.VERSION, "fixture": str(root), "sha256": profile.PIN}
 
@@ -119,7 +119,13 @@ def wait_for_group_exit(child, timeout):
 
 
 def reap_group(child):
-    if signal_group(child.pid, signal.SIGTERM) and not wait_for_group_exit(child, 4):
+    try:
+        signalled = signal_group(child.pid, signal.SIGTERM)
+    except PermissionError:
+        if not wait_for_group_exit(child, 4):
+            raise
+        signalled = False
+    if signalled and not wait_for_group_exit(child, 4):
         signal_group(child.pid, signal.SIGKILL)
         if not wait_for_group_exit(child, 4):
             raise ValueError(f"Fixture process group {child.pid} did not exit after SIGKILL")
@@ -195,7 +201,7 @@ def prepare_renderer(app, daemon, cdp, expression, opener):
              True if call("eval", expression=expression).get("result") == "true" else None)
 
 
-def browser_journey(app, port_file, session, script, output, publish, env, prepare_js, journey_driver):
+def browser_journey(app, port_file, session, script, output, publish, env, prepare_js, journey_driver, replay):
     with ExitStack() as stack:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         cdp = wait_for(app, f"{profile.NAME} renderer", lambda: endpoint(port_file, opener))
@@ -208,6 +214,9 @@ def browser_journey(app, port_file, session, script, output, publish, env, prepa
         command = [WF, "browser", "test", script, "--cdp-endpoint", cdp, "--test-output-dir", output]
         driver_env = {**env, "WF_BROWSER_NO_START": "1"}
         if journey_driver:
+            trace = session / "recording.trace.jsonl"
+            if trace.is_file():
+                driver_env["WF_MIMIC_RECORD_TRACE"] = str(trace)
             if "WF_JOURNEY_PLANNER" in os.environ:
                 driver_env["WF_JOURNEY_PLANNER"] = os.environ["WF_JOURNEY_PLANNER"]
             command = [journey_driver, "--task", script, "--daemon-url", url, "--cdp-endpoint", cdp, "--out", output]
@@ -219,6 +228,8 @@ def browser_journey(app, port_file, session, script, output, publish, env, prepa
                 stdout, _ = test.communicate(timeout=0.25)
                 break
             except subprocess.TimeoutExpired as error:
+                if replay is not None and replay.poll() is not None:
+                    return cdp, 2, None
                 if app.poll() is not None:
                     raise ValueError(f"{profile.NAME} fixture exited during the browser journey (exit {app.returncode})") from error
         bundle = next((line.removeprefix("bundle: ") for line in reversed(stdout.decode(errors="replace").splitlines())
@@ -226,13 +237,14 @@ def browser_journey(app, port_file, session, script, output, publish, env, prepa
         return cdp, test.returncode, bundle
 
 
-def start_recorder(app, stack, env, session, record_set, masks):
+def start_recorder(app, stack, env, session, record_set, masks, trace_live):
     port = wait_for(app, f"{profile.NAME} native server", lambda: int((session / "native-port").read_text()))
     ready = session / "record-ready"
-    child = stack.enter_context(process([
-        MIMIC, "mimic", "proxy", "record", "--set", record_set, "--mask", masks,
-        "--upstream", f"http://127.0.0.1:{port}", "--listen", "127.0.0.1:0", "--ready", ready
-    ], env, stdout=subprocess.PIPE))
+    command = [MIMIC, "mimic", "proxy", "record", "--set", record_set, "--mask", masks,
+               "--upstream", f"http://127.0.0.1:{port}", "--listen", "127.0.0.1:0", "--ready", ready]
+    if trace_live:
+        command.extend(["--trace", session / "recording.trace.jsonl"])
+    child = stack.enter_context(process(command, env, stdout=subprocess.PIPE))
     listener = wait_for(child, "Mimic recorder", lambda: json.loads(ready.read_text())["listen"])
     (session / "record-port").write_text(str(port_number(listener)))
     return listener, child
@@ -261,6 +273,8 @@ def replay_mismatch_event(mismatch):
 def run(args):
     if (args.mode == "replay") != (args.set is not None):
         raise ValueError("--set is required for replay")
+    if args.settle_ms is not None and (args.mode != "replay" or args.settle_ms < 0):
+        raise ValueError("--settle-ms requires replay mode and a nonnegative delay")
     if (args.mode == "mapper") != (args.listener is not None):
         raise ValueError("--listener is required for mapper")
     if args.record_set and args.mode != "reference":
@@ -269,6 +283,7 @@ def run(args):
         raise ValueError("--reply-path requires replay mode")
     if args.mask and not (args.record_set or args.mode == "replay"):
         raise ValueError("--mask requires recording or replay mode")
+    startup_args = profile.startup_arguments(args.startup_link)
     account_port = port_number(args.account_listener) if args.account_listener else None
     if args.journey_driver and args.publish:
         raise ValueError("Publish the journey driver report after its independent outcome check")
@@ -287,6 +302,8 @@ def run(args):
         raise ValueError("Prepare the fixture with this launcher before using --offscreen")
     if args.offscreen and fixture.get("offscreenFatalExit") is not True:
         raise ValueError("Reprepare the fixture to enable non-interactive offscreen error handling")
+    if args.offscreen and startup_args and fixture.get("offscreenFocusGuard") is not True:
+        raise ValueError("Reprepare the fixture to keep startup links offscreen")
     if account_port is not None and fixture.get("accountFixture") is not True:
         raise ValueError("Prepare the fixture with this launcher before using --account-listener")
     profile.validate_account(root, account_port, args.mode)
@@ -331,6 +348,8 @@ def run(args):
                        "--ready", ready, "--fail-fast", "--mask", masks]
             if args.reply_path:
                 command.extend(["--reply-path", args.reply_path])
+            if args.settle_ms is not None:
+                command.extend(["--settle-ms", str(args.settle_ms)])
             replay = stack.enter_context(process(command, env, stdout=subprocess.PIPE))
             listener = wait_for(replay, "Mimic replay", lambda: json.loads(ready.read_text())["listen"])
         if listener is not None:
@@ -347,17 +366,22 @@ def run(args):
         launch = [binary, "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--use-mock-keychain"]
         if args.offscreen:
             launch.append("--disable-gpu-shader-disk-cache")
+        launch.extend(startup_args)
         try:
             with process(launch, env, graceful=True) as app:
                 if args.record_set:
-                    listener, recorder = start_recorder(app, stack, env, session, args.record_set.resolve(), masks)
+                    listener, recorder = start_recorder(app, stack, env, session, args.record_set.resolve(), masks, bool(args.journey_driver))
                 cdp, status, bundle = browser_journey(app, port_file, session, script, output,
-                                                     args.publish, env, prepare_js, args.journey_driver)
+                                                     args.publish, env, prepare_js, args.journey_driver, replay)
         except (OSError, ValueError):
             if not offscreen_error.is_file():
                 raise
-        if offscreen_error.is_file():
-            raise ValueError(offscreen_error.read_text())
+        fixture_error = offscreen_error.read_text() if offscreen_error.is_file() else None
+        replay_summary = proxy_result(replay) if replay is not None and replay.poll() is not None else None
+        if fixture_error and not (replay_summary and replay_summary.get("mismatch_count")):
+            raise ValueError(fixture_error)
+        if fixture_error:
+            cdp, status, bundle = None, 2, None
         valid = (output / "report.json").is_file()
         native = session / "native-port"
         result = {"mode": args.mode, "cdpEndpoint": cdp, "proxyListener": listener,
@@ -380,10 +404,16 @@ def run(args):
             summary = proxy_result(recorder)
             result["recorded"] = {"ok": summary.get("ok", False), "interactions": summary.get("interactions", 0),
                                   "failures": summary.get("failures", [])}
+            trace = session / "recording.trace.jsonl"
+            if trace.is_file() and valid:
+                shutil.copyfile(trace, output / trace.name)
+                result["recorded"]["trace"] = trace.name
             if recorder.returncode != 0 or not summary.get("ok"):
                 result["error"] = summary.get("error", "Mimic recording failed")
         if replay is not None:
-            summary = proxy_result(replay)
+            summary = replay_summary if replay_summary is not None else proxy_result(replay)
+            if fixture_error:
+                result["fixtureError"] = fixture_error
             if "mismatch_count" not in summary:
                 result["error"] = "Mimic replay did not produce a summary"
             else:
@@ -422,6 +452,8 @@ def main():
     journey.add_argument("--record-set", type=Path)
     journey.add_argument("--mask")
     journey.add_argument("--reply-path")
+    journey.add_argument("--settle-ms", type=int)
+    journey.add_argument("--startup-link")
     journey.add_argument("--publish", action="store_true")
     journey.add_argument("--offscreen", action="store_true")
     args = parser.parse_args(sys.argv[7:])

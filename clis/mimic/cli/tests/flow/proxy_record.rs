@@ -81,6 +81,23 @@ fn given_a_replay_when_a_client_asks_for_what_was_not_recorded_then_the_run_fail
 }
 
 #[test]
+fn given_fail_fast_when_a_request_mismatches_then_the_proxy_exits_before_its_deadline() {
+    // Given a fresh replay with a deadline longer than the wait budget for a mismatch.
+    let dir = tempfile::tempdir().unwrap();
+    let set = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../docs/plans/orca-mobile-interface/reference/t3/native-open-chat");
+    let mut replay = Tool::start(dir.path(), &["replay", &text(&set), "--fail-fast", "--duration", "6"], &[]);
+
+    // When the client asks for a route outside the recording.
+    let started = std::time::Instant::now();
+    let (status, _, _) = http(replay.addr, "GET", "/api/not-recorded", &[], "");
+    let ended = replay.wait();
+
+    // Then the mismatch stops the replay without a signal or a full deadline wait.
+    assert_eq!((status, ended.code, &ended.json["mismatch_count"]), (502, 1, &json!(1)));
+    assert!(started.elapsed() < std::time::Duration::from_secs(3), "{}", ended.stdout);
+}
+
+#[test]
 fn given_the_recorded_native_t3_set_when_it_is_replayed_then_it_answers_the_first_request_of_the_app_and_opens_no_connection() {
     // Given the committed recording of T3 Code against the pinned T3 server
     let dir = tempfile::tempdir().unwrap();
@@ -182,7 +199,9 @@ fn conductor_history_records_replays_and_reports_the_changed_reply() {
     let dir = tempfile::tempdir().unwrap();
     let reference = Upstream::start();
     let set = dir.path().join("conductor-history");
-    let mut record = Tool::start(dir.path(), &["record", "--set", &text(&set), "--upstream", &format!("http://{}", reference.addr)], &[]);
+    let trace = dir.path().join("live.jsonl");
+    let mut record = Tool::start(dir.path(), &["record", "--set", &text(&set), "--trace", &text(&trace),
+        "--upstream", &format!("http://{}", reference.addr)], &[]);
     let read = |addr, request, channel| {
         let mut client = Client::open(addr, "/v1/events").unwrap();
         client.send(&json!({
@@ -199,6 +218,17 @@ fn conductor_history_records_replays_and_reports_the_changed_reply() {
         message["payload"]["messages"].clone()
     };
     let first = read(record.addr, 1, 20);
+    // Before shutdown or cassette finalization, the live trace already links the invoke to its reply.
+    let live = std::fs::read_to_string(&trace).unwrap();
+    let rows: Vec<serde_json::Value> = live.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
+    let invoke = rows.iter().find(|row| row["envelope"] == "conductor.invoke").expect("live native invoke");
+    let answer = rows.iter().find(|row| row["envelope"] == "conductor.response.ok").expect("live native reply");
+    assert_eq!(invoke["method"], "<method>");
+    assert_eq!(invoke["request"], answer["request"]);
+    assert_eq!(invoke["connection"], answer["connection"]);
+    assert!(!live.contains("reply to: fixture history"));
+    assert!(!live.contains("fixture-chat"));
+    assert!(!set.join("cassette.json").exists());
     let captured = record.stop();
     assert_eq!(captured.code, 0, "{}", captured.stdout);
     reference.stop();

@@ -1,5 +1,6 @@
 use mimic_core::json::canonical_string;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 
 const CHANNEL_ARG: &str = "__CHANNEL__:";
 const SHELL_ENV_DELIMITER: &str = "_CONDUCTOR_SHELL_ENV_DELIMITER_";
@@ -129,19 +130,31 @@ fn timestamp_ordinal(value: &str) -> bool {
     })
 }
 
-pub fn normalize_cached_user_write(value: &mut Value) {
-    if kind(value) != Some("invoke") || value["cmd"] != "set_keychain_setting"
-        || value["args"]["key"] != "cached_user_data"
-    {
+pub fn normalize_keychain_cache_write(value: &mut Value) {
+    if kind(value) != Some("invoke") || value["cmd"] != "set_keychain_setting" {
         return;
     }
+    let cached_user = match value["args"]["key"].as_str() {
+        Some("cached_user_data") => true,
+        Some("roundhouse_credentials") => false,
+        _ => return,
+    };
     let Some(Value::String(data)) = value.pointer_mut("/args/value") else { return };
     let fixture = data.starts_with("fx-conductor-keychain-");
-    let cache = serde_json::from_str::<Value>(data).is_ok_and(|account| {
-        account["apiToken"].is_string() && account["userData"].is_object()
+    let cache = serde_json::from_str::<Value>(data).is_ok_and(|cache| {
+        if cached_user {
+            return cache["apiToken"].is_string() && cache["userData"].is_object();
+        }
+        cache.as_object().is_some_and(|origins| !origins.is_empty() && origins.iter().all(|(origin, credentials)| {
+            (origin.starts_with("https://") || origin.starts_with("http://"))
+                && credentials["apiToken"].is_string()
+                && credentials["accessToken"].is_string()
+                && credentials["accessTokenExpiresAtMs"].is_i64()
+                && credentials["refreshToken"].is_string()
+        }))
     });
     if fixture || cache {
-        *data = "cached-user-fixture".into();
+        *data = if cached_user { "cached-user-fixture" } else { "roundhouse-credentials-fixture" }.into();
     }
 }
 
@@ -171,6 +184,16 @@ pub fn sidecar_request_id(value: &Value) -> Option<i64> {
     sidecar_request(value)?["id"].as_i64()
 }
 
+pub(super) fn artifact_comment_ids(value: &Value) -> Option<Vec<String>> {
+    let request = sidecar_request(value)?;
+    if request["method"] != "artifactsSetVersionComments" {
+        return None;
+    }
+    request["params"]["comments"].as_array()?.iter()
+        .map(|comment| comment["id"].as_str().filter(|id| super::bindings::is_uuid(id)).map(str::to_owned))
+        .collect()
+}
+
 pub fn sidecar_reply_id(value: &Value) -> Option<i64> {
     sidecar_response(value)?["id"].as_i64()
 }
@@ -188,7 +211,9 @@ fn sidecar_call(value: &Value) -> Option<Value> {
     }
     let message: Value = serde_json::from_str(value["args"]["line"].as_str()?).ok()?;
     (message["jsonrpc"] == "2.0" && message["method"].is_string()
-        && message["method"] == message["params"]["type"] && message["params"]["id"].is_string())
+        && (message["method"] == message["params"]["type"]
+            || (message["method"] == "steer" && message["params"]["type"] == "query"))
+        && message["params"]["id"].is_string())
         .then_some(message)
 }
 
@@ -201,6 +226,46 @@ pub(super) fn bind_query_workspace_name(value: &mut Value, bindings: &super::bin
         *name = recorded;
         value["args"]["line"] = json!(canonical_string(&message));
     }
+}
+
+pub(super) fn end_checkpoint_ref_probe(value: &Value) -> Option<(&str, &str)> {
+    if kind(value) != Some("invoke") || value["cmd"] != "execute_shell_command" {
+        return None;
+    }
+    let resource = value["args"]["resourceCommand"].as_str()?.strip_prefix("cd \"")?;
+    let (repository, reference) = resource.split_once("\" && git -c core.quotePath=false show-ref --verify --quiet 'refs/conductor-checkpoints/")?;
+    Some((repository, end_checkpoint_id(reference.strip_suffix('\'')?)?))
+}
+
+pub(super) fn restore_end_checkpoint(value: &Value) -> Option<(&str, &str)> {
+    if kind(value) != Some("invoke") || value["cmd"] != "execute_shell_command" {
+        return None;
+    }
+    let resource = value["args"]["resourceCommand"].as_str()?.strip_prefix("cd '")?;
+    let (destination, helper) = resource.split_once("' && '")?;
+    let (_, reference) = helper.split_once("/checkpointer.sh' restore '")?;
+    Some((destination, end_checkpoint_id(reference.strip_suffix('\'')?)?))
+}
+
+fn end_checkpoint_id(reference: &str) -> Option<&str> {
+    let (session, turn) = reference.strip_prefix("session-")?.strip_suffix("-end")?.split_once("-turn-")?;
+    (super::bindings::is_uuid(session) && super::bindings::is_uuid(turn)).then_some(reference)
+}
+
+pub(super) fn end_checkpoint_created(value: &Value) -> Option<String> {
+    if kind(value) != Some("event") || value["event"] != "rpc_from_sidecar" {
+        return None;
+    }
+    let line = value["payload"]["line"].as_str()?;
+    if !line.contains("\"checkpointCreated\"") {
+        return None;
+    }
+    let message: Value = serde_json::from_str(line).ok()?;
+    let event = &message["params"]["event"];
+    if message["method"] != "sessionEventNotification" || event["type"] != "checkpointCreated" || event["checkpointType"] != "end" {
+        return None;
+    }
+    event["checkpointId"].as_str().map(str::to_owned)
 }
 
 pub(super) fn query_turn(value: &Value) -> Option<String> {
@@ -224,6 +289,27 @@ pub(super) fn query_chat(value: &Value) -> Option<String> {
     message["params"]["id"].as_str().map(str::to_owned)
 }
 
+pub(super) fn steer_message(value: &Value) -> Option<(String, String)> {
+    let message = sidecar_call(value)?;
+    if message["method"] != "steer" {
+        return None;
+    }
+    let params = &message["params"];
+    Some((params["id"].as_str()?.to_owned(), params["options"]["userMessageId"].as_str()?.to_owned()))
+}
+
+pub(super) fn echoed_user_message(value: &Value) -> Option<(String, String)> {
+    if kind(value) != Some("event") || value["event"] != "rpc_from_sidecar" {
+        return None;
+    }
+    let message: Value = serde_json::from_str(value["payload"]["line"].as_str()?).ok()?;
+    let params = &message["params"];
+    if message["jsonrpc"] != "2.0" || message["method"] != "sessionEventNotification" || params["event"]["type"] != "userMessage" {
+        return None;
+    }
+    Some((params["id"].as_str()?.to_owned(), params["event"]["id"].as_str()?.to_owned()))
+}
+
 pub(super) fn user_abort_chat(value: &Value) -> Option<String> {
     if kind(value) != Some("event") || value["event"] != "rpc_from_sidecar" {
         return None;
@@ -239,11 +325,24 @@ pub(super) fn user_abort_chat(value: &Value) -> Option<String> {
         .then(|| params["id"].as_str().map(str::to_owned)).flatten()
 }
 
+pub(super) fn idle_status_chat(value: &Value) -> Option<String> {
+    if kind(value) != Some("event") || value["event"] != "rpc_from_sidecar" {
+        return None;
+    }
+    let message: Value = serde_json::from_str(value["payload"]["line"].as_str()?).ok()?;
+    if message["jsonrpc"] != "2.0" || message["method"] != "sessionStatusNotification"
+        || message["params"]["status"] != "idle"
+    {
+        return None;
+    }
+    message["params"]["id"].as_str().map(str::to_owned)
+}
+
 pub(super) fn normalize_sidecar_trace(value: &mut Value) {
     let Some(mut message) = sidecar_call(value) else { return };
     let trace_field = match message["method"].as_str() {
         Some("cancel") => "/params/traceparent",
-        Some("query") => "/params/options/traceparent",
+        Some("query" | "steer") => "/params/options/traceparent",
         _ => return,
     };
     let Some(field) = message.pointer_mut(trace_field) else { return };
@@ -294,6 +393,108 @@ pub(super) fn project_history_ids(reply: &mut Value, bindings: &super::bindings:
     }
 }
 
+pub(super) fn normalize_workspace_session_read(value: &mut Value) {
+    if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|select" {
+        return;
+    }
+    let args = &mut value["args"];
+    let Some(sql) = args["query"].as_str() else { return };
+    let Some([first, second]) = args["values"].as_array().map(Vec::as_slice) else { return };
+    let workspace_read = sql.starts_with("SELECT * FROM sessions WHERE (workspace_id IN (?,?)) AND NOT EXISTS (");
+    let cache_read = args["db"] == "sqlite:cache.db" && sql == "SELECT * FROM sessions WHERE workspace_id IN (?,?)";
+    if first.is_string() && first == second && (workspace_read || cache_read) {
+        args["query"] = json!(sql.replacen("IN (?,?)", "IN (?)", 1));
+        args["values"].as_array_mut().expect("query args are an array").truncate(1);
+    }
+}
+
+pub(super) fn outbox_snapshot_chat(value: &Value) -> Option<&str> {
+    const QUERY: &str = "SELECT * FROM session_messages_outbox WHERE session_id = ? ORDER BY COALESCE(queue_order, 0) ASC, created_at ASC, message_id ASC";
+    if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|select"
+        || !value["args"]["query"].as_str()?.split_whitespace().eq(QUERY.split_whitespace())
+    {
+        return None;
+    }
+    let [chat] = value["args"]["values"].as_array()?.as_slice() else { return None };
+    chat.as_str()
+}
+
+pub(super) fn inserted_outbox_message(value: &Value) -> Option<(&str, &str)> {
+    if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|execute" {
+        return None;
+    }
+    let (insert, columns) = value["args"]["query"].as_str()?.split_once('(')?;
+    let (columns, _) = columns.split_once(')')?;
+    if !insert.split_whitespace().eq(["INSERT", "OR", "IGNORE", "INTO", "session_messages_outbox"])
+        || !columns.split(',').map(str::trim).take(2).eq(["message_id", "session_id"])
+    {
+        return None;
+    }
+    Some((value["args"]["values"][1].as_str()?, value["args"]["values"][0].as_str()?))
+}
+
+pub(super) fn outbox_pause_chat(value: &Value) -> Option<&str> {
+    if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|select"
+        || !value["args"]["query"].as_str()?.split_whitespace().eq(
+            "SELECT paused_at FROM session_messages_outbox_state WHERE session_id = ?".split_whitespace())
+    {
+        return None;
+    }
+    let [chat] = value["args"]["values"].as_array()?.as_slice() else { return None };
+    chat.as_str()
+}
+
+pub(super) fn updated_outbox_pause(value: &Value) -> Option<(&str, &str)> {
+    if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|execute" {
+        return None;
+    }
+    let sql = value["args"]["query"].as_str()?.split_whitespace().collect::<Vec<_>>().join(" ");
+    if sql != "INSERT OR REPLACE INTO session_messages_outbox_state ( session_id, paused_at, updated_at ) VALUES (?, ?, ?)"
+        && sql != "INSERT OR REPLACE INTO session_messages_outbox_state (session_id, paused_at, updated_at) VALUES (?, ?, ?)"
+    {
+        return None;
+    }
+    let [chat, paused, _] = value["args"]["values"].as_array()?.as_slice() else { return None };
+    Some((chat.as_str()?, if paused.is_null() { "active" } else { "paused" }))
+}
+
+pub(super) fn updated_outbox_field(value: &Value) -> Option<(&str, &'static str, &Value)> {
+    if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|execute" {
+        return None;
+    }
+    let sql = value["args"]["query"].as_str()?.split_whitespace();
+    let args = value["args"]["values"].as_array()?.as_slice();
+    match args {
+        [state, message] if sql.clone().eq("UPDATE session_messages_outbox SET state = ? WHERE message_id = ?".split_whitespace()) => {
+            Some((message.as_str()?, "state", state))
+        }
+        [state, _, _, _, message] if sql.clone().eq("UPDATE session_messages_outbox SET state = ?, send_attempt_count = ?, next_send_attempt_at = ?, last_error = ? WHERE message_id = ?".split_whitespace()) => {
+            Some((message.as_str()?, "state", state))
+        }
+        [mode, message] if sql.clone().eq("UPDATE session_messages_outbox SET mode = ? WHERE message_id = ?".split_whitespace()) => {
+            Some((message.as_str()?, "mode", mode))
+        }
+        [order, message] if sql.clone().eq("UPDATE session_messages_outbox SET queue_order = ? WHERE message_id = ?".split_whitespace()) => {
+            Some((message.as_str()?, "queue_order", order))
+        }
+        [payload, _, _, _, _, message] if sql.eq("UPDATE session_messages_outbox SET delivery_payload = ?, state = ?, send_attempt_count = ?, next_send_attempt_at = ?, last_error = ? WHERE message_id = ?".split_whitespace()) => {
+            Some((message.as_str()?, "delivery_payload", payload))
+        }
+        _ => None,
+    }
+}
+
+pub(super) fn deleted_outbox_message(value: &Value) -> Option<&str> {
+    const QUERY: &str = "DELETE FROM session_messages_outbox WHERE message_id = ?";
+    if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|execute"
+        || !value["args"]["query"].as_str()?.split_whitespace().eq(QUERY.split_whitespace())
+    {
+        return None;
+    }
+    let [message] = value["args"]["values"].as_array()?.as_slice() else { return None };
+    message.as_str()
+}
+
 pub(super) fn inserted_chat(value: &Value) -> Option<&str> {
     if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|execute"
         || !value["args"]["query"].as_str()?.starts_with("INSERT INTO sessions (id, workspace_id, status,")
@@ -301,6 +502,42 @@ pub(super) fn inserted_chat(value: &Value) -> Option<&str> {
         return None;
     }
     value["args"]["values"][0].as_str().filter(|id| super::bindings::is_uuid(id))
+}
+
+pub(super) fn inserted_chat_creation(value: &Value) -> Option<&str> {
+    let (columns, select) = value["args"]["query"].as_str()?.split_once(')')?;
+    if !columns.ends_with("feed_offset, created_at, updated_at")
+        || !select.trim_start().starts_with("SELECT ?, ?, 'idle', NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, -1, ?, ?")
+    {
+        return None;
+    }
+    let time = value["args"]["values"][10].as_str()?;
+    time::OffsetDateTime::parse(time, &time::format_description::well_known::Rfc3339).ok()?;
+    (value["args"]["values"][11] == time).then_some(time)
+}
+
+pub(super) fn is_chat_row_read(value: &Value) -> bool {
+    kind(value) == Some("invoke") && value["cmd"] == "plugin:sql|select"
+        && value["args"]["db"] == "sqlite:conductor.db"
+        && value["args"]["query"].as_str()
+            .and_then(|query| query.strip_prefix("SELECT * FROM sessions WHERE ("))
+            .is_some_and(|filter| filter.starts_with("id = ?)") || filter.starts_with("id IN ("))
+}
+
+pub(super) fn project_chat_creation(reply: &mut Value, times: &HashMap<String, (String, String)>) {
+    if kind(reply) != Some("response") || reply["ok"] != true {
+        return;
+    }
+    let Some(rows) = reply["result"].as_array_mut() else { return };
+    for row in rows {
+        let Some((recorded, live)) = row["id"].as_str().and_then(|chat| times.get(chat)) else { continue };
+        if row["created_at"] == recorded.as_str() {
+            row["created_at"] = json!(live);
+            if row["updated_at"] == recorded.as_str() {
+                row["updated_at"] = json!(live);
+            }
+        }
+    }
 }
 
 pub fn rebind_sidecar_reply(value: &mut Value, recorded: i64, live: i64) {
@@ -376,18 +613,29 @@ pub fn normalize_shell_exports(value: &mut Value) {
     }
 }
 
-fn workspace_branch_rename(command: &str) -> Option<(&str, &str)> {
+fn workspace_branch_rename(command: &str) -> Option<(&str, &str, &str)> {
     let (directory, refs) = command.strip_prefix("cd \"")?.split_once("\" && git branch -m '")?;
-    let (_, renamed) = refs.split_once("' '")?;
-    Some((directory, renamed.strip_suffix('\'')?))
+    let (previous, renamed) = refs.split_once("' '")?;
+    Some((directory, previous, renamed.strip_suffix('\'')?))
 }
 
-pub(super) fn renamed_workspace_branch(invoke: &Value) -> Option<&str> {
+pub(super) fn workspace_branch_change(invoke: &Value) -> Option<(&str, &str, &str)> {
     if kind(invoke) != Some("invoke") || invoke["cmd"] != "execute_shell_command" {
         return None;
     }
-    let (_, branch) = workspace_branch_rename(invoke["args"]["resourceCommand"].as_str()?)?;
-    Some(branch)
+    workspace_branch_rename(invoke["args"]["resourceCommand"].as_str()?)
+}
+
+pub(super) fn renamed_workspace_branch(invoke: &Value) -> Option<&str> {
+    workspace_branch_change(invoke).map(|(_, _, branch)| branch)
+}
+
+pub(super) fn workspace_branch_probe(invoke: &Value) -> Option<&str> {
+    if kind(invoke) != Some("invoke") || invoke["cmd"] != "execute_shell_command" {
+        return None;
+    }
+    invoke["args"]["resourceCommand"].as_str()?.strip_prefix("cd \"")?
+        .strip_suffix("\" && git -c core.quotePath=false branch --show-current")
 }
 
 pub(super) fn bind_workspace_branch_tail(raw: &Value, request: &mut Value, bindings: &super::bindings::Bindings) -> Option<()> {
@@ -401,7 +649,7 @@ pub(super) fn bind_workspace_branch_tail(raw: &Value, request: &mut Value, bindi
         let tail = "' --state all --json state";
         (directory, head.strip_suffix(tail)?, tail)
     } else {
-        let (directory, renamed) = workspace_branch_rename(body)?;
+        let (directory, _, renamed) = workspace_branch_rename(body)?;
         (directory, renamed, "'")
     };
     let (name, suffix) = head.split_once('/')?;
@@ -500,10 +748,27 @@ impl<'a> WorkspaceIdentity<'a> {
         let (name, branch, path) = (values[3].as_str()?, values[6].as_str()?, values[13].as_str()?);
         let (prefix, suffix) = branch.split_once('/')?;
         let (parent, directory) = path.rsplit_once('/')?;
-        let name_ok = !name.is_empty() && name.as_bytes().iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-');
-        let suffix_ok = !suffix.is_empty() && suffix.as_bytes().iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
-        (name_ok && suffix_ok && name == prefix && name == directory && values[7] == branch)
+        let ref_part = |value: &str| !value.is_empty() && value.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+        let new_workspace = name == prefix && values[7] == branch && suffix.bytes().all(|b| b != b'-');
+        let fork = name != prefix && ref_part(prefix) && values[7].is_null() && values[10].is_null();
+        (name == directory && ref_part(name) && ref_part(suffix) && (new_workspace || fork))
             .then_some(Self { local_id: values[0].as_str()?, name, branch, path, parent })
+    }
+
+    pub(super) fn is_fork(&self) -> bool {
+        self.branch.split_once('/').is_some_and(|(source, _)| source != self.name)
+    }
+
+    pub(super) fn accepts_branch(&self, live: &Self, bindings: &super::bindings::Bindings) -> bool {
+        if self.is_fork() != live.is_fork() {
+            return false;
+        }
+        if !self.is_fork() {
+            return true;
+        }
+        let (source, suffix) = self.branch.split_once('/').expect("validated branch");
+        let (live_source, live_suffix) = live.branch.split_once('/').expect("validated branch");
+        suffix == live_suffix && source == bindings.text(live_source)
     }
 
     pub(super) fn mask(&self, invoke: &mut Value) {

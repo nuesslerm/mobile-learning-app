@@ -1,86 +1,202 @@
-import { LineChart } from "echarts/charts";
-import { GridComponent, TooltipComponent } from "echarts/components";
+import { BarChart, LineChart } from "echarts/charts";
+import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
 import { init, use } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useRef } from "react";
 import { useReducedMotion } from "motion/react";
 import { shortDate, shortTime } from "./data";
 
-use([LineChart, GridComponent, TooltipComponent, CanvasRenderer]);
+use([LineChart, BarChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer]);
 
-export function Trend({ points, color, unit, label, empty }: {
-  points: [number, number][];
+export type TrendSeries = {
+  name: string;
   color: string;
+  points: [number, number][];
+  area?: boolean;
+};
+
+export function Trend({
+  series,
+  points,
+  color = "#6ee7c0",
+  unit,
+  label = "",
+  empty,
+  max,
+}: {
+  series?: TrendSeries[];
+  points?: [number, number][];
+  color?: string;
   unit: string;
-  label: string;
+  label?: string;
   empty: string;
+  max?: number;
 }) {
   const target = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
+  const activeSeries: TrendSeries[] = series?.length
+    ? series.filter((s) => s.points.length > 0)
+    : points?.length
+      ? [{ name: label, color, points, area: true }]
+      : [];
+  const allPoints = activeSeries.flatMap((s) => s.points).sort(([a], [b]) => a - b);
+
   useEffect(() => {
-    if (!target.current || !points.length) return;
+    if (!target.current || !allPoints.length) return;
     const element = target.current;
     const chart = init(element);
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(element);
-    const first = points[0][0];
-    const withinDay = (points.at(-1)?.[0] ?? first) - first < 86_400_000;
-    const timeBounds = points.length === 1 ? { min: first - 30 * 60_000, max: first + 30 * 60_000 } : {};
+    const first = allPoints[0][0];
+    const last = allPoints.at(-1)?.[0] ?? first;
+    const withinDay = last - first < 86_400_000;
+    const single = allPoints.length === 1;
+    const timeBounds = single ? { min: first - 30 * 60_000, max: first + 30 * 60_000 } : {};
     chart.setOption({
       animation: !reduced,
-      animationDuration: 700,
-      grid: { top: 20, right: 24, bottom: 32, left: 52 },
+      animationDuration: 600,
+      grid: { top: activeSeries.length > 1 ? 30 : 20, right: 20, bottom: 28, left: 54 },
+      legend: activeSeries.length > 1
+        ? { top: 0, right: 8, textStyle: { color: "#a3adbf", fontSize: 11 }, itemWidth: 10, itemHeight: 6 }
+        : undefined,
       tooltip: {
         trigger: "axis",
         renderMode: "richText",
         backgroundColor: "#191e2a",
         borderColor: "#323949",
-        textStyle: { color: "#e7ebf8" },
-        valueFormatter: (value: string | number) => `${Number(value).toFixed(1)} ${unit}`,
+        textStyle: { color: "#e7ebf8", fontSize: 12 },
+        valueFormatter: (value: string | number) => `${Number(value).toFixed(1)}${unit ? ` ${unit}` : ""}`,
       },
       xAxis: {
         type: "time",
         ...timeBounds,
         axisLine: { lineStyle: { color: "#2b3240" } },
         axisTick: { show: false },
-        axisLabel: { color: "#a3adbf", hideOverlap: true, formatter: (time: number) => (withinDay ? shortTime : shortDate).format(time) },
+        axisLabel: { color: "#a3adbf", fontSize: 11, hideOverlap: true, formatter: (time: number) => (withinDay ? shortTime : shortDate).format(time) },
         splitLine: { show: false },
       },
       yAxis: {
         type: "value",
         min: 0,
+        ...(max != null ? { max } : {}),
         splitNumber: 4,
-        axisLabel: { color: "#a3adbf", formatter: `{value} ${unit}` },
+        axisLabel: { color: "#a3adbf", fontSize: 11, formatter: unit ? `{value} ${unit}` : "{value}" },
         splitLine: { lineStyle: { color: "#282e3a", type: "dashed" } },
       },
-      series: [{
-        name: label,
+      series: activeSeries.map((s) => ({
+        name: s.name,
         type: "line",
-        data: points,
+        data: s.points,
         smooth: 0.18,
         symbol: "circle",
-        symbolSize: 8,
-        showSymbol: points.length <= 24,
-        lineStyle: { color, width: 3 },
-        itemStyle: { color },
-        label: points.length === 1 ? {
-          show: true, position: "top", color, formatter: unit ? `${points[0][1].toFixed(1)} ${unit}` : String(points[0][1]),
+        symbolSize: s.points.length <= 2 ? 8 : 6,
+        showSymbol: s.points.length <= 24,
+        lineStyle: { color: s.color, width: 2.5 },
+        itemStyle: { color: s.color },
+        label: s.points.length === 1 && activeSeries.length === 1 ? {
+          show: true,
+          position: "top",
+          color: s.color,
+          formatter: unit ? `${s.points[0][1].toFixed(1)} ${unit}` : String(s.points[0][1]),
         } : undefined,
-        areaStyle: {
-          color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [
-            { offset: 0, color: `${color}45` },
-            { offset: 1, color: `${color}00` },
-          ] },
-        },
-      }],
+        areaStyle: s.area ? {
+          color: {
+            type: "linear", x: 0, y: 0, x2: 0, y2: 1,
+            colorStops: [{ offset: 0, color: `${s.color}38` }, { offset: 1, color: `${s.color}00` }],
+          },
+        } : undefined,
+      })),
     });
     return () => {
       observer.disconnect();
       chart.dispose();
     };
-  }, [points, color, unit, label, reduced]);
+  }, [series, points, color, unit, label, reduced, max, allPoints.length]);
 
-  return points.length
-    ? <div key="chart" ref={target} className="trend" role="img" aria-label={`${label}. ${points.length} measurements. Latest ${points.at(-1)?.[1].toFixed(1)} ${unit}.`} />
+  const latest = activeSeries[0]?.points.at(-1)?.[1];
+  const aria = activeSeries.length
+    ? `${activeSeries.map((s) => s.name).join(", ")}. ${allPoints.length} measurements.${latest != null ? ` Latest ${latest.toFixed(1)} ${unit}.` : ""}`
+    : empty;
+
+  return allPoints.length
+    ? <div key="chart" ref={target} className="trend" role="img" aria-label={aria} />
     : <div key="empty" className="trend empty"><span className="empty-mark">—</span>{empty}</div>;
+}
+
+export type BarGroup = {
+  label: string;
+  values: { name: string; value: number | null; color: string }[];
+};
+
+export function BarCompare({
+  groups,
+  unit,
+  empty,
+  height = 240,
+  stacked = false,
+}: {
+  groups: BarGroup[];
+  unit: string;
+  empty: string;
+  height?: number;
+  stacked?: boolean;
+}) {
+  const target = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  const seriesMeta = groups[0]?.values ?? [];
+
+  useEffect(() => {
+    if (!target.current || !groups.length || !seriesMeta.length) return;
+    const element = target.current;
+    const chart = init(element);
+    const observer = new ResizeObserver(() => chart.resize());
+    observer.observe(element);
+    chart.setOption({
+      animation: !reduced,
+      animationDuration: 500,
+      grid: { top: seriesMeta.length > 1 ? 30 : 16, right: 16, bottom: groups.length > 5 ? 58 : 34, left: 48 },
+      legend: seriesMeta.length > 1
+        ? { top: 0, right: 8, textStyle: { color: "#a3adbf", fontSize: 11 }, itemWidth: 10, itemHeight: 8 }
+        : undefined,
+      tooltip: {
+        trigger: "axis",
+        axisPointer: { type: "shadow" },
+        renderMode: "richText",
+        backgroundColor: "#191e2a",
+        borderColor: "#323949",
+        textStyle: { color: "#e7ebf8", fontSize: 12 },
+        valueFormatter: (value: string | number | null) => value == null ? "—" : `${Number(value).toFixed(1)}${unit ? ` ${unit}` : ""}`,
+      },
+      xAxis: {
+        type: "category",
+        data: groups.map((g) => g.label),
+        axisLine: { lineStyle: { color: "#2b3240" } },
+        axisTick: { show: false },
+        axisLabel: { color: "#a3adbf", fontSize: 11, interval: 0, rotate: groups.length > 5 ? 20 : 0 },
+      },
+      yAxis: {
+        type: "value",
+        min: 0,
+        splitNumber: 4,
+        axisLabel: { color: "#a3adbf", fontSize: 11, formatter: unit ? `{value} ${unit}` : "{value}" },
+        splitLine: { lineStyle: { color: "#282e3a", type: "dashed" } },
+      },
+      series: seriesMeta.map((meta, idx) => ({
+        name: meta.name,
+        type: "bar",
+        ...(stacked ? { stack: "total" } : {}),
+        barMaxWidth: stacked ? 34 : 26,
+        itemStyle: { color: meta.color, borderRadius: stacked ? (idx === seriesMeta.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]) : [4, 4, 0, 0] },
+        data: groups.map((g) => g.values[idx]?.value ?? null),
+      })),
+    });
+    return () => {
+      observer.disconnect();
+      chart.dispose();
+    };
+  }, [groups, unit, reduced, stacked]);
+
+  return groups.length
+    ? <div key="bars" ref={target} className="trend" style={{ height }} role="img" aria-label={`Comparison chart across ${groups.length} items.`} />
+    : <div key="empty" className="trend empty" style={{ height }}><span className="empty-mark">—</span>{empty}</div>;
 }

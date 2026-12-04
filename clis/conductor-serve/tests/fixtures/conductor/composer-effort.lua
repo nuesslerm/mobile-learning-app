@@ -5,7 +5,8 @@ run_flow("Given an idle Codex composer, when changing effort, then the model lab
   device:assert_visible({text = "Fast"})
   device:tap_on({text = "Effort"})
   device:tap_on({text = "Medium"})
-  device:assert_visible({text = "GPT-5.6 Sol Medium"})
+  local model = os.getenv("WF_CONDUCTOR_FIXTURE_CODEX_LABEL") or "GPT-5.6 Sol"
+  device:assert_visible({text = model .. " Medium"})
   if device:get_element({text = "^Add models$"}) then
     device:press_key("Escape")
     device:assert_not_visible({text = "^Add models$"})

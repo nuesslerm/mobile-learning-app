@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs';
 import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -86,6 +87,19 @@ export function defineRouteBudgets({ owner, app, routeFiles, routesRoot, budgets
 
         expect(settled).toBeLessThanOrEqual(budget.maxCommits);
         expect(stillCommitting).toBe(0);
+        const reportPath = process.env.WF_REACT_BUDGETS_REPORT;
+        if (reportPath) {
+          appendFileSync(
+            reportPath,
+            `${JSON.stringify({
+              screen: idOf(route),
+              path: budget.path,
+              interaction: 'mount',
+              commits: settled,
+              maxCommits: budget.maxCommits,
+            })}\n`,
+          );
+        }
         if (!budget.knownLeak) {
           expect(after.listeners).toBeLessThanOrEqual(before.listeners);
           expect(after.intervals).toBeLessThanOrEqual(before.intervals);

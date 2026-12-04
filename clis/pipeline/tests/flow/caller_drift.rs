@@ -73,7 +73,9 @@ fn the_cli_deploy_and_e2e_callers_are_runs_of_their_own_of_the_same_pipeline_eac
         let run = job_block(&text, "run");
 
         // Then it holds the commit gate and a `run` that calls the pipeline for its one stage, under its own label and its own group
-        assert_eq!(jobs(&text), set(&["trigger", "run"]), "{caller} jobs");
+        // The two mobile callers also publish the CI observatory once their run is over
+        let expected = if caller == "ci-hosted-mobile-build.yml" || caller == "ci-hosted-mobile-core.yml" { set(&["trigger", "run", "dashboard"]) } else { set(&["trigger", "run"]) };
+        assert_eq!(jobs(&text), expected, "{caller} jobs");
         assert!(run.contains("    uses: ./.github/workflows/pipeline.yml\n") && !run.contains("runs-on:") && !run.contains("steps:"), "{caller} holds job logic");
         assert!(run.contains(&format!("      stages: {stage}\n")), "{caller} runs the {stage} stage");
         assert!(run.lines().any(|l| l.starts_with("      label: ") && l.len() > "      label: ".len()), "{caller} has a label of its own, so its pull request comment is its own");

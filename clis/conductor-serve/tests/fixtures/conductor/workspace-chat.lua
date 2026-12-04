@@ -13,6 +13,7 @@ device:tap_on(create)
 local tabs = "[role='tablist']:has([aria-label^='Close chat'])"
 device:assert_visible({id = "composer-input"}, {timeout = 30000})
 device:assert_not_visible(create)
+if os.getenv("WF_CONDUCTOR_FIXTURE_ONE_CHAT") == "1" then return end
 -- Then a new chat opens in the same workspace and its composer is ready.
 device:tap_on({css = tabs .. " button[data-wf-chat-tap-ready]"})
 local first = "div.contents:has(> button[role='tab'][aria-label^='Close chat'])"

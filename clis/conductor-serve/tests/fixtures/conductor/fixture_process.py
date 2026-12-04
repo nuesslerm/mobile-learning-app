@@ -35,3 +35,20 @@ def fixture_directory(**options):
                 if error.errno != errno.ENOTEMPTY or attempt == 3:
                     raise
                 time.sleep(0.1)
+
+
+@contextmanager
+def renderer_input(script, profile, receipt, *arguments):
+    port_file = profile / "renderer/Library/Application Support/com.conductor.app/electron/DevToolsActivePort"
+    port_file.unlink(missing_ok=True)
+    with receipt.open("w") as log, subprocess.Popen(["node", str(script), str(port_file), *map(str, arguments)], stdout=log) as child:
+        try:
+            yield child
+        finally:
+            if child.poll() is None:
+                child.terminate()
+                try:
+                    child.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                    child.wait()

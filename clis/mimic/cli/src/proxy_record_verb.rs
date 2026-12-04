@@ -219,7 +219,7 @@ pub fn record_verb(p: &Parsed) -> Done {
     if let Some(enrollment) = &enrollment {
         eprintln!("mimic proxy record: enrollment {enrollment}");
     }
-    serve_until(&stop, duration, &|| proxy.live());
+    serve_until(&stop, duration, || false, || proxy.live());
     let gaps = match &proxy {
         Listening::Explicit(_, setup) => json!(gaps(&setup.policy, &setup.seen.lock().unwrap_or_else(|e| e.into_inner()))),
         Listening::Reverse(..) => json!({}),

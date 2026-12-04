@@ -184,6 +184,11 @@ def journey(args):
     report = {"ok": False, "driver": "agent", "attempt": attempt, "flow": task["flow"],
               "baseline": task["baseline"], "goal": task["goal"], "actions": []}
     opener = build_opener(ProxyHandler({}))
+    progress = None
+    if "discovery" in task and (trace := os.getenv("WF_MIMIC_RECORD_TRACE")):
+        from recording_progress import CaptureProgress
+
+        progress = CaptureProgress(Path(trace))
 
     def call(method, **params):
         payload = json.dumps({"method": method, "args": {"name": attempt, **params}}).encode()
@@ -219,8 +224,8 @@ def journey(args):
         recorded_controls = {name for actions in memory.values() for name, outcomes in actions.items() if outcomes}
         if discovery:
             recorded_controls.update(discovery.get("recordedControls", []))
-        failed_controls = {name for names in discovery.get("failedControls", {}).values()
-                           for name in names} if discovery else set()
+        failed_edges = {(state, name): 2 for state, names in (discovery or {}).get("failedControls", {}).items()
+                        for name in names}
         repeats = {}
         unchanged_inputs = {}
         consecutive_planner_failures = 0
@@ -245,6 +250,8 @@ def journey(args):
                 return fingerprint, controls
             report["checkpointScreen"] = checkpoints.restore_route(route, read_checkpoint, tap_checkpoint, dismiss_checkpoint)
 
+        if progress is not None:
+            report["captureAtStart"] = progress.snapshot()
         composer = task["flow"] == "composer-discovery"
         if composer:
             from composer_discovery import explore
@@ -269,31 +276,29 @@ def journey(args):
             automatic = None
             selection = None
             if discovery:
-                untried = {ref: name for ref, name in controls.items() if not known[name]}
-                route_limits = repeats | {edge: count for edge, count in unchanged_inputs.items() if count >= 2}
+                available = {ref: name for ref, name in controls.items() if (state, name) not in failed_edges}
+                untried = {ref: name for ref, name in available.items() if not known[name]}
+                route_limits = repeats | {edge: count for edge, count in unchanged_inputs.items() if count >= 2} | failed_edges
                 route = route_to_frontier(memory, state, route_limits)
                 if untried:
                     choices = {ref: name for ref, name in untried.items() if name not in recorded_controls} or untried
                 elif route:
-                    choices = {ref: name for ref, name in controls.items() if name == route}
-                elif sent_input:
-                    choices = {ref: name for ref, name in controls.items()
-                               if name.split(" ", 1)[1] in BACK_CONTROLS and route_limits.get((state, name), 0) < 2}
+                    choices = {ref: name for ref, name in available.items() if name == route}
+                elif sent_input or len(available) < len(controls):
+                    choices = {ref: name for ref, name in available.items()
+                               if name.partition(" ")[2] in BACK_CONTROLS and route_limits.get((state, name), 0) < 2}
                 else:
                     choices = {}
-                if failed_controls:
-                    alternatives = {ref: name for ref, name in choices.items() if name not in failed_controls}
-                    if choices and not alternatives:
-                        alternatives = {ref: name for ref, name in controls.items()
-                                        if name not in failed_controls and name.partition(" ")[2] in BACK_CONTROLS
-                                        and route_limits.get((state, name), 0) < 2}
-                    choices = alternatives or choices
+                can_dismiss = (len(available) < len(controls) and "escape" in available
+                               and route_limits.get((state, "press Escape"), 0) < 2)
+                if can_dismiss:
+                    choices["escape"] = available["escape"]
                 if len(choices) == 1:
                     ref, name = next(iter(choices.items()))
                     automatic = control_action(ref)
                     selection = "only-recovery-control" if name.partition(" ")[2] in BACK_CONTROLS else "only-discovery-control"
                 elif choices and snapshot == waited_snapshot and consecutive_waits >= 2:
-                    ref = min(choices, key=lambda ref: choices[ref].partition(" ")[2] in BACK_CONTROLS)
+                    ref = "escape" if can_dismiss else min(choices, key=lambda ref: choices[ref].partition(" ")[2] in BACK_CONTROLS)
                     automatic = control_action(ref)
                     selection = "unchanged-screen-after-waits"
                 context = {"choices": choices, "recorded": {name: list(results) for name, results in known.items() if results},
@@ -326,7 +331,7 @@ def journey(args):
                         report["stop"] = "time-budget"
                         break
                     if discovery and (isinstance(error, TimeoutError) or consecutive_planner_failures >= 2):
-                        ref = min(choices, key=lambda ref: choices[ref].partition(" ")[2] in BACK_CONTROLS)
+                        ref = "escape" if can_dismiss else min(choices, key=lambda ref: choices[ref].partition(" ")[2] in BACK_CONTROLS)
                         action = control_action(ref)
                         selection = ("planner-timeout-fallback" if isinstance(error, TimeoutError)
                                      else "invalid-decision-fallback")
@@ -376,13 +381,12 @@ def journey(args):
                 except JourneyError:
                     if not discovery or target not in controls:
                         raise
-                    report["failedInput"] = {"screen": state, "target": controls[target]}
-                    if not sent_input:
-                        raise
+                    name = controls[target]
+                    report.setdefault("failedInputs", []).append({"screen": state, "target": name})
+                    failed_edges[state, name] = 2
                     report["actions"].pop()
-                    report["stop"] = "input-rejected"
-                    save_coverage(args.out / "coverage.json", memory)
-                    break
+                    rejection = f"The browser rejected {name} on this screen. Choose another available control."
+                    continue
                 sent_input = True
                 if target in controls:
                     time.sleep(0.35)
@@ -399,6 +403,8 @@ def journey(args):
                         if target in safe_controls:
                             final, _ = checkpoint_screen(destination)
                             record["checkpointStep"] = {"screen": start, "target": safe_controls[target], "nextScreen": final}
+                    if progress is not None:
+                        record["captureProgress"] = progress.snapshot()
                     if discovery and not next_controls and LOADING_STATUS.search(destination):
                         record["stillLoading"] = True
                         report["stop"] = "time-budget" if time.monotonic() >= deadline else "loading-timeout"

@@ -200,6 +200,9 @@ impl Device for AndroidDevice {
         if key == Key::CtrlEnd {
             return input::press_combination(&serial, &[113, 123], "ctrl-end", self.log().as_deref());
         }
+        if key == Key::ShiftEnter {
+            return input::press_combination(&serial, &[59, 66], key.short(), self.log().as_deref());
+        }
         input::press_keys(&serial, &[key.short().to_string()], self.log().as_deref())
     }
 

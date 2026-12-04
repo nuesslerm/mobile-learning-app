@@ -87,6 +87,29 @@ pub struct TurnIdentity<'a> {
 }
 
 impl TurnIdentity<'_> {
+    pub fn working_status(&self, event: &Event) -> Result<Option<[Value; 2]>, String> {
+        if !self.provider_events
+            || !self.config.is_some_and(|config| config["provider"] == "claude")
+            || event.kind != "message.delta"
+        {
+            return Ok(None);
+        }
+        let delta = ThreadEvent::from_event(event).map_err(|error| error.to_string())?;
+        if !matches!(delta, ThreadEvent::MessageDelta { role: Role::User, .. }) {
+            return Ok(None);
+        }
+        Ok(Some([
+            self.sidecar_notification("sessionStateNotification", json!({
+                "type":"session_state_notification","id":self.chat,
+                "updatedLiveState":{"status":"working","pendingSteerMessageIds":[]}
+            })),
+            self.sidecar_notification("sessionStatusNotification", json!({
+                "type":"session_status_notification","id":self.chat,"agentType":"claude",
+                "status":"working","pendingSteerMessageIds":[]
+            })),
+        ]))
+    }
+
     pub fn interruption(&self, event: &Event) -> Result<Option<[Value; 3]>, String> {
         if event.kind != "turn.finished" {
             return Ok(None);
@@ -119,23 +142,23 @@ impl TurnIdentity<'_> {
         Ok(Some([live_state, query_error, status]))
     }
 
-    pub fn completed_status(&self, event: &Event) -> Result<Option<[Value; 2]>, String> {
-        let provider = self.config.and_then(|config| config["provider"].as_str());
-        if event.kind != "turn.finished" || !self.provider_events || !matches!(provider, None | Some("codex")) {
+    pub fn terminal_status(&self, event: &Event) -> Result<Option<[Value; 2]>, String> {
+        let provider = self.config.and_then(|config| config["provider"].as_str()).unwrap_or("codex");
+        if event.kind != "turn.finished" || !self.provider_events {
             return Ok(None);
         }
         let finished = ThreadEvent::from_event(event).map_err(|error| error.to_string())?;
-        if !matches!(finished, ThreadEvent::TurnFinished {
-            reason: FinishReason::Completed, provider_completion: Some(_), ..
-        }) {
-            return Ok(None);
+        match (provider, finished) {
+            ("codex", ThreadEvent::TurnFinished { reason: FinishReason::Completed, provider_completion: Some(_), .. })
+            | ("claude", ThreadEvent::TurnFinished { reason: FinishReason::Completed | FinishReason::Failed, .. }) => {}
+            _ => return Ok(None),
         }
         Ok(Some([
             self.sidecar_notification("sessionStateNotification", json!({
                 "type":"session_state_notification","id":self.chat,"updatedLiveState":{"status":"idle"}
             })),
             self.sidecar_notification("sessionStatusNotification", json!({
-                "type":"session_status_notification","id":self.chat,"agentType":"codex","status":"idle"
+                "type":"session_status_notification","id":self.chat,"agentType":provider,"status":"idle"
             })),
         ]))
     }
@@ -240,6 +263,10 @@ impl TurnIdentity<'_> {
                     }
                 }
                 json!({"type":"turn.completed"})
+            }
+            ThreadEvent::TurnFinished { reason: FinishReason::Failed, .. }
+                if claude.is_some() && self.provider_events => {
+                return Ok(None);
             }
             ThreadEvent::TurnFinished { reason, provider_completion, .. } => {
                 if let Some(completion) = provider_completion.as_ref().filter(|_| self.provider_events) {
@@ -374,22 +401,35 @@ pub fn claude_payload(mut payload: Value, config: &Value) -> Value {
                 .and_then(|models| models.iter().next());
             let model = model_usage.map(|(model, _)| model);
             let window = model_usage.and_then(|(_, usage)| usage["contextWindow"].as_u64());
-            let tokens = claude_usage_tokens(&payload["usage"]);
-            payload["conductor_sdk_metadata"] = json!({
-                "requestedModel":config["model"],
+            let mut usage = json!({});
+            if let Some(cost) = payload["total_cost_usd"].as_f64() {
+                usage["costUsd"] = json!(cost);
+            }
+            if let Some(tokens) = claude_usage_tokens(&payload["usage"]) {
+                usage["tokens"] = json!(tokens);
+                usage["context"] = json!({"usedTokens":tokens});
+                if let Some(window) = window {
+                    usage["context"]["windowTokens"] = json!(window);
+                }
+            }
+            let mut metadata = json!({
                 "requestedReasoningEffort":config["thinkingLevel"],
                 "requestedFastMode":config["fastMode"].as_bool().unwrap_or(false),
-                "requestedThinkingLevel":config["thinkingLevel"],
-                "model":model,
                 "serviceTier":payload["service_tier"],
                 "speed":payload["usage"]["speed"],
                 "isForeignResult":false,
-                "usage":{
-                    "costUsd":payload["total_cost_usd"],
-                    "tokens":tokens,
-                    "context":{"usedTokens":tokens,"windowTokens":window}
-                }
+                "usage":usage,
             });
+            if let Some(requested) = config["model"].as_str() {
+                metadata["requestedModel"] = json!(requested);
+            }
+            if let Some(thinking) = config["thinkingLevel"].as_str() {
+                metadata["requestedThinkingLevel"] = json!(thinking);
+            }
+            if let Some(model) = model {
+                metadata["model"] = json!(model);
+            }
+            payload["conductor_sdk_metadata"] = metadata;
         }
         _ => {}
     }

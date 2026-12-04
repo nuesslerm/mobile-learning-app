@@ -1,0 +1,34 @@
+name: CI Observatory PR link
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened]
+
+permissions:
+  pull-requests: write
+
+concurrency:
+  group: ci-observatory-pr-${{ github.event.number }}
+  cancel-in-progress: false
+
+jobs:
+  link:
+    if: ${{ github.event.pull_request.head.ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository && vars.CI_DASHBOARD_URL == 'https://nuesslerm.github.io/mobile-learning-app/' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Link the standing PR to CI Observatory
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          DASHBOARD_URL: ${{ vars.CI_DASHBOARD_URL }}
+        run: |
+          comments="repos/$GITHUB_REPOSITORY/issues/$PR/comments"
+          existing=$(gh api --paginate "$comments?per_page=100" --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- ci-live:ci-observatory run:"))) | .id')
+          if [[ -z "$existing" ]]; then
+            printf '<!-- ci-live:ci-observatory run:0 -->\n**CI for %s**\n\n[Open CI Observatory](%s#/commit/%s)\n' "${HEAD_SHA:0:7}" "$DASHBOARD_URL" "$HEAD_SHA" |
+              jq -Rs '{body: .}' | gh api --method POST "$comments" --input - --jq .html_url
+          fi

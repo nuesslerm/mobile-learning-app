@@ -3390,7 +3390,10 @@ Run the render-budget and unmount leak flow tests from the app and its feature p
 
 ```text
 wf perf renders [--skin tamagui|orca] [--json]
+wf perf renders --journey tamil-review [--skin tamagui|orca] [--out <report.json>] [--json]
 ```
+
+Tamil Review uses the same flow benchmark locally and in CI. The artifact records open and Reveal counts and breaks pointer input into hover, press, release and leave.
 
 ### `wf perf frames`
 
@@ -5430,7 +5433,8 @@ Usage: wf mimic electron conductor run <reference|replay|mapper> <fixture-dir> <
        [--journey-driver <executable>]
        [--account-listener 127.0.0.1:<port>]
        [--record-set <cassette-dir>] [--mask <value=stand-in,...>]
-       [--reply-path <fixture-path=local-path,...>]
+       [--reply-path <fixture-path=local-path,...>] [--settle-ms <ms>]
+       [--startup-link <workspace-chat-url>]
 
 Run one browser harness script against the fixture renderer. Reference starts the
 vendor native server. Replay starts Mimic from the required --set. Mapper sends
@@ -5441,6 +5445,8 @@ with --task, --daemon-url, --cdp-endpoint and --out. Its report goes in the new 
 directory. Publish it after checking the observed outcome.
 --offscreen keeps the Electron window hidden while the browser harness drives
 and records the renderer. The result includes its paint evidence.
+--startup-link passes a copied Conductor workspace chat URL to the private
+fixture at startup. Prepare the fixture again if it predates the offscreen focus guard.
 --prepare-js evaluates the fixture script in the renderer before recording.
 The expression returns true when ready and false while the fixture loads.
 Reference mode with --record-set routes native traffic through Mimic. The
@@ -5450,6 +5456,7 @@ account API calls to --account-listener. Use this option with an account stub an
 synthetic account values in the disposable profile. During replay, --reply-path restores
 selected workspace paths in socket replies for local file reads. Use --mask for
 matching those local paths in requests. The saved cassette keeps the fixture paths.
+--settle-ms overrides the replay proxy quiet interval for held replies.
 
 Output (schema mimic-conductor/1): {ok, mode, cdpEndpoint, proxyListener,
   nativePort, accountListener?, report, exit, offscreen?, bundle?, replay?, recorded?, error?}. The private fixture persists.
@@ -5464,7 +5471,8 @@ Usage: wf mimic electron conductor run <reference|replay|mapper> <fixture-dir> <
        [--journey-driver <executable>]
        [--account-listener 127.0.0.1:<port>]
        [--record-set <cassette-dir>] [--mask <value=stand-in,...>]
-       [--reply-path <fixture-path=local-path,...>]
+       [--reply-path <fixture-path=local-path,...>] [--settle-ms <ms>]
+       [--startup-link <workspace-chat-url>]
 
 Run one browser harness script against the fixture renderer. Reference starts the
 vendor native server. Replay starts Mimic from the required --set. Mapper sends
@@ -5475,6 +5483,8 @@ with --task, --daemon-url, --cdp-endpoint and --out. Its report goes in the new 
 directory. Publish it after checking the observed outcome.
 --offscreen keeps the Electron window hidden while the browser harness drives
 and records the renderer. The result includes its paint evidence.
+--startup-link passes a copied Conductor workspace chat URL to the private
+fixture at startup. Prepare the fixture again if it predates the offscreen focus guard.
 --prepare-js evaluates the fixture script in the renderer before recording.
 The expression returns true when ready and false while the fixture loads.
 Reference mode with --record-set routes native traffic through Mimic. The
@@ -5484,6 +5494,7 @@ account API calls to --account-listener. Use this option with an account stub an
 synthetic account values in the disposable profile. During replay, --reply-path restores
 selected workspace paths in socket replies for local file reads. Use --mask for
 matching those local paths in requests. The saved cassette keeps the fixture paths.
+--settle-ms overrides the replay proxy quiet interval for held replies.
 
 Output (schema mimic-conductor/1): {ok, mode, cdpEndpoint, proxyListener,
   nativePort, accountListener?, report, exit, offscreen?, bundle?, replay?, recorded?, error?}. The private fixture persists.

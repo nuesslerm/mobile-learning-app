@@ -34,7 +34,7 @@ Pushing to `dev` runs one pipeline, the reusable `pipeline.yml`, called by `ci-h
 
 ## Commit by batch, never wait on CI
 
-One commit per verified batch (a track or round of slices), never per slice. Land it: `git fetch origin dev && git rebase origin/dev`, push; within an hour, a restart loses unpushed work. CI running or queued is never a reason to idle: watch it with one background Monitor, never poll or `sleep`; a newer push supersedes it, a red run is one more item of work.
+One commit per verified batch (a track or round of slices), never per slice. On `dev`, fetch, merge `origin/dev` if needed, then push. Never rebase `dev`. Within an hour, a restart loses unpushed work. CI running or queued is never a reason to idle: watch it with one background Monitor, never poll or `sleep`; a newer push supersedes it, a red run is one more item of work.
 
 ## Parallel agents in the sandbox
 
@@ -42,7 +42,7 @@ Work independent issue items in parallel, at most 2 agents at once, one per git 
 
 ## Track long work in one issue
 
-Goal, numbered decisions, `###` items (Local/CI boxes, Do, Proof, State), Blocked, Done; edit the body only, never comments: `docs/solutions/workflow/work-tracking-issue.md`.
+Use visible checklists with inline status and one `📍 Currently here` marker. Update the live issue at checkpoints. See `docs/solutions/workflow/work-tracking-issue.md`.
 
 ## Land on dev
 

@@ -183,6 +183,16 @@ pub static COMMANDS: &[Command] = &[
         doc: "Moves one finger from start to end over duration ms. In Lua the points are positional (end is a keyword): device:swipe('200,600', '200,200', {duration=600}).",
     },
     Command {
+        name: "drag",
+        maestro: None,
+        params: &[pos("start", Kind::Point, "'x,y' in tap units or 'x%,y%'"), pos("end", Kind::Point, "'x,y' in tap units or 'x%,y%'"), LABEL],
+        platforms: Platforms::Browser("mouse drag requires a browser page"),
+        action: true,
+        surface: Surface::LuaOnly,
+        result: "{start, end}",
+        doc: "Lua only so a desktop journey can record the mouse drop with its other inputs. Presses the left mouse button at start, moves to end and releases there.",
+    },
+    Command {
         name: "scroll_until_visible",
         maestro: Some("scrollUntilVisible"),
         params: &[
@@ -213,12 +223,12 @@ pub static COMMANDS: &[Command] = &[
     Command {
         name: "press_key",
         maestro: Some("pressKey"),
-        params: &[pos("key", Kind::Enum(&["Enter", "Backspace", "Tab", "Remote Dpad Left", "Remote Dpad Right", "Remote Dpad Up", "Remote Dpad Down", "Ctrl+End", "Select all", "Meta+F", "Meta+G", "Meta+Shift+G", "Meta+L", "Escape"]), "case-insensitive"), OPTIONAL, LABEL],
+        params: &[pos("key", Kind::Enum(&["Enter", "Shift+Enter", "Backspace", "Tab", "Remote Dpad Left", "Remote Dpad Right", "Remote Dpad Up", "Remote Dpad Down", "Ctrl+End", "Ctrl+Meta+2", "Select all", "Meta+F", "Meta+G", "Meta+Shift+G", "Meta+L", "Escape"]), "case-insensitive"), OPTIONAL, LABEL],
         platforms: Platforms::Both,
         action: true,
         surface: Surface::Both,
         result: "{key}",
-        doc: "Presses a named key. Browser shortcuts Meta+F, Meta+G, Meta+Shift+G, Meta+L and Escape work with page focus. For editing keys, tap the field first. Letters go through input_text.",
+        doc: "Presses a named key. Browser shortcuts Ctrl+Meta+2, Meta+F, Meta+G, Meta+Shift+G, Meta+L and Escape work with page focus. For editing keys, tap the field first. Letters go through input_text.",
     },
     Command {
         name: "back",
@@ -671,7 +681,7 @@ mod tests {
         names.dedup();
         assert_eq!(names.len(), COMMANDS.len());
         assert_eq!(COMMANDS.iter().filter(|c| c.surface != Surface::LuaOnly).count(), 22, "22 device verbs on each CLI");
-        assert_eq!(COMMANDS.iter().filter(|c| c.surface != Surface::CliOnly).count(), 23, "23 device methods in Lua");
+        assert_eq!(COMMANDS.iter().filter(|c| c.surface != Surface::CliOnly).count(), 24, "24 device methods in Lua");
         for c in COMMANDS {
             assert!(!c.doc.is_empty() && !c.result.is_empty() && c.params.iter().all(|p| !p.doc.is_empty()), "{}", c.name);
             let first_option = c.params.iter().position(|q| !q.positional).unwrap_or(usize::MAX);
