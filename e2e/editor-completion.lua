@@ -59,8 +59,6 @@ run_flow("open the editor and place the caret in the method body", function()
 end)
 
 local function type_prefix()
-  -- the tap on the last line can be undone while the editor settles its selection (the letters then land before `class`): typing goes on at the end of the buffer
-  device:press_key('Ctrl+End')
   device:input_text('ret')
   device:extended_wait_until{condition=function() return device:get_element({css='.cm-tooltip-autocomplete'}) ~= nil end, timeout=15000, label='the suggestion list'}
 end
