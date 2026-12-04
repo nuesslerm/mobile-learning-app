@@ -5326,3 +5326,7 @@ Four local setup calls through a stubbed iOS adapter took 0.52 s total with zero
 ### 2026-12-04 — Check combined Mimic proxy setup
 
 The setup help returned in 0.18 s with zero planner calls. The iOS setup flow verified one sudo invocation and both installers inside it. The CLI help suite passed in 2.71 s. Make the combined command the default setup path and keep the individual commands for single-helper jobs. Non-interactive setup on the development Mac returned the expected authorization error before installing either helper.
+
+### 2026-12-04 — Select checkout CLI builds with mise
+
+One shell check entered the checkout, resolved both release binaries, ran Mimic setup help and returned to the installed copies outside the checkout in 0.42 s. A bootstrap fixture took 0.12 s and verified that an existing installed `wf` stayed intact, a broken sibling link became a regular file, and missing siblings were copied. Both used zero planner calls. Put the checkout path in mise so child processes use the same build and the user bin directory survives checkout removal.

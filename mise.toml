@@ -8,6 +8,10 @@
 # `wf test drift --pins` fails when the installed node or pnpm, a `node-version:` of a workflow or
 # the root `packageManager` is not the pin below.
 
+[env]
+# Use this checkout's build for wf and its sibling commands.
+_.path = ["{{config_root}}/clis/target/release"]
+
 [tools]
 # Nx hashes `node --version` and `pnpm --version` into every task, and the shared build cache
 # writes only from these two: the sandbox and every CI job run this node, so they replay each other.
