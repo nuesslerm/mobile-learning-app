@@ -37,7 +37,8 @@ fn save(work: &Working, sealed_file: &Option<String>, message: &str) -> Result<V
 
 const DASHBOARD_RUNS: &str = "
     WITH recent AS (
-        SELECT RUN_ID, WALL_S, RUNNER_S, QUEUE_S_TOTAL, PEAK_JOBS,
+        SELECT RUN_ID, WALL_S, RUNNER_S, QUEUE_S_TOTAL, PEAK_JOBS, AVG_JOBS, JOBS,
+               CRITICAL_PATH_JOB, CRITICAL_PATH_S, PARALLEL_EFFICIENCY,
                CASE WORKFLOW
                  WHEN 'mobile_build+publish+release-testing' THEN 'mobile-build'
                  WHEN 'mobile_core+lint+pre-release-testing' THEN 'mobile-core'
@@ -50,10 +51,28 @@ const DASHBOARD_RUNS: &str = "
         WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
         ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 300
     ), cache AS (
-        SELECT e.RUN_ID, SUM(e.OUTCOME = 'ok') AS hits, COUNT(*) AS attempts
+        SELECT e.RUN_ID,
+               SUM(CASE WHEN e.PHASE = 'restore' AND e.OUTCOME = 'ok' THEN 1 ELSE 0 END) AS hits,
+               SUM(CASE WHEN e.PHASE = 'restore' AND e.OUTCOME IN ('ok', 'miss', 'timeout', 'error') THEN 1 ELSE 0 END) AS attempts,
+               SUM(CASE WHEN e.PHASE = 'save' AND e.OUTCOME = 'ok' THEN 1 ELSE 0 END) AS puts,
+               SUM(CASE WHEN e.OUTCOME IN ('error', 'timeout') THEN 1 ELSE 0 END) AS errors,
+               AVG(CASE WHEN e.PHASE = 'restore' AND e.DURATION_MS > 0 THEN e.DURATION_MS END) AS getAvgMs,
+               AVG(CASE WHEN e.PHASE = 'save' AND e.DURATION_MS > 0 THEN e.DURATION_MS END) AS putAvgMs
         FROM recent JOIN CI_CACHE_EVENTS e USING (RUN_ID)
-        WHERE e.PHASE = 'restore' AND e.OUTCOME IN ('ok', 'miss', 'timeout', 'error')
         GROUP BY e.RUN_ID
+    ), nx AS (
+        SELECT n.RUN_ID,
+               SUM(CASE WHEN n.OUTCOME = 'hit' THEN 1 ELSE 0 END) AS nxHits,
+               SUM(CASE WHEN n.OUTCOME = 'ran' THEN 1 ELSE 0 END) AS nxMisses,
+               COUNT(*) AS nxTotal
+        FROM recent JOIN NX_TASKS n USING (RUN_ID)
+        GROUP BY n.RUN_ID
+    ), jobs AS (
+        SELECT j.RUN_ID,
+               SUM(CASE WHEN j.CONCLUSION = 'success' THEN 1 ELSE 0 END) AS jobsPassed,
+               SUM(CASE WHEN j.CONCLUSION IN ('failure', 'timed_out') THEN 1 ELSE 0 END) AS jobsFailed
+        FROM recent JOIN CI_JOBS j USING (RUN_ID)
+        GROUP BY j.RUN_ID
     ), dates AS (
         SELECT j.RUN_ID, MIN(j.STARTED) AS started
         FROM recent JOIN CI_JOBS j USING (RUN_ID)
@@ -62,20 +81,121 @@ const DASHBOARD_RUNS: &str = "
     SELECT RUN_ID AS runId, workflow, strftime('%Y-%m-%dT%H:%M:%fZ', started, 'unixepoch') AS recordedAt,
            WALL_S AS wallSeconds, RUNNER_S AS runnerSeconds,
            QUEUE_S_TOTAL AS queueSeconds, PEAK_JOBS AS peakJobs,
-           hits AS cacheHits, attempts AS cacheAttempts
-    FROM recent LEFT JOIN cache USING (RUN_ID) LEFT JOIN dates USING (RUN_ID)
+           AVG_JOBS AS avgJobs, JOBS AS jobsCount,
+           CRITICAL_PATH_JOB AS criticalPathJob, CRITICAL_PATH_S AS criticalPathSeconds,
+           PARALLEL_EFFICIENCY AS parallelEfficiency,
+           cache.hits AS cacheHits, cache.attempts AS cacheAttempts,
+           cache.puts AS cachePuts, cache.errors AS cacheErrors,
+           cache.getAvgMs AS cacheGetAvgMs, cache.putAvgMs AS cachePutAvgMs,
+           nx.nxHits AS nxHits, nx.nxMisses AS nxMisses, nx.nxTotal AS nxTotal,
+           jobs.jobsPassed AS jobsPassed, jobs.jobsFailed AS jobsFailed
+    FROM recent
+    LEFT JOIN cache USING (RUN_ID)
+    LEFT JOIN nx USING (RUN_ID)
+    LEFT JOIN jobs USING (RUN_ID)
+    LEFT JOIN dates USING (RUN_ID)
     ORDER BY CAST(RUN_ID AS INTEGER) DESC";
+
+const DASHBOARD_JOBS: &str = "
+    WITH latest_runs AS (
+        SELECT DISTINCT RUN_ID FROM CI_JOBS
+        WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
+        ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
+    ), job_cache AS (
+        SELECT RUN_ID, JOB,
+               SUM(CASE WHEN PHASE = 'restore' AND OUTCOME = 'ok' THEN 1 ELSE 0 END) AS hits,
+               SUM(CASE WHEN PHASE = 'restore' AND OUTCOME IN ('ok', 'miss', 'timeout', 'error') THEN 1 ELSE 0 END) AS attempts
+        FROM latest_runs JOIN CI_CACHE_EVENTS USING (RUN_ID)
+        GROUP BY RUN_ID, JOB
+    ), job_nx AS (
+        SELECT RUN_ID, COALESCE(NULLIF(GH_JOB, ''), JOB) AS JOB,
+               SUM(CASE WHEN OUTCOME = 'hit' THEN 1 ELSE 0 END) AS hits,
+               COUNT(*) AS total
+        FROM latest_runs JOIN NX_TASKS USING (RUN_ID)
+        GROUP BY RUN_ID, COALESCE(NULLIF(GH_JOB, ''), JOB)
+    ), slow_step AS (
+        SELECT RUN_ID, JOB, STEP, DURATION_S,
+               ROW_NUMBER() OVER (PARTITION BY RUN_ID, JOB ORDER BY DURATION_S DESC) AS rank
+        FROM latest_runs JOIN CI_STEPS USING (RUN_ID)
+        WHERE DURATION_S >= 5
+    )
+    SELECT j.RUN_ID AS runId, j.JOB AS job, j.CONCLUSION AS conclusion,
+           j.SECS AS secs, j.QUEUED_S AS queuedS,
+           CASE WHEN j.CONCLUSION IN ('failure', 'timed_out') THEN j.STEP END AS failedStep,
+           CASE WHEN j.CONCLUSION IN ('failure', 'timed_out') THEN substr(j.EXCERPT, 1, 400) END AS excerpt,
+           r.CPU_AVG AS cpuAvg, r.CPU_MAX AS cpuMax,
+           r.MEM_PEAK_MB AS memPeakMb, r.MEM_TOTAL_MB AS memTotalMb,
+           r.IDLE_S AS idleS, r.SATURATED_S AS saturatedS,
+           jc.hits AS cacheHits, jc.attempts AS cacheAttempts,
+           jn.hits AS nxHits, jn.total AS nxTotal,
+           ss.STEP AS slowestStep, ss.DURATION_S AS slowestStepS
+    FROM latest_runs
+    JOIN CI_JOBS j USING (RUN_ID)
+    LEFT JOIN CI_JOB_RESOURCES r ON r.RUN_ID = j.RUN_ID AND r.JOB = j.JOB
+    LEFT JOIN job_cache jc ON jc.RUN_ID = j.RUN_ID AND jc.JOB = j.JOB
+    LEFT JOIN job_nx jn ON jn.RUN_ID = j.RUN_ID AND jn.JOB = j.JOB
+    LEFT JOIN slow_step ss ON ss.RUN_ID = j.RUN_ID AND ss.JOB = j.JOB AND ss.rank = 1
+    ORDER BY CAST(j.RUN_ID AS INTEGER) DESC, j.SECS DESC";
+
+const DASHBOARD_CACHE_LAYERS: &str = "
+    WITH latest_runs AS (
+        SELECT DISTINCT RUN_ID FROM CI_CACHE_EVENTS
+        WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
+        ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
+    )
+    SELECT e.RUN_ID AS runId, e.LAYER AS layer,
+           SUM(CASE WHEN e.PHASE = 'restore' AND e.OUTCOME = 'ok' THEN 1 ELSE 0 END) AS hits,
+           SUM(CASE WHEN e.PHASE = 'restore' AND e.OUTCOME = 'miss' THEN 1 ELSE 0 END) AS misses,
+           SUM(CASE WHEN e.PHASE = 'save' AND e.OUTCOME = 'ok' THEN 1 ELSE 0 END) AS puts,
+           SUM(CASE WHEN e.OUTCOME IN ('error', 'timeout') THEN 1 ELSE 0 END) AS errors,
+           AVG(CASE WHEN e.PHASE = 'restore' AND e.DURATION_MS > 0 THEN e.DURATION_MS END) AS avgGetMs,
+           MAX(CASE WHEN e.PHASE = 'restore' THEN e.DURATION_MS END) AS maxGetMs,
+           AVG(CASE WHEN e.PHASE = 'save' AND e.DURATION_MS > 0 THEN e.DURATION_MS END) AS avgPutMs,
+           COALESCE(SUM(e.SIZE_BYTES), 0) AS bytes
+    FROM latest_runs JOIN CI_CACHE_EVENTS e USING (RUN_ID)
+    GROUP BY e.RUN_ID, e.LAYER
+    ORDER BY CAST(e.RUN_ID AS INTEGER) DESC, (hits + misses + puts) DESC";
+
+const DASHBOARD_NX_MISSES: &str = "
+    WITH latest_runs AS (
+        SELECT DISTINCT RUN_ID FROM NX_TASKS
+        WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
+        ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
+    )
+    SELECT n.RUN_ID AS runId,
+           COALESCE(NULLIF(n.GH_JOB, ''), n.JOB) AS job,
+           COALESCE(n.MISS_REASON, 'unknown') AS reason,
+           COUNT(*) AS count
+    FROM latest_runs JOIN NX_TASKS n USING (RUN_ID)
+    WHERE n.OUTCOME = 'ran'
+    GROUP BY n.RUN_ID, COALESCE(NULLIF(n.GH_JOB, ''), n.JOB), COALESCE(n.MISS_REASON, 'unknown')
+    ORDER BY CAST(n.RUN_ID AS INTEGER) DESC, count DESC";
+
+const DASHBOARD_SLOW_STEPS: &str = "
+    WITH latest_runs AS (
+        SELECT DISTINCT RUN_ID FROM CI_STEPS
+        WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
+        ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
+    ), ranked AS (
+        SELECT s.RUN_ID AS runId, s.JOB AS job, s.STEP AS step, s.DURATION_S AS durationS, s.CONCLUSION AS conclusion,
+               ROW_NUMBER() OVER (PARTITION BY s.RUN_ID ORDER BY s.DURATION_S DESC) AS rank
+        FROM latest_runs JOIN CI_STEPS s USING (RUN_ID)
+        WHERE s.DURATION_S >= 5
+    )
+    SELECT runId, job, step, durationS, conclusion
+    FROM ranked WHERE rank <= 25
+    ORDER BY CAST(runId AS INTEGER) DESC, durationS DESC";
 
 const DASHBOARD_FRAMES: &str = "
     WITH points AS (
         SELECT strftime('%Y-%m-%dT%H:%M:%fZ', RECORDED_AT) AS recordedAt,
                CASE WHEN CI_RUN <> '' AND CI_RUN NOT GLOB '*[^0-9]*' THEN CI_RUN END AS runId,
                CASE WHEN SOURCE = 'ci' THEN 'redroid' ELSE 'ios-simulator' END AS lane,
-               VERSION AS journeyVersion, 'tamil-review' AS journey,
+               JOURNEY AS journey, VERSION AS journeyVersion,
                METRIC AS metric, MEDIAN AS value, SAMPLE_COUNT AS sampleCount,
-               ROW_NUMBER() OVER (PARTITION BY SOURCE, VERSION, METRIC ORDER BY RECORDED_AT DESC) AS point
+               ROW_NUMBER() OVER (PARTITION BY JOURNEY, SOURCE, VERSION, METRIC ORDER BY RECORDED_AT DESC) AS point
         FROM APP_FRAME_METRICS
-        WHERE JOURNEY = 'tamil-review' AND (
+        WHERE JOURNEY <> '' AND (
             (SOURCE = 'ci' AND PLATFORM = 'android'
               AND METRIC IN ('android.frames', 'android.jankyPct', 'android.frameP95Ms', 'android.frameP99Ms'))
             OR (SOURCE = 'local' AND PLATFORM = 'ios'
@@ -84,16 +204,27 @@ const DASHBOARD_FRAMES: &str = "
     )
     SELECT recordedAt, runId, lane, journey, journeyVersion, metric, value, sampleCount
     FROM points WHERE point <= 90 AND recordedAt IS NOT NULL
-    ORDER BY recordedAt DESC LIMIT 1200";
+    ORDER BY recordedAt DESC LIMIT 2400";
 
 const DASHBOARD_REACT: &str = "
-    SELECT RUN_ID AS runId, strftime('%Y-%m-%dT%H:%M:%fZ', RECORDED_AT) AS recordedAt,
-           SKIN AS skin, INTERACTION AS interaction, COMMITS AS commits
-    FROM APP_REACT_METRICS
-    WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
-      AND strftime('%Y-%m-%dT%H:%M:%fZ', RECORDED_AT) IS NOT NULL
-      AND SKIN IN ('tamagui', 'orca') AND INTERACTION IN ('open', 'reveal')
-    ORDER BY RECORDED_AT DESC LIMIT 600";
+    SELECT runId, recordedAt, skin, screen, interaction, commits, maxCommits FROM (
+        SELECT RUN_ID AS runId, strftime('%Y-%m-%dT%H:%M:%fZ', RECORDED_AT) AS recordedAt,
+               SKIN AS skin, 'tamil-review' AS screen, INTERACTION AS interaction,
+               COMMITS AS commits, NULL AS maxCommits
+        FROM APP_REACT_METRICS
+        WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
+          AND strftime('%Y-%m-%dT%H:%M:%fZ', RECORDED_AT) IS NOT NULL
+          AND SKIN IN ('tamagui', 'orca') AND INTERACTION IN ('open', 'reveal')
+        UNION ALL
+        SELECT RUN_ID AS runId, strftime('%Y-%m-%dT%H:%M:%fZ', RECORDED_AT) AS recordedAt,
+               SKIN AS skin, SCREEN AS screen, INTERACTION AS interaction,
+               COMMITS AS commits, MAX_COMMITS AS maxCommits
+        FROM APP_SCREEN_COMMITS
+        WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
+          AND strftime('%Y-%m-%dT%H:%M:%fZ', RECORDED_AT) IS NOT NULL
+          AND SKIN IN ('tamagui', 'orca')
+    )
+    ORDER BY recordedAt DESC LIMIT 2400";
 
 fn record_react(path: &str) -> Result<Value, String> {
     let source = std::fs::read(path).map_err(|error| error.to_string())?;
@@ -103,17 +234,37 @@ fn record_react(path: &str) -> Result<Value, String> {
         return Err("GITHUB_RUN_ID must be numeric".into());
     }
     let skin = report["skin"].as_str().filter(|skin| matches!(*skin, "tamagui" | "orca")).ok_or("unsupported React skin")?;
-    let interactions = report["interactions"].as_array().filter(|rows| rows.len() == 2).ok_or("two interactions are required")?;
-    if report["schemaVersion"] != 1 || report["journey"] != "tamil-review" {
+    if report["schemaVersion"] != 1 {
         return Err("unsupported React performance report".into());
     }
-    let path = ci_db::local_path().ok_or("a job-local CI database is required")?;
-    if let Some(parent) = path.parent() {
+    let db_path = ci_db::local_path().ok_or("a job-local CI database is required")?;
+    if let Some(parent) = db_path.parent() {
         std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
-    let mut conn = ci_db::Connection::open(path).map_err(|error| error.to_string())?;
+    let mut conn = ci_db::Connection::open(db_path).map_err(|error| error.to_string())?;
     ci_db::ensure_ledger(&conn)?;
     let tx = conn.transaction().map_err(|error| error.to_string())?;
+    if report["kind"] == "screens" {
+        let screens = report["screens"].as_array().filter(|rows| !rows.is_empty()).ok_or("screen commit rows are required")?;
+        let mut count = 0usize;
+        for row in screens {
+            let screen = row["screen"].as_str().filter(|s| !s.is_empty()).ok_or("screen name is required")?;
+            let interaction = row["interaction"].as_str().filter(|s| !s.is_empty()).unwrap_or("mount");
+            let commits = row["commits"].as_i64().filter(|c| *c >= 0).ok_or("commits must be non-negative")?;
+            let max_commits = row["maxCommits"].as_i64();
+            tx.execute(
+                "INSERT OR REPLACE INTO APP_SCREEN_COMMITS VALUES (?1, datetime('now'), ?2, ?3, ?4, ?5, ?6)",
+                (&run, skin, screen, interaction, commits, max_commits),
+            ).map_err(|error| error.to_string())?;
+            count += 1;
+        }
+        tx.commit().map_err(|error| error.to_string())?;
+        return Ok(json!({ "ok": true, "skin": skin, "screens": count }));
+    }
+    let interactions = report["interactions"].as_array().filter(|rows| rows.len() == 2).ok_or("two interactions are required")?;
+    if report["journey"] != "tamil-review" {
+        return Err("unsupported React performance report".into());
+    }
     for (row, interaction) in interactions.iter().zip(["open", "reveal"]) {
         let count = row["commits"].as_i64().filter(|count| *count > 0).ok_or("missing screen commits")?;
         if row["interaction"] != interaction || !row["componentRenders"].is_object() {
@@ -128,13 +279,43 @@ fn record_react(path: &str) -> Result<Value, String> {
     Ok(json!({ "ok": true, "skin": skin }))
 }
 
+fn has_table(conn: &wf_bucket::ci_db::Connection, name: &str) -> Result<bool, String> {
+    conn.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)", [name], |row| row.get(0))
+        .map_err(|error| error.to_string())
+}
+
 fn dashboard(work: Working) -> Result<Value, String> {
     let conn = work.connect()?;
     ci_db::ensure_ledger(&conn)?;
+    let tests = if has_table(&conn, "TEST_RESULTS")? {
+        ci_db::query(&conn, "
+            WITH latest_runs AS (
+                SELECT DISTINCT RUN_ID FROM TEST_RESULTS
+                WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
+                ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
+            )
+            SELECT t.RUN_ID AS runId, t.HARNESS AS harness, t.PLATFORM AS platform,
+                   COUNT(*) AS units,
+                   SUM(CASE WHEN lower(COALESCE(t.VERDICT,'')) IN ('fail','failed','error') THEN 1 ELSE 0 END) AS failedUnits,
+                   SUM(COALESCE(t.TESTS_TOTAL, 0)) AS testsTotal,
+                   SUM(COALESCE(t.TESTS_FAILED, 0)) AS testsFailed,
+                   SUM(COALESCE(t.WARNINGS, 0)) AS warnings,
+                   SUM(COALESCE(t.DURATION_S, 0)) AS durationS
+            FROM latest_runs JOIN TEST_RESULTS t USING (RUN_ID)
+            GROUP BY t.RUN_ID, t.HARNESS, t.PLATFORM
+            ORDER BY CAST(t.RUN_ID AS INTEGER) DESC, t.HARNESS, t.PLATFORM")?
+    } else {
+        Vec::new()
+    };
     Ok(json!({
         "ok": true,
         "schemaVersion": 1,
         "runs": ci_db::query(&conn, DASHBOARD_RUNS)?,
+        "jobs": ci_db::query(&conn, DASHBOARD_JOBS)?,
+        "cacheLayers": ci_db::query(&conn, DASHBOARD_CACHE_LAYERS)?,
+        "nxMisses": ci_db::query(&conn, DASHBOARD_NX_MISSES)?,
+        "slowSteps": ci_db::query(&conn, DASHBOARD_SLOW_STEPS)?,
+        "tests": tests,
         "frames": ci_db::query(&conn, DASHBOARD_FRAMES)?,
         "react": ci_db::query(&conn, DASHBOARD_REACT)?,
         "suggestions": ci_db::query(&conn, "SELECT RUN_ID AS runId, BASELINE_RUN_ID AS baselineRunId, SUGGESTION AS text
@@ -265,9 +446,12 @@ mod tests {
         ci_db::ensure_ledger(&conn).unwrap();
         conn.execute_batch(
             "INSERT INTO APP_REACT_METRICS VALUES ('123','2026-12-03T00:00:00Z','orca','reveal',5,'private-component');
+             INSERT INTO APP_SCREEN_COMMITS VALUES ('124','2026-12-04T00:00:00Z','tamagui','home','mount',2,3);
              INSERT INTO APP_FRAME_METRICS VALUES
                ('private-key','2026-12-03T00:00:00Z','private-sha',NULL,'local','ios','private-device','tamil-review',2,
                 'ios.captureGapP95Ms','ms',3,35,34,36,'private-samples',NULL,'private-build'),
+               ('private-home','2026-12-04T00:00:00Z','private-sha',NULL,'local','ios','private-device','home',1,
+                'ios.captureGapP95Ms','ms',3,22,20,25,'private-samples',NULL,'private-build'),
                ('private-control','2026-12-03T00:01:00Z','private-sha',NULL,'local','ios','private-device','tamil-review',2,
                 'ios.captureGapP95Ms','ms',1,37,37,37,'private-samples',NULL,'private-build'),
                ('private-memory','2026-12-03T00:00:00Z','private-sha',NULL,'local','ios','private-device','tamil-review',2,
@@ -276,10 +460,44 @@ mod tests {
         drop(conn);
         let reopened = Working::from_sealed([1; 32], Some(work.sealed().unwrap())).unwrap();
         let snapshot = dashboard(reopened).unwrap();
-        assert_eq!(snapshot["frames"].as_array().unwrap().len(), 1);
-        assert_eq!(snapshot["frames"][0]["value"], 35.0);
-        assert_eq!(snapshot["react"][0]["commits"], 5);
+        assert_eq!(snapshot["frames"].as_array().unwrap().len(), 2);
+        let journeys: Vec<_> = snapshot["frames"].as_array().unwrap().iter().map(|f| f["journey"].as_str().unwrap()).collect();
+        assert!(journeys.contains(&"tamil-review") && journeys.contains(&"home"));
+        assert_eq!(snapshot["react"].as_array().unwrap().len(), 2);
         assert!(!snapshot.to_string().contains("private-"));
         assert!(!snapshot.to_string().contains("GrowthBytes"));
+    }
+
+    #[test]
+    fn given_ci_run_telemetry_when_dashboard_is_exported_then_cache_jobs_steps_and_failures_appear() {
+        let work = Working::from_sealed([1; 32], None).unwrap();
+        let conn = work.connect().unwrap();
+        ci_db::ensure_ledger(&conn).unwrap();
+        conn.execute_batch(
+            "INSERT INTO CI_RUN_PROFILE VALUES ('500','cli_core+lint+pre-release-testing',315,620,4,2.1,24,12,4,'flow-tests',240,0.49);
+             INSERT INTO CI_JOBS (RUN_ID, SHA, TS, KIND, JOB, SECS, QUEUED, CONCLUSION, STARTED, GROUP_KEY, STEP, EXCERPT, QUEUED_S, RUNNER)
+             VALUES ('500','abc',1733270000,'core','flow-tests',240,0,'failure',1733270000,'g','Flow tests','panicked at src/lib.rs:42',10,'private-runner');
+             INSERT INTO CI_JOB_RESOURCES (RUN_ID, JOB, WORKFLOW, RUNNER, CORES, SAMPLES, CPU_AVG, CPU_P95, CPU_MAX, MEM_AVG_MB, MEM_PEAK_MB, MEM_TOTAL_MB, IDLE_S, SATURATED_S)
+             VALUES ('500','flow-tests','cli-core','private-runner',4,12,68.5,95.0,99.0,1800,2400,8000,15,40);
+             INSERT INTO CI_STEPS VALUES ('500','flow-tests',1,'Run flow tests',100,320,220,'failure');
+             INSERT INTO CI_CACHE_EVENTS (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, SIZE_BYTES, DURATION_MS, OUTCOME)
+             VALUES ('500',1,'1','cli-core','flow-tests','flow','1','nx','restore','private-req','private-match','exact',1024,420,'ok');
+             INSERT INTO NX_TASKS (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, GH_JOB, MISS_REASON)
+             VALUES ('500','abc',1,'flow-tests','cli:flow','h1','ran',220000,0,'flow-tests','never-stored');",
+        ).unwrap();
+        drop(conn);
+        let reopened = Working::from_sealed([1; 32], Some(work.sealed().unwrap())).unwrap();
+        let snapshot = dashboard(reopened).unwrap();
+        assert_eq!(snapshot["runs"][0]["workflow"], "cli-core");
+        assert_eq!(snapshot["runs"][0]["criticalPathJob"], "flow-tests");
+        assert_eq!(snapshot["runs"][0]["cacheHits"], 1);
+        assert_eq!(snapshot["runs"][0]["nxMisses"], 1);
+        assert_eq!(snapshot["jobs"][0]["failedStep"], "Flow tests");
+        assert!(snapshot["jobs"][0]["excerpt"].as_str().unwrap().contains("panicked at"));
+        assert_eq!(snapshot["cacheLayers"][0]["layer"], "nx");
+        assert_eq!(snapshot["nxMisses"][0]["job"], "flow-tests");
+        assert_eq!(snapshot["nxMisses"][0]["reason"], "never-stored");
+        assert_eq!(snapshot["slowSteps"][0]["step"], "Run flow tests");
+        assert!(!snapshot.to_string().contains("private-"));
     }
 }

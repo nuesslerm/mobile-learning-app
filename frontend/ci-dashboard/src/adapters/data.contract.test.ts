@@ -5,7 +5,19 @@ import { readSnapshot } from "./data";
 afterEach(() => vi.unstubAllGlobals());
 
 it("Given a published snapshot, when the dashboard refreshes, then it reads the v1 JSON path", async () => {
-  const snapshot = { ok: true, schemaVersion: 1, runs: [], frames: [], react: [], suggestions: [] };
+  const snapshot = {
+    ok: true,
+    schemaVersion: 1,
+    runs: [],
+    jobs: [],
+    cacheLayers: [],
+    nxMisses: [],
+    slowSteps: [],
+    tests: [],
+    frames: [],
+    react: [],
+    suggestions: [],
+  };
   const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(snapshot)));
   vi.stubGlobal("fetch", fetch);
   const { signal } = new AbortController();

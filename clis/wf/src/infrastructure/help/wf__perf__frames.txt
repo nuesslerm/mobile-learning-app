@@ -1,10 +1,11 @@
-Usage: wf perf frames --platform ios|android --device <id> --url <base> [--journey tamil-review] [--baseline <report.json>] [--out <dir>] [--runs <n>] [--record <mode>] [--json]
+Usage: wf perf frames --platform ios|android --device <id> --url <base> [--journey <name>] [--baseline <report.json>] [--out <dir>] [--runs <n>] [--record <mode>] [--json]
 
 Measure frame timing and memory growth with the app running on the selected iOS simulator or Android emulator.
 Pass the simulator UDID or adb serial and the app's deep-link base. Routes are appended to the base.
 --runs defaults to the scenario's count. --record accepts initial, current, both or none (default none).
---journey tamil-review runs the shared Lua journey, discards one warmup, and reports the scroll and
-per-cycle memory samples without applying the route sweep's baseline.
---baseline compares a saved Tamil Review JSON report from the same platform and device.
+--journey runs a shared Lua journey (tamil-review, home, blind75, leetcode-collection, leetcode-editor,
+tamil-library, tamil-write, tamil-tracks, coding-agent, dashboards, settings), discards one warmup,
+and reports the scroll and per-cycle memory samples without applying the route sweep's baseline.
+--baseline compares a saved JSON report from the same journey, version, platform and device.
 --out retains the iOS simulator recordings and harness reports. iOS reports captured-frame cadence, while Android reports gfxinfo.
 The JSON result contains the commit, run count, environment and metrics.
