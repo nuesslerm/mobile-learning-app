@@ -5172,3 +5172,7 @@ The attachment path rule cleared six mismatches from generated folder and timest
 ### 2026-12-04 — Keep closed chat history ordering during replay
 
 The original replay matched the wire but picked the empty chat at the older populated entry’s stock position. It failed after 32.6 seconds. The renderer sorts by last message time or creation time, and replay mixed a live message time with a recorded empty chat creation time. The focused test failed on the recorded creation time. After projecting the live time for the matching new chat row, all 63 proxy-core tests passed and the original cassette completed in 15.8 seconds. A fresh 17-input pair passed with zero mismatches and upstream connections. RCA restart preserved all three original thread identities and the source transcript.
+
+### 2026-12-04 — Preserve tab position through a batched chat read
+
+The shortcut cassette initially moved the populated third tab to second after the reply. Its post-turn `id IN` read returned the recorded creation time after the initial read had returned the live time. The extended regression test failed on that batched reply. All 63 proxy-core tests passed after projecting the same creation time by row ID, including the unrelated row and distinct update time assertions. The original cassette passed in 15.4 seconds with all 13 browser inputs and six keyboard chords, zero mismatches and zero upstream connections. The harness waited for history to close before sending the reopen chord.

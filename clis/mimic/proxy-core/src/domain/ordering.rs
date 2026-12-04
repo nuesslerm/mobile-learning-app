@@ -625,12 +625,10 @@ impl Session {
                     binding.next += 1;
                     if let Payload::Json(value) = &mut payload {
                         conductor::project_history_ids(value, &binding.history_ids);
-                        if let Payload::Json(request) = &scripts[binding.script].units[binding.asked_at].payload {
-                            if let Some(chat) = conductor::chat_row_read(request) {
-                                if let Some((recorded, live)) = self.chat_creation.get(chat) {
-                                    conductor::project_chat_creation(value, chat, recorded, live);
-                                }
-                            }
+                        if matches!(&scripts[binding.script].units[binding.asked_at].payload,
+                            Payload::Json(request) if conductor::is_chat_row_read(request))
+                        {
+                            conductor::project_chat_creation(value, &self.chat_creation);
                         }
                     }
                     out.push(Out::Send(self.project(payload)));
@@ -1025,6 +1023,16 @@ mod tests {
         let read = |id, chat| json!({"type":"invoke","id":id,"cmd":"plugin:sql|select","args":{
             "db":"sqlite:conductor.db","query":"SELECT * FROM sessions WHERE (id = ?)","values":[chat]
         }});
+        let other_chat = "00000000-0000-4000-8000-000000000303";
+        let read_batch = |id, chat| json!({"type":"invoke","id":id,"cmd":"plugin:sql|select","args":{
+            "db":"sqlite:conductor.db","query":"SELECT * FROM sessions WHERE (id IN (?,?))","values":[chat,other_chat]
+        }});
+        let refreshed = |id, chat, created| json!({"type":"response","id":id,"ok":true,"result":[
+            {"id":chat,"workspace_id":"workspace","created_at":created,"updated_at":"2026-12-04T02:58:00Z",
+             "last_message_at":"2026-12-04T02:58:00Z","title":"Codex"},
+            {"id":other_chat,"workspace_id":"workspace","created_at":recorded_time,"updated_at":recorded_time,
+             "last_message_at":null,"title":"Other"}
+        ]});
         let ack = |id| json!({"type":"response","id":id,"ok":true,"result":[1,1]});
         let reply = |id, chat, created| json!({"type":"response","id":id,"ok":true,"result":[{
             "id":chat,"workspace_id":"workspace","created_at":created,"updated_at":created,
@@ -1039,6 +1047,8 @@ mod tests {
             frame(Dir::S2c, ack(1)),
             frame(Dir::C2s, read(2, recorded_chat)),
             frame(Dir::S2c, reply(2, recorded_chat, recorded_time)),
+            frame(Dir::C2s, read_batch(3, recorded_chat)),
+            frame(Dir::S2c, refreshed(3, recorded_chat, recorded_time)),
         ];
         let cassette = interactions(&frames).pop().expect("socket");
         let scripts = [Script::of(0, &cassette, &keys)];
@@ -1051,6 +1061,11 @@ mod tests {
 
         // Then the chat is dated in the live clock while its title is unmodified.
         assert_eq!(sent(&session.due(&scripts, 200, 300)), [reply(21, live_chat, live_time)]);
+
+        // When the renderer later refreshes multiple sessions after sending a message,
+        // the new order survives and the pre-existing chat keeps its recorded date.
+        assert!(session.client(&scripts, &Payload::Json(read_batch(22, live_chat)), &keys, 300).is_empty());
+        assert_eq!(sent(&session.due(&scripts, 300, 300)), [refreshed(22, live_chat, live_time)]);
     }
 
     #[test]

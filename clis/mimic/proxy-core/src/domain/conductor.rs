@@ -1,5 +1,6 @@
 use mimic_core::json::canonical_string;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 
 const CHANNEL_ARG: &str = "__CHANNEL__:";
 const SHELL_ENV_DELIMITER: &str = "_CONDUCTOR_SHELL_ENV_DELIMITER_";
@@ -362,26 +363,26 @@ pub(super) fn inserted_chat_creation(value: &Value) -> Option<&str> {
     (value["args"]["values"][11] == time).then_some(time)
 }
 
-pub(super) fn chat_row_read(value: &Value) -> Option<&str> {
-    if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|select"
-        || value["args"]["db"] != "sqlite:conductor.db"
-        || !value["args"]["query"].as_str()?.starts_with("SELECT * FROM sessions WHERE (id = ?)")
-    {
-        return None;
-    }
-    let [id] = value["args"]["values"].as_array()?.as_slice() else { return None };
-    id.as_str()
+pub(super) fn is_chat_row_read(value: &Value) -> bool {
+    kind(value) == Some("invoke") && value["cmd"] == "plugin:sql|select"
+        && value["args"]["db"] == "sqlite:conductor.db"
+        && value["args"]["query"].as_str()
+            .and_then(|query| query.strip_prefix("SELECT * FROM sessions WHERE ("))
+            .is_some_and(|filter| filter.starts_with("id = ?)") || filter.starts_with("id IN ("))
 }
 
-pub(super) fn project_chat_creation(reply: &mut Value, chat: &str, recorded: &str, live: &str) {
+pub(super) fn project_chat_creation(reply: &mut Value, times: &HashMap<String, (String, String)>) {
     if kind(reply) != Some("response") || reply["ok"] != true {
         return;
     }
     let Some(rows) = reply["result"].as_array_mut() else { return };
-    for row in rows.iter_mut().filter(|row| row["id"] == chat && row["created_at"] == recorded) {
-        row["created_at"] = json!(live);
-        if row["updated_at"] == recorded {
-            row["updated_at"] = json!(live);
+    for row in rows {
+        let Some((recorded, live)) = row["id"].as_str().and_then(|chat| times.get(chat)) else { continue };
+        if row["created_at"] == recorded.as_str() {
+            row["created_at"] = json!(live);
+            if row["updated_at"] == recorded.as_str() {
+                row["updated_at"] = json!(live);
+            }
         }
     }
 }
