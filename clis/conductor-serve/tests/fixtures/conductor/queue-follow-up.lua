@@ -1,5 +1,9 @@
-return function(description, after_enqueue, after_resume)
-  dofile("clis/conductor-serve/tests/fixtures/conductor/workspace-chat.lua")
+return function(description, after_enqueue, after_resume, prepare)
+  if prepare then
+    prepare()
+  else
+    dofile("clis/conductor-serve/tests/fixtures/conductor/workspace-chat.lua")
+  end
   run_flow(description, function()
     device:assert_not_visible({text = "Waiting for workspace"}, {timeout = 30000})
     local editor = {css = "[data-testid='composer-input'] [contenteditable='true']"}

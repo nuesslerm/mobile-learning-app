@@ -124,6 +124,8 @@ Run `chat-window-replay.py <seed> <repository> <out> --stock-queue-scope` on the
 
 Run `chat-window-replay.py <seed> <repository> <out> --stock-claude-retry` to capture a failed Sonnet 4.6 turn and recovery through Retry in a disposable chat. The scripted Claude process verifies one failure and one completed retry with the exact original prompt in the same provider session. The command verifies the resulting Mimic cassette.
 
+Run `chat-window-replay.py <seed> <repository> <out> --stock-claude-queue` for Stop and Resume in an established Sonnet 4.6 chat. The fixture checks one queued delivery and the exact message history in the original chat. The run report also records whether the follow-up used the original provider session.
+
 ## Verify a stock fork from a checkpoint
 
 Copy the checkpoint helpers from the same signed Conductor bundle used to prepare the disposable profile. They belong in the fixture's renderer support directory.

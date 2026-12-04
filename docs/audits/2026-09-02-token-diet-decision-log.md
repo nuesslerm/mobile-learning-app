@@ -5116,3 +5116,7 @@ The Conductor history flow verifies a live request and its matching reply before
 ### 2026-12-04 — Reconcile the drained Conductor capture with its cassette
 
 The last input in one guarded Search run showed 172 matched replies. Four additional requests and replies arrived before recorder shutdown. The complete trace and saved cassette agreed on all 176 requests and replies, including the outcome for each command. A regression with equal reply totals and a changed outcome identifies the affected command. Reconciling the recorded files took a median 3.33 ms over five batches of 30 comparisons with zero model calls. Keep the final comparison after recorder shutdown and leave any mismatched segment outside verified coverage.
+
+### 2026-12-04 — Verify Sonnet queue Stop and Resume
+
+The established Sonnet stock fixture passed 13 browser inputs in 18.8 s with zero live model calls. All 748 native invocations received replies, and the sanitized recording passed readback. The first probe did not parse every resume flag form. After the parser correction, the provider verifier proved the queued follow-up was sent once to the original session, and all three user messages remained in the original Conductor chat. Keep Sonnet as a separate stock variant alongside the existing Codex queue cases.

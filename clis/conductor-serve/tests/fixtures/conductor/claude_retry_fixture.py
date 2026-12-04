@@ -11,9 +11,9 @@ PROMPT = "Retry this synthetic Claude turn."
 SYSTEM_CONTEXT = re.compile(r"(?:<system_instruction>\n.*?\n</system_instruction>\n\n)+", re.DOTALL)
 
 
-def configure(database, agent):
+def configure(database, agent, provider="claude-retry-agent"):
     claude = agent / "claude"
-    shutil.copy2(Path(__file__).with_name("claude-retry-agent") / "claude", claude)
+    shutil.copy2(Path(__file__).with_name(provider) / "claude", claude)
     with closing(sqlite3.connect(database)) as db, db:
         db.execute("""
             INSERT OR REPLACE INTO settings (key,value,created_at,value_changed_at,updated_at)
