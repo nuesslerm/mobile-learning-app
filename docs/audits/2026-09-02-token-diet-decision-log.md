@@ -5140,3 +5140,7 @@ Three local iterations per skin agreed on two open commits and one screen and ca
 ### 2026-12-04 — Capture configured and failed MCP status
 
 One stock run per state checked the popover and forced refresh through four browser inputs. The configured and error journeys took 2.7 s and 2.8 s in the browser harness, with two matched availability replies and zero provider turns per run. Both videos decoded and both sanitized local bundles passed readback. Keep the two fixtures separate so each native reply sequence can be checked against its own UI state.
+
+### 2026-12-04 — Capture Sonnet reconnect during an active reply
+
+The local stock capture passed 11 inputs in 22.4 s with zero live model calls. A loopback relay dropped one connection after the first response and observed a replacement before the held fixture turn completed. The provider trace and SQLite show one held delivery, completion in the original chat, and a follow-up in the same provider session. Mimic matched all 756 native invocations and the sanitized local bundle passed readback. The run closed its listeners. Use this evidence beside the two stock Codex reconnect references.
