@@ -1,12 +1,14 @@
-//! The device provider: the SDK emulator as a local process on a GitHub-hosted runner, booted by `start-device` and killed by
-//! `stop-device`. The runner reaches the guest at `emulator-5554` and the guest reaches the runner at 10.0.2.2, so the stub host is that address.
+//! The device provider: the SDK emulator as a local process on a GitHub-hosted runner or a Mac, booted by `start-device` and killed by
+//! `stop-device`. The host reaches the guest at `emulator-5554` and the guest reaches the host at 10.0.2.2, so the stub host is that address.
+//! Linux needs KVM and runs the x86_64 image; a Mac runs the image of its own CPU (arm64 on Apple silicon) on Hypervisor.framework.
 use serde_json::{json, Value};
 use std::process::{Command, Stdio};
 
 pub const SERIAL: &str = "emulator-5554";
 pub const STUB_HOST: &str = "10.0.2.2";
 /// The AOSP image, not google_apis: no Gboard (its autocorrect rewrote what the editor tests typed) and no Google apps.
-const IMAGE: &str = "system-images;android-34;default;x86_64";
+/// Its ABI is picked by the script: x86_64, except arm64-v8a on Apple silicon.
+const IMAGE: &str = "system-images;android-34;default;$abi";
 pub(super) const EXPO_GO_URL: &str = "https://github.com/expo/expo-go-releases/releases/download/Expo-Go-58.0.5/Expo-Go-58.0.5.apk";
 
 /// The app's backend URLs name tailnet hosts (`leetcode-backend-prod`) that the emulator's own resolver cannot answer (its DNS forwards bare
@@ -32,20 +34,23 @@ adb -s {SERIAL} install -r \"$apk\" >/dev/null && echo 'Expo Go installed'\n"
     };
     format!(
         "set -eu\n\
-SDK=\"${{ANDROID_HOME:-${{ANDROID_SDK_ROOT:-}}}}\"; [ -n \"$SDK\" ] || {{ echo 'ANDROID_HOME is not set'; exit 1; }}\n\
+SDK=\"${{ANDROID_HOME:-${{ANDROID_SDK_ROOT:-}}}}\"; [ -n \"$SDK\" ] || [ ! -d \"$HOME/Library/Android/sdk\" ] || SDK=\"$HOME/Library/Android/sdk\"\n\
+[ -n \"$SDK\" ] || {{ echo 'ANDROID_HOME is not set'; exit 1; }}\n\
+os=$(uname -s); abi=x86_64; if [ \"$os\" = Darwin ] && [ \"$(uname -m)\" = arm64 ]; then abi=arm64-v8a; fi\n\
 export PATH=\"$SDK/cmdline-tools/latest/bin:$SDK/platform-tools:$SDK/emulator:$PATH\"\n\
 if adb -s {SERIAL} get-state >/dev/null 2>&1; then echo '{SERIAL} already up'; {apps}exit 0; fi\n\
-[ -w /dev/kvm ] || {{ echo 'KVM is not writable here'; ls -l /dev/kvm; exit 1; }}\n\
-if ! command -v emulator >/dev/null || [ ! -d \"$SDK/system-images/android-34/default\" ]; then\n\
+if [ \"$os\" = Darwin ]; then accel='-accel auto -gpu auto'; else accel='-no-window -accel on -gpu swiftshader_indirect'; [ -w /dev/kvm ] || {{ echo 'KVM is not writable here'; ls -l /dev/kvm; exit 1; }}; fi\n\
+if ! command -v emulator >/dev/null || [ ! -d \"$SDK/system-images/android-34/default/$abi\" ]; then\n\
   yes | sdkmanager --licenses >/dev/null 2>&1 || true\n\
-  sdkmanager --install emulator platform-tools '{IMAGE}' >/dev/null\n\
+  sdkmanager --install emulator platform-tools \"{IMAGE}\" >/dev/null\n\
 fi\n\
 export ANDROID_AVD_HOME=\"$HOME/.android/avd\"; mkdir -p \"$ANDROID_AVD_HOME\"\n\
-echo no | avdmanager create avd -n wf -k '{IMAGE}' -d pixel_2 --force >/dev/null\n\
+echo no | avdmanager create avd -n wf -k \"{IMAGE}\" -d pixel_2 --force >/dev/null\n\
 ini=\"$ANDROID_AVD_HOME/wf.avd/config.ini\"\n\
-for kv in hw.lcd.width={w} hw.lcd.height={h} hw.lcd.density={dpi} hw.ramSize=3072 disk.dataPartition.size=2G; do key=\"${{kv%%=*}}\"; sed -i \"/^$key=/d\" \"$ini\"; echo \"$kv\" >> \"$ini\"; done\n\
+for kv in hw.lcd.width={w} hw.lcd.height={h} hw.lcd.density={dpi} hw.ramSize=3072 disk.dataPartition.size=2G; do key=\"${{kv%%=*}}\"; sed -i.bak \"/^$key=/d\" \"$ini\"; rm -f \"$ini.bak\"; echo \"$kv\" >> \"$ini\"; done\n\
 log=\"${{RUNNER_TEMP:-/tmp}}/emulator.log\"\n\
-setsid nohup emulator -avd wf -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -accel on -cores 2 -memory 3072 > \"$log\" 2>&1 &\n\
+launch=nohup; command -v setsid >/dev/null && launch='setsid nohup'\n\
+$launch emulator -avd wf -no-snapshot -no-boot-anim $accel -cores 2 -memory 3072 > \"$log\" 2>&1 &\n\
 echo $! > \"${{RUNNER_TEMP:-/tmp}}/emulator.pid\"\n\
 t0=$(date +%s)\n\
 adb wait-for-device\n\
@@ -114,6 +119,14 @@ mod tests {
         let s = up_script(480, 1040, 213, false);
         assert!(s.contains("if [ -n \"${WF_ANDROID_HOSTS:-}\" ]"), "{s}");
         assert!(s.contains("10.0.2.2 $WF_ANDROID_HOSTS") && s.contains("mount -o bind /data/local/tmp/hosts /system/etc/hosts"), "{s}");
+    }
+
+    #[test]
+    fn given_a_mac_when_the_start_script_is_built_then_it_needs_no_kvm_and_boots_the_image_of_its_own_cpu() {
+        let s = up_script(480, 1040, 213, false);
+        assert!(s.contains("uname -s") && s.contains("abi=arm64-v8a") && s.contains("-accel auto") && !s.contains("-avd wf -no-window"), "{s}");
+        assert!(s.contains("\"system-images;android-34;default;$abi\"") && s.contains("$HOME/Library/Android/sdk"), "{s}");
+        assert!(s.contains("[ \"$os\" = Darwin ]") && s.contains("command -v setsid") && s.contains("sed -i.bak"), "{s}");
     }
 
     #[test]

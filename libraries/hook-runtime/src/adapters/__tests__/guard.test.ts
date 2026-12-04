@@ -38,6 +38,11 @@ describe('given the committed deny list', () => {
     'find . -name x -delete',
     'gh api -X DELETE repos/a/b',
     'xcrun simctl boot ABC',
+    'adb shell input keyevent 4',
+    'ANDROID_HOME=/sdk emulator -avd Medium_Phone',
+    'sdkmanager --install platform-tools',
+    'xcodebuild -scheme app build',
+    'xcrun xcodebuild test',
     'npx expo start',
     'docker buildx build .',
     'wf secret get KEY > /tmp/k',
@@ -54,8 +59,18 @@ describe('given the committed deny list', () => {
     'TOKEN=$(wf secret get KEY --backend bitwarden)',
     'cat README.md',
     'xcrun simctl list',
+    'wf android adb devices',
+    'wf android test e2e/leetcode-native.lua',
   ])('when %j is run, then it is allowed', (command) => {
     expect(verdict(command)).toBeNull();
+  });
+
+  it.each([
+    ['adb devices', 'wf android'],
+    ['emulator -avd x', 'wf android start-device'],
+    ['xcodebuild test', 'wf test prepare-ios'],
+  ])('when %j is run, then the reason sends the agent to the harness command %j', (command, instead) => {
+    expect(verdict(command) ?? '').toContain(instead);
   });
 
   it.each([
