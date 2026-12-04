@@ -170,20 +170,20 @@ mod mapping {
     }
 
     #[test]
-    fn given_a_running_chat_when_sending_the_same_steer_twice_then_rca_receives_one_follow_up() {
+    fn given_a_running_chat_when_sending_the_same_steer_twice_then_each_rpc_is_answered_and_rca_receives_one_follow_up() {
         let mut agent = FakeAgent::default();
         let mut state = Memory::default();
         let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
         create(&mut mapper);
         assert!(matches!(mapper.handle(turn("wait")), Ok(Mapped::Turn { .. })));
-        let line = json!({"jsonrpc":"2.0","method":"steer","params":{
+        let line = |id| json!({"jsonrpc":"2.0","id":id,"method":"steer","params":{
             "type":"query","id":"chat","agentType":"codex","prompt":"Go left","message":"Go left",
             "options":{"turnId":"unused-new-turn","userMessageId":"follow-up","workspaceId":"workspace"}
         }});
-        let frame = json!({"type":"invoke","id":13,"cmd":"rpc_to_sidecar","args":{"line":line.to_string()}});
-        for _ in 0..2 {
+        for rpc_id in [29, 30] {
+            let frame = json!({"type":"invoke","id":13,"cmd":"rpc_to_sidecar","args":{"line":line(rpc_id).to_string()}});
             let operation = conductor_serve::domain::operation::classify(&frame).unwrap();
-            assert_eq!(mapper.handle(operation), Ok(Mapped::Reply(Value::Null)));
+            assert_eq!(mapper.handle(operation), Ok(Mapped::SidecarReply(rpc_id, json!({}))));
         }
         let steers: Vec<_> = agent.calls.iter().filter(|(method, _)| method == "turn.steer").collect();
         assert_eq!(steers.len(), 1);

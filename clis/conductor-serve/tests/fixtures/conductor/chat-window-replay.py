@@ -37,7 +37,10 @@ from model_fixture import (
     ACCOUNT, LOADOUT_MODES, ACCOUNT_ALIAS, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
     organization_response, prepare_model_replay, verify_approval_capture, verify_loadout_capture, verify_loadout_state, verify_loadout_turns,
 )
-from queue_fixture import QUEUE_SETTINGS, isolate_queue_scope, verify_queue_delivery, verify_queue_scope
+from queue_fixture import (
+    QUEUE_SETTINGS, STEERING_MODES, isolate_queue_scope, steering_prompt, verify_queue_delivery,
+    verify_queue_scope, verify_steering_capture, verify_steering_provider,
+)
 
 
 HERE = Path(__file__).resolve().parent
@@ -330,6 +333,7 @@ def run(mode, args, cassette, attempt=None):
     send_and_reopen = getattr(args, "send_and_reopen", False)
     terra_default = getattr(args, "terra_default", False)
     queue_scope = getattr(args, "queue_scope", False)
+    steering = getattr(args, "steering", None)
     stock_queue_scope = getattr(args, "stock_queue_scope", False)
     stock_claude_retry = getattr(args, "stock_claude_retry", False)
     stock_claude_queue = getattr(args, "stock_claude_queue", False)
@@ -363,9 +367,9 @@ def run(mode, args, cassette, attempt=None):
                     git(repository, "worktree", "remove", "--force", str(path))
 
         stack.callback(cleanup)
-        stream_turn = attempt is None and not (queue_resume or terminal_history or stock_claude_retry or stock_claude_queue or mcp or assistant_fork or approval_settings or composer_controls or draft_restart or claude_controls or codex_controls)
+        stream_turn = attempt is None and not (queue_resume or steering or terminal_history or stock_claude_retry or stock_claude_queue or mcp or assistant_fork or approval_settings or composer_controls or draft_restart or claude_controls or codex_controls)
         model = {"default_model": "gpt-5.6-terra"} if terra_default else {}
-        seed_profile(fixture, repository, args.repository, queue_resume or composer or stock_claude_queue,
+        seed_profile(fixture, repository, args.repository, queue_resume or steering or composer or stock_claude_queue,
                      stream_turn=stream_turn or assistant_fork or approval_settings or composer_controls or claude_controls or codex_controls, **model)
         if terra_default:
             (fixture / "native/fixture-agent/verify-terra-default").touch()
@@ -404,10 +408,12 @@ def run(mode, args, cassette, attempt=None):
             (agent / "closed-transcript").touch()
             (agent / "stock-profile").touch()
         state_context = FixtureState(fixture / "native/conductor.db", repository, worktrees, pinned_commit, git)
-        seeded = draft_restart or composer_controls or claude_controls or codex_controls or queue_scope
+        seeded = draft_restart or composer_controls or claude_controls or codex_controls or queue_scope or steering
         seeded_checkout = composer_controls_proof.seed_draft_workspace(state_context) if seeded else None
-        if queue_scope:
-            isolate_queue_scope(state_context.database)
+        if queue_scope or steering:
+            isolate_queue_scope(state_context.database, steering=steering)
+        if steering:
+            (fixture / "native/fixture-agent/steering-prompt").write_text(steering_prompt(steering))
         if stock_claude_retry or stock_claude_queue:
             from claude_retry_fixture import configure
 
@@ -513,7 +519,7 @@ def run(mode, args, cassette, attempt=None):
                 "--set", cassette, "--reply-path",
                 f"/fixture/trial={trial},/fixture/conductor={fixture},/fixture/reference={args.repository.parent}",
             ]
-            if claude_controls or codex_controls or queue_scope:
+            if claude_controls or codex_controls or queue_scope or steering:
                 mode_options[-1] += f",/fixture/conductor/renderer/={fixture.resolve() / 'renderer'}/"
             if terminal_attachment:
                 mode_options[-1] += f",/fixture/conductor/native/={fixture.resolve() / 'native'}/"
@@ -555,6 +561,8 @@ def run(mode, args, cassette, attempt=None):
         script = HERE / ("queue-resume.lua" if args.queue_resume else "chat-window.lua")
         if queue_scope or stock_queue_scope:
             script = HERE / "queue-tab-scope.lua"
+        if steering:
+            script = HERE / "queue-steering.lua"
         if stock_claude_retry:
             script = HERE / "claude-retry.lua"
         if stock_claude_queue:
@@ -629,8 +637,10 @@ def run(mode, args, cassette, attempt=None):
         if mcp and not stock_mcp:
             environment["WF_CONDUCTOR_FIXTURE_MCP_CREATE"] = "1"
             environment["WF_CONDUCTOR_FIXTURE_ONE_CHAT"] = "1"
-        if composer_controls or claude_controls or codex_controls or queue_scope:
+        if composer_controls or claude_controls or codex_controls or queue_scope or steering:
             environment["WF_CONDUCTOR_FIXTURE_OPEN_CHAT"] = "1"
+        if steering:
+            environment["WF_CONDUCTOR_FIXTURE_STEERING"] = steering
         if attempt:
             environment = {name: os.environ[name] for name in
                            ("PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL", "DEVELOPER_DIR",
@@ -845,6 +855,10 @@ def run(mode, args, cassette, attempt=None):
                     verify_queue_scope(cassette)
             elif (fixture / "native/fixture-agent/turns.jsonl").exists():
                 raise RuntimeError("The offline queue replay invoked the fixture provider")
+        if steering:
+            verify_steering_provider(fixture / "native/fixture-agent", steering, offline=mode == "replay")
+            if mode == "reference":
+                verify_steering_capture(cassette, steering)
         if stock_claude_retry:
             from claude_retry_fixture import verify_delivery
 
@@ -1230,6 +1244,7 @@ def main():
     modes.add_argument("--terminal-history", action="store_true", help="capture terminal output retained across panel hide and reopen")
     modes.add_argument("--terminal-attachment", action="store_true", help="record and replay attaching a command from a different terminal")
     modes.add_argument("--send-and-reopen", action="store_true", help="record and replay two streamed reply segments and reopen the same transcript")
+    modes.add_argument("--steering", choices=STEERING_MODES, help="compare one steer of an active Codex turn")
     modes.add_argument("--queue-resume", action="store_true", help="record the native queued follow-up scenario")
     modes.add_argument("--queue-scope", action="store_true", help="compare two-tab queue isolation on stock and replay")
     modes.add_argument("--stock-queue-scope", action="store_true", help="record native queue isolation across two chat tabs")

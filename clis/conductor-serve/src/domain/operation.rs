@@ -22,6 +22,7 @@ pub enum Operation<'a> {
         title: &'a str,
     },
     Steer {
+        rpc_id: Option<i64>,
         chat: String,
         user_message: String,
         prompt: String,
@@ -201,6 +202,7 @@ fn sidecar(args: &Value, invoke_id: i64) -> Result<Operation<'static>, &'static 
             return Err("Invalid Conductor steer");
         }
         return Ok(Operation::Steer {
+            rpc_id: rpc["id"].as_i64(),
             chat: required(&params["id"])?.into(),
             user_message: required(&params["options"]["userMessageId"])?.into(),
             prompt: required(&params["prompt"])?.into(),

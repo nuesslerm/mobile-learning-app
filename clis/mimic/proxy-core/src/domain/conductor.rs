@@ -211,7 +211,9 @@ fn sidecar_call(value: &Value) -> Option<Value> {
     }
     let message: Value = serde_json::from_str(value["args"]["line"].as_str()?).ok()?;
     (message["jsonrpc"] == "2.0" && message["method"].is_string()
-        && message["method"] == message["params"]["type"] && message["params"]["id"].is_string())
+        && (message["method"] == message["params"]["type"]
+            || (message["method"] == "steer" && message["params"]["type"] == "query"))
+        && message["params"]["id"].is_string())
         .then_some(message)
 }
 
@@ -287,6 +289,27 @@ pub(super) fn query_chat(value: &Value) -> Option<String> {
     message["params"]["id"].as_str().map(str::to_owned)
 }
 
+pub(super) fn steer_message(value: &Value) -> Option<(String, String)> {
+    let message = sidecar_call(value)?;
+    if message["method"] != "steer" {
+        return None;
+    }
+    let params = &message["params"];
+    Some((params["id"].as_str()?.to_owned(), params["options"]["userMessageId"].as_str()?.to_owned()))
+}
+
+pub(super) fn echoed_user_message(value: &Value) -> Option<(String, String)> {
+    if kind(value) != Some("event") || value["event"] != "rpc_from_sidecar" {
+        return None;
+    }
+    let message: Value = serde_json::from_str(value["payload"]["line"].as_str()?).ok()?;
+    let params = &message["params"];
+    if message["jsonrpc"] != "2.0" || message["method"] != "sessionEventNotification" || params["event"]["type"] != "userMessage" {
+        return None;
+    }
+    Some((params["id"].as_str()?.to_owned(), params["event"]["id"].as_str()?.to_owned()))
+}
+
 pub(super) fn user_abort_chat(value: &Value) -> Option<String> {
     if kind(value) != Some("event") || value["event"] != "rpc_from_sidecar" {
         return None;
@@ -319,7 +342,7 @@ pub(super) fn normalize_sidecar_trace(value: &mut Value) {
     let Some(mut message) = sidecar_call(value) else { return };
     let trace_field = match message["method"].as_str() {
         Some("cancel") => "/params/traceparent",
-        Some("query") => "/params/options/traceparent",
+        Some("query" | "steer") => "/params/options/traceparent",
         _ => return,
     };
     let Some(field) = message.pointer_mut(trace_field) else { return };
@@ -435,15 +458,24 @@ pub(super) fn updated_outbox_pause(value: &Value) -> Option<(&str, &str)> {
     Some((chat.as_str()?, if paused.is_null() { "active" } else { "paused" }))
 }
 
-pub(super) fn updated_outbox_state(value: &Value) -> Option<(&str, &str)> {
-    const QUERY: &str = "UPDATE session_messages_outbox SET state = ? WHERE message_id = ?";
-    if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|execute"
-        || !value["args"]["query"].as_str()?.split_whitespace().eq(QUERY.split_whitespace())
-    {
+pub(super) fn updated_outbox_field(value: &Value) -> Option<(&str, &'static str, &str)> {
+    if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|execute" {
         return None;
     }
-    let [state, message] = value["args"]["values"].as_array()?.as_slice() else { return None };
-    Some((message.as_str()?, state.as_str()?))
+    let sql = value["args"]["query"].as_str()?.split_whitespace();
+    let args = value["args"]["values"].as_array()?.as_slice();
+    match args {
+        [state, message] if sql.clone().eq("UPDATE session_messages_outbox SET state = ? WHERE message_id = ?".split_whitespace()) => {
+            Some((message.as_str()?, "state", state.as_str()?))
+        }
+        [mode, message] if sql.clone().eq("UPDATE session_messages_outbox SET mode = ? WHERE message_id = ?".split_whitespace()) => {
+            Some((message.as_str()?, "mode", mode.as_str()?))
+        }
+        [payload, _, _, _, _, message] if sql.eq("UPDATE session_messages_outbox SET delivery_payload = ?, state = ?, send_attempt_count = ?, next_send_attempt_at = ?, last_error = ? WHERE message_id = ?".split_whitespace()) => {
+            Some((message.as_str()?, "delivery_payload", payload.as_str()?))
+        }
+        _ => None,
+    }
 }
 
 pub(super) fn deleted_outbox_message(value: &Value) -> Option<&str> {

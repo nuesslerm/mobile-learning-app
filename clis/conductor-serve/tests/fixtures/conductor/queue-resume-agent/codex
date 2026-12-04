@@ -113,6 +113,18 @@ def main():
             event("item/completed", threadId=THREAD_ID, turnId=turn_id, item=reply)
             if prompt == "Resume this queued message.":
                 finish(turn_id, "completed", reply)
+        elif method == "turn/steer" and (HOME / "steering-prompt").is_file():
+            prompt, = [item["text"] for item in params["input"] if item["type"] == "text"]
+            assert turn_id and params["threadId"] == THREAD_ID and params["expectedTurnId"] == turn_id
+            assert prompt == (HOME / "steering-prompt").read_text()
+            record(method, thread=THREAD_ID, turn=turn_id, prompt=prompt)
+            send(id=request_id, result={"turnId": turn_id})
+            text = "Fixture acknowledged steering."
+            answer = {**reply, "id": str(uuid4()), "text": text}
+            event("item/started", threadId=THREAD_ID, turnId=turn_id, item={**answer, "text": ""})
+            event("item/agentMessage/delta", threadId=THREAD_ID, turnId=turn_id, itemId=answer["id"], delta=text)
+            event("item/completed", threadId=THREAD_ID, turnId=turn_id, item=answer)
+            finish(turn_id, "completed", answer)
         elif method == "turn/interrupt":
             assert turn_id and params == {"threadId": THREAD_ID, "turnId": turn_id}
             record(method, thread=THREAD_ID, turn=turn_id)

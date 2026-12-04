@@ -38,7 +38,10 @@ from model_fixture import (
     ACCOUNT, LOADOUT_MODES, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
     organization_response, verify_loadout_state, verify_loadout_turns,
 )
-from queue_fixture import QUEUE_SETTINGS, isolate_queue_scope, verify_queue_delivery, verify_queue_scope
+from queue_fixture import (
+    QUEUE_SETTINGS, STEERING_MODES, isolate_queue_scope, steering_prompt, verify_queue_delivery,
+    verify_queue_scope, verify_steering_capture, verify_steering_provider,
+)
 
 HERE = Path(__file__).resolve().parent
 NATIVE_SHA256 = "cc7a9398cae89e819fda7485276b8e0c3382d2285460169790721d64558e56f7"
@@ -138,7 +141,7 @@ def tab_state(database):
         return active, closed_tabs
 
 
-def open_tab_state(database, state, provider_turns, approval_replies=0, cancels=0, chat_count=2):
+def open_tab_state(database, state, provider_turns, approval_replies=0, cancels=0, chat_count=2, steers=0):
     with contextlib.closing(sqlite3.connect(database)) as db:
         active, = (value for value, in db.execute("SELECT active_session_id FROM workspaces WHERE active_session_id IS NOT NULL"))
         chats = {chat for chat, in db.execute("SELECT id FROM sessions WHERE NOT is_hidden AND closed_at IS NULL")}
@@ -151,6 +154,8 @@ def open_tab_state(database, state, provider_turns, approval_replies=0, cancels=
             expected["turn"] = provider_turns
         if cancels:
             expected["cancel"] = cancels
+        if steers:
+            expected["steer"] = steers
         if approval_replies:
             expected["approval-reply"] = approval_replies
         assert dict(db.execute("SELECT kind, count(*) FROM commands GROUP BY kind")) == expected
@@ -237,6 +242,7 @@ def main():
     scenarios.add_argument("--file-mentions", action="store_true")
     scenarios.add_argument("--task-list", action="store_true")
     scenarios.add_argument("--plan-approval", action="store_true")
+    scenarios.add_argument("--steering", choices=STEERING_MODES, help="compare one steer through RCA and restart")
     scenarios.add_argument("--queue-resume", action="store_true")
     scenarios.add_argument("--queue-scope", action="store_true", help="compare queue isolation across two tabs and restart")
     scenarios.add_argument("--tab-reset", action="store_true")
@@ -282,8 +288,10 @@ def main():
         agent = folder / "agent"
         agent.mkdir()
         shutil.copy2(HERE / "queue-resume-agent/thread.json", agent)
-        provider_fixture = "queue-resume-agent" if queue_resume or args.mcp_status else "mapper-agent"
+        provider_fixture = "queue-resume-agent" if queue_resume or args.steering or args.mcp_status else "mapper-agent"
         shutil.copy2(HERE / provider_fixture / "codex", agent)
+        if args.steering:
+            (agent / "steering-prompt").write_text(steering_prompt(args.steering))
         if args.mcp_status:
             (agent / "mcp-status-mode").write_text(args.mcp_status)
         if args.claude_usage or args.claude_controls or args.approval_settings or args.composer_controls or args.codex_loadout == "replace-agent":
@@ -334,10 +342,10 @@ def main():
                 ("codex_executable_path", str(agent / "codex")),
                 ("local_control_plane_enabled", "false"),
                 *([("default_model", "gpt-5.6-terra")] if args.terra_default else []),
-                *(QUEUE_SETTINGS.items() if queue_resume else []),
+                *(QUEUE_SETTINGS.items() if queue_resume or args.steering else []),
             ])
-        if args.queue_scope:
-            isolate_queue_scope(native_db)
+        if args.queue_scope or args.steering:
+            isolate_queue_scope(native_db, steering=args.steering)
         if args.voice:
             voice_fixture.configure(native_db, agent)
         if args.todo_mention:
@@ -478,7 +486,7 @@ def main():
             workflow = "mapper-task-list"
         if args.plan_approval:
             workflow = "mapper-plan-approval"
-        if queue_resume:
+        if queue_resume or args.steering:
             workflow = "mapper-queue-resume"
         if args.tab_reset:
             workflow = "mapper-tab-reset"
@@ -517,7 +525,7 @@ def main():
         capture_kind = (
             "mcp" if args.mcp_status else "composer-controls" if args.composer_controls
             else "claude-controls" if args.claude_controls else "codex-controls" if args.codex_controls
-            else "queue-scope" if args.queue_scope else None
+            else "queue-scope" if args.queue_scope else "steering" if args.steering else None
         )
         for label in ("scripted", "reopened"):
             native, native_port = start_native("native-" + label)
@@ -529,6 +537,8 @@ def main():
                     journey = "queue-tab-scope.lua"
                 else:
                     journey = "queue-resume.lua" if label == "scripted" else "queue-history.lua"
+            if args.steering:
+                journey = "queue-steering.lua"
             if args.tab_reset and label == "scripted":
                 journey = "workspace-chat.lua"
             if args.mcp_status:
@@ -550,6 +560,10 @@ def main():
                 environment["WF_CONDUCTOR_FIXTURE_ONE_CHAT"] = "1"
             if args.queue_scope and label == "reopened":
                 environment["WF_CONDUCTOR_FIXTURE_QUEUE_SCOPE_REOPEN"] = "1"
+            if args.steering:
+                environment["WF_CONDUCTOR_FIXTURE_STEERING"] = args.steering
+                if label == "reopened":
+                    environment["WF_CONDUCTOR_FIXTURE_STEERING_REOPEN"] = "1"
             if args.terra_default:
                 environment["WF_CONDUCTOR_FIXTURE_CODEX_LABEL"] = "GPT-5.6 Terra"
             if args.codex_loadout:
@@ -685,6 +699,17 @@ def main():
                         assert len(prompts) == 2 and all(chat == active for chat, _ in prompts)
                         verify_queue_scope(corpus, active=active, reopened=label == "reopened")
 
+            if args.steering:
+                verify_steering_provider(agent, args.steering)
+                tabs = open_tab_state(native_db, state, provider_turns=1, steers=1)
+                if label == "scripted":
+                    scripted_tabs = tabs
+                else:
+                    assert tabs == scripted_tabs
+                verify_steering_capture(corpus, args.steering, active=tabs[0], reopened=label == "reopened")
+                with contextlib.closing(sqlite3.connect(native_db)) as db:
+                    assert db.execute("SELECT COUNT(*) FROM session_messages_outbox").fetchone() == (0,)
+
             if args.file_mentions and label == "scripted":
                 workspaces, _ = workspace_chat_state(native_db)
                 (_, path), = workspaces
@@ -744,6 +769,10 @@ def main():
             return
         if args.composer_controls or args.claude_controls or args.codex_controls:
             print(json.dumps({"ok": True, **proof, "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.steering:
+            print(json.dumps({"ok": True, "steering": args.steering, "providerTurns": 1, "steers": 1,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if queue_resume:
             proof = {"ok": True, "queueResume": True, "providerTurns": 2, "interrupts": 1,

@@ -5264,3 +5264,9 @@ One local journey per mode, zero planner calls. The stock run passed 17 inputs i
 ### 2026-12-04 — Verify queue isolation in two chats
 
 One local journey per mode, zero planner calls. Both seeded stock and offline runs passed 18 inputs in 20.6 s and 22.5 s. RCA passed 20 inputs in 22.7 s plus five inputs in 1.4 s after restart. Use the same seeded workspace on the stock and offline comparison to control name generation. The original workspace-creation capture remains useful as a second reference. A fail-fast negative probe stopped after one mismatch with zero upstream connections. The earlier replay of that input produced 2,136 mismatches while the client reconnected.
+
+### 2026-12-04 — Verify steering in one held turn
+
+One local journey per mode, zero planner calls. Direct steering took 9.2 s on stock, 12.0 s offline and 11.0 s on RCA, plus 1.0 s for restart. Steering an existing queued row took 15.0 s on stock, 16.7 s offline and 16.5 s on RCA, plus 1.0 s for restart. Reuse the stock cassette when changing replay matching. Check the original provider turn ID and the removal of the queued row in the same journey to catch a missing acknowledgment.
+
+The edit case combined collapse and expand, save and delete, and Save and steer. It took 20.7 s on stock, 22.7 s offline and 22.5 s on RCA, plus 1.0 s for restart. Keep these controls in one journey. The offline run reused the stock cassette while testing that an older queue read cannot drop a newly inserted row or restore an old edit.

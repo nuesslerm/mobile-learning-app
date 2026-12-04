@@ -131,6 +131,22 @@ fn gate_cancellation_pushes(units: &[Unit], delays: &mut HashMap<usize, (usize, 
     }
 }
 
+fn gate_steering_echoes(units: &[Unit], dependencies: &mut HashMap<usize, Vec<usize>>) {
+    let mut steering = HashMap::new();
+    for (index, unit) in units.iter().enumerate() {
+        let Payload::Json(value) = &unit.payload else { continue };
+        if unit.asked.is_some() {
+            if let Some(message) = conductor::steer_message(value) {
+                steering.insert(message, index);
+            }
+        } else if unbound_push(unit) {
+            if let Some(request) = conductor::echoed_user_message(value).and_then(|message| steering.get(&message)) {
+                dependencies.entry(index).or_default().push(*request);
+            }
+        }
+    }
+}
+
 #[derive(Default)]
 struct OutboxRead {
     requires_inserts: Vec<usize>,
@@ -154,7 +170,7 @@ fn outbox_reads(units: &[Unit]) -> HashMap<usize, OutboxRead> {
     let mut pending = HashMap::new();
     let mut pending_deletes = HashMap::new();
     let mut pending_updates = HashMap::new();
-    let mut updates: HashMap<(bool, &str), Vec<(usize, &str)>> = HashMap::new();
+    let mut updates: HashMap<(&str, &str), Vec<(usize, &str)>> = HashMap::new();
     let mut pause_reads = Vec::new();
     let mut deleted = HashMap::new();
     let mut snapshots = Vec::new();
@@ -171,10 +187,10 @@ fn outbox_reads(units: &[Unit]) -> HashMap<usize, OutboxRead> {
             } else if let Some(chat) = conductor::outbox_pause_chat(value) {
                 pending.insert(id, (index, chat, true));
             }
-            if let Some((message, state)) = conductor::updated_outbox_state(value) {
-                pending_updates.insert(id, ((false, message), state, index));
+            if let Some((message, field, contents)) = conductor::updated_outbox_field(value) {
+                pending_updates.insert(id, ((field, message), contents, index));
             } else if let Some((chat, state)) = conductor::updated_outbox_pause(value) {
-                pending_updates.insert(id, ((true, chat), state, index));
+                pending_updates.insert(id, (("paused_at", chat), state, index));
             }
             if let Some(message) = conductor::deleted_outbox_message(value) {
                 pending_deletes.insert(id, (message, index));
@@ -212,23 +228,22 @@ fn outbox_reads(units: &[Unit]) -> HashMap<usize, OutboxRead> {
     }
     snapshots.into_iter().map(|(request, chat, requires_inserts, rows)| {
         let inserts = &visible_inserts[chat];
-        let replaced_by_insert = if requires_inserts.is_empty() {
-            inserts.iter().copied().filter(|insert| *insert > request).min()
-        } else {
-            None
-        };
+        let replaced_by_insert = inserts.iter().copied()
+            .filter(|insert| *insert > request && !requires_inserts.contains(insert)).min();
         let requires_deletes = inserts.iter().filter_map(|insert| deletes_by_insert.get(insert).copied())
             .filter(|delete| *delete < request).collect();
         let replaced_by_deletes = requires_inserts.iter()
             .filter_map(|insert| deletes_by_insert.get(insert).copied()).collect();
-        let delivery_phase = rows.iter().filter_map(|row| {
-            let state = row["state"].as_str()?;
-            let writes = updates.get(&(false, row["message_id"].as_str()?))?;
-            Some(outbox_delivery_phase(writes, request, state))
-        }).flatten().collect();
+        let delivery_phase = rows.iter().flat_map(|row| {
+            ["state", "mode", "delivery_payload"].into_iter().filter_map(|field| {
+                let contents = row[field].as_str()?;
+                let writes = updates.get(&(field, row["message_id"].as_str()?))?;
+                Some(outbox_delivery_phase(writes, request, contents))
+            }).flatten()
+        }).collect();
         (request, OutboxRead { requires_inserts, replaced_by_insert, requires_deletes, replaced_by_deletes, delivery_phase })
     }).chain(pause_reads.into_iter().filter_map(|(request, chat, state)| {
-        let writes = updates.get(&(true, chat))?;
+        let writes = updates.get(&("paused_at", chat))?;
         let delivery_phase = outbox_delivery_phase(writes, request, state).collect();
         Some((request, OutboxRead { delivery_phase, ..OutboxRead::default() }))
     })).collect()
@@ -396,7 +411,7 @@ impl Script {
             Some((target, (source, ms)))
         }).collect();
         gate_cancellation_pushes(&units, &mut push_delays);
-        let push_dependencies = it.input["pushDependencies"].as_array().into_iter().flatten().filter_map(|gate| {
+        let mut push_dependencies = it.input["pushDependencies"].as_array().into_iter().flatten().filter_map(|gate| {
             let at = *unit_at_step.get(&gate["step"].as_u64()?)?;
             if !unbound_push(&units[at]) { return None; }
             let requests = gate["requestSteps"].as_array()?.iter().map(|step| {
@@ -405,6 +420,7 @@ impl Script {
             }).collect::<Option<Vec<_>>>()?;
             (!requests.is_empty()).then_some((at, requests))
         }).collect();
+        gate_steering_echoes(&units, &mut push_dependencies);
         let mut request_bindings: HashMap<usize, Vec<String>> = HashMap::new();
         for binding in it.input["requestBindings"].as_array().into_iter().flatten() {
             let (Some(step), Some(path)) = (binding["step"].as_u64(), binding["path"].as_str()) else { continue };
@@ -1161,23 +1177,29 @@ mod tests {
     fn given_extra_outbox_reads_when_replaying_then_the_pending_row_only_appears_after_send() {
         let chat = "24b71d45-3f93-4c97-9435-c76d41472a52";
         let message = "cdbe0010-9f21-4634-ae7a-d38af363a4b2";
+        let next_message = "87e9588c-89e2-4962-810d-37a635d66971";
         let read = |id| json!({"type":"invoke", "id":id, "cmd":"plugin:sql|select", "args":{
             "query":"SELECT * FROM session_messages_outbox WHERE session_id = ? ORDER BY COALESCE(queue_order, 0) ASC, created_at ASC, message_id ASC",
             "values":[chat]
         }});
-        let insert = |id| json!({"type":"invoke", "id":id, "cmd":"plugin:sql|execute", "args":{
+        let insert = |id, message_id, order| json!({"type":"invoke", "id":id, "cmd":"plugin:sql|execute", "args":{
             "query":"INSERT OR IGNORE INTO session_messages_outbox (message_id, session_id, queue_order) VALUES (?, ?, ?)",
-            "values":[message, chat, 1]
+            "values":[message_id, chat, order]
         }});
-        let ready = json!([{"message_id":message,"session_id":chat,"queue_order":1,"state":"ready"}]);
+        let row = |id, order| json!({"message_id":id,"session_id":chat,"queue_order":order,"state":"ready"});
+        let ready = json!([row(message, 1)]);
+        let both = json!([row(message, 1), row(next_message, 2)]);
         let reply = |id, result: Value| json!({"type":"response", "id":id, "ok":true, "result":result});
         let (scripts, keys) = script(vec![
             frame(Dir::C2s, read(1)),
             frame(Dir::S2c, reply(1, json!([]))),
-            frame(Dir::C2s, insert(2)),
+            frame(Dir::C2s, insert(2, message, 1)),
             frame(Dir::S2c, reply(2, json!([1,1]))),
             frame(Dir::C2s, read(3)),
             frame(Dir::S2c, reply(3, ready.clone())),
+            frame(Dir::C2s, read(4)), frame(Dir::S2c, reply(4, ready.clone())),
+            frame(Dir::C2s, insert(5, next_message, 2)), frame(Dir::S2c, reply(5, json!([1,1]))),
+            frame(Dir::C2s, read(6)), frame(Dir::S2c, reply(6, both.clone())),
         ]);
         let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
         let request = |session: &mut Session, payload| {
@@ -1187,12 +1209,14 @@ mod tests {
 
         assert_eq!(request(&mut live, read(11)), [reply(11, json!([]))]);
         assert_eq!(request(&mut live, read(12)), [reply(12, json!([]))]);
-        assert_eq!(request(&mut live, insert(13)), [reply(13, json!([1,1]))]);
+        assert_eq!(request(&mut live, insert(13, message, 1)), [reply(13, json!([1,1]))]);
         assert_eq!(request(&mut live, read(14)), [reply(14, ready.clone())]);
+        assert_eq!(request(&mut live, insert(15, next_message, 2)), [reply(15, json!([1,1]))]);
+        assert_eq!(request(&mut live, read(16)), [reply(16, both)]);
 
         // If a faster client queues the message before its first read, the previously empty snapshot is stale.
         let mut live = Session::new(0, Vec::new(), "c2".into(), 0);
-        assert_eq!(request(&mut live, insert(21)), [reply(21, json!([1,1]))]);
+        assert_eq!(request(&mut live, insert(21, message, 1)), [reply(21, json!([1,1]))]);
         assert_eq!(request(&mut live, read(22)), [reply(22, ready)]);
     }
 
@@ -1697,6 +1721,29 @@ mod tests {
 
         assert!(live.client(&scripts, &Payload::Json(cancel(20)), &keys, 3100).is_empty());
         assert_eq!(sent(&live.due(&scripts, 3100, 300)), [reply(20), state, terminal, idle]);
+    }
+
+    #[test]
+    fn given_a_queued_edit_when_the_client_is_idle_then_its_echo_waits_for_the_steer() {
+        let steer = json!({"type":"invoke","id":1,"cmd":"rpc_to_sidecar","args":{
+            "line":json!({"jsonrpc":"2.0","method":"steer","params":{
+                "type":"query","id":"chat-a","prompt":"Revised.","options":{"userMessageId":"message-a"}
+            }}).to_string()
+        }});
+        let reply = json!({"type":"response","id":1,"ok":true,"result":null});
+        let echo = json!({"type":"event","event":"rpc_from_sidecar","payload":{
+            "line":json!({"jsonrpc":"2.0","method":"sessionEventNotification","params":{
+                "id":"chat-a","event":{"id":"message-a","turnId":"held-turn","type":"userMessage"}
+            }}).to_string()
+        }});
+        let (scripts, keys) = script(vec![
+            frame(Dir::C2s, steer.clone()), frame(Dir::S2c, reply.clone()), frame(Dir::S2c, echo.clone()),
+        ]);
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+
+        assert!(live.due(&scripts, 5000, 300).is_empty());
+        assert!(live.client(&scripts, &Payload::Json(steer), &keys, 6000).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 6000, 300)), [reply, echo]);
     }
 
     #[test]

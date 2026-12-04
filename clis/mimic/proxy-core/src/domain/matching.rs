@@ -197,21 +197,22 @@ mod tests {
     #[test]
     fn given_a_recorded_turn_when_replayed_under_a_new_trace_then_only_trace_ids_are_ignored() {
         // Given a recorded chat query carrying distributed trace context.
-        let key = |prompt: &str, trace: &str| {
-            let line = json!({"jsonrpc":"2.0","method":"query","params":{"type":"query","id":"fixture-chat",
+        let key = |method: &str, prompt: &str, trace: &str| {
+            let line = json!({"jsonrpc":"2.0","method":method,"params":{"type":"query","id":"fixture-chat",
                 "prompt":prompt,"options":{"traceparent":trace}}});
             let request = json!({"type":"invoke","id":1,"cmd":"rpc_to_sidecar","args":{"line":line.to_string()}});
             keys().frame(&without_id(&request)).loose
         };
-        let recorded = key("Hold", "00-15151515151515151515151515151515-4242424242424242-01");
         let trace = "00-34343434343434343434343434343434-5656565656565656-01";
-
-        // When the next recording has a fresh trace, the same turn still matches.
-        assert_eq!(recorded, key("Hold", trace));
-        // Then a different turn, trace flags or malformed context remains distinguishable.
-        assert_ne!(recorded, key("Resume", trace));
-        assert_ne!(recorded, key("Hold", "00-34343434343434343434343434343434-5656565656565656-00"));
-        assert_ne!(recorded, key("Hold", "malformed"));
+        for method in ["query", "steer"] {
+            let recorded = key(method, "Hold", "00-15151515151515151515151515151515-4242424242424242-01");
+            // When the next recording has a fresh trace, the same request still matches.
+            assert_eq!(recorded, key(method, "Hold", trace));
+            // Then a different prompt, trace flags or malformed context remains distinguishable.
+            assert_ne!(recorded, key(method, "Resume", trace));
+            assert_ne!(recorded, key(method, "Hold", "00-34343434343434343434343434343434-5656565656565656-00"));
+            assert_ne!(recorded, key(method, "Hold", "malformed"));
+        }
     }
 
     #[test]
