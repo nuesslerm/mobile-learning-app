@@ -239,6 +239,7 @@ def workspace_outcome(database, repository, worktrees, pinned_commit):
 
 def run(mode, args, cassette, attempt=None):
     terminal_history = getattr(args, "terminal_history", False)
+    terminal_attachment = getattr(args, "terminal_attachment", False)
     send_and_reopen = getattr(args, "send_and_reopen", False)
     stock_queue_scope = getattr(args, "stock_queue_scope", False)
     stock_claude_retry = getattr(args, "stock_claude_retry", False)
@@ -274,6 +275,10 @@ def run(mode, args, cassette, attempt=None):
         stack.callback(cleanup)
         stream_turn = attempt is None and not (queue_resume or terminal_history or stock_claude_retry or stock_claude_queue or stock_mcp or assistant_fork)
         seed_profile(fixture, repository, args.repository, queue_resume or composer or stock_claude_queue, stream_turn=stream_turn or assistant_fork)
+        if terminal_attachment:
+            agent = fixture / "native/fixture-agent"
+            (agent / "terminal-attachment").touch()
+            (agent / "stock-transcript").touch()
         if assistant_fork:
             agent = fixture / "native/fixture-agent"
             (agent / "closed-transcript").touch()
@@ -316,6 +321,10 @@ def run(mode, args, cassette, attempt=None):
                 from assistant_fork_fixture import TRANSCRIPT_PATH_RULES
 
                 rules = {**rules, "rules": [*rules["rules"], *TRANSCRIPT_PATH_RULES]}
+            if terminal_attachment:
+                from terminal_attachment_fixture import TERMINAL_PATH_RULES
+
+                rules = {**rules, "rules": [*rules["rules"], *TERMINAL_PATH_RULES]}
             (cassette / "rules.json").write_text(json.dumps(rules, indent=2) + "\n")
             mode_options = ["--record-set", cassette]
         else:
@@ -324,9 +333,14 @@ def run(mode, args, cassette, attempt=None):
                 "--set", cassette, "--reply-path",
                 f"/fixture/trial={trial},/fixture/conductor={fixture},/fixture/reference={args.repository.parent}",
             ]
-        if assistant_fork or send_and_reopen:
+            if terminal_attachment:
+                mode_options[-1] += f",/fixture/conductor/native/={fixture.resolve() / 'native'}/"
+        if assistant_fork or send_and_reopen or terminal_attachment:
             composer_ready = (HERE / "mapper-composer-ready.js").read_text()
             expression = f"({expression}) && ({composer_ready})"
+        if terminal_attachment:
+            terminal_ready = (HERE / "terminal-attachment-ready.js").read_text()
+            expression = f"({expression}) && ({terminal_ready})"
         prepare = trial / "prepare.js"
         prepare.write_text(expression)
         script = HERE / ("queue-resume.lua" if args.queue_resume else "chat-window.lua")
@@ -340,6 +354,8 @@ def run(mode, args, cassette, attempt=None):
             script = HERE / "terminal-history.lua"
         if send_and_reopen:
             script = HERE / "send-and-reopen.lua"
+        if terminal_attachment:
+            script = HERE / "mapper-terminal-attachment-scripted.lua"
         if stock_mcp:
             script = HERE / f"mcp-status-{stock_mcp}.lua"
         if assistant_fork:
@@ -347,7 +363,9 @@ def run(mode, args, cassette, attempt=None):
         driver = []
         window = ["--offscreen"]
         environment = os.environ.copy()
-        if terminal_history or send_and_reopen:
+        if terminal_attachment:
+            environment.update(SHELL="/bin/zsh", WF_CONDUCTOR_FIXTURE_STOCK_TERMINAL="1")
+        if terminal_history or send_and_reopen or terminal_attachment:
             shell = trial / "shell"
             shell.mkdir(mode=0o700)
             (shell / ".zshrc").write_text("PROMPT='fixture%# '\nunset HISTFILE\n")
@@ -405,6 +423,10 @@ def run(mode, args, cassette, attempt=None):
                 raise RuntimeError("The reference stream must use exactly one provider turn")
             if mode == "replay" and turns.exists():
                 raise RuntimeError("Offline stream replay invoked the fixture provider")
+        if terminal_attachment:
+            snapshot = fixture / "native/fixture-agent/terminal-snapshot.log"
+            if mode == "reference" and snapshot.read_text() != "pwd\n":
+                raise RuntimeError("The provider did not verify the selected pwd snapshot")
         if terminal_history and (fixture / "native/fixture-agent/turns.jsonl").exists():
             raise RuntimeError("The terminal history journey invoked the fixture provider")
         if queue_resume:
@@ -781,6 +803,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
     modes.add_argument("--terminal-history", action="store_true", help="capture terminal output retained across panel hide and reopen")
+    modes.add_argument("--terminal-attachment", action="store_true", help="record and replay attaching a command from a different terminal")
     modes.add_argument("--send-and-reopen", action="store_true", help="record and replay two streamed reply segments and reopen the same transcript")
     modes.add_argument("--queue-resume", action="store_true", help="record the native queued follow-up scenario")
     modes.add_argument("--stock-queue-scope", action="store_true", help="record native queue isolation across two chat tabs")
@@ -827,6 +850,13 @@ def main():
     subprocess.run(["wf", "mimic", "verify", cassette, "--files"], check=True)
     if args.terminal_history or args.stock_queue_scope or args.stock_claude_retry or args.stock_claude_queue or args.stock_mcp or args.stock_assistant_fork:
         return
+    if args.terminal_attachment:
+        from terminal_attachment_fixture import annotate_terminal_capture
+
+        replay_cassette = args.out / "terminal-replay-cassette"
+        annotate_terminal_capture(cassette, replay_cassette)
+        subprocess.run(["wf", "mimic", "verify", replay_cassette, "--files"], check=True)
+        cassette = replay_cassette
     replay = run("replay", args, cassette)
     if not replay["ok"] or replay["nativePort"] is not None or replay["replay"] != {"mismatchCount": 0, "upstreamConnections": 0}:
         raise RuntimeError("The chat window replay did not qualify")
