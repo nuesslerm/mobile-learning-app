@@ -4,7 +4,7 @@ use wf_kit::args::{parse_spec, Positional, Spec};
 
 const RENDER_PACKAGES: &[&str] = &["mla-tamagui", "@feature/coding-agent", "@feature/settings"];
 const RENDER_OPTIONS: Spec = Spec {
-    values: &["skin", "journey", "out"],
+    values: &["skin", "journey", "out", "report"],
     positional: Positional::None,
     ..Spec::NONE
 };
@@ -131,10 +131,14 @@ fn renders(args: &[String]) -> Option<i32> {
         return Some(2);
     }
     let root = wf_kit::root::repo_root();
+    let report_dir = parsed.val("report").map(|_| tempfile::tempdir()).transpose().map_err(|e| {
+        eprintln!("cannot create temp dir for report: {e}");
+    }).ok()?;
+    let jsonl = report_dir.as_ref().map(|d| d.path().join("screens.jsonl"));
     let mut failed = Vec::new();
     for package in RENDER_PACKAGES {
-        let status = Command::new("pnpm")
-            .current_dir(&root)
+        let mut cmd = Command::new("pnpm");
+        cmd.current_dir(&root)
             .args([
                 "--filter",
                 package,
@@ -150,8 +154,11 @@ fn renders(args: &[String]) -> Option<i32> {
                 "runner",
                 "renderBudgets.flow.test.tsx",
             ])
-            .env("FLOW_SKIN", skin)
-            .status();
+            .env("FLOW_SKIN", skin);
+        if let Some(path) = &jsonl {
+            cmd.env("WF_REACT_BUDGETS_REPORT", path);
+        }
+        let status = cmd.status();
         match status {
             Ok(status) if status.success() => {}
             Ok(_) => failed.push(*package),
@@ -165,7 +172,36 @@ fn renders(args: &[String]) -> Option<i32> {
         eprintln!("render budgets failed in {}", failed.join(", "));
         return Some(1);
     }
-    wf_kit::json_mode::set_result(json!({ "skin": skin, "packages": RENDER_PACKAGES }));
+    let mut screen_count = 0usize;
+    if let (Some(dest), Some(src)) = (parsed.val("report"), &jsonl) {
+        let mut screens = Vec::new();
+        if let Ok(raw) = std::fs::read_to_string(src) {
+            for line in raw.lines().filter(|l| !l.trim().is_empty()) {
+                if let Ok(row) = serde_json::from_str::<Value>(line) {
+                    screens.push(row);
+                }
+            }
+        }
+        screen_count = screens.len();
+        let doc = json!({
+            "schemaVersion": 1,
+            "kind": "screens",
+            "skin": skin,
+            "screens": screens,
+        });
+        if let Some(parent) = std::path::Path::new(dest).parent().filter(|p| !p.as_os_str().is_empty()) {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Err(error) = std::fs::write(dest, serde_json::to_string_pretty(&doc).unwrap_or_default() + "\n") {
+            eprintln!("cannot write render report {dest}: {error}");
+            return Some(1);
+        }
+    }
+    if let Some(report) = parsed.val("report") {
+        wf_kit::json_mode::set_result(json!({ "skin": skin, "packages": RENDER_PACKAGES, "report": report, "screens": screen_count }));
+    } else {
+        wf_kit::json_mode::set_result(json!({ "skin": skin, "packages": RENDER_PACKAGES }));
+    }
     Some(0)
 }
 
