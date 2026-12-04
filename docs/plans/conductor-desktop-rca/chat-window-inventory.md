@@ -509,6 +509,14 @@ wf conductor-serve inspect-cassette \
 
 The `commands` section still reports how many requests received replies and how the mapper classifies each recorded request shape, such as mapped to RCA, delegated to Conductor, or unsupported. The coverage comparison reads the recording and the saved command list. Desktop parity is verified separately with the stock, offline replay and RCA journeys.
 
+### Request handling qualification
+
+The transparent Codex decision capture from `run-5490cc76e95f57f1` contains 769 requests and 769 replies. The matcher classifies 760 as delegated, six as mapped and three as unsupported. The `rpc_to_sidecar` requests split into three mapped and 49 delegated shapes. SQL selects split into two mapped and 281 delegated shapes. SQL executes split into one mapped, 136 delegated and three unsupported shapes. Stock accepted those three startup lifecycle writes. The mapper flow verifies they are refused before native forwarding. [Startup cleanup gap](../../gaps/conductor-startup-cleanup.md)
+
+The corresponding RCA decision and reconnect journeys verify the original request IDs, one resolution per approval or answer, and one delivery of the event that arrived during the socket outage. Restart reopens the same turns without dispatching again. The successful Retry fixtures resubmit only the selected chat's prompt. The two-tab queue fixture retains the sibling draft locally. Transcript Search remains in the renderer and the query text is absent from the native cassette.
+
+The local Conductor suite passed 37 flows and two live RCA integrations. The flows cover late checkpoint delivery, pending approvals after reconnect, ambiguous turn replies, duplicate stop, steer and decision handling, and refusal before forwarding. The integrations cover separate transcripts across restart and replaying the unfinished turn without starting it again. [Hosted CLI checks](https://github.com/nuesslerm/mobile-learning-app/actions/runs/47379535179)
+
 The paired workspace-chat inventory and ten credited guarded discovery cassettes observed 35 commands. All 35 match a handler in this index, with `plugin:sql|<name>` matched to the `sql` module's handler. This sample has no unmatched recorded command or unanswered request. The other 72 indexed handlers still need runtime evidence. Renderer and main-process references, schema coverage and mapper status for unobserved inputs remain open under F3.
 
 <details>
