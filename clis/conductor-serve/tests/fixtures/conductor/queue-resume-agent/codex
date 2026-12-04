@@ -75,6 +75,8 @@ def main():
             record(method)
             if mcp_mode == "error":
                 send(id=request_id, error={"code": -32000, "message": "Fixture MCP discovery failed"})
+            elif mcp_mode == "empty":
+                send(id=request_id, result=replies[method])
             else:
                 server = {
                     "name": "fixture-status",

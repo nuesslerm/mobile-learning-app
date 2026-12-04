@@ -1,13 +1,23 @@
-"""Verify provider activity and native MCP replies in the stock status recording."""
+"""Verify provider activity and native MCP status replies."""
 
 import json
 
 
-def verify_status(cassette, provider_log, mode):
-    methods = [json.loads(line)["method"] for line in provider_log.read_text().splitlines()]
-    if methods != ["mcpServerStatus/list", "mcpServerStatus/list"]:
-        raise ValueError("Expected two MCP status requests and no provider turns")
+MODES = ("empty", "configured", "error")
 
+
+def verify_provider(provider_log, checks):
+    methods = [json.loads(line)["method"] for line in provider_log.read_text().splitlines()] if provider_log.exists() else []
+    if methods != ["mcpServerStatus/list"] * checks:
+        raise ValueError(f"Expected {checks} MCP status requests and no provider turns")
+
+
+def verify_status(cassette, provider_log, mode, *, offline=False):
+    verify_provider(provider_log, 0 if offline else 2)
+    return {**verify_cassette(cassette, mode), "providerTurns": 0}
+
+
+def verify_cassette(cassette, mode):
     refresh_requests = []
     outcomes = []
     with (cassette / "interactions.jsonl").open() as interactions:
@@ -36,10 +46,11 @@ def verify_status(cassette, provider_log, mode):
         raise ValueError("Expected an initial MCP status request followed by a forced refresh")
 
     expected_server = {"name": "fixture-status", "status": "connected", "tools": [{"name": "ping"}]}
-    if mode == "configured":
-        valid = all(agent.get("mcpServers") == [expected_server] for agent in outcomes)
+    if mode in ("empty", "configured"):
+        servers = [expected_server] if mode == "configured" else []
+        valid = all(agent.get("mcpServers") == servers for agent in outcomes)
     else:
         valid = all("Fixture MCP discovery failed" in agent.get("error", "") for agent in outcomes)
     if not valid:
         raise ValueError(f"Recorded MCP replies did not match the {mode} fixture")
-    return {"status": mode, "requests": len(refresh_requests), "replies": len(outcomes), "providerTurns": 0}
+    return {"status": mode, "requests": len(refresh_requests), "replies": len(outcomes)}

@@ -29,6 +29,7 @@ import snippet_fixture
 import todo_mention_fixture as todo_fixture
 import voice_fixture
 from loadout_share_fixture import LoadoutShare
+from mcp_status_fixture import MODES as MCP_MODES, verify_status as verify_mcp_status
 from model_fixture import (
     ACCOUNT, LOADOUT_MODES, ACCOUNT_ALIAS, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
     organization_response, prepare_model_replay, verify_approval_capture, verify_loadout_capture, verify_loadout_state, verify_loadout_turns,
@@ -325,6 +326,7 @@ def run(mode, args, cassette, attempt=None):
     stock_claude_retry = getattr(args, "stock_claude_retry", False)
     stock_claude_queue = getattr(args, "stock_claude_queue", False)
     stock_mcp = getattr(args, "stock_mcp", None)
+    mcp = getattr(args, "mcp_status", None) or stock_mcp
     assistant_fork = getattr(args, "assistant_fork", False) or getattr(args, "stock_assistant_fork", False)
     queue_resume = args.queue_resume or stock_queue_scope
     composer = bool(attempt and attempt["flow"] == "composer-discovery")
@@ -353,7 +355,7 @@ def run(mode, args, cassette, attempt=None):
                     git(repository, "worktree", "remove", "--force", str(path))
 
         stack.callback(cleanup)
-        stream_turn = attempt is None and not (queue_resume or terminal_history or stock_claude_retry or stock_claude_queue or stock_mcp or assistant_fork or approval_settings)
+        stream_turn = attempt is None and not (queue_resume or terminal_history or stock_claude_retry or stock_claude_queue or mcp or assistant_fork or approval_settings)
         model = {"default_model": "gpt-5.6-terra"} if terra_default else {}
         seed_profile(fixture, repository, args.repository, queue_resume or composer or stock_claude_queue,
                      stream_turn=stream_turn or assistant_fork or approval_settings, **model)
@@ -402,7 +404,8 @@ def run(mode, args, cassette, attempt=None):
             configure(state_context.database, fixture / "native/fixture-agent", provider)
         if stock_mcp:
             prepare_discovery_state("open-tabs", state_context.database, repository, worktrees, pinned_commit)
-            (fixture / "native/fixture-agent/mcp-status-mode").write_text(stock_mcp)
+        if mcp:
+            (fixture / "native/fixture-agent/mcp-status-mode").write_text(mcp)
         if attempt and ("discovery" in attempt or composer):
             origin = attempt.get("checkpointOrigin", {})
             if "state" in origin:
@@ -537,8 +540,8 @@ def run(mode, args, cassette, attempt=None):
             script = HERE / "send-and-reopen.lua"
         if terminal_attachment:
             script = HERE / "mapper-terminal-attachment-scripted.lua"
-        if stock_mcp:
-            script = HERE / f"mcp-status-{stock_mcp}.lua"
+        if mcp:
+            script = HERE / f"mcp-status-{mcp}.lua"
         if assistant_fork:
             script = HERE / "mapper-assistant-fork-scripted.lua"
         if claude_usage:
@@ -589,6 +592,9 @@ def run(mode, args, cassette, attempt=None):
             environment["WF_CONDUCTOR_FIXTURE_QUOTA"] = "unavailable"
         if snippets:
             environment["WF_CONDUCTOR_FIXTURE_SNIPPETS"] = snippets
+            environment["WF_CONDUCTOR_FIXTURE_ONE_CHAT"] = "1"
+        if mcp and not stock_mcp:
+            environment["WF_CONDUCTOR_FIXTURE_MCP_CREATE"] = "1"
             environment["WF_CONDUCTOR_FIXTURE_ONE_CHAT"] = "1"
         if attempt:
             environment = {name: os.environ[name] for name in
@@ -793,11 +799,11 @@ def run(mode, args, cassette, attempt=None):
 
             outcome = verify_claude_queue(state_context.database, fixture / "native/fixture-agent")
             (args.out / "outcome.json").write_text(json.dumps(outcome) + "\n")
-        if stock_mcp:
-            from mcp_status_fixture import verify_status
-
-            outcome = verify_status(cassette, fixture / "native/fixture-agent/turns.jsonl", stock_mcp)
-            (args.out / "outcome.json").write_text(json.dumps(outcome) + "\n")
+        if mcp:
+            provider_log = fixture / "native/fixture-agent/turns.jsonl"
+            outcome = verify_mcp_status(cassette, provider_log, mcp, offline=(mode == "replay"))
+            receipt = "outcome.json" if mode == "reference" else "replay-outcome.json"
+            (args.out / receipt).write_text(json.dumps(outcome) + "\n")
         if assistant_fork:
             from assistant_fork_fixture import verify_fork
 
@@ -1169,6 +1175,7 @@ def main():
     modes.add_argument("--stock-claude-retry", action="store_true", help="record retry of a failed stock Claude turn")
     modes.add_argument("--stock-claude-queue", action="store_true", help="record Stop and Resume on a stock Claude queue")
     modes.add_argument("--stock-mcp", choices=("configured", "error"), help="record stock Codex MCP status and Refresh")
+    modes.add_argument("--mcp-status", choices=MCP_MODES, help="compare Codex MCP status and Refresh on stock and replay")
     modes.add_argument("--assistant-fork", action="store_true", help="record and replay an assistant reply fork into a new tab")
     modes.add_argument("--stock-assistant-fork", action="store_true", help="record a stock assistant reply fork into a new tab")
     modes.add_argument("--composer-discovery", action="store_true", help="explore typing, slash commands, send and stop")

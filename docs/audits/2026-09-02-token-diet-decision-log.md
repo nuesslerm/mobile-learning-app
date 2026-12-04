@@ -5238,3 +5238,7 @@ One local run per mode, no model calls. The 11-input Todos case took 9.4 s on st
 One local run per mode, zero planner calls. The disabled case passed seven inputs in 1.9 s on stock, 2.0 s offline and 2.0 s on RCA, plus 1.3 s for restart. The 43-input personal journey took 31.0 s on stock, 33.6 s offline and 32.5 s on RCA, plus 1.0 s for restart. Keep one personal flow covering create, edit, both sends and cancel-then-delete. The separate seven-exchange HTTP cassette preserves snippet responses without recording account sign-in traffic.
 
 One local team run per mode, zero planner calls. The 55-input journey took 34.6 s on stock, 46.1 s offline and 36.1 s on RCA, plus 1.3 s for restart. Keep one journey for the read-only, organization and keyboard variants. The team profile uses privacy settings on the synthetic repository to suppress external chat title generation. Offline consumed all 11 snippet exchanges exactly once.
+
+### 2026-12-04 — Compare MCP status and forced refresh
+
+One local stock, offline and RCA journey per status, zero planner calls. The empty, configured and error journeys took 3.6 s, 3.7 s and 3.6 s on stock, 3.2 s, 2.6 s and 4.0 s offline, and 2.4 s, 2.6 s and 2.6 s on RCA. RCA reopen took 1.2–1.3 s per state. Reuse the same browser journey across variants and verify both terminal replies in the cassette. The native companion must exit cleanly before the RCA restart leg reuses its profile.

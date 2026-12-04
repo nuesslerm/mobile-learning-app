@@ -22,6 +22,7 @@ from threading import Thread
 from urllib.parse import urlsplit
 
 import composer_attachments_fixture as composer_attachments
+import fixture_http
 from fixture_process import renderer_input, run_fixture
 import issue_picker_fixture as issue_picker
 import linked_context_fixture as linked_context
@@ -29,6 +30,7 @@ import snippet_fixture
 import todo_mention_fixture as todo_fixture
 import voice_fixture
 from loadout_share_fixture import LoadoutShare
+from mcp_status_fixture import MODES as MCP_MODES, verify_cassette as verify_mcp_cassette, verify_provider as verify_mcp_provider
 from model_fixture import (
     ACCOUNT, LOADOUT_MODES, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
     organization_response, verify_loadout_state, verify_loadout_turns,
@@ -219,6 +221,7 @@ def main():
     scenarios.add_argument("--terminal-attachment", action="store_true")
     scenarios.add_argument("--terra-default", action="store_true", help="send and reopen in a chat configured to default to Terra")
     scenarios.add_argument("--snippets", choices=snippet_fixture.MODES)
+    scenarios.add_argument("--mcp-status", choices=MCP_MODES)
     scenarios.add_argument("--voice", action="store_true", help="compare speech denial, cancellation and send")
     scenarios.add_argument("--todo-mention", action="store_true", help="verify the Todos mention reads the checkout file")
     scenarios.add_argument("--linked-context", action="store_true")
@@ -271,8 +274,10 @@ def main():
         agent = folder / "agent"
         agent.mkdir()
         shutil.copy2(HERE / "queue-resume-agent/thread.json", agent)
-        provider_fixture = "queue-resume-agent" if args.queue_resume else "mapper-agent"
+        provider_fixture = "queue-resume-agent" if args.queue_resume or args.mcp_status else "mapper-agent"
         shutil.copy2(HERE / provider_fixture / "codex", agent)
+        if args.mcp_status:
+            (agent / "mcp-status-mode").write_text(args.mcp_status)
         if args.claude_usage or args.approval_settings or args.codex_loadout == "replace-agent":
             shutil.copy2(HERE / "mapper-agent/claude", agent)
         if args.approval_settings:
@@ -443,6 +448,8 @@ def main():
             workflow = "mapper-voice"
         if args.snippets:
             workflow = "mapper-snippets"
+        if args.mcp_status:
+            workflow = "mcp-status"
         if args.file_mentions:
             workflow = "mapper-file-mentions"
         if args.task_list:
@@ -494,6 +501,8 @@ def main():
                 journey = "queue-resume.lua" if label == "scripted" else "queue-history.lua"
             if args.tab_reset and label == "scripted":
                 journey = "workspace-chat.lua"
+            if args.mcp_status:
+                journey = f"mcp-status-{args.mcp_status}.lua"
             controller = None
             if (args.file_tree or args.file_mentions or args.composer_attachments or args.issue_picker == "plain" or args.voice or args.snippets in ("personal", "team")) and label == "scripted":
                 controller = f"{workflow}.mjs"
@@ -505,6 +514,9 @@ def main():
             environment = {**os.environ, "WF_CONDUCTOR_FIXTURE_QUOTA": quota}
             if args.snippets:
                 environment["WF_CONDUCTOR_FIXTURE_SNIPPETS"] = args.snippets
+                environment["WF_CONDUCTOR_FIXTURE_ONE_CHAT"] = "1"
+            if args.mcp_status and label == "scripted":
+                environment["WF_CONDUCTOR_FIXTURE_MCP_CREATE"] = "1"
                 environment["WF_CONDUCTOR_FIXTURE_ONE_CHAT"] = "1"
             if args.terra_default:
                 environment["WF_CONDUCTOR_FIXTURE_CODEX_LABEL"] = "GPT-5.6 Terra"
@@ -522,6 +534,12 @@ def main():
                 environment["WF_CONDUCTOR_FIXTURE_TRANSCRIPT"] = args.closed_transcript
             with (output / f"{label}.json").open("w") as report:
                 with contextlib.ExitStack() as renderer:
+                    if args.mcp_status:
+                        proxy_address = renderer.enter_context(fixture_http.proxy(
+                            "reference", output, f"http://{listener}", f"{label}-mcp",
+                            mask=f"{folder.resolve()}=/fixture/trial,{folder}=/fixture/trial,{root}=/fixture/reference",
+                        ))
+                        command[command.index("--listener") + 1] = proxy_address.removeprefix("http://")
                     input_driver = None
                     if controller:
                         inputs = [attachment_config] if attachment_config else []
@@ -536,6 +554,9 @@ def main():
                     if status.returncode == 0 and input_driver is not None and input_driver.wait(timeout=5) != 0:
                         raise RuntimeError(f"The mapper input driver failed: {controller}")
             if status.returncode:
+                if args.mcp_status:
+                    for name in (f"native-{label}", f"gateway-{label}"):
+                        shutil.copyfile(folder / f"{name}.log", output / f"{name}.log")
                 if args.closed_transcript:
                     with contextlib.closing(sqlite3.connect(native_db)) as db:
                         statuses = [value for value, in db.execute("SELECT status FROM sessions")]
@@ -547,7 +568,12 @@ def main():
                     print(error.read_text(), file=sys.stderr, end="")
                 raise RuntimeError(f"{label} fixture failed (exit status {status.returncode})")
             terminate(gateway)
-            terminate(native)
+            if args.mcp_status:
+                # Let the native companion drain its sidecar at disconnect before reusing its profile.
+                if native.wait(timeout=8) != 0:
+                    raise RuntimeError(f"The native companion did not exit cleanly after {label}")
+            else:
+                terminate(native)
             result = json.loads((output / f"{label}.json").read_text())
             assert result["ok"] and result["nativePort"] is None
             assert result["offscreen"]["offscreen"] and not result["offscreen"]["windowVisible"]
@@ -581,6 +607,20 @@ def main():
                     turns = 1 if args.todo_mention or args.voice else len(linked_context.PROMPTS)
                 tabs = open_tab_state(native_db, state, turns, chat_count=1 if args.snippets else 2)
                 if label == "scripted":
+                    scripted_tabs = tabs
+                else:
+                    assert tabs == scripted_tabs
+            if args.mcp_status:
+                is_first = label == "scripted"
+                verify_mcp_provider(agent / "turns.jsonl", 2 if is_first else 4)
+                cassette = output / f"{label}-mcp-http-cassette"
+                if not json.loads((output / f"reference-{label}-mcp-http-proof.json").read_text())["ok"]:
+                    raise RuntimeError(f"Mimic could not record the {label} MCP exchange")
+                proof = verify_mcp_cassette(cassette, args.mcp_status)
+                subprocess.run([binaries / "wf", "mimic", "verify", cassette, "--files"], check=True, stdout=subprocess.DEVNULL)
+                (output / f"{label}-proof.json").write_text(json.dumps({**proof, "providerTurns": 0}) + "\n")
+                tabs = open_tab_state(native_db, state, provider_turns=0, chat_count=1)
+                if is_first:
                     scripted_tabs = tabs
                 else:
                     assert tabs == scripted_tabs
@@ -676,6 +716,10 @@ def main():
             assert turn["thread"] == active
             assert (agent / "turns.log").read_text().splitlines() == ["turn/start"]
             print(json.dumps({"ok": True, "taskList": True, "providerTurns": 1,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.mcp_status:
+            print(json.dumps({"ok": True, "mcpStatus": args.mcp_status, "providerTurns": 0,
                               "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if args.snippets:

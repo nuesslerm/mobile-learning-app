@@ -7,12 +7,14 @@ import time
 
 
 @contextlib.contextmanager
-def proxy(mode, output, upstream, name):
+def proxy(mode, output, upstream, name, *, mask=None):
     ready = output / f"{mode}-{name}-http-ready.json"
     cassette = output / f"{name}-http-cassette"
     command = ["wf-mimic", "mimic", "proxy", "record", "--set", cassette, "--upstream", upstream]
     if mode == "replay":
         command = ["wf-mimic", "mimic", "proxy", "replay", cassette, "--fail-fast"]
+    if mask:
+        command.extend(["--mask", mask])
     command.extend(["--listen", "127.0.0.1:0", "--ready", ready])
     with subprocess.Popen(command, stdout=subprocess.PIPE) as proxy:
         try:
