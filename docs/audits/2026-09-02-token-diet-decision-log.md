@@ -5128,3 +5128,7 @@ A disposable Git repository verified that both rebase forms targeting `dev` fail
 ### Seed the CI Observatory link on the standing PR
 
 The PR-open workflow ran against a stub GitHub API in 0.20 seconds with zero model calls. The first call produced one commit-scoped link. The second call detected the bot's comment and made no write. CI uses the configured link directly so a Pages probe cannot restore per-workflow comments.
+
+### 2026-12-04 — Keep issue status on the checklist
+
+One pass over 11 open issues compared the live Markdown with the proposed task lists. Combined size went from 406,049 to 33,671 bytes. The local format check verified visible checkboxes and at most one trailing history section per issue. Keep open criteria and blockers on their bullets and use linked evidence and issue edit history for older details.

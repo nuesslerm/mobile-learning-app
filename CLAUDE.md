@@ -44,7 +44,7 @@ Work independent issue items in parallel, at most 2 agents at once, one per git 
 
 ## Track long work in one issue
 
-Goal, numbered decisions, `###` items (Local/CI boxes, Do, Proof, State), Blocked, Done; edit the body only, never comments: `docs/solutions/workflow/work-tracking-issue.md`.
+Use visible checklists with inline status and one `📍 Currently here` marker. Update the live issue at checkpoints. See `docs/solutions/workflow/work-tracking-issue.md`.
 
 ## Land on dev
 
