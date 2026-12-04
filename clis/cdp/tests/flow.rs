@@ -389,15 +389,16 @@ fn given_a_focused_editor_when_ctrl_end_is_pressed_then_the_page_sees_end_with_c
 }
 
 #[test]
-fn given_a_composer_when_pressing_shift_enter_and_command_a_then_the_page_receives_editing_keys() {
+fn given_a_composer_when_pressing_shift_enter_and_select_all_then_the_page_receives_editing_keys() {
     let browser = FakeBrowser::start(|call, _| attach_reply(call).map_or_else(|| Ok(json!({})), Ok));
     let mut page = Attached::attach(&browser.endpoint).unwrap();
 
     page.press_key("Shift+Enter").unwrap();
     page.press_key("Meta+a").unwrap();
+    page.press_key("Control+a").unwrap();
 
     let calls = page_calls(&browser, "Input.dispatchKeyEvent");
-    assert_eq!(calls.len(), 4);
+    assert_eq!(calls.len(), 6);
     assert_eq!(calls[0]["key"], "Enter");
     assert_eq!(calls[0]["modifiers"], 8);
     assert_eq!(calls[1]["type"], "keyUp");
@@ -405,6 +406,10 @@ fn given_a_composer_when_pressing_shift_enter_and_command_a_then_the_page_receiv
     assert_eq!(calls[2]["modifiers"], 4);
     assert_eq!(calls[2]["commands"], json!(["selectAll"]));
     assert_eq!(calls[3]["type"], "keyUp");
+    assert_eq!(calls[4]["key"], "a");
+    assert_eq!(calls[4]["modifiers"], 2);
+    assert_eq!(calls[4]["commands"], json!(["selectAll"]));
+    assert_eq!(calls[5]["type"], "keyUp");
 }
 
 #[test]

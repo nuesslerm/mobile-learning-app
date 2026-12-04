@@ -1735,6 +1735,7 @@ impl Attached {
         let (key, modifiers) = match key {
             "Control+End" => ("End", 2),
             "Shift+Enter" => ("Enter", 8),
+            "Control+a" => ("a", 2),
             "Meta+a" => ("a", 4),
             "Meta+f" => ("f", 4),
             "Meta+g" => ("g", 4),
@@ -1744,7 +1745,7 @@ impl Attached {
         };
         let (code, vk, text, command) = match (key, modifiers) {
             ("Enter", 0 | 8) => ("Enter", 13, Some("\r"), None),
-            ("a", 4) => ("KeyA", 65, None, Some("selectAll")),
+            ("a", 2 | 4) => ("KeyA", 65, None, Some("selectAll")),
             ("Backspace", 0) => ("Backspace", 8, None, Some("deleteBackward")),
             ("Tab", 0) => ("Tab", 9, None, None),
             ("f", 4) => ("KeyF", 70, None, None),
