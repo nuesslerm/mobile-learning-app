@@ -9,7 +9,7 @@ import sys
 
 from .driver import DriverError, HarnessDriver, literal_selector, visible_labels
 from .planner import InvalidDecision, choose_tap
-from . import path_flow
+from . import path_flow, replay as replay_flow
 from .paths import PathStore
 
 
@@ -46,7 +46,20 @@ def _parse():
     record.add_argument("--plan", required=True, type=Path)
     replay = verbs.add_parser("replay", parents=[common, path])
     replay.add_argument("--checkpoint", required=True)
+    replay.add_argument("--recover-with-text", action="append", default=[])
     return parser.parse_args()
+
+
+def _planner_choice(goal, choices):
+    key = os.environ.get("MINIMAX_API_KEY")
+    if not key:
+        raise DriverError("planner", "MINIMAX_API_KEY is required for exploration")
+    try:
+        return choose_tap(goal, choices, key)
+    except (InvalidDecision, RuntimeError) as error:
+        raise DriverError("planner", str(error)) from error
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        raise DriverError("planner", f"could not read a text decision ({type(error).__name__})") from error
 
 
 def _inspect(driver, args):
@@ -56,15 +69,7 @@ def _inspect(driver, args):
         choices = [label for label in dict.fromkeys(args.candidate_text) if label in offered]
         if not choices:
             raise DriverError("planner", "none of the approved controls are visible")
-        key = os.environ.get("MINIMAX_API_KEY")
-        if not key:
-            raise DriverError("planner", "MINIMAX_API_KEY is required for exploration")
-        try:
-            choice = choose_tap(args.goal, choices, key)
-        except (InvalidDecision, RuntimeError) as error:
-            raise DriverError("planner", str(error)) from error
-        except (OSError, ValueError, subprocess.SubprocessError) as error:
-            raise DriverError("planner", f"could not read a text decision ({type(error).__name__})") from error
+        choice = _planner_choice(args.goal, choices)
         driver.tap("text", literal_selector(choice))
         report["action"] = {"verb": "tap-on", "text": choice}
     elif args.tap_id is not None:
@@ -84,7 +89,9 @@ def _dispatch(driver, args):
     scope = {"fixture": args.fixture, "platform": args.platform, "feature": args.feature}
     if args.verb == "record":
         return path_flow.record(driver, store, plan=json.loads(args.plan.read_text()), **scope)
-    return path_flow.replay(driver, store, start=args.checkpoint, **scope)
+    choices = tuple(dict.fromkeys(args.recover_with_text))
+    return replay_flow.run(driver, store, start=args.checkpoint, **scope,
+                           choose=_planner_choice if choices else None, approved=choices)
 
 
 def main():
@@ -99,6 +106,8 @@ def main():
             report.update(_dispatch(driver, args))
         report["ok"] = True
     except DriverError as error:
+        if isinstance(error, replay_flow.ReplayError):
+            report.update(error.report)
         report.update(ok=False, error=str(error), verb=error.verb, evidence=error.evidence)
         if isinstance(error.__cause__, DriverError):
             report["cleanupError"] = str(error.__cause__)

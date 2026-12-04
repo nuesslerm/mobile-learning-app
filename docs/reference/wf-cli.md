@@ -3070,7 +3070,9 @@ fuzzer-explore/1. Set MINIMAX_API_KEY in the process environment.
 
 Record saves a verified segment from a JSON plan. Replay looks up that segment
 by fixture, platform, starting checkpoint and feature. Provision the fixture
-at the requested checkpoint before replay.
+at the requested checkpoint before replay. Replay checks that the starting
+and ending landmarks settle. It reports deviations when an action fails or
+the destination differs. An approved recovery can save a separate candidate.
 
 Options:
   --device NAME       Attach to a provisioned device or browser session.
@@ -3086,6 +3088,7 @@ Options:
   --feature NAME      Feature reached by the segment.
   --plan FILE         JSON recording plan with start and steps.
   --checkpoint NAME   Starting screen to use for replay.
+  --recover-with-text T  Approve one visible label for replay recovery. Repeat for more.
 ```
 
 Record a segment by naming its starting screen, selectors and destination

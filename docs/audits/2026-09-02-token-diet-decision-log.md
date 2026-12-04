@@ -5350,3 +5350,7 @@ One live MiniMax decision selected Options and the browser driver reached Branch
 ### 2026-12-05 — Record and reuse fuzzer segments
 
 The local Chromium fixture paired once, saved two actions and three normalized observations, then replayed from the workspace checkpoint in a fresh session. The full check took 8.63 s and verified visible HTML and accessibility records with form values omitted from the saved DOM. The Android console fixture recorded and replayed one action with two observations in 5.09 s and restored the closed console. The Appium Orca fixture recorded and replayed two actions with three observations. All three used zero model calls. Keep observations content-addressed so adjacent steps share the same screen record.
+
+### 2026-12-05 — Run checkpoint segments with boundary checks
+
+One live Chromium comparison over two actions took 7.49 s with step-by-step exploration, four full hierarchy reads and two model calls. Straight replay reached the same destination in 1.97 s with a delayed picker, zero full hierarchy reads and zero model calls. A renamed control stopped after the first action and saved a fresh observation. With recovery enabled, one MiniMax decision picked the approved replacement and produced a separate candidate while preserving the original segment. Keep full hierarchy reads for deviations and use stable landmark checks at segment boundaries.

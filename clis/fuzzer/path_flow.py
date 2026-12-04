@@ -1,8 +1,5 @@
 """Record and reuse a segment from a named fixture checkpoint."""
 
-from .driver import DriverError
-
-
 def selector(value):
     if not isinstance(value, dict) or len(value) != 1:
         raise ValueError("A selector needs one id or text pattern")
@@ -60,19 +57,3 @@ def record(driver, store, *, fixture, platform, feature, plan):
         current = after
     digest = store.record(fixture=fixture, platform=platform, feature=feature, steps=steps)
     return {"segment": digest, "steps": steps}
-
-
-def replay(driver, store, *, fixture, platform, start, feature):
-    candidates = store.candidates(fixture=fixture, platform=platform, start=start, feature=feature)
-    if not candidates:
-        raise DriverError("replay", f"No saved segment for {start!r} and {feature!r}")
-    segment = candidates[0]
-    steps = segment["steps"]
-    _check(driver, steps[0]["before"])
-    for step in steps:
-        action = step["action"]
-        if action["verb"] != "tap-on":
-            raise DriverError("replay", "Saved action is unsupported")
-        driver.tap(action["strategy"], action["selector"])
-        _check(driver, step["after"])
-    return {"start": start, "end": segment["end"], "replayedSteps": len(steps)}

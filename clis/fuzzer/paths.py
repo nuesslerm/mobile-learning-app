@@ -53,7 +53,7 @@ class PathStore:
     def _index(self, fixture, platform, start, feature):
         return self.directory / "segments" / stable_key([fixture, platform, start, feature])
 
-    def record(self, *, fixture, platform, feature, steps):
+    def record(self, *, fixture, platform, feature, steps, candidate=False):
         steps = list(steps)
         if not steps:
             raise ValueError("A path segment requires at least one action")
@@ -63,16 +63,19 @@ class PathStore:
         end = steps[-1]["after"]["screen"]
         segment = {"schema": SCHEMA, "fixture": fixture, "platform": platform, "feature": feature,
                    "start": start, "end": end, "steps": steps}
+        if candidate:
+            segment["candidate"] = True
         digest = stable_key(segment)
         _write(self._index(fixture, platform, start, feature) / f"{digest}.json", segment)
         return digest
 
-    def candidates(self, *, fixture, platform, start, feature):
+    def candidates(self, *, fixture, platform, start, feature, include_candidates=False):
         index = self._index(fixture, platform, start, feature)
         segments = []
         for path in sorted(index.glob("*.json")):
             segment = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(segment, dict) or segment.get("schema") != SCHEMA or stable_key(segment) != path.stem:
                 raise ValueError(f"Invalid saved segment {path.name}")
-            segments.append(segment)
+            if include_candidates or not segment.get("candidate"):
+                segments.append(segment)
         return sorted(segments, key=lambda segment: len(segment["steps"]))
