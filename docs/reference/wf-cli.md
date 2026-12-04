@@ -51,6 +51,8 @@ exec                         The executor of an rca workspace: attaches a direct
 flow                         The flow harness: vitest over the app's *.flow.test.tsx (harness doubles, jsdom)
   goldens                    The flow harness's golden pass, with no device (`wf flow run` calls it after vite
   run                        Runs the flow tests of frontend/<app> (vitest, vitest.flow.config.ts, --configLo
+fuzzer                       Observe and exercise a fixture using its platform harness
+  probe                      Read the hierarchy before and after an optional tap
 log                          Emit structured log lines to BetterStack (`wf log emit`, also shipped as the sta
   emit                       Emit one structured log line to BetterStack; prints {"sent":...} and always exit
 agent-config                 The .agents/ contract rendered into every tool's config
@@ -3040,6 +3042,32 @@ Output: {"ok","scheme","report","counts":{match,updated,mismatch,missing,errors}
 
 ## ios
 
+### `wf fuzzer`
+
+Run from the checkout. The driver uses the existing platform harness verbs and
+returns structured UI observations. The iOS and Android fixtures must already
+be provisioned.
+
+```sh
+wf fuzzer probe --platform ios --device "$SIMULATOR_UDID" --ios-driver appium --tap-text '^Options$'
+```
+
+```text
+Usage: wf fuzzer probe --platform browser|ios|android [options]
+
+Observe a fixture through a platform harness. Optionally open its URL and tap
+one element, then observe again. The result is one JSON object with the
+fuzzer-probe/1 schema and the native harness observations.
+
+Options:
+  --device NAME       Attach to a provisioned device or browser session.
+                      Browser creates and closes a disposable session when omitted.
+  --ios-driver NAME   Select appium or idb for iOS.
+  --open URL          Open the fixture URL before observation.
+  --tap-id PATTERN    Tap by test ID.
+  --tap-text PATTERN  Tap by text or accessibility label.
+```
+
 ### `wf ios`
 
 The iOS simulator harness with Appium and idb drivers.
@@ -3610,6 +3638,17 @@ sqlite3 clis/app-bench/history.sqlite 'SELECT SOURCE, PLATFORM, METRIC, RECORDED
 ```
 
 `--sync` uses authenticated `gh` to import recent retained CI artifacts. With the CI ledger key available, `wf perf history --share` adds local measurements to the shared CI ledger. CI's performance section shows the latest medians and deltas for each profile and up to two charts for comparable frame timing and memory series.
+
+### `wf perf seal`
+
+`wf perf seal install` registers a git clean/smudge filter in this repository and routes `clis/app-bench/history.sqlite` through it in `.gitattributes`. The working tree keeps the plain database, and git stores it sealed with XChaCha20-Poly1305 under `CI_DB_KEY`. The same database always seals to the same bytes, so an unchanged file never shows as modified. A commit stops when the key is missing, so the plain file is never committed. A checkout without the key leaves the file sealed and warns.
+
+```sh
+wf perf seal install
+wf perf seal install --path other.sqlite --wf /path/to/wf
+```
+
+`clean` and `smudge` are the filter's two steps, reading stdin and writing stdout.
 
 ## bench
 

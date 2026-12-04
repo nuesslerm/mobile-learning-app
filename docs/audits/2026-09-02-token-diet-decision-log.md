@@ -5338,3 +5338,7 @@ The eight iOS flows took 1.86 s and the transparent grant test took 0.12 s, with
 ### 2026-12-05 — Extract shared fuzzer checkpoint and coverage logic
 
 One replay of the four Conductor discovery recovery flows took 1.27 s before extraction and 1.23 s after extraction, with zero live model calls in both runs. Keep the existing checkpoint and coverage formats as the shared library moves out of Mimic and the Conductor fixture.
+
+### 2026-12-05 — Exercise the shared fuzzer driver through wf
+
+One local browser probe started a disposable session, opened the Options fixture, observed both screens around the tap, and closed the session in 4.14 s. The Android observation returned 182 elements from the attached emulator. The Appium driver on the disposable Orca simulator opened the workspace picker and expanded Options, with Branch name and Note visible in the resulting hierarchy. All three checks used zero model calls. Keep the driver on the existing harness verbs so the fuzzer can attach to provisioned mobile fixtures and own disposable browser sessions.

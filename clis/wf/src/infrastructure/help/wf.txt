@@ -21,6 +21,7 @@ Commands:
                               report in .flow-report; --publish
   test [options] <action>     e2e tests (e2e/*.lua): plan, run (the focused ones
                               a change reaches), publish a run's bundle
+  fuzzer probe                Inspect a fixture through a platform harness
   ci                          What a CI run says about itself: `ci comment`
                               posts what failed on the pushed commit
   ios                         Drive an explicitly selected iOS simulator and run Lua tests

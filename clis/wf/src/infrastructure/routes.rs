@@ -17,6 +17,7 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
     ("plan", plan_gone),
     ("run", wf_harness::run::gone),
     ("flow", harness_flow::COMMANDS[0].1),
+    ("fuzzer", fuzzer),
     ("test", test),
     ("ci", pipeline::ci),
     ("android", wf_harness::android::run),
@@ -47,6 +48,23 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
     ("mcp-guard", mcp_guard),
     ("build-sha", build_sha),
 ];
+
+fn fuzzer(args: &[String]) -> Option<i32> {
+    let binary = std::env::current_exe().ok()?;
+    let status = std::process::Command::new("python3")
+        .current_dir(wf_kit::root::repo_root().join("clis"))
+        .args(["-B", "-m", "fuzzer", "--wf"])
+        .arg(binary)
+        .args(args)
+        .status();
+    Some(match status {
+        Ok(status) => status.code().unwrap_or(1),
+        Err(error) => {
+            println!("{}", serde_json::json!({"schema": "fuzzer-probe/1", "ok": false, "error": error.to_string()}));
+            1
+        }
+    })
+}
 
 fn content(args: &[String]) -> Option<i32> {
     let [verb, deck, options @ ..] = args else { return None; };

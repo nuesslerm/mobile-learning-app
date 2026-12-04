@@ -1,0 +1,13 @@
+Usage: wf fuzzer probe --platform browser|ios|android [options]
+
+Observe a fixture through a platform harness. Optionally open its URL and tap
+one element, then observe again. The result is one JSON object with the
+fuzzer-probe/1 schema and the native harness observations.
+
+Options:
+  --device NAME       Attach to a provisioned device or browser session.
+                      Browser creates and closes a disposable session when omitted.
+  --ios-driver NAME   Select appium or idb for iOS.
+  --open URL          Open the fixture URL before observation.
+  --tap-id PATTERN    Tap by test ID.
+  --tap-text PATTERN  Tap by text or accessibility label.
