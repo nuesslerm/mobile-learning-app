@@ -427,7 +427,18 @@ function buildState(cfg: EditorConfig, doc: string, selection?: SelRange) {
       Logger.withError(error).warn('editor.api.ingest_failed');
     }
   });
+  // In the web page (an iframe) CodeMirror drops the mouse events after a touch and the browser may place the caret only after typing began,
+  // so the tap's own position is taken on that emulated mousedown. A native WebView places its own caret: taking it there put typed text at the line start on Android.
+  let lastTouchAt = 0;
   const touchHandler = EditorView.domEventHandlers({
+    touchstart: () => {
+      lastTouchAt = Date.now();
+    },
+    mousedown: (event, v) => {
+      const anchor = window.parent !== window && Date.now() - lastTouchAt < 2000 && v.posAtCoords({ x: event.clientX, y: event.clientY }, false);
+      if (anchor !== false && anchor !== null && v.state.selection.main.empty) v.dispatch({ selection: { anchor }, userEvent: 'select.pointer' });
+      return false;
+    },
     focus: () => {
       Logger.info('cm6.focus', {
         method: 'focus',
