@@ -55,6 +55,9 @@ const edits = [
     return [handler, `${handler}
       if (process.env.WF_CONDUCTOR_BLOCK_FILE_DIALOGS === "1") return null;`];
   }),
+  ["function focusMainWindow() {",
+   `function focusMainWindow() {
+  if (process.env.WF_CONDUCTOR_OFFSCREEN_PROOF) return;`],
   ["function registerDeepLinkScheme() {",
    `function registerDeepLinkScheme() {
   if (isIsolatedTestMode()) return;`],

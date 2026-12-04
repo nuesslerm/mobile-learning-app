@@ -84,7 +84,7 @@ def prepare(args):
     (root / "renderer").mkdir()
     (root / "native").mkdir()
     (root / "fixture.json").write_text(json.dumps({"version": profile.VERSION, "pin": profile.PIN, "accountFixture": True,
-                                                   "offscreenFixture": True, "offscreenFatalExit": True,
+                                                   "offscreenFixture": True, "offscreenFatalExit": True, "offscreenFocusGuard": True,
                                                    "agentFileDialogGuard": True}))
     return {"version": profile.VERSION, "fixture": str(root), "sha256": profile.PIN}
 
@@ -273,6 +273,7 @@ def run(args):
         raise ValueError("--reply-path requires replay mode")
     if args.mask and not (args.record_set or args.mode == "replay"):
         raise ValueError("--mask requires recording or replay mode")
+    startup_args = profile.startup_arguments(args.startup_link)
     account_port = port_number(args.account_listener) if args.account_listener else None
     if args.journey_driver and args.publish:
         raise ValueError("Publish the journey driver report after its independent outcome check")
@@ -291,6 +292,8 @@ def run(args):
         raise ValueError("Prepare the fixture with this launcher before using --offscreen")
     if args.offscreen and fixture.get("offscreenFatalExit") is not True:
         raise ValueError("Reprepare the fixture to enable non-interactive offscreen error handling")
+    if args.offscreen and startup_args and fixture.get("offscreenFocusGuard") is not True:
+        raise ValueError("Reprepare the fixture to keep startup links offscreen")
     if account_port is not None and fixture.get("accountFixture") is not True:
         raise ValueError("Prepare the fixture with this launcher before using --account-listener")
     profile.validate_account(root, account_port, args.mode)
@@ -351,6 +354,7 @@ def run(args):
         launch = [binary, "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--use-mock-keychain"]
         if args.offscreen:
             launch.append("--disable-gpu-shader-disk-cache")
+        launch.extend(startup_args)
         try:
             with process(launch, env, graceful=True) as app:
                 if args.record_set:
@@ -430,6 +434,7 @@ def main():
     journey.add_argument("--record-set", type=Path)
     journey.add_argument("--mask")
     journey.add_argument("--reply-path")
+    journey.add_argument("--startup-link")
     journey.add_argument("--publish", action="store_true")
     journey.add_argument("--offscreen", action="store_true")
     args = parser.parse_args(sys.argv[7:])
