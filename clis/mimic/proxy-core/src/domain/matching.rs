@@ -173,7 +173,7 @@ pub fn without_id(envelope: &Value) -> Value {
     conductor::canonical_channels(&mut copy);
     conductor::omit_diagnostics(&mut copy);
     conductor::normalize_shell_environment_id(&mut copy);
-    conductor::normalize_cached_user_write(&mut copy);
+    conductor::normalize_keychain_cache_write(&mut copy);
     conductor::normalize_sidecar_request_id(&mut copy);
     conductor::normalize_sidecar_trace(&mut copy);
     conductor::normalize_shell_exports(&mut copy);
@@ -288,6 +288,24 @@ mod tests {
         assert_eq!(key(&recorded), key(&live));
         assert_ne!(key(&recorded), key(&write("cached_user_data", "wrong shape")));
         assert_ne!(key(&recorded), key(&write("conductor_api_token", "fx-conductor-keychain-2")));
+    }
+
+    #[test]
+    fn conductor_matches_a_roundhouse_credential_cache_write_to_its_redacted_recording() {
+        // Given a recorded private cache and a client refreshing its short-lived credentials.
+        let write = |key: &str, value: &str| json!({
+            "type": "invoke", "id": 1, "cmd": "set_keychain_setting",
+            "args": {"key": key, "value": value}
+        });
+        let name = "roundhouse_credentials";
+        let recorded = write(name, "fx-conductor-keychain-4");
+        let refreshed = r#"{"http://127.0.0.1:8080":{"apiToken":"fx-local","accessToken":"fx-access","accessTokenExpiresAtMs":4102444800000,"refreshToken":"fx-refresh"}}"#;
+
+        // When comparing cache writes, then the private contents vary but the key and shape still matter.
+        let key = |frame: &Value| keys().frame(&without_id(frame));
+        assert_eq!(key(&recorded), key(&write(name, refreshed)));
+        assert_ne!(key(&recorded), key(&write(name, r#"{"http://127.0.0.1:8080":{"accessToken":"fx-access"}}"#)));
+        assert_ne!(key(&recorded), key(&write("conductor_api_token", refreshed)));
     }
 
     #[test]

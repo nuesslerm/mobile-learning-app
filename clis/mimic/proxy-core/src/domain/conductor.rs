@@ -129,19 +129,31 @@ fn timestamp_ordinal(value: &str) -> bool {
     })
 }
 
-pub fn normalize_cached_user_write(value: &mut Value) {
-    if kind(value) != Some("invoke") || value["cmd"] != "set_keychain_setting"
-        || value["args"]["key"] != "cached_user_data"
-    {
+pub fn normalize_keychain_cache_write(value: &mut Value) {
+    if kind(value) != Some("invoke") || value["cmd"] != "set_keychain_setting" {
         return;
     }
+    let cached_user = match value["args"]["key"].as_str() {
+        Some("cached_user_data") => true,
+        Some("roundhouse_credentials") => false,
+        _ => return,
+    };
     let Some(Value::String(data)) = value.pointer_mut("/args/value") else { return };
     let fixture = data.starts_with("fx-conductor-keychain-");
-    let cache = serde_json::from_str::<Value>(data).is_ok_and(|account| {
-        account["apiToken"].is_string() && account["userData"].is_object()
+    let cache = serde_json::from_str::<Value>(data).is_ok_and(|cache| {
+        if cached_user {
+            return cache["apiToken"].is_string() && cache["userData"].is_object();
+        }
+        cache.as_object().is_some_and(|origins| !origins.is_empty() && origins.iter().all(|(origin, credentials)| {
+            (origin.starts_with("https://") || origin.starts_with("http://"))
+                && credentials["apiToken"].is_string()
+                && credentials["accessToken"].is_string()
+                && credentials["accessTokenExpiresAtMs"].is_i64()
+                && credentials["refreshToken"].is_string()
+        }))
     });
     if fixture || cache {
-        *data = "cached-user-fixture".into();
+        *data = if cached_user { "cached-user-fixture" } else { "roundhouse-credentials-fixture" }.into();
     }
 }
 
