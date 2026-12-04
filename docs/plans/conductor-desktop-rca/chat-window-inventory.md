@@ -6,7 +6,7 @@ The reference is the stock Conductor 0.101.2 renderer and native companion runni
 
 Use the [offscreen fixture runbook](../../runbooks/test-an-electron-app-offscreen.md#run-the-pinned-conductor-smoke) and run [chat-window.lua](../../../clis/conductor-serve/tests/fixtures/conductor/chat-window.lua) from the repository root. Start with the synthetic repository imported, no fixture workspaces open and the `fixture-target` branch available. Use [workspace-chat.js](../../../clis/conductor-serve/tests/fixtures/conductor/workspace-chat.js) as the renderer preparation script. For a cassette, record against the native companion first and verify the pin, rules and corpus with `wf mimic verify <set> --files`.
 
-Decision 25 requires local and hosted evidence for every core action and at least 80% of all inventoried actions. Count each test ID once. The mapper table below records observations about those IDs, including failed attempts. The three baseline actions come from the [B3 reference and replay evidence](issue-108-evidence-archive.md#b3-record-and-replay-workspace-creation-chat-creation-and-a-streamed-turn).
+[Issue #108](https://github.com/nuesslerm/mobile-learning-app/issues/108) requires matching local evidence for every core action and at least 80% of all inventoried actions. Hosted runs provide optional comparison evidence. Count each test ID once. The mapper table below records observations about those IDs, including failed attempts. The three baseline actions come from the [B3 reference and replay evidence](issue-108-evidence-archive.md#b3-record-and-replay-workspace-creation-chat-creation-and-a-streamed-turn).
 
 | Test ID | Action and precondition | Stock result | Observed boundary | Reference run | Tier |
 | --- | --- | --- | --- | --- | --- |
@@ -347,6 +347,8 @@ The named Lua key adapter rejected Escape during discovery. The search reference
 ## Local and hosted parity evidence
 
 The current local chat-window checkpoint passed all 60 stock and offline replay inputs, including tab switching and drafts, close and reopen, `/clear`, history reopen and transcript search. Mimic replay reported zero mismatches and zero upstream connections. The disposable RCA tab-reset check also created a fresh thread and reopened after the gateway restart with zero provider turns. Local bundles: stock `run-19d4734cb690abb1`, replay `run-fb3e013ff1bd615b`, RCA reset `run-29e717a1814d8398`, and RCA reopen `run-12b5656c734f542c`.
+
+The assistant-reply fork passed stock with two distinct chats and provider threads (`run-fd4815e21fdb36e3`). The disposable RCA journey and restart preserved the two separate transcripts with exactly two provider turns (`run-3aeb4294ab7f0c19`, `run-0047d8332d99c09c`). The offline capture (`run-7f1880ddf2bcd090`) opened the forked tab, showed its transcript attachment and accepted Send. The first unmatched request was an insert into `session_messages_outbox`, and no upstream connections were made. Keep the two assistant-fork rows open for offline parity.
 
 Nine rows have matching local and GitHub-hosted evidence across stock, offline replay and the RCA mapper. This audit covers 7 of 79 core rows (8.9%) and 9 of 183 total rows (4.9%). The acceptance threshold is 79 core rows and at least 147 total. The [local evidence archive](issue-108-evidence-archive.md) records the producing runs. The [hosted bundle](https://github.com/nuesslerm/mobile-learning-app/actions/runs/47021708724/artifacts/15680544811) contains the first six rows’ reports and recordings.
 

@@ -159,7 +159,8 @@ def main():
                 result["thread"].update(id=thread_id, sessionId=thread_id)
             if transcript or message_menus or terminal_attachment or file_tree:
                 checkout = Path(params.get("cwd") or Path.cwd()).resolve()
-                workspace_root = (HOME.parent / "fixture/renderer/conductor/workspaces").resolve()
+                fixture = HOME.parent.parent if (HOME / "stock-transcript").exists() else HOME.parent / "fixture"
+                workspace_root = (fixture / "renderer/conductor/workspaces").resolve()
                 if checkout.is_relative_to(workspace_root) and (checkout / ".git").is_file():
                     checkouts[thread_id] = checkout
             send(id=request_id, result=result)

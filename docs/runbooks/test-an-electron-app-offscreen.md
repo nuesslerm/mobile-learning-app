@@ -128,6 +128,8 @@ Run `chat-window-replay.py <seed> <repository> <out> --stock-claude-queue` for S
 
 Run `chat-window-replay.py <seed> <repository> <out> --stock-mcp configured` and repeat in a fresh output directory with `--stock-mcp error`. Both start with an idle Codex chat. The fixture checks the visible MCP popover before and after Refresh, both matching native status replies, and zero provider turns. `outcome.json` records those counts beside the verified cassette and browser recording.
 
+Run `chat-window-replay.py <seed> <repository> <out> --stock-assistant-fork` to capture a stock assistant reply fork into a new tab. The browser journey confirms the attachment chip and both separate transcripts. The fixture provider verifies the attachment file in the disposable checkout and the receipt verifies two distinct provider threads and chat records. The cassette normalizes generated transcript folder names while retaining the draft parent and filename. Use `chat-window-mapper.py --assistant-fork` for the RCA and restart legs.
+
 ## Verify a stock fork from a checkpoint
 
 Copy the checkpoint helpers from the same signed Conductor bundle used to prepare the disposable profile. They belong in the fixture's renderer support directory.

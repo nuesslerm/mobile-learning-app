@@ -5144,3 +5144,7 @@ One stock run per state checked the popover and forced refresh through four brow
 ### 2026-12-04 — Capture Sonnet reconnect during an active reply
 
 The local stock capture passed 11 inputs in 22.4 s with zero live model calls. A loopback relay dropped one connection after the first response and observed a replacement before the held fixture turn completed. The provider trace and SQLite show one held delivery, completion in the original chat, and a follow-up in the same provider session. Mimic matched all 756 native invocations and the sanitized local bundle passed readback. The run closed its listeners. Use this evidence beside the two stock Codex reconnect references.
+
+### 2026-12-04 — Compare the assistant-reply fork across stock, replay and RCA
+
+One stock capture passed 14 browser inputs in 16.5 s. The fixture verified separate chats and two provider threads. RCA passed the fork in 18.3 s and the reopen in 1.5 s with exactly two provider turns. The scoped transcript path rules moved offline replay from the attachment request to the queued-send SQL insert. It showed the attachment and reached Send, with zero upstream connections. Keep the stock capture fixture and hold parity credit until offline delivery completes.
