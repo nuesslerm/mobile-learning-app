@@ -251,6 +251,12 @@ fn review_phase(params: &Value, phase: &str, recording: Option<&Path>) -> Res<()
         Some(dir) => command.arg("--test-output-dir").arg(dir),
         None => command.arg("--no-record"),
     };
+    // CI sets WF_REVIEW_REPORT_DIR so a phase that fails leaves its report and timeout screenshot in the job's artifact
+    if recording.is_none() {
+        if let Ok(dir) = std::env::var("WF_REVIEW_REPORT_DIR") {
+            command.arg("--test-output-dir").arg(Path::new(&dir).join(phase));
+        }
+    }
     let output = command.current_dir(wf_kit::root::repo_root()).env("WF_TEST_PUBLISH", "0").output()
         .map_err(|e| format!("cannot run Tamil Review benchmark phase {phase}: {e}"))?;
     if output.status.success() {
