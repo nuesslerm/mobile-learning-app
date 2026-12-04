@@ -14,6 +14,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     match verb.as_str() {
         "frames" => wf_kit::json_mode::run(options, wf_bench::run_perf_frames),
         "history" => history(options),
+        "seal" => seal(options),
         "renders" => wf_kit::json_mode::run(options, renders),
         _ => None,
     }
@@ -46,6 +47,47 @@ fn history(args: &[String]) -> Option<i32> {
     match operation() {
         Ok(result) => { println!("{result}"); Some(0) }
         Err(error) => { println!("{}", json!({ "ok": false, "error": error })); Some(1) }
+    }
+}
+
+fn seal(args: &[String]) -> Option<i32> {
+    use std::io::{Read, Write};
+    use wf_bucket::{ci_db, frame_history, seal_filter};
+    let (step, options) = args.split_first()?;
+    let spec = Spec { values: &["wf", "path"], positional: Positional::None, ..Spec::NONE };
+    let filter = |smudge: bool| -> Result<(), String> {
+        let mut input = Vec::new();
+        std::io::stdin().read_to_end(&mut input).map_err(|e| e.to_string())?;
+        let output = if smudge {
+            let (plain, reason) = seal_filter::smudge(ci_db::key().ok().as_ref(), &input);
+            if let Some(reason) = reason {
+                eprintln!("wf perf seal smudge: {reason}");
+            }
+            plain
+        } else {
+            seal_filter::clean(&ci_db::key()?, &input)?
+        };
+        std::io::stdout().write_all(&output).map_err(|e| e.to_string())
+    };
+    match step.as_str() {
+        "clean" | "smudge" if options.is_empty() => Some(match filter(step == "smudge") {
+            Ok(()) => 0,
+            Err(error) => {
+                eprintln!("wf perf seal {step}: {error}");
+                1
+            }
+        }),
+        "install" => {
+            let parsed = parse_spec(options, &spec)?;
+            let path = parsed.val("path").unwrap_or(frame_history::DATABASE);
+            let result = seal_filter::install(&wf_kit::root::repo_root(), parsed.val("wf").unwrap_or("wf"), path)
+                .map(|()| json!({ "ok": true, "path": path, "filter": seal_filter::FILTER }));
+            Some(match result {
+                Ok(done) => { println!("{done}"); 0 }
+                Err(error) => { println!("{}", json!({ "ok": false, "error": error })); 1 }
+            })
+        }
+        _ => None,
     }
 }
 

@@ -12,6 +12,7 @@ pub mod nx_gate;
 pub mod nx_store;
 pub mod nx_why;
 pub mod pins;
+pub mod seal_filter;
 pub mod serve;
 pub mod state;
 pub mod state_verb;

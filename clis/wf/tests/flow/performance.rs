@@ -86,3 +86,31 @@ assert measure('missing',2,['ok']*4,'base') == (False,'Incomplete')
 "#).arg(source).output().unwrap();
     assert!(checked.status.success(), "{}", String::from_utf8_lossy(&checked.stderr));
 }
+
+#[test]
+fn given_the_seal_filter_when_a_database_is_committed_then_git_holds_it_sealed_and_the_working_tree_stays_plain() {
+    let repo = tempfile::tempdir().unwrap();
+    let root = repo.path();
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git").arg("-C").arg(root).args(args)
+            .env("CI_DB_KEY", "07".repeat(32)).env("GIT_AUTHOR_NAME", "t").env("GIT_AUTHOR_EMAIL", "t@t").env("GIT_COMMITTER_NAME", "t").env("GIT_COMMITTER_EMAIL", "t@t")
+            .output().unwrap();
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        out.stdout
+    };
+    git(&["init", "-q"]);
+    let wf = crate::support::wf_binary();
+    let installed = run_wf(&["perf", "seal", "install", "--path", "history.sqlite", "--wf", wf.to_str().unwrap()], &RunOpts::default().cwd(root));
+    assert_eq!(installed.exit_code, 0, "{}", installed.stdout);
+    let plain = b"SQLite format 3\0 spans spans spans".repeat(40);
+    std::fs::write(root.join("history.sqlite"), &plain).unwrap();
+    git(&["add", ".gitattributes", "history.sqlite"]);
+    git(&["commit", "-q", "-m", "seal"]);
+    let stored = git(&["show", "HEAD:history.sqlite"]);
+    assert!(stored.starts_with(b"WFSEAL1\n") && stored != plain);
+    assert_eq!(std::fs::read(root.join("history.sqlite")).unwrap(), plain);
+    assert!(git(&["status", "--porcelain"]).is_empty(), "an unchanged database must not show as modified");
+    std::fs::remove_file(root.join("history.sqlite")).unwrap();
+    git(&["checkout", "--", "history.sqlite"]);
+    assert_eq!(std::fs::read(root.join("history.sqlite")).unwrap(), plain);
+}
