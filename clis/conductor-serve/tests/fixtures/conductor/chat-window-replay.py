@@ -17,11 +17,14 @@ from threading import Lock, Thread
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from claude_usage_fixture import ACCOUNT_ALIAS, prepare_usage_replay, verify_usage_turns
+from claude_usage_fixture import verify_usage_capture, verify_usage_turns
 from discovery_checkpoints import ConductorState, FixtureState, checkpoints
 from discovery_coverage import merge_coverage, read_coverage, save_coverage, summarize_route
 from fixture_process import fixture_directory, run_fixture
-from model_fixture import ACCOUNT, configure_model_favorites, organization_response
+from model_fixture import (
+    ACCOUNT, ACCOUNT_ALIAS, approval_preferences, configure_model_favorites,
+    organization_response, prepare_model_replay, verify_approval_capture,
+)
 from queue_fixture import QUEUE_SETTINGS, verify_queue_delivery
 
 
@@ -238,6 +241,8 @@ def workspace_outcome(database, repository, worktrees, pinned_commit):
 
 def run(mode, args, cassette, attempt=None):
     claude_usage = getattr(args, "claude_usage", False)
+    approval_settings = getattr(args, "approval_settings", False)
+    model_favorites = claude_usage or approval_settings
     terminal_history = getattr(args, "terminal_history", False)
     terminal_attachment = getattr(args, "terminal_attachment", False)
     terminal_current = getattr(args, "current_terminal", False)
@@ -275,10 +280,10 @@ def run(mode, args, cassette, attempt=None):
                     git(repository, "worktree", "remove", "--force", str(path))
 
         stack.callback(cleanup)
-        stream_turn = attempt is None and not (queue_resume or terminal_history or stock_claude_retry or stock_claude_queue or stock_mcp or assistant_fork)
+        stream_turn = attempt is None and not (queue_resume or terminal_history or stock_claude_retry or stock_claude_queue or stock_mcp or assistant_fork or approval_settings)
         model = {"default_model": "gpt-5.6-terra"} if terra_default else {}
         seed_profile(fixture, repository, args.repository, queue_resume or composer or stock_claude_queue,
-                     stream_turn=stream_turn or assistant_fork, **model)
+                     stream_turn=stream_turn or assistant_fork or approval_settings, **model)
         if terra_default:
             (fixture / "native/fixture-agent/verify-terra-default").touch()
         if terminal_attachment:
@@ -311,7 +316,7 @@ def run(mode, args, cassette, attempt=None):
                     raise checkpoints.CheckpointError("Checkpoint uses an unknown Conductor seed")
                 prepare_discovery_state(seed_state, state_context.database, repository, worktrees, pinned_commit)
         server = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), FixtureRequests))
-        server.model_favorites = claude_usage
+        server.model_favorites = model_favorites
         server.recorded_name = recorded_workspace_name(cassette) if mode == "replay" else None
         server.worktree_lock = Lock()
         server.checkout = None
@@ -321,11 +326,14 @@ def run(mode, args, cassette, attempt=None):
 
         address = f"127.0.0.1:{server.server_port}"
         account_origin = f"http://{address}"
-        if claude_usage:
+        if model_favorites:
             agent = fixture / "native/fixture-agent"
             shutil.copy2(HERE / "mapper-agent/claude", agent)
+            if approval_settings:
+                (agent / "claude-signed-out").touch()
+            second = ("claude", "sonnet-4-6") if claude_usage else ("codex", "gpt-5.6-terra")
             configure_model_favorites(fixture / "native", fixture / "native/conductor.db", agent,
-                                      account_origin, [("codex", "gpt-5.6-sol"), ("claude", "sonnet-4-6")])
+                                      account_origin, [("codex", "gpt-5.6-sol"), second])
         workspace_prepare = (HERE / "workspace-chat.js").read_text()
         if mode == "reference":
             bootstrap = (HERE / "chat-window-bootstrap.js").read_text()
@@ -350,10 +358,10 @@ def run(mode, args, cassette, attempt=None):
             ]
             if terminal_attachment:
                 mode_options[-1] += f",/fixture/conductor/native/={fixture.resolve() / 'native'}/"
-        if assistant_fork or send_and_reopen or terminal_attachment or claude_usage:
+        if assistant_fork or send_and_reopen or terminal_attachment or model_favorites:
             composer_ready = (HERE / "mapper-composer-ready.js").read_text()
             expression = f"({expression}) && ({composer_ready})"
-        if claude_usage and mode == "replay":
+        if model_favorites and mode == "replay":
             mode_options[-1] += f",{ACCOUNT_ALIAS}={account_origin}"
         if terminal_attachment:
             terminal_ready = (HERE / "terminal-attachment-ready.js").read_text()
@@ -379,6 +387,8 @@ def run(mode, args, cassette, attempt=None):
             script = HERE / "mapper-assistant-fork-scripted.lua"
         if claude_usage:
             script = HERE / "mapper-claude-usage-scripted.lua"
+        if approval_settings:
+            script = HERE / "mapper-approval-settings-scripted.lua"
         driver = []
         window = ["--offscreen"]
         environment = os.environ.copy()
@@ -390,7 +400,7 @@ def run(mode, args, cassette, attempt=None):
                 environment["WF_CONDUCTOR_FIXTURE_CURRENT_TERMINAL"] = "1"
         if claude_usage:
             environment["WF_CONDUCTOR_FIXTURE_STOCK_CLAUDE_USAGE"] = "1"
-        if terminal_history or send_and_reopen or terminal_attachment or claude_usage:
+        if terminal_history or send_and_reopen or terminal_attachment or model_favorites:
             shell = trial / "shell"
             shell.mkdir(mode=0o700)
             (shell / ".zshrc").write_text("PROMPT='fixture%# '\nunset HISTFILE\n")
@@ -413,7 +423,7 @@ def run(mode, args, cassette, attempt=None):
             environment["WF_JOURNEY_PLANNER"] = stack.enter_context(planner(key, attempt))
             driver = ["--journey-driver", HERE / "agent_journey.py"]
         masks = f"{trial}=/fixture/trial,{args.repository.parent}=/fixture/reference"
-        if claude_usage:
+        if model_favorites:
             masks += f",{account_origin}={ACCOUNT_ALIAS}"
         command = [
             "wf", "mimic", "electron", "conductor", "run", mode, fixture, script,
@@ -453,6 +463,17 @@ def run(mode, args, cassette, attempt=None):
         if claude_usage:
             counts = verify_usage_turns(fixture / "native/fixture-agent", mode)
             (args.out / f"{mode}-proof.json").write_text(json.dumps(counts) + "\n")
+        if approval_settings:
+            agent = fixture / "native/fixture-agent"
+            if (agent / "turns.log").exists() or (agent / "claude-user.log").exists():
+                raise RuntimeError("The approval settings journey must leave the draft unsent")
+            proof = {"providerTurns": 0}
+            if mode == "reference":
+                preferences = approval_preferences(fixture / "native/conductor.db")
+                if preferences != {"codex_tool_approval_policy": "default", "tool_approvals_enabled": "true"}:
+                    raise RuntimeError("The fixture database is missing the approval preferences")
+                proof["preferences"] = preferences
+            (args.out / f"{mode}-proof.json").write_text(json.dumps(proof) + "\n")
         if terminal_attachment:
             snapshot = fixture / "native/fixture-agent/terminal-snapshot.log"
             if mode == "reference" and snapshot.read_text() != "pwd\n":
@@ -832,6 +853,7 @@ def main():
     parser.add_argument("out", type=Path, help="new directory for the reference, replay and cassette")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--claude-usage", action="store_true", help="compare Sonnet tab switches and context usage on stock and replay")
+    modes.add_argument("--approval-settings", action="store_true", help="compare provider settings and saved approval choices")
     modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
     modes.add_argument("--terminal-history", action="store_true", help="capture terminal output retained across panel hide and reopen")
     modes.add_argument("--terminal-attachment", action="store_true", help="record and replay attaching a command from a different terminal")
@@ -894,11 +916,12 @@ def main():
         annotate_terminal_capture(cassette, replay_cassette, terminals=1 if args.current_terminal else 2)
         subprocess.run(["wf", "mimic", "verify", replay_cassette, "--files"], check=True)
         cassette = replay_cassette
-    if args.claude_usage:
-        usage_cassette = args.out / "claude-usage-replay-cassette"
-        prepare_usage_replay(cassette, usage_cassette, secrets["conductor_api_token"])
-        subprocess.run(["wf", "mimic", "verify", usage_cassette, "--files"], check=True)
-        cassette = usage_cassette
+    if args.claude_usage or args.approval_settings:
+        derived = args.out / "model-replay-cassette"
+        verify = verify_usage_capture if args.claude_usage else verify_approval_capture
+        prepare_model_replay(cassette, derived, secrets["conductor_api_token"], verify)
+        subprocess.run(["wf", "mimic", "verify", derived, "--files"], check=True)
+        cassette = derived
     replay = run("replay", args, cassette)
     if not replay["ok"] or replay["nativePort"] is not None or replay["replay"] != {"mismatchCount": 0, "upstreamConnections": 0}:
         raise RuntimeError("The chat window replay did not qualify")

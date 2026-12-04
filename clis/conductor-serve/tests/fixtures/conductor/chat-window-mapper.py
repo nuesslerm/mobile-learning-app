@@ -22,7 +22,7 @@ from threading import Thread
 from urllib.parse import urlsplit
 
 from fixture_process import run_fixture
-from model_fixture import ACCOUNT, configure_model_favorites, organization_response
+from model_fixture import ACCOUNT, approval_preferences, configure_model_favorites, organization_response
 from queue_fixture import QUEUE_SETTINGS, verify_queue_delivery
 
 HERE = Path(__file__).resolve().parent
@@ -499,12 +499,9 @@ def main():
                 readme.rename(missing)
 
             if args.approval_settings:
-                with contextlib.closing(sqlite3.connect(native_db)) as db:
-                    preferences = dict(db.execute(
-                        "SELECT key,value FROM settings WHERE key IN "
-                        "('codex_tool_approval_policy', 'tool_approvals_enabled')"
-                    ))
-                assert preferences == {"codex_tool_approval_policy": "default", "tool_approvals_enabled": "true"}
+                assert approval_preferences(native_db) == {
+                    "codex_tool_approval_policy": "default", "tool_approvals_enabled": "true",
+                }
 
         if args.tab_reset:
             assert not (agent / "turns.log").exists()

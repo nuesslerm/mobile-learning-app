@@ -2,9 +2,13 @@
 
 import contextlib
 import json
+import shutil
 import sqlite3
 
+from cassette_fixture import write_cassette
 
+
+ACCOUNT_ALIAS = "/fixture/account"
 ACCOUNT = {
     "id": "fx-user-id-1",
     "name": "Fixture User",
@@ -66,3 +70,56 @@ def configure_model_favorites(native_home, database, agent, account_origin, favo
                 (MODEL_ORGANIZATION["id"], ACCOUNT["id"], f"00000000-0000-4000-8000-00000000020{position}",
                  position, configuration),
             )
+
+def prepare_model_replay(source, destination, synthetic_token, verify_capture):
+    rows = [json.loads(line) for line in (source / "interactions.jsonl").read_text().splitlines()]
+    verify_capture(rows)
+    restored = 0
+    for row in rows:
+        reads = set()
+        for step in row.get("steps", []):
+            payload = step.get("payload")
+            if not isinstance(payload, dict):
+                continue
+            if (step["dir"] == "c2s" and payload.get("cmd") == "get_keychain_setting"
+                    and payload["args"]["key"] == "cached_organizations_2"):
+                reads.add(step["rid"])
+            if step["dir"] == "s2c" and step.get("rid") in reads:
+                if not str(payload.get("result")).startswith("fx-conductor-keychain-"):
+                    raise ValueError("Expected a redacted organization cache")
+                payload["result"] = organization_cache(synthetic_token, ACCOUNT_ALIAS)
+                restored += 1
+    if restored != 1:
+        raise ValueError("Expected one redacted organization cache response")
+    shutil.copytree(source, destination)
+    write_cassette(destination, rows)
+
+
+def approval_preferences(database):
+    with contextlib.closing(sqlite3.connect(database)) as db:
+        return dict(db.execute(
+            "SELECT key,value FROM settings WHERE key IN "
+            "('codex_tool_approval_policy', 'tool_approvals_enabled')"
+        ))
+
+def verify_approval_capture(rows):
+    writes = []
+    for row in rows:
+        requests = {}
+        for step in row.get("steps", []):
+            payload = step.get("payload")
+            if not isinstance(payload, dict):
+                continue
+            if step["dir"] == "c2s" and payload.get("cmd") == "plugin:sql|execute":
+                values = payload["args"].get("values", [])
+                if len(values) == 2 and values[0] in ("codex_tool_approval_policy", "tool_approvals_enabled"):
+                    requests[step["rid"]] = values
+            if (step["dir"] == "s2c" and payload.get("type") == "response"
+                    and payload.get("ok") is True and step.get("rid") in requests):
+                writes.append(requests[step["rid"]])
+    if writes != [
+        ["codex_tool_approval_policy", "always_approve"],
+        ["codex_tool_approval_policy", "default"],
+        ["tool_approvals_enabled", "true"],
+    ]:
+        raise ValueError("Expected acknowledged Codex and Claude approval choices in order")

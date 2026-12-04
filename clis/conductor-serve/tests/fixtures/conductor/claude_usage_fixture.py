@@ -1,35 +1,20 @@
-"""Verify and replay the synthetic organization and Claude usage journey."""
+"""Verify the recorded Claude usage journey."""
 
 import json
-import shutil
 
-from cassette_fixture import write_cassette
-from model_fixture import organization_cache
-
-ACCOUNT_ALIAS = "/fixture/account"
 PROMPT = "Send to the selected Claude fixture."
 
 
-def prepare_usage_replay(source, destination, synthetic_token):
-    rows = [json.loads(line) for line in (source / "interactions.jsonl").read_text().splitlines()]
+def verify_usage_capture(rows):
     tabs, changes, models = [], [], []
-    restored = 0
     for row in rows:
-        reads = set()
         for step in row.get("steps", []):
             payload = step.get("payload")
             if not isinstance(payload, dict):
                 continue
-            if step["dir"] == "s2c" and step.get("rid") in reads:
-                if not str(payload.get("result")).startswith("fx-conductor-keychain-"):
-                    raise ValueError("Expected a redacted organization cache")
-                payload["result"] = organization_cache(synthetic_token, ACCOUNT_ALIAS)
-                restored += 1
             if step["dir"] != "c2s" or payload.get("type") != "invoke":
                 continue
             command, args = payload["cmd"], payload["args"]
-            if command == "get_keychain_setting" and args["key"] == "cached_organizations_2":
-                reads.add(step["rid"])
             if command == "plugin:sql|execute":
                 query, values = args["query"], args["values"]
                 if query.startswith("INSERT INTO sessions"):
@@ -45,10 +30,6 @@ def prepare_usage_replay(source, destination, synthetic_token):
         raise ValueError("Expected two original Codex tabs and one new Sonnet tab")
     if changes != [(tabs[0][0], "claude", "sonnet-4-6")] or models != ["sonnet-4-6"]:
         raise ValueError("Expected an in-place empty tab switch and one Sonnet query")
-    if restored != 1:
-        raise ValueError("Expected one redacted organization cache response")
-    shutil.copytree(source, destination)
-    write_cassette(destination, rows)
 
 
 def verify_usage_turns(agent, mode):
