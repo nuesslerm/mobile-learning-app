@@ -7,7 +7,7 @@ import {
   useDrawerStatus,
   type DrawerContentComponentProps,
 } from 'expo-router/drawer';
-import { router, usePathname } from 'expo-router';
+import { router, usePathname, type Href } from 'expo-router';
 import { memo, useCallback, useRef } from 'react';
 import { AccessibilityInfo, findNodeHandle, Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -22,6 +22,12 @@ const DESTINATIONS = [
     href: '/showcase',
     icon: 'palette',
     testID: 'DrawerItemShowcase',
+  },
+  {
+    label: 'DS golden tests',
+    href: '/ds-golden-tests',
+    icon: 'image',
+    testID: 'DrawerItemDsGoldenTests',
   },
   {
     label: 'Coding agent',
@@ -85,7 +91,7 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
 
   const goTo = useCallback((href: string, alreadyThere: boolean) => {
     navigation.closeDrawer();
-    if (!alreadyThere) router.push(href);
+    if (!alreadyThere) router.push(href as Href);
   }, [navigation]);
   const codingAgentActive = pathname === '/coding-agent';
   const openCodingAgent = useCallback(() => goTo('/coding-agent', codingAgentActive), [codingAgentActive, goTo]);

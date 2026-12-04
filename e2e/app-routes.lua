@@ -12,15 +12,12 @@ local out = env.out or ".agents/tmp/app-routes"
 os.execute("mkdir -p " .. out)
 local ROUTES = {
   { path = "/", sel = {id='LibraryHome'} },
-  { path = "/blind75", sel = {id='LeetcodeListScreen'} },
+  { path = "/leetcode/settings", sel = {id='LeetcodeListSettingsScreen'} },
   { path = "/leetcode/two-sum", sel = {id='ProblemEditorScreen'} },
   { path = "/tamil", sel = {id='TamilLibrary'} },
   { path = "/tamil/alphabet", sel = {id='TamilCourseScreen'} },
-  -- dynamic routes the export holds a page per id for (generateStaticParams), and one id it has none for
-  { path = "/tamil/uyir-1", sel = {id='TamilWriteScreen'} },
-  { path = "/tamil/tracks/vowels", sel = {id='TamilTrackScreen'} },
+  -- dynamic routes the export holds a page per id for (generateStaticParams)
   { path = "/tamil/write/uyir-a", sel = {id='TamilWriteScreen'} },
-  { path = "/tamil/no-such-lesson", sel = {id='TamilLessonMissing'} },
   { path = "/leetcode/two-sum/description", sel = {id='ProblemDescriptionSheet'} },
   { path = "/settings", sel = {text='.*Appearance.*'} },
 }

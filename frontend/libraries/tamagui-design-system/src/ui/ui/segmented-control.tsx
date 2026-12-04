@@ -1,5 +1,5 @@
 import { Logger } from '@lib/logging';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import type { GestureResponderEvent, LayoutChangeEvent, ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 
@@ -7,6 +7,8 @@ import { useReducedMotion } from '../../core/lib/reducedMotion/useReducedMotion'
 import { useTheme, XStack } from '../../core/primitives';
 
 import { Text } from './text';
+
+type StackStyle = ComponentProps<typeof XStack>['style'];
 
 export type SegmentedControlOption = {
   value: string;
@@ -71,7 +73,7 @@ export function SegmentedControl({ options, value, onChange, pressLog, variant =
   return (
     <XStack
       testID={testID}
-      style={trackStyle}
+      style={trackStyle as StackStyle}
       bg={neutral ? "color4" : "color3"}
       rounded={compact ? "10" : "4"}
       p={compact ? padding : "1"}

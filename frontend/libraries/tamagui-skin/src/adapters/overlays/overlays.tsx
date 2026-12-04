@@ -21,10 +21,12 @@ export function Sheet(props: SheetProps) {
     <DesignSheet
       open={props.open}
       onOpenChange={props.onOpenChange}
+      onClosed={props.onClosed}
       snapPoints={props.snapPoints}
       handleLabel={props.handleLabel}
       {...(props.accessible === undefined ? {} : { accessible: props.accessible })}
       {...(props.dragsFromContent === false ? { disableContentPanningGesture: true } : {})}
+      {...(props.keyboardOverlay === undefined ? {} : { keyboardOverlay: props.keyboardOverlay })}
       {...sheetLook(props.appearance)}
       testID={props.testID}
     >
@@ -63,7 +65,12 @@ export function SheetHeader(props: SheetHeaderProps) {
 
 export function SheetScroll(props: SheetScrollProps) {
   return (
-    <DesignSheet.ScrollView testID={props.testID} contentContainerStyle={props.contentContainerStyle} {...(props.tapsReachControls ? { keyboardShouldPersistTaps: 'handled' as const } : {})}>
+    <DesignSheet.ScrollView
+      testID={props.testID}
+      contentContainerStyle={props.contentContainerStyle}
+      {...(props.tapsReachControls ? { keyboardShouldPersistTaps: 'handled' as const } : {})}
+      {...(props.automaticallyAdjustKeyboardInsets ? { automaticallyAdjustKeyboardInsets: true } : {})}
+    >
       {props.children}
     </DesignSheet.ScrollView>
   );

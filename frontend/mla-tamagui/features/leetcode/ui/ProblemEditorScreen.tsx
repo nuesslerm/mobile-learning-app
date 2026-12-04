@@ -1,6 +1,6 @@
-import { useOnUnmount } from '@lib/effects';
+import { useLifetime, useOnUnmount } from '@lib/effects';
 import { useSkinTheme } from '@lib/skin';
-import { useKeyboardFrame } from '@lib/keyboard';
+import { useKeyboardFrame, useKeyboardStore } from '@lib/keyboard';
 import { useNativeHeaderStore } from '@lib/navigation';
 import { Row, Stack } from '@lib/skin/layout';
 import { IconButton, KeyboardToolbarScroll, KeyboardToolbarTarget, MenuScreenHeader, PlacedInput, PlacedText, Spinner, Text, useNativeHeaderHeight, useThemeMode } from '@lib/skin/ui';
@@ -70,6 +70,9 @@ function pickStarterCode(
 
 const MAX_EDITOR_HEADER_UNDERLAP = 12;
 const iosCanvas = Platform.OS === 'ios';
+// The iOS editor look is the reference: Android takes it too, and only the web page keeps its own.
+const nativeCanvas = Platform.OS !== 'web';
+const CONSOLE_OPEN_FOCUS_GRACE_MS = 1000;
 
 const subscribeNever = () => () => undefined;
 // False while the web export's prerendered page hydrates (it has no problem yet), true from the next render on and always on a phone.
@@ -140,12 +143,23 @@ function ProblemEditorContent({
       ready,
     });
   }, [onBlocksSource]);
+  const mountedAt = React.useRef(Date.now());
+  const overlayWasShown = React.useRef(iosCanvas);
+  const trackStartupOverlay = React.useCallback((ready: boolean, focused: boolean) => {
+    if (iosCanvas && (!ready || focused)) overlayWasShown.current = true;
+    else if (overlayWasShown.current) {
+      overlayWasShown.current = false;
+      Logger.info('editor.startup_overlay.hidden', { sinceScreenMountMs: Date.now() - mountedAt.current });
+    }
+  }, []);
   const handleHydrated = React.useCallback((ready: boolean) => {
     setEditorReady(ready);
+    trackStartupOverlay(ready, startupFocused);
     publishBlocksSource(lang, ready);
-  }, [lang, publishBlocksSource]);
+  }, [lang, publishBlocksSource, startupFocused, trackStartupOverlay]);
   const editorFocusedRef = React.useRef(false);
   const refocusAfterConsole = React.useRef(false);
+  const consoleOpenedAt = React.useRef(0);
   // The editor's focus lives in a WebView that React Native does not track, so Keyboard.dismiss() and the scroll view's
   // tap-away reach nothing; the editor is told to blur itself.
   const dismissEditorKeyboard = React.useCallback(() => {
@@ -195,17 +209,39 @@ function ProblemEditorContent({
     ? measuredHeaderHeight
     : undefined;
   const [rootHeight, setRootHeight] = React.useState(0);
+  const startupOverlayShown = iosCanvas && (!editorReady || startupFocused);
   const handleOpenConsole = React.useCallback(() => {
-    refocusAfterConsole.current = iosCanvas && keyboard.visible && editorFocusedRef.current;
+    refocusAfterConsole.current = keyboard.visible && editorFocusedRef.current;
+    consoleOpenedAt.current = Date.now();
     dismissEditorKeyboard();
     openConsole('testcase');
   }, [dismissEditorKeyboard, keyboard.visible, openConsole]);
+  const refocusWhenHidden = React.useRef(false);
   const handleConsoleClosed = React.useCallback(() => {
     closeConsole('sheet');
-    if (!refocusAfterConsole.current) return;
+    refocusWhenHidden.current = refocusAfterConsole.current;
     refocusAfterConsole.current = false;
-    requestAnimationFrame(() => editorRef.current?.focus());
   }, [closeConsole]);
+  // Android keeps its keyboard up under the blurred editor and drops it as the sheet leaves, so the editor is focused only once the sheet is gone.
+  // The page still counts the editor as focused (only the keyboard went), so a plain focus() is a no-op: let go first.
+  const reclaimEditorFocus = React.useCallback(() => {
+    editorRef.current?.blur();
+    setTimeout(() => editorRef.current?.focus(), 80);
+  }, []);
+  const refocusOnKeyboardHide = React.useRef(false);
+  const handleConsoleHidden = React.useCallback(() => {
+    if (!refocusWhenHidden.current) return;
+    refocusWhenHidden.current = false;
+    reclaimEditorFocus();
+    // The keyboard's own drop can land after this focus and take it down with it: the first hide inside a second is answered once.
+    refocusOnKeyboardHide.current = true;
+    setTimeout(() => { refocusOnKeyboardHide.current = false; }, 1000);
+  }, [reclaimEditorFocus]);
+  useLifetime(() => useKeyboardStore.subscribe((state, previous) => {
+    if (state.visible || !previous.visible || !refocusOnKeyboardHide.current) return;
+    refocusOnKeyboardHide.current = false;
+    reclaimEditorFocus();
+  }));
   const handleResetCases = React.useCallback(() => {
     resetCases();
     toast('Testcases reset');
@@ -297,6 +333,7 @@ function ProblemEditorContent({
       startupLanguage.current = null;
       startupInput.current?.blur();
       setStartupFocused(false);
+      trackStartupOverlay(editorReady, false);
       snapshot('language-switch');
       setCanUndo(false);
       document.setDocument(nextLang, readDraft?.(nextLang) ?? pickStarterCode(problem?.starterCode, nextLang));
@@ -304,7 +341,7 @@ function ProblemEditorContent({
       clearConsoleResult();
       runner.warmUp?.(nextLang);
     },
-    [availableLanguages, lang, problem?.id, problem?.starterCode, snapshot, clearConsoleResult, runner, readDraft, editorReady, publishBlocksSource, document]
+    [availableLanguages, lang, problem?.id, problem?.starterCode, snapshot, clearConsoleResult, runner, readDraft, editorReady, publishBlocksSource, document, trackStartupOverlay]
   );
 
   const handleFormat = React.useCallback(async () => {
@@ -565,14 +602,14 @@ function ProblemEditorContent({
     </>
   );
 
-  const { backgroundColor, palette } = useEditorAppearance(iosCanvas);
+  const { backgroundColor, palette } = useEditorAppearance(nativeCanvas);
   // Keep the middle of the first editable line below the native bar's touch region.
   const underlap = Math.min(MAX_EDITOR_HEADER_UNDERLAP, Math.floor((lineHeightFor(fontSize) - 1) / 2));
   const appThemeMode = useThemeMode();
   const systemScheme = useColorScheme();
   const appScheme = appThemeMode === 'system' ? systemScheme ?? 'light' : appThemeMode;
-  const canvasBackground = iosCanvas && appScheme === palette.appearance ? backgroundColor : undefined;
-  const darkCanvas = iosCanvas && appScheme === 'dark' && palette.appearance === 'dark';
+  const canvasBackground = nativeCanvas && appScheme === palette.appearance ? backgroundColor : undefined;
+  const darkCanvas = nativeCanvas && appScheme === 'dark' && palette.appearance === 'dark';
   const headerSpec = editorHeaderSpec({
     title: problem?.title ?? 'Problem',
     subtitle: problemSubtitle,
@@ -604,7 +641,7 @@ function ProblemEditorContent({
         ),
     onBack: handleBack,
     onInfo: handleInfo,
-    onUndo: iosCanvas && canUndo ? () => editorRef.current?.undo() : undefined,
+    onUndo: nativeCanvas && canUndo ? () => editorRef.current?.undo() : undefined,
     onHistory: handleHistory,
     onLogin: handleLogin,
     onResetCode: handleResetCode,
@@ -630,7 +667,7 @@ function ProblemEditorContent({
               pushRoute('/leetcode/toolbar');
             }}
             onDismissKeyboard={dismissEditorKeyboard}
-            compactSymbols={iosCanvas && !aiEdit}
+            compactSymbols={nativeCanvas && !aiEdit}
             symbolBarBackground={darkCanvas ? canvasBackground : undefined}
             topRow={<ConsoleActionBar {...consoleActions} canvas={darkCanvas} backgroundColor={darkCanvas ? canvasBackground : undefined} />}
           />
@@ -652,37 +689,39 @@ function ProblemEditorContent({
             {/* Editor (CodeMirror WebView) — fixed min-h so the ScrollView has
                 something concrete to scroll past when the keyboard shrinks the
                 visible area. */}
-            <View testID="ProblemEditorEditorZone" style={{ flex: 1, minHeight: EDITOR_ZONE_MIN_HEIGHT, paddingHorizontal: iosCanvas ? 0 : 13, paddingVertical: iosCanvas ? 0 : 7 }}>
+            <View testID="ProblemEditorEditorZone" style={{ flex: 1, minHeight: EDITOR_ZONE_MIN_HEIGHT, paddingHorizontal: nativeCanvas ? 0 : 13, paddingVertical: nativeCanvas ? 0 : 7 }}>
               <EditorInput
                 document={document}
                 problem={problem}
                 ref={editorRef}
                 testID="ProblemEditorInput"
-                appearance={iosCanvas ? 'canvas' : 'panel'}
+                appearance={nativeCanvas ? 'canvas' : 'panel'}
                 onChangeText={(next) => { if (!startupInput.current?.isFocused()) updateTypedCode(next, 'page'); }}
                 onSelectionChange={setEditorSelection}
-                onUndoAvailabilityChange={iosCanvas ? setCanUndo : undefined}
+                onUndoAvailabilityChange={nativeCanvas ? setCanUndo : undefined}
                 onFocusChange={(focused) => {
                   editorFocusedRef.current = focused;
-                  if (focused) closeConsole('editor-focus');
+                  // Android's editor answers our own blur with a focus event; only a later one is the person's tap.
+                  if (focused && Date.now() - consoleOpenedAt.current > CONSOLE_OPEN_FOCUS_GRACE_MS) closeConsole('editor-focus');
                 }}
                 documentReady={editorReady}
                 onHydratedChange={handleHydrated}
               />
-              {iosCanvas && (!editorReady || startupFocused) && (
+              {startupOverlayShown && (
                 <View style={{ flexDirection: 'row', position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor }}>
                   <PlacedText accessible={false} style={[{ fontSize: fontSize, color: colors.textPrimary, width: 36, paddingRight: 6, textAlign: 'right', opacity: 0.55, fontFamily: 'Menlo, Courier, monospace', lineHeight: lineHeightFor(fontSize) }, { color: palette.defaultText }]}>
                     {editorText.split('\n', 40).map((_, index) => index + 1).join('\n')}
                   </PlacedText>
                   <PlacedInput ref={startupInput} testID="ProblemEditorStartupInput" accessibilityLabel="Code editor" multiline
                     autoCapitalize="none" autoCorrect={false} spellCheck={false} value={editorText}
-                    onFocus={() => { startupLanguage.current = lang; setStartupFocused(true); }}
+                    onFocus={() => { startupLanguage.current = lang; setStartupFocused(true); trackStartupOverlay(editorReady, true); }}
                     onEndEditing={({ nativeEvent }) => {
                       if (startupLanguage.current !== lang) return;
                       startupLanguage.current = null;
                       editorRef.current?.setTextAndSelection(nativeEvent.text, startupSelection.current, false);
                       updateTypedCode(nativeEvent.text, 'screen');
                       setStartupFocused(false);
+                      trackStartupOverlay(editorReady, false);
                     }}
                     onChangeText={(next) => updateTypedCode(next, 'startup')}
                     onSelectionChange={({ nativeEvent }) => { startupSelection.current = nativeEvent.selection; }}
@@ -698,7 +737,7 @@ function ProblemEditorContent({
               testID="ProblemEditorTapAway"
             >
               {/* the row held the language picker off iOS, where it is empty and was 7 points tall: the baselines have it so */}
-              <View style={{ minHeight: iosCanvas ? 7 : 30 }} testID="ProblemEditorDiffRow">
+              <View style={{ minHeight: nativeCanvas ? 7 : 30 }} testID="ProblemEditorDiffRow">
                 <Row align="center" distribute="between" paddingX="md" paddingTop="sm">
                   {hasEdit ? (
                     <DiffToggle
@@ -727,6 +766,7 @@ function ProblemEditorContent({
           result={<RunResult outcome={consoleState.outcome} actions={{ onShowLine: () => void consoleState.showLine(), canOpenCase: (label) => consoleState.caseIdOf(label) !== null, onOpenCase: consoleState.openCase }} />}
           footer={<ConsoleFooter {...consoleActions} canvas={darkCanvas} />}
           onSheetClosed={handleConsoleClosed}
+          onSheetHidden={handleConsoleHidden}
           editorHeightBelowNativeHeader={nativeEditorHeader && nativeHeaderBottom === undefined ? rootHeight : undefined}
           nativeHeaderBottom={nativeHeaderBottom}
         />

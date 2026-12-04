@@ -71,6 +71,12 @@ export type { FileTreeRow, SessionFileEntry, SessionFileSource, SessionMenuPage 
 export { ADD_CHOICES, fileToken, suggestionTrigger, useComposerEditing, useComposerSuggestionRows } from './core/composer';
 export { GALLERY_ENTRIES, GALLERY_SECTIONS, SkinGallery } from './core/gallery';
 export type { GallerySection } from './core/gallery';
+export type { ShowcaseGroupId, ShowcaseItem } from './core/showcase/catalog';
+export { SHOWCASE_GROUPS } from './core/showcase/catalog';
+export { SHOWCASE_ITEMS } from './core/showcase/items';
+export { ShowcaseSheetBody, ShowcaseSheetRows } from './core/showcase/items/sheets';
+export type { SkinShowcaseProps } from './core/showcase/SkinShowcase';
+export { SkinShowcase } from './core/showcase/SkinShowcase';
 export type { LayoutProps, PlacedInputProps, PlacedTextProps, ProgressBarProps, Space, Surface, TextProps } from './ports/Layout';
 export { ICON_NAMES } from './ports/Icon';
 export type { IconName, IconProps } from './ports/Icon';
@@ -138,5 +144,20 @@ export type {
   MarqueeLabelProps,
 } from './ports/Chrome';
 export type { BarChartProps, ChartColor, LineChartProps, PieChartProps, StackedBar, StackedBarChartProps, StackedBarSegment, TimeSeriesChartProps } from './ports/Charts';
+export type { BoxProps } from './ports/layoutUi';
+export type { SkinId } from './core/skinSelection';
+export {
+  ALL_SKINS,
+  DESIGN_LABELS,
+  availableSkinsForBuild,
+  defaultSkinForEnv,
+  getBootSkin,
+  registerSkinSwitchHandler,
+  resetSkinSelection,
+  setBootSkin,
+  subscribeSkinSelection,
+  switchAppSkin,
+  useSkinSelection,
+} from './core/skinSelection';
 export { KeyboardAvoidingSurface, nativePullToRefresh } from './adapters/nativeControls';
 export { useCopyFeedback } from './core/copyFeedback';

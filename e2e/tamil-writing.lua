@@ -2,7 +2,7 @@
 platform: browser
 against: export
 timeout: 180
-units: part=vowels letters=1-2; part=vowels letters=3-4; part=vowels letters=5-6; part=consonant; part=write; part=words word=word-uyir-a; part=words word=word-uyir-aa; part=words word=word-uyir-i
+units: part=vowels letters=1-2; part=vowels letters=3-4; part=vowels letters=5-6; part=write; part=words word=word-uyir-a; part=words word=word-uyir-aa; part=words word=word-uyir-i
 focus: true
 features: tamil-writing
 ---]]
@@ -47,13 +47,6 @@ if part == nil or part == "vowels" then
       if index > first then next_letter(vowel_glyphs[index]) end
       finish(vowel_glyphs[index])
     end
-  end)
-end
-
-if part == nil or part == "consonant" then
-  run_flow("Given an existing lesson link, when the learner traces the first character, then the full-size pad shows completion", function()
-    open("/tamil/uyirmei-k", "TamilWriteScreen")
-    finish("க")
   end)
 end
 

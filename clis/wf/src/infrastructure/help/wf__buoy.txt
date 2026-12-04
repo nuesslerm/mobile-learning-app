@@ -1,0 +1,17 @@
+Usage: wf buoy [options] [command]
+
+Buoy's device and app tools from the shell, with no MCP client in between: it
+starts the pinned Buoy MCP server, calls one tool and prints one JSON line.
+Steps and open items: docs/runbooks/buoy.md
+
+Options:
+  -h, --help                  display help for command
+
+Commands:
+  tools [options]             List the tools the Buoy server offers.
+  call [options] <tool> [arguments]
+                              Call one tool with its arguments as one JSON
+                              object (list_devices, run_flow, screen_recording).
+  devices [options]           Shorthand for `call list_devices`.
+  doctor [options]            Shorthand for `call buoy_doctor`.
+  help [command]              display help for command

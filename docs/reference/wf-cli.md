@@ -13,6 +13,11 @@ android                      The Android harness: the CI emulator, driven over a
   test                       Runs one Lua script against the Android device (adb by --device, ANDROID_SERI
   start-device               Boots the SDK emulator as a local process at serial emulator-5554 and waits fo
   stop-device                Kills the local emulator process.
+buoy                         Buoy's device and app tools from the shell: tools, call, devices, doctor
+  call                       Call one Buoy tool and print one JSON line
+  devices                    The apps Buoy sees
+  doctor                     What buoy_doctor reports
+  tools                      List the tools the Buoy server offers
 browser                      The browser harness: Chromium framed as a phone, driven through the browser daem
   check-taps                 A post-run check that every tap in a recording's input log (default <video>.inpu
   debug-eval                 Evaluates an expression in the paused top frame; a throw fails (exit 1). Browser
@@ -3307,6 +3312,184 @@ Arguments:
 
 Options:
   -h, --help  display help for command
+```
+
+</details>
+
+### `wf buoy`
+
+Buoy's device and app tools from the shell, with no MCP client in between: it starts the pinned Buoy MCP server, calls one tool and prints one JSON line.
+
+Usage: `wf buoy [options] [command]`
+
+Examples:
+
+```sh
+wf buoy devices
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf buoy [options] [command]
+
+Buoy's device and app tools from the shell, with no MCP client in between: it
+starts the pinned Buoy MCP server, calls one tool and prints one JSON line.
+Steps and open items: docs/runbooks/buoy.md
+
+Options:
+  -h, --help                  display help for command
+
+Commands:
+  tools [options]             List the tools the Buoy server offers.
+  call [options] <tool> [arguments]
+                              Call one tool with its arguments as one JSON
+                              object (list_devices, run_flow, screen_recording).
+  devices [options]           Shorthand for `call list_devices`.
+  doctor [options]            Shorthand for `call buoy_doctor`.
+  help [command]              display help for command
+```
+
+</details>
+
+### `wf buoy tools`
+
+List the tools the pinned Buoy MCP server offers, each with the first line of its description.
+
+Usage: `wf buoy tools [options]`
+
+| Option | Meaning |
+|---|---|
+| `--wait-ms <ms>` | pause after the server starts, before the request (default: "6000") |
+| `--timeout-ms <ms>` | how long to wait for the answer (default: "120000") |
+
+Examples:
+
+```sh
+wf buoy tools
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf buoy tools [options]
+
+List the tools the pinned Buoy MCP server offers, each with the first line of
+its description. Prints {ok, command, tool, ms, result:{count, tools}}.
+
+Options:
+  --wait-ms <ms>     pause after the server starts, before the request
+                     (default: "6000")
+  --timeout-ms <ms>  how long to wait for the answer (default: "120000")
+  -h, --help         display help for command
+```
+
+</details>
+
+### `wf buoy call`
+
+Call one Buoy tool and print {ok, command, tool, ms, result}; the arguments are one JSON object.
+
+Usage: `wf buoy call [options] <tool> [arguments]`
+
+| Option | Meaning |
+|---|---|
+| `--wait-ms <ms>` | pause after the server starts, before the request (default: "6000") |
+| `--timeout-ms <ms>` | how long to wait for the answer (default: "120000") |
+
+Examples:
+
+```sh
+wf buoy call list_devices
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf buoy call [options] <tool> [arguments]
+
+Call one Buoy tool and print {ok, command, tool, ms, result}. The result is the
+tool's own JSON; text the server adds beside it comes back as `notices`. The
+arguments are one JSON object, e.g. wf buoy call run_flow '{"steps":[...]}'.
+It exits 1 with the server's message when the tool fails or does not answer.
+
+The server is started from the app's folder (frontend/mla-tamagui), where it
+reads EXPO_PUBLIC_BUOY_KEY from its environment or .env.local, and the
+`--wait-ms` pause gives it time to admit the account before the request.
+
+Options:
+  --wait-ms <ms>     pause after the server starts, before the request
+                     (default: "6000")
+  --timeout-ms <ms>  how long to wait for the answer (default: "120000")
+  -h, --help         display help for command
+```
+
+</details>
+
+### `wf buoy devices`
+
+The apps Buoy sees, as `wf buoy call list_devices` prints them.
+
+Usage: `wf buoy devices [options]`
+
+| Option | Meaning |
+|---|---|
+| `--wait-ms <ms>` | pause after the server starts, before the request (default: "6000") |
+| `--timeout-ms <ms>` | how long to wait for the answer (default: "120000") |
+
+Examples:
+
+```sh
+wf buoy devices
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf buoy devices [options]
+
+The apps Buoy sees, as `wf buoy call list_devices` prints them.
+
+Options:
+  --wait-ms <ms>     pause after the server starts, before the request
+                     (default: "6000")
+  --timeout-ms <ms>  how long to wait for the answer (default: "120000")
+  -h, --help         display help for command
+```
+
+</details>
+
+### `wf buoy doctor`
+
+What `buoy_doctor` reports: versions, the broker, whether an account was admitted, the apps and phones, and the Desktop log.
+
+Usage: `wf buoy doctor [options]`
+
+| Option | Meaning |
+|---|---|
+| `--wait-ms <ms>` | pause after the server starts, before the request (default: "6000") |
+| `--timeout-ms <ms>` | how long to wait for the answer (default: "120000") |
+
+Examples:
+
+```sh
+wf buoy doctor
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf buoy doctor [options]
+
+What `buoy_doctor` reports: versions, the broker, whether an account was
+admitted, the apps and phones, and the Desktop log. Start here when `devices`
+is empty.
+
+Options:
+  --wait-ms <ms>     pause after the server starts, before the request
+                     (default: "6000")
+  --timeout-ms <ms>  how long to wait for the answer (default: "120000")
+  -h, --help         display help for command
 ```
 
 </details>

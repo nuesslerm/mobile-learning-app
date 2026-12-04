@@ -51,14 +51,6 @@ describe('Tamil writing course flow', () => {
     ]);
   });
 
-  it('given an existing vowel lesson link, when opened, then it shows the full-size pad for its first letter', async () => {
-    await app.render('/tamil/uyir-1');
-
-    const glyph = await screen.findByTestId('TamilWriteCanvasGuideGlyph');
-    expect(glyph.textContent).toBe('அ');
-    expect(getComputedStyle(glyph).fontFamily).toContain('NotoSansTamil');
-  });
-
   it('given a lesson pad with ink, when the learner finishes and advances, then the correct letter earns progress and the next letter stays in the lesson', async () => {
     const session = await app.render('/tamil/write/uyir-a', { search: { lessonId: 'uyir-1' } });
     await session.layout('TamilWriteCanvas', { width: 320, height: 420 });
@@ -85,25 +77,6 @@ describe('Tamil writing course flow', () => {
 
     const next = await screen.findByLabelText('Next character');
     expect(next.getAttribute('aria-disabled')).toBe('true');
-  });
-
-  it('given a lesson pad, when a deep link changes the lesson, then the new lesson opens on its first letter', async () => {
-    await app.render('/tamil/uyir-1');
-    expect((await screen.findByTestId('TamilWriteCanvasGuideGlyph')).textContent).toBe('அ');
-
-    act(() => {
-      routerHarness().setParams({ lessonId: 'uyirmei-k' });
-    });
-
-    await waitFor(() => expect(screen.getByTestId('TamilWriteCanvasGuideGlyph').textContent).toBe('க'));
-  });
-
-  it('given an unknown lesson id, when the practice screen renders, then it says so instead of crashing', async () => {
-    await app.render('/tamil/no-such-lesson');
-
-    await waitFor(() => {
-      expect(screen.getByTestId('TamilLessonMissing')).toBeTruthy();
-    });
   });
 
   it('given the review deck, when a card is answered, then the piles move and the next card shows', async () => {

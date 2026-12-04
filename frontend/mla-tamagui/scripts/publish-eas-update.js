@@ -122,17 +122,15 @@ const exportEnv = {
 
 // An explicit empty value also takes precedence over Expo's local dotenv files.
 exportEnv.EXPO_PUBLIC_BUOY_KEY = '';
-if (branch === 'dev' && ['development', 'staging'].includes(appEnv) &&
-    (process.env.EAS_UPDATE_ENVIRONMENT || 'preview') !== 'production') {
-  // CI's vault token cannot read the license: the preview then ships without automatic Buoy activation, like any other optional key
-  const fromVault = () => spawnSync(
-    'wf', ['secret', 'get', 'BUOY_LICENSE_KEY', '--backend', 'bitwarden'],
-    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }
-  );
-  const lookup = process.env.BUOY_LICENSE_KEY ? null : fromVault();
-  const key = process.env.BUOY_LICENSE_KEY || (lookup.status === 0 ? lookup.stdout.trim() : '');
-  if (key) exportEnv.EXPO_PUBLIC_BUOY_KEY = key;
-  else console.warn(`${process.env.GITHUB_ACTIONS ? '::warning::' : ''}the vault gave no BUOY_LICENSE_KEY, so this preview ships without automatic Buoy activation`);
+// Any preview branch gets the key, not only dev: without it the app shows "Sign in to Buoy" and never joins the desktop. A production publish never does.
+if (['development', 'staging'].includes(appEnv) && (process.env.EAS_UPDATE_ENVIRONMENT || 'preview') !== 'production') {
+  const lookup = (args) => spawnSync('wf', ['secret', 'get', 'BUOY_LICENSE_KEY', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  // the vault first (CI's token cannot read it, then the preview ships without automatic Buoy activation), then this Mac's keychain
+  const found = process.env.BUOY_LICENSE_KEY
+    ? process.env.BUOY_LICENSE_KEY
+    : [['--backend', 'bitwarden'], []].map(lookup).find((r) => r.status === 0 && r.stdout.trim())?.stdout.trim();
+  if (found) exportEnv.EXPO_PUBLIC_BUOY_KEY = found;
+  else console.warn(`${process.env.GITHUB_ACTIONS ? '::warning::' : ''}no BUOY_LICENSE_KEY in the environment, the vault or the keychain, so this preview ships without automatic Buoy activation (docs/runbooks/buoy.md)`);
 }
 
 console.log(`[publish:eas] cold-start initial route: ${initialRoute}`);
@@ -189,7 +187,7 @@ const uploadS = seconds(uploadStarted);
 
 // The names the bundle baked in (never their values) and the hosts its URLs name, which the device must resolve.
 const baked = Object.keys(exportEnv)
-  .filter((name) => name.startsWith('EXPO_PUBLIC_'))
+  .filter((name) => name.startsWith('EXPO_PUBLIC_') && exportEnv[name] !== '')
   .sort();
 const hostOf = (url) => {
   try {

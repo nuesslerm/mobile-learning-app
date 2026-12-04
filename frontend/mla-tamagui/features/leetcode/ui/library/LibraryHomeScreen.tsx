@@ -39,8 +39,7 @@ export function LibraryHomeScreen() {
   const groups = useMemo(() => Array.from(new Set(libraryContent.studyPlan.map((entry) => entry.group))), [libraryContent]);
   const bannerWidth = Math.round(width * 0.835);
   const select = (name: string) => {
-    if (name === 'Blind 75') pushRoute('/blind75' as Href);
-    else if (name === 'Database') void Linking.openURL('https://leetcode.com/problemset/database/');
+    if (name === 'Database') void Linking.openURL('https://leetcode.com/problemset/database/');
     else pushRoute(collectionRoute(name));
   };
   const heading = (name: string) => <PlacedText accessibilityRole="header" style={[styles.section, { color: colors.foreground }]}>{name}</PlacedText>;

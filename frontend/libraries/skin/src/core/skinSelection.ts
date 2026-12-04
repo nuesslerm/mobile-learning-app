@@ -1,0 +1,67 @@
+import { useSyncExternalStore } from 'react';
+
+export type SkinId = 'tamagui' | 'orca';
+
+export const ALL_SKINS: readonly SkinId[] = ['tamagui', 'orca'] as const;
+
+export const DESIGN_LABELS: Record<SkinId, string> = {
+  tamagui: 'App',
+  orca: 'Orca',
+};
+
+export function defaultSkinForEnv(rawSkin: string | undefined): SkinId {
+  return rawSkin === 'orca' ? 'orca' : 'tamagui';
+}
+
+export function availableSkinsForBuild(options: {
+  dev: boolean;
+  deviceLab: boolean;
+  buildSkin: SkinId;
+}): readonly SkinId[] {
+  return options.dev || options.deviceLab ? ALL_SKINS : [options.buildSkin];
+}
+
+let bootSkin: SkinId = 'tamagui';
+let switchHandler: ((next: SkinId) => void | Promise<void>) | null = null;
+const listeners = new Set<() => void>();
+
+function notify(): void {
+  for (const listener of listeners) listener();
+}
+
+export function getBootSkin(): SkinId {
+  return bootSkin;
+}
+
+export function setBootSkin(next: SkinId): void {
+  if (bootSkin === next) return;
+  bootSkin = next;
+  notify();
+}
+
+export function resetSkinSelection(next: SkinId = 'tamagui'): void {
+  bootSkin = next;
+  notify();
+}
+
+export function registerSkinSwitchHandler(handler: ((next: SkinId) => void | Promise<void>) | null): void {
+  switchHandler = handler;
+}
+
+export async function switchAppSkin(next: SkinId, current: SkinId = bootSkin): Promise<void> {
+  if (current === next && bootSkin === next) return;
+  bootSkin = next;
+  notify();
+  if (switchHandler) await switchHandler(next);
+}
+
+export function subscribeSkinSelection(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function useSkinSelection(): SkinId {
+  return useSyncExternalStore(subscribeSkinSelection, getBootSkin, getBootSkin);
+}

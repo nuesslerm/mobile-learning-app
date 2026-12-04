@@ -303,6 +303,8 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
             queuedFocusRef.current = true;
             return;
           }
+          // Android drops the WebView's own focus with the keyboard, and a script focus() alone then shows no keyboard.
+          if (Platform.OS === 'android') webViewRef.current?.requestFocus?.();
           sendMessage({ type: 'focus' });
         },
         blur() {
@@ -704,6 +706,18 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
             }
             onSelectionChange(m.selection);
             break;
+          case 'highlighted': {
+            coldStartRef.current?.mark('highlighted');
+            const { type: _type, ...page } = m;
+            Logger.info('editor.highlight', {
+              ...page,
+              nth: coldStartRef.current?.nth,
+              mountToHighlightedMs: coldStartRef.current?.sinceMount('highlighted'),
+              mountToHydratedMs: coldStartRef.current?.sinceMount('hydrated'),
+              mountToReadyMs: coldStartRef.current?.sinceMount('ready'),
+            });
+            break;
+          }
           case 'focused':
             onFocusChange?.(true);
             break;

@@ -1,4 +1,4 @@
-export type ColdStartMark = 'mount' | 'loadStart' | 'ready' | 'hydrated';
+export type ColdStartMark = 'mount' | 'loadStart' | 'ready' | 'hydrated' | 'highlighted' | 'overlayGone';
 
 export type ColdStartReport = {
   nth: number;
@@ -15,6 +15,8 @@ export type ColdStart = {
   mark(name: ColdStartMark): void;
   /** The report of this editor's first hydration; null while a mark is missing and once it has been taken. */
   take(page: { evalMs?: number }): ColdStartReport | null;
+  /** Milliseconds from the mount to a mark, or null while that mark is missing. */
+  sinceMount(name: ColdStartMark): number | null;
 };
 
 let opened = 0;
@@ -32,6 +34,11 @@ export function createColdStart(options: { clock: () => number; nth: number; htm
     nth: options.nth,
     mark(name) {
       if (!marks.has(name)) marks.set(name, options.clock());
+    },
+    sinceMount(name) {
+      const mount = marks.get('mount');
+      const at = marks.get(name);
+      return mount === undefined || at === undefined ? null : at - mount;
     },
     take(page) {
       const mount = marks.get('mount');

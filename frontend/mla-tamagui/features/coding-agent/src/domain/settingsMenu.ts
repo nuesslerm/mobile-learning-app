@@ -13,10 +13,7 @@ import type { HomeIconKind } from '@lib/skin';
 /** The screens the settings menu opens, named as Orca names them. */
 export type OrcaSettingsDestination =
   | '/coding-agent/appearance-settings'
-  | '/coding-agent/terminal-settings'
   | '/coding-agent/native-chat-settings'
-  | '/coding-agent/browser-settings'
-  | '/coding-agent/voice-settings'
   | '/coding-agent/notifications'
   | '/coding-agent/troubleshoot'
   | '/coding-agent/about';
@@ -40,10 +37,7 @@ export interface OrcaSettingsExternalItem {
 /** The menu's first group: the settings screens themselves. */
 export const ORCA_SETTINGS_MENU: readonly OrcaSettingsMenuItem[] = [
   { id: 'appearance', label: 'Appearance', icon: 'appearance', destination: '/coding-agent/appearance-settings' },
-  { id: 'terminal', label: 'Terminal', icon: 'terminal', destination: '/coding-agent/terminal-settings' },
   { id: 'nativeChat', label: 'Chat UI', icon: 'chatUi', destination: '/coding-agent/native-chat-settings' },
-  { id: 'browser', label: 'Browser', icon: 'browser', destination: '/coding-agent/browser-settings' },
-  { id: 'voice', label: 'Voice', icon: 'voice', destination: '/coding-agent/voice-settings' },
   { id: 'notifications', label: 'Notifications', icon: 'notifications', destination: '/coding-agent/notifications' },
   { id: 'troubleshooting', label: 'Troubleshooting', icon: 'troubleshooting', destination: '/coding-agent/troubleshoot' },
   { id: 'about', label: 'About', icon: 'about', destination: '/coding-agent/about' },

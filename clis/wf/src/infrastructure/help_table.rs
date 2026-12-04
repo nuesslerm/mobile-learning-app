@@ -12,6 +12,11 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("perf renders", false, include_str!("help/wf__perf__renders.txt")),
     ("perf frames", false, include_str!("help/wf__perf__frames.txt")),
     ("perf history", false, include_str!("help/wf__perf__history.txt")),
+    ("buoy", true, include_str!("help/wf__buoy.txt")),
+    ("buoy tools", false, include_str!("help/wf__buoy__tools.txt")),
+    ("buoy call", false, include_str!("help/wf__buoy__call.txt")),
+    ("buoy devices", false, include_str!("help/wf__buoy__devices.txt")),
+    ("buoy doctor", false, include_str!("help/wf__buoy__doctor.txt")),
     ("log", true, include_str!("help/wf__log.txt")),
     ("log emit", false, include_str!("help/wf__log__emit.txt")),
 ];

@@ -9,7 +9,7 @@ import { useLifetime, useOnUnmount } from '@lib/effects';
 import { Logger } from '@lib/logging';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable, type GlassColorScheme } from 'expo-glass-effect';
 import type { ComponentRef, ReactNode } from 'react';
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Keyboard,
   Platform,
@@ -33,6 +33,8 @@ import { Icon } from './icon';
 export type SheetProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Runs once the sheet has left the screen, after its way down. */
+  onClosed?: () => void;
   children: ReactNode;
   /** Percentages of screen height, largest first. */
   snapPoints?: number[];
@@ -181,6 +183,7 @@ const LANDING_MS = 600;
 export function Sheet({
   open,
   onOpenChange,
+  onClosed,
   children,
   snapPoints = [85, 50],
   topInset,
@@ -253,6 +256,13 @@ export function Sheet({
   const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>(open ? 'open' : 'closed');
   if (open && phase !== 'open') setPhase('open');
   if (!open && phase === 'open') setPhase('closed');
+  const onClosedRef = useRef(onClosed);
+  onClosedRef.current = onClosed;
+  const lastPhase = useRef(phase);
+  useEffect(() => {
+    if (lastPhase.current !== 'closed' && phase === 'closed') onClosedRef.current?.();
+    lastPhase.current = phase;
+  }, [phase]);
   const landing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const handleClose = useCallback(() => {
     clearTimeout(landing.current);
@@ -292,7 +302,7 @@ export function Sheet({
     : 0;
   const bottomInset = floating
     ? Math.max(keyboardLift, floatingBottomInset ?? insets.bottom + 8)
-    : keyboardLift;
+    : Platform.OS === 'android' ? Math.max(keyboardLift, insets.bottom) : keyboardLift;
 
   const mounted = useMountedAfterFirstFrame();
   const indicatorColor = theme.color8?.val ?? '#999';

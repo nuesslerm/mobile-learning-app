@@ -6,6 +6,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text as RNText,
   useWindowDimensions,
@@ -396,6 +397,11 @@ export function MenuPanel({
             : anchor ? Math.max(EDGE, windowHeight - anchor.y + GAP) : FALLBACK_TOP }),
       };
 
+  // The card must fit the room left on its side of the trigger; a longer list scrolls inside it.
+  const maxHeight = 'top' in position
+    ? windowHeight - position.top - EDGE
+    : windowHeight - position.bottom - EDGE - FALLBACK_TOP / 2;
+
   const buttonStyle = [
     styles.trigger,
     trigger ? { minWidth: size, height: size, paddingHorizontal: 4 } : { width: size, height: size },
@@ -450,6 +456,7 @@ export function MenuPanel({
               styles.card,
               {
                 width,
+                maxHeight,
                 borderRadius: panelRadius,
                 ...position,
                 backgroundColor: nativeGlass ? 'transparent' : colors.surface,
@@ -460,7 +467,9 @@ export function MenuPanel({
             {nativeGlass ? (
               <GlassView pointerEvents="none" glassEffectStyle="regular" tintColor="rgba(20,20,22,0.45)" style={[styles.glassCard, { borderRadius: panelRadius }]} />
             ) : null}
-            {renderView()}
+            <ScrollView testID={`${testID}Scroll`} nestedScrollEnabled showsVerticalScrollIndicator={false} bounces={false}>
+              {renderView()}
+            </ScrollView>
           </View>
         </Modal>
       ) : null}

@@ -1,0 +1,16 @@
+Usage: wf buoy call [options] <tool> [arguments]
+
+Call one Buoy tool and print {ok, command, tool, ms, result}. The result is the
+tool's own JSON; text the server adds beside it comes back as `notices`. The
+arguments are one JSON object, e.g. wf buoy call run_flow '{"steps":[...]}'.
+It exits 1 with the server's message when the tool fails or does not answer.
+
+The server is started from the app's folder (frontend/mla-tamagui), where it
+reads EXPO_PUBLIC_BUOY_KEY from its environment or .env.local, and the
+`--wait-ms` pause gives it time to admit the account before the request.
+
+Options:
+  --wait-ms <ms>     pause after the server starts, before the request
+                     (default: "6000")
+  --timeout-ms <ms>  how long to wait for the answer (default: "120000")
+  -h, --help         display help for command

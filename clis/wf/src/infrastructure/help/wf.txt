@@ -34,6 +34,8 @@ Commands:
                               terraform, net, ops
   secret                      Secrets and tool logins: list, get, set, env,
                               sync-env, doctor, login
+  buoy                        Buoy's device and app tools from the shell: tools,
+                              call, devices, doctor
   agent-config                The .agents/ contract rendered into every tool's
                               config: sync
   perf                        Render budgets and native frame and memory profiling

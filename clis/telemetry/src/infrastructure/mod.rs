@@ -14,3 +14,4 @@ pub mod redact;
 pub mod source;
 #[cfg(feature = "service")]
 pub mod subscriber;
+pub mod spans;

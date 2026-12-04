@@ -27,8 +27,7 @@
         "crate-secrets": 19,
         "crate-knowledge": 18,
         "crate-wf-lib": 16,
-        "crate-wf-tailnet": 13,
-        "@feature/settings": 10
+        "crate-wf-tailnet": 13
       }
     },
     "typecheck-lint-unit-tests": {
@@ -82,7 +81,6 @@
         "crate-agent-api-hosted": 7,
         "crate-orca-map-mobile": 6,
         "@app/remote-chat-agent": 5,
-        "@feature/settings": 5,
         "@lib/app-config": 5,
         "@lib/webview-rpc": 5,
         "crate-orca-map-accounts": 5,

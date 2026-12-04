@@ -12,6 +12,7 @@ pub use infrastructure::destination::Destination;
 pub use infrastructure::metrics::{MetricsSink, Reading};
 #[cfg(feature = "metrics")]
 pub use infrastructure::otlp_metrics::OtlpMetricsSink;
+pub use infrastructure::spans;
 pub use infrastructure::source::{function_of, Site, Source};
 #[cfg(feature = "service")]
 pub use infrastructure::subscriber::{build, install, Telemetry};

@@ -23,6 +23,7 @@ import {
   syntaxHighlighting,
   defaultHighlightStyle,
   HighlightStyle,
+  ensureSyntaxTree,
 } from '@codemirror/language';
 import {
   Compartment,
@@ -73,6 +74,8 @@ declare global {
   };
   interface Window {
     ReactNativeWebView?: ReactNativeWebViewBridge;
+    /** set by the page html before the bundle runs: the page's clock at the start of its script */
+    __cm6T0?: number;
     /** the typed editor API: the same engine the host reaches over the rpc channel */
     __editorEngine__?: EditorEngine;
     /** set by the page html in tests only */
@@ -539,6 +542,7 @@ function createEditor(cfg: EditorConfig) {
   view?.destroy();
   currentConfig = cfg;
   setRevisionBase(0);
+  const createStart = performance.now();
   view = new EditorView({
     state: buildState(cfg, cfg.initialText),
     parent: (() => {
@@ -568,10 +572,36 @@ function createEditor(cfg: EditorConfig) {
   disableTextAssist(document.body);
   disableTextAssist(view.contentDOM);
   if (!cfg.noAutoFocus) view.focus();
+  const createMs = performance.now() - createStart;
   postToRN({
     type: 'hydrated',
     text: view.state.doc.toString(),
     ...getEditorState(view),
+  });
+  traceHighlight(view, createStart, createMs);
+}
+
+/**
+ * Says when the first highlighted frame is on the page: how long the view took to build, how long a full parse of the text takes
+ * (parseMs, 0 when the parse had already finished), whether the tree covers the text and how many spans carry a highlight class one frame
+ * after the build. The host adds where this lands on its own clock; see 'editor.highlight'.
+ */
+function traceHighlight(editor: EditorView, createStart: number, createMs: number) {
+  const parseStart = performance.now();
+  const tree = ensureSyntaxTree(editor.state, editor.state.doc.length, 1000);
+  const parseMs = performance.now() - parseStart;
+  requestAnimationFrame(() => {
+    const paintMs = performance.now() - createStart;
+    postToRN({
+      type: 'highlighted',
+      createMs,
+      parseMs,
+      paintMs,
+      treeCovered: tree !== null && tree.length >= editor.state.doc.length,
+      styledSpans: editor.dom.querySelectorAll('.cm-line span[class]').length,
+      docLength: editor.state.doc.length,
+      pageMs: performance.now() - (window.__cm6T0 ?? createStart),
+    });
   });
 }
 

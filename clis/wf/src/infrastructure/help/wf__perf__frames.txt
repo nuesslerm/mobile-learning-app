@@ -3,8 +3,8 @@ Usage: wf perf frames --platform ios|android --device <id> --url <base> [--journ
 Measure frame timing and memory growth with the app running on the selected iOS simulator or Android emulator.
 Pass the simulator UDID or adb serial and the app's deep-link base. Routes are appended to the base.
 --runs defaults to the scenario's count. --record accepts initial, current, both or none (default none).
---journey runs a shared Lua journey (tamil-review, home, blind75, leetcode-collection, leetcode-editor,
-tamil-library, tamil-write, tamil-tracks, coding-agent, dashboards, settings), discards one warmup,
+--journey runs a shared Lua journey (tamil-review, home, leetcode-collection, leetcode-editor,
+leetcode-settings, tamil-library, tamil-write, coding-agent, dashboards, settings), discards one warmup,
 and reports the scroll and per-cycle memory samples without applying the route sweep's baseline.
 --baseline compares a saved JSON report from the same journey, version, platform and device.
 --out retains the iOS simulator recordings and harness reports. iOS reports captured-frame cadence, while Android reports gfxinfo.

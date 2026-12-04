@@ -284,9 +284,9 @@ mod tests {
         // When the stage of each task of a core-tests job is read
         // Then both flow targets are flow-tests and the unit target is not
         assert_eq!(stage_of("core-tests (2/3)", "mla-tamagui:test:flow"), Some("flow-tests"));
-        assert_eq!(stage_of("core-tests (2/3)", "@feature/settings:test:flow"), Some("flow-tests"));
+        assert_eq!(stage_of("core-tests (2/3)", "@feature/coding-agent:test:flow"), Some("flow-tests"));
         assert_eq!(stage_of("core-tests (2/3)", "crate-wf:cargo-flow"), Some("flow-tests"));
-        assert_eq!(stage_of("core-tests (2/3)", "@feature/settings:test:unit"), None);
+        assert_eq!(stage_of("core-tests (2/3)", "@feature/coding-agent:test:unit"), None);
     }
 
     #[test]

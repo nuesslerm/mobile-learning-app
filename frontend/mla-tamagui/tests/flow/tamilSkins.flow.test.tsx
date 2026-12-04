@@ -6,9 +6,7 @@ import { app } from './app';
 describe(`Tamil under the ${flowSkin} skin`, () => {
   it.each([
     ['/tamil/alphabet', 'TamilCourseScreen'],
-    ['/tamil/uyir-1', 'TamilWriteScreen'],
     ['/tamil/review', 'TamilReviewScreen'],
-    ['/tamil/tracks', 'TamilTracksScreen'],
     ['/tamil/write/uyir-a', 'TamilWriteScreen'],
     ['/tamil/handwriting', 'TamilHandwritingCatalog'],
   ])('Given a build made for the skin, When %s opens, Then the skin draws the screen', async (route, id) => {

@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Modal, type ViewStyle } from 'react-native';
 
 import { YStack } from '../../core/primitives';
+
+type StackStyle = ComponentProps<typeof YStack>['style'];
 
 export type PageSheetProps = {
   open: boolean;
@@ -28,7 +30,7 @@ export function PageSheet({ open, onOpenChange, onDismiss, testID, children, con
         bg="color2"
         px={contentStyle?.paddingHorizontal === undefined ? "4" : undefined}
         pt={contentStyle?.paddingTop === undefined ? "3" : undefined}
-        style={contentStyle}
+        style={contentStyle as StackStyle}
       >
         {children}
       </YStack>

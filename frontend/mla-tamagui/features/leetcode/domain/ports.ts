@@ -134,6 +134,7 @@ type EditorSelection = { start: number; end: number };
 export type FromEditorMessage =
   | { type: 'ready'; evalMs?: number; initializedOnPage?: boolean }
   | { type: 'hydrated'; text: string; selection: EditorSelection }
+  | { type: 'highlighted'; createMs: number; parseMs: number; paintMs: number; treeCovered: boolean; styledSpans: number; docLength: number; pageMs: number }
   | { type: 'focused' }
   | { type: 'blurred' }
   | { type: 'log'; message: string }

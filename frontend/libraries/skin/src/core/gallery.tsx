@@ -1073,10 +1073,10 @@ function Overlay({ section, topInset, bottomInset }: Insets & { section: Gallery
   }
 }
 
-function Index({ onOpen, topInset }: { onOpen: (section: GallerySection) => void; topInset: number }) {
+function Index({ onOpen, topInset, onBack }: { onOpen: (section: GallerySection) => void; topInset: number; onBack?: () => void }) {
   const skin = useSkin();
   return (
-    <skin.HomeSettingsScreen title="Skin gallery" topInset={topInset} onBack={noop}>
+    <skin.HomeSettingsScreen title="DS golden tests" topInset={topInset} onBack={onBack ?? noop}>
       <skin.HomeSettingsNote>Every entry of the skin contract, drawn by the selected skin.</skin.HomeSettingsNote>
       <skin.HomeSettingsGroup separatorInset={16}>
         {GALLERY_SECTIONS.map((section) => (
@@ -1088,20 +1088,20 @@ function Index({ onOpen, topInset }: { onOpen: (section: GallerySection) => void
 }
 
 /** One section of the gallery with fixed props, or the list of sections when none is named. */
-type GalleryProps = Insets & { section?: string; onOpen: (section: GallerySection) => void };
+type GalleryProps = Insets & { section?: string; onOpen: (section: GallerySection) => void; onBack?: () => void };
 
 export function SkinGallery(props: GalleryProps) {
   return <SkinGalleryQueries><Gallery {...props} /></SkinGalleryQueries>;
 }
 
-function Gallery({ section, topInset, bottomInset, onOpen }: GalleryProps) {
+function Gallery({ section, topInset, bottomInset, onOpen, onBack }: GalleryProps) {
   const { colors } = useSkinTheme();
   const insets = { topInset, bottomInset };
   const known = GALLERY_SECTIONS.find((candidate) => candidate === section);
   let body: ReactNode;
   switch (known) {
     case undefined:
-      body = <Index onOpen={onOpen} topInset={topInset} />;
+      body = <Index onOpen={onOpen} topInset={topInset} onBack={onBack} />;
       break;
     case 'settings':
       body = <Settings topInset={topInset} />;

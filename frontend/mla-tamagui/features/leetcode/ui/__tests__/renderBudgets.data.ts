@@ -15,5 +15,6 @@ export const ROUTE_BUDGETS: Record<string, RouteBudget> = {
   'contest': { path: '/leetcode/library/contest', maxCommits: 3 },
   'library': { path: '/', maxCommits: 3, outsideRoot: 'the app home at / shows it, outside the /leetcode layout' },
   'login': { path: '/leetcode/login', maxCommits: 4 },
+  'settings': { path: '/leetcode/settings', maxCommits: 4 },
   'toolbar': { path: '/leetcode/toolbar', maxCommits: 3 },
 };

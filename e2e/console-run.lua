@@ -110,7 +110,7 @@ local function open_editor(code)
 end
 
 local function choose_device()
-  open("/blind75", 'LeetcodeListRunnerRow')
+  open("/leetcode/settings", 'LeetcodeListRunnerRow')
   if android then
     device:tap_on({id='LeetcodeListRunnerDevice'})
     return

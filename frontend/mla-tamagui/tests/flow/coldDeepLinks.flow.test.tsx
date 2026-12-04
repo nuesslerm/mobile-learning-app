@@ -15,10 +15,8 @@ const COLD_PATHS: Record<string, string> = {
   '/leetcode/[id]/reset-code': '/leetcode/two-sum/reset-code',
   '/leetcode/[id]/submission/[submissionId]': '/leetcode/two-sum/submission/submission-1',
   '/leetcode/[id]/unsaved': '/leetcode/two-sum/unsaved',
-  '/tamil/[lessonId]': '/tamil/uyir-1',
   '/tamil/lessons/[groupId]/[taskId]': '/tamil/lessons/colors/colors-1',
   '/tamil/lessons/[groupId]/index': '/tamil/lessons/colors',
-  '/tamil/tracks/[trackId]': '/tamil/tracks/vowels',
   '/tamil/write/[subjectId]': '/tamil/write/uyir-a',
 };
 

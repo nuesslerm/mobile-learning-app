@@ -9,7 +9,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
  * backend/leetcode-backend owns the session server-side — so this store is purely display state, not credentials.
  *
  * `clearCredentials` resets the local display cache (wired to the "Log out"
- * button in ProblemListScreen's AuthHeader) but does NOT revoke the backend
+ * button in LeetCodeSettingsScreen's AuthRow) but does NOT revoke the backend
  * session — there is no app-facing route to do that (ADR-006: session
  * mutation requires an admin secret the app never carries). The next
  * successful `user-status` refresh will show "Signed in" again if the

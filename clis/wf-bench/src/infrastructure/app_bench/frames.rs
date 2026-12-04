@@ -14,12 +14,11 @@ pub(super) const TAMIL_REVIEW_VERSION: u32 = 2;
 pub(super) const SCREEN_JOURNEY_VERSION: u32 = 1;
 pub(super) const SCREEN_JOURNEYS: &[&str] = &[
     "home",
-    "blind75",
     "leetcode-collection",
     "leetcode-editor",
+    "leetcode-settings",
     "tamil-library",
     "tamil-write",
-    "tamil-tracks",
     "coding-agent",
     "dashboards",
     "settings",

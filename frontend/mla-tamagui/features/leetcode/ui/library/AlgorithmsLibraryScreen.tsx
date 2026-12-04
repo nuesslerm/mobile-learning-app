@@ -72,7 +72,7 @@ export function AlgorithmsLibraryScreen({ collection, focusSearch = false }: { c
         {isTopic && <CompactIconButton label={saved ? 'Unsave collection' : 'Save collection'} icon="star" filled={saved} onPress={() => { void actions.toggleCollection(collection); }} />}
         <MenuPanel icon="ellipsis" size={42} glassTrigger accessibilityLabel="Library actions" testID="AlgorithmsLibraryMenu"
           panelWidth={220} items={[
-            { label: 'Blind 75', icon: 'book-open', testID: 'AlgorithmsBlind75', onPress: () => pushRoute('/blind75' as Href) },
+            { label: 'LeetCode settings', icon: 'sliders-horizontal', testID: 'AlgorithmsLeetCodeSettings', onPress: () => pushRoute('/leetcode/settings' as Href) },
             { label: 'Settings', icon: 'user', testID: 'AlgorithmsSettings', onPress: () => pushRoute('/settings') },
           ]} />
         </View>

@@ -76,6 +76,7 @@ function LeetCodeLayout() {
           {/* Full screens, so they keep a header -- but it has to be the
             app's own, or the title falls back to the route pattern. */}
           <Stack.Screen name="login" />
+          <Stack.Screen name="settings" />
           <Stack.Screen name="toolbar" />
         </Stack>
         </SkinThemeBoundary>

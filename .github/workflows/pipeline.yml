@@ -1759,7 +1759,7 @@ jobs:
           base=$(jq -er '.served.url | sub("^https://"; "exp://") + "/--"' "$RUNNER_TEMP/eas-pointer/latest-$WF_NATIVE_UPDATE_BRANCH.json")
           wf perf frames --platform android --device "$WF_ANDROID_SERIAL" --url "$base" --journey tamil-review --json | tee "$RUNNER_TEMP/redroid-performance/frames.json"
           jq -e '.history.rowsAdded >= 0' "$RUNNER_TEMP/redroid-performance/frames.json"
-          for j in home blind75 leetcode-collection leetcode-editor tamil-library tamil-write tamil-tracks coding-agent dashboards settings; do
+          for j in home leetcode-settings leetcode-collection leetcode-editor tamil-library tamil-write coding-agent dashboards settings; do
             wf perf frames --platform android --device "$WF_ANDROID_SERIAL" --url "$base" --journey "$j" --runs 2 --json > "$RUNNER_TEMP/redroid-performance/frames-$j.json" || true
           done
       - name: Stop the benchmark device

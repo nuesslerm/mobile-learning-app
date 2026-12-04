@@ -9,7 +9,7 @@ import '@lib/app-platform/crashHandlerBoot';
 import { useLifetime } from '@lib/effects';
 import { appConfig } from '@lib/app-config';
 import { useHeaderHeightStore } from '@lib/navigation';
-import { RootProvider } from '@lib/skin/ui';
+import { RootProvider, skinName } from '@lib/skin/ui';
 import { Stack, ThemeProvider, router, useGlobalSearchParams, useNavigationContainerRef } from 'expo-router';
 import { getRouteInfoFromState } from 'expo-router/build/global-state/getRouteInfoFromState';
 import { useRef } from 'react';
@@ -59,7 +59,7 @@ const systemTheme = { getSnapshot: () => 'system' as const, subscribe: () => () 
 
 function observeAppChrome() {
   if (Platform.OS !== 'ios') return;
-  if (process.env.EXPO_PUBLIC_SKIN === 'orca') return observeNativeChrome(systemTheme);
+  if (skinName === 'orca') return observeNativeChrome(systemTheme);
 
   const { usePresetThemeStore } = require('@lib/tamagui-design-system/theme') as typeof import('@lib/tamagui-design-system/theme');
   return observeNativeChrome({
@@ -151,7 +151,7 @@ export default function RootLayout() {
                   leaking into the UI. */}
               <Stack.Screen
                 name="(app)"
-                options={{ headerShown: false, title: 'Blind 75' }}
+                options={{ headerShown: false, title: 'Library' }}
               />
               <Stack.Screen
                 name="settings"

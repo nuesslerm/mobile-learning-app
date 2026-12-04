@@ -1,0 +1,10 @@
+Usage: wf buoy tools [options]
+
+List the tools the pinned Buoy MCP server offers, each with the first line of
+its description. Prints {ok, command, tool, ms, result:{count, tools}}.
+
+Options:
+  --wait-ms <ms>     pause after the server starts, before the request
+                     (default: "6000")
+  --timeout-ms <ms>  how long to wait for the answer (default: "120000")
+  -h, --help         display help for command

@@ -39,7 +39,6 @@ export interface FlowTestConfigOptions {
 export const flowTestAliases = (): { find: RegExp; replacement: string }[] => [
   { find: /^@lib\/skin\/ui$/, replacement: path.join(SKIN_ADAPTERS, 'ui.tsx') },
   { find: /^@lib\/skin\/layout$/, replacement: path.join(SKIN_ADAPTERS, 'layout', 'boxes.tsx') },
-  { find: /^@lib\/skin\/showcase$/, replacement: path.join(SKIN_ADAPTERS, process.env.FLOW_SKIN === 'orca' ? 'showcase.tsx' : path.join('showcase', 'index.ts')) },
   { find: /^react-native$/, replacement: 'react-native-web' },
   {
     // react-native 0.87+ no longer ships it; react-native-svg's web build still imports it, as metro's web resolver maps it.

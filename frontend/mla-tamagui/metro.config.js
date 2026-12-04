@@ -117,11 +117,22 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
       filePath: require.resolve('@lib/app-platform/buoyRouterStore'),
     };
   }
-  // The skin is chosen when the app is built: screens import their components from @lib/skin/ui, which is that skin's.
-  if (moduleName === '@lib/skin/ui' || moduleName === '@lib/skin/layout' || moduleName === '@lib/skin/showcase') {
+  // Production releases keep the single EXPO_PUBLIC_SKIN statically resolved for the Tamagui compiler.
+  // Dev builds and EXPO_PUBLIC_DEVICE_LAB=1 exports bundle both skins and pick the persisted boot skin at startup.
+  const multiSkin = process.env.NODE_ENV !== 'production' || process.env.EXPO_PUBLIC_DEVICE_LAB === '1';
+  if (!multiSkin && moduleName === '@feature/shell/labSkins') {
+    return {
+      type: 'sourceFile',
+      filePath: path.join(__dirname, 'features/shell/src/ui/skin/labSkins.empty.ts'),
+    };
+  }
+  if (moduleName === '@lib/skin/ui' || moduleName === '@lib/skin/layout') {
+    const target = multiSkin
+      ? `@feature/shell/${moduleName === '@lib/skin/ui' ? 'multiUi' : 'multiLayout'}`
+      : moduleName.replace('@lib/skin', `@lib/${process.env.EXPO_PUBLIC_SKIN === 'orca' ? 'orca' : 'tamagui'}-skin`);
     return context.resolveRequest(
       { ...context, originModulePath: path.join(__dirname, 'package.json') },
-      moduleName.replace('@lib/skin', `@lib/${process.env.EXPO_PUBLIC_SKIN === 'orca' ? 'orca' : 'tamagui'}-skin`),
+      target,
       platform
     );
   }

@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 use std::process::Command;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
-const RENDER_PACKAGES: &[&str] = &["mla-tamagui", "@feature/coding-agent", "@feature/settings"];
+const RENDER_PACKAGES: &[&str] = &["mla-tamagui", "@feature/coding-agent"];
 const RENDER_OPTIONS: Spec = Spec {
     values: &["skin", "journey", "out", "report"],
     positional: Positional::None,
