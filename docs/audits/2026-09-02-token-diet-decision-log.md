@@ -5342,3 +5342,7 @@ One replay of the four Conductor discovery recovery flows took 1.27 s before ext
 ### 2026-12-05 — Exercise the shared fuzzer driver through wf
 
 One local browser probe started a disposable session, opened the Options fixture, observed both screens around the tap, and closed the session in 4.14 s. The Android observation returned 182 elements from the attached emulator. The Appium driver on the disposable Orca simulator opened the workspace picker and expanded Options, with Branch name and Note visible in the resulting hierarchy. All three checks used zero model calls. Keep the driver on the existing harness verbs so the fuzzer can attach to provisioned mobile fixtures and own disposable browser sessions.
+
+### 2026-12-05 — Choose one visible fixture control with a text model
+
+One live MiniMax decision selected Options and the browser driver reached Branch name in 7.20 s, including provisioning and teardown. Keep the model on the visible subset of caller-approved labels and reserve full path exploration for the checkpoint runner. The Android driver also recorded a tap and the resulting DevTools overlay, then closed the overlay and verified the editor was visible again. A separate Android probe opened the editor console, observed its test case controls, and restored the closed console state.

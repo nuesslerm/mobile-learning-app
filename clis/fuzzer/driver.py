@@ -13,6 +13,19 @@ class DriverError(RuntimeError):
         self.evidence = evidence
 
 
+
+def visible_labels(observation):
+    if isinstance(observation, list):
+        return {row.get("AXLabel") or row.get("AXValue") for row in observation
+                if row.get("visible") and row.get("enabled")}
+    return {row.get(field) for row in observation.get("elements", []) for field in ("label", "text")}
+
+
+def literal_selector(label):
+    special = frozenset(r"\.^$*+?{}[]|()")
+    return "^" + "".join(("\\" if char in special else "") + char for char in label) + "$"
+
+
 class HarnessDriver:
     def __init__(self, wf, platform, device, *, ios_driver=None):
         self.command = [str(wf), platform]

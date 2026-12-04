@@ -3040,7 +3040,7 @@ Output: {"ok","scheme","report","counts":{match,updated,mismatch,missing,errors}
 
 </details>
 
-## ios
+## fuzzer
 
 ### `wf fuzzer`
 
@@ -3053,11 +3053,15 @@ wf fuzzer probe --platform ios --device "$SIMULATOR_UDID" --ios-driver appium --
 ```
 
 ```text
-Usage: wf fuzzer probe --platform browser|ios|android [options]
+Usage: wf fuzzer probe|explore --platform browser|ios|android [options]
 
 Observe a fixture through a platform harness. Optionally open its URL and tap
 one element, then observe again. The result is one JSON object with the
 fuzzer-probe/1 schema and the native harness observations.
+
+Explore uses MiniMax through OpenCode to choose one visible control from
+the approved labels. It reports the chosen action and the result using
+fuzzer-explore/1. Set MINIMAX_API_KEY in the process environment.
 
 Options:
   --device NAME       Attach to a provisioned device or browser session.
@@ -3066,7 +3070,11 @@ Options:
   --open URL          Open the fixture URL before observation.
   --tap-id PATTERN    Tap by test ID.
   --tap-text PATTERN  Tap by text or accessibility label.
+  --goal TEXT         Describe what to reach with explore.
+  --candidate-text T  Approve one visible label for explore. Repeat for more.
 ```
+
+## ios
 
 ### `wf ios`
 

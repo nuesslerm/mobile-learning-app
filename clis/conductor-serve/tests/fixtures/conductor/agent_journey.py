@@ -17,9 +17,9 @@ from uuid import uuid4
 
 from discovery_checkpoints import checkpoint_screen, checkpoints
 from discovery_coverage import observe, read_coverage, route_to_frontier, save_coverage, screen
+from fuzzer.planner import MODEL, InvalidDecision, ask, environment
 
 
-MODEL = "minimax/MiniMax-M3"
 LOADING_STATUS = re.compile(r'^\s*- (?:status|progressbar) (?:"Loading\b|\[ref=e\d+\]: Loading\b)', re.I | re.M)
 BACK_CONTROLS = {"Back", "Go back", "Close", "Home", "Cancel", "Escape"}
 
@@ -35,26 +35,6 @@ WORKSPACE_CHAT_VIEW = """(() => {
 
 class JourneyError(RuntimeError):
     """A diagnostic safe to include in a published synthetic journey report."""
-
-
-class InvalidDecision(ValueError):
-    """The planner did not return a single JSON decision."""
-
-
-def parse_decision(output):
-    parts = []
-    for line in output.splitlines():
-        event = json.loads(line)
-        if event["type"] == "error":
-            raise RuntimeError("OpenCode reported a provider error")
-        if event["type"] == "text":
-            parts.append(event["part"]["text"])
-    answer = "".join(parts).strip()
-    fenced = re.fullmatch(r"```(?:json)?\s*\n(.*?)\n```", answer, re.DOTALL)
-    try:
-        return json.loads(fenced[1] if fenced else answer)
-    except json.JSONDecodeError as error:
-        raise InvalidDecision("Expected one JSON action") from error
 
 
 def decide(goal, snapshot, history, timeout, planner_dir, env, coverage=None):
@@ -93,11 +73,7 @@ def decide(goal, snapshot, history, timeout, planner_dir, env, coverage=None):
             "Use {\"wait\":true} only if the page is loading. "
             + json.dumps({"goal": goal, "screen": snapshot, "coverage": coverage, "recent": history[-6:]})
         )
-    reply = subprocess.run(["opencode", "run", "--format", "json", "--model", MODEL, prompt],
-                           cwd=planner_dir, env=env, text=True, capture_output=True, timeout=timeout)
-    if reply.returncode:
-        raise RuntimeError(f"OpenCode planner exited with {reply.returncode}")
-    choice = parse_decision(reply.stdout)
+    choice = ask(prompt, model=MODEL, directory=planner_dir, environment=env, timeout=timeout)
     if coverage is not None and "composerChoices" in coverage:
         if isinstance(choice, dict) and set(choice) == {"choice"} and isinstance(choice["choice"], str) and choice["choice"] in choices:
             return choice
@@ -130,8 +106,7 @@ def planner(key, task):
 
     with tempfile.TemporaryDirectory(prefix="wf-planner-", dir="/tmp") as directory:
         address = str(Path(directory) / "planner.sock")
-        env = {"HOME": directory, "PATH": os.environ["PATH"], "MINIMAX_API_KEY": key,
-               "OPENCODE_CONFIG_CONTENT": json.dumps({"permission": {"*": "deny"}})}
+        env = environment(directory, key)
         with socketserver.UnixStreamServer(address, Handler) as server:
             thread = Thread(target=server.serve_forever, daemon=True)
             thread.start()
