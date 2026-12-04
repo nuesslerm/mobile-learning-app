@@ -293,10 +293,18 @@ def main():
                 inputs = [item["text"] for item in params["input"] if item["type"] == "text"]
                 context = r"(?:<system_instruction>\n.*?\n</system_instruction>\n\n)*"
                 assert len(inputs) == 1 and re.fullmatch(context + re.escape(expected["prompt"]), inputs[0], re.S), repr(inputs)
-                assert params.get("model") == expected["model"]
+                assert params.get("model") == expected["model"], repr(params.get("model"))
                 if "effort" in expected:
-                    assert params.get("effort") == expected["effort"]
-                    assert (params.get("serviceTier") == "fast") == expected["fast"]
+                    assert params.get("effort") == expected["effort"], repr(params.get("effort"))
+                    assert (params.get("serviceTier") == "fast") == expected["fast"], repr(params.get("serviceTier"))
+                if "mode" in expected:
+                    mode = (params.get("collaborationMode") or {}).get("mode", "default")
+                    assert mode == expected["mode"], repr(mode)
+                    sandbox = (params.get("sandboxPolicy") or {}).get("type")
+                    if expected["verifySandbox"]:
+                        assert (sandbox == "readOnly") == (mode == "plan")
+                    with (HOME / "shortcut-sandbox.jsonl").open("a") as out:
+                        out.write(json.dumps(sandbox) + "\n")
                 assert not prior or prior == [thread_id]
                 with log.open("a") as out:
                     out.write(thread_id + "\n")

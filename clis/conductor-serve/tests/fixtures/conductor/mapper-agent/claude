@@ -27,7 +27,9 @@ if args[:2] == ["auth", "status"]:
     emit({"loggedIn": True, "authMethod": "claude.ai", "email": "fixture@example.test", "subscriptionType": "pro"})
     raise SystemExit(0)
 
-session = "00000000-0000-4000-8000-000000000650"
+controls = log.with_name("claude-controls.json")
+expected_controls = json.loads(controls.read_text()) if controls.is_file() else None
+session = str(uuid4()) if expected_controls else "00000000-0000-4000-8000-000000000650"
 if "--session-id" in args:
     session = args[args.index("--session-id") + 1]
 if "--resume" in args:
@@ -35,24 +37,46 @@ if "--resume" in args:
 model = "claude-sonnet-4-6"
 reply = "Fixture reported Claude usage."
 usage = {"input_tokens": 30000, "cache_read_input_tokens": 5500, "cache_creation_input_tokens": 0, "output_tokens": 500}
+permission = args[args.index("--permission-mode") + 1] if "--permission-mode" in args else "default"
+selected_model = args[args.index("--model") + 1] if "--model" in args else None
+fast = json.loads(args[args.index("--settings") + 1]).get("fastMode", False) if expected_controls and "--settings" in args else False
 for line in sys.stdin:
     request = json.loads(line)
     kind = request.get("type")
     if kind == "control_request":
+        if request.get("request", {}).get("subtype") == "set_permission_mode":
+            permission = request["request"]["mode"]
+        if request.get("request", {}).get("subtype") == "set_model":
+            selected_model = request["request"].get("model")
         emit({"type": "control_response", "response": {"subtype": "success", "request_id": request["request_id"],
               "response": {"commands": [], "agents": [], "models": [], "account": {"subscriptionType": "pro"}}}})
     if kind != "user":
         continue
     content = request["message"]["content"]
     prompt = "Send to the selected Claude fixture."
-    if os.environ.get("WF_CONDUCTOR_FIXTURE_STOCK_CLAUDE_USAGE") == "1":
+    if expected_controls:
+        receipt = log.with_name("claude-controls-turns.jsonl")
+        index = len(receipt.read_text().splitlines()) if receipt.is_file() else 0
+        prompt, model, _, _ = expected_controls[index]
+        text = content if isinstance(content, str) else "\n".join(part["text"] for part in content if part["type"] == "text")
+        context = r"(?:<system_instruction>\n.*?\n</system_instruction>\n\n)*"
+        assert re.fullmatch(context + re.escape(prompt), text, re.S), repr(text)
+        if selected_model is not None:
+            assert selected_model.removeprefix("claude-") == model, selected_model
+        mode = "default" if permission in ("default", "bypassPermissions") else permission
+        with receipt.open("a") as out:
+            out.write(json.dumps({"prompt": prompt, "model": model, "observedModel": selected_model,
+                                  "mode": mode, "fast": fast, "session": session}) + "\n")
+        reply = f"Fixture verified control {index + 1}."
+    elif os.environ.get("WF_CONDUCTOR_FIXTURE_STOCK_CLAUDE_USAGE") == "1":
         text = content if isinstance(content, str) else "\n".join(part["text"] for part in content if part["type"] == "text")
         system_context = r"(?:<system_instruction>\n.*?\n</system_instruction>\n\n)*"
         assert re.fullmatch(system_context + re.escape(prompt), text, re.S)
     else:
         assert args[args.index("--model") + 1] == "sonnet-4-6"
         assert content == [{"type": "text", "text": prompt}]
-    mark("sonnet-4-6")
+    if not expected_controls:
+        mark("sonnet-4-6")
     emit({"type": "system", "subtype": "init", "cwd": str(Path.cwd()), "session_id": session, "model": model,
           "permissionMode": "default", "tools": [], "mcp_servers": [], "slash_commands": [], "uuid": str(uuid4())})
     emit({"type": "assistant", "message": {"id": "msg_fixture_usage", "type": "message", "role": "assistant",

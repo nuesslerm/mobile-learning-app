@@ -23,6 +23,8 @@ from urllib.parse import urlsplit
 
 import composer_attachments_fixture as composer_attachments
 import composer_controls_fixture as composer_controls_proof
+import claude_controls_fixture as claude_controls_proof
+import codex_controls_fixture as codex_controls_proof
 import fixture_http
 from fixture_process import renderer_input, run_fixture
 import issue_picker_fixture as issue_picker
@@ -217,6 +219,8 @@ def main():
     scenarios.add_argument("--assistant-fork", action="store_true")
     scenarios.add_argument("--workspace-fork", action="store_true")
     scenarios.add_argument("--claude-usage", action="store_true")
+    scenarios.add_argument("--claude-controls", action="store_true")
+    scenarios.add_argument("--codex-controls", action="store_true")
     scenarios.add_argument("--approval-settings", action="store_true")
     scenarios.add_argument("--composer-controls", action="store_true")
     scenarios.add_argument("--codex-loadout", choices=LOADOUT_MODES)
@@ -280,8 +284,12 @@ def main():
         shutil.copy2(HERE / provider_fixture / "codex", agent)
         if args.mcp_status:
             (agent / "mcp-status-mode").write_text(args.mcp_status)
-        if args.claude_usage or args.approval_settings or args.composer_controls or args.codex_loadout == "replace-agent":
+        if args.claude_usage or args.claude_controls or args.approval_settings or args.composer_controls or args.codex_loadout == "replace-agent":
             shutil.copy2(HERE / "mapper-agent/claude", agent)
+        if args.claude_controls:
+            claude_controls_proof.configure(agent)
+        if args.codex_controls:
+            codex_controls_proof.configure(agent, mapper=True)
         if args.approval_settings or args.composer_controls:
             (agent / "claude-signed-out").touch()
         if args.closed_transcript or args.assistant_fork or args.workspace_fork:
@@ -375,7 +383,7 @@ def main():
         ], {"C1_FIXTURE_EXEC_SECRET": shared_secret, "GIT_CONFIG_NOSYSTEM": "1", "PATH": os.pathsep.join((str(agent), env["PATH"]))})
         ready(executor, "executor", rb'"event"\s*:\s*"(attached)"')
         account_fixture = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Account))
-        account_fixture.model_favorites = args.claude_usage or args.approval_settings or args.composer_controls or bool(args.codex_loadout)
+        account_fixture.model_favorites = args.claude_usage or args.claude_controls or args.codex_controls or args.approval_settings or args.composer_controls or bool(args.codex_loadout)
         account_fixture.issue_provider = issue_picker.IssueProvider(args.issue_picker) if args.issue_picker else None
         account_fixture.snippets = snippet_fixture.Snippets(args.snippets) if args.snippets else None
         account_fixture.loadout_share = LoadoutShare() if args.codex_loadout == "share" else None
@@ -391,6 +399,8 @@ def main():
             favorites = codex_loadout_favorites(args.codex_loadout)
             if args.claude_usage:
                 favorites[1] = ("claude", "sonnet-4-6")
+            if args.claude_controls:
+                favorites = claude_controls_proof.FAVORITES
             configure_model_favorites(homes["native"], native_db, agent, f"http://{account_addr}", favorites)
 
         native_token = secrets.token_hex(32)
@@ -430,6 +440,10 @@ def main():
             workflow = "mapper-workspace-fork"
         if args.claude_usage:
             workflow = "mapper-claude-usage"
+        if args.claude_controls:
+            workflow = "mapper-claude-controls"
+        if args.codex_controls:
+            workflow = "mapper-codex-controls"
         if args.approval_settings:
             workflow = "mapper-approval-settings"
         if args.composer_controls:
@@ -496,7 +510,10 @@ def main():
         scripted_tabs = None
         scripted_workspaces = None
         scripted_loadout = None
-        capture_kind = "mcp" if args.mcp_status else "composer-controls" if args.composer_controls else None
+        capture_kind = (
+            "mcp" if args.mcp_status else "composer-controls" if args.composer_controls
+            else "claude-controls" if args.claude_controls else "codex-controls" if args.codex_controls else None
+        )
         for label in ("scripted", "reopened"):
             native, native_port = start_native("native-" + label)
             gateway, listener = gateway_at("gateway-" + label, native_port)
@@ -509,7 +526,7 @@ def main():
             if args.mcp_status:
                 journey = f"mcp-status-{args.mcp_status}.lua"
             controller = None
-            if (args.file_tree or args.file_mentions or args.composer_attachments or args.issue_picker == "plain" or args.voice or args.snippets in ("personal", "team")) and label == "scripted":
+            if (args.file_tree or args.file_mentions or args.composer_attachments or args.issue_picker == "plain" or args.voice or args.codex_controls or args.snippets in ("personal", "team")) and label == "scripted":
                 controller = f"{workflow}.mjs"
             scripted_prepare = attachment_prepare if attachment_config else share_prepare
             command = [str(binaries / "wf"), "mimic", "conductor", "run", "mapper", str(fixture), str(HERE / journey),
@@ -693,13 +710,24 @@ def main():
                     assert chats == scripted_tabs
                     composer_controls_proof.verify_unshared_draft(rows)
                 (output / f"{label}-proof.json").write_text(json.dumps(proof) + "\n")
+            if args.claude_controls or args.codex_controls:
+                status_fixture = claude_controls_proof if args.claude_controls else codex_controls_proof
+                proof = claude_controls_proof.verify_provider(agent, require_model=True) if args.claude_controls else codex_controls_proof.verify_provider(agent)
+                chats = open_tab_state(native_db, state, provider_turns=4 if args.claude_controls else 2)
+                if label == "scripted":
+                    scripted_tabs = chats
+                    rows = [json.loads(line) for line in (corpus / "interactions.jsonl").read_text().splitlines()]
+                    proof.update(status_fixture.verify_capture(rows))
+                else:
+                    assert chats == scripted_tabs
+                (output / f"{label}-proof.json").write_text(json.dumps(proof) + "\n")
 
         if args.tab_reset:
             assert not (agent / "turns.log").exists()
             print(json.dumps({"ok": True, "tabReset": True, "chats": 3, "providerTurns": 0,
                               "reopenedAfterGatewayRestart": True}), flush=True)
             return
-        if args.composer_controls:
+        if args.composer_controls or args.claude_controls or args.codex_controls:
             print(json.dumps({"ok": True, **proof, "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if args.queue_resume:

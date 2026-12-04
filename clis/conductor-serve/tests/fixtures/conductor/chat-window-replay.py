@@ -19,6 +19,8 @@ from uuid import uuid4
 
 import composer_attachments_fixture as composer_attachments
 import composer_controls_fixture as composer_controls_proof
+import claude_controls_fixture as claude_controls_proof
+import codex_controls_fixture as codex_controls_proof
 from claude_usage_fixture import verify_usage_capture, verify_usage_turns
 from discovery_checkpoints import ConductorState, FixtureState, checkpoints
 from discovery_coverage import merge_coverage, read_coverage, save_coverage, summarize_route
@@ -313,11 +315,13 @@ def run(mode, args, cassette, attempt=None):
     todo_mention = getattr(args, "todo_mention", False)
     voice = getattr(args, "voice", False)
     claude_usage = getattr(args, "claude_usage", False)
+    claude_controls = getattr(args, "claude_controls", False)
+    codex_controls = getattr(args, "codex_controls", False)
     approval_settings = getattr(args, "approval_settings", False)
     composer_controls = getattr(args, "composer_controls", False)
     draft_restart = getattr(args, "draft_restart", False)
     codex_loadout = getattr(args, "codex_loadout", None)
-    model_favorites = claude_usage or approval_settings or composer_controls or bool(codex_loadout)
+    model_favorites = claude_usage or claude_controls or codex_controls or approval_settings or composer_controls or bool(codex_loadout)
     file_tree = getattr(args, "file_tree", False)
     attachments = getattr(args, "composer_attachments", False)
     terminal_history = getattr(args, "terminal_history", False)
@@ -358,10 +362,10 @@ def run(mode, args, cassette, attempt=None):
                     git(repository, "worktree", "remove", "--force", str(path))
 
         stack.callback(cleanup)
-        stream_turn = attempt is None and not (queue_resume or terminal_history or stock_claude_retry or stock_claude_queue or mcp or assistant_fork or approval_settings or composer_controls or draft_restart)
+        stream_turn = attempt is None and not (queue_resume or terminal_history or stock_claude_retry or stock_claude_queue or mcp or assistant_fork or approval_settings or composer_controls or draft_restart or claude_controls or codex_controls)
         model = {"default_model": "gpt-5.6-terra"} if terra_default else {}
         seed_profile(fixture, repository, args.repository, queue_resume or composer or stock_claude_queue,
-                     stream_turn=stream_turn or assistant_fork or approval_settings or composer_controls, **model)
+                     stream_turn=stream_turn or assistant_fork or approval_settings or composer_controls or claude_controls or codex_controls, **model)
         if terra_default:
             (fixture / "native/fixture-agent/verify-terra-default").touch()
         if file_tree:
@@ -399,7 +403,7 @@ def run(mode, args, cassette, attempt=None):
             (agent / "closed-transcript").touch()
             (agent / "stock-profile").touch()
         state_context = FixtureState(fixture / "native/conductor.db", repository, worktrees, pinned_commit, git)
-        seeded_checkout = composer_controls_proof.seed_draft_workspace(state_context) if draft_restart or composer_controls else None
+        seeded_checkout = composer_controls_proof.seed_draft_workspace(state_context) if draft_restart or composer_controls or claude_controls or codex_controls else None
         if stock_claude_retry or stock_claude_queue:
             from claude_retry_fixture import configure
 
@@ -458,6 +462,11 @@ def run(mode, args, cassette, attempt=None):
             favorites = codex_loadout_favorites(codex_loadout)
             if claude_usage:
                 favorites[1] = ("claude", "sonnet-4-6")
+            if claude_controls:
+                favorites = claude_controls_proof.FAVORITES
+                claude_controls_proof.configure(agent)
+            if codex_controls:
+                codex_controls_proof.configure(agent)
             configure_model_favorites(fixture / "native", fixture / "native/conductor.db", agent,
                                       account_origin, favorites)
             if codex_loadout:
@@ -480,7 +489,7 @@ def run(mode, args, cassette, attempt=None):
                 rules = {**rules, "rules": [*rules["rules"], *TERMINAL_PATH_RULES]}
             if todo_mention:
                 rules = {**rules, "rules": [*rules["rules"], todo_fixture.TODO_PATH_RULE]}
-            if snippets:
+            if snippets or claude_controls or codex_controls:
                 rules = {**rules, "rules": [*rules["rules"],
                                           {"kind": "volatile-string", "keys": {"launchPrefix": "<launch-time>"}}]}
             if file_tree:
@@ -500,12 +509,14 @@ def run(mode, args, cassette, attempt=None):
                 "--set", cassette, "--reply-path",
                 f"/fixture/trial={trial},/fixture/conductor={fixture},/fixture/reference={args.repository.parent}",
             ]
+            if claude_controls or codex_controls:
+                mode_options[-1] += f",/fixture/conductor/renderer/={fixture.resolve() / 'renderer'}/"
             if terminal_attachment:
                 mode_options[-1] += f",/fixture/conductor/native/={fixture.resolve() / 'native'}/"
         if assistant_fork or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments or issues or link_context or todo_mention or voice or snippets or draft_restart:
             composer_ready = (HERE / "mapper-composer-ready.js").read_text()
             expression = f"({expression}) && ({composer_ready})"
-        if snippets == "team" or composer_controls or draft_restart:
+        if snippets == "team" or seeded_checkout:
             session_reads = (HERE / "workspace-session-reads.js").read_text()
             expression = f"({expression}) && ({session_reads})"
         if seeded_checkout:
@@ -556,6 +567,10 @@ def run(mode, args, cassette, attempt=None):
             script = HERE / "mapper-assistant-fork-scripted.lua"
         if claude_usage:
             script = HERE / "mapper-claude-usage-scripted.lua"
+        if claude_controls:
+            script = HERE / "mapper-claude-controls-scripted.lua"
+        if codex_controls:
+            script = HERE / "mapper-codex-controls-scripted.lua"
         if approval_settings:
             script = HERE / "mapper-approval-settings-scripted.lua"
         if composer_controls:
@@ -610,7 +625,7 @@ def run(mode, args, cassette, attempt=None):
         if mcp and not stock_mcp:
             environment["WF_CONDUCTOR_FIXTURE_MCP_CREATE"] = "1"
             environment["WF_CONDUCTOR_FIXTURE_ONE_CHAT"] = "1"
-        if composer_controls:
+        if composer_controls or claude_controls or codex_controls:
             environment["WF_CONDUCTOR_FIXTURE_OPEN_CHAT"] = "1"
         if attempt:
             environment = {name: os.environ[name] for name in
@@ -660,6 +675,10 @@ def run(mode, args, cassette, attempt=None):
                     inputs = controller.enter_context(renderer_input(
                         HERE / "mapper-voice.mjs", fixture, args.out / f"{mode}-voice-inputs.jsonl",
                     ))
+                if codex_controls:
+                    inputs = controller.enter_context(renderer_input(
+                        HERE / "mapper-codex-controls.mjs", fixture, args.out / f"{mode}-codex-inputs.jsonl",
+                    ))
                 if issues == "plain":
                     inputs = controller.enter_context(renderer_input(
                         HERE / "mapper-issue-picker.mjs", fixture,
@@ -667,7 +686,8 @@ def run(mode, args, cassette, attempt=None):
                     ))
                 timeout = attempt.get("discovery", {}).get("seconds", 360) + 120 if attempt else 150
                 result = run_fixture(command, stdout=report, timeout=timeout, env=environment)
-                if (file_tree or attachments or issues or link_context or todo_mention or voice or snippets) and result.returncode:
+                if (file_tree or attachments or issues or link_context or todo_mention or voice or snippets
+                        or claude_controls or codex_controls) and result.returncode:
                     error = fixture / "native/fixture-agent/fixture-error.log"
                     if error.is_file():
                         print(error.read_text(), file=sys.stderr, end="")
@@ -702,6 +722,12 @@ def run(mode, args, cassette, attempt=None):
         if claude_usage:
             counts = verify_usage_turns(fixture / "native/fixture-agent", mode)
             (args.out / f"{mode}-proof.json").write_text(json.dumps(counts) + "\n")
+        if claude_controls:
+            proof = claude_controls_proof.verify_provider(fixture / "native/fixture-agent", offline=(mode == "replay"))
+            (args.out / f"{mode}-proof.json").write_text(json.dumps(proof) + "\n")
+        if codex_controls:
+            proof = codex_controls_proof.verify_provider(fixture / "native/fixture-agent", offline=(mode == "replay"))
+            (args.out / f"{mode}-proof.json").write_text(json.dumps(proof) + "\n")
         if approval_settings:
             agent = fixture / "native/fixture-agent"
             if (agent / "turns.log").exists() or (agent / "claude-user.log").exists():
@@ -1181,6 +1207,8 @@ def main():
     parser.add_argument("out", type=Path, help="new directory for the reference, replay and cassette")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--claude-usage", action="store_true", help="compare Sonnet tab switches and context usage on stock and replay")
+    modes.add_argument("--claude-controls", action="store_true", help="compare Sonnet Plan and Opus Fast on stock and replay")
+    modes.add_argument("--codex-controls", action="store_true", help="compare Codex settings shortcuts on stock and replay")
     modes.add_argument("--approval-settings", action="store_true", help="compare provider settings and saved approval choices")
     modes.add_argument("--composer-controls", action="store_true", help="compare composer menus and the unsent draft")
     modes.add_argument("--draft-restart", action="store_true", help="compare multiline draft persistence after stock and replay restarts")
@@ -1257,11 +1285,15 @@ def main():
         annotate_terminal_capture(cassette, replay_cassette, terminals=1 if args.current_terminal else 2)
         subprocess.run(["wf", "mimic", "verify", replay_cassette, "--files"], check=True)
         cassette = replay_cassette
-    if args.claude_usage or args.approval_settings or args.codex_loadout or args.composer_controls:
+    if args.claude_usage or args.claude_controls or args.codex_controls or args.approval_settings or args.codex_loadout or args.composer_controls:
         derived = args.out / "model-replay-cassette"
         if args.codex_loadout:
             def verify(rows):
                 verify_loadout_capture(rows, args.codex_loadout)
+        elif args.claude_controls:
+            verify = claude_controls_proof.verify_capture
+        elif args.codex_controls:
+            verify = codex_controls_proof.verify_capture
         elif args.composer_controls:
             verify = composer_controls_proof.verify_capture
         else:

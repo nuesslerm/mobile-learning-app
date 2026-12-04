@@ -5250,3 +5250,9 @@ One local stock, offline and RCA journey, zero planner calls. The stock and offl
 ### 2026-12-04 — Replay multiline draft persistence across a cold restart
 
 One local stock and offline run, zero planner calls. Both entered a two-line draft in eight inputs, with 9.3 s of stock renderer time and 9.1 s offline. Each cold restart passed two inputs in 1.0 s. The cold stock fixture records targeted reads of the two known sessions, the workspace and the renderer cache. Replay serves those requests from the cassette so startup timing can vary while the draft remains in the same profile.
+
+### 2026-12-04 — Compare Sonnet Plan and Opus Fast in one journey
+
+One local journey per mode, zero planner calls. The 40-input Claude case took 17.4 s on stock and 25.5 s offline. RCA took 19.3 s plus 1.5 s for restart. Keep model capability and both settings transitions together to verify four delivered prompts and both chat identities in one run. Replay restores renderer paths with their resolved macOS spelling to match recorded event writes.
+
+The Codex shortcut case took 9.9 s on stock and 13.8 s offline for 18 inputs plus five trusted key presses each. RCA took 11.6 s plus 1.0 s for restart. Keep effort, Fast and Plan in one two-turn case so the provider can verify the exact settings sequence on a single thread.
