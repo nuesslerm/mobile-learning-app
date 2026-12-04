@@ -1,4 +1,4 @@
-"""Portable Electron discovery checkpoints. App adapters own state and screen semantics."""
+"""Reusable discovery checkpoints. App adapters own state and screen semantics."""
 
 from hashlib import sha256
 import json

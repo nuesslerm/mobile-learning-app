@@ -7,8 +7,8 @@ import sqlite3
 import sys
 from uuid import uuid4
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parents[3] / "mimic/cli/src/electron"))
-import checkpoints
+sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+from fuzzer import checkpoints
 from discovery_coverage import screen
 
 

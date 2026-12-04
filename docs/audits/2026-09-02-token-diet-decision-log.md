@@ -5334,3 +5334,7 @@ One shell check entered the checkout, resolved both release binaries, ran Mimic 
 ### 2026-12-04 — Preview and trace Mimic setup grants
 
 The eight iOS flows took 1.86 s and the transparent grant test took 0.12 s, with zero planner calls. The fixtures verified the preview precedes sudo, the exact rule appears after installation, and stdout contains the JSON result. Keep the setup narrative on stderr so CI and other callers can continue reading JSON.
+
+### 2026-12-05 — Extract shared fuzzer checkpoint and coverage logic
+
+One replay of the four Conductor discovery recovery flows took 1.27 s before extraction and 1.23 s after extraction, with zero live model calls in both runs. Keep the existing checkpoint and coverage formats as the shared library moves out of Mimic and the Conductor fixture.
