@@ -5282,3 +5282,7 @@ One accepted local journey per mode, zero planner calls. Navigation and discard 
 ### 2026-12-04 — Compare same-chat Retry and transcript handoff
 
 One accepted local journey per mode, zero planner calls. Codex Retry took 10.5 s stock, 10.9 s offline and 11.3 s on RCA, plus 1.0 s to reopen. Sonnet Retry took 9.7 s stock, 11.5 s offline and 11.6 s on RCA, plus 1.1 s to reopen. Codex transcript handoff took 14.7 s stock, 16.5 s offline and 17.5 s on RCA. Stock and RCA reopened in 1.3 s and 1.4 s. Reuse the stock cassette when changing replay checks. Keep error visibility, exact prompt delivery and the reopened chat in the same comparison so a successful click cannot hide a rejected Retry or missing history row.
+
+### 2026-12-04 — Compare Codex plan approval
+
+One accepted local journey per mode, zero planner calls. Stock took 10.8 s, offline replay took 11.1 s and RCA took 10.7 s plus 1.1 s to reopen. All three live journeys used 12 inputs. Hold the implementation behind the recorded approval response so playback keeps the same user decision even when the renderer takes longer to expose the button.

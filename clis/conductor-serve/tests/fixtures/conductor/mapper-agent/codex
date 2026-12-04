@@ -271,6 +271,9 @@ def main():
             if plan_approval:
                 mode = params["collaborationMode"]["mode"]
                 inputs = [item["text"] for item in params["input"] if item["type"] == "text"]
+                if (HOME / "stock-plan-approval").exists():
+                    context = r"\A(?:<system_instruction>\n.*?\n</system_instruction>\n\n)+"
+                    inputs = [re.sub(context, "", text, flags=re.S) for text in inputs]
                 with (HOME / "plan-inputs.log").open("a") as log:
                     log.write(json.dumps({"mode":mode,"thread":thread_id}) + "\n")
                 if mode == "plan":

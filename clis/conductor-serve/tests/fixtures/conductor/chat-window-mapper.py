@@ -24,6 +24,7 @@ from urllib.parse import urlsplit
 import composer_attachments_fixture as composer_attachments
 import composer_controls_fixture as composer_controls_proof
 import agent_retry_fixture
+import plan_approval_fixture
 import claude_controls_fixture as claude_controls_proof
 import codex_controls_fixture as codex_controls_proof
 import fixture_http
@@ -541,7 +542,8 @@ def main():
             else "claude-controls" if args.claude_controls else "codex-controls" if args.codex_controls
             else "queue-scope" if args.queue_scope else "steering" if args.steering
             else "queue-delivery" if args.queue_delivery else "queue-failure" if args.queue_failure
-            else "agent-retry" if args.agent_retry else None
+            else "agent-retry" if args.agent_retry
+            else "plan-approval" if args.plan_approval else None
         )
         for label in ("scripted", "reopened"):
             native, native_port = start_native("native-" + label)
@@ -736,6 +738,9 @@ def main():
                         assert len(prompts) == 2 and all(chat == active for chat, _ in prompts)
                         verify_queue_scope(corpus, active=active, reopened=label == "reopened")
 
+            if args.plan_approval:
+                plan_approval_fixture.verify_wire(corpus, reopened=label == "reopened")
+
             if args.agent_retry:
                 count = 3 if args.agent_retry == "new-chat" else 2
                 tabs = open_tab_state(native_db, state, provider_turns=2, chat_count=count)
@@ -865,9 +870,7 @@ def main():
             with contextlib.closing(sqlite3.connect(state)) as db:
                 assert db.execute("SELECT chat,finished FROM tracks").fetchall() == [(active, 1)]
                 assert db.execute("SELECT method,params FROM approvals").fetchall() == [("exitPlanMode", None)]
-            receipts = [json.loads(line) for line in (agent / "plan-inputs.log").read_text().splitlines()]
-            assert [receipt["mode"] for receipt in receipts] == ["plan", "default"]
-            assert receipts[0]["thread"] == receipts[1]["thread"]
+            plan_approval_fixture.verify_provider(agent)
             workspaces, _ = workspace_chat_state(native_db)
             (_, path), = workspaces
             workspace = Path(path).resolve(strict=True)

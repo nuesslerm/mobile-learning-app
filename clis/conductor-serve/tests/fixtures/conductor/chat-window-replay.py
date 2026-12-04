@@ -23,6 +23,7 @@ import claude_controls_fixture as claude_controls_proof
 import codex_controls_fixture as codex_controls_proof
 from claude_usage_fixture import verify_usage_capture, verify_usage_turns
 import agent_retry_fixture
+import plan_approval_fixture
 from discovery_checkpoints import ConductorState, FixtureState, checkpoints
 from discovery_coverage import merge_coverage, read_coverage, save_coverage, summarize_route
 import fixture_http
@@ -339,6 +340,7 @@ def run(mode, args, cassette, attempt=None):
     queue_failure = getattr(args, "queue_failure", False)
     stock_queue_scope = getattr(args, "stock_queue_scope", False)
     agent_retry = getattr(args, "agent_retry", None)
+    plan_approval = getattr(args, "plan_approval", False)
     stock_claude_retry = getattr(args, "stock_claude_retry", False) or agent_retry == "claude"
     stock_claude_queue = getattr(args, "stock_claude_queue", False)
     stock_mcp = getattr(args, "stock_mcp", None)
@@ -377,6 +379,9 @@ def run(mode, args, cassette, attempt=None):
                      stream_turn=stream_turn or assistant_fork or approval_settings or composer_controls or claude_controls or codex_controls, **model)
         if terra_default:
             (fixture / "native/fixture-agent/verify-terra-default").touch()
+        if plan_approval:
+            (fixture / "native/fixture-agent/plan-approval").touch()
+            (fixture / "native/fixture-agent/stock-plan-approval").touch()
         if file_tree:
             agent = fixture / "native/fixture-agent"
             (agent / "file-tree").touch()
@@ -604,6 +609,8 @@ def run(mode, args, cassette, attempt=None):
             script = HERE / "mapper-codex-controls-scripted.lua"
         if approval_settings:
             script = HERE / "mapper-approval-settings-scripted.lua"
+        if plan_approval:
+            script = HERE / "mapper-plan-approval-scripted.lua"
         if composer_controls:
             script = HERE / "mapper-composer-controls-scripted.lua"
         if draft_restart:
@@ -895,6 +902,8 @@ def run(mode, args, cassette, attempt=None):
             verify_steering_provider(fixture / "native/fixture-agent", steering, offline=mode == "replay")
             if mode == "reference":
                 verify_steering_capture(cassette, steering)
+        if plan_approval:
+            plan_approval_fixture.verify_provider(fixture / "native/fixture-agent", offline=mode == "replay")
         if agent_retry:
             agent_retry_fixture.verify_provider(fixture / "native/fixture-agent", agent_retry, offline=mode == "replay")
             if mode == "reference":
@@ -1294,6 +1303,7 @@ def main():
     modes.add_argument("--queue-scope", action="store_true", help="compare two-tab queue isolation on stock and replay")
     modes.add_argument("--stock-queue-scope", action="store_true", help="record native queue isolation across two chat tabs")
     modes.add_argument("--stock-claude-retry", action="store_true", help="record retry of a failed stock Claude turn")
+    modes.add_argument("--plan-approval", action="store_true", help="compare stock and offline Codex plan approval")
     modes.add_argument("--agent-retry", choices=agent_retry_fixture.MODES, help="compare terminal errors and Retry")
     modes.add_argument("--stock-claude-queue", action="store_true", help="record Stop and Resume on a stock Claude queue")
     modes.add_argument("--stock-mcp", choices=("configured", "error"), help="record stock Codex MCP status and Refresh")
@@ -1346,6 +1356,11 @@ def main():
         fixture_http.verify("reference", args.out, "issue")
     if args.terminal_history or args.stock_queue_scope or args.stock_claude_retry or args.stock_claude_queue or args.stock_mcp or args.stock_assistant_fork:
         return
+    if args.plan_approval:
+        derived = args.out / "plan-approval-replay-cassette"
+        plan_approval_fixture.prepare_replay(cassette, derived)
+        subprocess.run(["wf", "mimic", "verify", derived, "--files"], check=True)
+        cassette = derived
     if args.queue_delivery:
         derived = args.out / "queue-delivery-replay-cassette"
         queue_delivery_replay(cassette, derived)

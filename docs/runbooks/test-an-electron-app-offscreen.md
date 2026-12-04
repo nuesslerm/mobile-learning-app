@@ -162,6 +162,8 @@ Use `--steering keyboard|keyboard-edit` for queue focus, Escape, Backspace, Ente
 
 Use `--queue-failure` to seed two failed outbox rows after Stop pauses the queue. The renderer fixture intercepts Copy so the Mac clipboard stays untouched and verifies the exact discarded text. Retry restores the other row to ready while paused. Resume dispatches it once on the original thread. The offline leg uses a 35 ms reply quiet interval through `--settle-ms` so the pending launch configuration can return during Resume.
 
+Use `--plan-approval` on the paired replay and mapper commands to verify the Codex proposal and its approval. Replay holds the implementation until the original approval response is sent. The mapper checks the saved plan Markdown and reopens the original proposal and implementation after RCA restarts.
+
 Run `chat-window-replay.py <seed> <repository> <out> --stock-claude-retry` to capture a failed Sonnet 4.6 turn and recovery through Retry in a disposable chat. The scripted Claude process verifies one failure and one completed retry with the exact original prompt in the same provider session. The command verifies the resulting Mimic cassette.
 
 Use `--agent-retry claude` or `--agent-retry codex` on the paired replay and mapper commands to compare the original error and same-chat Retry. Use `--agent-retry new-chat` for the Codex transcript handoff. That journey checks the unsent attachment in the destination and the error in the original chat. The mapper reopens both outcomes after restarting RCA and checks that reopening starts no provider turn.
