@@ -214,6 +214,7 @@ def verify_transcript(database, state, agent, variant, tabs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--transparent", action="store_true", help="route the original app endpoint through the macOS PF lease")
     parser.add_argument("seed", type=Path)
     parser.add_argument("binaries", type=Path)
     parser.add_argument("service", type=Path)
@@ -593,6 +594,8 @@ def main():
                        "--listener", listener, "--account-listener", account_addr, "--offscreen",
                        "--prepare-js", str(scripted_prepare if label == "scripted" else prepare),
                        "--out", str(output / label)]
+            if args.transparent:
+                command.append("--transparent")
             environment = {**os.environ, "WF_CONDUCTOR_FIXTURE_QUOTA": quota}
             if args.plan_handoff_send:
                 environment["WF_CONDUCTOR_FIXTURE_PLAN_HANDOFF_SEND"] = "1"

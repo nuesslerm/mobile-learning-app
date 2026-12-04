@@ -716,6 +716,8 @@ def run(mode, args, cassette, attempt=None):
             "--account-listener", address, *window, *driver, "--prepare-js", prepare, "--out", args.out / mode,
             "--mask", masks, *mode_options,
         ]
+        if getattr(args, "transparent", False):
+            command.append("--transparent")
         environment.pop("SSH_AUTH_SOCK", None)
         try:
             with (args.out / f"{mode}.json").open("w") as report, contextlib.ExitStack() as controller:
@@ -1295,6 +1297,7 @@ def discover(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--transparent", action="store_true", help="route the original app endpoint through the macOS PF lease")
     parser.add_argument("seed", type=Path, help="private pinned seed with a synthetic account")
     parser.add_argument("repository", type=Path, help="synthetic Git repository with a fixture-target branch")
     parser.add_argument("out", type=Path, help="new directory for the reference, replay and cassette")

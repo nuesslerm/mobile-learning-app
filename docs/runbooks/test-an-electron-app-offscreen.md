@@ -49,6 +49,16 @@ jq -e '.ok and (.nativePort == null) and
   (.replay.mismatchCount == 0) and (.replay.upstreamConnections == 0)' "$out/replay.json"
 ~~~
 
+On macOS, add `--transparent` to the record and replay commands to route the fixture through a temporary PF lease. Run `sudo -v` in the Terminal that will start the fixtures. During recording, the address in `transparent.appEndpoint` is the original address chosen by the native companion. Mimic listens at `transparent.proxyEndpoint` and uses a separate loopback source address for its connections back to the companion. Replay and mapper use a reserved app-facing loopback port. In replay, also require `nativePort` to be null and `replay.upstreamConnections` to be zero. The lease removes the temporary redirect and source address when the launcher closes its pipe or the lease expires.
+
+### Transparent routing qualification
+
+The 4 December 2026 Mac qualification on Conductor 0.101.2 preserved the native companion's announced port while keeping Mimic on a separate port. A disposable upstream received two HTTP requests and one WebSocket exchange through the recorder. Offline replay returned all three with zero mismatches and zero upstream connections. An unrelated loopback listener stayed direct, and the original route was restored after normal exit, timeout, and killing the launcher.
+
+The desktop composer scenario passed on stock Conductor and in offline replay with 19 browser steps each. The native companion was stopped during replay. The same fixture passed against the local RCA adapter with 21 steps and passed three more checks after reopening. The cassette file verification and all four video decodes passed. The local bundles are `run-457a59afdd97b865` for stock, `run-4882915c6e34cdbf` for replay, and `run-01eb3625cabf3ef0` and `run-0f7f2a735da4d8ec` for RCA.
+
+HTTPS was tested separately in approved loopback fixtures using Mimic's explicit TLS proxy. All seven TLS flow tests passed, including TLS WebSocket capture and offline replay.
+
 If a replayed reply contains a path the app must open locally, use `--reply-path <fixture-path=local-path>` on replay and mask that local path in matching requests. For a synthetic HTTP origin, use `--reply-path <fixture-path=http://127.0.0.1:port>` and mask the same origin. Remove only the trial worktrees before restoring the fixture or deleting it.
 
 Conductor 0.101.2 passed this record-and-replay pattern for workspace creation, chat creation, a streamed turn, and reopening history. All four used the real Electron renderer with the native companion stopped on replay. The streaming scenario showed two items separately after Send, and workspace creation checked the checkout against its pinned Git commit. See the B3 evidence in [issue #108](https://github.com/nuesslerm/mobile-learning-app/issues/108).

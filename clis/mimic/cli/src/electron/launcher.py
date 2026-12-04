@@ -7,6 +7,7 @@ import plistlib
 import re
 import shutil
 import signal
+import socket
 import struct
 import subprocess
 import sys
@@ -20,6 +21,7 @@ from types import ModuleType
 WF, MIMIC, PROFILE_SOURCE, PATCH_SOURCE, OFFSCREEN_SOURCE, NATIVE_BRIDGE = sys.argv[1:7]
 profile = ModuleType("electron_profile")
 exec(compile(PROFILE_SOURCE, "profile.py", "exec"), profile.__dict__)
+PF_LEASE_SOURCE = os.environ.pop("WF_MIMIC_PF_LEASE_SOURCE", None)
 ASAR = ["pnpm", "--package=@electron/asar@4.3.4", "dlx", "asar"]
 
 
@@ -201,7 +203,7 @@ def prepare_renderer(app, daemon, cdp, expression, opener):
              True if call("eval", expression=expression).get("result") == "true" else None)
 
 
-def browser_journey(app, port_file, session, script, output, publish, env, prepare_js, journey_driver, replay):
+def browser_journey(app, port_file, session, script, output, publish, env, prepare_js, journey_driver, replay, transport=None):
     with ExitStack() as stack:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         cdp = wait_for(app, f"{profile.NAME} renderer", lambda: endpoint(port_file, opener))
@@ -228,6 +230,8 @@ def browser_journey(app, port_file, session, script, output, publish, env, prepa
                 stdout, _ = test.communicate(timeout=0.25)
                 break
             except subprocess.TimeoutExpired as error:
+                if transport is not None:
+                    transport.check()
                 if replay is not None and replay.poll() is not None:
                     return cdp, 2, None
                 if app.poll() is not None:
@@ -237,16 +241,27 @@ def browser_journey(app, port_file, session, script, output, publish, env, prepa
         return cdp, test.returncode, bundle
 
 
-def start_recorder(app, stack, env, session, record_set, masks, trace_live):
+def transparent_lease(stack):
+    module = ModuleType("mimic_pf_lease")
+    exec(compile(PF_LEASE_SOURCE, "pf_lease.py", "exec"), module.__dict__)
+    return stack.enter_context(module.lease(PF_LEASE_SOURCE))
+
+
+def start_recorder(app, stack, env, session, record_set, masks, trace_live, transport=None):
     port = wait_for(app, f"{profile.NAME} native server", lambda: int((session / "native-port").read_text()))
     ready = session / "record-ready"
     command = [MIMIC, "mimic", "proxy", "record", "--set", record_set, "--mask", masks,
                "--upstream", f"http://127.0.0.1:{port}", "--listen", "127.0.0.1:0", "--ready", ready]
+    if transport is not None:
+        command.extend(["--upstream-source", transport.source])
     if trace_live:
         command.extend(["--trace", session / "recording.trace.jsonl"])
     child = stack.enter_context(process(command, env, stdout=subprocess.PIPE))
     listener = wait_for(child, "Mimic recorder", lambda: json.loads(ready.read_text())["listen"])
-    (session / "record-port").write_text(str(port_number(listener)))
+    target = port_number(listener)
+    if transport is not None:
+        transport.redirect(port, target)
+    (session / "record-port").write_text(str(port if transport is not None else target))
     return listener, child
 
 
@@ -277,6 +292,8 @@ def run(args):
         raise ValueError("--settle-ms requires replay mode and a nonnegative delay")
     if (args.mode == "mapper") != (args.listener is not None):
         raise ValueError("--listener is required for mapper")
+    if args.transparent and (not PF_LEASE_SOURCE or (args.mode == "reference" and not args.record_set)):
+        raise ValueError("--transparent requires a recording, replay or mapper run")
     if args.record_set and args.mode != "reference":
         raise ValueError("--record-set requires reference mode")
     if args.reply_path and args.mode != "replay":
@@ -339,6 +356,8 @@ def run(args):
         if args.publish:
             env.setdefault("WF_TEST_RUNS_DIR", str(output.with_name(output.name + "-bundles")))
             env.setdefault("WF_SITE", profile.SLOT)
+        transport = transparent_lease(stack) if args.transparent else None
+        app_port = None
         listener = args.listener
         replay = None
         if args.mode == "replay":
@@ -354,7 +373,13 @@ def run(args):
             listener = wait_for(replay, "Mimic replay", lambda: json.loads(ready.read_text())["listen"])
         if listener is not None:
             port = port_number(listener)
-            env[f"{profile.ENV}_PORT"] = str(port)
+            app_port = port
+            if transport is not None:
+                reservation = stack.enter_context(socket.socket())
+                reservation.bind(("127.0.0.1", 0))
+                app_port = reservation.getsockname()[1]
+                transport.redirect(app_port, port)
+            env[f"{profile.ENV}_PORT"] = str(app_port)
 
         recorder = None
         if args.record_set:
@@ -370,12 +395,14 @@ def run(args):
         try:
             with process(launch, env, graceful=True) as app:
                 if args.record_set:
-                    listener, recorder = start_recorder(app, stack, env, session, args.record_set.resolve(), masks, bool(args.journey_driver))
+                    listener, recorder = start_recorder(app, stack, env, session, args.record_set.resolve(), masks, bool(args.journey_driver), transport)
                 cdp, status, bundle = browser_journey(app, port_file, session, script, output,
-                                                     args.publish, env, prepare_js, args.journey_driver, replay)
+                                                     args.publish, env, prepare_js, args.journey_driver, replay, transport)
         except (OSError, ValueError):
             if not offscreen_error.is_file():
                 raise
+        if transport is not None:
+            transport.check()
         fixture_error = offscreen_error.read_text() if offscreen_error.is_file() else None
         replay_summary = proxy_result(replay) if replay is not None and replay.poll() is not None else None
         if fixture_error and not (replay_summary and replay_summary.get("mismatch_count")):
@@ -387,6 +414,11 @@ def run(args):
         result = {"mode": args.mode, "cdpEndpoint": cdp, "proxyListener": listener,
                   "nativePort": int(native.read_text()) if native.is_file() else None,
                   "report": str(output / "report.json") if valid else None, "exit": status}
+        if transport is not None:
+            result["transparent"] = {
+                "appEndpoint": f"127.0.0.1:{result['nativePort'] if app_port is None else app_port}",
+                "proxyEndpoint": listener,
+            }
         if account_port is not None:
             result["accountListener"] = args.account_listener
         if not valid:
@@ -456,6 +488,7 @@ def main():
     journey.add_argument("--startup-link")
     journey.add_argument("--publish", action="store_true")
     journey.add_argument("--offscreen", action="store_true")
+    journey.add_argument("--transparent", action="store_true")
     args = parser.parse_args(sys.argv[7:])
     os.umask(0o077)
     signal.signal(signal.SIGTERM, interrupt)
