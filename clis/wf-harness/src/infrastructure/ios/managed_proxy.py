@@ -26,7 +26,9 @@ def install_file(path, data, mode, check=None):
             file.flush()
             os.fsync(file.fileno())
             if check:
-                subprocess.run([*check, temporary], check=True, timeout=15)
+                result = subprocess.run([*check, temporary], capture_output=True, text=True, timeout=15)
+                if result.returncode:
+                    raise ValueError(result.stderr.strip() or result.stdout.strip() or "Invalid sudoers rule")
             temporary.replace(path)
         finally:
             temporary.unlink(missing_ok=True)
@@ -105,11 +107,16 @@ def main():
             if not service.strip() or journal.exists():
                 raise ValueError("Name a Mac network service and restore any unfinished session before setup")
             install_file(SWIFT, swift_source.encode(), 0o644)
+            print(f"[mimic setup] Installed {SWIFT} as a root-owned file", file=sys.stderr, flush=True)
             settings(service)
+            print(f"[mimic setup] Verified macOS network service {service!r}", file=sys.stderr, flush=True)
             install_file(HELPER, helper_source.encode(), 0o644)
+            print(f"[mimic setup] Installed {HELPER} as a root-owned file", file=sys.stderr, flush=True)
             install_file(STATE / "service", service.encode(), 0o600)
             rule = f"{owner} ALL=(root) NOPASSWD: /usr/bin/python3 -I {HELPER}\n"
             install_file(SUDOERS, rule.encode(), 0o440, ("/usr/sbin/visudo", "-cf"))
+            print(f"[mimic setup] Validated and installed {SUDOERS}", file=sys.stderr, flush=True)
+            print(f"  {rule.rstrip()}", file=sys.stderr, flush=True)
             result = {"schema": "mimic-proxy-setup/1", "ok": True, "service": service}
             if transparent:
                 try:

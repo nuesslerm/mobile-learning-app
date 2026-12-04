@@ -159,6 +159,13 @@ The key stays in Mimic's process. `gaps.intercepted` counts approved connections
 
 Run `wf mimic setup` on the Mac before the first managed simulator capture. It installs both the transparent desktop helper and the managed simulator helper with one administrator authorization. Use `wf mimic proxy setup` when you only need the simulator helper. The default `wifi` selects the macOS Wi-Fi service. Pass `--service <name>` if the simulator uses a different network service. Setup asks for administrator authentication once for the current account and scopes the helper to that service. On a GitHub-hosted macOS runner with sudo access, pass `--noninteractive` in the job that uses managed capture.
 
+#### Permissions granted by setup
+
+- **Managed simulator proxy.** The helper can point HTTP and HTTPS proxy settings on the selected Mac network service at a loopback listener or restore the original settings from its root-owned journal.
+- **Transparent desktop proxy.** The helper can add a temporary loopback alias and a PF redirect between local TCP ports. It removes both when the lease ends.
+
+Setup previews those scopes before asking for the administrator password. It then traces the installed files, validates each sudoers file, and prints each exact passwordless rule after installing it. The preview and trace go to stderr. Stdout carries the final JSON result.
+
 Pass `--device <UDID> --proxy-service wifi --allow-host-proxy` to explicit record or replay on Wi-Fi. Use the same name you chose at setup for a custom service. The installed helper applies loopback settings and keeps the original HTTP and HTTPS settings in a protected journal. The per-user journal under `$XDG_STATE_HOME/wf/mimic-proxy` (default `~/.local/state/wf/mimic-proxy`) tracks simulator trust and recovery. The ready file is written after both are configured. Complete any active session before installing or changing the selected service.
 
 A normal exit, SIGINT or SIGTERM restores the proxy and removes the newly installed CA. Removing the root restarts a booted simulator so the trust daemon reloads the store. Following a hard kill, run the following with the same state directory, simulator and network service.
@@ -172,6 +179,8 @@ Check `restored` and verify that `wf ios proxy get` returns the same result as b
 The managed simulator listener is loopback-only. The disposable HTTPS and WebSocket client covers enrollment and replay. The managed session flow covers signal handling and crash recovery against a device double. The simulator CA command was also exercised on a fresh iOS simulator. Physical-iPhone proxy setup is a separate checkpoint.
 
 The desktop transparent loopback helper also redirected Safari on a fresh iOS 27 simulator. Safari kept its original local URL and received the test response from the redirected listener. A separate loopback listener stayed direct. Closing the lease restored the original response. On the same simulator, `wf ios proxy get` read the Wi-Fi snapshot, and the scoped trust commands confirmed a test CA was absent, installed, then absent after removal.
+
+The live managed proxy check used the installed helper on the Mac Wi-Fi service. A disposable HTTPS fixture supplied one intercepted response, one unread tunnel and one rejected CA during recording. Replay refused the unapproved destination and matched the approved response with its server stopped, zero mismatches and zero upstream connections. Normal exits restored the original Wi-Fi snapshot and removed the session CAs. After a forced stop, a fresh `wf mimic proxy restore` restored the same settings and removed the replay CA from the simulator. The cassette passed file verification and the sanitized report is `run-18c6f599a2e25294`.
 
 ### Observe an Orca simulator pairing
 

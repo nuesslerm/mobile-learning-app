@@ -85,7 +85,10 @@ def install(source):
         raise ValueError("Run the installer with sudo from the account that will use the helper")
     rule = f"{owner} ALL=(root) NOPASSWD: {' '.join((*PYTHON, INSTALLED_HELPER))}\n"
     install_file(INSTALLED_HELPER, source, 0o644)
+    print(f"[mimic setup] Installed {INSTALLED_HELPER} as a root-owned file", file=sys.stderr, flush=True)
     install_file(SUDOERS_FILE, rule.encode("ascii"), 0o440, ("/usr/sbin/visudo", "-cf"))
+    print(f"[mimic setup] Validated and installed {SUDOERS_FILE}", file=sys.stderr, flush=True)
+    print(f"  {rule.rstrip()}", file=sys.stderr, flush=True)
     print(json.dumps({"schema": "mimic-conductor-setup-transparent/1", "ok": True, "helper": INSTALLED_HELPER}))
 
 

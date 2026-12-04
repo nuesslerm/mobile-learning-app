@@ -519,3 +519,37 @@ fn electron_checkpoint_contract_round_trips_state_and_checks_routes() {
     let output = Command::new("python3").arg("-B").arg(script).output().unwrap();
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
 }
+
+#[test]
+fn given_transparent_setup_when_the_rule_is_installed_then_the_trace_names_the_exact_grant() {
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/electron/pf_lease.py");
+    let script = r#"
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+import json, os, runpy, sys
+from unittest.mock import patch
+
+install = runpy.run_path(sys.argv[1])["install"]
+out, trace = StringIO(), StringIO()
+written = []
+def install_file(path, data, mode, check=None):
+    if check:
+        assert "NOPASSWD" not in trace.getvalue()
+    written.append((path, mode, check))
+with patch.dict(install.__globals__, {"install_file": install_file}), \
+     patch.dict(os.environ, {"SUDO_USER": "fixture"}), patch.object(os, "geteuid", return_value=0), \
+     patch.object(sys, "platform", "darwin"), redirect_stdout(out), redirect_stderr(trace):
+    install(b"fixture")
+assert [item[1] for item in written] == [0o644, 0o440]
+assert written[1][2] == ("/usr/sbin/visudo", "-cf")
+assert "Validated and installed /private/etc/sudoers.d/wf-mimic-loopback" in trace.getvalue()
+assert "fixture ALL=(root) NOPASSWD: /usr/bin/python3 -I /Library/PrivilegedHelperTools/wf-mimic-loopback.py" in trace.getvalue()
+assert json.loads(out.getvalue())["ok"]
+"#;
+    let result = std::process::Command::new("python3")
+        .args(["-I", "-B", "-c", script])
+        .arg(source)
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}

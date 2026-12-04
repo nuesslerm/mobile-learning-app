@@ -122,6 +122,16 @@ def setup(args):
     install = ["/usr/bin/python3", "-I", "-c", source, "--install", args.service, source, swift]
     if args.transparent_helper_source:
         install.append(args.transparent_helper_source)
+    print("Mimic proxy permissions for your macOS account", file=sys.stderr, flush=True)
+    print(f"  Managed simulator proxy on {args.service!r}", file=sys.stderr, flush=True)
+    print("    Changes only HTTP and HTTPS proxy settings on that service.", file=sys.stderr, flush=True)
+    print("    Points them at a loopback listener or restores the saved settings.", file=sys.stderr, flush=True)
+    if args.transparent_helper_source:
+        print("  Transparent desktop proxy", file=sys.stderr, flush=True)
+        print("    Creates a temporary loopback alias and a PF redirect between local TCP ports.", file=sys.stderr, flush=True)
+        print("    Removes the alias and redirect when the lease ends.", file=sys.stderr, flush=True)
+    print("One administrator prompt installs the root-owned helpers and their exact passwordless sudo rules.",
+          file=sys.stderr, flush=True)
     result = subprocess.run([*sudo, *install])
     if result.returncode:
         print(json.dumps({"schema": setup_schema(args), "ok": False,

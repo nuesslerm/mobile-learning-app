@@ -269,12 +269,19 @@ fn given_combined_mimic_setup_when_requested_then_both_installers_use_one_sudo_i
         .join("src/infrastructure/ios/device_network.py");
     let test = r#"
 from argparse import Namespace
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 import runpy, subprocess, sys
 from unittest.mock import patch
 
 setup = runpy.run_path(sys.argv[1])["setup"]
 args = Namespace(service="Wi-Fi", noninteractive=True, transparent_helper_source="transparent fixture")
-with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
+preview = StringIO()
+def authorize(command):
+    assert "Managed simulator proxy on 'Wi-Fi'" in preview.getvalue()
+    assert "Transparent desktop proxy" in preview.getvalue()
+    return subprocess.CompletedProcess(command, 0)
+with patch.object(subprocess, "run", side_effect=authorize) as run, redirect_stderr(preview):
     assert setup(args) == 0
     run.assert_called_once()
     command = run.call_args.args[0]
@@ -283,8 +290,6 @@ with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([]
     assert "def handle(" in command[8] and "func networkProxy(" in command[9]
     assert command[10:] == ["transparent fixture"]
 
-from contextlib import redirect_stdout
-from io import StringIO
 import json, os, stat, tempfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -300,16 +305,19 @@ with tempfile.TemporaryDirectory() as work:
             return Path(work) / path
 
     out = StringIO()
+    trace = StringIO()
     with patch.dict(installer.__globals__, {"STATE": State(), "settings": lambda name: None}), \
          patch.dict(os.environ, {"SUDO_USER": "fixture"}), patch.object(os, "geteuid", return_value=0), \
          patch.object(sys, "platform", "darwin"), patch.object(sys, "argv", ["-c", *command[6:]]), \
-         patch.object(subprocess, "run") as run, redirect_stdout(out):
+         patch.object(subprocess, "run") as run, redirect_stdout(out), redirect_stderr(trace):
         with patch.dict(installer.__globals__, {"install_file": lambda *args: None}):
             installer()
         run.assert_called_once()
         assert run.call_args.args[0] == [
             "/usr/bin/python3", "-I", "-c", "transparent fixture", "--install", "transparent fixture"
         ]
+    assert "Validated and installed /private/etc/sudoers.d/wf-mimic-ios-proxy" in trace.getvalue()
+    assert "fixture ALL=(root) NOPASSWD: /usr/bin/python3 -I /Library/PrivilegedHelperTools/wf-mimic-ios-proxy.py" in trace.getvalue()
     assert json.loads(out.getvalue()) == {
         "schema": "mimic-setup/1", "ok": True, "service": "Wi-Fi", "transparent": True, "managed_proxy": True,
     }

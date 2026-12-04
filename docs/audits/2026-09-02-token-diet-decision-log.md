@@ -5330,3 +5330,7 @@ The setup help returned in 0.18 s with zero planner calls. The iOS setup flow ve
 ### 2026-12-04 — Select checkout CLI builds with mise
 
 One shell check entered the checkout, resolved both release binaries, ran Mimic setup help and returned to the installed copies outside the checkout in 0.42 s. A bootstrap fixture took 0.12 s and verified that an existing installed `wf` stayed intact, a broken sibling link became a regular file, and missing siblings were copied. Both used zero planner calls. Put the checkout path in mise so child processes use the same build and the user bin directory survives checkout removal.
+
+### 2026-12-04 — Preview and trace Mimic setup grants
+
+The eight iOS flows took 1.86 s and the transparent grant test took 0.12 s, with zero planner calls. The fixtures verified the preview precedes sudo, the exact rule appears after installation, and stdout contains the JSON result. Keep the setup narrative on stderr so CI and other callers can continue reading JSON.

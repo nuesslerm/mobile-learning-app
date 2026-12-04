@@ -59,6 +59,11 @@ fn setup_transparent(args: &[String]) -> Option<i32> {
     if !cfg!(target_os = "macos") {
         return finish(schema, Err(fail("transparent mode requires macOS", "run setup on the macOS host")));
     }
+    eprintln!("Mimic proxy permissions for your macOS account");
+    eprintln!("  Transparent desktop proxy");
+    eprintln!("    Creates a temporary loopback alias and a PF redirect between local TCP ports.");
+    eprintln!("    Removes the alias and redirect when the lease ends.");
+    eprintln!("One administrator prompt installs the root-owned helper and its exact passwordless sudo rule.");
     let mut sudo = std::process::Command::new("/usr/bin/sudo");
     if noninteractive {
         sudo.arg("-n");
