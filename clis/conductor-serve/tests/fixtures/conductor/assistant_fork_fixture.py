@@ -23,8 +23,13 @@ TRANSCRIPT_PATH_RULES = [
 ]
 
 
-def verify_fork(database, agent):
+def verify_fork(database, agent, mode):
     log = agent / "transcript-threads.log"
+    if mode == "replay":
+        if log.exists():
+            raise ValueError("Offline assistant-fork replay invoked the fixture provider")
+        return {"providerTurns": 0}
+
     threads = log.read_text().splitlines()
     if len(threads) != 2 or len(set(threads)) != 2:
         raise ValueError("Expected distinct source and destination provider threads")

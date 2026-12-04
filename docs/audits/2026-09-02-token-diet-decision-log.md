@@ -5152,3 +5152,7 @@ One stock capture passed 14 browser inputs in 16.5 s. The fixture verified separ
 ### 2026-12-04 — Match the encoded transcript path in the fork send
 
 Matching the generated folder inside the URL-encoded transcript path let the 14-input offline assistant fork complete in 18.3 s with zero upstream connections and zero provider turns. The fresh fixture replay still diverged on the outbox insert, with a different numeric queue order. Keep the narrow path rule and require a repeatable pass with the recorded outbox state before adding parity credit.
+
+### 2026-12-04 — Preserve the recorded pre-send outbox during replay
+
+One focused unit test reproduced the extra poll receiving a queued row before Send. All 60 proxy-core tests passed after replay began gating snapshots on the recorded inserts they contain. The previously failing assistant-fork cassette then passed with zero mismatches and upstream connections. A fresh stock and replay pair passed all 14 inputs in 16.7 s and 20.1 s with zero live model calls. Keep the guard scoped to the session outbox query and count the two fork rows using the separate RCA restart receipts.

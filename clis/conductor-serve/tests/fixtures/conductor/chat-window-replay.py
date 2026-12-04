@@ -243,7 +243,7 @@ def run(mode, args, cassette, attempt=None):
     stock_claude_retry = getattr(args, "stock_claude_retry", False)
     stock_claude_queue = getattr(args, "stock_claude_queue", False)
     stock_mcp = getattr(args, "stock_mcp", None)
-    stock_assistant_fork = getattr(args, "stock_assistant_fork", False)
+    assistant_fork = getattr(args, "assistant_fork", False) or getattr(args, "stock_assistant_fork", False)
     queue_resume = args.queue_resume or stock_queue_scope
     composer = bool(attempt and attempt["flow"] == "composer-discovery")
     with fixture_directory(prefix="c3-chat-") as temporary, contextlib.ExitStack() as stack:
@@ -271,9 +271,9 @@ def run(mode, args, cassette, attempt=None):
                     git(repository, "worktree", "remove", "--force", str(path))
 
         stack.callback(cleanup)
-        stream_turn = attempt is None and not (queue_resume or terminal_history or stock_claude_retry or stock_claude_queue or stock_mcp or stock_assistant_fork)
-        seed_profile(fixture, repository, args.repository, queue_resume or composer or stock_claude_queue, stream_turn=stream_turn or stock_assistant_fork)
-        if stock_assistant_fork:
+        stream_turn = attempt is None and not (queue_resume or terminal_history or stock_claude_retry or stock_claude_queue or stock_mcp or assistant_fork)
+        seed_profile(fixture, repository, args.repository, queue_resume or composer or stock_claude_queue, stream_turn=stream_turn or assistant_fork)
+        if assistant_fork:
             agent = fixture / "native/fixture-agent"
             (agent / "closed-transcript").touch()
             (agent / "stock-transcript").touch()
@@ -311,7 +311,7 @@ def run(mode, args, cassette, attempt=None):
             expression = f"({bootstrap}) && ({workspace_prepare})"
             cassette.mkdir(mode=0o700)
             rules = RULES
-            if stock_assistant_fork:
+            if assistant_fork:
                 from assistant_fork_fixture import TRANSCRIPT_PATH_RULES
 
                 rules = {**rules, "rules": [*rules["rules"], *TRANSCRIPT_PATH_RULES]}
@@ -323,7 +323,7 @@ def run(mode, args, cassette, attempt=None):
                 "--set", cassette, "--reply-path",
                 f"/fixture/trial={trial},/fixture/conductor={fixture},/fixture/reference={args.repository.parent}",
             ]
-        if stock_assistant_fork:
+        if assistant_fork:
             composer_ready = (HERE / "mapper-composer-ready.js").read_text()
             expression = f"({expression}) && ({composer_ready})"
         prepare = trial / "prepare.js"
@@ -339,7 +339,7 @@ def run(mode, args, cassette, attempt=None):
             script = HERE / "terminal-history.lua"
         if stock_mcp:
             script = HERE / f"mcp-status-{stock_mcp}.lua"
-        if stock_assistant_fork:
+        if assistant_fork:
             script = HERE / "mapper-assistant-fork-scripted.lua"
         driver = []
         window = ["--offscreen"]
@@ -424,11 +424,12 @@ def run(mode, args, cassette, attempt=None):
 
             outcome = verify_status(cassette, fixture / "native/fixture-agent/turns.jsonl", stock_mcp)
             (args.out / "outcome.json").write_text(json.dumps(outcome) + "\n")
-        if stock_assistant_fork:
+        if assistant_fork:
             from assistant_fork_fixture import verify_fork
 
-            outcome = verify_fork(state_context.database, fixture / "native/fixture-agent")
-            (args.out / "outcome.json").write_text(json.dumps(outcome) + "\n")
+            outcome = verify_fork(state_context.database, fixture / "native/fixture-agent", mode)
+            receipt = "outcome.json" if mode == "reference" else "replay-outcome.json"
+            (args.out / receipt).write_text(json.dumps(outcome) + "\n")
         if mode == "replay" and server.checkout is None:
             raise RuntimeError("Replay did not create its linked worktree")
         if mode == "reference" and attempt and "discovery" in attempt:
@@ -782,6 +783,7 @@ def main():
     modes.add_argument("--stock-claude-retry", action="store_true", help="record retry of a failed stock Claude turn")
     modes.add_argument("--stock-claude-queue", action="store_true", help="record Stop and Resume on a stock Claude queue")
     modes.add_argument("--stock-mcp", choices=("configured", "error"), help="record stock Codex MCP status and Refresh")
+    modes.add_argument("--assistant-fork", action="store_true", help="record and replay an assistant reply fork into a new tab")
     modes.add_argument("--stock-assistant-fork", action="store_true", help="record a stock assistant reply fork into a new tab")
     modes.add_argument("--composer-discovery", action="store_true", help="explore typing, slash commands, send and stop")
     modes.add_argument("--discover", type=Path, help="continue discovery from a verified paired attempt directory")

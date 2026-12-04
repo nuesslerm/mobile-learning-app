@@ -49,6 +49,7 @@ pub struct Script {
     push_delays: HashMap<usize, (usize, u64)>,
     request_bindings: HashMap<usize, Vec<String>>,
     workspace_preflights: Vec<WorkspacePreflight>,
+    outbox_dependencies: HashMap<usize, Vec<usize>>,
 }
 
 struct WorkspacePreflight {
@@ -111,6 +112,35 @@ fn gate_cancellation_pushes(units: &[Unit], delays: &mut HashMap<usize, (usize, 
             }
         }
     }
+}
+
+fn outbox_dependencies(units: &[Unit]) -> HashMap<usize, Vec<usize>> {
+    let mut inserts = HashMap::new();
+    let mut reads = HashMap::new();
+    let mut dependencies = HashMap::new();
+    for (index, unit) in units.iter().enumerate() {
+        let Payload::Json(value) = &unit.payload else { continue };
+        let Some(id) = unit.rid.as_deref() else { continue };
+        if unit.asked.is_some() {
+            if let Some(keys) = conductor::inserted_outbox_message(value) {
+                inserts.entry(keys).or_insert(index);
+            }
+            if let Some(chat) = conductor::outbox_snapshot_chat(value) {
+                reads.insert(id, (index, chat));
+            }
+        } else if conductor::kind(value) == Some("response") {
+            let Some((request, chat)) = reads.remove(id) else { continue };
+            let Some(rows) = value["result"].as_array().filter(|_| value["ok"] == true) else { continue };
+            let required: Vec<_> = rows.iter().filter_map(|row| {
+                let message = row["message_id"].as_str()?;
+                inserts.get(&(chat, message)).copied()
+            }).collect();
+            if !required.is_empty() {
+                dependencies.insert(request, required);
+            }
+        }
+    }
+    dependencies
 }
 
 fn unit(step: usize, dir: Dir, payload: Payload) -> Unit {
@@ -190,7 +220,8 @@ impl Script {
             }
         }
         let workspace_preflights = workspace_preflights(&units, keys);
-        Script { interaction, id: it.id.clone(), correlated, units, push_delays, request_bindings, workspace_preflights }
+        let outbox_dependencies = outbox_dependencies(&units);
+        Script { interaction, id: it.id.clone(), correlated, units, push_delays, request_bindings, workspace_preflights, outbox_dependencies }
     }
 }
 
@@ -410,6 +441,11 @@ impl Session {
         let candidates: Vec<Candidate> = recorded.iter().enumerate().filter_map(|(at, (s, u, asked))| {
             let used = self.used.contains(&(*s, *u));
             let payload = &scripts[*s].units[*u].payload;
+            if scripts[*s].outbox_dependencies.get(u).is_some_and(|required| {
+                required.iter().any(|write| !self.used.contains(&(*s, *write)))
+            }) {
+                return None;
+            }
             if scripts[*s].workspace_preflights.iter().any(|group| group.probes.iter().any(|(at, _)| at == u)) {
                 return None;
             }
@@ -807,6 +843,40 @@ mod tests {
         assert!(ask(&mut live, insert(21, "thimphu", "thimphu/pdni2")).is_empty());
         assert_eq!(sent(&live.due(&scripts, 100, 300)), [json!({"type":"response","id":21,"ok":true,"result":[1,1]})]);
         assert!(matches!(ask(&mut live, probe(22, repo, namespaces[0], "elsewhere")).as_slice(), [Out::Miss(_)]));
+    }
+
+    #[test]
+    fn given_extra_outbox_reads_when_replaying_then_the_pending_row_only_appears_after_send() {
+        let chat = "24b71d45-3f93-4c97-9435-c76d41472a52";
+        let message = "cdbe0010-9f21-4634-ae7a-d38af363a4b2";
+        let read = |id| json!({"type":"invoke", "id":id, "cmd":"plugin:sql|select", "args":{
+            "query":"SELECT * FROM session_messages_outbox WHERE session_id = ? ORDER BY COALESCE(queue_order, 0) ASC, created_at ASC, message_id ASC",
+            "values":[chat]
+        }});
+        let insert = |id| json!({"type":"invoke", "id":id, "cmd":"plugin:sql|execute", "args":{
+            "query":"INSERT OR IGNORE INTO session_messages_outbox (message_id, session_id, queue_order) VALUES (?, ?, ?)",
+            "values":[message, chat, 1]
+        }});
+        let ready = json!([{"message_id":message,"session_id":chat,"queue_order":1,"state":"ready"}]);
+        let reply = |id, result: Value| json!({"type":"response", "id":id, "ok":true, "result":result});
+        let (scripts, keys) = script(vec![
+            frame(Dir::C2s, read(1)),
+            frame(Dir::S2c, reply(1, json!([]))),
+            frame(Dir::C2s, insert(2)),
+            frame(Dir::S2c, reply(2, json!([1,1]))),
+            frame(Dir::C2s, read(3)),
+            frame(Dir::S2c, reply(3, ready.clone())),
+        ]);
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+        let request = |session: &mut Session, payload| {
+            assert!(session.client(&scripts, &Payload::Json(payload), &keys, 100).is_empty());
+            sent(&session.due(&scripts, 100, 300))
+        };
+
+        assert_eq!(request(&mut live, read(11)), [reply(11, json!([]))]);
+        assert_eq!(request(&mut live, read(12)), [reply(12, json!([]))]);
+        assert_eq!(request(&mut live, insert(13)), [reply(13, json!([1,1]))]);
+        assert_eq!(request(&mut live, read(14)), [reply(14, ready)]);
     }
 
     #[test]
