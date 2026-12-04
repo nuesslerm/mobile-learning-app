@@ -49,7 +49,7 @@ pub struct Script {
     push_delays: HashMap<usize, (usize, u64)>,
     request_bindings: HashMap<usize, Vec<String>>,
     workspace_preflights: Vec<WorkspacePreflight>,
-    outbox_dependencies: HashMap<usize, Vec<usize>>,
+    outbox_reads: HashMap<usize, OutboxRead>,
 }
 
 struct WorkspacePreflight {
@@ -118,10 +118,18 @@ fn gate_cancellation_pushes(units: &[Unit], delays: &mut HashMap<usize, (usize, 
     }
 }
 
-fn outbox_dependencies(units: &[Unit]) -> HashMap<usize, Vec<usize>> {
+#[derive(Default)]
+struct OutboxRead {
+    requires_inserts: Vec<usize>,
+    replaced_by_insert: Option<usize>,
+}
+
+fn outbox_reads(units: &[Unit]) -> HashMap<usize, OutboxRead> {
     let mut inserts = HashMap::new();
+    let mut pending = HashMap::new();
     let mut reads = HashMap::new();
-    let mut dependencies = HashMap::new();
+    let mut empty_reads = Vec::new();
+    let mut visible_inserts: HashMap<&str, Vec<usize>> = HashMap::new();
     for (index, unit) in units.iter().enumerate() {
         let Payload::Json(value) = &unit.payload else { continue };
         let Some(id) = unit.rid.as_deref() else { continue };
@@ -130,21 +138,31 @@ fn outbox_dependencies(units: &[Unit]) -> HashMap<usize, Vec<usize>> {
                 inserts.entry(keys).or_insert(index);
             }
             if let Some(chat) = conductor::outbox_snapshot_chat(value) {
-                reads.insert(id, (index, chat));
+                pending.insert(id, (index, chat));
             }
         } else if conductor::kind(value) == Some("response") {
-            let Some((request, chat)) = reads.remove(id) else { continue };
+            let Some((request, chat)) = pending.remove(id) else { continue };
             let Some(rows) = value["result"].as_array().filter(|_| value["ok"] == true) else { continue };
-            let required: Vec<_> = rows.iter().filter_map(|row| {
+            if rows.is_empty() {
+                empty_reads.push((request, chat));
+                continue;
+            }
+            let requires_inserts: Vec<_> = rows.iter().filter_map(|row| {
                 let message = row["message_id"].as_str()?;
                 inserts.get(&(chat, message)).copied()
             }).collect();
-            if !required.is_empty() {
-                dependencies.insert(request, required);
+            if !requires_inserts.is_empty() {
+                visible_inserts.entry(chat).or_default().extend(&requires_inserts);
+                reads.insert(request, OutboxRead { requires_inserts, replaced_by_insert: None });
             }
         }
     }
-    dependencies
+    for (request, chat) in empty_reads {
+        if let Some(insert) = visible_inserts.get(chat).and_then(|inserts| inserts.iter().copied().filter(|insert| *insert > request).min()) {
+            reads.insert(request, OutboxRead { replaced_by_insert: Some(insert), ..OutboxRead::default() });
+        }
+    }
+    reads
 }
 
 fn unit(step: usize, dir: Dir, payload: Payload) -> Unit {
@@ -224,8 +242,8 @@ impl Script {
             }
         }
         let workspace_preflights = workspace_preflights(&units, keys);
-        let outbox_dependencies = outbox_dependencies(&units);
-        Script { interaction, id: it.id.clone(), correlated, units, push_delays, request_bindings, workspace_preflights, outbox_dependencies }
+        let outbox_reads = outbox_reads(&units);
+        Script { interaction, id: it.id.clone(), correlated, units, push_delays, request_bindings, workspace_preflights, outbox_reads }
     }
 }
 
@@ -447,8 +465,9 @@ impl Session {
         let candidates: Vec<Candidate> = recorded.iter().enumerate().filter_map(|(at, (s, u, asked))| {
             let used = self.used.contains(&(*s, *u));
             let payload = &scripts[*s].units[*u].payload;
-            if scripts[*s].outbox_dependencies.get(u).is_some_and(|required| {
-                required.iter().any(|write| !self.used.contains(&(*s, *write)))
+            if scripts[*s].outbox_reads.get(u).is_some_and(|read| {
+                read.requires_inserts.iter().any(|write| !self.used.contains(&(*s, *write)))
+                    || read.replaced_by_insert.is_some_and(|write| self.used.contains(&(*s, write)))
             }) {
                 return None;
             }
@@ -961,7 +980,12 @@ mod tests {
         assert_eq!(request(&mut live, read(11)), [reply(11, json!([]))]);
         assert_eq!(request(&mut live, read(12)), [reply(12, json!([]))]);
         assert_eq!(request(&mut live, insert(13)), [reply(13, json!([1,1]))]);
-        assert_eq!(request(&mut live, read(14)), [reply(14, ready)]);
+        assert_eq!(request(&mut live, read(14)), [reply(14, ready.clone())]);
+
+        // If a faster client queues the message before its first read, the previously empty snapshot is stale.
+        let mut live = Session::new(0, Vec::new(), "c2".into(), 0);
+        assert_eq!(request(&mut live, insert(21)), [reply(21, json!([1,1]))]);
+        assert_eq!(request(&mut live, read(22)), [reply(22, ready)]);
     }
 
     #[test]
