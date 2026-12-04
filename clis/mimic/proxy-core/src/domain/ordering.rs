@@ -324,6 +324,7 @@ pub struct Session {
     used: HashSet<(usize, usize)>,
     pushed: HashMap<usize, u64>,
     request_values: Bindings,
+    chat_creation: HashMap<String, (String, String)>,
     workspace_requests: Bindings,
     pending_workspaces: HashMap<(usize, usize), PendingWorkspace>,
     last_client_ms: u64,
@@ -360,7 +361,7 @@ impl PendingWorkspace {
 
 impl Session {
     pub fn new(script: usize, peers: Vec<usize>, label: String, now_ms: u64) -> Session {
-        Session { script, peers, label, matched: 0, reused: 0, cursor: 0, bindings: Vec::new(), satisfied: HashSet::new(), used: HashSet::new(), pushed: HashMap::new(), request_values: Bindings::default(), workspace_requests: Bindings::default(), pending_workspaces: HashMap::new(), last_client_ms: now_ms }
+        Session { script, peers, label, matched: 0, reused: 0, cursor: 0, bindings: Vec::new(), satisfied: HashSet::new(), used: HashSet::new(), pushed: HashMap::new(), request_values: Bindings::default(), chat_creation: HashMap::new(), workspace_requests: Bindings::default(), pending_workspaces: HashMap::new(), last_client_ms: now_ms }
     }
 
     fn miss(&self, what: &str, reason: &str, received: &Value, near: Option<(&Script, &Unit, &Value)>) -> Out {
@@ -526,6 +527,11 @@ impl Session {
                 }
                 if let (Some(from), Some(to)) = (conductor::inserted_chat(recorded), inserted_chat) {
                     self.request_values.bind(from, to);
+                    if let Some((recorded, live)) = conductor::inserted_chat_creation(recorded)
+                        .zip(conductor::inserted_chat_creation(envelope))
+                    {
+                        self.chat_creation.entry(from.into()).or_insert_with(|| (recorded.into(), live.into()));
+                    }
                 }
                 if asked.workspace_key.is_some() {
                     if let (Some(from), Some(to)) = (conductor::WorkspaceIdentity::from_insert(recorded), workspace) {
@@ -619,6 +625,13 @@ impl Session {
                     binding.next += 1;
                     if let Payload::Json(value) = &mut payload {
                         conductor::project_history_ids(value, &binding.history_ids);
+                        if let Payload::Json(request) = &scripts[binding.script].units[binding.asked_at].payload {
+                            if let Some(chat) = conductor::chat_row_read(request) {
+                                if let Some((recorded, live)) = self.chat_creation.get(chat) {
+                                    conductor::project_chat_creation(value, chat, recorded, live);
+                                }
+                            }
+                        }
                     }
                     out.push(Out::Send(self.project(payload)));
                 }
@@ -995,6 +1008,49 @@ mod tests {
         assert_eq!(sent(&live.due(&scripts, 110, 300)), [reply(20)]);
         assert!(matches!(live.client(&scripts, &Payload::Json(cancel(30, other_id, trace)), &keys, 120).as_slice(), [Out::Miss(_)]));
         assert!(matches!(live.client(&scripts, &Payload::Json(cancel(31, recorded_id, trace)), &keys, 130).as_slice(), [Out::Miss(_)]));
+    }
+
+    #[test]
+    fn replay_reads_the_live_creation_time_for_a_newly_inserted_chat() {
+        // Given a recorded chat insertion and read of the empty chat.
+        let recorded_chat = "00000000-0000-4000-8000-000000000101";
+        let live_chat = "00000000-0000-4000-8000-000000000202";
+        let recorded_time = "2026-12-04T02:57:53.144Z";
+        let live_time = "2026-12-04T03:02:24.358Z";
+        let insert = |id, chat, created| json!({"type":"invoke","id":id,"cmd":"plugin:sql|execute","args":{
+            "db":"sqlite:conductor.db",
+            "query":"INSERT INTO sessions (id, workspace_id, status, claude_session_id, last_user_message_at, last_message_at, agent_type, model, acp_config, permission_mode, codex_thinking_level, agent_personality, fast_mode, claude_effort_level, feed_offset, created_at, updated_at) SELECT ?, ?, 'idle', NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, -1, ?, ? WHERE ? OR EXISTS (SELECT 1 FROM workspaces WHERE local_id = ?)",
+            "values":[chat,"workspace","codex","gpt-5.6-sol",null,"default","high","pragmatic",0,"high",created,created,0,"workspace"]
+        }});
+        let read = |id, chat| json!({"type":"invoke","id":id,"cmd":"plugin:sql|select","args":{
+            "db":"sqlite:conductor.db","query":"SELECT * FROM sessions WHERE (id = ?)","values":[chat]
+        }});
+        let ack = |id| json!({"type":"response","id":id,"ok":true,"result":[1,1]});
+        let reply = |id, chat, created| json!({"type":"response","id":id,"ok":true,"result":[{
+            "id":chat,"workspace_id":"workspace","created_at":created,"updated_at":created,
+            "last_message_at":null,"closed_at":null,"title":recorded_time
+        }]});
+        let keys = Keys::new(&RuleSet::new(vec![
+            Rule::UuidOrdinal, Rule::Timestamp { keys: vec![], placeholder: "<ts>".into() }
+        ]), &[], Default::default()).expect("rules");
+        let frames = [
+            Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+            frame(Dir::C2s, insert(1, recorded_chat, recorded_time)),
+            frame(Dir::S2c, ack(1)),
+            frame(Dir::C2s, read(2, recorded_chat)),
+            frame(Dir::S2c, reply(2, recorded_chat, recorded_time)),
+        ];
+        let cassette = interactions(&frames).pop().expect("socket");
+        let scripts = [Script::of(0, &cassette, &keys)];
+        let mut session = Session::new(0, Vec::new(), "desktop".into(), 0);
+
+        // When the live renderer inserts the corresponding chat and asks for its row.
+        assert!(session.client(&scripts, &Payload::Json(insert(20, live_chat, live_time)), &keys, 100).is_empty());
+        assert_eq!(sent(&session.due(&scripts, 100, 300)), [ack(20)]);
+        assert!(session.client(&scripts, &Payload::Json(read(21, live_chat)), &keys, 200).is_empty());
+
+        // Then the chat is dated in the live clock while its title is unmodified.
+        assert_eq!(sent(&session.due(&scripts, 200, 300)), [reply(21, live_chat, live_time)]);
     }
 
     #[test]

@@ -350,6 +350,42 @@ pub(super) fn inserted_chat(value: &Value) -> Option<&str> {
     value["args"]["values"][0].as_str().filter(|id| super::bindings::is_uuid(id))
 }
 
+pub(super) fn inserted_chat_creation(value: &Value) -> Option<&str> {
+    let (columns, select) = value["args"]["query"].as_str()?.split_once(')')?;
+    if !columns.ends_with("feed_offset, created_at, updated_at")
+        || !select.trim_start().starts_with("SELECT ?, ?, 'idle', NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, -1, ?, ?")
+    {
+        return None;
+    }
+    let time = value["args"]["values"][10].as_str()?;
+    time::OffsetDateTime::parse(time, &time::format_description::well_known::Rfc3339).ok()?;
+    (value["args"]["values"][11] == time).then_some(time)
+}
+
+pub(super) fn chat_row_read(value: &Value) -> Option<&str> {
+    if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|select"
+        || value["args"]["db"] != "sqlite:conductor.db"
+        || !value["args"]["query"].as_str()?.starts_with("SELECT * FROM sessions WHERE (id = ?)")
+    {
+        return None;
+    }
+    let [id] = value["args"]["values"].as_array()?.as_slice() else { return None };
+    id.as_str()
+}
+
+pub(super) fn project_chat_creation(reply: &mut Value, chat: &str, recorded: &str, live: &str) {
+    if kind(reply) != Some("response") || reply["ok"] != true {
+        return;
+    }
+    let Some(rows) = reply["result"].as_array_mut() else { return };
+    for row in rows.iter_mut().filter(|row| row["id"] == chat && row["created_at"] == recorded) {
+        row["created_at"] = json!(live);
+        if row["updated_at"] == recorded {
+            row["updated_at"] = json!(live);
+        }
+    }
+}
+
 pub fn rebind_sidecar_reply(value: &mut Value, recorded: i64, live: i64) {
     if let Some(mut message) = sidecar_response(value).filter(|message| message["id"] == recorded) {
         if recorded != live {

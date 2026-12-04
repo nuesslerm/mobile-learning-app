@@ -5168,3 +5168,7 @@ The first artifact-share replay diverged at a refresh write and reported 12 mism
 ### 2026-12-04 — Reopen artifact comments in replay
 
 The attachment path rule cleared six mismatches from generated folder and timestamp values. The next run reached the artifact but could not select the comment because the recorded reply still used the stock ID. A focused test reproduced the stale ID. All 62 proxy-core tests passed after binding the comment ID from the write. A fresh replay passed 25 inputs with zero mismatches, upstream connections or provider turns. RCA restart preserved the deletion.
+
+### 2026-12-04 — Keep closed chat history ordering during replay
+
+The original replay matched the wire but picked the empty chat at the older populated entry’s stock position. It failed after 32.6 seconds. The renderer sorts by last message time or creation time, and replay mixed a live message time with a recorded empty chat creation time. The focused test failed on the recorded creation time. After projecting the live time for the matching new chat row, all 63 proxy-core tests passed and the original cassette completed in 15.8 seconds. A fresh 17-input pair passed with zero mismatches and upstream connections. RCA restart preserved all three original thread identities and the source transcript.
