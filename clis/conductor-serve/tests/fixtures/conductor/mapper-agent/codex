@@ -113,6 +113,27 @@ def file_tree_reply(params, checkout):
     return reply
 
 
+def composer_attachment_reply(params, checkout, scenarios):
+    receipt = HOME / "composer-attachments.log"
+    previous = receipt.read_text().splitlines() if receipt.is_file() else []
+    prompt, reply = scenarios[len(previous)]
+    text = unquote("\n".join(item["text"] for item in params["input"] if item["type"] == "text"))
+    assert prompt in text
+    assert not any(other in text for other, _ in scenarios if other != prompt)
+    local_images = {item["path"] for item in params["input"] if item["type"] == "localImage"}
+    attachments = []
+    for path in (checkout / ".context/attachments").rglob("*"):
+        if not path.is_file() or path.resolve(strict=True) != path:
+            continue
+        relative = path.relative_to(checkout).as_posix()
+        if relative in text or relative in local_images or str(path) in local_images:
+            attachments.append(str(path))
+    assert len(attachments) == 2, f"Expected two files for {prompt}"
+    with receipt.open("a") as log:
+        log.write(json.dumps({"prompt": prompt, "thread": params["threadId"], "paths": attachments}) + "\n")
+    return reply
+
+
 def main():
     if "--version" in sys.argv:
         print("codex-cli 0.157.0")
@@ -152,6 +173,8 @@ def main():
     message_menus = (HOME / "message-menus").exists()
     terminal_attachment = (HOME / "terminal-attachment").exists()
     file_tree = (HOME / "file-tree").exists()
+    attachment_fixture = HOME / "composer-attachments.json"
+    attachment_scenarios = json.loads(attachment_fixture.read_text())["scenarios"] if attachment_fixture.is_file() else []
     task_list = (HOME / "task-list").exists()
     plan_approval = (HOME / "plan-approval").exists()
     loadout_fixture = HOME / "loadout-turns.json"
@@ -173,7 +196,7 @@ def main():
             if transcript or file_tree or loadout_turns:
                 thread_id = str(uuid4()) if method == "thread/start" else params.get("threadId", THREAD_ID)
                 result["thread"].update(id=thread_id, sessionId=thread_id)
-            if transcript or message_menus or terminal_attachment or file_tree:
+            if transcript or message_menus or terminal_attachment or file_tree or attachment_scenarios:
                 checkout = Path(params.get("cwd") or Path.cwd()).resolve()
                 fixture = HOME.parent.parent if (HOME / "stock-profile").exists() else HOME.parent / "fixture"
                 workspace_root = (fixture / "renderer/conductor/workspaces").resolve()
@@ -223,6 +246,8 @@ def main():
                 segments = [transcript_reply(params, checkouts)]
             elif file_tree:
                 segments = [file_tree_reply(params, checkouts[thread_id])]
+            elif attachment_scenarios:
+                segments = [composer_attachment_reply(params, checkouts[thread_id], attachment_scenarios)]
             elif terminal_attachment:
                 segments = [terminal_reply(params, checkouts[thread_id])]
             elif message_menus:
@@ -263,7 +288,7 @@ def main():
                           plan=[{"step": "Inspect fixture input", "status": "completed"},
                                 {"step": "Verify fixture output", "status": "pending" if index == 0 else "completed"}])
                 reply = {
-                    "type": "agentMessage", "id": f"{turn_id}-message-{index}" if transcript or message_menus or file_tree or loadout_turns else f"fixture-message-{index}", "text": text,
+                    "type": "agentMessage", "id": f"{turn_id}-message-{index}" if transcript or message_menus or file_tree or attachment_scenarios or loadout_turns else f"fixture-message-{index}", "text": text,
                     "phase": "final_answer", "memoryCitation": None,
                 }
                 event("item/started", threadId=thread_id, turnId=turn_id, item={**reply, "text": ""})

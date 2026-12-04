@@ -21,6 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from urllib.parse import urlsplit
 
+import composer_attachments_fixture as composer_attachments
 from fixture_process import renderer_input, run_fixture
 from loadout_share_fixture import LoadoutShare
 from model_fixture import (
@@ -195,6 +196,7 @@ def main():
     scenarios.add_argument("--codex-loadout", choices=LOADOUT_MODES)
     scenarios.add_argument("--terminal-attachment", action="store_true")
     scenarios.add_argument("--terra-default", action="store_true", help="send and reopen in a chat configured to default to Terra")
+    scenarios.add_argument("--composer-attachments", action="store_true")
     scenarios.add_argument("--file-tree", action="store_true")
     scenarios.add_argument("--file-mentions", action="store_true")
     scenarios.add_argument("--task-list", action="store_true")
@@ -266,6 +268,7 @@ def main():
             (agent / "terminal-attachment").touch()
             if args.current_terminal:
                 (agent / "current-terminal-attachment").touch()
+        attachment_config = composer_attachments.configure(agent) if args.composer_attachments else None
         if args.file_tree:
             (agent / "file-tree").touch()
         if args.task_list:
@@ -390,6 +393,8 @@ def main():
             workflow = "mapper-terminal-attachment"
         if args.file_tree:
             workflow = "mapper-file-tree"
+        if args.composer_attachments:
+            workflow = "mapper-composer-attachments"
         if args.file_mentions:
             workflow = "mapper-file-mentions"
         if args.task_list:
@@ -414,6 +419,10 @@ def main():
             share_prepare = folder / "prepare-share.js"
             share = (HERE / "loadout-share.js").read_text()
             share_prepare.write_text(f"({prepare.read_text()}) && ({share})")
+        attachment_prepare = prepare
+        if attachment_config:
+            attachment_prepare = folder / "prepare-attachments.js"
+            attachment_prepare.write_text(composer_attachments.prepare(prepare.read_text(), attachment_config))
         scripted_tabs = None
         scripted_workspaces = None
         scripted_loadout = None
@@ -427,11 +436,12 @@ def main():
             if args.tab_reset and label == "scripted":
                 journey = "workspace-chat.lua"
             controller = None
-            if (args.file_tree or args.file_mentions) and label == "scripted":
+            if (args.file_tree or args.file_mentions or args.composer_attachments) and label == "scripted":
                 controller = f"{workflow}.mjs"
+            scripted_prepare = attachment_prepare if attachment_config else share_prepare
             command = [str(binaries / "wf"), "mimic", "conductor", "run", "mapper", str(fixture), str(HERE / journey),
                        "--listener", listener, "--account-listener", account_addr, "--offscreen",
-                       "--prepare-js", str(share_prepare if label == "scripted" else prepare),
+                       "--prepare-js", str(scripted_prepare if label == "scripted" else prepare),
                        "--out", str(output / label)]
             environment = {**os.environ, "WF_CONDUCTOR_FIXTURE_QUOTA": quota}
             if args.terra_default:
@@ -450,8 +460,9 @@ def main():
                 with contextlib.ExitStack() as renderer:
                     input_driver = None
                     if controller:
+                        inputs = [attachment_config] if attachment_config else []
                         input_driver = renderer.enter_context(renderer_input(
-                            HERE / controller, fixture, output / f"{label}-renderer-inputs.jsonl",
+                            HERE / controller, fixture, output / f"{label}-renderer-inputs.jsonl", *inputs,
                         ))
                     status = run_fixture(command, stdout=report, timeout=150, env=environment)
                     if status.returncode == 0 and input_driver is not None and input_driver.wait(timeout=5) != 0:
@@ -487,8 +498,8 @@ def main():
                 else:
                     assert workspaces == scripted_workspaces
             if (args.tab_drafts or args.assistant_fork or args.approval_settings or args.terminal_attachment
-                    or args.file_tree or args.file_mentions or args.task_list or args.plan_approval):
-                turns = 3 if args.file_tree else 2 if args.assistant_fork else int(args.terminal_attachment or args.task_list or args.plan_approval)
+                    or args.file_tree or args.composer_attachments or args.file_mentions or args.task_list or args.plan_approval):
+                turns = 3 if args.file_tree or args.composer_attachments else 2 if args.assistant_fork else int(args.terminal_attachment or args.task_list or args.plan_approval)
                 tabs = open_tab_state(native_db, state, turns, int(args.plan_approval))
                 if label == "scripted":
                     scripted_tabs = tabs
@@ -581,6 +592,15 @@ def main():
             assert (agent / "turns.log").read_text().splitlines() == ["turn/start"]
             print(json.dumps({"ok": True, "taskList": True, "providerTurns": 1,
                               "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.composer_attachments:
+            active, _ = scripted_tabs
+            with contextlib.closing(sqlite3.connect(state)) as db:
+                threads = {json.loads(value)["thread"] for value, in db.execute(
+                    "SELECT result FROM commands WHERE kind = 'turn'")}
+            assert threads == {active}
+            proof = composer_attachments.verify(agent, worktrees, "mapper")
+            print(json.dumps({"ok": True, **proof, "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if args.file_tree:
             _, chats = scripted_tabs

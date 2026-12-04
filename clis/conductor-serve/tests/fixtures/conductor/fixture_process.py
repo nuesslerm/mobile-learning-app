@@ -38,10 +38,10 @@ def fixture_directory(**options):
 
 
 @contextmanager
-def renderer_input(script, profile, receipt):
+def renderer_input(script, profile, receipt, *arguments):
     port_file = profile / "renderer/Library/Application Support/com.conductor.app/electron/DevToolsActivePort"
     port_file.unlink(missing_ok=True)
-    with receipt.open("w") as log, subprocess.Popen(["node", str(script), str(port_file)], stdout=log) as child:
+    with receipt.open("w") as log, subprocess.Popen(["node", str(script), str(port_file), *map(str, arguments)], stdout=log) as child:
         try:
             yield child
         finally:
