@@ -10,7 +10,7 @@
   "screen": {
     "width": 393,
     "height": 1704,
-    "page_height": 3218
+    "page_height": 3099
   },
   "summary": {
     "testids": [
@@ -20,6 +20,8 @@
       "DrawerItemHomeLabel",
       "DrawerItemShowcase",
       "DrawerItemShowcaseLabel",
+      "DrawerItemDsGoldenTests",
+      "DrawerItemDsGoldenTestsLabel",
       "DrawerItemCodingAgent",
       "DrawerItemCodingAgentLabel",
       "DrawerItemTamil",
@@ -48,7 +50,6 @@
       "TamilCourseOverallBar",
       "TamilCourseOverallBarFill",
       "TamilCourseOverallBarTrack",
-      "TamilCourseTracks",
       "TamilCourseReview",
       "TamilCourseSectionTitle",
       "TamilCourseLessons",
@@ -67,10 +68,10 @@
       "TamilCourseCompactCount",
       "TamilCourseCompactCountText"
     ],
-    "text": "Learning workspace\nLeetCode Library\nDesign system\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\n251 LETTERS\n0 MASTERED\nதமிழ் எழுத்து\nTrace every letter until your hand knows it. ✍️\nCourse progress\n0%\nWrite it large · letters and words\nWrite from memory\nஉயிர் · Vowels\nஉ\nஉயிர் எழுத்து I\nVowels: அ to ஊ\nNEW\n0/6\nஉ\nஉயிர் எழுத்து II\nVowels: எ to ஔ\nNEW\n0/6\nமெய் · Consonants\nவ\nவல்லினம்\nHard consonant"
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\n251 LETTERS\n0 MASTERED\nதமிழ் எழுத்து\nTrace every letter until your hand knows it. ✍️\nCourse progress\n0%\nWrite from memory\nஉயிர் · Vowels\nஉ\nஉயிர் எழுத்து I\nVowels: அ to ஊ\nNEW\n0/6\nஉ\nஉயிர் எழுத்து II\nVowels: எ to ஔ\nNEW\n0/6\nமெய் · Consonants\nவ\nவல்லினம்\nHard consonants\nNEW\n0/6\nம\nமெல்லின"
   },
   "timings": {
-    "render_ms": 499
+    "render_ms": 288
   },
   "name": "appdrawer/final-given-the-open-drawer-when-a-destination-is-tap-dbf648.dark",
   "image": {

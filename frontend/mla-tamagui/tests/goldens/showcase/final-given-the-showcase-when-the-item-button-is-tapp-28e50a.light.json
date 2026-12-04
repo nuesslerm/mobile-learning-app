@@ -8,9 +8,9 @@
     "height": 852
   },
   "screen": {
-    "width": 378,
+    "width": 393,
     "height": 1704,
-    "page_height": 2290
+    "page_height": 2325
   },
   "summary": {
     "testids": [
@@ -20,6 +20,8 @@
       "DrawerItemHomeLabel",
       "DrawerItemShowcase",
       "DrawerItemShowcaseLabel",
+      "DrawerItemDsGoldenTests",
+      "DrawerItemDsGoldenTestsLabel",
       "DrawerItemCodingAgent",
       "DrawerItemCodingAgentLabel",
       "DrawerItemTamil",
@@ -28,19 +30,28 @@
       "DrawerItemSettingsLabel",
       "DrawerItemDashboards",
       "DrawerItemDashboardsLabel",
+      "AppDrawerFooter",
+      "AppDrawerAccount",
+      "AppDrawerCodingAgent",
+      "ShowcaseScreen",
       "ShowcaseNavigation",
       "ShowcaseNavigationBack",
       "ShowcaseNavigationTitle",
+      "ShowcaseScroll",
+      "ShowcaseSkinSwitch",
+      "ShowcaseSkinSwitch-tamagui",
+      "ShowcaseSkinSwitch-orca",
       "ShowcaseItemButton",
       "ShowcaseItemTitle",
       "ShowcaseText",
-      "ShowcaseText-TamaguiLabel",
-      "ShowcaseText-Tamagui",
+      "ShowcaseText-SkinLabel",
+      "ShowcaseText-Skin",
       "ShowcaseText-ExpoUiLabel",
       "ShowcaseText-ExpoUi",
       "ShowcaseItemSheet",
       "ShowcaseItemSheetHeader",
       "ShowcaseItemSheetHeaderClose",
+      "ShowcaseItemSheetScroll",
       "ShowcaseItemGroup-basics",
       "ShowcaseItemList-basics",
       "ShowcaseItem-text",
@@ -62,28 +73,17 @@
       "ShowcaseItem-list",
       "ShowcaseItem-stat-tile",
       "ShowcaseItemGroup-overlays",
-      "ShowcaseItemList-overlays",
-      "ShowcaseItem-alert-dialog",
-      "ShowcaseItem-prompt-dialog",
-      "ShowcaseItem-sheet",
-      "ShowcaseItem-glass-picker",
-      "ShowcaseItemGroup-navigation",
-      "ShowcaseItemList-navigation",
-      "ShowcaseItem-drawer",
-      "ShowcaseItemGroup-coding-agent",
-      "ShowcaseItemList-coding-agent",
-      "ShowcaseItem-code-block",
-      "ShowcaseItem-markdown"
+      "ShowcaseItemList-overlays"
     ],
-    "text": "Learning workspace\nBlind 75\nDesign system\nCoding agent\nTamil writing\nSettings\nDashboards\nDesign system\nBrowse components\nBasics\nText\nTamagui\nHeading 1\nHeading 2\nBody text\nMuted text\nSMALL LABEL\nExpo UI\nHeading 1\nHeading 2\nBody text\nChoose a component\nBasics\nText\nBadge\nButton\nIconButton\nIcon\nSeparator\nSpinner\nInputs\nTextField\nSwitch\nSegmentedControl\nChip\nLists and surfaces\nCard\nLists\nStatTile\nOverl"
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nDesign system\nApp\nOrca\nBrowse components\nBasics\nText\nApp\nHeading 1\nHeading 2\nBody text\nMuted text\nSMALL LABEL\nExpo UI\nHeading 1\nHeading 2\nBody text\nChoose a component\nBasics\nText\nBadge\nButton\nIconButton\nIcon\nSeparator\nSpinner\nInputs\nTextField\nSwitch\nSegmentedControl\nChip\nLists and "
   },
   "timings": {
-    "render_ms": 290
+    "render_ms": 230
   },
   "name": "showcase/final-given-the-showcase-when-the-item-button-is-tapp-28e50a.light",
   "image": {
     "width": 360,
-    "height": 1623
+    "height": 1561
   },
   "tolerance": {
     "threshold": 0.1,

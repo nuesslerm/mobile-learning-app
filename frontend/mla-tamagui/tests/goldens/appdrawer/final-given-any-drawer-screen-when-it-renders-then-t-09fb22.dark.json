@@ -10,7 +10,7 @@
   "screen": {
     "width": 393,
     "height": 1704,
-    "page_height": 2758
+    "page_height": 1709
   },
   "summary": {
     "testids": [
@@ -20,6 +20,8 @@
       "DrawerItemHomeLabel",
       "DrawerItemShowcase",
       "DrawerItemShowcaseLabel",
+      "DrawerItemDsGoldenTests",
+      "DrawerItemDsGoldenTestsLabel",
       "DrawerItemCodingAgent",
       "DrawerItemCodingAgentLabel",
       "DrawerItemTamil",
@@ -33,6 +35,12 @@
       "AppDrawerCodingAgent",
       "TamilLibrary",
       "TamilCourseMenuButton",
+      "TamilCollection-first-steps",
+      "TamilCollection-home-and-food",
+      "TamilCollection-people-and-health",
+      "TamilCollection-getting-around",
+      "TamilCollection-everyday-life",
+      "TamilAllTopics",
       "TamilTopic-greetings",
       "TamilTopic-expressions",
       "TamilTopic-numbers",
@@ -64,12 +72,13 @@
       "TamilTopic-study",
       "TamilTopic-sports",
       "TamilTopic-animals",
-      "TamilHandwritingEntry"
+      "TamilTab-Library",
+      "TamilTab-All Topics"
     ],
-    "text": "Learning workspace\nLeetCode Library\nDesign system\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nTamil\nBeginner Lessons\nFirst steps\nGreetings\n3\nExpressions\n3\nNumbers\n19\nColors\n3\nCalendar\n5\nTime\n8\nHome and food\nHousehold\n7\nKitchen\n4\nFood\n8\nGroceries\n4\nFruits\n5\nVegetables\n4\nSpices\n5\nPeople and health\nRelations\n4\nFriendship\n8\nRomance\n2\nFeelings\n4\nBody\n5\nHealth\n4\nGetting around\nAccommodation\n2\nDr"
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nTamil Library\nவணக்கம்.\nFirst steps\n6 topics · 271 exercises\nசோப்\nHome and food\n7 topics · 232 exercises\nஅம்மா\nPeople and health\n6 topics · 162 exercises\nதங்குமிடம்\nGetting around\n6 topics · 164 exercises\nஉரையாடல்\nEveryday life\n6 topics · 185 exercises\nCategories\nAll Topics\nFirst st"
   },
   "timings": {
-    "render_ms": 366
+    "render_ms": 230
   },
   "name": "appdrawer/final-given-any-drawer-screen-when-it-renders-then-t-09fb22.dark",
   "image": {

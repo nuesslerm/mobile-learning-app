@@ -20,6 +20,8 @@
       "DrawerItemHomeLabel",
       "DrawerItemShowcase",
       "DrawerItemShowcaseLabel",
+      "DrawerItemDsGoldenTests",
+      "DrawerItemDsGoldenTestsLabel",
       "DrawerItemCodingAgent",
       "DrawerItemCodingAgentLabel",
       "DrawerItemTamil",
@@ -28,17 +30,25 @@
       "DrawerItemSettingsLabel",
       "DrawerItemDashboards",
       "DrawerItemDashboardsLabel",
+      "AppDrawerFooter",
+      "AppDrawerAccount",
+      "AppDrawerCodingAgent",
+      "ShowcaseScreen",
       "ShowcaseNavigation",
       "ShowcaseNavigationBack",
       "ShowcaseNavigationTitle",
+      "ShowcaseScroll",
+      "ShowcaseSkinSwitch",
+      "ShowcaseSkinSwitch-tamagui",
+      "ShowcaseSkinSwitch-orca",
       "ShowcaseItemButton",
       "ShowcaseItemTitle",
       "ShowcaseOpenDrawer"
     ],
-    "text": "Learning workspace\nBlind 75\nDesign system\nCoding agent\nTamil writing\nSettings\nDashboards\nDesign system\nBrowse components\nNavigation\nNavigation drawer\nThe page moves aside to reveal app navigation. Tap the page to close it.\nOpen drawer"
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nDesign system\nApp\nOrca\nBrowse components\nNavigation\nNavigation drawer\nThe page moves aside to reveal app navigation. Tap the page to close it.\nOpen drawer"
   },
   "timings": {
-    "render_ms": 209
+    "render_ms": 202
   },
   "name": "showcase/final-given-the-navigation-drawer-example-when-the-dr-a13b6a.light",
   "image": {

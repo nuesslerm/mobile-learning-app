@@ -120,7 +120,12 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   // Production releases keep the single EXPO_PUBLIC_SKIN statically resolved for the Tamagui compiler.
   // Dev builds and EXPO_PUBLIC_DEVICE_LAB=1 exports bundle both skins and pick the persisted boot skin at startup.
   const multiSkin = process.env.NODE_ENV !== 'production' || process.env.EXPO_PUBLIC_DEVICE_LAB === '1';
-  if (!multiSkin && moduleName === '@feature/shell/labSkins') {
+  const labSkinsPath = path.join(__dirname, 'features/shell/src/ui/skin/labSkins.ts');
+  const isLabSkinsImport =
+    moduleName === '@feature/shell/labSkins' ||
+    (moduleName.startsWith('.') &&
+      path.resolve(path.dirname(context.originModulePath), `${moduleName.replace(/\.tsx?$/, '')}.ts`) === labSkinsPath);
+  if (!multiSkin && isLabSkinsImport) {
     return {
       type: 'sourceFile',
       filePath: path.join(__dirname, 'features/shell/src/ui/skin/labSkins.empty.ts'),

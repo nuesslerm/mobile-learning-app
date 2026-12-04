@@ -8,9 +8,9 @@
     "height": 852
   },
   "screen": {
-    "width": 378,
-    "height": 948,
-    "page_height": 948
+    "width": 393,
+    "height": 893,
+    "page_height": 893
   },
   "summary": {
     "testids": [
@@ -20,6 +20,8 @@
       "DrawerItemHomeLabel",
       "DrawerItemShowcase",
       "DrawerItemShowcaseLabel",
+      "DrawerItemDsGoldenTests",
+      "DrawerItemDsGoldenTestsLabel",
       "DrawerItemCodingAgent",
       "DrawerItemCodingAgentLabel",
       "DrawerItemTamil",
@@ -28,14 +30,22 @@
       "DrawerItemSettingsLabel",
       "DrawerItemDashboards",
       "DrawerItemDashboardsLabel",
+      "AppDrawerFooter",
+      "AppDrawerAccount",
+      "AppDrawerCodingAgent",
+      "ShowcaseScreen",
       "ShowcaseNavigation",
       "ShowcaseNavigationBack",
       "ShowcaseNavigationTitle",
+      "ShowcaseScroll",
+      "ShowcaseSkinSwitch",
+      "ShowcaseSkinSwitch-tamagui",
+      "ShowcaseSkinSwitch-orca",
       "ShowcaseItemButton",
       "ShowcaseItemTitle",
       "ShowcaseSheet",
-      "ShowcaseSheet-TamaguiLabel",
-      "ShowcaseSheet-Tamagui",
+      "ShowcaseSheet-SkinLabel",
+      "ShowcaseSheet-Skin",
       "ShowcaseSheetOpenDefault",
       "ShowcaseSheetOpenCompact",
       "ShowcaseSheetOpenNoBackdrop",
@@ -48,15 +58,15 @@
       "ShowcaseExpoSheetOpenScroll",
       "ShowcaseExpoSheetOpenForm"
     ],
-    "text": "Learning workspace\nBlind 75\nDesign system\nCoding agent\nTamil writing\nSettings\nDashboards\nDesign system\nBrowse components\nOverlays\nBottom sheet\nTamagui\nTwo snap points\nCompact sheet\nKeep the page interactive\nScrolling body\nWith a text field\nExpo UI\nTwo snap points\nCompact sheet\nScrolling body\nWith a text field\nExpo supports an interactive sheet background on iOS."
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nDesign system\nApp\nOrca\nBrowse components\nOverlays\nBottom sheet\nApp\nTwo snap points\nCompact sheet\nKeep the page interactive\nScrolling body\nWith a text field\nExpo UI\nTwo snap points\nCompact sheet\nScrolling body\nWith a text field\nExpo supports an interactive sheet background on iOS."
   },
   "timings": {
-    "render_ms": 215
+    "render_ms": 202
   },
   "name": "showcase/final-given-the-bottom-sheet-item-when-the-expo-scrol-48310b.dark",
   "image": {
     "width": 360,
-    "height": 903
+    "height": 818
   },
   "tolerance": {
     "threshold": 0.1,

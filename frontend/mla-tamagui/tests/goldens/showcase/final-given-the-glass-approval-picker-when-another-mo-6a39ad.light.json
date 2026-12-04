@@ -8,9 +8,9 @@
     "height": 852
   },
   "screen": {
-    "width": 378,
-    "height": 1389,
-    "page_height": 1389
+    "width": 393,
+    "height": 1336,
+    "page_height": 1336
   },
   "summary": {
     "testids": [
@@ -20,6 +20,8 @@
       "DrawerItemHomeLabel",
       "DrawerItemShowcase",
       "DrawerItemShowcaseLabel",
+      "DrawerItemDsGoldenTests",
+      "DrawerItemDsGoldenTestsLabel",
       "DrawerItemCodingAgent",
       "DrawerItemCodingAgentLabel",
       "DrawerItemTamil",
@@ -28,29 +30,38 @@
       "DrawerItemSettingsLabel",
       "DrawerItemDashboards",
       "DrawerItemDashboardsLabel",
+      "AppDrawerFooter",
+      "AppDrawerAccount",
+      "AppDrawerCodingAgent",
+      "ShowcaseScreen",
       "ShowcaseNavigation",
       "ShowcaseNavigationBack",
       "ShowcaseNavigationTitle",
+      "ShowcaseScroll",
+      "ShowcaseSkinSwitch",
+      "ShowcaseSkinSwitch-tamagui",
+      "ShowcaseSkinSwitch-orca",
       "ShowcaseItemButton",
       "ShowcaseItemTitle",
       "ShowcaseOpenApprovals",
       "ShowcaseApprovalValue",
       "ShowcaseApprovalSheetHandle",
       "ShowcaseApprovalSheet",
+      "ShowcaseApprovalScroll",
       "ShowcaseApproval-ask",
       "ShowcaseApproval-automatic",
       "ShowcaseApproval-full",
       "ShowcaseApproval-custom"
     ],
-    "text": "Learning workspace\nBlind 75\nDesign system\nCoding agent\nTamil writing\nSettings\nDashboards\nDesign system\nBrowse components\nOverlays\nGlass approval picker\nApproval mode\nApprove for me\nHow should Codex actions be approved?\nLearn more\nAsk for approval\nAlways ask to edit external files and use\nthe internet\nApprove for me\nOnly ask for actions detected as\npotentially unsafe\nFull access\nFull computer acces"
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nDesign system\nApp\nOrca\nBrowse components\nOverlays\nGlass approval picker\nApproval mode\nApprove for me\nSelect approval mode for\\nevery new thread.\nLearn more\nAsk for approval\nAlways ask to edit external files and use\nthe internet\nApprove for me\nOnly ask for actions detected as\npotent"
   },
   "timings": {
-    "render_ms": 249
+    "render_ms": 214
   },
   "name": "showcase/final-given-the-glass-approval-picker-when-another-mo-6a39ad.light",
   "image": {
     "width": 360,
-    "height": 1323
+    "height": 1224
   },
   "tolerance": {
     "threshold": 0.1,
