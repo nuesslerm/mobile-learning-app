@@ -1,7 +1,10 @@
 """Expected provider delivery for the stock and RCA-backed desktop queue journey."""
 from contextlib import closing
 import json
+import shutil
 import sqlite3
+
+from cassette_fixture import write_cassette
 
 
 QUEUE_SETTINGS = {
@@ -11,6 +14,10 @@ QUEUE_SETTINGS = {
 
 
 STEERING_MODES = ("direct", "queued", "edit")
+QUEUE_DELIVERY_PROMPTS = ("Start held turn.", "Second queued.", "First queued.")
+QUEUE_INSERT = "INSERT OR IGNORE INTO session_messages_outbox ("
+QUEUE_REORDER = "UPDATE session_messages_outbox SET queue_order = ? WHERE message_id = ?"
+QUEUE_DELETE = "DELETE FROM session_messages_outbox WHERE message_id = ?"
 
 
 def isolate_queue_scope(database, *, steering=None):
@@ -59,6 +66,107 @@ def verify_queue_scope(cassette, *, active=None, reopened=False):
                 or resumed["options"]["turnId"] == stopped["turnId"]
                 or held["prompt"] != "Start held turn." or resumed["prompt"] != "Resume this queued message."):
             raise ValueError("The queue wire changed the prompt, chat or turn identity")
+
+
+def verify_queue_autodelivery(agent, cassette, *, active=None, reopened=False, offline=False):
+    log = agent / "turns.jsonl"
+    turns = [json.loads(line) for line in log.read_text().splitlines()] if log.is_file() else []
+    if offline:
+        if turns:
+            raise ValueError("Offline queue delivery started the provider")
+        return
+    prompts = list(QUEUE_DELIVERY_PROMPTS)
+    if ([row["method"] for row in turns] != ["turn/start", "turn/completed", "turn/start", "turn/start"]
+            or [row.get("prompt") for row in turns] != [prompts[0], None, *prompts[1:]]
+            or len({row["thread"] for row in turns}) != 1 or len({row["turn"] for row in turns}) != 3
+            or turns[0]["turn"] != turns[1]["turn"]):
+        raise ValueError(f"Expected three ordered turns on one thread after the held turn completed: {turns}")
+    verify_queue_autodelivery_wire(cassette, active=active, reopened=reopened)
+
+
+def verify_queue_autodelivery_wire(cassette, *, active=None, reopened=False):
+    corpus = (cassette / "interactions.jsonl").read_text()
+    calls, inserted, reordered, deleted = [], {}, [], []
+    for line in corpus.splitlines():
+        for step in json.loads(line)["steps"]:
+            payload = step.get("payload")
+            if step["dir"] != "c2s" or not isinstance(payload, dict):
+                continue
+            if payload.get("cmd") == "rpc_to_sidecar":
+                rpc = json.loads(payload["args"]["line"])
+                if rpc.get("method") in ("query", "steer", "cancel"):
+                    calls.append(rpc)
+            if payload.get("cmd") == "plugin:sql|execute":
+                query = " ".join(payload["args"]["query"].split())
+                values = payload["args"]["values"]
+                if "Cancel this." in str(values):
+                    raise ValueError("The cancelled edit was persisted")
+                if query.startswith(QUEUE_INSERT):
+                    inserted[json.loads(values[2])["message"]] = values[0]
+                elif query == QUEUE_REORDER:
+                    reordered.append(values)
+                elif query == QUEUE_DELETE:
+                    deleted.extend(values)
+    if reopened:
+        if calls:
+            raise ValueError("Reopening the transcript dispatched another turn")
+        return
+    prompts = list(QUEUE_DELIVERY_PROMPTS)
+    if ([call["method"] for call in calls] != ["query"] * 3
+            or [call["params"]["prompt"] for call in calls] != prompts
+            or len({call["params"]["id"] for call in calls}) != 1
+            or (active is not None and calls[0]["params"]["id"] != active)):
+        raise ValueError("Automatic queue delivery changed the prompt order or chat")
+    if set(inserted) != set(prompts):
+        raise ValueError("Expected the two original queued messages")
+    ids = [inserted[prompt] for prompt in prompts]
+    if (reordered != [[1, ids[1]], [2, ids[2]]] or deleted != ids
+            or [call["params"]["options"]["userMessageId"] for call in calls] != ids):
+        raise ValueError("Queue delivery changed the reordered or dispatched message IDs")
+
+
+def queue_delivery_replay(source, destination):
+    rows = [json.loads(line) for line in (source / "interactions.jsonl").read_text().splitlines()]
+    annotated = False
+    for row in rows:
+        first_insert, stream_start, completion, reordered = None, None, None, []
+        items = {}
+        for index, step in enumerate(row["steps"]):
+            payload = step.get("payload")
+            if not isinstance(payload, dict):
+                continue
+            if step["dir"] == "c2s" and payload.get("cmd") == "plugin:sql|execute":
+                args = payload["args"]
+                query = " ".join(args["query"].split())
+                if query.startswith(QUEUE_INSERT) and json.loads(args["values"][2])["message"] == "First queued.":
+                    first_insert = index
+                if query == QUEUE_REORDER:
+                    reordered.append(index)
+            if step["dir"] == "s2c" and payload.get("event") == "rpc_from_sidecar":
+                rpc = json.loads(payload["payload"]["line"])
+                event = rpc.get("params", {}).get("event", {}).get("rawPayload", {}).get("event", {})
+                item = event.get("item", {})
+                if event.get("type") == "item.started" and item.get("type") == "agentMessage":
+                    items[item["id"]] = index
+                if event.get("type") == "item.completed" and item.get("text") == "Fixture still streaming.":
+                    stream_start = items[item["id"]]
+                if event.get("type") == "turn.completed" and stream_start is not None and completion is None:
+                    completion = index
+        if first_insert is None:
+            continue
+        if (annotated or len(reordered) != 2 or stream_start is None or completion is None
+                or not first_insert < stream_start < reordered[0] < reordered[1] < completion):
+            raise ValueError("Expected queue writes before streaming and before the held turn completed")
+        row["input"].setdefault("pushDependencies", []).extend([
+            {"step": stream_start, "requestSteps": [first_insert]},
+            {"step": completion, "requestSteps": reordered},
+        ])
+        row["input"].setdefault("pushDelays", []).append({"step": completion, "afterStep": reordered[-1], "ms": 4000})
+        annotated = True
+    if not annotated:
+        raise ValueError("The queue delivery recording is missing")
+    shutil.copytree(source, destination)
+    write_cassette(destination, rows)
 
 
 def steering_prompt(mode):

@@ -156,10 +156,10 @@ struct OutboxRead {
     delivery_phase: Vec<(usize, bool)>,
 }
 
-fn outbox_delivery_phase(writes: &[(usize, &str)], request: usize, state: &str) -> impl Iterator<Item = (usize, bool)> {
+fn outbox_delivery_phase(writes: &[(usize, Value)], request: usize, state: &Value) -> impl Iterator<Item = (usize, bool)> {
     let next = writes.partition_point(|(write, _)| *write < request);
-    let previous = writes[..next].last().filter(|(_, observed)| *observed == state);
-    let supersedes = writes[next..].iter().find(|(_, observed)| *observed != state);
+    let previous = writes[..next].last().filter(|(_, observed)| observed == state);
+    let supersedes = writes[next..].iter().find(|(_, observed)| observed != state);
     let previous = previous.map(|(write, _)| (*write, true));
     let supersedes = supersedes.map(|(write, _)| (*write, false));
     previous.into_iter().chain(supersedes)
@@ -170,7 +170,7 @@ fn outbox_reads(units: &[Unit]) -> HashMap<usize, OutboxRead> {
     let mut pending = HashMap::new();
     let mut pending_deletes = HashMap::new();
     let mut pending_updates = HashMap::new();
-    let mut updates: HashMap<(&str, &str), Vec<(usize, &str)>> = HashMap::new();
+    let mut updates: HashMap<(&str, &str), Vec<(usize, Value)>> = HashMap::new();
     let mut pause_reads = Vec::new();
     let mut deleted = HashMap::new();
     let mut snapshots = Vec::new();
@@ -188,9 +188,9 @@ fn outbox_reads(units: &[Unit]) -> HashMap<usize, OutboxRead> {
                 pending.insert(id, (index, chat, true));
             }
             if let Some((message, field, contents)) = conductor::updated_outbox_field(value) {
-                pending_updates.insert(id, ((field, message), contents, index));
+                pending_updates.insert(id, ((field, message), contents.clone(), index));
             } else if let Some((chat, state)) = conductor::updated_outbox_pause(value) {
-                pending_updates.insert(id, (("paused_at", chat), state, index));
+                pending_updates.insert(id, (("paused_at", chat), json!(state), index));
             }
             if let Some(message) = conductor::deleted_outbox_message(value) {
                 pending_deletes.insert(id, (message, index));
@@ -235,8 +235,8 @@ fn outbox_reads(units: &[Unit]) -> HashMap<usize, OutboxRead> {
         let replaced_by_deletes = requires_inserts.iter()
             .filter_map(|insert| deletes_by_insert.get(insert).copied()).collect();
         let delivery_phase = rows.iter().flat_map(|row| {
-            ["state", "mode", "delivery_payload"].into_iter().filter_map(|field| {
-                let contents = row[field].as_str()?;
+            ["state", "mode", "delivery_payload", "queue_order"].into_iter().filter_map(|field| {
+                let contents = row.get(field)?;
                 let writes = updates.get(&(field, row["message_id"].as_str()?))?;
                 Some(outbox_delivery_phase(writes, request, contents))
             }).flatten()
@@ -244,7 +244,7 @@ fn outbox_reads(units: &[Unit]) -> HashMap<usize, OutboxRead> {
         (request, OutboxRead { requires_inserts, replaced_by_insert, requires_deletes, replaced_by_deletes, delivery_phase })
     }).chain(pause_reads.into_iter().filter_map(|(request, chat, state)| {
         let writes = updates.get(&("paused_at", chat))?;
-        let delivery_phase = outbox_delivery_phase(writes, request, state).collect();
+        let delivery_phase = outbox_delivery_phase(writes, request, &json!(state)).collect();
         Some((request, OutboxRead { delivery_phase, ..OutboxRead::default() }))
     })).collect()
 }
@@ -407,7 +407,7 @@ impl Script {
             let ms = delay["ms"].as_u64()?;
             let target = *unit_at_step.get(&step)?;
             let source = *unit_at_step.get(&after)?;
-            if after >= step || !unbound_push(&units[target]) || (ms > 0) != unbound_push(&units[source]) { return None; }
+            if after >= step || !unbound_push(&units[target]) { return None; }
             Some((target, (source, ms)))
         }).collect();
         gate_cancellation_pushes(&units, &mut push_delays);
@@ -540,7 +540,7 @@ pub struct Session {
     pub reused: u32,
     cursor: usize,
     bindings: Vec<Binding>,
-    satisfied: HashSet<usize>,
+    satisfied: HashMap<usize, u64>,
     used: HashSet<(usize, usize)>,
     pushed: HashMap<usize, u64>,
     request_values: Bindings,
@@ -581,7 +581,7 @@ impl PendingWorkspace {
 
 impl Session {
     pub fn new(script: usize, peers: Vec<usize>, label: String, now_ms: u64) -> Session {
-        Session { script, peers, label, matched: 0, reused: 0, cursor: 0, bindings: Vec::new(), satisfied: HashSet::new(), used: HashSet::new(), pushed: HashMap::new(), request_values: Bindings::default(), chat_creation: HashMap::new(), workspace_requests: Bindings::default(), pending_workspaces: HashMap::new(), last_client_ms: now_ms }
+        Session { script, peers, label, matched: 0, reused: 0, cursor: 0, bindings: Vec::new(), satisfied: HashMap::new(), used: HashSet::new(), pushed: HashMap::new(), request_values: Bindings::default(), chat_creation: HashMap::new(), workspace_requests: Bindings::default(), pending_workspaces: HashMap::new(), last_client_ms: now_ms }
     }
 
     fn miss(&self, what: &str, reason: &str, received: &Value, near: Option<(&Script, &Unit, &Value)>) -> Out {
@@ -761,7 +761,7 @@ impl Session {
         let units = later.take_while(|(_, u)| !(u.asked.is_some() && u.rid.as_deref() == Some(rid.as_str()))).filter(|(_, u)| u.dir == Dir::S2c && u.rid.as_deref() == Some(rid.as_str())).map(|(i, _)| i).collect();
         self.used.insert((script, asked_at));
         if script == self.script {
-            self.satisfied.insert(asked_at);
+            self.satisfied.entry(asked_at).or_insert(self.last_client_ms);
         }
         self.matched += 1;
         self.reused += u32::from(reused);
@@ -838,7 +838,7 @@ impl Session {
     }
 
     fn open(&self, own: &Script, asked_at: Option<usize>, upto: usize, quiet: bool) -> bool {
-        quiet || own.units[..upto].iter().enumerate().all(|(i, u)| u.asked.is_none() || asked_at.is_some_and(|a| i <= a) || self.satisfied.contains(&i))
+        quiet || own.units[..upto].iter().enumerate().all(|(i, u)| u.asked.is_none() || asked_at.is_some_and(|a| i <= a) || self.satisfied.contains_key(&i))
     }
 
     /// The recorded replies that may go out now, in recorded order. A reply recorded after other requests waits until the client
@@ -864,15 +864,12 @@ impl Session {
             let pushed = unasked.filter(|(unit, _)| {
                 let delay = own.push_delays.get(unit);
                 let ready = own.push_dependencies.get(unit).map_or_else(
-                    || delay.is_some_and(|(_, ms)| *ms == 0) || self.open(own, None, *unit, quiet),
-                    |requests| requests.iter().all(|request| self.satisfied.contains(request)),
+                    || delay.is_some_and(|(after, _)| own.units[*after].asked.is_some()) || self.open(own, None, *unit, quiet),
+                    |requests| requests.iter().all(|request| self.satisfied.contains_key(request)),
                 );
                 ready && delay.is_none_or(|(after, delay)| {
-                    if *delay == 0 {
-                        self.satisfied.contains(after)
-                    } else {
-                        self.pushed.get(after).is_some_and(|sent| now_ms.saturating_sub(*sent) >= *delay)
-                    }
+                    self.satisfied.get(after).or_else(|| self.pushed.get(after))
+                        .is_some_and(|started| now_ms.saturating_sub(*started) >= *delay)
                 })
             }).map(|(unit, _)| Next { foreign: false, unit, binding: None });
             // two bindings of one recording tie on the unit: the one that asked first has the lower index and goes first
@@ -1189,6 +1186,11 @@ mod tests {
         let row = |id, order| json!({"message_id":id,"session_id":chat,"queue_order":order,"state":"ready"});
         let ready = json!([row(message, 1)]);
         let both = json!([row(message, 1), row(next_message, 2)]);
+        let reversed = json!([row(next_message, 0), row(message, 1)]);
+        let reorder = |id| json!({"type":"invoke", "id":id, "cmd":"plugin:sql|execute", "args":{
+            "query":"UPDATE session_messages_outbox SET queue_order = ? WHERE message_id = ?",
+            "values":[0,next_message]
+        }});
         let reply = |id, result: Value| json!({"type":"response", "id":id, "ok":true, "result":result});
         let (scripts, keys) = script(vec![
             frame(Dir::C2s, read(1)),
@@ -1200,6 +1202,9 @@ mod tests {
             frame(Dir::C2s, read(4)), frame(Dir::S2c, reply(4, ready.clone())),
             frame(Dir::C2s, insert(5, next_message, 2)), frame(Dir::S2c, reply(5, json!([1,1]))),
             frame(Dir::C2s, read(6)), frame(Dir::S2c, reply(6, both.clone())),
+            frame(Dir::C2s, read(7)), frame(Dir::S2c, reply(7, both.clone())),
+            frame(Dir::C2s, reorder(8)), frame(Dir::S2c, reply(8, json!([1,1]))),
+            frame(Dir::C2s, read(9)), frame(Dir::S2c, reply(9, reversed.clone())),
         ]);
         let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
         let request = |session: &mut Session, payload| {
@@ -1213,6 +1218,8 @@ mod tests {
         assert_eq!(request(&mut live, read(14)), [reply(14, ready.clone())]);
         assert_eq!(request(&mut live, insert(15, next_message, 2)), [reply(15, json!([1,1]))]);
         assert_eq!(request(&mut live, read(16)), [reply(16, both)]);
+        assert_eq!(request(&mut live, reorder(17)), [reply(17, json!([1,1]))]);
+        assert_eq!(request(&mut live, read(18)), [reply(18, reversed)]);
 
         // If a faster client queues the message before its first read, the previously empty snapshot is stale.
         let mut live = Session::new(0, Vec::new(), "c2".into(), 0);
@@ -1672,7 +1679,7 @@ mod tests {
         let keys = Keys::new(&RuleSet::new(vec![]), &[], Default::default()).expect("rules");
         let mut cassette = interactions(&steps).pop().expect("socket");
         cassette.input["pushDelays"] = json!([
-            {"step":3,"afterStep":1,"ms":0},
+            {"step":3,"afterStep":1,"ms":100},
             {"step":4,"afterStep":3,"ms":2500},
         ]);
         let scripts = [Script::of(0, &cassette, &keys)];
@@ -1681,13 +1688,15 @@ mod tests {
         // When the renderer stays idle, neither push can precede its request.
         assert!(live.due(&scripts, 3000, 300).is_empty());
         live.client(&scripts, &Payload::Json(invoke(10, "start")), &keys, 3100);
-        assert_eq!(sent(&live.due(&scripts, 3100, 300)), [response(10), first]);
+        assert_eq!(sent(&live.due(&scripts, 3100, 300)), [response(10)]);
         live.client(&scripts, &Payload::Json(invoke(20, "status")), &keys, 3105);
         assert_eq!(sent(&live.due(&scripts, 3105, 300)), [response(20)]);
+        assert!(live.due(&scripts, 3199, 300).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 3200, 300)), [first]);
 
         // Then the second push is only released at its recorded interval.
-        assert!(live.due(&scripts, 5599, 300).is_empty());
-        assert_eq!(sent(&live.due(&scripts, 5600, 300)), [second]);
+        assert!(live.due(&scripts, 5699, 300).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 5700, 300)), [second]);
     }
 
     #[test]

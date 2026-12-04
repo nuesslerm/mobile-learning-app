@@ -156,6 +156,8 @@ Run `chat-window-replay.py <seed> <repository> <out> --queue-scope` for a fresh 
 
 Use `--steering direct|queued|edit` with both chat-window runners to steer a held Codex turn. The stock cassette must contain one steer with a native acknowledgment, and offline replay must show the exact follow-up and reply with the provider stopped. The RCA provider checks the original thread and turn, then the fixture reopens the same chat after restarting the gateway and checks that the queue stays empty.
 
+Use `--queue-delivery` with both runners to cancel an edit, drag a second message above the first, and let both dispatch in the resulting order. The local fixture resumes streaming after the first enqueue and finishes the held turn after the drag and draft entry. The stock cassette stays intact. The derived replay waits for the enqueue and reorder writes and gives the harness four seconds after the last reorder write to observe the queue and type the draft. RCA checks all three provider turns on one thread and reopens the draft and replies after restart.
+
 Run `chat-window-replay.py <seed> <repository> <out> --stock-claude-retry` to capture a failed Sonnet 4.6 turn and recovery through Retry in a disposable chat. The scripted Claude process verifies one failure and one completed retry with the exact original prompt in the same provider session. The command verifies the resulting Mimic cassette.
 
 Run `chat-window-replay.py <seed> <repository> <out> --stock-claude-queue` for Stop and Resume in an established Sonnet 4.6 chat. The fixture checks one queued delivery and the exact message history in the original chat. The run report also records whether the follow-up used the original provider session.

@@ -5270,3 +5270,7 @@ One local journey per mode, zero planner calls. Both seeded stock and offline ru
 One local journey per mode, zero planner calls. Direct steering took 9.2 s on stock, 12.0 s offline and 11.0 s on RCA, plus 1.0 s for restart. Steering an existing queued row took 15.0 s on stock, 16.7 s offline and 16.5 s on RCA, plus 1.0 s for restart. Reuse the stock cassette when changing replay matching. Check the original provider turn ID and the removal of the queued row in the same journey to catch a missing acknowledgment.
 
 The edit case combined collapse and expand, save and delete, and Save and steer. It took 20.7 s on stock, 22.7 s offline and 22.5 s on RCA, plus 1.0 s for restart. Keep these controls in one journey. The offline run reused the stock cassette while testing that an older queue read cannot drop a newly inserted row or restore an old edit.
+
+### 2026-12-04 — Verify reordered automatic delivery
+
+One local journey per mode, zero planner calls. Stock passed 22 inputs in 20.4 s and offline passed the same 22 in 25.0 s. RCA passed 24 inputs in 22.1 s plus three inputs in 1.0 s after restart. Keep the streamed reply, edit cancellation and drag in one journey. Reuse the stock cassette for replay debugging and tie turn completion to the two reorder writes so the renderer can observe the updated queue before it drains.

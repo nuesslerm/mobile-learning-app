@@ -4,14 +4,19 @@
 import json
 from pathlib import Path
 import sys
+from threading import Lock, Thread
+from time import monotonic, sleep
 from uuid import uuid4
 
 HOME = Path(__file__).resolve().parent
 THREAD_ID = "00000000-0000-4000-8000-000000000101"
+OUTPUT = Lock()
+QUEUED_REPLIES = {"First queued.": "First queued reply.", "Second queued.": "Second queued reply."}
 
 
 def send(**message):
-    print(json.dumps({"jsonrpc": "2.0", **message}), flush=True)
+    with OUTPUT:
+        print(json.dumps({"jsonrpc": "2.0", **message}), flush=True)
 
 
 def event(method, **params):
@@ -31,6 +36,28 @@ def finish(id, status, message):
     event("turn/completed", threadId=THREAD_ID, turn=turn(id, status, [message]))
 
 
+def stream_reply(turn_id, text, item_id=None):
+    reply = {"type": "agentMessage", "id": item_id or str(uuid4()), "text": text,
+             "phase": "final_answer", "memoryCitation": None}
+    event("item/started", threadId=THREAD_ID, turnId=turn_id, item={**reply, "text": ""})
+    event("item/agentMessage/delta", threadId=THREAD_ID, turnId=turn_id, itemId=reply["id"], delta=text)
+    event("item/completed", threadId=THREAD_ID, turnId=turn_id, item=reply)
+    return reply
+
+
+def complete_held_delivery(turn_id):
+    for checkpoint in ("stream", "release"):
+        deadline = monotonic() + 60
+        while not (HOME / f"queue-{checkpoint}").is_file():
+            if monotonic() >= deadline:
+                return
+            sleep(0.05)
+        if checkpoint == "stream":
+            reply = stream_reply(turn_id, "Fixture still streaming.")
+    record("turn/completed", thread=THREAD_ID, turn=turn_id)
+    finish(turn_id, "completed", reply)
+
+
 def main():
     if "--version" in sys.argv:
         print("codex-cli 0.157.0")
@@ -45,6 +72,7 @@ def main():
 
     mcp_mode_file = HOME / "mcp-status-mode"
     mcp_mode = mcp_mode_file.read_text() if mcp_mode_file.exists() else None
+    scheduled_delivery = (HOME / "queue-delivery").is_file()
     turn_id = None
     reply = None
     model = {
@@ -100,30 +128,23 @@ def main():
             assistant_text = {
                 "Start held turn.": "Fixture partial response.",
                 "Resume this queued message.": "Fixture recovered after interruption.",
+                **(QUEUED_REPLIES if scheduled_delivery else {}),
             }[prompt]
-            reply = {
-                "type": "agentMessage", "id": "fixture-answer", "text": assistant_text,
-                "phase": "final_answer", "memoryCitation": None,
-            }
             started = turn(turn_id, "inProgress")
             send(id=request_id, result={"turn": started})
             event("turn/started", threadId=THREAD_ID, turn=started)
-            event("item/started", threadId=THREAD_ID, turnId=turn_id, item={**reply, "text": ""})
-            event("item/agentMessage/delta", threadId=THREAD_ID, turnId=turn_id, itemId=reply["id"], delta=assistant_text)
-            event("item/completed", threadId=THREAD_ID, turnId=turn_id, item=reply)
-            if prompt == "Resume this queued message.":
+            reply = stream_reply(turn_id, assistant_text, None if scheduled_delivery else "fixture-answer")
+            if prompt == "Resume this queued message." or prompt in QUEUED_REPLIES:
                 finish(turn_id, "completed", reply)
+            elif scheduled_delivery:
+                Thread(target=complete_held_delivery, args=(turn_id,), daemon=True).start()
         elif method == "turn/steer" and (HOME / "steering-prompt").is_file():
             prompt, = [item["text"] for item in params["input"] if item["type"] == "text"]
             assert turn_id and params["threadId"] == THREAD_ID and params["expectedTurnId"] == turn_id
             assert prompt == (HOME / "steering-prompt").read_text()
             record(method, thread=THREAD_ID, turn=turn_id, prompt=prompt)
             send(id=request_id, result={"turnId": turn_id})
-            text = "Fixture acknowledged steering."
-            answer = {**reply, "id": str(uuid4()), "text": text}
-            event("item/started", threadId=THREAD_ID, turnId=turn_id, item={**answer, "text": ""})
-            event("item/agentMessage/delta", threadId=THREAD_ID, turnId=turn_id, itemId=answer["id"], delta=text)
-            event("item/completed", threadId=THREAD_ID, turnId=turn_id, item=answer)
+            answer = stream_reply(turn_id, "Fixture acknowledged steering.")
             finish(turn_id, "completed", answer)
         elif method == "turn/interrupt":
             assert turn_id and params == {"threadId": THREAD_ID, "turnId": turn_id}

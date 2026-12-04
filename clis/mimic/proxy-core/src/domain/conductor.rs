@@ -458,7 +458,7 @@ pub(super) fn updated_outbox_pause(value: &Value) -> Option<(&str, &str)> {
     Some((chat.as_str()?, if paused.is_null() { "active" } else { "paused" }))
 }
 
-pub(super) fn updated_outbox_field(value: &Value) -> Option<(&str, &'static str, &str)> {
+pub(super) fn updated_outbox_field(value: &Value) -> Option<(&str, &'static str, &Value)> {
     if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|execute" {
         return None;
     }
@@ -466,13 +466,16 @@ pub(super) fn updated_outbox_field(value: &Value) -> Option<(&str, &'static str,
     let args = value["args"]["values"].as_array()?.as_slice();
     match args {
         [state, message] if sql.clone().eq("UPDATE session_messages_outbox SET state = ? WHERE message_id = ?".split_whitespace()) => {
-            Some((message.as_str()?, "state", state.as_str()?))
+            Some((message.as_str()?, "state", state))
         }
         [mode, message] if sql.clone().eq("UPDATE session_messages_outbox SET mode = ? WHERE message_id = ?".split_whitespace()) => {
-            Some((message.as_str()?, "mode", mode.as_str()?))
+            Some((message.as_str()?, "mode", mode))
+        }
+        [order, message] if sql.clone().eq("UPDATE session_messages_outbox SET queue_order = ? WHERE message_id = ?".split_whitespace()) => {
+            Some((message.as_str()?, "queue_order", order))
         }
         [payload, _, _, _, _, message] if sql.eq("UPDATE session_messages_outbox SET delivery_payload = ?, state = ?, send_attempt_count = ?, next_send_attempt_at = ?, last_error = ? WHERE message_id = ?".split_whitespace()) => {
-            Some((message.as_str()?, "delivery_payload", payload.as_str()?))
+            Some((message.as_str()?, "delivery_payload", payload))
         }
         _ => None,
     }
