@@ -22,7 +22,7 @@ if mode == "reorder" then
   end)
   return
 end
-if mode == "replace-model" or mode == "replace-agent" or mode == "effort-fast" then
+if mode == "replace-model" or mode == "replace-agent" or mode == "effort-fast" or mode == "share" then
   run_flow("Given a saved loadout edit, when reopening after restart, then its chat state remains", function()
     device:assert_visible({text = "conductor-fixture"}, {timeout = 30000})
     device:tap_on({text = "Home"})
@@ -31,12 +31,16 @@ if mode == "replace-model" or mode == "replace-agent" or mode == "effort-fast" t
       device:tap_on({text = "conductor-fixture"})
     end
     device:tap_on({css = workspace})
-    if mode == "replace-agent" then
+    if mode == "replace-agent" or mode == "share" then
       local draft = {id = "composer-input", text = "^Keep this Sol draft[.]$"}
       device:assert_visible(draft)
       device:tap_on({text = "^GPT-5[.]6 Sol.*$"})
-      device:assert_visible({text = "^Fable 5[.]2.*$"})
-      device:assert_not_visible({text = "^GPT-5[.]6 Terra.*$"})
+      if mode == "share" then
+        device:assert_visible({text = "^GPT-5[.]6 Terra.*$"})
+      else
+        device:assert_visible({text = "^Fable 5[.]2.*$"})
+        device:assert_not_visible({text = "^GPT-5[.]6 Terra.*$"})
+      end
       device:press_key("Escape")
       device:assert_visible(draft)
     else

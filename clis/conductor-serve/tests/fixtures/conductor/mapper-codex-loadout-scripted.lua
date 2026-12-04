@@ -17,6 +17,25 @@ local function type_prompt(prompt)
   device:input_text(prompt)
 end
 
+if mode == "share" then
+  run_flow("Given a Sol draft and two favorites, when sharing rejects one link and accepts the retry, then the draft remains", function()
+    type_prompt("Keep this Sol draft.")
+    device:tap_on(sol)
+    device:tap_on({text = "^Add models$"})
+    local share = {css = "button[title='Open a shareable page for your loadout']"}
+    local opened = {css = "body[data-wf-loadout-opened='true']"}
+    device:tap_on(share)
+    device:assert_visible({text = "^Could not open your loadout[.] Try again[.]$"})
+    device:assert_visible({css = "body[data-wf-loadout-opened='false']"})
+    device:tap_on(share)
+    device:assert_visible(opened)
+    device:tap_on({css = "button", text = "^Back$"})
+    device:assert_visible({id = "composer-input", text = "^Keep this Sol draft[.]$"})
+    device:assert_visible(sol)
+  end)
+  return
+end
+
 if mode == "reorder" then
   run_flow("Given a Sol draft and two saved favorites, when Terra becomes default, then a new Terra chat sends and Sol retains its draft", function()
     device:assert_not_visible({text = "^Waiting for workspace$"}, {timeout = 30000})

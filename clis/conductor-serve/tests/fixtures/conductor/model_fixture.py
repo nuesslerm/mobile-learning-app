@@ -139,7 +139,7 @@ LOADOUT_EDITS = {
     "replace-agent": {"agent": "claude", "model": "fable-5-2"},
     "effort-fast": {"agent": "codex", "model": "gpt-5.6-terra", "thinkingLevel": "high", "fastMode": True},
 }
-LOADOUT_MODES = ("select", "drag-add", "shortcut", "remove", "reorder", *LOADOUT_EDITS)
+LOADOUT_MODES = ("select", "drag-add", "shortcut", "remove", "reorder", "share", *LOADOUT_EDITS)
 LOADOUT_DRAFT = "Keep this Sol draft."
 REORDER_PROMPT = "Use the reordered Terra default."
 
@@ -151,7 +151,7 @@ LOADOUT_SHORTCUT_TURNS = [
 
 
 def configure_loadout_provider(agent, mode):
-    if mode in ("remove", "replace-agent"):
+    if mode in ("remove", "replace-agent", "share"):
         return
     if mode == "reorder":
         (agent / "loadout-turns.json").write_text(json.dumps([{
@@ -175,7 +175,7 @@ def configure_loadout_provider(agent, mode):
 
 
 def verify_loadout_turns(agent, mode):
-    expected = {"shortcut": 2, "remove": 0, "replace-agent": 0}.get(mode, 1)
+    expected = {"shortcut": 2, "remove": 0, "replace-agent": 0, "share": 0}.get(mode, 1)
     log = agent / "turns.log"
     turns = log.read_text().splitlines() if log.is_file() else []
     if turns != ["turn/start"] * expected or (agent / "claude-user.log").exists():
@@ -195,7 +195,7 @@ def verify_loadout_state(database, mode):
         ).fetchall()
         active, = (value for value, in db.execute("SELECT active_session_id FROM workspaces"))
         sessions = db.execute("SELECT id, model, codex_thinking_level FROM sessions").fetchall()
-        if mode in ("remove", "replace-agent") and db.execute("SELECT COUNT(*) FROM session_messages").fetchone() != (0,):
+        if mode in ("remove", "replace-agent", "share") and db.execute("SELECT COUNT(*) FROM session_messages").fetchone() != (0,):
             raise ValueError("The loadout journey must leave both chats unsent")
     models = [(pos, json.loads(configuration)["model"]) for _, pos, configuration in favorites]
     expected = [(0, "gpt-5.6-sol")]
@@ -219,6 +219,11 @@ def verify_loadout_state(database, mode):
         raise ValueError("The original Sol favorite was replaced")
     if mode not in ("remove", "drag-add") and ids[1] != TERRA_FAVORITE:
         raise ValueError("The original Terra favorite was replaced")
+    if mode == "share" and any(
+        (config["agent"], config["thinkingLevel"], config["fastMode"]) != ("codex", "medium", False)
+        for config in (json.loads(row[2]) for row in favorites)
+    ):
+        raise ValueError("Sharing changed the saved favorite settings")
     if edit:
         sol = json.loads(favorites[0][2])
         secondary = json.loads(favorites[1][2])
@@ -226,7 +231,7 @@ def verify_loadout_state(database, mode):
             raise ValueError("The default Sol settings changed")
         if any(secondary.get(key) != value for key, value in edit.items()):
             raise ValueError(f"The secondary favorite does not match {mode}")
-    active_model = "gpt-5.6-sol" if mode == "replace-agent" else expected[-1][1]
+    active_model = "gpt-5.6-sol" if mode in ("replace-agent", "share") else expected[-1][1]
     effort = "high" if mode == "effort-fast" else "medium"
     if len(sessions) != 2 or (active, active_model, effort) not in sessions:
         raise ValueError(f"Expected {active_model} at {effort} in the existing active tab")
@@ -259,7 +264,7 @@ def verify_loadout_capture(rows, mode):
     edit = LOADOUT_EDITS.get(mode)
     if edit:
         verify_edited_favorite(rows, edit)
-    if mode in ("remove", "replace-agent"):
+    if mode in ("remove", "replace-agent", "share"):
         if len(set(sessions)) != 2 or len(sessions) != 2 or queries:
             raise ValueError("The loadout change must preserve both original chats without a provider query")
         if mode == "remove":

@@ -21,6 +21,7 @@ from claude_usage_fixture import verify_usage_capture, verify_usage_turns
 from discovery_checkpoints import ConductorState, FixtureState, checkpoints
 from discovery_coverage import merge_coverage, read_coverage, save_coverage, summarize_route
 from fixture_process import fixture_directory, run_fixture
+from loadout_share_fixture import LoadoutShare
 from model_fixture import (
     ACCOUNT, LOADOUT_MODES, ACCOUNT_ALIAS, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
     organization_response, prepare_model_replay, verify_approval_capture, verify_loadout_capture, verify_loadout_state, verify_loadout_turns,
@@ -90,6 +91,8 @@ class FixtureRequests(BaseHTTPRequestHandler):
         self.send_fixture(204)
 
     def do_GET(self):
+        if self.server.loadout_share and self.server.loadout_share.get(self, self.send_fixture):
+            return
         token = self.headers.get("Conductor-Token", "")
         path = urlsplit(self.path).path
         if token.startswith("Bearer fx-"):
@@ -102,6 +105,8 @@ class FixtureRequests(BaseHTTPRequestHandler):
         self.send_fixture(404)
 
     def do_POST(self):
+        if self.server.loadout_share and self.server.loadout_share.post(self, self.send_fixture):
+            return
         if urlsplit(self.path).path != "/fixture/worktree" or self.server.recorded_name is None:
             self.send_fixture(404)
             return
@@ -318,6 +323,7 @@ def run(mode, args, cassette, attempt=None):
                 prepare_discovery_state(seed_state, state_context.database, repository, worktrees, pinned_commit)
         server = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), FixtureRequests))
         server.model_favorites = model_favorites
+        server.loadout_share = LoadoutShare() if codex_loadout == "share" else None
         server.recorded_name = recorded_workspace_name(cassette) if mode == "replay" else None
         server.worktree_lock = Lock()
         server.checkout = None
@@ -366,6 +372,9 @@ def run(mode, args, cassette, attempt=None):
         if assistant_fork or send_and_reopen or terminal_attachment or model_favorites:
             composer_ready = (HERE / "mapper-composer-ready.js").read_text()
             expression = f"({expression}) && ({composer_ready})"
+        if server.loadout_share:
+            share = (HERE / "loadout-share.js").read_text()
+            expression = f"({expression}) && ({share})"
         if model_favorites and mode == "replay":
             mode_options[-1] += f",{ACCOUNT_ALIAS}={account_origin}"
         if terminal_attachment:
@@ -489,6 +498,8 @@ def run(mode, args, cassette, attempt=None):
                 verify_loadout_state(fixture / "native/conductor.db", codex_loadout)
                 provider_turns = verify_loadout_turns(fixture / "native/fixture-agent", codex_loadout)
             proof = {"providerTurns": provider_turns}
+            if server.loadout_share:
+                proof.update(server.loadout_share.verify())
             (args.out / f"{mode}-proof.json").write_text(json.dumps(proof) + "\n")
         if terminal_attachment:
             snapshot = fixture / "native/fixture-agent/terminal-snapshot.log"

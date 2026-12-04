@@ -22,6 +22,7 @@ from threading import Thread
 from urllib.parse import urlsplit
 
 from fixture_process import run_fixture
+from loadout_share_fixture import LoadoutShare
 from model_fixture import (
     ACCOUNT, LOADOUT_MODES, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
     organization_response, verify_loadout_state, verify_loadout_turns,
@@ -40,7 +41,7 @@ class Account(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header('Access-Control-Allow-Origin','*')
         self.send_header('Access-Control-Allow-Headers','Accept, Conductor-Token, Content-Type, Authorization')
-        self.send_header('Access-Control-Allow-Methods','OPTIONS, GET')
+        self.send_header('Access-Control-Allow-Methods','OPTIONS, GET, POST')
         if body is not None:
             self.send_header('Content-Type','application/json')
         self.end_headers()
@@ -50,7 +51,13 @@ class Account(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self.reply(204)
 
+    def do_POST(self):
+        if not (self.server.loadout_share and self.server.loadout_share.post(self, self.reply)):
+            self.reply(404)
+
     def do_GET(self):
+        if self.server.loadout_share and self.server.loadout_share.get(self, self.reply):
+            return
         path=urlsplit(self.path).path
         known=path=='/v1/me'
         fixture=self.headers.get('Conductor-Token','').startswith('Bearer fx-')
@@ -327,6 +334,7 @@ def main():
         ready(executor, "executor", rb'"event"\s*:\s*"(attached)"')
         account_fixture = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Account))
         account_fixture.model_favorites = args.claude_usage or args.approval_settings or bool(args.codex_loadout)
+        account_fixture.loadout_share = LoadoutShare() if args.codex_loadout == "share" else None
         account_thread = Thread(target=account_fixture.serve_forever, daemon=True)
         account_thread.start()
         stack.callback(account_fixture.shutdown)
@@ -401,6 +409,11 @@ def main():
                 scripts.append(f"{workflow}.js")
             prep = [(HERE / name).read_text().strip() for name in scripts]
             prepare.write_text(" && ".join(f"({expression})" for expression in prep))
+        share_prepare = prepare
+        if account_fixture.loadout_share:
+            share_prepare = folder / "prepare-share.js"
+            share = (HERE / "loadout-share.js").read_text()
+            share_prepare.write_text(f"({prepare.read_text()}) && ({share})")
         scripted_tabs = None
         scripted_workspaces = None
         scripted_loadout = None
@@ -418,7 +431,8 @@ def main():
                 controller = f"{workflow}.mjs"
             command = [str(binaries / "wf"), "mimic", "conductor", "run", "mapper", str(fixture), str(HERE / journey),
                        "--listener", listener, "--account-listener", account_addr, "--offscreen",
-                       "--prepare-js", str(prepare), "--out", str(output / label)]
+                       "--prepare-js", str(share_prepare if label == "scripted" else prepare),
+                       "--out", str(output / label)]
             environment = {**os.environ, "WF_CONDUCTOR_FIXTURE_QUOTA": quota}
             if args.terra_default:
                 environment["WF_CONDUCTOR_FIXTURE_CODEX_LABEL"] = "GPT-5.6 Terra"
@@ -598,8 +612,11 @@ def main():
             return
         if args.codex_loadout:
             provider_turns = verify_loadout_turns(agent, args.codex_loadout)
-            print(json.dumps({"ok": True, "codexLoadout": args.codex_loadout, "providerTurns": provider_turns,
-                              "reopenedAfterGatewayRestart": True}), flush=True)
+            proof = {"ok": True, "codexLoadout": args.codex_loadout, "providerTurns": provider_turns,
+                     "reopenedAfterGatewayRestart": True}
+            if account_fixture.loadout_share:
+                proof.update(account_fixture.loadout_share.verify())
+            print(json.dumps(proof), flush=True)
             return
         if args.approval_settings:
             assert not (agent / "turns.log").exists() and not (agent / "claude-user.log").exists()
