@@ -61,6 +61,18 @@ The native Conductor CI workflow currently uses explicit routing. For a transpar
 
 During recording, the address in `transparent.appEndpoint` is the original address chosen by the native companion. Mimic listens at `transparent.proxyEndpoint` and uses a separate loopback source address for its connections back to the companion. Replay and mapper use a reserved app-facing loopback port. In replay, also require `nativePort` to be null and `replay.upstreamConnections` to be zero. The lease removes the temporary redirect and source address when the launcher closes its pipe or the lease expires.
 
+The Codex recovery fixtures extend the same disposable seed with approvals, a blocking question, or a mid-stream disconnect. From the repository root, put the directory containing the built `wf` and `wf-mimic` binaries on `PATH`.
+
+```sh
+recovery=clis/conductor-serve/tests/fixtures/conductor/codex-recovery/run.py
+python3 "$recovery" decisions pair "$seed/profile" "$seed/conductor-fixture" "$out/decisions-pair"
+python3 "$recovery" decisions mapper "$seed" "$binaries" "$binaries/rca-service" "$out/decisions-mapper"
+python3 "$recovery" reconnect pair "$seed/profile" "$seed/conductor-fixture" "$out/reconnect-pair"
+python3 "$recovery" reconnect mapper "$seed" "$binaries" "$binaries/rca-service" "$out/reconnect-mapper"
+```
+
+The relay holds the replacement socket until the provider emits the outage item. Stock and offline show the first and final items. The RCA mapper resumes from its last delivered sequence, delivers the outage item once before the final item, and restores all three items after restart.
+
 ### Transparent routing qualification
 
 The 4 December 2026 Mac qualification on Conductor 0.101.2 preserved the native companion's announced port while keeping Mimic on a separate port. A disposable upstream received two HTTP requests and one WebSocket exchange through the recorder. Offline replay returned all three with zero mismatches and zero upstream connections. An unrelated loopback listener stayed direct, and the original route was restored after normal exit, timeout, and killing the launcher.

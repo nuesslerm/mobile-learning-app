@@ -32,6 +32,7 @@ from fixture_process import renderer_input, run_fixture
 import issue_picker_fixture as issue_picker
 import linked_context_fixture as linked_context
 import snippet_fixture
+import sonnet_reconnect_fixture
 import todo_mention_fixture as todo_fixture
 import voice_fixture
 from loadout_share_fixture import LoadoutShare
@@ -249,6 +250,7 @@ def main():
     scenarios.add_argument("--plan-handoff-send", action="store_true")
     scenarios.add_argument("--plan-handoff", action="store_true")
     scenarios.add_argument("--steering", choices=STEERING_MODES, help="compare one steer through RCA and restart")
+    scenarios.add_argument("--sonnet-reconnect", action="store_true", help="drop one Sonnet connection and verify the completed transcript after restart")
     scenarios.add_argument("--agent-retry", choices=agent_retry_fixture.MODES, help="compare Retry and reopen through RCA")
     scenarios.add_argument("--queue-failure", action="store_true", help="verify failed-queue recovery and restart")
     scenarios.add_argument("--queue-delivery", action="store_true", help="verify reordered automatic delivery and restart")
@@ -304,6 +306,9 @@ def main():
             (agent / "codex-retry").write_text(args.agent_retry)
         if args.agent_retry == "claude":
             shutil.copy2(HERE / "claude-retry-agent/claude", agent)
+        if args.sonnet_reconnect:
+            shutil.copy2(HERE / "claude-queue-agent/claude", agent)
+            (agent / "sonnet-reconnect").touch()
         if args.steering:
             (agent / "steering-prompt").write_text(steering_prompt(args.steering))
         if args.queue_delivery:
@@ -364,7 +369,7 @@ def main():
                 *([("default_model", "gpt-5.6-terra")] if args.terra_default else []),
                 *(QUEUE_SETTINGS.items() if queue_resume or args.steering or args.queue_delivery or args.queue_failure else []),
             ])
-        if args.queue_scope or args.steering or args.queue_delivery or args.queue_failure or args.agent_retry:
+        if args.queue_scope or args.steering or args.queue_delivery or args.queue_failure or args.agent_retry or args.sonnet_reconnect:
             isolate_queue_scope(native_db, steering=args.steering)
         if args.voice:
             voice_fixture.configure(native_db, agent)
@@ -415,7 +420,7 @@ def main():
         ], {"C1_FIXTURE_EXEC_SECRET": shared_secret, "GIT_CONFIG_NOSYSTEM": "1", "PATH": os.pathsep.join((str(agent), env["PATH"]))})
         ready(executor, "executor", rb'"event"\s*:\s*"(attached)"')
         account_fixture = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Account))
-        account_fixture.model_favorites = args.agent_retry == "claude" or args.claude_usage or args.claude_controls or args.codex_controls or args.approval_settings or args.composer_controls or bool(args.codex_loadout)
+        account_fixture.model_favorites = args.sonnet_reconnect or args.agent_retry == "claude" or args.claude_usage or args.claude_controls or args.codex_controls or args.approval_settings or args.composer_controls or bool(args.codex_loadout)
         account_fixture.issue_provider = issue_picker.IssueProvider(args.issue_picker) if args.issue_picker else None
         account_fixture.snippets = snippet_fixture.Snippets(args.snippets) if args.snippets else None
         account_fixture.loadout_share = LoadoutShare() if args.codex_loadout == "share" else None
@@ -429,7 +434,7 @@ def main():
             issue_picker.configure(args.issue_picker, homes["native"], native_db, agent)
         if account_fixture.model_favorites:
             favorites = codex_loadout_favorites(args.codex_loadout)
-            if args.claude_usage or args.agent_retry == "claude":
+            if args.claude_usage or args.agent_retry == "claude" or args.sonnet_reconnect:
                 favorites[1] = ("claude", "sonnet-4-6")
             if args.claude_controls:
                 favorites = claude_controls_proof.FAVORITES
@@ -514,6 +519,8 @@ def main():
             workflow = "mapper-queue-resume"
         if args.agent_retry:
             workflow = "agent-retry"
+        if args.sonnet_reconnect:
+            workflow = "mapper-sonnet-reconnect"
         if args.tab_reset:
             workflow = "mapper-tab-reset"
         if workflow == "mapper":
@@ -557,6 +564,7 @@ def main():
             else "claude-controls" if args.claude_controls else "codex-controls" if args.codex_controls
             else "queue-scope" if args.queue_scope else "steering" if args.steering
             else "queue-delivery" if args.queue_delivery else "queue-failure" if args.queue_failure
+            else "sonnet-reconnect" if args.sonnet_reconnect
             else "agent-retry" if args.agent_retry
             else "plan-approval" if args.plan_approval
             else "plan-handoff" if args.plan_handoff
@@ -644,6 +652,12 @@ def main():
                             mask=f"{folder.resolve()}=/fixture/trial,{folder}=/fixture/trial,{root}=/fixture/reference",
                         ))
                         command[command.index("--listener") + 1] = proxy_address.removeprefix("http://")
+                    if args.sonnet_reconnect and label == "scripted":
+                        upstream = int(proxy_address.rsplit(":", 1)[1])
+                        relay_port = renderer.enter_context(sonnet_reconnect_fixture.relay_connection(
+                            upstream, output / "relay.jsonl", agent / "reconnected",
+                        ))
+                        command[command.index("--listener") + 1] = f"127.0.0.1:{relay_port}"
                     input_driver = None
                     if controller:
                         inputs = [attachment_config] if attachment_config else []
@@ -780,9 +794,19 @@ def main():
                 else:
                     assert tabs == scripted_tabs
 
+            if args.sonnet_reconnect:
+                tabs = open_tab_state(native_db, state, provider_turns=3)
+                sonnet_reconnect_fixture.verify_provider(agent)
+                sonnet_reconnect_fixture.verify_relay(output / "relay.jsonl")
+                sonnet_reconnect_fixture.verify_wire(corpus, tabs[0], reopened=label == "reopened")
+                if label == "scripted":
+                    scripted_tabs = tabs
+                else:
+                    assert tabs == scripted_tabs
+
             if args.agent_retry:
                 count = 3 if args.agent_retry == "new-chat" else 2
-                tabs = open_tab_state(native_db, state, provider_turns=2, chat_count=count)
+                tabs = open_tab_state(native_db, state, provider_turns=agent_retry_fixture.PROVIDER_TURNS, chat_count=count)
                 if label == "scripted":
                     scripted_tabs = tabs
                 else:
@@ -882,8 +906,12 @@ def main():
         if args.composer_controls or args.claude_controls or args.codex_controls:
             print(json.dumps({"ok": True, **proof, "reopenedAfterGatewayRestart": True}), flush=True)
             return
+        if args.sonnet_reconnect:
+            print(json.dumps({"ok": True, "providerTurns": 3, "reconnections": 1,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
         if args.agent_retry:
-            print(json.dumps({"ok": True, "provider": args.agent_retry, "providerTurns": 2,
+            print(json.dumps({"ok": True, "provider": args.agent_retry, "providerTurns": agent_retry_fixture.PROVIDER_TURNS,
                               "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if args.queue_failure:

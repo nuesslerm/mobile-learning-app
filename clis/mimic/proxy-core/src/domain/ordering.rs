@@ -147,6 +147,48 @@ fn gate_steering_echoes(units: &[Unit], dependencies: &mut HashMap<usize, Vec<us
     }
 }
 
+fn gate_sidecar_actions(units: &[Unit], dependencies: &mut HashMap<usize, Vec<usize>>) {
+    use conductor::SidecarBoundary::{Answer, PlanEntered, PlanRequest, Progress, Query, Request};
+    let mut pending = HashMap::new();
+    let mut prompts = HashMap::new();
+    let mut answers = HashMap::new();
+    let mut plans = HashMap::new();
+    for (index, unit) in units.iter().enumerate() {
+        let Payload::Json(value) = &unit.payload else { continue };
+        match conductor::sidecar_boundary(value) {
+            Some(Query(chat)) if unit.asked.is_some() => {
+                answers.remove(&chat);
+                prompts.insert(chat, index);
+            }
+            Some(Request(id, chat)) if unbound_push(unit) => {
+                if let Some(request) = answers.get(&chat).or_else(|| prompts.get(&chat)) {
+                    dependencies.entry(index).or_default().push(*request);
+                }
+                pending.insert(id, chat);
+            }
+            Some(Answer(id)) if unit.asked.is_some() => {
+                if let Some(chat) = pending.remove(&id) {
+                    answers.insert(chat, index);
+                }
+            }
+            Some(Progress(chat)) if unbound_push(unit) => {
+                if let Some(answer) = answers.get(&chat) {
+                    dependencies.entry(index).or_default().push(*answer);
+                }
+            }
+            Some(PlanRequest(chat)) if unit.asked.is_some() => {
+                plans.insert(chat, index);
+            }
+            Some(PlanEntered(chat)) if unbound_push(unit) => {
+                if let Some(request) = plans.get(&chat) {
+                    dependencies.entry(index).or_default().push(*request);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 #[derive(Default)]
 struct OutboxRead {
     requires_inserts: Vec<usize>,
@@ -421,6 +463,7 @@ impl Script {
             (!requests.is_empty()).then_some((at, requests))
         }).collect();
         gate_steering_echoes(&units, &mut push_dependencies);
+        gate_sidecar_actions(&units, &mut push_dependencies);
         let mut request_bindings: HashMap<usize, Vec<String>> = HashMap::new();
         for binding in it.input["requestBindings"].as_array().into_iter().flatten() {
             let (Some(step), Some(path)) = (binding["step"].as_u64(), binding["path"].as_str()) else { continue };
@@ -1735,6 +1778,54 @@ mod tests {
 
         assert!(live.client(&scripts, &Payload::Json(cancel(20)), &keys, 3100).is_empty());
         assert_eq!(sent(&live.due(&scripts, 3100, 300)), [reply(20), state, terminal, idle]);
+    }
+
+    #[test]
+    fn replay_waits_for_each_chat_prompt_and_its_tool_decision() {
+        let invoke = |id, frame: Value| json!({"type":"invoke","id":id,"cmd":"rpc_to_sidecar",
+            "args":{"line":frame.to_string()}});
+        let push = |frame: Value| json!({"type":"event","event":"rpc_from_sidecar",
+            "payload":{"line":frame.to_string()}});
+        let prompt = |id, turn| invoke(id, json!({"jsonrpc":"2.0","method":"query",
+            "params":{"type":"query","id":"chat","options":{"turnId":turn}}}));
+        let ask = |id, method| push(json!({"jsonrpc":"2.0","id":id,"method":method,
+            "params":{"sessionId":"chat"}}));
+        let answer = |id, request, result: Value| invoke(id, json!({"jsonrpc":"2.0","id":request,"result":result}));
+        let completed = |turn| push(json!({"jsonrpc":"2.0","method":"sessionEventNotification",
+            "params":{"id":"chat","event":{"turnId":turn,"type":"agent"}}}));
+        let reply = |id| json!({"type":"response","id":id,"ok":true,"result":null});
+        let approval = ask(40, "toolApproval");
+        let question = ask(41, "askUserQuestion");
+        let enter_plan = |id| invoke(id, json!({"jsonrpc":"2.0","method":"updatePermissionMode",
+            "params":{"type":"update_permission_mode","id":"chat","permissionMode":"plan"}}));
+        let plan_state = push(json!({"jsonrpc":"2.0","method":"sessionStateNotification",
+            "params":{"id":"chat","updatedConfig":{"collaborationMode":"plan"}}}));
+        let plan_entered = push(json!({"jsonrpc":"2.0","method":"enterPlanModeNotification","params":{"id":"chat"}}));
+        let first = completed("one");
+        let second = completed("two");
+        let approval_answer = json!({"decision":"allow"});
+        let question_answer = json!({"answers":["B"],"cancelled":false});
+        let (scripts, keys) = script(vec![
+            frame(Dir::C2s, prompt(1, "one")), frame(Dir::S2c, reply(1)), frame(Dir::S2c, approval.clone()),
+            frame(Dir::C2s, answer(2, 40, approval_answer.clone())), frame(Dir::S2c, reply(2)), frame(Dir::S2c, first.clone()),
+            frame(Dir::C2s, enter_plan(5)), frame(Dir::S2c, reply(5)),
+            frame(Dir::S2c, plan_state.clone()), frame(Dir::S2c, plan_entered.clone()),
+            frame(Dir::C2s, prompt(3, "two")), frame(Dir::S2c, reply(3)), frame(Dir::S2c, question.clone()),
+            frame(Dir::C2s, answer(4, 41, question_answer.clone())), frame(Dir::S2c, reply(4)), frame(Dir::S2c, second.clone()),
+        ]);
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+
+        assert!(live.due(&scripts, 3000, 300).is_empty());
+        for (now, request, expected) in [
+            (3100, prompt(10, "one"), vec![reply(10), approval]),
+            (7100, answer(20, 40, approval_answer), vec![reply(20), first]),
+            (9100, enter_plan(50), vec![reply(50), plan_state, plan_entered]),
+            (11100, prompt(30, "two"), vec![reply(30), question]),
+            (15100, answer(40, 41, question_answer), vec![reply(40), second]),
+        ] {
+            assert!(live.client(&scripts, &Payload::Json(request), &keys, now).is_empty());
+            assert_eq!(sent(&live.due(&scripts, now + 1000, 300)), expected);
+        }
     }
 
     #[test]

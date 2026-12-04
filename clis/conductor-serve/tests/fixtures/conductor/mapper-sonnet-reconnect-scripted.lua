@@ -1,0 +1,21 @@
+dofile("clis/conductor-serve/tests/fixtures/conductor/workspace-chat.lua")
+
+run_flow("Given an active Sonnet reply, when the fixture connection drops and returns, then the original chat shows the reply and accepts a follow-up", function()
+  device:tap_on({text = "GPT-5[.]6 Sol.*"})
+  device:tap_on({text = "^Sonnet 4[.]6.*$"})
+  local editor = {css = "[data-testid='composer-input'] [contenteditable='true']"}
+  device:assert_visible(editor, {timeout = 30000})
+  device:assert_visible({text = "^Sonnet 4[.]6.*$"})
+  local function send(text)
+    device:tap_on(editor)
+    device:input_text(text)
+    device:tap_on({id = "composer-send-button"})
+  end
+  send("Prime this fixture conversation.")
+  device:assert_visible({text = "^Fixture Claude is ready[.]$"}, {timeout = 20000})
+  send("Start held turn.")
+  device:assert_visible({text = "^Fixture partial response[.]$"}, {timeout = 15000})
+  device:assert_visible({text = "^Fixture finished after reconnect[.]$"}, {timeout = 20000})
+  send("Confirm the reconnected chat.")
+  device:assert_visible({text = "^Fixture recovered after interruption[.]$"}, {timeout = 15000})
+end)

@@ -6,6 +6,7 @@ from claude_retry_fixture import PROMPT as CLAUDE_PROMPT, verify_delivery as ver
 
 
 MODES = ("claude", "codex", "new-chat")
+PROVIDER_TURNS = 2
 CODEX_PROMPT = "Retry this synthetic Codex turn."
 
 

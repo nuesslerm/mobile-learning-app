@@ -5298,3 +5298,11 @@ One accepted local journey per mode, zero planner calls. Stock took 16.9 s, offl
 ### 2026-12-04 — Compare copying a Codex plan and sending feedback
 
 One accepted local journey per mode, zero planner calls. Stock took 16.2 s, offline replay took 20.0 s, and RCA took 18.2 s plus 1.2 s to reopen. The three main runs each used 15 inputs. Verify clipboard contents and same-chat feedback in the same journey, then reopen the revised approval to catch a repeated send or a changed approval identity.
+
+### 2026-12-04 — Qualify transparent proxy authorization on the Mac
+
+One live loopback redirect and cleanup check took 0.21 s with zero planner calls and zero prompts. The helper ignored cached sudo credentials, redirected the connection, restored the original route, and removed its loopback alias. Require the scoped helper in transparent mode so local qualification and macOS CI can use the same permission boundary.
+
+### 2026-12-04 — Compare transparent Codex approvals and questions
+
+One accepted local journey per mode, zero planner calls. Stock and offline took 21.1 s each for 19 inputs. RCA took 23.8 s for 21 inputs plus 1.0 s to reopen. Keep approval, denial and the blocking question in one journey. Match each card and completion to its recorded cause. Use a zero replay quiet interval for this fixture so the renderer's approval writes can settle before it accepts the click.

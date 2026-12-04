@@ -1,0 +1,5 @@
+dofile("clis/conductor-serve/tests/fixtures/conductor/composer-controls-draft.lua").open()
+run_flow("Given a Sonnet turn completed after reconnect, when the chat reopens, then both replies remain", function()
+  device:assert_visible({text = "^Fixture finished after reconnect[.]$"})
+  device:assert_visible({text = "^Fixture recovered after interruption[.]$"})
+end)

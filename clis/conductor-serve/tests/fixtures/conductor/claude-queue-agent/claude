@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import sys
+import time
 from uuid import uuid4
 
 args = sys.argv[1:]
@@ -42,6 +43,7 @@ def result(message, interrupted):
           "user_message_uuids": [message] if message else [], "total_cost_usd": 0, "usage": usage,
           "permission_denials": [], "modelUsage": {}})
 
+reconnect = Path(__file__).with_name("sonnet-reconnect").is_file()
 active_message = None
 for line in sys.stdin:
     request = json.loads(line)
@@ -70,6 +72,19 @@ for line in sys.stdin:
           "type": "message", "role": "assistant", "model": model, "content": [{"type":"text","text":reply}],
           "stop_reason": None if held else "end_turn", "usage": usage}, "session_id": session, "uuid": str(uuid4()),
           "parent_tool_use_id": None})
-    if not held:
+    if held and reconnect:
+        deadline = time.monotonic() + 15
+        release = Path(__file__).with_name("reconnected")
+        while not release.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        if not release.exists():
+            mark("reconnect-timeout")
+            raise SystemExit(4)
+        emit({"type": "assistant", "message": {"id": str(uuid4()), "type": "message", "role": "assistant",
+              "model": model, "content": [{"type": "text", "text": "Fixture finished after reconnect."}],
+              "stop_reason": "end_turn", "usage": usage}, "session_id": session, "uuid": str(uuid4()),
+              "parent_tool_use_id": None})
+        mark("reconnect-completed")
+    if not held or reconnect:
         result(active_message, False)
         active_message = None

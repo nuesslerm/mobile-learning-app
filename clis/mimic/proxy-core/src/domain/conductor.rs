@@ -289,6 +289,53 @@ pub(super) fn query_chat(value: &Value) -> Option<String> {
     message["params"]["id"].as_str().map(str::to_owned)
 }
 
+pub(super) enum SidecarBoundary {
+    Query(String),
+    Request(i64, String),
+    Answer(i64),
+    Progress(String),
+    PlanRequest(String),
+    PlanEntered(String),
+}
+
+pub(super) fn sidecar_boundary(value: &Value) -> Option<SidecarBoundary> {
+    let (client, line) = match kind(value) {
+        Some("invoke") if value["cmd"] == "rpc_to_sidecar" => (true, value["args"]["line"].as_str()?),
+        Some("event") if value["event"] == "rpc_from_sidecar" => (false, value["payload"]["line"].as_str()?),
+        _ => return None,
+    };
+    let message: Value = serde_json::from_str(line).ok()?;
+    if message["jsonrpc"] != "2.0" {
+        return None;
+    }
+    let params = &message["params"];
+    match (client, message["method"].as_str()) {
+        (true, Some("query")) => Some(SidecarBoundary::Query(params["id"].as_str()?.to_owned())),
+        (true, Some("updatePermissionMode")) if params["permissionMode"] == "plan" => {
+            Some(SidecarBoundary::PlanRequest(params["id"].as_str()?.to_owned()))
+        }
+        (true, None) if message.get("result").is_some() || message.get("error").is_some() => {
+            Some(SidecarBoundary::Answer(message["id"].as_i64()?))
+        }
+        (false, Some("toolApproval" | "askUserQuestion")) => {
+            Some(SidecarBoundary::Request(message["id"].as_i64()?, params["sessionId"].as_str()?.to_owned()))
+        }
+        (false, Some("enterPlanModeNotification")) => {
+            Some(SidecarBoundary::PlanEntered(params["id"].as_str()?.to_owned()))
+        }
+        (false, Some("sessionStateNotification"))
+            if params["updatedConfig"].as_object().is_some_and(|config| config.len() == 1)
+                && params["updatedConfig"]["collaborationMode"] == "plan" =>
+        {
+            Some(SidecarBoundary::PlanEntered(params["id"].as_str()?.to_owned()))
+        }
+        (false, Some("sessionEventNotification" | "sessionStatusNotification" | "sessionStateNotification" | "queryError")) => {
+            Some(SidecarBoundary::Progress(params["id"].as_str()?.to_owned()))
+        }
+        _ => None,
+    }
+}
+
 pub(super) fn steer_message(value: &Value) -> Option<(String, String)> {
     let message = sidecar_call(value)?;
     if message["method"] != "steer" {

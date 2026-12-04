@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 from threading import Lock, Thread
 from time import monotonic, sleep
+import traceback
 from uuid import uuid4
 
 HOME = Path(__file__).resolve().parent
@@ -93,9 +94,19 @@ def main():
         "skills/list": {"data": []},
         "account/rateLimits/read": {"rateLimits": None},
     }
+    decisions = None
+    if (HOME / "decision_server.py").is_file():
+        from decision_server import DecisionServer
+        decisions = DecisionServer(send, record, finish, stream_reply)
+    reconnect = (HOME / "reconnect_turn.py").is_file()
+    if reconnect:
+        from reconnect_turn import PROMPT, complete
     for line in sys.stdin:
         request = json.loads(line)
         if "id" not in request:
+            continue
+        if decisions is not None and "method" not in request:
+            decisions.reply(request)
             continue
         method = request["method"]
         request_id = request["id"]
@@ -125,6 +136,19 @@ def main():
             text, = [item["text"] for item in params["input"] if item["type"] == "text"]
             prompt = text.rstrip().splitlines()[-1]
             turn_id = str(uuid4())
+            expected_reconnect = reconnect and prompt == PROMPT
+            expected_decision = decisions is not None and decisions.expects(prompt)
+            if expected_reconnect or expected_decision:
+                started = turn(turn_id, "inProgress")
+                send(id=request_id, result={"turn": started})
+                event("turn/started", threadId=THREAD_ID, turn=started)
+                if expected_reconnect:
+                    record(method, thread=THREAD_ID, turn=turn_id, prompt=prompt)
+                    complete(HOME, THREAD_ID, turn_id, record, stream_reply, finish)
+                else:
+                    decisions.request(prompt, THREAD_ID, turn_id, params.get("cwd") or str(Path.cwd()),
+                                      params.get("environmentId") or "local")
+                continue
             if retry_mode:
                 previous = (HOME / "turns.jsonl").exists()
                 expected = "Warm up this Codex chat." if retry_mode == "new-chat" and not previous else "Retry this synthetic Codex turn."
@@ -174,4 +198,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:
+        (HOME / "fixture-error.log").write_text(traceback.format_exc())
+        raise
