@@ -134,16 +134,20 @@ export function BarCompare({
   empty,
   height = 240,
   stacked = false,
+  onBarClick,
 }: {
   groups: BarGroup[];
   unit: string;
   empty: string;
   height?: number;
   stacked?: boolean;
+  onBarClick?: (index: number, label: string, seriesName?: string) => void;
 }) {
   const target = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
   const seriesMeta = groups[0]?.values ?? [];
+  const clickRef = useRef(onBarClick);
+  clickRef.current = onBarClick;
 
   useEffect(() => {
     if (!target.current || !groups.length || !seriesMeta.length) return;
@@ -151,6 +155,11 @@ export function BarCompare({
     const chart = init(element);
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(element);
+    chart.on("click", (params) => {
+      if (typeof params.dataIndex === "number" && clickRef.current) {
+        clickRef.current(params.dataIndex, String(params.name ?? ""), params.seriesName);
+      }
+    });
     chart.setOption({
       animation: !reduced,
       animationDuration: 500,
@@ -197,6 +206,6 @@ export function BarCompare({
   }, [groups, unit, reduced, stacked]);
 
   return groups.length
-    ? <div key="bars" ref={target} className="trend" style={{ height }} role="img" aria-label={`Comparison chart across ${groups.length} items.`} />
+    ? <div key="bars" ref={target} className="trend" style={{ height, cursor: onBarClick ? "pointer" : undefined }} role="img" aria-label={`Comparison chart across ${groups.length} items.`} />
     : <div key="empty" className="trend empty" style={{ height }}><span className="empty-mark">—</span>{empty}</div>;
 }

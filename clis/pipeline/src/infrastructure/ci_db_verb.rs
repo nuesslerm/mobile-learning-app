@@ -180,10 +180,10 @@ const DASHBOARD_SLOW_STEPS: &str = "
         SELECT s.RUN_ID AS runId, s.JOB AS job, s.STEP AS step, s.DURATION_S AS durationS, s.CONCLUSION AS conclusion,
                ROW_NUMBER() OVER (PARTITION BY s.RUN_ID ORDER BY s.DURATION_S DESC) AS rank
         FROM latest_runs JOIN CI_STEPS s USING (RUN_ID)
-        WHERE s.DURATION_S >= 5
+        WHERE s.DURATION_S >= 1
     )
     SELECT runId, job, step, durationS, conclusion
-    FROM ranked WHERE rank <= 25
+    FROM ranked WHERE rank <= 60
     ORDER BY CAST(runId AS INTEGER) DESC, durationS DESC";
 
 const DASHBOARD_FRAMES: &str = "

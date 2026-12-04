@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildWallTimeBreakdown, bytesLabel, groupJobHealth, journeyLabel, parseJobName, parseSnapshot, ratioPct, screenOf, seconds } from "./contracts";
+import { buildPhaseDrilldown, buildRunStageDetails, buildWallTimeBreakdown, bytesLabel, groupJobHealth, journeyLabel, parseJobName, parseSnapshot, ratioPct, screenOf, seconds, summarizeSetupByStage } from "./contracts";
 
 describe("dashboard metrics", () => {
   it("Given an export with a future schema, when it is opened, then it cannot be mistaken for v1", () => {
@@ -161,11 +161,57 @@ describe("dashboard metrics", () => {
     );
 
     expect(breakdown).not.toBeNull();
-    const total = breakdown!.setupCheckoutS + breakdown!.depsCacheS + breakdown!.buildTestsS + breakdown!.otherShortS + breakdown!.queueHandoverS;
+    const total = breakdown!.checkoutS + breakdown!.setupJobS + breakdown!.installDepsS + breakdown!.cacheS
+      + breakdown!.buildTestsS + breakdown!.otherShortS + breakdown!.queueHandoverS;
     expect(total).toBeCloseTo(376, 4);
-    expect(breakdown!.setupCheckoutS).toBe(184);
-    expect(breakdown!.depsCacheS).toBe(119);
+    expect(breakdown!.checkoutS).toBe(36);
+    expect(breakdown!.setupJobS).toBe(148);
+    expect(breakdown!.installDepsS).toBe(101);
+    expect(breakdown!.cacheS).toBe(18);
     expect(breakdown!.buildTestsS).toBe(16);
     expect(breakdown!.queueHandoverS).toBe(9);
+
+    const stages = summarizeSetupByStage([breakdown!]);
+    expect(stages.map((s) => s.stage)).toEqual(["core-tests", "wf-build", "plan"]);
+    expect(stages[0].avgCheckoutS).toBe(16);
+    expect(stages[0].avgSetupJobS).toBe(67);
+    expect(stages[0].avgInstallDepsS).toBe(101);
+    expect(stages[0].avgCacheS).toBe(18);
+
+    const run = {
+      runId: "500",
+      workflow: "cli-core",
+      recordedAt: "2026-12-04T00:00:00Z",
+      wallSeconds: 376,
+      runnerSeconds: 1035,
+      queueSeconds: 20,
+      peakJobs: 6,
+      criticalPathJob: "trigger > wf-build > plan > core-tests (5/6)",
+      criticalPathSeconds: 374,
+      cacheHits: null,
+      cacheAttempts: null,
+    };
+    const jobs = [
+      { runId: "500", job: "trigger", conclusion: "success", secs: 6, queuedS: 2, failedStep: null, excerpt: null, cpuAvg: null, cpuMax: null, memPeakMb: null, memTotalMb: null, idleS: null, saturatedS: null, cacheHits: null, cacheAttempts: null, nxHits: null, nxTotal: null, slowestStep: null, slowestStepS: null },
+      { runId: "500", job: "wf-build", conclusion: "success", secs: 88, queuedS: 3, failedStep: null, excerpt: null, cpuAvg: null, cpuMax: null, memPeakMb: null, memTotalMb: null, idleS: null, saturatedS: null, cacheHits: null, cacheAttempts: null, nxHits: null, nxTotal: null, slowestStep: null, slowestStepS: null },
+      { runId: "500", job: "plan", conclusion: "success", secs: 47, queuedS: 2, failedStep: null, excerpt: null, cpuAvg: null, cpuMax: null, memPeakMb: null, memTotalMb: null, idleS: null, saturatedS: null, cacheHits: null, cacheAttempts: null, nxHits: null, nxTotal: null, slowestStep: null, slowestStepS: null },
+      { runId: "500", job: "core-tests (5/6)", conclusion: "success", secs: 226, queuedS: 2, failedStep: null, excerpt: null, cpuAvg: null, cpuMax: null, memPeakMb: null, memTotalMb: null, idleS: null, saturatedS: null, cacheHits: null, cacheAttempts: null, nxHits: null, nxTotal: null, slowestStep: null, slowestStepS: null },
+    ];
+    const slowSteps = [
+      { runId: "500", job: "wf-build", step: "Run ./.github/actions/setup-job", durationS: 57, conclusion: "success" },
+      { runId: "500", job: "core-tests (5/6)", step: "Run ./.github/actions/setup-job", durationS: 67, conclusion: "success" },
+    ];
+    const subSteps = [
+      { runId: "500", job: "core-tests (5/6)", parentStep: "Run ./.github/actions/setup-job", name: "Restore the pnpm store", durationS: 24 },
+      { runId: "500", job: "core-tests (5/6)", parentStep: "Run ./.github/actions/setup-job", name: "pnpm install", durationS: 12.4 },
+    ];
+
+    const phaseDrill = buildPhaseDrilldown({ phase: "setupJobS", breakdowns: [breakdown!], runs: [run], jobs, slowSteps, subSteps });
+    expect(phaseDrill.totalS).toBe(148);
+    expect(phaseDrill.byStep[0].step).toBe("Run ./.github/actions/setup-job");
+    expect(phaseDrill.byStep[0].subSteps.map((s) => s.name)).toEqual(["Restore the pnpm store", "pnpm install"]);
+
+    const stageDetails = buildRunStageDetails({ run, jobs, slowSteps, subSteps });
+    expect(stageDetails.find((s) => s.stage === "core-tests")?.steps[0].subSteps.length).toBe(2);
   });
 });

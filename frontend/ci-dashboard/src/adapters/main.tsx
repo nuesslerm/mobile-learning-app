@@ -13,8 +13,10 @@ import { createHashRouter, Link, RouterProvider, useLocation, useParams } from "
 import { BarCompare, Trend, type BarGroup, type TrendSeries } from "./chart";
 import { preview, readJobs, readRuns, readSnapshot, repository, shortDate, shortTime, snapshotUrl, usePolling } from "./data";
 import {
-  buildWallTimeBreakdown, bytesLabel, groupJobHealth, journeyLabel, parseJobName, ratioPct, screenOf, seconds,
-  type CacheLayer, type Frame, type JobHealthSummary, type JobMetric, type ReactCommit, type Run, type Snapshot, type Timing,
+  buildPhaseDrilldown, buildRunStageDetails, buildWallTimeBreakdown, bytesLabel, groupJobHealth, journeyLabel,
+  parseJobName, ratioPct, screenOf, seconds, summarizeSetupByStage, WALL_PHASES,
+  type CacheLayer, type Frame, type JobHealthSummary, type JobMetric, type ReactCommit, type Run,
+  type Snapshot, type SubStep, type Timing, type WallPhaseId, type WallTimeBreakdown,
 } from "../core/contracts";
 import "./style.css";
 
@@ -226,11 +228,19 @@ function RunInspector({
   const layers = useMemo(() => (snapshot?.cacheLayers ?? []).filter((c) => c.runId === runId), [snapshot, runId]);
   const misses = useMemo(() => (snapshot?.nxMisses ?? []).filter((m) => m.runId === runId), [snapshot, runId]);
   const slowSteps = useMemo(() => (snapshot?.slowSteps ?? []).filter((s) => s.runId === runId), [snapshot, runId]);
+  const subSteps = useMemo(() => (snapshot?.subSteps ?? []).filter((s) => s.runId === runId), [snapshot, runId]);
   const tests = useMemo(() => (snapshot?.tests ?? []).filter((t) => t.runId === runId), [snapshot, runId]);
   const runBreakdown = useMemo(
     () => (timing ? buildWallTimeBreakdown(timing, ledgerJobs, slowSteps) : null),
     [timing, ledgerJobs, slowSteps],
   );
+  const stageDetails = useMemo(
+    () => (timing ? buildRunStageDetails({ run: timing, jobs: ledgerJobs, slowSteps, subSteps }) : []),
+    [timing, ledgerJobs, slowSteps, subSteps],
+  );
+  const [selectedStage, setSelectedStage] = useState<string | null>(null);
+  const [selectedPhase, setSelectedPhase] = useState<WallPhaseId | null>(null);
+  const activeStageDetail = stageDetails.find((s) => s.stage === selectedStage) ?? stageDetails[0] ?? null;
   const liveJobs = (value?.jobs ?? []).filter((j) => j.conclusion !== "skipped");
   const ledgerByJob = useMemo(() => {
     const map = new Map<string, JobMetric>();
@@ -300,35 +310,118 @@ function RunInspector({
         {runBreakdown && (
           <div className="wall-decomp">
             <div className="wall-bar" role="img" aria-label={`Wall time ${seconds(runBreakdown.wallS)} breakdown`}>
-              {[
-                { label: "Setup & Checkout", s: runBreakdown.setupCheckoutS, color: "#b4a1ff" },
-                { label: "Deps & Cache", s: runBreakdown.depsCacheS, color: "#78b7ff" },
-                { label: "Build & Tests", s: runBreakdown.buildTestsS, color: "#6ee7c0" },
-                { label: "Other / <5s", s: runBreakdown.otherShortS, color: "#8c96ab" },
-                { label: "Queue & Handover", s: runBreakdown.queueHandoverS, color: "#f3c878" },
-              ].filter((p) => p.s > 0.5).map((part) => (
-                <div
-                  key={part.label}
-                  className="wall-seg"
-                  style={{ width: `${(part.s / runBreakdown.wallS) * 100}%`, background: part.color }}
-                  title={`${part.label}: ${seconds(part.s)} (${Math.round((part.s / runBreakdown.wallS) * 100)}%)`}
+              {WALL_PHASES.filter((p) => runBreakdown[p.id] > 0.5).map((part) => (
+                <button
+                  key={part.id}
+                  type="button"
+                  className={`wall-seg-btn${selectedPhase === part.id ? " active" : ""}`}
+                  style={{ width: `${(runBreakdown[part.id] / runBreakdown.wallS) * 100}%`, background: part.color }}
+                  title={`${part.label}: ${seconds(runBreakdown[part.id])} (${Math.round((runBreakdown[part.id] / runBreakdown.wallS) * 100)}%) — click to filter steps`}
+                  onClick={() => setSelectedPhase((cur) => (cur === part.id ? null : part.id))}
                 />
               ))}
             </div>
             <div className="wall-legend">
-              {[
-                { label: "Setup & Checkout", s: runBreakdown.setupCheckoutS, color: "#b4a1ff" },
-                { label: "Deps & Cache", s: runBreakdown.depsCacheS, color: "#78b7ff" },
-                { label: "Build & Tests", s: runBreakdown.buildTestsS, color: "#6ee7c0" },
-                { label: "Other / <5s", s: runBreakdown.otherShortS, color: "#8c96ab" },
-                { label: "Queue & Handover", s: runBreakdown.queueHandoverS, color: "#f3c878" },
-              ].map((part) => (
-                <span key={part.label}>
+              {WALL_PHASES.map((part) => (
+                <button
+                  key={part.id}
+                  type="button"
+                  className={`legend-chip${selectedPhase === part.id ? " active" : ""}`}
+                  onClick={() => setSelectedPhase((cur) => (cur === part.id ? null : part.id))}
+                >
                   <i style={{ background: part.color }} />
-                  {part.label} <strong>{seconds(part.s)}</strong> ({Math.round((part.s / runBreakdown.wallS) * 100)}%)
-                </span>
+                  {part.label} <strong>{seconds(runBreakdown[part.id])}</strong> ({Math.round((runBreakdown[part.id] / runBreakdown.wallS) * 100)}%)
+                </button>
               ))}
             </div>
+            {runBreakdown.criticalStages.length > 0 && (
+              <div className="table-scroll" style={{ marginTop: 6 }}>
+                <table className="table-compact">
+                  <thead>
+                    <tr>
+                      <th>Critical stage (click to inspect)</th>
+                      <th>Checkout</th>
+                      <th>Setup Job</th>
+                      <th>Install Deps</th>
+                      <th>Cache</th>
+                      <th>Build &amp; Tests</th>
+                      <th>Stage Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {runBreakdown.criticalStages.map((st, idx) => {
+                      const isActive = activeStageDetail?.stage === st.label;
+                      return (
+                        <tr
+                          key={`${st.label}-${idx}`}
+                          className={`clickable-row${isActive ? " row-active" : ""}`}
+                          onClick={() => setSelectedStage(st.label)}
+                        >
+                          <td><code>{st.label}</code></td>
+                          <td>{seconds(st.checkoutS)}</td>
+                          <td>{seconds(st.setupJobS)}</td>
+                          <td>{seconds(st.installDepsS)}</td>
+                          <td>{seconds(st.cacheS)}</td>
+                          <td>{seconds(st.buildTestsS)}</td>
+                          <td><strong>{seconds(st.secs)}</strong></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {activeStageDetail && (
+              <div className="inline-drill">
+                <div className="job-subhead">
+                  <strong>
+                    {activeStageDetail.job} · {seconds(activeStageDetail.secs)}
+                    {selectedPhase ? ` (filtered: ${WALL_PHASES.find((p) => p.id === selectedPhase)?.label})` : ""}
+                  </strong>
+                  <span>
+                    {activeStageDetail.queuedS != null ? `Queue ${seconds(activeStageDetail.queuedS)} · ` : ""}
+                    {activeStageDetail.steps.length} top-level steps
+                  </span>
+                </div>
+                <div className="step-drill-list">
+                  {activeStageDetail.steps
+                    .filter((s) => !selectedPhase || s.phase === selectedPhase)
+                    .map((s) => {
+                      const phaseMeta = WALL_PHASES.find((p) => p.id === s.phase);
+                      return (
+                        <div className="step-drill-item" key={s.step}>
+                          <div className="step-drill-row">
+                            <span className="step-drill-name">
+                              <i className="dot" style={{ background: phaseMeta?.color ?? "#8c96ab" }} />
+                              {stepLabel(s.step)}
+                            </span>
+                            <span className="step-drill-meta">{phaseMeta?.label} · <strong>{seconds(s.durationS)}</strong></span>
+                          </div>
+                          <div className="prop-bar"><div style={{ width: `${Math.min(100, (s.durationS / Math.max(activeStageDetail.secs, 1)) * 100)}%`, background: phaseMeta?.color ?? "#8c96ab" }} /></div>
+                          {s.subSteps.length > 0 && (
+                            <ul className="substep-list">
+                              {s.subSteps.map((sub, i) => (
+                                <li key={`${sub.name}-${i}`}>
+                                  <span>{sub.name}</span>
+                                  <strong>{sub.durationS.toFixed(1)}s</strong>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      );
+                    })}
+                  {(!selectedPhase || selectedPhase === "otherShortS") && activeStageDetail.residualS > 0.5 && (
+                    <div className="step-drill-item">
+                      <div className="step-drill-row">
+                        <span className="step-drill-name"><i className="dot" style={{ background: "#8c96ab" }} />Short &lt;5s / post-job steps</span>
+                        <span className="step-drill-meta">Other / &lt;5s · <strong>{seconds(activeStageDetail.residualS)}</strong></span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -666,6 +759,322 @@ function JobHealthCard({ summary }: { summary: JobHealthSummary }) {
   );
 }
 
+type DrillTarget =
+  | { kind: "phase"; phase: WallPhaseId }
+  | { kind: "run"; runId: string; phase?: WallPhaseId; stage?: string }
+  | { kind: "stage"; stage: string };
+
+function WallDrilldown({
+  target,
+  onSelect,
+  breakdowns,
+  runs,
+  jobs,
+  slowSteps,
+  subSteps,
+}: {
+  target: DrillTarget;
+  onSelect: (next: DrillTarget) => void;
+  breakdowns: WallTimeBreakdown[];
+  runs: Timing[];
+  jobs: JobMetric[];
+  slowSteps: NonNullable<Snapshot["slowSteps"]>;
+  subSteps: SubStep[];
+}) {
+  const activePhase = target.kind === "phase" ? target.phase : target.kind === "run" ? target.phase : undefined;
+  const phaseDrill = useMemo(
+    () => (target.kind === "phase"
+      ? buildPhaseDrilldown({ phase: target.phase, breakdowns, runs, jobs, slowSteps, subSteps })
+      : null),
+    [target, breakdowns, runs, jobs, slowSteps, subSteps],
+  );
+
+  const inspectedBreakdown = target.kind === "run"
+    ? breakdowns.find((b) => b.runId === target.runId) ?? breakdowns[0] ?? null
+    : null;
+  const inspectedRunTiming = inspectedBreakdown ? runs.find((r) => r.runId === inspectedBreakdown.runId) : undefined;
+  const inspectedStages = useMemo(
+    () => (inspectedRunTiming ? buildRunStageDetails({ run: inspectedRunTiming, jobs, slowSteps, subSteps }) : []),
+    [inspectedRunTiming, jobs, slowSteps, subSteps],
+  );
+  const activeRunStage = target.kind === "run"
+    ? inspectedStages.find((s) => s.stage === target.stage) ?? inspectedStages[0] ?? null
+    : null;
+
+  const stageMatches = useMemo(() => {
+    if (target.kind !== "stage") return [];
+    const list: { runId: string; workflow: string; detail: ReturnType<typeof buildRunStageDetails>[number] }[] = [];
+    for (const b of breakdowns) {
+      const r = runs.find((x) => x.runId === b.runId);
+      if (!r) continue;
+      for (const st of buildRunStageDetails({ run: r, jobs, slowSteps, subSteps })) {
+        if (st.stage === target.stage) list.push({ runId: b.runId, workflow: b.workflow, detail: st });
+      }
+    }
+    return list;
+  }, [target, breakdowns, runs, jobs, slowSteps, subSteps]);
+
+  const stageStepRollup = useMemo(() => {
+    if (target.kind !== "stage") return [];
+    const map = new Map<string, { step: string; phase: WallPhaseId; count: number; totalS: number; subs: Map<string, { count: number; totalS: number }> }>();
+    for (const m of stageMatches) {
+      for (const s of m.detail.steps) {
+        const cur = map.get(s.step) ?? { step: s.step, phase: s.phase, count: 0, totalS: 0, subs: new Map() };
+        cur.count += 1;
+        cur.totalS += s.durationS;
+        for (const sub of s.subSteps) {
+          const sv = cur.subs.get(sub.name) ?? { count: 0, totalS: 0 };
+          sv.count += 1;
+          sv.totalS += sub.durationS;
+          cur.subs.set(sub.name, sv);
+        }
+        map.set(s.step, cur);
+      }
+    }
+    return [...map.values()].sort((a, b) => b.totalS - a.totalS);
+  }, [target.kind, stageMatches]);
+
+  if (!breakdowns.length) return null;
+
+  return (
+    <section className="panel" aria-label="Granular time drill-down">
+      <div className="panel-heading">
+        <div>
+          <h2>
+            {target.kind === "phase" && <>Drill-down · {WALL_PHASES.find((p) => p.id === target.phase)?.label}</>}
+            {target.kind === "run" && inspectedBreakdown && <>Drill-down · {inspectedBreakdown.workflow} ({inspectedBreakdown.runId})</>}
+            {target.kind === "stage" && <>Drill-down · Stage <code>{target.stage}</code></>}
+          </h2>
+          <p>
+            {target.kind === "phase" && phaseDrill && (
+              <>
+                {WALL_PHASES.find((p) => p.id === target.phase)?.hint} · Total <strong>{seconds(phaseDrill.totalS)}</strong> across {phaseDrill.runsCount} runs (avg <strong>{seconds(phaseDrill.avgS)}</strong> · {phaseDrill.pctOfWall}% of wall)
+              </>
+            )}
+            {target.kind === "run" && inspectedBreakdown && (
+              <>Click any stage in the critical path below to inspect every step and composite sub-step.</>
+            )}
+            {target.kind === "stage" && (
+              <>{stageMatches.length} critical-path executions across recent runs. Click a run row to inspect its full chain.</>
+            )}
+          </p>
+        </div>
+        <div className="inline-actions">
+          {target.kind === "run" && inspectedBreakdown && (
+            <Link className="run-link" to={`/run/${inspectedBreakdown.runId}`}>Open run inspector <ArrowUpRight size={13} /></Link>
+          )}
+        </div>
+      </div>
+
+      <div className="pill-row">
+        {WALL_PHASES.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            className={`pill drill-pill${activePhase === p.id ? " active" : ""}`}
+            onClick={() => onSelect({ kind: "phase", phase: p.id })}
+          >
+            <i className="dot" style={{ background: p.color }} />
+            {p.label}
+          </button>
+        ))}
+        {breakdowns.slice(0, 5).map((b) => (
+          <button
+            key={`run-${b.runId}`}
+            type="button"
+            className={`pill${target.kind === "run" && inspectedBreakdown?.runId === b.runId ? " active" : ""}`}
+            onClick={() => onSelect({ kind: "run", runId: b.runId })}
+          >
+            {b.workflow} · {seconds(b.wallS)}
+          </button>
+        ))}
+      </div>
+
+      {target.kind === "phase" && phaseDrill && (
+        <div className="job-split-body">
+          <div className="job-subpanel">
+            <div className="job-subhead">
+              <strong>Steps &amp; composite sub-steps</strong>
+              <span>{phaseDrill.byStep.length} step types</span>
+            </div>
+            <div className="step-drill-list">
+              {phaseDrill.byStep.length ? phaseDrill.byStep.map((s) => {
+                const phaseColor = WALL_PHASES.find((p) => p.id === phaseDrill.phase)?.color ?? "#8c96ab";
+                return (
+                  <div className="step-drill-item" key={s.step}>
+                    <div className="step-drill-row">
+                      <span className="step-drill-name">{stepLabel(s.step)} <small className="muted">×{s.count}</small></span>
+                      <span className="step-drill-meta">Avg <strong>{seconds(s.avgS)}</strong> · Total <strong>{seconds(s.totalS)}</strong></span>
+                    </div>
+                    <div className="prop-bar"><div style={{ width: `${Math.min(100, (s.totalS / Math.max(phaseDrill.totalS, 1)) * 100)}%`, background: phaseColor }} /></div>
+                    {s.subSteps.length > 0 && (
+                      <ul className="substep-list">
+                        {s.subSteps.slice(0, 10).map((sub) => (
+                          <li key={sub.name}>
+                            <span>{sub.name} <small className="muted">×{sub.count} · avg {sub.avgS.toFixed(1)}s</small></span>
+                            <strong>{seconds(sub.totalS)}</strong>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                );
+              }) : <p className="table-empty">Queue wait &amp; DAG handover time sits between job boundaries (see per-run breakdown on the right).</p>}
+            </div>
+          </div>
+
+          <div className="job-subpanel">
+            <div className="job-subhead">
+              <strong>{phaseDrill.byStage.length ? "By stage & per-run executions" : "Per-run queue & handover breakdown"}</strong>
+              <span>Click a row for run chain</span>
+            </div>
+            {phaseDrill.byStage.length > 0 && (
+              <div className="table-scroll">
+                <table className="table-compact">
+                  <thead><tr><th>Stage</th><th>×</th><th>Avg</th><th>Total</th><th>Share</th></tr></thead>
+                  <tbody>
+                    {phaseDrill.byStage.map((st) => (
+                      <tr key={st.stage} className="clickable-row" onClick={() => onSelect({ kind: "stage", stage: st.stage })}>
+                        <td><code>{st.stage}</code></td>
+                        <td>{st.count}</td>
+                        <td>{seconds(st.avgS)}</td>
+                        <td><strong>{seconds(st.totalS)}</strong></td>
+                        <td>{st.pctOfPhase}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {phaseDrill.entries.length > 0 && (
+              <div className="table-scroll" style={{ borderTop: phaseDrill.byStage.length ? "1px solid var(--border)" : undefined }}>
+                <table className="table-compact">
+                  <thead><tr><th>Run</th><th>Workflow</th><th>Job / Detail</th><th>Took</th></tr></thead>
+                  <tbody>
+                    {phaseDrill.entries.slice(0, 8).map((e, idx) => (
+                      <tr
+                        key={`${e.runId}-${e.job}-${idx}`}
+                        className="clickable-row"
+                        onClick={() => onSelect({ kind: "run", runId: e.runId, phase: phaseDrill.phase, stage: e.stage === "critical-chain" ? undefined : e.stage })}
+                      >
+                        <td><code>{e.runId}</code></td>
+                        <td>{e.workflow}</td>
+                        <td className="step-cell" title={`${e.job}: ${e.detail}`}>{e.stage === "critical-chain" ? e.detail : `${e.job} · ${stepLabel(e.detail)}`}</td>
+                        <td><strong>{seconds(e.durationS)}</strong></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {target.kind === "run" && inspectedBreakdown && (
+        <div className="wall-decomp">
+          <div className="chain-strip">
+            {inspectedStages.map((st, idx) => (
+              <button
+                key={`${st.job}-${idx}`}
+                type="button"
+                className={`chain-node${activeRunStage?.job === st.job ? " active" : ""}`}
+                onClick={() => onSelect({ kind: "run", runId: inspectedBreakdown.runId, phase: target.phase, stage: st.stage })}
+              >
+                <span>{st.job}</span>
+                <strong>{seconds(st.secs)}</strong>
+              </button>
+            ))}
+            <span className="chain-gap">
+              Queue &amp; Gaps <strong>{seconds(inspectedBreakdown.queueHandoverS)}</strong> = <strong>{seconds(inspectedBreakdown.wallS)}</strong>
+            </span>
+          </div>
+          {activeRunStage && (
+            <div className="inline-drill">
+              <div className="job-subhead">
+                <strong>{activeRunStage.job} · {seconds(activeRunStage.secs)}</strong>
+                <span>{activeRunStage.queuedS != null ? `Queue ${seconds(activeRunStage.queuedS)} · ` : ""}{activeRunStage.steps.length} steps</span>
+              </div>
+              <div className="step-drill-list">
+                {activeRunStage.steps.map((s) => {
+                  const meta = WALL_PHASES.find((p) => p.id === s.phase);
+                  return (
+                    <div className="step-drill-item" key={s.step}>
+                      <div className="step-drill-row">
+                        <span className="step-drill-name"><i className="dot" style={{ background: meta?.color ?? "#8c96ab" }} />{stepLabel(s.step)}</span>
+                        <span className="step-drill-meta">{meta?.label} · <strong>{seconds(s.durationS)}</strong></span>
+                      </div>
+                      <div className="prop-bar"><div style={{ width: `${Math.min(100, (s.durationS / Math.max(activeRunStage.secs, 1)) * 100)}%`, background: meta?.color ?? "#8c96ab" }} /></div>
+                      {s.subSteps.length > 0 && (
+                        <ul className="substep-list">
+                          {s.subSteps.map((sub, i) => (
+                            <li key={`${sub.name}-${i}`}><span>{sub.name}</span><strong>{sub.durationS.toFixed(1)}s</strong></li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {target.kind === "stage" && (
+        <div className="job-split-body">
+          <div className="job-subpanel">
+            <div className="job-subhead"><strong>Step &amp; composite breakdown for {target.stage}</strong><span>{stageStepRollup.length} step types</span></div>
+            <div className="step-drill-list">
+              {stageStepRollup.map((s) => {
+                const meta = WALL_PHASES.find((p) => p.id === s.phase);
+                return (
+                  <div className="step-drill-item" key={s.step}>
+                    <div className="step-drill-row">
+                      <span className="step-drill-name"><i className="dot" style={{ background: meta?.color ?? "#8c96ab" }} />{stepLabel(s.step)} <small className="muted">×{s.count}</small></span>
+                      <span className="step-drill-meta">Avg <strong>{seconds(s.totalS / s.count)}</strong></span>
+                    </div>
+                    {s.subs.size > 0 && (
+                      <ul className="substep-list">
+                        {[...s.subs.entries()].sort((a, b) => b[1].totalS - a[1].totalS).map(([name, sv]) => (
+                          <li key={name}><span>{name} <small className="muted">avg {(sv.totalS / sv.count).toFixed(1)}s</small></span><strong>{seconds(sv.totalS)} total</strong></li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          <div className="job-subpanel">
+            <div className="job-subhead"><strong>Critical-path runs using {target.stage}</strong><span>Click to open run</span></div>
+            <div className="table-scroll">
+              <table className="table-compact">
+                <thead><tr><th>Run</th><th>Workflow</th><th>Job</th><th>Queue</th><th>Duration</th></tr></thead>
+                <tbody>
+                  {stageMatches.map((m) => (
+                    <tr
+                      key={`${m.runId}-${m.detail.job}`}
+                      className="clickable-row"
+                      onClick={() => onSelect({ kind: "run", runId: m.runId, stage: target.stage })}
+                    >
+                      <td><code>{m.runId}</code></td>
+                      <td>{m.workflow}</td>
+                      <td>{m.detail.job}</td>
+                      <td>{seconds(m.detail.queuedS)}</td>
+                      <td><strong>{seconds(m.detail.secs)}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Dashboard() {
   const location = useLocation();
   const { id, sha } = useParams();
@@ -678,6 +1087,7 @@ function Dashboard() {
   const [ciChartMode, setCiChartMode] = useState<"breakdown" | "time" | "cache">("breakdown");
   const [wallWorkflowFilter, setWallWorkflowFilter] = useState<string>("all");
   const [wallBreakdownMode, setWallBreakdownMode] = useState<"phase" | "stage">("phase");
+  const [drillTarget, setDrillTarget] = useState<DrillTarget>({ kind: "phase", phase: "setupJobS" });
   const [screenChartMetric, setScreenChartMetric] = useState<"frames" | "react">("frames");
   const [screenFilter, setScreenFilter] = useState<string>("all");
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
@@ -755,8 +1165,10 @@ function Dashboard() {
       return wallBreakdowns.map((b) => ({
         label: `${b.workflow} · ${seconds(b.wallS)}`,
         values: [
-          { name: "Setup & Checkout", value: Number((b.setupCheckoutS / 60).toFixed(2)), color: "#b4a1ff" },
-          { name: "Deps & Cache", value: Number((b.depsCacheS / 60).toFixed(2)), color: "#78b7ff" },
+          { name: "Checkout", value: Number((b.checkoutS / 60).toFixed(2)), color: "#d2a8ff" },
+          { name: "Setup Job", value: Number((b.setupJobS / 60).toFixed(2)), color: "#9575ff" },
+          { name: "Install Deps", value: Number((b.installDepsS / 60).toFixed(2)), color: "#78b7ff" },
+          { name: "Cache", value: Number((b.cacheS / 60).toFixed(2)), color: "#5ce1e6" },
           { name: "Build & Tests", value: Number((b.buildTestsS / 60).toFixed(2)), color: "#6ee7c0" },
           { name: "Other / <5s", value: Number((b.otherShortS / 60).toFixed(2)), color: "#8c96ab" },
           { name: "Queue & Handover", value: Number((b.queueHandoverS / 60).toFixed(2)), color: "#f3c878" },
@@ -797,12 +1209,26 @@ function Dashboard() {
     if (!wallBreakdowns.length) return null;
     const totalWall = wallBreakdowns.reduce((s, b) => s + b.wallS, 0);
     if (!totalWall) return null;
-    const setupPct = Math.round((wallBreakdowns.reduce((s, b) => s + b.setupCheckoutS, 0) / totalWall) * 100);
-    const depsPct = Math.round((wallBreakdowns.reduce((s, b) => s + b.depsCacheS, 0) / totalWall) * 100);
+    const checkoutPct = Math.round((wallBreakdowns.reduce((s, b) => s + b.checkoutS, 0) / totalWall) * 100);
+    const setupPct = Math.round((wallBreakdowns.reduce((s, b) => s + b.setupJobS, 0) / totalWall) * 100);
+    const depsPct = Math.round((wallBreakdowns.reduce((s, b) => s + b.installDepsS + b.cacheS, 0) / totalWall) * 100);
     const workPct = Math.round((wallBreakdowns.reduce((s, b) => s + b.buildTestsS, 0) / totalWall) * 100);
-    const queueOtherPct = Math.max(0, 100 - setupPct - depsPct - workPct);
-    return `Setup & Checkout ${setupPct}% · Deps & Cache ${depsPct}% · Build & Tests ${workPct}% · Other & Queue ${queueOtherPct}% = 100% of Wall`;
+    const queueOtherPct = Math.max(0, 100 - checkoutPct - setupPct - depsPct - workPct);
+    return `Checkout ${checkoutPct}% · Setup Job ${setupPct}% · Deps & Cache ${depsPct}% · Build & Tests ${workPct}% · Other & Queue ${queueOtherPct}% = 100%`;
   }, [wallBreakdowns]);
+  const setupStages = useMemo(() => summarizeSetupByStage(wallBreakdowns), [wallBreakdowns]);
+  const setupStageBars = useMemo<BarGroup[]>(
+    () => setupStages.slice(0, 8).map((s) => ({
+      label: s.stage,
+      values: [
+        { name: "Checkout", value: Number(s.avgCheckoutS.toFixed(1)), color: "#d2a8ff" },
+        { name: "Setup Job", value: Number(s.avgSetupJobS.toFixed(1)), color: "#9575ff" },
+        { name: "Install Deps", value: Number(s.avgInstallDepsS.toFixed(1)), color: "#78b7ff" },
+        { name: "Cache", value: Number(s.avgCacheS.toFixed(1)), color: "#5ce1e6" },
+      ],
+    })),
+    [setupStages],
+  );
   const buildCacheSeries = useMemo<[number, number][]>(
     () => recentTimings.filter((r) => r.cacheAttempts).map((r) => [Date.parse(r.recordedAt!), ((r.cacheHits ?? 0) / r.cacheAttempts!) * 100]),
     [recentTimings],
@@ -1344,7 +1770,23 @@ function Dashboard() {
                     onChange={setWallBreakdownMode}
                   />
                 </div>
-                <BarCompare groups={wallBreakdownGroups} unit="min" height={235} stacked empty="Awaiting per-job step durations for recent runs." />
+                <BarCompare
+                  groups={wallBreakdownGroups}
+                  unit="min"
+                  height={235}
+                  stacked
+                  empty="Awaiting per-job step durations for recent runs."
+                  onBarClick={(idx, _lbl, seriesName) => {
+                    const b = wallBreakdowns[idx];
+                    if (!b) return;
+                    const clickedPhase = WALL_PHASES.find((p) => p.label === seriesName)?.id;
+                    if (wallBreakdownMode === "phase" && clickedPhase) {
+                      setDrillTarget({ kind: "phase", phase: clickedPhase });
+                    } else {
+                      setDrillTarget({ kind: "run", runId: b.runId, phase: clickedPhase, stage: wallBreakdownMode === "stage" ? seriesName : undefined });
+                    }
+                  }}
+                />
               </section>
               <section className="panel">
                 <div className="panel-heading">
@@ -1368,6 +1810,73 @@ function Dashboard() {
                 />
               </section>
             </div>
+
+            <div className="charts">
+              <section className="panel">
+                <div className="panel-heading">
+                  <div>
+                    <h2>Setup, checkout &amp; deps by critical stage</h2>
+                    <p>Average seconds spent per critical-path job on git checkout, hosted-setup, test deps, and cache</p>
+                  </div>
+                </div>
+                <BarCompare
+                  groups={setupStageBars}
+                  unit="s"
+                  height={225}
+                  stacked
+                  empty="Awaiting critical-path stage timings."
+                  onBarClick={(idx) => {
+                    const st = setupStages[idx];
+                    if (st) setDrillTarget({ kind: "stage", stage: st.stage });
+                  }}
+                />
+              </section>
+              <section className="panel">
+                <div className="panel-heading">
+                  <div>
+                    <h2>Where setup &amp; checkout repeats</h2>
+                    <p>Per-stage averages along the critical path (click any row to inspect composite sub-steps)</p>
+                  </div>
+                </div>
+                {setupStages.length ? (
+                  <div className="table-scroll">
+                    <table className="table-compact">
+                      <thead>
+                        <tr><th>Stage</th><th>×</th><th>Checkout</th><th>Setup</th><th>Install</th><th>Cache</th><th>Job</th><th>Overhead</th></tr>
+                      </thead>
+                      <tbody>
+                        {setupStages.map((s) => (
+                          <tr
+                            key={s.stage}
+                            className={`clickable-row${drillTarget.kind === "stage" && drillTarget.stage === s.stage ? " row-active" : ""}`}
+                            onClick={() => setDrillTarget({ kind: "stage", stage: s.stage })}
+                          >
+                            <td><code>{s.stage}</code></td>
+                            <td>{s.runs}</td>
+                            <td>{seconds(s.avgCheckoutS)}</td>
+                            <td>{seconds(s.avgSetupJobS)}</td>
+                            <td>{seconds(s.avgInstallDepsS)}</td>
+                            <td>{seconds(s.avgCacheS)}</td>
+                            <td>{seconds(s.avgJobS)}</td>
+                            <td>{s.overheadPct != null ? `${s.overheadPct}%` : "—"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : <p className="table-empty">Critical-path stage setup details appear once step timings load.</p>}
+              </section>
+            </div>
+
+            <WallDrilldown
+              target={drillTarget}
+              onSelect={setDrillTarget}
+              breakdowns={wallBreakdowns}
+              runs={snapshot?.runs ?? []}
+              jobs={relevantJobs}
+              slowSteps={relevantSteps}
+              subSteps={snapshot?.subSteps ?? []}
+            />
 
             <div className="charts">
               <section className="panel">

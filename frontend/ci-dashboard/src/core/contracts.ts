@@ -90,6 +90,14 @@ export type SlowStep = {
   conclusion: string | null;
 };
 
+export type SubStep = {
+  runId: string;
+  job: string;
+  parentStep: string;
+  name: string;
+  durationS: number;
+};
+
 export type TestSummary = {
   runId: string;
   harness: string | null;
@@ -131,6 +139,7 @@ export type Snapshot = {
   cacheLayers?: CacheLayer[];
   nxMisses?: NxMissReason[];
   slowSteps?: SlowStep[];
+  subSteps?: SubStep[];
   tests?: TestSummary[];
   frames: Frame[];
   react: ReactCommit[];
@@ -368,30 +377,54 @@ export function groupJobHealth({
   });
 }
 
+export type CriticalStageBreakdown = {
+  label: string;
+  secs: number;
+  checkoutS: number;
+  setupJobS: number;
+  installDepsS: number;
+  cacheS: number;
+  buildTestsS: number;
+  otherShortS: number;
+};
+
 export type WallTimeBreakdown = {
   runId: string;
   workflow: string;
   wallS: number;
-  setupCheckoutS: number;
-  depsCacheS: number;
+  checkoutS: number;
+  setupJobS: number;
+  installDepsS: number;
+  cacheS: number;
   buildTestsS: number;
   otherShortS: number;
   queueHandoverS: number;
-  criticalStages: { label: string; secs: number }[];
+  criticalStages: CriticalStageBreakdown[];
   hasDetailedSteps: boolean;
 };
 
-type StepBucket = "setupCheckoutS" | "depsCacheS" | "buildTestsS" | "otherShortS";
+export type SetupStageSummary = {
+  stage: string;
+  runs: number;
+  avgCheckoutS: number;
+  avgSetupJobS: number;
+  avgInstallDepsS: number;
+  avgCacheS: number;
+  avgJobS: number;
+  overheadPct: number | null;
+};
+
+type StepBucket = "checkoutS" | "setupJobS" | "installDepsS" | "cacheS" | "buildTestsS" | "otherShortS";
 
 export function classifyCiStep(stepName: string): StepBucket {
   const n = stepName.toLowerCase();
-  if (n.includes("checkout") || n.includes("setup-job") || n === "set up job") return "setupCheckoutS";
-  if (
-    n.includes("-cache") || n.includes("cache restore") || n.includes("cache save")
-    || n.includes("actions/cache") || n.includes("install-test-deps") || n.includes("install-wf")
-    || /\b(install|pnpm|bun|apt|playwright)\b/.test(n)
-  ) {
-    return "depsCacheS";
+  if (n.includes("checkout")) return "checkoutS";
+  if (n.includes("setup-job") || n === "set up job" || n.includes("hosted-setup")) return "setupJobS";
+  if (n.includes("-cache") || n.includes("cache restore") || n.includes("cache save") || n.includes("actions/cache")) {
+    return "cacheS";
+  }
+  if (n.includes("install-test-deps") || n.includes("install-wf") || /\b(install|pnpm|bun|apt|playwright)\b/.test(n)) {
+    return "installDepsS";
   }
   if (n.startsWith("post ") || n === "complete job" || n.includes("hosted-stats")) return "otherShortS";
   if (
@@ -443,38 +476,45 @@ export function buildWallTimeBreakdown(
   if (!chainJobs.length) return null;
 
   const runSteps = slowSteps.filter((s) => s.runId === run.runId);
-  let setupCheckoutS = 0;
-  let depsCacheS = 0;
+  let checkoutS = 0;
+  let setupJobS = 0;
+  let installDepsS = 0;
+  let cacheS = 0;
   let buildTestsS = 0;
   let otherShortS = 0;
   let criticalJobsSum = 0;
-  const criticalStages: { label: string; secs: number }[] = [];
+  const criticalStages: CriticalStageBreakdown[] = [];
 
   for (const job of chainJobs) {
     const jobSecs = Math.max(0, job.secs ?? 0);
     criticalJobsSum += jobSecs;
-    criticalStages.push({ label: parseJobName(job.job).job, secs: jobSecs });
 
     const tail = job.job.includes(" / ") ? job.job.split(" / ").slice(1).join(" / ") : job.job;
     const steps = runSteps.filter((s) => s.job === job.job || s.job === tail);
-    const sums = { setupCheckoutS: 0, depsCacheS: 0, buildTestsS: 0, otherShortS: 0 };
+    const sums = { checkoutS: 0, setupJobS: 0, installDepsS: 0, cacheS: 0, buildTestsS: 0, otherShortS: 0 };
     let measured = 0;
     for (const s of steps) {
       sums[classifyCiStep(s.step)] += Math.max(0, s.durationS);
       measured += Math.max(0, s.durationS);
     }
-    if (measured > jobSecs && measured > 0) {
-      const scale = jobSecs / measured;
-      setupCheckoutS += sums.setupCheckoutS * scale;
-      depsCacheS += sums.depsCacheS * scale;
-      buildTestsS += sums.buildTestsS * scale;
-      otherShortS += sums.otherShortS * scale;
-    } else {
-      setupCheckoutS += sums.setupCheckoutS;
-      depsCacheS += sums.depsCacheS;
-      buildTestsS += sums.buildTestsS;
-      otherShortS += sums.otherShortS + Math.max(0, jobSecs - measured);
-    }
+    const scale = measured > jobSecs && measured > 0 ? jobSecs / measured : 1;
+    const stageEntry: CriticalStageBreakdown = {
+      label: parseJobName(job.job).job,
+      secs: jobSecs,
+      checkoutS: sums.checkoutS * scale,
+      setupJobS: sums.setupJobS * scale,
+      installDepsS: sums.installDepsS * scale,
+      cacheS: sums.cacheS * scale,
+      buildTestsS: sums.buildTestsS * scale,
+      otherShortS: sums.otherShortS * scale + (measured < jobSecs ? jobSecs - measured : 0),
+    };
+    criticalStages.push(stageEntry);
+    checkoutS += stageEntry.checkoutS;
+    setupJobS += stageEntry.setupJobS;
+    installDepsS += stageEntry.installDepsS;
+    cacheS += stageEntry.cacheS;
+    buildTestsS += stageEntry.buildTestsS;
+    otherShortS += stageEntry.otherShortS;
   }
 
   let queueHandoverS = 0;
@@ -483,23 +523,329 @@ export function buildWallTimeBreakdown(
   } else if (criticalJobsSum > 0) {
     // Reconcile 1-2s HANDOVER_S job overlaps so additive components still equal exact wallS
     const scale = wallS / criticalJobsSum;
-    setupCheckoutS *= scale;
-    depsCacheS *= scale;
+    checkoutS *= scale;
+    setupJobS *= scale;
+    installDepsS *= scale;
+    cacheS *= scale;
     buildTestsS *= scale;
     otherShortS *= scale;
-    for (const stage of criticalStages) stage.secs *= scale;
+    for (const stage of criticalStages) {
+      stage.secs *= scale;
+      stage.checkoutS *= scale;
+      stage.setupJobS *= scale;
+      stage.installDepsS *= scale;
+      stage.cacheS *= scale;
+      stage.buildTestsS *= scale;
+      stage.otherShortS *= scale;
+    }
   }
 
   return {
     runId: run.runId,
     workflow: run.workflow ?? "ci",
     wallS,
-    setupCheckoutS,
-    depsCacheS,
+    checkoutS,
+    setupJobS,
+    installDepsS,
+    cacheS,
     buildTestsS,
     otherShortS,
     queueHandoverS,
     criticalStages,
     hasDetailedSteps: runSteps.length > 0,
   };
+}
+
+export function summarizeSetupByStage(breakdowns: WallTimeBreakdown[]): SetupStageSummary[] {
+  const byStage = new Map<string, { runs: number; checkoutS: number; setupJobS: number; installDepsS: number; cacheS: number; secs: number }>();
+  for (const b of breakdowns) {
+    for (const st of b.criticalStages) {
+      const cur = byStage.get(st.label) ?? { runs: 0, checkoutS: 0, setupJobS: 0, installDepsS: 0, cacheS: 0, secs: 0 };
+      cur.runs += 1;
+      cur.checkoutS += st.checkoutS;
+      cur.setupJobS += st.setupJobS;
+      cur.installDepsS += st.installDepsS;
+      cur.cacheS += st.cacheS;
+      cur.secs += st.secs;
+      byStage.set(st.label, cur);
+    }
+  }
+  return [...byStage.entries()]
+    .map(([stage, v]) => {
+      const overheadS = v.checkoutS + v.setupJobS + v.installDepsS + v.cacheS;
+      return {
+        stage,
+        runs: v.runs,
+        avgCheckoutS: v.checkoutS / v.runs,
+        avgSetupJobS: v.setupJobS / v.runs,
+        avgInstallDepsS: v.installDepsS / v.runs,
+        avgCacheS: v.cacheS / v.runs,
+        avgJobS: v.secs / v.runs,
+        overheadPct: v.secs > 0 ? Math.round((overheadS / v.secs) * 100) : null,
+      };
+    })
+    .filter((s) => s.avgCheckoutS + s.avgSetupJobS + s.avgInstallDepsS + s.avgCacheS > 0)
+    .sort((a, b) => (b.avgCheckoutS + b.avgSetupJobS + b.avgInstallDepsS + b.avgCacheS) - (a.avgCheckoutS + a.avgSetupJobS + a.avgInstallDepsS + a.avgCacheS));
+}
+
+export type WallPhaseId =
+  | "checkoutS"
+  | "setupJobS"
+  | "installDepsS"
+  | "cacheS"
+  | "buildTestsS"
+  | "otherShortS"
+  | "queueHandoverS";
+
+export const WALL_PHASES: { id: WallPhaseId; label: string; color: string; hint: string }[] = [
+  { id: "checkoutS", label: "Checkout", color: "#d2a8ff", hint: "actions/checkout (git fetch + ref checkout)" },
+  { id: "setupJobS", label: "Setup Job", color: "#9575ff", hint: "setup-job / hosted-setup (Node, Bun, Rust, wf, pnpm)" },
+  { id: "installDepsS", label: "Install Deps", color: "#78b7ff", hint: "install-test-deps (reference trees & Playwright)" },
+  { id: "cacheS", label: "Cache", color: "#5ce1e6", hint: "azure-nx-cache & sccache-cache restore/save" },
+  { id: "buildTestsS", label: "Build & Tests", color: "#6ee7c0", hint: "Flow, typecheck, lint, unit, E2E & build targets" },
+  { id: "otherShortS", label: "Other / <5s", color: "#8c96ab", hint: "Hosted stats, comments, post steps & unmeasured <5s gap" },
+  { id: "queueHandoverS", label: "Queue & Handover", color: "#f3c878", hint: "Runner queue wait & gaps between sequential jobs" },
+];
+
+export type SubStepSummary = {
+  name: string;
+  count: number;
+  totalS: number;
+  avgS: number;
+  maxS: number;
+};
+
+export type PhaseStepSummary = {
+  step: string;
+  count: number;
+  totalS: number;
+  avgS: number;
+  maxS: number;
+  subSteps: SubStepSummary[];
+};
+
+export type PhaseRunJobEntry = {
+  runId: string;
+  workflow: string;
+  job: string;
+  stage: string;
+  detail: string;
+  durationS: number;
+  runWallS: number;
+};
+
+export type PhaseDrilldown = {
+  phase: WallPhaseId;
+  totalS: number;
+  avgS: number;
+  pctOfWall: number;
+  runsCount: number;
+  byStage: { stage: string; count: number; totalS: number; avgS: number; pctOfPhase: number }[];
+  byStep: PhaseStepSummary[];
+  entries: PhaseRunJobEntry[];
+};
+
+function stepMatchesParent(stepName: string, parentStep: string): boolean {
+  const s = stepName.toLowerCase();
+  const p = parentStep.toLowerCase();
+  if (s === p) return true;
+  if (p.includes("checkout") && s.includes("checkout")) return true;
+  if (p.includes("setup-job") && (s.includes("setup-job") || s.includes("hosted-setup"))) return true;
+  if (p.includes("install-test-deps") && s.includes("install-test-deps")) return true;
+  return false;
+}
+
+export function buildPhaseDrilldown({
+  phase,
+  breakdowns,
+  runs,
+  jobs,
+  slowSteps,
+  subSteps,
+}: {
+  phase: WallPhaseId;
+  breakdowns: WallTimeBreakdown[];
+  runs: Timing[];
+  jobs: JobMetric[];
+  slowSteps: SlowStep[];
+  subSteps: SubStep[];
+}): PhaseDrilldown {
+  const runById = new Map(runs.map((r) => [r.runId, r]));
+  const totalWallS = breakdowns.reduce((sum, b) => sum + b.wallS, 0);
+  const totalS = breakdowns.reduce((sum, b) => sum + b[phase], 0);
+  const stageMap = new Map<string, { count: number; totalS: number }>();
+  const stepMap = new Map<string, { count: number; totalS: number; maxS: number; subs: Map<string, { count: number; totalS: number; maxS: number }> }>();
+  const entries: PhaseRunJobEntry[] = [];
+
+  for (const b of breakdowns) {
+    const run = runById.get(b.runId);
+    const chainJobs = matchCriticalPathJobs(
+      run ?? { runId: b.runId, workflow: b.workflow, recordedAt: null, wallSeconds: b.wallS, runnerSeconds: null, queueSeconds: null, peakJobs: null, cacheHits: null, cacheAttempts: null },
+      jobs.filter((j) => j.runId === b.runId),
+    );
+    if (phase === "queueHandoverS") {
+      if (b.queueHandoverS > 0.1) {
+        const queuedSum = chainJobs.reduce((s, j) => s + (j.queuedS ?? 0), 0);
+        entries.push({
+          runId: b.runId,
+          workflow: b.workflow,
+          job: chainJobs.map((j) => parseJobName(j.job).job).join(" → "),
+          stage: "critical-chain",
+          detail: `Runner queue ${Math.round(queuedSum)}s · Scheduler/handover ${Math.round(Math.max(0, b.queueHandoverS - queuedSum))}s`,
+          durationS: b.queueHandoverS,
+          runWallS: b.wallS,
+        });
+      }
+      continue;
+    }
+
+    for (const st of b.criticalStages) {
+      const stagePhaseS = st[phase];
+      if (stagePhaseS > 0.1) {
+        const prev = stageMap.get(st.label) ?? { count: 0, totalS: 0 };
+        prev.count += 1;
+        prev.totalS += stagePhaseS;
+        stageMap.set(st.label, prev);
+      }
+    }
+
+    const runSteps = slowSteps.filter((s) => s.runId === b.runId);
+    const runSubs = subSteps.filter((s) => s.runId === b.runId);
+    for (const job of chainJobs) {
+      const tail = job.job.includes(" / ") ? job.job.split(" / ").slice(1).join(" / ") : job.job;
+      const stage = parseJobName(job.job).job;
+      const steps = runSteps.filter((s) => s.job === job.job || s.job === tail);
+      let measured = 0;
+      for (const s of steps) {
+        measured += Math.max(0, s.durationS);
+        if (classifyCiStep(s.step) !== phase) continue;
+        const stepBucket = stepMap.get(s.step) ?? { count: 0, totalS: 0, maxS: 0, subs: new Map() };
+        stepBucket.count += 1;
+        stepBucket.totalS += s.durationS;
+        stepBucket.maxS = Math.max(stepBucket.maxS, s.durationS);
+        for (const sub of runSubs) {
+          if ((sub.job === job.job || sub.job === tail) && stepMatchesParent(s.step, sub.parentStep)) {
+            const subBucket = stepBucket.subs.get(sub.name) ?? { count: 0, totalS: 0, maxS: 0 };
+            subBucket.count += 1;
+            subBucket.totalS += sub.durationS;
+            subBucket.maxS = Math.max(subBucket.maxS, sub.durationS);
+            stepBucket.subs.set(sub.name, subBucket);
+          }
+        }
+        stepMap.set(s.step, stepBucket);
+        entries.push({
+          runId: b.runId,
+          workflow: b.workflow,
+          job: tail,
+          stage,
+          detail: s.step,
+          durationS: s.durationS,
+          runWallS: b.wallS,
+        });
+      }
+      if (phase === "otherShortS" && (job.secs ?? 0) > measured + 0.5) {
+        const residual = (job.secs ?? 0) - measured;
+        const key = "Uninstrumented short steps (<5s) / post-job";
+        const stepBucket = stepMap.get(key) ?? { count: 0, totalS: 0, maxS: 0, subs: new Map() };
+        stepBucket.count += 1;
+        stepBucket.totalS += residual;
+        stepBucket.maxS = Math.max(stepBucket.maxS, residual);
+        stepMap.set(key, stepBucket);
+        entries.push({
+          runId: b.runId,
+          workflow: b.workflow,
+          job: tail,
+          stage,
+          detail: key,
+          durationS: residual,
+          runWallS: b.wallS,
+        });
+      }
+    }
+  }
+
+  return {
+    phase,
+    totalS,
+    avgS: breakdowns.length ? totalS / breakdowns.length : 0,
+    pctOfWall: totalWallS > 0 ? Math.round((totalS / totalWallS) * 100) : 0,
+    runsCount: breakdowns.length,
+    byStage: [...stageMap.entries()]
+      .map(([stage, v]) => ({
+        stage,
+        count: v.count,
+        totalS: v.totalS,
+        avgS: v.totalS / v.count,
+        pctOfPhase: totalS > 0 ? Math.round((v.totalS / totalS) * 100) : 0,
+      }))
+      .sort((a, b) => b.totalS - a.totalS),
+    byStep: [...stepMap.entries()]
+      .map(([step, v]) => ({
+        step,
+        count: v.count,
+        totalS: v.totalS,
+        avgS: v.totalS / v.count,
+        maxS: v.maxS,
+        subSteps: [...v.subs.entries()]
+          .map(([name, sv]) => ({ name, count: sv.count, totalS: sv.totalS, avgS: sv.totalS / sv.count, maxS: sv.maxS }))
+          .sort((a, b) => b.totalS - a.totalS),
+      }))
+      .sort((a, b) => b.totalS - a.totalS),
+    entries: entries.sort((a, b) => b.durationS - a.durationS),
+  };
+}
+
+export type RunStageStepDetail = {
+  step: string;
+  phase: WallPhaseId;
+  durationS: number;
+  subSteps: SubStep[];
+};
+
+export type RunStageDetail = {
+  stage: string;
+  job: string;
+  secs: number;
+  queuedS: number | null;
+  steps: RunStageStepDetail[];
+  residualS: number;
+};
+
+export function buildRunStageDetails({
+  run,
+  jobs,
+  slowSteps,
+  subSteps,
+}: {
+  run: Timing;
+  jobs: JobMetric[];
+  slowSteps: SlowStep[];
+  subSteps: SubStep[];
+}): RunStageDetail[] {
+  const chainJobs = matchCriticalPathJobs(run, jobs.filter((j) => j.runId === run.runId));
+  const runSteps = slowSteps.filter((s) => s.runId === run.runId);
+  const runSubs = subSteps.filter((s) => s.runId === run.runId);
+  return chainJobs.map((job) => {
+    const tail = job.job.includes(" / ") ? job.job.split(" / ").slice(1).join(" / ") : job.job;
+    const steps = runSteps
+      .filter((s) => s.job === job.job || s.job === tail)
+      .map((s) => ({
+        step: s.step,
+        phase: classifyCiStep(s.step),
+        durationS: s.durationS,
+        subSteps: runSubs
+          .filter((sub) => (sub.job === job.job || sub.job === tail) && stepMatchesParent(s.step, sub.parentStep))
+          .sort((a, b) => b.durationS - a.durationS),
+      }))
+      .sort((a, b) => b.durationS - a.durationS);
+    const measured = steps.reduce((sum, s) => sum + s.durationS, 0);
+    return {
+      stage: parseJobName(job.job).job,
+      job: tail,
+      secs: job.secs ?? 0,
+      queuedS: job.queuedS,
+      steps,
+      residualS: Math.max(0, (job.secs ?? 0) - measured),
+    };
+  });
 }
