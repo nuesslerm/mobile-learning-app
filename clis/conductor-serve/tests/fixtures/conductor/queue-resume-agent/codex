@@ -73,6 +73,7 @@ def main():
     mcp_mode_file = HOME / "mcp-status-mode"
     mcp_mode = mcp_mode_file.read_text() if mcp_mode_file.exists() else None
     scheduled_delivery = (HOME / "queue-delivery").is_file()
+    retry_mode = (HOME / "codex-retry").read_text() if (HOME / "codex-retry").is_file() else None
     turn_id = None
     reply = None
     model = {
@@ -124,6 +125,23 @@ def main():
             text, = [item["text"] for item in params["input"] if item["type"] == "text"]
             prompt = text.rstrip().splitlines()[-1]
             turn_id = str(uuid4())
+            if retry_mode:
+                previous = (HOME / "turns.jsonl").exists()
+                expected = "Warm up this Codex chat." if retry_mode == "new-chat" and not previous else "Retry this synthetic Codex turn."
+                assert prompt == expected
+                failed = previous if retry_mode == "new-chat" else not previous
+                record(method, thread=THREAD_ID, turn=turn_id, prompt=prompt, outcome="failed" if failed else "completed")
+                started = turn(turn_id, "inProgress")
+                send(id=request_id, result={"turn": started})
+                event("turn/started", threadId=THREAD_ID, turn=started)
+                if failed:
+                    error = {"message": "Fixture Codex turn failed.", "codexErrorInfo": "other", "additionalDetails": None}
+                    event("error", threadId=THREAD_ID, turnId=turn_id, error=error, willRetry=False)
+                    event("turn/completed", threadId=THREAD_ID, turn={**turn(turn_id, "failed"), "error": error})
+                else:
+                    text = "Fixture Codex warm-up." if retry_mode == "new-chat" else "Fixture Codex recovered."
+                    finish(turn_id, "completed", stream_reply(turn_id, text))
+                continue
             record(method, thread=THREAD_ID, turn=turn_id, prompt=prompt)
             assistant_text = {
                 "Start held turn.": "Fixture partial response.",

@@ -5278,3 +5278,7 @@ One local journey per mode, zero planner calls. Stock passed 22 inputs in 20.4 s
 ### 2026-12-04 — Verify queue shortcuts and failed rows
 
 One accepted local journey per mode, zero planner calls. Navigation and discard took 20.9 s stock, 23.4 s offline and 22.5 s on RCA, plus 1.0 s for restart. Save and steer took 18.8 s stock, 19.9 s offline and 21.1 s on RCA, plus 1.0 s for restart. Failed-row recovery took 19.5 s stock, 19.9 s offline and 21.2 s on RCA, plus 1.1 s for restart. Keep Copy, Discard, Retry and Resume in one failed-row run. Use the existing stock cassette to check the shorter replay quiet interval and keep the default interval for other journeys.
+
+### 2026-12-04 — Compare same-chat Retry and transcript handoff
+
+One accepted local journey per mode, zero planner calls. Codex Retry took 10.5 s stock, 10.9 s offline and 11.3 s on RCA, plus 1.0 s to reopen. Sonnet Retry took 9.7 s stock, 11.5 s offline and 11.6 s on RCA, plus 1.1 s to reopen. Codex transcript handoff took 14.7 s stock, 16.5 s offline and 17.5 s on RCA. Stock and RCA reopened in 1.3 s and 1.4 s. Reuse the stock cassette when changing replay checks. Keep error visibility, exact prompt delivery and the reopened chat in the same comparison so a successful click cannot hide a rejected Retry or missing history row.

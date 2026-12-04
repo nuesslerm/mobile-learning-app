@@ -22,7 +22,7 @@ def configure(database, agent, provider="claude-retry-agent"):
         db.execute("UPDATE sessions SET agent_type='claude', model='sonnet-4-6', claude_effort_level='medium'")
 
 
-def verify_delivery(agent):
+def verify_delivery(agent, *, mapped=False):
     log = agent / "claude-recovery.jsonl"
     rows = [json.loads(line) for line in log.read_text().splitlines()]
     if [row["outcome"] for row in rows] != ["failed", "completed"]:
@@ -30,6 +30,6 @@ def verify_delivery(agent):
     first, retry = rows
     context = first["prompt"].removesuffix(PROMPT)
     if (first["session"] != retry["session"] or not first["prompt"].endswith(PROMPT)
-            or not SYSTEM_CONTEXT.fullmatch(context) or retry["prompt"] != PROMPT):
+            or not (SYSTEM_CONTEXT.fullmatch(context) or mapped and not context) or retry["prompt"] != PROMPT):
         raise RuntimeError("Claude Retry changed the session or user prompt")
     return {"sameSession": True, "providerInputs": 2, "failures": 1, "completions": 1, "retryPromptExact": True}

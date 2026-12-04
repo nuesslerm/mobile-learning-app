@@ -164,6 +164,8 @@ Use `--queue-failure` to seed two failed outbox rows after Stop pauses the queue
 
 Run `chat-window-replay.py <seed> <repository> <out> --stock-claude-retry` to capture a failed Sonnet 4.6 turn and recovery through Retry in a disposable chat. The scripted Claude process verifies one failure and one completed retry with the exact original prompt in the same provider session. The command verifies the resulting Mimic cassette.
 
+Use `--agent-retry claude` or `--agent-retry codex` on the paired replay and mapper commands to compare the original error and same-chat Retry. Use `--agent-retry new-chat` for the Codex transcript handoff. That journey checks the unsent attachment in the destination and the error in the original chat. The mapper reopens both outcomes after restarting RCA and checks that reopening starts no provider turn.
+
 Run `chat-window-replay.py <seed> <repository> <out> --stock-claude-queue` for Stop and Resume in an established Sonnet 4.6 chat. The fixture checks one queued delivery and the exact message history in the original chat. The run report also records whether the follow-up used the original provider session.
 
 Run `chat-window-replay.py <seed> <repository> <out> --stock-mcp configured` and repeat in a fresh output directory with `--stock-mcp error`. Both start with an idle Codex chat. The fixture checks the visible MCP popover before and after Refresh, both matching native status replies, and zero provider turns. `outcome.json` records those counts beside the verified cassette and browser recording.

@@ -298,20 +298,21 @@ async fn relay(
             Some(delivery) = rx.recv() => {
                 let delivery = delivery?;
                 if delivery.seq > store.cursor(&delivery.track.chat)? {
-                    match delivery.request {
-                        Some(stream::RequestUpdate::Opened { key, method, params }) => {
-                            if let Some(frame) = store.open_request(&delivery.track, delivery.seq, &key, method, &params)? {
-                                if method == "exitPlanMode" {
-                                    let plan = params["toolInput"]["plan"].as_str().ok_or("Missing Codex proposal")?;
-                                    send(&mut socket, crate::domain::wire::plan_state(&delivery.track.chat, Some(plan))).await?;
+                    for (seq, request) in delivery.requests {
+                        match request {
+                            stream::RequestUpdate::Opened { key, method, params } => {
+                                if let Some(frame) = store.open_request(&delivery.track, seq, &key, method, &params)? {
+                                    if method == "exitPlanMode" {
+                                        let plan = params["toolInput"]["plan"].as_str().ok_or("Missing Codex proposal")?;
+                                        send(&mut socket, crate::domain::wire::plan_state(&delivery.track.chat, Some(plan))).await?;
+                                    }
+                                    send(&mut socket, frame).await?;
                                 }
-                                send(&mut socket, frame).await?;
+                            }
+                            stream::RequestUpdate::Answered(key) => {
+                                store.close_request(&delivery.track, &key)?;
                             }
                         }
-                        Some(stream::RequestUpdate::Answered(key)) => {
-                            store.close_request(&delivery.track, &key)?;
-                        }
-                        None => {}
                     }
                     for frame in delivery.frames { send(&mut socket, frame).await?; }
                     store.delivered(&delivery.track, delivery.seq, delivery.finished)?;

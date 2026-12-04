@@ -23,6 +23,7 @@ from urllib.parse import urlsplit
 
 import composer_attachments_fixture as composer_attachments
 import composer_controls_fixture as composer_controls_proof
+import agent_retry_fixture
 import claude_controls_fixture as claude_controls_proof
 import codex_controls_fixture as codex_controls_proof
 import fixture_http
@@ -243,6 +244,7 @@ def main():
     scenarios.add_argument("--task-list", action="store_true")
     scenarios.add_argument("--plan-approval", action="store_true")
     scenarios.add_argument("--steering", choices=STEERING_MODES, help="compare one steer through RCA and restart")
+    scenarios.add_argument("--agent-retry", choices=agent_retry_fixture.MODES, help="compare Retry and reopen through RCA")
     scenarios.add_argument("--queue-failure", action="store_true", help="verify failed-queue recovery and restart")
     scenarios.add_argument("--queue-delivery", action="store_true", help="verify reordered automatic delivery and restart")
     scenarios.add_argument("--queue-resume", action="store_true")
@@ -290,8 +292,12 @@ def main():
         agent = folder / "agent"
         agent.mkdir()
         shutil.copy2(HERE / "queue-resume-agent/thread.json", agent)
-        provider_fixture = "queue-resume-agent" if queue_resume or args.steering or args.queue_delivery or args.queue_failure or args.mcp_status else "mapper-agent"
+        provider_fixture = "queue-resume-agent" if queue_resume or args.steering or args.queue_delivery or args.queue_failure or args.mcp_status or args.agent_retry in ("codex", "new-chat") else "mapper-agent"
         shutil.copy2(HERE / provider_fixture / "codex", agent)
+        if args.agent_retry in ("codex", "new-chat"):
+            (agent / "codex-retry").write_text(args.agent_retry)
+        if args.agent_retry == "claude":
+            shutil.copy2(HERE / "claude-retry-agent/claude", agent)
         if args.steering:
             (agent / "steering-prompt").write_text(steering_prompt(args.steering))
         if args.queue_delivery:
@@ -348,7 +354,7 @@ def main():
                 *([("default_model", "gpt-5.6-terra")] if args.terra_default else []),
                 *(QUEUE_SETTINGS.items() if queue_resume or args.steering or args.queue_delivery or args.queue_failure else []),
             ])
-        if args.queue_scope or args.steering or args.queue_delivery or args.queue_failure:
+        if args.queue_scope or args.steering or args.queue_delivery or args.queue_failure or args.agent_retry:
             isolate_queue_scope(native_db, steering=args.steering)
         if args.voice:
             voice_fixture.configure(native_db, agent)
@@ -399,7 +405,7 @@ def main():
         ], {"C1_FIXTURE_EXEC_SECRET": shared_secret, "GIT_CONFIG_NOSYSTEM": "1", "PATH": os.pathsep.join((str(agent), env["PATH"]))})
         ready(executor, "executor", rb'"event"\s*:\s*"(attached)"')
         account_fixture = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Account))
-        account_fixture.model_favorites = args.claude_usage or args.claude_controls or args.codex_controls or args.approval_settings or args.composer_controls or bool(args.codex_loadout)
+        account_fixture.model_favorites = args.agent_retry == "claude" or args.claude_usage or args.claude_controls or args.codex_controls or args.approval_settings or args.composer_controls or bool(args.codex_loadout)
         account_fixture.issue_provider = issue_picker.IssueProvider(args.issue_picker) if args.issue_picker else None
         account_fixture.snippets = snippet_fixture.Snippets(args.snippets) if args.snippets else None
         account_fixture.loadout_share = LoadoutShare() if args.codex_loadout == "share" else None
@@ -413,7 +419,7 @@ def main():
             issue_picker.configure(args.issue_picker, homes["native"], native_db, agent)
         if account_fixture.model_favorites:
             favorites = codex_loadout_favorites(args.codex_loadout)
-            if args.claude_usage:
+            if args.claude_usage or args.agent_retry == "claude":
                 favorites[1] = ("claude", "sonnet-4-6")
             if args.claude_controls:
                 favorites = claude_controls_proof.FAVORITES
@@ -492,6 +498,8 @@ def main():
             workflow = "mapper-plan-approval"
         if queue_resume or args.steering or args.queue_delivery or args.queue_failure:
             workflow = "mapper-queue-resume"
+        if args.agent_retry:
+            workflow = "agent-retry"
         if args.tab_reset:
             workflow = "mapper-tab-reset"
         if workflow == "mapper":
@@ -532,7 +540,8 @@ def main():
             "mcp" if args.mcp_status else "composer-controls" if args.composer_controls
             else "claude-controls" if args.claude_controls else "codex-controls" if args.codex_controls
             else "queue-scope" if args.queue_scope else "steering" if args.steering
-            else "queue-delivery" if args.queue_delivery else "queue-failure" if args.queue_failure else None
+            else "queue-delivery" if args.queue_delivery else "queue-failure" if args.queue_failure
+            else "agent-retry" if args.agent_retry else None
         )
         for label in ("scripted", "reopened"):
             native, native_port = start_native("native-" + label)
@@ -550,6 +559,8 @@ def main():
                 journey = "queue-delivery.lua"
             if args.queue_failure:
                 journey = "queue-failure.lua"
+            if args.agent_retry:
+                journey = "claude-retry.lua" if args.agent_retry == "claude" else "codex-retry.lua"
             if args.tab_reset and label == "scripted":
                 journey = "workspace-chat.lua"
             if args.mcp_status:
@@ -581,6 +592,11 @@ def main():
                 environment["WF_CONDUCTOR_FIXTURE_QUEUE_DELIVERY"] = str(agent)
                 if label == "reopened":
                     environment["WF_CONDUCTOR_FIXTURE_QUEUE_DELIVERY_REOPEN"] = "1"
+            if args.agent_retry:
+                environment["WF_CONDUCTOR_FIXTURE_AGENT_RETRY"] = args.agent_retry
+                environment["WF_CONDUCTOR_FIXTURE_RETRY_MAPPED"] = "1"
+                if label == "reopened":
+                    environment["WF_CONDUCTOR_FIXTURE_RETRY_REOPEN"] = "1"
             if args.queue_failure and label == "reopened":
                 environment["WF_CONDUCTOR_FIXTURE_QUEUE_FAILURE_REOPEN"] = "1"
             if args.terra_default:
@@ -720,6 +736,16 @@ def main():
                         assert len(prompts) == 2 and all(chat == active for chat, _ in prompts)
                         verify_queue_scope(corpus, active=active, reopened=label == "reopened")
 
+            if args.agent_retry:
+                count = 3 if args.agent_retry == "new-chat" else 2
+                tabs = open_tab_state(native_db, state, provider_turns=2, chat_count=count)
+                if label == "scripted":
+                    scripted_tabs = tabs
+                else:
+                    assert tabs == scripted_tabs
+                agent_retry_fixture.verify_provider(agent, args.agent_retry, mapped=True)
+                agent_retry_fixture.verify_wire(corpus, args.agent_retry, active=tabs[0], reopened=label == "reopened")
+
             if args.queue_failure:
                 verify_queue_delivery(agent / "turns.jsonl")
                 tabs = open_tab_state(native_db, state, provider_turns=2, cancels=1)
@@ -811,6 +837,10 @@ def main():
             return
         if args.composer_controls or args.claude_controls or args.codex_controls:
             print(json.dumps({"ok": True, **proof, "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.agent_retry:
+            print(json.dumps({"ok": True, "provider": args.agent_retry, "providerTurns": 2,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if args.queue_failure:
             print(json.dumps({"ok": True, "providerTurns": 2, "interrupts": 1,

@@ -422,6 +422,42 @@ mod mapping {
     }
 
     #[test]
+    fn given_a_failed_codex_turn_when_reopening_then_history_returns_the_provider_error() {
+        use agent_api_agent::{FinishReason, HistoryResult, ThreadEvent};
+
+        let failed = ThreadEvent::TurnFinished {
+            reason: FinishReason::Failed,
+            cause: None,
+            provider_completion: Some(json!({
+                "thread_id":"provider-session","error":{"message":"Fixture failed.","codexErrorInfo":"other"}
+            })),
+        }.into_event("rca-chat", Some("failed"), 1);
+        let mut agent = FakeAgent {
+            history: serde_json::to_value(HistoryResult::new(&[failed], 1, false)).unwrap(),
+            ..Default::default()
+        };
+        let mut state = Memory { turns: vec!["failed"], ..Default::default() };
+        let mut mapper = Mapper {
+            agent: &mut agent,
+            state: &mut state,
+            project: "project",
+            repository: "fixture-repo",
+        };
+        create(&mut mapper);
+        let Mapped::Reply(Value::Array(rows)) = mapper
+            .handle(Operation::History { chat: "chat", limit: 10, offset: 0 })
+            .unwrap() else { panic!("expected persisted transcript rows") };
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["turn_id"], "failed");
+        assert_eq!(rows[0]["is_resumable_message"], 0);
+        let content: Value = serde_json::from_str(rows[0]["content"].as_str().unwrap()).unwrap();
+        assert_eq!(content, json!({
+            "type":"error","content":"Fixture failed.","session_id":"provider-session",
+            "willRetry":false,"errorInfo":"other"
+        }));
+    }
+
+    #[test]
     fn reopened_history_omits_replies_and_tools_from_a_rolled_back_turn() {
         use agent_api_agent::{lifecycle::LifecycleEvent, Role, ThreadEvent};
 
@@ -1098,6 +1134,38 @@ fn given_a_codex_failure_when_projecting_the_terminal_event_then_the_provider_er
 }
 
 #[test]
+fn given_a_claude_failure_when_streaming_the_turn_then_native_status_brackets_the_provider_events() {
+    use agent_api_agent::{FinishReason, Role, ThreadEvent};
+    use conductor_serve::domain::wire::TurnIdentity;
+    use serde_json::{json, Value};
+
+    let config = json!({"provider":"claude"});
+    let identity = TurnIdentity {
+        chat: "chat", turn: "ui-turn", user_message: "ui-message", config: Some(&config), provider_events: true,
+    };
+    let user = ThreadEvent::message_delta(Role::User, "Retry me".into())
+        .into_event("rca-chat", Some("rca-turn"), 1);
+    let frames = identity.working_status(&user).unwrap().expect("Claude working status");
+    let status: Value = serde_json::from_str(frames[1]["payload"]["line"].as_str().unwrap()).unwrap();
+    assert_eq!(status["params"], json!({
+        "type":"session_status_notification","id":"chat","agentType":"claude",
+        "status":"working","pendingSteerMessageIds":[]
+    }));
+    let finished = ThreadEvent::TurnFinished {
+        reason: FinishReason::Failed, cause: None, provider_completion: None,
+    }.into_event("rca-chat", Some("rca-turn"), 3);
+    assert_eq!(identity.project(&finished).unwrap(), None);
+    let frames = identity.terminal_status(&finished).unwrap().expect("Claude terminal status");
+    let [state, status] = frames.map(|frame| {
+        serde_json::from_str::<Value>(frame["payload"]["line"].as_str().unwrap()).unwrap()
+    });
+    assert_eq!(state["method"], "sessionStateNotification");
+    assert_eq!(state["params"]["updatedLiveState"], json!({"status":"idle"}));
+    assert_eq!(status["method"], "sessionStatusNotification");
+    assert_eq!(status["params"], json!({"type":"session_status_notification","id":"chat","agentType":"claude","status":"idle"}));
+}
+
+#[test]
 fn claude_reply_keeps_its_native_payload_and_usage() {
     use agent_api_agent::lifecycle::LifecycleEvent;
     use conductor_serve::domain::wire::TurnIdentity;
@@ -1132,6 +1200,24 @@ fn claude_reply_keeps_its_native_payload_and_usage() {
     assert_eq!(payload["conductor_sdk_metadata"]["requestedReasoningEffort"], "medium");
     assert_eq!(payload["conductor_sdk_metadata"]["usage"]["context"]["usedTokens"], 36000);
     assert_eq!(payload["conductor_sdk_metadata"]["usage"]["context"]["windowTokens"], 200000);
+
+    let failed = LifecycleEvent::ProviderEvent {
+        provider: "claudeAgent".into(),
+        thread_id: "fixture-session".into(),
+        event: json!({
+            "type":"result","subtype":"error_during_execution","session_id":"fixture-session",
+            "is_error":true,"result":"Fixture failed.","usage":{"input_tokens":25,"output_tokens":6},
+            "modelUsage":{}
+        }),
+    }.into_event("rca-chat", Some("rca-turn"), 10);
+    let frame = identity.project(&failed).unwrap().expect("Claude error result");
+    let line: Value = serde_json::from_str(frame["payload"]["line"].as_str().unwrap()).unwrap();
+    let result = &line["params"]["event"]["rawPayload"];
+    assert_eq!(result["result"], "Fixture failed.");
+    let metadata = &result["conductor_sdk_metadata"];
+    assert!(metadata.get("model").is_none());
+    assert!(metadata["usage"].get("costUsd").is_none());
+    assert_eq!(metadata["usage"]["context"], json!({"usedTokens":31}));
 }
 
 #[test]

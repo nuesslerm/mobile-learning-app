@@ -22,6 +22,7 @@ import composer_controls_fixture as composer_controls_proof
 import claude_controls_fixture as claude_controls_proof
 import codex_controls_fixture as codex_controls_proof
 from claude_usage_fixture import verify_usage_capture, verify_usage_turns
+import agent_retry_fixture
 from discovery_checkpoints import ConductorState, FixtureState, checkpoints
 from discovery_coverage import merge_coverage, read_coverage, save_coverage, summarize_route
 import fixture_http
@@ -337,7 +338,8 @@ def run(mode, args, cassette, attempt=None):
     queue_delivery = getattr(args, "queue_delivery", False)
     queue_failure = getattr(args, "queue_failure", False)
     stock_queue_scope = getattr(args, "stock_queue_scope", False)
-    stock_claude_retry = getattr(args, "stock_claude_retry", False)
+    agent_retry = getattr(args, "agent_retry", None)
+    stock_claude_retry = getattr(args, "stock_claude_retry", False) or agent_retry == "claude"
     stock_claude_queue = getattr(args, "stock_claude_queue", False)
     stock_mcp = getattr(args, "stock_mcp", None)
     mcp = getattr(args, "mcp_status", None) or stock_mcp
@@ -369,7 +371,7 @@ def run(mode, args, cassette, attempt=None):
                     git(repository, "worktree", "remove", "--force", str(path))
 
         stack.callback(cleanup)
-        stream_turn = attempt is None and not (queue_resume or steering or queue_delivery or queue_failure or terminal_history or stock_claude_retry or stock_claude_queue or mcp or assistant_fork or approval_settings or composer_controls or draft_restart or claude_controls or codex_controls)
+        stream_turn = attempt is None and not (queue_resume or steering or queue_delivery or queue_failure or terminal_history or agent_retry or stock_claude_retry or stock_claude_queue or mcp or assistant_fork or approval_settings or composer_controls or draft_restart or claude_controls or codex_controls)
         model = {"default_model": "gpt-5.6-terra"} if terra_default else {}
         seed_profile(fixture, repository, args.repository, queue_resume or steering or queue_delivery or queue_failure or composer or stock_claude_queue,
                      stream_turn=stream_turn or assistant_fork or approval_settings or composer_controls or claude_controls or codex_controls, **model)
@@ -410,10 +412,12 @@ def run(mode, args, cassette, attempt=None):
             (agent / "closed-transcript").touch()
             (agent / "stock-profile").touch()
         state_context = FixtureState(fixture / "native/conductor.db", repository, worktrees, pinned_commit, git)
-        seeded = draft_restart or composer_controls or claude_controls or codex_controls or queue_scope or steering or queue_delivery or queue_failure
+        seeded = draft_restart or composer_controls or claude_controls or codex_controls or queue_scope or steering or queue_delivery or queue_failure or agent_retry in ("codex", "new-chat")
         seeded_checkout = composer_controls_proof.seed_draft_workspace(state_context) if seeded else None
-        if queue_scope or steering or queue_delivery or queue_failure:
+        if queue_scope or steering or queue_delivery or queue_failure or agent_retry:
             isolate_queue_scope(state_context.database, steering=steering)
+        if agent_retry in ("codex", "new-chat"):
+            (fixture / "native/fixture-agent/codex-retry").write_text(agent_retry)
         if steering:
             (fixture / "native/fixture-agent/steering-prompt").write_text(steering_prompt(steering))
         if queue_delivery:
@@ -449,7 +453,8 @@ def run(mode, args, cassette, attempt=None):
         server.issue_provider = issue_picker.IssueProvider(issues, offline=mode == "replay") if issues else None
         server.restore_issue_branch = mode == "replay" and issues == "linear"
         server.loadout_share = LoadoutShare() if codex_loadout == "share" else None
-        server.recorded_name = recorded_workspace_name(cassette) if mode == "replay" and not seeded_checkout else None
+        server.recorded_name = (recorded_workspace_name(cassette)
+                                if mode == "replay" and not seeded_checkout and not stock_claude_retry else None)
         server.worktree_lock = Lock()
         server.checkout = seeded_checkout
         server.repository, server.worktrees, server.commit = repository, worktrees, pinned_commit
@@ -493,7 +498,7 @@ def run(mode, args, cassette, attempt=None):
             expression = f"({bootstrap}) && ({workspace_prepare})"
             cassette.mkdir(mode=0o700)
             rules = RULES
-            if assistant_fork:
+            if assistant_fork or agent_retry == "new-chat":
                 from assistant_fork_fixture import TRANSCRIPT_PATH_RULES
 
                 rules = {**rules, "rules": [*rules["rules"], *TRANSCRIPT_PATH_RULES]}
@@ -523,7 +528,7 @@ def run(mode, args, cassette, attempt=None):
                 "--set", cassette, "--reply-path",
                 f"/fixture/trial={trial},/fixture/conductor={fixture},/fixture/reference={args.repository.parent}",
             ]
-            if claude_controls or codex_controls or queue_scope or steering or queue_delivery or queue_failure:
+            if claude_controls or codex_controls or queue_scope or steering or queue_delivery or queue_failure or agent_retry:
                 mode_options[-1] += f",/fixture/conductor/renderer/={fixture.resolve() / 'renderer'}/"
             if terminal_attachment:
                 mode_options[-1] += f",/fixture/conductor/native/={fixture.resolve() / 'native'}/"
@@ -575,6 +580,8 @@ def run(mode, args, cassette, attempt=None):
             script = HERE / "queue-delivery.lua"
         if queue_failure:
             script = HERE / "queue-failure.lua"
+        if agent_retry in ("codex", "new-chat"):
+            script = HERE / "codex-retry.lua"
         if stock_claude_retry:
             script = HERE / "claude-retry.lua"
         if stock_claude_queue:
@@ -649,10 +656,12 @@ def run(mode, args, cassette, attempt=None):
         if mcp and not stock_mcp:
             environment["WF_CONDUCTOR_FIXTURE_MCP_CREATE"] = "1"
             environment["WF_CONDUCTOR_FIXTURE_ONE_CHAT"] = "1"
-        if composer_controls or claude_controls or codex_controls or queue_scope or steering or queue_delivery or queue_failure:
+        if composer_controls or claude_controls or codex_controls or queue_scope or steering or queue_delivery or queue_failure or agent_retry in ("codex", "new-chat"):
             environment["WF_CONDUCTOR_FIXTURE_OPEN_CHAT"] = "1"
         if steering:
             environment["WF_CONDUCTOR_FIXTURE_STEERING"] = steering
+        if agent_retry:
+            environment["WF_CONDUCTOR_FIXTURE_AGENT_RETRY"] = agent_retry
         if queue_delivery:
             environment["WF_CONDUCTOR_FIXTURE_QUEUE_DELIVERY"] = str(fixture / "native/fixture-agent")
         if attempt:
@@ -886,7 +895,11 @@ def run(mode, args, cassette, attempt=None):
             verify_steering_provider(fixture / "native/fixture-agent", steering, offline=mode == "replay")
             if mode == "reference":
                 verify_steering_capture(cassette, steering)
-        if stock_claude_retry:
+        if agent_retry:
+            agent_retry_fixture.verify_provider(fixture / "native/fixture-agent", agent_retry, offline=mode == "replay")
+            if mode == "reference":
+                agent_retry_fixture.verify_wire(cassette, agent_retry)
+        elif stock_claude_retry and mode == "reference":
             from claude_retry_fixture import verify_delivery
 
             outcome = verify_delivery(fixture / "native/fixture-agent")
@@ -908,7 +921,10 @@ def run(mode, args, cassette, attempt=None):
             receipt = "outcome.json" if mode == "reference" else "replay-outcome.json"
             (args.out / receipt).write_text(json.dumps(outcome) + "\n")
         if mode == "replay" and server.checkout is None:
-            raise RuntimeError("Replay did not create its linked worktree")
+            if agent_retry != "claude" or not workspace_outcome(
+                state_context.database, repository, worktrees, pinned_commit,
+            )["ok"]:
+                raise RuntimeError("Replay has no linked worktree at the fixture commit")
         if mode == "reference" and attempt and "discovery" in attempt:
             try:
                 if snapshot := checkpoints.save_state(ConductorState, state_context):
@@ -1278,6 +1294,7 @@ def main():
     modes.add_argument("--queue-scope", action="store_true", help="compare two-tab queue isolation on stock and replay")
     modes.add_argument("--stock-queue-scope", action="store_true", help="record native queue isolation across two chat tabs")
     modes.add_argument("--stock-claude-retry", action="store_true", help="record retry of a failed stock Claude turn")
+    modes.add_argument("--agent-retry", choices=agent_retry_fixture.MODES, help="compare terminal errors and Retry")
     modes.add_argument("--stock-claude-queue", action="store_true", help="record Stop and Resume on a stock Claude queue")
     modes.add_argument("--stock-mcp", choices=("configured", "error"), help="record stock Codex MCP status and Refresh")
     modes.add_argument("--mcp-status", choices=MCP_MODES, help="compare Codex MCP status and Refresh on stock and replay")
