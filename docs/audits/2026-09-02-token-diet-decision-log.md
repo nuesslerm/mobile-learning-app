@@ -5246,3 +5246,7 @@ One local stock, offline and RCA journey per status, zero planner calls. The emp
 ### 2026-12-04 — Compare composer menus and the Shift–Enter draft
 
 One local stock, offline and RCA journey, zero planner calls. The stock and offline menu checks passed 19 inputs in 12.0 s and 11.6 s. RCA passed 21 inputs in 12.5 s, then reopened the original draft with three inputs in 1.0 s. The browser integration check took 4.91 s and confirmed a trusted Shift–Enter inserts a newline. Reuse the same menu journey across modes and keep draft content checks in the renderer.
+
+### 2026-12-04 — Replay multiline draft persistence across a cold restart
+
+One local stock and offline run, zero planner calls. Both entered a two-line draft in eight inputs, with 9.3 s of stock renderer time and 9.1 s offline. Each cold restart passed two inputs in 1.0 s. The cold stock fixture records targeted reads of the two known sessions, the workspace and the renderer cache. Replay serves those requests from the cassette so startup timing can vary while the draft remains in the same profile.

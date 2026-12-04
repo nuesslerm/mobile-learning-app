@@ -2,11 +2,14 @@
 
 import json
 import re
+import shutil
 import sqlite3
+import subprocess
 from contextlib import closing
 from pathlib import Path
 
 from discovery_checkpoints import ConductorState
+from fixture_process import run_fixture
 
 
 HERE = Path(__file__).resolve().parent
@@ -61,9 +64,40 @@ def seed_draft_workspace(state):
     return Path(path), branch
 
 
-def seeded_identity_reads(database):
+def seeded_identity_reads(database, *, reopen=False):
     with closing(sqlite3.connect(database)) as db:
         rows = db.execute("SELECT id FROM repos UNION SELECT local_id FROM workspaces UNION SELECT id FROM sessions")
         identities = [value for value, in rows]
+        workspace = db.execute("SELECT local_id FROM workspaces").fetchone()[0] if reopen else None
+        sessions = [value for value, in db.execute("SELECT id FROM sessions ORDER BY id")] if reopen else []
     script = (HERE / "seeded-chat-reads.js").read_text()
-    return script.replace("__IDENTITIES__", json.dumps(identities))
+    return (script.replace("__IDENTITIES__", json.dumps(identities)).replace("__WORKSPACE__", json.dumps(workspace))
+            .replace("__SESSIONS__", json.dumps(sessions)))
+
+
+def reopen_draft(mode, command, environment, output, cassette, database):
+    reopen_cassette = output / "draft-reopen-cassette"
+    if mode == "reference":
+        reopen_cassette.mkdir(mode=0o700)
+        shutil.copyfile(cassette / "rules.json", reopen_cassette / "rules.json")
+    reopened = command.copy()
+    reopened[reopened.index(HERE / "composer-draft-record.lua")] = HERE / "mapper-composer-controls-reopened.lua"
+    reopened[reopened.index("--out") + 1] = output / f"{mode}-reopened"
+    prepare = output / f"{mode}-reopened-prepare.js"
+    reads = seeded_identity_reads(database, reopen=True)
+    normalize = (HERE / "workspace-session-reads.js").read_text()
+    prepare.write_text(f"({reads}) && ({normalize})")
+    reopened[reopened.index("--prepare-js") + 1] = prepare
+    flag = "--record-set" if mode == "reference" else "--set"
+    reopened[reopened.index(flag) + 1] = reopen_cassette
+    result_path = output / f"{mode}-reopened.json"
+    with result_path.open("w") as report:
+        run_fixture(reopened, stdout=report, timeout=90, env=environment).check_returncode()
+    result = json.loads(result_path.read_text())
+    if not result["ok"] or (mode == "replay" and
+            (result["nativePort"] is not None or result["replay"] != {"mismatchCount": 0, "upstreamConnections": 0})):
+        raise ValueError("The composer draft did not qualify after restart")
+    if mode == "reference":
+        subprocess.run(["wf", "mimic", "verify", reopen_cassette, "--files"], check=True)
+    for recorded in (cassette, reopen_cassette):
+        verify_unshared_draft([json.loads(line) for line in (recorded / "interactions.jsonl").read_text().splitlines()])

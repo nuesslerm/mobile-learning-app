@@ -315,6 +315,7 @@ def run(mode, args, cassette, attempt=None):
     claude_usage = getattr(args, "claude_usage", False)
     approval_settings = getattr(args, "approval_settings", False)
     composer_controls = getattr(args, "composer_controls", False)
+    draft_restart = getattr(args, "draft_restart", False)
     codex_loadout = getattr(args, "codex_loadout", None)
     model_favorites = claude_usage or approval_settings or composer_controls or bool(codex_loadout)
     file_tree = getattr(args, "file_tree", False)
@@ -357,7 +358,7 @@ def run(mode, args, cassette, attempt=None):
                     git(repository, "worktree", "remove", "--force", str(path))
 
         stack.callback(cleanup)
-        stream_turn = attempt is None and not (queue_resume or terminal_history or stock_claude_retry or stock_claude_queue or mcp or assistant_fork or approval_settings or composer_controls)
+        stream_turn = attempt is None and not (queue_resume or terminal_history or stock_claude_retry or stock_claude_queue or mcp or assistant_fork or approval_settings or composer_controls or draft_restart)
         model = {"default_model": "gpt-5.6-terra"} if terra_default else {}
         seed_profile(fixture, repository, args.repository, queue_resume or composer or stock_claude_queue,
                      stream_turn=stream_turn or assistant_fork or approval_settings or composer_controls, **model)
@@ -398,7 +399,7 @@ def run(mode, args, cassette, attempt=None):
             (agent / "closed-transcript").touch()
             (agent / "stock-profile").touch()
         state_context = FixtureState(fixture / "native/conductor.db", repository, worktrees, pinned_commit, git)
-        seeded_checkout = composer_controls_proof.seed_draft_workspace(state_context) if composer_controls else None
+        seeded_checkout = composer_controls_proof.seed_draft_workspace(state_context) if draft_restart or composer_controls else None
         if stock_claude_retry or stock_claude_queue:
             from claude_retry_fixture import configure
 
@@ -501,10 +502,10 @@ def run(mode, args, cassette, attempt=None):
             ]
             if terminal_attachment:
                 mode_options[-1] += f",/fixture/conductor/native/={fixture.resolve() / 'native'}/"
-        if assistant_fork or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments or issues or link_context or todo_mention or voice or snippets:
+        if assistant_fork or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments or issues or link_context or todo_mention or voice or snippets or draft_restart:
             composer_ready = (HERE / "mapper-composer-ready.js").read_text()
             expression = f"({expression}) && ({composer_ready})"
-        if snippets == "team" or composer_controls:
+        if snippets == "team" or composer_controls or draft_restart:
             session_reads = (HERE / "workspace-session-reads.js").read_text()
             expression = f"({expression}) && ({session_reads})"
         if seeded_checkout:
@@ -559,6 +560,8 @@ def run(mode, args, cassette, attempt=None):
             script = HERE / "mapper-approval-settings-scripted.lua"
         if composer_controls:
             script = HERE / "mapper-composer-controls-scripted.lua"
+        if draft_restart:
+            script = HERE / "composer-draft-record.lua"
         if codex_loadout:
             script = HERE / "mapper-codex-loadout-scripted.lua"
         if file_tree:
@@ -594,7 +597,7 @@ def run(mode, args, cassette, attempt=None):
             environment["WF_CONDUCTOR_FIXTURE_ATTACHMENTS_WAIT_RENAME"] = "1"
         if issues:
             environment["WF_CONDUCTOR_FIXTURE_ISSUE_PICKER"] = issues
-        if terminal_history or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments or issues or link_context or todo_mention or voice or snippets:
+        if terminal_history or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments or issues or link_context or todo_mention or voice or snippets or draft_restart:
             shell = trial / "shell"
             shell.mkdir(mode=0o700)
             (shell / ".zshrc").write_text("PROMPT='fixture%# '\nunset HISTFILE\n")
@@ -714,6 +717,10 @@ def run(mode, args, cassette, attempt=None):
             database = fixture / "native/conductor.db" if mode == "reference" else None
             proof = composer_controls_proof.verify_idle(fixture / "native/fixture-agent", database)
             (args.out / f"{mode}-proof.json").write_text(json.dumps(proof) + "\n")
+        if draft_restart:
+            composer_controls_proof.reopen_draft(mode, command, environment, args.out, cassette, state_context.database)
+            proof = composer_controls_proof.verify_idle(fixture / "native/fixture-agent", state_context.database)
+            (args.out / f"{mode}-proof.json").write_text(json.dumps({**proof, "draftOnWire": False}) + "\n")
         if codex_loadout:
             provider_turns = 0
             if mode == "reference":
@@ -1176,6 +1183,7 @@ def main():
     modes.add_argument("--claude-usage", action="store_true", help="compare Sonnet tab switches and context usage on stock and replay")
     modes.add_argument("--approval-settings", action="store_true", help="compare provider settings and saved approval choices")
     modes.add_argument("--composer-controls", action="store_true", help="compare composer menus and the unsent draft")
+    modes.add_argument("--draft-restart", action="store_true", help="compare multiline draft persistence after stock and replay restarts")
     modes.add_argument("--codex-loadout", choices=LOADOUT_MODES, help="compare a Codex Terra favorite on stock and replay")
     modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
     modes.add_argument("--snippets", choices=snippet_fixture.MODES)
