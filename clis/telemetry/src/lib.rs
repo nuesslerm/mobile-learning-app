@@ -17,7 +17,7 @@ pub use infrastructure::spans;
 pub use infrastructure::sink::{self, chain, SpanSink};
 pub use infrastructure::source::{function_of, Site, Source};
 #[cfg(feature = "service")]
-pub use infrastructure::subscriber::{build, build_with, install, Telemetry};
+pub use infrastructure::subscriber::{build, build_with, current_traceparent, install, Telemetry};
 
 /// This process's identity for `service`: the calling crate's version, and the commit and host it runs on.
 #[macro_export]

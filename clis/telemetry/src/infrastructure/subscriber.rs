@@ -188,6 +188,8 @@ struct SpanData {
     start: SystemTime,
     attributes: Vec<(String, Value)>,
     error: bool,
+    /// The OTLP span kind: 2 (server) unless the span says `otel.kind`.
+    kind: u8,
 }
 
 struct Fields<'a> {
@@ -279,7 +281,7 @@ fn span_json(data: &SpanData, end: SystemTime) -> Value {
         "traceId": data.trace_id,
         "spanId": data.span_id,
         "name": data.name,
-        "kind": 2,
+        "kind": data.kind,
         "startTimeUnixNano": otlp::nanos(data.start),
         "endTimeUnixNano": otlp::nanos(end),
         "attributes": otlp::attributes(data.attributes.iter().map(|(k, v)| (k.as_str(), v.clone()))),
@@ -296,6 +298,15 @@ fn span_json(data: &SpanData, end: SystemTime) -> Value {
 fn apply_span_fields(data: &mut SpanData, mut fields: Fields<'_>) {
     if let Some(Value::String(name)) = fields.take("otel.name") {
         data.name = name;
+    }
+    if let Some(Value::String(kind)) = fields.take("otel.kind") {
+        data.kind = match kind.as_str() {
+            "internal" => 1,
+            "client" => 3,
+            "producer" => 4,
+            "consumer" => 5,
+            _ => 2,
+        };
     }
     if let Some(status) = fields.take("otel.status_code") {
         data.error = status == "ERROR";
@@ -329,6 +340,7 @@ where
             start: SystemTime::now(),
             attributes: Vec::new(),
             error: false,
+            kind: 2,
         };
         apply_span_fields(&mut data, fields);
         span.extensions_mut().insert(data);
@@ -373,6 +385,18 @@ where
             let _ = self.tx.try_send(Item::Span(span_json(&data, SystemTime::now())));
         }
     }
+}
+
+/// The W3C `traceparent` of the span this code runs in, to put on an outgoing request so the callee's spans join this trace.
+/// `None` outside a span, or when no exporting subscriber is installed.
+pub fn current_traceparent() -> Option<String> {
+    tracing::Span::current().with_subscriber(|(id, dispatch)| {
+        let registry = dispatch.downcast_ref::<tracing_subscriber::registry::Registry>()?;
+        let span = registry.span(id)?;
+        let extensions = span.extensions();
+        let data = extensions.get::<SpanData>()?;
+        Some(format!("00-{}-{}-{}", data.trace_id, data.span_id, if data.sampled { "01" } else { "00" }))
+    })?
 }
 
 fn console_filter() -> EnvFilter {
