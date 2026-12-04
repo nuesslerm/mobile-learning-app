@@ -185,7 +185,7 @@ def main():
     scenarios.add_argument("--workspace-fork", action="store_true")
     scenarios.add_argument("--claude-usage", action="store_true")
     scenarios.add_argument("--approval-settings", action="store_true")
-    scenarios.add_argument("--codex-loadout", choices=("select", "drag-add", "shortcut"))
+    scenarios.add_argument("--codex-loadout", choices=("select", "drag-add", "shortcut", "remove"))
     scenarios.add_argument("--terminal-attachment", action="store_true")
     scenarios.add_argument("--terra-default", action="store_true", help="send and reopen in a chat configured to default to Terra")
     scenarios.add_argument("--file-tree", action="store_true")
@@ -516,7 +516,8 @@ def main():
                 chats = open_tab_state(native_db, state, provider_turns=provider_turns)
                 with contextlib.closing(sqlite3.connect(state)) as db:
                     threads = {json.loads(value)["thread"] for value, in db.execute("SELECT result FROM commands WHERE kind = 'turn'")}
-                assert threads == {chats[0]} == {loadout[0]}
+                assert chats[0] == loadout[0]
+                assert threads == ({loadout[0]} if provider_turns else set())
                 if label == "scripted":
                     scripted_loadout = (loadout, chats)
                 else:

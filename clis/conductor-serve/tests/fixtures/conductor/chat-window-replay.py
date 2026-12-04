@@ -870,7 +870,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--claude-usage", action="store_true", help="compare Sonnet tab switches and context usage on stock and replay")
     modes.add_argument("--approval-settings", action="store_true", help="compare provider settings and saved approval choices")
-    modes.add_argument("--codex-loadout", choices=("select", "drag-add", "shortcut"), help="compare a Codex Terra favorite on stock and replay")
+    modes.add_argument("--codex-loadout", choices=("select", "drag-add", "shortcut", "remove"), help="compare a Codex Terra favorite on stock and replay")
     modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
     modes.add_argument("--terminal-history", action="store_true", help="capture terminal output retained across panel hide and reopen")
     modes.add_argument("--terminal-attachment", action="store_true", help="record and replay attaching a command from a different terminal")

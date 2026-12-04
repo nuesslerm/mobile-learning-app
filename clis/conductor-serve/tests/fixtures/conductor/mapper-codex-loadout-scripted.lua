@@ -17,6 +17,55 @@ local function type_prompt(prompt)
   device:input_text(prompt)
 end
 
+if mode == "remove" then
+  local default_delete = {css = "button[aria-label='Delete loadout 1']"}
+  local secondary_delete = {css = "button[aria-label='Delete loadout 2']"}
+  local draft = {id = "composer-input", text = "^Keep this Sol draft[.]$"}
+  local add_models = {text = "^Add models$"}
+  local back = {css = "button", text = "^Back$"}
+  local source = {css = "button[aria-label='Add GPT-5.6 Terra to loadout'] svg"}
+  local free_slot = {text = "^Drop model here$"}
+
+  local function check_picker()
+    device:assert_visible(draft)
+    device:tap_on(sol)
+    device:assert_not_visible(terra)
+    device:assert_visible(add_models)
+  end
+
+  run_flow("Given a Sol draft and a secondary Terra favorite, when using Delete, then only Sol remains selectable", function()
+    device:assert_not_visible({text = "^Waiting for workspace$"}, {timeout = 30000})
+    type_prompt("Keep this Sol draft.")
+    device:tap_on(sol)
+    device:tap_on(terra)
+    device:tap_on(terra)
+    device:tap_on(sol)
+    device:tap_on(sol)
+    device:tap_on(add_models)
+    device:assert_not_visible(default_delete)
+    device:tap_on(secondary_delete)
+    device:assert_visible(free_slot)
+    device:tap_on(back)
+    check_picker()
+  end)
+
+  run_flow("Given Terra has been added back, when dragging it out of the loadout, then Sol and its draft remain", function()
+    device:tap_on(add_models)
+    device:drag(center(source), center(free_slot))
+    device:assert_visible(secondary_delete)
+    local tile = {css = "button[aria-label='Change agent (GPT-5.6 Terra)']"}
+    device:drag(center(tile), center({text = "^Claude Code$"}))
+    device:assert_not_visible(secondary_delete)
+    device:assert_not_visible(default_delete)
+    device:tap_on(back)
+    check_picker()
+    device:press_key("Escape")
+    device:assert_visible(draft)
+    device:assert_visible(sol)
+  end)
+  return
+end
+
 if mode == "shortcut" then
   run_flow("Given a populated Sol chat, when pressing Control-Command-2, then the original chat sends the next turn as Terra", function()
     device:assert_not_visible({text = "^Waiting for workspace$"}, {timeout = 30000})
