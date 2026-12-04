@@ -78,7 +78,8 @@ def terminal_reply(params, checkout):
 
 def file_tree_reply(params, checkout):
     text = unquote("\n".join(item["text"] for item in params["input"] if item["type"] == "text"))
-    prompt, paths = text.split("\n\nFiles attached to this message, in the workspace:\n", 1)
+    stock_profile = (HOME / "stock-profile").exists()
+    prompt, _, paths = text.partition("\n\nFiles attached to this message, in the workspace:\n")
     expected = {
         "File menu draft stays here.": ("context-menu", "File menu preserved the README reference."),
         "Sibling draft stays here.": ("row-button", "File row preserved the README reference."),
@@ -86,9 +87,20 @@ def file_tree_reply(params, checkout):
     }
     matches = [result for draft, result in expected.items() if draft in prompt]
     (action, reply), = matches
-    entry, = paths.splitlines()
-    assert entry.startswith("- ")
-    relative = Path(entry.removeprefix("- "))
+    if stock_profile:
+        resources = [checkout / "README.md"] if action != "drag" else [
+            path for path in (checkout / ".context/attachments").rglob("README.md") if path.is_file()
+        ]
+        references = [path for path in resources if re.search(
+            r"(?:^|[\s@(`\[\"])"
+            + re.escape(path.relative_to(checkout).as_posix()) + r"(?=$|[\s)`\]\"])", text,
+        ) or str(path) in text]
+        assert len(references) == 1, f"No unique {action} file reference in fixture provider input: {text[-1200:]!r}"
+        relative = references[0].relative_to(checkout)
+    else:
+        entry, = paths.splitlines()
+        assert entry.startswith("- ")
+        relative = Path(entry.removeprefix("- "))
     if action == "drag":
         assert relative.is_relative_to(Path(".context/attachments")) and relative.name == "README.md"
     else:
@@ -163,7 +175,7 @@ def main():
                 result["thread"].update(id=thread_id, sessionId=thread_id)
             if transcript or message_menus or terminal_attachment or file_tree:
                 checkout = Path(params.get("cwd") or Path.cwd()).resolve()
-                fixture = HOME.parent.parent if (HOME / "stock-transcript").exists() else HOME.parent / "fixture"
+                fixture = HOME.parent.parent if (HOME / "stock-profile").exists() else HOME.parent / "fixture"
                 workspace_root = (fixture / "renderer/conductor/workspaces").resolve()
                 if checkout.is_relative_to(workspace_root) and (checkout / ".git").is_file():
                     checkouts[thread_id] = checkout
@@ -270,5 +282,7 @@ if __name__ == "__main__":
         main()
     except Exception as error:
         with (HOME / "fixture-error.log").open("w") as log:
-            log.write(f"{type(error).__name__} at fixture line {error.__traceback__.tb_next.tb_lineno}\n")
+            line = error.__traceback__.tb_next.tb_lineno
+            detail = str(error) if str(error).startswith("No unique ") else ""
+            log.write(f"{type(error).__name__} at fixture line {line}: {detail}\n")
         raise

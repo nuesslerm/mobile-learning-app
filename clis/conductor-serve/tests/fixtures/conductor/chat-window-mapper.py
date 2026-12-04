@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from urllib.parse import urlsplit
 
-from fixture_process import run_fixture
+from fixture_process import renderer_input, run_fixture
 from loadout_share_fixture import LoadoutShare
 from model_fixture import (
     ACCOUNT, LOADOUT_MODES, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
@@ -450,10 +450,9 @@ def main():
                 with contextlib.ExitStack() as renderer:
                     input_driver = None
                     if controller:
-                        port_file = fixture / "renderer/Library/Application Support/com.conductor.app/electron/DevToolsActivePort"
-                        port_file.unlink(missing_ok=True)
-                        input_driver = subprocess.Popen(["node", str(HERE / controller), str(port_file)])
-                        renderer.callback(terminate, input_driver)
+                        input_driver = renderer.enter_context(renderer_input(
+                            HERE / controller, fixture, output / f"{label}-renderer-inputs.jsonl",
+                        ))
                     status = run_fixture(command, stdout=report, timeout=150, env=environment)
                     if status.returncode == 0 and input_driver is not None and input_driver.wait(timeout=5) != 0:
                         raise RuntimeError(f"The mapper input driver failed: {controller}")
@@ -589,15 +588,10 @@ def main():
                 turns = {json.loads(value)["thread"] for value, in db.execute(
                     "SELECT result FROM commands WHERE kind = 'turn'")}
             assert turns == chats
-            deliveries = [json.loads(line) for line in (agent / "file-tree.log").read_text().splitlines()]
-            assert [delivery["action"] for delivery in deliveries] == ["context-menu", "row-button", "drag"]
-            menu, row, drag = [delivery["thread"] for delivery in deliveries]
-            assert menu == drag and menu != row
-            staged = Path(deliveries[-1]["path"]).resolve(strict=True)
-            assert staged.is_relative_to(worktrees.resolve())
-            assert staged.read_bytes() == (root / "conductor-fixture/README.md").read_bytes()
-            print(json.dumps({"ok": True, "fileTree": True, "treeDrag": True, "providerTurns": 3,
-                              "reopenedAfterGatewayRestart": True}), flush=True)
+            from file_tree_fixture import verify_deliveries
+
+            proof = verify_deliveries(agent, worktrees, root / "conductor-fixture", "mapper")
+            print(json.dumps({"ok": True, **proof, "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if args.terminal_attachment:
             active, _ = scripted_tabs

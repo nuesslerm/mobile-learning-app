@@ -6,9 +6,9 @@ const composer = "document.querySelector('[data-testid=composer-input]')";
 const source = `[...document.querySelectorAll("span")].find(element =>
   element.textContent.trim() === "README.md" && element.classList.contains("font-mono") &&
   element.getClientRects().length && element.closest("div.select-none"))`;
-async function stage(name) {
+async function stage(name, input) {
   await evaluate(`document.documentElement.dataset.wfFileTreeAttach = ${JSON.stringify(name)}`);
-  console.log(JSON.stringify({step: name}));
+  console.log(JSON.stringify({step: name, ...input}));
 }
 async function point(expression) {
   const result = await evaluate(`(() => {
@@ -34,18 +34,19 @@ try {
   await evaluate(`Array.from(document.querySelectorAll("[role=menuitem]"))
     .find(element => element.innerText.trim() === "Attach in chat")
     .setAttribute("data-wf-file-tree-menu-attach", "")`);
-  await stage("context-menu");
+  await stage("context-menu", {point: file, button: "right"});
   await waitFor(`document.body?.innerText.includes("File menu preserved the README reference.")`);
   const button = `${source}?.closest("div.select-none")?.parentElement
     ?.querySelector("button:not([aria-hidden=true])")`;
   await waitFor(`Boolean(${button}) &&
     ${composer}?.innerText === "Sibling draft stays here."`);
-  await call("Input.dispatchMouseEvent", {type:"mouseMoved",...await point(source)});
+  const hover = await point(source);
+  await call("Input.dispatchMouseEvent", {type:"mouseMoved",...hover});
   await waitFor(`Boolean(${button}) &&
     getComputedStyle((${button}).parentElement).pointerEvents !== "none"`);
   await point(button);
   await evaluate(`(${button}).setAttribute("data-wf-file-tree-row-attach", "")`);
-  await stage("row-button");
+  await stage("row-button", {point: hover});
   await waitFor(`${composer}?.innerText === "Read the fixture tree attachment."`);
   const from = await point(source);
   const to = await point(composer);
@@ -58,7 +59,7 @@ try {
     await new Promise(resolve => setTimeout(resolve, 30));
   }
   await call("Input.dispatchMouseEvent", {type:"mouseReleased",button:"left",buttons:0,clickCount:1,...to});
-  await stage("drag");
+  await stage("drag", {from, to});
 } finally {
   close();
 }

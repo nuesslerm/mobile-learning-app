@@ -382,6 +382,17 @@ pub(super) fn inserted_outbox_message(value: &Value) -> Option<(&str, &str)> {
     Some((value["args"]["values"][1].as_str()?, value["args"]["values"][0].as_str()?))
 }
 
+pub(super) fn deleted_outbox_message(value: &Value) -> Option<&str> {
+    const QUERY: &str = "DELETE FROM session_messages_outbox WHERE message_id = ?";
+    if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|execute"
+        || !value["args"]["query"].as_str()?.split_whitespace().eq(QUERY.split_whitespace())
+    {
+        return None;
+    }
+    let [message] = value["args"]["values"].as_array()?.as_slice() else { return None };
+    message.as_str()
+}
+
 pub(super) fn inserted_chat(value: &Value) -> Option<&str> {
     if kind(value) != Some("invoke") || value["cmd"] != "plugin:sql|execute"
         || !value["args"]["query"].as_str()?.starts_with("INSERT INTO sessions (id, workspace_id, status,")

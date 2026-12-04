@@ -120,18 +120,20 @@ fn gate_cancellation_pushes(units: &[Unit], delays: &mut HashMap<usize, (usize, 
     }
 }
 
-#[derive(Default)]
 struct OutboxRead {
     requires_inserts: Vec<usize>,
     replaced_by_insert: Option<usize>,
+    requires_deletes: Vec<usize>,
+    replaced_by_deletes: Vec<usize>,
 }
 
 fn outbox_reads(units: &[Unit]) -> HashMap<usize, OutboxRead> {
     let mut inserts = HashMap::new();
     let mut pending = HashMap::new();
-    let mut reads = HashMap::new();
-    let mut empty_reads = Vec::new();
-    let mut visible_inserts: HashMap<&str, Vec<usize>> = HashMap::new();
+    let mut pending_deletes = HashMap::new();
+    let mut deleted = HashMap::new();
+    let mut snapshots = Vec::new();
+    let mut visible_inserts: HashMap<&str, HashSet<usize>> = HashMap::new();
     for (index, unit) in units.iter().enumerate() {
         let Payload::Json(value) = &unit.payload else { continue };
         let Some(id) = unit.rid.as_deref() else { continue };
@@ -142,29 +144,42 @@ fn outbox_reads(units: &[Unit]) -> HashMap<usize, OutboxRead> {
             if let Some(chat) = conductor::outbox_snapshot_chat(value) {
                 pending.insert(id, (index, chat));
             }
+            if let Some(message) = conductor::deleted_outbox_message(value) {
+                pending_deletes.insert(id, (message, index));
+            }
         } else if conductor::kind(value) == Some("response") {
+            if let Some((message, request)) = pending_deletes.remove(id).filter(|_| value["ok"] == true) {
+                deleted.entry(message).or_insert(request);
+            }
             let Some((request, chat)) = pending.remove(id) else { continue };
             let Some(rows) = value["result"].as_array().filter(|_| value["ok"] == true) else { continue };
-            if rows.is_empty() {
-                empty_reads.push((request, chat));
-                continue;
-            }
             let requires_inserts: Vec<_> = rows.iter().filter_map(|row| {
                 let message = row["message_id"].as_str()?;
                 inserts.get(&(chat, message)).copied()
             }).collect();
-            if !requires_inserts.is_empty() {
+            if rows.is_empty() || !requires_inserts.is_empty() {
                 visible_inserts.entry(chat).or_default().extend(&requires_inserts);
-                reads.insert(request, OutboxRead { requires_inserts, replaced_by_insert: None });
+                snapshots.push((request, chat, requires_inserts));
             }
         }
     }
-    for (request, chat) in empty_reads {
-        if let Some(insert) = visible_inserts.get(chat).and_then(|inserts| inserts.iter().copied().filter(|insert| *insert > request).min()) {
-            reads.insert(request, OutboxRead { replaced_by_insert: Some(insert), ..OutboxRead::default() });
-        }
-    }
-    reads
+    let deletes_by_insert: HashMap<_, _> = inserts.into_iter().filter_map(|((_, message), insert)| {
+        let delete = *deleted.get(message)?;
+        (delete > insert).then_some((insert, delete))
+    }).collect();
+    snapshots.into_iter().map(|(request, chat, requires_inserts)| {
+        let inserts = &visible_inserts[chat];
+        let replaced_by_insert = if requires_inserts.is_empty() {
+            inserts.iter().copied().filter(|insert| *insert > request).min()
+        } else {
+            None
+        };
+        let requires_deletes = inserts.iter().filter_map(|insert| deletes_by_insert.get(insert).copied())
+            .filter(|delete| *delete < request).collect();
+        let replaced_by_deletes = requires_inserts.iter()
+            .filter_map(|insert| deletes_by_insert.get(insert).copied()).collect();
+        (request, OutboxRead { requires_inserts, replaced_by_insert, requires_deletes, replaced_by_deletes })
+    }).collect()
 }
 
 struct CheckpointRead {
@@ -542,6 +557,8 @@ impl Session {
             if scripts[*s].outbox_reads.get(u).is_some_and(|read| {
                 read.requires_inserts.iter().any(|write| !self.used.contains(&(*s, *write)))
                     || read.replaced_by_insert.is_some_and(|write| self.used.contains(&(*s, write)))
+                    || read.requires_deletes.iter().any(|write| !self.used.contains(&(*s, *write)))
+                    || read.replaced_by_deletes.iter().any(|write| self.used.contains(&(*s, *write)))
             }) {
                 return None;
             }
@@ -1070,6 +1087,47 @@ mod tests {
         let mut live = Session::new(0, Vec::new(), "c2".into(), 0);
         assert_eq!(request(&mut live, insert(21)), [reply(21, json!([1,1]))]);
         assert_eq!(request(&mut live, read(22)), [reply(22, ready)]);
+    }
+
+    #[test]
+    fn given_a_delivered_message_when_reopening_its_chat_then_a_stale_outbox_snapshot_cannot_resurrect_it() {
+        // Given
+        let chat = "24b71d45-3f93-4c97-9435-c76d41472a52";
+        let message = "cdbe0010-9f21-4634-ae7a-d38af363a4b2";
+        let read = |id| json!({"type":"invoke", "id":id, "cmd":"plugin:sql|select", "args":{
+            "query":"SELECT * FROM session_messages_outbox WHERE session_id = ? ORDER BY COALESCE(queue_order, 0) ASC, created_at ASC, message_id ASC",
+            "values":[chat]
+        }});
+        let insert = |id| json!({"type":"invoke", "id":id, "cmd":"plugin:sql|execute", "args":{
+            "query":"INSERT OR IGNORE INTO session_messages_outbox (message_id, session_id, queue_order) VALUES (?, ?, ?)",
+            "values":[message, chat, 1]
+        }});
+        let delete = |id| json!({"type":"invoke", "id":id, "cmd":"plugin:sql|execute", "args":{
+            "query":"DELETE FROM session_messages_outbox WHERE message_id = ?", "values":[message]
+        }});
+        let ready = json!([{"message_id":message,"session_id":chat,"queue_order":1,"state":"ready"}]);
+        let reply = |id, result: Value| json!({"type":"response", "id":id, "ok":true, "result":result});
+        let (scripts, keys) = script(vec![
+            frame(Dir::C2s, insert(1)), frame(Dir::S2c, reply(1, json!([1, 1]))),
+            frame(Dir::C2s, read(2)), frame(Dir::S2c, reply(2, ready.clone())),
+            frame(Dir::C2s, read(3)), frame(Dir::S2c, reply(3, ready.clone())),
+            frame(Dir::C2s, delete(4)), frame(Dir::S2c, reply(4, json!([1, 1]))),
+            frame(Dir::C2s, read(5)), frame(Dir::S2c, reply(5, json!([]))),
+        ]);
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+        let request = |session: &mut Session, payload| {
+            assert!(session.client(&scripts, &Payload::Json(payload), &keys, 100).is_empty());
+            sent(&session.due(&scripts, 100, 300))
+        };
+
+        // When
+        assert_eq!(request(&mut live, insert(11)), [reply(11, json!([1, 1]))]);
+        assert_eq!(request(&mut live, read(12)), [reply(12, ready)]);
+        assert_eq!(request(&mut live, delete(13)), [reply(13, json!([1, 1]))]);
+
+        // Then
+        assert_eq!(request(&mut live, read(14)), [reply(14, json!([]))]);
+        assert_eq!(request(&mut live, read(15)), [reply(15, json!([]))]);
     }
 
     #[test]

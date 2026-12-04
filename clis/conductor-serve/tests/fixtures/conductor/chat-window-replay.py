@@ -20,7 +20,7 @@ from uuid import uuid4
 from claude_usage_fixture import verify_usage_capture, verify_usage_turns
 from discovery_checkpoints import ConductorState, FixtureState, checkpoints
 from discovery_coverage import merge_coverage, read_coverage, save_coverage, summarize_route
-from fixture_process import fixture_directory, run_fixture
+from fixture_process import fixture_directory, renderer_input, run_fixture
 from loadout_share_fixture import LoadoutShare
 from model_fixture import (
     ACCOUNT, LOADOUT_MODES, ACCOUNT_ALIAS, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
@@ -249,6 +249,7 @@ def run(mode, args, cassette, attempt=None):
     approval_settings = getattr(args, "approval_settings", False)
     codex_loadout = getattr(args, "codex_loadout", None)
     model_favorites = claude_usage or approval_settings or bool(codex_loadout)
+    file_tree = getattr(args, "file_tree", False)
     terminal_history = getattr(args, "terminal_history", False)
     terminal_attachment = getattr(args, "terminal_attachment", False)
     terminal_current = getattr(args, "current_terminal", False)
@@ -292,16 +293,20 @@ def run(mode, args, cassette, attempt=None):
                      stream_turn=stream_turn or assistant_fork or approval_settings, **model)
         if terra_default:
             (fixture / "native/fixture-agent/verify-terra-default").touch()
+        if file_tree:
+            agent = fixture / "native/fixture-agent"
+            (agent / "file-tree").touch()
+            (agent / "stock-profile").touch()
         if terminal_attachment:
             agent = fixture / "native/fixture-agent"
             (agent / "terminal-attachment").touch()
             if terminal_current:
                 (agent / "current-terminal-attachment").touch()
-            (agent / "stock-transcript").touch()
+            (agent / "stock-profile").touch()
         if assistant_fork:
             agent = fixture / "native/fixture-agent"
             (agent / "closed-transcript").touch()
-            (agent / "stock-transcript").touch()
+            (agent / "stock-profile").touch()
         state_context = FixtureState(fixture / "native/conductor.db", repository, worktrees, pinned_commit, git)
         if stock_claude_retry or stock_claude_queue:
             from claude_retry_fixture import configure
@@ -359,6 +364,10 @@ def run(mode, args, cassette, attempt=None):
                 from terminal_attachment_fixture import TERMINAL_PATH_RULES
 
                 rules = {**rules, "rules": [*rules["rules"], *TERMINAL_PATH_RULES]}
+            if file_tree:
+                from file_tree_fixture import ATTACHMENT_PATH_RULE
+
+                rules = {**rules, "rules": [*rules["rules"], ATTACHMENT_PATH_RULE]}
             (cassette / "rules.json").write_text(json.dumps(rules, indent=2) + "\n")
             mode_options = ["--record-set", cassette]
         else:
@@ -369,7 +378,7 @@ def run(mode, args, cassette, attempt=None):
             ]
             if terminal_attachment:
                 mode_options[-1] += f",/fixture/conductor/native/={fixture.resolve() / 'native'}/"
-        if assistant_fork or send_and_reopen or terminal_attachment or model_favorites:
+        if assistant_fork or send_and_reopen or terminal_attachment or model_favorites or file_tree:
             composer_ready = (HERE / "mapper-composer-ready.js").read_text()
             expression = f"({expression}) && ({composer_ready})"
         if server.loadout_share:
@@ -405,6 +414,8 @@ def run(mode, args, cassette, attempt=None):
             script = HERE / "mapper-approval-settings-scripted.lua"
         if codex_loadout:
             script = HERE / "mapper-codex-loadout-scripted.lua"
+        if file_tree:
+            script = HERE / "mapper-file-tree-scripted.lua"
         driver = []
         window = ["--offscreen"]
         environment = os.environ.copy()
@@ -418,7 +429,9 @@ def run(mode, args, cassette, attempt=None):
             environment["WF_CONDUCTOR_FIXTURE_STOCK_CLAUDE_USAGE"] = "1"
         if codex_loadout:
             environment["WF_CONDUCTOR_FIXTURE_CODEX_LOADOUT"] = codex_loadout
-        if terminal_history or send_and_reopen or terminal_attachment or model_favorites:
+        if file_tree:
+            environment["WF_CONDUCTOR_FIXTURE_FILE_TREE_WAIT_RENAME"] = "1"
+        if terminal_history or send_and_reopen or terminal_attachment or model_favorites or file_tree:
             shell = trial / "shell"
             shell.mkdir(mode=0o700)
             (shell / ".zshrc").write_text("PROMPT='fixture%# '\nunset HISTFILE\n")
@@ -450,9 +463,21 @@ def run(mode, args, cassette, attempt=None):
         ]
         environment.pop("SSH_AUTH_SOCK", None)
         try:
-            with (args.out / f"{mode}.json").open("w") as report:
+            with (args.out / f"{mode}.json").open("w") as report, contextlib.ExitStack() as controller:
+                inputs = None
+                if file_tree:
+                    inputs = controller.enter_context(renderer_input(
+                        HERE / "mapper-file-tree.mjs", fixture, args.out / f"{mode}-file-tree-inputs.jsonl",
+                    ))
                 timeout = attempt.get("discovery", {}).get("seconds", 360) + 120 if attempt else 150
-                run_fixture(command, stdout=report, timeout=timeout, env=environment).check_returncode()
+                result = run_fixture(command, stdout=report, timeout=timeout, env=environment)
+                if file_tree and result.returncode:
+                    error = fixture / "native/fixture-agent/fixture-error.log"
+                    if error.is_file():
+                        print(error.read_text(), file=sys.stderr, end="")
+                result.check_returncode()
+                if inputs is not None and inputs.wait(timeout=5) != 0:
+                    raise RuntimeError("The file-tree browser driver failed")
         finally:
             if attempt and not composer:
                 outcome = workspace_outcome(fixture / "native/conductor.db", repository, worktrees, pinned_commit)
@@ -474,7 +499,7 @@ def run(mode, args, cassette, attempt=None):
             (args.out / "outcome.json").write_text(json.dumps(outcome) + "\n")
         if stream_turn:
             turns = fixture / "native/fixture-agent/turns.log"
-            if mode == "reference" and not codex_loadout and turns.read_text().splitlines() != ["turn/start"]:
+            if mode == "reference" and not (codex_loadout or file_tree) and turns.read_text().splitlines() != ["turn/start"]:
                 raise RuntimeError("The reference stream must use exactly one provider turn")
             if mode == "replay" and turns.exists():
                 raise RuntimeError("Offline stream replay invoked the fixture provider")
@@ -500,6 +525,13 @@ def run(mode, args, cassette, attempt=None):
             proof = {"providerTurns": provider_turns}
             if server.loadout_share:
                 proof.update(server.loadout_share.verify())
+            (args.out / f"{mode}-proof.json").write_text(json.dumps(proof) + "\n")
+        if file_tree:
+            from file_tree_fixture import verify_capture, verify_deliveries
+
+            proof = verify_deliveries(fixture / "native/fixture-agent", worktrees, repository, mode)
+            if mode == "reference":
+                proof.update(verify_capture(cassette))
             (args.out / f"{mode}-proof.json").write_text(json.dumps(proof) + "\n")
         if terminal_attachment:
             snapshot = fixture / "native/fixture-agent/terminal-snapshot.log"
@@ -883,6 +915,7 @@ def main():
     modes.add_argument("--approval-settings", action="store_true", help="compare provider settings and saved approval choices")
     modes.add_argument("--codex-loadout", choices=LOADOUT_MODES, help="compare a Codex Terra favorite on stock and replay")
     modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
+    modes.add_argument("--file-tree", action="store_true", help="compare two file-tree mention actions and a copied attachment")
     modes.add_argument("--terminal-history", action="store_true", help="capture terminal output retained across panel hide and reopen")
     modes.add_argument("--terminal-attachment", action="store_true", help="record and replay attaching a command from a different terminal")
     modes.add_argument("--send-and-reopen", action="store_true", help="record and replay two streamed reply segments and reopen the same transcript")
