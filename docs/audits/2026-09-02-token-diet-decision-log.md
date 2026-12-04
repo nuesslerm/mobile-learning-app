@@ -5222,3 +5222,5 @@ The shortcut cassette initially moved the populated third tab to second after th
 ### 2026-12-04 — Batch desktop issue-picker comparisons
 
 Local Conductor 0.101.2, one run per mode and no model calls. The GitHub stock run took 20.2 s for 24 inputs and 13 issue HTTP exchanges. Its offline run took 22.9 s and replayed all 13 HTTP exchanges with no upstream or native provider. The disconnected picker and plain URL used one 16-input run per mode. Keep keyword search and both exact number lookups in one journey. Capture issue HTTP alongside the native WebSocket so both can replay offline.
+
+The 24-input Linear pair took 22.1 s on stock and 25.6 s offline. All eight issue HTTP exchanges replayed with zero upstream connections and zero mismatches. Restore the disposable Git branch after its recorded rename and use that branch for later reads in the fixture. The existing 27-input clipboard replay also passed with all 14 recorded copies restored.

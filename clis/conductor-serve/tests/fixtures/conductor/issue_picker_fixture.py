@@ -129,6 +129,7 @@ def prepare(source, origin, mode, github_repo=None, *, restore_branch=None):
   if (!bridge?.invoke) return false;
   const invoke = bridge.invoke;
   const remoteQueries = new Set(__REMOTE_QUERIES__);
+  let renamedCheckout = null;
   bridge.invoke = async function(command, args, options) {
     if (__LINEAR__ && command === "plugin:sql|select" && args.values?.length === 2 &&
         args.values[0] === args.values[1] &&
@@ -166,6 +167,12 @@ def prepare(source, origin, mode, github_repo=None, *, restore_branch=None):
         body: JSON.stringify(args.resourceCommand),
       });
       if (restored.status !== 204) throw new Error("The recorded fixture branch could not be restored");
+      renamedCheckout = args.resourceCommand.split(" && git branch -m ")[0];
+    }
+    // A repeated read can replay the old placeholder after the checkout has been renamed.
+    if (renamedCheckout && command === "execute_shell_command" && result?.code === 0 &&
+        args.resourceCommand === renamedCheckout + " && git -c core.quotePath=false branch --show-current") {
+      return {...result, stdout: "fixture-linear-418\n"};
     }
     return result;
   };
