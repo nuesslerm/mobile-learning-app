@@ -584,10 +584,27 @@ impl<'a> WorkspaceIdentity<'a> {
         let (name, branch, path) = (values[3].as_str()?, values[6].as_str()?, values[13].as_str()?);
         let (prefix, suffix) = branch.split_once('/')?;
         let (parent, directory) = path.rsplit_once('/')?;
-        let name_ok = !name.is_empty() && name.as_bytes().iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-');
-        let suffix_ok = !suffix.is_empty() && suffix.as_bytes().iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
-        (name_ok && suffix_ok && name == prefix && name == directory && values[7] == branch)
+        let ref_part = |value: &str| !value.is_empty() && value.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+        let new_workspace = name == prefix && values[7] == branch && suffix.bytes().all(|b| b != b'-');
+        let fork = name != prefix && ref_part(prefix) && values[7].is_null() && values[10].is_null();
+        (name == directory && ref_part(name) && ref_part(suffix) && (new_workspace || fork))
             .then_some(Self { local_id: values[0].as_str()?, name, branch, path, parent })
+    }
+
+    pub(super) fn is_fork(&self) -> bool {
+        self.branch.split_once('/').is_some_and(|(source, _)| source != self.name)
+    }
+
+    pub(super) fn accepts_branch(&self, live: &Self, bindings: &super::bindings::Bindings) -> bool {
+        if self.is_fork() != live.is_fork() {
+            return false;
+        }
+        if !self.is_fork() {
+            return true;
+        }
+        let (source, suffix) = self.branch.split_once('/').expect("validated branch");
+        let (live_source, live_suffix) = live.branch.split_once('/').expect("validated branch");
+        suffix == live_suffix && source == bindings.text(live_source)
     }
 
     pub(super) fn mask(&self, invoke: &mut Value) {

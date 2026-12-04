@@ -54,7 +54,7 @@ pub struct Script {
 
 struct WorkspacePreflight {
     insert: usize,
-    probes: [(usize, Key); 4],
+    probes: Vec<(usize, Key)>,
 }
 
 fn workspace_preflights(units: &[Unit], keys: &Keys) -> Vec<WorkspacePreflight> {
@@ -64,12 +64,16 @@ fn workspace_preflights(units: &[Unit], keys: &Keys) -> Vec<WorkspacePreflight> 
         let Payload::Json(request) = &unit.payload else { return None };
         let workspace = conductor::WorkspaceIdentity::from_insert(request)?;
         let before = std::mem::replace(&mut boundary, insert + 1);
+        let count = if workspace.is_fork() { 2 } else { 4 };
         let mut probes: Vec<_> = (before..insert).rev().filter_map(|at| {
             let unit = &units[at];
             unit.asked.as_ref()?;
             let Payload::Json(request) = &unit.payload else { return None };
             Some((at, request, conductor::WorkspaceRefProbe::from_invoke(request)?))
-        }).take(4).collect();
+        }).take(count).collect();
+        if probes.len() != count {
+            return None;
+        }
         probes.reverse();
         let repository = probes.first()?.2.repository;
         let mut recorded = Vec::new();
@@ -88,7 +92,7 @@ fn workspace_preflights(units: &[Unit], keys: &Keys) -> Vec<WorkspacePreflight> 
             probe.mask(&mut masked)?;
             recorded.push((at, keys.frame(&masked)));
         }
-        Some(WorkspacePreflight { insert, probes: recorded.try_into().ok()? })
+        Some(WorkspacePreflight { insert, probes: recorded })
     }).collect()
 }
 
@@ -235,7 +239,8 @@ fn workspace_key(envelope: &Value, keys: &Keys) -> Option<Key> {
 fn asking(step: usize, envelope: &Value, keys: &Keys, allow_workspace_identity: bool) -> Unit {
     let base = Unit { tag: tag(envelope).to_string(), ..unit(step, Dir::C2s, Payload::Json(envelope.clone())) };
     if let Some(id) = request_id(envelope) {
-        let workspace_key = allow_workspace_identity.then(|| workspace_key(envelope, keys)).flatten();
+        let fork = conductor::WorkspaceIdentity::from_insert(envelope).is_some_and(|workspace| workspace.is_fork());
+        let workspace_key = (allow_workspace_identity || fork).then(|| workspace_key(envelope, keys)).flatten();
         return Unit { rid: Some(id), asked: Some(Asked { method: method(envelope), key: keys.frame(&without_id(envelope)), workspace_key }), ..base };
     }
     match reply_id(envelope) {
@@ -450,10 +455,21 @@ impl Session {
             if scripts[*s].workspace_preflights.iter().any(|group| group.probes.iter().any(|(at, _)| at == u)) {
                 return None;
             }
-            if !used && scripts[*s].workspace_preflights.iter().any(|group| group.insert == *u) {
-                let pending = self.pending_workspaces.get(&(*s, *u))?;
-                let workspace = workspace.as_ref()?;
-                if pending.next != 4 || pending.name != workspace.name || pending.branch != workspace.branch {
+            if !used && asked.workspace_key.is_some() {
+                let Payload::Json(recorded) = payload else { return None };
+                let recorded = conductor::WorkspaceIdentity::from_insert(recorded)?;
+                let live = workspace.as_ref()?;
+                if !recorded.accepts_branch(live, &self.workspace_requests) {
+                    return None;
+                }
+                if let Some(group) = scripts[*s].workspace_preflights.iter().find(|group| group.insert == *u) {
+                    let pending = self.pending_workspaces.get(&(*s, *u))?;
+                    if pending.next != group.probes.len() || pending.name != live.name
+                        || (!live.is_fork() && pending.branch != live.branch)
+                    {
+                        return None;
+                    }
+                } else if recorded.is_fork() {
                     return None;
                 }
             }
@@ -864,6 +880,54 @@ mod tests {
         assert!(ask(&mut live, insert(21, "thimphu", "thimphu/pdni2")).is_empty());
         assert_eq!(sent(&live.due(&scripts, 100, 300)), [json!({"type":"response","id":21,"ok":true,"result":[1,1]})]);
         assert!(matches!(ask(&mut live, probe(22, repo, namespaces[0], "elsewhere")).as_slice(), [Out::Miss(_)]));
+    }
+
+    #[test]
+    fn given_a_workspace_fork_when_the_destination_name_changes_then_the_source_branch_is_preserved() {
+        // Given a fork that checked its destination name in the repository before inserting the workspace.
+        let probe = |id, namespace, name| {
+            let command = format!(r#"cd "/fixture/repository" && git -c core.quotePath=false show-ref --verify --quiet '{namespace}{name}'"#);
+            json!({"type":"invoke","id":id,"cmd":"execute_shell_command","args":{"command":command,"resourceCommand":command}})
+        };
+        let insert = |id, name: &str, branch| json!({"type":"invoke","id":id,"cmd":"plugin:sql|execute","args":{
+            "query":"INSERT INTO workspaces (local_id, id, project_id, directory_name, workspace_name, active_session_id, branch, placeholder_branch_name, state, derived_status, initialization_parent_branch, intended_target_branch, hosting_server_url, workspace_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "values":["workspace","workspace","project",name,null,null,branch,null,"creating","creating",null,"fixture-target","/",format!("/fixture/workspaces/{name}")]
+        }});
+        let reply = |id, result| json!({"type":"response","id":id,"ok":true,"result":result});
+        let missing = || json!({"code":1,"stdout":"","stderr":""});
+        let local = "refs/heads/";
+        let origin = "refs/remotes/origin/";
+        let steps = [
+            Event::WsOpen { connection: 1, target: "/v1/events".into(), status: 101 },
+            frame(Dir::C2s, probe(1, local, "recorded")),
+            frame(Dir::S2c, reply(1, missing())),
+            frame(Dir::C2s, probe(2, origin, "recorded")),
+            frame(Dir::S2c, reply(2, missing())),
+            frame(Dir::C2s, insert(3, "recorded", "source/fixture-fork-v2")),
+            frame(Dir::S2c, reply(3, json!([1,1]))),
+        ];
+        let keys = Keys::new(&RuleSet::new(vec![]), &[], Default::default()).expect("rules");
+        let cassette = interactions_with_timing(&steps, &[0; 7]).pop().expect("socket");
+        let scripts = [Script::of(0, &cassette, &keys)];
+        let mut live = Session::new(0, Vec::new(), "c1".into(), 0);
+        let ask = |live: &mut Session, request| live.client(&scripts, &Payload::Json(request), &keys, 100);
+
+        // When the new name is checked locally and on origin.
+        assert!(ask(&mut live, probe(10, local, "destination")).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 100, 300)), [reply(10, missing())]);
+        assert!(matches!(ask(&mut live, insert(11, "destination", "source/fixture-fork-v2")).as_slice(), [Out::Miss(_)]));
+        assert!(ask(&mut live, probe(12, origin, "destination")).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 100, 300)), [reply(12, missing())]);
+
+        // Then the same branch is accepted only for the checked destination.
+        for wrong in [
+            insert(13, "other", "source/fixture-fork-v2"),
+            insert(14, "destination", "source/unrelated"),
+        ] {
+            assert!(matches!(ask(&mut live, wrong).as_slice(), [Out::Miss(_)]));
+        }
+        assert!(ask(&mut live, insert(15, "destination", "source/fixture-fork-v2")).is_empty());
+        assert_eq!(sent(&live.due(&scripts, 100, 300)), [reply(15, json!([1,1]))]);
     }
 
     #[test]
