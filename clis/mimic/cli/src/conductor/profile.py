@@ -1,5 +1,4 @@
 import json
-import re
 from pathlib import Path
 
 NAME = "Conductor"
@@ -32,15 +31,6 @@ def environment(root, session, mode):
         "CONDUCTOR_ISOLATED_TEST_MODE": "1",
         "CONDUCTOR_HONEYCOMB_LOGS_DISABLED": "true",
     }
-
-
-def startup_arguments(link):
-    if link is None:
-        return []
-    uuid = r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"
-    if not re.fullmatch(rf"conductor://workspace[?]id={uuid}&session={uuid}", link):
-        raise ValueError("Use a Conductor workspace chat link")
-    return [link]
 
 
 def validate_account(root, account_port, mode):

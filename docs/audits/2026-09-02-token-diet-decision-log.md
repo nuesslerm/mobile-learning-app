@@ -5156,7 +5156,3 @@ Matching the generated folder inside the URL-encoded transcript path let the 14-
 ### 2026-12-04 — Preserve the recorded pre-send outbox during replay
 
 One focused unit test reproduced the extra poll receiving a queued row before Send. All 60 proxy-core tests passed after replay began gating snapshots on the recorded inserts they contain. The previously failing assistant-fork cassette then passed with zero mismatches and upstream connections. A fresh stock and replay pair passed all 14 inputs in 16.7 s and 20.1 s with zero live model calls. Keep the guard scoped to the session outbox query and count the two fork rows using the separate RCA restart receipts.
-
-### 2026-12-04 — Keep startup chat links offscreen
-
-One pinned stock closed-chat launch before and after the focus guard passed the same two browser inputs in 1.2 s and 1.1 s respectively. The old run failed its offscreen receipt because link handling showed the window. The guarded run stayed hidden, reopened the same session and started zero provider turns. The focused launcher flow also rejects non-chat URLs and offscreen links against a fixture prepared before this guard.

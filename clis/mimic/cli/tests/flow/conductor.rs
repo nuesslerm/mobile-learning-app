@@ -77,7 +77,7 @@ run = runpy.run_path(launcher)["run"]
 config = run.__globals__
 (root / "fixture.json").write_text(json.dumps({
     "version": config["profile"].VERSION, "pin": config["profile"].PIN, "offscreenFixture": True,
-    "offscreenFatalExit": True, "offscreenFocusGuard": True,
+    "offscreenFatalExit": True,
 }))
 script = root / "journey.lua"
 script.touch()
@@ -88,18 +88,17 @@ del legacy["offscreenFatalExit"]
 manifest.write_text(json.dumps(legacy))
 try:
     run(argparse.Namespace(mode="reference", root=root, journey_driver=None, set=None, listener=None, record_set=None,
-        reply_path=None, mask=None, account_listener=None, offscreen=True, startup_link=None))
+        reply_path=None, mask=None, account_listener=None, offscreen=True))
 except ValueError as error:
     assert str(error) == "Reprepare the fixture to enable non-interactive offscreen error handling"
 else:
     raise AssertionError("A legacy offscreen fixture could display a native dialog")
 manifest.write_text(current)
-startup_link = "conductor://workspace?id=00000000-0000-4000-8000-000000000001&session=00000000-0000-4000-8000-000000000002"
 for offscreen in (True, False):
     args = argparse.Namespace(mode="reference", root=root, script=script,
         out=root / "report", offscreen=offscreen, set=None, listener=None,
         record_set=None, reply_path=None, mask=None, account_listener=None,
-        prepare_js=None, publish=False, journey_driver=None, startup_link=startup_link)
+        prepare_js=None, publish=False, journey_driver=None)
     process = Mock(side_effect=RuntimeError("captured launch"))
     with patch.dict(os.environ, {"WF_JOURNEY_PLANNER": "/synthetic/planner.sock"}), patch.dict(
             config, {"checked": lambda _: None, "process": process}):
@@ -108,31 +107,10 @@ for offscreen in (True, False):
         except RuntimeError as error:
             assert str(error) == "captured launch", error
         launch, env = process.call_args.args
-        assert launch[-1] == startup_link, launch
         assert "WF_JOURNEY_PLANNER" not in env
         assert ("--disable-gpu-shader-disk-cache" in launch) == offscreen, launch
         assert ("WF_CONDUCTOR_OFFSCREEN_PROOF" in env) == offscreen
         assert ("WF_CONDUCTOR_OFFSCREEN_ERROR" in env) == offscreen
-
-args.offscreen = True
-args.startup_link = "file:///synthetic/file"
-try:
-    run(args)
-except ValueError as error:
-    assert str(error) == "Use a Conductor workspace chat link"
-else:
-    raise AssertionError("The launcher accepted a non-Conductor link")
-
-args.startup_link = startup_link
-manifest.write_text(json.dumps({key: value for key, value in json.loads(current).items() if key != "offscreenFocusGuard"}))
-try:
-    run(args)
-except ValueError as error:
-    assert str(error) == "Reprepare the fixture to keep startup links offscreen"
-else:
-    raise AssertionError("The legacy fixture could show its window on a startup link")
-manifest.write_text(current)
-args.startup_link = None
 
 @contextmanager
 def process(_launch, env, graceful):
