@@ -82,6 +82,7 @@ with --listen and configure the phone's proxy manually.
 Options:
   --set <dir>             the cassette set to write
   --upstream <url>        the server to record (http://127.0.0.1:<port>)
+  --upstream-source <IP> bind outgoing connections to this loopback address
   --allow-host <host[:port]>,...  be an explicit proxy, and read these hosts only
   --device <UDID>        manage trust and proxy for this disposable simulator
   --proxy-service <name> with --device: Mac network service to change and restore

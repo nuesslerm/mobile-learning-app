@@ -140,13 +140,20 @@ fn explicit(p: &Parsed, hosts: &str, listen: SocketAddr, client_ip: Option<IpAdd
     std::fs::write(ca_out, authority.certificate_pem()).map_err(|e| fail(format!("{ca_out}: {e}"), "name a writable --ca-out file"))?;
     let upstream = upstream_config(p.val("upstream-ca").map(Path::new)).map_err(|e| fail(e, "name the PEM of the fixture server's CA with --upstream-ca"))?;
     let policy = HostPolicy { approved: hosts.split(',').filter(|h| !h.is_empty()).map(String::from).collect(), refuse_unapproved: client_ip.is_some() };
-    let setup = Arc::new(Setup { client_ip, policy, authority, upstream, sink, seen: Mutex::default(), options: Options { readable_bodies: true }, exchanges: AtomicU32::new(0), connections: AtomicU32::new(0) });
+    let setup = Arc::new(Setup { client_ip, policy, authority, upstream, sink, seen: Mutex::default(), options: Options { readable_bodies: true, ..Options::default() }, exchanges: AtomicU32::new(0), connections: AtomicU32::new(0) });
     let forward = Forward::listen(listen, setup.clone(), stop).map_err(|e| fail(format!("the proxy did not listen on {listen}: {e}"), EXPLICIT_NEXT))?;
     Ok(Listening::Explicit(forward, setup))
 }
 
 pub fn record_verb(p: &Parsed) -> Done {
     DeviceSession::validate(p)?;
+    let source = p.val("upstream-source").map(|value| {
+        value.parse::<IpAddr>().ok().filter(IpAddr::is_loopback)
+            .ok_or_else(|| fail("--upstream-source requires a loopback IP address", NEXT))
+    }).transpose()?;
+    if source.is_some() && (p.val("upstream").is_none() || p.val("allow-host").is_some()) {
+        return Err(fail("--upstream-source requires --upstream", NEXT));
+    }
     let Some(set_arg) = p.val("set") else { return Err(fail("--set <dir> is required", NEXT)) };
     let set = set_ref(set_arg);
     if set.dir.join("cassette.json").exists() {
@@ -187,7 +194,11 @@ pub fn record_verb(p: &Parsed) -> Done {
     let proxy = match (p.val("upstream"), p.val("allow-host")) {
         (Some(upstream), None) => {
             let upstream = upstream_addr(upstream)?;
-            let proxy = Proxy::listen_with(listen, upstream, sink, stop.clone(), Options { readable_bodies: true }).map_err(|e| fail(format!("the proxy did not listen on {listen}: {e}"), NEXT))?;
+            if source.is_some_and(|ip| ip.is_ipv4() != upstream.is_ipv4()) {
+                return Err(fail("--upstream-source and --upstream must use the same address family", NEXT));
+            }
+            let options = Options { readable_bodies: true, upstream_source: source };
+            let proxy = Proxy::listen_with(listen, upstream, sink, stop.clone(), options).map_err(|e| fail(format!("the proxy did not listen on {listen}: {e}"), NEXT))?;
             Listening::Reverse(proxy, upstream_public(upstream))
         }
         (None, Some(hosts)) => explicit(p, hosts, listen, client_ip, sink, stop.clone())?,
