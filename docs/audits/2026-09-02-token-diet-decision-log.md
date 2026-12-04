@@ -5306,3 +5306,7 @@ One live loopback redirect and cleanup check took 0.21 s with zero planner calls
 ### 2026-12-04 — Compare transparent Codex approvals and questions
 
 One accepted local journey per mode, zero planner calls. Stock and offline took 21.1 s each for 19 inputs. RCA took 23.8 s for 21 inputs plus 1.0 s to reopen. Keep approval, denial and the blocking question in one journey. Match each card and completion to its recorded cause. Use a zero replay quiet interval for this fixture so the renderer's approval writes can settle before it accepts the click.
+
+### 2026-12-04 — Verify the iOS device-network entry point
+
+One isolated CLI flow took 0.19 s and one live Wi-Fi proxy snapshot took 3.18 s on the Mac. Both used zero planner calls. The previous entry point exited before parsing its command because it looked under the wrong source directory. Verify the import from a separate working directory and keep the live snapshot and certificate checks on the disposable simulator.

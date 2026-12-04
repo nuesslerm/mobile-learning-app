@@ -16,7 +16,7 @@ import uuid
 from contextlib import closing
 
 # The simulator operations are shared with wf test prepare-ios.
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from ios_simulator import boot, sim
 
 FINGERPRINT = re.compile(r"sha256:([0-9a-f]{64})")

@@ -200,3 +200,18 @@ fn given_the_ios_simulator_entry_when_it_names_a_source_folder_then_that_folder_
     // Then none is missing: a moved folder fails here and not on the simulator runner after the tests passed
     assert_eq!(missing, Vec::<&str>::new());
 }
+
+#[test]
+fn given_the_ios_network_entry_when_started_from_another_directory_then_the_proxy_commands_load() {
+    let crate_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let result = std::process::Command::new("python3")
+        .args(["-I", "-B"])
+        .arg(crate_dir.join("src/infrastructure/ios/device_network.py"))
+        .args(["proxy", "--help"])
+        .current_dir(std::env::temp_dir())
+        .output()
+        .unwrap();
+
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+    assert!(String::from_utf8_lossy(&result.stdout).contains("{get,set,restore}"));
+}

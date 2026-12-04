@@ -169,6 +169,8 @@ Check `restored` and verify that `wf ios proxy get` returns the same result as b
 
 The managed simulator listener is loopback-only. The disposable HTTPS and WebSocket client covers enrollment and replay. The managed session flow covers signal handling and crash recovery against a device double. The simulator CA command was also exercised on a fresh iOS simulator. Physical-iPhone proxy setup is a separate checkpoint.
 
+The desktop transparent loopback helper also redirected Safari on a fresh iOS 27 simulator. Safari kept its original local URL and received the test response from the redirected listener. A separate loopback listener stayed direct. Closing the lease restored the original response. On the same simulator, `wf ios proxy get` read the Wi-Fi snapshot, and the scoped trust commands confirmed a test CA was absent, installed, then absent after removal.
+
 ### Observe an Orca simulator pairing
 
 Use Orca Mobile 0.0.68 on the disposable simulator and approve its deep-link scheme with `wf test prepare-ios --fresh mimic-proxy --apps-from rca --app com.stably.orca.mobile --scheme orca=com.stably.orca.mobile`. Start a fixture RCA service and executor, then start `orca-serve` with `--mobile-web-dir` pointing at the full mobile web bundle from the installed Orca desktop app. On the Mac trial, Orca Desktop 1.4.255 provided that bundle at `/Applications/Orca.app/Contents/Resources/app.asar.unpacked/out/mobile-web`. A manifest alone let the phone pair but left the app on “The latest app could not be downloaded from this host.”
