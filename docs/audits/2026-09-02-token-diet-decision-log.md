@@ -5228,3 +5228,7 @@ The 24-input Linear pair took 22.1 s on stock and 25.6 s offline. All eight issu
 ### 2026-12-04 — Compare linked workspace and directory context in one chat
 
 One local run per mode, no model calls. All three live and replay journeys passed 44 inputs. The stock run took 44.1 s, offline replay 50.1 s, RCA 45.4 s and RCA reopen 1.5 s. One five-turn journey verifies the workspace link and directory picker, including cancellation, duplicate selection, separate unlinking and restart. Wait for each folder chip before the next selection and use distinct paths for the Electron profile and second repository.
+
+### 2026-12-04 — Compare Todos delivery and dictation callbacks
+
+One local run per mode, no model calls. The 11-input Todos case took 9.4 s on stock and 10.6 s offline. The dictation batch took 7.7 s on stock and 7.9 s offline for 14 inputs and one recorded shortcut. RCA dictation took 7.4 s plus 1.4 s to reopen both tabs. Keep denial, cancellation and send together so one provider check detects a stray dispatch. Keep the Todos test branch in a disposable local origin so the renderer can refresh it.

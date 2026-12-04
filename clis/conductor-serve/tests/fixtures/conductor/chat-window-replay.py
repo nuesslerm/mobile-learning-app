@@ -24,6 +24,8 @@ from discovery_coverage import merge_coverage, read_coverage, save_coverage, sum
 from fixture_process import fixture_directory, renderer_input, run_fixture
 import issue_picker_fixture as issue_picker
 import linked_context_fixture as linked_context
+import todo_mention_fixture as todo_fixture
+import voice_fixture
 from loadout_share_fixture import LoadoutShare
 from model_fixture import (
     ACCOUNT, LOADOUT_MODES, ACCOUNT_ALIAS, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
@@ -289,6 +291,8 @@ def workspace_outcome(database, repository, worktrees, pinned_commit):
 def run(mode, args, cassette, attempt=None):
     issues = getattr(args, "issue_picker", None)
     link_context = getattr(args, "linked_context", False)
+    todo_mention = getattr(args, "todo_mention", False)
+    voice = getattr(args, "voice", False)
     claude_usage = getattr(args, "claude_usage", False)
     approval_settings = getattr(args, "approval_settings", False)
     codex_loadout = getattr(args, "codex_loadout", None)
@@ -356,6 +360,12 @@ def run(mode, args, cassette, attempt=None):
         if issues:
             agent = fixture / "native/fixture-agent"
             issue_picker.configure(issues, fixture / "native", fixture / "native/conductor.db", agent)
+            (agent / "stock-profile").touch()
+        if voice:
+            voice_fixture.configure(fixture / "native/conductor.db", fixture / "native/fixture-agent")
+        if todo_mention:
+            agent = fixture / "native/fixture-agent"
+            pinned_commit = todo_fixture.configure(repository, agent, fixture / "native/conductor.db")
             (agent / "stock-profile").touch()
         linked_config = None
         if link_context:
@@ -435,6 +445,8 @@ def run(mode, args, cassette, attempt=None):
                 from terminal_attachment_fixture import TERMINAL_PATH_RULES
 
                 rules = {**rules, "rules": [*rules["rules"], *TERMINAL_PATH_RULES]}
+            if todo_mention:
+                rules = {**rules, "rules": [*rules["rules"], todo_fixture.TODO_PATH_RULE]}
             if file_tree:
                 from file_tree_fixture import ATTACHMENT_PATH_RULE
 
@@ -454,7 +466,7 @@ def run(mode, args, cassette, attempt=None):
             ]
             if terminal_attachment:
                 mode_options[-1] += f",/fixture/conductor/native/={fixture.resolve() / 'native'}/"
-        if assistant_fork or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments or issues or link_context:
+        if assistant_fork or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments or issues or link_context or todo_mention or voice:
             composer_ready = (HERE / "mapper-composer-ready.js").read_text()
             expression = f"({expression}) && ({composer_ready})"
         if server.loadout_share:
@@ -477,6 +489,8 @@ def run(mode, args, cassette, attempt=None):
                 expression = composer_attachments.prepare_restore(expression, account_origin)
         if linked_config:
             expression = linked_context.prepare(expression, linked_config)
+        if voice:
+            expression = voice_fixture.prepare(expression)
         prepare = trial / "prepare.js"
         prepare.write_text(expression)
         script = HERE / ("queue-resume.lua" if args.queue_resume else "chat-window.lua")
@@ -510,6 +524,10 @@ def run(mode, args, cassette, attempt=None):
             script = HERE / "mapper-issue-picker-scripted.lua"
         if link_context:
             script = HERE / "mapper-linked-context-scripted.lua"
+        if todo_mention:
+            script = HERE / "mapper-todo-mention-scripted.lua"
+        if voice:
+            script = HERE / "mapper-voice-scripted.lua"
         driver = []
         window = ["--offscreen"]
         environment = os.environ.copy()
@@ -529,7 +547,7 @@ def run(mode, args, cassette, attempt=None):
             environment["WF_CONDUCTOR_FIXTURE_ATTACHMENTS_WAIT_RENAME"] = "1"
         if issues:
             environment["WF_CONDUCTOR_FIXTURE_ISSUE_PICKER"] = issues
-        if terminal_history or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments or issues or link_context:
+        if terminal_history or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments or issues or link_context or todo_mention or voice:
             shell = trial / "shell"
             shell.mkdir(mode=0o700)
             (shell / ".zshrc").write_text("PROMPT='fixture%# '\nunset HISTFILE\n")
@@ -554,6 +572,8 @@ def run(mode, args, cassette, attempt=None):
         masks = f"{trial}=/fixture/trial,{args.repository.parent}=/fixture/reference"
         if model_favorites:
             masks += f",{account_origin}={ACCOUNT_ALIAS}"
+        if todo_mention:
+            masks += f",{todo_fixture.encoded_masks(fixture)}"
         command = [
             "wf", "mimic", "electron", "conductor", "run", mode, fixture, script,
             "--account-listener", address, *window, *driver, "--prepare-js", prepare, "--out", args.out / mode,
@@ -572,6 +592,10 @@ def run(mode, args, cassette, attempt=None):
                         HERE / "mapper-composer-attachments.mjs", fixture,
                         args.out / f"{mode}-attachment-inputs.jsonl", attachment_config,
                     ))
+                if voice:
+                    inputs = controller.enter_context(renderer_input(
+                        HERE / "mapper-voice.mjs", fixture, args.out / f"{mode}-voice-inputs.jsonl",
+                    ))
                 if issues == "plain":
                     inputs = controller.enter_context(renderer_input(
                         HERE / "mapper-issue-picker.mjs", fixture,
@@ -579,7 +603,7 @@ def run(mode, args, cassette, attempt=None):
                     ))
                 timeout = attempt.get("discovery", {}).get("seconds", 360) + 120 if attempt else 150
                 result = run_fixture(command, stdout=report, timeout=timeout, env=environment)
-                if (file_tree or attachments or issues or link_context) and result.returncode:
+                if (file_tree or attachments or issues or link_context or todo_mention or voice) and result.returncode:
                     error = fixture / "native/fixture-agent/fixture-error.log"
                     if error.is_file():
                         print(error.read_text(), file=sys.stderr, end="")
@@ -667,6 +691,21 @@ def run(mode, args, cassette, attempt=None):
                     if branch != issue_picker.LINEAR_BRANCH:
                         raise ValueError("The replayed issue branch did not reach the checkout")
                     proof["restoredBranch"] = branch
+            (args.out / f"{mode}-proof.json").write_text(json.dumps(proof) + "\n")
+        if voice:
+            proof = voice_fixture.verify_capture(cassette)
+            proof.update(voice_fixture.verify_shortcut(args.out / f"{mode}-voice-inputs.jsonl"))
+            if mode == "reference":
+                proof.update(voice_fixture.verify_turn(fixture / "native/fixture-agent"))
+            else:
+                proof["providerTurns"] = 0
+            (args.out / f"{mode}-proof.json").write_text(json.dumps(proof) + "\n")
+        if todo_mention:
+            proof = todo_fixture.verify_capture(cassette)
+            if mode == "reference":
+                proof.update(todo_fixture.verify_turn(fixture / "native/fixture-agent", worktrees))
+            else:
+                proof["providerTurns"] = 0
             (args.out / f"{mode}-proof.json").write_text(json.dumps(proof) + "\n")
         if link_context:
             proof = linked_context.verify_capture(cassette)
@@ -1067,6 +1106,8 @@ def main():
     modes.add_argument("--approval-settings", action="store_true", help="compare provider settings and saved approval choices")
     modes.add_argument("--codex-loadout", choices=LOADOUT_MODES, help="compare a Codex Terra favorite on stock and replay")
     modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
+    modes.add_argument("--voice", action="store_true", help="compare speech denial, cancellation and send")
+    modes.add_argument("--todo-mention", action="store_true", help="verify the Todos mention reads the checkout file")
     modes.add_argument("--linked-context", action="store_true")
     modes.add_argument("--issue-picker", choices=issue_picker.MODES, help="compare GitHub or Linear issue attachments")
     modes.add_argument("--composer-attachments", action="store_true", help="compare external files and clipboard attachments")

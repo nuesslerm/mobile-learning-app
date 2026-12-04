@@ -157,6 +157,18 @@ def issue_picker_reply(params, checkout, issue):
     return issue["replies"][len(previous)]
 
 
+def todo_mention_reply(params, checkout, config):
+    text = unquote("\n".join(item["text"] for item in params["input"] if item["type"] == "text"))
+    path = checkout / config["path"]
+    assert config["prompt"] in text, f"Unexpected Todos prompt suffix: {text[-120:]!r}"
+    assert config["path"] in text, f"Missing Todos path in provider input: {text[-220:]!r}"
+    contents = path.read_text()
+    assert contents == config["contents"], f"Unexpected Todos file size: {len(contents)} characters"
+    with (HOME / "todo-mention.log").open("x") as out:
+        json.dump({"path": str(path), "thread": params["threadId"]}, out)
+    return "Fixture read one checked and one pending todo."
+
+
 def linked_context_reply(params, checkout, config):
     log = HOME / "linked-context.log"
     index = len(log.read_text().splitlines()) if log.is_file() else 0
@@ -210,6 +222,10 @@ def main():
     message_menus = (HOME / "message-menus").exists()
     terminal_attachment = (HOME / "terminal-attachment").exists()
     file_tree = (HOME / "file-tree").exists()
+    voice_config = HOME / "voice.json"
+    voice = json.loads(voice_config.read_text()) if voice_config.is_file() else None
+    todo_config = HOME / "todo-mention.json"
+    todo_mention = json.loads(todo_config.read_text()) if todo_config.is_file() else None
     linked_config = HOME / "linked-context.json"
     linked_context = json.loads(linked_config.read_text()) if linked_config.is_file() else None
     issue_config = HOME / "issue-picker.json"
@@ -237,7 +253,7 @@ def main():
             if transcript or file_tree or loadout_turns:
                 thread_id = str(uuid4()) if method == "thread/start" else params.get("threadId", THREAD_ID)
                 result["thread"].update(id=thread_id, sessionId=thread_id)
-            if transcript or message_menus or terminal_attachment or file_tree or attachment_scenarios or issue or linked_context:
+            if transcript or message_menus or terminal_attachment or file_tree or attachment_scenarios or issue or linked_context or todo_mention:
                 checkout = Path(params.get("cwd") or Path.cwd()).resolve()
                 fixture = HOME.parent.parent if (HOME / "stock-profile").exists() else HOME.parent / "fixture"
                 workspace_root = (fixture / "renderer/conductor/workspaces").resolve()
@@ -289,6 +305,14 @@ def main():
                 segments = [file_tree_reply(params, checkouts[thread_id])]
             elif issue:
                 segments = [issue_picker_reply(params, checkouts[thread_id], issue)]
+            elif voice:
+                text = "\n".join(item["text"] for item in params["input"] if item["type"] == "text")
+                assert text.splitlines()[-1] == voice["transcript"]
+                with (HOME / "voice-turn.log").open("x") as out:
+                    out.write(voice["transcript"])
+                segments = [voice["reply"]]
+            elif todo_mention:
+                segments = [todo_mention_reply(params, checkouts[thread_id], todo_mention)]
             elif linked_context:
                 segments = [linked_context_reply(params, checkouts[thread_id], linked_context)]
             elif attachment_scenarios:

@@ -25,6 +25,8 @@ import composer_attachments_fixture as composer_attachments
 from fixture_process import renderer_input, run_fixture
 import issue_picker_fixture as issue_picker
 import linked_context_fixture as linked_context
+import todo_mention_fixture as todo_fixture
+import voice_fixture
 from loadout_share_fixture import LoadoutShare
 from model_fixture import (
     ACCOUNT, LOADOUT_MODES, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
@@ -205,6 +207,8 @@ def main():
     scenarios.add_argument("--codex-loadout", choices=LOADOUT_MODES)
     scenarios.add_argument("--terminal-attachment", action="store_true")
     scenarios.add_argument("--terra-default", action="store_true", help="send and reopen in a chat configured to default to Terra")
+    scenarios.add_argument("--voice", action="store_true", help="compare speech denial, cancellation and send")
+    scenarios.add_argument("--todo-mention", action="store_true", help="verify the Todos mention reads the checkout file")
     scenarios.add_argument("--linked-context", action="store_true")
     scenarios.add_argument("--issue-picker", choices=issue_picker.MODES)
     scenarios.add_argument("--composer-attachments", action="store_true")
@@ -303,6 +307,10 @@ def main():
                 *([("default_model", "gpt-5.6-terra")] if args.terra_default else []),
                 *(QUEUE_SETTINGS.items() if args.queue_resume else []),
             ])
+        if args.voice:
+            voice_fixture.configure(native_db, agent)
+        if args.todo_mention:
+            todo_fixture.configure(repo, agent, native_db)
         linked_config = linked_context.configure(native_db, repo, worktrees, agent) if args.linked_context else None
         env = {"PATH": os.environ["PATH"], "TMPDIR": str(folder), "WF_TEST_OUTPUT_DIR": str(folder)}
 
@@ -414,6 +422,10 @@ def main():
             workflow = "mapper-issue-picker"
         if args.linked_context:
             workflow = "mapper-linked-context"
+        if args.todo_mention:
+            workflow = "mapper-todo-mention"
+        if args.voice:
+            workflow = "mapper-voice"
         if args.file_mentions:
             workflow = "mapper-file-mentions"
         if args.task_list:
@@ -449,6 +461,8 @@ def main():
             ))
         if linked_config:
             prepare.write_text(linked_context.prepare(prepare.read_text(), linked_config))
+        if args.voice:
+            prepare.write_text(voice_fixture.prepare(prepare.read_text()))
         scripted_tabs = None
         scripted_workspaces = None
         scripted_loadout = None
@@ -462,7 +476,7 @@ def main():
             if args.tab_reset and label == "scripted":
                 journey = "workspace-chat.lua"
             controller = None
-            if (args.file_tree or args.file_mentions or args.composer_attachments or args.issue_picker == "plain") and label == "scripted":
+            if (args.file_tree or args.file_mentions or args.composer_attachments or args.issue_picker == "plain" or args.voice) and label == "scripted":
                 controller = f"{workflow}.mjs"
             scripted_prepare = attachment_prepare if attachment_config else share_prepare
             command = [str(binaries / "wf"), "mimic", "conductor", "run", "mapper", str(fixture), str(HERE / journey),
@@ -536,8 +550,9 @@ def main():
                 else:
                     assert tabs == scripted_tabs
 
-            if args.linked_context:
-                tabs = open_tab_state(native_db, state, len(linked_context.PROMPTS))
+            if args.linked_context or args.todo_mention or args.voice:
+                turns = 1 if args.todo_mention or args.voice else len(linked_context.PROMPTS)
+                tabs = open_tab_state(native_db, state, turns)
                 if label == "scripted":
                     scripted_tabs = tabs
                 else:
@@ -636,13 +651,19 @@ def main():
             print(json.dumps({"ok": True, "taskList": True, "providerTurns": 1,
                               "reopenedAfterGatewayRestart": True}), flush=True)
             return
-        if args.linked_context:
+        if args.linked_context or args.todo_mention or args.voice:
             active, _ = scripted_tabs
             with contextlib.closing(sqlite3.connect(state)) as db:
                 threads = {json.loads(value)["thread"] for value, in db.execute(
                     "SELECT result FROM commands WHERE kind = 'turn'")}
             assert threads == {active}
-            proof = linked_context.verify_turns(agent, native_db, worktrees)
+            if args.voice:
+                proof = {**voice_fixture.verify_turn(agent),
+                         **voice_fixture.verify_shortcut(output / "scripted-renderer-inputs.jsonl")}
+            elif args.todo_mention:
+                proof = todo_fixture.verify_turn(agent, worktrees)
+            else:
+                proof = linked_context.verify_turns(agent, native_db, worktrees)
             print(json.dumps({"ok": True, **proof, "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if args.issue_picker:
