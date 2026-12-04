@@ -31,6 +31,10 @@ CREATE TABLE IF NOT EXISTS span_sources (
     run_id TEXT, trace_id TEXT, span_id TEXT, service TEXT, caller_file TEXT, caller_line INTEGER,
     PRIMARY KEY(run_id, trace_id, span_id)
 );
+CREATE TABLE IF NOT EXISTS span_attributes (
+    run_id TEXT, trace_id TEXT, span_id TEXT, kind INTEGER, attributes TEXT,
+    PRIMARY KEY(run_id, trace_id, span_id)
+);
 CREATE TABLE IF NOT EXISTS span_results (
     run_id TEXT, trace_id TEXT, span_id TEXT, outcome TEXT, http_status INTEGER,
     PRIMARY KEY(run_id, trace_id, span_id)
@@ -72,6 +76,7 @@ def receiver(database, run):
                 rows = []
                 sources = []
                 results = []
+                attributes = []
                 for resource in batch["resourceSpans"]:
                     resource_attrs = {a["key"]: a["value"] for a in resource.get("resource", {}).get("attributes", [])}
                     service = resource_attrs.get("service.name", {}).get("stringValue")
@@ -94,6 +99,8 @@ def receiver(database, run):
                                 outcome = "error"
                             if outcome is not None or status is not None:
                                 results.append((run, span["traceId"], span["spanId"], outcome, status))
+                            attributes.append((run, span["traceId"], span["spanId"], span.get("kind"),
+                                               json.dumps({k: next(iter(v.values()), None) for k, v in attrs.items()}, sort_keys=True)))
                             sources.append((run, span["traceId"], span["spanId"], service,
                                             attrs.get("caller.file", {}).get("stringValue"),
                                             attrs.get("caller.line", {}).get("intValue")))
@@ -115,6 +122,7 @@ def receiver(database, run):
                             )
                 with sqlite3.connect(database, timeout=30) as db:
                     db.executemany("INSERT OR IGNORE INTO span_results VALUES (?,?,?,?,?)", results)
+                    db.executemany("INSERT OR IGNORE INTO span_attributes VALUES (?,?,?,?,?)", attributes)
                     db.executemany("INSERT OR IGNORE INTO span_sources VALUES (?,?,?,?,?,?)", sources)
                     db.executemany("INSERT OR IGNORE INTO spans VALUES (?,?,?,?,?,?,?)", rows)
             except (ValueError, KeyError, TypeError, OverflowError):
@@ -199,7 +207,7 @@ def main():
                 db.execute("ATTACH DATABASE ? AS imported", (str(source),))
                 with db:
                     tables = ["runs", "spans", "metrics"]
-                    for extra in ("span_sources", "span_results", "catalog", "sample_requirements", "run_notes"):
+                    for extra in ("span_sources", "span_attributes", "span_results", "catalog", "sample_requirements", "run_notes"):
                         if db.execute("SELECT 1 FROM imported.sqlite_master WHERE type='table' AND name=?", (extra,)).fetchone():
                             tables.append(extra)
                     for table in tables:

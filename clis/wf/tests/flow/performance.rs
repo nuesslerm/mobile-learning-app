@@ -14,7 +14,7 @@ case "$*" in *"--test integration performance::"*) ;; *) exit 2 ;; esac
 [ "$MS" = absent ] && exit 0
 exec python3 - <<'PY'
 import json,os,urllib.request
-span = dict(traceId="a"*32, spanId="b"*16, name="read", startTimeUnixNano="1", endTimeUnixNano=str(1+int(os.environ["MS"])*1000000))
+span = dict(traceId="a"*32, spanId="b"*16, name="read", startTimeUnixNano="1", endTimeUnixNano=str(1+int(os.environ["MS"])*1000000), kind=3, attributes=[dict(key="screen", value=dict(stringValue="home"))])
 body = {"resourceSpans":[{"scopeSpans":[{"spans":[span]}]}]}
 urllib.request.urlopen(urllib.request.Request(os.environ["OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"],json.dumps(body).encode(),{"Content-Type":"application/json"})).read()
 PY"#);
@@ -38,6 +38,8 @@ PY"#);
     let import = run_wf(&["test","run","--performance","--db",merged.to_str().unwrap(),"--merge",args[4],"--merge",args[4]], &opts);
     assert_eq!(import.exit_code, 0, "{}", import.stderr);
     assert_eq!(serde_json::from_str::<Value>(&import.stdout).unwrap()["runs"], 5);
+    let stored = std::process::Command::new("python3").args(["-c", "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"SELECT kind, attributes FROM span_attributes\").fetchone())", merged.to_str().unwrap()]).output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&stored.stdout).trim(), r#"(3, '{"screen": "home"}')"#);
     let html = root.join("report.html");
     let generated = run_wf(&["test","run","--performance","--db",merged.to_str().unwrap(),"--report",html.to_str().unwrap()], &RunOpts::default());
     assert_eq!(generated.exit_code, 0, "{}", generated.stderr);

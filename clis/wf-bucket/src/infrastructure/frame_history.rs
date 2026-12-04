@@ -3,6 +3,11 @@ use rusqlite::params;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
+/// The one local database of every measurement: the span receiver of `wf --performance` and the frame history write the same file.
+pub const DATABASE: &str = "clis/app-bench/history.sqlite";
+/// Where the frame history lived before the two were merged; its rows are carried over into `DATABASE` once.
+pub const LEGACY_DATABASE: &str = ".performance/history.sqlite";
+
 pub fn database_path() -> Option<PathBuf> {
     if std::env::var("WF_PERFORMANCE_DB").as_deref() == Ok("off") {
         return None;
@@ -10,8 +15,27 @@ pub fn database_path() -> Option<PathBuf> {
     if std::env::var("GITHUB_ACTIONS").as_deref() == Ok("true") {
         return ci_db::local_path();
     }
-    Some(std::env::var_os("WF_PERFORMANCE_DB").filter(|p| !p.is_empty()).map(PathBuf::from)
-        .unwrap_or_else(|| wf_kit::root::repo_root().join(".performance/history.sqlite")))
+    if let Some(path) = std::env::var_os("WF_PERFORMANCE_DB").filter(|p| !p.is_empty()) {
+        return Some(PathBuf::from(path));
+    }
+    let root = wf_kit::root::repo_root();
+    let database = root.join(DATABASE);
+    if let Err(error) = adopt_legacy(&database, &root.join(LEGACY_DATABASE)) {
+        eprintln!("frame history: could not carry {LEGACY_DATABASE} over into {DATABASE}: {error}");
+    }
+    Some(database)
+}
+
+/// Copies the frame rows of the legacy database into `database`, then sets the legacy file aside (`.migrated`) so the copy happens once.
+pub fn adopt_legacy(database: &Path, legacy: &Path) -> Result<usize, String> {
+    if !legacy.exists() {
+        return Ok(0);
+    }
+    let conn = ci_db::open_ledger(database)?;
+    let copied = copy(&conn, legacy, false)?;
+    drop(conn);
+    std::fs::rename(legacy, legacy.with_extension("sqlite.migrated")).map_err(|e| e.to_string())?;
+    Ok(copied)
 }
 
 pub fn ensure(conn: &Connection) -> Result<(), String> {
@@ -110,5 +134,22 @@ mod tests {
             json!({"SOURCE":"ci","MEDIAN":-20.0,"MEMORY_SERIES":"[[50,28],[50,32]]"}),
             json!({"SOURCE":"local","MEDIAN":-20.0,"MEMORY_SERIES":"[[50,28],[50,32]]"}),
         ]);
+    }
+    #[test]
+    fn given_a_legacy_frame_database_when_adopted_then_its_rows_move_once_into_the_one_database() {
+        let report = json!({
+            "ok": true, "commit": "abcdef", "recordedAt": "2026-12-03T19:30:00Z",
+            "env": { "platform": "ios", "device": "sim", "journey": "tamil-review", "journeyVersion": 1 },
+            "metrics": { "ios.hitches": { "unit": "ms", "median": 2.0, "min": 1.0, "max": 3.0, "values": [1.0, 3.0] } }
+        });
+        let temp = tempfile::tempdir().unwrap();
+        let legacy = temp.path().join("legacy.sqlite");
+        let database = temp.path().join("history.sqlite");
+        import(&ci_db::open_ledger(&legacy).unwrap(), &report, None, None).unwrap();
+        assert_eq!(adopt_legacy(&database, &legacy).unwrap(), 1);
+        assert!(!legacy.exists() && legacy.with_extension("sqlite.migrated").exists());
+        assert_eq!(adopt_legacy(&database, &legacy).unwrap(), 0);
+        let rows = ci_db::query(&ci_db::open_ledger(&database).unwrap(), "SELECT METRIC FROM APP_FRAME_METRICS").unwrap();
+        assert_eq!(rows, [json!({"METRIC":"ios.hitches"})]);
     }
 }
