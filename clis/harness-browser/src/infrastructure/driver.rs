@@ -152,6 +152,7 @@ fn dom_key(key: Key) -> &'static str {
         Key::Up => "ArrowUp",
         Key::Down => "ArrowDown",
         Key::CtrlEnd => "Control+End",
+        Key::CtrlMeta2 => "Control+Meta+2",
         Key::MetaF => "Meta+f",
         Key::MetaG => "Meta+g",
         Key::MetaShiftG => "Meta+Shift+g",

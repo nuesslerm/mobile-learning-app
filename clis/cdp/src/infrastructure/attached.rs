@@ -1740,6 +1740,7 @@ impl Attached {
     pub fn press_key(&mut self, key: &str) -> Result<(), String> {
         let (key, modifiers) = match key {
             "Control+End" => ("End", 2),
+            "Control+Meta+2" => ("2", 6),
             "Shift+Enter" => ("Enter", 8),
             "Control+a" => ("a", 2),
             "Meta+a" => ("a", 4),
@@ -1765,6 +1766,7 @@ impl Attached {
             ("End", 0) => ("End", 35, None, Some("moveToEndOfLine")),
             ("Home", 0) => ("Home", 36, None, Some("moveToBeginningOfLine")),
             ("End", 2) => ("End", 35, None, Some("moveToEndOfDocument")),
+            ("2", 6) => ("Digit2", 50, None, None),
             _ => return Err(format!("unsupported key {key}")),
         };
         let mut down = json!({ "type": if text.is_some() { "keyDown" } else { "rawKeyDown" }, "key": key, "code": code, "modifiers": modifiers, "windowsVirtualKeyCode": vk, "nativeVirtualKeyCode": vk });

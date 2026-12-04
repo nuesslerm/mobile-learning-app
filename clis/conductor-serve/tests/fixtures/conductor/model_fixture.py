@@ -129,6 +129,31 @@ def codex_loadout_favorites(mode):
     return [sol] if mode == "drag-add" else [sol, ("codex", "gpt-5.6-terra")]
 
 
+LOADOUT_SHORTCUT_TURNS = [
+    {"model": "gpt-5.6-sol", "prompt": "Use the first loadout.", "reply": "Fixture used Sol."},
+    {"model": "gpt-5.6-terra", "prompt": "Use the second loadout.", "reply": "Fixture used Terra."},
+]
+
+
+def configure_loadout_provider(agent, mode):
+    (agent / "verify-medium-effort").touch()
+    if mode == "shortcut":
+        (agent / "loadout-shortcut.json").write_text(json.dumps(LOADOUT_SHORTCUT_TURNS))
+    else:
+        (agent / "verify-terra-default").touch()
+
+
+def verify_loadout_turns(agent, mode):
+    expected = 2 if mode == "shortcut" else 1
+    if (agent / "turns.log").read_text().splitlines() != ["turn/start"] * expected:
+        raise ValueError(f"Expected {expected} fixture provider turns")
+    if mode == "shortcut":
+        threads = (agent / "loadout-threads.log").read_text().splitlines()
+        if len(threads) != expected or len(set(threads)) != 1:
+            raise ValueError("The provider conversation changed when switching models")
+    return expected
+
+
 def verify_loadout_state(database, mode):
     with contextlib.closing(sqlite3.connect(database)) as db:
         favorites = db.execute(
@@ -143,14 +168,14 @@ def verify_loadout_state(database, mode):
     ids = tuple(favorite[0] for favorite in favorites)
     if ids[0] != "00000000-0000-4000-8000-000000000200":
         raise ValueError("The original Sol favorite was replaced")
-    if mode == "select" and ids[1] != "00000000-0000-4000-8000-000000000201":
+    if mode != "drag-add" and ids[1] != "00000000-0000-4000-8000-000000000201":
         raise ValueError("The original Terra favorite was replaced")
     if len(sessions) != 2 or (active, "gpt-5.6-terra", "medium") not in sessions:
         raise ValueError("Expected Terra at Medium in the existing active tab")
     return active, ids
 
 
-def verify_loadout_capture(rows):
+def verify_loadout_capture(rows, mode):
     sessions = []
     queries = []
     for row in rows:
@@ -165,9 +190,15 @@ def verify_loadout_capture(rows):
                 params = json.loads(args["line"]).get("params", {})
                 if params.get("type") == "query":
                     queries.append(params)
-    if len(sessions) != 2 or len(set(sessions)) != 2 or len(queries) != 1:
-        raise ValueError("Expected two original chats and exactly one provider query")
-    query = queries[0]
-    if (query["id"] not in sessions or query["agentType"] != "codex" or query["options"]["model"] != "gpt-5.6-terra"
-            or "Send the two synthetic stream segments." not in query["prompt"]):
-        raise ValueError("The original chat did not request Terra with the fixture prompt")
+    expected = LOADOUT_SHORTCUT_TURNS if mode == "shortcut" else [
+        {"model": "gpt-5.6-terra", "prompt": "Send the two synthetic stream segments."},
+    ]
+    if len(sessions) != 2 or len(set(sessions)) != 2 or len(queries) != len(expected):
+        raise ValueError("Unexpected number of original chats or provider queries")
+    targets = {query["id"] for query in queries}
+    if len(targets) != 1 or not targets.issubset(sessions):
+        raise ValueError("The provider queries must use the same original chat")
+    for query, turn in zip(queries, expected):
+        if (query["agentType"] != "codex" or query["options"]["model"] != turn["model"]
+                or turn["prompt"] not in query["prompt"]):
+            raise ValueError("The original chat did not request the selected model and fixture prompt")

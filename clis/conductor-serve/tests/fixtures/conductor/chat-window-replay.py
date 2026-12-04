@@ -22,8 +22,8 @@ from discovery_checkpoints import ConductorState, FixtureState, checkpoints
 from discovery_coverage import merge_coverage, read_coverage, save_coverage, summarize_route
 from fixture_process import fixture_directory, run_fixture
 from model_fixture import (
-    ACCOUNT, ACCOUNT_ALIAS, approval_preferences, codex_loadout_favorites, configure_model_favorites,
-    organization_response, prepare_model_replay, verify_approval_capture, verify_loadout_capture, verify_loadout_state,
+    ACCOUNT, ACCOUNT_ALIAS, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
+    organization_response, prepare_model_replay, verify_approval_capture, verify_loadout_capture, verify_loadout_state, verify_loadout_turns,
 )
 from queue_fixture import QUEUE_SETTINGS, verify_queue_delivery
 
@@ -338,8 +338,7 @@ def run(mode, args, cassette, attempt=None):
             configure_model_favorites(fixture / "native", fixture / "native/conductor.db", agent,
                                       account_origin, favorites)
             if codex_loadout:
-                (agent / "verify-terra-default").touch()
-                (agent / "verify-medium-effort").touch()
+                configure_loadout_provider(agent, codex_loadout)
         workspace_prepare = (HERE / "workspace-chat.js").read_text()
         if mode == "reference":
             bootstrap = (HERE / "chat-window-bootstrap.js").read_text()
@@ -466,7 +465,7 @@ def run(mode, args, cassette, attempt=None):
             (args.out / "outcome.json").write_text(json.dumps(outcome) + "\n")
         if stream_turn:
             turns = fixture / "native/fixture-agent/turns.log"
-            if mode == "reference" and turns.read_text().splitlines() != ["turn/start"]:
+            if mode == "reference" and not codex_loadout and turns.read_text().splitlines() != ["turn/start"]:
                 raise RuntimeError("The reference stream must use exactly one provider turn")
             if mode == "replay" and turns.exists():
                 raise RuntimeError("Offline stream replay invoked the fixture provider")
@@ -485,9 +484,11 @@ def run(mode, args, cassette, attempt=None):
                 proof["preferences"] = preferences
             (args.out / f"{mode}-proof.json").write_text(json.dumps(proof) + "\n")
         if codex_loadout:
+            provider_turns = 0
             if mode == "reference":
                 verify_loadout_state(fixture / "native/conductor.db", codex_loadout)
-            proof = {"providerTurns": int(mode == "reference")}
+                provider_turns = verify_loadout_turns(fixture / "native/fixture-agent", codex_loadout)
+            proof = {"providerTurns": provider_turns}
             (args.out / f"{mode}-proof.json").write_text(json.dumps(proof) + "\n")
         if terminal_attachment:
             snapshot = fixture / "native/fixture-agent/terminal-snapshot.log"
@@ -869,7 +870,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--claude-usage", action="store_true", help="compare Sonnet tab switches and context usage on stock and replay")
     modes.add_argument("--approval-settings", action="store_true", help="compare provider settings and saved approval choices")
-    modes.add_argument("--codex-loadout", choices=("select", "drag-add"), help="compare a Codex Terra favorite on stock and replay")
+    modes.add_argument("--codex-loadout", choices=("select", "drag-add", "shortcut"), help="compare a Codex Terra favorite on stock and replay")
     modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
     modes.add_argument("--terminal-history", action="store_true", help="capture terminal output retained across panel hide and reopen")
     modes.add_argument("--terminal-attachment", action="store_true", help="record and replay attaching a command from a different terminal")
@@ -934,11 +935,11 @@ def main():
         cassette = replay_cassette
     if args.claude_usage or args.approval_settings or args.codex_loadout:
         derived = args.out / "model-replay-cassette"
-        verify = verify_loadout_capture
-        if args.claude_usage:
-            verify = verify_usage_capture
-        if args.approval_settings:
-            verify = verify_approval_capture
+        if args.codex_loadout:
+            def verify(rows):
+                verify_loadout_capture(rows, args.codex_loadout)
+        else:
+            verify = verify_usage_capture if args.claude_usage else verify_approval_capture
         prepare_model_replay(cassette, derived, secrets["conductor_api_token"], verify)
         subprocess.run(["wf", "mimic", "verify", derived, "--files"], check=True)
         cassette = derived

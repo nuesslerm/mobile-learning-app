@@ -1167,6 +1167,36 @@ fn given_a_desktop_drag_when_lua_releases_over_the_target_then_the_page_and_reco
 }
 
 #[test]
+fn given_a_focused_page_when_control_command_two_is_pressed_then_the_shortcut_is_recorded() {
+    // Given a page that listens for the loadout shortcut.
+    let page = r#"<!doctype html><button data-testid="model">Sol</button>
+        <script>
+        document.addEventListener("keyup", event => {
+            if (event.isTrusted && event.ctrlKey && event.metaKey && event.code === "Digit2" && event.key === "2")
+                document.querySelector("button").textContent = "Terra";
+        });
+        </script>"#;
+    let s = Attached::start();
+    let html = s.repo.join("loadout.html");
+    std::fs::write(&html, page).unwrap();
+    let script = s.repo.join("shortcut.lua");
+
+    // When the shortcut is sent with focus on the page button.
+    let journey = r#"
+        device:tap_on({id='model'})
+        device:press_key('Ctrl+Meta+2')
+        device:assert_visible({id='model', text='Terra'})
+    "#;
+    std::fs::write(&script, format!("device:open_link('file://{}')\n{journey}", html.display())).unwrap();
+    let run = s.wf(&["test", script.to_str().unwrap(), "--cdp-endpoint", &s.endpoint, "--test-output-dir", "rec"]);
+
+    // Then the page receives the shortcut and the input trace records it.
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    let inputs = std::fs::read_to_string(s.repo.join("rec/run.inputs.jsonl")).unwrap();
+    assert!(inputs.lines().map(parse).any(|event| event["kind"] == "press" && event["key"] == "Control+Meta+2"), "{inputs}");
+}
+
+#[test]
 fn given_a_focused_page_when_find_and_escape_are_pressed_then_search_opens_and_closes() {
     let page = r#"<!doctype html><button data-testid="transcript">Chat history</button>
         <input hidden data-testid="find" placeholder="Find in messages">

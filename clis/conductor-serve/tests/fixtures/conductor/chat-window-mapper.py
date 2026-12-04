@@ -23,8 +23,8 @@ from urllib.parse import urlsplit
 
 from fixture_process import run_fixture
 from model_fixture import (
-    ACCOUNT, approval_preferences, codex_loadout_favorites, configure_model_favorites,
-    organization_response, verify_loadout_state,
+    ACCOUNT, approval_preferences, codex_loadout_favorites, configure_loadout_provider, configure_model_favorites,
+    organization_response, verify_loadout_state, verify_loadout_turns,
 )
 from queue_fixture import QUEUE_SETTINGS, verify_queue_delivery
 
@@ -185,7 +185,7 @@ def main():
     scenarios.add_argument("--workspace-fork", action="store_true")
     scenarios.add_argument("--claude-usage", action="store_true")
     scenarios.add_argument("--approval-settings", action="store_true")
-    scenarios.add_argument("--codex-loadout", choices=("select", "drag-add"))
+    scenarios.add_argument("--codex-loadout", choices=("select", "drag-add", "shortcut"))
     scenarios.add_argument("--terminal-attachment", action="store_true")
     scenarios.add_argument("--terra-default", action="store_true", help="send and reopen in a chat configured to default to Terra")
     scenarios.add_argument("--file-tree", action="store_true")
@@ -251,10 +251,10 @@ def main():
                 shutil.copy2(resources / "bin" / name, support / name)
         if args.message_menus:
             (agent / "message-menus").touch()
-        if args.terra_default or args.codex_loadout:
+        if args.terra_default:
             (agent / "verify-terra-default").touch()
         if args.codex_loadout:
-            (agent / "verify-medium-effort").touch()
+            configure_loadout_provider(agent, args.codex_loadout)
         if args.terminal_attachment:
             (agent / "terminal-attachment").touch()
             if args.current_terminal:
@@ -512,10 +512,11 @@ def main():
 
             if args.codex_loadout:
                 loadout = verify_loadout_state(native_db, args.codex_loadout)
-                chats = open_tab_state(native_db, state, provider_turns=1)
+                provider_turns = verify_loadout_turns(agent, args.codex_loadout)
+                chats = open_tab_state(native_db, state, provider_turns=provider_turns)
                 with contextlib.closing(sqlite3.connect(state)) as db:
-                    turn, = (json.loads(value) for value, in db.execute("SELECT result FROM commands WHERE kind = 'turn'"))
-                assert turn["thread"] == chats[0] == loadout[0]
+                    threads = {json.loads(value)["thread"] for value, in db.execute("SELECT result FROM commands WHERE kind = 'turn'")}
+                assert threads == {chats[0]} == {loadout[0]}
                 if label == "scripted":
                     scripted_loadout = (loadout, chats)
                 else:
@@ -594,8 +595,8 @@ def main():
                               "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if args.codex_loadout:
-            assert (agent / "turns.log").read_text().splitlines() == ["turn/start"]
-            print(json.dumps({"ok": True, "codexLoadout": args.codex_loadout, "providerTurns": 1,
+            provider_turns = verify_loadout_turns(agent, args.codex_loadout)
+            print(json.dumps({"ok": True, "codexLoadout": args.codex_loadout, "providerTurns": provider_turns,
                               "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if args.approval_settings:

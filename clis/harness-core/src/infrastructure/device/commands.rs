@@ -235,7 +235,7 @@ impl Run<'_> {
             }
             "press_key" => {
                 let key = Key::parse(self.str("key").unwrap_or_default()).map_err(Failure::usage)?;
-                if dev.platform() != "browser" || !matches!(key, Key::MetaF | Key::MetaG | Key::MetaShiftG | Key::MetaL | Key::Escape) {
+                if dev.platform() != "browser" || !matches!(key, Key::CtrlMeta2 | Key::MetaF | Key::MetaG | Key::MetaShiftG | Key::MetaL | Key::Escape) {
                     self.keyboard_must_be(true)?;
                 }
                 dev.press_key(key)?;
