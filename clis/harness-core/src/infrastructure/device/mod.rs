@@ -182,6 +182,9 @@ pub trait Device {
     /// A tap inside the element's on-screen part; returns the point tapped.
     fn tap_element(&self, el: &Element, sel: &Sel) -> Result<(f64, f64), String>;
     fn swipe(&self, from: (f64, f64), to: (f64, f64), duration_ms: u64) -> Result<(), String>;
+    fn drag(&self, _from: (f64, f64), _to: (f64, f64)) -> Result<(), String> {
+        Err("mouse drag requires a browser page".into())
+    }
     /// Types at the caret of the focused field (the dispatcher refuses it while the keyboard is down, as press_key).
     fn input_text(&self, text: &str) -> Result<(), String>;
     fn replace_text(&self, text: &str) -> Result<(), String> {

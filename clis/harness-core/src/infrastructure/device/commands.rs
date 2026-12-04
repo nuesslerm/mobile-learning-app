@@ -216,6 +216,11 @@ impl Run<'_> {
                 dev.swipe(self.tap_units(&start)?, self.tap_units(&end)?, duration)?;
                 Ok(json!({ "start": start.show(), "end": end.show(), "duration": duration }))
             }
+            "drag" => {
+                let (start, end) = (self.point("start")?, self.point("end")?);
+                dev.drag(self.tap_units(&start)?, self.tap_units(&end)?)?;
+                Ok(json!({ "start": start.show(), "end": end.show() }))
+            }
             "scroll_until_visible" => self.scroll(),
             "input_text" => {
                 let text = self.str("text").unwrap_or_default();

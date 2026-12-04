@@ -1339,6 +1339,12 @@ impl Attached {
     pub fn drag(&mut self, reference: &str, dx: f64, dy: f64, steps: u32, step_delay_ms: u64) -> Result<(), String> {
         let ([x, y, w, h], _) = self.bounding_box("drag", reference)?;
         let (sx, sy) = (x + w / 2.0, y + h / 2.0);
+        self.drag_points((sx, sy), (sx + dx, sy + dy), steps, step_delay_ms)
+    }
+
+    pub fn drag_points(&mut self, from: (f64, f64), to: (f64, f64), steps: u32, step_delay_ms: u64) -> Result<(), String> {
+        let (sx, sy) = from;
+        let (dx, dy) = (to.0 - sx, to.1 - sy);
         self.page_call("Input.dispatchMouseEvent", json!({ "type": "mouseMoved", "x": sx, "y": sy }))?;
         self.page_call("Input.dispatchMouseEvent", json!({ "type": "mousePressed", "x": sx, "y": sy, "button": "left", "buttons": 1, "clickCount": 1 }))?;
         for i in 1..=steps {

@@ -1131,6 +1131,42 @@ fn lines(items: &[&str]) -> String {
 }
 
 #[test]
+fn given_a_desktop_drag_when_lua_releases_over_the_target_then_the_page_and_recording_see_it() {
+    // Given a mouse source and a drop target that starts ignoring pointer events.
+    let page = r#"<!doctype html><style>
+      button, output { position: absolute; width: 60px; height: 40px; }
+      button { left: 20px; top: 20px; }
+      output { left: 110px; top: 80px; pointer-events: none; }
+      output.ready { pointer-events: auto; }
+      </style><button data-testid="source">Source</button><output data-testid="target">Waiting</output>
+      <script>
+      const target = document.querySelector("output");
+      document.querySelector("button").onpointerdown = event => {
+        if (event.isTrusted && event.pointerType === "mouse" && event.buttons === 1) target.classList.add("ready");
+      };
+      target.onpointerup = event => {
+        if (event.isTrusted && event.pointerType === "mouse" && target.classList.contains("ready"))
+          target.textContent = "Dropped";
+      };
+      </script>"#;
+    let s = Attached::start();
+    let html = s.repo.join("drag.html");
+    std::fs::write(&html, page).unwrap();
+    let script = s.repo.join("drag.lua");
+
+    // When the Lua journey drags from the source to the target.
+    std::fs::write(&script, format!("device:open_link('file://{}')\ndevice:assert_visible({{id='source'}})\ndevice:drag('50,40', '140,100')\ndevice:assert_visible({{id='target', text='Dropped'}})", html.display())).unwrap();
+    let run = s.wf(&["test", script.to_str().unwrap(), "--cdp-endpoint", &s.endpoint, "--test-output-dir", "rec"]);
+
+    // Then the real page accepts it and the video input trace records the gesture.
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    let inputs = std::fs::read_to_string(s.repo.join("rec/run.inputs.jsonl")).unwrap();
+    assert!(inputs.lines().map(parse).any(|event| event["kind"] == "drag"
+        && event["from"] == json!({"x":50.0,"y":40.0})
+        && event["to"] == json!({"x":140.0,"y":100.0})), "{inputs}");
+}
+
+#[test]
 fn given_a_focused_page_when_find_and_escape_are_pressed_then_search_opens_and_closes() {
     let page = r#"<!doctype html><button data-testid="transcript">Chat history</button>
         <input hidden data-testid="find" placeholder="Find in messages">

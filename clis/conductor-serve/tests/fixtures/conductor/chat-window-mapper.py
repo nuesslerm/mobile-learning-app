@@ -22,7 +22,10 @@ from threading import Thread
 from urllib.parse import urlsplit
 
 from fixture_process import run_fixture
-from model_fixture import ACCOUNT, approval_preferences, configure_model_favorites, organization_response
+from model_fixture import (
+    ACCOUNT, approval_preferences, codex_loadout_favorites, configure_model_favorites,
+    organization_response, verify_loadout_state,
+)
 from queue_fixture import QUEUE_SETTINGS, verify_queue_delivery
 
 HERE = Path(__file__).resolve().parent
@@ -182,6 +185,7 @@ def main():
     scenarios.add_argument("--workspace-fork", action="store_true")
     scenarios.add_argument("--claude-usage", action="store_true")
     scenarios.add_argument("--approval-settings", action="store_true")
+    scenarios.add_argument("--codex-loadout", choices=("select", "drag-add"))
     scenarios.add_argument("--terminal-attachment", action="store_true")
     scenarios.add_argument("--terra-default", action="store_true", help="send and reopen in a chat configured to default to Terra")
     scenarios.add_argument("--file-tree", action="store_true")
@@ -247,8 +251,10 @@ def main():
                 shutil.copy2(resources / "bin" / name, support / name)
         if args.message_menus:
             (agent / "message-menus").touch()
-        if args.terra_default:
+        if args.terra_default or args.codex_loadout:
             (agent / "verify-terra-default").touch()
+        if args.codex_loadout:
+            (agent / "verify-medium-effort").touch()
         if args.terminal_attachment:
             (agent / "terminal-attachment").touch()
             if args.current_terminal:
@@ -320,15 +326,16 @@ def main():
         ], {"C1_FIXTURE_EXEC_SECRET": shared_secret, "GIT_CONFIG_NOSYSTEM": "1", "PATH": os.pathsep.join((str(agent), env["PATH"]))})
         ready(executor, "executor", rb'"event"\s*:\s*"(attached)"')
         account_fixture = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Account))
-        account_fixture.model_favorites = args.claude_usage or args.approval_settings
+        account_fixture.model_favorites = args.claude_usage or args.approval_settings or bool(args.codex_loadout)
         account_thread = Thread(target=account_fixture.serve_forever, daemon=True)
         account_thread.start()
         stack.callback(account_fixture.shutdown)
         account_addr = f"127.0.0.1:{account_fixture.server_port}"
         if account_fixture.model_favorites:
-            second = ("claude", "sonnet-4-6") if args.claude_usage else ("codex", "gpt-5.6-terra")
-            configure_model_favorites(homes["native"], native_db, agent, f"http://{account_addr}",
-                                      [("codex", "gpt-5.6-sol"), second])
+            favorites = codex_loadout_favorites(args.codex_loadout)
+            if args.claude_usage:
+                favorites[1] = ("claude", "sonnet-4-6")
+            configure_model_favorites(homes["native"], native_db, agent, f"http://{account_addr}", favorites)
 
         native_token = secrets.token_hex(32)
         native_settings = {f"CONDUCTOR_APP_{kind}_DIR": str(homes["native"]) for kind in ("DATA", "CONFIG", "LOG")}
@@ -369,6 +376,8 @@ def main():
             workflow = "mapper-claude-usage"
         if args.approval_settings:
             workflow = "mapper-approval-settings"
+        if args.codex_loadout:
+            workflow = "mapper-codex-loadout"
         if args.terminal_attachment:
             workflow = "mapper-terminal-attachment"
         if args.file_tree:
@@ -394,6 +403,7 @@ def main():
             prepare.write_text(" && ".join(f"({expression})" for expression in prep))
         scripted_tabs = None
         scripted_workspaces = None
+        scripted_loadout = None
         for label in ("scripted", "reopened"):
             native, native_port = start_native("native-" + label)
             gateway, listener = gateway_at("gateway-" + label, native_port)
@@ -412,6 +422,8 @@ def main():
             environment = {**os.environ, "WF_CONDUCTOR_FIXTURE_QUOTA": quota}
             if args.terra_default:
                 environment["WF_CONDUCTOR_FIXTURE_CODEX_LABEL"] = "GPT-5.6 Terra"
+            if args.codex_loadout:
+                environment["WF_CONDUCTOR_FIXTURE_CODEX_LOADOUT"] = args.codex_loadout
             if args.terminal_attachment:
                 environment["SHELL"] = native_settings["SHELL"]
                 if args.current_terminal:
@@ -498,6 +510,16 @@ def main():
                 assert not missing.exists()
                 readme.rename(missing)
 
+            if args.codex_loadout:
+                loadout = verify_loadout_state(native_db, args.codex_loadout)
+                chats = open_tab_state(native_db, state, provider_turns=1)
+                with contextlib.closing(sqlite3.connect(state)) as db:
+                    turn, = (json.loads(value) for value, in db.execute("SELECT result FROM commands WHERE kind = 'turn'"))
+                assert turn["thread"] == chats[0] == loadout[0]
+                if label == "scripted":
+                    scripted_loadout = (loadout, chats)
+                else:
+                    assert scripted_loadout == (loadout, chats)
             if args.approval_settings:
                 assert approval_preferences(native_db) == {
                     "codex_tool_approval_policy": "default", "tool_approvals_enabled": "true",
@@ -569,6 +591,11 @@ def main():
             assert (agent / "turns.log").read_text().splitlines() == ["turn/start"]
             assert (agent / "terminal-snapshot.log").read_text().splitlines() == ["pwd"]
             print(json.dumps({"ok": True, "terminalAttachment": True, "providerTurns": 1,
+                              "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.codex_loadout:
+            assert (agent / "turns.log").read_text().splitlines() == ["turn/start"]
+            print(json.dumps({"ok": True, "codexLoadout": args.codex_loadout, "providerTurns": 1,
                               "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if args.approval_settings:

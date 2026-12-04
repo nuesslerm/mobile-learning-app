@@ -396,6 +396,15 @@ impl Device for BrowserDevice {
         self.client.call("swipe", json!({ "from": { "x": from.0, "y": from.1 }, "dx": to.0 - from.0, "dy": to.1 - from.1, "durationMs": duration_ms, "screen": true })).map(|_| ())
     }
 
+    fn drag(&self, from: (f64, f64), to: (f64, f64)) -> Result<(), String> {
+        self.client.call("drag", json!({
+            "from": {"x": from.0, "y": from.1},
+            "to": {"x": to.0, "y": to.1},
+            "steps": 20,
+            "stepDelayMs": 20,
+        })).map(|_| ())
+    }
+
     fn input_text(&self, text: &str) -> Result<(), String> {
         self.client.call("type", json!({ "ref": ":focus", "text": text, "atCaret": true, "human": true, "speed": harness_core::device::speed() })).map(|_| ())
     }

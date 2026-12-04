@@ -123,3 +123,51 @@ def verify_approval_capture(rows):
         ["tool_approvals_enabled", "true"],
     ]:
         raise ValueError("Expected acknowledged Codex and Claude approval choices in order")
+
+def codex_loadout_favorites(mode):
+    sol = ("codex", "gpt-5.6-sol")
+    return [sol] if mode == "drag-add" else [sol, ("codex", "gpt-5.6-terra")]
+
+
+def verify_loadout_state(database, mode):
+    with contextlib.closing(sqlite3.connect(database)) as db:
+        favorites = db.execute(
+            "SELECT id,position,configuration FROM favorite_models WHERE organization_id=? ORDER BY position",
+            (MODEL_ORGANIZATION["id"],),
+        ).fetchall()
+        active, = (value for value, in db.execute("SELECT active_session_id FROM workspaces"))
+        sessions = db.execute("SELECT id, model, codex_thinking_level FROM sessions").fetchall()
+    models = [(pos, json.loads(configuration)["model"]) for _, pos, configuration in favorites]
+    if models != [(0, "gpt-5.6-sol"), (1, "gpt-5.6-terra")]:
+        raise ValueError("Expected the Sol and Terra loadout")
+    ids = tuple(favorite[0] for favorite in favorites)
+    if ids[0] != "00000000-0000-4000-8000-000000000200":
+        raise ValueError("The original Sol favorite was replaced")
+    if mode == "select" and ids[1] != "00000000-0000-4000-8000-000000000201":
+        raise ValueError("The original Terra favorite was replaced")
+    if len(sessions) != 2 or (active, "gpt-5.6-terra", "medium") not in sessions:
+        raise ValueError("Expected Terra at Medium in the existing active tab")
+    return active, ids
+
+
+def verify_loadout_capture(rows):
+    sessions = []
+    queries = []
+    for row in rows:
+        for step in row.get("steps", []):
+            payload = step.get("payload")
+            if step["dir"] != "c2s" or not isinstance(payload, dict) or payload.get("type") != "invoke":
+                continue
+            command, args = payload["cmd"], payload["args"]
+            if command == "plugin:sql|execute" and args["query"].startswith("INSERT INTO sessions"):
+                sessions.append(args["values"][0])
+            if command == "rpc_to_sidecar":
+                params = json.loads(args["line"]).get("params", {})
+                if params.get("type") == "query":
+                    queries.append(params)
+    if len(sessions) != 2 or len(set(sessions)) != 2 or len(queries) != 1:
+        raise ValueError("Expected two original chats and exactly one provider query")
+    query = queries[0]
+    if (query["id"] not in sessions or query["agentType"] != "codex" or query["options"]["model"] != "gpt-5.6-terra"
+            or "Send the two synthetic stream segments." not in query["prompt"]):
+        raise ValueError("The original chat did not request Terra with the fixture prompt")
