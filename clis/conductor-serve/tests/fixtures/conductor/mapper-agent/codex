@@ -166,6 +166,8 @@ def main():
                     checkouts[thread_id] = checkout
             send(id=request_id, result=result)
         elif method == "turn/start":
+            if (HOME / "verify-terra-default").exists():
+                assert params.get("model") == "gpt-5.6-terra", "The fixture turn must use Terra"
             if (HOME / "verify-medium-effort").exists():
                 assert params.get("effort") == "medium", "Expected selected Medium effort on turn/start"
             thread_id = params["threadId"]

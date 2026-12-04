@@ -227,6 +227,7 @@ def main():
     scenarios.add_argument("--claude-usage", action="store_true")
     scenarios.add_argument("--approval-settings", action="store_true")
     scenarios.add_argument("--terminal-attachment", action="store_true")
+    scenarios.add_argument("--terra-default", action="store_true", help="send and reopen in a chat configured to default to Terra")
     scenarios.add_argument("--file-tree", action="store_true")
     scenarios.add_argument("--file-mentions", action="store_true")
     scenarios.add_argument("--task-list", action="store_true")
@@ -290,6 +291,8 @@ def main():
                 shutil.copy2(resources / "bin" / name, support / name)
         if args.message_menus:
             (agent / "message-menus").touch()
+        if args.terra_default:
+            (agent / "verify-terra-default").touch()
         if args.terminal_attachment:
             (agent / "terminal-attachment").touch()
             if args.current_terminal:
@@ -314,6 +317,7 @@ def main():
             db.executemany("INSERT OR REPLACE INTO settings (key,value,created_at,value_changed_at,updated_at) VALUES (?, ?, datetime('now'), datetime('now'), datetime('now'))", [
                 ("codex_executable_path", str(agent / "codex")),
                 ("local_control_plane_enabled", "false"),
+                *([("default_model", "gpt-5.6-terra")] if args.terra_default else []),
                 *(QUEUE_SETTINGS.items() if args.queue_resume else []),
             ])
         env = {"PATH": os.environ["PATH"], "TMPDIR": str(folder), "WF_TEST_OUTPUT_DIR": str(folder)}
@@ -450,6 +454,8 @@ def main():
                        "--listener", listener, "--account-listener", account_addr, "--offscreen",
                        "--prepare-js", str(prepare), "--out", str(output / label)]
             environment = {**os.environ, "WF_CONDUCTOR_FIXTURE_QUOTA": quota}
+            if args.terra_default:
+                environment["WF_CONDUCTOR_FIXTURE_CODEX_LABEL"] = "GPT-5.6 Terra"
             if args.terminal_attachment:
                 environment["SHELL"] = native_settings["SHELL"]
                 if args.current_terminal:

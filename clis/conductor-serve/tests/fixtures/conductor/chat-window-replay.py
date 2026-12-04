@@ -163,7 +163,7 @@ def replay_prepare(url, workspace_prepare):
     """
 
 
-def seed_profile(fixture, repository, source, queue_resume, *, stream_turn=False):
+def seed_profile(fixture, repository, source, queue_resume, *, stream_turn=False, default_model=None):
     database = (fixture / "native/conductor.db").resolve(strict=True)
     if not database.is_relative_to(fixture.resolve()):
         raise ValueError("The trial database lies outside the disposable profile")
@@ -180,6 +180,8 @@ def seed_profile(fixture, repository, source, queue_resume, *, stream_turn=False
     }
     if stream_turn:
         settings["enterprise_data_privacy"] = "true"
+    if default_model is not None:
+        settings["default_model"] = default_model
     if queue_resume:
         settings.update(QUEUE_SETTINGS)
     with contextlib.closing(sqlite3.connect(database)) as db, db:
@@ -242,6 +244,7 @@ def run(mode, args, cassette, attempt=None):
     terminal_attachment = getattr(args, "terminal_attachment", False)
     terminal_current = getattr(args, "current_terminal", False)
     send_and_reopen = getattr(args, "send_and_reopen", False)
+    terra_default = getattr(args, "terra_default", False)
     stock_queue_scope = getattr(args, "stock_queue_scope", False)
     stock_claude_retry = getattr(args, "stock_claude_retry", False)
     stock_claude_queue = getattr(args, "stock_claude_queue", False)
@@ -275,7 +278,11 @@ def run(mode, args, cassette, attempt=None):
 
         stack.callback(cleanup)
         stream_turn = attempt is None and not (queue_resume or terminal_history or stock_claude_retry or stock_claude_queue or stock_mcp or assistant_fork)
-        seed_profile(fixture, repository, args.repository, queue_resume or composer or stock_claude_queue, stream_turn=stream_turn or assistant_fork)
+        model = {"default_model": "gpt-5.6-terra"} if terra_default else {}
+        seed_profile(fixture, repository, args.repository, queue_resume or composer or stock_claude_queue,
+                     stream_turn=stream_turn or assistant_fork, **model)
+        if terra_default:
+            (fixture / "native/fixture-agent/verify-terra-default").touch()
         if terminal_attachment:
             agent = fixture / "native/fixture-agent"
             (agent / "terminal-attachment").touch()
@@ -366,6 +373,8 @@ def run(mode, args, cassette, attempt=None):
         driver = []
         window = ["--offscreen"]
         environment = os.environ.copy()
+        if terra_default:
+            environment["WF_CONDUCTOR_FIXTURE_CODEX_LABEL"] = "GPT-5.6 Terra"
         if terminal_attachment:
             environment.update(SHELL="/bin/zsh", WF_CONDUCTOR_FIXTURE_STOCK_TERMINAL="1")
             if terminal_current:
@@ -822,7 +831,10 @@ def main():
     parser.add_argument("--seed-state", choices=DISCOVERY_SEEDS, default="empty", help="starting desktop state for discovery")
     parser.add_argument("--prior", type=Path, help="directory of previously published coverage indexes")
     parser.add_argument("--current-terminal", action="store_true", help="attach the active terminal screen with --terminal-attachment")
+    parser.add_argument("--terra-default", action="store_true", help="use Terra as the default model in --send-and-reopen")
     args = parser.parse_args()
+    if args.terra_default and not args.send_and_reopen:
+        parser.error("--terra-default requires --send-and-reopen")
     if args.current_terminal and not args.terminal_attachment:
         parser.error("--current-terminal requires --terminal-attachment")
     if args.seed_state != "empty" and not args.discover:
