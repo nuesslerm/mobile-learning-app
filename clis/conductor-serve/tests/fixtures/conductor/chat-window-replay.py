@@ -21,9 +21,11 @@ import composer_attachments_fixture as composer_attachments
 from claude_usage_fixture import verify_usage_capture, verify_usage_turns
 from discovery_checkpoints import ConductorState, FixtureState, checkpoints
 from discovery_coverage import merge_coverage, read_coverage, save_coverage, summarize_route
+import fixture_http
 from fixture_process import fixture_directory, renderer_input, run_fixture
 import issue_picker_fixture as issue_picker
 import linked_context_fixture as linked_context
+import snippet_fixture
 import todo_mention_fixture as todo_fixture
 import voice_fixture
 from loadout_share_fixture import LoadoutShare
@@ -85,7 +87,7 @@ class FixtureRequests(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "Accept, Conductor-Token, Content-Type, Authorization")
-        self.send_header("Access-Control-Allow-Methods", "OPTIONS, GET, POST")
+        self.send_header("Access-Control-Allow-Methods", "OPTIONS, GET, POST, PUT, DELETE")
         if body is not None:
             self.send_header("Content-Type", "application/json")
         self.end_headers()
@@ -95,7 +97,19 @@ class FixtureRequests(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send_fixture(204)
 
+    def do_PUT(self):
+        if self.server.snippets and self.server.snippets.handle(self, self.send_fixture):
+            return
+        self.send_fixture(404)
+
+    def do_DELETE(self):
+        if self.server.snippets and self.server.snippets.handle(self, self.send_fixture):
+            return
+        self.send_fixture(404)
+
     def do_GET(self):
+        if self.server.snippets and self.server.snippets.handle(self, self.send_fixture):
+            return
         if self.server.issue_provider and self.server.issue_provider.get(self, self.send_fixture):
             return
         if self.server.loadout_share and self.server.loadout_share.get(self, self.send_fixture):
@@ -133,6 +147,8 @@ class FixtureRequests(BaseHTTPRequestHandler):
                 self.send_fixture(409)
                 return
             self.send_fixture(204)
+            return
+        if self.server.snippets and self.server.snippets.handle(self, self.send_fixture):
             return
         if self.server.issue_provider and self.server.issue_provider.post(self, self.send_fixture):
             return
@@ -290,6 +306,7 @@ def workspace_outcome(database, repository, worktrees, pinned_commit):
 
 def run(mode, args, cassette, attempt=None):
     issues = getattr(args, "issue_picker", None)
+    snippets = getattr(args, "snippets", None)
     link_context = getattr(args, "linked_context", False)
     todo_mention = getattr(args, "todo_mention", False)
     voice = getattr(args, "voice", False)
@@ -403,6 +420,7 @@ def run(mode, args, cassette, attempt=None):
                 attachment_config, worktrees, fixture, cassette, generated_files=files,
             )
         server.model_favorites = model_favorites
+        server.snippets = snippet_fixture.Snippets(snippets, offline=mode == "replay") if snippets else None
         server.issue_provider = issue_picker.IssueProvider(issues, offline=mode == "replay") if issues else None
         server.restore_issue_branch = mode == "replay" and issues == "linear"
         server.loadout_share = LoadoutShare() if codex_loadout == "share" else None
@@ -416,9 +434,15 @@ def run(mode, args, cassette, attempt=None):
         address = f"127.0.0.1:{server.server_port}"
         account_origin = f"http://{address}"
         issue_origin = (
-            stack.enter_context(issue_picker.http_proxy(mode, args.out, account_origin))
+            stack.enter_context(fixture_http.proxy(mode, args.out, account_origin, "issue"))
             if issues in issue_picker.ISSUES else None
         )
+        snippet_origin = None
+        if snippets:
+            if snippets != "disabled":
+                snippet_origin = stack.enter_context(fixture_http.proxy(mode, args.out, account_origin, "snippet"))
+            snippet_fixture.configure(snippets, fixture / "native", fixture / "native/conductor.db",
+                                      fixture / "native/fixture-agent", account_origin)
         if model_favorites:
             agent = fixture / "native/fixture-agent"
             shutil.copy2(HERE / "mapper-agent/claude", agent)
@@ -432,6 +456,8 @@ def run(mode, args, cassette, attempt=None):
             if codex_loadout:
                 configure_loadout_provider(agent, codex_loadout)
         workspace_prepare = (HERE / "workspace-chat.js").read_text()
+        if snippets == "team":
+            workspace_prepare = f"((window.__wfShowAccountMenu = true) && ({workspace_prepare}))"
         if mode == "reference":
             bootstrap = (HERE / "chat-window-bootstrap.js").read_text()
             expression = f"({bootstrap}) && ({workspace_prepare})"
@@ -447,6 +473,9 @@ def run(mode, args, cassette, attempt=None):
                 rules = {**rules, "rules": [*rules["rules"], *TERMINAL_PATH_RULES]}
             if todo_mention:
                 rules = {**rules, "rules": [*rules["rules"], todo_fixture.TODO_PATH_RULE]}
+            if snippets:
+                rules = {**rules, "rules": [*rules["rules"],
+                                          {"kind": "volatile-string", "keys": {"launchPrefix": "<launch-time>"}}]}
             if file_tree:
                 from file_tree_fixture import ATTACHMENT_PATH_RULE
 
@@ -466,13 +495,13 @@ def run(mode, args, cassette, attempt=None):
             ]
             if terminal_attachment:
                 mode_options[-1] += f",/fixture/conductor/native/={fixture.resolve() / 'native'}/"
-        if assistant_fork or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments or issues or link_context or todo_mention or voice:
+        if assistant_fork or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments or issues or link_context or todo_mention or voice or snippets:
             composer_ready = (HERE / "mapper-composer-ready.js").read_text()
             expression = f"({expression}) && ({composer_ready})"
         if server.loadout_share:
             share = (HERE / "loadout-share.js").read_text()
             expression = f"({expression}) && ({share})"
-        if model_favorites and mode == "replay":
+        if (model_favorites or snippets) and mode == "replay":
             mode_options[-1] += f",{ACCOUNT_ALIAS}={account_origin}"
         if terminal_attachment:
             terminal_ready = (HERE / "terminal-attachment-ready.js").read_text()
@@ -489,6 +518,8 @@ def run(mode, args, cassette, attempt=None):
                 expression = composer_attachments.prepare_restore(expression, account_origin)
         if linked_config:
             expression = linked_context.prepare(expression, linked_config)
+        if snippet_origin:
+            expression = snippet_fixture.redirect(expression, account_origin, snippet_origin, snippets)
         if voice:
             expression = voice_fixture.prepare(expression)
         prepare = trial / "prepare.js"
@@ -528,6 +559,8 @@ def run(mode, args, cassette, attempt=None):
             script = HERE / "mapper-todo-mention-scripted.lua"
         if voice:
             script = HERE / "mapper-voice-scripted.lua"
+        if snippets:
+            script = HERE / "mapper-snippets-scripted.lua"
         driver = []
         window = ["--offscreen"]
         environment = os.environ.copy()
@@ -547,13 +580,16 @@ def run(mode, args, cassette, attempt=None):
             environment["WF_CONDUCTOR_FIXTURE_ATTACHMENTS_WAIT_RENAME"] = "1"
         if issues:
             environment["WF_CONDUCTOR_FIXTURE_ISSUE_PICKER"] = issues
-        if terminal_history or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments or issues or link_context or todo_mention or voice:
+        if terminal_history or send_and_reopen or terminal_attachment or model_favorites or file_tree or attachments or issues or link_context or todo_mention or voice or snippets:
             shell = trial / "shell"
             shell.mkdir(mode=0o700)
             (shell / ".zshrc").write_text("PROMPT='fixture%# '\nunset HISTFILE\n")
             environment["ZDOTDIR"] = str(shell)
         if stream_turn:
             environment["WF_CONDUCTOR_FIXTURE_QUOTA"] = "unavailable"
+        if snippets:
+            environment["WF_CONDUCTOR_FIXTURE_SNIPPETS"] = snippets
+            environment["WF_CONDUCTOR_FIXTURE_ONE_CHAT"] = "1"
         if attempt:
             environment = {name: os.environ[name] for name in
                            ("PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL", "DEVELOPER_DIR",
@@ -570,8 +606,10 @@ def run(mode, args, cassette, attempt=None):
             environment["WF_JOURNEY_PLANNER"] = stack.enter_context(planner(key, attempt))
             driver = ["--journey-driver", HERE / "agent_journey.py"]
         masks = f"{trial}=/fixture/trial,{args.repository.parent}=/fixture/reference"
-        if model_favorites:
+        if model_favorites or snippets:
             masks += f",{account_origin}={ACCOUNT_ALIAS}"
+        if snippets:
+            masks += f",ws://{address}=/fixture/snippet-websocket"
         if todo_mention:
             masks += f",{todo_fixture.encoded_masks(fixture)}"
         command = [
@@ -592,6 +630,10 @@ def run(mode, args, cassette, attempt=None):
                         HERE / "mapper-composer-attachments.mjs", fixture,
                         args.out / f"{mode}-attachment-inputs.jsonl", attachment_config,
                     ))
+                if snippets and snippets != "disabled":
+                    inputs = controller.enter_context(renderer_input(
+                        HERE / "mapper-snippets.mjs", fixture, args.out / f"{mode}-snippet-inputs.jsonl", snippets,
+                    ))
                 if voice:
                     inputs = controller.enter_context(renderer_input(
                         HERE / "mapper-voice.mjs", fixture, args.out / f"{mode}-voice-inputs.jsonl",
@@ -603,7 +645,7 @@ def run(mode, args, cassette, attempt=None):
                     ))
                 timeout = attempt.get("discovery", {}).get("seconds", 360) + 120 if attempt else 150
                 result = run_fixture(command, stdout=report, timeout=timeout, env=environment)
-                if (file_tree or attachments or issues or link_context or todo_mention or voice) and result.returncode:
+                if (file_tree or attachments or issues or link_context or todo_mention or voice or snippets) and result.returncode:
                     error = fixture / "native/fixture-agent/fixture-error.log"
                     if error.is_file():
                         print(error.read_text(), file=sys.stderr, end="")
@@ -631,7 +673,7 @@ def run(mode, args, cassette, attempt=None):
             (args.out / "outcome.json").write_text(json.dumps(outcome) + "\n")
         if stream_turn:
             turns = fixture / "native/fixture-agent/turns.log"
-            if mode == "reference" and not (codex_loadout or file_tree or attachments or issues or link_context) and turns.read_text().splitlines() != ["turn/start"]:
+            if mode == "reference" and not (codex_loadout or file_tree or attachments or issues or link_context or snippets) and turns.read_text().splitlines() != ["turn/start"]:
                 raise RuntimeError("The reference stream must use exactly one provider turn")
             if mode == "replay" and turns.exists():
                 raise RuntimeError("Offline stream replay invoked the fixture provider")
@@ -691,6 +733,12 @@ def run(mode, args, cassette, attempt=None):
                     if branch != issue_picker.LINEAR_BRANCH:
                         raise ValueError("The replayed issue branch did not reach the checkout")
                     proof["restoredBranch"] = branch
+            (args.out / f"{mode}-proof.json").write_text(json.dumps(proof) + "\n")
+        if snippets:
+            proof = snippet_fixture.verify_capture(cassette, snippets)
+            proof.update(server.snippets.verify())
+            proof.update(snippet_fixture.verify_turns(fixture / "native/fixture-agent",
+                                                      snippets if mode == "reference" else "disabled"))
             (args.out / f"{mode}-proof.json").write_text(json.dumps(proof) + "\n")
         if voice:
             proof = voice_fixture.verify_capture(cassette)
@@ -1106,6 +1154,7 @@ def main():
     modes.add_argument("--approval-settings", action="store_true", help="compare provider settings and saved approval choices")
     modes.add_argument("--codex-loadout", choices=LOADOUT_MODES, help="compare a Codex Terra favorite on stock and replay")
     modes.add_argument("--agent", action="store_true", help="record a headed workspace-chat attempt with OpenCode")
+    modes.add_argument("--snippets", choices=snippet_fixture.MODES)
     modes.add_argument("--voice", action="store_true", help="compare speech denial, cancellation and send")
     modes.add_argument("--todo-mention", action="store_true", help="verify the Todos mention reads the checkout file")
     modes.add_argument("--linked-context", action="store_true")
@@ -1165,7 +1214,7 @@ def main():
     run("reference", args, cassette)
     subprocess.run(["wf", "mimic", "verify", cassette, "--files"], check=True)
     if args.issue_picker in issue_picker.ISSUES:
-        issue_picker.verify_http("reference", args.out)
+        fixture_http.verify("reference", args.out, "issue")
     if args.terminal_history or args.stock_queue_scope or args.stock_claude_retry or args.stock_claude_queue or args.stock_mcp or args.stock_assistant_fork:
         return
     if args.terminal_attachment:
@@ -1190,12 +1239,25 @@ def main():
         issue_picker.prepare_replay(cassette, derived, secrets["conductor_api_token"])
         subprocess.run(["wf", "mimic", "verify", derived, "--files"], check=True)
         cassette = derived
+    if args.snippets:
+        if args.snippets != "disabled":
+            fixture_http.verify("reference", args.out, "snippet")
+        derived = args.out / "snippet-replay-cassette"
+        snippet_fixture.prepare_replay(cassette, derived, secrets["conductor_api_token"], args.snippets)
+        subprocess.run(["wf", "mimic", "verify", derived, "--files"], check=True)
+        cassette = derived
     replay = run("replay", args, cassette)
     if not replay["ok"] or replay["nativePort"] is not None or replay["replay"] != {"mismatchCount": 0, "upstreamConnections": 0}:
         raise RuntimeError("The chat window replay did not qualify")
     result = {"ok": True, "replay": replay["replay"]}
     if args.issue_picker in issue_picker.ISSUES:
-        result["issueHttp"] = issue_picker.verify_http("replay", args.out)
+        result["issueHttp"] = fixture_http.verify("replay", args.out, "issue")
+    if args.snippets and args.snippets != "disabled":
+        replay_http = fixture_http.verify("replay", args.out, "snippet")
+        reference_http = json.loads((args.out / "reference-snippet-http-proof.json").read_text())
+        if replay_http["http"]["matched"] != reference_http["http"] or replay_http["http"]["reused"]:
+            raise ValueError("Offline replay did not consume each recorded snippet exchange exactly once")
+        result["snippetHttp"] = replay_http
     if args.queue_resume:
         result["queueResume"] = {"interrupts": 1, "queuedTurns": 1, "sameThread": True}
     print(json.dumps(result))

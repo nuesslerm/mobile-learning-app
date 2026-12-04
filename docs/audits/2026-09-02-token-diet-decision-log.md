@@ -5232,3 +5232,9 @@ One local run per mode, no model calls. All three live and replay journeys passe
 ### 2026-12-04 — Compare Todos delivery and dictation callbacks
 
 One local run per mode, no model calls. The 11-input Todos case took 9.4 s on stock and 10.6 s offline. The dictation batch took 7.7 s on stock and 7.9 s offline for 14 inputs and one recorded shortcut. RCA dictation took 7.4 s plus 1.4 s to reopen both tabs. Keep denial, cancellation and send together so one provider check detects a stray dispatch. Keep the Todos test branch in a disposable local origin so the renderer can refresh it.
+
+### 2026-12-04 — Compare composer snippet availability and personal edits
+
+One local run per mode, zero planner calls. The disabled case passed seven inputs in 1.9 s on stock, 2.0 s offline and 2.0 s on RCA, plus 1.3 s for restart. The 43-input personal journey took 31.0 s on stock, 33.6 s offline and 32.5 s on RCA, plus 1.0 s for restart. Keep one personal flow covering create, edit, both sends and cancel-then-delete. The separate seven-exchange HTTP cassette preserves snippet responses without recording account sign-in traffic.
+
+One local team run per mode, zero planner calls. The 55-input journey took 34.6 s on stock, 46.1 s offline and 36.1 s on RCA, plus 1.3 s for restart. Keep one journey for the read-only, organization and keyboard variants. The team profile uses privacy settings on the synthetic repository to suppress external chat title generation. Offline consumed all 11 snippet exchanges exactly once.

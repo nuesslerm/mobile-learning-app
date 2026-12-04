@@ -6,7 +6,6 @@ from pathlib import Path
 import re
 import sqlite3
 import subprocess
-import time
 from urllib.parse import parse_qs, urlsplit
 
 from cassette_fixture import write_cassette
@@ -187,51 +186,6 @@ def prepare(source, origin, mode, github_repo=None, *, restore_branch=None):
               .replace("__LINEAR__", json.dumps(mode == "linear"))
               .replace("__GITHUB_REMOTE__", json.dumps(f"https://github.com/{REPO}.git")))
     return f"({source}) && ({script})"
-
-
-@contextlib.contextmanager
-def http_proxy(mode, output, upstream):
-    ready = output / f"{mode}-issue-http-ready.json"
-    cassette = output / "issue-http-cassette"
-    command = ["wf-mimic", "mimic", "proxy", "record", "--set", cassette, "--upstream", upstream]
-    if mode == "replay":
-        command = ["wf-mimic", "mimic", "proxy", "replay", cassette, "--fail-fast"]
-    command.extend(["--listen", "127.0.0.1:0", "--ready", ready])
-    with subprocess.Popen(command, stdout=subprocess.PIPE) as proxy:
-        try:
-            deadline = time.monotonic() + 15
-            while not ready.is_file():
-                if proxy.poll() is not None or time.monotonic() >= deadline:
-                    raise RuntimeError("The issue HTTP fixture proxy did not start")
-                time.sleep(0.05)
-            yield "http://" + json.loads(ready.read_text())["listen"]
-        finally:
-            if proxy.poll() is None:
-                proxy.terminate()
-            try:
-                stdout, _ = proxy.communicate(timeout=15)
-            except subprocess.TimeoutExpired:
-                proxy.kill()
-                proxy.communicate()
-                raise
-            if stdout:
-                summary = json.loads(stdout)
-                fields = ("ok", "http", "mismatch_count", "upstream_connections")
-                (output / f"{mode}-issue-http-proof.json").write_text(json.dumps({
-                    key: summary[key] for key in fields if key in summary
-                }) + "\n")
-
-
-def verify_http(mode, output):
-    proof = json.loads((output / f"{mode}-issue-http-proof.json").read_text())
-    observed = proof["http"] if mode == "reference" else proof["http"]["matched"]
-    if not proof["ok"] or not observed:
-        raise ValueError(f"Issue HTTP {mode} did not serve its recorded exchanges")
-    if mode == "replay" and (proof["mismatch_count"] or proof["upstream_connections"]):
-        raise ValueError("Issue HTTP replay had mismatches or contacted an upstream")
-    if mode == "reference":
-        subprocess.run(["wf", "mimic", "verify", output / "issue-http-cassette", "--files"], check=True)
-    return proof
 
 
 class IssueProvider:

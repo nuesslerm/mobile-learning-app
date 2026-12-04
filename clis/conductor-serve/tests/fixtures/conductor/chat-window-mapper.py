@@ -25,6 +25,7 @@ import composer_attachments_fixture as composer_attachments
 from fixture_process import renderer_input, run_fixture
 import issue_picker_fixture as issue_picker
 import linked_context_fixture as linked_context
+import snippet_fixture
 import todo_mention_fixture as todo_fixture
 import voice_fixture
 from loadout_share_fixture import LoadoutShare
@@ -46,7 +47,7 @@ class Account(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header('Access-Control-Allow-Origin','*')
         self.send_header('Access-Control-Allow-Headers','Accept, Conductor-Token, Content-Type, Authorization')
-        self.send_header('Access-Control-Allow-Methods','OPTIONS, GET, POST')
+        self.send_header('Access-Control-Allow-Methods','OPTIONS, GET, POST, PUT, DELETE')
         if body is not None:
             self.send_header('Content-Type','application/json')
         self.end_headers()
@@ -56,13 +57,23 @@ class Account(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self.reply(204)
 
+    def do_PUT(self):
+        if not (self.server.snippets and self.server.snippets.handle(self, self.reply)):
+            self.reply(404)
+
+    do_DELETE = do_PUT
+
     def do_POST(self):
+        if self.server.snippets and self.server.snippets.handle(self, self.reply):
+            return
         if self.server.issue_provider and self.server.issue_provider.post(self, self.reply):
             return
         if not (self.server.loadout_share and self.server.loadout_share.post(self, self.reply)):
             self.reply(404)
 
     def do_GET(self):
+        if self.server.snippets and self.server.snippets.handle(self, self.reply):
+            return
         if self.server.issue_provider and self.server.issue_provider.get(self, self.reply):
             return
         if self.server.loadout_share and self.server.loadout_share.get(self, self.reply):
@@ -207,6 +218,7 @@ def main():
     scenarios.add_argument("--codex-loadout", choices=LOADOUT_MODES)
     scenarios.add_argument("--terminal-attachment", action="store_true")
     scenarios.add_argument("--terra-default", action="store_true", help="send and reopen in a chat configured to default to Terra")
+    scenarios.add_argument("--snippets", choices=snippet_fixture.MODES)
     scenarios.add_argument("--voice", action="store_true", help="compare speech denial, cancellation and send")
     scenarios.add_argument("--todo-mention", action="store_true", help="verify the Todos mention reads the checkout file")
     scenarios.add_argument("--linked-context", action="store_true")
@@ -358,11 +370,14 @@ def main():
         account_fixture = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Account))
         account_fixture.model_favorites = args.claude_usage or args.approval_settings or bool(args.codex_loadout)
         account_fixture.issue_provider = issue_picker.IssueProvider(args.issue_picker) if args.issue_picker else None
+        account_fixture.snippets = snippet_fixture.Snippets(args.snippets) if args.snippets else None
         account_fixture.loadout_share = LoadoutShare() if args.codex_loadout == "share" else None
         account_thread = Thread(target=account_fixture.serve_forever, daemon=True)
         account_thread.start()
         stack.callback(account_fixture.shutdown)
         account_addr = f"127.0.0.1:{account_fixture.server_port}"
+        if args.snippets:
+            snippet_fixture.configure(args.snippets, homes["native"], native_db, agent, f"http://{account_addr}")
         if args.issue_picker:
             issue_picker.configure(args.issue_picker, homes["native"], native_db, agent)
         if account_fixture.model_favorites:
@@ -426,6 +441,8 @@ def main():
             workflow = "mapper-todo-mention"
         if args.voice:
             workflow = "mapper-voice"
+        if args.snippets:
+            workflow = "mapper-snippets"
         if args.file_mentions:
             workflow = "mapper-file-mentions"
         if args.task_list:
@@ -444,6 +461,8 @@ def main():
             if args.closed_transcript or args.message_menus or args.workspace_fork or args.task_list:
                 scripts.append(f"{workflow}.js")
             prep = [(HERE / name).read_text().strip() for name in scripts]
+            if args.snippets == "team":
+                prep.insert(0, "window.__wfShowAccountMenu = true")
             prepare.write_text(" && ".join(f"({expression})" for expression in prep))
         share_prepare = prepare
         if account_fixture.loadout_share:
@@ -476,7 +495,7 @@ def main():
             if args.tab_reset and label == "scripted":
                 journey = "workspace-chat.lua"
             controller = None
-            if (args.file_tree or args.file_mentions or args.composer_attachments or args.issue_picker == "plain" or args.voice) and label == "scripted":
+            if (args.file_tree or args.file_mentions or args.composer_attachments or args.issue_picker == "plain" or args.voice or args.snippets in ("personal", "team")) and label == "scripted":
                 controller = f"{workflow}.mjs"
             scripted_prepare = attachment_prepare if attachment_config else share_prepare
             command = [str(binaries / "wf"), "mimic", "conductor", "run", "mapper", str(fixture), str(HERE / journey),
@@ -484,6 +503,9 @@ def main():
                        "--prepare-js", str(scripted_prepare if label == "scripted" else prepare),
                        "--out", str(output / label)]
             environment = {**os.environ, "WF_CONDUCTOR_FIXTURE_QUOTA": quota}
+            if args.snippets:
+                environment["WF_CONDUCTOR_FIXTURE_SNIPPETS"] = args.snippets
+                environment["WF_CONDUCTOR_FIXTURE_ONE_CHAT"] = "1"
             if args.terra_default:
                 environment["WF_CONDUCTOR_FIXTURE_CODEX_LABEL"] = "GPT-5.6 Terra"
             if args.codex_loadout:
@@ -505,6 +527,8 @@ def main():
                         inputs = [attachment_config] if attachment_config else []
                         if args.issue_picker == "plain":
                             inputs = [issue_picker.GITHUB_URL]
+                        if args.snippets:
+                            inputs = [args.snippets]
                         input_driver = renderer.enter_context(renderer_input(
                             HERE / controller, fixture, output / f"{label}-renderer-inputs.jsonl", *inputs,
                         ))
@@ -550,9 +574,12 @@ def main():
                 else:
                     assert tabs == scripted_tabs
 
-            if args.linked_context or args.todo_mention or args.voice:
-                turns = 1 if args.todo_mention or args.voice else len(linked_context.PROMPTS)
-                tabs = open_tab_state(native_db, state, turns)
+            if args.linked_context or args.todo_mention or args.voice or args.snippets:
+                if args.snippets:
+                    turns = len(snippet_fixture.PROMPTS[args.snippets])
+                else:
+                    turns = 1 if args.todo_mention or args.voice else len(linked_context.PROMPTS)
+                tabs = open_tab_state(native_db, state, turns, chat_count=1 if args.snippets else 2)
                 if label == "scripted":
                     scripted_tabs = tabs
                 else:
@@ -650,6 +677,11 @@ def main():
             assert (agent / "turns.log").read_text().splitlines() == ["turn/start"]
             print(json.dumps({"ok": True, "taskList": True, "providerTurns": 1,
                               "reopenedAfterGatewayRestart": True}), flush=True)
+            return
+        if args.snippets:
+            proof = snippet_fixture.verify_turns(agent, args.snippets)
+            proof.update(account_fixture.snippets.verify())
+            print(json.dumps({"ok": True, **proof, "reopenedAfterGatewayRestart": True}), flush=True)
             return
         if args.linked_context or args.todo_mention or args.voice:
             active, _ = scripted_tabs

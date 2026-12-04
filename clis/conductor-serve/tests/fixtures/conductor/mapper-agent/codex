@@ -222,6 +222,8 @@ def main():
     message_menus = (HOME / "message-menus").exists()
     terminal_attachment = (HOME / "terminal-attachment").exists()
     file_tree = (HOME / "file-tree").exists()
+    snippet_config = HOME / "snippets.json"
+    snippets = json.loads(snippet_config.read_text()) if snippet_config.is_file() else None
     voice_config = HOME / "voice.json"
     voice = json.loads(voice_config.read_text()) if voice_config.is_file() else None
     todo_config = HOME / "todo-mention.json"
@@ -305,6 +307,14 @@ def main():
                 segments = [file_tree_reply(params, checkouts[thread_id])]
             elif issue:
                 segments = [issue_picker_reply(params, checkouts[thread_id], issue)]
+            elif snippets is not None:
+                log = HOME / "snippet-turns.jsonl"
+                index = len(log.read_text().splitlines()) if log.is_file() else 0
+                text = "\n".join(item["text"] for item in params["input"] if item["type"] == "text")
+                assert text.splitlines()[-1] == snippets[index], f"Unexpected snippet body for turn {index + 1}"
+                with log.open("a") as out:
+                    out.write(json.dumps({"prompt": snippets[index], "thread": params["threadId"]}) + "\n")
+                segments = [f"Fixture received snippet {index + 1}."]
             elif voice:
                 text = "\n".join(item["text"] for item in params["input"] if item["type"] == "text")
                 assert text.splitlines()[-1] == voice["transcript"]
