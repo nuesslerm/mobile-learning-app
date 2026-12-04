@@ -5318,3 +5318,7 @@ The direct goal and Goal picker commands finished concurrently in 25.78 s and 26
 ### 2026-12-04 — Qualify the managed simulator proxy setup command
 
 One setup help invocation took 0.20 s, the helper's scope and restore test took 0.10 s, and the two managed lifecycle flows took 2.94 s. All used zero planner calls. Require one setup for the selected Mac service and keep its HTTP and HTTPS recovery snapshot under root ownership. A non-interactive setup on the development Mac returned the expected authorization error. The live managed smoke check remains pending installation.
+
+### 2026-12-04 — Check the managed proxy service spelling
+
+Four local setup calls through a stubbed iOS adapter took 0.52 s total with zero planner calls. The default, `wifi` and the existing `Wi-Fi` spelling reached the same macOS service. A custom service name passed through unchanged. The two managed recovery flows took 2.88 s, including recording with `wifi` and restoring with `Wi-Fi` after a forced stop.

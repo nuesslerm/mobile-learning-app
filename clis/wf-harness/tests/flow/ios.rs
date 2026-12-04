@@ -213,7 +213,7 @@ fn given_the_ios_network_entry_when_started_from_another_directory_then_the_prox
         .unwrap();
 
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
-    assert!(String::from_utf8_lossy(&result.stdout).contains("{get,set,restore}"));
+    assert!(String::from_utf8_lossy(&result.stdout).contains("{setup,get,set,restore}"));
 }
 
 #[test]

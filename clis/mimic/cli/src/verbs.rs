@@ -129,7 +129,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         "proxy" => match rest.split_first() {
             Some((sub, more)) if sub == "setup" => {
                 let setup = parse_spec(more, &PROXY_SETUP)?;
-                let service = setup.val("service").unwrap_or("Wi-Fi");
+                let service = proxy_session_verb::mac_service_name(setup.val("service").unwrap_or("wifi"));
                 let mut command = std::process::Command::new("wf");
                 command.args(["ios", "proxy", "setup", "--service", service]);
                 if setup.flag("noninteractive") {

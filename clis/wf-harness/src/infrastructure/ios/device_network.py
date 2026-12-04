@@ -125,17 +125,19 @@ def setup(args):
 
 def managed_proxy(args):
     helper = "/Library/PrivilegedHelperTools/wf-mimic-ios-proxy.py"
+    service_flag = "wifi" if args.service.casefold() == "wi-fi" else args.service
+    setup_hint = f"Run wf mimic proxy setup --service {service_flag!r}"
     request = {"action": args.action, "service": args.service, "session": args.managed_session}
     if args.action == "set":
         request["address"] = args.address
     if not Path(helper).is_file():
-        raise ValueError(f"Run wf mimic proxy setup --service {args.service!r} to install the managed proxy helper")
+        raise ValueError(f"{setup_hint} to install the managed proxy helper")
     result = subprocess.run(["/usr/bin/sudo", "-n", "-k", "/usr/bin/python3", "-I", helper],
                             input=json.dumps(request), text=True, capture_output=True, timeout=100)
     if result.returncode:
         error = result.stderr.strip() or "macOS did not apply the proxy settings"
         if error.startswith("sudo:"):
-            error += f". Run wf mimic proxy setup --service {args.service!r}"
+            error += f". {setup_hint}"
         raise ValueError(error)
     return json.loads(result.stdout)
 

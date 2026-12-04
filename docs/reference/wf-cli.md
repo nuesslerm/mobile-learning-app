@@ -5630,11 +5630,13 @@ Exit 0 clean, 1 a connection failed, 2 a usage or environment error.
 Usage: wf mimic proxy setup [--service <Mac network service>] [--noninteractive]
 
 Install the managed simulator proxy helper on macOS. Setup needs administrator
-access once per Mac and authorized account and defaults to the Wi-Fi service.
+access once per Mac and authorized account. The default `wifi` selects the macOS
+Wi-Fi service. You can also pass a custom macOS network service name.
 The helper changes HTTP and HTTPS settings only on the selected network service.
 It accepts loopback proxy addresses and restores only its own protected snapshot.
 
-Use the same service with --proxy-service for managed record, replay, and restore.
+Use `--proxy-service wifi` for managed record, replay, and restore on Wi-Fi.
+For a custom service, use its name in setup and in those commands.
 These commands reuse the installed helper without asking for a password.
 On hosted macOS CI, use --noninteractive when the runner already has sudo access.
 
