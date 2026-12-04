@@ -1750,6 +1750,8 @@ jobs:
           wf android start-device --provider redroid --expo-go | tee "$RUNNER_TEMP/redroid-performance/device.json"
       - name: Measure Tamil Review
         shell: bash
+        env:
+          WF_REVIEW_REPORT_DIR: ${{ runner.temp }}/redroid-performance/review
         run: |
           base=$(jq -er '.served.url | sub("^https://"; "exp://") + "/--"' "$RUNNER_TEMP/eas-pointer/latest-$WF_NATIVE_UPDATE_BRANCH.json")
           wf perf frames --platform android --device "$WF_ANDROID_SERIAL" --url "$base" --journey tamil-review --json | tee "$RUNNER_TEMP/redroid-performance/frames.json"
