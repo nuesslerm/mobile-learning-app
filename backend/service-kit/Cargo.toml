@@ -28,6 +28,8 @@ rate-limit = ["dep:governor", "dep:tower_governor"]
 e2e = ["dep:reqwest", "dep:uuid"]
 # What each service's integration test uses to run its built binary as a black box: a free port, a temp dir, a clean environment.
 blackbox = ["dep:reqwest", "dep:tempfile"]
+# The traced outbound HTTP call (`.traced()` in place of `.send()`): one `http.client` span per request.
+outbound = ["dep:reqwest"]
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

@@ -3,6 +3,8 @@ pub mod blackbox;
 #[cfg(feature = "e2e")]
 pub mod e2e;
 pub mod heartbeat;
+#[cfg(feature = "outbound")]
+pub mod outbound;
 #[cfg(feature = "rate-limit")]
 pub mod rate_limit;
 pub mod secrets;
