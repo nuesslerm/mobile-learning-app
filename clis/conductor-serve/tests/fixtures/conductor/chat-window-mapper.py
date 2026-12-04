@@ -103,15 +103,15 @@ def tab_state(database):
         return active, closed_tabs
 
 
-def open_tab_state(database, state, provider_turns, approval_replies=0, cancels=0):
+def open_tab_state(database, state, provider_turns, approval_replies=0, cancels=0, chat_count=2):
     with contextlib.closing(sqlite3.connect(database)) as db:
         active, = (value for value, in db.execute("SELECT active_session_id FROM workspaces"))
         chats = {chat for chat, in db.execute("SELECT id FROM sessions WHERE NOT is_hidden AND closed_at IS NULL")}
-        assert db.execute("SELECT count(*) FROM sessions").fetchone() == (2,)
+        assert db.execute("SELECT count(*) FROM sessions").fetchone() == (chat_count,)
         if provider_turns == 0:
             assert db.execute("SELECT count(*) FROM session_messages").fetchone() == (0,)
     with contextlib.closing(sqlite3.connect(state)) as db:
-        expected = {"workspace": 1, "chat": 2}
+        expected = {"workspace": 1, "chat": chat_count}
         if provider_turns:
             expected["turn"] = provider_turns
         if cancels:
@@ -121,7 +121,7 @@ def open_tab_state(database, state, provider_turns, approval_replies=0, cancels=
         assert dict(db.execute("SELECT kind, count(*) FROM commands GROUP BY kind")) == expected
         mapped = {json.loads(result)["thread"]["id"] for result, in db.execute(
             "SELECT result FROM commands WHERE kind = 'chat'")}
-    assert len(chats) == 2 and chats == mapped and active in chats
+    assert len(chats) == chat_count and chats == mapped and active in chats
     return active, chats
 
 
@@ -513,7 +513,8 @@ def main():
             if args.codex_loadout:
                 loadout = verify_loadout_state(native_db, args.codex_loadout)
                 provider_turns = verify_loadout_turns(agent, args.codex_loadout)
-                chats = open_tab_state(native_db, state, provider_turns=provider_turns)
+                chats = open_tab_state(native_db, state, provider_turns=provider_turns,
+                                       chat_count=3 if args.codex_loadout == "reorder" else 2)
                 with contextlib.closing(sqlite3.connect(state)) as db:
                     threads = {json.loads(value)["thread"] for value, in db.execute("SELECT result FROM commands WHERE kind = 'turn'")}
                 assert chats[0] == loadout[0]

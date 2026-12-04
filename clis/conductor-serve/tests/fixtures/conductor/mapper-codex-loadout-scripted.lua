@@ -17,6 +17,42 @@ local function type_prompt(prompt)
   device:input_text(prompt)
 end
 
+if mode == "reorder" then
+  run_flow("Given a Sol draft and two saved favorites, when Terra becomes default, then a new Terra chat sends and Sol retains its draft", function()
+    device:assert_not_visible({text = "^Waiting for workspace$"}, {timeout = 30000})
+    type_prompt("Keep this Sol draft.")
+    device:tap_on(sol)
+    device:tap_on({text = "^Add models$"})
+    local sol_tile = "button[aria-label='Change agent (GPT-5.6 Sol)']"
+    local terra_tile = "button[aria-label='Change agent (GPT-5.6 Terra)']"
+    device:drag(center({css = terra_tile}), center({css = sol_tile}))
+    device:extended_wait_until({condition = function()
+      local badge = device:get_element({text = "^DEFAULT$"})
+      local tile = device:get_element({css = terra_tile})
+      return badge and tile and badge.bounds.left >= tile.bounds.left and badge.bounds.right <= tile.bounds.right
+    end})
+    device:tap_on({css = "button", text = "^Back$"})
+    local draft = {id = "composer-input", text = "^Keep this Sol draft[.]$"}
+    device:assert_visible(draft)
+    device:assert_visible(sol)
+    device:tap_on({css = "[role='tablist'] button[data-wf-chat-tap-ready]"})
+    device:assert_not_visible(draft)
+    device:assert_visible(terra)
+    type_prompt("Use the reordered Terra default.")
+    device:tap_on({id = "composer-send-button"})
+    local reply = {text = "^Fixture used the Terra default[.]$"}
+    device:assert_visible(reply, {timeout = 30000})
+    local chat = "div.contents:has(> button[role='tab'][aria-label^='Close chat'])"
+    device:tap_on({css = "[role='tablist'] :nth-child(2 of " .. chat .. ") > button[role='tab']"})
+    device:assert_visible(draft)
+    device:assert_visible(sol)
+    device:assert_not_visible(reply)
+    device:tap_on({css = "[role='tablist'] :nth-child(3 of " .. chat .. ") > button[role='tab']"})
+    device:assert_visible(reply)
+  end)
+  return
+end
+
 if mode == "replace-model" or mode == "replace-agent" or mode == "effort-fast" then
   local draft = {id = "composer-input", text = "^Keep this Sol draft[.]$"}
   local tile = {css = "button[aria-label='Change agent (GPT-5.6 Terra)']"}

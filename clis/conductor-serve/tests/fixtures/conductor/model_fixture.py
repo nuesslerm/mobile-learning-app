@@ -1,5 +1,6 @@
 """Seed and serve synthetic model favorites for the desktop fixture."""
 
+from collections import Counter
 import contextlib
 import json
 import shutil
@@ -138,8 +139,9 @@ LOADOUT_EDITS = {
     "replace-agent": {"agent": "claude", "model": "fable-5-2"},
     "effort-fast": {"agent": "codex", "model": "gpt-5.6-terra", "thinkingLevel": "high", "fastMode": True},
 }
-LOADOUT_MODES = ("select", "drag-add", "shortcut", "remove", *LOADOUT_EDITS)
+LOADOUT_MODES = ("select", "drag-add", "shortcut", "remove", "reorder", *LOADOUT_EDITS)
 LOADOUT_DRAFT = "Keep this Sol draft."
+REORDER_PROMPT = "Use the reordered Terra default."
 
 
 LOADOUT_SHORTCUT_TURNS = [
@@ -150,6 +152,12 @@ LOADOUT_SHORTCUT_TURNS = [
 
 def configure_loadout_provider(agent, mode):
     if mode in ("remove", "replace-agent"):
+        return
+    if mode == "reorder":
+        (agent / "loadout-turns.json").write_text(json.dumps([{
+            "model": "gpt-5.6-terra", "effort": "medium", "fast": False,
+            "prompt": REORDER_PROMPT, "reply": "Fixture used the Terra default.",
+        }]))
         return
     if mode in LOADOUT_EDITS:
         config = LOADOUT_EDITS[mode]
@@ -194,6 +202,16 @@ def verify_loadout_state(database, mode):
     edit = LOADOUT_EDITS.get(mode)
     if mode != "remove":
         expected.append((1, edit["model"] if edit else "gpt-5.6-terra"))
+    if mode == "reorder":
+        expected = [(0, "gpt-5.6-terra"), (1, "gpt-5.6-sol")]
+        ids = tuple(favorite[0] for favorite in favorites)
+        expected_chats = {("gpt-5.6-sol", "medium"): 2, ("gpt-5.6-terra", "medium"): 1}
+        if models != expected or ids != (TERRA_FAVORITE, SOL_FAVORITE):
+            raise ValueError("Reordering must keep the original favorites and put Terra first")
+        if Counter((model, effort) for _, model, effort in sessions) != expected_chats or (
+                active, "gpt-5.6-terra", "medium") not in sessions:
+            raise ValueError(f"Expected two original Sol tabs and a new active Terra tab: {sessions}")
+        return active, ids
     if models != expected:
         raise ValueError(f"Unexpected favorites after {mode}: {models}")
     ids = tuple(favorite[0] for favorite in favorites)
@@ -230,6 +248,14 @@ def verify_loadout_capture(rows, mode):
                 params = json.loads(args["line"]).get("params", {})
                 if params.get("type") == "query":
                     queries.append(params)
+    if mode == "reorder":
+        if len(sessions) != 3 or len(set(sessions)) != 3 or len(queries) != 1:
+            raise ValueError("Expected three original chats and one provider query")
+        query = queries[0]
+        if (query["id"] != sessions[-1] or query["agentType"] != "codex"
+                or query["options"]["model"] != "gpt-5.6-terra" or query["prompt"] != REORDER_PROMPT):
+            raise ValueError("The new tab did not send the fixture prompt on Terra")
+        return
     edit = LOADOUT_EDITS.get(mode)
     if edit:
         verify_edited_favorite(rows, edit)
