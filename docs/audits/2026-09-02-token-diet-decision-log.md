@@ -5136,3 +5136,7 @@ One pass over 11 open issues compared the live Markdown with the proposed task l
 ### Tamil Review local pointer diagnosis (2026-12-04)
 
 Three local iterations per skin agreed on two open commits and one screen and canvas render during Reveal. Tamagui recorded seven full-click commits, with hover, press, release and leave contributing 1, 2, 3 and 1. Orca recorded five, split 1, 1, 2 and 1. Direct activation recorded two and one commits respectively. Zero model calls were used. Keep the end-to-end tap as the headline and publish the input phases in its artifact so the extra interaction work can be traced to press and release.
+
+### 2026-12-04 — Capture configured and failed MCP status
+
+One stock run per state checked the popover and forced refresh through four browser inputs. The configured and error journeys took 2.7 s and 2.8 s in the browser harness, with two matched availability replies and zero provider turns per run. Both videos decoded and both sanitized local bundles passed readback. Keep the two fixtures separate so each native reply sequence can be checked against its own UI state.

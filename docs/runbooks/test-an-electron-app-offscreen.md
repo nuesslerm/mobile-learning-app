@@ -126,6 +126,8 @@ Run `chat-window-replay.py <seed> <repository> <out> --stock-claude-retry` to ca
 
 Run `chat-window-replay.py <seed> <repository> <out> --stock-claude-queue` for Stop and Resume in an established Sonnet 4.6 chat. The fixture checks one queued delivery and the exact message history in the original chat. The run report also records whether the follow-up used the original provider session.
 
+Run `chat-window-replay.py <seed> <repository> <out> --stock-mcp configured` and repeat in a fresh output directory with `--stock-mcp error`. Both start with an idle Codex chat. The fixture checks the visible MCP popover before and after Refresh, both matching native status replies, and zero provider turns. `outcome.json` records those counts beside the verified cassette and browser recording.
+
 ## Verify a stock fork from a checkpoint
 
 Copy the checkpoint helpers from the same signed Conductor bundle used to prepare the disposable profile. They belong in the fixture's renderer support directory.

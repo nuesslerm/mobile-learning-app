@@ -43,6 +43,8 @@ def main():
     if "app-server" not in sys.argv:
         raise SystemExit("Expected the fixture app-server command")
 
+    mcp_mode_file = HOME / "mcp-status-mode"
+    mcp_mode = mcp_mode_file.read_text() if mcp_mode_file.exists() else None
     turn_id = None
     reply = None
     model = {
@@ -69,7 +71,19 @@ def main():
         method = request["method"]
         request_id = request["id"]
         params = request.get("params") or {}
-        if method in replies:
+        if method == "mcpServerStatus/list" and mcp_mode:
+            record(method)
+            if mcp_mode == "error":
+                send(id=request_id, error={"code": -32000, "message": "Fixture MCP discovery failed"})
+            else:
+                server = {
+                    "name": "fixture-status",
+                    "serverInfo": {"name": "fixture-status", "version": "1.0.0"},
+                    "tools": {"ping": {"name": "ping", "inputSchema": {"type": "object"}}},
+                    "resources": [], "resourceTemplates": [], "authStatus": "unsupported",
+                }
+                send(id=request_id, result={"data": [server], "nextCursor": None})
+        elif method in replies:
             send(id=request_id, result=replies[method])
         elif method in ("thread/start", "thread/resume", "thread/read"):
             result = json.loads((HOME / "thread.json").read_text())
