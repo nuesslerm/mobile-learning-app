@@ -1,3 +1,4 @@
+import { tracedFetch } from '@lib/tracing';
 import type { ChatImageFile, ImageActions } from '../domain/imageActions';
 
 export async function imageActionsFor(image: ChatImageFile, signal: AbortSignal): Promise<ImageActions> {
@@ -6,7 +7,7 @@ export async function imageActionsFor(image: ChatImageFile, signal: AbortSignal)
   let prepared: File | undefined;
   async function readFile() {
     if (prepared) return prepared;
-    const response = await fetch(image.uri, {signal});
+    const response = await tracedFetch(image.uri, {signal});
     if (!response.ok) throw new Error('Image download failed.');
     return new File([await response.blob()], name, { type: mimeType });
   }

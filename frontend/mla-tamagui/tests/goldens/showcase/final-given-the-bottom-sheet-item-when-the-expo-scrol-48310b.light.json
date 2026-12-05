@@ -9,8 +9,8 @@
   },
   "screen": {
     "width": 393,
-    "height": 893,
-    "page_height": 893
+    "height": 898,
+    "page_height": 898
   },
   "summary": {
     "testids": [
@@ -61,12 +61,12 @@
     "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nDesign system\nApp\nOrca\nBrowse components\nOverlays\nBottom sheet\nApp\nTwo snap points\nCompact sheet\nKeep the page interactive\nScrolling body\nWith a text field\nExpo UI\nTwo snap points\nCompact sheet\nScrolling body\nWith a text field\nExpo supports an interactive sheet background on iOS."
   },
   "timings": {
-    "render_ms": 201
+    "render_ms": 214
   },
   "name": "showcase/final-given-the-bottom-sheet-item-when-the-expo-scrol-48310b.light",
   "image": {
     "width": 360,
-    "height": 818
+    "height": 823
   },
   "tolerance": {
     "threshold": 0.1,

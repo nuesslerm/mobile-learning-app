@@ -9,8 +9,8 @@
   },
   "screen": {
     "width": 393,
-    "height": 1336,
-    "page_height": 1336
+    "height": 1341,
+    "page_height": 1341
   },
   "summary": {
     "testids": [
@@ -56,12 +56,12 @@
     "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nDesign system\nApp\nOrca\nBrowse components\nOverlays\nGlass approval picker\nApproval mode\nApprove for me\nSelect approval mode for\\nevery new thread.\nLearn more\nAsk for approval\nAlways ask to edit external files and use\nthe internet\nApprove for me\nOnly ask for actions detected as\npotent"
   },
   "timings": {
-    "render_ms": 216
+    "render_ms": 218
   },
   "name": "showcase/final-given-the-glass-approval-picker-when-another-mo-6a39ad.dark",
   "image": {
     "width": 360,
-    "height": 1224
+    "height": 1228
   },
   "tolerance": {
     "threshold": 0.1,

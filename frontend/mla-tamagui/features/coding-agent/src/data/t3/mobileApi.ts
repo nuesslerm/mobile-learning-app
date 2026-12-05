@@ -1,3 +1,4 @@
+import { tracedFetchInternal } from '@lib/tracing';
 import { authorization, HttpError, json } from './http';
 import { checkoutPullRequest, checkoutBranches, checkoutFile, checkoutChanges, checkoutCommit, checkoutHistory, CheckoutHeadChanged } from '../../domain/checkoutHistory';
 import { checkoutRow, checkoutSessions, desktopAgents, homeSummary, workspaceCatalog, workspaceStatuses } from '../../domain/workspaceCatalog';
@@ -147,7 +148,7 @@ export function createT3MobileApi(): T3MobilePort {
       return checkoutBranches.parse(await json(endpoint(pair.endpoint), path, { headers: authorization(pair), signal }));
     },
     async switchCheckoutBranch(pair, id, branch, signal) {
-      const response = await fetch(endpoint(pair.endpoint) + '/api/mobile/source-control/branches', {
+      const response = await tracedFetchInternal(endpoint(pair.endpoint) + '/api/mobile/source-control/branches', {
         method: 'POST',
         headers: { ...authorization(pair), 'Content-Type': 'application/json' },
         body: JSON.stringify({ checkout: id, branch }),

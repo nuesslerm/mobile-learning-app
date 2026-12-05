@@ -10,7 +10,7 @@
   "screen": {
     "width": 393,
     "height": 1704,
-    "page_height": 2325
+    "page_height": 2330
   },
   "summary": {
     "testids": [
@@ -78,7 +78,7 @@
     "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nDesign system\nApp\nOrca\nBrowse components\nBasics\nText\nApp\nHeading 1\nHeading 2\nBody text\nMuted text\nSMALL LABEL\nExpo UI\nHeading 1\nHeading 2\nBody text\nChoose a component\nBasics\nText\nBadge\nButton\nIconButton\nIcon\nSeparator\nSpinner\nInputs\nTextField\nSwitch\nSegmentedControl\nChip\nLists and "
   },
   "timings": {
-    "render_ms": 236
+    "render_ms": 243
   },
   "name": "showcase/final-given-the-showcase-when-the-item-button-is-tapp-28e50a.dark",
   "image": {

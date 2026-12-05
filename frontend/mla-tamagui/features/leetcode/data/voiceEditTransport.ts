@@ -1,3 +1,4 @@
+import { tracedFetch } from '@lib/tracing';
 import { appConfig } from '@lib/app-config';
 import { Logger } from '@lib/logging';
 import {
@@ -91,7 +92,7 @@ async function appendAudioFile(
   let byteSize: number | 'unknown' = 'unknown';
   let blob: Blob | undefined;
   try {
-    const probe = await fetch(audioUri);
+    const probe = await tracedFetch(audioUri);
     blob = await probe.blob();
     byteSize = blob.size;
   } catch (err) {
@@ -162,7 +163,7 @@ async function postJson<T>(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let res: Response;
   try {
-    res = await fetch(
+    res = await tracedFetch(
       url,
       withTraceparent(
         url,

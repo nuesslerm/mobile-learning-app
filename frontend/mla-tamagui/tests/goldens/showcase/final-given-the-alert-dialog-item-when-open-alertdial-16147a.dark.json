@@ -58,7 +58,7 @@
     "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nDesign system\nApp\nOrca\nBrowse components\nOverlays\nAlertDialog\nApp\nOpen AlertDialog\nDelete everything?\nThis confirms the dialog renders through the skin wrapper.\nCancel\nDelete\nExpo UI\nNo Expo UI equivalent."
   },
   "timings": {
-    "render_ms": 201
+    "render_ms": 199
   },
   "name": "showcase/final-given-the-alert-dialog-item-when-open-alertdial-16147a.dark",
   "image": {

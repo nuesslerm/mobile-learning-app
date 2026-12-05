@@ -28,6 +28,7 @@
     "@lib/effects": "workspace:*",
     "@lib/keyboard": "workspace:*",
     "@lib/logging": "workspace:*",
+    "@lib/tracing": "workspace:*",
     "@lib/navigation": "workspace:*",
     "@lib/skin": "workspace:*",
     "@lib/tamagui-design-system": "workspace:*",

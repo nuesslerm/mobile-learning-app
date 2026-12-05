@@ -9,8 +9,8 @@
   },
   "screen": {
     "width": 393,
-    "height": 1062,
-    "page_height": 1062
+    "height": 1067,
+    "page_height": 1067
   },
   "summary": {
     "testids": [
@@ -65,12 +65,12 @@
     "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nDesign system\nApp\nOrca\nBrowse components\nOverlays\nBottom sheet\nApp\nTwo snap points\nCompact sheet\nKeep the page interactive\nScrolling body\nWith a text field\nCompact sheet\nA single height for a short message or a quick action.\nExpo UI\nTwo snap points\nCompact sheet\nScrolling body\nWith"
   },
   "timings": {
-    "render_ms": 209
+    "render_ms": 217
   },
   "name": "showcase/final-given-the-bottom-sheet-item-when-the-compact-ex-20937b.dark",
   "image": {
     "width": 360,
-    "height": 973
+    "height": 977
   },
   "tolerance": {
     "threshold": 0.1,

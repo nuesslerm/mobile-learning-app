@@ -8,3 +8,14 @@ export { chain } from './adapters/chain';
 export { logExporter } from './adapters/logExporter';
 export { memoryExporter, noopExporter } from './adapters/memoryExporter';
 export { otlpBody, otlpHttpExporter, type OtlpHttpOptions } from './adapters/otlp';
+export { routeOf } from './core/route';
+export { createTracedFetch, type TracedFetch, type TracedFetchDeps } from './adapters/tracedFetch';
+
+import { createTracedFetch } from './adapters/tracedFetch';
+import { tracer } from './core/registry';
+
+/** `fetch` and `fetchInternal` of the shared tracer and the global `fetch`: what every call site uses in place of a bare `fetch`. */
+export const { fetch: tracedFetch, fetchInternal: tracedFetchInternal } = createTracedFetch({
+  tracer,
+  fetch: (input, init) => fetch(input, init),
+});
