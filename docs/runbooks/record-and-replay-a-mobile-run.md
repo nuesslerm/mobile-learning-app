@@ -194,6 +194,12 @@ The transparent simulator run rebuilt the pinned Orca Mobile 0.0.68 source with 
 
 The signed run used the fixture's original loopback endpoint. The PF lease redirected two WebSocket upgrades and a separate HTTP health probe to Mimic. The record proxy bound its upstream connection to the lease's loopback alias. The validated cassette contains 435 encrypted frames in each direction and zero visible RPC method names. We closed the lease, stopped the fixture and read the same health response from offline replay with zero mismatches or upstream connections. The encrypted socket entries remained unused. The offline result is `run-4d7106a3846e9865`. The app, proxy and Appium listeners closed and the fixture state directory was removed.
 
+### Drive an owner's iPhone
+
+For live setup and troubleshooting, issue `wf ios` commands directly and choose each action from the current accessibility tree. Keep the Appium server and session running across commands on the selected app. Preserve the app and its state when changing focus. Avoid relaunch or session teardown between observations and actions. Use this approach for pairing, certificate installation and trust, Wi-Fi proxy setup, and restoration.
+
+Use the fuzzer once an isolated fixture and its completion criteria are ready. It drives the same harness to discover or replay repeatable feature journeys. For a Conductor chat test, it can open the fixture chat, send one prompt, and verify the reply and reopened history.
+
 ### Prepare Appium for a physical iPhone
 
 1. Connect the iPhone to the Mac over USB and confirm it appears in Xcode's **Devices and Simulators** window. The owner approves the trust prompt and enables Developer Mode if required. Record the hardware UDID from Xcode for the test session. [Appium device preparation](https://appium.github.io/appium-xcuitest-driver/latest/getting-started/device-setup/)
