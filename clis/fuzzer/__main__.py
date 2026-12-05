@@ -67,6 +67,8 @@ def _parse():
     run.add_argument("--candidate-text", required=True, action="append")
     run.add_argument("--command-trace", type=Path)
     run.add_argument("--max-actions", type=int, default=10)
+    run.add_argument("--min-actions", type=int, default=0,
+                     help="attempt this many exploratory actions before returning unmet when choices remain")
     add = queue.add_parser("add", parents=[socket])
     add.add_argument("goal")
     add.add_argument("--expect-text")
@@ -151,7 +153,7 @@ def main():
                 report.update(prompt_queue.serve(
                     args.socket, args.events, queued_driver, lambda goal, choices: _planner_choice(goal, choices, direct=True),
                     approved=args.candidate_text,
-                    command_trace=args.command_trace, max_actions=args.max_actions,
+                    command_trace=args.command_trace, max_actions=args.max_actions, min_actions=args.min_actions,
                 ))
                 report["ok"] = True
             else:

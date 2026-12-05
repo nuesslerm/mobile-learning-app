@@ -88,7 +88,7 @@ def _text(value, label):
     return value.strip()
 
 
-def _work(driver, choose, approved, max_actions, jobs, job, emit):
+def _work(driver, choose, approved, max_actions, jobs, job, emit, *, min_actions=0):
     _, goal, expected, command = job
     trace = CommandTrace(jobs.trace, [command] if command else []) if jobs.trace else None
     previous = []
@@ -106,7 +106,8 @@ def _work(driver, choose, approved, max_actions, jobs, job, emit):
                    "observedCommands": sorted(receipts)[-20:], "expectedText": expected,
                    "expectedCommand": command, "mimic": network}
         if autonomous:
-            selected, evidence = _choose_goal(choose, goal, choices, visible, receipts, context)
+            selected, evidence = _choose_goal(choose, goal, choices, visible, receipts, context,
+                                              allow_unmet=step >= min_actions or not choices)
             if evidence:
                 return {"outcome": "passed", "actions": step, "evidence": evidence,
                         "observedCommands": sorted(receipts), "mimic": network}
@@ -125,12 +126,14 @@ def _work(driver, choose, approved, max_actions, jobs, job, emit):
     return {"outcome": "condition-unmet", "actions": len(previous), "observedCommands": sorted(receipts), "mimic": network}
 
 
-def _choose_goal(choose, goal, choices, visible, receipts, context):
+def _choose_goal(choose, goal, choices, visible, receipts, context, *, allow_unmet=True):
     taps = {f"Tap {label}": (label, None) for label in choices}
     complete = {f"Finish with successful command {command}": (None, {"command": command, **receipts[command]})
                 for command in context["observedCommands"]}
     complete.update({f"Finish with visible label {label}": (None, {"text": label}) for label in visible})
-    options = {**taps, **complete, "Stop with goal unmet": (None, None)}
+    options = {**taps, **complete}
+    if allow_unmet:
+        options["Stop with goal unmet"] = (None, None)
     prompt = ("Select the next fixture step only from the offered choices. Choose a Finish option only "
               "if its evidence satisfies the goal.\n"
               + json.dumps({"goal": goal, "progress": context}))
@@ -140,9 +143,9 @@ def _choose_goal(choose, goal, choices, visible, receipts, context):
     return options[decision]
 
 
-def serve(endpoint, events, open_driver, choose, *, approved, command_trace=None, max_actions=10, ready=None):
-    if not approved or not 1 <= max_actions <= 30:
-        raise ValueError("Queue runner requires approved controls and an action limit of 1–30")
+def serve(endpoint, events, open_driver, choose, *, approved, command_trace=None, max_actions=10, min_actions=0, ready=None):
+    if not approved or not 1 <= max_actions <= 30 or not 0 <= min_actions <= max_actions:
+        raise ValueError("Queue runner requires approved controls and an action range within 0–30")
     jobs = _Jobs(command_trace)
     approved = tuple(dict.fromkeys(approved))
 
@@ -177,7 +180,7 @@ def serve(endpoint, events, open_driver, choose, *, approved, command_trace=None
                     jobs.set_active(job[0])
                     emit("started")
                     try:
-                        result = _work(driver, choose, approved, max_actions, jobs, job, emit)
+                        result = _work(driver, choose, approved, max_actions, jobs, job, emit, min_actions=min_actions)
                     except (DriverError, OSError, ValueError) as error:
                         result = {"outcome": "condition-unmet", "error": str(error)}
                     emit("finished", **result)

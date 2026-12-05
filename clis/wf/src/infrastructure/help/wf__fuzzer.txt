@@ -39,6 +39,8 @@ Give the completion condition in the goal text, for example "Find the
 control that invokes get_file_metadata". The model can finish when it cites
 a visible approved fixture label or a successful command in the live trace.
 Use --expect-text or --expect-command for an explicit deterministic check.
+With --min-actions N on the runner, the model can finish with evidence at
+any point. It can stop as unmet after N actions or once choices run out.
 
 Options:
   --device NAME       Attach to a provisioned device or browser session.

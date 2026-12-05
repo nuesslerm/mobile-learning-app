@@ -32,9 +32,11 @@ class PromptQueueTest(unittest.TestCase):
             receipt_option = "Finish with successful command get_file_metadata"
 
             def choose(goal, choices):
+                if receipt_option not in choices:
+                    self.assertNotIn("Stop with goal unmet", choices)
                 return receipt_option if receipt_option in choices else "Tap Files"
 
-            result = _work(Fixture(), choose, ["Files"], 2, jobs, job, lambda *_, **fields: None)
+            result = _work(Fixture(), choose, ["Files"], 2, jobs, job, lambda *_, **fields: None, min_actions=2)
             self.assertEqual((result["outcome"], result["actions"]), ("passed", 1))
             self.assertEqual(result["evidence"], {"command": "get_file_metadata", "connection": "c1", "request": "r1"})
             with self.assertRaisesRegex(DriverError, "must cite"):

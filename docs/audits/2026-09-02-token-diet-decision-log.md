@@ -5406,3 +5406,4 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 
 - Give the recorder an existing private run root. Each launch creates new output paths and publishes the ready receipt atomically. The 11-case TLS flow suite took 1.81 seconds and verified separate traces and sealed cassettes on successive recorder launches.
 - Use a direct, tool-free MiniMax API request for the queue's short next-action decisions. A minimal M3 decision returned in 0.70 seconds through the direct endpoint after the OpenCode planner hit its 30-second per-attempt limit on the phone queue. Keep explicit provider timeouts and validate the selected index before driving the device.
+- Allow an exploration minimum for prose goals while eligible controls remain. The 13-test fuzzer suite took 0.92 seconds. The command-goal case withheld the unmet option before the minimum and still accepted a verified receipt after one action.
