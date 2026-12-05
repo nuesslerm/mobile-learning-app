@@ -150,6 +150,7 @@ entry-bundle.txt
 
 opencode.json
 .mcp.json
+.agents/mcp_config.json
 # A plugin's .mcp.json is shipped content, not a generated per-machine file.
 !clis/*/.mcp.json
 .codex/config.toml

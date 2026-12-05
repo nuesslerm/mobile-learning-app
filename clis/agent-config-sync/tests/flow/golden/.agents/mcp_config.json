@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "demo": {
+      "args": [
+        "{ROOT}/mcp.js"
+      ],
+      "command": "node"
+    }
+  }
+}

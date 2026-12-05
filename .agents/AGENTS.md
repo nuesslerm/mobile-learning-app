@@ -75,7 +75,7 @@ reads that file at start instead of re-deriving everything.
 
 ## Cua Driver (desktop automation MCP)
 
-macOS only. `.agents/setup.sh` installs the pinned `cua-driver` into `.agents/tmp/bin` (the app itself lands in `/Applications/CuaDriver.app`); `mcps.json` wires `cua-driver mcp` for Claude, Codex and opencode. Antigravity has no sync target and reads only the user-global `~/.gemini/config/mcp_config.json`: merge `.agents/cua-driver.mcp.json` into it by hand. Grant Accessibility and Screen Recording once with `.agents/tmp/bin/cua-driver permissions grant`. Never run `cua-driver connect`, `mcp-config` or `skills install`: they write user-level configs.
+macOS only. `.agents/setup.sh` installs the pinned `cua-driver` into `.agents/tmp/bin` (the app itself lands in `/Applications/CuaDriver.app`); `mcps.json` wires `cua-driver mcp` for Claude, Codex, opencode and Antigravity. Antigravity (`agy`, which replaced Gemini CLI here) reads the generated `.agents/mcp_config.json` (gitignored, rendered from `mcps.json` by `clis/agent-config-sync`, `env` included) and `.agents/skills/` directly; leave `~/.gemini/` alone. Grant Accessibility and Screen Recording once with `.agents/tmp/bin/cua-driver permissions grant`. Never run `cua-driver connect`, `mcp-config` or `skills install`: they write user-level configs.
 
 ## Spawning Claude Code Remote sessions
 
