@@ -61,6 +61,31 @@ step_mise() {
   done
 }
 
+# Puts the node and pnpm that mise.toml pins first on PATH, installing them when mise lacks them: the shell's own node (Homebrew, a global mise one) would otherwise win and make the build cache refuse writes as tools-unpinned.
+# Claude Code reads CLAUDE_ENV_FILE and applies it to every later Bash call of the session.
+step_pinned_tools() {
+  local mise tool version dir dirs=""
+  mise=$(command -v mise || echo "$BIN/mise")
+  [ -x "$mise" ] || { warn "mise missing: pinned node and pnpm not selected"; return; }
+  for tool in node pnpm; do
+    version=$(pin "$tool")
+    [ -n "$version" ] || continue
+    dir=$("$mise" where "$tool@$version" 2>/dev/null || true)
+    if [ -z "$dir" ] || [ ! -d "$dir" ]; then
+      "$mise" install -y "$tool@$version" >/dev/null 2>&1 || { warn "mise install $tool@$version failed"; continue; }
+      dir=$("$mise" where "$tool@$version" 2>/dev/null || true)
+    fi
+    [ -n "$dir" ] && [ -d "$dir" ] || continue
+    [ -d "$dir/bin" ] && dir="$dir/bin"
+    dirs="$dirs${dirs:+:}$dir"
+  done
+  [ -n "$dirs" ] || return 0
+  export PATH="$dirs:$PATH"
+  if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
+    grep -qsF "# wf pinned tools" "$CLAUDE_ENV_FILE" || printf '# wf pinned tools\nexport PATH="%s:$PATH"\n' "$dirs" >>"$CLAUDE_ENV_FILE"
+  fi
+}
+
 # The agent-shell runbooks need ssh; rsync is kept for ad-hoc copies to the VM.
 step_apt() {
   local pkgs=()
@@ -192,7 +217,7 @@ step_agent_config() {
 }
 
 if [ "${DOCKER_BUILD:-}" != true ]; then
-  step_apt; step_mise
+  step_apt; step_mise; step_pinned_tools
   cache_config="$HOME/.config/wf/cache.json"
   if [ -z "${RUSTC_WRAPPER+x}" ] && command -v sccache >/dev/null 2>&1 &&
     { [ ! -e "$cache_config" ] || node -e 'process.exit(Number((require(process.argv[1]).sccache ?? "disk") !== "disk"))' "$cache_config"; }; then

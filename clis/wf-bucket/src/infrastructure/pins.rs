@@ -64,7 +64,7 @@ fn measured(root: &Path, path: Option<&OsStr>) -> Vec<Pin> {
         .collect()
 }
 
-/// `PATH` with the pinned node and pnpm that `mise` has installed first, for a machine whose shell runs other versions; none when every tool already matches or `mise` lacks the pinned one.
+/// `PATH` with the pinned node and pnpm that `mise` has installed first, for a machine whose shell runs other versions; none when every tool already matches or `mise` cannot provide the pinned one. A missing pinned version is installed first.
 /// Nx hashes `node --version` into each task, so the Nx runs of `wf` use this to replay and write the same cache entries as CI.
 pub fn pinned_path(root: &Path) -> Option<OsString> {
     let pinned = mise_pins(&std::fs::read_to_string(root.join("mise.toml")).unwrap_or_default());
@@ -75,7 +75,10 @@ pub fn pinned_path(root: &Path) -> Option<OsString> {
             if (Pin { tool: "", pinned: version.clone(), actual: installed(root, tool, None) }).ok() {
                 return None;
             }
-            let out = Command::new("mise").args(["where", &format!("{tool}@{version}")]).current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()).output().ok().filter(|o| o.status.success())?;
+            let spec = format!("{tool}@{version}");
+            let where_ = || Command::new("mise").args(["where", &spec]).current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()).output().ok().filter(|o| o.status.success());
+            // Install the pinned version when mise lacks it (a `where` of a missing one fails), then ask again.
+            let out = where_().or_else(|| Command::new("mise").args(["install", "-y", &spec]).current_dir(root).stdin(Stdio::null()).stdout(Stdio::null()).status().ok().filter(|s| s.success()).and_then(|_| where_()))?;
             let dir = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()).join("bin");
             dir.is_dir().then_some(dir)
         })
