@@ -1,5 +1,5 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
-import { Appearance, Platform, useColorScheme } from 'react-native';
+import { Appearance, Platform, useColorScheme, type ColorSchemeName } from 'react-native';
 
 /** The theme a device asks for; "system" follows the device's own setting. */
 export type AppearancePreference = 'system' | 'light' | 'dark';
@@ -22,16 +22,36 @@ export function useAppearancePreference(): AppearancePreferenceValue {
   return useContext(AppearancePreferenceContext);
 }
 
-function subscribeToSystemAppearance(changed: () => void) {
-  const subscription = Appearance.addChangeListener(changed);
-  return () => subscription.remove();
+// Static web exports render light; keep initial hydrateRoot (including lazy route chunks) on 'light' until
+// useSyncExternalStore attaches post-hydration listeners, so React commits real DOM style updates.
+let clientSubscribed = false;
+const webListeners = new Set<() => void>();
+let appearanceSub: ReturnType<typeof Appearance.addChangeListener> | null = null;
+
+function notifyWebListeners() {
+  for (const fn of webListeners) fn();
 }
 
-// Static web exports render light; hydrate those colors first so client styles reconcile to the browser scheme cleanly.
+function subscribeWebColorScheme(listener: () => void) {
+  webListeners.add(listener);
+  if (!appearanceSub) appearanceSub = Appearance.addChangeListener(notifyWebListeners);
+  if (!clientSubscribed) {
+    clientSubscribed = true;
+    queueMicrotask(notifyWebListeners);
+  }
+  return () => {
+    webListeners.delete(listener);
+  };
+}
+
+function getClientWebScheme(): ColorSchemeName {
+  return clientSubscribed ? (Appearance.getColorScheme() ?? 'light') : 'light';
+}
+
 const exportedScheme = () => 'light' as const;
 
 function useWebColorScheme() {
-  return useSyncExternalStore(subscribeToSystemAppearance, Appearance.getColorScheme, exportedScheme);
+  return useSyncExternalStore(subscribeWebColorScheme, getClientWebScheme, exportedScheme);
 }
 
 /** `useColorScheme()` that hydrates cleanly from static web exports before adopting the browser preference. */

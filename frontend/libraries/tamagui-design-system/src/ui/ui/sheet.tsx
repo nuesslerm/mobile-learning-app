@@ -9,7 +9,7 @@ import { useLifetime, useOnUnmount } from '@lib/effects';
 import { Logger } from '@lib/logging';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable, type GlassColorScheme } from 'expo-glass-effect';
 import type { ComponentRef, ReactNode } from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Keyboard,
   Platform,
@@ -145,6 +145,11 @@ export function SheetIsUp({ onUp }: { onUp?: () => void }) {
   return null;
 }
 
+function SheetMounted({ onClosed }: { onClosed: () => void }) {
+  useOnUnmount(onClosed);
+  return null;
+}
+
 function dismissKeyboard(content: ComponentRef<typeof View> | null) {
   const active = Platform.OS === 'web' && typeof document !== 'undefined' ? document.activeElement : null;
   // A field inside the opening sheet can autofocus before the sheet attaches.
@@ -256,13 +261,6 @@ export function Sheet({
   const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>(open ? 'open' : 'closed');
   if (open && phase !== 'open') setPhase('open');
   if (!open && phase === 'open') setPhase('closed');
-  const onClosedRef = useRef(onClosed);
-  onClosedRef.current = onClosed;
-  const lastPhase = useRef(phase);
-  useEffect(() => {
-    if (lastPhase.current !== 'closed' && phase === 'closed') onClosedRef.current?.();
-    lastPhase.current = phase;
-  }, [phase]);
   const landing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const handleClose = useCallback(() => {
     clearTimeout(landing.current);
@@ -411,6 +409,7 @@ export function Sheet({
       <View ref={contentRef} testID={testID} style={[styles.frame, contentStyle]}>
         {children}
         {open ? <SheetIsUp onUp={comeUp} /> : null}
+        {onClosed ? <SheetMounted onClosed={onClosed} /> : null}
       </View>
     </BottomSheet>
   );
