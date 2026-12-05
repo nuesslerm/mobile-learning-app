@@ -657,6 +657,8 @@ window.addEventListener('message', (event) => {
     }
     case 'blur':
       view?.contentDOM.blur();
+      // Android keeps drawing its caret handle over a blurred editor until the page's own selection is gone.
+      window.getSelection()?.removeAllRanges();
       break;
   }
 });
