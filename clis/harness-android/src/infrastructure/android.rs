@@ -32,7 +32,7 @@ fn adb_passthrough(rest: &[String]) -> i32 {
 
 /// `wf android`'s own verbs beside the command table's (`harness_core::device::device_api`): `wf check --dead-refs` checks each
 /// `wf android <verb>` it reads against both.
-pub const VERBS: &[&str] = &["adb", "hierarchy", "list-devices", "stack", "start-device", "stop-device", "test"];
+pub const VERBS: &[&str] = harness_core::device::device_api::ANDROID_VERBS;
 
 /// Verbs that are gone, each with why and what covers it (docs/plans/harness-api/spec.md, Dropped).
 pub(crate) const DROPPED: &[(&str, &str, &str)] = &[

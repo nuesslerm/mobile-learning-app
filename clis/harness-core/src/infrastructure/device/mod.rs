@@ -2,7 +2,7 @@
 //! over adb and its UI server, the browser over the browser daemon's `/call`, both in process.
 //!
 //! The command table (`api.rs`) and its dispatcher (`commands.rs`) hold the policy; the drivers do platform work only.
-pub mod device_api;
+pub use ::device_api;
 pub mod cli;
 pub mod commands;
 pub mod golden;

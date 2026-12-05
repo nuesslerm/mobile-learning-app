@@ -769,6 +769,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7cd812cc2bc1d69d4764bd80df88b4317eaef9e773c75226407d9bc0876b211c"
 
 [[package]]
+name = "device-api"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1134,6 +1141,7 @@ dependencies = [
  "base64 0.22.1",
  "cdp",
  "cli-http",
+ "device-api",
  "mime_guess",
  "mlua",
  "nix",
@@ -2152,6 +2160,7 @@ version = "0.1.0"
 dependencies = [
  "blob-cache",
  "cli-http",
+ "device-api",
  "harness-core",
  "harness-flow",
  "hex",

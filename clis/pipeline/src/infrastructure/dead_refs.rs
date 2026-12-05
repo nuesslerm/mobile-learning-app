@@ -55,15 +55,15 @@ fn goal(file: &str) -> bool {
 /// Whether `wf <noun> <verb>` routes: one of the noun's own verbs or a device command of the table.
 fn noun_verb(noun: &str, verb: &str) -> bool {
     let own = match noun {
-        "browser" => wf_harness::browser::VERBS,
-        _ => wf_harness::android::VERBS,
+        "browser" => device_api::BROWSER_VERBS,
+        _ => device_api::ANDROID_VERBS,
     };
-    own.contains(&verb) || wf_harness::device::device_api::by_verb(verb).is_some()
+    own.contains(&verb) || device_api::by_verb(verb).is_some()
 }
 
 /// `device:<name>` when the binder does not serve it (it is no command of the table), else None.
 fn device_method(name: &str) -> Option<String> {
-    use wf_harness::device::device_api as api;
+    use device_api as api;
     (!api::COMMANDS.iter().any(|c| c.surface != api::Surface::CliOnly && c.name == name)).then(|| format!("device:{name}"))
 }
 
