@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { memoryExporter } from '../adapters/memoryExporter';
-import { tracedPort } from './tracedPort';
+import { isTraced, tracedPort } from './tracedPort';
 import { createTracer } from './tracer';
 
 function setup() {
@@ -38,5 +38,23 @@ describe('tracedPort', () => {
     await expect(tracedPort(new Drafts(), 'code_drafts', tracer).fail()).rejects.toThrow('disk full');
 
     expect(exporter.spans.map((s) => [s.name, s.error])).toEqual([['db.code_drafts.fail', true]]);
+  });
+
+  it('given a bare port and a traced one, when asked, then only the traced one says so', () => {
+    const { tracer } = setup();
+    expect([isTraced(new Drafts()), isTraced(tracedPort(new Drafts(), 'd', tracer)), isTraced(undefined), isTraced(() => 1)]).toEqual([false, true, false, false]);
+  });
+
+  it('given a traced port, when a method is read twice, then it is the same function, so React sees a stable subscribe', () => {
+    const { tracer } = setup();
+    const drafts = tracedPort(new Drafts(), 'd', tracer);
+    expect(drafts.read).toBe(drafts.read);
+  });
+
+  it('given one port wrapped twice for the same store, when compared, then both are the same object', () => {
+    const { tracer } = setup();
+    const drafts = new Drafts();
+    expect(tracedPort(drafts, 'd', tracer)).toBe(tracedPort(drafts, 'd', tracer));
+    expect(tracedPort(drafts, 'other', tracer)).not.toBe(tracedPort(drafts, 'd', tracer));
   });
 });

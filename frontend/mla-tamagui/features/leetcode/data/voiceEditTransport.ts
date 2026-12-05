@@ -1,4 +1,4 @@
-import { tracedFetch } from '@lib/tracing';
+import { startHttpClientSpan, tracedFetch } from '@lib/tracing';
 import { appConfig } from '@lib/app-config';
 import { Logger } from '@lib/logging';
 import {
@@ -115,11 +115,14 @@ async function appendAudioFile(
  */
 function postFormXhr<T>(url: string, form: FormData, timeoutMs: number): Promise<Timed<T>> {
   const sentAt = Date.now();
+  const span = startHttpClientSpan('POST', url);
   return new Promise((resolve, reject) => {
+    // oxlint-disable-next-line mobile-learn/no-untraced-io -- fetch rejects this file part; the request is traced by hand through `span`
     const xhr = new XMLHttpRequest();
     xhr.open('POST', url);
     xhr.timeout = timeoutMs;
     xhr.onload = () => {
+      span.finish(xhr.status);
       if (xhr.status < 200 || xhr.status >= 300) {
         reject(new VoiceEditTransportError(xhr.status, String(xhr.responseText)));
         return;
@@ -131,8 +134,14 @@ function postFormXhr<T>(url: string, form: FormData, timeoutMs: number): Promise
         reject(new VoiceEditTransportError(0, err instanceof Error ? err.message : String(err)));
       }
     };
-    xhr.onerror = () => reject(new VoiceEditTransportError(0, 'Network request failed'));
-    xhr.ontimeout = () => reject(new VoiceEditTransportError(0, `No response after ${timeoutMs / 1000}s`));
+    xhr.onerror = () => {
+      span.finish(undefined);
+      reject(new VoiceEditTransportError(0, 'Network request failed'));
+    };
+    xhr.ontimeout = () => {
+      span.finish(undefined);
+      reject(new VoiceEditTransportError(0, `No response after ${timeoutMs / 1000}s`));
+    };
     xhr.send(form);
   });
 }

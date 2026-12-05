@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { memoryExporter } from '../adapters/memoryExporter';
+import { startHttpClientSpan } from './httpSpan';
 import { createTracer, toUnixNano } from './tracer';
 
 function harness() {
@@ -70,5 +71,19 @@ describe('tracer', () => {
   it('given fractional milliseconds, when converted, then the nanosecond string keeps the fraction without BigInt', () => {
     expect(toUnixNano(1700000000123.5)).toBe('1700000000123500000');
     expect(toUnixNano(1700000000123)).toBe('1700000000123000000');
+  });
+
+  it('given a request sent without fetch, when its span is finished with a status or none, then a 2xx is ok and a 5xx or no response is an error', () => {
+    const { tracer, exporter } = harness();
+
+    startHttpClientSpan('post', 'https://h/v1/audio/12345', tracer).finish(200);
+    startHttpClientSpan('post', 'https://h/v1/audio/12345', tracer).finish(503);
+    startHttpClientSpan('post', 'https://h/v1/audio/12345', tracer).finish(undefined);
+
+    expect(exporter.spans.map((s) => [s.name, s.error, s.attributes['http.response.status_code']])).toEqual([
+      ['http.client POST /v1/audio/{id}', false, 200],
+      ['http.client POST /v1/audio/{id}', true, 503],
+      ['http.client POST /v1/audio/{id}', true, undefined],
+    ]);
   });
 });

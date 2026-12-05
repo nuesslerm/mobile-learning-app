@@ -39,6 +39,25 @@
         ]
       }
     },
+    "mobbin": {
+      "default": {
+        "type": "remote",
+        "enabled": false,
+        "url": "https://api.mobbin.com/mcp"
+      },
+      "opencode": {
+        "type": "remote",
+        "enabled": true,
+        "url": "https://api.mobbin.com/mcp"
+      },
+      "claude": {
+        "type": "http",
+        "url": "https://api.mobbin.com/mcp"
+      },
+      "codex": {
+        "url": "https://api.mobbin.com/mcp"
+      }
+    },
     "basic-memory": {
       "default": {
         "type": "local",

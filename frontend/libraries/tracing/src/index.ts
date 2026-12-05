@@ -1,6 +1,6 @@
 export * from './core/contract';
 export { configureTracer, tracer } from './core/registry';
-export { tracedPort } from './core/tracedPort';
+export { isTraced, tracedPort } from './core/tracedPort';
 export { startScreenTrace, type ScreenTrace, type ScreenTraceDeps } from './core/screenTrace';
 export { durationMs, filtering } from './adapters/filtering';
 export { createTracer, toUnixNano, type TracerDeps } from './core/tracer';
@@ -12,6 +12,7 @@ export { logExporter } from './adapters/logExporter';
 export { memoryExporter, noopExporter } from './adapters/memoryExporter';
 export { otlpBody, otlpHttpExporter, type OtlpHttpOptions } from './adapters/otlp';
 export { routeOf } from './core/route';
+export { startHttpClientSpan } from './core/httpSpan';
 export { createTracedFetch, type TracedFetch, type TracedFetchDeps } from './adapters/tracedFetch';
 
 import { createTracedFetch } from './adapters/tracedFetch';
