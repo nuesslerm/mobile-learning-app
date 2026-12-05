@@ -59,7 +59,7 @@ fn facts(root: &Path, scope: Scope) -> WriteFacts {
             Some(1) => Some(false),
             _ => None,
         }) };
-    let tools = crate::infrastructure::pins::pins(root);
+    let tools = crate::infrastructure::pins::run_pins(root);
     let tool = |name: &str| tools.iter().find(|p| p.tool == name);
     let pinned = |name: &str| tool(name).map(|p| p.pinned.clone());
     let found = |name: &str| tool(name).map(|p| p.actual.clone()).filter(|version| !version.is_empty());

@@ -1,6 +1,7 @@
 //! The tools `mise.toml` pins that Nx puts in a task's hash, against what runs here: a run on other versions never shares a cache
 //! entry with the pinned ones, so the build cache refuses its writes.
-use std::path::Path;
+use std::ffi::{OsStr, OsString};
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 /// One tool `mise.toml` pins, against the version installed here.
@@ -33,8 +34,12 @@ pub fn mise_pins(text: &str) -> Vec<(String, String)> {
 }
 
 /// The version `<bin> --version` prints: `v24.13.1` (node), `11.5.2` (pnpm), `rustc 1.97.0 (...)` (rustc).
-fn installed(root: &Path, bin: &str) -> String {
-    let out = Command::new(bin).arg("--version").current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()).output().ok().filter(|o| o.status.success());
+fn installed(root: &Path, bin: &str, path: Option<&OsStr>) -> String {
+    let mut command = Command::new(bin);
+    if let Some(path) = path {
+        command.env("PATH", path);
+    }
+    let out = command.arg("--version").current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()).output().ok().filter(|o| o.status.success());
     let text = out.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
     let mut words = text.split_whitespace();
     let word = if bin == "rustc" { words.nth(1) } else { words.next() };
@@ -43,9 +48,54 @@ fn installed(root: &Path, bin: &str) -> String {
 
 /// The tools `mise.toml` pins that Nx puts in a task's hash (node, pnpm, and Rust when it is pinned), with what runs here.
 pub fn pins(root: &Path) -> Vec<Pin> {
+    measured(root, None)
+}
+
+/// The pins as a run through `wf` sees them: the same, with `pinned_path` first on `PATH`.
+pub fn run_pins(root: &Path) -> Vec<Pin> {
+    measured(root, pinned_path(root).as_deref())
+}
+
+fn measured(root: &Path, path: Option<&OsStr>) -> Vec<Pin> {
     let pinned = mise_pins(&std::fs::read_to_string(root.join("mise.toml")).unwrap_or_default());
     [("node", "node"), ("pnpm", "pnpm"), ("rust", "rustc")]
         .into_iter()
-        .filter_map(|(tool, bin)| pinned.iter().find(|(k, _)| k == tool).map(|(_, version)| Pin { tool, pinned: version.clone(), actual: installed(root, bin) }))
+        .filter_map(|(tool, bin)| pinned.iter().find(|(k, _)| k == tool).map(|(_, version)| Pin { tool, pinned: version.clone(), actual: installed(root, bin, path) }))
         .collect()
+}
+
+/// `PATH` with the pinned node and pnpm that `mise` has installed first, for a machine whose shell runs other versions; none when every tool already matches or `mise` lacks the pinned one.
+/// Nx hashes `node --version` into each task, so the Nx runs of `wf` use this to replay and write the same cache entries as CI.
+pub fn pinned_path(root: &Path) -> Option<OsString> {
+    let pinned = mise_pins(&std::fs::read_to_string(root.join("mise.toml")).unwrap_or_default());
+    let dirs: Vec<PathBuf> = ["node", "pnpm"]
+        .into_iter()
+        .filter_map(|tool| {
+            let version = &pinned.iter().find(|(k, _)| k == tool)?.1;
+            if (Pin { tool: "", pinned: version.clone(), actual: installed(root, tool, None) }).ok() {
+                return None;
+            }
+            let out = Command::new("mise").args(["where", &format!("{tool}@{version}")]).current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()).output().ok().filter(|o| o.status.success())?;
+            let dir = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()).join("bin");
+            dir.is_dir().then_some(dir)
+        })
+        .collect();
+    (!dirs.is_empty()).then(|| prefixed(dirs, std::env::var_os("PATH").unwrap_or_default()))
+}
+
+fn prefixed(dirs: Vec<PathBuf>, path: OsString) -> OsString {
+    let rest: Vec<PathBuf> = std::env::split_paths(&path).collect();
+    std::env::join_paths(dirs.into_iter().chain(rest)).unwrap_or(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_pinned_dirs_when_prefixed_then_they_come_first_and_the_old_path_follows() {
+        let joined = prefixed(vec![PathBuf::from("/pinned/bin")], OsString::from("/a:/b"));
+        let parts: Vec<PathBuf> = std::env::split_paths(&joined).collect();
+        assert_eq!(parts, vec![PathBuf::from("/pinned/bin"), PathBuf::from("/a"), PathBuf::from("/b")]);
+    }
 }

@@ -30,6 +30,9 @@ fn command(nx: &Path, root: &Path, target: &str, projects: &[String], parallel: 
         cmd.env("NX_VERBOSE_LOGGING", "true").env("NX_PERF_LOGGING", "true");
     }
     cmd.envs(env.iter().map(|(k, v)| (*k, v.as_str())));
+    if let Some(path) = wf_bucket::pins::pinned_path(root) {
+        cmd.env("PATH", path);
+    }
     cmd
 }
 
