@@ -28,16 +28,18 @@ segments first and uses the text planner for uncovered cases. New paths
 are promoted after verification in a fresh fixture. Each case reports
 replayed, passed-with-assistance, or condition-unmet.
 
-Queue run keeps one harness session open. Add submits a goal with a literal
-visible label, a successful command from --command-trace, or both. Steer gives
-the active goal a note for its next decision. Controls stay within the labels
-approved at startup. The events file receives ready, started, action, finished
+Queue run keeps one harness session open. Add submits a prose goal, optionally
+with a literal visible label or a successful command from --command-trace.
+Steer gives the active goal a note for its next decision. The events file
+receives ready, started, action, finished
 and stopped JSON lines. Stop drains the queue and closes the runner.
 Job start and finish carry the same epoch-millisecond clock as Mimic trace
 events, so one continuous recording can be correlated with multiple goals.
 Give the completion condition in the goal text, for example "Find the
 control that invokes get_file_metadata". The model can finish when it cites
 a visible approved fixture label or a successful command in the live trace.
+When the goal names a command such as get_file_metadata, completion requires
+that command's successful receipt. A screen label alone leaves the goal unmet.
 Use --expect-text or --expect-command for an explicit deterministic check.
 With --min-actions N on the runner, the model can finish with evidence at
 any point. It can stop as unmet after N actions or once choices run out.
