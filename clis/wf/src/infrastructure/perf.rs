@@ -77,6 +77,25 @@ fn seal(args: &[String]) -> Option<i32> {
                 1
             }
         }),
+        "open" => {
+            let [path] = options else { return None };
+            let outcome = || -> Result<bool, String> {
+                let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+                if !seal_filter::is_sealed(&bytes) {
+                    return Ok(false);
+                }
+                let (plain, reason) = seal_filter::smudge(Some(&ci_db::key()?), &bytes);
+                if let Some(reason) = reason {
+                    return Err(format!("{path}: {reason}"));
+                }
+                std::fs::write(path, plain).map_err(|e| format!("{path}: {e}"))?;
+                Ok(true)
+            };
+            Some(match outcome() {
+                Ok(opened) => { println!("{}", json!({ "ok": true, "path": path, "opened": opened })); 0 }
+                Err(error) => { println!("{}", json!({ "ok": false, "error": error })); 1 }
+            })
+        }
         "install" => {
             let parsed = parse_spec(options, &spec)?;
             let path = parsed.val("path").unwrap_or(frame_history::DATABASE);

@@ -5,3 +5,4 @@
 clis/*/bootstrap/**/*.js linguist-generated=true
 
 .agents/basic-memory.enc binary
+clis/app-bench/history.sqlite filter=wfseal -diff

@@ -223,3 +223,22 @@ fn given_app_sessions_when_the_screens_are_checked_then_a_budget_breach_or_a_reg
     let (code, empty) = check_screens(&root.join("none.sqlite"), root);
     assert_eq!((code, empty["checked"].clone()), (0, Value::from(0)), "{empty}");
 }
+
+#[test]
+fn given_a_sealed_and_a_plain_database_when_opened_then_the_sealed_one_becomes_plain_in_place_and_the_plain_one_is_left_alone() {
+    let tmp = tempfile::tempdir().unwrap();
+    let plain = b"SQLite format 3\0 rows rows".repeat(20);
+    let sealed = tmp.path().join("sealed.sqlite");
+    std::fs::write(&sealed, wf_bucket::seal_filter::clean(&[7; 32], &plain).unwrap()).unwrap();
+    let untouched = tmp.path().join("plain.sqlite");
+    std::fs::write(&untouched, &plain).unwrap();
+    let opts = RunOpts::default().env("CI_DB_KEY", &"07".repeat(32));
+
+    let opened = run_wf(&["perf", "seal", "open", sealed.to_str().unwrap()], &opts);
+    let left = run_wf(&["perf", "seal", "open", untouched.to_str().unwrap()], &opts);
+
+    assert_eq!((opened.exit_code, std::fs::read(&sealed).unwrap()), (0, plain.clone()), "{}", opened.stdout);
+    assert_eq!(serde_json::from_str::<Value>(opened.stdout.lines().last().unwrap()).unwrap()["opened"], true);
+    assert_eq!((left.exit_code, std::fs::read(&untouched).unwrap()), (0, plain));
+    assert_eq!(serde_json::from_str::<Value>(left.stdout.lines().last().unwrap()).unwrap()["opened"], false);
+}
