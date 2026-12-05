@@ -77,6 +77,8 @@ def _parse():
     add.add_argument("goal")
     add.add_argument("--expect-text")
     add.add_argument("--expect-command")
+    add.add_argument("--compose", help="exact synthetic text available as an iOS fixture action")
+    add.add_argument("--compose-anchor", metavar="LABEL", help="required fixture label when entering --compose")
     queue.add_parser("steer", parents=[socket]).add_argument("note")
     queue.add_parser("stop", parents=[socket])
     args = parser.parse_args()
@@ -86,6 +88,8 @@ def _parse():
         parser.error("set queue goal and optional checks with queue add")
     if args.verb == "queue" and args.queue_op == "run" and (args.fixture_anchor or args.ios_app_tree) and args.platform != "ios":
         parser.error("--fixture-anchor and --ios-app-tree require the iOS accessibility tree")
+    if args.verb == "queue" and args.queue_op == "add" and bool(args.compose) != bool(args.compose_anchor):
+        parser.error("--compose and --compose-anchor must be supplied together")
     return args
 
 
@@ -171,6 +175,8 @@ def main():
                         message["expectText"] = args.expect_text
                     if args.expect_command:
                         message["expectCommand"] = args.expect_command
+                    if args.compose:
+                        message["compose"] = {"text": args.compose, "anchor": args.compose_anchor}
                 elif args.queue_op == "steer":
                     message["note"] = args.note
                 report.update(prompt_queue.request(args.socket, message))

@@ -4,11 +4,53 @@ from pathlib import Path
 import tempfile
 from threading import Event, Thread
 import unittest
+from unittest.mock import patch
 
+from fuzzer.driver import HarnessDriver
 from fuzzer.prompt_queue import _Jobs, _work, request, serve
 
 
 class PromptQueueTest(unittest.TestCase):
+    def test_given_queued_message_actions_when_dismissing_then_no_row_action_is_pressed(self):
+        driver = HarnessDriver("wf", "ios", "fixture", ios_driver="appium")
+        tree = [
+            {"type": "XCUIElementTypeApplication", "visible": True,
+             "frame": {"x": 0, "y": 0, "width": 428, "height": 926}},
+            {"AXLabel": "Sheet Grabber", "visible": True, "enabled": True,
+             "frame": {"x": 165, "y": 775, "width": 98, "height": 24}},
+            {"AXLabel": "Queued message actions for: fixture text", "visible": True},
+        ]
+        with patch.object(driver, "_run") as call:
+            self.assertEqual(driver.dismiss_sheet(tree), "sheet-backdrop")
+        call.assert_called_once_with("tap-on", "--point", "214,388")
+
+    def test_given_fixture_text_when_the_fuzzer_composes_then_it_types_only_the_supplied_text_once(self):
+        class Fixture:
+            typed = []
+
+            def observe_for_path(self):
+                return [
+                    {"type": "XCUIElementTypeStaticText", "AXLabel": "Fixture", "visible": True, "enabled": True},
+                    {"type": "XCUIElementTypeTextView", "visible": True, "enabled": True,
+                     "frame": {"width": 100, "height": 20}, "AXValue": self.typed[-1][1] if self.typed else ""},
+                ]
+
+            def compose_fixture(self, anchor, text):
+                self.typed.append((anchor, text))
+                return "fixture-composer"
+
+        jobs = _Jobs(None)
+        jobs.accept({"op": "add", "goal": "Compose exactly the test input", "expectText": "test input",
+                     "compose": {"anchor": "Fixture", "text": "test input"}})
+        fixture = Fixture()
+        actions = []
+        result = _work(fixture, lambda goal, choices: choices[0], [], 2, jobs, jobs.pending.get_nowait(),
+                       lambda event, **fields: actions.append(fields) if event == "action" else None)
+        self.assertEqual((result["outcome"], result["actions"]), ("passed", 1))
+        self.assertEqual(fixture.typed, [("Fixture", "test input")])
+        self.assertEqual(actions[0]["inputMethod"], "fixture-composer")
+        self.assertNotIn("test input", str(actions))
+
     def test_given_fixture_anchor_when_the_tree_changes_then_the_model_discovers_controls_inside_it(self):
         def row(label, kind="XCUIElementTypeButton"):
             return {"AXLabel": label, "type": kind, "visible": True, "enabled": True}

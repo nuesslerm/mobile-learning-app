@@ -11,7 +11,7 @@ from time import time_ns
 from uuid import uuid4
 
 from .command_trace import CommandTrace
-from .driver import DriverError, literal_selector, visible_labels
+from .driver import DriverError, fixture_composer, literal_selector, visible_labels
 from .paths import PathStore
 from .tracing import GoalTrace, performance_endpoint
 
@@ -25,6 +25,8 @@ _MUTATING_CONTROL = re.compile(
 _IOS_CONTROLS = {"XCUIElementTypeButton", "XCUIElementTypeLink", "XCUIElementTypeMenuItem", "XCUIElementTypeTab"}
 _COMMAND_CUE = re.compile(r"\b(command|discover|find|invoke[sd]?|locate|rpc|websocket)\b", re.IGNORECASE)
 _COMMAND_NAME = re.compile(r"(?<![\w.])[A-Za-z][A-Za-z0-9]*(?:[_.][A-Za-z][A-Za-z0-9]*)+(?!\w|\.[A-Za-z])")
+_COMPOSE = "Enter the supplied fixture text"
+_DISMISS = "Dismiss presented sheet"
 
 
 def _read(stream):
@@ -72,15 +74,23 @@ class _Jobs:
                 self.accepting = False
                 self.pending.put(None)
                 return {"ok": True}
-            if op != "add" or not {"op", "goal"} <= message.keys() <= {"op", "goal", "expectText", "expectCommand"}:
+            if op != "add" or not {"op", "goal"} <= message.keys() <= {"op", "goal", "expectText", "expectCommand", "compose"}:
                 raise ValueError("Use add, steer an active goal, or stop")
             goal = _text(message["goal"], "Goal")
             expected = _text(message["expectText"], "Expected text") if "expectText" in message else None
             command = _text(message["expectCommand"], "Expected command") if "expectCommand" in message else None
             if command and (not self.trace or command == "<method>"):
                 raise ValueError("A named command requires a live Mimic command trace")
+            compose = None
+            if "compose" in message:
+                data = message["compose"]
+                if not isinstance(data, dict) or set(data) != {"anchor", "text"}:
+                    raise ValueError("Fixture text needs an exact anchor and text")
+                anchor = _text(data["anchor"], "Fixture anchor")
+                _text(data["text"], "Fixture text")
+                compose = anchor, data["text"]
             job = uuid4().hex
-            self.pending.put((job, goal, expected, command))
+            self.pending.put((job, goal, expected, command, compose))
             return {"ok": True, "job": job}
 
     def set_active(self, job):
@@ -123,7 +133,7 @@ def _fixture_controls(observation, labels, anchors, ios_app_tree, approved):
 
 def _work(driver, choose, approved, max_actions, jobs, job, emit, *, min_actions=0, fixture_anchors=(),
           ios_app_tree=None, describe_screen=None, trace_run=None):
-    _, goal, expected, command = job
+    _, goal, expected, command, compose = job
     trace = CommandTrace(jobs.trace, [command] if command else []) if jobs.trace else None
     previous = []
     seen = set()
@@ -139,11 +149,16 @@ def _work(driver, choose, approved, max_actions, jobs, job, emit, *, min_actions
             receipts = network.pop("matches", {})
         except (DriverError, OSError, ValueError) as error:
             return _unmet("observation-error", previous, visible, receipts, network, error=error)
-        if not autonomous and (not expected or expected in labels) and (not command or command in receipts):
+        if not autonomous and not compose and (not expected or expected in labels) and (not command or command in receipts):
             return {"outcome": "passed", "actions": step, "observedCommands": sorted(receipts), "mimic": network}
         discovered, tree = _fixture_controls(observation, labels, fixture_anchors, ios_app_tree, approved)
         visible = tuple(dict.fromkeys([*(label for label in approved if label in labels), *discovered]))
-        choices = [label for label in visible if step < max_actions and (visible, label) not in seen]
+        choices = [label for label in visible if label != "Sheet Grabber" and step < max_actions and (visible, label) not in seen]
+        if compose and step < max_actions and fixture_composer(observation, compose[0]):
+            choices.append(_COMPOSE)
+        if (tree is not None and "Sheet Grabber" in visible and getattr(driver, "dismiss_sheet", None)
+                and step < max_actions and (visible, _DISMISS) not in seen):
+            choices.append(_DISMISS)
         context = {"steering": jobs.recent_notes(), "recentActions": previous[-5:],
                    "observedCommands": sorted(receipts)[-20:], "expectedText": expected,
                    "expectedCommand": command, "mimic": network}
@@ -153,7 +168,7 @@ def _work(driver, choose, approved, max_actions, jobs, job, emit, *, min_actions
             context["accessibilityTree"] = tree
         exhausted = "action-limit" if step == max_actions else "no-eligible-controls"
         try:
-            if autonomous and (visible or receipts):
+            if autonomous and (choices or visible or receipts):
                 selected, evidence = trace_run.call("model", lambda: _choose_goal(
                     choose, goal, choices, visible, receipts, context, allow_unmet=step >= min_actions or not choices))
                 if evidence:
@@ -173,6 +188,17 @@ def _work(driver, choose, approved, max_actions, jobs, job, emit, *, min_actions
         selector = literal_selector(selected)
         try:
             screen = trace_run.call("screen_receipt", lambda: describe_screen(observation)) if describe_screen else {}
+            if selected == _COMPOSE and compose:
+                compose_method = trace_run.call("input", lambda: driver.compose_fixture(*compose))
+                compose = None
+                previous.append(selected)
+                emit("action", control=selected, inputMethod=compose_method, observedCommands=sorted(receipts), **screen)
+                continue
+            if selected == _DISMISS:
+                gesture = trace_run.call("gesture", lambda: driver.dismiss_sheet(observation))
+                previous.append(selected)
+                emit("action", control=selected, gestureMethod=gesture, observedCommands=sorted(receipts), **screen)
+                continue
             tap_observed = getattr(driver, "tap_observed", None)
             if tap_observed:
                 tap_method = trace_run.call("tap", lambda: tap_observed(selected, selector, observation))
@@ -199,7 +225,7 @@ def _unmet(reason, previous, visible, receipts, network, *, error=None, attempte
 
 
 def _choose_goal(choose, goal, choices, visible, receipts, context, *, allow_unmet=True):
-    taps = {f"Tap {label}": (label, None) for label in choices}
+    taps = {label if label in (_COMPOSE, _DISMISS) else f"Tap {label}": (label, None) for label in choices}
     requested = context.get("requestedCommands", ())
     ready = requested if all(command in receipts for command in requested) else ()
     commands = ready if requested else context["observedCommands"]

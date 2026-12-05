@@ -30,6 +30,16 @@ def literal_selector(label):
     return "^" + "".join(("\\" if char in special else "") + char for char in label) + "$"
 
 
+def fixture_composer(observation, anchor):
+    if not isinstance(observation, list) or anchor not in visible_labels(observation):
+        return None
+    fields = [row["frame"] for row in observation
+              if row.get("type") == "XCUIElementTypeTextView" and row.get("visible") and row.get("enabled")
+              and not any(row.get(key) for key in ("AXLabel", "AXValue", "AXUniqueId"))
+              and row.get("frame", {}).get("width", 0) > 0 and row["frame"].get("height", 0) > 0]
+    return fields[0] if len(fields) == 1 else None
+
+
 class HarnessDriver:
     def __init__(self, wf, platform, device, *, ios_driver=None):
         self.platform = platform
@@ -82,6 +92,34 @@ class HarnessDriver:
         if strategy not in ("id", "text"):
             raise DriverError("tap-on", "expected an id or text selector")
         return self._run("tap-on", f"--{strategy}", selector)
+
+    def compose_fixture(self, anchor, text):
+        frame = fixture_composer(self.observe_for_path(), anchor) if self.ios_driver == "appium" else None
+        if not frame:
+            raise DriverError("input-text", "The fixture anchor and unique empty composer must still be visible")
+        x, y = round(frame["x"] + frame["width"] / 2), round(frame["y"] + frame["height"] / 2)
+        self._run("tap-on", "--point", f"{x},{y}")
+        self._run("input-text", text)
+        return "fixture-composer"
+
+    def dismiss_sheet(self, observation):
+        grabs = [row["frame"] for row in observation
+                 if row.get("AXLabel") == "Sheet Grabber" and row.get("visible") and row.get("enabled")]
+        surfaces = [row["frame"] for row in observation
+                    if row.get("type") == "XCUIElementTypeApplication" and row.get("visible")]
+        if self.ios_driver != "appium" or len(grabs) != 1 or len(surfaces) != 1:
+            raise DriverError("swipe", "Expected one visible iOS sheet grabber and application")
+        grab, app = grabs[0], surfaces[0]
+        x, y = round(grab["x"] + grab["width"] / 2), round(grab["y"] + grab["height"] / 2)
+        if any(row.get("visible") and (row.get("AXLabel") or "").startswith("Queued message actions for: ")
+               for row in observation):
+            self._run("tap-on", "--point", f"{x},{round((app['y'] + grab['y']) / 2)}")
+            return "sheet-backdrop"
+        end = min(y + 250, round(app["y"] + app["height"]) - 16)
+        if end - y < 70:
+            raise DriverError("swipe", "The sheet has no room for a dismiss gesture")
+        self._run("swipe", f"{x},{y}", f"{x},{end}", "--duration", "100")
+        return "sheet-grabber"
 
     def tap_observed(self, label, selector, observation):
         if self.ios_driver == "appium" and isinstance(observation, list):
