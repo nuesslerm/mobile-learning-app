@@ -149,6 +149,7 @@ fn the_store_list_compiler_cache_is_opt_in_for_the_same_trusted_shards_and_runs_
     // Then those shards install sccache and hand wf the blob driver, instead of an archive or direct Azure
     assert!(job.contains("sccache-driver: ${{ env.INTEGRATION_SCCACHE_STORES == 'true' && 'blob' || fromJSON(inputs.cache_drivers).sccache }}"));
     assert!(job.contains("uses: ./.github/actions/install-sccache\n        if: env.INTEGRATION_SCCACHE_STORES == 'true'"));
+    assert!(job.contains("echo \"WF_BLOB_CACHE=on\" >> \"$GITHUB_ENV\""), "the blob shim is off at workflow level and these shards need it");
 }
 
 #[test]
