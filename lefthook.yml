@@ -30,6 +30,10 @@ pre-commit:
       # Built once before the parallel jobs run it: cargo re-links `debug/wf-lazy` on every `cargo run`, even a fresh one, so jobs that each ran it
       # raced, and one started a binary that was missing or being replaced (ENOENT, or a process stalled before `main`).
       run: cargo build -q --locked --manifest-path clis/Cargo.toml -p wf-lazy
+    # A checkout without node_modules (a fresh worktree) is installed here, once: left alone, every parallel job that runs pnpm installs it by itself
+    # (pnpm 11 installs before `pnpm run`; the service-architecture job alone took 138 s that way).
+    - name: install
+      run: '[ -d node_modules ] || pnpm install --prefer-offline --frozen-lockfile'
 
     - group:
         parallel: true
