@@ -13,7 +13,8 @@ SCHEMA = "fuzzer-segment/1"
 def normalize(platform, observation):
     if platform == "ios" and isinstance(observation, list):
         return [
-            {key: row[key] for key in ("AXUniqueId", "AXLabel", "type", "role", "enabled") if key in row}
+            {key: row[key] for key in ("AXUniqueId", "AXLabel", "type", "role", "enabled")
+             if key in row and (key not in ("AXUniqueId", "AXLabel") or row.get("type") != "XCUIElementTypeSecureTextField")}
             for row in observation if row.get("visible", True)
         ]
     def elements(rows):

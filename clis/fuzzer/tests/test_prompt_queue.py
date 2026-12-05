@@ -156,7 +156,7 @@ class PromptQueueTest(unittest.TestCase):
             results = []
             worker = Thread(target=lambda: results.append(serve(
                 endpoint, events, attach, choose,
-                approved=["Open workspace", "Open history", "Back"],
+                approved=["Open workspace", "Open history", "Back"], platform="android",
                 command_trace=trace,
                 ready=started,
             )), daemon=True)
@@ -180,4 +180,10 @@ class PromptQueueTest(unittest.TestCase):
             self.assertIn('"httpResponses": 1', model_goals[1])
             rows = [json.loads(line) for line in events.read_text().splitlines()]
             self.assertEqual([row["outcome"] for row in rows if row["event"] == "finished"], ["passed", "passed"])
+            actions = [row for row in rows if row["event"] == "action"]
+            self.assertEqual([row["selector"]["text"] for row in actions], taps)
+            for row in actions:
+                screen = json.loads((events.parent / row["screenTree"]).read_text())
+                self.assertEqual(row["screen"], row["observation"])
+                self.assertEqual(screen["elements"][0]["text"], row["control"])
             self.assertEqual(results, [{"processed": 2}])

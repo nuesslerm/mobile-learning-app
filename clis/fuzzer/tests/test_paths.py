@@ -5,7 +5,7 @@ import unittest
 from fuzzer.driver import DriverError
 from fuzzer.path_flow import record
 from fuzzer.replay import ReplayError, run as replay
-from fuzzer.paths import PathStore
+from fuzzer.paths import PathStore, normalize
 
 
 class Fixture:
@@ -32,6 +32,17 @@ def checkpoint(screen, text):
 
 
 class PathTest(unittest.TestCase):
+    def test_given_a_secure_ios_field_when_saving_a_screen_then_the_field_contains_no_secret(self):
+        observation = [
+            {"type": "XCUIElementTypeNavigationBar", "AXLabel": "Fixture", "visible": True},
+            {"type": "XCUIElementTypeSecureTextField", "AXLabel": "secret-label",
+             "AXUniqueId": "secret-id", "AXValue": "secret-value", "visible": True},
+        ]
+        self.assertEqual(normalize("ios", observation), [
+            {"type": "XCUIElementTypeNavigationBar", "AXLabel": "Fixture"},
+            {"type": "XCUIElementTypeSecureTextField"},
+        ])
+
     def test_given_a_saved_segment_when_a_new_fixture_reuses_it_then_only_its_steps_run(self):
         workspace = checkpoint("workspace", "New workspace")
         picker = checkpoint("picker", "Options")

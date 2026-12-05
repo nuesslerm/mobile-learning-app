@@ -12,6 +12,7 @@ from uuid import uuid4
 
 from .command_trace import CommandTrace
 from .driver import DriverError, literal_selector, visible_labels
+from .paths import PathStore
 
 
 _LIMIT = 8192
@@ -119,7 +120,8 @@ def _fixture_controls(observation, labels, anchors, ios_app_tree, approved):
     return tuple(controls), tree
 
 
-def _work(driver, choose, approved, max_actions, jobs, job, emit, *, min_actions=0, fixture_anchors=(), ios_app_tree=None):
+def _work(driver, choose, approved, max_actions, jobs, job, emit, *, min_actions=0, fixture_anchors=(),
+          ios_app_tree=None, describe_screen=None):
     _, goal, expected, command = job
     trace = CommandTrace(jobs.trace, [command] if command else []) if jobs.trace else None
     previous = []
@@ -166,12 +168,14 @@ def _work(driver, choose, approved, max_actions, jobs, job, emit, *, min_actions
         except (DriverError, OSError, ValueError) as error:
             return _unmet("planner-error", previous, visible, receipts, network, error=error)
         seen.add((visible, selected))
+        selector = literal_selector(selected)
         try:
-            driver.tap("text", literal_selector(selected))
+            screen = describe_screen(observation) if describe_screen else {}
+            driver.tap("text", selector)
         except (DriverError, OSError, ValueError) as error:
             return _unmet("driver-error", previous, visible, receipts, network, error=error, attempted=selected)
         previous.append(selected)
-        emit("action", control=selected, observedCommands=sorted(receipts))
+        emit("action", control=selected, selector={"text": selector}, observedCommands=sorted(receipts), **screen)
 
 
 def _unmet(reason, previous, visible, receipts, network, *, error=None, attempted=None):
@@ -205,12 +209,23 @@ def _choose_goal(choose, goal, choices, visible, receipts, context, *, allow_unm
     return options[decision]
 
 
-def serve(endpoint, events, open_driver, choose, *, approved, command_trace=None, max_actions=10, min_actions=0,
+def serve(endpoint, events, open_driver, choose, *, approved, platform=None, command_trace=None, max_actions=10, min_actions=0,
           fixture_anchors=(), ios_app_tree=None, ready=None):
     if not (approved or fixture_anchors or ios_app_tree) or not 1 <= max_actions <= 30 or not 0 <= min_actions <= max_actions:
         raise ValueError("Queue runner requires a control or discovery scope and an action range within 0–30")
     jobs = _Jobs(command_trace)
     approved = tuple(dict.fromkeys(approved))
+    screens = PathStore(events.with_name(f"{events.name}.screens"))
+
+    def describe_screen(observation):
+        digest = screens.observe(platform, observation)
+        name = None
+        if isinstance(observation, list) and platform == "ios":
+            name = next((row.get("AXLabel") or row.get("AXUniqueId") for row in observation
+                         if row.get("visible") and row.get("type") == "XCUIElementTypeNavigationBar"
+                         and (row.get("AXLabel") or row.get("AXUniqueId"))), None)
+        return {"screen": name or digest, "observation": digest,
+                "screenTree": f"{screens.directory.name}/observations/{digest}.json"}
 
     class Handler(StreamRequestHandler):
         def handle(self):
@@ -244,7 +259,8 @@ def serve(endpoint, events, open_driver, choose, *, approved, command_trace=None
                     emit("started")
                     try:
                         result = _work(driver, choose, approved, max_actions, jobs, job, emit,
-                                       min_actions=min_actions, fixture_anchors=fixture_anchors, ios_app_tree=ios_app_tree)
+                                       min_actions=min_actions, fixture_anchors=fixture_anchors, ios_app_tree=ios_app_tree,
+                                       describe_screen=describe_screen if platform else None)
                     except (DriverError, OSError, ValueError) as error:
                         result = {"outcome": "condition-unmet", "reason": "observation-error", "error": str(error)}
                     emit("finished", **result)

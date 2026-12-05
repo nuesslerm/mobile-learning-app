@@ -158,7 +158,7 @@ def main():
 
                 report.update(prompt_queue.serve(
                     args.socket, args.events, queued_driver, lambda goal, choices: _planner_choice(goal, choices, direct=True),
-                    approved=args.candidate_text,
+                    approved=args.candidate_text, platform=args.platform,
                     command_trace=args.command_trace, max_actions=args.max_actions, min_actions=args.min_actions,
                     fixture_anchors=args.fixture_anchor, ios_app_tree=args.ios_app_tree,
                 ))

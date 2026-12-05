@@ -52,6 +52,8 @@ including sheets and menus that replace the fixture marker. When an
 explicit workspace entry is supplied, use it for the workspace picker.
 An unmet result records its stop reason, attempted path, last eligible
 controls and Mimic evidence. The queue advances to the next goal.
+Each action records the selector, the pre-tap screen and a relative path
+to its saved accessibility or DOM observation.
 
 Options:
   --device NAME       Attach to a provisioned device or browser session.
