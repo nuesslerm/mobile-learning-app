@@ -166,6 +166,6 @@ export {
 } from './ui/ui/charts/TimeSeriesChart';
 
 export * from './core/theme';
-export { CompactHeader, CompactIconButton, CompactTabs, DenseActionRow, FloatingBar, FloatingSurface, SearchPill, compactColors, useCompactColors } from './ui/composites/compact-navigation';
+export { CompactHeader, CompactIconButton, CompactSchemeProvider, CompactTabs, DenseActionRow, FloatingBar, FloatingSurface, SearchPill, compactColors, useCompactColors } from './ui/composites/compact-navigation';
 export { SheetPager } from './ui/composites/sheet-pager';
 export { MarqueeLabel } from './ui/composites/marquee-label';

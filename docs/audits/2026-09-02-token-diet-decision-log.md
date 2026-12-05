@@ -5366,3 +5366,7 @@ One full-route console flow selected Case 3, tapped Add and verified that the ne
 ### 2026-12-05 — Run a feature's cases from verified or generated paths
 
 A local Chromium fixture generated and verified two distinct worktree-option paths in 25.56 s, using three text-planner decisions. A fresh run replayed both in 6.54 s with zero model calls. Renaming one control made the next run assist one case and replay the other, while removing the starting checkpoint made both cases report unmet conditions. Keep generated paths as candidates until a fresh replay passes, and retry one transient model timeout before reporting a finding.
+
+### 2026-12-05 — Trace every request, data call and screen into one local database
+
+A traced port costs 2.4 µs per call with batching and 6.1 µs without it on Node (200 000 calls each; a bare call is under 0.01 µs), mostly the random id; Hermes will be slower, still far below one AsyncStorage read. The production web export, driven through `e2e/app-routes.lua` in 12.1 s against the receiver, put 86 spans in the database: `ui.fcp` and `ui.lcp` for 15 screens plus `db.*` and `http.client` calls. The `screen-budgets` lefthook job ran in 102 s of a commit that staged its budget file (most of it the build) and checked 16 screen timings with no violation. The span-store merge and pruning took the committed database from 56 MB to 36 MB (9.6 MB compressed), well under the 90 MB sealed limit. Keep all of it; the log pipeline gets only screen timings, failures and calls over 100 ms because it has an ingest quota.

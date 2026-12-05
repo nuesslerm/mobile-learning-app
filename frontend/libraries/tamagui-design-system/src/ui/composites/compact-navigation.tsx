@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react-native';
-import type { ComponentRef, ReactNode, Ref } from 'react';
+import { createContext, useContext, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ChevronLeft, CircleX, Search, X } from '../../core/icons';
@@ -19,9 +19,13 @@ const lightColors: typeof darkColors = {
 /** The compact set's two palettes, for a caller that already knows the scheme. */
 export const compactColors = { light: lightColors, dark: darkColors };
 
+const CompactSchemeContext = createContext<'light' | 'dark' | null>(null);
+export const CompactSchemeProvider = CompactSchemeContext.Provider;
+
 /** The compact set's colors for the theme in effect where it is drawn: a subtree pinned to dark (the agent's own appearance) is dark, whatever the app's mode. */
 export function useCompactColors() {
-  return useThemeName().split('_').includes('dark') ? darkColors : lightColors;
+  const provided = useContext(CompactSchemeContext);
+  return useThemeName().split('_').includes('dark') || provided === 'dark' ? darkColors : lightColors;
 }
 
 export function FloatingSurface({ children, style, testID, tone = 'regular', interactive, tintColor, glass: wantsGlass = true }: {

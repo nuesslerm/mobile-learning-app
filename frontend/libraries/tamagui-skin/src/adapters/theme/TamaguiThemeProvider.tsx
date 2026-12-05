@@ -3,7 +3,7 @@ import {
   useAppearancePreference,
   useHydratedColorScheme,
 } from '@lib/skin';
-import { compactColors } from '@lib/tamagui-design-system';
+import { CompactSchemeProvider, compactColors } from '@lib/tamagui-design-system';
 import { Theme, useTheme } from '@lib/tamagui-design-system/primitives';
 import {
   getDefaultTheme,
@@ -35,11 +35,14 @@ export function TamaguiThemeProvider({ children }: { children: ReactNode }) {
     preference === 'system' ? themeMode : preference,
     system
   );
+  const resolvedScheme = name.endsWith('_dark') ? 'dark' : 'light';
   return (
     <Theme name={name}>
-      <SkinThemeBridge scheme={name.endsWith('_dark') ? 'dark' : 'light'} appearanceName={((activeThemeId && getPresetThemeById(activeThemeId)) || getDefaultTheme()).name}>
-        {children}
-      </SkinThemeBridge>
+      <CompactSchemeProvider value={resolvedScheme}>
+        <SkinThemeBridge scheme={resolvedScheme} appearanceName={((activeThemeId && getPresetThemeById(activeThemeId)) || getDefaultTheme()).name}>
+          {children}
+        </SkinThemeBridge>
+      </CompactSchemeProvider>
     </Theme>
   );
 }
