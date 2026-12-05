@@ -1042,6 +1042,8 @@ jobs:
             stores='s3://mla-sccache?endpoint=https://93139439d2cb4fccc37162d404fd4160.r2.cloudflarestorage.com&credential=r2,s3://mla-sccache?endpoint=https://s3.eu-central-003.backblazeb2.com&region=eu-central-003&credential=b2,azure://mybuildcache2026/sccache-cache'
             echo "BUILD_CACHE_READ_STORES=$stores" >> "$GITHUB_ENV"
             echo "BUILD_CACHE_WRITE_STORES=$stores" >> "$GITHUB_ENV"
+            # the workflow switches the blob shim off unless a driver is blob; these shards serve compiles through it
+            echo "WF_BLOB_CACHE=on" >> "$GITHUB_ENV"
           fi
       - uses: ./.github/actions/sccache-cache
         if: env.INTEGRATION_SCCACHE_AZURE != 'true' && env.INTEGRATION_SCCACHE_STORES != 'true'

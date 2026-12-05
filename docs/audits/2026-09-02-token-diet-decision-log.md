@@ -5370,3 +5370,13 @@ A local Chromium fixture generated and verified two distinct worktree-option pat
 ### 2026-12-05 — Trace every request, data call and screen into one local database
 
 A traced port costs 2.4 µs per call with batching and 6.1 µs without it on Node (200 000 calls each; a bare call is under 0.01 µs), mostly the random id; Hermes will be slower, still far below one AsyncStorage read. The production web export, driven through `e2e/app-routes.lua` in 12.1 s against the receiver, put 86 spans in the database: `ui.fcp` and `ui.lcp` for 15 screens plus `db.*` and `http.client` calls. The `screen-budgets` lefthook job ran in 102 s of a commit that staged its budget file (most of it the build) and checked 16 screen timings with no violation. The span-store merge and pruning took the committed database from 56 MB to 36 MB (9.6 MB compressed), well under the 90 MB sealed limit. Keep all of it; the log pipeline gets only screen timings, failures and calls over 100 ms because it has an ingest quota.
+
+### 2026-12-05 — Reuse a Mimic CA for one phone
+
+One local named-CA record and offline replay flow took 0.67 s. One existing disposable-CA flow took 0.75 s. Both used zero model calls. The named flow used two separate proxy processes and reused the first process's public certificate for the second HTTPS exchange after its source stopped. It verified owner-only key storage, zero replay mismatches, and zero upstream connections. Keep the named CA opt-in for runs restricted to a selected phone.
+
+## 2026-12-05 · Local Conductor chat startup
+
+- The fresh physical-iPhone fixture spent 156.4 seconds in the Claude SessionStart dispatcher. The bootstrap built release CLI binaries and pnpm reported 42.3 seconds installing 1,476 packages. The assistant replied about three seconds after the API request.
+- Decision: run config sync once through bootstrap. A local Conductor SessionStart reuses the four installed CLI executables when available. Explicit setup and sessions without a complete toolset retain the CLI bootstrap path.
+- Local benchmark (one run per branch, simulated CLI and Cargo): the reuse branch took 5.37 ms and started zero builds. Missing tools, explicit setup and a cloud session each selected the build branch in 5.55–5.99 ms. These measurements cover branch selection, while a cold dependency install still has its own cost. The hook-runtime unit suite passed 113 tests.

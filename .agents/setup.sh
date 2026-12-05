@@ -86,6 +86,12 @@ install_published_wf() {
 }
 
 step_wf() {
+  if [ "${1:-}" = --session-start ] && [ "${CONDUCTOR_IS_LOCAL:-}" = 1 ] &&
+     command -v wf >/dev/null && command -v t3-serve >/dev/null &&
+     command -v rca-exec >/dev/null && command -v wf-mimic >/dev/null; then
+    log "using installed wf tools"
+    return
+  fi
   if ! command -v wf >/dev/null 2>&1; then
     install_published_wf && return
     warn "published wf unavailable: building it"
@@ -192,7 +198,7 @@ if [ "${DOCKER_BUILD:-}" != true ]; then
     { [ ! -e "$cache_config" ] || node -e 'process.exit(Number((require(process.argv[1]).sccache ?? "disk") !== "disk"))' "$cache_config"; }; then
     export RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0
   fi
-  step_wf; step_rtk; step_opencode; step_cua_driver
+  step_wf "${1:-}"; step_rtk; step_opencode; step_cua_driver
 fi
 step_pnpm
 step_lefthook

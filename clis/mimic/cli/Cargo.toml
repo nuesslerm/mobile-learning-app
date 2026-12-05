@@ -51,13 +51,14 @@ mimic-script-host = { version = "0.1.14", registry = "mla" }
 mimic-script-orca = { version = "0.1.3", registry = "mla" }
 base64 = "0.22"
 sha1 = "0.10"
-rcgen = { version = "0.14.10", default-features = false, features = ["ring", "pem"] }
+rcgen = { version = "0.14.10", default-features = false, features = ["ring", "pem", "x509-parser"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 webpki-roots = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 signal-hook = "0.4"
 socket2 = "0.6"
+tempfile = "3"
 toml = { version = "0.8", default-features = false, features = ["parse"] }
 
 # The pre-push gate runs the flow test without features: the self dev-dependency builds the toy for it.
@@ -65,7 +66,6 @@ toml = { version = "0.8", default-features = false, features = ["parse"] }
 wf-mimic = { path = ".", features = ["testing"] }
 mimic-core = { version = "0.1.2", registry = "mla", features = ["testing"] }
 mimic-coverage-core = { path = "../coverage", features = ["testing"] }
-tempfile = "3"
 tiny_http = "0.12"
 wf-testkit = { path = "../../wf-testkit", features = ["tls"] }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }

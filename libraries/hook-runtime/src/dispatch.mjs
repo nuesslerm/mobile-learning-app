@@ -10,10 +10,7 @@ const HOOK_NAME = 'agent-hook';
 
 /** Every agent hook, per event. Steps of one event run in parallel, as sibling hooks did. */
 export const STEPS = {
-  SessionStart: [
-    { run: 'wf agent-config sync' },
-    { run: 'bash .agents/hooks/session-setup.sh' },
-  ],
+  SessionStart: [{ run: 'bash .agents/hooks/session-setup.sh' }],
   UserPromptSubmit: [
     { run: 'bash .agents/hooks/session-heal.sh' },
   ],

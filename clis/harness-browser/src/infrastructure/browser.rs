@@ -363,10 +363,7 @@ fn lifecycle(ctx: &Ctx, cmd: &str, rest: &[String]) -> Option<Res<i32>> {
 
 /// `wf browser`'s own verbs beside the command table's (`harness_core::device::device_api`): `wf check --dead-refs` checks each
 /// `wf browser <verb>` it reads against both.
-pub const VERBS: &[&str] = &[
-    "check-taps", "debug-eval", "debug-pause", "debug-resume", "debug-step", "hierarchy", "list-devices", "set-breakpoint",
-    "start", "start-device", "status", "stop", "stop-device", "tailnet-forward", "test", "tunnel",
-];
+pub const VERBS: &[&str] = harness_core::device::device_api::BROWSER_VERBS;
 
 const BY_RUN: &str = "state that lives for one run is Lua's: add_network_stub, get_network_stub_hits, get_debug_hits and test --logpoint";
 const OWN_TEST_ONLY: &str = "only its own test called the verb; the daemon's RPC method stays for the clients that call it";

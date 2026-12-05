@@ -6,6 +6,7 @@ use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName};
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::sync::Arc;
 use wf_testkit::MockHttps;
@@ -225,6 +226,55 @@ fn peer_scoped_proxy_restricts_ca_downloads_and_recording_to_the_selected_device
     assert_eq!(replayed.code, 0, "{}", replayed.stdout);
     assert_eq!(replayed.json["upstream_connections"], 0);
     assert_eq!(replayed.json["mismatch_count"], 0);
+}
+
+#[test]
+fn a_named_phone_ca_is_reused_by_separate_record_and_replay_processes() {
+    // Given one enrolled phone and a fixture HTTPS origin.
+    let dir = tempfile::tempdir().unwrap();
+    let upstream = MockHttps::start();
+    upstream.reply(&json!({"accepted": true}).to_string());
+    let (set, ca, trust, replay_ca) = (
+        dir.path().join("set"), dir.path().join("ca.pem"), dir.path().join("trust.pem"),
+        dir.path().join("replay-ca.pem"),
+    );
+    let host = format!("127.0.0.1:{}", upstream.port);
+    let state = text(dir.path());
+    let env = [("XDG_STATE_HOME", state.as_str())];
+    let mut record = Tool::start(dir.path(), &["record", "--set", &text(&set), "--allow-host", &host,
+        "--upstream-ca", &text(&upstream.ca), "--ca-out", &text(&ca), "--client-ip", "127.0.0.1",
+        "--ca-name", "fixture-phone"], &env);
+    enroll(dir.path(), "record", record.addr, &ca, &trust);
+    assert!(https(record.addr, upstream.port, &trust, &ingest()).unwrap().starts_with("HTTP/1.1 200"));
+    let port = upstream.port;
+    assert_eq!(record.stop().code, 0);
+    drop(upstream);
+    let ca_state = dir.path().join("wf/mimic-cas");
+    assert_eq!(std::fs::metadata(&ca_state).unwrap().permissions().mode() & 0o777, 0o700);
+    assert_eq!(std::fs::metadata(ca_state.join("fixture-phone.json")).unwrap().permissions().mode() & 0o777, 0o600);
+
+    // When a fresh replay process starts, then the original trust still works with the source stopped.
+    let mut replay = Tool::start(dir.path(), &["replay", &text(&set), "--allow-host", &host,
+        "--ca-out", &text(&replay_ca), "--client-ip", "127.0.0.1", "--ca-name", "fixture-phone"], &env);
+    assert_eq!(std::fs::read(&ca).unwrap(), std::fs::read(&replay_ca).unwrap());
+    assert!(!std::fs::read_to_string(&replay_ca).unwrap().contains("PRIVATE KEY"));
+    assert!(https(replay.addr, port, &trust, &ingest()).unwrap().starts_with("HTTP/1.1 200"));
+    let replayed = replay.stop();
+    assert_eq!(replayed.code, 0, "{}", replayed.stdout);
+    assert_eq!(replayed.json["mismatch_count"], 0);
+    assert_eq!(replayed.json["upstream_connections"], 0);
+}
+
+#[test]
+fn a_named_ca_requires_a_single_selected_peer() {
+    let dir = tempfile::tempdir().unwrap();
+    let set = dir.path().join("set");
+    let ca = dir.path().join("ca.pem");
+    let result = run(&["record", "--set", &text(&set), "--allow-host", "fixture.test",
+        "--ca-out", &text(&ca), "--ca-name", "fixture-phone"]);
+    assert_eq!(result.code, 2, "{}", result.stdout);
+    assert!(result.json["error"].as_str().unwrap().contains("--client-ip"));
+    assert!(!ca.exists());
 }
 
 #[test]
