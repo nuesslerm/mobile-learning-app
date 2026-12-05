@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "cua-driver": {
+      "command": "<repo root>/.agents/tmp/bin/cua-driver",
+      "args": ["mcp"]
+    }
+  }
+}

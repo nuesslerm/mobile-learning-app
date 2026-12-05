@@ -96,7 +96,8 @@
       "mcp__agentation",
       "mcp__mobbin",
       "mcp__basic-memory",
-      "mcp__buoy"
+      "mcp__buoy",
+      "mcp__cua-driver"
     ]
   },
   "hooks": {

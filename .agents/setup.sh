@@ -7,6 +7,7 @@ REPO_ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$REPO_ROOT"
 BIN="$HOME/.local/bin"
 RTK_VERSION=0.47.0
+CUA_DRIVER_VERSION=0.73.1
 mkdir -p "$BIN"
 case ":$PATH:" in *":$BIN:"*) ;; *) export PATH="$BIN:$PATH" ;; esac
 
@@ -125,6 +126,17 @@ step_rtk() {
   rm -f "$tmp"
 }
 
+# Repo-local Cua Driver (macOS only). The bare installer would write user-level agent configs; --no-connect and a bin dir under .agents/tmp keep it in the checkout.
+step_cua_driver() {
+  [ "$(os)" = darwin ] || return 0
+  local bin="$REPO_ROOT/.agents/tmp/bin"
+  "$bin/cua-driver" --version 2>/dev/null | grep -q " $CUA_DRIVER_VERSION\$" && return
+  curl -fsSL https://cua.ai/driver/install.sh |
+    CUA_DRIVER_RS_VERSION=$CUA_DRIVER_VERSION CUA_DRIVER_BIN_DIR=$bin CUA_DRIVER_RS_HOME="$REPO_ROOT/.agents/tmp/cua-driver" \
+      /bin/bash -s -- --no-modify-path --no-connect --no-test >/dev/null 2>&1 || { warn "cua-driver install failed"; return; }
+  "$bin/cua-driver" telemetry disable >/dev/null 2>&1 || true
+}
+
 step_opencode() {
   command -v opencode >/dev/null 2>&1 && return
   local dir="$REPO_ROOT/.opencode/bin"
@@ -180,7 +192,7 @@ if [ "${DOCKER_BUILD:-}" != true ]; then
     { [ ! -e "$cache_config" ] || node -e 'process.exit(Number((require(process.argv[1]).sccache ?? "disk") !== "disk"))' "$cache_config"; }; then
     export RUSTC_WRAPPER=sccache CARGO_INCREMENTAL=0
   fi
-  step_wf; step_rtk; step_opencode
+  step_wf; step_rtk; step_opencode; step_cua_driver
 fi
 step_pnpm
 step_lefthook

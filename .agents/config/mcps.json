@@ -162,6 +162,37 @@
           "@buoy-gg/mcp@7.0.107"
         ]
       }
+    },
+    "cua-driver": {
+      "default": {
+        "type": "local",
+        "enabled": false,
+        "command": [
+          "__PROJECT_ROOT__/.agents/tmp/bin/cua-driver",
+          "mcp"
+        ]
+      },
+      "opencode": {
+        "type": "local",
+        "enabled": true,
+        "command": [
+          "__PROJECT_ROOT__/.agents/tmp/bin/cua-driver",
+          "mcp"
+        ]
+      },
+      "claude": {
+        "type": "stdio",
+        "command": "__PROJECT_ROOT__/.agents/tmp/bin/cua-driver",
+        "args": [
+          "mcp"
+        ]
+      },
+      "codex": {
+        "command": "__PROJECT_ROOT__/.agents/tmp/bin/cua-driver",
+        "args": [
+          "mcp"
+        ]
+      }
     }
   }
 }
