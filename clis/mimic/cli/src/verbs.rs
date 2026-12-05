@@ -26,6 +26,8 @@ mod projects_verb;
 mod electron;
 #[path = "proxy_verb.rs"]
 mod proxy_verb;
+#[path = "proxy_gateway_verb.rs"]
+mod proxy_gateway_verb;
 #[path = "proxy_record_verb.rs"]
 mod proxy_record_verb;
 #[path = "proxy_replay_verb.rs"]
@@ -71,6 +73,8 @@ const VERIFY: Spec = Spec { values: &["root", "fixtures", "rules"], flags: &["al
 const PROXY_RECORD: Spec = Spec { values: &["set", "upstream", "upstream-source", "allow-host", "client-ip", "ca-out", "ca-name", "upstream-ca", "listen", "duration", "max-events", "ready", "trace", "preset", "secret-env", "mask", "source", "recorded-on", "device", "proxy-service"], flags: &["allow-host-proxy"], positional: Positional::None, ..Spec::NONE };
 const PROXY_REPLAY: Spec = Spec { values: &["listen", "duration", "ready", "suite", "settle-ms", "mask", "reply-path", "allow-host", "client-ip", "ca-out", "ca-name", "device", "proxy-service"], flags: &["fail-fast", "allow-host-proxy"], positional: Positional::Exactly(1), ..Spec::NONE };
 const PROXY_SETUP: Spec = Spec { values: &["service"], flags: &["noninteractive"], positional: Positional::None, ..Spec::NONE };
+const PROXY_GATEWAY: Spec = Spec { values: &["listen", "client-ip", "recorder", "replay", "allow-host", "ready", "mode-file"], positional: Positional::None, ..Spec::NONE };
+const PROXY_MODE: Spec = Spec { values: &["mode-file"], positional: Positional::Exactly(1), ..Spec::NONE };
 const PROXY_RESTORE: Spec = Spec { values: &["device", "proxy-service"], flags: &["allow-host-proxy"], positional: Positional::None, ..Spec::NONE };
 const PROXY_CHECK: Spec = Spec { values: &["addr", "bind-env", "settle-ms", "suite", "allowlist"], positional: Positional::Exactly(1), ..Spec::NONE };
 const PROXY: Spec = Spec { values: &["upstream", "out", "listen", "duration", "max-events", "ready"], positional: Positional::None, ..Spec::NONE };
@@ -147,6 +151,8 @@ pub fn run(args: &[String]) -> Option<i32> {
         }
         "proxy" => match rest.split_first() {
             Some((sub, more)) if sub == "setup" => setup(more, false),
+            Some((sub, more)) if sub == "gateway" => finish("mimic-proxy-gateway/1", proxy_gateway_verb::gateway(&parse_spec(more, &PROXY_GATEWAY)?)),
+            Some((sub, more)) if sub == "mode" => finish("mimic-proxy-mode/1", proxy_gateway_verb::mode(&parse_spec(more, &PROXY_MODE)?)),
             Some((sub, more)) if sub == "record" => finish("mimic-proxy-record/1", proxy_record_verb::record_verb(&parse_spec(more, &PROXY_RECORD)?)),
             Some((sub, more)) if sub == "replay" => finish("mimic-proxy-replay/1", proxy_replay_verb::replay_verb(&parse_spec(more, &PROXY_REPLAY)?)),
             Some((sub, more)) if sub == "restore" => finish("mimic-proxy-restore/1", proxy_session_verb::restore(&parse_spec(more, &PROXY_RESTORE)?)),

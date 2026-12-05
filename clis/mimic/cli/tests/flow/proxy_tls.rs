@@ -105,6 +105,63 @@ fn echo() -> SocketAddr {
 }
 
 #[test]
+fn given_a_fixed_gateway_when_a_recorder_starts_and_stops_then_only_approved_connections_switch_routes() {
+    // Given a fixed gateway and a stopped recorder
+    let dir = tempfile::tempdir().unwrap();
+    let upstream = MockHttps::start();
+    upstream.reply(&json!({"accepted": true}).to_string());
+    let other = echo();
+    let (set, ca) = (dir.path().join("set"), dir.path().join("mimic-ca.pem"));
+    let host = format!("127.0.0.1:{}", upstream.port);
+    let port = TcpListener::bind("127.0.0.1:0").unwrap();
+    let recorder = port.local_addr().unwrap().to_string();
+    drop(port);
+    let port = TcpListener::bind("127.0.0.1:0").unwrap();
+    let replay_endpoint = port.local_addr().unwrap().to_string();
+    drop(port);
+    let mode = dir.path().join("mode");
+    let change_mode = |value| {
+        let changed = run(&["mode", value, "--mode-file", &text(&mode)]);
+        assert_eq!(changed.code, 0, "{}", changed.stdout);
+    };
+    change_mode("record");
+    let mut gateway = Tool::start(dir.path(), &["gateway", "--recorder", &recorder, "--replay", &replay_endpoint, "--client-ip", "127.0.0.1", "--allow-host", &host, "--mode-file", &text(&mode)], &[]);
+
+    // When the recorder starts and then stops, the client uses the same address throughout
+    let request = "GET /status HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n";
+    let before = https(gateway.addr, upstream.port, &upstream.ca, request).unwrap();
+    let mut record = Tool::start(dir.path(), &["record", "--set", &text(&set), "--allow-host", &host, "--upstream-ca", &text(&upstream.ca), "--ca-out", &text(&ca), "--listen", &recorder], &[]);
+    let during = https(gateway.addr, upstream.port, &ca, request).unwrap();
+    let mut through = tunnel(gateway.addr, &other.to_string()).unwrap();
+    through.write_all(b"unread").unwrap();
+    let mut read = [0; 6];
+    through.read_exact(&mut read).unwrap();
+    drop(through);
+    change_mode("pass-through");
+    let bypass = https(gateway.addr, upstream.port, &upstream.ca, request).unwrap();
+    let mut previous = tunnel(gateway.addr, &host).unwrap();
+    previous.set_read_timeout(Some(std::time::Duration::from_secs(2))).unwrap();
+    change_mode("replay");
+    assert_eq!(previous.read(&mut read).unwrap(), 0);
+    assert_eq!(tunnel(gateway.addr, &host).unwrap_err(), 502);
+    let captured = record.stop();
+    let replay_ca = dir.path().join("replay.pem");
+    let mut replay = Tool::start(dir.path(), &["replay", &text(&set), "--allow-host", &host, "--ca-out", &text(&replay_ca), "--listen", &replay_endpoint], &[]);
+    let replayed = https(gateway.addr, upstream.port, &replay_ca, request).unwrap();
+    let replay_result = replay.stop();
+    change_mode("record");
+    let after = https(gateway.addr, upstream.port, &upstream.ca, request).unwrap();
+
+    // Then only the approved TLS request made while recording appears in the cassette
+    assert!([before, during, bypass, replayed, after].iter().all(|answer| answer.starts_with("HTTP/1.1 200")));
+    assert_eq!(&read, b"unread");
+    assert_eq!(upstream.requests().len(), 4);
+    assert_eq!((captured.code, &captured.json["http"]), (0, &json!(1)), "{}", captured.stdout);
+    assert_eq!((replay_result.code, &replay_result.json["upstream_connections"]), (0, &json!(0)), "{}", replay_result.stdout);
+    assert_eq!(gateway.stop().code, 0);
+}
+
+#[test]
 fn given_an_approved_https_host_when_a_client_uses_the_explicit_proxy_then_it_is_recorded_under_the_test_ca_and_the_rest_is_named_as_gaps() {
     // Given an HTTPS fixture server, another server nobody approved, and a recording that may read the fixture host only
     let dir = tempfile::tempdir().unwrap();

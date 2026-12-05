@@ -157,6 +157,7 @@ impl Recorder {
         self.seq += 1;
         value["schema"] = json!(SCHEMA);
         value["seq"] = json!(self.seq);
+        value["at_ms"] = json!(wf_kit::time::now_ms());
         if writeln!(self.out, "{value}").and_then(|()| self.out.flush()).is_err() {
             self.write_failed();
             return;

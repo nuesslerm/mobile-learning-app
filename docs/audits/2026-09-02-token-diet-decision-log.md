@@ -5395,3 +5395,9 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 - The Nx cache was never written from a Mac whose shell runs another node: Homebrew's node 26.12.0 against the 22.22.0 pin gave `tools-unpinned`. Nx runs of `wf` now put the pinned node and pnpm first on `PATH`. The staged gate under a node 26 shell then wrote no refusal.
 - The Azure write returned HTTP 403 because the local user's role assignment allowed writes only under `v1/macos-*/nx/*` while the driver writes `v1/shared/nx/*`. After widening that condition, one staged-gate run on a changed file reported `puts=1 degraded=no` and no 403 (the same run before it: `puts=0 degraded=credential`).
 - One run each; the measurements are single samples on one machine.
+
+## 2026-12-05 · Continuous iPhone capture and fuzzer prompts (#108)
+
+- Keep the phone's proxy endpoint fixed and switch record, replay, and pass-through at the Mac listener. A ten-case TLS flow suite took 1.66 seconds, with zero model calls. The gateway case observed direct TLS before capture, one captured request, direct TLS with capture paused, and one offline replay with zero upstream connections.
+- Reuse one Appium session for prompted jobs and give the fuzzer boundaries and Mimic events a common epoch-millisecond field. The 11 fuzzer unit tests took 0.93 seconds. The iPhone run passed two queued goals in 27.5 seconds, including opening the relay fixture with one model-selected action. The continuous trace contained 29 HTTP responses and zero WebSocket upgrades at that checkpoint.
+- Let a prose-only goal ask the model to stop and cite observed evidence. The 12-test unit suite took 1.07 seconds. The command-goal case accepted a fresh request and successful reply and rejected reuse of that receipt in a later job.

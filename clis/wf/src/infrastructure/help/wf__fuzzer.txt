@@ -1,5 +1,9 @@
 Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
        wf fuzzer test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
+       wf fuzzer queue run --socket PATH --events FILE --platform browser|ios|android --candidate-text LABEL [options]
+       wf fuzzer queue add GOAL --socket PATH [--expect-text LABEL] [--expect-command COMMAND]
+       wf fuzzer queue steer NOTE --socket PATH
+       wf fuzzer queue stop --socket PATH
 
 Observe a fixture through a platform harness. Optionally open its URL and tap
 one element, then observe again. The result is one JSON object with the
@@ -23,6 +27,18 @@ Test runs the catalog's cases for the named feature. It replays verified
 segments first and uses the text planner for uncovered cases. New paths
 are promoted after verification in a fresh fixture. Each case reports
 replayed, passed-with-assistance, or condition-unmet.
+
+Queue run keeps one harness session open. Add submits a goal with a literal
+visible label, a successful command from --command-trace, or both. Steer gives
+the active goal a note for its next decision. Controls stay within the labels
+approved at startup. The events file receives ready, started, action, finished
+and stopped JSON lines. Stop drains the queue and closes the runner.
+Job start and finish carry the same epoch-millisecond clock as Mimic trace
+events, so one continuous recording can be correlated with multiple goals.
+Give the completion condition in the goal text, for example "Find the
+control that invokes get_file_metadata". The model can finish when it cites
+a visible approved fixture label or a successful command in the live trace.
+Use --expect-text or --expect-command for an explicit deterministic check.
 
 Options:
   --device NAME       Attach to a provisioned device or browser session.
