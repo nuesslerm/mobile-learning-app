@@ -10,6 +10,8 @@ use std::process::Command;
 
 pub const MAGIC: &[u8] = b"WFSEAL1\n";
 pub const FILTER: &str = "wfseal";
+/// What the filter runs by default: this checkout's own `wf`, built on demand (git runs a filter from the top of the working tree), so no installed `wf` has to know the command.
+pub const IN_REPO_WF: &str = "cargo run -q --locked --manifest-path clis/Cargo.toml -p wf-lazy --";
 /// GitHub refuses a file over 100 MB; the filter stops a commit well before that.
 pub const MAX_SEALED_BYTES: usize = 90 * 1024 * 1024;
 

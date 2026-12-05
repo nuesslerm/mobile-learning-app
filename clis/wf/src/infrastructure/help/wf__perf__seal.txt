@@ -1,4 +1,4 @@
-Usage: wf perf seal install [--path <file>] [--wf <command>]
+Usage: wf perf seal install [--path <file>] [--wf <command>]   (default command: this checkout's own wf, built on demand)
        wf perf seal open <file>
        wf perf seal clean|smudge
 

@@ -99,7 +99,7 @@ fn seal(args: &[String]) -> Option<i32> {
         "install" => {
             let parsed = parse_spec(options, &spec)?;
             let path = parsed.val("path").unwrap_or(frame_history::DATABASE);
-            let result = seal_filter::install(&wf_kit::root::repo_root(), parsed.val("wf").unwrap_or("wf"), path)
+            let result = seal_filter::install(&wf_kit::root::repo_root(), parsed.val("wf").unwrap_or(seal_filter::IN_REPO_WF), path)
                 .map(|()| json!({ "ok": true, "path": path, "filter": seal_filter::FILTER }));
             Some(match result {
                 Ok(done) => { println!("{done}"); 0 }
