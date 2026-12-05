@@ -29,7 +29,7 @@ import { lineHeightFor } from '../domain/editor-settings/editorPreferences';
 import { createEditorDocument, type DocumentChange } from '../state/editor/editorDocument';
 import { type Selection } from '../domain/editor/types';
 import type { PageGeometry } from '../domain/ports';
-import { CONTRAST_SYNTAX, highlightForOverlay, type OverlayLanguage } from '../domain/editor/overlayHighlight';
+import { CONTRAST_SYNTAX, gutterNumbers, highlightForOverlay, type OverlayLanguage } from '../domain/editor/overlayHighlight';
 import { CANVAS_FONT_SCALE, CANVAS_GUTTER_BORDER, CANVAS_GUTTER_TEXT_END, CANVAS_GUTTER_WIDTH, CANVAS_LINE_HEIGHT_SCALE, CANVAS_LINE_INSET, CANVAS_LINE_INSET_END } from '../domain/editor/canvasMetrics';
 import type { BlocksSource } from './blocks/BlockView';
 import { EditorHelperRails } from './editor/helperbars/EditorHelperRails';
@@ -631,6 +631,7 @@ function ProblemEditorContent({
   const { backgroundColor, palette, syntaxPalette, isDark } = useEditorAppearance(nativeCanvas);
   // The startup overlay shows the code in the page's colours (dark contrast palette), so they do not appear only when the page replaces it.
   const overlayLanguage: OverlayLanguage | null = lang.startsWith('python') ? 'python' : lang === 'javascript' ? 'javascript' : null;
+  const [overlayGutter, setOverlayGutter] = React.useState<string | null>(null);
   const overlayTokens = React.useMemo(
     () => (startupOverlayShown && iosCanvas && isDark && syntaxPalette === 'contrast' && overlayLanguage && editorText.length <= OVERLAY_HIGHLIGHT_MAX_CHARS
       ? highlightForOverlay(editorText, overlayLanguage)
@@ -745,11 +746,16 @@ function ProblemEditorContent({
               {startupOverlayShown && (
                 <View style={{ flexDirection: 'row', position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor }}>
                   <PlacedText accessible={false} style={[{ fontSize: overlayFontSize, color: colors.textPrimary, width: CANVAS_GUTTER_WIDTH, paddingRight: CANVAS_GUTTER_TEXT_END + CANVAS_GUTTER_BORDER, textAlign: 'right', opacity: 0.55, fontFamily: 'Menlo, Courier, monospace', lineHeight: overlayLineHeight }, { color: palette.defaultText }]}>
-                    {editorText.split('\n', 40).map((_, index) => index + 1).join('\n')}
+                    {overlayTokens && overlayGutter ? overlayGutter : editorText.split('\n', 40).map((_, index) => index + 1).join('\n')}
                   </PlacedText>
                   <View style={{ flex: 1 }}>
                   {overlayTokens ? (
                     <PlacedText accessible={false} pointerEvents="none" allowFontScaling={false}
+                      onTextLayout={(event) => {
+                        const rows = event.nativeEvent.lines.map((line) => line.text);
+                        Logger.info('editor.startup_overlay.layout', { lines: rows.length, first: rows.slice(0, 4).map((row) => JSON.stringify(row)).join(' | ') });
+                        setOverlayGutter(gutterNumbers(rows));
+                      }}
                       style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingLeft: CANVAS_LINE_INSET, paddingRight: CANVAS_LINE_INSET_END, fontFamily: 'Menlo', fontSize: overlayFontSize, lineHeight: overlayLineHeight, color: CONTRAST_SYNTAX.text }}>
                       {overlayTokens.map((token, index) => <PlacedText key={index} style={{ color: CONTRAST_SYNTAX[token.kind] }}>{token.text}</PlacedText>)}
                     </PlacedText>

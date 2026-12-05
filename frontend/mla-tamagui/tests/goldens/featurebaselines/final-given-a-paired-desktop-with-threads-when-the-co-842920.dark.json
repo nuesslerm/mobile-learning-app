@@ -48,7 +48,7 @@
     "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nFeed\nConnect your desktop\nPair with Orca on your computer to check on your agents, jump into any terminal, and drive work from your phone.\n1\nOpen Orca desktop\nGo to Settings → Mobile and generate a pairing QR code.\n2\nScan the code\nTap Pair desktop below, then point your camera at t"
   },
   "timings": {
-    "render_ms": 204
+    "render_ms": 223
   },
   "name": "featurebaselines/final-given-a-paired-desktop-with-threads-when-the-co-842920.dark",
   "image": {

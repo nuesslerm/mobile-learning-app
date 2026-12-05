@@ -1,3 +1,4 @@
+import { tracedPort } from '@lib/tracing';
 import { useDependencyOverrides } from '@lib/app-di';
 import { appConfig } from '@lib/app-config';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -26,28 +27,30 @@ const DEFAULT_BACKEND_BASE_URL = 'http://localhost:8789';
 export function createDefaultContainer(
   overrides: LeetCodePortOverrides & { audio: AudioRecordingPort }
 ): LeetCodePorts {
-  const gateway =
+  const gateway = tracedPort(
     overrides.gateway ??
-    createLiveLeetCodeGateway(
-      appConfig.leetcodeBackendBaseUrl ?? DEFAULT_BACKEND_BASE_URL
-    );
+      createLiveLeetCodeGateway(
+        appConfig.leetcodeBackendBaseUrl ?? DEFAULT_BACKEND_BASE_URL
+      ),
+    'leetcode_gateway'
+  );
   const deviceRunner = overrides.deviceRunner ?? createUnavailableCodeRunner();
   return {
     clock: overrides.clock ?? (() => performance.now()),
     editorBridge: overrides.editorBridge ?? createWebViewEditorBridge(),
-    codeDrafts: overrides.codeDrafts ?? deviceCodeDrafts,
-    libraryStorage: overrides.libraryStorage ?? deviceLibrary,
-    libraryContent: overrides.libraryContent ?? bundledLibrary,
-    libraryCover: overrides.libraryCover ?? deviceLibraryCover,
+    codeDrafts: tracedPort(overrides.codeDrafts ?? deviceCodeDrafts, 'code_drafts'),
+    libraryStorage: tracedPort(overrides.libraryStorage ?? deviceLibrary, 'library_storage'),
+    libraryContent: tracedPort(overrides.libraryContent ?? bundledLibrary, 'library_content'),
+    libraryCover: tracedPort(overrides.libraryCover ?? deviceLibraryCover, 'library_cover'),
     gateway,
-    voice: overrides.voice ?? createLiveVoiceEditTransport(),
+    voice: tracedPort(overrides.voice ?? createLiveVoiceEditTransport(), 'voice_edit'),
     audio: overrides.audio,
     flags: resolveLeetCodeFlags(
       { aiEdit: process.env.EXPO_PUBLIC_LEETCODE_AI_EDIT, cursorPad: process.env.EXPO_PUBLIC_LEETCODE_CURSOR_PAD },
       overrides.flags
     ),
     deviceRunner,
-    runner:
+    runner: tracedPort(
       overrides.runner ??
       createSelectingCodeRunner({
         choose: async () => {
@@ -57,6 +60,8 @@ export function createDefaultContainer(
         current: () => useRunnerSettingStore.getState().runner,
         runners: { backend: createGatewayCodeRunner(gateway), device: deviceRunner },
       }),
+      'code_runner'
+    ),
   };
 }
 

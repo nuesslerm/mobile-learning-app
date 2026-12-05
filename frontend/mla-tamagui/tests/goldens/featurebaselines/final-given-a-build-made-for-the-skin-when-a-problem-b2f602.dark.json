@@ -29,7 +29,7 @@
     "text": "Description\nNeetCode lesson\n1. Two Sum\nNeetCode 150 · Arrays & Hashing\nView lesson ›\nEasy\nTopics\nHints\nGiven an array of integers and a target sum, find the indices of exactly two distinct numbers that add up to the target. Each input has exactly one solution, and you cannot use the same element twice. Return the indices in any order.\nExample 1:\nInput: nums = [2,7,11,15], target = 9\nOutput: [0,1]\n"
   },
   "timings": {
-    "render_ms": 214
+    "render_ms": 230
   },
   "name": "featurebaselines/final-given-a-build-made-for-the-skin-when-a-problem-b2f602.dark",
   "image": {

@@ -1,5 +1,7 @@
 export * from './core/contract';
 export { configureTracer, tracer } from './core/registry';
+export { tracedPort } from './core/tracedPort';
+export { durationMs, filtering } from './adapters/filtering';
 export { createTracer, toUnixNano, type TracerDeps } from './core/tracer';
 export type { AttributeValue, Attributes, FinishedSpan, Span, SpanContext, SpanKind, StartOptions, Tracer } from './core/types';
 export type { SpanExporter } from './ports/SpanExporter';
