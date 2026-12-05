@@ -76,8 +76,8 @@ Name them `<What> clock (<cadence>)` and fire a one-sentence tick into the persi
 
 ## Tooling rules that bite
 
-- Devices: the agent sandbox runs the Android emulator only in CI (never `wf android start-device|stop-device|lease` by hand). On the user's own Mac the local iOS Simulator and Android emulator are fine via `wf` (`wf perf frames`), never raw `simctl`.
-- `wf` only, never raw `simctl`; browser verification is `wf browser` against a local `expo export --platform web` (`wf test prepare --web`).
+- Devices: use `wf`, never raw `simctl`. Sandbox Android emulators run only in CI. On a Mac use `wf perf frames` locally. Follow “Drive an owner's iPhone” in `docs/runbooks/record-and-replay-a-mobile-run.md`.
+- Browser verification uses `wf browser` with a local web export (`wf test prepare --web`).
 - RTK: call `rtk <tool>` directly; never append `| head`, `| tail` or `| cat` (the hook blocks it and names the command): `docs/solutions/tooling-decisions/rtk-usage.md`.
 - Background processes: keep the PID from launch (`setsid nohup … & echo $! > .agents/tmp/<name>.pid`); `pgrep -f`/`pkill -f` match your own shell.
 - Long cross-builds run in the background with raw output to a log file.
