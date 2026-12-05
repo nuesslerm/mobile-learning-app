@@ -19,6 +19,20 @@ describe('given the dispatcher step table', () => {
   });
 });
 
+describe('given a SessionStart payload', () => {
+  it('when bootstrap runs, then it owns configuration sync', async () => {
+    const commands: string[] = [];
+    await dispatch(
+      { hook_event_name: 'SessionStart' },
+      { root: repoRoot, run: async ({ run }: { run: string }) => {
+        commands.push(run);
+        return ok();
+      } }
+    );
+    expect(commands).toEqual(['bash .agents/hooks/session-setup.sh']);
+  });
+});
+
 describe('given a PreToolUse payload', () => {
   it('when the tool is Bash, then only the rtk rewrite runs after the guard', () => {
     const steps = stepsFor({ hook_event_name: 'PreToolUse', tool_name: 'Bash' });
