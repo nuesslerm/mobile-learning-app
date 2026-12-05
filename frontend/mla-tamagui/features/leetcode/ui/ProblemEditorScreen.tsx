@@ -28,6 +28,8 @@ import { toEditorLanguage } from '../domain/editor/languageProfile';
 import { lineHeightFor } from '../domain/editor-settings/editorPreferences';
 import { createEditorDocument, type DocumentChange } from '../state/editor/editorDocument';
 import { type Selection } from '../domain/editor/types';
+import type { PageGeometry } from '../domain/ports';
+import { CANVAS_FONT_SCALE, CANVAS_GUTTER_BORDER, CANVAS_GUTTER_TEXT_END, CANVAS_GUTTER_WIDTH, CANVAS_LINE_HEIGHT_SCALE, CANVAS_LINE_INSET, CANVAS_LINE_INSET_END } from '../domain/editor/canvasMetrics';
 import type { BlocksSource } from './blocks/BlockView';
 import { EditorHelperRails } from './editor/helperbars/EditorHelperRails';
 import { compactVoiceError } from '../domain/voiceEditIdentity';
@@ -73,6 +75,7 @@ const iosCanvas = Platform.OS === 'ios';
 // The iOS editor look is the reference: Android takes it too, and only the web page keeps its own.
 const nativeCanvas = Platform.OS !== 'web';
 const CONSOLE_OPEN_FOCUS_GRACE_MS = 1000;
+const OVERLAY_TEXT_LEFT = CANVAS_GUTTER_WIDTH + CANVAS_LINE_INSET;
 
 const subscribeNever = () => () => undefined;
 // False while the web export's prerendered page hydrates (it has no problem yet), true from the next render on and always on a phone.
@@ -144,6 +147,7 @@ function ProblemEditorContent({
     });
   }, [onBlocksSource]);
   const mountedAt = React.useRef(Date.now());
+  const overlayHeight = React.useRef(0);
   const overlayWasShown = React.useRef(iosCanvas);
   const trackStartupOverlay = React.useCallback((ready: boolean, focused: boolean) => {
     if (iosCanvas && (!ready || focused)) overlayWasShown.current = true;
@@ -479,6 +483,25 @@ function ProblemEditorContent({
   }, [problem, lang, snapshot, clearConsoleResult, updateCode, leave]);
 
   const fontSize = useEditorPreferencesStore((s) => s.fontSize);
+  // The startup overlay is drawn with the page's own canvas metrics, so the page replaces it without moving the text.
+  const overlayFontSize = fontSize * CANVAS_FONT_SCALE;
+  const overlayLineHeight = lineHeightFor(fontSize) * CANVAS_LINE_HEIGHT_SCALE;
+  // What moves when the editor page replaces the startup overlay: the text's left edge, its first line, the line height and how far the text wraps.
+  const logSwapShift = React.useCallback((page: PageGeometry) => {
+    if (!iosCanvas || overlayHeight.current === 0) return;
+    const lineHeight = overlayLineHeight;
+    Logger.info('editor.swap.shift', {
+      textLeftDx: page.textLeft - OVERLAY_TEXT_LEFT,
+      firstLineTopDy: page.firstLineTop,
+      lineHeightDy: page.lineHeight - lineHeight,
+      contentHeightDy: page.contentHeight - overlayHeight.current,
+      overlayLines: Math.round(overlayHeight.current / lineHeight),
+      pageLines: Math.round(page.contentHeight / page.lineHeight),
+      pageFont: `${page.fontFamily} ${page.fontSize}`,
+      overlayFont: `Menlo ${overlayFontSize}`,
+      gutterDx: page.gutterWidth - CANVAS_GUTTER_WIDTH,
+    });
+  }, [overlayFontSize, overlayLineHeight]);
   const tabSize = useEditorPreferencesStore((s) => s.tabSize);
   const wrap = useEditorPreferencesStore((s) => s.wrap);
   const whitespace = useEditorPreferencesStore((s) => s.whitespace);
@@ -706,10 +729,11 @@ function ProblemEditorContent({
                 }}
                 documentReady={editorReady}
                 onHydratedChange={handleHydrated}
+                onHighlighted={logSwapShift}
               />
               {startupOverlayShown && (
                 <View style={{ flexDirection: 'row', position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor }}>
-                  <PlacedText accessible={false} style={[{ fontSize: fontSize, color: colors.textPrimary, width: 36, paddingRight: 6, textAlign: 'right', opacity: 0.55, fontFamily: 'Menlo, Courier, monospace', lineHeight: lineHeightFor(fontSize) }, { color: palette.defaultText }]}>
+                  <PlacedText accessible={false} style={[{ fontSize: overlayFontSize, color: colors.textPrimary, width: CANVAS_GUTTER_WIDTH, paddingRight: CANVAS_GUTTER_TEXT_END + CANVAS_GUTTER_BORDER, textAlign: 'right', opacity: 0.55, fontFamily: 'Menlo, Courier, monospace', lineHeight: overlayLineHeight }, { color: palette.defaultText }]}>
                     {editorText.split('\n', 40).map((_, index) => index + 1).join('\n')}
                   </PlacedText>
                   <PlacedInput ref={startupInput} testID="ProblemEditorStartupInput" accessibilityLabel="Code editor" multiline
@@ -723,9 +747,10 @@ function ProblemEditorContent({
                       setStartupFocused(false);
                       trackStartupOverlay(editorReady, false);
                     }}
+                    onContentSizeChange={({ nativeEvent }) => { overlayHeight.current = nativeEvent.contentSize.height; }}
                     onChangeText={(next) => updateTypedCode(next, 'startup')}
                     onSelectionChange={({ nativeEvent }) => { startupSelection.current = nativeEvent.selection; }}
-                    style={{ flex: 1, padding: 0, paddingHorizontal: 6, fontFamily: 'Menlo', fontSize, lineHeight: lineHeightFor(fontSize),
+                    style={{ flex: 1, padding: 0, paddingLeft: CANVAS_LINE_INSET, paddingRight: CANVAS_LINE_INSET_END, fontFamily: 'Menlo', fontSize: overlayFontSize, lineHeight: overlayLineHeight,
                       color: palette.defaultText, textAlignVertical: 'top' }} />
                 </View>
               )}

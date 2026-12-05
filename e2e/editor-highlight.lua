@@ -40,8 +40,11 @@ local function median(values)
 end
 
 local NAMES = {'mountToReadyMs', 'mountToHydratedMs', 'mountToHighlightedMs', 'createMs', 'parseMs', 'paintMs', 'styledSpans'}
+-- from the editor.cold_start line: the page script's evaluation and the page load, which the bundle's size moves
+local COLD = {'evalMs', 'loadStartToReadyMs', 'readyToHydratedMs'}
 local samples = {}
 for _, name in ipairs(NAMES) do samples[name] = {} end
+for _, name in ipairs(COLD) do samples[name] = {} end
 
 for i = 1, RUNS do
   run_flow("open the editor, run " .. i, function()
@@ -55,9 +58,17 @@ for i = 1, RUNS do
       local value = field(line, name)
       if value then table.insert(samples[name], value) end
     end
+    local cold = logged_block('editor.cold_start')
+    for _, name in ipairs(COLD) do
+      local value = cold and field(cold, name)
+      if value then table.insert(samples[name], value) end
+    end
   end)
 end
 
-for _, name in ipairs(NAMES) do
+local ALL = {}
+for _, name in ipairs(NAMES) do ALL[#ALL + 1] = name end
+for _, name in ipairs(COLD) do ALL[#ALL + 1] = name end
+for _, name in ipairs(ALL) do
   if #samples[name] > 0 then log(("median %s over %d opens: %s"):format(name, #samples[name], median(samples[name]))) end
 end

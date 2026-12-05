@@ -57,6 +57,14 @@ import {
   type SelRange,
 } from '@lib/code-editor-api';
 import { tags } from '@lezer/highlight';
+import {
+  CANVAS_FONT_SCALE,
+  CANVAS_GUTTER_ELEMENT_MIN_WIDTH,
+  CANVAS_GUTTER_TEXT_END,
+  CANVAS_LINE_HEIGHT_SCALE,
+  CANVAS_LINE_INSET,
+  CANVAS_LINE_INSET_END,
+} from '../../../domain/editor/canvasMetrics';
 import { Logger } from '@lib/logging';
 import { createPageTransport } from '@lib/webview-rpc';
 import { createCm6Host, revisionField, selectionOf, setRevisionBase, typingCalls } from './cm6Host';
@@ -248,10 +256,8 @@ const completionFor = (language: string) =>
     entries: currentCompletion.entries,
     onOpenChange: (open) => core?.ingestCompletion(open),
   });
-const CANVAS_FONT_SCALE = 1.055;
-const CANVAS_LINE_HEIGHT_SCALE = 0.982;
 const EDITOR_FONT = "'Menlo', 'Courier New', monospace";
-const CANVAS_LINE_INSET = '9px';
+const CANVAS_LINE_INSET_PX = `${CANVAS_LINE_INSET}px`;
 const CONTRAST_ACTIVE_LINE = '#0f0f15';
 const CONTRAST_FUNCTION = '#40A990';
 const CONTRAST_COMMENT = '#57606D';
@@ -288,7 +294,7 @@ function buildConfigExtensions(cfg: EditorConfig) {
         caretColor: cursorColor,
       },
       '.cm-line': {
-        padding: canvas ? `0 6px 0 ${CANVAS_LINE_INSET}` : '0 12px',
+        padding: canvas ? `0 ${CANVAS_LINE_INSET_END}px 0 ${CANVAS_LINE_INSET_PX}` : '0 12px',
       },
       ...(canvas ? { '.cm-lineWrapping': { whiteSpace: 'pre-wrap' } } : {}),
       '.cm-scroller': {
@@ -308,7 +314,7 @@ function buildConfigExtensions(cfg: EditorConfig) {
       ...(contrast ? {
         '&.cm-focused .cm-activeLine': {
           background: canvas
-            ? `linear-gradient(90deg, #0000 ${CANVAS_LINE_INSET}, ${CONTRAST_ACTIVE_LINE} ${CANVAS_LINE_INSET})`
+            ? `linear-gradient(90deg, #0000 ${CANVAS_LINE_INSET_PX}, ${CONTRAST_ACTIVE_LINE} ${CANVAS_LINE_INSET_PX})`
             : CONTRAST_ACTIVE_LINE,
         },
         '.cm-activeLineGutter': { backgroundColor: 'transparent' },
@@ -322,8 +328,8 @@ function buildConfigExtensions(cfg: EditorConfig) {
         color: cfg.gutterColor,
       },
       '.cm-lineNumbers .cm-gutterElement': {
-        padding: '0 8px 0 4px',
-        minWidth: canvas ? '42px' : '28px',
+        padding: `0 ${CANVAS_GUTTER_TEXT_END}px 0 4px`,
+        minWidth: canvas ? `${CANVAS_GUTTER_ELEMENT_MIN_WIDTH}px` : '28px',
       },
       '&.cm-focused': {
         outline: 'none',
@@ -601,8 +607,26 @@ function traceHighlight(editor: EditorView, createStart: number, createMs: numbe
       styledSpans: editor.dom.querySelectorAll('.cm-line span[class]').length,
       docLength: editor.state.doc.length,
       pageMs: performance.now() - (window.__cm6T0 ?? createStart),
+      geometry: pageGeometry(editor),
     });
   });
+}
+
+/** Where the first line of text sits and how big it is, for comparing with the native startup overlay it replaces. */
+function pageGeometry(editor: EditorView) {
+  const root = editor.dom.getBoundingClientRect();
+  const line = editor.dom.querySelector('.cm-line');
+  const rect = line?.getBoundingClientRect();
+  const style = line ? getComputedStyle(line) : null;
+  return {
+    textLeft: rect && style ? rect.left - root.left + parseFloat(style.paddingLeft) : 0,
+    firstLineTop: rect ? rect.top - root.top : 0,
+    lineHeight: rect?.height ?? 0,
+    fontSize: style ? parseFloat(style.fontSize) : 0,
+    fontFamily: style?.fontFamily.split(',')[0] ?? '',
+    gutterWidth: editor.dom.querySelector('.cm-gutters')?.getBoundingClientRect().width ?? 0,
+    contentHeight: editor.contentHeight,
+  };
 }
 
 // ─── Typed editor API ─────────────────────────────────────────────────────────

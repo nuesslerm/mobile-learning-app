@@ -18,6 +18,7 @@ import type {
   CodeEditorPort,
   EditorConfig,
   FromEditorMessage,
+  PageGeometry,
   ToEditorMessage,
 } from '../../domain/ports';
 import type { BlockEditor } from '../../domain/blocks/blockEditor';
@@ -101,6 +102,8 @@ type Props = {
   onSelectionChange: (sel: Selection) => void;
   documentReady?: boolean;
   onHydratedChange?: (hydrated: boolean) => void;
+  /** The first highlighted frame is on the page: where its first line sits, for comparing with what it replaces. */
+  onHighlighted?: (geometry: PageGeometry) => void;
   onFocusChange?: (focused: boolean) => void;
   onUndoAvailabilityChange?: (canUndo: boolean) => void;
   testID?: string;
@@ -123,6 +126,7 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
       onChangeText,
       onSelectionChange,
       onHydratedChange,
+      onHighlighted,
       documentReady,
       onFocusChange,
       onUndoAvailabilityChange,
@@ -716,6 +720,7 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
               mountToHydratedMs: coldStartRef.current?.sinceMount('hydrated'),
               mountToReadyMs: coldStartRef.current?.sinceMount('ready'),
             });
+            onHighlighted?.(m.geometry);
             break;
           }
           case 'focused':
@@ -764,6 +769,7 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
         onChangeText,
         onFocusChange,
         onSelectionChange,
+        onHighlighted,
         onUndoAvailabilityChange,
         listenForCompletion,
         sendCompletion,
