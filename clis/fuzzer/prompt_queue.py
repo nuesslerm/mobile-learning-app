@@ -21,6 +21,8 @@ _MUTATING_CONTROL = re.compile(
     re.IGNORECASE,
 )
 _IOS_CONTROLS = {"XCUIElementTypeButton", "XCUIElementTypeLink", "XCUIElementTypeMenuItem", "XCUIElementTypeTab"}
+_COMMAND_CUE = re.compile(r"\b(command|discover|find|invoke[sd]?|locate|rpc|websocket)\b", re.IGNORECASE)
+_COMMAND_NAME = re.compile(r"(?<![\w.])[A-Za-z][A-Za-z0-9]*(?:[_.][A-Za-z][A-Za-z0-9]*)+(?!\w|\.[A-Za-z])")
 
 
 def _read(stream):
@@ -123,6 +125,7 @@ def _work(driver, choose, approved, max_actions, jobs, job, emit, *, min_actions
     previous = []
     seen = set()
     autonomous = not expected and not command
+    requested_commands = tuple(dict.fromkeys(_COMMAND_NAME.findall(goal))) if autonomous and _COMMAND_CUE.search(goal) else ()
     visible, receipts, network = (), {}, {}
     for step in range(max_actions + 1):
         try:
@@ -140,6 +143,8 @@ def _work(driver, choose, approved, max_actions, jobs, job, emit, *, min_actions
         context = {"steering": jobs.recent_notes(), "recentActions": previous[-5:],
                    "observedCommands": sorted(receipts)[-20:], "expectedText": expected,
                    "expectedCommand": command, "mimic": network}
+        if requested_commands:
+            context["requestedCommands"] = requested_commands
         if tree is not None:
             context["accessibilityTree"] = tree
         exhausted = "action-limit" if step == max_actions else "no-eligible-controls"
@@ -181,9 +186,13 @@ def _unmet(reason, previous, visible, receipts, network, *, error=None, attempte
 
 def _choose_goal(choose, goal, choices, visible, receipts, context, *, allow_unmet=True):
     taps = {f"Tap {label}": (label, None) for label in choices}
+    requested = context.get("requestedCommands", ())
+    ready = requested if all(command in receipts for command in requested) else ()
+    commands = ready if requested else context["observedCommands"]
     complete = {f"Finish with successful command {command}": (None, {"command": command, **receipts[command]})
-                for command in context["observedCommands"]}
-    complete.update({f"Finish with visible label {label}": (None, {"text": label}) for label in visible})
+                for command in commands}
+    if not requested:
+        complete.update({f"Finish with visible label {label}": (None, {"text": label}) for label in visible})
     options = {**taps, **complete}
     if allow_unmet:
         options["Stop with goal unmet"] = (None, None)

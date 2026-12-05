@@ -97,6 +97,7 @@ class PromptQueueTest(unittest.TestCase):
             def choose(goal, choices):
                 if receipt_option not in choices:
                     self.assertNotIn("Stop with goal unmet", choices)
+                    self.assertNotIn("Finish with visible label Files", choices)
                 return receipt_option if receipt_option in choices else "Tap Files"
 
             result = _work(Fixture(), choose, ["Files"], 2, jobs, job, lambda *_, **fields: None, min_actions=2)
