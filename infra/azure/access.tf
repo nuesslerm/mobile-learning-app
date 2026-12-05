@@ -31,6 +31,18 @@ locals {
       principal_type = "ServicePrincipal"
       role           = "${local.role_definition_scope}/ba92f5b4-2d11-453d-a403-e96b0029c9fe"
     }
+    nx_sccache = {
+      container      = "sccache-cache"
+      principal_id   = azapi_resource.identity["nx"].output.properties.principalId
+      principal_type = "ServicePrincipal"
+      role           = "${local.role_definition_scope}/ba92f5b4-2d11-453d-a403-e96b0029c9fe"
+    }
+    sccache_local = {
+      container      = "sccache-cache"
+      principal_id   = var.nx_local_principal_id
+      principal_type = "User"
+      role           = "${local.role_definition_scope}/ba92f5b4-2d11-453d-a403-e96b0029c9fe"
+    }
   }
 }
 

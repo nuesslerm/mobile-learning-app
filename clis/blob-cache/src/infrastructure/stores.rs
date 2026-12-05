@@ -3,7 +3,7 @@
 //! first hit, writes go to all of them. It is not a fallback chain: a declared store that cannot answer is an error that names it.
 //! A store written with a leading `-` is disabled, which is the same as not declared. Credentials never go in a URL: an S3 pair
 //! and a bearer token come as separate values. Pure parsing here, the adapters are built from `adapters`.
-use crate::infrastructure::{Auth, DirStore, HttpStore, S3Location, Side};
+use crate::infrastructure::{Auth, AzureStore, DirStore, HttpStore, S3Location, Side};
 use crate::domain::Key;
 use crate::domain::ports::{BlobStore, PutOutcome, StoreError};
 use cli_http::Via;
@@ -85,8 +85,9 @@ fn credential_key(plane: Plane, provider: Option<&str>) -> &'static str {
         (Plane::Write, None) => S3_WRITE_CREDENTIAL,
         (Plane::Read, Some("r2")) => "BLOB_S3_READ_CREDENTIAL_R2",
         (Plane::Write, Some("r2")) => "BLOB_S3_WRITE_CREDENTIAL_R2",
-        (Plane::Read, Some(_)) => "BLOB_S3_READ_CREDENTIAL_B2",
-        (Plane::Write, Some(_)) => "BLOB_S3_WRITE_CREDENTIAL_B2",
+        (Plane::Read, Some("b2")) => "BLOB_S3_READ_CREDENTIAL_B2",
+        (Plane::Write, Some("b2")) => "BLOB_S3_WRITE_CREDENTIAL_B2",
+        (_, Some(_)) => unreachable!("the address parser only admits S3_PROVIDERS"),
     }
 }
 
@@ -95,6 +96,8 @@ enum Spec {
     Par(String),
     Dav(String),
     S3 { bucket: String, prefix: String, endpoint: String, region: String, path_style: bool, conditional: bool, credential: Option<String> },
+    /// `azure://account/container/prefix`: the signed-in `az` CLI is the credential.
+    Azure { account: String, container: String, prefix: String },
     File(PathBuf),
 }
 
@@ -104,6 +107,7 @@ impl Spec {
             Spec::Par(_) => "par",
             Spec::Dav(_) => "dav",
             Spec::S3 { .. } => "s3",
+            Spec::Azure { .. } => "azure",
             Spec::File(_) => "file",
         }
     }
@@ -114,6 +118,7 @@ impl Spec {
             Spec::Par(url) => format!("par+{}", origin(url)),
             Spec::Dav(url) => format!("dav+{}", origin(url)),
             Spec::S3 { bucket, endpoint, .. } => format!("s3://{bucket}@{}", authority(endpoint)),
+            Spec::Azure { account, container, .. } => format!("azure://{account}/{container}"),
             Spec::File(dir) => format!("file://{}", dir.display()),
         }
     }
@@ -170,7 +175,7 @@ fn no_userinfo(url: &str) -> Result<(), String> {
 }
 
 fn parse_spec(raw: &str) -> Result<Spec, String> {
-    let Some((scheme, rest)) = raw.split_once("://") else { return Err("no scheme (par+https://, dav+https://, s3://, file://)".into()) };
+    let Some((scheme, rest)) = raw.split_once("://") else { return Err("no scheme (par+https://, dav+https://, s3://, azure://, file://)".into()) };
     match scheme {
         "par+https" | "par+http" => {
             let url = format!("{}://{rest}", &scheme[4..]);
@@ -195,9 +200,25 @@ fn parse_spec(raw: &str) -> Result<Spec, String> {
             Ok(Spec::File(PathBuf::from(dir)))
         }
         "s3" => parse_s3(rest),
+        "azure" => parse_azure(rest),
         other if !other.is_empty() && other.len() <= 16 && other.chars().all(|c| c.is_ascii_alphanumeric() || "+.-".contains(c)) => Err(format!("unknown scheme {other}")),
         _ => Err("unknown scheme".into()),
     }
+}
+
+fn parse_azure(rest: &str) -> Result<Spec, String> {
+    if rest.contains(['@', '?']) {
+        return Err("an azure address is azure://account/container/prefix, with no credential or option".into());
+    }
+    let mut parts = rest.splitn(3, '/');
+    let (account, container, prefix) = (parts.next().unwrap_or_default(), parts.next().unwrap_or_default(), parts.next().unwrap_or_default());
+    if !(3..=24).contains(&account.len()) || !account.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()) {
+        return Err("the azure account is not a storage account name".into());
+    }
+    if container.is_empty() {
+        return Err("an azure address needs a container".into());
+    }
+    Ok(Spec::Azure { account: account.to_string(), container: container.to_string(), prefix: prefix.to_string() })
 }
 
 fn parse_s3(rest: &str) -> Result<Spec, String> {
@@ -378,6 +399,12 @@ fn build(i: usize, read: &Spec, write: Option<&Spec>, lookup: &dyn Fn(&str) -> O
             };
             Box::new(HttpStore::new(Side::new(r, Auth::Bearer(token(DAV_READ_TOKEN)?)), write).via(via))
         }
+        (Spec::Azure { account, container, prefix }, w) => {
+            if w.is_some_and(|w| w != read) {
+                return Err(ConfigError::Invalid(format!("store {}: an azure store has one address, the read and write lists name two", i + 1)));
+            }
+            Box::new(AzureStore::new(account, container, prefix, w.is_some()))
+        }
         (Spec::File(r), w) => {
             if w.is_some_and(|w| w != read) {
                 return Err(ConfigError::Invalid(format!("store {}: a file store has one directory, the read and write lists name two", i + 1)));
@@ -482,6 +509,25 @@ mod tests {
         let stores = open(&BUILD_CACHE, false, &lookup, Via::Direct).unwrap().unwrap();
 
         assert_eq!(stores.len(), 2);
+    }
+
+    #[test]
+    fn given_an_azure_address_when_parsed_then_it_names_account_container_and_prefix_and_refuses_a_credential() {
+        let items = parse_list("azure://mybuildcache2026/sccache-cache/v1", Plane::Read).unwrap();
+        assert_eq!(items[0].spec, Spec::Azure { account: "mybuildcache2026".into(), container: "sccache-cache".into(), prefix: "v1".into() });
+        assert!(parse_list("azure://acct@mybuildcache2026/c", Plane::Read).is_err());
+        assert!(parse_list("azure://mybuildcache2026", Plane::Read).is_err());
+    }
+
+    #[test]
+    fn given_r2_b2_and_azure_in_one_list_when_opened_then_all_three_are_members_in_order() {
+        let list: &'static str = Box::leak(format!("{TWO_PROVIDERS},azure://mybuildcache2026/sccache-cache").into_boxed_str());
+        let values: &'static [(&'static str, &'static str)] = Box::leak(Box::new([("BUILD_CACHE_READ_STORES", list), ("BLOB_S3_READ_CREDENTIAL_R2", "id:secret"), ("BLOB_S3_READ_CREDENTIAL_B2", "id:secret")]));
+        let lookup = lookup_with(values);
+
+        let stores = open(&BUILD_CACHE, false, &lookup, Via::Direct).unwrap().unwrap();
+
+        assert_eq!(stores.labels(), ["s3://a@r2.example", "s3://b@b2.example", "azure://mybuildcache2026/sccache-cache"]);
     }
 
     #[test]

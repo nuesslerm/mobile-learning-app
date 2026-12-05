@@ -8,4 +8,6 @@ role_assignment_names = {
   nx_local_read  = "NX_LOCAL_READER_ASSIGNMENT_GUID"
   nx_local_write = "NX_LOCAL_READ_CREATE_ASSIGNMENT_GUID"
   sccache_ci     = "SCCACHE_CI_CONTRIBUTOR_ASSIGNMENT_GUID"
+  nx_sccache     = "NX_IDENTITY_SCCACHE_CONTRIBUTOR_ASSIGNMENT_GUID"
+  sccache_local  = "OPERATOR_SCCACHE_CONTRIBUTOR_ASSIGNMENT_GUID"
 }

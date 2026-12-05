@@ -10,7 +10,7 @@ use std::sync::Mutex;
 pub const DEPLOY_TOKEN_VAR: &str = "BWS_CI_DEPLOY_ACCESS_TOKEN";
 
 /// The cache and artifact links that can overwrite shared objects (docs/solutions/ci/job-secret-needs.md).
-const WRITE_URL_KEYS: [&str; 4] = ["BUILD_CACHE_WRITE_PAR_URL", "BUILD_CACHE_WRITE_STORES", "BLOB_S3_WRITE_CREDENTIAL", "BLOB_DAV_WRITE_TOKEN"];
+const WRITE_URL_KEYS: [&str; 6] = ["BUILD_CACHE_WRITE_PAR_URL", "BUILD_CACHE_WRITE_STORES", "BLOB_S3_WRITE_CREDENTIAL", "BLOB_S3_WRITE_CREDENTIAL_R2", "BLOB_S3_WRITE_CREDENTIAL_B2", "BLOB_DAV_WRITE_TOKEN"];
 
 fn var(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.is_empty())

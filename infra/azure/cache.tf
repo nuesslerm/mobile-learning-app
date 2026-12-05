@@ -9,8 +9,8 @@ locals {
 
   containers = toset(["nx-cache", "sccache-cache"])
   retention = {
-    "expire-nx-cache"                  = { prefix = "nx-cache/v1/", days = 14 }
-    "expire-sccache-cache"             = { prefix = "sccache-cache/", days = 7 }
+    "expire-nx-cache"      = { prefix = "nx-cache/v1/", days = 14 }
+    "expire-sccache-cache" = { prefix = "sccache-cache/", days = 7 }
   }
 }
 

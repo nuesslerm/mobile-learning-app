@@ -515,3 +515,24 @@ fn scope_compare_lists_a_key_only_deploy_groups_call_optional_as_missing_optiona
     assert_eq!((s["missing"].clone(), s["missingOptional"].clone()), (json!([]), json!(["GROQ_API_KEY"])), "{text}");
     assert!(!text.contains("secret-of-"), "{text}");
 }
+
+#[test]
+fn the_r2_and_b2_write_keys_resolve_only_for_a_push_to_dev() {
+    // Given a CI vault holding each provider's write key pair
+    let v = Vault::new();
+    v.holds(DEPLOY_TOKEN, json!([secret_of("BLOB_S3_WRITE_CREDENTIAL_R2", "r2id:r2secret"), secret_of("BLOB_S3_WRITE_CREDENTIAL_B2", "b2id:b2secret")]));
+    let actions = |event: &'static str, git_ref: &'static str| {
+        let mut env = both();
+        env.extend([("GITHUB_ACTIONS", "true"), ("GITHUB_EVENT_NAME", event), ("GITHUB_REF", git_ref)]);
+        env
+    };
+    for key in ["BLOB_S3_WRITE_CREDENTIAL_R2", "BLOB_S3_WRITE_CREDENTIAL_B2"] {
+        // When a push to dev asks for the key, Then it resolves
+        let allowed = ci(&v, &["get", key], &actions("push", "refs/heads/dev"));
+        assert_eq!(allowed.exit_code, 0, "{key}: {}", allowed.stderr);
+        // When a pull request asks for it, Then it is refused with the event and ref named
+        let refused = ci(&v, &["get", key], &actions("pull_request", "refs/pull/7/merge"));
+        assert_eq!(refused.exit_code, 1, "{key}");
+        assert!(refused.stderr.contains("write URL refused for pull_request/refs/pull/7/merge"), "{}", refused.stderr);
+    }
+}

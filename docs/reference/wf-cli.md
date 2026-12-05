@@ -1141,10 +1141,14 @@ list, and one entry names one store by its URL scheme:
                                    credential
   dav+https://host:port/o/         the bearer server of `wf bucket serve`
                                    (BLOB_DAV_READ_TOKEN, BLOB_DAV_WRITE_TOKEN)
-  s3://bucket/prefix?endpoint=https://host&region=R&path_style=1&conditional=0
+  s3://bucket/prefix?endpoint=https://host&region=R&path_style=1&conditional=0&credential=r2|b2
                                    Cloudflare R2, Hetzner Object Storage, B2, AWS,
                                    MinIO, over SigV4 (BLOB_S3_READ_CREDENTIAL and
-                                   BLOB_S3_WRITE_CREDENTIAL, each ACCESS_KEY_ID:SECRET_ACCESS_KEY)
+                                   BLOB_S3_WRITE_CREDENTIAL, each ACCESS_KEY_ID:SECRET_ACCESS_KEY).
+                                   credential=r2 or credential=b2 gives that entry its own pair
+                                   (BLOB_S3_{READ,WRITE}_CREDENTIAL_{R2,B2}), so one list can mix accounts
+  azure://account/container/prefix an Azure Blob container, signed with the token of the signed-in
+                                   `az` CLI (`azure/login` in CI); no key is stored
   file:///dir                      a directory on this machine
 A credential is never part of a URL (one that is gets the entry refused) and never
 printed. region defaults to auto; path_style=1 puts the bucket in the path instead

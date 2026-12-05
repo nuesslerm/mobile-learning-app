@@ -129,9 +129,26 @@ fn azure_compiler_cache_is_opt_in_for_selected_trusted_integration_shards() {
     assert!(job[proof..compile].contains("[sccache-azure-checkpoint]"));
 
     // Then only the configured shards skip their GitHub compiler archives and use Azure
-    assert!(job[..azure].contains("if: env.INTEGRATION_SCCACHE_AZURE != 'true'"));
+    assert!(job.contains("if: env.INTEGRATION_SCCACHE_AZURE != 'true' && env.INTEGRATION_SCCACHE_STORES != 'true'"));
     assert!(job[azure..compile].contains("if: env.INTEGRATION_SCCACHE_AZURE == 'true'"));
-    assert!(job[compile..].contains("!cancelled() && env.INTEGRATION_SCCACHE_AZURE != 'true'"));
+    assert!(job[compile..].contains("!cancelled() && env.INTEGRATION_SCCACHE_AZURE != 'true' && env.INTEGRATION_SCCACHE_STORES != 'true'"));
+}
+
+#[test]
+fn the_store_list_compiler_cache_is_opt_in_for_the_same_trusted_shards_and_runs_through_the_wf_blob_driver() {
+    // Given the hosted integration job
+    let workflow = read(".github/workflows/pipeline.yml");
+    let job = job_block(&workflow, "integration-tests");
+
+    // When the workflow selects the R2, B2 and Azure store list
+    let selection = job.lines().find(|line| line.contains("INTEGRATION_SCCACHE_STORES:")).expect("select the store list per shard");
+    for required in ["integration_sccache == 'stores'", "integration_sccache_shards", "matrix.shard)", "github.event_name == 'push'", "github.ref == 'refs/heads/dev'", "runner.arch == 'X64'", "needs.plan.outputs.fresh != 'true'"] {
+        assert!(selection.contains(required), "{selection}");
+    }
+
+    // Then those shards install sccache and hand wf the blob driver, instead of an archive or direct Azure
+    assert!(job.contains("sccache-driver: ${{ env.INTEGRATION_SCCACHE_STORES == 'true' && 'blob' || fromJSON(inputs.cache_drivers).sccache }}"));
+    assert!(job.contains("uses: ./.github/actions/install-sccache\n        if: env.INTEGRATION_SCCACHE_STORES == 'true'"));
 }
 
 #[test]

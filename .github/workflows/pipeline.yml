@@ -15,7 +15,7 @@ on:
         type: string
         default: default
       cache_drivers:
-        description: JSON selecting cache drivers. integration_sccache can opt integration_sccache_shards into Azure, and sccache_half_day_shard can shorten a core shard's archive rotation.
+        description: JSON selecting cache drivers. integration_sccache can opt integration_sccache_shards into Azure ('azure') or into the R2, B2 and Azure store list ('stores'), and sccache_half_day_shard can shorten a core shard's archive rotation.
         type: string
         default: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions"}'
       runner:
@@ -1033,9 +1033,18 @@ jobs:
       - name: Select the integration compiler cache
         env:
           INTEGRATION_SCCACHE_AZURE: ${{ fromJSON(inputs.cache_drivers).integration_sccache == 'azure' && contains(fromJSON(inputs.cache_drivers).integration_sccache_shards || fromJSON('[2]'), matrix.shard) && github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' && runner.os == 'Linux' && runner.arch == 'X64' && 'true' || 'false' }}
-        run: echo "INTEGRATION_SCCACHE_AZURE=$INTEGRATION_SCCACHE_AZURE" >> "$GITHUB_ENV"
+          INTEGRATION_SCCACHE_STORES: ${{ fromJSON(inputs.cache_drivers).integration_sccache == 'stores' && contains(fromJSON(inputs.cache_drivers).integration_sccache_shards || fromJSON('[2]'), matrix.shard) && github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' && runner.os == 'Linux' && runner.arch == 'X64' && 'true' || 'false' }}
+        run: |
+          echo "INTEGRATION_SCCACHE_AZURE=$INTEGRATION_SCCACHE_AZURE" >> "$GITHUB_ENV"
+          echo "INTEGRATION_SCCACHE_STORES=$INTEGRATION_SCCACHE_STORES" >> "$GITHUB_ENV"
+          if [ "$INTEGRATION_SCCACHE_STORES" = true ]; then
+            # the store list is set for these shards only: a plan-time preflight would otherwise need an Azure sign-in it does not have
+            stores='s3://mla-sccache?endpoint=https://93139439d2cb4fccc37162d404fd4160.r2.cloudflarestorage.com&credential=r2,s3://mla-sccache?endpoint=https://s3.eu-central-003.backblazeb2.com&region=eu-central-003&credential=b2,azure://mybuildcache2026/sccache-cache'
+            echo "BUILD_CACHE_READ_STORES=$stores" >> "$GITHUB_ENV"
+            echo "BUILD_CACHE_WRITE_STORES=$stores" >> "$GITHUB_ENV"
+          fi
       - uses: ./.github/actions/sccache-cache
-        if: env.INTEGRATION_SCCACHE_AZURE != 'true'
+        if: env.INTEGRATION_SCCACHE_AZURE != 'true' && env.INTEGRATION_SCCACHE_STORES != 'true'
         timeout-minutes: 5
         continue-on-error: true
         with:
@@ -1043,12 +1052,15 @@ jobs:
           mode: restore
           stage: integration-tests
           shard: ${{ matrix.shard }}
+      - uses: ./.github/actions/install-sccache
+        if: env.INTEGRATION_SCCACHE_STORES == 'true'
+        continue-on-error: true
       - uses: ./.github/actions/azure-nx-cache
         continue-on-error: true
         timeout-minutes: 2
         with:
           driver: ${{ fromJSON(inputs.cache_drivers).nx.driver }}
-          sccache-driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
+          sccache-driver: ${{ env.INTEGRATION_SCCACHE_STORES == 'true' && 'blob' || fromJSON(inputs.cache_drivers).sccache }}
           azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' }}
           account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
           identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
@@ -1103,7 +1115,7 @@ jobs:
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
         continue-on-error: true
-        if: ${{ !cancelled() && env.INTEGRATION_SCCACHE_AZURE != 'true' }}
+        if: ${{ !cancelled() && env.INTEGRATION_SCCACHE_AZURE != 'true' && env.INTEGRATION_SCCACHE_STORES != 'true' }}
         with:
           driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
           mode: save

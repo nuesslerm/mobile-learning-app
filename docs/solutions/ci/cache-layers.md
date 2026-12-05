@@ -91,9 +91,13 @@ The reusable CI workflows take the JSON input `cache_drivers`. They default to `
 
 The CLI core caller sets `sccache_half_day_shard: 3` in `cache_drivers` to try separate morning and afternoon UTC archives for shard 3. It can save a snapshot up to 256 MiB. It still skips a save when a fallback for the same lockfiles hits at least 90% of cacheable compiler requests.
 
-## Azure sccache pilot
+## Integration compiler cache: R2, B2 and Azure
 
-The backend build caller sets `integration_sccache: azure` and `integration_sccache_shards: [1, 2, 3, 4]` in `cache_drivers`. Those Linux x64 integration shards use sccache v0.20.1 with disk first and Azure Blob second. They read `AZURE_SCCACHE_CACHE_IDENTITY` for the client and tenant IDs of a managed identity scoped to the private `sccache-cache` container. The identity trusts push runs on `dev`. Azure removes `sccache-cache` blobs seven days after their last modification. Disk caching continues when Azure fails, and each shard reports compiler statistics for both cache levels. A `[sccache-azure-checkpoint]` commit runs a small compile twice on each selected Azure shard that the planner schedules and requires an Azure write and a replay from a fresh disk cache.
+The backend build caller sets `integration_sccache: stores` and `integration_sccache_shards: [1, 2, 3, 4]` in `cache_drivers`. On a `dev` push, Linux x64 shards skip the GitHub archive, install sccache and hand `wf` the `blob` driver. The shard's select step sets `BUILD_CACHE_READ_STORES` and `BUILD_CACHE_WRITE_STORES` to one list: Cloudflare R2 (`mla-sccache`, `credential=r2`), Backblaze B2 (`mla-sccache`, `credential=b2`) and Azure (`azure://mybuildcache2026/sccache-cache`). The list is set only there: `wf ci preflight` in the plan job writes a probe to every store in the list and has no Azure sign-in. A read tries R2 first, then B2, then Azure; a write goes to all three. R2 has no egress charge, so almost every read costs nothing; B2 and Azure answer only R2 misses.
+
+The R2 and B2 key pairs are `BLOB_S3_{READ,WRITE}_CREDENTIAL_{R2,B2}` in the `ci-deploy` vault project. Azure uses the Nx identity's `azure/login`, which holds Blob Data Contributor on `sccache-cache`. Each bucket expires objects after seven days. Disk caching continues and nothing turns red when a store fails: sccache compiles as with no cache.
+
+The direct Azure driver (`integration_sccache: azure`, sccache's own multi-level chain with its workload identity) is still selectable. It reads the container named by `AZURE_SCCACHE_CACHE_CONTAINER`. The earlier `sccache-integration-pilot` container held 11 GB and its egress from GitHub runners was the cost that triggered the move.
 
 ## Azure Nx task cache
 
