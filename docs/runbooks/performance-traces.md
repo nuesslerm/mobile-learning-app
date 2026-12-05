@@ -43,6 +43,10 @@ The app then sends every `ui.fcp`, `ui.lcp`, `http.client` and `db.*` span here,
 
 `wf ci db dashboard` adds a `traces` section to the snapshot of the [dashboard](https://nuesslerm.github.io/mobile-learning-app/): the rollup of the newest 60 runs in `clis/app-bench/history.sqlite` for `ui.fcp`, `ui.lcp`, `http.client` and `db.*`. The **App Screens** tab shows each screen's latest FCP and LCP with how the LCP moved since the commit before, a trend of one screen's LCP over commits, and the slowest calls of the latest commit. A session stopped with Ctrl-C rolls its spans up on the way out; `--prune` rolls up every run. Commit the database to put a session on the dashboard. A sealed database (`wf perf seal`) is opened with `CI_DB_KEY`, and a history that cannot be read leaves the section empty and says why in `tracesError`.
 
+### Screen budgets
+
+`wf test run --performance --check-screens` fails when a screen of the latest app session has an FCP or LCP p95 over its budget, or a p50 more than 50% (and 25 ms) slower than the previous session of the same profile. The budgets are in `clis/app-bench/scenarios/app-screens.json`: one p95 per span name and a `screens` map to override one screen with a reason. Layout roots are not screens and are skipped. A lefthook job runs it whenever the history database or that file is staged, so a regressing session cannot be committed. The check needs a plain database: a sealed one is opened first.
+
 ### Keeping the file small
 
 Raw spans make the database large, and GitHub refuses a file over 100 MB. `wf test run --performance --prune` rolls every run's spans up into `span_rollup` (calls, p50, p95 and max per span name and screen), then drops the raw spans of runs outside the newest two per suite (`--keep-runs`) or older than 14 days (`--keep-days`), and vacuums the file. The dashboard trends the rollup. The seal filter (`wf perf seal`) refuses a commit whose sealed file would pass 90 MB and names this command.

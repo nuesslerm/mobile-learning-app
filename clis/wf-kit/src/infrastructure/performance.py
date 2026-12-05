@@ -231,6 +231,40 @@ def prune(database, keep_days, keep_runs):
     return dict(ok=True, rolled_up=rolled, pruned_runs=len(stale), runs_with_raw_spans=remaining, bytes=os.path.getsize(database))
 
 
+def check_screens(database, budgets):
+    """Screen timings of the latest app-session run against the budgets and the previous session of the same profile."""
+    if database.is_file() and database.read_bytes()[:8] == b"WFSEAL1\n":
+        return dict(ok=False, run=None, checked=0, violations=[], error="the database is sealed here: set CI_DB_KEY and smudge it (wf perf seal install) before checking")
+    with sqlite3.connect(database, timeout=30) as db:
+        db.executescript(SCHEMA)
+        latest = db.execute(
+            "SELECT id, profile FROM runs WHERE suite = ? AND id IN (SELECT run_id FROM span_rollup) ORDER BY started DESC, rowid DESC LIMIT 1",
+            (budgets["suite"],),
+        ).fetchone()
+        if latest is None:
+            return dict(ok=True, run=None, checked=0, violations=[], note="no app-session run has screen timings yet")
+        previous = db.execute(
+            "SELECT id FROM runs WHERE suite = ? AND profile = ? AND id <> ? AND id IN (SELECT run_id FROM span_rollup) ORDER BY started DESC, rowid DESC LIMIT 1",
+            (budgets["suite"], latest[1], latest[0]),
+        ).fetchone()
+        rows = db.execute(
+            "SELECT name, screen, p50_ms, p95_ms FROM span_rollup WHERE run_id = ? AND name IN ('ui.fcp', 'ui.lcp') AND screen <> '' AND screen NOT LIKE '%/_layout'",
+            (latest[0],),
+        ).fetchall()
+        before = {}
+        if previous:
+            before = {(n, s): p50 for n, s, p50 in db.execute("SELECT name, screen, p50_ms FROM span_rollup WHERE run_id = ?", (previous[0],))}
+    violations = []
+    for name, screen, p50, p95 in rows:
+        budget = budgets.get("screens", {}).get(screen, {}).get(name, budgets["p95_ms"].get(name))
+        if budget is not None and p95 > budget:
+            violations.append(dict(screen=screen, name=name, kind="over-budget", p95_ms=round(p95, 1), budget_ms=budget))
+        was = before.get((name, screen))
+        if was is not None and p50 - was > budgets["regress_min_ms"] and p50 > was * (1 + budgets["regress_pct"] / 100):
+            violations.append(dict(screen=screen, name=name, kind="regressed", p50_ms=round(p50, 1), was_ms=round(was, 1)))
+    return dict(ok=not violations, run=latest[0], checked=len(rows), violations=violations)
+
+
 def serve(database, host, port, profile, root):
     """Runs the OTLP receiver until interrupted, for an app on a phone or simulator to export its spans to: one run row for the session."""
     database.parent.mkdir(parents=True, exist_ok=True)
@@ -263,6 +297,7 @@ def main():
     mode.add_argument("--budgets", type=Path)
     mode.add_argument("--merge", type=Path, nargs="+", help="merge downloaded performance databases")
     mode.add_argument("--prune", action="store_true", help="roll raw spans up and drop old ones to keep the database small")
+    mode.add_argument("--check-screens", action="store_true", help="fail when a screen of the latest app session is over budget or slower than the session before")
     mode.add_argument("--serve", action="store_true", help="run the receiver for an app on a phone or simulator to export spans to")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=4318)
@@ -284,6 +319,10 @@ def main():
         from performance_report import report
         print(json.dumps(report(args.db, args.report, root)))
         return 0
+    if args.check_screens:
+        result = check_screens(args.db, json.loads((root / "clis/app-bench/scenarios/app-screens.json").read_text()))
+        print(json.dumps(result))
+        return 0 if result["ok"] else 1
     if args.serve:
         return serve(args.db, args.host, args.port, args.profile, root)
     if args.prune:

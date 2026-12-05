@@ -167,3 +167,59 @@ print(reply.status, reply.headers.get("Access-Control-Allow-Origin"), pre.status
     let stored = std::process::Command::new("python3").args(["-c", "import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); print(d.execute(\"SELECT s.name, a.attributes, r.suite, src.service FROM spans s JOIN span_attributes a USING(run_id,trace_id,span_id) JOIN runs r ON r.id=s.run_id JOIN span_sources src USING(run_id,trace_id,span_id)\").fetchone())", db.to_str().unwrap()]).output().unwrap();
     assert_eq!(String::from_utf8_lossy(&stored.stdout).trim(), r#"('ui.lcp', '{"screen": "leetcode/[id]/problem"}', 'app-session', 'mla-tamagui')"#);
 }
+
+fn screen_sessions(db: &std::path::Path, sessions: &[(&str, &str, f64, f64)]) {
+    let rows = serde_json::to_string(sessions).unwrap();
+    let script = r#"
+import json,sqlite3,sys
+db = sqlite3.connect(sys.argv[1])
+db.executescript("CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, revision TEXT, profile TEXT, suite TEXT, started TEXT DEFAULT CURRENT_TIMESTAMP, passed INTEGER);"
+                 "CREATE TABLE IF NOT EXISTS span_rollup (run_id TEXT, name TEXT, screen TEXT, calls INTEGER, p50_ms REAL, p95_ms REAL, max_ms REAL, PRIMARY KEY(run_id, name, screen));")
+for run, started, p50, p95 in json.loads(sys.argv[2]):
+    db.execute("INSERT INTO runs VALUES (?, 'sha', 'mac', 'app-session', ?, 1)", (run, started))
+    db.execute("INSERT INTO span_rollup VALUES (?, 'ui.lcp', 'leetcode/library', 5, ?, ?, ?)", (run, p50, p95, p95))
+    db.execute("INSERT INTO span_rollup VALUES (?, 'ui.lcp', 'leetcode/_layout', 5, 9000, 9000, 9000)", (run,))
+db.commit()
+"#;
+    let out = std::process::Command::new("python3").args(["-c", script, db.to_str().unwrap(), &rows]).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+}
+
+fn check_screens(db: &std::path::Path, root: &std::path::Path) -> (i32, Value) {
+    let result = run_wf(&["test", "run", "--performance", "--check-screens", "--db", db.to_str().unwrap()], &RunOpts::default().cwd(root));
+    let json = result.stdout.lines().rev().find_map(|l| serde_json::from_str::<Value>(l).ok()).unwrap_or(Value::Null);
+    (result.exit_code, json)
+}
+
+#[test]
+fn given_app_sessions_when_the_screens_are_checked_then_a_budget_breach_or_a_regression_fails_and_a_steady_session_passes() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let scenarios = root.join("clis/app-bench/scenarios");
+    std::fs::create_dir_all(&scenarios).unwrap();
+    std::fs::write(scenarios.join("app-screens.json"), r#"{"suite":"app-session","p95_ms":{"ui.fcp":250,"ui.lcp":1000},"regress_pct":50,"regress_min_ms":25,"screens":{}}"#).unwrap();
+
+    // a steady session passes, and a layout root over every budget is not a screen
+    let db = root.join("steady.sqlite");
+    screen_sessions(&db, &[("r1", "2026-12-01 10:00:00", 100.0, 150.0), ("r2", "2026-12-02 10:00:00", 110.0, 160.0)]);
+    let (code, steady) = check_screens(&db, root);
+    assert_eq!((code, steady["ok"].clone(), steady["checked"].clone(), steady["run"].clone()), (0, Value::Bool(true), Value::from(1), Value::from("r2")), "{steady}");
+
+    // a screen over its p95 budget fails
+    let over = root.join("over.sqlite");
+    screen_sessions(&over, &[("r1", "2026-12-01 10:00:00", 100.0, 150.0), ("r2", "2026-12-02 10:00:00", 1000.0, 1200.0)]);
+    let (code, breach) = check_screens(&over, root);
+    assert_eq!(code, 1);
+    assert!(breach["violations"].as_array().unwrap().iter().any(|v| v["kind"] == "over-budget" && v["screen"] == "leetcode/library" && v["budget_ms"] == 1000), "{breach}");
+
+    // a screen well within budget that got much slower than the session before fails as a regression
+    let slower = root.join("slower.sqlite");
+    screen_sessions(&slower, &[("r1", "2026-12-01 10:00:00", 100.0, 150.0), ("r2", "2026-12-02 10:00:00", 200.0, 250.0)]);
+    let (code, regressed) = check_screens(&slower, root);
+    assert_eq!(code, 1);
+    assert_eq!(regressed["violations"][0]["kind"], "regressed", "{regressed}");
+
+    // a database with no session timings yet passes and says so
+    let (code, empty) = check_screens(&root.join("none.sqlite"), root);
+    assert_eq!((code, empty["checked"].clone()), (0, Value::from(0)), "{empty}");
+}

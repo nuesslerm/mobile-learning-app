@@ -33,6 +33,11 @@ pre-commit:
       # Through the lazy launcher: it builds the `wf` of the checked-out tree (cargo's own freshness), so the gate is never an older build on PATH.
       run: NODE_OPTIONS=--max-old-space-size=8192 cargo run -q --locked --manifest-path clis/Cargo.toml -p wf-lazy -- check --staged
 
+    - name: screen-budgets
+      # A staged measurement database must not hold an app session whose screens are over their budgets (clis/app-bench/scenarios/app-screens.json) or slower than the session before.
+      glob: 'clis/app-bench/{history.sqlite,scenarios/app-screens.json}'
+      run: cargo run -q --locked --manifest-path clis/Cargo.toml -p wf-lazy -- test run --performance --check-screens
+
     - name: secrets
       # Registry drift and a scope on every key (the secrets flow tests `secrets::registry_scope_...`), plus guard coverage and no vault key in .env.defaults (the secrets flow test `secrets::the_value_revealing_subcommands_...`); each half runs only when its own files are staged.
       glob: '{clis/secrets/src/data/registry.json,libraries/hook-runtime/src/deny.json,libraries/hook-runtime/src/guards/block-secret-exposure.mjs,**/.env.defaults,.env.defaults}'
