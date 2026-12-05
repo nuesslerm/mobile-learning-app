@@ -5386,3 +5386,12 @@ One local named-CA record and offline replay flow took 0.67 s. One existing disp
 - Decision. Use a named command as a feature completion condition. The runner reads the current Mimic trace, pairs invokes with successful replies on the same connection and request ID, and verifies the command again during replay. Successful replay indexes the path under that command.
 - Local benchmark. The fixture unit case took 0.57 seconds wall time. It rejected stale receipts and a reply on another connection, then indexed the two-action path. All 10 fuzzer unit tests passed.
 - Browser integration. One local loopback fixture used two MiniMax decisions to open the file panel and invoke `get_file_metadata`. Verification in a fresh browser session replayed the two actions with zero model calls. The real Mimic recorder captured two HTTP exchanges and two WebSocket connections. The cassette passed file verification.
+
+## 2026-12-05 · Splitting `wf` into per-verb builds (#126)
+
+- Decision: stop after moving the device command table into `device-api`. Do not split the check gates, the cache shim or the remaining verbs into their own crates.
+- Benchmark (one cold build, empty target, load about 15): `cargo build -p pipeline --bin pipeline` took 21.3 s wall and 167 s of CPU over 283 units. The harness and bucket crates were 18 s of that CPU, about 11 %. The full `wf` added 10.5 s. The split would save roughly 6 s of wall time per cold `check` build and needs the `nx`, `ci_tests`, `ci_units` and `nx_ledger` modules untangled first.
+- Where the pre-commit time went: the hook of the `device-api` commit took 30 s (`verify` 30 s, of which the staged gate 22 s of its 60 s budget; `layout` 7.9 s and `service-architecture` 8.4 s in parallel), and about 20 s of it was compiling in a fresh worktree. Hooks run at load 28 to 44 took 87 s and 46 s.
+- The Nx cache was never written from a Mac whose shell runs another node: Homebrew's node 26.12.0 against the 22.22.0 pin gave `tools-unpinned`. Nx runs of `wf` now put the pinned node and pnpm first on `PATH`. The staged gate under a node 26 shell then wrote no refusal.
+- The Azure write returned HTTP 403 because the local user's role assignment allowed writes only under `v1/macos-*/nx/*` while the driver writes `v1/shared/nx/*`. After widening that condition, one staged-gate run on a changed file reported `puts=1 degraded=no` and no 403 (the same run before it: `puts=0 degraded=credential`).
+- One run each; the measurements are single samples on one machine.
