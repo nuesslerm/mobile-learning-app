@@ -9,7 +9,7 @@ import sys
 
 from .driver import DriverError, HarnessDriver, literal_selector, visible_labels
 from .planner import InvalidDecision, choose_tap
-from . import feature_test, path_flow, replay as replay_flow
+from . import feature_test, path_flow, prompt_queue, replay as replay_flow
 from .paths import PathStore
 from .validators import Validation
 
@@ -59,9 +59,25 @@ def _parse():
     test.add_argument("--store", required=True, type=Path)
     test.add_argument("--find-cmds", action="append", default=[], metavar="COMMAND")
     test.add_argument("--command-trace", type=Path)
+    queue = verbs.add_parser("queue").add_subparsers(dest="queue_op", required=True)
+    socket = Parser(add_help=False)
+    socket.add_argument("--socket", type=Path, required=True)
+    run = queue.add_parser("run", parents=[socket, common])
+    run.add_argument("--events", type=Path, required=True)
+    run.add_argument("--candidate-text", required=True, action="append")
+    run.add_argument("--command-trace", type=Path)
+    run.add_argument("--max-actions", type=int, default=10)
+    add = queue.add_parser("add", parents=[socket])
+    add.add_argument("goal")
+    add.add_argument("--expect-text")
+    add.add_argument("--expect-command")
+    queue.add_parser("steer", parents=[socket]).add_argument("note")
+    queue.add_parser("stop", parents=[socket])
     args = parser.parse_args()
     if args.verb == "test" and args.validate is not None:
         parser.error("test reads each completion plan from the feature catalog")
+    if args.verb == "queue" and args.queue_op == "run" and args.validate is not None:
+        parser.error("set queue goal and optional checks with queue add")
     return args
 
 
@@ -114,12 +130,41 @@ def _dispatch(driver, args, validate):
 
 def main():
     args = _parse()
-    report = {"schema": f"fuzzer-{args.verb}/1", "platform": args.platform}
+    report = {"schema": f"fuzzer-{args.verb}/1"}
+    if hasattr(args, "platform"):
+        report["platform"] = args.platform
     def open_driver():
         return HarnessDriver.connect(args.wf, args.platform, device=args.device, ios_driver=args.ios_driver)
 
     try:
-        if args.verb == "test":
+        if args.verb == "queue":
+            if args.queue_op == "run":
+                from contextlib import contextmanager
+
+                @contextmanager
+                def queued_driver():
+                    with open_driver() as driver:
+                        if args.open:
+                            driver.open(args.open)
+                        yield driver
+
+                report.update(prompt_queue.serve(
+                    args.socket, args.events, queued_driver, _planner_choice, approved=args.candidate_text,
+                    command_trace=args.command_trace, max_actions=args.max_actions,
+                ))
+                report["ok"] = True
+            else:
+                message = {"op": args.queue_op}
+                if args.queue_op == "add":
+                    message["goal"] = args.goal
+                    if args.expect_text:
+                        message["expectText"] = args.expect_text
+                    if args.expect_command:
+                        message["expectCommand"] = args.expect_command
+                elif args.queue_op == "steer":
+                    message["note"] = args.note
+                report.update(prompt_queue.request(args.socket, message))
+        elif args.verb == "test":
             report.update(feature_test.run_cases(
                 open_driver, PathStore(args.store), catalog=args.catalog,
                 goal=args.goal, platform=args.platform, url=args.open, choose=_planner_choice,

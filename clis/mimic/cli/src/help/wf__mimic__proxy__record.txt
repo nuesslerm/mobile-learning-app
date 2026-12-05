@@ -81,6 +81,8 @@ hosts outside --allow-host. Bind a specific private or link-local address
 with --listen and configure the phone's proxy manually.
 Use --ca-name to keep the phone's CA in private Mac state across runs.
 Install and trust its public certificate once, then reuse the same name.
+For a fixed phone endpoint with direct forwarding outside the selected
+hosts, put `wf mimic proxy gateway` in front of this loopback recorder.
 
 Options:
   --set <dir>             the cassette set to write

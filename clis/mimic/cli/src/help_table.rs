@@ -29,6 +29,8 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("mimic proxy", false, include_str!("help/wf__mimic__proxy.txt")),
     ("mimic proxy setup", false, include_str!("help/wf__mimic__proxy__setup.txt")),
     ("mimic proxy record", false, include_str!("help/wf__mimic__proxy__record.txt")),
+    ("mimic proxy gateway", false, include_str!("help/wf__mimic__proxy__gateway.txt")),
+    ("mimic proxy mode", false, include_str!("help/wf__mimic__proxy__mode.txt")),
     ("mimic proxy replay", false, include_str!("help/wf__mimic__proxy__replay.txt")),
     ("mimic proxy restore", false, include_str!("help/wf__mimic__proxy__restore.txt")),
     ("mimic proxy check", false, include_str!("help/wf__mimic__proxy__check.txt")),

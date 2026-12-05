@@ -10,13 +10,16 @@ class CommandTrace:
         self.cursor = Cursor.mark(path)
         self.targets = tuple(dict.fromkeys(targets))
 
-    def matches(self):
+    def snapshot(self, *, include_other=False):
         pending = {}
         matched = {}
+        responses = upgrades = 0
         for event in self.cursor.events():
             if not isinstance(event, dict):
                 raise ValueError("Mimic command traces must contain JSON objects")
             kind = event.get("kind")
+            responses += kind == "http.response"
+            upgrades += kind == "ws.open"
             connection = event.get("connection")
             if not isinstance(connection, str) or not connection:
                 continue
@@ -31,9 +34,13 @@ class CommandTrace:
                 pending[key] = event.get("method") if key not in pending else None
             elif envelope in ("conductor.response.ok", "conductor.response.error") and event.get("direction") == "s2c":
                 command = pending.pop(key, None)
-                if envelope == "conductor.response.ok" and command in self.targets:
+                if (envelope == "conductor.response.ok" and isinstance(command, str) and command != "<method>"
+                        and (include_other or command in self.targets)):
                     matched[command] = {"connection": connection, "request": request}
-        return matched
+        return {"matches": matched, "httpResponses": responses, "webSocketUpgrades": upgrades}
+
+    def matches(self):
+        return self.snapshot()["matches"]
 
     def wait(self, seconds):
         deadline = time.monotonic() + seconds
