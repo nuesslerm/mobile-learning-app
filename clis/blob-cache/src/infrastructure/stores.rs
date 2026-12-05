@@ -307,7 +307,7 @@ fn s3_pair(lookup: &dyn Fn(&str) -> Option<String>, plane: Plane, provider: Opti
 
 struct Member {
     label: String,
-    store: Box<dyn BlobStore>,
+    store: Arc<dyn BlobStore>,
 }
 
 /// The stores of one role and plane pair, used as one `BlobStore`.
@@ -323,6 +323,12 @@ impl fmt::Debug for Stores {
 }
 
 impl Stores {
+    /// The same stores minus those whose label starts with `prefix`: a check that cannot reach one kind (Azure without an `az` sign-in) leaves it out.
+    pub fn without(&self, prefix: &str) -> Stores {
+        let kept = self.members.iter().filter(|m| !m.label.starts_with(prefix)).map(|m| Member { label: m.label.clone(), store: m.store.clone() }).collect();
+        Stores { members: Arc::new(kept) }
+    }
+
     /// Where each store is, as an error would say it.
     pub fn labels(&self) -> Vec<String> {
         self.members.iter().map(|m| m.label.clone()).collect()
@@ -343,7 +349,7 @@ impl Stores {
 
     /// A single store as a one-member set, for a caller or a test that already holds one.
     pub fn single(label: &str, store: impl BlobStore + 'static) -> Stores {
-        Stores { members: Arc::new(vec![Member { label: label.to_string(), store: Box::new(store) }]) }
+        Stores { members: Arc::new(vec![Member { label: label.to_string(), store: Arc::new(store) }]) }
     }
 
     fn named(label: &str, error: StoreError) -> StoreError {
@@ -380,7 +386,7 @@ pub fn open(role: &Role, write: bool, lookup: &dyn Fn(&str) -> Option<String>, v
         if let Some(write) = write.filter(|w| w.scheme() != read.spec.scheme()) {
             return Err(ConfigError::Invalid(format!("store {}: read is {} but write is {}", i + 1, read.spec.scheme(), write.scheme())));
         }
-        members.push(Member { label: read.spec.label(), store: build(i, &read.spec, write, lookup, via.clone())? });
+        members.push(Member { label: read.spec.label(), store: Arc::from(build(i, &read.spec, write, lookup, via.clone())?) });
     }
     Ok((!members.is_empty()).then(|| Stores { members: Arc::new(members) }))
 }
@@ -528,6 +534,17 @@ mod tests {
         let stores = open(&BUILD_CACHE, false, &lookup, Via::Direct).unwrap().unwrap();
 
         assert_eq!(stores.labels(), ["s3://a@r2.example", "s3://b@b2.example", "azure://mybuildcache2026/sccache-cache"]);
+    }
+
+    #[test]
+    fn given_three_providers_when_the_azure_store_is_left_out_then_the_two_s3_stores_remain_in_order() {
+        let list: &'static str = Box::leak(format!("{TWO_PROVIDERS},azure://mybuildcache2026/sccache-cache").into_boxed_str());
+        let values: &'static [(&'static str, &'static str)] = Box::leak(Box::new([("BUILD_CACHE_READ_STORES", list), ("BLOB_S3_READ_CREDENTIAL_R2", "id:secret"), ("BLOB_S3_READ_CREDENTIAL_B2", "id:secret")]));
+        let stores = open(&BUILD_CACHE, false, &lookup_with(values), Via::Direct).unwrap().unwrap();
+
+        let without = stores.without("azure://");
+
+        assert_eq!(without.labels(), ["s3://a@r2.example", "s3://b@b2.example"]);
     }
 
     #[test]
