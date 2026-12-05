@@ -1,6 +1,6 @@
 import { configureScreenTrace } from '@lib/app-platform';
 import { screen, waitFor } from '@lib/flow-test-harness';
-import { configureTracer, createTracer, memoryExporter, tracer } from '@lib/tracing';
+import { configureTracer, createTracer, memoryExporter, tracer, type FinishedSpan } from '@lib/tracing';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { app } from './app';
@@ -10,6 +10,7 @@ describe('screen timing', () => {
 
   it('given a configured tracer, when the app renders the settings screen, then it records ui.fcp and ui.lcp for that screen with the app attributes', async () => {
     const exporter = memoryExporter();
+    const listeners = new Set<(span: FinishedSpan) => void>();
     configureTracer(createTracer({ exporter, nowMs: () => performance.timeOrigin + performance.now(), randomHex: (b) => 'a'.repeat(b * 2), onExportError: () => undefined }));
     configureScreenTrace({
       tracer,
@@ -18,6 +19,10 @@ describe('screen timing', () => {
       clearTimer: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
       settleMs: 60,
       attributes: () => ({ 'app.version': '9.9.9', 'update.group': 'flow' }),
+      onSpanEnd: (listener: (span: FinishedSpan) => void) => {
+        listeners.add(listener);
+        return () => void listeners.delete(listener);
+      },
     });
 
     await app.render('/settings');

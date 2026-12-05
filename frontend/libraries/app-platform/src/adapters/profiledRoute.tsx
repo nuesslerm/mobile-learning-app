@@ -1,4 +1,4 @@
-import { useOnUnmount } from '@lib/effects';
+import { useLifetime } from '@lib/effects';
 import { startScreenTrace, type ScreenTrace, type ScreenTraceDeps } from '@lib/tracing';
 import { Profiler, useRef, type ComponentType } from 'react';
 
@@ -24,13 +24,16 @@ export function profiledRoute<P extends object>(id: string, Component: Component
   const Profiled = (props: P) => {
     const trace = useRef<ScreenTrace | undefined>(undefined);
     if (screenTrace && !trace.current) trace.current = startScreenTrace(screenTrace, id);
-    useOnUnmount(() => trace.current?.unmount());
+    // React's Profiler callback is gone from a production build, so the screen's timing hangs on its own mount and unmount.
+    useLifetime(() => {
+      trace.current?.mounted();
+      return () => trace.current?.unmount();
+    });
     return (
       <Profiler
         id={id}
         onRender={(_id, phase, actualDuration) => {
           for (const listener of listeners) listener({ id, phase, actualDuration });
-          trace.current?.commit();
         }}
       >
         <Component {...props} />

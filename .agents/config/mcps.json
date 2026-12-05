@@ -41,21 +41,41 @@
     },
     "mobbin": {
       "default": {
-        "type": "remote",
+        "type": "local",
         "enabled": false,
-        "url": "https://api.mobbin.com/mcp"
+        "command": [
+          "npx",
+          "-y",
+          "mcp-remote@0.17.4",
+          "https://api.mobbin.com/mcp"
+        ]
       },
       "opencode": {
-        "type": "remote",
+        "type": "local",
         "enabled": true,
-        "url": "https://api.mobbin.com/mcp"
+        "command": [
+          "npx",
+          "-y",
+          "mcp-remote@0.17.4",
+          "https://api.mobbin.com/mcp"
+        ]
       },
       "claude": {
-        "type": "http",
-        "url": "https://api.mobbin.com/mcp"
+        "type": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "mcp-remote@0.17.4",
+          "https://api.mobbin.com/mcp"
+        ]
       },
       "codex": {
-        "url": "https://api.mobbin.com/mcp"
+        "command": "npx",
+        "args": [
+          "-y",
+          "mcp-remote@0.17.4",
+          "https://api.mobbin.com/mcp"
+        ]
       }
     },
     "basic-memory": {
