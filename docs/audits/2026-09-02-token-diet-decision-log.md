@@ -5362,3 +5362,7 @@ One local Chromium and Mimic check took 6.72 s across a rejected and a passing r
 ### 2026-12-05 — Check the console fixture's Zustand state
 
 One full-route console flow selected Case 3, tapped Add and verified that the new chip was selected. The flow and two fuzzer state checks took 20.55 s. The Zod-validated receipt showed the store moving from `bundled:2` to `custom:0`. The expected transition passed, and the same receipt reported the observed `custom:0` when the test expected the old `bundled:2`. Keep the projection in fixture code and publish only case IDs and the selected case, with no case input contents.
+
+### 2026-12-05 — Run a feature's cases from verified or generated paths
+
+A local Chromium fixture generated and verified two distinct worktree-option paths in 25.56 s, using three text-planner decisions. A fresh run replayed both in 6.54 s with zero model calls. Renaming one control made the next run assist one case and replay the other, while removing the starting checkpoint made both cases report unmet conditions. Keep generated paths as candidates until a fresh replay passes, and retry one transient model timeout before reporting a finding.

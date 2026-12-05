@@ -48,7 +48,9 @@ export { SkinThemeProvider, useSkinTheme } from './core/SkinThemeContext';
 export { isActionNode, validateMenuTree } from './core/menuTree';
 export { SheetPresenceProvider, useAnnounceSheet, useAnySheetOpen, type SheetPresence } from './core/sheetPresence';
 export type { AppearancePreference, AppearancePreferenceValue } from './core/appearance';
-export { AppearancePreferenceContextProvider, useAppearancePreference } from './core/appearance';
+export { AppearancePreferenceContextProvider, useAppearancePreference, useHydratedColorScheme } from './core/appearance';
+export { dockBottomPadding, dockScrollPaddingBottom } from './adapters/dockInsets';
+export { computeDockBottomPadding, computeDockScrollPaddingBottom } from './core/dockInset';
 export { ChatTextContext, useChatText } from './core/chatText';
 export type { BottomSheetProps } from './ports/BottomSheet';
 export type {

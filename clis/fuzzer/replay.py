@@ -45,11 +45,7 @@ def _recover(driver, store, scope, report, *, name, action, choose, approved, er
     live = driver.observe_for_path()
     report["hierarchyReads"] += 1
     observation = store.observe(platform, live)
-    if platform == "browser" and "dom" in live:
-        visible = visible_labels({"elements": live["dom"]})
-        visible.update(row.get("name") for row in live["accessibility"])
-    else:
-        visible = visible_labels(live)
+    visible = visible_labels(live)
     candidates = [label for label in approved if label in visible]
     deviation = {"at": name, "error": str(error), "observation": observation,
                  "visibleApprovedControls": candidates}
@@ -74,14 +70,17 @@ def _recover(driver, store, scope, report, *, name, action, choose, approved, er
     return chosen, selected, observation
 
 
-def run(driver, store, *, fixture, platform, start, feature=None, command=None, choose=None, approved=(), validate=None):
-    if command is None:
-        candidates = store.candidates(fixture=fixture, platform=platform, start=start, feature=feature)
-    else:
-        candidates = store.by_command(fixture=fixture, platform=platform, start=start, command=command)
-    if not candidates:
-        raise DriverError("replay", f"No saved segment for {start!r} and {(command or feature)!r}")
-    segment = candidates[0]
+def run(driver, store, *, fixture, platform, start, feature=None, command=None,
+        choose=None, approved=(), validate=None, selected=None):
+    if selected is None:
+        if command is None:
+            candidates = store.candidates(fixture=fixture, platform=platform, start=start, feature=feature)
+        else:
+            candidates = store.by_command(fixture=fixture, platform=platform, start=start, command=command)
+        if not candidates:
+            raise DriverError("replay", f"No saved segment for {start!r} and {(command or feature)!r}")
+        selected = candidates[0]
+    segment = selected
     scope = {"fixture": fixture, "platform": platform, "feature": segment["feature"]}
     steps = deepcopy(segment["steps"])
     report = {"start": start, "end": segment["end"], "replayedSteps": 0,

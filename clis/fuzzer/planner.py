@@ -50,9 +50,15 @@ def choose_tap(goal, choices, key, *, timeout=30):
         'Return exactly one JSON object with the integer choice index, for example {"choice":0}.\n'
         + json.dumps({"goal": goal, "choices": choices})
     )
-    with tempfile.TemporaryDirectory(prefix="wf-fuzzer-planner-") as directory:
-        decision = ask(prompt, model=MODEL, directory=directory,
-                       environment=environment(directory, key), timeout=timeout)
+    for attempt in range(2):
+        with tempfile.TemporaryDirectory(prefix="wf-fuzzer-planner-") as directory:
+            try:
+                decision = ask(prompt, model=MODEL, directory=directory,
+                               environment=environment(directory, key), timeout=timeout)
+                break
+            except subprocess.TimeoutExpired:
+                if attempt:
+                    raise
     if (not isinstance(decision, dict) or set(decision) != {"choice"}
             or type(decision["choice"]) is not int or not 0 <= decision["choice"] < len(choices)):
         raise InvalidDecision("Planner selected a control outside the approved choices")

@@ -18,6 +18,10 @@ def visible_labels(observation):
     if isinstance(observation, list):
         return {row.get("AXLabel") or row.get("AXValue") for row in observation
                 if row.get("visible") and row.get("enabled")}
+    if "dom" in observation:
+        labels = visible_labels({"elements": observation["dom"]})
+        labels.update(row.get("name") for row in observation["accessibility"])
+        return labels
     return {row.get(field) for row in observation.get("elements", []) for field in ("label", "text")}
 
 

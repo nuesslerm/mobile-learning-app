@@ -3,6 +3,7 @@
 // Logger.* call silently no-ops -- and that absence looks exactly like the app
 // simply being quiet. App #1 carries the same comment for the same reason.
 import '../lib/logger';
+import '../lib/tracing';
 // Second, so a throw while the imports below evaluate is still logged as app.crash.
 import '@lib/app-platform/crashHandlerBoot';
 

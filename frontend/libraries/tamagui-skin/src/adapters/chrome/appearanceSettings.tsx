@@ -1,4 +1,4 @@
-import type { AppearanceSettingsProps } from '@lib/skin';
+import { useHydratedColorScheme, type AppearanceSettingsProps } from '@lib/skin';
 import { Logger } from '@lib/logging';
 import {
   Icon,
@@ -12,7 +12,7 @@ import {
 } from '@lib/tamagui-design-system';
 import { Check } from '@lib/tamagui-design-system/icons';
 import { PRESET_COLORS } from '@lib/tamagui-design-system/theme/presetColors';
-import { ScrollView, useColorScheme } from 'react-native';
+import { ScrollView } from 'react-native';
 
 function ThemeTile({
   presetId,
@@ -124,7 +124,7 @@ export function AppearanceSettings(props: AppearanceSettingsProps) {
   const setActiveTheme = usePresetThemeStore((s) => s.setActiveTheme);
   const nativeHeaders = useNativeHeaderStore((s) => s.enabled);
   const setNativeHeaders = useNativeHeaderStore((s) => s.setEnabled);
-  const systemScheme = useColorScheme();
+  const systemScheme = useHydratedColorScheme();
   const scheme: 'light' | 'dark' = themeMode === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : themeMode;
 
   const handleModeChange = (value: string) => {

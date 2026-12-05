@@ -77,15 +77,15 @@ export function SkinShowcase({
         />
         <skin.ScreenScroll testID="ShowcaseScroll">
           <skin.Stack gap="lg" padding="md">
+            {availableSkins.length > 1 ? (
+              <skin.SegmentedControl
+                options={availableSkins.map((id) => ({ value: id, label: DESIGN_LABELS[id] }))}
+                value={skinName}
+                onChange={(value) => onSelectSkin(value as SkinId)}
+                testID="ShowcaseSkinSwitch"
+              />
+            ) : null}
             <skin.Stack gap="md" align="start">
-              {availableSkins.length > 1 ? (
-                <skin.SegmentedControl
-                  options={availableSkins.map((id) => ({ value: id, label: DESIGN_LABELS[id] }))}
-                  value={skinName}
-                  onChange={(value) => onSelectSkin(value as SkinId)}
-                  testID="ShowcaseSkinSwitch"
-                />
-              ) : null}
               {wrapPickerButton ? wrapPickerButton(pickerButton) : pickerButton}
               <skin.Stack gap="xs" marginTop="xs">
                 <skin.Text variant="muted">{group?.title}</skin.Text>

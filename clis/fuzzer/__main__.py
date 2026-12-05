@@ -9,7 +9,7 @@ import sys
 
 from .driver import DriverError, HarnessDriver, literal_selector, visible_labels
 from .planner import InvalidDecision, choose_tap
-from . import path_flow, replay as replay_flow
+from . import feature_test, path_flow, replay as replay_flow
 from .paths import PathStore
 from .validators import Validation
 
@@ -52,7 +52,15 @@ def _parse():
     target.add_argument("--feature")
     target.add_argument("--command")
     replay.add_argument("--recover-with-text", action="append", default=[])
-    return parser.parse_args()
+    test = verbs.add_parser("test", parents=[common])
+    test.add_argument("target", choices=["feature"])
+    test.add_argument("goal")
+    test.add_argument("--catalog", type=Path, default=Path("fuzzer-features.json"))
+    test.add_argument("--store", required=True, type=Path)
+    args = parser.parse_args()
+    if args.verb == "test" and args.validate is not None:
+        parser.error("test reads each completion plan from the feature catalog")
+    return args
 
 
 def _planner_choice(goal, choices):
@@ -105,23 +113,30 @@ def _dispatch(driver, args, validate):
 def main():
     args = _parse()
     report = {"schema": f"fuzzer-{args.verb}/1", "platform": args.platform}
+    def open_driver():
+        return HarnessDriver.connect(args.wf, args.platform, device=args.device, ios_driver=args.ios_driver)
+
     try:
-        with HarnessDriver.connect(
-            args.wf, args.platform, device=args.device, ios_driver=args.ios_driver
-        ) as driver:
-            if args.open:
-                driver.open(args.open)
-            monitor = Validation(args.validate) if args.validate else None
+        if args.verb == "test":
+            report.update(feature_test.run_cases(
+                open_driver, PathStore(args.store), catalog=args.catalog,
+                goal=args.goal, platform=args.platform, url=args.open, choose=_planner_choice,
+            ))
+        else:
+            with open_driver() as driver:
+                if args.open:
+                    driver.open(args.open)
+                monitor = Validation(args.validate) if args.validate else None
 
-            def validate():
-                result = monitor.wait(driver)
-                report["validation"] = result
-                if not result["met"]:
-                    raise DriverError("validate", "Completion conditions were not met")
-                return result["commands"]
+                def validate():
+                    result = monitor.wait(driver)
+                    report["validation"] = result
+                    if not result["met"]:
+                        raise DriverError("validate", "Completion conditions were not met")
+                    return result["commands"]
 
-            report.update(_dispatch(driver, args, validate if monitor else None))
-        report["ok"] = True
+                report.update(_dispatch(driver, args, validate if monitor else None))
+            report["ok"] = True
     except DriverError as error:
         if isinstance(error, replay_flow.ReplayError):
             report.update(error.report)

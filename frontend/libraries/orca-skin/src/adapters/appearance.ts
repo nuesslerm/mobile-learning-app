@@ -1,6 +1,4 @@
-import { useAppearancePreference } from '@lib/skin';
-import { useSyncExternalStore } from 'react';
-import { Appearance, Platform, useColorScheme } from 'react-native';
+import { useAppearancePreference, useHydratedColorScheme } from '@lib/skin';
 
 export const homePalettes = {
   dark: {
@@ -54,23 +52,9 @@ export const homeRadii = {
   mark: 4,
 } as const;
 
-function subscribeToSystemAppearance(changed: () => void) {
-  const subscription = Appearance.addChangeListener(changed);
-  return () => subscription.remove();
-}
-
-// The static export renders light. Hydrate those same colors before applying the browser preference.
-const exportedScheme = () => 'light' as const;
-
-function useHydratedColorScheme() {
-  return useSyncExternalStore(subscribeToSystemAppearance, Appearance.getColorScheme, exportedScheme);
-}
-
-const useSystemScheme = Platform.OS === 'web' ? useHydratedColorScheme : useColorScheme;
-
 export function useOrcaScheme(): 'light' | 'dark' {
   const { preference } = useAppearancePreference();
-  const system = useSystemScheme();
+  const system = useHydratedColorScheme();
   if (preference === 'light') return 'light';
   if (preference === 'dark') return 'dark';
   return system === 'light' ? 'light' : 'dark';

@@ -1,5 +1,5 @@
 import { profiledRoute } from '@lib/app-platform';
-import { useSkinTheme } from '@lib/skin';
+import { dockScrollPaddingBottom, useSkinTheme } from '@lib/skin';
 import { CompactIconButton, Icon, PlacedText } from '@lib/skin/ui';
 import { backOrReplace, useRouteNavigation } from '../ui/useRouteAction';
 import { router, type Href } from 'expo-router';
@@ -23,7 +23,7 @@ function WeeklyContestRoute() {
   const { top, bottom } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   return <View style={{ flex: 1, backgroundColor: colors.background }}>
-    <ScrollView testID="LibraryContest" contentContainerStyle={{ paddingBottom: bottom + 150 }}>
+    <ScrollView testID="LibraryContest" contentContainerStyle={{ paddingBottom: dockScrollPaddingBottom(bottom) }}>
       <View style={{ backgroundColor: '#000', paddingTop: width * 0.445 }}>
         <Image source={libraryArtwork.contestDetail} style={{ position: 'absolute', top: 0, width, height: width * 0.65 }} />
         <View style={[styles.actions, { top: Math.min(top, width * 0.108) }]}>

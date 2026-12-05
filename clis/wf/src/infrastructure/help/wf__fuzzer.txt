@@ -1,4 +1,5 @@
 Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
+       wf fuzzer test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
 
 Observe a fixture through a platform harness. Optionally open its URL and tap
 one element, then observe again. The result is one JSON object with the
@@ -18,6 +19,11 @@ Completion plans can combine current UI landmarks, Mimic HTTP evidence,
 fixture mock calls, named Orca spans and state projections with all or any. Record indexes
 validated command names, and replay can search by command.
 
+Test runs the catalog's cases for the named feature. It replays verified
+segments first and uses the text planner for uncovered cases. New paths
+are promoted after verification in a fresh fixture. Each case reports
+replayed, passed-with-assistance, or condition-unmet.
+
 Options:
   --device NAME       Attach to a provisioned device or browser session.
                       Browser creates and closes a disposable session when omitted.
@@ -35,3 +41,4 @@ Options:
   --checkpoint NAME   Starting screen to use for replay.
   --recover-with-text T  Approve one visible label for replay recovery. Repeat for more.
   --validate FILE      JSON completion plan and fixture evidence sources.
+  --catalog FILE       Feature catalog for test (default fuzzer-features.json).

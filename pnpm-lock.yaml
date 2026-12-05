@@ -1082,6 +1082,9 @@ importers:
       '@lib/tamagui-skin':
         specifier: workspace:*
         version: link:../libraries/tamagui-skin
+      '@lib/tracing':
+        specifier: workspace:*
+        version: link:../libraries/tracing
       '@lib/webview-rpc':
         specifier: workspace:*
         version: link:../libraries/webview-rpc

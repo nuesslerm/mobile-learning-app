@@ -20,6 +20,9 @@
       "@lib/logging/*": [
         "../libraries/logging/src/*"
       ],
+      "@lib/tracing": [
+        "../libraries/tracing/src/index.ts"
+      ],
       "@lib/tamagui-design-system": [
         "../libraries/tamagui-design-system/src/index.ts"
       ],

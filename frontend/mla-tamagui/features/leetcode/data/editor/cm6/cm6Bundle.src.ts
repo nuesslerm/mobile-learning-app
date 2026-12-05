@@ -65,6 +65,7 @@ import {
   CANVAS_LINE_INSET,
   CANVAS_LINE_INSET_END,
 } from '../../../domain/editor/canvasMetrics';
+import { CONTRAST_SYNTAX } from '../../../domain/editor/overlayHighlight';
 import { Logger } from '@lib/logging';
 import { createPageTransport } from '@lib/webview-rpc';
 import { createCm6Host, revisionField, selectionOf, setRevisionBase, typingCalls } from './cm6Host';
@@ -259,18 +260,18 @@ const completionFor = (language: string) =>
 const EDITOR_FONT = "'Menlo', 'Courier New', monospace";
 const CANVAS_LINE_INSET_PX = `${CANVAS_LINE_INSET}px`;
 const CONTRAST_ACTIVE_LINE = '#0f0f15';
-const CONTRAST_FUNCTION = '#40A990';
-const CONTRAST_COMMENT = '#57606D';
-const CONTRAST_TYPE = '#65DCC3';
+const CONTRAST_FUNCTION = CONTRAST_SYNTAX.function;
+const CONTRAST_COMMENT = CONTRAST_SYNTAX.comment;
+const CONTRAST_TYPE = CONTRAST_SYNTAX.type;
 
 const contrastHighlight = HighlightStyle.define([
-  { tag: [tags.keyword, tags.definitionKeyword, tags.controlKeyword], color: '#FF3B91' },
+  { tag: [tags.keyword, tags.definitionKeyword, tags.controlKeyword], color: CONTRAST_SYNTAX.keyword },
   { tag: [tags.className, tags.typeName], color: CONTRAST_TYPE },
   { tag: tags.function(tags.variableName), color: CONTRAST_FUNCTION },
-  { tag: [tags.null, tags.bool, tags.number, tags.propertyName], color: '#AC64FA' },
-  { tag: [tags.string, tags.regexp], color: '#9ACC78' },
+  { tag: [tags.null, tags.bool, tags.number, tags.propertyName], color: CONTRAST_SYNTAX.literal },
+  { tag: [tags.string, tags.regexp], color: CONTRAST_SYNTAX.string },
   { tag: [tags.comment, tags.docComment], color: CONTRAST_COMMENT },
-  { tag: [tags.punctuation, tags.operator], color: '#A0ABB9' },
+  { tag: [tags.punctuation, tags.operator], color: CONTRAST_SYNTAX.punctuation },
 ]);
 
 function buildConfigExtensions(cfg: EditorConfig) {
@@ -287,7 +288,7 @@ function buildConfigExtensions(cfg: EditorConfig) {
         fontFamily: EDITOR_FONT,
         height: '100%',
         backgroundColor: cfg.backgroundColor,
-        ...(contrast ? { color: '#F1F1F4' } : {}),
+        ...(contrast ? { color: CONTRAST_SYNTAX.text } : {}),
       },
       '.cm-content': {
         padding: canvas ? '0 0 12px' : '12px 0',

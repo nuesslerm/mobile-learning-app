@@ -1,4 +1,4 @@
-import { useSkinTheme, type IconName } from '@lib/skin';
+import { dockScrollPaddingBottom, useSkinTheme, type IconName } from '@lib/skin';
 import { CompactIconButton, Icon, PlacedText } from '@lib/skin/ui';
 import { useRouteNavigation } from '../useRouteAction';
 import { libraryArtwork } from './libraryArtwork';
@@ -53,7 +53,7 @@ export function LibraryHomeScreen() {
       <CompactIconButton label="Open app menu" icon="menu" testID="LibraryHomeMenuButton" onPress={() => navigation.dispatch({ type: 'OPEN_DRAWER' })} />
       <PlacedText accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>Library</PlacedText>
     </View>
-    <ScrollView ref={scroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottom + 150 }}>
+    <ScrollView ref={scroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: dockScrollPaddingBottom(bottom) }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={bannerWidth + 10}
         contentContainerStyle={styles.rail}>
         <Pressable accessibilityRole="button" accessibilityLabel="Weekly Contest" onPress={() => pushRoute('/leetcode/library/contest' as Href)}

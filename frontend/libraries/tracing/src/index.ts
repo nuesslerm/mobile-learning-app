@@ -1,1 +1,10 @@
 export * from './core/contract';
+export { configureTracer, tracer } from './core/registry';
+export { createTracer, toUnixNano, type TracerDeps } from './core/tracer';
+export type { AttributeValue, Attributes, FinishedSpan, Span, SpanContext, SpanKind, StartOptions, Tracer } from './core/types';
+export type { SpanExporter } from './ports/SpanExporter';
+export { batching, type BatchingOptions } from './adapters/batching';
+export { chain } from './adapters/chain';
+export { logExporter } from './adapters/logExporter';
+export { memoryExporter, noopExporter } from './adapters/memoryExporter';
+export { otlpBody, otlpHttpExporter, type OtlpHttpOptions } from './adapters/otlp';

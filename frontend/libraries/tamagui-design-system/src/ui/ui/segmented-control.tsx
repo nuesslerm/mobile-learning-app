@@ -100,6 +100,7 @@ export function SegmentedControl({ options, value, onChange, pressLog, variant =
             flex={1}
             items="center"
             justify="center"
+            px="3"
             py={compact ? "1" : "2"}
             rounded="3"
             bg={selected && !thumb ? neutral ? "color7" : "color9" : "transparent"}

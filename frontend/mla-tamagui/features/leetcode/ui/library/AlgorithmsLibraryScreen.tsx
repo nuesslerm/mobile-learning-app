@@ -1,4 +1,4 @@
-import { useSkinTheme } from '@lib/skin';
+import { dockScrollPaddingBottom, useSkinTheme } from '@lib/skin';
 import { useKeyboardFrame } from '@lib/keyboard';
 import { CompactHeader, CompactIconButton, DenseActionRow, FloatingSurface, Icon, MenuPanel, PlacedText, SearchPill } from '@lib/skin/ui';
 import { useRouteNavigation } from '../useRouteAction';
@@ -82,7 +82,7 @@ export function AlgorithmsLibraryScreen({ collection, focusSearch = false }: { c
       </View>
       <FlatList data={filtered} keyExtractor={(row) => row.id} initialNumToRender={9} windowSize={5}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.content, { paddingBottom: 148 + bottom }]}
+        contentContainerStyle={[styles.content, { paddingBottom: dockScrollPaddingBottom(bottom) }]}
         renderItem={({ item }) => <LibraryProblemRow row={item} topic={collection === 'NeetCode 150' ? libraryContent.studyPlan.find((entry) => entry.id === item.id)?.group : undefined} onOpen={() => openProblem(item.id)} onSave={() => { dismissKeyboard(); setSaving(item); }} />}
         ListEmptyComponent={<PlacedText style={[styles.empty, { color: colors.muted }]}>No problems match your search.</PlacedText>}
         ListHeaderComponent={

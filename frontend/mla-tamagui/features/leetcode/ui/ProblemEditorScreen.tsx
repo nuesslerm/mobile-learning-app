@@ -29,6 +29,7 @@ import { lineHeightFor } from '../domain/editor-settings/editorPreferences';
 import { createEditorDocument, type DocumentChange } from '../state/editor/editorDocument';
 import { type Selection } from '../domain/editor/types';
 import type { PageGeometry } from '../domain/ports';
+import { CONTRAST_SYNTAX, highlightForOverlay, type OverlayLanguage } from '../domain/editor/overlayHighlight';
 import { CANVAS_FONT_SCALE, CANVAS_GUTTER_BORDER, CANVAS_GUTTER_TEXT_END, CANVAS_GUTTER_WIDTH, CANVAS_LINE_HEIGHT_SCALE, CANVAS_LINE_INSET, CANVAS_LINE_INSET_END } from '../domain/editor/canvasMetrics';
 import type { BlocksSource } from './blocks/BlockView';
 import { EditorHelperRails } from './editor/helperbars/EditorHelperRails';
@@ -76,6 +77,8 @@ const iosCanvas = Platform.OS === 'ios';
 const nativeCanvas = Platform.OS !== 'web';
 const CONSOLE_OPEN_FOCUS_GRACE_MS = 1000;
 const OVERLAY_TEXT_LEFT = CANVAS_GUTTER_WIDTH + CANVAS_LINE_INSET;
+// The coloured layer does not scroll with the input under it, so only a document that fits the screen gets one.
+const OVERLAY_HIGHLIGHT_MAX_CHARS = 3000;
 
 const subscribeNever = () => () => undefined;
 // False while the web export's prerendered page hydrates (it has no problem yet), true from the next render on and always on a phone.
@@ -625,7 +628,15 @@ function ProblemEditorContent({
     </>
   );
 
-  const { backgroundColor, palette } = useEditorAppearance(nativeCanvas);
+  const { backgroundColor, palette, syntaxPalette, isDark } = useEditorAppearance(nativeCanvas);
+  // The startup overlay shows the code in the page's colours (dark contrast palette), so they do not appear only when the page replaces it.
+  const overlayLanguage: OverlayLanguage | null = lang.startsWith('python') ? 'python' : lang === 'javascript' ? 'javascript' : null;
+  const overlayTokens = React.useMemo(
+    () => (startupOverlayShown && iosCanvas && isDark && syntaxPalette === 'contrast' && overlayLanguage && editorText.length <= OVERLAY_HIGHLIGHT_MAX_CHARS
+      ? highlightForOverlay(editorText, overlayLanguage)
+      : null),
+    [startupOverlayShown, isDark, syntaxPalette, overlayLanguage, editorText]
+  );
   // Keep the middle of the first editable line below the native bar's touch region.
   const underlap = Math.min(MAX_EDITOR_HEADER_UNDERLAP, Math.floor((lineHeightFor(fontSize) - 1) / 2));
   const appThemeMode = useThemeMode();
@@ -736,6 +747,13 @@ function ProblemEditorContent({
                   <PlacedText accessible={false} style={[{ fontSize: overlayFontSize, color: colors.textPrimary, width: CANVAS_GUTTER_WIDTH, paddingRight: CANVAS_GUTTER_TEXT_END + CANVAS_GUTTER_BORDER, textAlign: 'right', opacity: 0.55, fontFamily: 'Menlo, Courier, monospace', lineHeight: overlayLineHeight }, { color: palette.defaultText }]}>
                     {editorText.split('\n', 40).map((_, index) => index + 1).join('\n')}
                   </PlacedText>
+                  <View style={{ flex: 1 }}>
+                  {overlayTokens ? (
+                    <PlacedText accessible={false} pointerEvents="none" allowFontScaling={false}
+                      style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingLeft: CANVAS_LINE_INSET, paddingRight: CANVAS_LINE_INSET_END, fontFamily: 'Menlo', fontSize: overlayFontSize, lineHeight: overlayLineHeight, color: CONTRAST_SYNTAX.text }}>
+                      {overlayTokens.map((token, index) => <PlacedText key={index} style={{ color: CONTRAST_SYNTAX[token.kind] }}>{token.text}</PlacedText>)}
+                    </PlacedText>
+                  ) : null}
                   <PlacedInput ref={startupInput} testID="ProblemEditorStartupInput" accessibilityLabel="Code editor" multiline
                     autoCapitalize="none" autoCorrect={false} spellCheck={false} value={editorText}
                     onFocus={() => { startupLanguage.current = lang; setStartupFocused(true); trackStartupOverlay(editorReady, true); }}
@@ -751,7 +769,9 @@ function ProblemEditorContent({
                     onChangeText={(next) => updateTypedCode(next, 'startup')}
                     onSelectionChange={({ nativeEvent }) => { startupSelection.current = nativeEvent.selection; }}
                     style={{ flex: 1, padding: 0, paddingLeft: CANVAS_LINE_INSET, paddingRight: CANVAS_LINE_INSET_END, fontFamily: 'Menlo', fontSize: overlayFontSize, lineHeight: overlayLineHeight,
-                      color: palette.defaultText, textAlignVertical: 'top' }} />
+                      color: overlayTokens ? 'transparent' : palette.defaultText, textAlignVertical: 'top' }}
+                    selectionColor={overlayTokens ? CONTRAST_SYNTAX.text : undefined} />
+                  </View>
                 </View>
               )}
             </View>

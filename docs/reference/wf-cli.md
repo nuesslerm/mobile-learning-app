@@ -3059,6 +3059,7 @@ wf fuzzer probe --platform ios --device "$SIMULATOR_UDID" --ios-driver appium --
 
 ```text
 Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
+       wf fuzzer test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
 
 Observe a fixture through a platform harness. Optionally open its URL and tap
 one element, then observe again. The result is one JSON object with the
@@ -3078,6 +3079,11 @@ Completion plans can combine current UI landmarks, Mimic HTTP evidence,
 fixture mock calls, named Orca spans and state projections with all or any. Record indexes
 validated command names, and replay can search by command.
 
+Test runs the catalog's cases for the named feature. It replays verified
+segments first and uses the text planner for uncovered cases. New paths
+are promoted after verification in a fresh fixture. Each case reports
+replayed, passed-with-assistance, or condition-unmet.
+
 Options:
   --device NAME       Attach to a provisioned device or browser session.
                       Browser creates and closes a disposable session when omitted.
@@ -3095,6 +3101,7 @@ Options:
   --checkpoint NAME   Starting screen to use for replay.
   --recover-with-text T  Approve one visible label for replay recovery. Repeat for more.
   --validate FILE      JSON completion plan and fixture evidence sources.
+  --catalog FILE       Feature catalog for test (default fuzzer-features.json).
 ```
 
 Record a segment by naming its starting screen, selectors and destination
@@ -3165,6 +3172,40 @@ when run with `WF_FUZZER_STATE_FILE` and `WF_FUZZER_RUN_ID`.
   }}
 }
 ```
+
+Run cases by the feature goal in a fixture catalog. The optional
+`--open` URL places a fresh harness session at the case's starting screen.
+The catalog names the fixture and cases, defines start and destination
+landmarks, and lists the controls the text planner can use.
+
+```sh
+wf fuzzer test feature "open worktree options" --platform browser --open "$FIXTURE_URL" --store .context/paths --catalog .context/fuzzer-features.json
+```
+
+```json
+{
+  "features": {
+    "open worktree options": {
+      "fixture": "workspace-fixture",
+      "cases": [
+        {
+          "name": "workspace picker",
+          "goal": "Open the workspace picker and expand Options.",
+          "start": {"screen": "workspace-list", "visible": [{"text": "^New workspace$"}]},
+          "end": {"screen": "workspace-options", "visible": [{"text": "^Branch name$"}]},
+          "approved": ["New workspace", "Options", "Advanced options"]
+        }
+      ]
+    }
+  }
+}
+```
+
+A case can include a `validate` completion plan relative to the catalog
+and a `maxActions` limit. A new path is saved as a candidate and verified
+in a fresh fixture before it is saved for later replay. When a saved path
+diverges, the result records the first failed action and its recovery.
+The run evaluates every case and exits 1 if any condition remains unmet.
 
 ## ios
 

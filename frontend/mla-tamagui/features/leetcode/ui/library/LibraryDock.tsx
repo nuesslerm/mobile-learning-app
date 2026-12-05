@@ -1,4 +1,4 @@
-import { useSkinTheme } from '@lib/skin';
+import { dockBottomPadding, useSkinTheme } from '@lib/skin';
 import { FloatingBar, FloatingSurface, Icon, MarqueeLabel, PlacedText } from '@lib/skin/ui';
 import type { useRouteNavigation } from '../useRouteAction';
 import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
@@ -22,7 +22,7 @@ export function LibraryDock({ pushRoute, onLibrary, onSearch }: { pushRoute: Ret
   const { libraryContent } = useLeetCodePorts();
   const { lastOpened } = useLibrary();
   const resume = libraryContent.rows.find((row) => row.id === lastOpened);
-  const dockBottom = Math.max(bottom - 14, 10);
+  const dockBottom = dockBottomPadding(bottom);
   return <>
           {resume && <FloatingBar style={styles.bar} bottom={dockBottom + 74}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Resume ${resume.title}`} testID="AlgorithmsResume" onPress={() => pushRoute(`/leetcode/${resume.id}/problem`)} style={{ flex: 1 }}>

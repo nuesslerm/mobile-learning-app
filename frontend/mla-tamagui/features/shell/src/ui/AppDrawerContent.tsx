@@ -155,10 +155,10 @@ const DrawerRow = memo(function DrawerRow({ href, icon, label, testID, open, sel
       onPress={() => onSelect(href, alreadyThere)}
       style={(state) => {
         const hovered = 'hovered' in state && state.hovered === true;
-        return [styles.row, { backgroundColor: state.pressed ? colors.translucentFill : selected || hovered ? colors.bgRaised : 'transparent' }];
+        return [styles.row, { backgroundColor: state.pressed ? colors.fillStrong : selected || hovered ? colors.bgRaised : 'transparent' }];
       }}
     >
-      <Icon name={icon} size={19} />
+      <Icon name={icon} size={19} color={colors.textPrimary} />
       <Text testID={`${testID}Label`}>{label}</Text>
     </Pressable>
   );
@@ -179,8 +179,9 @@ const DrawerFooter = memo(function DrawerFooter({
 }) {
   const { bottom } = useSafeAreaInsets();
   const { colors } = useSkinTheme();
+  const footerBottom = Platform.OS === 'android' ? Math.max(28, bottom + 12) : Math.max(28, bottom - 5);
   return (
-    <View testID="AppDrawerFooter" style={[styles.footer, { paddingBottom: Math.max(28, bottom - 5) }]}>
+    <View testID="AppDrawerFooter" style={[styles.footer, { paddingBottom: footerBottom }]}>
       <Pressable
         ref={accountButton}
         testID="AppDrawerAccount"

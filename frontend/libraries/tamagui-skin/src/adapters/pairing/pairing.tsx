@@ -85,11 +85,11 @@ export function UnpairedHome(props: UnpairedHomeProps) {
   return (
     <ScrollView
       contentContainerStyle={[
-        { paddingTop: 24, paddingBottom: props.bottomInset + 24, gap: 24 },
+        { paddingTop: 16, paddingBottom: props.bottomInset + 24, gap: 16 },
         props.isWideLayout && { maxWidth: props.contentMaxWidth, width: '100%', alignSelf: 'center' },
       ]}
     >
-      <YStack items="center" gap="3" px="6">
+      <YStack items="center" gap="2" px="5">
         <BrandMark size={44} />
         <Text variant="h3" role="heading" text="center">
           {props.title}
