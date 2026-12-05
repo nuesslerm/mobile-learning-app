@@ -80,7 +80,9 @@ fn main() {
     let manifest = root.join("clis/Cargo.toml");
     let target = std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("clis/target"), PathBuf::from);
     let cargo = std::env::var("WF_LAZY_CARGO").unwrap_or_else(|_| "cargo".to_string());
-    let build = ["build", "--locked", "-p", package, "--bin", bin, "--manifest-path", &manifest.display().to_string()];
+    // The target dir goes as a flag: sccache hashes every CARGO_* variable into its key, so a per-checkout CARGO_TARGET_DIR would give each worktree its own keys and no hits.
+    let build = ["build", "--locked", "-p", package, "--bin", bin, "--manifest-path", &manifest.display().to_string(), "--target-dir", &target.display().to_string()];
+    let _ = std::fs::create_dir_all(&target);
     let mut command = Command::new("flock");
     // A running compiler daemon can still hold the previous lock.
     command.arg("--close")
@@ -88,7 +90,7 @@ fn main() {
         .arg(&cargo)
         .args(build)
         .env("CARGO_INCREMENTAL", "0")
-        .env("CARGO_TARGET_DIR", &target);
+        .env_remove("CARGO_TARGET_DIR");
     if disk_sccache() {
         command.env("RUSTC_WRAPPER", "sccache");
     }
