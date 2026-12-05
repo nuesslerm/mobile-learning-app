@@ -64,3 +64,22 @@ async fn given_a_request_in_flight_when_an_internal_call_is_traced_then_the_call
     let parent = spans.iter().find(|s| s["name"] == "GET /parent").unwrap();
     assert_eq!(first["parentSpanId"], parent["spanId"]);
 }
+
+#[tokio::test]
+async fn given_a_failing_data_operation_when_traced_then_a_named_client_span_is_exported_marked_as_an_error() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let source = Source { service: "svc".into(), version: "1", commit: None, host: None };
+    let (dispatch, telemetry) = build_with(source, Vec::new(), Some(Box::new(Recorder(seen.clone()))));
+
+    let result: Result<(), String> = {
+        let _guard = tracing::dispatcher::set_default(&dispatch);
+        service_kit::trace::traced_db("metrics", "select", async { Err("boom".to_string()) }).await
+    };
+    telemetry.shutdown();
+
+    assert_eq!(result, Err("boom".into()));
+    let span = seen.lock().unwrap()[0]["resourceSpans"][0]["scopeSpans"][0]["spans"][0].clone();
+    assert_eq!((span["name"].as_str(), span["kind"].as_u64(), span["status"]["code"].as_u64()), (Some("db.metrics.select"), Some(3), Some(2)));
+    let store = span["attributes"].as_array().unwrap().iter().find(|a| a["key"] == "db.store").unwrap();
+    assert_eq!(store["value"]["stringValue"], "metrics");
+}
