@@ -5358,3 +5358,7 @@ One live Chromium comparison over two actions took 7.49 s with step-by-step expl
 ### 2026-12-05 — Validate feature completion with scoped evidence
 
 One local Chromium and Mimic check took 6.72 s across a rejected and a passing run. The same HTTP route before the run and without the expected query key could not satisfy the validator, and a mock receipt for a different fixture run was rejected. The marked action matched its request, response, mock and visible result. On Orca iOS, the picker path matched the local `worktree.prefetchCreateBase` span and replayed by command. Use scoped fixture evidence and keep request bodies and parameters out of validator reports.
+
+### 2026-12-05 — Check the console fixture's Zustand state
+
+One full-route console flow selected Case 3, tapped Add and verified that the new chip was selected. The flow and two fuzzer state checks took 20.55 s. The Zod-validated receipt showed the store moving from `bundled:2` to `custom:0`. The expected transition passed, and the same receipt reported the observed `custom:0` when the test expected the old `bundled:2`. Keep the projection in fixture code and publish only case IDs and the selected case, with no case input contents.

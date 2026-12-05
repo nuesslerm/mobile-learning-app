@@ -75,6 +75,36 @@ class ValidationTest(unittest.TestCase):
             self.assertEqual(new["checks"]["children"][1]["children"][1]["evidence"]["exchange"], "current")
             self.assertEqual(new["commands"], ["worktree.create"])
 
+    def test_given_a_fixture_state_projection_when_the_selected_case_changes_then_the_validator_reports_its_fields(self):
+        plan = {
+            "sources": {"console": "state.jsonl"},
+            "runId": "console-run",
+            "timeoutSeconds": 0,
+            "conditions": {"all": [
+                {"visible": {"text": "Branch name"}},
+                {"state": {"source": "console", "projection": "console/1",
+                           "before": {"selected": "bundled:2"}, "after": {"selected": "custom:0"}}},
+            ]},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            spec = Path(directory) / "conditions.json"
+            spec.write_text(json.dumps(plan))
+            monitor = Validation(spec)
+            stream = spec.with_name("state.jsonl")
+            event = {"kind": "state", "projection": "console/1", "runId": "console-run",
+                     "before": {"selected": "bundled:2"}, "after": {"selected": "custom:0", "ignored": "fixture"}}
+            append(stream, {**event, "runId": "other-run"})
+            self.assertFalse(monitor.wait(Fixture())["met"])
+
+            append(stream, event)
+            self.assertTrue(monitor.wait(Fixture())["met"])
+
+            append(stream, {**event, "after": {"selected": "bundled:1", "ignored": "fixture"}})
+            result = monitor.wait(Fixture())
+            self.assertFalse(result["met"])
+            evidence = result["checks"]["children"][1]["evidence"]["after"]
+            self.assertEqual(evidence, {"selected": "bundled:1"})
+
     def test_given_two_verified_paths_when_looking_up_a_command_then_the_shortest_path_wins(self):
         start = {"screen": "workspace", "observation": "a"}
         middle = {"screen": "picker", "observation": "b"}

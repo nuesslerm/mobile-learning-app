@@ -1,4 +1,5 @@
 import { act, createFakeAudioRecorder, createFakeVoiceEditTransport, fireEvent, routerHarness, screen, setStackHeadersRendered, userEvent, waitFor, within, type FlowSession } from '@lib/flow-test-harness';
+import { appendFileSync } from 'node:fs';
 import { BackHandler, Platform } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,6 +10,7 @@ import { jsonText } from '../../../domain/console/caseFields';
 import { ProblemCatalog } from '../../../domain/problemCatalog';
 import { useConsoleCasesStore } from '../../../state/console/consoleCasesStore';
 import { createFakeCodeRunner } from '../../../testing';
+import { consoleCasesTransitionSchema, readConsoleCasesProjection } from '../../../testing/consoleCasesProjection';
 
 const gateway = {
   userStatus: vi.fn(async () => ({ isSignedIn: true, username: 'flow-user' })),
@@ -115,10 +117,23 @@ describe('the Testcase tab', () => {
     const bundled = chipCount();
     await tap('ConsoleChip-3');
 
+    const before = readConsoleCasesProjection(parentheses.id);
     await tap('ConsoleChipAdd');
+    const after = readConsoleCasesProjection(parentheses.id);
 
     expect(chipCount()).toBe(bundled + 1);
     expect(selected(`ConsoleChip-${bundled + 1}`)).toBe('true');
+    expect(before).toMatchObject({ customCaseIds: [], selectedCaseId: 'bundled:2' });
+    expect(after).toMatchObject({ customCaseIds: ['custom:0'], selectedCaseId: 'custom:0' });
+
+    const receiptFile = process.env.WF_FUZZER_STATE_FILE;
+    const runId = process.env.WF_FUZZER_RUN_ID;
+    if (receiptFile && runId) {
+      const receipt = consoleCasesTransitionSchema.parse({
+        kind: 'state', projection: 'leetcode.console-cases/1', runId, before, after,
+      });
+      appendFileSync(receiptFile, JSON.stringify(receipt) + '\n');
+    }
     const field = screen.getByTestId('ConsoleField-s') as HTMLTextAreaElement;
     expect(field.value).toBe(jsonText(parentheses.testCases?.[2]?.inputs['s']));
     fireEvent.change(field, { target: { value: '"(("' } });

@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import time
 
+from .checkpoints import stable_key
 from .path_flow import selector
 
 
@@ -47,6 +48,7 @@ _FIELDS = {
     "http": ({"source", "method", "route"}, {"status", "queryKey"}),
     "mock": ({"source", "name"}, set()),
     "rpc": ({"source", "method"}, {"outcome"}),
+    "state": ({"source", "projection"}, {"before", "after"}),
 }
 
 
@@ -65,14 +67,20 @@ def _tree(node, source_names, run_id):
     required, optional = _FIELDS[kind]
     if not required <= data.keys() <= required | optional:
         raise ValueError(f"Unexpected fields in {kind} validator")
-    if any(not isinstance(value, str) or not value for key, value in data.items() if key != "status"):
+    if any(not isinstance(value, str) or not value for key, value in data.items()
+           if key not in ("status", "before", "after")):
         raise ValueError(f"{kind} validator expects nonempty text fields")
+    if kind == "state" and (
+        not {"before", "after"} & data.keys()
+        or any(not isinstance(data[key], dict) or not data[key] for key in ("before", "after") if key in data)
+    ):
+        raise ValueError("State validation needs expected before or after fields")
     if "status" in data and (type(data["status"]) is not int or not 100 <= data["status"] <= 599):
         raise ValueError("HTTP status must be an integer from 100 to 599")
     if data["source"] not in source_names:
         raise ValueError(f"Unknown evidence source {data['source']!r}")
-    if kind == "mock" and not run_id:
-        raise ValueError("Mock validation requires a fixture runId")
+    if kind in ("mock", "state") and not run_id:
+        raise ValueError(f"{kind} validation requires a fixture runId")
     return kind, data
 
 
@@ -97,6 +105,21 @@ def _fixture_event(events, want, run_id):
         for event in events
         if event.get("kind") == "mock" and event.get("name") == want["name"] and event.get("runId") == run_id
     ), None)
+
+
+
+def _state(events, want, run_id):
+    phases = [field for field in ("before", "after") if field in want]
+    for row in reversed(events):
+        if row.get("kind") != "state" or row.get("projection") != want["projection"] or row.get("runId") != run_id:
+            continue
+        observed = {}
+        for phase in phases:
+            value = row.get(phase)
+            observed[phase] = {key: value[key] for key in want[phase] if key in value} if isinstance(value, dict) else {}
+        evidence = {"source": want["source"], "projection": want["projection"], "runId": run_id, **observed}
+        return all(stable_key(observed[phase]) == stable_key(want[phase]) for phase in phases), evidence
+    return False, None
 
 
 def _spans(events):
@@ -158,6 +181,9 @@ class Validation:
             evidence = _http(events, data)
         elif kind == "mock":
             evidence = _fixture_event(events, data, self.run_id)
+        elif kind == "state":
+            met, evidence = _state(events, data, self.run_id)
+            return {"kind": kind, "met": met, "expected": data, "evidence": evidence}
         else:
             evidence = _rpc(events, data, self.started_ns)
         return {"kind": kind, "met": evidence is not None, "expected": data, "evidence": evidence}

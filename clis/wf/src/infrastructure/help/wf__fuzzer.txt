@@ -15,7 +15,7 @@ and ending landmarks settle. It reports deviations when an action fails or
 the destination differs. An approved recovery can save a separate candidate.
 
 Completion plans can combine current UI landmarks, Mimic HTTP evidence,
-fixture mock calls and named Orca spans with all or any. Record indexes
+fixture mock calls, named Orca spans and state projections with all or any. Record indexes
 validated command names, and replay can search by command.
 
 Options:

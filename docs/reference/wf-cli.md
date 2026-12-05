@@ -3075,7 +3075,7 @@ and ending landmarks settle. It reports deviations when an action fails or
 the destination differs. An approved recovery can save a separate candidate.
 
 Completion plans can combine current UI landmarks, Mimic HTTP evidence,
-fixture mock calls and named Orca spans with all or any. Record indexes
+fixture mock calls, named Orca spans and state projections with all or any. Record indexes
 validated command names, and replay can search by command.
 
 Options:
@@ -3118,7 +3118,7 @@ wf fuzzer replay --platform browser --device fixture --store .context/paths --fi
 ```
 
 Completion plans combine `all` and `any` groups with `visible`, `http`,
-`mock` and `rpc` checks. Source paths are relative to the plan file.
+`mock`, `rpc` and `state` checks. Source paths are relative to the plan file.
 Run Mimic with a fixture-owned `--trace` JSONL stream and match the route
 and optional query key as they appear in the sanitized trace. Mock events
 carry `kind: "mock"`, `name` and the fixture's `runId`. For Orca RPCs,
@@ -3143,6 +3143,28 @@ A successful `rpc` condition indexes the recorded segment by method. Use
 `wf fuzzer replay --command worktree.prefetchCreateBase` with the fixture,
 platform, checkpoint and store to replay the shortest verified segment for
 that command.
+
+A `state` check compares the requested fields of the latest projection
+with the matching `runId` and projection name. Supply `before` and `after`
+to check a transition, or just `after` to check the resulting state. The
+LeetCode console fixture uses the exported Zod schemas in
+`features/leetcode/testing/consoleCasesProjection.ts` to publish a
+versioned receipt from the Zustand store. It projects the problem ID, the
+custom case IDs and the selected case ID. The flow can write JSONL evidence
+when run with `WF_FUZZER_STATE_FILE` and `WF_FUZZER_RUN_ID`.
+
+```json
+{
+  "sources": {"console": "state.jsonl"},
+  "runId": "console-fixture",
+  "conditions": {"state": {
+    "source": "console",
+    "projection": "leetcode.console-cases/1",
+    "before": {"selectedCaseId": "bundled:2"},
+    "after": {"customCaseIds": ["custom:0"], "selectedCaseId": "custom:0"}
+  }}
+}
+```
 
 ## ios
 
