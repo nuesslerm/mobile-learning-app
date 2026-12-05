@@ -1,6 +1,6 @@
 //! Which blob stores a role uses, chosen in config. A value names one store by URL scheme (`par+https://`, `dav+https://`,
 //! `s3://`, `file://`); a comma list names several, and every one is a real member: reads try them in order and return the
-//! first hit, writes go to all of them. It is not a fallback chain: a declared store that cannot answer is an error that names it.
+//! first hit, writes go to all of them. A store that fails is passed over (and left out after five failures in a row); the error names the store only when none answers.
 //! A store written with a leading `-` is disabled, which is the same as not declared. Credentials never go in a URL: an S3 pair
 //! and a bearer token come as separate values. Pure parsing here, the adapters are built from `adapters`.
 use crate::infrastructure::{Auth, AzureStore, DirStore, HttpStore, S3Location, Side};
@@ -9,6 +9,7 @@ use crate::domain::ports::{BlobStore, PutOutcome, StoreError};
 use cli_http::Via;
 use std::fmt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 
 pub const S3_READ_CREDENTIAL: &str = "BLOB_S3_READ_CREDENTIAL";
@@ -305,9 +306,44 @@ fn s3_pair(lookup: &dyn Fn(&str) -> Option<String>, plane: Plane, provider: Opti
     }
 }
 
+/// A member that fails this many calls in a row is left out for the rest of the run: a capped or revoked store would otherwise cost a failing call per object.
+const DOWN_AFTER: u32 = 5;
+
 struct Member {
     label: String,
     store: Arc<dyn BlobStore>,
+    failures: AtomicU32,
+}
+
+impl Member {
+    fn new(label: String, store: Arc<dyn BlobStore>) -> Member {
+        Member { label, store, failures: AtomicU32::new(0) }
+    }
+
+    fn is_down(&self) -> bool {
+        self.failures.load(Ordering::Relaxed) >= DOWN_AFTER
+    }
+
+    fn worked(&self) {
+        self.failures.store(0, Ordering::Relaxed);
+    }
+
+    /// Counts a failure, says once on stderr that the store is out for the run, and returns the error naming it.
+    fn failed(&self, error: StoreError) -> StoreError {
+        if self.failures.fetch_add(1, Ordering::Relaxed) + 1 == DOWN_AFTER {
+            eprintln!("wf: build cache store {} unavailable ({}); the other stores carry on", self.label, scrub(&error));
+        }
+        Stores::named(&self.label, error)
+    }
+}
+
+/// The class of a store error, without its text: what the "unavailable" line may say.
+fn scrub(error: &StoreError) -> &'static str {
+    match error {
+        StoreError::Unreachable(_) => "unreachable",
+        StoreError::Credential(_) => "credential refused",
+        StoreError::Rejected(_) => "rejected",
+    }
 }
 
 /// The stores of one role and plane pair, used as one `BlobStore`.
@@ -325,7 +361,7 @@ impl fmt::Debug for Stores {
 impl Stores {
     /// The same stores minus those whose label starts with `prefix`: a check that cannot reach one kind (Azure without an `az` sign-in) leaves it out.
     pub fn without(&self, prefix: &str) -> Stores {
-        let kept = self.members.iter().filter(|m| !m.label.starts_with(prefix)).map(|m| Member { label: m.label.clone(), store: m.store.clone() }).collect();
+        let kept = self.members.iter().filter(|m| !m.label.starts_with(prefix)).map(|m| Member::new(m.label.clone(), m.store.clone())).collect();
         Stores { members: Arc::new(kept) }
     }
 
@@ -349,7 +385,7 @@ impl Stores {
 
     /// A single store as a one-member set, for a caller or a test that already holds one.
     pub fn single(label: &str, store: impl BlobStore + 'static) -> Stores {
-        Stores { members: Arc::new(vec![Member { label: label.to_string(), store: Arc::new(store) }]) }
+        Stores { members: Arc::new(vec![Member::new(label.to_string(), Arc::new(store))]) }
     }
 
     fn named(label: &str, error: StoreError) -> StoreError {
@@ -386,7 +422,7 @@ pub fn open(role: &Role, write: bool, lookup: &dyn Fn(&str) -> Option<String>, v
         if let Some(write) = write.filter(|w| w.scheme() != read.spec.scheme()) {
             return Err(ConfigError::Invalid(format!("store {}: read is {} but write is {}", i + 1, read.spec.scheme(), write.scheme())));
         }
-        members.push(Member { label: read.spec.label(), store: Arc::from(build(i, &read.spec, write, lookup, via.clone())?) });
+        members.push(Member::new(read.spec.label(), Arc::from(build(i, &read.spec, write, lookup, via.clone())?)));
     }
     Ok((!members.is_empty()).then(|| Stores { members: Arc::new(members) }))
 }
@@ -432,21 +468,11 @@ fn build(i: usize, read: &Spec, write: Option<&Spec>, lookup: &dyn Fn(&str) -> O
 
 impl BlobStore for Stores {
     fn get(&self, key: &Key) -> Result<Option<Vec<u8>>, StoreError> {
-        for member in self.members.iter() {
-            if let Some(body) = member.store.get(key).map_err(|e| Stores::named(&member.label, e))? {
-                return Ok(Some(body));
-            }
-        }
-        Ok(None)
+        self.first_hit(|store| store.get(key), Option::is_some)
     }
 
     fn exists(&self, key: &Key) -> Result<bool, StoreError> {
-        for member in self.members.iter() {
-            if member.store.exists(key).map_err(|e| Stores::named(&member.label, e))? {
-                return Ok(true);
-            }
-        }
-        Ok(false)
+        self.first_hit(|store| store.exists(key), |found| *found)
     }
 
     fn put(&self, key: &Key, body: &[u8], if_absent: bool) -> Result<PutOutcome, StoreError> {
@@ -454,12 +480,7 @@ impl BlobStore for Stores {
     }
 
     fn get_file(&self, key: &Key, dest: &Path) -> Result<bool, StoreError> {
-        for member in self.members.iter() {
-            if member.store.get_file(key, dest).map_err(|e| Stores::named(&member.label, e))? {
-                return Ok(true);
-            }
-        }
-        Ok(false)
+        self.first_hit(|store| store.get_file(key, dest), |found| *found)
     }
 
     fn put_file(&self, key: &Key, source: &Path, if_absent: bool) -> Result<PutOutcome, StoreError> {
@@ -472,20 +493,56 @@ impl BlobStore for Stores {
 }
 
 impl Stores {
-    /// Writes to every store, so one that is down does not stop the others from being filled; the first failure is the answer.
-    fn write_all(&self, mut write: impl FnMut(&dyn BlobStore) -> Result<PutOutcome, StoreError>) -> Result<PutOutcome, StoreError> {
-        let mut outcome = PutOutcome::Exists;
-        let mut first: Option<StoreError> = None;
-        for member in self.members.iter() {
-            match write(member.store.as_ref()) {
-                Ok(PutOutcome::Stored) => outcome = PutOutcome::Stored,
-                Ok(PutOutcome::Exists) => {}
+    /// Asks the stores in order and returns the first hit. A store that fails is passed over, so a capped or revoked one never hides the others; the
+    /// failure is the answer only when no store answered at all, which is also how a list of one behaves.
+    fn first_hit<T: Default>(&self, mut ask: impl FnMut(&dyn BlobStore) -> Result<T, StoreError>, hit: impl Fn(&T) -> bool) -> Result<T, StoreError> {
+        let (mut answered, mut first): (bool, Option<StoreError>) = (false, None);
+        for member in self.members.iter().filter(|m| !m.is_down()) {
+            match ask(member.store.as_ref()) {
+                Ok(value) if hit(&value) => {
+                    member.worked();
+                    return Ok(value);
+                }
+                Ok(_) => {
+                    member.worked();
+                    answered = true;
+                }
                 Err(error) => {
-                    first.get_or_insert(Stores::named(&member.label, error));
+                    first.get_or_insert(member.failed(error));
                 }
             }
         }
-        first.map_or(Ok(outcome), Err)
+        match (answered, first) {
+            (false, Some(error)) => Err(error),
+            (false, None) if !self.members.is_empty() => Err(StoreError::Unreachable("every store of the list is unavailable".into())),
+            _ => Ok(T::default()),
+        }
+    }
+
+    /// Writes to every store that is up, so one that is down does not stop the others from being filled. The write counts when any store took it; it
+    /// fails, with the first error, only when none did.
+    fn write_all(&self, mut write: impl FnMut(&dyn BlobStore) -> Result<PutOutcome, StoreError>) -> Result<PutOutcome, StoreError> {
+        let (mut outcome, mut any_ok): (Option<PutOutcome>, bool) = (None, false);
+        let mut first: Option<StoreError> = None;
+        for member in self.members.iter().filter(|m| !m.is_down()) {
+            match write(member.store.as_ref()) {
+                Ok(result) => {
+                    member.worked();
+                    any_ok = true;
+                    if result == PutOutcome::Stored || outcome.is_none() {
+                        outcome = Some(result);
+                    }
+                }
+                Err(error) => {
+                    first.get_or_insert(member.failed(error));
+                }
+            }
+        }
+        match (any_ok, first) {
+            (true, _) => Ok(outcome.unwrap_or(PutOutcome::Exists)),
+            (false, Some(error)) => Err(error),
+            (false, None) => Err(StoreError::Unreachable("every store of the list is unavailable".into())),
+        }
     }
 }
 
@@ -545,6 +602,84 @@ mod tests {
         let without = stores.without("azure://");
 
         assert_eq!(without.labels(), ["s3://a@r2.example", "s3://b@b2.example"]);
+    }
+
+    struct Broken(std::sync::atomic::AtomicU32);
+
+    impl BlobStore for Broken {
+        fn get(&self, _: &Key) -> Result<Option<Vec<u8>>, StoreError> {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            Err(StoreError::Credential("403".into()))
+        }
+        fn put(&self, _: &Key, _: &[u8], _: bool) -> Result<PutOutcome, StoreError> {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            Err(StoreError::Credential("403".into()))
+        }
+        fn exists(&self, _: &Key) -> Result<bool, StoreError> {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            Err(StoreError::Credential("403".into()))
+        }
+        fn get_file(&self, _: &Key, _: &Path) -> Result<bool, StoreError> {
+            Err(StoreError::Credential("403".into()))
+        }
+        fn put_file(&self, _: &Key, _: &Path, _: bool) -> Result<PutOutcome, StoreError> {
+            Err(StoreError::Credential("403".into()))
+        }
+    }
+
+    struct Memory(std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>);
+
+    impl BlobStore for Memory {
+        fn get(&self, key: &Key) -> Result<Option<Vec<u8>>, StoreError> {
+            Ok(self.0.lock().unwrap().get(&format!("{key:?}")).cloned())
+        }
+        fn put(&self, key: &Key, body: &[u8], _: bool) -> Result<PutOutcome, StoreError> {
+            self.0.lock().unwrap().insert(format!("{key:?}"), body.to_vec());
+            Ok(PutOutcome::Stored)
+        }
+        fn exists(&self, key: &Key) -> Result<bool, StoreError> {
+            Ok(self.0.lock().unwrap().contains_key(&format!("{key:?}")))
+        }
+        fn get_file(&self, _: &Key, _: &Path) -> Result<bool, StoreError> {
+            Ok(false)
+        }
+        fn put_file(&self, _: &Key, _: &Path, _: bool) -> Result<PutOutcome, StoreError> {
+            Ok(PutOutcome::Stored)
+        }
+    }
+
+    fn two(broken: &Arc<Broken>) -> (Stores, Key) {
+        let members = vec![
+            Member::new("broken".into(), broken.clone()),
+            Member::new("memory".into(), Arc::new(Memory(Default::default()))),
+        ];
+        let key = Key::new(crate::domain::Kind::Probe, crate::domain::Generation::default(), "k").unwrap();
+        (Stores { members: Arc::new(members) }, key)
+    }
+
+    #[test]
+    fn given_a_store_that_fails_every_call_when_five_calls_have_failed_then_it_is_left_out_and_the_other_store_serves() {
+        let broken = Arc::new(Broken(Default::default()));
+        let (stores, key) = two(&broken);
+        stores.put(&key, b"v", false).unwrap();
+
+        for _ in 0..10 {
+            assert_eq!(stores.get(&key), Ok(Some(b"v".to_vec())));
+        }
+
+        assert_eq!(broken.0.load(Ordering::Relaxed), DOWN_AFTER, "the broken store was asked until it was left out, then never again");
+    }
+
+    #[test]
+    fn given_every_store_failing_when_read_or_written_then_the_first_error_names_a_store() {
+        let (a, b) = (Arc::new(Broken(Default::default())), Arc::new(Broken(Default::default())));
+        let stores = Stores { members: Arc::new(vec![Member::new("a".into(), a), Member::new("b".into(), b)]) };
+        let key = Key::new(crate::domain::Kind::Probe, crate::domain::Generation::default(), "k").unwrap();
+
+        let (read, put) = (stores.get(&key), stores.put(&key, b"v", false));
+
+        assert!(matches!(read, Err(StoreError::Credential(ref why)) if why.contains("store a")), "{read:?}");
+        assert!(matches!(put, Err(StoreError::Credential(ref why)) if why.contains("store a")), "{put:?}");
     }
 
     #[test]

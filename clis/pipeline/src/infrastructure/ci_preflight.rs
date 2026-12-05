@@ -7,7 +7,6 @@ use crate::infrastructure::ci_comment::{json_of, send, var, Env};
 use blob_cache::stores::ConfigError;
 use blob_cache::Stores;
 use blob_cache::domain::{Budget, Kind};
-use blob_cache::ports::BlobStore;
 use blob_cache::{Cache, Writes};
 use serde_json::{json, Value};
 use std::time::Duration;
@@ -86,17 +85,22 @@ fn build_cache() -> Check {
     let name = format!("preflight-{}", var("GITHUB_RUN_ID").unwrap_or_else(|| "local".into()));
     let Ok(key) = cache.key(Kind::Probe, &name) else { return fail("build-cache", "the probe key was refused", "a bug in the cache's key rules") };
     let body = format!("preflight {}", wf_kit::time::now_ms());
-    if let Err(why) = stores.put(&key, body.as_bytes(), false) {
-        return fail("build-cache", format!("writing the probe failed: {why}"), "the named store's write credential is expired or revoked, or the store is unreachable: fix it, or disable the store in the list with a leading -");
-    }
+    let (mut answered, mut unavailable) = (Vec::new(), Vec::new());
     for (label, store) in stores.members() {
-        match store.get(&key) {
-            Ok(Some(back)) if back == body.as_bytes() => {}
-            Ok(_) => return fail("build-cache", format!("store {label}: the probe was written but not read back as written"), "the read side points at another bucket or prefix than the write side"),
-            Err(why) => return fail("build-cache", format!("store {label}: reading the probe failed: {why}"), "the read credential is expired or revoked, or the store is unreachable"),
+        match store.put(&key, body.as_bytes(), false).and_then(|_| store.get(&key)) {
+            Ok(Some(back)) if back == body.as_bytes() => answered.push(label.to_string()),
+            Ok(_) => unavailable.push(format!("store {label}: the probe was written but not read back as written")),
+            Err(why) => unavailable.push(format!("store {label}: {why}")),
         }
     }
-    pass("build-cache", format!("a probe object was written and read back on {} store(s): {}", stores.len(), stores.labels().join(", ")))
+    if answered.is_empty() {
+        return fail("build-cache", format!("no store took the probe: {}", unavailable.join("; ")), "every store's credential is expired or revoked, or none is reachable: fix one, or disable the stores in the list with a leading -");
+    }
+    if unavailable.is_empty() {
+        return pass("build-cache", format!("a probe object was written and read back on {} store(s): {}", answered.len(), answered.join(", ")));
+    }
+    // The cache serves from the stores that answer, so one capped or revoked store is a warning to fix, never a red run.
+    warn(fail("build-cache", format!("{} of {} stores answered ({}); unavailable: {}", answered.len(), answered.len() + unavailable.len(), answered.join(", "), unavailable.join("; ")), "the named store's credential is expired, revoked or over its provider's cap; the run uses the others"))
 }
 
 /// The stores a probe can reach: an `azure://` entry is signed with the `az` CLI, which only the jobs that log in have, so the plan job leaves it out
@@ -124,10 +128,18 @@ fn read_only_build_cache(why: &str) -> Check {
     let Some(stores) = reachable(stores) else { return pass("build-cache", "every declared store needs a sign-in this job does not have") };
     let cache = Cache::open(stores.clone(), Budget::committed().clone(), Writes::ReadOnly(why.to_string()));
     let Ok(key) = cache.key(Kind::Probe, "preflight-read") else { return fail("build-cache", "the probe key was refused", "a bug in the cache's key rules") };
+    let (mut answered, mut unavailable) = (0, Vec::new());
     for (label, store) in stores.members() {
-        if let Err(e) = store.get(&key) {
-            return fail("build-cache", format!("store {label}: reading failed: {e}"), "the read credential is expired or revoked, or the store is unreachable");
+        match store.get(&key) {
+            Ok(_) => answered += 1,
+            Err(e) => unavailable.push(format!("store {label}: {e}")),
         }
+    }
+    if answered == 0 {
+        return fail("build-cache", format!("no store answered: {}", unavailable.join("; ")), "every store's read credential is expired or revoked, or none is reachable");
+    }
+    if !unavailable.is_empty() {
+        return warn(fail("build-cache", format!("{answered} of {} stores answer; unavailable: {}", stores.len(), unavailable.join("; ")), "the named store's credential is expired, revoked or over its provider's cap; the run uses the others"));
     }
     pass("build-cache", format!("{} store(s) answer; {why}, so nothing was written", stores.len()))
 }

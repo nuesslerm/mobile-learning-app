@@ -50,8 +50,12 @@ of the host name; plain http is accepted only for a loopback host.
 With several entries every one is a real member: a read tries them in order and
 returns the first hit, a write goes to every one. The write list names the same
 stores in the same order as the read list, and it resolves only where a write is
-allowed (a push to dev). It is not a fallback chain: a declared store that is
-unreachable is an error that names it, and `wf ci preflight` fails on it.
+allowed (a push to dev). A store that fails is passed over: a read comes from the
+stores that answer, a write counts when any store took it, and a store that fails
+five calls in a row is left out for the rest of the run (one stderr line says so).
+Only when no store answers is it an error, and that error names the store. A list
+of one store therefore fails as before. `wf ci preflight` probes each store and
+fails only when none answers; with some down it warns and names them.
 An entry written with a leading - (`-s3://b/p?endpoint=https://host`) is disabled,
 which is the same as not declared: nothing contacts it. A list whose entries are
 all disabled declares no store, which is what WF_BLOB_CACHE=off means. With

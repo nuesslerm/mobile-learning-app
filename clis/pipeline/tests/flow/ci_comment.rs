@@ -1069,6 +1069,22 @@ fn preflight_fails_on_a_declared_store_that_is_down_and_names_it_without_its_lin
 }
 
 #[test]
+fn preflight_warns_but_does_not_fail_when_one_of_two_declared_stores_is_down() {
+    // Given a declared list whose first store answers nothing and whose second is a directory that works
+    let dir = std::env::temp_dir().join(format!("preflight-two-{}", std::process::id()));
+    let list = format!("par+http://127.0.0.1:9/p/LINK-SECRET/o/,file://{}", dir.display());
+
+    // When the preflight runs
+    let check = build_cache_check(&list);
+    let _ = std::fs::remove_dir_all(&dir);
+
+    // Then the check names the store that is down without its link, and is a warning: the run uses the other store
+    let text = check.to_string();
+    assert!(text.contains("1 of 2 stores answered") && text.contains("par+http://127.0.0.1:9") && !text.contains("LINK-SECRET"), "{check}");
+    assert_eq!(check["required"], false, "{check}");
+}
+
+#[test]
 fn preflight_passes_with_no_store_declared_when_every_entry_is_disabled() {
     // Given a store list whose only entry is disabled
     // When the preflight runs
