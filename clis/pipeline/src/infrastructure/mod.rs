@@ -2,6 +2,7 @@ pub mod check_projects;
 pub mod ci_actions;
 pub mod ci_audit;
 pub mod ci_cache_health;
+pub mod ci_cost;
 pub mod ci_cache_misses;
 pub mod ci_comment;
 mod ci_frame_history;

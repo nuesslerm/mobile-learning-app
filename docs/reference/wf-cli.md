@@ -1839,6 +1839,7 @@ Commands:
                        findings and their next steps; never fails a push.
   timings [options]    What a run's jobs and steps took; --send makes them gauges.
   progress [options]   A running run: the jobs not done, their step and time.
+  cost         What the build-cache providers (Azure, R2, B2) cost this month, as one JSON line
   cache-health [options]
                        Fail the run when a cache layer degraded, lost or
                        refused a write.
@@ -2381,6 +2382,44 @@ Options:
   --run <id>       the run (default GITHUB_RUN_ID)
   --notify         post to CI_FAILURE_HOOK_URL
   -h, --help       display help for command
+```
+
+</details>
+
+### `wf ci cost`
+
+What the build-cache providers (Azure, R2, B2) cost this month, as one JSON line.
+
+Usage: `wf ci cost`
+
+Examples:
+
+```sh
+wf ci cost
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf ci cost
+
+What the three build-cache providers cost this month, as one JSON line:
+{ok, schemaVersion, generatedAt, providers: [{provider, ok, source, currency,
+spend, storedBytes, egressBytes, freeTier}]}. The CI dashboard publishes it
+beside metrics.v1.json.
+
+  azure   the billed amount of Cost Management for the cache's resource group
+          (needs `az` signed in with Cost Management Reader), and the storage
+          account's egress and size.
+  r2      Cloudflare's own usage (GraphQL analytics) priced at list price above
+          the free tier (10 GB, 1M Class A, 10M Class B). Needs
+          CLOUDFLARE_COST_READ_TOKEN (Account Analytics Read).
+  b2      the bucket's size priced at $6 a TB-month above 10 GB; Backblaze has no
+          billing API, so the source says `estimate`. Needs
+          BLOB_S3_READ_CREDENTIAL_B2.
+
+A provider that cannot be read reports ok false with its reason. The exit code is
+always 0.
 ```
 
 </details>

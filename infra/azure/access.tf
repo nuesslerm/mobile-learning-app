@@ -111,3 +111,17 @@ resource "azapi_resource" "grant" {
     } : {})
   }
 }
+
+resource "azapi_resource" "github_pages" {
+  type      = "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31"
+  name      = "github-pages"
+  parent_id = azapi_resource.identity["nx"].id
+
+  body = {
+    properties = {
+      audiences = ["api://AzureADTokenExchange"]
+      issuer    = "https://token.actions.githubusercontent.com"
+      subject   = replace(var.github_oidc_subject, "/:ref:.*$/", ":environment:github-pages")
+    }
+  }
+}

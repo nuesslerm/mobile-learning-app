@@ -1396,6 +1396,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     match verb.as_str() {
         "audit" => return crate::infrastructure::ci_audit::run(rest),
         "cache-health" => return crate::infrastructure::ci_cache_health::run(rest),
+        "cost" => return crate::infrastructure::ci_cost::run_verb(rest),
         "cache-misses" => return crate::infrastructure::ci_cache_misses::run(rest),
         "prune" => return crate::infrastructure::ci_prune::run(rest),
         "compiler-output" => return crate::infrastructure::ci_compiler::run(rest),

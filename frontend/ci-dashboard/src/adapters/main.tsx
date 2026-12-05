@@ -21,6 +21,7 @@ import {
   type WallExplorerLevel, type WallPhaseId, type WallTimeBreakdown,
 } from "../core/contracts";
 import { lcpTrend, screenTimings, slowestCalls } from "../core/traces";
+import { CostPanel } from "./costs";
 import "./style.css";
 
 const emptyRuns: Run[] = [];
@@ -1809,6 +1810,8 @@ function Dashboard() {
             </section>
 
             <FailureAlerts jobs={relevantJobs} runs={allRuns} nxTasks={relevantNxTasks} />
+
+            <CostPanel />
 
             <div className="charts">
               <section className="panel">
