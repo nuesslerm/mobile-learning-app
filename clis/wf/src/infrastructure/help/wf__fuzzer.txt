@@ -45,6 +45,9 @@ On iOS, --fixture-anchor LABEL enables full accessibility-tree observations
 on screens showing that fixture marker. The model can tap discovered
 navigation controls there. Use --candidate-text for the exact entry or
 return controls on surrounding screens.
+Use --ios-app-tree APP_LABEL to discover controls across the named app,
+including sheets and menus that replace the fixture marker. When an
+explicit workspace entry is supplied, use it for the workspace picker.
 An unmet result records its stop reason, attempted path, last eligible
 controls and Mimic evidence. The queue advances to the next goal.
 

@@ -43,6 +43,36 @@ class PromptQueueTest(unittest.TestCase):
         self.assertIn("Tap Inspect history", calls[1][1])
         self.assertNotIn("Tap Archive workspace", calls[1][1])
 
+    def test_given_an_app_scope_when_a_sheet_hides_the_fixture_marker_then_the_model_can_continue(self):
+        class Fixture:
+            def observe_for_path(self):
+                return [{"type": kind, "AXLabel": label, "visible": True, "enabled": True}
+                        for kind, label in [
+                            ("XCUIElementTypeApplication", "Fixture App"),
+                            ("XCUIElementTypeButton", "Close"),
+                            ("XCUIElementTypeButton", "Open workspace elsewhere"),
+                            ("XCUIElementTypeButton", "Create PR"),
+                        ]]
+
+            def tap(self, strategy, selector):
+                self.selected = selector
+
+        calls = []
+
+        def choose(prompt, choices):
+            calls.append((prompt, choices))
+            return "Tap Close" if "Tap Close" in choices else "Stop with goal unmet"
+
+        jobs = _Jobs(None)
+        jobs.accept({"op": "add", "goal": "Explore the fixture sheet"})
+        fixture = Fixture()
+        _work(fixture, choose, ["Open workspace fixture"], 1, jobs, jobs.pending.get_nowait(),
+              lambda *_, **fields: None, ios_app_tree="Fixture App")
+        self.assertEqual(fixture.selected, "^Close$")
+        self.assertIn("accessibilityTree", calls[0][0])
+        self.assertNotIn("Tap Create PR", calls[0][1])
+        self.assertNotIn("Tap Open workspace elsewhere", calls[0][1])
+
     def test_given_a_prose_command_goal_when_the_model_finds_a_receipt_then_completion_verifies_it(self):
         with tempfile.TemporaryDirectory() as directory:
             trace = Path(directory) / "trace.jsonl"

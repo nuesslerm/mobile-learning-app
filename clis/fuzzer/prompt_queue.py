@@ -95,23 +95,29 @@ def _text(value, label):
     return value.strip()
 
 
-def _fixture_controls(observation, labels, anchors):
-    if not isinstance(observation, list) or not any(anchor in labels for anchor in anchors):
+def _fixture_controls(observation, labels, anchors, ios_app_tree, approved):
+    if not isinstance(observation, list):
+        return (), None
+    in_app = ios_app_tree and any(row.get("type") == "XCUIElementTypeApplication"
+                                 and row.get("AXLabel") == ios_app_tree for row in observation)
+    if not in_app and not any(anchor in labels for anchor in anchors):
         return (), None
     controls = []
     tree = []
+    workspace_entries = {label for label in approved if label.startswith("Open workspace ")}
     for row in observation:
         secure = row.get("type") == "XCUIElementTypeSecureTextField"
         tree.append({key: (None if secure and key in ("AXLabel", "AXValue", "AXUniqueId") else value)
                      for key, value in row.items()})
         label = row.get("AXLabel")
         if (row.get("visible") and row.get("enabled") and row.get("type") in _IOS_CONTROLS
-                and isinstance(label, str) and label.strip() and not _MUTATING_CONTROL.search(label)):
+                and isinstance(label, str) and label.strip() and not _MUTATING_CONTROL.search(label)
+                and (not label.startswith("Open workspace ") or not workspace_entries or label in workspace_entries)):
             controls.append(label)
     return tuple(controls), tree
 
 
-def _work(driver, choose, approved, max_actions, jobs, job, emit, *, min_actions=0, fixture_anchors=()):
+def _work(driver, choose, approved, max_actions, jobs, job, emit, *, min_actions=0, fixture_anchors=(), ios_app_tree=None):
     _, goal, expected, command = job
     trace = CommandTrace(jobs.trace, [command] if command else []) if jobs.trace else None
     previous = []
@@ -128,7 +134,7 @@ def _work(driver, choose, approved, max_actions, jobs, job, emit, *, min_actions
             return _unmet("observation-error", previous, visible, receipts, network, error=error)
         if not autonomous and (not expected or expected in labels) and (not command or command in receipts):
             return {"outcome": "passed", "actions": step, "observedCommands": sorted(receipts), "mimic": network}
-        discovered, tree = _fixture_controls(observation, labels, fixture_anchors)
+        discovered, tree = _fixture_controls(observation, labels, fixture_anchors, ios_app_tree, approved)
         visible = tuple(dict.fromkeys([*(label for label in approved if label in labels), *discovered]))
         choices = [label for label in visible if step < max_actions and (visible, label) not in seen]
         context = {"steering": jobs.recent_notes(), "recentActions": previous[-5:],
@@ -191,9 +197,9 @@ def _choose_goal(choose, goal, choices, visible, receipts, context, *, allow_unm
 
 
 def serve(endpoint, events, open_driver, choose, *, approved, command_trace=None, max_actions=10, min_actions=0,
-          fixture_anchors=(), ready=None):
-    if not (approved or fixture_anchors) or not 1 <= max_actions <= 30 or not 0 <= min_actions <= max_actions:
-        raise ValueError("Queue runner requires approved controls or fixture anchors and an action range within 0–30")
+          fixture_anchors=(), ios_app_tree=None, ready=None):
+    if not (approved or fixture_anchors or ios_app_tree) or not 1 <= max_actions <= 30 or not 0 <= min_actions <= max_actions:
+        raise ValueError("Queue runner requires a control or discovery scope and an action range within 0–30")
     jobs = _Jobs(command_trace)
     approved = tuple(dict.fromkeys(approved))
 
@@ -229,7 +235,7 @@ def serve(endpoint, events, open_driver, choose, *, approved, command_trace=None
                     emit("started")
                     try:
                         result = _work(driver, choose, approved, max_actions, jobs, job, emit,
-                                       min_actions=min_actions, fixture_anchors=fixture_anchors)
+                                       min_actions=min_actions, fixture_anchors=fixture_anchors, ios_app_tree=ios_app_tree)
                     except (DriverError, OSError, ValueError) as error:
                         result = {"outcome": "condition-unmet", "reason": "observation-error", "error": str(error)}
                     emit("finished", **result)
