@@ -13,6 +13,8 @@ use std::sync::Arc;
 
 pub const S3_READ_CREDENTIAL: &str = "BLOB_S3_READ_CREDENTIAL";
 pub const S3_WRITE_CREDENTIAL: &str = "BLOB_S3_WRITE_CREDENTIAL";
+/// Providers that carry their own S3 key pair: `?credential=r2` reads `BLOB_S3_READ_CREDENTIAL_R2`, so one list can mix accounts.
+pub const S3_PROVIDERS: [&str; 2] = ["r2", "b2"];
 pub const DAV_READ_TOKEN: &str = "BLOB_DAV_READ_TOKEN";
 pub const DAV_WRITE_TOKEN: &str = "BLOB_DAV_WRITE_TOKEN";
 
@@ -70,14 +72,29 @@ pub fn keys(role: &Role, write: bool) -> Vec<&'static str> {
     if write {
         keys.extend([role.stores[1], role.legacy[1], S3_WRITE_CREDENTIAL, DAV_WRITE_TOKEN]);
     }
+    keys.extend(S3_PROVIDERS.iter().map(|p| credential_key(Plane::Read, Some(p))));
+    if write {
+        keys.extend(S3_PROVIDERS.iter().map(|p| credential_key(Plane::Write, Some(p))));
+    }
     keys
+}
+
+fn credential_key(plane: Plane, provider: Option<&str>) -> &'static str {
+    match (plane, provider) {
+        (Plane::Read, None) => S3_READ_CREDENTIAL,
+        (Plane::Write, None) => S3_WRITE_CREDENTIAL,
+        (Plane::Read, Some("r2")) => "BLOB_S3_READ_CREDENTIAL_R2",
+        (Plane::Write, Some("r2")) => "BLOB_S3_WRITE_CREDENTIAL_R2",
+        (Plane::Read, Some(_)) => "BLOB_S3_READ_CREDENTIAL_B2",
+        (Plane::Write, Some(_)) => "BLOB_S3_WRITE_CREDENTIAL_B2",
+    }
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 enum Spec {
     Par(String),
     Dav(String),
-    S3 { bucket: String, prefix: String, endpoint: String, region: String, path_style: bool, conditional: bool },
+    S3 { bucket: String, prefix: String, endpoint: String, region: String, path_style: bool, conditional: bool, credential: Option<String> },
     File(PathBuf),
 }
 
@@ -193,7 +210,7 @@ fn parse_s3(rest: &str) -> Result<Spec, String> {
     if bucket.is_empty() {
         return Err("an s3 address is s3://bucket/prefix?endpoint=https://host".into());
     }
-    let (mut endpoint, mut region, mut path_style, mut conditional) = (None, "auto".to_string(), false, false);
+    let (mut endpoint, mut region, mut path_style, mut conditional, mut credential) = (None, "auto".to_string(), false, false, None);
     for pair in query.split('&').filter(|p| !p.is_empty()) {
         let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
         let flag = |v: &str| match v {
@@ -206,7 +223,9 @@ fn parse_s3(rest: &str) -> Result<Spec, String> {
             "region" => region = percent_decode(value)?,
             "path_style" => path_style = flag(value)?,
             "conditional" => conditional = flag(value)?,
-            name if name.len() <= 24 && name.chars().all(|c| c.is_ascii_lowercase() || c == '_') => return Err(format!("unknown option {name} (endpoint, region, path_style, conditional)")),
+            "credential" if S3_PROVIDERS.contains(&value) => credential = Some(value.to_string()),
+            "credential" => return Err(format!("credential is one of {}", S3_PROVIDERS.join(", "))),
+            name if name.len() <= 24 && name.chars().all(|c| c.is_ascii_lowercase() || c == '_') => return Err(format!("unknown option {name} (endpoint, region, path_style, conditional, credential)")),
             _ => return Err("unknown option".into()),
         }
     }
@@ -216,7 +235,7 @@ fn parse_s3(rest: &str) -> Result<Spec, String> {
     if region.is_empty() {
         return Err("region is empty".into());
     }
-    Ok(Spec::S3 { bucket: bucket.to_string(), prefix: prefix.to_string(), endpoint, region, path_style, conditional })
+    Ok(Spec::S3 { bucket: bucket.to_string(), prefix: prefix.to_string(), endpoint, region, path_style, conditional, credential })
 }
 
 /// One item of a store list: `enabled` is false for an entry written with a leading `-`.
@@ -256,8 +275,8 @@ fn missing(role: &Role, plane: Plane) -> ConfigError {
     ConfigError::Missing(vec![format!("{} (or {})", role.legacy[i], role.stores[i])])
 }
 
-fn s3_pair(lookup: &dyn Fn(&str) -> Option<String>, plane: Plane, index: usize) -> Result<(String, String), ConfigError> {
-    let key = if plane == Plane::Read { S3_READ_CREDENTIAL } else { S3_WRITE_CREDENTIAL };
+fn s3_pair(lookup: &dyn Fn(&str) -> Option<String>, plane: Plane, provider: Option<&str>, index: usize) -> Result<(String, String), ConfigError> {
+    let key = credential_key(plane, provider);
     let value = nonempty(lookup, key).ok_or_else(|| ConfigError::Missing(vec![key.to_string()]))?;
     match value.split_once(':') {
         Some((access, secret)) if !access.is_empty() && !secret.is_empty() => Ok((access.to_string(), secret.to_string())),
@@ -367,8 +386,8 @@ fn build(i: usize, read: &Spec, write: Option<&Spec>, lookup: &dyn Fn(&str) -> O
         }
         (read @ Spec::S3 { .. }, w) => {
             let side = |spec: &Spec, plane: Plane| -> Result<Side, ConfigError> {
-                let Spec::S3 { bucket, prefix, endpoint, region, path_style, .. } = spec else { unreachable!("schemes were checked") };
-                let (access, secret) = s3_pair(lookup, plane, i)?;
+                let Spec::S3 { bucket, prefix, endpoint, region, path_style, credential, .. } = spec else { unreachable!("schemes were checked") };
+                let (access, secret) = s3_pair(lookup, plane, credential.as_deref(), i)?;
                 Ok(Side::s3(&S3Location { endpoint, bucket, prefix, virtual_host: !path_style }, Auth::s3(&access, &secret, region)))
             };
             let conditional = matches!(w.unwrap_or(read), Spec::S3 { conditional: true, .. });
@@ -440,6 +459,35 @@ impl Stores {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const TWO_PROVIDERS: &str = "s3://a/p?endpoint=https://r2.example&credential=r2,s3://b/p?endpoint=https://b2.example&credential=b2";
+
+    fn lookup_with(values: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
+        move |key| values.iter().find(|(k, _)| *k == key).map(|(_, v)| v.to_string())
+    }
+
+    #[test]
+    fn given_two_providers_in_one_list_when_one_key_pair_is_missing_then_the_error_names_that_providers_key() {
+        let lookup = lookup_with(&[("BUILD_CACHE_READ_STORES", TWO_PROVIDERS), ("BLOB_S3_READ_CREDENTIAL_R2", "id:secret")]);
+
+        let error = open(&BUILD_CACHE, false, &lookup, Via::Direct).err().unwrap();
+
+        assert_eq!(error, ConfigError::Missing(vec!["BLOB_S3_READ_CREDENTIAL_B2".to_string()]));
+    }
+
+    #[test]
+    fn given_two_providers_with_their_own_key_pairs_when_opened_then_both_are_members() {
+        let lookup = lookup_with(&[("BUILD_CACHE_READ_STORES", TWO_PROVIDERS), ("BLOB_S3_READ_CREDENTIAL_R2", "id:secret"), ("BLOB_S3_READ_CREDENTIAL_B2", "id:secret")]);
+
+        let stores = open(&BUILD_CACHE, false, &lookup, Via::Direct).unwrap().unwrap();
+
+        assert_eq!(stores.len(), 2);
+    }
+
+    #[test]
+    fn given_an_unknown_provider_when_parsed_then_the_list_is_refused() {
+        assert!(parse_list("s3://a/p?endpoint=https://e&credential=gcs", Plane::Read).is_err());
+    }
 
     #[test]
     fn given_a_list_when_parsed_then_a_leading_dash_disables_and_a_credential_in_the_url_is_refused() {

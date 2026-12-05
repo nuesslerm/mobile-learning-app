@@ -8,6 +8,13 @@ pub const DATABASE: &str = "clis/app-bench/history.sqlite";
 /// Where the frame history lived before the two were merged; its rows are carried over into `DATABASE` once.
 pub const LEGACY_DATABASE: &str = ".performance/history.sqlite";
 
+/// The database a reader of the committed history opens (the dashboard): `WF_PERFORMANCE_DB` when it names a file, else the one in the repository.
+/// Unlike [`database_path`] it is the same file in a hosted job.
+pub fn committed_database() -> PathBuf {
+    std::env::var_os("WF_PERFORMANCE_DB").filter(|p| !p.is_empty() && p != "off").map(PathBuf::from)
+        .unwrap_or_else(|| wf_kit::root::repo_root().join(DATABASE))
+}
+
 pub fn database_path() -> Option<PathBuf> {
     if std::env::var("WF_PERFORMANCE_DB").as_deref() == Ok("off") {
         return None;

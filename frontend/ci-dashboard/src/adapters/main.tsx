@@ -20,6 +20,7 @@ import {
   type ReactCommit, type Run, type Snapshot, type SubStep, type Timing, type WallCategoryId,
   type WallExplorerLevel, type WallPhaseId, type WallTimeBreakdown,
 } from "../core/contracts";
+import { lcpTrend, screenTimings, slowestCalls } from "../core/traces";
 import "./style.css";
 
 const emptyRuns: Run[] = [];
@@ -1376,6 +1377,7 @@ function Dashboard() {
   const [wallExplorerLevel, setWallExplorerLevel] = useState<WallExplorerLevel>({ kind: "root", view: "runs" });
   const [drillTarget, setDrillTarget] = useState<DrillTarget>({ kind: "phase", phase: "setupJobS" });
   const [screenChartMetric, setScreenChartMetric] = useState<"frames" | "react">("frames");
+  const [timedScreen, setTimedScreen] = useState<string | null>(null);
   const [screenFilter, setScreenFilter] = useState<string>("all");
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [ciWorkflowFilter, setCiWorkflowFilter] = useState<string>("all");
@@ -1590,6 +1592,10 @@ function Dashboard() {
     [snapshot, since],
   );
   const screenMatrix = useMemo(() => buildScreenMatrix(periodFrames, periodReact), [periodFrames, periodReact]);
+  const traces = snapshot?.traces ?? [];
+  const screenLoads = useMemo(() => screenTimings(traces), [traces]);
+  const activeTimedScreen = timedScreen && screenLoads.some((row) => row.screen === timedScreen) ? timedScreen : screenLoads[0]?.screen ?? null;
+  const slowCalls = useMemo(() => slowestCalls(traces), [traces]);
   const frameJourneys = useMemo(
     () => [...new Set(periodFrames.map((f) => f.journey))].sort(),
     [periodFrames],
@@ -2406,6 +2412,49 @@ function Dashboard() {
                 </table>
                 {!filteredMatrix.length && <p className="table-empty">No screens match this filter.</p>}
               </div>
+            </section>
+
+            <section className="panel">
+              <div className="panel-heading">
+                <div><h2>Screen load timings</h2><p>First and largest contentful paint from the app, per commit; the largest paint is the last data call a screen waited for</p></div>
+                <span className="counter">{screenLoads.length} screens</span>
+              </div>
+              {snapshot?.tracesError ? <p className="table-empty">Trace history could not be read: {snapshot.tracesError}</p> : null}
+              <div className="charts">
+                <div className="table-scroll">
+                  <table>
+                    <thead>
+                      <tr><th>Screen</th><th>FCP p50</th><th>LCP p50</th><th>LCP p95</th><th>Change</th><th>Loads</th></tr>
+                    </thead>
+                    <tbody>
+                      {screenLoads.map((row) => (
+                        <tr key={row.screen}>
+                          <td><button type="button" className="screen-select" onClick={() => setTimedScreen(row.screen)}><code>{row.screen}</code></button></td>
+                          <td>{row.fcpP50Ms != null ? `${row.fcpP50Ms.toFixed(1)} ms` : "—"}</td>
+                          <td>{row.lcpP50Ms != null ? `${row.lcpP50Ms.toFixed(1)} ms` : "—"}</td>
+                          <td>{row.lcpP95Ms != null ? `${row.lcpP95Ms.toFixed(1)} ms` : "—"}</td>
+                          <td>{row.lcpDeltaMs != null ? `${row.lcpDeltaMs > 0 ? "+" : ""}${row.lcpDeltaMs.toFixed(1)} ms` : "—"}</td>
+                          <td>{row.calls || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {!screenLoads.length && <p className="table-empty">Awaiting app runs that export spans (wf test run --performance --serve).</p>}
+                </div>
+                <Trend points={activeTimedScreen ? lcpTrend(traces, activeTimedScreen) : []} color="#6ee7c0" unit="ms" label={activeTimedScreen ? `${activeTimedScreen} LCP p50` : ""} empty="Awaiting LCP measurements." />
+              </div>
+              {slowCalls.length ? (
+                <div className="table-scroll">
+                  <table>
+                    <thead><tr><th>Slowest calls, latest commit</th><th>p50</th><th>p95</th><th>Calls</th></tr></thead>
+                    <tbody>
+                      {slowCalls.map((call) => (
+                        <tr key={call.name}><td><code>{call.name}</code></td><td>{call.p50Ms.toFixed(1)} ms</td><td>{call.p95Ms.toFixed(1)} ms</td><td>{call.calls}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
             </section>
           </div>
         )}

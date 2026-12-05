@@ -75,7 +75,8 @@ const MAX_EDITOR_HEADER_UNDERLAP = 12;
 const iosCanvas = Platform.OS === 'ios';
 // The iOS editor look is the reference: Android takes it too, and only the web page keeps its own.
 const nativeCanvas = Platform.OS !== 'web';
-const CONSOLE_OPEN_FOCUS_GRACE_MS = 1000;
+// Only Android's editor answers the blur sent as the console opens with a focus event; the web page and iOS do not.
+const consoleOpenFocusGraceMs = () => (Platform.OS === 'android' ? 1000 : 0);
 const OVERLAY_TEXT_LEFT = CANVAS_GUTTER_WIDTH + CANVAS_LINE_INSET;
 // The coloured layer does not scroll with the input under it, so only a document that fits the screen gets one.
 const OVERLAY_HIGHLIGHT_MAX_CHARS = 3000;
@@ -218,7 +219,7 @@ function ProblemEditorContent({
   const [rootHeight, setRootHeight] = React.useState(0);
   const startupOverlayShown = iosCanvas && (!editorReady || startupFocused);
   const handleOpenConsole = React.useCallback(() => {
-    refocusAfterConsole.current = keyboard.visible && editorFocusedRef.current;
+    refocusAfterConsole.current = nativeCanvas && keyboard.visible && editorFocusedRef.current;
     consoleOpenedAt.current = Date.now();
     dismissEditorKeyboard();
     openConsole('testcase');
@@ -737,7 +738,7 @@ function ProblemEditorContent({
                 onFocusChange={(focused) => {
                   editorFocusedRef.current = focused;
                   // Android's editor answers our own blur with a focus event; only a later one is the person's tap.
-                  if (focused && Date.now() - consoleOpenedAt.current > CONSOLE_OPEN_FOCUS_GRACE_MS) closeConsole('editor-focus');
+                  if (focused && Date.now() - consoleOpenedAt.current > consoleOpenFocusGraceMs()) closeConsole('editor-focus');
                 }}
                 documentReady={editorReady}
                 onHydratedChange={handleHydrated}

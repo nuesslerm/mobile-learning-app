@@ -109,11 +109,12 @@ fn builtin_json(id: &str) -> Option<String> {
         "gemini" => file("gemini", "~/.gemini/oauth_creds.json", r#"["401","403","invalid_grant","expired","not authenticated","unauthorized","reauth"]"#),
         "gcloud" => r#"{"id":"gcloud","loginCmd":"gcloud auth login --enable-gdrive-access","credentialPaths":["~/.config/gcloud/credentials.db"],"copy":["~/.config/gcloud/credentials.db"],"vault":{"key":"GCLOUD_DRIVE_CREDENTIALS_DB_B64","file":"~/.config/gcloud/credentials.db"},"validCheck":{"cmd":"gcloud auth list --filter=status:ACTIVE --format=\"value(account)\" | grep ."},"authErrorPatterns":["401","403","invalid_grant","reauth","not authenticated","unauthorized","ERROR: (gcloud.auth)"]}"#.to_string(),
         "leetcode" => r#"{"id":"leetcode","loginUrl":"https://leetcode.com/accounts/login/","authErrorPatterns":["401","403","not authenticated","session expired","csrf","leetcode_session"],"capture":{"kind":"cookies","urls":["https://leetcode.com"],"require":["LEETCODE_SESSION","csrftoken"],"format":"cookie-header"},"deliver":{"kind":"http","url":"${LEETCODE_BACKEND_BASE_URL}/api/leetcode/session","method":"POST","headers":{"x-admin-secret":"${LEETCODE_BACKEND_ADMIN_SECRET}","authorization":"Bearer ${VM_GATEWAY_AUTH_SEED}"},"jsonBody":{"cookie":"${credential}"}},"verify":{"url":"${LEETCODE_BACKEND_BASE_URL}/api/leetcode/user-status","headers":{"authorization":"Bearer ${VM_GATEWAY_AUTH_SEED}"},"trueField":"isSignedIn"}}"#.to_string(),
+        "mobbin" => r#"{"id":"mobbin","loginCmd":"npx -y mcp-remote@0.17.4 https://api.mobbin.com/mcp","credentialPaths":["~/.mcp-auth/mcp-remote-v1/a7d8737d8f664af65d45c9e72ead2c10_tokens.json","~/.mcp-auth/mcp-remote-v1/a7d8737d8f664af65d45c9e72ead2c10_client_info.json"],"copy":["~/.mcp-auth/mcp-remote-v1/a7d8737d8f664af65d45c9e72ead2c10_tokens.json","~/.mcp-auth/mcp-remote-v1/a7d8737d8f664af65d45c9e72ead2c10_client_info.json"],"validCheck":{"path":"~/.mcp-auth/mcp-remote-v1/a7d8737d8f664af65d45c9e72ead2c10_tokens.json"},"authErrorPatterns":["401","403","invalid_grant","expired","not authenticated","unauthorized"]}"#.to_string(),
         _ => return None,
     })
 }
 
-pub const KNOWN_TOOLS: [&str; 7] = ["claude", "codex", "codex-ci", "opencode", "gemini", "gcloud", "leetcode"];
+pub const KNOWN_TOOLS: [&str; 8] = ["claude", "codex", "codex-ci", "opencode", "gemini", "gcloud", "leetcode", "mobbin"];
 
 pub fn builtin(id: &str) -> Option<Descriptor> {
     let value: Value = serde_json::from_str(&builtin_json(id)?).ok()?;

@@ -155,6 +155,8 @@ export type ReactCommit = {
   maxCommits?: number | null;
 };
 
+import type { Trace } from "./traces";
+
 export type Snapshot = {
   ok: true;
   schemaVersion: 1;
@@ -168,6 +170,10 @@ export type Snapshot = {
   nxTasks?: NxTaskRecord[];
   tests?: TestSummary[];
   frames: Frame[];
+  /** Screen timings and call latencies per run; absent in a snapshot made before they were recorded. */
+  traces?: Trace[];
+  /** Why `traces` is empty when the history could not be read. */
+  tracesError?: string | null;
   react: ReactCommit[];
   suggestions: { text: string; runId: string; baselineRunId: string }[];
 };

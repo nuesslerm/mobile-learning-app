@@ -9,6 +9,7 @@ import re
 import sqlite3
 import subprocess
 import sys
+import signal
 import threading
 import time
 import urllib.request
@@ -192,22 +193,28 @@ def percentile(values, fraction):
     return ordered[max(0, math.ceil(fraction * len(ordered)) - 1)]
 
 
+def rollup(db):
+    """One row per run, span name and screen: calls, p50, p95 and max in milliseconds. Idempotent."""
+    rows = db.execute(
+        "SELECT s.run_id, s.name, COALESCE(json_extract(a.attributes, '$.screen'), ''), (s.end_ns - s.start_ns) / 1e6 "
+        "FROM spans s LEFT JOIN span_attributes a USING(run_id, trace_id, span_id)"
+    ).fetchall()
+    groups = {}
+    for run_id, name, screen, ms in rows:
+        groups.setdefault((run_id, name, screen), []).append(ms)
+    db.executemany(
+        "INSERT OR REPLACE INTO span_rollup VALUES (?,?,?,?,?,?,?)",
+        [(r, n, sc, len(v), percentile(v, 0.5), percentile(v, 0.95), max(v)) for (r, n, sc), v in groups.items()],
+    )
+    return len(groups)
+
+
 def prune(database, keep_days, keep_runs):
     """Rolls every run's raw spans up to one row per span name (and screen), then drops the raw spans of runs outside the newest `keep_runs`
     per suite or older than `keep_days`. The rollup is what the dashboard trends over commits; the raw spans are what makes the file large."""
     with sqlite3.connect(database, timeout=30) as db:
         db.executescript(SCHEMA)
-        rows = db.execute(
-            "SELECT s.run_id, s.name, COALESCE(json_extract(a.attributes, '$.screen'), ''), (s.end_ns - s.start_ns) / 1e6 "
-            "FROM spans s LEFT JOIN span_attributes a USING(run_id, trace_id, span_id)"
-        ).fetchall()
-        groups = {}
-        for run_id, name, screen, ms in rows:
-            groups.setdefault((run_id, name, screen), []).append(ms)
-        db.executemany(
-            "INSERT OR REPLACE INTO span_rollup VALUES (?,?,?,?,?,?,?)",
-            [(r, n, sc, len(v), percentile(v, 0.5), percentile(v, 0.95), max(v)) for (r, n, sc), v in groups.items()],
-        )
+        rolled = rollup(db)
         stale = [
             run_id
             for (run_id,) in db.execute(
@@ -221,7 +228,7 @@ def prune(database, keep_days, keep_runs):
         remaining = db.execute("SELECT count(DISTINCT run_id) FROM spans").fetchone()[0]
     with sqlite3.connect(database) as vacuum:
         vacuum.execute("VACUUM")
-    return dict(ok=True, rolled_up=len(groups), pruned_runs=len(stale), runs_with_raw_spans=remaining, bytes=os.path.getsize(database))
+    return dict(ok=True, rolled_up=rolled, pruned_runs=len(stale), runs_with_raw_spans=remaining, bytes=os.path.getsize(database))
 
 
 def serve(database, host, port, profile, root):
@@ -237,10 +244,14 @@ def serve(database, host, port, profile, root):
         )
     with HTTPServer((host, port), receiver(database, run)) as server:
         print(json.dumps(dict(ok=True, run=run, endpoint=f"http://{host}:{server.server_port}", database=str(database))), flush=True)
+        # a stopped session still rolls its spans up, so the dashboard sees it without a prune
+        signal.signal(signal.SIGTERM, signal.default_int_handler)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+    with sqlite3.connect(database, timeout=30) as db:
+        rollup(db)
     return 0
 
 

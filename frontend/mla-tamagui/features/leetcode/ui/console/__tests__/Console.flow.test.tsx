@@ -254,7 +254,6 @@ describe('the close paths', () => {
     await tap('ConsoleBarOpen');
     await waitFor(() => expect(screen.getByTestId('ConsoleSheet')).toBeTruthy());
     await forgetLoggedLines();
-    await new Promise((resolve) => setTimeout(resolve, 1100));
 
     await editor.focus();
 
@@ -262,22 +261,23 @@ describe('the close paths', () => {
     expect(JSON.stringify(await loggedLines('editor_v2.console.close'))).toContain('editor-focus');
   });
 
-  it('given the console just opened from the button, when the editor answers its blur with a focus, then the console stays open', async () => {
-    const session = await openEditor();
-    const editor = await session.editor();
-    await tap('ConsoleBarOpen');
-    await waitFor(() => expect(screen.getByTestId('ConsoleSheet')).toBeTruthy());
-
-    await editor.focus();
-
-    expect(screen.getByTestId('ConsoleSheet')).toBeTruthy();
-  });
-
   describe('on Android', () => {
     const realOS = Platform.OS;
     afterEach(() => {
       (Platform as { OS: string }).OS = realOS;
       vi.restoreAllMocks();
+    });
+
+    it('given the console just opened from the button, when the editor answers its blur with a focus, then the console stays open', async () => {
+      (Platform as { OS: string }).OS = 'android';
+      const session = await openEditor();
+      const editor = await session.editor();
+      await tap('ConsoleBarOpen');
+      await waitFor(() => expect(screen.getByTestId('ConsoleSheet')).toBeTruthy());
+
+      await editor.focus();
+
+      expect(screen.getByTestId('ConsoleSheet')).toBeTruthy();
     });
 
     it('given the console open, when the hardware back handler runs, then it closes and answers true, and while closed no handler is registered', async () => {

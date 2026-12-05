@@ -319,6 +319,35 @@ fn has_table(conn: &wf_bucket::ci_db::Connection, name: &str) -> Result<bool, St
         .map_err(|error| error.to_string())
 }
 
+/// Screen timings and data-call latencies per run, from the rollup the measurement database keeps (`span_rollup`): FCP and LCP of each screen,
+/// and the p50, p95 and max of each HTTP and data call, for the newest 60 runs. The latest 60 runs keep the query small as the history grows.
+const DASHBOARD_TRACES: &str = "
+    SELECT r.revision AS sha, strftime('%Y-%m-%dT%H:%M:%fZ', r.started) AS recordedAt, r.profile AS profile, r.suite AS suite,
+           u.name AS name, u.screen AS screen, u.calls AS calls, u.p50_ms AS p50Ms, u.p95_ms AS p95Ms, u.max_ms AS maxMs
+    FROM span_rollup u JOIN runs r ON r.id = u.run_id
+    WHERE r.id IN (SELECT id FROM runs ORDER BY started DESC, rowid DESC LIMIT 60)
+      AND (u.name IN ('ui.fcp', 'ui.lcp') OR u.name LIKE 'http.client %' OR u.name LIKE 'db.%')
+    ORDER BY r.started DESC, u.name, u.screen";
+
+/// The rollup rows of the committed measurement database, which is sealed in git when the seal filter is on: it is opened with `CI_DB_KEY`.
+fn traces() -> Result<Vec<Value>, String> {
+    let path = wf_bucket::frame_history::committed_database();
+    let Ok(bytes) = std::fs::read(&path) else { return Ok(Vec::new()) };
+    let key = if wf_bucket::seal_filter::is_sealed(&bytes) { Some(ci_db::key()?) } else { None };
+    let (plain, reason) = wf_bucket::seal_filter::smudge(key.as_ref(), &bytes);
+    if let Some(reason) = reason {
+        return Err(format!("{}: {reason}", path.display()));
+    }
+    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let copy = dir.path().join("history.sqlite");
+    std::fs::write(&copy, plain).map_err(|e| e.to_string())?;
+    let conn = ci_db::Connection::open(&copy).map_err(|e| e.to_string())?;
+    if !has_table(&conn, "span_rollup")? || !has_table(&conn, "runs")? {
+        return Ok(Vec::new());
+    }
+    ci_db::query(&conn, DASHBOARD_TRACES)
+}
+
 fn dashboard(work: Working) -> Result<Value, String> {
     let conn = work.connect()?;
     ci_db::ensure_ledger(&conn)?;
@@ -342,6 +371,11 @@ fn dashboard(work: Working) -> Result<Value, String> {
     } else {
         Vec::new()
     };
+    // a history that cannot be read leaves the section empty and says why; the rest of the dashboard still builds
+    let traces = match traces() {
+        Ok(rows) => (rows, None),
+        Err(error) => (Vec::new(), Some(error)),
+    };
     Ok(json!({
         "ok": true,
         "schemaVersion": 1,
@@ -354,6 +388,8 @@ fn dashboard(work: Working) -> Result<Value, String> {
         "nxTasks": ci_db::query(&conn, DASHBOARD_NX_TASKS)?,
         "tests": tests,
         "frames": ci_db::query(&conn, DASHBOARD_FRAMES)?,
+        "traces": traces.0,
+        "tracesError": traces.1,
         "react": ci_db::query(&conn, DASHBOARD_REACT)?,
         "suggestions": ci_db::query(&conn, "SELECT RUN_ID AS runId, BASELINE_RUN_ID AS baselineRunId, SUGGESTION AS text
             FROM CI_DASHBOARD_SUGGESTIONS WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
