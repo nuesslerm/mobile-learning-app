@@ -270,6 +270,8 @@ describe('the close paths', () => {
 
     it('given the console just opened from the button, when the editor answers its blur with a focus, then the console stays open', async () => {
       (Platform as { OS: string }).OS = 'android';
+      // oxlint-disable-next-line no-restricted-properties -- react-native's BackHandler is a native API with no runtime in jsdom
+      vi.spyOn(BackHandler, 'addEventListener').mockImplementation(() => ({ remove: () => undefined }));
       const session = await openEditor();
       const editor = await session.editor();
       await tap('ConsoleBarOpen');
