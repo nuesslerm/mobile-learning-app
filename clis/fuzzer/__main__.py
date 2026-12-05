@@ -57,6 +57,8 @@ def _parse():
     test.add_argument("goal")
     test.add_argument("--catalog", type=Path, default=Path("fuzzer-features.json"))
     test.add_argument("--store", required=True, type=Path)
+    test.add_argument("--find-cmds", action="append", default=[], metavar="COMMAND")
+    test.add_argument("--command-trace", type=Path)
     args = parser.parse_args()
     if args.verb == "test" and args.validate is not None:
         parser.error("test reads each completion plan from the feature catalog")
@@ -121,6 +123,7 @@ def main():
             report.update(feature_test.run_cases(
                 open_driver, PathStore(args.store), catalog=args.catalog,
                 goal=args.goal, platform=args.platform, url=args.open, choose=_planner_choice,
+                command_trace=args.command_trace, find_cmds=args.find_cmds,
             ))
         else:
             with open_driver() as driver:

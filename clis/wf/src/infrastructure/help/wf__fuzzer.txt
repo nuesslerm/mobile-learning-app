@@ -42,3 +42,8 @@ Options:
   --recover-with-text T  Approve one visible label for replay recovery. Repeat for more.
   --validate FILE      JSON completion plan and fixture evidence sources.
   --catalog FILE       Feature catalog for test (default fuzzer-features.json).
+  --find-cmds COMMAND  In test feature, discover a path from the case start
+                       that produces this successful WebSocket command. Repeat for more.
+  --command-trace FILE Live sanitized Mimic trace written by proxy record --trace.
+                       Required with --find-cmds. A command case may omit its end
+                       checkpoint if an approved landmark remains visible.

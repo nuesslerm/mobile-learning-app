@@ -77,6 +77,60 @@ class FeatureTest(unittest.TestCase):
             self.assertEqual(len(calls), 3)
             self.assertTrue(all(case["validation"]["met"] for case in second["cases"]))
 
+    def test_given_a_command_target_when_exploring_then_live_success_stops_and_indexes_the_path(self):
+        def frame(envelope, connection, request, method=None):
+            return {"kind": "ws.frame", "envelope": envelope, "connection": connection,
+                    "request": request, "direction": "c2s" if method else "s2c",
+                    **({"method": method} if method else {})}
+
+        def emit(*events):
+            with trace.open("a") as out:
+                for event in events:
+                    out.write(json.dumps(event) + "\n")
+
+        class TracedFixture(Fixture):
+            def tap(self, strategy, selector):
+                super().tap(strategy, selector)
+                if selector == "^New workspace$":
+                    emit(frame("conductor.invoke", "a", "1", "fixture.target"),
+                         frame("conductor.response.ok", "b", "1"))
+                else:
+                    emit(frame("conductor.response.ok", "a", "1"))
+
+        @contextmanager
+        def attached():
+            yield TracedFixture()
+
+        with tempfile.TemporaryDirectory() as directory:
+            p = Path(directory) / "catalog.json"
+            trace = p.with_name("recording.jsonl")
+            emit(frame("conductor.invoke", "stale", "1", "fixture.target"),
+                 frame("conductor.response.ok", "stale", "1"))
+            p.write_text(json.dumps({"features": {"find command": {
+                "fixture": "example", "cases": [{
+                    "name": "live command", "goal": "Find the fixture target", "maxActions": 3,
+                    "approved": ["New workspace", "Options", "Branch name"],
+                    "start": {"screen": "workspace", "visible": [{"text": "New workspace"}]},
+                }],
+            }}}))
+            store = PathStore(directory)
+            calls = []
+            def choose(goal, controls):
+                calls.append(goal)
+                return controls[0]
+            args = dict(catalog=p, goal="find command", platform="android", url=None,
+                        choose=choose, command_trace=trace, find_cmds=["fixture.target"])
+            first = run_cases(attached, store, **args)
+            self.assertTrue(first["ok"], first)
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(first["cases"][0]["verification"]["replayedSteps"], 2)
+            self.assertEqual(len(store.by_command(fixture="example", platform="android",
+                                                 start="workspace", command="fixture.target")), 1)
+            second = run_cases(attached, store, **args)
+            self.assertTrue(second["ok"], second)
+            self.assertEqual(second["cases"][0]["outcome"], "replayed")
+            self.assertEqual(len(calls), 2)
+
     def test_given_a_single_model_timeout_when_selecting_a_control_then_it_retries_the_isolated_request(self):
         with patch("fuzzer.planner.ask", side_effect=[subprocess.TimeoutExpired("opencode", 1), {"choice": 1}]) as ask:
             answer = choose_tap("Expand the options", ["Cancel", "Options"], "fixture-key", timeout=1)
