@@ -599,7 +599,7 @@ pub fn noun_section(platform: &str) -> String {
     s
 }
 
-const SCRIPT: &str = include_str!("../../help/wf__run__api.txt");
+const SCRIPT: &str = include_str!("../help/wf__run__api.txt");
 
 /// `wf <noun> test --api`: the script API, generated from the table.
 pub fn text(platform: &str) -> String {
