@@ -1,3 +1,4 @@
+import { tracedPort } from '@lib/tracing';
 import { Logger } from '@lib/logging';
 import type { PlanStep, PlanStepOrigin } from '../../domain/voice/planSteps';
 import { splitBlock } from '../../domain/voice/planSteps';
@@ -172,7 +173,7 @@ export const usePlanStore = create<PlanState>()(
     {
       name: 'leetcode-plan',
       version: 1,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => tracedPort(AsyncStorage, 'plan_store')),
       partialize: (state) => ({ plans: state.plans }),
       // Corrupt or out-of-date storage falls back to empty plans rather than
       // crashing the Plan tab.

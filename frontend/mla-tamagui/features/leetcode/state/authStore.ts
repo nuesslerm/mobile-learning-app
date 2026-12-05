@@ -1,3 +1,4 @@
+import { tracedPort } from '@lib/tracing';
 import { Logger } from '@lib/logging';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
@@ -57,7 +58,7 @@ export const useLeetCodeAuthStore = create<LeetCodeAuthState>()(
       // still on disk, rather than merging a stray unused key into the
       // store.
       version: 2,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => tracedPort(AsyncStorage, 'leetcode_auth')),
       partialize: (state) => ({
         isLoggedIn: state.isLoggedIn,
         username: state.username,

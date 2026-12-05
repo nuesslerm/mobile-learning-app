@@ -1,3 +1,4 @@
+import { tracedPort } from '@lib/tracing';
 import { Logger } from '@lib/logging';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { z } from 'zod';
@@ -25,7 +26,7 @@ export const useCursorHandleSettingStore = create<CursorHandleSettingState>()(
     {
       name: 'leetcode-cursor-handle',
       version: 1,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => tracedPort(AsyncStorage, 'cursor_handle_setting')),
       partialize: (state) => ({ cursorHandle: state.cursorHandle }),
       merge: (persisted, current) => ({
         ...current,
