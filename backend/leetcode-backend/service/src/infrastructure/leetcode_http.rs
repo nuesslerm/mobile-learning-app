@@ -1,3 +1,4 @@
+use service_kit::outbound::TracedSend;
 use async_trait::async_trait;
 use leetcode_backend_core::application::ports::{Leetcode, PortResult};
 use leetcode_backend_core::application::requests::{SubmitRequest, TestRequest};
@@ -41,7 +42,7 @@ impl HttpLeetcode {
         if let Some(body) = body {
             request = request.body(body.to_string());
         }
-        let response = request.send().await.map_err(|error| format!("fetch failed: {error}"))?;
+        let response = request.traced().await.map_err(|error| format!("fetch failed: {error}"))?;
         let status = response.status();
         let text = response.text().await.map_err(|error| format!("fetch failed: {error}"))?;
         if !status.is_success() {

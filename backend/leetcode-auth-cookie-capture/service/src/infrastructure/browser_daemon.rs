@@ -1,3 +1,4 @@
+use service_kit::outbound::TracedSend;
 use async_trait::async_trait;
 use capture_core::application::ports::{BrowserLauncher, BrowserSession, LaunchOptions, PortError};
 use capture_core::domain::cookies::Cookie;
@@ -81,7 +82,7 @@ impl Session {
             .client
             .post(format!("{}/call", self.url))
             .json(&json!({ "method": method, "args": args }))
-            .send()
+            .traced()
             .await
             .map_err(|e| PortError::new(e.to_string()))?
             .json()

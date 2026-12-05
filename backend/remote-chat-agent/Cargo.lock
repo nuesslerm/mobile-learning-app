@@ -2239,6 +2239,7 @@ dependencies = [
  "remote-chat-agent-core",
  "reqwest",
  "serde_json",
+ "service-kit",
  "tokio",
 ]
 
@@ -2643,9 +2644,9 @@ dependencies = [
 
 [[package]]
 name = "service-kit"
-version = "0.1.4"
+version = "0.1.6"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "424d8840995773f529509ca2ad707924f16c857886ddc3dccc441a462af38153"
+checksum = "af89397fb6196d8437fff0b3a8bbb600f383635e305cadcd1a48d0d57ff38798"
 dependencies = [
  "axum",
  "governor",
@@ -2877,9 +2878,9 @@ dependencies = [
 
 [[package]]
 name = "telemetry"
-version = "0.1.4"
+version = "0.1.6"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "d507b9d7191fae66be6d0dbba63d64603f1cec4e6e72ab71b8158befbe87093c"
+checksum = "c6ad586e53ea76f9b7516913a0153fbf2af81b7b5aabbf811b0858fa7df47ea0"
 dependencies = [
  "regex",
  "serde_json",

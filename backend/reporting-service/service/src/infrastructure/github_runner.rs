@@ -1,3 +1,4 @@
+use service_kit::outbound::TracedSend;
 use async_trait::async_trait;
 use reporting_core::application::{PortError, RunnerObservation, RunnerSource};
 use serde_json::Value;
@@ -24,7 +25,7 @@ impl GithubRunner {
             .bearer_auth(&self.token)
             .header("User-Agent", "reporting-service")
             .header("Accept", "application/vnd.github+json")
-            .send()
+            .traced()
             .await
             .map_err(|e| PortError::new(e.without_url()))?;
         if !response.status().is_success() {

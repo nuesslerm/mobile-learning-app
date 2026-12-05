@@ -1,0 +1,8 @@
+id: no-untraced-send
+valid:
+  - "async fn f(b: reqwest::RequestBuilder) { let _ = b.traced().await; }"
+  - "async fn f(b: reqwest::RequestBuilder) { let _ = b.traced_internal().await; }"
+  - "fn f(tx: Tx) { tx.send(1); }"
+invalid:
+  - "async fn f(b: reqwest::RequestBuilder) { let _ = b.send().await; }"
+  - "async fn f(c: reqwest::Client) { let _ = c.get(\"http://x\").header(\"a\", \"b\")\n    .send()\n    .await; }"

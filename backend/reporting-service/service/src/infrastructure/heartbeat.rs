@@ -1,3 +1,4 @@
+use service_kit::outbound::TracedSend;
 use async_trait::async_trait;
 use reporting_core::application::Heartbeat;
 use std::time::Duration;
@@ -18,7 +19,7 @@ impl HttpHeartbeat {
 #[async_trait]
 impl Heartbeat for HttpHeartbeat {
     async fn beat(&self) {
-        match self.client.get(&self.url).send().await {
+        match self.client.get(&self.url).traced().await {
             Ok(response) if response.status().is_success() => {}
             Ok(response) => tracing::warn!(status = response.status().as_u16(), "heartbeat.rejected"),
             Err(error) => tracing::warn!(error = %error.without_url(), "heartbeat.failed"),
