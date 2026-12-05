@@ -20,12 +20,12 @@ export type SpanContext = { traceId: string; spanId: string };
 export type Span = SpanContext & {
   setAttribute(key: string, value: AttributeValue): void;
   /** Ends the span once; later calls do nothing. */
-  end(options?: { error?: boolean }): void;
+  end(options?: { error?: boolean; endMs?: number }): void;
   /** The W3C `traceparent` of this span, for an outgoing request. */
   traceparent(): string;
 };
 
-export type StartOptions = { kind?: SpanKind; attributes?: Attributes; parent?: SpanContext };
+export type StartOptions = { kind?: SpanKind; attributes?: Attributes; parent?: SpanContext; /** When the span began, in milliseconds since the Unix epoch, for an interval measured elsewhere. */ startMs?: number };
 
 export type Tracer = {
   startSpan(name: string, options?: StartOptions): Span;

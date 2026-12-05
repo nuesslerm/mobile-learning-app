@@ -1,3 +1,3 @@
 const { hexagonal } = require('../../feature-kit/depcruise.presets.cjs');
 
-module.exports = hexagonal({ core: [], ports: [] });
+module.exports = hexagonal({ core: [], ports: [], libraries: ['effects', 'tracing'] });

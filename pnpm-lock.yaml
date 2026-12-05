@@ -372,9 +372,15 @@ importers:
 
   frontend/libraries/app-platform:
     dependencies:
+      '@lib/effects':
+        specifier: workspace:*
+        version: link:../effects
       '@lib/logging':
         specifier: workspace:*
         version: link:../logging
+      '@lib/tracing':
+        specifier: workspace:*
+        version: link:../tracing
       react:
         specifier: 19.3.0
         version: 19.3.0

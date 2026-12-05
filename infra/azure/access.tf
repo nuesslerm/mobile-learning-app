@@ -26,7 +26,7 @@ locals {
       role           = azapi_resource.nx_write_role.id
     }
     sccache_ci = {
-      container      = "sccache-integration-pilot"
+      container      = "sccache-cache"
       principal_id   = azapi_resource.identity["sccache"].output.properties.principalId
       principal_type = "ServicePrincipal"
       role           = "${local.role_definition_scope}/ba92f5b4-2d11-453d-a403-e96b0029c9fe"

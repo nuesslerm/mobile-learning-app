@@ -7,10 +7,10 @@ locals {
   account_id   = "${local.group_id}/providers/Microsoft.Storage/storageAccounts/${local.account_name}"
   blob_id      = "${local.account_id}/blobServices/default"
 
-  containers = toset(["nx-cache", "sccache-cache", "sccache-integration-pilot"])
+  containers = toset(["nx-cache", "sccache-cache"])
   retention = {
     "expire-nx-cache"                  = { prefix = "nx-cache/v1/", days = 14 }
-    "expire-sccache-integration-pilot" = { prefix = "sccache-integration-pilot/", days = 7 }
+    "expire-sccache-cache"             = { prefix = "sccache-cache/", days = 7 }
   }
 }
 

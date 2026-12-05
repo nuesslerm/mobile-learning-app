@@ -2,7 +2,7 @@
 
 This root manages the existing `rg-build-cache` resource group, the private cache containers in `mybuildcache2026`, the soft-delete and expiration rules, and the Azure identities and permissions used by local Nx and GitHub Actions. The Azure root has its own state. The OCI Terraform root manages a separate deployment.
 
-CI uses `nx-cache` for Nx and `sccache-integration-pilot` for Azure compiler objects. The older container name is part of the live configuration. The `sccache-cache` container is empty. The Nx GitHub identity can create blobs only under the hosted Linux and macOS prefixes. Cache contents and Azure credentials are outside Terraform's configuration.
+CI uses `nx-cache` for Nx and `sccache-cache` for Azure compiler objects (the former `sccache-integration-pilot` container was deleted on 2026-12-05 without migration; Azure keeps it soft-deleted for 7 days). The Nx GitHub identity can create blobs only under the hosted Linux and macOS prefixes. Cache contents and Azure credentials are outside Terraform's configuration.
 
 ## Adopt the existing Azure resources
 
@@ -14,7 +14,7 @@ az identity federated-credential show -g rg-build-cache \
   --identity-name mla-nx-cache-ci --name github-dev --query subject -o tsv
 az role definition list --name 'MLA Nx Cache Read and Create' --query '[].name' -o tsv
 account_id=$(az storage account show -g rg-build-cache -n mybuildcache2026 --query id -o tsv)
-for container in nx-cache sccache-integration-pilot; do
+for container in nx-cache sccache-cache; do
   az role assignment list --scope "$account_id/blobServices/default/containers/$container" \
     --query '[].{assignment:name,principal:principalId,type:principalType,role:roleDefinitionName}' -o table
 done

@@ -29,7 +29,7 @@ export function createTracer(deps: TracerDeps): Tracer {
     const traceId = parent?.traceId ?? deps.randomHex(16);
     const spanId = deps.randomHex(8);
     const attributes: Attributes = { ...options.attributes };
-    const startMs = deps.nowMs();
+    const startMs = options.startMs ?? deps.nowMs();
     let ended = false;
     return {
       traceId,
@@ -48,7 +48,7 @@ export function createTracer(deps: TracerDeps): Tracer {
           name,
           kind: options.kind ?? 'internal',
           startUnixNano: toUnixNano(startMs),
-          endUnixNano: toUnixNano(Math.max(deps.nowMs(), startMs)),
+          endUnixNano: toUnixNano(Math.max(endOptions?.endMs ?? deps.nowMs(), startMs)),
           attributes,
           error: endOptions?.error === true,
         };
