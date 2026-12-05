@@ -64,7 +64,9 @@ def _parse():
     socket.add_argument("--socket", type=Path, required=True)
     run = queue.add_parser("run", parents=[socket, common])
     run.add_argument("--events", type=Path, required=True)
-    run.add_argument("--candidate-text", required=True, action="append")
+    run.add_argument("--candidate-text", action="append", default=[])
+    run.add_argument("--fixture-anchor", action="append", default=[], metavar="LABEL",
+                     help="iOS label that identifies the fixture where the model may read the whole accessibility tree")
     run.add_argument("--command-trace", type=Path)
     run.add_argument("--max-actions", type=int, default=10)
     run.add_argument("--min-actions", type=int, default=0,
@@ -80,6 +82,8 @@ def _parse():
         parser.error("test reads each completion plan from the feature catalog")
     if args.verb == "queue" and args.queue_op == "run" and args.validate is not None:
         parser.error("set queue goal and optional checks with queue add")
+    if args.verb == "queue" and args.queue_op == "run" and args.fixture_anchor and args.platform != "ios":
+        parser.error("--fixture-anchor requires the iOS accessibility tree")
     return args
 
 
@@ -154,6 +158,7 @@ def main():
                     args.socket, args.events, queued_driver, lambda goal, choices: _planner_choice(goal, choices, direct=True),
                     approved=args.candidate_text,
                     command_trace=args.command_trace, max_actions=args.max_actions, min_actions=args.min_actions,
+                    fixture_anchors=args.fixture_anchor,
                 ))
                 report["ok"] = True
             else:

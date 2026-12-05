@@ -3,6 +3,7 @@
 import json
 import os
 from queue import Queue
+import re
 import socket
 from socketserver import StreamRequestHandler, UnixStreamServer
 from threading import Lock, Thread
@@ -14,6 +15,12 @@ from .driver import DriverError, literal_selector, visible_labels
 
 
 _LIMIT = 8192
+_MUTATING_CONTROL = re.compile(
+    r"\b(add|archive|clear|confirm|create|delete|dictate|dismiss all|edit|execute|install|merge|microphone|new|"
+    r"pair|publish|purge|remove|rename|replace|reset|restore|revert|run|send|share|sign out|stop|submit|trust|unlink)\b",
+    re.IGNORECASE,
+)
+_IOS_CONTROLS = {"XCUIElementTypeButton", "XCUIElementTypeLink", "XCUIElementTypeMenuItem", "XCUIElementTypeTab"}
 
 
 def _read(stream):
@@ -88,42 +95,82 @@ def _text(value, label):
     return value.strip()
 
 
-def _work(driver, choose, approved, max_actions, jobs, job, emit, *, min_actions=0):
+def _fixture_controls(observation, labels, anchors):
+    if not isinstance(observation, list) or not any(anchor in labels for anchor in anchors):
+        return (), None
+    controls = []
+    tree = []
+    for row in observation:
+        secure = row.get("type") == "XCUIElementTypeSecureTextField"
+        tree.append({key: (None if secure and key in ("AXLabel", "AXValue", "AXUniqueId") else value)
+                     for key, value in row.items()})
+        label = row.get("AXLabel")
+        if (row.get("visible") and row.get("enabled") and row.get("type") in _IOS_CONTROLS
+                and isinstance(label, str) and label.strip() and not _MUTATING_CONTROL.search(label)):
+            controls.append(label)
+    return tuple(controls), tree
+
+
+def _work(driver, choose, approved, max_actions, jobs, job, emit, *, min_actions=0, fixture_anchors=()):
     _, goal, expected, command = job
     trace = CommandTrace(jobs.trace, [command] if command else []) if jobs.trace else None
     previous = []
     seen = set()
     autonomous = not expected and not command
+    visible, receipts, network = (), {}, {}
     for step in range(max_actions + 1):
-        labels = visible_labels(driver.observe_for_path())
-        network = trace.snapshot(include_other=True) if trace else {}
-        receipts = network.pop("matches", {})
+        try:
+            observation = driver.observe_for_path()
+            labels = visible_labels(observation)
+            network = trace.snapshot(include_other=True) if trace else {}
+            receipts = network.pop("matches", {})
+        except (DriverError, OSError, ValueError) as error:
+            return _unmet("observation-error", previous, visible, receipts, network, error=error)
         if not autonomous and (not expected or expected in labels) and (not command or command in receipts):
             return {"outcome": "passed", "actions": step, "observedCommands": sorted(receipts), "mimic": network}
-        visible = tuple(label for label in approved if label in labels)
+        discovered, tree = _fixture_controls(observation, labels, fixture_anchors)
+        visible = tuple(dict.fromkeys([*(label for label in approved if label in labels), *discovered]))
         choices = [label for label in visible if step < max_actions and (visible, label) not in seen]
         context = {"steering": jobs.recent_notes(), "recentActions": previous[-5:],
                    "observedCommands": sorted(receipts)[-20:], "expectedText": expected,
                    "expectedCommand": command, "mimic": network}
-        if autonomous:
-            selected, evidence = _choose_goal(choose, goal, choices, visible, receipts, context,
-                                              allow_unmet=step >= min_actions or not choices)
-            if evidence:
-                return {"outcome": "passed", "actions": step, "evidence": evidence,
-                        "observedCommands": sorted(receipts), "mimic": network}
-            if selected is None:
-                break
-        else:
-            if not choices:
-                break
-            selected = choose(goal + "\nFixture context: " + json.dumps(context), choices)
-        if selected not in choices:
-            raise DriverError("planner", "Exploration selected an unapproved or stale control")
+        if tree is not None:
+            context["accessibilityTree"] = tree
+        exhausted = "action-limit" if step == max_actions else "no-eligible-controls"
+        try:
+            if autonomous and (visible or receipts):
+                selected, evidence = _choose_goal(choose, goal, choices, visible, receipts, context,
+                                                  allow_unmet=step >= min_actions or not choices)
+                if evidence:
+                    return {"outcome": "passed", "actions": step, "evidence": evidence,
+                            "observedCommands": sorted(receipts), "mimic": network}
+                if selected is None:
+                    return _unmet("planner-stopped" if choices else exhausted, previous, visible, receipts, network)
+            elif choices:
+                selected = choose(goal + "\nFixture context: " + json.dumps(context), choices)
+            else:
+                return _unmet(exhausted, previous, visible, receipts, network)
+            if selected not in choices:
+                raise DriverError("planner", "Exploration selected an unapproved or stale control")
+        except (DriverError, OSError, ValueError) as error:
+            return _unmet("planner-error", previous, visible, receipts, network, error=error)
         seen.add((visible, selected))
-        driver.tap("text", literal_selector(selected))
+        try:
+            driver.tap("text", literal_selector(selected))
+        except (DriverError, OSError, ValueError) as error:
+            return _unmet("driver-error", previous, visible, receipts, network, error=error, attempted=selected)
         previous.append(selected)
         emit("action", control=selected, observedCommands=sorted(receipts))
-    return {"outcome": "condition-unmet", "actions": len(previous), "observedCommands": sorted(receipts), "mimic": network}
+
+
+def _unmet(reason, previous, visible, receipts, network, *, error=None, attempted=None):
+    result = {"outcome": "condition-unmet", "reason": reason, "actions": len(previous),
+              "path": previous, "visibleControls": visible, "observedCommands": sorted(receipts), "mimic": network}
+    if error is not None:
+        result["error"] = str(error)
+    if attempted is not None:
+        result["attemptedControl"] = attempted
+    return result
 
 
 def _choose_goal(choose, goal, choices, visible, receipts, context, *, allow_unmet=True):
@@ -143,9 +190,10 @@ def _choose_goal(choose, goal, choices, visible, receipts, context, *, allow_unm
     return options[decision]
 
 
-def serve(endpoint, events, open_driver, choose, *, approved, command_trace=None, max_actions=10, min_actions=0, ready=None):
-    if not approved or not 1 <= max_actions <= 30 or not 0 <= min_actions <= max_actions:
-        raise ValueError("Queue runner requires approved controls and an action range within 0–30")
+def serve(endpoint, events, open_driver, choose, *, approved, command_trace=None, max_actions=10, min_actions=0,
+          fixture_anchors=(), ready=None):
+    if not (approved or fixture_anchors) or not 1 <= max_actions <= 30 or not 0 <= min_actions <= max_actions:
+        raise ValueError("Queue runner requires approved controls or fixture anchors and an action range within 0–30")
     jobs = _Jobs(command_trace)
     approved = tuple(dict.fromkeys(approved))
 
@@ -180,9 +228,10 @@ def serve(endpoint, events, open_driver, choose, *, approved, command_trace=None
                     jobs.set_active(job[0])
                     emit("started")
                     try:
-                        result = _work(driver, choose, approved, max_actions, jobs, job, emit, min_actions=min_actions)
+                        result = _work(driver, choose, approved, max_actions, jobs, job, emit,
+                                       min_actions=min_actions, fixture_anchors=fixture_anchors)
                     except (DriverError, OSError, ValueError) as error:
-                        result = {"outcome": "condition-unmet", "error": str(error)}
+                        result = {"outcome": "condition-unmet", "reason": "observation-error", "error": str(error)}
                     emit("finished", **result)
                     jobs.set_active(None)
                     processed += 1

@@ -5,11 +5,44 @@ import tempfile
 from threading import Event, Thread
 import unittest
 
-from fuzzer.driver import DriverError
 from fuzzer.prompt_queue import _Jobs, _work, request, serve
 
 
 class PromptQueueTest(unittest.TestCase):
+    def test_given_fixture_anchor_when_the_tree_changes_then_the_model_discovers_controls_inside_it(self):
+        def row(label, kind="XCUIElementTypeButton"):
+            return {"AXLabel": label, "type": kind, "visible": True, "enabled": True}
+
+        class Fixture:
+            inside = False
+
+            def observe_for_path(self):
+                if not self.inside:
+                    return [row("Open fixture"), row("Private workspace")]
+                return [row("Fixture marker", "XCUIElementTypeStaticText"), row("Inspect history"),
+                        row("Archive workspace"), row("Hidden value", "XCUIElementTypeSecureTextField")]
+
+            def tap(self, strategy, selector):
+                self.inside = True
+
+        calls = []
+
+        def choose(prompt, choices):
+            calls.append((prompt, choices))
+            return next((choice for choice in choices if choice.startswith("Tap ")), "Stop with goal unmet")
+
+        jobs = _Jobs(None)
+        jobs.accept({"op": "add", "goal": "Explore the fixture history"})
+        result = _work(Fixture(), choose, ["Open fixture"], 2, jobs, jobs.pending.get_nowait(),
+                       lambda *_, **fields: None, min_actions=2, fixture_anchors=["Fixture marker"])
+        self.assertEqual((result["reason"], result["path"]), ("action-limit", ["Open fixture", "Inspect history"]))
+        self.assertNotIn("Private workspace", calls[0][0])
+        self.assertIn("Fixture marker", calls[1][0])
+        self.assertIn("Archive workspace", calls[1][0])
+        self.assertNotIn("Hidden value", calls[1][0])
+        self.assertIn("Tap Inspect history", calls[1][1])
+        self.assertNotIn("Tap Archive workspace", calls[1][1])
+
     def test_given_a_prose_command_goal_when_the_model_finds_a_receipt_then_completion_verifies_it(self):
         with tempfile.TemporaryDirectory() as directory:
             trace = Path(directory) / "trace.jsonl"
@@ -39,9 +72,13 @@ class PromptQueueTest(unittest.TestCase):
             result = _work(Fixture(), choose, ["Files"], 2, jobs, job, lambda *_, **fields: None, min_actions=2)
             self.assertEqual((result["outcome"], result["actions"]), ("passed", 1))
             self.assertEqual(result["evidence"], {"command": "get_file_metadata", "connection": "c1", "request": "r1"})
-            with self.assertRaisesRegex(DriverError, "must cite"):
-                _work(Fixture(), lambda *_: receipt_option,
-                      ["Files"], 2, jobs, job, lambda *_, **fields: None)
+            stale = _work(Fixture(), lambda *_: receipt_option, ["Files"], 2, jobs, job, lambda *_, **fields: None)
+            self.assertEqual((stale["outcome"], stale["reason"]), ("condition-unmet", "planner-error"))
+            self.assertIn("must cite", stale["error"])
+            stopped = _work(Fixture(), lambda *_: "Stop with goal unmet",
+                            ["Files"], 2, jobs, job, lambda *_, **fields: None)
+            self.assertEqual((stopped["reason"], stopped["path"], stopped["visibleControls"]),
+                             ("planner-stopped", [], ("Files",)))
 
     def test_given_a_running_goal_when_a_prompt_arrives_then_the_fixture_continues_and_steers(self):
         started = Event()
