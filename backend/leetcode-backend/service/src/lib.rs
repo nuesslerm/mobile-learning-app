@@ -1,5 +1,5 @@
 //! The leetcode-backend service: `infrastructure` implements the ports of `leetcode-backend-core`, `api` serves them over HTTP,
-//! and `main.rs` wires the two.
+//! and `main.rs` wires the two. Its integration shards compile through the R2, B2 and Azure compiler cache.
 
 pub mod api;
 pub mod infrastructure;
