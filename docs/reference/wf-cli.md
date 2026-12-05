@@ -3780,6 +3780,10 @@ sqlite3 clis/app-bench/history.sqlite 'SELECT SOURCE, PLATFORM, METRIC, RECORDED
 
 `--sync` uses authenticated `gh` to import recent retained CI artifacts. With the CI ledger key available, `wf perf history --share` adds local measurements to the shared CI ledger. CI's performance section shows the latest medians and deltas for each profile and up to two charts for comparable frame timing and memory series.
 
+### `wf test run --performance --serve`
+
+Runs the OTLP receiver of `wf --performance` until interrupted, for an app on a phone or simulator to export spans to; each session is one `app-session` run in the local database. `--host` (default `127.0.0.1`) and `--port` (default 4318) choose the address. It prints one JSON line with the endpoint. See `docs/runbooks/performance-traces.md`.
+
 ### `wf perf seal`
 
 `wf perf seal install` registers a git clean/smudge filter in this repository and routes `clis/app-bench/history.sqlite` through it in `.gitattributes`. The working tree keeps the plain database, and git stores it sealed with XChaCha20-Poly1305 under `CI_DB_KEY`. The same database always seals to the same bytes, so an unchanged file never shows as modified. A commit stops when the key is missing, so the plain file is never committed. A checkout without the key leaves the file sealed and warns.

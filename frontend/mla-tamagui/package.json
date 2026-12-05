@@ -6,7 +6,6 @@
   "private": true,
   "main": "index.js",
   "scripts": {
-    "eas-build-post-install": "install-skia",
     "start": "expo start",
     "web": "EXPO_NO_OPEN=1 expo start --web",
     "typecheck": "tsc --noEmit",

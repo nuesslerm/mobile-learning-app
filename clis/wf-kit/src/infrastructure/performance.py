@@ -60,6 +60,14 @@ def receiver(database, run):
     class Receiver(BaseHTTPRequestHandler):
         timeout = 5
 
+        def do_OPTIONS(self):
+            # a browser build of the app posts from another origin
+            self.send_response(204)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Headers", "content-type")
+            self.send_header("Access-Control-Allow-Methods", "POST")
+            self.end_headers()
+
         def log_message(self, *args):
             pass
 
@@ -134,6 +142,7 @@ def receiver(database, run):
                 return
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
+            self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
             self.wfile.write(b"{}")
 
@@ -215,6 +224,26 @@ def prune(database, keep_days, keep_runs):
     return dict(ok=True, rolled_up=len(groups), pruned_runs=len(stale), runs_with_raw_spans=remaining, bytes=os.path.getsize(database))
 
 
+def serve(database, host, port, profile, root):
+    """Runs the OTLP receiver until interrupted, for an app on a phone or simulator to export its spans to: one run row for the session."""
+    database.parent.mkdir(parents=True, exist_ok=True)
+    head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True)
+    run = uuid.uuid4().hex
+    with sqlite3.connect(database, timeout=30) as db:
+        db.executescript(SCHEMA)
+        db.execute(
+            "INSERT INTO runs(id,revision,profile,suite,passed) VALUES(?,?,?,?,1)",
+            (run, head.stdout.strip() if head.returncode == 0 else "unknown", profile, "app-session"),
+        )
+    with HTTPServer((host, port), receiver(database, run)) as server:
+        print(json.dumps(dict(ok=True, run=run, endpoint=f"http://{host}:{server.server_port}", database=str(database))), flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(prog="wf --performance")
     mode = parser.add_mutually_exclusive_group()
@@ -223,6 +252,9 @@ def main():
     mode.add_argument("--budgets", type=Path)
     mode.add_argument("--merge", type=Path, nargs="+", help="merge downloaded performance databases")
     mode.add_argument("--prune", action="store_true", help="roll raw spans up and drop old ones to keep the database small")
+    mode.add_argument("--serve", action="store_true", help="run the receiver for an app on a phone or simulator to export spans to")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=4318)
     parser.add_argument("--keep-days", type=int, default=14)
     parser.add_argument("--keep-runs", type=int, default=2)
     parser.add_argument(
@@ -241,6 +273,8 @@ def main():
         from performance_report import report
         print(json.dumps(report(args.db, args.report, root)))
         return 0
+    if args.serve:
+        return serve(args.db, args.host, args.port, args.profile, root)
     if args.prune:
         print(json.dumps(prune(args.db, args.keep_days, args.keep_runs)))
         return 0

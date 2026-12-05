@@ -1,5 +1,5 @@
 //! The public performance options, with a deterministic OTLP workload standing in for Cargo.
-use crate::support::{create_stub, run_wf, RunOpts};
+use crate::support::{create_stub, run_wf, spawn_wf, wait_until, RunOpts};
 use serde_json::Value;
 
 #[test]
@@ -141,4 +141,29 @@ PY"#);
     assert_eq!((counts["pruned_runs"].as_u64(), counts["runs_with_raw_spans"].as_u64()), (Some(2), Some(1)));
     let stored = std::process::Command::new("python3").args(["-c", "import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); print(d.execute(\"SELECT count(*), group_concat(DISTINCT screen), max(p95_ms) FROM span_rollup\").fetchone())", db.to_str().unwrap()]).output().unwrap();
     assert_eq!(String::from_utf8_lossy(&stored.stdout).trim(), "(3, 'home', 12.0)");
+}
+
+#[test]
+fn given_the_serve_mode_when_an_app_posts_a_screen_span_then_it_lands_in_the_database_with_its_attributes_and_the_receiver_allows_a_browser_origin() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = tmp.path().join("session.sqlite");
+    let mut server = spawn_wf(&["test", "run", "--performance", "--serve", "--port", "0", "--db", db.to_str().unwrap()], &RunOpts::default().cwd(tmp.path()));
+    wait_until(std::time::Duration::from_secs(20), "the receiver to announce its endpoint", || server.out().contains("\"endpoint\""));
+    let announced: Value = serde_json::from_str(server.out().lines().find(|l| l.contains("\"endpoint\"")).unwrap()).unwrap();
+    let endpoint = announced["endpoint"].as_str().unwrap().to_string();
+
+    let posted = std::process::Command::new("python3").args(["-c", r#"
+import json,sys,urllib.request
+span = dict(traceId="a"*32, spanId="b"*16, name="ui.lcp", startTimeUnixNano="1", endTimeUnixNano="900000001", kind=1, attributes=[dict(key="screen", value=dict(stringValue="leetcode/[id]/problem"))])
+body = {"resourceSpans":[{"resource":{"attributes":[dict(key="service.name", value=dict(stringValue="mla-tamagui"))]},"scopeSpans":[{"spans":[span]}]}]}
+req = urllib.request.Request(sys.argv[1]+"/v1/traces", json.dumps(body).encode(), {"Content-Type":"application/json"})
+reply = urllib.request.urlopen(req)
+pre = urllib.request.urlopen(urllib.request.Request(sys.argv[1]+"/v1/traces", method="OPTIONS"))
+print(reply.status, reply.headers.get("Access-Control-Allow-Origin"), pre.status)
+"#, &endpoint]).output().unwrap();
+    server.signal("INT");
+    assert_eq!(String::from_utf8_lossy(&posted.stdout).trim(), "200 * 204", "{}", String::from_utf8_lossy(&posted.stderr));
+
+    let stored = std::process::Command::new("python3").args(["-c", "import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); print(d.execute(\"SELECT s.name, a.attributes, r.suite, src.service FROM spans s JOIN span_attributes a USING(run_id,trace_id,span_id) JOIN runs r ON r.id=s.run_id JOIN span_sources src USING(run_id,trace_id,span_id)\").fetchone())", db.to_str().unwrap()]).output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&stored.stdout).trim(), r#"('ui.lcp', '{"screen": "leetcode/[id]/problem"}', 'app-session', 'mla-tamagui')"#);
 }

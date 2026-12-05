@@ -28,6 +28,17 @@ ORDER BY started DESC;
 
 Set `WF_PERFORMANCE_DB` to choose another file and `WF_PERFORMANCE_PROFILE` to name a comparable machine and build profile. For the suite, `--db` and `--profile` also work. Set `WF_PERFORMANCE_SEND=1` or pass `--send` to the performance suite to export p95 gauges using `BETTERSTACK_METRICS_HOST` and `BETTERSTACK_METRICS_TOKEN`. The verdict reports the delivery status. SQLite commits before export.
 
+### Spans from the app on a phone or simulator
+
+`wf test run --performance --serve --host <address> --port 4318` runs the receiver until you stop it and prints one JSON line with its endpoint. Each session is one run (suite `app-session`) in the same database. Bind it to an address the device can reach, such as the Mac's Tailscale address, because the default `127.0.0.1` is only the Mac itself, and the receiver takes unauthenticated posts. Publish the app with the variable set so the bundle bakes it in:
+
+```sh
+wf test run --performance --serve --host "$(tailscale ip -4)" --port 4318
+EXPO_PUBLIC_TRACE_LOOPBACK_URL="http://$(tailscale ip -4):4318" wf ship eas --initial-route /
+```
+
+The app then sends every `ui.fcp`, `ui.lcp`, `http.client` and `db.*` span here, and a smaller set (screen timings, failures, calls over 100 ms) to Better Stack through its log pipeline. Query the spans with `SELECT name, count(*) FROM spans GROUP BY name`; `span_attributes` holds each span's attributes as JSON (`screen`, `route`, `app.version`, `update.group`).
+
 ### Keeping the file small
 
 Raw spans make the database large, and GitHub refuses a file over 100 MB. `wf test run --performance --prune` rolls every run's spans up into `span_rollup` (calls, p50, p95 and max per span name and screen), then drops the raw spans of runs outside the newest two per suite (`--keep-runs`) or older than 14 days (`--keep-days`), and vacuums the file. The dashboard trends the rollup. The seal filter (`wf perf seal`) refuses a commit whose sealed file would pass 90 MB and names this command.
