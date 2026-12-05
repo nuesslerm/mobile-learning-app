@@ -142,6 +142,10 @@ jobs:
           WF_PERFORMANCE_DB: .performance/history.sqlite
           WF_PERFORMANCE_PROFILE: ubuntu24-x64-debug
         run: wf test run --performance
+      - name: Check the screen budgets of the committed app sessions
+        if: inputs.stages == 'cli' && matrix.arch == 'x64'
+        timeout-minutes: 5
+        run: wf test run --performance --check-screens
       - name: Exercise each Orca, T3 and RCA API and verify capture
         if: always() && inputs.stages == 'cli' && matrix.arch == 'x64' && hashFiles('.performance/history.sqlite') != ''
         timeout-minutes: 30
