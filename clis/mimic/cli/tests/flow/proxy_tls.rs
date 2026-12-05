@@ -105,6 +105,41 @@ fn echo() -> SocketAddr {
 }
 
 #[test]
+fn given_a_private_run_root_when_a_recorder_restarts_then_each_launch_keeps_its_own_cassette_and_trace() {
+    // Given an HTTPS fixture and a private parent for unattended runs
+    let dir = tempfile::tempdir().unwrap();
+    let upstream = MockHttps::start();
+    let run_root = dir.path().join("runs");
+    std::fs::create_dir(&run_root).unwrap();
+    std::fs::set_permissions(&run_root, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let host = format!("127.0.0.1:{}", upstream.port);
+    let request = "GET /status HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n";
+
+    // When the same launch configuration starts two successive recordings
+    let mut runs = Vec::new();
+    for _ in 0..2 {
+        let mut record = Tool::start(dir.path(), &["record", "--run-root", &text(&run_root), "--allow-host", &host, "--upstream-ca", &text(&upstream.ca)], &[]);
+        let ready: serde_json::Value = serde_json::from_slice(&std::fs::read(dir.path().join("ready-record.json")).unwrap()).unwrap();
+        let set = Path::new(ready["set"].as_str().unwrap());
+        let run = set.parent().unwrap();
+        let ca = run.join("ca.pem");
+        let trace = Path::new(ready["trace"].as_str().unwrap());
+        assert!(https(record.addr, upstream.port, &ca, request).unwrap().starts_with("HTTP/1.1 200"));
+        let result = record.stop();
+        assert_eq!((result.code, &result.json["http"]), (0, &json!(1)), "{}", result.stdout);
+
+        // Then the receipt names the live trace and the sealed cassette in its private run
+        assert_eq!(std::fs::metadata(run).unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(trace.parent(), Some(run));
+        assert!(std::fs::read_to_string(trace).unwrap().contains("\"kind\":\"http.response\""));
+        assert!(set.join("cassette.json").is_file());
+        runs.push(run.to_path_buf());
+    }
+    assert_ne!(runs[0], runs[1]);
+    assert!(runs[0].join("cassette/cassette.json").is_file());
+}
+
+#[test]
 fn given_a_fixed_gateway_when_a_recorder_starts_and_stops_then_only_approved_connections_switch_routes() {
     // Given a fixed gateway and a stopped recorder
     let dir = tempfile::tempdir().unwrap();

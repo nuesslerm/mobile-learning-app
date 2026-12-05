@@ -81,12 +81,12 @@ def _parse():
     return args
 
 
-def _planner_choice(goal, choices):
+def _planner_choice(goal, choices, *, direct=False):
     key = os.environ.get("MINIMAX_API_KEY")
     if not key:
         raise DriverError("planner", "MINIMAX_API_KEY is required for exploration")
     try:
-        return choose_tap(goal, choices, key)
+        return choose_tap(goal, choices, key, direct=direct)
     except (InvalidDecision, RuntimeError) as error:
         raise DriverError("planner", str(error)) from error
     except (OSError, ValueError, subprocess.SubprocessError) as error:
@@ -149,7 +149,8 @@ def main():
                         yield driver
 
                 report.update(prompt_queue.serve(
-                    args.socket, args.events, queued_driver, _planner_choice, approved=args.candidate_text,
+                    args.socket, args.events, queued_driver, lambda goal, choices: _planner_choice(goal, choices, direct=True),
+                    approved=args.candidate_text,
                     command_trace=args.command_trace, max_actions=args.max_actions,
                 ))
                 report["ok"] = True

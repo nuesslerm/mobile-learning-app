@@ -1,4 +1,4 @@
-Usage: wf mimic proxy record [options] --set <dir> (--upstream <url> | --allow-host <host,...> --ca-out <file>)
+Usage: wf mimic proxy record [options] (--set <dir> | --run-root <dir>) (--upstream <url> | --allow-host <host,...>)
 
 Record a client against the server it is configured for, as a cassette set a
 replay can answer from. The proxy is the same loopback reverse proxy as
@@ -83,9 +83,15 @@ Use --ca-name to keep the phone's CA in private Mac state across runs.
 Install and trust its public certificate once, then reuse the same name.
 For a fixed phone endpoint with direct forwarding outside the selected
 hosts, put `wf mimic proxy gateway` in front of this loopback recorder.
+For unattended restarts, give the recorder an existing private directory
+with --run-root. Every launch creates a separate cassette, live trace and,
+for explicit capture, public CA file under it. A stable --ready file points
+to the current cassette and trace. With --set, explicit capture still needs
+--ca-out.
 
 Options:
   --set <dir>             the cassette set to write
+  --run-root <dir>        create separate private recording paths on each launch
   --upstream <url>        the server to record (http://127.0.0.1:<port>)
   --upstream-source <IP> bind outgoing connections to this loopback address
   --allow-host <host[:port]>,...  be an explicit proxy, and read these hosts only

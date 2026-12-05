@@ -1,4 +1,5 @@
 from contextlib import contextmanager
+from io import BytesIO
 import json
 from pathlib import Path
 import subprocess
@@ -136,3 +137,16 @@ class FeatureTest(unittest.TestCase):
             answer = choose_tap("Expand the options", ["Cancel", "Options"], "fixture-key", timeout=1)
         self.assertEqual(answer, "Options")
         self.assertEqual(ask.call_count, 2)
+
+    def test_given_a_queued_action_when_the_provider_times_out_once_then_the_direct_reply_is_validated(self):
+        body = {"choices": [{"message": {"content": '{"choice":1}', "reasoning_content": "ignored"}}]}
+        reply = BytesIO(json.dumps(body).encode())
+        with patch("fuzzer.planner.http_request.urlopen", side_effect=[TimeoutError(), reply]) as send:
+            answer = choose_tap("Expand the options", ["Cancel", "Options"], "fixture-key", direct=True)
+        self.assertEqual(answer, "Options")
+        self.assertEqual(send.call_count, 2)
+        request = send.call_args.args[0]
+        payload = json.loads(request.data)
+        self.assertEqual(payload["thinking"], {"type": "disabled"})
+        self.assertNotIn("tools", payload)
+        self.assertEqual(send.call_args.kwargs["timeout"], 8)
