@@ -147,7 +147,7 @@ PY"#);
 fn given_the_serve_mode_when_an_app_posts_a_screen_span_then_it_lands_in_the_database_with_its_attributes_and_the_receiver_allows_a_browser_origin() {
     let tmp = tempfile::tempdir().unwrap();
     let db = tmp.path().join("session.sqlite");
-    let mut server = spawn_wf(&["test", "run", "--performance", "--serve", "--port", "0", "--db", db.to_str().unwrap()], &RunOpts::default().cwd(tmp.path()));
+    let server = spawn_wf(&["test", "run", "--performance", "--serve", "--port", "0", "--db", db.to_str().unwrap()], &RunOpts::default().cwd(tmp.path()));
     wait_until(std::time::Duration::from_secs(20), "the receiver to announce its endpoint", || server.out().contains("\"endpoint\""));
     let announced: Value = serde_json::from_str(server.out().lines().find(|l| l.contains("\"endpoint\"")).unwrap()).unwrap();
     let endpoint = announced["endpoint"].as_str().unwrap().to_string();
