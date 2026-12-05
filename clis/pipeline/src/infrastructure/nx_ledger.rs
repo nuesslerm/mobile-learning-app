@@ -308,7 +308,7 @@ mod tests {
     #[test]
     fn given_an_nx_task_id_when_its_target_is_read_then_a_target_with_a_colon_is_whole() {
         assert_eq!(target_of("mla-tamagui:test:flow"), "test:flow");
-        assert_eq!(target_of("@feature/settings:test:unit"), "test:unit");
+        assert_eq!(target_of("@feature/shell:test:unit"), "test:unit");
         assert_eq!(target_of("crate-wf:cargo-flow"), "cargo-flow");
         assert_eq!(target_of("noproject"), "");
     }

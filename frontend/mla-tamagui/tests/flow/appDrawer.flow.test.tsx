@@ -53,6 +53,24 @@ describe('App drawer', () => {
     });
   });
 
+  it('given the open drawer, when DS golden tests is tapped, then the drawer closes and pushes /ds-golden-tests', async () => {
+    const session = await app.render('/');
+    await waitFor(() => {
+      expect(screen.getByTestId('LibraryHomeMenuButton')).toBeTruthy();
+    });
+    await session.tap('LibraryHomeMenuButton');
+    await waitFor(() => {
+      expect(screen.getByTestId('DrawerItemDsGoldenTestsLabel').textContent).toBe('DS golden tests');
+    });
+
+    await session.tap('DrawerItemDsGoldenTests');
+
+    await waitFor(() => {
+      expect(routerHarness().lastPush()).toBe('/ds-golden-tests');
+      expect(closeDrawer()).toBeNull();
+    });
+  });
+
   it('given the menu button, when the drawer opens and the exposed page is tapped, then the keyboard is dismissed and the current page stays mounted', async () => {
     const session = await app.render('/', { prerender: false });
     await screen.findByTestId('LibraryHomeMenuButton');

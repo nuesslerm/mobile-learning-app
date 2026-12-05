@@ -1,6 +1,7 @@
 //! The shared cooldown table (`infra/oracle-cloud/sql/pool_cooldowns.sql`) as the ladder's store: ORDS auto-REST over HTTPS as the
 //! `health_rpt` user. Redirects are never followed, so the credential stays with the host it was meant for.
 
+use service_kit::outbound::TracedSend;
 use rca_service_core::application::settings::Settings;
 use remote_chat_agent_core::application::ports::Ledgers;
 use rca_ladder::ords_store::{OrdsLedgerStore, OrdsReply, OrdsTransport};
@@ -39,16 +40,17 @@ impl OrdsTransport for Http {
     /// Called from the run's blocking thread, which drives the async client on the service's runtime.
     fn send(&self, method: &str, url: &str, body: Option<&str>) -> Result<OrdsReply, String> {
         let method = reqwest::Method::from_bytes(method.as_bytes()).map_err(|e| e.to_string())?;
+        let operation = method.as_str().to_ascii_lowercase();
         let mut request = self.client.request(method, url).basic_auth(&self.user, Some(&self.password));
         if let Some(body) = body {
             request = request.header("content-type", "application/json").body(body.to_string());
         }
-        self.runtime.block_on(async {
-            let reply = request.send().await.map_err(|e| e.without_url().to_string())?;
+        self.runtime.block_on(service_kit::trace::traced_db("pool_cooldowns", &operation, async {
+            let reply = request.traced().await.map_err(|e| e.without_url().to_string())?;
             let status = reply.status().as_u16();
             let body = reply.text().await.map_err(|e| e.without_url().to_string())?;
             Ok(OrdsReply { status, body })
-        })
+        }))
     }
 }
 

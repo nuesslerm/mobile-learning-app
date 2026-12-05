@@ -39,6 +39,45 @@
         ]
       }
     },
+    "mobbin": {
+      "default": {
+        "type": "local",
+        "enabled": false,
+        "command": [
+          "npx",
+          "-y",
+          "mcp-remote@0.17.4",
+          "https://api.mobbin.com/mcp"
+        ]
+      },
+      "opencode": {
+        "type": "local",
+        "enabled": true,
+        "command": [
+          "npx",
+          "-y",
+          "mcp-remote@0.17.4",
+          "https://api.mobbin.com/mcp"
+        ]
+      },
+      "claude": {
+        "type": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "mcp-remote@0.17.4",
+          "https://api.mobbin.com/mcp"
+        ]
+      },
+      "codex": {
+        "command": "npx",
+        "args": [
+          "-y",
+          "mcp-remote@0.17.4",
+          "https://api.mobbin.com/mcp"
+        ]
+      }
+    },
     "basic-memory": {
       "default": {
         "type": "local",
@@ -121,6 +160,37 @@
         "args": [
           "-y",
           "@buoy-gg/mcp@7.0.107"
+        ]
+      }
+    },
+    "cua-driver": {
+      "default": {
+        "type": "local",
+        "enabled": false,
+        "command": [
+          "__PROJECT_ROOT__/.agents/tmp/bin/cua-driver",
+          "mcp"
+        ]
+      },
+      "opencode": {
+        "type": "local",
+        "enabled": true,
+        "command": [
+          "__PROJECT_ROOT__/.agents/tmp/bin/cua-driver",
+          "mcp"
+        ]
+      },
+      "claude": {
+        "type": "stdio",
+        "command": "__PROJECT_ROOT__/.agents/tmp/bin/cua-driver",
+        "args": [
+          "mcp"
+        ]
+      },
+      "codex": {
+        "command": "__PROJECT_ROOT__/.agents/tmp/bin/cua-driver",
+        "args": [
+          "mcp"
         ]
       }
     }

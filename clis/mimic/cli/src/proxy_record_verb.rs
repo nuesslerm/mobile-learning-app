@@ -16,8 +16,9 @@ use mimic_proxy_core::domain::sanitize::Policy;
 use mimic_proxy_core::domain::traffic::Event;
 use serde_json::json;
 use std::fs::OpenOptions;
-use std::os::unix::fs::OpenOptionsExt;
-use std::path::Path;
+use std::io::Write;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::path::{Path, PathBuf};
 use std::net::{IpAddr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -132,23 +133,80 @@ impl Listening {
 
 /// The explicit proxy of `--allow-host`: a CA of its own, whose certificate (never a key) goes to `--ca-out` for the test
 /// environment to trust.
-fn explicit(p: &Parsed, hosts: &str, listen: SocketAddr, client_ip: Option<IpAddr>, sink: Sink, stop: Arc<AtomicBool>) -> Result<Listening, Fail> {
-    let Some(ca_out) = p.val("ca-out") else {
+fn explicit(p: &Parsed, hosts: &str, ca_out: Option<&Path>, listen: SocketAddr, client_ip: Option<IpAddr>, sink: Sink, stop: Arc<AtomicBool>) -> Result<Listening, Fail> {
+    let Some(ca_out) = ca_out else {
         return Err(fail("--allow-host needs --ca-out <file>: where the test CA's certificate is written for the client to trust", EXPLICIT_NEXT));
     };
-    let authority = Authority::new().map_err(|e| fail(format!("the test CA could not be made: {e}"), EXPLICIT_NEXT))?;
-    std::fs::write(ca_out, authority.certificate_pem()).map_err(|e| fail(format!("{ca_out}: {e}"), "name a writable --ca-out file"))?;
+    let authority = Authority::export(p.val("ca-name"), ca_out)
+        .map_err(|e| fail(format!("the test CA could not be prepared: {e}"), EXPLICIT_NEXT))?;
     let upstream = upstream_config(p.val("upstream-ca").map(Path::new)).map_err(|e| fail(e, "name the PEM of the fixture server's CA with --upstream-ca"))?;
     let policy = HostPolicy { approved: hosts.split(',').filter(|h| !h.is_empty()).map(String::from).collect(), refuse_unapproved: client_ip.is_some() };
-    let setup = Arc::new(Setup { client_ip, policy, authority, upstream, sink, seen: Mutex::default(), options: Options { readable_bodies: true }, exchanges: AtomicU32::new(0), connections: AtomicU32::new(0) });
+    let setup = Arc::new(Setup { client_ip, policy, authority, upstream, sink, seen: Mutex::default(), options: Options { readable_bodies: true, ..Options::default() }, exchanges: AtomicU32::new(0), connections: AtomicU32::new(0) });
     let forward = Forward::listen(listen, setup.clone(), stop).map_err(|e| fail(format!("the proxy did not listen on {listen}: {e}"), EXPLICIT_NEXT))?;
     Ok(Listening::Explicit(forward, setup))
 }
 
+struct RecordingPaths {
+    run: Option<tempfile::TempDir>,
+    set: PathBuf,
+    trace: Option<PathBuf>,
+    ca: Option<PathBuf>,
+}
+
+impl RecordingPaths {
+    fn new(p: &Parsed) -> Result<Self, Fail> {
+        let Some(root) = p.val("run-root") else {
+            let set = p.val("set").ok_or_else(|| fail("--set <dir> or --run-root <dir> is required", NEXT))?;
+            return Ok(Self { run: None, set: set.into(), trace: p.val("trace").map(Into::into), ca: p.val("ca-out").map(Into::into) });
+        };
+        let help = "wf mimic proxy record --help";
+        if ["set", "trace", "ca-out", "device"].iter().any(|name| p.val(name).is_some()) {
+            return Err(fail("--run-root provides its own set, trace and CA paths and does not change device settings", help));
+        }
+        let root = Path::new(root).canonicalize().map_err(|e| fail(e.to_string(), help))?;
+        let metadata = root.metadata().map_err(|e| fail(e.to_string(), help))?;
+        if !metadata.is_dir() || metadata.permissions().mode() & 0o077 != 0 {
+            return Err(fail("--run-root requires a private directory with mode 0700", help));
+        }
+        let run = tempfile::Builder::new().prefix("capture-").permissions(std::fs::Permissions::from_mode(0o700))
+            .tempdir_in(root).map_err(|e| fail(e.to_string(), help))?;
+        let (set, trace, ca) = (run.path().join("cassette"), run.path().join("trace.jsonl"), run.path().join("ca.pem"));
+        Ok(Self { run: Some(run), set, trace: Some(trace), ca: Some(ca) })
+    }
+
+    fn mark_started(&mut self, ready: Option<&str>, mut note: serde_json::Value) -> Result<(), Fail> {
+        if let Some(trace) = &self.trace {
+            note["trace"] = json!(trace);
+        }
+        if let Some(ready) = ready {
+            let target = Path::new(ready);
+            let parent = target.parent().filter(|path| !path.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
+            let publish = || -> std::io::Result<()> {
+                let mut pending = tempfile::NamedTempFile::new_in(parent)?;
+                writeln!(pending, "{note}")?;
+                pending.persist(target)?;
+                Ok(())
+            };
+            publish().map_err(|e| fail(format!("{ready}: {e}"), "name a writable --ready file"))?;
+        }
+        if let Some(run) = self.run.take() {
+            let _ = run.keep();
+        }
+        Ok(())
+    }
+}
+
 pub fn record_verb(p: &Parsed) -> Done {
     DeviceSession::validate(p)?;
-    let Some(set_arg) = p.val("set") else { return Err(fail("--set <dir> is required", NEXT)) };
-    let set = set_ref(set_arg);
+    let source = p.val("upstream-source").map(|value| {
+        value.parse::<IpAddr>().ok().filter(IpAddr::is_loopback)
+            .ok_or_else(|| fail("--upstream-source requires a loopback IP address", NEXT))
+    }).transpose()?;
+    if source.is_some() && (p.val("upstream").is_none() || p.val("allow-host").is_some()) {
+        return Err(fail("--upstream-source requires --upstream", NEXT));
+    }
+    let mut paths = RecordingPaths::new(p)?;
+    let set = set_ref(paths.set.to_str().ok_or_else(|| fail("the set path must use UTF-8", NEXT))?);
     if set.dir.join("cassette.json").exists() {
         return Err(fail(format!("{} holds a recording of its own", set.dir.display()), "name another --set directory: a recording is never written over"));
     }
@@ -162,10 +220,10 @@ pub fn record_verb(p: &Parsed) -> Done {
     for signal in [signal_hook::consts::SIGINT, signal_hook::consts::SIGTERM] {
         let _ = signal_hook::flag::register(signal, stop.clone());
     }
-    let trace = match p.val("trace") {
+    let trace = match &paths.trace {
         None => None,
         Some(path) => {
-            let file = OpenOptions::new().write(true).create_new(true).mode(0o600).open(path).map_err(|e| fail(format!("{path}: {e}"), "name a --trace file that does not exist yet"))?;
+            let file = OpenOptions::new().write(true).create_new(true).mode(0o600).open(path).map_err(|e| fail(format!("{}: {e}", path.display()), "name a --trace file that does not exist yet"))?;
             Some(Arc::new(Mutex::new(Recorder::new(file, 0, stop.clone()))))
         }
     };
@@ -187,10 +245,14 @@ pub fn record_verb(p: &Parsed) -> Done {
     let proxy = match (p.val("upstream"), p.val("allow-host")) {
         (Some(upstream), None) => {
             let upstream = upstream_addr(upstream)?;
-            let proxy = Proxy::listen_with(listen, upstream, sink, stop.clone(), Options { readable_bodies: true }).map_err(|e| fail(format!("the proxy did not listen on {listen}: {e}"), NEXT))?;
+            if source.is_some_and(|ip| ip.is_ipv4() != upstream.is_ipv4()) {
+                return Err(fail("--upstream-source and --upstream must use the same address family", NEXT));
+            }
+            let options = Options { readable_bodies: true, upstream_source: source };
+            let proxy = Proxy::listen_with(listen, upstream, sink, stop.clone(), options).map_err(|e| fail(format!("the proxy did not listen on {listen}: {e}"), NEXT))?;
             Listening::Reverse(proxy, upstream_public(upstream))
         }
-        (None, Some(hosts)) => explicit(p, hosts, listen, client_ip, sink, stop.clone())?,
+        (None, Some(hosts)) => explicit(p, hosts, paths.ca.as_deref(), listen, client_ip, sink, stop.clone())?,
         _ => return Err(fail("name the server with --upstream <url>, or the hosts an explicit proxy may read with --allow-host <host,...>: one of the two", NEXT)),
     };
     let (bound, public) = (proxy.addr(), proxy.public());
@@ -205,21 +267,19 @@ pub fn record_verb(p: &Parsed) -> Done {
         Listening::Explicit(_, setup) => Some(setup.authority.enrollment(bound)),
         Listening::Reverse(..) => None,
     };
-    if let Some(ready) = p.val("ready") {
-        let mut note = json!({"listen": bound.to_string(), "upstream": public, "set": set.dir.display().to_string()});
-        if let Some(enrollment) = &enrollment {
-            note["enrollment"] = enrollment.clone();
-        }
-        if let Some(session) = &session {
-            note["device_session"] = session.evidence();
-        }
-        std::fs::write(ready, format!("{note}\n")).map_err(|e| fail(format!("{ready}: {e}"), "name a writable --ready file"))?;
+    let mut note = json!({"listen": bound.to_string(), "upstream": public, "set": set.dir.display().to_string()});
+    if let Some(enrollment) = &enrollment {
+        note["enrollment"] = enrollment.clone();
     }
+    if let Some(session) = &session {
+        note["device_session"] = session.evidence();
+    }
+    paths.mark_started(p.val("ready"), note)?;
     eprintln!("mimic proxy record: listening on {bound}, forwarding to {public}, recording into {}", set.dir.display());
     if let Some(enrollment) = &enrollment {
         eprintln!("mimic proxy record: enrollment {enrollment}");
     }
-    serve_until(&stop, duration, &|| proxy.live());
+    serve_until(&stop, duration, || false, || proxy.live());
     let gaps = match &proxy {
         Listening::Explicit(_, setup) => json!(gaps(&setup.policy, &setup.seen.lock().unwrap_or_else(|e| e.into_inner()))),
         Listening::Reverse(..) => json!({}),
@@ -254,7 +314,7 @@ pub fn record_verb(p: &Parsed) -> Done {
         std::fs::write(&toml, text).map_err(|e| fail(format!("{}: {e}", toml.display()), "make the set directory writable"))?;
         wrote.push(toml.display().to_string());
     }
-    wrote.extend(p.val("trace").map(String::from));
+    wrote.extend(paths.trace.map(|path| path.display().to_string()));
     let cassette = &recorded.set.cassette;
     let count = |op: &str| cassette.interactions.iter().filter(|i| i.op.as_deref() == Some(op)).count();
     let ok = recorded.failures.is_empty();

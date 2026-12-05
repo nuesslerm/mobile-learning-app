@@ -1,3 +1,4 @@
+import { tracedPort } from '@lib/tracing';
 import { Logger } from '@lib/logging';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -48,7 +49,7 @@ export const useEditorPreferencesStore = create<EditorPreferencesState>()(
     {
       name: 'leetcode-editor-prefs',
       version: 1,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => tracedPort(AsyncStorage, 'editor_preferences')),
       partialize: (state) => ({ fontSize: state.fontSize, tabSize: state.tabSize, wrap: state.wrap, whitespace: state.whitespace }),
       // Nothing stored keeps what a person already changed while the read was in flight.
       merge: (persisted, current) => (persisted === undefined ? current : { ...current, ...parseEditorPreferences(persisted) }),

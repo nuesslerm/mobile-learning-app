@@ -208,7 +208,11 @@ impl Tool {
         let _ = std::fs::remove_file(&ready);
         let beside = Path::new(env!("CARGO_BIN_EXE_wf-mimic")).parent().expect("a directory").display().to_string();
         let mut command = Command::new(binary());
-        command.arg("mimic").arg("proxy").args(args).arg("--listen").arg("127.0.0.1:0").arg("--ready").arg(&ready);
+        command.arg("mimic").arg("proxy").args(args);
+        if !args.contains(&"--listen") {
+            command.args(["--listen", "127.0.0.1:0"]);
+        }
+        command.arg("--ready").arg(&ready);
         command.env("PATH", format!("{beside}:{}", std::env::var("PATH").unwrap_or_default())).env_remove("WF_TEST_OUTPUT_DIR").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
         for (name, value) in env {
             command.env(name, value);

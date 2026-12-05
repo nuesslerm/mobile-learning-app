@@ -20,6 +20,8 @@
       "DrawerItemHomeLabel",
       "DrawerItemShowcase",
       "DrawerItemShowcaseLabel",
+      "DrawerItemDsGoldenTests",
+      "DrawerItemDsGoldenTestsLabel",
       "DrawerItemCodingAgent",
       "DrawerItemCodingAgentLabel",
       "DrawerItemTamil",
@@ -52,7 +54,6 @@
       "LibraryTopic-Sorting",
       "LibraryTopic-Binary Search",
       "LibraryTopic-Bit Manipulation",
-      "AlgorithmsResume",
       "AlgorithmsTabBar",
       "AlgorithmsTab-Library",
       "AlgorithmsTab-Discuss",
@@ -60,10 +61,10 @@
       "AlgorithmsTab-You",
       "AlgorithmsTab-Search"
     ],
-    "text": "Learning workspace\nLeetCode Library\nDesign system\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nLibrary\nNeetCode 150\nCategory\nAll Topics\nAlgorithms\nDatabase\nNeetCode 150\nBlind 75\nKnowledge\nArray\nMath\nGreedy\nDepth-First Search\nString\nDynamic Programming\nDatabase\nMatrix\nTree\nGraph\nHash Table\nSorting\nBinary Search\nBit Manipulation\n1. Two Sum\n1. Two Sum\nAlgorithms\nLibrary\nDiscuss\nCalendar\nYou\nSe"
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nLibrary\nNeetCode 150\nCategory\nAll Topics\nAlgorithms\nDatabase\nNeetCode 150\nBlind 75\nKnowledge\nArray\nMath\nGreedy\nDepth-First Search\nString\nDynamic Programming\nDatabase\nMatrix\nTree\nGraph\nHash Table\nSorting\nBinary Search\nBit Manipulation\nLibrary\nDiscuss\nCalendar\nYou\nSearch"
   },
   "timings": {
-    "render_ms": 204
+    "render_ms": 206
   },
   "name": "featurebaselines/final-given-the-library-home-when-the-menu-button-is-eb9283.light",
   "image": {

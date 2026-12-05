@@ -8,9 +8,9 @@
     "height": 852
   },
   "screen": {
-    "width": 378,
-    "height": 1110,
-    "page_height": 1110
+    "width": 393,
+    "height": 1067,
+    "page_height": 1067
   },
   "summary": {
     "testids": [
@@ -20,6 +20,8 @@
       "DrawerItemHomeLabel",
       "DrawerItemShowcase",
       "DrawerItemShowcaseLabel",
+      "DrawerItemDsGoldenTests",
+      "DrawerItemDsGoldenTestsLabel",
       "DrawerItemCodingAgent",
       "DrawerItemCodingAgentLabel",
       "DrawerItemTamil",
@@ -28,39 +30,47 @@
       "DrawerItemSettingsLabel",
       "DrawerItemDashboards",
       "DrawerItemDashboardsLabel",
+      "AppDrawerFooter",
+      "AppDrawerAccount",
+      "AppDrawerCodingAgent",
+      "ShowcaseScreen",
       "ShowcaseNavigation",
       "ShowcaseNavigationBack",
       "ShowcaseNavigationTitle",
+      "ShowcaseScroll",
+      "ShowcaseSkinSwitch",
+      "ShowcaseSkinSwitch-tamagui",
+      "ShowcaseSkinSwitch-orca",
       "ShowcaseItemButton",
       "ShowcaseItemTitle",
       "ShowcaseSheet",
-      "ShowcaseSheet-TamaguiLabel",
-      "ShowcaseSheet-Tamagui",
+      "ShowcaseSheet-SkinLabel",
+      "ShowcaseSheet-Skin",
       "ShowcaseSheetOpenDefault",
       "ShowcaseSheetOpenCompact",
       "ShowcaseSheetOpenNoBackdrop",
       "ShowcaseSheetOpenScroll",
       "ShowcaseSheetOpenForm",
+      "ShowcaseSheetCompactHandle",
+      "ShowcaseSheetCompact",
+      "ShowcaseSheetCompactHeader",
+      "ShowcaseSheetCompactHeaderClose",
       "ShowcaseSheet-ExpoUiLabel",
       "ShowcaseSheet-ExpoUi",
       "ShowcaseExpoSheetOpenDefault",
       "ShowcaseExpoSheetOpenCompact",
       "ShowcaseExpoSheetOpenScroll",
-      "ShowcaseExpoSheetOpenForm",
-      "ShowcaseSheetCompactHandle",
-      "ShowcaseSheetCompact",
-      "ShowcaseSheetCompactHeader",
-      "ShowcaseSheetCompactHeaderClose"
+      "ShowcaseExpoSheetOpenForm"
     ],
-    "text": "Learning workspace\nBlind 75\nDesign system\nCoding agent\nTamil writing\nSettings\nDashboards\nDesign system\nBrowse components\nOverlays\nBottom sheet\nTamagui\nTwo snap points\nCompact sheet\nKeep the page interactive\nScrolling body\nWith a text field\nExpo UI\nTwo snap points\nCompact sheet\nScrolling body\nWith a text field\nExpo supports an interactive sheet background on iOS.\nCompact sheet\nA single height for a"
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nDesign system\nApp\nOrca\nBrowse components\nOverlays\nBottom sheet\nApp\nTwo snap points\nCompact sheet\nKeep the page interactive\nScrolling body\nWith a text field\nCompact sheet\nA single height for a short message or a quick action.\nExpo UI\nTwo snap points\nCompact sheet\nScrolling body\nWith"
   },
   "timings": {
-    "render_ms": 227
+    "render_ms": 217
   },
   "name": "showcase/final-given-the-bottom-sheet-item-when-the-compact-ex-20937b.dark",
   "image": {
     "width": 360,
-    "height": 1057
+    "height": 977
   },
   "tolerance": {
     "threshold": 0.1,

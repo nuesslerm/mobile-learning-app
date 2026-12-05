@@ -42,7 +42,7 @@ export function createNavigationTouchStore() {
         extend();
         return true;
       }
-      const inLibrary = path === '/' || path === '/blind75' || path.startsWith('/leetcode/');
+      const inLibrary = path === '/' || path.startsWith('/leetcode/');
       if (inLibrary) {
         arm(1000);
         publish({ path, x, y });

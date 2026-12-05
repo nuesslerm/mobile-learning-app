@@ -1,13 +1,13 @@
 //! `Proxy`: the loopback adapter that stands between the phone and the T3 server it is configured for. It forwards every byte of an
 //! HTTP exchange and of an orchestration socket (the credentials the app sends go on untouched, so the app keeps working) and reports
 //! what crossed, so the recorder can export its shape.
-use super::conn::dial;
+use super::conn::dial_from;
 use super::http1::{bodiless, body, read_head, start_line, status_of, Body, Head};
 use mimic_core::cassette::Dir;
 use mimic_core::wire::{close_info, FrameParser, OP_CLOSE, OP_TEXT};
 pub use mimic_proxy_core::domain::traffic::{Event, Failure};
 use std::io::{self, Read, Write};
-use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
+use std::net::{IpAddr, Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
@@ -28,6 +28,7 @@ const PUMP_TIMEOUT: Duration = Duration::from_millis(100);
 pub struct Options {
     /// Drop the client's `accept-encoding`, so the server answers uncompressed and the sanitiser can read every body.
     pub readable_bodies: bool,
+    pub upstream_source: Option<IpAddr>,
 }
 
 /// Where the proxy reports what crossed.
@@ -138,7 +139,7 @@ fn serve(
     };
     if head.upgrades() {
         let connection = connections.fetch_add(1, Ordering::SeqCst) + 1;
-        socket(head, rest, client, upstream, sink, stop, connection)
+        socket(head, rest, client, upstream, sink, stop, connection, options.upstream_source)
     } else {
         let exchange = exchanges.fetch_add(1, Ordering::SeqCst) + 1;
         exchange_http(head, rest, client, upstream, sink, exchange, options)
@@ -158,7 +159,7 @@ fn exchange_http(
     let (method, target) = start_line(&head.start);
     let request_body = body(&mut client, &head, rest, false)?;
     sink(Event::HttpRequest { exchange, method: method.clone(), target: target.clone(), headers: head.headers.clone(), body: request_body.observed().to_vec() });
-    let mut up = match dial(upstream) {
+    let mut up = match dial_from(upstream, options.upstream_source) {
         Ok(up) => up,
         Err(_) => {
             sink(Event::Failed { failure: Failure::NoAnswer });
@@ -196,9 +197,10 @@ fn socket(
     sink: Sink,
     stop: Arc<AtomicBool>,
     connection: u32,
+    upstream_source: Option<IpAddr>,
 ) -> std::io::Result<()> {
     let (_, target) = start_line(&head.start);
-    let mut up = match dial(upstream) {
+    let mut up = match dial_from(upstream, upstream_source) {
         Ok(up) => up,
         Err(_) => {
             sink(Event::Failed { failure: Failure::NoSocketAnswer });

@@ -1,10 +1,10 @@
 //! The operator's verbs of `wf cache`: where the bucket stands against its caps, making room, and starting a new empty generation.
-//! `status` and `gc` go through the `oci` CLI and the admin key in `~/.oci` (the sandbox has them); `purge` needs only the two
+//! `status` and `gc` go through the `az` CLI and its login (the Nx container of the Azure storage account); `purge` needs only the two
 //! PAR links. Every verb prints one JSON object on stdout and never a link.
 use super::open_stores;
 use wf_kit::args::{Parsed, Positional, Spec};
-use blob_cache::infrastructure::oci_cli::BUCKET;
-use blob_cache::infrastructure::OciCli;
+use blob_cache::infrastructure::azure_cli::ACCOUNT;
+use blob_cache::infrastructure::AzureCli;
 use blob_cache::stores::ConfigError;
 use blob_cache::admin::{clear, standing, Clear, Standing};
 use blob_cache::domain::{Budget, Generation, Kind};
@@ -34,7 +34,7 @@ fn usage(verb: &str, error: &str) -> Option<i32> {
 
 pub fn status(_: &Parsed) -> Option<i32> {
     let budget = Budget::committed();
-    match standing(&OciCli::new(BUCKET), budget) {
+    match standing(&AzureCli::new(ACCOUNT), budget) {
         Ok(Standing { usage, over }) => {
             print(&json!({
                 "ok": over.is_empty(),
@@ -54,7 +54,7 @@ pub fn status(_: &Parsed) -> Option<i32> {
 
 /// What each cache layer (kind) holds: bytes and objects by prefix, one listing. `null` when the listing is not available.
 fn layers() -> Value {
-    let Ok(all) = OciCli::new(BUCKET).list("") else { return Value::Null };
+    let Ok(all) = AzureCli::new(ACCOUNT).list("") else { return Value::Null };
     let mut rows = serde_json::Map::new();
     for kind in Kind::ALL {
         let prefix = format!("{}/", kind.prefix());
@@ -69,7 +69,7 @@ pub fn gc(p: &Parsed) -> Option<i32> {
     if [report, evict.is_some(), prefix.is_some()].into_iter().filter(|given| *given).count() != 1 {
         return usage("gc", "give exactly one of --status, --evict-to <bytes> or --prefix <p>");
     }
-    let admin = OciCli::new(BUCKET);
+    let admin = AzureCli::new(ACCOUNT);
     if report {
         return match admin.list("") {
             Ok(all) => {

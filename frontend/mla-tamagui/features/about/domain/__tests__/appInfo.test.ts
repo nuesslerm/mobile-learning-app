@@ -1,0 +1,12 @@
+import { describe, expect, it } from 'vitest';
+
+import { formatAppInfoValue, LICENCES_URL, NOT_AVAILABLE, REPOSITORY_URL } from '../appInfo';
+
+describe('appInfo', () => {
+  it('formats missing build values with a clear fallback', () => {
+    expect(formatAppInfoValue(null)).toBe(NOT_AVAILABLE);
+    expect(formatAppInfoValue('   ')).toBe(NOT_AVAILABLE);
+    expect(formatAppInfoValue('1.0.0')).toBe('1.0.0');
+    expect(LICENCES_URL).toBe(`${REPOSITORY_URL}/blob/main/LICENSE`);
+  });
+});

@@ -1,3 +1,4 @@
+import { tracedPort } from '@lib/tracing';
 import { appConfig } from '@lib/app-config';
 import { overrideKey, useDependencyOverrides } from '@lib/app-di';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -12,7 +13,7 @@ export const DASHBOARDS_OVERRIDES = overrideKey<DashboardsPorts>('dashboards');
 
 export function createDefaultPorts(overrides: Partial<DashboardsPorts> = {}): DashboardsPorts {
   return {
-    reportingGateway: overrides.reportingGateway ?? createHttpReportingGateway(appConfig.reportingBaseUrl),
+    reportingGateway: tracedPort(overrides.reportingGateway ?? createHttpReportingGateway(appConfig.reportingBaseUrl), 'reporting_gateway'),
   };
 }
 

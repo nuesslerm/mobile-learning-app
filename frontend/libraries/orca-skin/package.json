@@ -8,8 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./ui": "./src/adapters/ui.tsx",
-    "./layout": "./src/adapters/layout/boxes.tsx",
-    "./showcase": "./src/adapters/showcase.tsx"
+    "./layout": "./src/adapters/layout/boxes.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

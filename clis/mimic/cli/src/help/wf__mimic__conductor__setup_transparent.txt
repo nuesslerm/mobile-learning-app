@@ -1,0 +1,5 @@
+Usage: wf mimic electron conductor setup-transparent [--noninteractive]
+
+Install or update the required macOS helper for Mimic's --transparent runs.
+Setup authorizes exactly the installed loopback helper for your macOS account.
+Use --noninteractive on a macOS CI runner with administrator access via sudo.

@@ -1,3 +1,4 @@
+import { tracedPort } from '@lib/tracing';
 import { Logger } from '@lib/logging';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
@@ -9,7 +10,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
  * backend/leetcode-backend owns the session server-side — so this store is purely display state, not credentials.
  *
  * `clearCredentials` resets the local display cache (wired to the "Log out"
- * button in ProblemListScreen's AuthHeader) but does NOT revoke the backend
+ * button in LeetCodeSettingsScreen's AuthRow) but does NOT revoke the backend
  * session — there is no app-facing route to do that (ADR-006: session
  * mutation requires an admin secret the app never carries). The next
  * successful `user-status` refresh will show "Signed in" again if the
@@ -57,7 +58,7 @@ export const useLeetCodeAuthStore = create<LeetCodeAuthState>()(
       // still on disk, rather than merging a stray unused key into the
       // store.
       version: 2,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => tracedPort(AsyncStorage, 'leetcode_auth')),
       partialize: (state) => ({
         isLoggedIn: state.isLoggedIn,
         username: state.username,

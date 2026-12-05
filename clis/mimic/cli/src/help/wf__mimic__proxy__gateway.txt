@@ -1,0 +1,25 @@
+Usage: wf mimic proxy gateway --listen <Mac IPv4:port> --client-ip <phone IPv4>
+                             --allow-host <host[:port],...> --recorder <loopback:port>
+                             [--replay <loopback:port>] [--mode-file <file>] [--ready <file>]
+
+Set the phone's Wi-Fi proxy to the gateway address once. Keep the gateway
+and recorder running across fuzzer jobs. In record mode, connections go
+directly to public destinations when the recorder is down. While it is up,
+only new connections to the selected hosts go to the recorder. Other
+HTTPS traffic remains encrypted end to end. The gateway writes no traffic
+files and does not change the phone's network settings.
+
+Run a capture on the named loopback address, with the same hosts and
+`--client-ip 127.0.0.1` for an IPv4 loopback recorder. Use the existing
+`--ca-name` and trusted profile. The trace is written during capture, and
+stopping the recorder seals the replayable cassette.
+
+Initialize a private --mode-file with `wf mimic proxy mode record --mode-file <file>`.
+Use the same command with `pass-through` to skip interception or `replay`
+to route the selected hosts to the dedicated replay endpoint. If that
+endpoint is down, replay requests fail without reaching the origin.
+Switching modes closes connections to the selected hosts so they reconnect
+through the new route. For isolated verification of zero upstream
+connections use the offline replay listener directly.
+
+The Mac must be awake and reachable at the configured Wi-Fi address.

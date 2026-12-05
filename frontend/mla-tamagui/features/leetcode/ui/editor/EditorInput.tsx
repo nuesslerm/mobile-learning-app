@@ -18,6 +18,7 @@ import type {
   CodeEditorPort,
   EditorConfig,
   FromEditorMessage,
+  PageGeometry,
   ToEditorMessage,
 } from '../../domain/ports';
 import type { BlockEditor } from '../../domain/blocks/blockEditor';
@@ -101,6 +102,8 @@ type Props = {
   onSelectionChange: (sel: Selection) => void;
   documentReady?: boolean;
   onHydratedChange?: (hydrated: boolean) => void;
+  /** The first highlighted frame is on the page: where its first line sits, for comparing with what it replaces. */
+  onHighlighted?: (geometry: PageGeometry) => void;
   onFocusChange?: (focused: boolean) => void;
   onUndoAvailabilityChange?: (canUndo: boolean) => void;
   testID?: string;
@@ -123,6 +126,7 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
       onChangeText,
       onSelectionChange,
       onHydratedChange,
+      onHighlighted,
       documentReady,
       onFocusChange,
       onUndoAvailabilityChange,
@@ -303,6 +307,8 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
             queuedFocusRef.current = true;
             return;
           }
+          // Android drops the WebView's own focus with the keyboard, and a script focus() alone then shows no keyboard.
+          if (Platform.OS === 'android') webViewRef.current?.requestFocus?.();
           sendMessage({ type: 'focus' });
         },
         blur() {
@@ -704,6 +710,19 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
             }
             onSelectionChange(m.selection);
             break;
+          case 'highlighted': {
+            coldStartRef.current?.mark('highlighted');
+            const { type: _type, ...page } = m;
+            Logger.info('editor.highlight', {
+              ...page,
+              nth: coldStartRef.current?.nth,
+              mountToHighlightedMs: coldStartRef.current?.sinceMount('highlighted'),
+              mountToHydratedMs: coldStartRef.current?.sinceMount('hydrated'),
+              mountToReadyMs: coldStartRef.current?.sinceMount('ready'),
+            });
+            onHighlighted?.(m.geometry);
+            break;
+          }
           case 'focused':
             onFocusChange?.(true);
             break;
@@ -750,6 +769,7 @@ export const EditorInput = forwardRef<EditorInputHandle, Props>(
         onChangeText,
         onFocusChange,
         onSelectionChange,
+        onHighlighted,
         onUndoAvailabilityChange,
         listenForCompletion,
         sendCompletion,

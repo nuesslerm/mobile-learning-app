@@ -1,0 +1,115 @@
+"""Reusable discovery checkpoints. App adapters own state and screen semantics."""
+
+from hashlib import sha256
+import json
+import time
+
+SCHEMA = "electron-discovery-checkpoint/1"
+LIMIT = 8
+MAX_STEPS = 12
+
+
+class CheckpointError(ValueError):
+    pass
+
+
+def params_map(params):
+    if (not isinstance(params, dict) or len(params) > 16 or
+        any(not isinstance(key, str) or not key or len(key) > 64
+            or not isinstance(value, str) or len(value) > 1024
+            for key, value in params.items())):
+        raise CheckpointError("Checkpoint parameters must be a bounded string map")
+    return dict(params)
+
+
+def save_state(adapter, context):
+    params = adapter.save(context)
+    if params is None:
+        return None
+    return {"adapter": adapter.name, "params": params_map(params)}
+
+
+def restore_state(adapter, context, state):
+    if not isinstance(state, dict) or set(state) != {"adapter", "params"} or state["adapter"] != adapter.name:
+        raise CheckpointError("Checkpoint belongs to another state adapter")
+    adapter.restore(context, params_map(state["params"]))
+
+
+def stable_key(value):
+    return sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def capture_route(actions):
+    route = []
+    for action in actions:
+        if not isinstance(action, dict) or action.get("stillLoading"):
+            return []
+        step = {key: action.get(key) for key in ("screen", "target", "nextScreen")}
+        if not all(isinstance(value, str) and 0 < len(value) <= 256 for value in step.values()):
+            if all(value is None for value in step.values()):
+                continue
+            return []
+        if route and route[-1]["nextScreen"] != step["screen"]:
+            return []
+        route.append(step)
+    return route[:MAX_STEPS]
+
+
+def restore_route(route, read, tap, escape, *, wait_seconds=5):
+    """Resolve each recorded control by name against the current screen."""
+    if not route or len(route) > MAX_STEPS or capture_route(route) != route:
+        raise CheckpointError("Invalid checkpoint route")
+
+    def expected(state):
+        deadline = time.monotonic() + wait_seconds
+        while True:
+            current, controls = read()
+            if current == state:
+                return controls
+            if time.monotonic() >= deadline:
+                raise CheckpointError(f"Checkpoint expected screen {state}, observed {current}")
+            time.sleep(0.1)
+
+    for step in route:
+        controls = expected(step["screen"])
+        refs = [ref for ref, name in controls.items() if name == step["target"]]
+        if len(refs) != 1:
+            raise CheckpointError("Checkpoint control is missing or ambiguous")
+        ref = refs[0]
+        if ref == "escape":
+            escape()
+        else:
+            tap(ref)
+    expected(route[-1]["nextScreen"])
+    return route[-1]["nextScreen"]
+
+
+def remember(index, fixture, origin, route=(), *, state=None, limit=LIMIT):
+    route = list(route)
+    if route:
+        if capture_route(route) != route:
+            return None
+        identity = {"screen": route[-1]["nextScreen"]}
+    elif state is not None:
+        identity = {"state": state}
+    else:
+        return None
+    key = stable_key({"fixture": fixture, **identity})
+    entry = {"schema": SCHEMA, "fixture": fixture, "origin": origin, "route": route}
+    if state is not None:
+        entry["state"] = state
+    known = index.get(key)
+    if known is not None and len(known["route"]) <= len(route):
+        return None
+    if known is None and len(index) >= limit:
+        return None
+    index[key] = entry
+    return key
+
+
+def candidates(index, fixture, used):
+    eligible = [(key, entry) for key, entry in index.items()
+                if key not in used and isinstance(entry, dict) and entry.get("schema") == SCHEMA
+                and entry.get("fixture") == fixture and isinstance(entry.get("origin"), dict)
+                and isinstance(entry.get("route"), list)]
+    yield from sorted(eligible, key=lambda item: (len(item[1]["route"]), item[0]))

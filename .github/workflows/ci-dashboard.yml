@@ -52,6 +52,21 @@ jobs:
           wf ci db dashboard > "$RUNNER_TEMP/metrics.v1.json"
           jq -e '.ok and .schemaVersion == 1' "$RUNNER_TEMP/metrics.v1.json"
           cp "$RUNNER_TEMP/metrics.v1.json" frontend/ci-dashboard/dist/
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        id: azure
+        continue-on-error: true
+        timeout-minutes: 2
+        with:
+          client-id: ${{ fromJSON(vars.AZURE_NX_CACHE_IDENTITY).clientId }}
+          tenant-id: ${{ fromJSON(vars.AZURE_NX_CACHE_IDENTITY).tenantId }}
+          subscription-id: ${{ vars.AZURE_RCA_TEST_SUBSCRIPTION_ID }}
+      - name: Export the cache provider costs
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          wf ci cost > "$RUNNER_TEMP/costs.v1.json"
+          jq -e '.ok and .schemaVersion == 1' "$RUNNER_TEMP/costs.v1.json"
+          cp "$RUNNER_TEMP/costs.v1.json" frontend/ci-dashboard/dist/
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: frontend/ci-dashboard/dist

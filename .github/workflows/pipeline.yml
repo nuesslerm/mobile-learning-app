@@ -15,7 +15,7 @@ on:
         type: string
         default: default
       cache_drivers:
-        description: JSON selecting cache drivers. integration_sccache can opt integration_sccache_shards into Azure, and sccache_half_day_shard can shorten a core shard's archive rotation.
+        description: JSON selecting cache drivers. integration_sccache can opt integration_sccache_shards into Azure ('azure') or into the R2, B2 and Azure store list ('stores'), and sccache_half_day_shard can shorten a core shard's archive rotation.
         type: string
         default: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions"}'
       runner:
@@ -142,6 +142,12 @@ jobs:
           WF_PERFORMANCE_DB: .performance/history.sqlite
           WF_PERFORMANCE_PROFILE: ubuntu24-x64-debug
         run: wf test run --performance
+      - name: Check the screen budgets of the committed app sessions
+        if: inputs.stages == 'cli' && matrix.arch == 'x64'
+        timeout-minutes: 5
+        run: |
+          wf perf seal open clis/app-bench/history.sqlite
+          wf test run --performance --check-screens
       - name: Exercise each Orca, T3 and RCA API and verify capture
         if: always() && inputs.stages == 'cli' && matrix.arch == 'x64' && hashFiles('.performance/history.sqlite') != ''
         timeout-minutes: 30
@@ -1027,9 +1033,16 @@ jobs:
       - name: Select the integration compiler cache
         env:
           INTEGRATION_SCCACHE_AZURE: ${{ fromJSON(inputs.cache_drivers).integration_sccache == 'azure' && contains(fromJSON(inputs.cache_drivers).integration_sccache_shards || fromJSON('[2]'), matrix.shard) && github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' && runner.os == 'Linux' && runner.arch == 'X64' && 'true' || 'false' }}
-        run: echo "INTEGRATION_SCCACHE_AZURE=$INTEGRATION_SCCACHE_AZURE" >> "$GITHUB_ENV"
+          INTEGRATION_SCCACHE_STORES: ${{ fromJSON(inputs.cache_drivers).integration_sccache == 'stores' && contains(fromJSON(inputs.cache_drivers).integration_sccache_shards || fromJSON('[2]'), matrix.shard) && github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' && runner.os == 'Linux' && runner.arch == 'X64' && 'true' || 'false' }}
+        run: |
+          echo "INTEGRATION_SCCACHE_AZURE=$INTEGRATION_SCCACHE_AZURE" >> "$GITHUB_ENV"
+          echo "INTEGRATION_SCCACHE_STORES=$INTEGRATION_SCCACHE_STORES" >> "$GITHUB_ENV"
+          if [ "$INTEGRATION_SCCACHE_STORES" = true ]; then
+            # the workflow switches the blob shim off unless a driver is blob; these shards serve compiles through it. The store list is the vault's BUILD_CACHE_{READ,WRITE}_STORES
+            echo "WF_BLOB_CACHE=on" >> "$GITHUB_ENV"
+          fi
       - uses: ./.github/actions/sccache-cache
-        if: env.INTEGRATION_SCCACHE_AZURE != 'true'
+        if: env.INTEGRATION_SCCACHE_AZURE != 'true' && env.INTEGRATION_SCCACHE_STORES != 'true'
         timeout-minutes: 5
         continue-on-error: true
         with:
@@ -1037,12 +1050,15 @@ jobs:
           mode: restore
           stage: integration-tests
           shard: ${{ matrix.shard }}
+      - uses: ./.github/actions/install-sccache
+        if: env.INTEGRATION_SCCACHE_STORES == 'true'
+        continue-on-error: true
       - uses: ./.github/actions/azure-nx-cache
         continue-on-error: true
         timeout-minutes: 2
         with:
           driver: ${{ fromJSON(inputs.cache_drivers).nx.driver }}
-          sccache-driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
+          sccache-driver: ${{ env.INTEGRATION_SCCACHE_STORES == 'true' && 'blob' || fromJSON(inputs.cache_drivers).sccache }}
           azure-enabled: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.plan.outputs.fresh != 'true' }}
           account: ${{ vars.AZURE_NX_CACHE_ACCOUNT }}
           identity: ${{ vars.AZURE_NX_CACHE_IDENTITY }}
@@ -1097,7 +1113,7 @@ jobs:
       - uses: ./.github/actions/sccache-cache
         timeout-minutes: 5
         continue-on-error: true
-        if: ${{ !cancelled() && env.INTEGRATION_SCCACHE_AZURE != 'true' }}
+        if: ${{ !cancelled() && env.INTEGRATION_SCCACHE_AZURE != 'true' && env.INTEGRATION_SCCACHE_STORES != 'true' }}
         with:
           driver: ${{ fromJSON(inputs.cache_drivers).sccache }}
           mode: save
@@ -1685,13 +1701,16 @@ jobs:
         with:
           job: react-performance-${{ matrix.skin }}
           tailnet: 'false'
-      - name: Measure Tamil Review screen commits
+      - name: Measure screen commits
         env:
           FLOW_SKIN: ${{ matrix.skin }}
           WF_REACT_PERF_REPORT: ${{ runner.temp }}/review-performance.json
+          WF_SCREEN_PERF_REPORT: ${{ runner.temp }}/screen-commits.json
         run: |
-          pnpm --dir frontend/mla-tamagui exec vitest run --config vitest.flow.config.ts --configLoader runner features/tamil-writing/ui/__tests__/reviewPerformance.flow.test.tsx
+          wf perf renders --journey tamil-review --skin "$FLOW_SKIN" --out "$WF_REACT_PERF_REPORT" --json
           wf ci db record-react "$WF_REACT_PERF_REPORT"
+          wf perf renders --skin "$FLOW_SKIN" --report "$WF_SCREEN_PERF_REPORT" --json
+          wf ci db record-react "$WF_SCREEN_PERF_REPORT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
@@ -1748,12 +1767,17 @@ jobs:
           adb version
           echo "$platform_tools" >> "$GITHUB_PATH"
           wf android start-device --provider redroid --expo-go | tee "$RUNNER_TEMP/redroid-performance/device.json"
-      - name: Measure Tamil Review
+      - name: Measure app screens
         shell: bash
+        env:
+          WF_REVIEW_REPORT_DIR: ${{ runner.temp }}/redroid-performance/review
         run: |
           base=$(jq -er '.served.url | sub("^https://"; "exp://") + "/--"' "$RUNNER_TEMP/eas-pointer/latest-$WF_NATIVE_UPDATE_BRANCH.json")
           wf perf frames --platform android --device "$WF_ANDROID_SERIAL" --url "$base" --journey tamil-review --json | tee "$RUNNER_TEMP/redroid-performance/frames.json"
           jq -e '.history.rowsAdded >= 0' "$RUNNER_TEMP/redroid-performance/frames.json"
+          for j in home leetcode-settings leetcode-collection leetcode-editor tamil-library tamil-write coding-agent dashboards settings; do
+            wf perf frames --platform android --device "$WF_ANDROID_SERIAL" --url "$base" --journey "$j" --runs 2 --json > "$RUNNER_TEMP/redroid-performance/frames-$j.json" || true
+          done
       - name: Stop the benchmark device
         if: always()
         run: wf android stop-device --provider redroid

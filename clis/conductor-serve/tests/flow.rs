@@ -170,20 +170,20 @@ mod mapping {
     }
 
     #[test]
-    fn given_a_running_chat_when_sending_the_same_steer_twice_then_rca_receives_one_follow_up() {
+    fn given_a_running_chat_when_sending_the_same_steer_twice_then_each_rpc_is_answered_and_rca_receives_one_follow_up() {
         let mut agent = FakeAgent::default();
         let mut state = Memory::default();
         let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
         create(&mut mapper);
         assert!(matches!(mapper.handle(turn("wait")), Ok(Mapped::Turn { .. })));
-        let line = json!({"jsonrpc":"2.0","method":"steer","params":{
+        let line = |id| json!({"jsonrpc":"2.0","id":id,"method":"steer","params":{
             "type":"query","id":"chat","agentType":"codex","prompt":"Go left","message":"Go left",
             "options":{"turnId":"unused-new-turn","userMessageId":"follow-up","workspaceId":"workspace"}
         }});
-        let frame = json!({"type":"invoke","id":13,"cmd":"rpc_to_sidecar","args":{"line":line.to_string()}});
-        for _ in 0..2 {
+        for rpc_id in [29, 30] {
+            let frame = json!({"type":"invoke","id":13,"cmd":"rpc_to_sidecar","args":{"line":line(rpc_id).to_string()}});
             let operation = conductor_serve::domain::operation::classify(&frame).unwrap();
-            assert_eq!(mapper.handle(operation), Ok(Mapped::Reply(Value::Null)));
+            assert_eq!(mapper.handle(operation), Ok(Mapped::SidecarReply(rpc_id, json!({}))));
         }
         let steers: Vec<_> = agent.calls.iter().filter(|(method, _)| method == "turn.steer").collect();
         assert_eq!(steers.len(), 1);
@@ -419,6 +419,42 @@ mod mapping {
                 ]}
             })
         );
+    }
+
+    #[test]
+    fn given_a_failed_codex_turn_when_reopening_then_history_returns_the_provider_error() {
+        use agent_api_agent::{FinishReason, HistoryResult, ThreadEvent};
+
+        let failed = ThreadEvent::TurnFinished {
+            reason: FinishReason::Failed,
+            cause: None,
+            provider_completion: Some(json!({
+                "thread_id":"provider-session","error":{"message":"Fixture failed.","codexErrorInfo":"other"}
+            })),
+        }.into_event("rca-chat", Some("failed"), 1);
+        let mut agent = FakeAgent {
+            history: serde_json::to_value(HistoryResult::new(&[failed], 1, false)).unwrap(),
+            ..Default::default()
+        };
+        let mut state = Memory { turns: vec!["failed"], ..Default::default() };
+        let mut mapper = Mapper {
+            agent: &mut agent,
+            state: &mut state,
+            project: "project",
+            repository: "fixture-repo",
+        };
+        create(&mut mapper);
+        let Mapped::Reply(Value::Array(rows)) = mapper
+            .handle(Operation::History { chat: "chat", limit: 10, offset: 0 })
+            .unwrap() else { panic!("expected persisted transcript rows") };
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["turn_id"], "failed");
+        assert_eq!(rows[0]["is_resumable_message"], 0);
+        let content: Value = serde_json::from_str(rows[0]["content"].as_str().unwrap()).unwrap();
+        assert_eq!(content, json!({
+            "type":"error","content":"Fixture failed.","session_id":"provider-session",
+            "willRetry":false,"errorInfo":"other"
+        }));
     }
 
     #[test]
@@ -1045,6 +1081,36 @@ fn given_a_pending_tool_approval_when_reopening_the_gateway_then_the_request_kee
 }
 
 #[test]
+fn given_plan_feedback_when_the_previous_decision_is_saved_then_only_a_decline_can_defer_it() {
+    use agent_api_agent::requests::{ApprovalAnswerParams, Decision};
+    use conductor_serve::application::ports::{State, Write};
+    use conductor_serve::infrastructure::state::{Store, Track};
+    use serde_json::{json, Value};
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("mapper.sqlite");
+    let mut store = Store::open(&path).unwrap();
+    for (chat, method, decision, expected) in [
+        ("declined", "exitPlanMode", Decision::Decline, true),
+        ("accepted", "exitPlanMode", Decision::Accept, false),
+        ("tool", "toolApproval", Decision::Decline, false),
+    ] {
+        let track = Track { chat: chat.into(), turn: format!("{chat}-turn"), user_message: "user".into(),
+            thread: format!("{chat}-thread"), rca_turn: format!("{chat}-rca-turn") };
+        store.track(&track).unwrap();
+        let request = json!({"sessionId":chat,"toolInput":{"plan":"Check fixture"}});
+        let frame = store.open_request(&track, 3, "proposal", method, &request).unwrap().unwrap();
+        let rpc: Value = serde_json::from_str(frame["payload"]["line"].as_str().unwrap()).unwrap();
+        let id = rpc["id"].as_i64().unwrap().to_string();
+        let args = ApprovalAnswerParams { thread: track.thread.clone(), approval: "proposal".into(), decision };
+        store.claim(Write::ApprovalReply, &id, &json!({"params":args.to_value(),"context":null})).unwrap();
+        assert!(!store.plan_declined(&track).unwrap());
+        store.complete(Write::ApprovalReply, &id, &Value::Null, &Value::Null).unwrap();
+        assert_eq!(Store::open(&path).unwrap().plan_declined(&track).unwrap(), expected);
+    }
+}
+
+#[test]
 fn given_a_codex_proposal_when_reconnecting_then_the_plan_and_original_approval_are_replayed() {
     use conductor_serve::infrastructure::state::{Store, Track};
     use conductor_serve::application::ports::State;
@@ -1098,6 +1164,38 @@ fn given_a_codex_failure_when_projecting_the_terminal_event_then_the_provider_er
 }
 
 #[test]
+fn given_a_claude_failure_when_streaming_the_turn_then_native_status_brackets_the_provider_events() {
+    use agent_api_agent::{FinishReason, Role, ThreadEvent};
+    use conductor_serve::domain::wire::TurnIdentity;
+    use serde_json::{json, Value};
+
+    let config = json!({"provider":"claude"});
+    let identity = TurnIdentity {
+        chat: "chat", turn: "ui-turn", user_message: "ui-message", config: Some(&config), provider_events: true,
+    };
+    let user = ThreadEvent::message_delta(Role::User, "Retry me".into())
+        .into_event("rca-chat", Some("rca-turn"), 1);
+    let frames = identity.working_status(&user).unwrap().expect("Claude working status");
+    let status: Value = serde_json::from_str(frames[1]["payload"]["line"].as_str().unwrap()).unwrap();
+    assert_eq!(status["params"], json!({
+        "type":"session_status_notification","id":"chat","agentType":"claude",
+        "status":"working","pendingSteerMessageIds":[]
+    }));
+    let finished = ThreadEvent::TurnFinished {
+        reason: FinishReason::Failed, cause: None, provider_completion: None,
+    }.into_event("rca-chat", Some("rca-turn"), 3);
+    assert_eq!(identity.project(&finished).unwrap(), None);
+    let frames = identity.terminal_status(&finished).unwrap().expect("Claude terminal status");
+    let [state, status] = frames.map(|frame| {
+        serde_json::from_str::<Value>(frame["payload"]["line"].as_str().unwrap()).unwrap()
+    });
+    assert_eq!(state["method"], "sessionStateNotification");
+    assert_eq!(state["params"]["updatedLiveState"], json!({"status":"idle"}));
+    assert_eq!(status["method"], "sessionStatusNotification");
+    assert_eq!(status["params"], json!({"type":"session_status_notification","id":"chat","agentType":"claude","status":"idle"}));
+}
+
+#[test]
 fn claude_reply_keeps_its_native_payload_and_usage() {
     use agent_api_agent::lifecycle::LifecycleEvent;
     use conductor_serve::domain::wire::TurnIdentity;
@@ -1132,6 +1230,24 @@ fn claude_reply_keeps_its_native_payload_and_usage() {
     assert_eq!(payload["conductor_sdk_metadata"]["requestedReasoningEffort"], "medium");
     assert_eq!(payload["conductor_sdk_metadata"]["usage"]["context"]["usedTokens"], 36000);
     assert_eq!(payload["conductor_sdk_metadata"]["usage"]["context"]["windowTokens"], 200000);
+
+    let failed = LifecycleEvent::ProviderEvent {
+        provider: "claudeAgent".into(),
+        thread_id: "fixture-session".into(),
+        event: json!({
+            "type":"result","subtype":"error_during_execution","session_id":"fixture-session",
+            "is_error":true,"result":"Fixture failed.","usage":{"input_tokens":25,"output_tokens":6},
+            "modelUsage":{}
+        }),
+    }.into_event("rca-chat", Some("rca-turn"), 10);
+    let frame = identity.project(&failed).unwrap().expect("Claude error result");
+    let line: Value = serde_json::from_str(frame["payload"]["line"].as_str().unwrap()).unwrap();
+    let result = &line["params"]["event"]["rawPayload"];
+    assert_eq!(result["result"], "Fixture failed.");
+    let metadata = &result["conductor_sdk_metadata"];
+    assert!(metadata.get("model").is_none());
+    assert!(metadata["usage"].get("costUsd").is_none());
+    assert_eq!(metadata["usage"]["context"], json!({"usedTokens":31}));
 }
 
 #[test]
@@ -1235,4 +1351,48 @@ fn given_stock_symbols_when_inspecting_a_cassette_then_only_observed_shapes_rece
 
     fs::write(&symbols, "conductor_native_server::sql::__native_cmd_select\nconductor_native_server::sql::__native_cmd_select\n").unwrap();
     assert!(!inspect().status.success());
+}
+
+#[test]
+fn discovery_checkpoint_restores_across_the_release_announcement() {
+    // Given a route saved before the release announcement appeared.
+    let script = r#"
+from discovery_checkpoints import checkpoint_screen, checkpoints
+
+home = '- button "Settings" [ref=e1]'
+settings = '- button "Back" [ref=e6]'
+start = checkpoint_screen(home)[0]
+end = checkpoint_screen(settings)[0]
+route = [{"screen": start, "target": "button Settings", "nextScreen": end}]
+announcement = '''
+    - heading "Conductor is back" [level=3] [ref=e3]
+    - button "More details →" [ref=e4]
+'''
+screens = iter([checkpoint_screen(announcement + home), checkpoint_screen(settings)])
+clicked = []
+# When the route restores, then the live control is reached and its destination still matches.
+assert checkpoints.restore_route(route, lambda: next(screens), clicked.append, lambda: None, wait_seconds=0) == end
+assert clicked == ["e1"], clicked
+assert checkpoint_screen(home + '\n- heading "History" [ref=e8]')[0] != start
+"#;
+    let result = std::process::Command::new("python3")
+        .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/conductor"))
+        .args(["-B", "-c", script])
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
+#[test]
+fn discovery_continues_after_a_rejected_input_on_a_restored_screen() {
+    // Given a restored checkpoint, when a tap is rejected, then a different branch is recorded.
+    let script = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/conductor/discovery_recovery_test.py"
+    );
+    let result = std::process::Command::new("python3")
+        .args(["-B", script])
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
 }

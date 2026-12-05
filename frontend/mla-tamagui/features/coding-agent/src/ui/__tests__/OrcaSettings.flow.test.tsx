@@ -38,10 +38,7 @@ describe("The Orca home's settings tab", () => {
     ).toEqual([
       'Back',
       'Appearance',
-      'Terminal',
       'Chat UI',
-      'Browser',
-      'Voice',
       'Notifications',
       'Troubleshooting',
       'About',
@@ -54,9 +51,9 @@ describe("The Orca home's settings tab", () => {
   it('Given the settings screen, when the user picks a screen row, then it opens the screen the original names', async () => {
     const { overrides } = settings();
     await app.render('/coding-agent/settings', { overrides });
-    await userEvent.click(screen.getByRole('button', { name: 'Terminal' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Appearance' }));
 
-    expect(routerHarness().lastPush()).toBe('/coding-agent/terminal-settings');
+    expect(routerHarness().lastPush()).toBe('/coding-agent/appearance-settings');
   });
 
   it('Given the settings screen, when the user picks a link row, then it opens the original address', async () => {
@@ -161,13 +158,5 @@ describe('The settings screens', () => {
     // Then
     await waitFor(() => expect(doubles.recorded.notificationsEnabled).toBe(true));
     expect(await screen.findByRole('switch', { checked: true })).toBeTruthy();
-  });
-
-  it('Given the terminal screen, when it opens, then it names what it cannot offer', async () => {
-    const { overrides } = settings();
-    await app.render('/coding-agent/terminal-settings', { overrides });
-
-    expect(screen.getByText('Terminal')).toBeTruthy();
-    expect(screen.getByText('Restore the terminal when you leave the app')).toBeTruthy();
   });
 });

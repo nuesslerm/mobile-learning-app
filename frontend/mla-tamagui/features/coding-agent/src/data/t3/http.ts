@@ -1,3 +1,4 @@
+import { tracedFetchInternal } from '@lib/tracing';
 import type { Pairing } from '../../domain/mobile';
 import { RcaUnavailable, WorktreeMissing } from '../../domain/t3Mobile';
 
@@ -16,7 +17,7 @@ export async function json(base: string, path: string, init?: RequestInit) {
   const timeout = setTimeout(cancel, 15000);
   let response: Response;
   try {
-    response = await fetch(base + path, { ...init, signal: controller.signal });
+    response = await tracedFetchInternal(base + path, { ...init, signal: controller.signal });
   } catch (cause) {
     if (signal?.aborted) throw cause;
     throw new RcaUnavailable();

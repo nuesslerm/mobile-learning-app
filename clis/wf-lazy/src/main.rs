@@ -73,6 +73,29 @@ fn disk_sccache() -> bool {
         && (!config.is_file() || Command::new("node").args(["-e", use_disk]).arg(config).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|status| status.success()))
 }
 
+/// A copy of the built binary that no later build touches. Cargo removes and re-creates `debug/<bin>` on every run, even a fresh one, so a process starting that path at that instant fails with ENOENT or stalls in the loader.
+fn private_copy(target: &std::path::Path, bin: &str) -> std::io::Result<PathBuf> {
+    let built = target.join("debug").join(bin);
+    let meta = std::fs::metadata(&built)?;
+    let stamp = meta.modified()?.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let dir = target.join("lazy");
+    std::fs::create_dir_all(&dir)?;
+    let name = format!("{bin}-{}-{stamp}", meta.len());
+    let copy = dir.join(&name);
+    if !copy.is_file() {
+        let tmp = dir.join(format!(".{name}.{}", std::process::id()));
+        std::fs::copy(&built, &tmp)?;
+        std::fs::rename(&tmp, &copy)?;
+        for entry in std::fs::read_dir(&dir)?.flatten() {
+            let other = entry.file_name().to_string_lossy().into_owned();
+            if other.starts_with(&format!("{bin}-")) && other != name {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+    Ok(copy)
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (package, bin) = target_of(&args);
@@ -80,31 +103,37 @@ fn main() {
     let manifest = root.join("clis/Cargo.toml");
     let target = std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("clis/target"), PathBuf::from);
     let cargo = std::env::var("WF_LAZY_CARGO").unwrap_or_else(|_| "cargo".to_string());
-    let build = ["build", "--locked", "-p", package, "--bin", bin, "--manifest-path", &manifest.display().to_string()];
-    let mut command = Command::new("flock");
-    // A running compiler daemon can still hold the previous lock.
-    command.arg("--close")
-        .arg(target.join(".wf-lazy-build.lock"))
-        .arg(&cargo)
-        .args(build)
-        .env("CARGO_INCREMENTAL", "0")
-        .env("CARGO_TARGET_DIR", &target);
+    // The target dir goes as a flag: sccache hashes every CARGO_* variable into its key, so a per-checkout CARGO_TARGET_DIR would give each worktree its own keys and no hits.
+    let build = ["build", "--locked", "-p", package, "--bin", bin, "--manifest-path", &manifest.display().to_string(), "--target-dir", &target.display().to_string()];
+    let _ = std::fs::create_dir_all(&target);
+    // The lock file is opened close-on-exec, so a compiler daemon cargo starts cannot keep the lock after the build.
+    let lock = std::fs::OpenOptions::new().create(true).append(true).open(target.join(".wf-lazy-build.lock")).and_then(|file| file.lock().map(|()| file));
+    let lock = match lock {
+        Ok(lock) => lock,
+        Err(e) => {
+            eprintln!("wf-lazy: cannot take the build lock: {e}");
+            exit(2);
+        }
+    };
+    let mut command = Command::new(&cargo);
+    command.args(build).env("CARGO_INCREMENTAL", "0").env_remove("CARGO_TARGET_DIR");
     if disk_sccache() {
         command.env("RUSTC_WRAPPER", "sccache");
     }
-    let status = command.status();
-    match status {
+    match command.status() {
         Ok(s) if s.success() => {}
         Ok(s) => {
             eprintln!("wf-lazy: the build failed; rerun it with: {cargo} {}", build.join(" "));
             exit(s.code().unwrap_or(1));
         }
         Err(e) => {
-            eprintln!("wf-lazy: cannot run flock {cargo}: {e}");
+            eprintln!("wf-lazy: cannot run {cargo}: {e}");
             exit(2);
         }
     }
-    let err = Command::new(target.join("debug").join(bin)).args(&args).exec();
+    let run = private_copy(&target, bin).unwrap_or_else(|_| target.join("debug").join(bin));
+    drop(lock);
+    let err = Command::new(run).args(&args).exec();
     eprintln!("wf-lazy: cannot run {bin}: {err}");
     exit(2);
 }

@@ -251,7 +251,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         wf_kit::wf_err!("wf: not pushing: dev does not contain origin/main: git fetch origin main && git merge origin/main, resolve conflicts (main is a squash of dev, so expect them; never rebase this merge), push. See CLAUDE.md, Land on dev");
         return Some(1);
     }
-    let off_pin: Vec<String> = wf_bucket::pins::pins(&root).iter().filter(|p| !p.ok()).map(|p| format!("{} {} (pinned {})", p.tool, if p.actual.is_empty() { "missing" } else { &p.actual }, p.pinned)).collect();
+    let off_pin: Vec<String> = wf_bucket::pins::run_pins(&root).iter().filter(|p| !p.ok()).map(|p| format!("{} {} (pinned {})", p.tool, if p.actual.is_empty() { "missing" } else { &p.actual }, p.pinned)).collect();
     if !off_pin.is_empty() {
         wf_kit::wf_err!("wf: not pushing: {}; Nx hashes the tool versions, so no pass here would replay on CI. Run bash .agents/setup.sh, then push again (wf test drift --pins shows the same check)", off_pin.join(", "));
         return Some(1);

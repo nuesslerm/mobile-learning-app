@@ -29,6 +29,8 @@ Commands:
                        cap of 20.
   proven [options]     The shards of a stage that already passed on the same
                        inputs, so they need no runner.
+  cost                 What the build-cache providers (Azure, R2, B2) cost this
+                       month, as one JSON line.
   cache-health [options]
                        Fail the run when a cache layer degraded, lost or
                        refused a write.

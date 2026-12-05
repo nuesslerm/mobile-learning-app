@@ -1,3 +1,4 @@
+pub mod buoy;
 pub mod external;
 pub mod help_table;
 pub mod log_emit;

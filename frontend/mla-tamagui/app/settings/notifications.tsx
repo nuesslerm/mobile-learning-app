@@ -1,1 +1,1 @@
-export { default } from '@feature/settings/routes/notifications';
+export { default } from '@/features/notifications/routes/notifications';

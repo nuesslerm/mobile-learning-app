@@ -22,11 +22,7 @@ function nativeBar() {
 }
 
 const screens = [
-  ['/tamil/uyir-1', 'TamilWriteHeader'],
-  ['/tamil/no-such-lesson', 'TamilLessonMissingHeader'],
   ['/tamil/review', 'TamilReviewHeader'],
-  ['/tamil/tracks', 'TamilTracksHeader'],
-  ['/tamil/tracks/no-such-track', 'TamilTrackMissingHeader'],
   ['/tamil/write/uyir-a', 'TamilWriteHeader'],
   ['/tamil/write/no-such-subject', 'TamilWriteMissingHeader'],
 ] as const;
@@ -63,18 +59,18 @@ describe.runIf(flowSkin === 'tamagui')('Tamil screens on the native header', () 
     ).not.toBeNull();
   });
 
-  it('Given the missing lesson on the native bar, When it mounts, Then the title says so', async () => {
+  it('Given a missing subject on the native bar, When it mounts, Then the title says so', async () => {
     // Given the native bar
     nativeBar();
 
-    // When an unknown lesson mounts
-    await app.render('/tamil/no-such-lesson');
+    // When an unknown subject mounts
+    await app.render('/tamil/write/no-such-subject');
 
     // Then the capsule keeps the missing title
     await waitFor(() =>
       expect(
         within(screen.getByTestId('ScreenHeaderGlassTitle')).getByText(
-          'Lesson not found'
+          'Nothing to write'
         )
       ).not.toBeNull()
     );

@@ -17,6 +17,7 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
     ("plan", plan_gone),
     ("run", wf_harness::run::gone),
     ("flow", harness_flow::COMMANDS[0].1),
+    ("fuzzer", fuzzer),
     ("test", test),
     ("ci", pipeline::ci),
     ("android", wf_harness::android::run),
@@ -26,6 +27,7 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
     ("secret", secret),
     ("repo", repo),
     ("perf", super::perf::run),
+    ("buoy", super::buoy::run),
     ("bench", wf_bench::run),
     ("knowledge", knowledge::run),
     ("content", content),
@@ -46,6 +48,23 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
     ("mcp-guard", mcp_guard),
     ("build-sha", build_sha),
 ];
+
+fn fuzzer(args: &[String]) -> Option<i32> {
+    let binary = std::env::current_exe().ok()?;
+    let status = std::process::Command::new("python3")
+        .env("PYTHONPATH", wf_kit::root::repo_root().join("clis"))
+        .args(["-B", "-m", "fuzzer", "--wf"])
+        .arg(binary)
+        .args(args)
+        .status();
+    Some(match status {
+        Ok(status) => status.code().unwrap_or(1),
+        Err(error) => {
+            println!("{}", serde_json::json!({"schema": "fuzzer-probe/1", "ok": false, "error": error.to_string()}));
+            1
+        }
+    })
+}
 
 fn content(args: &[String]) -> Option<i32> {
     let [verb, deck, options @ ..] = args else { return None; };
@@ -123,18 +142,23 @@ fn check(rest: &[String]) -> Option<i32> {
     }
 }
 
-/// `check --drift`: the generated agent config, the editor bundle, the Pyodide bundle and the JavaScript runner's page (the app's own `check:editor-bundle`, `check:pyodide` and `check:js-runner` scripts) are all fresh.
+/// `check --drift`: the generated agent config, the editor bundle, the Pyodide bundle, the JavaScript runner's page (the app's own `check:editor-bundle`, `check:pyodide` and `check:js-runner` scripts) and the VNC viewer's keyboard bundle (`@lib/mock-keyboard`'s `check:bundle`) are all fresh.
 fn drift() -> i32 {
     let config = agent_config_sync::verb::run(&words(&["sync", "--check"], &[])).unwrap_or(2);
-    let check = |script: &str| {
+    let check = |package: &str, script: &str| {
         std::process::Command::new("pnpm")
-            .args(["--filter", "mla-tamagui", "run", script])
+            .args(["--filter", package, "run", script])
             .current_dir(wf_kit::root::repo_root())
             .status()
             .map_or(2, |s| s.code().unwrap_or(2))
     };
-    let (bundle, pyodide, js_runner) = (check("check:editor-bundle"), check("check:pyodide"), check("check:js-runner"));
-    [config, bundle, pyodide, js_runner].into_iter().find(|code| *code != 0).unwrap_or(0)
+    let (keyboard, bundle, pyodide, js_runner) = (
+        check("@lib/mock-keyboard", "check:bundle"),
+        check("mla-tamagui", "check:editor-bundle"),
+        check("mla-tamagui", "check:pyodide"),
+        check("mla-tamagui", "check:js-runner"),
+    );
+    [config, bundle, pyodide, js_runner, keyboard].into_iter().find(|code| *code != 0).unwrap_or(0)
 }
 
 /// `test`: planning and running the CI stages (`pipeline`), the e2e runner, preparing the web export, publishing a run, and the results of runs.

@@ -9,7 +9,7 @@ afterEach(() => useRunnerSettingStore.setState({ runner: DEFAULT_RUNNER }));
 describe('the runner setting on the problem list', () => {
   it('given the list, when the person picks Server and then This device, then the setting follows and picking the chosen one again keeps it', async () => {
     // Given the problem list with the default runner, this device
-    await app.render('/blind75');
+    await app.render('/leetcode/settings');
     expect(screen.getByTestId('LeetcodeListRunnerRow')).toBeTruthy();
     expect(useRunnerSettingStore.getState().runner).toBe('device');
 

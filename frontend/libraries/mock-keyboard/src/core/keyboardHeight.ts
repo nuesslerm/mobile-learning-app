@@ -1,0 +1,1 @@
+export const MOCK_KEYBOARD_HEIGHT = 270;

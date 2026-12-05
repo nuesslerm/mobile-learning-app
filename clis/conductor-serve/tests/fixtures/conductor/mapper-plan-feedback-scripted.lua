@@ -1,0 +1,23 @@
+dofile("clis/conductor-serve/tests/fixtures/conductor/workspace-chat.lua")
+
+run_flow("Given a Codex chat in Plan mode, when copying a plan and sending feedback, then its original chat gets the reply", function()
+  device:assert_not_visible({text = "Waiting for workspace"}, {timeout = 30000})
+  device:tap_on({css = "button[aria-label='Add']"})
+  device:tap_on({text = "Plan mode"})
+  device:assert_not_visible({text = "Add attachment"})
+  local editor = "[data-testid='composer-input'] [contenteditable='true']"
+  device:tap_on({css = editor})
+  device:assert_visible({css = editor .. ":focus"})
+  device:input_text("Prepare a synthetic review plan.")
+  device:tap_on({id = "composer-send-button"})
+  device:assert_visible({text = "^Verify fixture plan$"}, {timeout = 30000})
+  local copy = {css = "button[aria-label='Copy plan']"}
+  device:tap_on(copy)
+  device:assert_visible({css = "body[data-wf-plan-copied='true']"})
+  device:assert_visible({css = copy.css .. " svg:nth-child(2):not(.opacity-0)"})
+  device:tap_on({css = editor})
+  device:input_text("Add a rollback check.")
+  device:tap_on({id = "composer-send-button"})
+  device:assert_visible({text = "^Fixture received the plan feedback[.]$"}, {timeout = 30000})
+  device:assert_visible({text = "^Approve.*$"})
+end)

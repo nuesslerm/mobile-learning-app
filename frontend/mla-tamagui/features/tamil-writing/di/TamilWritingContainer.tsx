@@ -1,3 +1,4 @@
+import { tracedPort } from '@lib/tracing';
 import { overrideKey, useDependencyOverrides } from '@lib/app-di';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useMemo, type ReactNode } from 'react';
@@ -17,7 +18,7 @@ import { useTamilProgressStore } from '../state/tamilProgressStore';
 
 export const TAMIL_WRITING_OVERRIDES = overrideKey<TamilWritingPorts>('tamilWriting');
 
-const storage = createSnapshotStorage(createDeviceStorage());
+const storage = createSnapshotStorage(tracedPort(createDeviceStorage(), 'device_storage'));
 const flashCards = createFlashCardProgress(storage);
 const courseProgress = createCourseProgress(storage);
 
@@ -25,9 +26,9 @@ useTamilProgressStore.persist.setOptions({ storage: createJSONStorage(() => crea
 
 export function createDefaultPorts(overrides: Partial<TamilWritingPorts> = {}): TamilWritingPorts {
   return {
-    flashCards: overrides.flashCards ?? flashCards,
-    curriculum: overrides.curriculum ?? curriculum,
-    courseProgress: overrides.courseProgress ?? courseProgress,
+    flashCards: tracedPort(overrides.flashCards ?? flashCards, 'flash_cards'),
+    curriculum: tracedPort(overrides.curriculum ?? curriculum, 'curriculum'),
+    courseProgress: tracedPort(overrides.courseProgress ?? courseProgress, 'course_progress'),
     audio: overrides.audio ?? createExpoTamilAudio(),
   };
 }

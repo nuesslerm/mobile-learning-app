@@ -1,0 +1,7 @@
+local home = dofile("clis/conductor-serve/tests/fixtures/conductor/composer-controls-draft.lua")
+run_flow("Given two completed Codex turns, when reopening after restart, then both settings replies remain in their chat", function()
+  home.open()
+  device:assert_visible({text = "^Fixture used Plan shortcuts[.]$"})
+  device:assert_visible({text = "^Fixture cleared Plan and Fast[.]$"})
+  device:assert_visible({text = "^GPT-5[.]6 Sol\\s+Extra high.*"})
+end)

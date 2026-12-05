@@ -1339,6 +1339,12 @@ impl Attached {
     pub fn drag(&mut self, reference: &str, dx: f64, dy: f64, steps: u32, step_delay_ms: u64) -> Result<(), String> {
         let ([x, y, w, h], _) = self.bounding_box("drag", reference)?;
         let (sx, sy) = (x + w / 2.0, y + h / 2.0);
+        self.drag_points((sx, sy), (sx + dx, sy + dy), steps, step_delay_ms)
+    }
+
+    pub fn drag_points(&mut self, from: (f64, f64), to: (f64, f64), steps: u32, step_delay_ms: u64) -> Result<(), String> {
+        let (sx, sy) = from;
+        let (dx, dy) = (to.0 - sx, to.1 - sy);
         self.page_call("Input.dispatchMouseEvent", json!({ "type": "mouseMoved", "x": sx, "y": sy }))?;
         self.page_call("Input.dispatchMouseEvent", json!({ "type": "mousePressed", "x": sx, "y": sy, "button": "left", "buttons": 1, "clickCount": 1 }))?;
         for i in 1..=steps {
@@ -1734,7 +1740,9 @@ impl Attached {
     pub fn press_key(&mut self, key: &str) -> Result<(), String> {
         let (key, modifiers) = match key {
             "Control+End" => ("End", 2),
+            "Control+Meta+2" => ("2", 6),
             "Shift+Enter" => ("Enter", 8),
+            "Control+a" => ("a", 2),
             "Meta+a" => ("a", 4),
             "Meta+f" => ("f", 4),
             "Meta+g" => ("g", 4),
@@ -1744,7 +1752,7 @@ impl Attached {
         };
         let (code, vk, text, command) = match (key, modifiers) {
             ("Enter", 0 | 8) => ("Enter", 13, Some("\r"), None),
-            ("a", 4) => ("KeyA", 65, None, Some("selectAll")),
+            ("a", 2 | 4) => ("KeyA", 65, None, Some("selectAll")),
             ("Backspace", 0) => ("Backspace", 8, None, Some("deleteBackward")),
             ("Tab", 0) => ("Tab", 9, None, None),
             ("f", 4) => ("KeyF", 70, None, None),
@@ -1758,6 +1766,7 @@ impl Attached {
             ("End", 0) => ("End", 35, None, Some("moveToEndOfLine")),
             ("Home", 0) => ("Home", 36, None, Some("moveToBeginningOfLine")),
             ("End", 2) => ("End", 35, None, Some("moveToEndOfDocument")),
+            ("2", 6) => ("Digit2", 50, None, None),
             _ => return Err(format!("unsupported key {key}")),
         };
         let mut down = json!({ "type": if text.is_some() { "keyDown" } else { "rawKeyDown" }, "key": key, "code": code, "modifiers": modifiers, "windowsVirtualKeyCode": vk, "nativeVirtualKeyCode": vk });

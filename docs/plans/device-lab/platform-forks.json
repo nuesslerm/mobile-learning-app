@@ -85,11 +85,6 @@
       "class": "instrumentation",
       "why": "PLATFORM labels the tree the driver reads, no behaviour"
     },
-    "features/settings/src/ui/AboutSettingsScreen.tsx": {
-      "class": "inherent",
-      "why": "selectable text is a native-only Text prop",
-      "residual": "one prop"
-    },
     "frontend/mla-tamagui/lib/webview/ReactNativeWebView.web.tsx": {
       "class": "inherent",
       "why": "the web build of react-native-webview: an iframe with srcdoc (spec U1)",
@@ -134,6 +129,16 @@
       "class": "inherent",
       "why": "Appearance.setColorScheme is called only on iOS with the native bar: the OS chrome (keyboards, alerts, the bar) follows the app's Light or Dark choice there and nowhere else",
       "nativeTest": "frontend/mla-tamagui/tests/flow/nativeChrome.flow.test.tsx"
+    },
+    "frontend/mla-tamagui/features/shell/src/ui/skin/bootSkin.native.ts": {
+      "class": "inherent",
+      "why": "Reads and writes the selected dev/lab boot skin via expo-file-system and triggers native reload on switch",
+      "residual": "Web uses localStorage and location.reload via bootSkin.ts"
+    },
+    "frontend/mla-tamagui/features/shell/src/ui/showcase/expoCounterparts.tsx": {
+      "class": "inherent",
+      "why": "Liquid Glass pill and @expo/ui interactive-sheet / SF Symbol examples only exist on iOS",
+      "residual": "SwiftUI / Liquid Glass branches gracefully fall back on web and Android"
     }
   }
 }

@@ -9,10 +9,10 @@ Loaded on demand when working under `frontend/mla-tamagui/features/`. The always
 Every feature sits in `frontend/mla-tamagui/features/<name>`, in one of two forms:
 
 - **In-app**: part of the app package, an Nx project of its own (`project.json`), so its tests are keyed by its own files.
-  `leetcode` and `tamil-writing`.
+  `leetcode`, `tamil-writing`, `dashboards`, `appearance`, `profile`, `notifications`, `storage`, and `about`.
 - **Package**: a workspace package with its own `package.json` whose `exports` name its entry points: the barrel
   (`src/index.ts[x]`) and, where it has them, `./routes/*` for the `app/` re-exports and `./testing` for its doubles in
-  `src/testing/` (e.g. `coding-agent`'s e2e fake servers in `src/testing/node/`). `@feature/coding-agent` and `@feature/settings`.
+  `src/testing/` (e.g. `coding-agent`'s e2e fake servers in `src/testing/node/`). `@feature/coding-agent` and `@feature/shell`.
 
 Rings, the layer rules each form follows today, the target and the checks:
 `docs/solutions/architecture/hexagonal-architecture-by-package-type.md`.

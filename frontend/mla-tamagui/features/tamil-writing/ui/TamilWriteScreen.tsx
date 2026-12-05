@@ -185,21 +185,6 @@ function TamilWritingPad({ subjectId, lessonId }: TamilWriteScreenProps) {
   );
 }
 
-export function TamilLessonPad({ lessonId }: { lessonId: string }) {
-  const first = TamilCourse.getLessonCharacters(lessonId)[0];
-  if (first) {
-    return <TamilWriteScreen key={first.id} subjectId={first.id} lessonId={lessonId} />;
-  }
-
-  const back = () => backTo('/tamil/alphabet');
-  return (
-    <CourseLayout title="Lesson not found" testID="TamilLessonMissing" onBack={back}
-      header={<ScreenHeader glass title="Lesson not found" onBack={back} testID="TamilLessonMissingHeader" />}>
-      <CourseMessage text="No lesson with that id." />
-    </CourseLayout>
-  );
-}
-
 const styles = StyleSheet.create({
   content: { flex: 1, paddingHorizontal: 14, gap: 8 },
   controls: { borderRadius: 21, padding: 5, gap: 4 },

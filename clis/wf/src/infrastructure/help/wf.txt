@@ -21,6 +21,7 @@ Commands:
                               report in .flow-report; --publish
   test [options] <action>     e2e tests (e2e/*.lua): plan, run (the focused ones
                               a change reaches), publish a run's bundle
+  fuzzer probe                Inspect a fixture through a platform harness
   ci                          What a CI run says about itself: `ci comment`
                               posts what failed on the pushed commit
   ios                         Drive an explicitly selected iOS simulator and run Lua tests
@@ -34,6 +35,8 @@ Commands:
                               terraform, net, ops
   secret                      Secrets and tool logins: list, get, set, env,
                               sync-env, doctor, login
+  buoy                        Buoy's device and app tools from the shell: tools,
+                              call, devices, doctor
   agent-config                The .agents/ contract rendered into every tool's
                               config: sync
   perf                        Render budgets and native frame and memory profiling

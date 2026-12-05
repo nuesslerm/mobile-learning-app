@@ -130,10 +130,14 @@ export type ToEditorMessage =
 
 type EditorSelection = { start: number; end: number };
 
+/** Where the editor page draws its first line of text, in points from the page's own top left. */
+export type PageGeometry = { textLeft: number; firstLineTop: number; lineHeight: number; fontSize: number; fontFamily: string; gutterWidth: number; contentHeight: number };
+
 // Mirrors the webview's postMessage protocol (see data/editor/cm6/cm6Bundle.src.ts).
 export type FromEditorMessage =
   | { type: 'ready'; evalMs?: number; initializedOnPage?: boolean }
   | { type: 'hydrated'; text: string; selection: EditorSelection }
+  | { type: 'highlighted'; createMs: number; parseMs: number; paintMs: number; treeCovered: boolean; styledSpans: number; docLength: number; pageMs: number; geometry: PageGeometry }
   | { type: 'focused' }
   | { type: 'blurred' }
   | { type: 'log'; message: string }

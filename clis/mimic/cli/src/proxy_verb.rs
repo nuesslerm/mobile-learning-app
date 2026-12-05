@@ -68,6 +68,9 @@ pub(super) fn listen_addr(text: &str) -> Result<SocketAddr, Fail> {
 pub(super) fn capture_listen(p: &Parsed) -> Result<(SocketAddr, Option<IpAddr>), Fail> {
     let listen = p.val("listen").unwrap_or("127.0.0.1:0");
     let Some(client) = p.val("client-ip") else {
+        if p.val("ca-name").is_some() {
+            return Err(fail("--ca-name requires --client-ip", "name the phone IP and the approved hosts with --client-ip and --allow-host"));
+        }
         return Ok((listen_addr(listen)?, None));
     };
     let next = "use --allow-host with --listen <Mac IPv4:port> and --client-ip <iPhone IPv4>";
@@ -154,6 +157,7 @@ impl Recorder {
         self.seq += 1;
         value["schema"] = json!(SCHEMA);
         value["seq"] = json!(self.seq);
+        value["at_ms"] = json!(wf_kit::time::now_ms());
         if writeln!(self.out, "{value}").and_then(|()| self.out.flush()).is_err() {
             self.write_failed();
             return;
@@ -326,9 +330,9 @@ fn direction_name(direction: Dir) -> &'static str {
 }
 
 /// Waits until the run is stopped or its duration is spent, then up to three seconds for the connections still open.
-pub(super) fn serve_until(stop: &AtomicBool, duration: Option<u64>, live: &dyn Fn() -> u32) {
+pub(super) fn serve_until(stop: &AtomicBool, duration: Option<u64>, done: impl Fn() -> bool, live: impl Fn() -> u32) {
     let started = Instant::now();
-    while !stop.load(Ordering::SeqCst) {
+    while !stop.load(Ordering::SeqCst) && !done() {
         if duration.is_some_and(|limit| started.elapsed() >= Duration::from_secs(limit)) {
             break;
         }
@@ -393,7 +397,7 @@ pub fn proxy_verb(p: &Parsed) -> Done {
         std::fs::write(ready, format!("{note}\n")).map_err(|e| fail(format!("{ready}: {e}"), "name a writable --ready file"))?;
     }
     eprintln!("mimic proxy: listening on {bound}, forwarding to {public}, writing {out}");
-    serve_until(&stop, duration, &|| proxy.live());
+    serve_until(&stop, duration, || false, || proxy.live());
     drop(proxy);
     let mut recorder = recorder.lock().unwrap_or_else(|e| e.into_inner());
     recorder.footer();

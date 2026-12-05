@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@lib/device-frame": "workspace:*",
     "@tooling/browser-harness": "workspace:*",
     "react": "catalog:",
-    "react-device-frameset": "catalog:",
     "react-dom": "catalog:"
   },
   "devDependencies": {

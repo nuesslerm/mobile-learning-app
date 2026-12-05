@@ -9,8 +9,8 @@
   },
   "screen": {
     "width": 393,
-    "height": 928,
-    "page_height": 928
+    "height": 852,
+    "page_height": 852
   },
   "summary": {
     "testids": [
@@ -20,6 +20,8 @@
       "DrawerItemHomeLabel",
       "DrawerItemShowcase",
       "DrawerItemShowcaseLabel",
+      "DrawerItemDsGoldenTests",
+      "DrawerItemDsGoldenTestsLabel",
       "DrawerItemCodingAgent",
       "DrawerItemCodingAgentLabel",
       "DrawerItemTamil",
@@ -59,15 +61,15 @@
       "AlgorithmsTab-You",
       "AlgorithmsTab-Search"
     ],
-    "text": "Learning workspace\nLeetCode Library\nDesign system\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nLibrary\nNeetCode 150\nCategory\nAll Topics\nAlgorithms\nDatabase\nNeetCode 150\nBlind 75\nKnowledge\nArray\nMath\nGreedy\nDepth-First Search\nString\nDynamic Programming\nDatabase\nMatrix\nTree\nGraph\nHash Table\nSorting\nBinary Search\nBit Manipulation\nCompanies\nGoogle\n2,326 Questions\nAmazon\n2,018 Questions\nMeta\n1,3"
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nLibrary\nNeetCode 150\nCategory\nAll Topics\nAlgorithms\nDatabase\nNeetCode 150\nBlind 75\nKnowledge\nArray\nMath\nGreedy\nDepth-First Search\nString\nDynamic Programming\nDatabase\nMatrix\nTree\nGraph\nHash Table\nSorting\nBinary Search\nBit Manipulation\nLibrary\nDiscuss\nCalendar\nYou\nSearch"
   },
   "timings": {
-    "render_ms": 243
+    "render_ms": 204
   },
   "name": "appdrawer/final-given-the-open-drawer-when-the-account-is-tappe-026077.dark",
   "image": {
     "width": 360,
-    "height": 850
+    "height": 780
   },
   "tolerance": {
     "threshold": 0.1,

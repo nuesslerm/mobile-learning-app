@@ -1495,7 +1495,7 @@ dependencies = [
 
 [[package]]
 name = "service-kit"
-version = "0.1.4"
+version = "0.1.6"
 dependencies = [
  "axum",
  "governor",
@@ -1657,7 +1657,7 @@ dependencies = [
 
 [[package]]
 name = "telemetry"
-version = "0.1.4"
+version = "0.1.6"
 dependencies = [
  "regex",
  "serde_json",

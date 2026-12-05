@@ -1,5 +1,6 @@
 use crate::application::ports::{RequestTarget, Claim, HistoryIdentity, State, Write};
 use crate::domain::wire::{plan_state, sidecar_request};
+use agent_api_agent::requests::{ApprovalAnswerParams, Decision};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -68,6 +69,29 @@ impl Store {
                 |row| row.get(0),
             )
             .map_err(text)
+    }
+
+    pub fn plan_declined(&self, track: &Track) -> Result<bool, String> {
+        // A declination becomes eligible for follow-up only after RCA has acknowledged it.
+        let mut statement = self.0.prepare(
+            "SELECT approvals.approval, commands.request
+             FROM approvals JOIN commands ON commands.kind = 'approval-reply'
+                 AND commands.id = CAST(-approvals.id AS TEXT)
+             WHERE approvals.chat = ?1 AND approvals.turn = ?2
+                 AND approvals.method = 'exitPlanMode' AND commands.result IS NOT NULL",
+        ).map_err(text)?;
+        let rows = statement.query_map(params![track.chat, track.turn], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, Vec<u8>>(1)?))
+        }).map_err(text)?;
+        for row in rows {
+            let (approval, fingerprint) = row.map_err(text)?;
+            let params = ApprovalAnswerParams { thread: track.thread.clone(), approval, decision: Decision::Decline };
+            let request = json!({"params":params.to_value(),"context":null});
+            if fingerprint == Sha256::digest(request.to_string()).as_slice() {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     pub fn tracks(&self) -> Result<Vec<Track>, String> {

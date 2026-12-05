@@ -1,7 +1,8 @@
 import { useSkinTheme } from '@lib/skin';
 import { IconButton, PlacedText } from '@lib/skin/ui';
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
+import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 
 import { chipScrollTarget } from '../../domain/console/chipScroll';
 import type { ConsoleCase } from '../../domain/console/testcases';
@@ -19,6 +20,8 @@ type Props = {
   onRemove?: (id: string) => void;
 };
 
+// On Android a plain ScrollView loses horizontal pans to the sheet's own pan; the gesture-handler one takes part in it.
+const ChipScroller = (Platform.OS === 'android' ? GestureScrollView : ScrollView) as typeof ScrollView;
 const FLOATING_TRAILING_GUTTER = 16;
 const EDIT_TRAILING_GUTTER = 28;
 const DARK_GLASS_ACTION = '#252427';
@@ -48,7 +51,7 @@ export function CaseChips({ cases, selectedId, atCap, neutral = false, darkGlass
 
   return (
     <View testID="ConsoleChips" style={{ flexDirection: 'row', alignItems: 'center', gap: neutral ? 2 : 7 }}>
-      <ScrollView
+      <ChipScroller
         ref={scrollRef}
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -109,7 +112,7 @@ export function CaseChips({ cases, selectedId, atCap, neutral = false, darkGlass
             </View>
           );
         })}
-      </ScrollView>
+      </ChipScroller>
       <IconButton testID="ConsoleChipAdd" icon="plus" iconSize={neutral ? 15 : undefined} systemSymbol={neutral ? 'plus' : undefined} variant="secondary" surfaceColor={darkGlass ? DARK_GLASS_ACTION : undefined} size="sm" disabled={atCap} accessibilityLabel="Add a case" onPress={onAdd} />
       <IconButton testID="ConsoleChipEdit" icon={editing ? 'check' : 'pencil'} iconSize={neutral ? 15 : undefined} systemSymbol={neutral ? (editing ? 'checkmark' : 'pencil') : undefined} variant="secondary" surfaceColor={darkGlass ? DARK_GLASS_ACTION : undefined} size="sm" accessibilityLabel={editing ? 'Done editing test cases' : 'Edit this case'} onPress={onEdit} />
     </View>

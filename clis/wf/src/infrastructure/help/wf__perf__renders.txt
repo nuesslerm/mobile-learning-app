@@ -1,4 +1,9 @@
-Usage: wf perf renders [--skin tamagui|orca] [--json]
+Usage: wf perf renders [--skin tamagui|orca] [--report <report.json>] [--json]
+       wf perf renders --journey tamil-review [--skin tamagui|orca] [--out <report.json>] [--json]
 
 Run the app and feature render-budget flow tests for the selected skin (default tamagui).
 The JSON result contains the skin and the packages checked.
+--report writes the per-screen mount commit summary JSON (`kind: "screens"`) consumed by `wf ci db record-react`.
+
+The Tamil Review journey measures opening and Reveal and includes pointer-phase diagnostics.
+--out saves the benchmark artifact used by CI.

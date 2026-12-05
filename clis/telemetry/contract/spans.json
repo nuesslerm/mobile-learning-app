@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "doc": [
+    "The span contract shared by the TypeScript tracing library and the Rust telemetry crate.",
+    "name: how a span is named. `{placeholder}` is filled by the caller; both implementations must build the same string for the same inputs.",
+    "kind: the OpenTelemetry span kind. attributes: the keys the span must carry, in addition to the resource attributes.",
+    "Both implementations test themselves against this file; a span or attribute is added here first."
+  ],
+  "spans": {
+    "db": { "name": "db.{store}.{op}", "kind": "client", "attributes": ["db.store", "db.operation"] },
+    "http.client": { "name": "http.client {method} {route}", "kind": "client", "attributes": ["http.request.method", "http.route"] },
+    "http.server": { "name": "http.server {method} {route}", "kind": "server", "attributes": ["http.request.method", "http.route"] },
+    "ui.fcp": { "name": "ui.fcp", "kind": "internal", "attributes": ["screen", "route", "app.version", "update.group"] },
+    "ui.lcp": { "name": "ui.lcp", "kind": "internal", "attributes": ["screen", "route", "app.version", "update.group"] }
+  },
+  "examples": [
+    { "span": "db", "with": { "store": "writing", "op": "get" }, "name": "db.writing.get" },
+    { "span": "http.client", "with": { "method": "GET", "route": "/v1/tasks/{id}" }, "name": "http.client GET /v1/tasks/{id}" },
+    { "span": "http.server", "with": { "method": "POST", "route": "/runs" }, "name": "http.server POST /runs" },
+    { "span": "ui.fcp", "with": {}, "name": "ui.fcp" },
+    { "span": "ui.lcp", "with": {}, "name": "ui.lcp" }
+  ]
+}

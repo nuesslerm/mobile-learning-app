@@ -50,7 +50,7 @@ jobs:
     uses: ./.github/workflows/pipeline.yml
     with:
       image_map: default
-      cache_drivers: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions","integration_sccache":"azure","integration_sccache_shards":[1,2,3,4]}'
+      cache_drivers: '{"nx":{"driver":"azure"},"sccache":"github-actions","pnpm":"github-actions","integration_sccache":"stores","integration_sccache_shards":[1,2,3,4]}'
       runner: '"ubuntu-24.04"'
       deploy_runner: '"ubuntu-24.04-arm"'
       shards: 4

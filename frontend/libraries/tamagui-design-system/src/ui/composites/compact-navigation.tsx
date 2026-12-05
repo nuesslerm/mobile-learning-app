@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react-native';
-import type { ComponentRef, ReactNode, Ref } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import { createContext, useCallback, useContext, useRef, useSyncExternalStore, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ChevronLeft, CircleX, Search, X } from '../../core/icons';
 import { useThemeName } from '../../core/primitives';
@@ -19,9 +19,28 @@ const lightColors: typeof darkColors = {
 /** The compact set's two palettes, for a caller that already knows the scheme. */
 export const compactColors = { light: lightColors, dark: darkColors };
 
+const CompactSchemeContext = createContext<'light' | 'dark' | null>(null);
+export const CompactSchemeProvider = CompactSchemeContext.Provider;
+const DEFER_WEB_HYDRATION = Platform.OS === 'web' && process.env.NODE_ENV !== 'test';
+const serverNotReady = () => false;
+
 /** The compact set's colors for the theme in effect where it is drawn: a subtree pinned to dark (the agent's own appearance) is dark, whatever the app's mode. */
 export function useCompactColors() {
-  return useThemeName().split('_').includes('dark') ? darkColors : lightColors;
+  const provided = useContext(CompactSchemeContext);
+  const themeName = useThemeName();
+  // Hold static web exports on light for this instance's hydration pass so React commits a real DOM style update to dark right after mount.
+  const subscribedRef = useRef(!DEFER_WEB_HYDRATION);
+  const subscribe = useCallback((listener: () => void) => {
+    if (!subscribedRef.current) {
+      subscribedRef.current = true;
+      queueMicrotask(listener);
+    }
+    return () => undefined;
+  }, []);
+  const getSnapshot = useCallback(() => subscribedRef.current, []);
+  const ready = useSyncExternalStore(subscribe, getSnapshot, serverNotReady);
+  if (!ready) return lightColors;
+  return themeName.split('_').includes('dark') || provided === 'dark' ? darkColors : lightColors;
 }
 
 export function FloatingSurface({ children, style, testID, tone = 'regular', interactive, tintColor, glass: wantsGlass = true }: {

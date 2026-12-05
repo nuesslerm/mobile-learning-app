@@ -23,7 +23,7 @@ use axum::{
 };
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
-use std::{collections::HashSet, net::SocketAddr, path::PathBuf, sync::Arc, time::Duration};
+use std::{collections::{HashMap, HashSet, VecDeque}, net::SocketAddr, path::PathBuf, sync::Arc, time::Duration};
 use tokio::{
     net::TcpStream,
     sync::{mpsc, Semaphore},
@@ -136,6 +136,7 @@ enum Action {
     Reply(Value),
     SidecarReply(i64, Value),
     Follow(Track),
+    AfterDecline(Track),
 }
 
 impl Gateway {
@@ -182,11 +183,14 @@ impl Gateway {
             ..
         } = &operation
         {
-            if store
+            if let Some(track) = store
                 .tracks()?
-                .iter()
-                .any(|track| track.chat == *chat && track.turn != *turn)
+                .into_iter()
+                .find(|track| track.chat == *chat && track.turn != *turn)
             {
+                if store.plan_declined(&track)? {
+                    return Ok(Action::AfterDecline(track));
+                }
                 return Err("The last Conductor turn is still being delivered".into());
             }
             Some((chat.clone(), turn.clone(), user_message.clone()))
@@ -253,6 +257,8 @@ async fn relay(
     let mut store = Store::open(&gateway.settings.database)?;
     let (tx, mut rx) = mpsc::channel(32);
     let mut active = HashSet::new();
+    let mut deferred = HashMap::new();
+    let mut ready = VecDeque::new();
     for track in store.tracks()? {
         start(&gateway, &store, track, &mut active, &tx)?;
     }
@@ -261,7 +267,12 @@ async fn relay(
     }
     loop {
         tokio::select! {
-            incoming = socket.recv() => match incoming {
+            incoming = async {
+                match ready.pop_front() {
+                    Some(message) => Some(Ok(message)),
+                    None => socket.recv().await,
+                }
+            } => match incoming {
                 Some(Ok(Message::Text(text))) => {
                     let value: Value = serde_json::from_str(text.as_str()).map_err(error)?;
                     let id = value["id"].clone();
@@ -279,6 +290,16 @@ async fn relay(
                         Ok(Action::Follow(track)) => {
                             send(&mut socket, json!({"type":"response","id":id,"ok":true,"result":null})).await?;
                             start(&gateway, &store, track, &mut active, &tx)?;
+                        }
+                        Ok(Action::AfterDecline(track)) => {
+                            let key = (track.chat, track.turn);
+                            match deferred.entry(key) {
+                                std::collections::hash_map::Entry::Vacant(slot) => { slot.insert(Message::Text(text)); }
+                                std::collections::hash_map::Entry::Occupied(_) => {
+                                    send(&mut socket, json!({"type":"response","id":id,"ok":false,
+                                        "error":"Conductor plan feedback is already waiting for delivery"})).await?;
+                                }
+                            }
                         }
                         Err(message) => send(&mut socket, json!({"type":"response","id":id,"ok":false,"error":message})).await?,
                     }
@@ -298,26 +319,29 @@ async fn relay(
             Some(delivery) = rx.recv() => {
                 let delivery = delivery?;
                 if delivery.seq > store.cursor(&delivery.track.chat)? {
-                    match delivery.request {
-                        Some(stream::RequestUpdate::Opened { key, method, params }) => {
-                            if let Some(frame) = store.open_request(&delivery.track, delivery.seq, &key, method, &params)? {
-                                if method == "exitPlanMode" {
-                                    let plan = params["toolInput"]["plan"].as_str().ok_or("Missing Codex proposal")?;
-                                    send(&mut socket, crate::domain::wire::plan_state(&delivery.track.chat, Some(plan))).await?;
+                    for (seq, request) in delivery.requests {
+                        match request {
+                            stream::RequestUpdate::Opened { key, method, params } => {
+                                if let Some(frame) = store.open_request(&delivery.track, seq, &key, method, &params)? {
+                                    if method == "exitPlanMode" {
+                                        let plan = params["toolInput"]["plan"].as_str().ok_or("Missing Codex proposal")?;
+                                        send(&mut socket, crate::domain::wire::plan_state(&delivery.track.chat, Some(plan))).await?;
+                                    }
+                                    send(&mut socket, frame).await?;
                                 }
-                                send(&mut socket, frame).await?;
+                            }
+                            stream::RequestUpdate::Answered(key) => {
+                                store.close_request(&delivery.track, &key)?;
                             }
                         }
-                        Some(stream::RequestUpdate::Answered(key)) => {
-                            store.close_request(&delivery.track, &key)?;
-                        }
-                        None => {}
                     }
                     for frame in delivery.frames { send(&mut socket, frame).await?; }
                     store.delivered(&delivery.track, delivery.seq, delivery.finished)?;
                 }
                 if delivery.finished {
-                    active.remove(&(delivery.track.chat, delivery.track.turn));
+                    let key = (delivery.track.chat, delivery.track.turn);
+                    active.remove(&key);
+                    ready.extend(deferred.remove(&key));
                 }
             }
         }

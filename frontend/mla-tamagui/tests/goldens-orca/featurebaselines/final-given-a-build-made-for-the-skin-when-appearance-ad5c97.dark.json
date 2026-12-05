@@ -21,12 +21,15 @@
       "AppearanceSettingsScreen-Design",
       "AppearanceSettingsScreen-DesignLabel",
       "AppearanceSettingsScreen-DesignName",
+      "AppearanceSettingsScreen-SkinControl",
+      "AppearanceSettingsScreen-SkinControl-tamagui",
+      "AppearanceSettingsScreen-SkinControl-orca",
       "AppearanceSettingsScreen-DesignHint"
     ],
-    "text": "Appearance\nDesign\nOrca\nThe design is part of the build: App is this app's own look, Orca mirrors the Orca app. Another design is another build of the app."
+    "text": "Appearance\nDesign\nOrca\nApp\nOrca\nSwitching the design restarts the app into that skin: App is this app’s own look, Orca mirrors the Orca app."
   },
   "timings": {
-    "render_ms": 194
+    "render_ms": 200
   },
   "name": "featurebaselines/final-given-a-build-made-for-the-skin-when-appearance-ad5c97.dark",
   "image": {

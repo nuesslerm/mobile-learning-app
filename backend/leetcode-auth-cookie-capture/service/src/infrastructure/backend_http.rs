@@ -1,3 +1,4 @@
+use service_kit::outbound::TracedSend;
 use async_trait::async_trait;
 use capture_core::application::ports::{Backend, PortError, Registration};
 use reqwest::{Client, StatusCode};
@@ -24,7 +25,7 @@ impl Backend for HttpBackend {
             .client
             .post(format!("{}/api/leetcode/login-session", self.base_url))
             .header("X-Admin-Secret", self.admin_secret.expose_secret())
-            .send()
+            .traced_internal()
             .await
             .map_err(|e| PortError::new(e.to_string()))?;
         let status = response.status();
@@ -43,7 +44,7 @@ impl Backend for HttpBackend {
             .post(format!("{}/api/leetcode/session", self.base_url))
             .header("X-Admin-Secret", self.admin_secret.expose_secret())
             .json(&json!({ "cookie": cookie }))
-            .send()
+            .traced_internal()
             .await
             .map_err(|e| PortError::new(e.to_string()))?;
         if response.status().is_success() {

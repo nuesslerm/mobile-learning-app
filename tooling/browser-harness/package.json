@@ -13,10 +13,11 @@
     "test:unit": "vitest run"
   },
   "dependencies": {
+    "@lib/device-frame": "workspace:*",
+    "@tooling/device-frame-ui": "workspace:*",
     "react": "catalog:",
-    "react-dom": "catalog:",
     "react-device-frameset": "catalog:",
-    "@tooling/device-frame-ui": "workspace:*"
+    "react-dom": "catalog:"
   },
   "devDependencies": {
     "@typescript/native": "catalog:",

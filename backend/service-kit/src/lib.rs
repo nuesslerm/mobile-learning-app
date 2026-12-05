@@ -12,6 +12,8 @@ pub use telemetry::redact;
 pub use infrastructure::{blackbox};
 #[cfg(feature = "e2e")]
 pub use infrastructure::{e2e};
+#[cfg(feature = "outbound")]
+pub use infrastructure::outbound;
 pub use infrastructure::{heartbeat, secrets, shutdown, trace};
 #[cfg(feature = "rate-limit")]
 pub use infrastructure::{rate_limit};

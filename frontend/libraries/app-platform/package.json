@@ -19,7 +19,9 @@
     "./crashHandlerBoot": "./src/adapters/crashHandlerBoot.ts"
   },
   "dependencies": {
-    "@lib/logging": "workspace:*"
+    "@lib/effects": "workspace:*",
+    "@lib/logging": "workspace:*",
+    "@lib/tracing": "workspace:*"
   },
   "devDependencies": {
     "@typescript/native": "catalog:",

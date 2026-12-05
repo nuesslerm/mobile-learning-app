@@ -84,9 +84,9 @@ fn wf_lists_the_tools_with_a_login_names_them_for_an_unknown_one_and_refuses_the
     // Then every tool with an auth descriptor is printed in registry order with its login mode and the vault key it lands in, the unknown one names them, and the flag is refused
     assert_eq!(
         (list.exit_code, list.stdout.as_str()),
-        (0, "claude: link, vault CLAUDE_CODE_OAUTH_TOKEN\ncodex: link, vault CODEX_OAUTH_JSON_B64\ncodex-ci: link, vault CODEX_CI_OAUTH_JSON_B64\nopencode: vnc\ngemini: vnc\ngcloud: vnc, vault GCLOUD_DRIVE_CREDENTIALS_DB_B64\nleetcode: vnc\n")
+        (0, "claude: link, vault CLAUDE_CODE_OAUTH_TOKEN\ncodex: link, vault CODEX_OAUTH_JSON_B64\ncodex-ci: link, vault CODEX_CI_OAUTH_JSON_B64\nopencode: vnc\ngemini: vnc\ngcloud: vnc, vault GCLOUD_DRIVE_CREDENTIALS_DB_B64\nleetcode: vnc\nmobbin: vnc\n")
     );
-    assert_eq!((unknown.exit_code, unknown.stderr.as_str()), (1, "Unknown tool: nope\nKnown tools: claude, codex, codex-ci, opencode, gemini, gcloud, leetcode\n"));
+    assert_eq!((unknown.exit_code, unknown.stderr.as_str()), (1, "Unknown tool: nope\nKnown tools: claude, codex, codex-ci, opencode, gemini, gcloud, leetcode, mobbin\n"));
     assert!(retired.exit_code == 2 && retired.stderr.contains("--remote was removed") && d.server.requests().is_empty(), "{}", retired.stderr);
 }
 
@@ -303,6 +303,8 @@ fn the_listener_admits_only_the_owner_starts_and_reuses_sessions_and_gates_the_v
     let page = l.gate(&format!("/?t={token}"), &[]);
     let by_cookie = l.gate("/frame", &[("cookie", &format!("vnc_auth_t={token}"))]);
     let elsewhere = l.gate(&format!("/?t={token}"), &[]);
+    let keyboard = l.gate(&format!("/keyboard.js?t={token}"), &[]);
+    let keyboard_refused = l.gate("/keyboard.js", &[]).status;
     // Then every route is 403 without it; with it the viewer is served with an HttpOnly cookie that alone opens it again
     assert_eq!(refused, [403, 403, 403, 403]);
     assert_eq!((page.status, page.header("content-type")), (200, Some("text/html; charset=utf-8")));
@@ -310,6 +312,9 @@ fn the_listener_admits_only_the_owner_starts_and_reuses_sessions_and_gates_the_v
     assert_eq!(page.header("set-cookie"), Some(format!("vnc_auth_t={token}; HttpOnly; Path=/; SameSite=Lax").as_str()));
     assert_eq!(by_cookie.status, 503, "past the gate, and there is no browser yet");
     assert_eq!(elsewhere.status, 200);
+    assert!(page.text().contains("src=\"/keyboard.js\"") && page.text().contains("id=\"mockkb\""), "the viewer loads the shared keyboard");
+    assert_eq!((keyboard_refused, keyboard.status, keyboard.header("content-type")), (403, 200, Some("text/javascript; charset=utf-8")));
+    assert!(keyboard.text().contains("MockKeyboard"), "the keyboard route serves the bundle");
 
     // When a frame, a tap, garbage, an unknown event and an unknown route are asked for with no browser running
     let input = |body: &str| fetch(l.gate, "POST", &format!("/input?t={token}"), &[], Some(body)).status;

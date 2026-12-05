@@ -11,7 +11,5 @@
 export { TamilCourseScreen } from './ui/TamilCourseScreen';
 export { TamilReviewScreen } from './ui/TamilReviewScreen';
 export { TamilWriteScreen } from './ui/TamilWriteScreen';
-export { TamilTracksScreen } from './ui/TamilTracksScreen';
-export { TamilTrackScreen } from './ui/TamilTrackScreen';
 
 export { tamilPageParams } from './di/pageParams';

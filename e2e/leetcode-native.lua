@@ -119,7 +119,7 @@ cases.resume = function()
   visible("AlgorithmsResume")
 end
 local function enable_list_setting(id)
-  open("/blind75", "LeetcodeListMenuButton(Compact)?")
+  open("/leetcode/settings", "LeetcodeListSettingsScreen")
   local screen = device:get_device_state("screen")
   local x, y = math.floor(screen.width*.5), math.floor(screen.height*.52)
   local step = math.floor(screen.height*.18)

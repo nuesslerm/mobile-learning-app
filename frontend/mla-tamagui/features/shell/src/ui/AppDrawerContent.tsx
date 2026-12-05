@@ -7,7 +7,7 @@ import {
   useDrawerStatus,
   type DrawerContentComponentProps,
 } from 'expo-router/drawer';
-import { router, usePathname } from 'expo-router';
+import { router, usePathname, type Href } from 'expo-router';
 import { memo, useCallback, useRef } from 'react';
 import { AccessibilityInfo, findNodeHandle, Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -22,6 +22,12 @@ const DESTINATIONS = [
     href: '/showcase',
     icon: 'palette',
     testID: 'DrawerItemShowcase',
+  },
+  {
+    label: 'DS golden tests',
+    href: '/ds-golden-tests',
+    icon: 'image',
+    testID: 'DrawerItemDsGoldenTests',
   },
   {
     label: 'Coding agent',
@@ -85,7 +91,7 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
 
   const goTo = useCallback((href: string, alreadyThere: boolean) => {
     navigation.closeDrawer();
-    if (!alreadyThere) router.push(href);
+    if (!alreadyThere) router.push(href as Href);
   }, [navigation]);
   const codingAgentActive = pathname === '/coding-agent';
   const openCodingAgent = useCallback(() => goTo('/coding-agent', codingAgentActive), [codingAgentActive, goTo]);
@@ -149,10 +155,10 @@ const DrawerRow = memo(function DrawerRow({ href, icon, label, testID, open, sel
       onPress={() => onSelect(href, alreadyThere)}
       style={(state) => {
         const hovered = 'hovered' in state && state.hovered === true;
-        return [styles.row, { backgroundColor: state.pressed ? colors.translucentFill : selected || hovered ? colors.bgRaised : 'transparent' }];
+        return [styles.row, { backgroundColor: state.pressed ? colors.fillStrong : selected || hovered ? colors.bgRaised : 'transparent' }];
       }}
     >
-      <Icon name={icon} size={19} />
+      <Icon name={icon} size={19} color={colors.textPrimary} />
       <Text testID={`${testID}Label`}>{label}</Text>
     </Pressable>
   );
@@ -173,8 +179,9 @@ const DrawerFooter = memo(function DrawerFooter({
 }) {
   const { bottom } = useSafeAreaInsets();
   const { colors } = useSkinTheme();
+  const footerBottom = Platform.OS === 'android' ? Math.max(28, bottom + 12) : Math.max(28, bottom - 5);
   return (
-    <View testID="AppDrawerFooter" style={[styles.footer, { paddingBottom: Math.max(28, bottom - 5) }]}>
+    <View testID="AppDrawerFooter" style={[styles.footer, { paddingBottom: footerBottom }]}>
       <Pressable
         ref={accountButton}
         testID="AppDrawerAccount"

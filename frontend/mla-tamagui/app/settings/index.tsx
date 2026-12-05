@@ -1,1 +1,1 @@
-export { default } from '@feature/settings/routes/index';
+export { default } from '@feature/shell/routes/settings/index';

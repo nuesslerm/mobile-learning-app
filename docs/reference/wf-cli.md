@@ -13,6 +13,11 @@ android                      The Android harness: the CI emulator, driven over a
   test                       Runs one Lua script against the Android device (adb by --device, ANDROID_SERI
   start-device               Boots the SDK emulator as a local process at serial emulator-5554 and waits fo
   stop-device                Kills the local emulator process.
+buoy                         Buoy's device and app tools from the shell: tools, call, devices, doctor
+  call                       Call one Buoy tool and print one JSON line
+  devices                    The apps Buoy sees
+  doctor                     What buoy_doctor reports
+  tools                      List the tools the Buoy server offers
 browser                      The browser harness: Chromium framed as a phone, driven through the browser daem
   check-taps                 A post-run check that every tap in a recording's input log (default <video>.inpu
   debug-eval                 Evaluates an expression in the paused top frame; a throw fails (exit 1). Browser
@@ -46,6 +51,8 @@ exec                         The executor of an rca workspace: attaches a direct
 flow                         The flow harness: vitest over the app's *.flow.test.tsx (harness doubles, jsdom)
   goldens                    The flow harness's golden pass, with no device (`wf flow run` calls it after vite
   run                        Runs the flow tests of frontend/<app> (vitest, vitest.flow.config.ts, --configLo
+fuzzer                       Observe and exercise a fixture using its platform harness
+  probe                      Read the hierarchy before and after an optional tap
 log                          Emit structured log lines to BetterStack (`wf log emit`, also shipped as the sta
   emit                       Emit one structured log line to BetterStack; prints {"sent":...} and always exit
 agent-config                 The .agents/ contract rendered into every tool's config
@@ -612,7 +619,7 @@ screens: [{id, label, viewport: {width, height}, dpr, ...}]}
 
 The screen's elements as JSON (Maestro's `maestro hierarchy`), so an agent can write a selector: every on-screen element with a test id, an accessibility label, its own text or a field value, the app page first, then its same-origin frames (the editor's web view), at most 500. Bounds are clipped to the screen; text is a field's value for an input. Every failed wait writes the same dump as evidence.
 
-Usage: `wf browser hierarchy [--device N] [--interactive] [--diff]`
+Usage: `wf browser hierarchy [--device N] [--interactive] [--diff] [--markup]`
 
 Examples:
 
@@ -620,12 +627,13 @@ Examples:
 wf browser hierarchy
 wf browser hierarchy --device code
 wf browser hierarchy --interactive --diff
+wf browser hierarchy --markup
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf browser hierarchy [--device N] [--interactive] [--diff]
+Usage: wf browser hierarchy [--device N] [--interactive] [--diff] [--markup]
 
 The screen's elements as JSON (Maestro's `maestro hierarchy`), so an agent can write a selector: every on-screen element
 with a test id, an accessibility label, its own text or a field value, the app page first, then its same-origin frames
@@ -640,6 +648,10 @@ unnamed controls, with a test id when available. Result: {platform, scope, eleme
 `--diff` compares with the previous diff read for this device and scope. Its first read establishes the baseline. It ignores
 bounds changes and reports visible elements or, with `--interactive`, accessibility controls.
 Result: {platform, scope, baseline, added, removed, changed: [{before, after}]}.
+
+Use --markup for a bounded HTML fragment on each visible DOM element. The
+fragment contains the opening tag and selector attributes. The visible DOM
+view with markup omits form field values.
 ```
 
 </details>
@@ -1129,10 +1141,14 @@ list, and one entry names one store by its URL scheme:
                                    credential
   dav+https://host:port/o/         the bearer server of `wf bucket serve`
                                    (BLOB_DAV_READ_TOKEN, BLOB_DAV_WRITE_TOKEN)
-  s3://bucket/prefix?endpoint=https://host&region=R&path_style=1&conditional=0
+  s3://bucket/prefix?endpoint=https://host&region=R&path_style=1&conditional=0&credential=r2|b2
                                    Cloudflare R2, Hetzner Object Storage, B2, AWS,
                                    MinIO, over SigV4 (BLOB_S3_READ_CREDENTIAL and
-                                   BLOB_S3_WRITE_CREDENTIAL, each ACCESS_KEY_ID:SECRET_ACCESS_KEY)
+                                   BLOB_S3_WRITE_CREDENTIAL, each ACCESS_KEY_ID:SECRET_ACCESS_KEY).
+                                   credential=r2 or credential=b2 gives that entry its own pair
+                                   (BLOB_S3_{READ,WRITE}_CREDENTIAL_{R2,B2}), so one list can mix accounts
+  azure://account/container/prefix an Azure Blob container, signed with the token of the signed-in
+                                   `az` CLI (`azure/login` in CI); no key is stored
   file:///dir                      a directory on this machine
 A credential is never part of a URL (one that is gets the entry refused) and never
 printed. region defaults to auto; path_style=1 puts the bucket in the path instead
@@ -1140,8 +1156,12 @@ of the host name; plain http is accepted only for a loopback host.
 With several entries every one is a real member: a read tries them in order and
 returns the first hit, a write goes to every one. The write list names the same
 stores in the same order as the read list, and it resolves only where a write is
-allowed (a push to dev). It is not a fallback chain: a declared store that is
-unreachable is an error that names it, and `wf ci preflight` fails on it.
+allowed (a push to dev). A store that fails is passed over: a read comes from the
+stores that answer, a write counts when any store took it, and a store that fails
+five calls in a row is left out for the rest of the run (one stderr line says so).
+Only when no store answers is it an error, and that error names the store. A list
+of one store therefore fails as before. `wf ci preflight` probes each store and
+fails only when none answers; with some down it warns and names them.
 An entry written with a leading - (`-s3://b/p?endpoint=https://host`) is disabled,
 which is the same as not declared: nothing contacts it. A list whose entries are
 all disabled declares no store, which is what WF_BLOB_CACHE=off means. With
@@ -1823,6 +1843,7 @@ Commands:
                        findings and their next steps; never fails a push.
   timings [options]    What a run's jobs and steps took; --send makes them gauges.
   progress [options]   A running run: the jobs not done, their step and time.
+  cost         What the build-cache providers (Azure, R2, B2) cost this month, as one JSON line
   cache-health [options]
                        Fail the run when a cache layer degraded, lost or
                        refused a write.
@@ -2369,6 +2390,44 @@ Options:
 
 </details>
 
+### `wf ci cost`
+
+What the build-cache providers (Azure, R2, B2) cost this month, as one JSON line.
+
+Usage: `wf ci cost`
+
+Examples:
+
+```sh
+wf ci cost
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf ci cost
+
+What the three build-cache providers cost this month, as one JSON line:
+{ok, schemaVersion, generatedAt, providers: [{provider, ok, source, currency,
+spend, storedBytes, egressBytes, freeTier}]}. The CI dashboard publishes it
+beside metrics.v1.json.
+
+  azure   the billed amount of Cost Management for the cache's resource group
+          (needs `az` signed in with Cost Management Reader), and the storage
+          account's egress and size.
+  r2      Cloudflare's own usage (GraphQL analytics) priced at list price above
+          the free tier (10 GB, 1M Class A, 10M Class B). Needs
+          CLOUDFLARE_COST_READ_TOKEN (Account Analytics Read).
+  b2      the bucket's size priced at $6 a TB-month above 10 GB; Backblaze has no
+          billing API, so the source says `estimate`. Needs
+          BLOB_S3_READ_CREDENTIAL_B2.
+
+A provider that cannot be read reports ok false with its reason. The exit code is
+always 0.
+```
+
+</details>
+
 ### `wf ci cache-health`
 
 Fail the run when a cache layer degraded, lost or refused a write.
@@ -2806,7 +2865,7 @@ Requires Python 3.11 or newer.
 
 ## device commands
 
-The device verbs of `wf browser` and `wf android`, Maestro's commands in kebab-case, generated from the command table (`clis/harness-core/src/infrastructure/device/device_api.rs`): `wf <noun> <verb> --help` prints one in full, `wf <noun> test --api` the Lua side (`--json` the table itself). Each prints one JSON line: `{ok, command, platform, device, ms, result}` and exit 0; a failure `{ok:false, error, evidence, verdict, met_after_ms, next}` and exit 1; a usage error exit 2; an Android lease conflict exit 3. The browser's own verbs (devices, hierarchy, check-taps, the debugger, the tailnet and the daemon) are under [browser](#browser), Android's (devices, hierarchy, lease, adb) under [android](#android).
+The device verbs of `wf browser` and `wf android`, Maestro's commands in kebab-case, generated from the command table (`clis/device-api/src/domain/device_api.rs`): `wf <noun> <verb> --help` prints one in full, `wf <noun> test --api` the Lua side (`--json` the table itself). Each prints one JSON line: `{ok, command, platform, device, ms, result}` and exit 0; a failure `{ok:false, error, evidence, verdict, met_after_ms, next}` and exit 1; a usage error exit 2; an Android lease conflict exit 3. The browser's own verbs (devices, hierarchy, check-taps, the debugger, the tailnet and the daemon) are under [browser](#browser), Android's (devices, hierarchy, lease, adb) under [android](#android).
 
 | Verb | Maestro | Platforms | Result |
 |---|---|---|---|
@@ -3032,6 +3091,168 @@ Output: {"ok","scheme","report","counts":{match,updated,mismatch,missing,errors}
 ```
 
 </details>
+
+## fuzzer
+
+### `wf fuzzer`
+
+Run from the checkout. The driver uses the existing platform harness verbs and
+returns structured UI observations. The iOS and Android fixtures must already
+be provisioned.
+
+```sh
+wf fuzzer probe --platform ios --device "$SIMULATOR_UDID" --ios-driver appium --tap-text '^Options$'
+```
+
+```text
+Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
+       wf fuzzer test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
+
+Observe a fixture through a platform harness. Optionally open its URL and tap
+one element, then observe again. The result is one JSON object with the
+fuzzer-probe/1 schema and the native harness observations.
+
+Explore uses MiniMax through OpenCode to choose one visible control from
+the approved labels. It reports the chosen action and the result using
+fuzzer-explore/1. Set MINIMAX_API_KEY in the process environment.
+
+Record saves a verified segment from a JSON plan. Replay looks up that segment
+by fixture, platform, starting checkpoint and feature. Provision the fixture
+at the requested checkpoint before replay. Replay checks that the starting
+and ending landmarks settle. It reports deviations when an action fails or
+the destination differs. An approved recovery can save a separate candidate.
+
+Completion plans can combine current UI landmarks, Mimic HTTP evidence,
+fixture mock calls, named Orca spans and state projections with all or any. Record indexes
+validated command names, and replay can search by command.
+
+Test runs the catalog's cases for the named feature. It replays verified
+segments first and uses the text planner for uncovered cases. New paths
+are promoted after verification in a fresh fixture. Each case reports
+replayed, passed-with-assistance, or condition-unmet.
+
+Options:
+  --device NAME       Attach to a provisioned device or browser session.
+                      Browser creates and closes a disposable session when omitted.
+  --ios-driver NAME   Select appium or idb for iOS.
+  --open URL          Open the fixture URL before observation.
+  --tap-id PATTERN    Tap by test ID.
+  --tap-text PATTERN  Tap by text or accessibility label.
+  --goal TEXT         Describe what to reach with explore.
+  --candidate-text T  Approve one visible label for explore. Repeat for more.
+  --store DIRECTORY   Path store for record and replay.
+  --fixture NAME      Fixture identity for record and replay.
+  --feature NAME      Feature reached by the segment.
+  --command NAME      Find the shortest verified replay for an observed command.
+  --plan FILE         JSON recording plan with start and steps.
+  --checkpoint NAME   Starting screen to use for replay.
+  --recover-with-text T  Approve one visible label for replay recovery. Repeat for more.
+  --validate FILE      JSON completion plan and fixture evidence sources.
+  --catalog FILE       Feature catalog for test (default fuzzer-features.json).
+```
+
+Record a segment by naming its starting screen, selectors and destination
+landmarks. The replay starts from the named checkpoint.
+
+```json
+{
+  "start": {"screen": "workspace-list", "visible": [{"id": "new-workspace"}]},
+  "steps": [
+    {
+      "tap": {"id": "new-workspace"},
+      "arrive": {"screen": "workspace-picker", "visible": [{"id": "workspace-options"}]}
+    }
+  ]
+}
+```
+
+```sh
+wf fuzzer record --platform browser --device fixture --store .context/paths --fixture browser-fixture --feature picker --plan .context/picker.json
+wf fuzzer replay --platform browser --device fixture --store .context/paths --fixture browser-fixture --feature picker --checkpoint workspace-list
+```
+
+Completion plans combine `all` and `any` groups with `visible`, `http`,
+`mock`, `rpc` and `state` checks. Source paths are relative to the plan file.
+Run Mimic with a fixture-owned `--trace` JSONL stream and match the route
+and optional query key as they appear in the sanitized trace. Mock events
+carry `kind: "mock"`, `name` and the fixture's `runId`. For Orca RPCs,
+write the local OTLP trace batches as JSONL and match the method name.
+The runner reads evidence appended after opening the fixture and excludes
+RPC spans started before the run window. When a background call shares
+an HTTP route, include a query key that identifies the expected fixture action.
+
+```json
+{
+  "sources": {"mimic": "traffic.jsonl", "fixture": "mock.jsonl"},
+  "runId": "workspace-fixture-run",
+  "conditions": {"all": [
+    {"visible": {"text": "^Branch name$"}},
+    {"http": {"source": "mimic", "method": "GET", "route": "/health", "status": 200, "queryKey": "format"}},
+    {"mock": {"source": "fixture", "name": "fixture.created"}}
+  ]}
+}
+```
+
+A successful `rpc` condition indexes the recorded segment by method. Use
+`wf fuzzer replay --command worktree.prefetchCreateBase` with the fixture,
+platform, checkpoint and store to replay the shortest verified segment for
+that command.
+
+A `state` check compares the requested fields of the latest projection
+with the matching `runId` and projection name. Supply `before` and `after`
+to check a transition, or just `after` to check the resulting state. The
+LeetCode console fixture uses the exported Zod schemas in
+`features/leetcode/testing/consoleCasesProjection.ts` to publish a
+versioned receipt from the Zustand store. It projects the problem ID, the
+custom case IDs and the selected case ID. The flow can write JSONL evidence
+when run with `WF_FUZZER_STATE_FILE` and `WF_FUZZER_RUN_ID`.
+
+```json
+{
+  "sources": {"console": "state.jsonl"},
+  "runId": "console-fixture",
+  "conditions": {"state": {
+    "source": "console",
+    "projection": "leetcode.console-cases/1",
+    "before": {"selectedCaseId": "bundled:2"},
+    "after": {"customCaseIds": ["custom:0"], "selectedCaseId": "custom:0"}
+  }}
+}
+```
+
+Run cases by the feature goal in a fixture catalog. The optional
+`--open` URL places a fresh harness session at the case's starting screen.
+The catalog names the fixture and cases, defines start and destination
+landmarks, and lists the controls the text planner can use.
+
+```sh
+wf fuzzer test feature "open worktree options" --platform browser --open "$FIXTURE_URL" --store .context/paths --catalog .context/fuzzer-features.json
+```
+
+```json
+{
+  "features": {
+    "open worktree options": {
+      "fixture": "workspace-fixture",
+      "cases": [
+        {
+          "name": "workspace picker",
+          "goal": "Open the workspace picker and expand Options.",
+          "start": {"screen": "workspace-list", "visible": [{"text": "^New workspace$"}]},
+          "end": {"screen": "workspace-options", "visible": [{"text": "^Branch name$"}]},
+          "approved": ["New workspace", "Options", "Advanced options"]
+        }
+      ]
+    }
+  }
+}
+```
+
+A case can include a `validate` completion plan relative to the catalog
+and a `maxActions` limit. A new path is saved as a candidate and verified
+in a fresh fixture before it is saved for later replay. When a saved path
+diverges, the result records the first failed action and its recovery.
+The run evaluates every case and exits 1 if any condition remains unmet.
 
 ## ios
 
@@ -3311,6 +3532,184 @@ Options:
 
 </details>
 
+### `wf buoy`
+
+Buoy's device and app tools from the shell, with no MCP client in between: it starts the pinned Buoy MCP server, calls one tool and prints one JSON line.
+
+Usage: `wf buoy [options] [command]`
+
+Examples:
+
+```sh
+wf buoy devices
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf buoy [options] [command]
+
+Buoy's device and app tools from the shell, with no MCP client in between: it
+starts the pinned Buoy MCP server, calls one tool and prints one JSON line.
+Steps and open items: docs/runbooks/buoy.md
+
+Options:
+  -h, --help                  display help for command
+
+Commands:
+  tools [options]             List the tools the Buoy server offers.
+  call [options] <tool> [arguments]
+                              Call one tool with its arguments as one JSON
+                              object (list_devices, run_flow, screen_recording).
+  devices [options]           Shorthand for `call list_devices`.
+  doctor [options]            Shorthand for `call buoy_doctor`.
+  help [command]              display help for command
+```
+
+</details>
+
+### `wf buoy tools`
+
+List the tools the pinned Buoy MCP server offers, each with the first line of its description.
+
+Usage: `wf buoy tools [options]`
+
+| Option | Meaning |
+|---|---|
+| `--wait-ms <ms>` | pause after the server starts, before the request (default: "6000") |
+| `--timeout-ms <ms>` | how long to wait for the answer (default: "120000") |
+
+Examples:
+
+```sh
+wf buoy tools
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf buoy tools [options]
+
+List the tools the pinned Buoy MCP server offers, each with the first line of
+its description. Prints {ok, command, tool, ms, result:{count, tools}}.
+
+Options:
+  --wait-ms <ms>     pause after the server starts, before the request
+                     (default: "6000")
+  --timeout-ms <ms>  how long to wait for the answer (default: "120000")
+  -h, --help         display help for command
+```
+
+</details>
+
+### `wf buoy call`
+
+Call one Buoy tool and print {ok, command, tool, ms, result}; the arguments are one JSON object.
+
+Usage: `wf buoy call [options] <tool> [arguments]`
+
+| Option | Meaning |
+|---|---|
+| `--wait-ms <ms>` | pause after the server starts, before the request (default: "6000") |
+| `--timeout-ms <ms>` | how long to wait for the answer (default: "120000") |
+
+Examples:
+
+```sh
+wf buoy call list_devices
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf buoy call [options] <tool> [arguments]
+
+Call one Buoy tool and print {ok, command, tool, ms, result}. The result is the
+tool's own JSON; text the server adds beside it comes back as `notices`. The
+arguments are one JSON object, e.g. wf buoy call run_flow '{"steps":[...]}'.
+It exits 1 with the server's message when the tool fails or does not answer.
+
+The server is started from the app's folder (frontend/mla-tamagui), where it
+reads EXPO_PUBLIC_BUOY_KEY from its environment or .env.local, and the
+`--wait-ms` pause gives it time to admit the account before the request.
+
+Options:
+  --wait-ms <ms>     pause after the server starts, before the request
+                     (default: "6000")
+  --timeout-ms <ms>  how long to wait for the answer (default: "120000")
+  -h, --help         display help for command
+```
+
+</details>
+
+### `wf buoy devices`
+
+The apps Buoy sees, as `wf buoy call list_devices` prints them.
+
+Usage: `wf buoy devices [options]`
+
+| Option | Meaning |
+|---|---|
+| `--wait-ms <ms>` | pause after the server starts, before the request (default: "6000") |
+| `--timeout-ms <ms>` | how long to wait for the answer (default: "120000") |
+
+Examples:
+
+```sh
+wf buoy devices
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf buoy devices [options]
+
+The apps Buoy sees, as `wf buoy call list_devices` prints them.
+
+Options:
+  --wait-ms <ms>     pause after the server starts, before the request
+                     (default: "6000")
+  --timeout-ms <ms>  how long to wait for the answer (default: "120000")
+  -h, --help         display help for command
+```
+
+</details>
+
+### `wf buoy doctor`
+
+What `buoy_doctor` reports: versions, the broker, whether an account was admitted, the apps and phones, and the Desktop log.
+
+Usage: `wf buoy doctor [options]`
+
+| Option | Meaning |
+|---|---|
+| `--wait-ms <ms>` | pause after the server starts, before the request (default: "6000") |
+| `--timeout-ms <ms>` | how long to wait for the answer (default: "120000") |
+
+Examples:
+
+```sh
+wf buoy doctor
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf buoy doctor [options]
+
+What `buoy_doctor` reports: versions, the broker, whether an account was
+admitted, the apps and phones, and the Desktop log. Start here when `devices`
+is empty.
+
+Options:
+  --wait-ms <ms>     pause after the server starts, before the request
+                     (default: "6000")
+  --timeout-ms <ms>  how long to wait for the answer (default: "120000")
+  -h, --help         display help for command
+```
+
+</details>
+
 ### `wf log`
 
 Emit structured log lines to BetterStack (`wf log emit`, also shipped as the static `logger` binary)
@@ -3390,7 +3789,10 @@ Run the render-budget and unmount leak flow tests from the app and its feature p
 
 ```text
 wf perf renders [--skin tamagui|orca] [--json]
+wf perf renders --journey tamil-review [--skin tamagui|orca] [--out <report.json>] [--json]
 ```
+
+Tamil Review uses the same flow benchmark locally and in CI. The artifact records open and Reveal counts and breaks pointer input into hover, press, release and leave.
 
 ### `wf perf frames`
 
@@ -3415,15 +3817,30 @@ The iOS journey measures captured-frame cadence using the harness recording and 
 
 ### `wf perf history`
 
-Successful Tamil Review benchmarks write individual samples, summaries and memory series to `APP_FRAME_METRICS` in `.performance/history.sqlite` locally and to the job ledger in CI. Set `WF_PERFORMANCE_DB` to select a local file or `off` to disable collection. Set `WF_FRAME_PROFILE` to a stable name for a specific machine and simulator configuration.
+Successful Tamil Review benchmarks write individual samples, summaries and memory series to `APP_FRAME_METRICS` in `clis/app-bench/history.sqlite` locally and to the job ledger in CI. The span receiver of `wf --performance` writes the same file. The first run carries rows of the former `.performance/history.sqlite` over and renames it `.migrated`. Set `WF_PERFORMANCE_DB` to select a local file or `off` to disable collection. Set `WF_FRAME_PROFILE` to a stable name for a specific machine and simulator configuration.
 
 ```sh
 wf perf history --sync
 wf perf history --import path/to/frames.json
-sqlite3 .performance/history.sqlite 'SELECT SOURCE, PLATFORM, METRIC, RECORDED_AT, MEDIAN FROM APP_FRAME_METRICS ORDER BY RECORDED_AT'
+sqlite3 clis/app-bench/history.sqlite 'SELECT SOURCE, PLATFORM, METRIC, RECORDED_AT, MEDIAN FROM APP_FRAME_METRICS ORDER BY RECORDED_AT'
 ```
 
 `--sync` uses authenticated `gh` to import recent retained CI artifacts. With the CI ledger key available, `wf perf history --share` adds local measurements to the shared CI ledger. CI's performance section shows the latest medians and deltas for each profile and up to two charts for comparable frame timing and memory series.
+
+### `wf test run --performance --serve`
+
+Runs the OTLP receiver of `wf --performance` until interrupted, for an app on a phone or simulator to export spans to; each session is one `app-session` run in the local database. `--host` (default `127.0.0.1`) and `--port` (default 4318) choose the address. It prints one JSON line with the endpoint. See `docs/runbooks/performance-traces.md`.
+
+### `wf perf seal`
+
+`wf perf seal install` registers a git clean/smudge filter in this repository and routes `clis/app-bench/history.sqlite` through it in `.gitattributes`. The working tree keeps the plain database, and git stores it sealed with XChaCha20-Poly1305 under `CI_DB_KEY`. The same database always seals to the same bytes, so an unchanged file never shows as modified. A commit stops when the key is missing, so the plain file is never committed. A checkout without the key leaves the file sealed and warns.
+
+```sh
+wf perf seal install
+wf perf seal install --path other.sqlite --wf /path/to/wf
+```
+
+`clean` and `smudge` are the filter's two steps, reading stdin and writing stdout.
 
 ## bench
 
@@ -4470,6 +4887,8 @@ Commands:
   electron conductor prepare <fixture-dir>  Prepare a private copy of pinned Conductor Desktop
   electron conductor run <mode> <fixture-dir> <script.lua>  Drive the fixture through the browser harness
   proxy [options] --upstream <url> --out <file>  Observe the native T3 mobile app against its own server
+  setup [--service <name>]        Install both macOS proxy helpers with one administrator authorization
+  proxy setup [--service <name>]  Install the scoped macOS managed simulator proxy helper
   proxy record [options] --set <dir> --upstream <url>  Record a client against its server as a replayable cassette set
   proxy replay [options] <set>  Answer an unmodified client from a cassette set, with no server
   proxy restore [options]  Recover device settings after an interrupted Mimic run
@@ -5421,16 +5840,37 @@ once before recording. Requires Python 3.11 or later, Node 22.12 or later, and p
 Output (schema mimic-conductor/1): {ok, version, fixture, sha256} or {ok, error}.
 ```
 
+### `wf mimic conductor setup-transparent`
+
+```text
+Usage: wf mimic electron conductor setup-transparent [--noninteractive]
+
+Install or update the required macOS helper for Mimic's --transparent runs.
+Setup authorizes exactly the installed loopback helper for your macOS account.
+Use --noninteractive on a macOS CI runner with administrator access via sudo.
+```
+
+### `wf mimic electron conductor setup-transparent`
+
+```text
+Usage: wf mimic electron conductor setup-transparent [--noninteractive]
+
+Install or update the required macOS helper for Mimic's --transparent runs.
+Setup authorizes exactly the installed loopback helper for your macOS account.
+Use --noninteractive on a macOS CI runner with administrator access via sudo.
+```
+
 ### `wf mimic conductor run`
 
 ```text
 Usage: wf mimic electron conductor run <reference|replay|mapper> <fixture-dir> <script.lua>
        --out <new-dir> [--publish] [--offscreen] [--prepare-js <file>]
        [--set <cassette-dir>] [--listener 127.0.0.1:<port>]
-       [--journey-driver <executable>]
+       [--journey-driver <executable>] [--transparent]
        [--account-listener 127.0.0.1:<port>]
        [--record-set <cassette-dir>] [--mask <value=stand-in,...>]
-       [--reply-path <fixture-path=local-path,...>]
+       [--reply-path <fixture-path=local-path,...>] [--settle-ms <ms>]
+       [--startup-link <workspace-chat-url>]
 
 Run one browser harness script against the fixture renderer. Reference starts the
 vendor native server. Replay starts Mimic from the required --set. Mapper sends
@@ -5441,6 +5881,10 @@ with --task, --daemon-url, --cdp-endpoint and --out. Its report goes in the new 
 directory. Publish it after checking the observed outcome.
 --offscreen keeps the Electron window hidden while the browser harness drives
 and records the renderer. The result includes its paint evidence.
+--transparent uses a temporary macOS PF lease for record, replay or mapper.
+It requires the loopback helper installed by wf mimic conductor setup-transparent.
+--startup-link passes a copied Conductor workspace chat URL to the private
+fixture at startup. Prepare the fixture again if it predates the offscreen focus guard.
 --prepare-js evaluates the fixture script in the renderer before recording.
 The expression returns true when ready and false while the fixture loads.
 Reference mode with --record-set routes native traffic through Mimic. The
@@ -5450,6 +5894,7 @@ account API calls to --account-listener. Use this option with an account stub an
 synthetic account values in the disposable profile. During replay, --reply-path restores
 selected workspace paths in socket replies for local file reads. Use --mask for
 matching those local paths in requests. The saved cassette keeps the fixture paths.
+--settle-ms overrides the replay proxy quiet interval for held replies.
 
 Output (schema mimic-conductor/1): {ok, mode, cdpEndpoint, proxyListener,
   nativePort, accountListener?, report, exit, offscreen?, bundle?, replay?, recorded?, error?}. The private fixture persists.
@@ -5461,10 +5906,11 @@ Output (schema mimic-conductor/1): {ok, mode, cdpEndpoint, proxyListener,
 Usage: wf mimic electron conductor run <reference|replay|mapper> <fixture-dir> <script.lua>
        --out <new-dir> [--publish] [--offscreen] [--prepare-js <file>]
        [--set <cassette-dir>] [--listener 127.0.0.1:<port>]
-       [--journey-driver <executable>]
+       [--journey-driver <executable>] [--transparent]
        [--account-listener 127.0.0.1:<port>]
        [--record-set <cassette-dir>] [--mask <value=stand-in,...>]
-       [--reply-path <fixture-path=local-path,...>]
+       [--reply-path <fixture-path=local-path,...>] [--settle-ms <ms>]
+       [--startup-link <workspace-chat-url>]
 
 Run one browser harness script against the fixture renderer. Reference starts the
 vendor native server. Replay starts Mimic from the required --set. Mapper sends
@@ -5475,6 +5921,10 @@ with --task, --daemon-url, --cdp-endpoint and --out. Its report goes in the new 
 directory. Publish it after checking the observed outcome.
 --offscreen keeps the Electron window hidden while the browser harness drives
 and records the renderer. The result includes its paint evidence.
+--transparent uses a temporary macOS PF lease for record, replay or mapper.
+It requires the loopback helper installed by wf mimic conductor setup-transparent.
+--startup-link passes a copied Conductor workspace chat URL to the private
+fixture at startup. Prepare the fixture again if it predates the offscreen focus guard.
 --prepare-js evaluates the fixture script in the renderer before recording.
 The expression returns true when ready and false while the fixture loads.
 Reference mode with --record-set routes native traffic through Mimic. The
@@ -5484,6 +5934,7 @@ account API calls to --account-listener. Use this option with an account stub an
 synthetic account values in the disposable profile. During replay, --reply-path restores
 selected workspace paths in socket replies for local file reads. Use --mask for
 matching those local paths in requests. The saved cassette keeps the fixture paths.
+--settle-ms overrides the replay proxy quiet interval for held replies.
 
 Output (schema mimic-conductor/1): {ok, mode, cdpEndpoint, proxyListener,
   nativePort, accountListener?, report, exit, offscreen?, bundle?, replay?, recorded?, error?}. The private fixture persists.
@@ -5588,6 +6039,41 @@ Exit 0 clean, 1 a connection failed, 2 a usage or environment error.
 
 </details>
 
+### `wf mimic setup`
+
+```text
+Usage: wf mimic setup [--service <Mac network service>] [--noninteractive]
+
+Install the transparent desktop and managed simulator proxy helpers together
+on macOS with one administrator authorization. Subsequent capture and restore
+commands use their scoped helpers without a password prompt.
+
+The managed simulator helper defaults to wifi, the macOS Wi-Fi service.
+Use --service to select a custom macOS network service. On hosted macOS CI,
+pass --noninteractive when the runner already has sudo access.
+
+Output (schema mimic-setup/1): {ok, service, transparent, managed_proxy} or {ok: false, error}.
+```
+
+### `wf mimic proxy setup`
+
+```text
+Usage: wf mimic proxy setup [--service <Mac network service>] [--noninteractive]
+
+Install the managed simulator proxy helper on macOS. Setup needs administrator
+access once per Mac and authorized account. The default `wifi` selects the macOS
+Wi-Fi service. You can also pass a custom macOS network service name.
+The helper changes HTTP and HTTPS settings only on the selected network service.
+It accepts loopback proxy addresses and restores only its own protected snapshot.
+
+Use `--proxy-service wifi` for managed record, replay, and restore on Wi-Fi.
+For a custom service, use its name in setup and in those commands.
+These commands reuse the installed helper without asking for a password.
+On hosted macOS CI, use --noninteractive when the runner already has sudo access.
+
+Output (schema mimic-proxy-setup/1): {ok, service} or {ok: false, error}.
+```
+
 ### `wf mimic proxy record`
 
 Record a client against its server as a replayable cassette set
@@ -5676,6 +6162,7 @@ A new set recorded with --preset t3 gets [proxy.replay] ignore_keys =
 ["httpSnapshotFallback", "afterSequence"] in its mimic.toml (see
 `wf mimic proxy replay`).
 
+Run `wf mimic proxy setup --service <name>` once before a managed simulator session.
 The managed simulator session journals its previous proxy and trust before
 changing them. The proxy restores that state on exit or SIGTERM. If the
 process is killed, use `wf mimic proxy restore` with the same device and
@@ -5688,6 +6175,7 @@ with --listen and configure the phone's proxy manually.
 Options:
   --set <dir>             the cassette set to write
   --upstream <url>        the server to record (http://127.0.0.1:<port>)
+  --upstream-source <IP> bind outgoing connections to this loopback address
   --allow-host <host[:port]>,...  be an explicit proxy, and read these hosts only
   --device <UDID>        manage trust and proxy for this disposable simulator
   --proxy-service <name> with --device: Mac network service to change and restore
@@ -5794,6 +6282,7 @@ exits 1, and "mismatches" names the route or method, why, the request as
 received (credentials masked) and the nearest recording with its place in the
 cassette (interactions.jsonl:<line>, step <n>) and the fields that differ.
 
+Run `wf mimic proxy setup --service <name>` once before a managed simulator session.
 The managed simulator session journals its previous proxy and trust before
 changing them. The proxy restores that state on exit or SIGTERM. If the
 process is killed, use `wf mimic proxy restore` with the same device and
@@ -5839,7 +6328,8 @@ Usage: wf mimic proxy restore --device <UDID> --proxy-service <name> [--allow-ho
 Restore the HTTP and HTTPS proxy settings and CA trust from an interrupted
 managed simulator recording or replay. Use the same simulator, network
 service and XDG_STATE_HOME as the original run. On a developer Mac, specify
---allow-host-proxy. An active run holds the journal lock.
+--allow-host-proxy. Keep the helper installed for the configured network service.
+An active run holds the journal lock.
 
 Output (schema mimic-proxy-restore/1):
   {schema, ok, restored, device_session: {device, proxy_service}}

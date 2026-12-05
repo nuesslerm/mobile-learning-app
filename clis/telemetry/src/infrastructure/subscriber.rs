@@ -4,6 +4,7 @@
 
 use crate::infrastructure::redact::{key_is_sensitive, Redactor, REDACTED};
 use super::otlp;
+use crate::sink::SpanSink;
 use crate::{Destination, Source};
 use serde_json::{json, Value};
 use std::collections::hash_map::RandomState;
@@ -66,8 +67,8 @@ impl Drop for Telemetry {
     }
 }
 
-fn post_batch(destination: &Destination, path: &str, body: &Value, failing: &mut bool) {
-    match otlp::post(destination, path, body) {
+fn post_batch(sink: &dyn SpanSink, path: &str, body: &Value, failing: &mut bool) {
+    match sink.send(path, body) {
         Ok(()) => *failing = false,
         Err(error) if !*failing => {
             *failing = true;
@@ -78,7 +79,7 @@ fn post_batch(destination: &Destination, path: &str, body: &Value, failing: &mut
     }
 }
 
-fn export_loop(rx: std::sync::mpsc::Receiver<Item>, destination: Destination, source: Source) {
+fn export_loop(rx: std::sync::mpsc::Receiver<Item>, sink: Box<dyn SpanSink>, source: Source) {
     let resource = otlp::resource(&source);
     let (mut logs, mut spans, mut failing) = (Vec::new(), Vec::new(), false);
     let mut deadline = Instant::now() + FLUSH;
@@ -97,10 +98,10 @@ fn export_loop(rx: std::sync::mpsc::Receiver<Item>, destination: Destination, so
         };
         if stop || logs.len() + spans.len() >= BATCH || Instant::now() >= deadline {
             if !logs.is_empty() {
-                post_batch(&destination, "/v1/logs", &otlp::logs_body(resource.clone(), &source.service, std::mem::take(&mut logs)), &mut failing);
+                post_batch(sink.as_ref(), "/v1/logs", &otlp::logs_body(resource.clone(), &source.service, std::mem::take(&mut logs)), &mut failing);
             }
             if !spans.is_empty() {
-                post_batch(&destination, "/v1/traces", &otlp::spans_body(resource.clone(), &source.service, std::mem::take(&mut spans)), &mut failing);
+                post_batch(sink.as_ref(), "/v1/traces", &otlp::spans_body(resource.clone(), &source.service, std::mem::take(&mut spans)), &mut failing);
             }
             deadline = Instant::now() + FLUSH;
         }
@@ -187,6 +188,8 @@ struct SpanData {
     start: SystemTime,
     attributes: Vec<(String, Value)>,
     error: bool,
+    /// The OTLP span kind: 2 (server) unless the span says `otel.kind`.
+    kind: u8,
 }
 
 struct Fields<'a> {
@@ -278,7 +281,7 @@ fn span_json(data: &SpanData, end: SystemTime) -> Value {
         "traceId": data.trace_id,
         "spanId": data.span_id,
         "name": data.name,
-        "kind": 2,
+        "kind": data.kind,
         "startTimeUnixNano": otlp::nanos(data.start),
         "endTimeUnixNano": otlp::nanos(end),
         "attributes": otlp::attributes(data.attributes.iter().map(|(k, v)| (k.as_str(), v.clone()))),
@@ -295,6 +298,15 @@ fn span_json(data: &SpanData, end: SystemTime) -> Value {
 fn apply_span_fields(data: &mut SpanData, mut fields: Fields<'_>) {
     if let Some(Value::String(name)) = fields.take("otel.name") {
         data.name = name;
+    }
+    if let Some(Value::String(kind)) = fields.take("otel.kind") {
+        data.kind = match kind.as_str() {
+            "internal" => 1,
+            "client" => 3,
+            "producer" => 4,
+            "consumer" => 5,
+            _ => 2,
+        };
     }
     if let Some(status) = fields.take("otel.status_code") {
         data.error = status == "ERROR";
@@ -328,6 +340,7 @@ where
             start: SystemTime::now(),
             attributes: Vec::new(),
             error: false,
+            kind: 2,
         };
         apply_span_fields(&mut data, fields);
         span.extensions_mut().insert(data);
@@ -374,6 +387,18 @@ where
     }
 }
 
+/// The W3C `traceparent` of the span this code runs in, to put on an outgoing request so the callee's spans join this trace.
+/// `None` outside a span, or when no exporting subscriber is installed.
+pub fn current_traceparent() -> Option<String> {
+    tracing::Span::current().with_subscriber(|(id, dispatch)| {
+        let registry = dispatch.downcast_ref::<tracing_subscriber::registry::Registry>()?;
+        let span = registry.span(id)?;
+        let extensions = span.extensions();
+        let data = extensions.get::<SpanData>()?;
+        Some(format!("00-{}-{}-{}", data.trace_id, data.span_id, if data.sampled { "01" } else { "00" }))
+    })?
+}
+
 fn console_filter() -> EnvFilter {
     EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"))
 }
@@ -384,11 +409,16 @@ fn export_filter() -> Targets {
 
 /// The subscriber and the exporter for `source`, without installing anything (tests run it under `with_default`).
 pub fn build(source: Source, extra_secrets: Vec<String>, destination: Option<Destination>) -> (Dispatch, Telemetry) {
+    build_with(source, extra_secrets, destination.map(|d| Box::new(d) as Box<dyn SpanSink>))
+}
+
+/// [`build`] over any sink, such as a [`crate::sink::chain`] of several.
+pub fn build_with(source: Source, extra_secrets: Vec<String>, sink: Option<Box<dyn SpanSink>>) -> (Dispatch, Telemetry) {
     let redactor = Arc::new(Redactor::from_env(extra_secrets));
-    let worker = destination.map(|destination| {
+    let worker = sink.map(|sink| {
         let (tx, rx) = sync_channel(QUEUE);
         let name = source.service.clone();
-        (tx, std::thread::Builder::new().name(format!("{name}-telemetry")).spawn(move || export_loop(rx, destination, source)))
+        (tx, std::thread::Builder::new().name(format!("{name}-telemetry")).spawn(move || export_loop(rx, sink, source)))
     });
     let worker = worker.and_then(|(tx, spawned)| match spawned {
         Ok(handle) => Some((tx, handle)),
@@ -414,7 +444,7 @@ pub fn build(source: Source, extra_secrets: Vec<String>, destination: Option<Des
 /// Installs the subscriber for the process, exporting to the ingest the environment names (if any). Keep the result alive until
 /// exit. `init!` calls it with the source inferred.
 pub fn install(source: Source, extra_secrets: Vec<String>) -> Telemetry {
-    let (dispatch, telemetry) = build(source, extra_secrets, Destination::from_env());
+    let (dispatch, telemetry) = build_with(source, extra_secrets, crate::sink::from_env());
     let _ = tracing::dispatcher::set_global_default(dispatch);
     telemetry
 }

@@ -1,3 +1,4 @@
+import { tracedPort } from '@lib/tracing';
 import { Logger } from '@lib/logging';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { z } from 'zod';
@@ -25,7 +26,7 @@ export const useAutocompleteSettingStore = create<AutocompleteSettingState>()(
     {
       name: 'leetcode-autocomplete',
       version: 1,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => tracedPort(AsyncStorage, 'autocomplete_setting')),
       partialize: (state) => ({ autocomplete: state.autocomplete }),
       merge: (persisted, current) => ({
         ...current,

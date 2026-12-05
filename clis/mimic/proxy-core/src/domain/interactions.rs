@@ -135,11 +135,25 @@ pub fn interactions_with_timing(events: &[Event], elapsed_ms: &[u64]) -> Vec<Int
             Event::Failed { .. } => {}
         }
     }
-    for (connection, (at, seen)) in sockets {
-        let interaction = &mut out[at].1;
-        interaction.steps = raw_steps(&seen);
-        if let Some(times) = socket_times.get(&connection) {
+    for (connection, (at, seen)) in &sockets {
+        let interaction = &mut out[*at].1;
+        interaction.steps = raw_steps(seen);
+        if let Some(times) = socket_times.get(connection) {
             mark_conductor_replay(interaction, times);
+        }
+    }
+    // A normal WebSocket close ends the session. A bare transport loss can continue immediately.
+    for pair in events.windows(2) {
+        let [Event::WsClose { connection: previous, direction: None, .. },
+            Event::WsOpen { connection: replacement, target, .. }] = pair else { continue };
+        let Some((previous, _)) = sockets.get(previous) else { continue };
+        let Some((at, _)) = sockets.get(replacement) else { continue };
+        let prior = &out[*previous].1;
+        let mut closes = prior.steps.iter().filter(|step| step.channel.as_deref() == Some(CHANNEL_CLOSE));
+        if closes.next().is_some() && closes.next().is_none()
+            && prior.steps.first().is_some_and(|step| step.payload["path"] == target.as_str())
+        {
+            out[*at].1.input["reconnectFrom"] = prior.input["connection"].clone();
         }
     }
     out.sort_by_key(|(seq, _)| *seq);

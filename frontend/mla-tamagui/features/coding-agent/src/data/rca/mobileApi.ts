@@ -1,3 +1,4 @@
+import { tracedFetchInternal } from '@lib/tracing';
 import { randomUUID } from 'expo-crypto';
 import { Logger } from '@lib/logging';
 import type { AgentEvent, MobilePort, MobileThread, Pairing, RepositoryTask, TranscriptItem, Workspace } from '../../domain/mobile';
@@ -9,7 +10,7 @@ import { endpoint } from './endpoint';
 const wsPath = (id: string) => '/workspaces/' + encodeURIComponent(id);
 const threadPath = (id: string) => '/threads/' + encodeURIComponent(id);
 async function request<T>(pair: Pairing, path: string, method = 'GET', body?: unknown): Promise<T> {
-  const response = await fetch(endpoint(pair.endpoint) + '/v1' + path, {
+  const response = await tracedFetchInternal(endpoint(pair.endpoint) + '/v1' + path, {
     method, headers: { 'Content-Type': 'application/json', ...(pair.token ? { Authorization: 'Bearer ' + pair.token } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });

@@ -150,3 +150,23 @@ One entry per night, appended by the nightly audit session (the "Nightly audit c
 - Tracker: no change. t3 pinned 0.1.9, latest 0.1.13; the scheduled run 46726812301 (2026-12-01 19:29 UTC) failed again after 4.5 min (the 8-set cap of the default `[track t3 orca]`, see 2026-11-28). Nothing landed.
 - Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session.
 - Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-04 (two ticks delivered together: 2026-12-03 and 2026-12-04)
+
+- No entry was written for 2026-12-03: its tick arrived together with the one of 2026-12-04 at 04:42 UTC. Branch checked first (`dev`, per the new rule of `CLAUDE.md`).
+- Verdict: run 47005927149 (scheduled 2026-12-03 00:45 UTC, about 28 h old, the newest finished one; the run of 2026-12-04 03:23 UTC, 47258769555, was still in progress, so there is no fresh verdict), `ok: false`, 627 findings, 321 hard: 311 `should-have-hit`, 7 `group-overlap`, 7 `cancelled-while-running`, 3 `degraded`, 299 `replayed-nothing`. Up from 212 hard on 2026-12-02. Largest waste: `crate-rca:cargo-e2e-compare_capabilities` (1451 s) and `crate-rca:cargo-e2e-compare_features` (1137 s), then `e2e-skin-gallery:e2e-browser` (1071 s, its fourth night in the top). The audit job runs 80 min.
+- Fixes landed: none. The cause of the `should-have-hit` misses is still not traced; the e2e-skin-gallery cache key and the new `crate-rca` e2e compare stages are the biggest items. `wf ci audit` cannot run here (no `bws`, no ledger credentials).
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.13; run 47258077516 (2026-12-04 03:17 UTC) again refused the default marker: `11 sets named: at most 8 per commit` (the build of `wf` with `rca-core` from registry `mla` works now). Fourth week of the same failure.
+- Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-05
+
+- Branch `dev`; synced with `git merge --ff-only origin/dev` (the new rule of `CLAUDE.md`: never rebase `dev`).
+- Verdict: run 47258769555 (scheduled 2026-12-04 03:23 UTC, about 25 h old, the newest finished one; no run since), `ok: false`, 469 findings, 281 hard: 255 `should-have-hit`, 25 `group-overlap`, 8 `cancelled-while-running`, 1 `degraded`, 180 `replayed-nothing`. Down from 321 hard (run 47005927149). Largest waste: `e2e-skin-gallery:e2e-browser` (911 s, 827 s; fifth night in the top) and `mla-tamagui:test:flow` (605 s). The `crate-rca:cargo-e2e-compare_*` stages of the previous night are not in the top this time.
+- Fixes landed: none. The cause of the `should-have-hit` misses is still not traced; `wf ci audit` cannot run here (no `bws`, no ledger credentials).
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.13; the newest run 47258077516 (2026-12-04 03:17 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
+- Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).

@@ -2,6 +2,7 @@
 //! `(command path, bare invocation prints the help to stderr and exits 1, help text)`.
 pub const HELP: &[(&str, bool, &str)] = &[
     ("mimic", true, include_str!("help/wf__mimic.txt")),
+    ("mimic setup", false, include_str!("help/wf__mimic__setup.txt")),
     ("mimic record", false, include_str!("help/wf__mimic__record.txt")),
     ("mimic replay", false, include_str!("help/wf__mimic__replay.txt")),
     ("mimic diff", false, include_str!("help/wf__mimic__diff.txt")),
@@ -21,10 +22,15 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("mimic export", false, include_str!("help/wf__mimic__export.txt")),
     ("mimic conductor prepare", false, include_str!("help/wf__mimic__conductor__prepare.txt")),
     ("mimic electron conductor prepare", false, include_str!("help/wf__mimic__conductor__prepare.txt")),
+    ("mimic conductor setup-transparent", false, include_str!("help/wf__mimic__conductor__setup_transparent.txt")),
+    ("mimic electron conductor setup-transparent", false, include_str!("help/wf__mimic__conductor__setup_transparent.txt")),
     ("mimic conductor run", false, include_str!("help/wf__mimic__conductor__run.txt")),
     ("mimic electron conductor run", false, include_str!("help/wf__mimic__conductor__run.txt")),
     ("mimic proxy", false, include_str!("help/wf__mimic__proxy.txt")),
+    ("mimic proxy setup", false, include_str!("help/wf__mimic__proxy__setup.txt")),
     ("mimic proxy record", false, include_str!("help/wf__mimic__proxy__record.txt")),
+    ("mimic proxy gateway", false, include_str!("help/wf__mimic__proxy__gateway.txt")),
+    ("mimic proxy mode", false, include_str!("help/wf__mimic__proxy__mode.txt")),
     ("mimic proxy replay", false, include_str!("help/wf__mimic__proxy__replay.txt")),
     ("mimic proxy restore", false, include_str!("help/wf__mimic__proxy__restore.txt")),
     ("mimic proxy check", false, include_str!("help/wf__mimic__proxy__check.txt")),

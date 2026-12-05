@@ -20,6 +20,8 @@
       "DrawerItemHomeLabel",
       "DrawerItemShowcase",
       "DrawerItemShowcaseLabel",
+      "DrawerItemDsGoldenTests",
+      "DrawerItemDsGoldenTestsLabel",
       "DrawerItemCodingAgent",
       "DrawerItemCodingAgentLabel",
       "DrawerItemTamil",
@@ -55,10 +57,10 @@
       "TamilReviewGotIt",
       "TamilReviewAnsweredCount"
     ],
-    "text": "Learning workspace\nLeetCode Library\nDesign system\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nWrite from memory\nEvery letter\n0 GOT IT\n0 AGAIN\n251 TO GO\nWrite this letter\na\nshort \"a\", as in about\nas in ammā — mother\nWrite it with your finger.\nNOT YET\nGOT IT\n0 answered · missed letters come back sooner"
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nWrite from memory\nEvery letter\n0 GOT IT\n0 AGAIN\n251 TO GO\nWrite this letter\na\nshort \"a\", as in about\nas in ammā — mother\nWrite it with your finger.\nNOT YET\nGOT IT\n0 answered · missed letters come back sooner"
   },
   "timings": {
-    "render_ms": 201
+    "render_ms": 204
   },
   "name": "featurebaselines/final-given-a-build-made-for-the-skin-when-the-tamil-99973f.dark",
   "image": {

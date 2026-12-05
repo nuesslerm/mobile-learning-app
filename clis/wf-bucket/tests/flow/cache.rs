@@ -1,4 +1,4 @@
-//! The operator verbs of `wf cache` (`status`, `gc`, `purge`): through the built binary, over a stub `oci` first on PATH and a
+//! The operator verbs of `wf cache` (`status`, `gc`, `purge`): through the built binary, over a stub `az` first on PATH and a
 //! stateful loopback bucket behind a PAR URL. No cloud is reached.
 use crate::support::{create_stub, last_json, run_wf, RunOpts, RunResult};
 use blob_cache::infrastructure::OciParStore;
@@ -9,45 +9,30 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
-const OCI: &str = r#"here="$(dirname "$0")"
+const AZ: &str = r#"here="$(dirname "$0")"
 echo "$*" >> "$here/calls.log"
-case "$*" in
-  "os ns get") echo '{"data":"ns1"}' ;;
-  "os bucket get "*) cat "$here/bucket.json" ;;
-  "monitoring metric-data summarize-metrics-data "*) cat "$here/metrics.json" ;;
-  "os object list "*) cat "$here/objects.json" ;;
-  "os object delete "*) ;;
-  *) echo "unexpected oci call: $*" >&2; exit 64 ;;
+case "$1 $2 $3" in
+  "storage blob list") cat "$here/objects.json" ;;
+  "storage blob delete") ;;
+  *) echo "unexpected az call: $*" >&2; exit 64 ;;
 esac"#;
 
-struct Oci {
+/// A stub `az` first on PATH: the Nx container listing and deletes of `wf cache status|gc`, which sign in as the operator.
+struct Az {
     dir: tempfile::TempDir,
 }
 
-impl Oci {
-    fn new() -> Oci {
+impl Az {
+    fn new() -> Az {
         let dir = tempfile::tempdir().expect("a temp dir");
-        create_stub(&dir.path().join("oci"), OCI);
-        Oci { dir }
+        create_stub(&dir.path().join("az"), AZ);
+        Az { dir }
     }
 
-    fn write(&self, name: &str, value: &Value) {
-        std::fs::write(self.dir.path().join(name), value.to_string()).expect("a fixture");
-    }
-
-    fn bucket(&self, bytes: u64, objects: u64) {
-        let data = json!({ "approximate-size": bytes, "approximate-count": objects, "compartment-id": "ocid1.compartment.oc1..test", "name": "mobile-learning-build-cache" });
-        self.write("bucket.json", &json!({ "data": data }));
-    }
-
-    fn requests(&self, per_day: &[u64]) {
-        let points: Vec<Value> = per_day.iter().enumerate().map(|(day, n)| json!({ "timestamp": format!("2026-10-{:02}T00:00:00+00:00", day + 1), "value": *n as f64 })).collect();
-        self.write("metrics.json", &json!({ "data": [{ "name": "AllRequests", "aggregated-datapoints": points }] }));
-    }
-
+    /// The listing as the container gives it: names under the `v1/shared/` root.
     fn objects(&self, listed: &[(&str, u64, &str)]) {
-        let data: Vec<Value> = listed.iter().map(|(name, size, created)| json!({ "name": name, "size": size, "time-created": created })).collect();
-        self.write("objects.json", &json!({ "data": data }));
+        let rows: Vec<Value> = listed.iter().map(|(name, size, created)| json!({ "name": format!("v1/shared/{name}"), "properties": { "contentLength": size, "creationTime": created, "etag": "e" } })).collect();
+        std::fs::write(self.dir.path().join("objects.json"), Value::Array(rows).to_string()).expect("a fixture");
     }
 
     fn wf(&self, args: &[&str]) -> RunResult {
@@ -63,7 +48,7 @@ impl Oci {
     }
 
     fn deleted(&self) -> BTreeSet<String> {
-        self.calls().iter().filter(|call| call.starts_with("os object delete ")).filter_map(|call| call.split(" --object-name ").nth(1)?.split(' ').next().map(String::from)).collect()
+        self.calls().iter().filter(|call| call.starts_with("storage blob delete ")).filter_map(|call| call.split(" -n v1/shared/").nth(1)?.split(' ').next().map(String::from)).collect()
     }
 }
 
@@ -72,58 +57,35 @@ fn names(items: &[&str]) -> BTreeSet<String> {
 }
 
 #[test]
-fn status_reports_bytes_and_monthly_requests_against_the_caps_and_exits_1_over_either() {
-    // Given the bucket's size and the daily request counts of this month, in and over each cap of budget.json
+fn status_reports_the_containers_bytes_against_the_cap_and_exits_1_over_it() {
+    // Given the Nx container's listing, in and over the stored-bytes cap of budget.json
     let budget = Budget::committed();
     let (bytes_cap, requests_cap) = (budget.stored_bytes, budget.requests_per_month);
-    let oci = Oci::new();
-    let cases: [(u64, Vec<u64>, i32, Vec<&str>); 5] = [
-        (1_000_000, vec![100, 200], 0, vec![]),
-        (bytes_cap, vec![requests_cap - 1, 1], 0, vec![]),
-        (bytes_cap + 1, vec![5], 1, vec!["storedBytes"]),
-        (1_000, vec![requests_cap - 10, 20], 1, vec!["requestsPerMonth"]),
-        (bytes_cap + 1, vec![requests_cap + 1], 1, vec!["storedBytes", "requestsPerMonth"]),
-    ];
+    let az = Az::new();
+    let cases: [(u64, i32, Vec<&str>); 3] = [(1_000_000, 0, vec![]), (bytes_cap, 0, vec![]), (bytes_cap + 1, 1, vec!["storedBytes"])];
     // Each layer's row comes from one listing, by prefix; the generation pointer belongs to none
-    let layers = json!({
-        "nx": { "bytes": 150, "objects": 2, "ttlDays": 14 },
-        "pnpm": { "bytes": 0, "objects": 0, "ttlDays": 60 },
-        "probe": { "bytes": 0, "objects": 0, "ttlDays": 1 },
-        "sccache": { "bytes": 400, "objects": 1, "ttlDays": 7 },
-        "metro": { "bytes": 2000, "objects": 1, "ttlDays": 14 },
-    });
-    for (stored, per_day, code, over) in cases {
-        oci.bucket(stored, 7);
-        oci.requests(&per_day);
-        oci.objects(&[("nx/g0/a", 100, "2026-10-01T00:00:00+00:00"), ("nx/g0/b", 50, "2026-10-02T00:00:00+00:00"), ("sccache/g0/c", 400, "2026-10-03T00:00:00+00:00"), ("metro/g0/app-build.tar.gz", 2000, "2026-10-04T00:00:00+00:00"), ("meta/generation", 1, "2026-10-01T00:00:00+00:00")]);
+    for (stored, code, over) in cases {
+        az.objects(&[("nx/g0/a", 100, "2026-10-01T00:00:00+00:00"), ("nx/g0/b", 50, "2026-10-02T00:00:00+00:00"), ("meta/generation", 1, "2026-10-01T00:00:00+00:00"), ("pnpm/g0/store.tar.gz", stored - 151, "2026-10-03T00:00:00+00:00")]);
 
         // When the operator asks where the cache stands
-        let r = oci.wf(&["cache", "status", "--json"]);
+        let r = az.wf(&["cache", "status", "--json"]);
 
-        // Then one JSON object gives both numbers beside their caps, and the exit code says whether either is over
-        assert_eq!(r.exit_code, code, "stored {stored}, requests {per_day:?}: {r:?}");
+        // Then one JSON object gives the bytes beside their cap, no request count (the container reports none), and the exit code says whether it is over
+        assert_eq!(r.exit_code, code, "stored {stored}: {r:?}");
         assert_eq!(r.stdout.lines().count(), 1, "one object on stdout: {r:?}");
         let out = last_json(&r);
-        let expected = json!({ "ok": code == 0, "storedBytes": stored, "storedBytesCap": bytes_cap, "objects": 7, "requestsThisMonth": per_day.iter().sum::<u64>(), "requestsPerMonthCap": requests_cap, "layers": layers, "over": over });
-        assert_eq!(out, expected, "{r:?}");
+        assert_eq!((out["ok"].clone(), out["storedBytes"].clone(), out["storedBytesCap"].clone(), out["objects"].clone()), (json!(code == 0), json!(stored), json!(bytes_cap), json!(4)), "{r:?}");
+        assert_eq!((out["requestsThisMonth"].clone(), out["requestsPerMonthCap"].clone(), out["over"].clone()), (Value::Null, json!(requests_cap), json!(over)), "{r:?}");
+        assert_eq!(out["layers"]["nx"], json!({ "bytes": 150, "objects": 2, "ttlDays": 14 }), "{r:?}");
     }
-
-    // And the numbers come from the dedicated bucket: its size fields, and this month's requests from the first of the month
-    let calls = oci.calls().join("\n");
-    assert!(calls.contains("--fields approximateSize --fields approximateCount"), "{calls}");
-    let query = calls.lines().find(|call| call.starts_with("monitoring ")).expect("a metrics query");
-    assert!(query.contains(r#"{resourceDisplayName = "mobile-learning-build-cache"}"#), "{query}");
-    let start = query.split(" --start-time ").nth(1).and_then(|rest| rest.split(' ').next()).expect("a start time");
-    assert!(start.len() == 20 && start.ends_with("-01T00:00:00Z"), "the window opens on the first of the month: {start}");
 }
 
 #[test]
 fn gc_evicts_the_oldest_objects_first_until_under_the_target_and_never_the_generation_pointer() {
     // Given a bucket of four entries listed out of order (two creation times carry a zone offset) and the generation pointer, the
     // oldest object of all
-    let oci = Oci::new();
-    oci.bucket(1001, 5);
-    oci.objects(&[
+    let az = Az::new();
+    az.objects(&[
         ("nx/g0/d", 100, "2026-10-13T00:00:00.000000+00:00"),
         ("meta/generation", 1, "2026-10-01T00:00:00+00:00"),
         ("nx/g0/c", 200, "2026-10-11T00:30:00.250000+00:00"),
@@ -131,36 +93,36 @@ fn gc_evicts_the_oldest_objects_first_until_under_the_target_and_never_the_gener
         ("nx/g0/a", 400, "2026-10-11T01:00:00+05:00"),
     ]);
 
-    // When gc is asked for nothing, or for the empty prefix that names every object, it is refused before any oci call
+    // When gc is asked for nothing, or for the empty prefix that names every object, it is refused before any az call
     for args in [&["cache", "gc"][..], &["cache", "gc", "--prefix", ""]] {
-        assert_eq!(oci.wf(args).exit_code, 2, "{args:?}");
+        assert_eq!(az.wf(args).exit_code, 2, "{args:?}");
     }
-    assert_eq!(oci.calls(), Vec::<String>::new());
+    assert_eq!(az.calls(), Vec::<String>::new());
 
     // And --status only reads
-    let status = oci.wf(&["cache", "gc", "--status"]);
+    let status = az.wf(&["cache", "gc", "--status"]);
     assert_eq!((status.exit_code, last_json(&status)), (0, json!({ "ok": true, "storedBytes": 1001, "objects": 5 })), "{status:?}");
-    assert_eq!(oci.deleted(), names(&[]));
+    assert_eq!(az.deleted(), names(&[]));
 
     // When it evicts down to 450 bytes
-    let evicted = oci.wf(&["cache", "gc", "--evict-to", "450"]);
+    let evicted = az.wf(&["cache", "gc", "--evict-to", "450"]);
 
     // Then it deletes the oldest first until the rest fits: a (10 Oct 20:00 UTC) and the pnpm store (11 Oct 00:00), not c or d
     assert_eq!(evicted.exit_code, 0, "{evicted:?}");
     assert_eq!(last_json(&evicted), json!({ "ok": true, "deleted": 2, "freedBytes": 700, "storedBytes": 301 }));
-    assert_eq!(oci.deleted(), names(&["nx/g0/a", "pnpm/g0/store-v11.tar.gz"]));
+    assert_eq!(az.deleted(), names(&["nx/g0/a", "pnpm/g0/store-v11.tar.gz"]));
 
     // When the target is unreachable by deletion, everything but the generation pointer goes and the verb says it fell short
-    oci.forget_calls();
-    let all = oci.wf(&["cache", "gc", "--evict-to", "0"]);
+    az.forget_calls();
+    let all = az.wf(&["cache", "gc", "--evict-to", "0"]);
     assert_eq!((all.exit_code, last_json(&all)), (1, json!({ "ok": false, "deleted": 4, "freedBytes": 1000, "storedBytes": 1 })), "{all:?}");
-    assert_eq!(oci.deleted(), names(&["nx/g0/a", "nx/g0/c", "nx/g0/d", "pnpm/g0/store-v11.tar.gz"]));
+    assert_eq!(az.deleted(), names(&["nx/g0/a", "nx/g0/c", "nx/g0/d", "pnpm/g0/store-v11.tar.gz"]));
 
     // And --prefix deletes exactly what it names
-    oci.forget_calls();
-    let prefixed = oci.wf(&["cache", "gc", "--prefix", "nx/g0/"]);
+    az.forget_calls();
+    let prefixed = az.wf(&["cache", "gc", "--prefix", "nx/g0/"]);
     assert_eq!((prefixed.exit_code, last_json(&prefixed)), (0, json!({ "ok": true, "deleted": 3, "freedBytes": 700, "storedBytes": 301 })), "{prefixed:?}");
-    assert_eq!(oci.deleted(), names(&["nx/g0/a", "nx/g0/c", "nx/g0/d"]));
+    assert_eq!(az.deleted(), names(&["nx/g0/a", "nx/g0/c", "nx/g0/d"]));
 }
 
 const TOKEN: &str = "PAR-TOKEN-SECRET";

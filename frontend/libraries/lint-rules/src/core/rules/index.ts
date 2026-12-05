@@ -3,6 +3,7 @@ import noDirectScreenHeader from '@/core/rules/no-direct-screen-header.js';
 import noHermesUnsupportedApi from '@/core/rules/no-hermes-unsupported-api.js';
 import noReactEffectHooks from '@/core/rules/no-react-effect-hooks.js';
 import noUnhandledCatch from '@/core/rules/no-unhandled-catch.js';
+import noUntracedIo from '@/core/rules/no-untraced-io.js';
 import { noDesignSystemOutsideASkin, noReactNativeControls, onlyRootNamesASkin } from '@/core/rules/skin-imports.js';
 import type { Node } from 'estree';
 
@@ -36,6 +37,7 @@ const rules: Record<string, Rule> = {
   'no-hermes-unsupported-api': noHermesUnsupportedApi,
   'no-react-effect-hooks': noReactEffectHooks,
   'no-unhandled-catch': noUnhandledCatch,
+  'no-untraced-io': noUntracedIo,
   'no-design-system-outside-a-skin': noDesignSystemOutsideASkin,
   'no-react-native-controls': noReactNativeControls,
   'only-root-names-a-skin': onlyRootNamesASkin,

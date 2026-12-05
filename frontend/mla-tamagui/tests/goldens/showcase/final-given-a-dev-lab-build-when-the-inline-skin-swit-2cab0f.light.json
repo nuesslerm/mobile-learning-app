@@ -1,0 +1,66 @@
+{
+  "suite": "showcase",
+  "step": "final-given-a-dev-lab-build-when-the-inline-skin-swit-2cab0f",
+  "scheme": "light",
+  "snapshot": "showcase/final-given-a-dev-lab-build-when-the-inline-skin-swit-2cab0f.html",
+  "viewport": {
+    "width": 393,
+    "height": 852
+  },
+  "screen": {
+    "width": 393,
+    "height": 852,
+    "page_height": 852
+  },
+  "summary": {
+    "testids": [
+      "AppDrawer",
+      "AppDrawerTitle",
+      "DrawerItemHome",
+      "DrawerItemHomeLabel",
+      "DrawerItemShowcase",
+      "DrawerItemShowcaseLabel",
+      "DrawerItemDsGoldenTests",
+      "DrawerItemDsGoldenTestsLabel",
+      "DrawerItemCodingAgent",
+      "DrawerItemCodingAgentLabel",
+      "DrawerItemTamil",
+      "DrawerItemTamilLabel",
+      "DrawerItemSettings",
+      "DrawerItemSettingsLabel",
+      "DrawerItemDashboards",
+      "DrawerItemDashboardsLabel",
+      "AppDrawerFooter",
+      "AppDrawerAccount",
+      "AppDrawerCodingAgent",
+      "ShowcaseScreen",
+      "ShowcaseNavigation",
+      "ShowcaseNavigation-Back",
+      "ShowcaseScroll",
+      "ShowcaseSkinSwitch",
+      "ShowcaseSkinSwitch-tamagui",
+      "ShowcaseSkinSwitch-orca",
+      "ShowcaseItemButton",
+      "ShowcaseItemTitle",
+      "ShowcaseText",
+      "ShowcaseText-SkinLabel",
+      "ShowcaseText-Skin",
+      "ShowcaseText-ExpoUiLabel",
+      "ShowcaseText-ExpoUi"
+    ],
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nDesign system\nApp\nOrca\nBrowse components\nBasics\nText\nOrca\nHeading 1\nHeading 2\nBody text\nMuted text\nSMALL LABEL\nExpo UI\nHeading 1\nHeading 2\nBody text"
+  },
+  "timings": {
+    "render_ms": 218
+  },
+  "name": "showcase/final-given-a-dev-lab-build-when-the-inline-skin-swit-2cab0f.light",
+  "image": {
+    "width": 360,
+    "height": 780
+  },
+  "tolerance": {
+    "threshold": 0.1,
+    "max_ratio": 0.0001,
+    "ignore": []
+  }
+}

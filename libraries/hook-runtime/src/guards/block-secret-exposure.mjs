@@ -55,7 +55,11 @@ const PRINTERS = new Set(['echo', 'printf']);
 
 // Excludes /dev/null (the safe-discard target) and &<digit> (fd duplication
 // like `2>&1`, which redirects to another stream, never to a real file).
-const FILE_REDIRECT_RE = />>?\s*(?!\/dev\/null)(?!&\d)\S/;
+// A secret may be written to this repo's own gitignored env files (`.env`, `.env.local`, `.env.<name>.local`, the `.gitignore` line
+// `.env*.local`): that is where a tool that reads a key from the environment looks for it. `.env.example` and any other name stay blocked.
+const REDIRECT_TARGET_RE = />>?\s*(?!\/dev\/null)(?!&\d)(\S+)/g;
+const GITIGNORED_ENV_FILE_RE = /^(?:\S*\/)?\.env(?:\.[\w-]+\.local|\.local)?$/;
+const redirectsToRealFile = (text) => [...text.matchAll(REDIRECT_TARGET_RE)].some(([, target]) => !GITIGNORED_ENV_FILE_RE.test(target));
 const HERE_STRING_RE = /<<</;
 
 const ENV_FETCH_RE = /\bwf\s+secret\s+env\b/;
@@ -244,7 +248,7 @@ function analyze(text, vars) {
       const s = inspect(stage, vars);
       if (s.leak) leak = true;
       const sink = PIPE_SINKS.has(s.word);
-      const redirects = FILE_REDIRECT_RE.test(s.flat);
+      const redirects = redirectsToRealFile(s.flat);
       if (flowing && (sink || redirects)) leak = true;
       if (s.secret && (DUMP_WORDS.has(s.word) || s.word === 'tee')) leak = true;
       if (s.secret && EGRESS_WORDS.has(s.word) && HERE_STRING_RE.test(s.flat)) leak = true;
@@ -265,7 +269,7 @@ const EXFIL_PIPE_RE = new RegExp(
 
 function coarse() {
   return (
-    (SOURCE_ANYWHERE_RE.test(command) && (DUMP_ANYWHERE_RE.test(command) || FILE_REDIRECT_RE.test(command))) ||
+    (SOURCE_ANYWHERE_RE.test(command) && (DUMP_ANYWHERE_RE.test(command) || redirectsToRealFile(command))) ||
     EXFIL_PIPE_RE.test(command)
   );
 }

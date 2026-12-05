@@ -1,3 +1,4 @@
+import { tracedPort } from '@lib/tracing';
 import { Logger } from '@lib/logging';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { z } from 'zod';
@@ -31,7 +32,7 @@ export const useRunnerSettingStore = create<RunnerSettingState>()(
     {
       name: 'leetcode-runner',
       version: 1,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => tracedPort(AsyncStorage, 'runner_setting')),
       partialize: (state) => ({ runner: state.runner }),
       merge: (persisted, current) => ({
         ...current,

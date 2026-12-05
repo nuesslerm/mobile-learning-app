@@ -28,6 +28,18 @@ impl Destination {
         Self::from_host(&get("BETTERSTACK_OTLP_HOST")?, &get("BETTERSTACK_OTLP_TOKEN")?)
     }
 
+    /// The loopback receiver of `wf --performance` (`WF_PERFORMANCE_ENDPOINT`): plain HTTP, no token, and only ever to this machine.
+    pub fn loopback_from_env() -> Option<Self> {
+        Self::loopback(&std::env::var("WF_PERFORMANCE_ENDPOINT").ok()?)
+    }
+
+    pub fn loopback(endpoint: &str) -> Option<Self> {
+        let rest = endpoint.strip_prefix("http://")?;
+        let (host, port) = rest.trim_end_matches('/').split_once(':')?;
+        let port_ok = !port.is_empty() && port.len() <= 5 && port.chars().all(|c| c.is_ascii_digit()) && port.parse::<u32>().is_ok_and(|n| n > 0 && n <= 65535);
+        (matches!(host, "127.0.0.1" | "localhost") && port_ok).then(|| Self::new(format!("http://{host}:{port}"), ""))
+    }
+
     pub fn endpoint(&self, path: &str) -> String {
         format!("{}{path}", self.base)
     }
@@ -40,6 +52,15 @@ impl Destination {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn given_an_endpoint_when_read_as_loopback_then_only_plain_http_to_this_machine_is_accepted() {
+        assert_eq!(Destination::loopback("http://127.0.0.1:4318").unwrap().endpoint("/v1/traces"), "http://127.0.0.1:4318/v1/traces");
+        assert!(Destination::loopback("http://localhost:9/").is_some());
+        for bad in ["https://127.0.0.1:4318", "http://example.com:4318", "http://127.0.0.1", "http://127.0.0.1:0", "http://127.0.0.1:x", "http://127.0.0.1.evil.com:80"] {
+            assert!(Destination::loopback(bad).is_none(), "{bad}");
+        }
+    }
 
     #[test]
     fn given_host_text_when_checked_then_only_a_bare_host_and_optional_port_is_accepted() {

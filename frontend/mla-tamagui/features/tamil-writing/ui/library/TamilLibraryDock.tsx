@@ -1,4 +1,4 @@
-import { useSkinTheme } from '@lib/skin';
+import { dockBottomPadding, useSkinTheme } from '@lib/skin';
 import { FloatingBar, FloatingSurface, Icon, PlacedText } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { Pressable } from 'react-native';
@@ -13,7 +13,7 @@ const tabs = [
 export function TamilLibraryDock({ selected }: { selected?: typeof tabs[number]['label'] }) {
   const colors = useSkinTheme().compact;
   const { bottom } = useSafeAreaInsets();
-  return <FloatingBar style={{ left: 21, right: 21 }} bottom={Math.max(bottom - 14, 10)}>
+  return <FloatingBar style={{ left: 21, right: 21 }} bottom={dockBottomPadding(bottom)}>
     <FloatingSurface tone="overlay" style={{ flex: 1, flexDirection: 'row', borderRadius: 32, padding: 6 }}>
       {tabs.map((tab) => {
         const active = tab.label === selected;

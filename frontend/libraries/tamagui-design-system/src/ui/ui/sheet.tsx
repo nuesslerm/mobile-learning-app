@@ -33,6 +33,8 @@ import { Icon } from './icon';
 export type SheetProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Runs once the sheet has left the screen, after its way down. */
+  onClosed?: () => void;
   children: ReactNode;
   /** Percentages of screen height, largest first. */
   snapPoints?: number[];
@@ -143,6 +145,11 @@ export function SheetIsUp({ onUp }: { onUp?: () => void }) {
   return null;
 }
 
+function SheetMounted({ onClosed }: { onClosed: () => void }) {
+  useOnUnmount(onClosed);
+  return null;
+}
+
 function dismissKeyboard(content: ComponentRef<typeof View> | null) {
   const active = Platform.OS === 'web' && typeof document !== 'undefined' ? document.activeElement : null;
   // A field inside the opening sheet can autofocus before the sheet attaches.
@@ -181,6 +188,7 @@ const LANDING_MS = 600;
 export function Sheet({
   open,
   onOpenChange,
+  onClosed,
   children,
   snapPoints = [85, 50],
   topInset,
@@ -292,7 +300,7 @@ export function Sheet({
     : 0;
   const bottomInset = floating
     ? Math.max(keyboardLift, floatingBottomInset ?? insets.bottom + 8)
-    : keyboardLift;
+    : Platform.OS === 'android' ? Math.max(keyboardLift, insets.bottom) : keyboardLift;
 
   const mounted = useMountedAfterFirstFrame();
   const indicatorColor = theme.color8?.val ?? '#999';
@@ -401,6 +409,7 @@ export function Sheet({
       <View ref={contentRef} testID={testID} style={[styles.frame, contentStyle]}>
         {children}
         {open ? <SheetIsUp onUp={comeUp} /> : null}
+        {onClosed ? <SheetMounted onClosed={onClosed} /> : null}
       </View>
     </BottomSheet>
   );

@@ -1,0 +1,6 @@
+dofile("clis/conductor-serve/tests/fixtures/conductor/composer-controls-draft.lua").open()
+run_flow("Given completed Codex decisions, when the chat reopens, then each original reply remains", function()
+  device:assert_visible({text = "^Fixture approval accepted[.]$"})
+  device:assert_visible({text = "^Fixture approval declined[.]$"})
+  device:assert_visible({text = "^Fixture answer recorded[.]$"})
+end)

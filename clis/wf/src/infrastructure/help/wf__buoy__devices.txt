@@ -1,0 +1,9 @@
+Usage: wf buoy devices [options]
+
+The apps Buoy sees, as `wf buoy call list_devices` prints them.
+
+Options:
+  --wait-ms <ms>     pause after the server starts, before the request
+                     (default: "6000")
+  --timeout-ms <ms>  how long to wait for the answer (default: "120000")
+  -h, --help         display help for command

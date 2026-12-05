@@ -17,9 +17,9 @@ from uuid import uuid4
 
 from discovery_checkpoints import checkpoint_screen, checkpoints
 from discovery_coverage import observe, read_coverage, route_to_frontier, save_coverage, screen
+from fuzzer.planner import MODEL, InvalidDecision, ask, environment
 
 
-MODEL = "minimax/MiniMax-M3"
 LOADING_STATUS = re.compile(r'^\s*- (?:status|progressbar) (?:"Loading\b|\[ref=e\d+\]: Loading\b)', re.I | re.M)
 BACK_CONTROLS = {"Back", "Go back", "Close", "Home", "Cancel", "Escape"}
 
@@ -35,26 +35,6 @@ WORKSPACE_CHAT_VIEW = """(() => {
 
 class JourneyError(RuntimeError):
     """A diagnostic safe to include in a published synthetic journey report."""
-
-
-class InvalidDecision(ValueError):
-    """The planner did not return a single JSON decision."""
-
-
-def parse_decision(output):
-    parts = []
-    for line in output.splitlines():
-        event = json.loads(line)
-        if event["type"] == "error":
-            raise RuntimeError("OpenCode reported a provider error")
-        if event["type"] == "text":
-            parts.append(event["part"]["text"])
-    answer = "".join(parts).strip()
-    fenced = re.fullmatch(r"```(?:json)?\s*\n(.*?)\n```", answer, re.DOTALL)
-    try:
-        return json.loads(fenced[1] if fenced else answer)
-    except json.JSONDecodeError as error:
-        raise InvalidDecision("Expected one JSON action") from error
 
 
 def decide(goal, snapshot, history, timeout, planner_dir, env, coverage=None):
@@ -93,11 +73,7 @@ def decide(goal, snapshot, history, timeout, planner_dir, env, coverage=None):
             "Use {\"wait\":true} only if the page is loading. "
             + json.dumps({"goal": goal, "screen": snapshot, "coverage": coverage, "recent": history[-6:]})
         )
-    reply = subprocess.run(["opencode", "run", "--format", "json", "--model", MODEL, prompt],
-                           cwd=planner_dir, env=env, text=True, capture_output=True, timeout=timeout)
-    if reply.returncode:
-        raise RuntimeError(f"OpenCode planner exited with {reply.returncode}")
-    choice = parse_decision(reply.stdout)
+    choice = ask(prompt, model=MODEL, directory=planner_dir, environment=env, timeout=timeout)
     if coverage is not None and "composerChoices" in coverage:
         if isinstance(choice, dict) and set(choice) == {"choice"} and isinstance(choice["choice"], str) and choice["choice"] in choices:
             return choice
@@ -130,8 +106,7 @@ def planner(key, task):
 
     with tempfile.TemporaryDirectory(prefix="wf-planner-", dir="/tmp") as directory:
         address = str(Path(directory) / "planner.sock")
-        env = {"HOME": directory, "PATH": os.environ["PATH"], "MINIMAX_API_KEY": key,
-               "OPENCODE_CONFIG_CONTENT": json.dumps({"permission": {"*": "deny"}})}
+        env = environment(directory, key)
         with socketserver.UnixStreamServer(address, Handler) as server:
             thread = Thread(target=server.serve_forever, daemon=True)
             thread.start()
@@ -184,6 +159,11 @@ def journey(args):
     report = {"ok": False, "driver": "agent", "attempt": attempt, "flow": task["flow"],
               "baseline": task["baseline"], "goal": task["goal"], "actions": []}
     opener = build_opener(ProxyHandler({}))
+    progress = None
+    if "discovery" in task and (trace := os.getenv("WF_MIMIC_RECORD_TRACE")):
+        from recording_progress import CaptureProgress
+
+        progress = CaptureProgress(Path(trace))
 
     def call(method, **params):
         payload = json.dumps({"method": method, "args": {"name": attempt, **params}}).encode()
@@ -219,8 +199,8 @@ def journey(args):
         recorded_controls = {name for actions in memory.values() for name, outcomes in actions.items() if outcomes}
         if discovery:
             recorded_controls.update(discovery.get("recordedControls", []))
-        failed_controls = {name for names in discovery.get("failedControls", {}).values()
-                           for name in names} if discovery else set()
+        failed_edges = {(state, name): 2 for state, names in (discovery or {}).get("failedControls", {}).items()
+                        for name in names}
         repeats = {}
         unchanged_inputs = {}
         consecutive_planner_failures = 0
@@ -245,6 +225,8 @@ def journey(args):
                 return fingerprint, controls
             report["checkpointScreen"] = checkpoints.restore_route(route, read_checkpoint, tap_checkpoint, dismiss_checkpoint)
 
+        if progress is not None:
+            report["captureAtStart"] = progress.snapshot()
         composer = task["flow"] == "composer-discovery"
         if composer:
             from composer_discovery import explore
@@ -269,31 +251,29 @@ def journey(args):
             automatic = None
             selection = None
             if discovery:
-                untried = {ref: name for ref, name in controls.items() if not known[name]}
-                route_limits = repeats | {edge: count for edge, count in unchanged_inputs.items() if count >= 2}
+                available = {ref: name for ref, name in controls.items() if (state, name) not in failed_edges}
+                untried = {ref: name for ref, name in available.items() if not known[name]}
+                route_limits = repeats | {edge: count for edge, count in unchanged_inputs.items() if count >= 2} | failed_edges
                 route = route_to_frontier(memory, state, route_limits)
                 if untried:
                     choices = {ref: name for ref, name in untried.items() if name not in recorded_controls} or untried
                 elif route:
-                    choices = {ref: name for ref, name in controls.items() if name == route}
-                elif sent_input:
-                    choices = {ref: name for ref, name in controls.items()
-                               if name.split(" ", 1)[1] in BACK_CONTROLS and route_limits.get((state, name), 0) < 2}
+                    choices = {ref: name for ref, name in available.items() if name == route}
+                elif sent_input or len(available) < len(controls):
+                    choices = {ref: name for ref, name in available.items()
+                               if name.partition(" ")[2] in BACK_CONTROLS and route_limits.get((state, name), 0) < 2}
                 else:
                     choices = {}
-                if failed_controls:
-                    alternatives = {ref: name for ref, name in choices.items() if name not in failed_controls}
-                    if choices and not alternatives:
-                        alternatives = {ref: name for ref, name in controls.items()
-                                        if name not in failed_controls and name.partition(" ")[2] in BACK_CONTROLS
-                                        and route_limits.get((state, name), 0) < 2}
-                    choices = alternatives or choices
+                can_dismiss = (len(available) < len(controls) and "escape" in available
+                               and route_limits.get((state, "press Escape"), 0) < 2)
+                if can_dismiss:
+                    choices["escape"] = available["escape"]
                 if len(choices) == 1:
                     ref, name = next(iter(choices.items()))
                     automatic = control_action(ref)
                     selection = "only-recovery-control" if name.partition(" ")[2] in BACK_CONTROLS else "only-discovery-control"
                 elif choices and snapshot == waited_snapshot and consecutive_waits >= 2:
-                    ref = min(choices, key=lambda ref: choices[ref].partition(" ")[2] in BACK_CONTROLS)
+                    ref = "escape" if can_dismiss else min(choices, key=lambda ref: choices[ref].partition(" ")[2] in BACK_CONTROLS)
                     automatic = control_action(ref)
                     selection = "unchanged-screen-after-waits"
                 context = {"choices": choices, "recorded": {name: list(results) for name, results in known.items() if results},
@@ -326,7 +306,7 @@ def journey(args):
                         report["stop"] = "time-budget"
                         break
                     if discovery and (isinstance(error, TimeoutError) or consecutive_planner_failures >= 2):
-                        ref = min(choices, key=lambda ref: choices[ref].partition(" ")[2] in BACK_CONTROLS)
+                        ref = "escape" if can_dismiss else min(choices, key=lambda ref: choices[ref].partition(" ")[2] in BACK_CONTROLS)
                         action = control_action(ref)
                         selection = ("planner-timeout-fallback" if isinstance(error, TimeoutError)
                                      else "invalid-decision-fallback")
@@ -376,13 +356,12 @@ def journey(args):
                 except JourneyError:
                     if not discovery or target not in controls:
                         raise
-                    report["failedInput"] = {"screen": state, "target": controls[target]}
-                    if not sent_input:
-                        raise
+                    name = controls[target]
+                    report.setdefault("failedInputs", []).append({"screen": state, "target": name})
+                    failed_edges[state, name] = 2
                     report["actions"].pop()
-                    report["stop"] = "input-rejected"
-                    save_coverage(args.out / "coverage.json", memory)
-                    break
+                    rejection = f"The browser rejected {name} on this screen. Choose another available control."
+                    continue
                 sent_input = True
                 if target in controls:
                     time.sleep(0.35)
@@ -399,6 +378,8 @@ def journey(args):
                         if target in safe_controls:
                             final, _ = checkpoint_screen(destination)
                             record["checkpointStep"] = {"screen": start, "target": safe_controls[target], "nextScreen": final}
+                    if progress is not None:
+                        record["captureProgress"] = progress.snapshot()
                     if discovery and not next_controls and LOADING_STATUS.search(destination):
                         record["stillLoading"] = True
                         report["stop"] = "time-budget" if time.monotonic() >= deadline else "loading-timeout"

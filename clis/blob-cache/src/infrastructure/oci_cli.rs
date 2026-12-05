@@ -305,7 +305,7 @@ fn utc_text(ms: i64) -> String {
 }
 
 /// `2026-08-27T10:37:58.582000+00:00`, as the oci CLI prints a creation time; a `Z` or any other offset is read too.
-fn parse_utc_ms(text: &str) -> Option<i64> {
+pub(crate) fn parse_utc_ms(text: &str) -> Option<i64> {
     let (date, rest) = text.split_once('T')?;
     let mut date = date.split('-').map(|part| part.parse::<i64>().ok());
     let (year, month, day) = (date.next()??, date.next()??, date.next()??);

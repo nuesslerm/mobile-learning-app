@@ -397,6 +397,7 @@ impl Daemon {
             "tap" => json!({ "t": t, "kind": "tap", "x": result["x"], "y": result["y"], "ref": args.get("ref").unwrap_or(&args["selector"]) }),
             "press" => json!({ "t": t, "kind": "press", "key": args["key"] }),
             "type" if result["mode"] == "caret" => json!({ "t": t, "kind": "type", "chars": result["keys"] }),
+            "drag" if args["from"].is_object() => json!({ "t": t, "kind": "drag", "from": args["from"], "to": args["to"] }),
             "drag" => json!({ "t": t, "kind": "drag", "ref": args["ref"] }),
             "stroke" | "trace" => json!({ "t": t, "kind": method, "ref": args["ref"], "samples": result["samples"], "coalesced": result["coalesced"], "maxMoveMs": result["maxMoveMs"] }),
             "swipe" => json!({ "t": t, "kind": "swipe", "x": result["from"]["x"], "y": result["from"]["y"] }),
@@ -439,7 +440,12 @@ impl Daemon {
                 let (scope, elements) = if interactive {
                     ("interactive", b.page().interactive_controls()?)
                 } else {
-                    let elements = b.page().eval(&crate::infrastructure::driver::visible_hierarchy())?;
+                    let expression = if args["markup"] == true {
+                        crate::infrastructure::driver::visible_hierarchy_with_markup()
+                    } else {
+                        crate::infrastructure::driver::visible_hierarchy()
+                    };
+                    let elements = b.page().eval(&expression)?;
                     ("visible", serde_json::from_value(elements).map_err(|e| e.to_string())?)
                 };
                 if args["diff"] != true {
@@ -552,7 +558,7 @@ impl Daemon {
                 let key = text(args, "key").ok_or("key is required")?.to_string();
                 let repeat = args.get("repeat").and_then(Value::as_u64).unwrap_or(1);
                 let b = self.find_app(args, false)?;
-                if !matches!(key.as_str(), "Escape" | "Meta+f" | "Meta+g" | "Meta+Shift+g" | "Meta+l") && !b.page().editable_has_focus()? {
+                if !matches!(key.as_str(), "Escape" | "Control+Meta+2" | "Meta+f" | "Meta+g" | "Meta+Shift+g" | "Meta+l") && !b.page().editable_has_focus()? {
                     return Err("press: nothing editable has focus -- tap a field first".into());
                 }
                 for _ in 0..repeat {
@@ -561,11 +567,20 @@ impl Daemon {
                 Ok(json!({ "key": key, "repeat": repeat }))
             }
             "drag" => {
+                let steps = args.get("steps").and_then(Value::as_u64).filter(|n| *n > 0).unwrap_or(12) as u32;
+                let delay = args.get("stepDelayMs").and_then(Value::as_u64).unwrap_or(0);
+                if args.get("from").is_some() || args.get("to").is_some() {
+                    let point = |key| args[key]["x"].as_f64().zip(args[key]["y"].as_f64());
+                    let (Some(from), Some(to)) = (point("from"), point("to")) else { return Err("drag requires numeric from and to points".into()) };
+                    let b = self.find_app(args, true)?;
+                    let (ox, oy, scale) = screen_origin(b);
+                    let page = |(x, y)| (ox + x * scale, oy + y * scale);
+                    b.page().drag_points(page(from), page(to), steps, delay)?;
+                    return Ok(json!({ "from": args["from"], "to": args["to"] }));
+                }
                 let reference = text(args, "ref").ok_or("ref is required")?.to_string();
                 let (dx, dy) = (args.get("dx").and_then(Value::as_f64), args.get("dy").and_then(Value::as_f64));
                 let (Some(dx), Some(dy)) = (dx, dy) else { return Err("dx and dy are required numbers".into()) };
-                let steps = args.get("steps").and_then(Value::as_u64).filter(|n| *n > 0).unwrap_or(12) as u32;
-                let delay = args.get("stepDelayMs").and_then(Value::as_u64).unwrap_or(0);
                 self.find_app(args, false)?.page().drag(&reference, dx, dy, steps, delay)?;
                 Ok(json!({ "dragged": reference, "dx": args["dx"], "dy": args["dy"] }))
             }

@@ -623,7 +623,16 @@ fn opencode(c: &Contract) -> Vec<Output> {
     outputs
 }
 
-/// Every generated file in the TypeScript order: shared, claude, codex, opencode.
+/// Antigravity reads workspace servers from `.agents/mcp_config.json`; it takes the Claude slices without the transport `type`.
+fn antigravity(c: &Contract) -> Vec<Output> {
+    let mut config = render_claude_mcp(c);
+    for server in config["mcpServers"].as_object_mut().expect("servers object").values_mut() {
+        server.as_object_mut().expect("server object").remove("type");
+    }
+    vec![out(".agents/mcp_config.json".into(), json(&config))]
+}
+
+/// Every generated file in the TypeScript order: shared, claude, codex, opencode, then antigravity.
 pub fn render_outputs(
     c: &Contract,
     root: &str,
@@ -634,5 +643,6 @@ pub fn render_outputs(
     all.extend(claude(c, root, existing_claude_settings, existing_claude_local));
     all.extend(codex(c)?);
     all.extend(opencode(c));
+    all.extend(antigravity(c));
     Ok(all)
 }

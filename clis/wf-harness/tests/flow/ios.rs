@@ -97,6 +97,34 @@ fn appium_lists_and_taps_with_the_existing_ios_selectors() {
 }
 
 #[test]
+fn appium_taps_an_observed_button_without_another_accessibility_tree() {
+    // Given Appium can find the one visible and enabled button by exact name and label.
+    let sandbox = SlotSandbox::new("wf-ios-appium-observed-");
+    sandbox.file("clis/wf-harness/src/infrastructure/ios/appium.py", include_str!("../../src/infrastructure/ios/appium.py"));
+    let service = MockServer::start(None);
+    let url = format!("http://127.0.0.1:{}", service.port);
+    service.routes(&[
+        ("POST /session", MockReply::json(200, json!({"value":{"sessionId":"fixture"}}))),
+        ("POST /session/fixture/elements", MockReply::json(200, json!({"value":[{"element-6066-11e4-a52e-4f735466cecf":"button"}]}))),
+        ("POST /session/fixture/element/button/click", MockReply::json(200, json!({"value":null}))),
+    ]);
+
+    // When the caller taps the button from its last observation.
+    let run = sandbox.run(&["ios", "tap-button", "--name", "fixture-id", "--label", "Fixture", "--device", "fixture-sim", "--driver", "appium"],
+                          &[("WF_IOS_APPIUM_URL", &url)]);
+
+    // Then Appium checks the exact target and clicks it without pulling a second tree.
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    let reply: Value = serde_json::from_str(run.stdout.trim()).unwrap();
+    assert_eq!(reply["result"]["tapped"], true);
+    let calls = service.requests();
+    assert_eq!(calls.iter().map(|call| call.url.as_str()).collect::<Vec<_>>(),
+               ["/session", "/session/fixture/elements", "/session/fixture/element/button/click"]);
+    let predicate: Value = serde_json::from_str(&calls[1].body).unwrap();
+    assert_eq!(predicate["value"], "type == 'XCUIElementTypeButton' AND name == \"fixture-id\" AND label == \"Fixture\" AND visible == 1 AND enabled == 1");
+}
+
+#[test]
 fn appium_sends_ios_shortcuts_as_keyboard_events() {
     // Given a focused field and a visible keyboard on a selected Appium simulator.
     let sandbox = SlotSandbox::new("wf-ios-appium-keys-");
@@ -199,4 +227,133 @@ fn given_the_ios_simulator_entry_when_it_names_a_source_folder_then_that_folder_
 
     // Then none is missing: a moved folder fails here and not on the simulator runner after the tests passed
     assert_eq!(missing, Vec::<&str>::new());
+}
+
+#[test]
+fn given_the_ios_network_entry_when_started_from_another_directory_then_the_proxy_commands_load() {
+    let crate_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let result = std::process::Command::new("python3")
+        .args(["-I", "-B"])
+        .arg(crate_dir.join("src/infrastructure/ios/device_network.py"))
+        .args(["proxy", "--help"])
+        .current_dir(std::env::temp_dir())
+        .output()
+        .unwrap();
+
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+    assert!(String::from_utf8_lossy(&result.stdout).contains("{setup,get,set,restore}"));
+}
+
+#[test]
+fn given_managed_proxy_setup_when_a_session_ends_then_only_its_saved_settings_can_be_restored() {
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src/infrastructure/ios/managed_proxy.py");
+    let test = r#"
+from pathlib import Path
+import runpy, sys, tempfile
+handle = runpy.run_path(sys.argv[1])["handle"]
+previous = {"HTTPProxy": "old.fixture", "HTTPPort": 8080, "HTTPEnable": 1}
+current = previous
+def configure(service, new=None):
+    global current
+    assert service == "Wi-Fi"
+    if new is not None:
+        current = new
+    return current
+def rejects(request):
+    try:
+        handle(request, "Wi-Fi", journal, configure)
+    except ValueError:
+        return
+    raise AssertionError("an invalid proxy change was accepted")
+with tempfile.TemporaryDirectory() as work:
+    journal = Path(work) / "restore.json"
+    owner = {"service": "Wi-Fi", "session": "a" * 64}
+    # Given an existing network snapshot, reserve the service and set loopback.
+    rejects(dict(owner, action="set", address="192.0.2.1:8080"))
+    rejects(dict(owner, action="set", address="127.0.0.1:8080", service="Ethernet"))
+    active = handle(dict(owner, action="set", address="127.0.0.1:9001"), "Wi-Fi", journal, configure)
+    assert active["HTTPPort"] == active["HTTPSPort"] == 9001 and journal.is_file()
+    # When a different session or a caller-provided snapshot tries to restore.
+    rejects(dict(owner, action="restore", session="b" * 64))
+    rejects(dict(owner, action="restore", snapshot={"HTTPProxy": "other.fixture"}))
+    assert current == active and journal.is_file()
+    # Then only the owning session can recover the exact saved values.
+    assert handle(dict(owner, action="restore"), "Wi-Fi", journal, configure)["restored"]
+    assert current == previous and not journal.exists()
+    assert not handle(dict(owner, action="restore"), "Wi-Fi", journal, configure)["restored"]
+"#;
+    let result = std::process::Command::new("python3")
+        .args(["-I", "-B", "-c", test])
+        .arg(source)
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
+#[test]
+fn given_combined_mimic_setup_when_requested_then_both_installers_use_one_sudo_invocation() {
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src/infrastructure/ios/device_network.py");
+    let test = r#"
+from argparse import Namespace
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+import runpy, subprocess, sys
+from unittest.mock import patch
+
+setup = runpy.run_path(sys.argv[1])["setup"]
+args = Namespace(service="Wi-Fi", noninteractive=True, transparent_helper_source="transparent fixture")
+preview = StringIO()
+def authorize(command):
+    assert "Managed simulator proxy on 'Wi-Fi'" in preview.getvalue()
+    assert "Transparent desktop proxy" in preview.getvalue()
+    return subprocess.CompletedProcess(command, 0)
+with patch.object(subprocess, "run", side_effect=authorize) as run, redirect_stderr(preview):
+    assert setup(args) == 0
+    run.assert_called_once()
+    command = run.call_args.args[0]
+    assert command[:5] == ["/usr/bin/sudo", "-n", "/usr/bin/python3", "-I", "-c"]
+    assert command[6:8] == ["--install", "Wi-Fi"]
+    assert "def handle(" in command[8] and "func networkProxy(" in command[9]
+    assert command[10:] == ["transparent fixture"]
+
+import json, os, stat, tempfile
+from pathlib import Path
+from types import SimpleNamespace
+installer = runpy.run_path(str(Path(sys.argv[1]).with_name("managed_proxy.py")))["main"]
+with tempfile.TemporaryDirectory() as work:
+    # Drive the elevated program with a private stand-in for its root-owned state directory.
+    class State:
+        def mkdir(self, **options):
+            pass
+        def lstat(self):
+            return SimpleNamespace(st_mode=stat.S_IFDIR | 0o700, st_uid=0)
+        def __truediv__(self, path):
+            return Path(work) / path
+
+    out = StringIO()
+    trace = StringIO()
+    with patch.dict(installer.__globals__, {"STATE": State(), "settings": lambda name: None}), \
+         patch.dict(os.environ, {"SUDO_USER": "fixture"}), patch.object(os, "geteuid", return_value=0), \
+         patch.object(sys, "platform", "darwin"), patch.object(sys, "argv", ["-c", *command[6:]]), \
+         patch.object(subprocess, "run") as run, redirect_stdout(out), redirect_stderr(trace):
+        with patch.dict(installer.__globals__, {"install_file": lambda *args: None}):
+            installer()
+        run.assert_called_once()
+        assert run.call_args.args[0] == [
+            "/usr/bin/python3", "-I", "-c", "transparent fixture", "--install", "transparent fixture"
+        ]
+    assert "Validated and installed /private/etc/sudoers.d/wf-mimic-ios-proxy" in trace.getvalue()
+    assert "fixture ALL=(root) NOPASSWD: /usr/bin/python3 -I /Library/PrivilegedHelperTools/wf-mimic-ios-proxy.py" in trace.getvalue()
+    assert json.loads(out.getvalue()) == {
+        "schema": "mimic-setup/1", "ok": True, "service": "Wi-Fi", "transparent": True, "managed_proxy": True,
+    }
+"#;
+    let result = std::process::Command::new("python3")
+        .args(["-I", "-B", "-c", test])
+        .arg(source)
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
 }

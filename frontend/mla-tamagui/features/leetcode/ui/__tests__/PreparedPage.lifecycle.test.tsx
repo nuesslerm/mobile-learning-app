@@ -54,7 +54,8 @@ it('Given a loaded page, when two editors open in succession, then each receives
     await act(async () => spare.click());
     expect(secondMessages).toHaveBeenCalledExactlyOnceWith('{"type":"ready"}');
     expect(firstMessages).toHaveBeenCalledTimes(1);
-    expect(container.querySelectorAll('button')).toHaveLength(2);
+    // the second editor's page and the two spares kept warm behind it
+    expect(container.querySelectorAll('button')).toHaveLength(3);
   } finally {
     await act(async () => root.unmount());
     vi.unstubAllGlobals();

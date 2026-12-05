@@ -103,6 +103,45 @@ fn only_json_line(stdout: &str) -> Value {
 }
 
 #[test]
+fn fuzzer_saves_and_reuses_path_segments() {
+    // Given a fixture that exposes two successive screens.
+    let root = repo_root();
+
+    // When the fuzzer records and reuses a saved segment, then its normalized
+    // observations are deduplicated and replay stays within that fixture.
+    let result = Command::new("python3")
+        .current_dir(&root)
+        .env("PYTHONPATH", root.join("clis"))
+        .args(["-B", "-m", "unittest", "discover", "-s", "clis/fuzzer/tests"])
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+}
+
+#[test]
+fn fuzzer_probe_requires_an_explicit_device_for_mobile() {
+    // Given a checkout with the fuzzer library.
+    let root = repo_root();
+
+    // When a caller selects Android without selecting a provisioned device.
+    let run = run_wf(
+        &["fuzzer", "probe", "--platform", "android"],
+        &RunOpts::default().cwd(&root),
+    );
+
+    // Then the fuzzer returns a machine-readable error before it touches a device.
+    assert_eq!(run.exit_code, 1, "{} {}", run.stdout, run.stderr);
+    assert_eq!(only_json_line(&run.stdout), json!({
+        "schema": "fuzzer-probe/1",
+        "platform": "android",
+        "ok": false,
+        "error": "connect: a provisioned device is required",
+        "verb": "connect",
+        "evidence": null,
+    }));
+}
+
+#[test]
 fn perf_renders_reports_the_packages_checked_for_the_selected_skin() {
     // Given a test runner that succeeds for each package
     let dir = tempfile::tempdir().unwrap();
@@ -116,9 +155,9 @@ fn perf_renders_reports_the_packages_checked_for_the_selected_skin() {
     assert_eq!(only_json_line(&run.stdout), json!({
         "ok": true,
         "skin": "orca",
-        "packages": ["mla-tamagui", "@feature/coding-agent", "@feature/settings"],
+        "packages": ["mla-tamagui", "@feature/coding-agent"],
     }));
-    for package in ["mla-tamagui", "@feature/coding-agent", "@feature/settings"] {
+    for package in ["mla-tamagui", "@feature/coding-agent"] {
         assert!(run.stderr.contains(&format!("{package} orca")), "{}", run.stderr);
     }
 }
@@ -155,7 +194,7 @@ fn a_new_caller_learns_the_commands_from_the_version_and_the_help_of_every_comma
     assert_eq!(top.exit_code, 0);
     assert!(top.stdout.contains("Usage: wf") && top.stdout.contains("Dev workflow CLI"), "{}", top.stdout);
     let names: Vec<&str> = top.stdout.lines().skip_while(|l| *l != "Commands:").skip(1).filter_map(|l| l.strip_prefix("  ")).filter(|l| !l.starts_with(' ')).filter_map(|l| l.split_whitespace().next()).collect();
-    assert_eq!(names, ["check", "ship", "rca", "flow", "test", "ci", "ios", "android", "browser", "vm", "secret", "agent-config", "perf", "bench", "content", "knowledge", "cache", "lib", "rca-serve", "conductor-serve", "t3", "exec", "mimic", "help"]);
+    assert_eq!(names, ["check", "ship", "rca", "flow", "test", "fuzzer", "ci", "ios", "android", "browser", "vm", "secret", "buoy", "agent-config", "perf", "bench", "content", "knowledge", "cache", "lib", "rca-serve", "conductor-serve", "t3", "exec", "mimic", "help"]);
 
     // When every command of the table is asked for its help
     for entry in &table {

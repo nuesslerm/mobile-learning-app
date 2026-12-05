@@ -2,6 +2,7 @@
 //! never followed (a credential must not be forwarded to another host), connecting gives up after 10 seconds and a whole exchange
 //! after 60.
 
+use service_kit::outbound::TracedSend;
 use remote_chat_agent_core::application::ports::{Answer, Outbound, Payload, Post, PostError};
 use async_trait::async_trait;
 use std::time::Duration;
@@ -55,7 +56,7 @@ impl Outbound for Reqwest {
                 request.multipart(form)
             }
         };
-        let response = request.send().await.map_err(post_error)?;
+        let response = request.traced().await.map_err(post_error)?;
         let status = response.status().as_u16();
         let body = response.bytes().await.map_err(post_error)?.to_vec();
         Ok(Answer { status, body })

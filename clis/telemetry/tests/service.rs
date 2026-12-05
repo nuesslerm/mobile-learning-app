@@ -5,7 +5,7 @@ use serde_json::Value;
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
-use telemetry::{build, Destination, Source};
+use telemetry::{build, build_with, chain, current_traceparent, Destination, Source, SpanSink};
 
 type Received = Arc<Mutex<Vec<(String, String, Value)>>>;
 
@@ -136,4 +136,40 @@ fn given_no_ingest_when_a_request_is_traced_then_nothing_is_exported() {
     tracing::dispatcher::with_default(&dispatch, || request_under(None));
 
     assert!(!telemetry.is_exporting());
+}
+
+#[test]
+fn given_a_dead_sink_and_a_loopback_receiver_in_a_chain_when_a_span_closes_then_the_receiver_still_gets_it_without_a_token() {
+    // Given a chain of an unreachable remote ingest and the local receiver
+    let (host, received) = collector();
+    let dead = Destination::new("http://127.0.0.1:1", "remote-token");
+    let local = Destination::loopback(&format!("http://{host}")).unwrap();
+    let sinks: Vec<Box<dyn SpanSink>> = vec![Box::new(dead), Box::new(local)];
+    let (dispatch, telemetry) = build_with(source(), Vec::new(), chain(sinks));
+
+    // When a request span closes
+    tracing::dispatcher::with_default(&dispatch, || request_under(None));
+    telemetry.shutdown();
+
+    // Then the local receiver has the span, and no bearer token was sent to it
+    assert_eq!(bodies(&received, "/v1/traces").len(), 1);
+    assert!(received.lock().unwrap().iter().all(|(_, auth, _)| auth.is_empty()));
+}
+
+#[test]
+fn given_a_client_span_when_it_closes_then_it_is_a_client_span_and_its_traceparent_names_the_exported_ids() {
+    let (host, received) = collector();
+    let (dispatch, telemetry) = build(source(), Vec::new(), Some(Destination::new(format!("http://{host}"), "t")));
+
+    let header = tracing::dispatcher::with_default(&dispatch, || {
+        let span = tracing::info_span!("http.client", otel.name = "http.client GET /v1/x", otel.kind = "client");
+        let _entered = span.enter();
+        current_traceparent()
+    });
+    telemetry.shutdown();
+
+    let span = &bodies(&received, "/v1/traces")[0]["resourceSpans"][0]["scopeSpans"][0]["spans"][0];
+    assert_eq!((span["kind"].as_u64(), span["name"].as_str()), (Some(3), Some("http.client GET /v1/x")));
+    assert_eq!(header, Some(format!("00-{}-{}-01", span["traceId"].as_str().unwrap(), span["spanId"].as_str().unwrap())));
+    assert_eq!(current_traceparent(), None);
 }

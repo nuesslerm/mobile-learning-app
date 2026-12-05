@@ -31,6 +31,9 @@ run_flow("Given two open chats, when attaching a file from the tree, then each s
   device:assert_visible(mention)
   device:tap_on({id = "composer-send-button"})
   device:assert_visible({text = "^File menu preserved the README reference[.]$"}, {timeout = 20000})
+  if os.getenv("WF_CONDUCTOR_FIXTURE_FILE_TREE_WAIT_RENAME") == "1" then
+    device:assert_visible({text = "^.+[/]mapper stream fixture$"}, {timeout = 20000})
+  end
   device:tap_on(left)
   device:assert_visible({css = "html[data-wf-file-tree-attach='row-button']"})
   device:tap_on({css = "[data-wf-file-tree-row-attach]"})

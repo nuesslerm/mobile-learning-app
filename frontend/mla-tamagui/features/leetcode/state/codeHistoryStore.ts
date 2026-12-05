@@ -1,3 +1,4 @@
+import { tracedPort } from '@lib/tracing';
 import { Logger } from '@lib/logging';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { z } from 'zod';
@@ -126,7 +127,7 @@ export const useCodeHistoryStore = create<CodeHistoryState>()(
     {
       name: 'leetcode-code-history',
       version: 1,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => tracedPort(AsyncStorage, 'code_history')),
       partialize: (state) => ({ snapshots: state.snapshots }),
       // Corrupt or out-of-date storage falls back to an empty history rather
       // than taking the editor screen down with it.

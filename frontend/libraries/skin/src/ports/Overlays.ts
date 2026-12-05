@@ -20,6 +20,8 @@ export interface SheetAppearance {
 export interface SheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Runs once the sheet has left the screen, after its way down (not as that starts: `onOpenChange` is that). */
+  onClosed?: () => void;
   children: ReactNode;
   /** The heights it rests at, in percent of the screen, largest first. */
   snapPoints?: number[];
@@ -29,6 +31,8 @@ export interface SheetProps {
   accessible?: boolean;
   /** False leaves a drag on the content to what is inside it, as a wheel or a pager. */
   dragsFromContent?: boolean;
+  /** Leaves the sheet anchored instead of lifting when the software keyboard opens. */
+  keyboardOverlay?: boolean;
   appearance?: SheetAppearance;
   testID: string;
 }
@@ -50,6 +54,7 @@ export interface SheetScrollProps {
   children: ReactNode;
   /** A tap on a control lands while the keyboard is up, instead of only putting it away. */
   tapsReachControls?: boolean;
+  automaticallyAdjustKeyboardInsets?: boolean;
   contentContainerStyle?: StyleProp<ViewStyle>;
   testID?: string;
 }

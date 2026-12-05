@@ -23,6 +23,10 @@ pub(crate) fn visible_hierarchy() -> String {
     format!("({}).tree", finder(&json!({ "mode": "tree" })))
 }
 
+pub(crate) fn visible_hierarchy_with_markup() -> String {
+    format!("({}).tree", finder(&json!({ "mode": "tree", "markup": true })))
+}
+
 /// The page finder as a function of its spec.
 fn find_fn() -> &'static str {
     FIND.trim().trim_end_matches(';').trim_end_matches("(WF_FIND_SPEC)")
@@ -145,6 +149,7 @@ fn absolute(path: &str) -> String {
 fn dom_key(key: Key) -> &'static str {
     match key {
         Key::Enter => "Enter",
+        Key::ShiftEnter => "Shift+Enter",
         Key::Backspace => "Backspace",
         Key::Tab => "Tab",
         Key::Left => "ArrowLeft",
@@ -152,6 +157,7 @@ fn dom_key(key: Key) -> &'static str {
         Key::Up => "ArrowUp",
         Key::Down => "ArrowDown",
         Key::CtrlEnd => "Control+End",
+        Key::CtrlMeta2 => "Control+Meta+2",
         Key::MetaF => "Meta+f",
         Key::MetaG => "Meta+g",
         Key::MetaShiftG => "Meta+Shift+g",
@@ -394,6 +400,15 @@ impl Device for BrowserDevice {
 
     fn swipe(&self, from: (f64, f64), to: (f64, f64), duration_ms: u64) -> Result<(), String> {
         self.client.call("swipe", json!({ "from": { "x": from.0, "y": from.1 }, "dx": to.0 - from.0, "dy": to.1 - from.1, "durationMs": duration_ms, "screen": true })).map(|_| ())
+    }
+
+    fn drag(&self, from: (f64, f64), to: (f64, f64)) -> Result<(), String> {
+        self.client.call("drag", json!({
+            "from": {"x": from.0, "y": from.1},
+            "to": {"x": to.0, "y": to.1},
+            "steps": 20,
+            "stepDelayMs": 20,
+        })).map(|_| ())
     }
 
     fn input_text(&self, text: &str) -> Result<(), String> {

@@ -20,6 +20,8 @@
       "DrawerItemHomeLabel",
       "DrawerItemShowcase",
       "DrawerItemShowcaseLabel",
+      "DrawerItemDsGoldenTests",
+      "DrawerItemDsGoldenTestsLabel",
       "DrawerItemCodingAgent",
       "DrawerItemCodingAgentLabel",
       "DrawerItemTamil",
@@ -47,10 +49,10 @@
       "DashboardsRow-AgentsLabel",
       "DashboardsIndexScreen-DataAgeLine"
     ],
-    "text": "Learning workspace\nLeetCode Library\nDesign system\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nDashboards\nInfrastructure\nAgents\nReporting service is not configured."
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nDashboards\nInfrastructure\nAgents\nReporting service is not configured."
   },
   "timings": {
-    "render_ms": 200
+    "render_ms": 207
   },
   "name": "featurebaselines/final-given-a-build-made-for-the-skin-when-the-dashbo-a139a6.dark",
   "image": {

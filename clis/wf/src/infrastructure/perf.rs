@@ -2,9 +2,9 @@ use serde_json::{json, Value};
 use std::process::Command;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
-const RENDER_PACKAGES: &[&str] = &["mla-tamagui", "@feature/coding-agent", "@feature/settings"];
+const RENDER_PACKAGES: &[&str] = &["mla-tamagui", "@feature/coding-agent"];
 const RENDER_OPTIONS: Spec = Spec {
-    values: &["skin"],
+    values: &["skin", "journey", "out", "report"],
     positional: Positional::None,
     ..Spec::NONE
 };
@@ -14,6 +14,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     match verb.as_str() {
         "frames" => wf_kit::json_mode::run(options, wf_bench::run_perf_frames),
         "history" => history(options),
+        "seal" => seal(options),
         "renders" => wf_kit::json_mode::run(options, renders),
         _ => None,
     }
@@ -46,6 +47,66 @@ fn history(args: &[String]) -> Option<i32> {
     match operation() {
         Ok(result) => { println!("{result}"); Some(0) }
         Err(error) => { println!("{}", json!({ "ok": false, "error": error })); Some(1) }
+    }
+}
+
+fn seal(args: &[String]) -> Option<i32> {
+    use std::io::{Read, Write};
+    use wf_bucket::{ci_db, frame_history, seal_filter};
+    let (step, options) = args.split_first()?;
+    let spec = Spec { values: &["wf", "path"], positional: Positional::None, ..Spec::NONE };
+    let filter = |smudge: bool| -> Result<(), String> {
+        let mut input = Vec::new();
+        std::io::stdin().read_to_end(&mut input).map_err(|e| e.to_string())?;
+        let output = if smudge {
+            let (plain, reason) = seal_filter::smudge(ci_db::key().ok().as_ref(), &input);
+            if let Some(reason) = reason {
+                eprintln!("wf perf seal smudge: {reason}");
+            }
+            plain
+        } else {
+            seal_filter::clean(&ci_db::key()?, &input)?
+        };
+        std::io::stdout().write_all(&output).map_err(|e| e.to_string())
+    };
+    match step.as_str() {
+        "clean" | "smudge" if options.is_empty() => Some(match filter(step == "smudge") {
+            Ok(()) => 0,
+            Err(error) => {
+                eprintln!("wf perf seal {step}: {error}");
+                1
+            }
+        }),
+        "open" => {
+            let [path] = options else { return None };
+            let outcome = || -> Result<bool, String> {
+                let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+                if !seal_filter::is_sealed(&bytes) {
+                    return Ok(false);
+                }
+                let (plain, reason) = seal_filter::smudge(Some(&ci_db::key()?), &bytes);
+                if let Some(reason) = reason {
+                    return Err(format!("{path}: {reason}"));
+                }
+                std::fs::write(path, plain).map_err(|e| format!("{path}: {e}"))?;
+                Ok(true)
+            };
+            Some(match outcome() {
+                Ok(opened) => { println!("{}", json!({ "ok": true, "path": path, "opened": opened })); 0 }
+                Err(error) => { println!("{}", json!({ "ok": false, "error": error })); 1 }
+            })
+        }
+        "install" => {
+            let parsed = parse_spec(options, &spec)?;
+            let path = parsed.val("path").unwrap_or(frame_history::DATABASE);
+            let result = seal_filter::install(&wf_kit::root::repo_root(), parsed.val("wf").unwrap_or(seal_filter::IN_REPO_WF), path)
+                .map(|()| json!({ "ok": true, "path": path, "filter": seal_filter::FILTER }));
+            Some(match result {
+                Ok(done) => { println!("{done}"); 0 }
+                Err(error) => { println!("{}", json!({ "ok": false, "error": error })); 1 }
+            })
+        }
+        _ => None,
     }
 }
 
@@ -106,11 +167,39 @@ fn renders(args: &[String]) -> Option<i32> {
         eprintln!("--skin must be tamagui or orca");
         return Some(2);
     }
+    if let Some(journey) = parsed.val("journey") {
+        if journey != "tamil-review" {
+            eprintln!("--journey must be tamil-review");
+            return Some(2);
+        }
+        let result = review_renders(skin, parsed.val("out"));
+        return Some(match result {
+            Ok(report) => {
+                if !args.iter().any(|arg| arg == "--json") {
+                    println!("{report}");
+                }
+                wf_kit::json_mode::set_result(report);
+                0
+            }
+            Err(error) => {
+                eprintln!("{error}");
+                1
+            }
+        });
+    }
+    if parsed.val("out").is_some() {
+        eprintln!("--out requires --journey tamil-review");
+        return Some(2);
+    }
     let root = wf_kit::root::repo_root();
+    let report_dir = parsed.val("report").map(|_| tempfile::tempdir()).transpose().map_err(|e| {
+        eprintln!("cannot create temp dir for report: {e}");
+    }).ok()?;
+    let jsonl = report_dir.as_ref().map(|d| d.path().join("screens.jsonl"));
     let mut failed = Vec::new();
     for package in RENDER_PACKAGES {
-        let status = Command::new("pnpm")
-            .current_dir(&root)
+        let mut cmd = Command::new("pnpm");
+        cmd.current_dir(&root)
             .args([
                 "--filter",
                 package,
@@ -126,8 +215,11 @@ fn renders(args: &[String]) -> Option<i32> {
                 "runner",
                 "renderBudgets.flow.test.tsx",
             ])
-            .env("FLOW_SKIN", skin)
-            .status();
+            .env("FLOW_SKIN", skin);
+        if let Some(path) = &jsonl {
+            cmd.env("WF_REACT_BUDGETS_REPORT", path);
+        }
+        let status = cmd.status();
         match status {
             Ok(status) if status.success() => {}
             Ok(_) => failed.push(*package),
@@ -141,6 +233,57 @@ fn renders(args: &[String]) -> Option<i32> {
         eprintln!("render budgets failed in {}", failed.join(", "));
         return Some(1);
     }
-    wf_kit::json_mode::set_result(json!({ "skin": skin, "packages": RENDER_PACKAGES }));
+    let mut screen_count = 0usize;
+    if let (Some(dest), Some(src)) = (parsed.val("report"), &jsonl) {
+        let mut screens = Vec::new();
+        if let Ok(raw) = std::fs::read_to_string(src) {
+            for line in raw.lines().filter(|l| !l.trim().is_empty()) {
+                if let Ok(row) = serde_json::from_str::<Value>(line) {
+                    screens.push(row);
+                }
+            }
+        }
+        screen_count = screens.len();
+        let doc = json!({
+            "schemaVersion": 1,
+            "kind": "screens",
+            "skin": skin,
+            "screens": screens,
+        });
+        if let Some(parent) = std::path::Path::new(dest).parent().filter(|p| !p.as_os_str().is_empty()) {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Err(error) = std::fs::write(dest, serde_json::to_string_pretty(&doc).unwrap_or_default() + "\n") {
+            eprintln!("cannot write render report {dest}: {error}");
+            return Some(1);
+        }
+    }
+    if let Some(report) = parsed.val("report") {
+        wf_kit::json_mode::set_result(json!({ "skin": skin, "packages": RENDER_PACKAGES, "report": report, "screens": screen_count }));
+    } else {
+        wf_kit::json_mode::set_result(json!({ "skin": skin, "packages": RENDER_PACKAGES }));
+    }
     Some(0)
+}
+
+fn review_renders(skin: &str, output: Option<&str>) -> Result<Value, String> {
+    let temp = tempfile::tempdir().map_err(|error| error.to_string())?;
+    let report = temp.path().join("review-performance.json");
+    let status = Command::new("pnpm")
+        .current_dir(wf_kit::root::repo_root())
+        .args(["--dir", "frontend/mla-tamagui", "exec", "vitest", "run"])
+        .args(["--config", "vitest.flow.config.ts", "--configLoader", "runner"])
+        .arg("features/tamil-writing/ui/__tests__/reviewPerformance.flow.test.tsx")
+        .env("FLOW_SKIN", skin)
+        .env("WF_REACT_PERF_REPORT", &report)
+        .status().map_err(|error| format!("cannot run pnpm: {error}"))?;
+    if !status.success() {
+        return Err(format!("Tamil Review benchmark exited with {status}"));
+    }
+    let bytes = std::fs::read(report).map_err(|error| format!("cannot read Tamil Review report: {error}"))?;
+    let data = serde_json::from_slice(&bytes).map_err(|error| format!("invalid Tamil Review report: {error}"))?;
+    if let Some(path) = output {
+        std::fs::write(path, bytes).map_err(|error| format!("cannot write {path}: {error}"))?;
+    }
+    Ok(data)
 }

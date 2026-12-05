@@ -87,12 +87,11 @@ pub fn post(destination: &Destination, path: &str, body: &Value) -> Result<(), S
     // The platform verifier honors SSL_CERT_FILE and the system store; ureq's default would be the bundled webpki roots only.
     let tls = ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
     let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(TIMEOUT)).http_status_as_error(false).tls_config(tls).build().into();
-    let response = agent
-        .post(destination.endpoint(path))
-        .header("Authorization", format!("Bearer {}", destination.token()))
-        .header("Content-Type", "application/json")
-        .send(body.to_string())
-        .map_err(|e| e.to_string())?;
+    let mut request = agent.post(destination.endpoint(path)).header("Content-Type", "application/json");
+    if !destination.token().is_empty() {
+        request = request.header("Authorization", format!("Bearer {}", destination.token()));
+    }
+    let response = request.send(body.to_string()).map_err(|e| e.to_string())?;
     let status = response.status().as_u16();
     if (200..300).contains(&status) {
         Ok(())

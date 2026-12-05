@@ -25,5 +25,7 @@ variable "role_assignment_names" {
     nx_local_read  = string
     nx_local_write = string
     sccache_ci     = string
+    nx_sccache     = string
+    sccache_local  = string
   })
 }

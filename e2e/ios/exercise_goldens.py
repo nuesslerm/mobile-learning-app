@@ -110,7 +110,7 @@ class ExerciseRun:
             self.screenshot(f"tamil-{kind}-{verdict.lower()}", "TamilContinue")
 
     def handwriting(self):
-        self.open("tamil/uyir-1?visualCapture=1")
+        self.open("tamil/write/uyir-a?visualCapture=1")
         self.frame("அ · a")
         self.frame("Write it as large as you like.")
         self.screenshot("tamil-handwriting-guide", "TamilWriteCanvasSurface")

@@ -12,7 +12,7 @@ export { editorPageSource } from './data/editor/cm6/webViewEditorBridge';
 export { PreparedEditorPages } from './ui/editor/EditorPage';
 
 // Screens (ui layer)
-export { ProblemListScreen } from './ui/ProblemListScreen';
+export { LeetCodeSettingsScreen } from './ui/LeetCodeSettingsScreen';
 
 // State
 export { useLeetCodeAuthStore } from './state/authStore';

@@ -1,4 +1,4 @@
-import { useSkinTheme } from '@lib/skin';
+import { dockScrollPaddingBottom, useSkinTheme } from '@lib/skin';
 import { useKeyboardFrame } from '@lib/keyboard';
 import { CompactHeader, CompactIconButton, DenseActionRow, FloatingSurface, Icon, MenuPanel, PlacedText, SearchPill } from '@lib/skin/ui';
 import { useRouteNavigation } from '../useRouteAction';
@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { filterLibrary, type LibraryRow } from '../../domain/library/library';
 import { useLeetCodePorts } from '../../state/ports';
 import { collectionRows } from '../../domain/library/collections';
-import { usePrefetchProblem } from './usePrefetchProblem';
+import { routeOpened, usePrefetchProblem } from './prefetch';
 import { LibraryDock } from './LibraryDock';
 import { libraryArtwork } from './libraryArtwork';
 import { useLibrary } from '../../state/library/useLibrary';
@@ -49,6 +49,7 @@ export function AlgorithmsLibraryScreen({ collection, focusSearch = false }: { c
   };
   const openProblem = (id: string) => {
     dismissKeyboard();
+    routeOpened('description', id);
     pushRoute(`/leetcode/${id}/problem`);
   };
   const bindSearchInput = useCallback((input: ComponentRef<typeof TextInput> | null) => {
@@ -72,7 +73,7 @@ export function AlgorithmsLibraryScreen({ collection, focusSearch = false }: { c
         {isTopic && <CompactIconButton label={saved ? 'Unsave collection' : 'Save collection'} icon="star" filled={saved} onPress={() => { void actions.toggleCollection(collection); }} />}
         <MenuPanel icon="ellipsis" size={42} glassTrigger accessibilityLabel="Library actions" testID="AlgorithmsLibraryMenu"
           panelWidth={220} items={[
-            { label: 'Blind 75', icon: 'book-open', testID: 'AlgorithmsBlind75', onPress: () => pushRoute('/blind75' as Href) },
+            { label: 'LeetCode settings', icon: 'sliders-horizontal', testID: 'AlgorithmsLeetCodeSettings', onPress: () => pushRoute('/leetcode/settings' as Href) },
             { label: 'Settings', icon: 'user', testID: 'AlgorithmsSettings', onPress: () => pushRoute('/settings') },
           ]} />
         </View>
@@ -82,7 +83,7 @@ export function AlgorithmsLibraryScreen({ collection, focusSearch = false }: { c
       </View>
       <FlatList data={filtered} keyExtractor={(row) => row.id} initialNumToRender={9} windowSize={5}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.content, { paddingBottom: 148 + bottom }]}
+        contentContainerStyle={[styles.content, { paddingBottom: dockScrollPaddingBottom(bottom) }]}
         renderItem={({ item }) => <LibraryProblemRow row={item} topic={collection === 'NeetCode 150' ? libraryContent.studyPlan.find((entry) => entry.id === item.id)?.group : undefined} onOpen={() => openProblem(item.id)} onSave={() => { dismissKeyboard(); setSaving(item); }} />}
         ListEmptyComponent={<PlacedText style={[styles.empty, { color: colors.muted }]}>No problems match your search.</PlacedText>}
         ListHeaderComponent={

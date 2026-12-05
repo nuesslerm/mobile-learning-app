@@ -2,7 +2,7 @@ import { useSkinTheme } from '@lib/skin';
 import { DenseActionRow, Icon, PlacedText, SearchPill } from '@lib/skin/ui';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { FlatList, Keyboard, StyleSheet, View } from 'react-native';
+import { FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { exerciseCount, matchesTask, nextTask, reviewExercises } from '../../domain/lessons/course';
@@ -72,17 +72,21 @@ export function TamilTopicScreen({ topicId, sectionId }: { topicId?: string; sec
               const finished = progress?.tasks[task.id]?.completed;
               return (
                 <View><DenseActionRow label={`${task.number}. ${task.title}`} onPress={() => openTask(topic.id, task.id)}
-                  testID={`TamilTask-${task.id}`} trailing={<Icon name="chevron-right" size={17} color={colors.muted} />}>
+                  testID={`TamilTask-${task.id}`}>
                   <View style={styles.row}>
                     <PlacedText style={[styles.badge, { color: tint, backgroundColor: `${tint}23` }]}>{task.difficulty}</PlacedText>
                     <PlacedText numberOfLines={1} style={[styles.rowTitle, { color: colors.foreground }]}>{task.number}. {task.title}</PlacedText>
+                    <PlacedText style={{ color: colors.green, fontWeight: '700', fontSize: 15 }}>{finished ? 'Redo' : 'Start'}</PlacedText>
                   </View>
                   <PlacedText style={{ color: colors.muted, fontSize: 12 }}>{finished ? '✓  Completed' : `${task.exercises.length} exercises`}</PlacedText>
                 </DenseActionRow>
-                <CourseButton label="Flash cards" testID={`TamilFlashCards-${task.id}`} onPress={() => {
-                  Keyboard.dismiss();
-                  router.push({ pathname: '/tamil/lessons/[groupId]/[taskId]', params: { groupId: topic.id, taskId: task.id, mode: 'flash-cards' } });
-                }} /></View>
+                <Pressable accessibilityRole="button" accessibilityLabel="Study as flash cards" testID={`TamilFlashCards-${task.id}`}
+                  style={styles.secondary} onPress={() => {
+                    Keyboard.dismiss();
+                    router.push({ pathname: '/tamil/lessons/[groupId]/[taskId]', params: { groupId: topic.id, taskId: task.id, mode: 'flash-cards' } });
+                  }}>
+                  <PlacedText style={{ color: colors.muted, fontSize: 13 }}>Study as flash cards</PlacedText>
+                </Pressable></View>
               );
             }}
           />
@@ -102,5 +106,6 @@ const styles = StyleSheet.create({
   track: { width: 160, height: 4, borderRadius: 2, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   badge: { borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2, fontSize: 11, fontWeight: '700' },
+  secondary: { alignSelf: 'flex-start', paddingVertical: 8 },
   rowTitle: { flex: 1, fontSize: 15, fontWeight: '600' },
 });

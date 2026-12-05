@@ -33,6 +33,6 @@ tags: [git, main, dev, squash-merge, rebase, parity]
 
 The pre-push gate (`wf check --pushed`) refuses a push to `dev` whose pushed commit lacks `origin/main`.
 
-## Never rebase a range that contains a merge of main
+## Preserve dev history
 
-`git rebase origin/dev` flattens merge commits and replays the squash commit from `main`: on 7 Nov 2026 this produced 95 conflicted files in a detached HEAD while the push gate ran on it. Rebase before the merge, or push the merge with `git push` alone.
+A rebase flattened a merge and replayed the squash from `main` on 7 Nov 2026, leaving 95 conflicted files. On `dev`, merge remote updates and push the existing history.

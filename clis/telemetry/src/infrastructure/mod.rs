@@ -11,6 +11,9 @@ pub mod otlp;
 #[cfg(feature = "metrics")]
 pub mod otlp_metrics;
 pub mod redact;
+#[cfg(feature = "oneshot")]
+pub mod sink;
 pub mod source;
 #[cfg(feature = "service")]
 pub mod subscriber;
+pub mod spans;

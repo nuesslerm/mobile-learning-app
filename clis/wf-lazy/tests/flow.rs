@@ -12,7 +12,7 @@ impl Bench {
         let p = dir.path();
         std::fs::create_dir_all(p.join("target/debug")).unwrap();
         let script = format!(
-            "#!/bin/bash\necho \"$*\" >> \"{log}\"\nprintf '%s' \"${{RUSTC_WRAPPER-}}\" > \"{log}.wrapper\"\nif [ {exit} -ne 0 ]; then exit {exit}; fi\nbin=\"\"\nwhile [ $# -gt 0 ]; do if [ \"$1\" = --bin ]; then bin=$2; fi; shift; done\nprintf '#!/bin/sh\\necho ran:%s \"$*\"\\n' \"$bin\" > \"{target}/debug/$bin\"\nchmod +x \"{target}/debug/$bin\"\n",
+            "#!/bin/bash\necho \"$*\" >> \"{log}\"\nprintf '%s' \"${{RUSTC_WRAPPER-}}\" > \"{log}.wrapper\"\nprintf '%s' \"${{CARGO_TARGET_DIR-}}\" > \"{log}.target\"\nif [ {exit} -ne 0 ]; then exit {exit}; fi\nbin=\"\"\nwhile [ $# -gt 0 ]; do if [ \"$1\" = --bin ]; then bin=$2; fi; shift; done\nprintf '#!/bin/sh\\necho ran:%s \"$*\"\\n' \"$bin\" > \"{target}/debug/$bin\"\nchmod +x \"{target}/debug/$bin\"\n",
             log = p.join("cargo.log").display(),
             exit = cargo_exit,
             target = p.join("target").display(),
@@ -52,8 +52,7 @@ fn a_compiler_daemon_cannot_hold_the_build_lock_after_cargo_exits() {
     let bench = Bench::new(0);
     let home = bench.dir.path();
     let mut cargo = std::fs::OpenOptions::new().append(true).open(home.join("cargo")).unwrap();
-    writeln!(cargo, r#"sleep 45 </dev/null >/dev/null 2>&1 &
-echo "$!" > "$CARGO_TARGET_DIR/compiler.pid""#).unwrap();
+    writeln!(cargo, "sleep 45 </dev/null >/dev/null 2>&1 &\necho \"$!\" > \"{}\"", home.join("target/compiler.pid").display()).unwrap();
     drop(cargo);
 
     // When the launcher has built and run the requested command, and the next caller takes the lock
@@ -290,4 +289,38 @@ fn secret_login_and_a_published_flow_run_the_full_router() {
     for shape in shapes {
         assert_eq!(ran(&b, &shape), format!("ran:wf {}", shape.join(" ")), "{shape:?}");
     }
+}
+
+#[test]
+fn the_target_dir_reaches_cargo_as_a_flag_and_not_as_an_environment_variable() {
+    // Given a checkout whose caller exports CARGO_TARGET_DIR, as the hooks and shells here do
+    let bench = Bench::new(0);
+    let home = bench.dir.path();
+
+    // When the launcher builds a verb's binary
+    let out = bench.run(&["cache", "--help"]);
+    assert!(out.status.success(), "{out:?}");
+
+    // Then cargo gets the directory as `--target-dir` and no CARGO_TARGET_DIR, so a compiler cache keys every checkout alike
+    let log = std::fs::read_to_string(home.join("cargo.log")).unwrap();
+    assert!(log.contains(&format!("--target-dir {}", home.join("target").display())), "{log}");
+    assert_eq!(std::fs::read_to_string(home.join("cargo.log.target")).unwrap(), "");
+}
+
+#[test]
+fn the_launcher_runs_a_copy_of_the_built_binary_that_a_later_build_cannot_replace() {
+    // Given a launcher that has built and run a verb's binary once
+    let bench = Bench::new(0);
+    let home = bench.dir.path();
+    let first = bench.run(&["cache", "--help"]);
+    assert!(first.status.success(), "{first:?}");
+
+    // When a later build removes and re-creates the binary under debug/, as cargo does on every run
+    std::fs::remove_file(home.join("target/debug/wf-bucket")).unwrap();
+    let second = bench.run(&["cache", "--help"]);
+
+    // Then the launcher still ran a copy kept under lazy/, and only one copy of the binary is kept
+    assert!(second.status.success(), "{second:?}");
+    let copies = std::fs::read_dir(home.join("target/lazy")).unwrap().flatten().count();
+    assert_eq!(copies, 1);
 }
