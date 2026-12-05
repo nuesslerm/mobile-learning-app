@@ -53,7 +53,7 @@ class PathStore:
     def _index(self, fixture, platform, start, feature):
         return self.directory / "segments" / stable_key([fixture, platform, start, feature])
 
-    def record(self, *, fixture, platform, feature, steps, candidate=False):
+    def record(self, *, fixture, platform, feature, steps, candidate=False, commands=()):
         steps = list(steps)
         if not steps:
             raise ValueError("A path segment requires at least one action")
@@ -65,12 +65,25 @@ class PathStore:
                    "start": start, "end": end, "steps": steps}
         if candidate:
             segment["candidate"] = True
+        if commands:
+            segment["commands"] = sorted(set(commands))
         digest = stable_key(segment)
         _write(self._index(fixture, platform, start, feature) / f"{digest}.json", segment)
+        if not candidate:
+            for command in segment.get("commands", []):
+                _write(self._command_index(fixture, platform, start, command) / f"{digest}.json", segment)
         return digest
 
+    def _command_index(self, fixture, platform, start, command):
+        return self.directory / "commands" / stable_key([fixture, platform, start, command])
+
+    def by_command(self, *, fixture, platform, start, command):
+        return self._segments(self._command_index(fixture, platform, start, command), False)
+
     def candidates(self, *, fixture, platform, start, feature, include_candidates=False):
-        index = self._index(fixture, platform, start, feature)
+        return self._segments(self._index(fixture, platform, start, feature), include_candidates)
+
+    def _segments(self, index, include_candidates):
         segments = []
         for path in sorted(index.glob("*.json")):
             segment = json.loads(path.read_text(encoding="utf-8"))

@@ -3074,6 +3074,10 @@ at the requested checkpoint before replay. Replay checks that the starting
 and ending landmarks settle. It reports deviations when an action fails or
 the destination differs. An approved recovery can save a separate candidate.
 
+Completion plans can combine current UI landmarks, Mimic HTTP evidence,
+fixture mock calls and named Orca spans with all or any. Record indexes
+validated command names, and replay can search by command.
+
 Options:
   --device NAME       Attach to a provisioned device or browser session.
                       Browser creates and closes a disposable session when omitted.
@@ -3086,9 +3090,11 @@ Options:
   --store DIRECTORY   Path store for record and replay.
   --fixture NAME      Fixture identity for record and replay.
   --feature NAME      Feature reached by the segment.
+  --command NAME      Find the shortest verified replay for an observed command.
   --plan FILE         JSON recording plan with start and steps.
   --checkpoint NAME   Starting screen to use for replay.
   --recover-with-text T  Approve one visible label for replay recovery. Repeat for more.
+  --validate FILE      JSON completion plan and fixture evidence sources.
 ```
 
 Record a segment by naming its starting screen, selectors and destination
@@ -3110,6 +3116,33 @@ landmarks. The replay starts from the named checkpoint.
 wf fuzzer record --platform browser --device fixture --store .context/paths --fixture browser-fixture --feature picker --plan .context/picker.json
 wf fuzzer replay --platform browser --device fixture --store .context/paths --fixture browser-fixture --feature picker --checkpoint workspace-list
 ```
+
+Completion plans combine `all` and `any` groups with `visible`, `http`,
+`mock` and `rpc` checks. Source paths are relative to the plan file.
+Run Mimic with a fixture-owned `--trace` JSONL stream and match the route
+and optional query key as they appear in the sanitized trace. Mock events
+carry `kind: "mock"`, `name` and the fixture's `runId`. For Orca RPCs,
+write the local OTLP trace batches as JSONL and match the method name.
+The runner reads evidence appended after opening the fixture and excludes
+RPC spans started before the run window. When a background call shares
+an HTTP route, include a query key that identifies the expected fixture action.
+
+```json
+{
+  "sources": {"mimic": "traffic.jsonl", "fixture": "mock.jsonl"},
+  "runId": "workspace-fixture-run",
+  "conditions": {"all": [
+    {"visible": {"text": "^Branch name$"}},
+    {"http": {"source": "mimic", "method": "GET", "route": "/health", "status": 200, "queryKey": "format"}},
+    {"mock": {"source": "fixture", "name": "fixture.created"}}
+  ]}
+}
+```
+
+A successful `rpc` condition indexes the recorded segment by method. Use
+`wf fuzzer replay --command worktree.prefetchCreateBase` with the fixture,
+platform, checkpoint and store to replay the shortest verified segment for
+that command.
 
 ## ios
 

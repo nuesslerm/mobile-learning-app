@@ -46,7 +46,7 @@ def _capture(driver, store, platform, screen):
     return {**screen, "observation": store.observe(platform, driver.observe_for_path())}
 
 
-def record(driver, store, *, fixture, platform, feature, plan):
+def record(driver, store, *, fixture, platform, feature, plan, validate=None):
     recipe = list(plan_steps(plan))
     current = _capture(driver, store, platform, recipe[0][0])
     steps = []
@@ -55,5 +55,6 @@ def record(driver, store, *, fixture, platform, feature, plan):
         after = _capture(driver, store, platform, end)
         steps.append({"before": current, "action": action, "after": after})
         current = after
-    digest = store.record(fixture=fixture, platform=platform, feature=feature, steps=steps)
+    commands = validate() if validate else ()
+    digest = store.record(fixture=fixture, platform=platform, feature=feature, steps=steps, commands=commands)
     return {"segment": digest, "steps": steps}

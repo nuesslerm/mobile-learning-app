@@ -67,6 +67,9 @@ class HarnessDriver:
             }
         return self.observe()
 
+    def element(self, strategy, selector):
+        return self._run("get-element", f"--{strategy}", selector)
+
     def assert_visible(self, strategy, selector):
         return self._run("assert-visible", f"--{strategy}", selector)
 

@@ -11,6 +11,7 @@ from .driver import DriverError, HarnessDriver, literal_selector, visible_labels
 from .planner import InvalidDecision, choose_tap
 from . import path_flow, replay as replay_flow
 from .paths import PathStore
+from .validators import Validation
 
 
 SCHEMA = "fuzzer-probe/1"
@@ -30,10 +31,10 @@ def _parse():
     common.add_argument("--device")
     common.add_argument("--ios-driver", choices=["appium", "idb"])
     common.add_argument("--open")
+    common.add_argument("--validate", type=Path)
     path = Parser(add_help=False)
     path.add_argument("--store", required=True, type=Path)
     path.add_argument("--fixture", required=True)
-    path.add_argument("--feature", required=True)
     verbs = parser.add_subparsers(dest="verb", required=True)
     probe = verbs.add_parser("probe", parents=[common])
     selectors = probe.add_mutually_exclusive_group()
@@ -44,8 +45,12 @@ def _parse():
     explore.add_argument("--candidate-text", required=True, action="append")
     record = verbs.add_parser("record", parents=[common, path])
     record.add_argument("--plan", required=True, type=Path)
+    record.add_argument("--feature", required=True)
     replay = verbs.add_parser("replay", parents=[common, path])
     replay.add_argument("--checkpoint", required=True)
+    target = replay.add_mutually_exclusive_group(required=True)
+    target.add_argument("--feature")
+    target.add_argument("--command")
     replay.add_argument("--recover-with-text", action="append", default=[])
     return parser.parse_args()
 
@@ -82,16 +87,19 @@ def _inspect(driver, args):
     return report
 
 
-def _dispatch(driver, args):
+def _dispatch(driver, args, validate):
     if args.verb in ("probe", "explore"):
-        return _inspect(driver, args)
+        result = _inspect(driver, args)
+        if validate:
+            validate()
+        return result
     store = PathStore(args.store)
     scope = {"fixture": args.fixture, "platform": args.platform, "feature": args.feature}
     if args.verb == "record":
-        return path_flow.record(driver, store, plan=json.loads(args.plan.read_text()), **scope)
+        return path_flow.record(driver, store, plan=json.loads(args.plan.read_text()), validate=validate, **scope)
     choices = tuple(dict.fromkeys(args.recover_with_text))
-    return replay_flow.run(driver, store, start=args.checkpoint, **scope,
-                           choose=_planner_choice if choices else None, approved=choices)
+    return replay_flow.run(driver, store, start=args.checkpoint, command=args.command, **scope,
+                           choose=_planner_choice if choices else None, approved=choices, validate=validate)
 
 
 def main():
@@ -103,7 +111,16 @@ def main():
         ) as driver:
             if args.open:
                 driver.open(args.open)
-            report.update(_dispatch(driver, args))
+            monitor = Validation(args.validate) if args.validate else None
+
+            def validate():
+                result = monitor.wait(driver)
+                report["validation"] = result
+                if not result["met"]:
+                    raise DriverError("validate", "Completion conditions were not met")
+                return result["commands"]
+
+            report.update(_dispatch(driver, args, validate if monitor else None))
         report["ok"] = True
     except DriverError as error:
         if isinstance(error, replay_flow.ReplayError):

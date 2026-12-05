@@ -5354,3 +5354,7 @@ The local Chromium fixture paired once, saved two actions and three normalized o
 ### 2026-12-05 — Run checkpoint segments with boundary checks
 
 One live Chromium comparison over two actions took 7.49 s with step-by-step exploration, four full hierarchy reads and two model calls. Straight replay reached the same destination in 1.97 s with a delayed picker, zero full hierarchy reads and zero model calls. A renamed control stopped after the first action and saved a fresh observation. With recovery enabled, one MiniMax decision picked the approved replacement and produced a separate candidate while preserving the original segment. Keep full hierarchy reads for deviations and use stable landmark checks at segment boundaries.
+
+### 2026-12-05 — Validate feature completion with scoped evidence
+
+One local Chromium and Mimic check took 6.72 s across a rejected and a passing run. The same HTTP route before the run and without the expected query key could not satisfy the validator, and a mock receipt for a different fixture run was rejected. The marked action matched its request, response, mock and visible result. On Orca iOS, the picker path matched the local `worktree.prefetchCreateBase` span and replayed by command. Use scoped fixture evidence and keep request bodies and parameters out of validator reports.

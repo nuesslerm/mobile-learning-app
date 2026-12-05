@@ -14,6 +14,10 @@ at the requested checkpoint before replay. Replay checks that the starting
 and ending landmarks settle. It reports deviations when an action fails or
 the destination differs. An approved recovery can save a separate candidate.
 
+Completion plans can combine current UI landmarks, Mimic HTTP evidence,
+fixture mock calls and named Orca spans with all or any. Record indexes
+validated command names, and replay can search by command.
+
 Options:
   --device NAME       Attach to a provisioned device or browser session.
                       Browser creates and closes a disposable session when omitted.
@@ -26,6 +30,8 @@ Options:
   --store DIRECTORY   Path store for record and replay.
   --fixture NAME      Fixture identity for record and replay.
   --feature NAME      Feature reached by the segment.
+  --command NAME      Find the shortest verified replay for an observed command.
   --plan FILE         JSON recording plan with start and steps.
   --checkpoint NAME   Starting screen to use for replay.
   --recover-with-text T  Approve one visible label for replay recovery. Repeat for more.
+  --validate FILE      JSON completion plan and fixture evidence sources.

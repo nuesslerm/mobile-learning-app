@@ -74,12 +74,15 @@ def _recover(driver, store, scope, report, *, name, action, choose, approved, er
     return chosen, selected, observation
 
 
-def run(driver, store, *, fixture, platform, start, feature, choose=None, approved=()):
-    scope = {"fixture": fixture, "platform": platform, "feature": feature}
-    candidates = store.candidates(start=start, **scope)
+def run(driver, store, *, fixture, platform, start, feature=None, command=None, choose=None, approved=(), validate=None):
+    if command is None:
+        candidates = store.candidates(fixture=fixture, platform=platform, start=start, feature=feature)
+    else:
+        candidates = store.by_command(fixture=fixture, platform=platform, start=start, command=command)
     if not candidates:
-        raise DriverError("replay", f"No saved segment for {start!r} and {feature!r}")
+        raise DriverError("replay", f"No saved segment for {start!r} and {(command or feature)!r}")
     segment = candidates[0]
+    scope = {"fixture": fixture, "platform": platform, "feature": segment["feature"]}
     steps = deepcopy(segment["steps"])
     report = {"start": start, "end": segment["end"], "replayedSteps": 0,
               "hierarchyReads": 0, "modelCalls": 0, "deviations": []}
@@ -129,8 +132,10 @@ def run(driver, store, *, fixture, platform, start, feature, choose=None, approv
         steps.append({"before": recovery, "action": action,
                       "after": {**destination, "observation": _observe(driver, store, platform, report)}})
 
+    commands = validate() if validate else ()
     if report["deviations"]:
-        report.update(outcome="passed-with-assistance", candidate=store.record(steps=steps, candidate=True, **scope))
+        candidate = store.record(steps=steps, candidate=True, commands=commands, **scope)
+        report.update(outcome="passed-with-assistance", candidate=candidate)
     else:
         report["outcome"] = "replayed"
     return report
