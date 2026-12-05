@@ -7,6 +7,8 @@ for its arguments and result.
 Simulator:
   hierarchy --device <UDID> --driver appium  list the current accessibility tree as JSON.
   tap-on --id <testID> --device <UDID> --driver appium  tap an element from the tree.
+  tap-button --name <AX identifier> --label <AX label> --device <UDID> --driver appium
+                         tap an exact, unique visible and enabled button using Appium's native lookup.
   WF_IOS_DRIVER selects a default for a run, and WF_IOS_APPIUM_URL selects the local Appium server.
   Appium defaults to http://127.0.0.1:4723 and WF_IOS_APP_ID defaults to host.exp.Exponent.
 

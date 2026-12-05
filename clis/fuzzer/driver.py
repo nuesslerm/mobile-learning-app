@@ -33,6 +33,7 @@ def literal_selector(label):
 class HarnessDriver:
     def __init__(self, wf, platform, device, *, ios_driver=None):
         self.platform = platform
+        self.ios_driver = ios_driver
         self.command = [str(wf), platform]
         self.target = ["--device", device]
         if ios_driver is not None:
@@ -81,6 +82,18 @@ class HarnessDriver:
         if strategy not in ("id", "text"):
             raise DriverError("tap-on", "expected an id or text selector")
         return self._run("tap-on", f"--{strategy}", selector)
+
+    def tap_observed(self, label, selector, observation):
+        if self.ios_driver == "appium" and isinstance(observation, list):
+            names = [row.get("AXUniqueId") for row in observation
+                     if row.get("type") == "XCUIElementTypeButton" and row.get("AXLabel") == label
+                     and row.get("visible") and row.get("enabled")]
+            if len(names) == 1 and names[0]:
+                result = self._run("tap-button", "--name", names[0], "--label", label)
+                if result["tapped"]:
+                    return "native-button"
+        self.tap("text", selector)
+        return "selector"
 
     def open(self, url):
         self._run("open-link", url)

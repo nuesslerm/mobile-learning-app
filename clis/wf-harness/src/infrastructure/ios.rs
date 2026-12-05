@@ -493,6 +493,38 @@ fn hierarchy(target: &Ios, rest: &[String]) -> i32 {
     }
 }
 
+fn tap_button(driver: Driver, rest: &[String]) -> i32 {
+    let usage = "usage: wf ios tap-button --name NAME --label LABEL --device UDID --driver appium";
+    let Some(args) = parse_spec(rest, &Spec { values: &["device", "name", "label"], ..Spec::NONE }) else {
+        return usage_error(usage);
+    };
+    let (Some(name), Some(label)) = (args.val("name"), args.val("label")) else {
+        return usage_error(usage);
+    };
+    if !matches!(driver, Driver::Appium) || name.is_empty() || label.is_empty() {
+        return usage_error(usage);
+    }
+    let id = match device_id(args.val("device")) {
+        Ok(id) => id,
+        Err(error) => return usage_error(&error),
+    };
+    let device = Simulator::new(id.into(), driver);
+    let start = Instant::now();
+    let result = device.call(json!(["tap-labeled-button", name, label]));
+    device.shutdown();
+    let ms = start.elapsed().as_millis() as u64;
+    match result {
+        Ok(tapped) => {
+            println!("{}", json!({"ok":true,"platform":"ios","command":"tap-button","device":id,"ms":ms,"result":{"tapped":tapped == true}}));
+            0
+        }
+        Err(error) => {
+            println!("{}", json!({"ok":false,"platform":"ios","command":"tap-button","device":id,"ms":ms,"error":error}));
+            1
+        }
+    }
+}
+
 pub fn run(args: &[String]) -> Option<i32> {
     let (verb, rest) = args.split_first()?;
     if matches!(verb.as_str(), "trust" | "proxy") {
@@ -514,6 +546,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     match verb.as_str() {
         "test" => harness_core::run::test_for(&ios, &rest),
         "hierarchy" => Some(hierarchy(&ios, &rest)),
+        "tap-button" => Some(tap_button(driver, &rest)),
         _ => Some(cli::run(&ios, verb, &rest)),
     }
 }

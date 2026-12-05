@@ -13,6 +13,7 @@ from uuid import uuid4
 from .command_trace import CommandTrace
 from .driver import DriverError, literal_selector, visible_labels
 from .paths import PathStore
+from .tracing import GoalTrace, performance_endpoint
 
 
 _LIMIT = 8192
@@ -121,19 +122,20 @@ def _fixture_controls(observation, labels, anchors, ios_app_tree, approved):
 
 
 def _work(driver, choose, approved, max_actions, jobs, job, emit, *, min_actions=0, fixture_anchors=(),
-          ios_app_tree=None, describe_screen=None):
+          ios_app_tree=None, describe_screen=None, trace_run=None):
     _, goal, expected, command = job
     trace = CommandTrace(jobs.trace, [command] if command else []) if jobs.trace else None
     previous = []
     seen = set()
     autonomous = not expected and not command
+    trace_run = trace_run or GoalTrace(None, None)
     requested_commands = tuple(dict.fromkeys(_COMMAND_NAME.findall(goal))) if autonomous and _COMMAND_CUE.search(goal) else ()
     visible, receipts, network = (), {}, {}
     for step in range(max_actions + 1):
         try:
-            observation = driver.observe_for_path()
+            observation = trace_run.call("accessibility", driver.observe_for_path)
             labels = visible_labels(observation)
-            network = trace.snapshot(include_other=True) if trace else {}
+            network = trace_run.call("mimic", lambda: trace.snapshot(include_other=True)) if trace else {}
             receipts = network.pop("matches", {})
         except (DriverError, OSError, ValueError) as error:
             return _unmet("observation-error", previous, visible, receipts, network, error=error)
@@ -152,15 +154,15 @@ def _work(driver, choose, approved, max_actions, jobs, job, emit, *, min_actions
         exhausted = "action-limit" if step == max_actions else "no-eligible-controls"
         try:
             if autonomous and (visible or receipts):
-                selected, evidence = _choose_goal(choose, goal, choices, visible, receipts, context,
-                                                  allow_unmet=step >= min_actions or not choices)
+                selected, evidence = trace_run.call("model", lambda: _choose_goal(
+                    choose, goal, choices, visible, receipts, context, allow_unmet=step >= min_actions or not choices))
                 if evidence:
                     return {"outcome": "passed", "actions": step, "evidence": evidence,
                             "observedCommands": sorted(receipts), "mimic": network}
                 if selected is None:
                     return _unmet("planner-stopped" if choices else exhausted, previous, visible, receipts, network)
             elif choices:
-                selected = choose(goal + "\nFixture context: " + json.dumps(context), choices)
+                selected = trace_run.call("model", lambda: choose(goal + "\nFixture context: " + json.dumps(context), choices))
             else:
                 return _unmet(exhausted, previous, visible, receipts, network)
             if selected not in choices:
@@ -170,12 +172,20 @@ def _work(driver, choose, approved, max_actions, jobs, job, emit, *, min_actions
         seen.add((visible, selected))
         selector = literal_selector(selected)
         try:
-            screen = describe_screen(observation) if describe_screen else {}
-            driver.tap("text", selector)
+            screen = trace_run.call("screen_receipt", lambda: describe_screen(observation)) if describe_screen else {}
+            tap_observed = getattr(driver, "tap_observed", None)
+            if tap_observed:
+                tap_method = trace_run.call("tap", lambda: tap_observed(selected, selector, observation))
+            else:
+                def tap():
+                    driver.tap("text", selector)
+                    return "selector"
+                tap_method = trace_run.call("tap", tap)
         except (DriverError, OSError, ValueError) as error:
             return _unmet("driver-error", previous, visible, receipts, network, error=error, attempted=selected)
         previous.append(selected)
-        emit("action", control=selected, selector={"text": selector}, observedCommands=sorted(receipts), **screen)
+        emit("action", control=selected, selector={"text": selector}, tapMethod=tap_method,
+             observedCommands=sorted(receipts), **screen)
 
 
 def _unmet(reason, previous, visible, receipts, network, *, error=None, attempted=None):
@@ -215,6 +225,7 @@ def serve(endpoint, events, open_driver, choose, *, approved, platform=None, com
         raise ValueError("Queue runner requires a control or discovery scope and an action range within 0–30")
     jobs = _Jobs(command_trace)
     approved = tuple(dict.fromkeys(approved))
+    endpoint_url = performance_endpoint()
     screens = PathStore(events.with_name(f"{events.name}.screens"))
 
     def describe_screen(observation):
@@ -257,13 +268,17 @@ def serve(endpoint, events, open_driver, choose, *, approved, platform=None, com
                 while (job := jobs.pending.get()) is not None:
                     jobs.set_active(job[0])
                     emit("started")
-                    try:
-                        result = _work(driver, choose, approved, max_actions, jobs, job, emit,
-                                       min_actions=min_actions, fixture_anchors=fixture_anchors, ios_app_tree=ios_app_tree,
-                                       describe_screen=describe_screen if platform else None)
-                    except (DriverError, OSError, ValueError) as error:
-                        result = {"outcome": "condition-unmet", "reason": "observation-error", "error": str(error)}
+                    tracer = GoalTrace(endpoint_url, platform)
+                    with tracer.span("goal") as attributes:
+                        try:
+                            result = _work(driver, choose, approved, max_actions, jobs, job, emit,
+                                           min_actions=min_actions, fixture_anchors=fixture_anchors, ios_app_tree=ios_app_tree,
+                                           describe_screen=describe_screen if platform else None, trace_run=tracer)
+                        except (DriverError, OSError, ValueError) as error:
+                            result = {"outcome": "condition-unmet", "reason": "observation-error", "error": str(error)}
+                        attributes["api.outcome"] = result["outcome"]
                     emit("finished", **result)
+                    tracer.flush()
                     jobs.set_active(None)
                     processed += 1
             finally:

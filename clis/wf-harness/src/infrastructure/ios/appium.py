@@ -159,7 +159,7 @@ class Appium:
             name, label = map(json.dumps, args)
             matches = self.driver("POST", "/elements", {
                 "using": "-ios predicate string",
-                "value": f"type == 'XCUIElementTypeButton' AND name == {name} AND label == {label} AND visible == 1",
+                "value": f"type == 'XCUIElementTypeButton' AND name == {name} AND label == {label} AND visible == 1 AND enabled == 1",
             })
             if len(matches) == 1:
                 element = matches[0]["element-6066-11e4-a52e-4f735466cecf"]

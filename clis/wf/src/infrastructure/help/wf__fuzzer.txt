@@ -33,6 +33,8 @@ with a literal visible label or a successful command from --command-trace.
 Steer gives the active goal a note for its next decision. The events file
 receives ready, started, action, finished
 and stopped JSON lines. Stop drains the queue and closes the runner.
+Use wf --performance fuzzer queue run to capture nested accessibility,
+Mimic, model, screen receipt and tap spans in the shared OTLP receiver.
 Job start and finish carry the same epoch-millisecond clock as Mimic trace
 events, so one continuous recording can be correlated with multiple goals.
 Give the completion condition in the goal text, for example "Find the

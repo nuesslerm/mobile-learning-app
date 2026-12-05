@@ -97,6 +97,34 @@ fn appium_lists_and_taps_with_the_existing_ios_selectors() {
 }
 
 #[test]
+fn appium_taps_an_observed_button_without_another_accessibility_tree() {
+    // Given Appium can find the one visible and enabled button by exact name and label.
+    let sandbox = SlotSandbox::new("wf-ios-appium-observed-");
+    sandbox.file("clis/wf-harness/src/infrastructure/ios/appium.py", include_str!("../../src/infrastructure/ios/appium.py"));
+    let service = MockServer::start(None);
+    let url = format!("http://127.0.0.1:{}", service.port);
+    service.routes(&[
+        ("POST /session", MockReply::json(200, json!({"value":{"sessionId":"fixture"}}))),
+        ("POST /session/fixture/elements", MockReply::json(200, json!({"value":[{"element-6066-11e4-a52e-4f735466cecf":"button"}]}))),
+        ("POST /session/fixture/element/button/click", MockReply::json(200, json!({"value":null}))),
+    ]);
+
+    // When the caller taps the button from its last observation.
+    let run = sandbox.run(&["ios", "tap-button", "--name", "fixture-id", "--label", "Fixture", "--device", "fixture-sim", "--driver", "appium"],
+                          &[("WF_IOS_APPIUM_URL", &url)]);
+
+    // Then Appium checks the exact target and clicks it without pulling a second tree.
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    let reply: Value = serde_json::from_str(run.stdout.trim()).unwrap();
+    assert_eq!(reply["result"]["tapped"], true);
+    let calls = service.requests();
+    assert_eq!(calls.iter().map(|call| call.url.as_str()).collect::<Vec<_>>(),
+               ["/session", "/session/fixture/elements", "/session/fixture/element/button/click"]);
+    let predicate: Value = serde_json::from_str(&calls[1].body).unwrap();
+    assert_eq!(predicate["value"], "type == 'XCUIElementTypeButton' AND name == \"fixture-id\" AND label == \"Fixture\" AND visible == 1 AND enabled == 1");
+}
+
+#[test]
 fn appium_sends_ios_shortcuts_as_keyboard_events() {
     // Given a focused field and a visible keyboard on a selected Appium simulator.
     let sandbox = SlotSandbox::new("wf-ios-appium-keys-");

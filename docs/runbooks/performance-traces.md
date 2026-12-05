@@ -81,6 +81,12 @@ Open an endpoint in **Endpoint coverage** to inspect individual invocations. **P
 
 The device harnesses emit nested OpenTelemetry spans for setup, Lua calls, named steps, waits and teardown. Browser calls include the daemon RPC and iOS calls include the simulator bridge operation. Android includes adb and UI server calls. The flow harness times Vitest and the separate Chromium golden pass. Times include child spans. Summing parents and children double counts their work.
 
+Start a queue with `wf --performance fuzzer queue run` to capture a
+`fuzzer.goal` span for each finished goal. Its child spans time accessibility,
+Mimic lookup, model choice, screen receipt storage and the tap. The capture
+also collects the Rust device commands in the same SQLite run. The queue
+event log remains the source for action labels and outcomes.
+
 ```sh
 WF_PERFORMANCE_DB=/tmp/tamil.sqlite wf --performance flow run tests/flow/tamilLessons.flow.test.tsx --json
 wf test run --performance --db /tmp/tamil.sqlite --report /tmp/tamil.html
