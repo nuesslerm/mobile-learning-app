@@ -6,7 +6,7 @@ import { WebView } from 'react-native-webview';
 import { Portal, PortalHost, PortalProvider } from 'react-native-teleport';
 
 type Source = { html: string } | { uri: string };
-type PageProps = {
+export type PageProps = {
   source: Source;
   nativeRef: RefObject<WebView | null>;
   backgroundColor: string;
@@ -16,13 +16,16 @@ type PageProps = {
   onLoadStart: () => void;
   onTerminate: () => void;
 };
-type Owner = { host: string; props: RefObject<PageProps> };
-type Page = { id: number; native: WebView | null; ready?: string; owner?: Owner };
+export type Owner = { host: string; props: RefObject<PageProps> };
+export type Page = { id: number; native: WebView | null; ready?: string; owner?: Owner };
 
-class EditorPages {
+// An editor opened right after another must not wait for a page that is still loading: two spares are kept warm.
+const SPARE_PAGES = 2;
+
+export class EditorPages {
   private nextId = 0;
-  private spare = this.newPage();
-  private pages: Page[] = [this.spare];
+  private spares: Page[] = Array.from({ length: SPARE_PAGES }, () => this.newPage());
+  private pages: Page[] = [...this.spares];
   private listeners = new Set<() => void>();
 
   constructor(readonly source: Source) {}
@@ -43,12 +46,13 @@ class EditorPages {
   }
 
   attach(owner: Owner) {
-    const page = this.spare;
-    this.spare = this.newPage();
+    const [page] = this.spares.splice(Math.max(0, this.spares.findIndex((spare) => spare.ready)), 1);
+    const replacement = this.newPage();
+    this.spares.push(replacement);
     page.owner = owner;
     owner.props.current.nativeRef.current = page.native;
-    this.publish([...this.pages, this.spare]);
-    Logger.info('editor.page_acquired', { ready: !!page.ready });
+    this.publish([...this.pages, replacement]);
+    Logger.info('editor.page_acquired', { ready: !!page.ready, readySpares: this.spares.filter((spare) => spare.ready).length });
     if (page.ready) owner.props.current.onData(page.ready);
     return () => {
       owner.props.current.nativeRef.current = null;
