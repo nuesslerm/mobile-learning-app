@@ -12,14 +12,13 @@ let root: Root;
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const mount = (visible: boolean, at: typeof anchor | null = anchor) => act(() => root.render(<MockKeyboard visible={visible} anchor={at} />));
+const mount = (visible: boolean, at: typeof anchor | null = anchor) => act(() => root.render(<MockKeyboard visible={visible} anchor={at} onKey={sent} />));
 const key = (name: string) => host.querySelector<HTMLButtonElement>(`[data-mcp-key="${name}"]`)!;
 const press = (name: string) => act(() => void key(name).dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })));
 
 describe('the mock keyboard', () => {
   beforeEach(() => {
     sent.mockClear();
-    (window as unknown as { __shell: { sendKey: typeof sent } }).__shell = { sendKey: sent };
     host = document.createElement('div');
     document.body.append(host);
     root = createRoot(host);
@@ -82,5 +81,14 @@ describe('the mock keyboard', () => {
 
     expect(key('1')).not.toBeNull();
     expect(key('q')).toBeNull();
+  });
+
+  it('given the keyboard is shown, when the page stacks anything above it, then the keyboard is a top-layer popover with the highest z-index', () => {
+    act(() => root.render(<MockKeyboard visible anchor={anchor} onKey={sent} />));
+
+    const keyboard = host.querySelector<HTMLElement>('.mock-keyboard');
+
+    expect(keyboard?.getAttribute('popover')).toBe('manual');
+    expect(keyboard?.style.zIndex).toBe('2147483647');
   });
 });

@@ -74,6 +74,8 @@
   "@lib/app-config": [],
   "@lib/app-di": [],
   "@lib/browser-client": [],
+  "@lib/device-frame": [],
+  "@lib/mock-keyboard": [],
   "@lib/code-editor-api": [],
   "@lib/feature-kit": [],
   "@lib/flow-test-harness": [],

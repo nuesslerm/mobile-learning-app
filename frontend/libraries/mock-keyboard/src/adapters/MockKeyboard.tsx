@@ -1,4 +1,4 @@
-import { MOCK_KEYBOARD_HEIGHT } from '@tooling/browser-harness/contracts';
+import { MOCK_KEYBOARD_HEIGHT } from '../core/keyboardHeight.js';
 
 import { useState } from 'react';
 
@@ -103,19 +103,18 @@ export type ScreenAnchor = {
 
 export const KEYBOARD_HEIGHT = MOCK_KEYBOARD_HEIGHT;
 
-type Props = { visible: boolean; anchor: ScreenAnchor | null };
+/** Receives each key as the JSON the daemon's `sendKey` takes: `{k:'text'|'press', v}`. */
+type Props = { visible: boolean; anchor: ScreenAnchor | null; onKey: (payload: string) => void };
 
-function sendText(value: string) {
-  window.__shell.sendKey(JSON.stringify({ k: 'text', v: value }));
-}
-function sendPress(value: string) {
-  window.__shell.sendKey(JSON.stringify({ k: 'press', v: value }));
+function showInTopLayer(el: HTMLDivElement | null) {
+  if (el && typeof el.showPopover === 'function' && !el.matches(':popover-open')) el.showPopover();
 }
 
-export function MockKeyboard({ visible, anchor }: Props) {
+export function MockKeyboard({ visible, anchor, onKey }: Props) {
+  const sendText = (value: string) => onKey(JSON.stringify({ k: 'text', v: value }));
+  const sendPress = (value: string) => onKey(JSON.stringify({ k: 'press', v: value }));
   const [layer, setLayer] = useState<Layer>('abc');
   const [shift, setShift] = useState(false);
-
   if (!visible || !anchor) return null;
 
   const handleChar = (ch: string) => {
@@ -153,8 +152,14 @@ export function MockKeyboard({ visible, anchor }: Props) {
 
   return (
     <div
+      // The keyboard lives in the browser's top layer: nothing the page draws, whatever its z-index, can cover it.
+      ref={showInTopLayer}
+      popover="manual"
       className="mock-keyboard"
       style={{
+        margin: 0,
+        inset: 'auto',
+        border: 0,
         position: 'fixed',
         left: anchor.left,
         width: anchor.width,
@@ -167,7 +172,7 @@ export function MockKeyboard({ visible, anchor }: Props) {
         borderBottomRightRadius: anchor.bottomRadius,
         overflow: 'hidden',
         boxShadow: '0 -8px 24px -12px rgba(0,0,0,0.25)',
-        zIndex: 1000,
+        zIndex: 2147483647,
       }}
     >
       {LAYERS[layer].map((row, ri) => (

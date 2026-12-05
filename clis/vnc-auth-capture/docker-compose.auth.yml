@@ -96,6 +96,8 @@ services:
       VNC_AUTH_LINK_BASE_URL: ${VNC_AUTH_LINK_BASE_URL:-}
       # Loopback-only port of the token-gated viewer that `tailscale serve` points at (the listener serves it itself).
       VNC_AUTH_GATE_PORT: ${VNC_AUTH_GATE_PORT:-3002}
+      # The address the login form is prefilled with; empty keeps the placeholder.
+      VNC_AUTH_LOGIN_EMAIL: ${VNC_AUTH_LOGIN_EMAIL:-}
       PUID: "1000"
       PGID: "1000"
       TZ: ${TZ:-Etc/UTC}

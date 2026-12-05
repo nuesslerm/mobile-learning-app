@@ -19,6 +19,7 @@ use std::time::Duration;
 
 const COOKIE_NAME: &str = "vnc_auth_t";
 const VIEWER_HTML: &str = include_str!("js/viewer.html");
+const KEYBOARD_JS: &str = include_str!("js/mock_keyboard.js");
 const MAX_INPUT_BYTES: usize = 8 * 1024;
 const NO_BROWSER: &str = "no browser";
 
@@ -104,6 +105,7 @@ fn handle(gate: &Gate, mut request: Request) {
     };
     let reply = match (request.method().as_str(), path) {
         ("GET", "/") => viewer(),
+        ("GET", "/keyboard.js") => Reply::new(200, "text/javascript; charset=utf-8", KEYBOARD_JS).header("Cache-Control", "no-store"),
         ("GET", "/frame") => frame(&gate.launcher, query),
         ("POST", "/input") => input(&gate.launcher, &mut request),
         _ => text(404, "not found"),

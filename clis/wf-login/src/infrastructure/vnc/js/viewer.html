@@ -9,26 +9,39 @@
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
   canvas { display: block; width: 100vw; height: 100dvh; object-fit: contain; touch-action: none; }
   #status { position: fixed; inset: 0; display: grid; place-items: center; color: #aaa; font: 15px system-ui, sans-serif; pointer-events: none; }
-  #kb { position: fixed; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); width: 52px; height: 52px; border: 0; border-radius: 26px;
-        background: #2d6cdf; color: #fff; font-size: 24px; box-shadow: 0 2px 10px #0008; }
-  #paste { position: fixed; right: 14px; bottom: calc(76px + env(safe-area-inset-bottom)); height: 44px; padding: 0 16px; border: 0; border-radius: 22px;
-           background: #444; color: #fff; font-size: 15px; box-shadow: 0 2px 10px #0008; }
-  #box { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: #222; }
+  body { --kb: 0px; --box: 0px; }
+  body.kbd { --kb: 270px; }
+  body.pasting { --box: 64px; }
+  #dock { position: fixed; right: 12px; bottom: calc(16px + var(--kb) + var(--box) + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; padding: 6px;
+          border-radius: 26px; background: rgba(28, 28, 30, .72); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
+          border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 6px 20px rgba(0, 0, 0, .35); transition: bottom .2s ease; }
+  #dock button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: transparent; color: #f2f2f7; display: grid; place-items: center;
+                 -webkit-tap-highlight-color: transparent; }
+  #dock button:active { background: rgba(255, 255, 255, .18); }
+  #dock button[aria-pressed='true'] { background: #0a84ff; color: #fff; }
+  /* both on: one continuous blue pill instead of two circles */
+  #dock:has(#paste[aria-pressed='true']):has(#kb[aria-pressed='true']) { gap: 0; }
+  #dock:has(#paste[aria-pressed='true']):has(#kb[aria-pressed='true']) #paste { border-radius: 22px 22px 0 0; }
+  #dock:has(#paste[aria-pressed='true']):has(#kb[aria-pressed='true']) #kb { border-radius: 0 0 22px 22px; }
+  #dock svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #box { position: fixed; left: 0; right: 0; bottom: var(--kb); display: flex; gap: 8px; align-items: center; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+         background: rgba(28, 28, 30, .94); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid rgba(255, 255, 255, .12); }
   #box[hidden] { display: none; }
-  #box input { flex: 1; min-width: 0; font-size: 16px; padding: 10px; border: 0; border-radius: 8px; }
-  #box button { border: 0; border-radius: 8px; padding: 0 16px; background: #2d6cdf; color: #fff; font-size: 16px; }
-  #kb.hint { animation: pulse 1s ease-in-out infinite; }
-  @keyframes pulse { 50% { transform: scale(1.12); } }
-  #k { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; }
+  #box input { flex: 1; min-width: 0; font-size: 16px; padding: 11px 14px; border: 0; border-radius: 12px; background: #2c2c2e; color: #fff; outline: none; }
+  #box button { border: 0; border-radius: 12px; height: 42px; padding: 0 16px; font-size: 16px; color: #fff; background: #0a84ff; }
+  #box button[type='button'] { background: #3a3a3c; padding: 0 14px; }
 </style>
 </head>
 <body>
 <canvas id="screen"></canvas>
 <div id="status">Waiting for the browser…</div>
-<button id="kb" aria-label="Keyboard">⌨</button>
-<button id="paste" aria-label="Paste">Paste</button>
-<form id="box" hidden><input id="t" placeholder="Paste or type here" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"><button>Send</button></form>
-<input id="k" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+<div id="dock">
+  <button id="paste" aria-label="Paste" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="16" rx="2.5"/><path d="M9.5 5V4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1"/><path d="M9.5 11h5M9.5 15h3"/></svg></button>
+  <button id="kb" aria-label="Keyboard" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7.5 14h9"/></svg></button>
+</div>
+<form id="box" hidden><input id="t" placeholder="Paste or type here" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"><button type="button" id="cancel">Cancel</button><button>Send</button></form>
+<div id="mockkb"></div>
+<script src="/keyboard.js"></script>
 <script>
 (() => {
   const token = new URLSearchParams(location.search).get('t') || '';
@@ -37,7 +50,6 @@
   const ctx = canvas.getContext('2d');
   const status = document.getElementById('status');
   const kb = document.getElementById('kb');
-  const k = document.getElementById('k');
 
   const send = (event) => {
     return fetch('/input' + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(event) }).catch(() => {});
@@ -58,7 +70,7 @@
           ctx.drawImage(bitmap, 0, 0);
           bitmap.close();
           status.style.display = 'none';
-          kb.classList.toggle('hint', reply.headers.get('x-editable') === '1' && document.activeElement !== k);
+          follow(reply.headers.get('x-editable') === '1');
         } else if (reply.status !== 204) {
           last = '';
           status.style.display = 'grid';
@@ -100,36 +112,51 @@
   });
   canvas.addEventListener('pointerup', (event) => {
     const p = point(event);
-    if (down && !down.moved) send({ type: 'tap', x: p.x, y: p.y });
+    if (down && !down.moved) { send({ type: 'tap', x: p.x, y: p.y }); dismissInputs(); }
     down = null;
   });
   canvas.addEventListener('pointercancel', () => { down = null; });
 
-  kb.addEventListener('click', () => { document.activeElement === k ? k.blur() : k.focus(); });
-  const keys = { Backspace: 1, Enter: 1, Tab: 1, Escape: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1 };
-  let composing = false;
-  k.addEventListener('keydown', (event) => {
-    if (keys[event.key]) { event.preventDefault(); send({ type: 'key', key: event.key }); }
+  // The keyboard is the shared mock-keyboard bundle: each key arrives as {k:'text'|'press', v}.
+  const mock = window.MockKeyboard.mount(document.getElementById('mockkb'), (payload) => {
+    const { k, v } = JSON.parse(payload);
+    send(k === 'text' ? { type: 'text', text: v } : { type: 'key', key: v });
   });
-  k.addEventListener('compositionstart', () => { composing = true; });
-  k.addEventListener('compositionend', () => { composing = false; if (k.value) { send({ type: 'text', text: k.value }); k.value = ''; } });
-  k.addEventListener('input', () => {
-    if (composing || !k.value) return;
-    send({ type: 'text', text: k.value });
-    k.value = '';
-  });
+  const KEYBOARD_HEIGHT = 270;
+  const placeKeyboard = () => mock.show({ left: 0, width: innerWidth, top: innerHeight - KEYBOARD_HEIGHT, bottomRadius: 0 });
+  // The keyboard follows the remote page's focus: it opens when an input takes focus and closes when none has it (a tap on the
+  // page that blurs the field). The button overrides that until the remote focus changes.
+  let editable = false;
+  const open = () => document.body.classList.contains('kbd');
+  const setKeyboard = (on) => {
+    if (on === open()) return;
+    document.body.classList.toggle('kbd', on);
+    kb.setAttribute('aria-pressed', String(on));
+    if (on) placeKeyboard(); else mock.hide();
+  };
+  function follow(now) {
+    if (now !== editable) { editable = now; setKeyboard(now); }
+  }
+  // A tap on the page closes the paste box and a keyboard the button opened; while the remote focus is in an input the frames decide.
+  function dismissInputs() { closeBox(); if (!editable) setKeyboard(false); }
+  kb.addEventListener('click', () => setKeyboard(!open()));
+  addEventListener('resize', () => { if (open()) placeKeyboard(); });
 
-  const box = document.getElementById('box'), t = document.getElementById('t');
+  const box = document.getElementById('box'), t = document.getElementById('t'), pasteButton = document.getElementById('paste');
   const typed = (text) => { if (text) send({ type: 'text', text: text.slice(0, 256) }); };
-  document.getElementById('paste').addEventListener('click', async () => {
+  const openBox = () => { box.hidden = false; document.body.classList.add('pasting'); pasteButton.setAttribute('aria-pressed', 'true'); t.focus(); };
+  pasteButton.addEventListener('click', async () => {
+    if (!box.hidden) { closeBox(); return; }
     try {
       const text = await navigator.clipboard.readText();
       if (text) { typed(text); return; }
     } catch (e) { /* refused or unavailable: the box takes the paste instead */ }
-    box.hidden = false;
-    t.focus();
+    openBox();
   });
-  box.addEventListener('submit', (event) => { event.preventDefault(); typed(t.value); t.value = ''; box.hidden = true; t.blur(); });
+  function closeBox() { box.hidden = true; document.body.classList.remove('pasting'); pasteButton.setAttribute('aria-pressed', 'false'); t.value = ''; t.blur(); }
+  box.addEventListener('submit', (event) => { event.preventDefault(); typed(t.value); closeBox(); });
+  document.getElementById('cancel').addEventListener('click', closeBox);
+  t.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeBox(); });
 
   frames();
 })();

@@ -10,7 +10,7 @@ import {
   type DeviceSpec,
   type FrameStyle,
   type KeyboardLayoutStrategy,
-} from '@tooling/browser-harness/contracts';
+} from '../core/deviceModel.js';
 import type { Ref } from 'react';
 import {
   DeviceFrameset,
@@ -18,7 +18,7 @@ import {
 } from 'react-device-frameset';
 import 'react-device-frameset/styles/marvel-devices.min.css';
 
-import { KEYBOARD_HEIGHT } from './MockKeyboard.js';
+import { KEYBOARD_HEIGHT } from '@lib/mock-keyboard';
 
 type Props = {
   device: DevicePreset;
