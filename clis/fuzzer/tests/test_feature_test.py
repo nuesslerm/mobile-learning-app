@@ -1,12 +1,15 @@
 from contextlib import contextmanager
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from fuzzer.driver import DriverError
 from fuzzer.feature_test import run_cases
 from fuzzer.paths import PathStore
+from fuzzer.planner import choose_tap
 
 
 class Fixture:
@@ -48,6 +51,7 @@ class FeatureTest(unittest.TestCase):
             ("shortcut", "Quick options", "Shortcut route", ["Quick options"]),
         ]:
             cases.append({"name": name, "goal": f"Open {name} options", "approved": choices,
+                          "validate": "success.json",
                           "start": {"screen": "workspace", "visible": [{"text": entry}]},
                           "end": {"screen": "options", "visible": [{"text": "Branch name"}, {"text": route}]}})
         calls = []
@@ -59,6 +63,7 @@ class FeatureTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             p = Path(directory) / "catalog.json"
             p.write_text(json.dumps({"features": {"worktree options": {"fixture": "example", "cases": cases}}}))
+            p.with_name("success.json").write_text(json.dumps({"conditions": {"visible": {"text": "Branch name"}}}))
             store = PathStore(directory)
             scope = {"catalog": p, "goal": "worktree options", "platform": "android", "url": None}
             first = run_cases(open_fixture, store, **scope, choose=choose)
@@ -70,3 +75,10 @@ class FeatureTest(unittest.TestCase):
             self.assertTrue(second["ok"], second)
             self.assertEqual([case["outcome"] for case in second["cases"]], ["replayed"] * 2)
             self.assertEqual(len(calls), 3)
+            self.assertTrue(all(case["validation"]["met"] for case in second["cases"]))
+
+    def test_given_a_single_model_timeout_when_selecting_a_control_then_it_retries_the_isolated_request(self):
+        with patch("fuzzer.planner.ask", side_effect=[subprocess.TimeoutExpired("opencode", 1), {"choice": 1}]) as ask:
+            answer = choose_tap("Expand the options", ["Cancel", "Options"], "fixture-key", timeout=1)
+        self.assertEqual(answer, "Options")
+        self.assertEqual(ask.call_count, 2)
