@@ -79,6 +79,8 @@ proxy service.
 With --client-ip, the explicit listener accepts only that peer and refuses
 hosts outside --allow-host. Bind a specific private or link-local address
 with --listen and configure the phone's proxy manually.
+Use --ca-name to keep the phone's CA in private Mac state across runs.
+Install and trust its public certificate once, then reuse the same name.
 
 Options:
   --set <dir>             the cassette set to write
@@ -90,6 +92,7 @@ Options:
   --client-ip <IPv4>     restrict a private explicit listener to one phone IP
   --allow-host-proxy     allow the Mac proxy change on a developer Mac
   --ca-out <file>         with --allow-host: where the test CA's certificate is written
+  --ca-name <name>       with --client-ip: reuse a Mac-local CA across record and replay
   --upstream-ca <pem>     with --allow-host: one more CA a real server's certificate may chain to
   --listen <addr>         where to listen (default 127.0.0.1:0)
   --preset default|t3     the rules a new set gets (default: ids and times;

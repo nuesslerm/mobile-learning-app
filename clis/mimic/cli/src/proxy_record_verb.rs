@@ -136,8 +136,8 @@ fn explicit(p: &Parsed, hosts: &str, listen: SocketAddr, client_ip: Option<IpAdd
     let Some(ca_out) = p.val("ca-out") else {
         return Err(fail("--allow-host needs --ca-out <file>: where the test CA's certificate is written for the client to trust", EXPLICIT_NEXT));
     };
-    let authority = Authority::new().map_err(|e| fail(format!("the test CA could not be made: {e}"), EXPLICIT_NEXT))?;
-    std::fs::write(ca_out, authority.certificate_pem()).map_err(|e| fail(format!("{ca_out}: {e}"), "name a writable --ca-out file"))?;
+    let authority = Authority::export(p.val("ca-name"), Path::new(ca_out))
+        .map_err(|e| fail(format!("the test CA could not be prepared: {e}"), EXPLICIT_NEXT))?;
     let upstream = upstream_config(p.val("upstream-ca").map(Path::new)).map_err(|e| fail(e, "name the PEM of the fixture server's CA with --upstream-ca"))?;
     let policy = HostPolicy { approved: hosts.split(',').filter(|h| !h.is_empty()).map(String::from).collect(), refuse_unapproved: client_ip.is_some() };
     let setup = Arc::new(Setup { client_ip, policy, authority, upstream, sink, seen: Mutex::default(), options: Options { readable_bodies: true, ..Options::default() }, exchanges: AtomicU32::new(0), connections: AtomicU32::new(0) });

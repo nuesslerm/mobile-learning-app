@@ -92,8 +92,8 @@ pub fn replay_verb(p: &Parsed) -> Done {
             let Some(ca_out) = p.val("ca-out") else {
                 return Err(fail("--allow-host needs --ca-out <file>: where the test CA's certificate is written for the client to trust", "wf mimic proxy replay <set> --allow-host <host[:port]>,... --ca-out <file>"));
             };
-            let authority = Authority::new().map_err(|e| fail(format!("the test CA could not be made: {e}"), NEXT))?;
-            std::fs::write(ca_out, authority.certificate_pem()).map_err(|e| fail(format!("{ca_out}: {e}"), "name a writable --ca-out file"))?;
+            let authority = Authority::export(p.val("ca-name"), Path::new(ca_out))
+                .map_err(|e| fail(format!("the test CA could not be prepared: {e}"), NEXT))?;
             let policy = HostPolicy { approved: hosts.split(',').filter(|h| !h.is_empty()).map(String::from).collect(), refuse_unapproved: true };
             Some(Arc::new(Explicit { client_ip, policy, authority, seen: Mutex::default() }))
         }
