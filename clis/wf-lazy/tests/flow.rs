@@ -306,3 +306,21 @@ fn the_target_dir_reaches_cargo_as_a_flag_and_not_as_an_environment_variable() {
     assert!(log.contains(&format!("--target-dir {}", home.join("target").display())), "{log}");
     assert_eq!(std::fs::read_to_string(home.join("cargo.log.target")).unwrap(), "");
 }
+
+#[test]
+fn the_launcher_runs_a_copy_of_the_built_binary_that_a_later_build_cannot_replace() {
+    // Given a launcher that has built and run a verb's binary once
+    let bench = Bench::new(0);
+    let home = bench.dir.path();
+    let first = bench.run(&["cache", "--help"]);
+    assert!(first.status.success(), "{first:?}");
+
+    // When a later build removes and re-creates the binary under debug/, as cargo does on every run
+    std::fs::remove_file(home.join("target/debug/wf-bucket")).unwrap();
+    let second = bench.run(&["cache", "--help"]);
+
+    // Then the launcher still ran a copy kept under lazy/, and only one copy of the binary is kept
+    assert!(second.status.success(), "{second:?}");
+    let copies = std::fs::read_dir(home.join("target/lazy")).unwrap().flatten().count();
+    assert_eq!(copies, 1);
+}
