@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { libraryArtwork } from './libraryArtwork';
 import { useLibrary } from '../../state/library/useLibrary';
 import { useLeetCodePorts } from '../../state/ports';
+import { routeOpened, usePrefetchProblem } from './prefetch';
 
 const tabs = [
   { label: 'Library', icon: 'book-open' },
@@ -22,10 +23,11 @@ export function LibraryDock({ pushRoute, onLibrary, onSearch }: { pushRoute: Ret
   const { libraryContent } = useLeetCodePorts();
   const { lastOpened } = useLibrary();
   const resume = libraryContent.rows.find((row) => row.id === lastOpened);
+  usePrefetchProblem(resume?.id);
   const dockBottom = dockBottomPadding(bottom);
   return <>
           {resume && <FloatingBar style={styles.bar} bottom={dockBottom + 74}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Resume ${resume.title}`} testID="AlgorithmsResume" onPress={() => pushRoute(`/leetcode/${resume.id}/problem`)} style={{ flex: 1 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Resume ${resume.title}`} testID="AlgorithmsResume" onPress={() => { routeOpened('description', resume.id); pushRoute(`/leetcode/${resume.id}/problem`); }} style={{ flex: 1 }}>
               <FloatingSurface style={styles.resume} tone="overlay">
                 <Image source={libraryArtwork.resume} style={styles.resumeIcon} />
                 <View style={{ flex: 1 }}>

@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { filterLibrary, type LibraryRow } from '../../domain/library/library';
 import { useLeetCodePorts } from '../../state/ports';
 import { collectionRows } from '../../domain/library/collections';
-import { usePrefetchProblem } from './usePrefetchProblem';
+import { routeOpened, usePrefetchProblem } from './prefetch';
 import { LibraryDock } from './LibraryDock';
 import { libraryArtwork } from './libraryArtwork';
 import { useLibrary } from '../../state/library/useLibrary';
@@ -49,6 +49,7 @@ export function AlgorithmsLibraryScreen({ collection, focusSearch = false }: { c
   };
   const openProblem = (id: string) => {
     dismissKeyboard();
+    routeOpened('description', id);
     pushRoute(`/leetcode/${id}/problem`);
   };
   const bindSearchInput = useCallback((input: ComponentRef<typeof TextInput> | null) => {
