@@ -8,6 +8,7 @@ files:
   - "**/clis/blob-cache/src/domain/**/*.rs"
   - "**/clis/conductor-serve/src/domain/**/*.rs"
   - "**/clis/deploy/src/domain/**/*.rs"
+  - "**/clis/device-api/src/domain/**/*.rs"
   - "**/clis/harness-browser/src/domain/**/*.rs"
   - "**/clis/harness-core/src/domain/**/*.rs"
   - "**/clis/knowledge/src/domain/**/*.rs"

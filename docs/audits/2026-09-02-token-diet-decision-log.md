@@ -5374,3 +5374,9 @@ A traced port costs 2.4 µs per call with batching and 6.1 µs without it on Nod
 ### 2026-12-05 — Reuse a Mimic CA for one phone
 
 One local named-CA record and offline replay flow took 0.67 s. One existing disposable-CA flow took 0.75 s. Both used zero model calls. The named flow used two separate proxy processes and reused the first process's public certificate for the second HTTPS exchange after its source stopped. It verified owner-only key storage, zero replay mismatches, and zero upstream connections. Keep the named CA opt-in for runs restricted to a selected phone.
+
+## 2026-12-05 · Local Conductor chat startup
+
+- The fresh physical-iPhone fixture spent 156.4 seconds in the Claude SessionStart dispatcher. The bootstrap built release CLI binaries and pnpm reported 42.3 seconds installing 1,476 packages. The assistant replied about three seconds after the API request.
+- Decision: run config sync once through bootstrap. A local Conductor SessionStart reuses the four installed CLI executables when available. Explicit setup and sessions without a complete toolset retain the CLI bootstrap path.
+- Local benchmark (one run per branch, simulated CLI and Cargo): the reuse branch took 5.37 ms and started zero builds. Missing tools, explicit setup and a cloud session each selected the build branch in 5.55–5.99 ms. These measurements cover branch selection, while a cold dependency install still has its own cost. The hook-runtime unit suite passed 113 tests.

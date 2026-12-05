@@ -13,7 +13,7 @@ const HARNESS = {
     'clis/harness-core/src/infrastructure/platform.rs',
     'clis/harness-core/src/infrastructure/device/mod.rs',
     'clis/harness-core/src/infrastructure/device/lua.rs',
-    'clis/harness-core/src/infrastructure/device/device_api.rs',
+    'clis/device-api/src/domain/device_api.rs',
     'clis/harness-core/src/infrastructure/device/commands.rs',
     'clis/harness-core/src/infrastructure/device/sel.rs',
     'clis/harness-core/src/infrastructure/device/golden.rs',

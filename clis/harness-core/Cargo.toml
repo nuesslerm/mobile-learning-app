@@ -10,6 +10,7 @@ doctest = false
 
 [dependencies]
 wf-kit = { path = "../wf-kit" }
+device-api = { path = "../device-api" }
 wf-tailnet = { path = "../wf-tailnet" }
 wf-bucket = { path = "../wf-bucket" }
 cdp = { path = "../cdp" }
