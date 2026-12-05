@@ -238,6 +238,8 @@ wf mimic proxy record --set "$fixture_set" --allow-host "$fixture_hosts" \
 
 Save the current iPhone Wi-Fi proxy settings. Open the advertised enrollment URL directly in Safari and follow the CA installation and trust steps above. In the active Wi-Fi network's settings, set **Configure Proxy** to **Manual** with the advertised address and port. Restore the original Wi-Fi proxy settings and remove the CA profile after the trial. Confirm the listener has stopped and the phone no longer trusts the session CA. This setup uses manual device settings. The simulator journal and `wf mimic proxy restore` operate on the simulator and its Mac service.
 
+For repeated captures on the same iPhone, add `--ca-name iphone` to the phone-scoped record and replay commands. Mimic creates the named CA on first use and keeps its key in owner-only state under `${XDG_STATE_HOME:-$HOME/.local/state}/wf/mimic-cas` on the Mac. Install the public certificate on the iPhone once. The same CA works across process and device restarts as long as that state is retained. Restore the Wi-Fi proxy after each capture. Remove the trusted profile when retiring the named CA. Choose a new name to rotate it.
+
 For Conductor's local-workspace remote control, keep the Mac open and pair the same account with the disposable fixture. Conductor documents end-to-end encryption between the phone and the Mac through its relay. Treat observed relay envelopes as transport evidence. Compare workspace and chat behavior against the authorized desktop fixture trace for operations inside the encrypted payload. [Conductor Remote Control](https://www.conductor.build/docs/reference/remote-control)
 
 ## What this covers

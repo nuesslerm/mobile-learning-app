@@ -68,6 +68,9 @@ pub(super) fn listen_addr(text: &str) -> Result<SocketAddr, Fail> {
 pub(super) fn capture_listen(p: &Parsed) -> Result<(SocketAddr, Option<IpAddr>), Fail> {
     let listen = p.val("listen").unwrap_or("127.0.0.1:0");
     let Some(client) = p.val("client-ip") else {
+        if p.val("ca-name").is_some() {
+            return Err(fail("--ca-name requires --client-ip", "name the phone IP and the approved hosts with --client-ip and --allow-host"));
+        }
         return Ok((listen_addr(listen)?, None));
     };
     let next = "use --allow-host with --listen <Mac IPv4:port> and --client-ip <iPhone IPv4>";
