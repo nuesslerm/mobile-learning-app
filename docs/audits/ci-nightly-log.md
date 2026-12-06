@@ -170,3 +170,12 @@ One entry per night, appended by the nightly audit session (the "Nightly audit c
 - Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.13; the newest run 47258077516 (2026-12-04 03:17 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
 - Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session.
 - Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-06
+
+- Verdict: run 47511946961 (scheduled 2026-12-05 10:57 UTC, about 18 h old), `ok: false`, 412 findings, 112 hard: 86 `should-have-hit`, 2 `rejected-write`, 20 `degraded`, 4 `group-overlap`, 3 `cancelled-while-running`, 297 `replayed-nothing`. Down from 281 hard (2026-12-05) and the lowest since 2026-11-28 (49). `e2e-skin-gallery:e2e-browser` is gone from the top; the largest waste is back on `crate-t3-serve:replay-t3-core-core` (696 s, 539 s) and `crate-t3-serve:cargo-integration` (363 s).
+- Fixes landed: none. The cause of the `should-have-hit` misses is still not traced; `wf ci audit` cannot run here (no `bws`, no ledger credentials).
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.14; the newest run 47511499700 (2026-12-05 10:51 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
+- Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
