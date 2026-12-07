@@ -179,3 +179,12 @@ One entry per night, appended by the nightly audit session (the "Nightly audit c
 - Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.14; the newest run 47511499700 (2026-12-05 10:51 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
 - Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session.
 - Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-07
+
+- Verdict: run 47649830569 (scheduled 2026-12-06 12:32 UTC, about 16 h old), `ok: false`, 1 finding, 0 hard (`replayed-nothing` on `core-tests (2/6)`). A Sunday with almost no runs on `dev` in the 24 h window, so the verdict says little; the number of judged runs, not the cache, explains the drop from 112 hard on 2026-12-06. The earlier scheduled run 47639483977 (2026-12-06 10:37 UTC) took 3 min.
+- Fixes landed: none. `wf ci audit` cannot run here (no `bws`, no ledger credentials).
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.14; the newest run 47638778628 (2026-12-06 10:30 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
+- Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
