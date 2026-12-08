@@ -7,6 +7,7 @@
 // async-storage, svg) resolve to small stubs that keep the component tree honest
 // (real DOM, real testIDs, real text) without a native runtime.
 import { readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -16,10 +17,13 @@ import { defineConfig, mergeConfig, type UserConfig } from 'vitest/config';
 import { FlowReporter } from './flowReporter';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const stub = (name: string): string =>
-  path.resolve(here, '..', 'stubs', `${name}.cjs`);
+const stub = (name: string): string => {
+  const dir = path.resolve(here, '..', 'stubs');
+  const ts = path.join(dir, `${name}.ts`);
+  return existsSync(ts) ? ts : path.join(dir, `${name}.cjs`);
+};
 
-const DRAWER_STUB = path.resolve(here, '..', 'stubs', 'expo-router-drawer.mjs');
+const DRAWER_STUB = path.resolve(here, '..', 'stubs', 'expo-router-drawer.ts');
 // A build carries one skin, and so does a test run: FLOW_SKIN names it, as EXPO_PUBLIC_SKIN does for the bundler.
 const SKIN_ADAPTERS = path.resolve(here, '..', '..', '..', '..', `${process.env.FLOW_SKIN === 'orca' ? 'orca' : 'tamagui'}-skin`, 'src', 'adapters');
 

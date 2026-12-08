@@ -5,7 +5,7 @@ import { type RenderResult } from '@testing-library/react';
 import type { ComponentType, ReactElement, ReactNode } from 'react';
 
 import { prerenderScreen, renderScreen, type RenderScreenOptions } from './render';
-import type { RouterCall } from './router';
+import { flowRouterState as state } from './flowRouterState';
 
 export interface RenderRouteOptions extends RenderScreenOptions {
   layouts: ComponentType[];
@@ -13,20 +13,6 @@ export interface RenderRouteOptions extends RenderScreenOptions {
   params?: Record<string, string>;
   pathname?: string;
   wrapper?: ComponentType<{ children: ReactNode }>;
-}
-
-interface FlowRouterState {
-  calls: RouterCall[];
-  params: Record<string, string | undefined>;
-  pathname?: string;
-  screen?: ComponentType;
-}
-
-const g = globalThis as { __flowRouter?: FlowRouterState };
-
-function state(): FlowRouterState {
-  g.__flowRouter ??= { calls: [], params: {} };
-  return g.__flowRouter;
 }
 
 function buildRoute(opts: RenderRouteOptions): { root: ReactElement; rest: Omit<RenderRouteOptions, 'layouts' | 'screen' | 'params' | 'pathname' | 'wrapper'> } {

@@ -1,28 +1,31 @@
-'use strict';
 // Draws what react-native-screens does with header items and a UIMenu as DOM, so a test sees the data a header declares:
 // items, grouping flags, handlers, checked state, keep-open and drill-in. Never glass, the morph or UIKit's own layout.
-const React = require('react');
-const h = React.createElement;
+import type { ReactNode } from 'react';
+import { createElement as h, useState } from 'react';
 
-const flag = (value) => (value === undefined ? undefined : String(value));
-const itemName = (item) => item.accessibilityLabel ?? item.label;
-const iconName = (icon) => (icon ? (icon.type === 'sfSymbol' ? icon.name : 'image') : undefined);
+// Header items come from react-navigation and expo-router option shapes that are not exported as one type.
+type Item = any;
+type Options = any;
+
+const flag = (value: unknown) => (value === undefined ? undefined : String(value));
+const itemName = (item: Item): string => item.accessibilityLabel ?? item.label;
+const iconName = (icon: Item) => (icon ? (icon.type === 'sfSymbol' ? icon.name : 'image') : undefined);
 const row = { display: 'flex', alignItems: 'center', gap: 8 };
 const column = { display: 'flex', flexDirection: 'column', alignItems: 'stretch' };
 
-const itemData = (item) => ({
+const itemData = (item: Item) => ({
   'data-shares-background': flag(item.sharesBackground),
   'data-hides-shared-background': flag(item.hidesSharedBackground),
   'data-variant': item.variant,
   'data-identifier': item.identifier,
   'data-icon': iconName(item.icon),
 });
-const itemContent = (item) => [item.icon ? h('span', { key: 'icon', 'data-icon': iconName(item.icon), 'aria-hidden': 'true' }) : null, item.label];
+const itemContent = (item: Item) => [item.icon ? h('span', { key: 'icon', 'data-icon': iconName(item.icon), 'aria-hidden': 'true' }) : null, item.label];
 
-const Rows = ({ items, onAction, onDrill }) =>
+const Rows = ({ items, onAction, onDrill }: { items: Item[]; onAction: (entry: Item) => void; onDrill: (label: string) => void }): ReactNode =>
   items
-    .filter((entry) => !entry.hidden)
-    .map((entry, index) => {
+    .filter((entry: Item) => !entry.hidden)
+    .map((entry: Item, index: number) => {
       if (entry.type === 'submenu' && entry.inline) {
         return h('div', { key: index, role: 'group', 'aria-label': entry.label, 'data-testid': `NativeHeaderMenuSection-${entry.label}`, 'data-multiselectable': flag(entry.multiselectable), style: column }, h(Rows, { items: entry.items, onAction, onDrill }));
       }
@@ -49,7 +52,7 @@ const Rows = ({ items, onAction, onDrill }) =>
       );
     });
 
-const findSubmenu = (items, label) => {
+const findSubmenu = (items: Item[], label: string): Item => {
   for (const entry of items) {
     if (entry.type !== 'submenu') continue;
     if (entry.inline) {
@@ -61,23 +64,23 @@ const findSubmenu = (items, label) => {
 };
 
 // Expo-router documents that a kept-open action recreates the menu, which closes every open submenu: the path resets.
-const MenuItem = ({ item }) => {
-  const [open, setOpen] = React.useState(false);
-  const [path, setPath] = React.useState([]);
+const MenuItem = ({ item }: { item: Item }) => {
+  const [open, setOpen] = useState(false);
+  const [path, setPath] = useState<string[]>([]);
   const name = itemName(item);
   const close = () => {
     setOpen(false);
     setPath([]);
   };
   let level = item.menu;
-  const trail = [];
+  const trail: string[] = [];
   for (const label of path) {
     const next = findSubmenu(level.items, label);
     if (!next) break;
     level = next;
     trail.push(label);
   }
-  const onAction = (entry) => {
+  const onAction = (entry: Item) => {
     entry.onPress();
     if (entry.keepsMenuPresented) setPath([]);
     else close();
@@ -91,33 +94,33 @@ const MenuItem = ({ item }) => {
           'div',
           { role: 'menu', 'aria-label': name, 'data-testid': `NativeHeaderMenu-${name}`, 'data-multiselectable': flag(level.multiselectable), style: { ...column, position: 'absolute', top: '100%', right: 0, zIndex: 1, minWidth: 200 } },
           trail.length > 0 ? h('button', { type: 'button', role: 'menuitem', 'data-testid': `NativeHeaderMenuHeader-${trail[trail.length - 1]}`, onClick: () => setPath(trail.slice(0, -1)) }, trail[trail.length - 1]) : level.title ? h('div', { 'data-testid': 'NativeHeaderMenuTitle' }, level.title) : null,
-          h(Rows, { items: level.items, onAction, onDrill: (label) => setPath([...trail, label]) })
+          h(Rows, { items: level.items, onAction, onDrill: (label: string) => setPath([...trail, label]) })
         )
       : null
   );
 };
 
-const Item = ({ item }) => {
+const ItemView = ({ item }: { item: Item }): ReactNode => {
   if (item.type === 'spacing') return h('span', { 'data-testid': 'NativeHeaderSpacing', 'data-spacing': String(item.spacing), style: { display: 'inline-block', width: item.spacing } });
   if (item.type === 'custom') return h('div', { 'data-testid': 'NativeHeaderCustom', 'data-hides-shared-background': flag(item.hidesSharedBackground) }, item.element);
   if (item.type === 'menu') return h(MenuItem, { item });
   return h('button', { type: 'button', 'aria-label': itemName(item), 'aria-pressed': item.selected === undefined ? undefined : String(item.selected), disabled: item.disabled === true, 'data-testid': `NativeHeaderItem-${itemName(item)}`, ...itemData(item), onClick: item.onPress }, itemContent(item));
 };
 
-const renderTitle = (options) => {
+const renderTitle = (options: Options) => {
   const title = typeof options.title === 'string' ? options.title : '';
   if (typeof options.headerTitle === 'function') return options.headerTitle({ children: title, tintColor: options.headerTintColor });
   return typeof options.headerTitle === 'string' ? options.headerTitle : null;
 };
 
 // The bar a screen's options make native: only items or a headerTitle draw one; a bare `title` is the stock bar, not modelled.
-const renderNativeHeader = (options, version) => {
+export const renderNativeHeader = (options: Options, version?: number): ReactNode => {
   const left = options.unstable_headerLeftItems;
   const right = options.unstable_headerRightItems;
   const title = renderTitle(options);
   if (!left && !right && title === null) return null;
   const props = { tintColor: options.headerTintColor, canGoBack: true, backgroundColor: options.headerStyle?.backgroundColor };
-  const items = (make) => (make ? make(props) : []).map((item, index) => h(Item, { key: index, item }));
+  const items = (make: ((p: typeof props) => Item[]) | undefined) => (make ? make(props) : []).map((item: Item, index: number) => h(ItemView, { key: index, item }));
   return h(
     'div',
     { 'data-testid': 'NativeHeader', 'data-header-shown': 'true', 'data-header-transparent': String(options.headerTransparent === true), 'data-options-version': version === undefined ? undefined : String(version), style: { ...row, justifyContent: 'space-between', padding: 8 } },
@@ -126,5 +129,3 @@ const renderNativeHeader = (options, version) => {
     h('div', { 'data-testid': 'NativeHeaderRight', role: 'group', style: row }, items(right))
   );
 };
-
-module.exports = { __esModule: true, renderNativeHeader };

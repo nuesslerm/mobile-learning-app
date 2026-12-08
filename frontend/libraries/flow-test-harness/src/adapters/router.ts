@@ -1,29 +1,8 @@
-// The expo-router stub records navigation on `globalThis.__flowRouter`; this
-// module is the typed handle a test uses to seed params and read what the
-// screen navigated to.
-export type RouterCall = ['push' | 'replace' | 'navigate', string] | ['back'];
+// The expo-router stub records navigation in `flowRouterState`; this module is the typed handle a test uses to seed
+// params and read what the screen navigated to.
+import { flowRouterState as state, resetFlowRouterState, type NavigationThemeValue, type RouterCall } from './flowRouterState';
 
-/** A react-navigation theme as the root's ThemeProvider receives it. */
-export interface NavigationThemeValue {
-  dark: boolean;
-  colors: Record<string, string>;
-}
-
-interface FlowRouterState {
-  calls: RouterCall[];
-  params: Record<string, string | undefined>;
-  pathname?: string;
-  listeners?: Set<() => void>;
-  stackHeadersRendered?: boolean;
-  theme?: NavigationThemeValue;
-}
-
-const g = globalThis as { __flowRouter?: FlowRouterState };
-
-function state(): FlowRouterState {
-  g.__flowRouter ??= { calls: [], params: {} };
-  return g.__flowRouter;
-}
+export type { NavigationThemeValue, RouterCall };
 
 export interface RouterHarness {
   /** Seed what `useLocalSearchParams()` returns; a mounted screen re-renders with them, as when expo-router follows a link
@@ -67,5 +46,5 @@ export function navigationTheme(): NavigationThemeValue | undefined {
 }
 
 export function resetRouterHarness(): void {
-  g.__flowRouter = { calls: [], params: {} };
+  resetFlowRouterState();
 }

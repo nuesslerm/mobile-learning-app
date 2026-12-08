@@ -1,23 +1,24 @@
 // expo-router/drawer's navigator is expo-router's runtime and its vendored react-navigation ships Flow syntax jsdom
 // cannot parse. The drawer itself is real: react-native-drawer-layout, the view expo-router's DrawerView renders,
 // resolved from the package's own expo-router (flowTestConfig) and closed until a screen or the content opens it.
-import React from 'react';
+import type { ComponentType, ReactNode } from 'react';
+import { createContext, createElement, useContext, useMemo, useState } from 'react';
+import type { StyleProp, ViewStyle } from 'react-native';
 import { ScrollView, StyleSheet } from 'react-native';
 import { Drawer as DrawerLayout } from 'react-native-drawer-layout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { drawerNavigationContext, flowRouterState } from '../flowRouterState';
+
 export { useDrawerProgress } from 'react-native-drawer-layout';
 
-const g = globalThis;
-g.__flowDrawerNavigation ??= React.createContext(undefined);
-const DrawerNavigationContext = g.__flowDrawerNavigation;
-const DrawerStatusContext = React.createContext('closed');
+const DrawerStatusContext = createContext<'open' | 'closed'>('closed');
 
 export function useDrawerStatus() {
-  return React.useContext(DrawerStatusContext);
+  return useContext(DrawerStatusContext);
 }
 
-const DRAWER_ACTIONS = {
+const DRAWER_ACTIONS: Record<string, (open: boolean) => boolean> = {
   OPEN_DRAWER: () => true,
   CLOSE_DRAWER: () => false,
   TOGGLE_DRAWER: (open) => !open,
@@ -25,10 +26,17 @@ const DRAWER_ACTIONS = {
 
 const noop = () => undefined;
 
-export function Drawer({ drawerContent, screenOptions }) {
-  const [open, setOpen] = React.useState(false);
-  const navigation = React.useMemo(() => {
-    const dispatch = (action) => {
+type Navigation = { dispatch(action: { type: string }): void; openDrawer(): void; closeDrawer(): void; canGoBack?: () => boolean };
+type DrawerOptions = { drawerType?: string; drawerPosition?: string; drawerStyle?: unknown; overlayColor?: string; overlayAccessibilityLabel?: string };
+type DrawerProps = {
+  drawerContent?: (props: { state: unknown; navigation: Navigation; descriptors: object }) => ReactNode;
+  screenOptions?: DrawerOptions | ((props: { navigation: Navigation }) => DrawerOptions);
+};
+
+export function Drawer({ drawerContent, screenOptions }: DrawerProps) {
+  const [open, setOpen] = useState(false);
+  const navigation = useMemo(() => {
+    const dispatch = (action: { type: string }) => {
       const next = DRAWER_ACTIONS[action?.type];
       if (next) setOpen(next);
     };
@@ -44,16 +52,16 @@ export function Drawer({ drawerContent, screenOptions }) {
       isFocused: () => true,
     };
   }, []);
-  const options = (typeof screenOptions === 'function' ? screenOptions({}) : screenOptions) ?? {};
+  const options: DrawerOptions = (typeof screenOptions === 'function' ? screenOptions({ navigation: { ...navigation, canGoBack: () => false } }) : screenOptions) ?? {};
   const state = { key: 'drawer', index: 0, routes: [{ key: '(content)', name: '(content)' }], history: [] };
   // the screen it mounted with: see useMountedScreen in the expo-router stub
-  const mounted = React.useState(() => g.__flowRouter?.screen)[0];
-  const screen = mounted ? React.createElement(mounted) : null;
+  const mounted: ComponentType | undefined = useState(() => flowRouterState().screen)[0];
+  const screen = mounted ? createElement(mounted) : null;
 
-  return React.createElement(
-    DrawerNavigationContext.Provider,
+  return createElement(
+    drawerNavigationContext.Provider,
     { value: navigation },
-    React.createElement(
+    createElement(
       DrawerLayout,
       {
         open,
@@ -67,7 +75,7 @@ export function Drawer({ drawerContent, screenOptions }) {
         // The export's `body { overflow: hidden }` is the phone's screen edge: the content slid aside goes off it.
         style: styles.screenEdge,
         renderDrawerContent: () =>
-          React.createElement(
+          createElement(
             DrawerStatusContext.Provider,
             { value: open ? 'open' : 'closed' },
             drawerContent ? drawerContent({ state, navigation, descriptors: {} }) : null
@@ -77,16 +85,16 @@ export function Drawer({ drawerContent, screenOptions }) {
     )
   );
 }
-Drawer.Screen = function DrawerScreen() {
+Drawer.Screen = function DrawerScreen(): null {
   return null;
 };
 
 const SPACING = 12;
 
 // The vendored DrawerContentScrollView needs a NavigationContainer for its text direction; this is its body for ltr.
-export function DrawerContentScrollView({ contentContainerStyle, style, children, ...rest }) {
+export function DrawerContentScrollView({ contentContainerStyle, style, children, ...rest }: { contentContainerStyle?: StyleProp<ViewStyle>; style?: StyleProp<ViewStyle>; children?: ReactNode; [name: string]: unknown }) {
   const insets = useSafeAreaInsets();
-  return React.createElement(
+  return createElement(
     ScrollView,
     {
       ...rest,

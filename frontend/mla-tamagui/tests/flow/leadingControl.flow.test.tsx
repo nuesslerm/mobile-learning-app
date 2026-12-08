@@ -1,24 +1,17 @@
-import { renderScreen } from '@lib/flow-test-harness';
+import { drawerNavigationContext, flowRouterState, renderScreen } from '@lib/flow-test-harness';
 import { fireEvent, screen } from '@testing-library/react';
-import { createContext, type Context } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { HomeTabHeader, ScreenHeader } from '@feature/shell/multiUi';
 import * as production from '@feature/shell/singleTamaguiUi';
-
-type FlowGlobals = {
-  __flowRouter: { stackDepth?: number };
-  __flowDrawerNavigation: Context<unknown>;
-};
-const flow = globalThis as unknown as FlowGlobals;
 
 function drawerNav(actions: string[]) {
   return { getState: () => ({ type: 'drawer' }), dispatch: (action: { type: string }) => actions.push(action.type) };
 }
 
 function renderHeader(opts: { drawer: boolean; depth: number; onBack?: () => void }, actions: string[] = []) {
-  flow.__flowRouter.stackDepth = opts.depth;
-  const Provider = (flow.__flowDrawerNavigation ?? createContext(undefined)).Provider;
+  flowRouterState().stackDepth = opts.depth;
+  const Provider = drawerNavigationContext.Provider;
   renderScreen(
     <Provider value={opts.drawer ? drawerNav(actions) : undefined}>
       <ScreenHeader title="Screen" testID="Hdr" onBack={opts.onBack} />
@@ -27,7 +20,7 @@ function renderHeader(opts: { drawer: boolean; depth: number; onBack?: () => voi
 }
 
 afterEach(() => {
-  flow.__flowRouter.stackDepth = undefined;
+  flowRouterState().stackDepth = undefined;
 });
 
 describe('the top-left control of a screen header', () => {
@@ -65,8 +58,8 @@ describe('the top-left control of a screen header', () => {
 
   it('given a coding-agent home tab under the drawer, when it renders, then its header shows the drawer button and a tap opens the sidebar', () => {
     const actions: string[] = [];
-    flow.__flowRouter.stackDepth = 0;
-    const Provider = (flow.__flowDrawerNavigation ?? createContext(undefined)).Provider;
+    flowRouterState().stackDepth = 0;
+    const Provider = drawerNavigationContext.Provider;
     renderScreen(
       <Provider value={drawerNav(actions)}>
         <HomeTabHeader title="Feed" />
@@ -77,15 +70,15 @@ describe('the top-left control of a screen header', () => {
   });
 
   it('given a home tab with no drawer above it, when it renders, then its header has no menu button', () => {
-    flow.__flowRouter.stackDepth = 0;
+    flowRouterState().stackDepth = 0;
     renderScreen(<HomeTabHeader title="Feed" />);
     expect(screen.queryByLabelText('Open menu')).toBeNull();
   });
 
   it('given the production build, which has no skin switch, when a root screen under the drawer renders its header, then the drawer button shows there too', () => {
     const actions: string[] = [];
-    flow.__flowRouter.stackDepth = 0;
-    const Provider = (flow.__flowDrawerNavigation ?? createContext(undefined)).Provider;
+    flowRouterState().stackDepth = 0;
+    const Provider = drawerNavigationContext.Provider;
     renderScreen(
       <Provider value={drawerNav(actions)}>
         <production.ScreenHeader title="Screen" testID="Hdr" onBack={() => undefined} />
