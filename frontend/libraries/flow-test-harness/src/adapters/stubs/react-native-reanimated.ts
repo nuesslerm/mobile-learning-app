@@ -12,6 +12,7 @@ const AnimatedNS = { View, Text, ScrollView, Image, FlatList, createAnimatedComp
 
 const mod = {
   useSharedValue: val,
+  makeMutable: val,
   useTimestamp: () => val(0),
   useAnimatedStyle: (fn: unknown) => (typeof fn === 'function' ? fn() : {}),
   useDerivedValue: (fn: Fn) => val(fn()),
@@ -43,7 +44,7 @@ const mod = {
 export default AnimatedNS;
 export { View, Text, ScrollView, Image, FlatList };
 export const {
-  useSharedValue, useTimestamp, useAnimatedStyle, useDerivedValue, useAnimatedScrollHandler,
+  useSharedValue, makeMutable, useTimestamp, useAnimatedStyle, useDerivedValue, useAnimatedScrollHandler,
   useAnimatedReaction, useFrameCallback, useAnimatedRef, withTiming, withSpring, withDelay, withSequence,
   withRepeat, runOnJS, runOnUI, interpolate, Extrapolation, Easing, createAnimatedComponent, cancelAnimation,
   useAnimatedProps, Keyframe, FadeIn, FadeOut, Layout, LinearTransition,

@@ -8,11 +8,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CodingAgentContainer } from '../../di/CodingAgentContainer';
 import { agentDock, useAgentDock } from '../../state/agentDock';
 import { useDockStatus } from '../../state/useDockStatus';
+import { pillShift } from '../../state/pillShift';
 import { usePillVisible } from '../../state/usePillVisible';
 import { MemoryAgentNavProvider } from '../../state/agentNav';
 import { AgentRoutes } from './AgentRoutes';
 
 const OPEN_MS = 320;
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const PILL_HEIGHT = 20;
 
 /**
@@ -30,6 +32,7 @@ export function AgentDock({ children }: { children: ReactNode }) {
   const pillVisible = usePillVisible() || open;
   const working = status.kind === 'working';
   const pulse = useDerivedValue(() => (working ? withRepeat(withTiming(1, { duration: 900 }), -1, true) : withTiming(0, { duration: 200 })));
+  const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: pillShift.value }] }));
   const glowStyle = useAnimatedStyle(() => ({ opacity: 0.15 + 0.5 * pulse.value }));
   const label = status.kind === 'working' ? (status.count > 1 ? `${status.count} running` : status.title) : status.kind === 'needs-you' ? 'Needs you' : 'Agent';
 
@@ -88,16 +91,16 @@ export function AgentDock({ children }: { children: ReactNode }) {
         <Animated.View testID="AgentGlow" pointerEvents="none" style={[styles.glow, glowStyle]} />
       ) : null}
       {pillVisible ? <GestureDetector gesture={pull}>
-        <Pressable
+        <AnimatedPressable
           testID="AgentPill"
           accessibilityRole="button"
           accessibilityLabel={open ? 'Close the agent' : 'Open the agent'}
           onPress={agentDock.toggle}
-          style={[styles.pill, { top: Math.max(insets.top - 14, 2) }]}
+          style={[styles.pill, { top: Math.max(insets.top - 14, 2) }, pillStyle]}
         >
           <View style={[styles.dot, status.kind === 'needs-you' && styles.dotAlert]} />
           <Text variant="small" tone="onAccent" numberOfLines={1}>{label}</Text>
-        </Pressable>
+        </AnimatedPressable>
       </GestureDetector> : null}
     </View>
   );

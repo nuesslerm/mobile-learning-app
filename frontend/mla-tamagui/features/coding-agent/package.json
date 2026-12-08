@@ -12,7 +12,8 @@
     "./package.json": "./package.json",
     "./routes/*": "./src/routes/*.tsx",
     "./testing": "./src/testing/index.ts",
-    "./AgentDock": "./src/ui/dock/AgentDock.tsx"
+    "./AgentDock": "./src/ui/dock/AgentDock.tsx",
+    "./pillShift": "./src/state/pillShift.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
