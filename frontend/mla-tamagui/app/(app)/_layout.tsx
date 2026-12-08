@@ -1,5 +1,5 @@
 import { Stack } from '@lib/skin/layout';
-import { router, useGlobalSearchParams, usePathname } from 'expo-router';
+import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { Drawer } from 'expo-router/drawer';
 import type { ViewStyle } from 'react-native';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -20,8 +20,6 @@ export default function AppLayout() {
   const path = usePathname();
   const { workspace } = useGlobalSearchParams<{ workspace?: string }>();
   const workspaceTabsOpen = path === '/coding-agent' && workspace === '1';
-  // The sidebar opens by swipe only where the top left shows the drawer button; a screen with a back arrow gives that edge to back-swipe.
-  const rootScreen = !router.canGoBack();
   const { width } = useWindowDimensions();
   const scheme = useResolvedScheme();
   const drawerWidth: ViewStyle['width'] =
@@ -34,16 +32,17 @@ export default function AppLayout() {
   const drawer = (
       <Drawer
         drawerContent={(props) => <AppDrawerContent {...props} />}
-        screenOptions={{
+        screenOptions={({ navigation }) => ({
           headerShown: false,
           drawerType: 'back',
           drawerStyle: { width: drawerWidth },
           sceneStyle: { backgroundColor: 'transparent' },
           overlayColor: 'transparent',
           keyboardDismissMode: 'on-drag',
-          swipeEnabled: rootScreen && !workspaceTabsOpen,
+          // The sidebar opens by swipe only where the top left shows the drawer button; a back arrow gives that edge to back-swipe.
+          swipeEnabled: !navigation.canGoBack() && !workspaceTabsOpen,
           swipeEdgeWidth: 40,
-        }}
+        })}
       >
         <Drawer.Screen name="(content)" />
       </Drawer>

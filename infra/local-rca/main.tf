@@ -47,7 +47,7 @@ resource "docker_container" "rca" {
   log_driver = "json-file"
   log_opts   = local.log_opts
 
-  env = [
+  env = concat([
     "CHAT_AGENT_API_SECRET=${var.rca_secret}",
     "RCA_STATE_DIR=/workspace/home/.remote-chat-agent",
     "RCA_PROVIDERS_ROOT=/workspace/home/.remote-chat-agent/providers",
@@ -57,7 +57,7 @@ resource "docker_container" "rca" {
     "OPENCODE_SERVER_URL=http://rca-exec:4096",
     "OPENCODE_SERVER_PASSWORD=${var.opencode_password}",
     "AGENT_PUBLIC_URL=http://127.0.0.1:${var.ports.rca}",
-  ]
+  ], var.browser ? ["RCA_BROWSER=1"] : [])
 
   networks_advanced {
     name    = docker_network.rca.name
