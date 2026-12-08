@@ -188,3 +188,12 @@ One entry per night, appended by the nightly audit session (the "Nightly audit c
 - Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.14; the newest run 47638778628 (2026-12-06 10:30 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
 - Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session.
 - Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
+
+## 2026-12-08
+
+- Verdict: run 47813907811 (scheduled 2026-12-07 11:49 UTC, about 17 h old, the job ran 2 min), `ok: false`, 1 finding, 0 hard (`replayed-nothing` on `core-tests (2/6)`), the same one-line verdict as the night before. Two quiet nights after the 112 to 321 hard findings of 2026-12-03 to 2026-12-06. Checked that the audit reads the right workflows (`clis/pipeline/src/infrastructure/ci_audit.rs` lists the six `ci-hosted-*` files that exist in `.github/workflows`); so the empty verdict means few judged runs in the window (the latest `dev` runs include a failing `mobile_core+lint+pre-release-testing`, and a failed job makes the timings not comparable), not a wrong filter.
+- Fixes landed: none. `wf ci audit` cannot run here (no `bws`, no ledger credentials).
+- Earlier fixes checked: none listed in the last 7 days.
+- Tracker: unchanged. t3 pinned 0.1.9, latest 0.1.15 (six releases behind); the newest run 47812746446 (2026-12-07 11:42 UTC) again refused the default marker (`11 sets named: at most 8 per commit`).
+- Owner items (still open): the 8-set default of `track-contracts.yml`; the `corpus.json` glob in the record leg of the `recorded` sets; `bws`/vault credentials for this session.
+- Not recorded in inbox issue `#79` (`gh issue` is blocked in this session).
