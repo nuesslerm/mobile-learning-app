@@ -91,7 +91,7 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
 
   const goTo = useCallback((href: string, alreadyThere: boolean) => {
     navigation.closeDrawer();
-    if (!alreadyThere) router.push(href as Href);
+    if (!alreadyThere) router.replace(href as Href);
   }, [navigation]);
   const codingAgentActive = pathname === '/coding-agent';
   const openCodingAgent = useCallback(() => goTo('/coding-agent', codingAgentActive), [codingAgentActive, goTo]);

@@ -58,8 +58,8 @@ function ScreenHeaderBar(props: ScreenHeaderProps) {
         ) : null}
       </View>
       {props.onBack ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={props.backAccessibilityLabel ?? 'Back'} onPress={props.onBack} hitSlop={8} testID={`${props.testID}-Back`} style={styles.back}>
-          <Icon name="chevron-left" size={22} />
+        <Pressable accessibilityRole="button" accessibilityLabel={props.backAccessibilityLabel ?? (props.leading === 'drawer' ? 'Open menu' : 'Back')} onPress={props.onBack} hitSlop={8} testID={`${props.testID}-${props.leading === 'drawer' ? 'Menu' : 'Back'}`} style={styles.back}>
+          <Icon name={props.leading === 'drawer' ? 'menu' : 'chevron-left'} size={22} />
         </Pressable>
       ) : null}
       {props.actions?.length ? (

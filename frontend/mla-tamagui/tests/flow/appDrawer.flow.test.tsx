@@ -35,7 +35,7 @@ describe('App drawer', () => {
     expect(screen.getByRole('button', { name: 'Tamil', current: 'page' })).toBeTruthy();
   });
 
-  it('given the open drawer, when a destination is tapped, then the drawer closes and the app pushes that route', async () => {
+  it('given the open drawer, when a destination is tapped, then the drawer closes and the app replaces the screen with that route', async () => {
     const session = await app.render('/tamil/alphabet');
     await waitFor(() => {
       expect(screen.getByTestId('TamilCourseMenuButton')).toBeTruthy();
@@ -48,12 +48,12 @@ describe('App drawer', () => {
     await session.tap('DrawerItemSettings');
 
     await waitFor(() => {
-      expect(routerHarness().lastPush()).toBe('/settings');
+      expect(routerHarness().lastReplace()).toBe('/settings');
       expect(closeDrawer()).toBeNull();
     });
   });
 
-  it('given the open drawer, when DS golden tests is tapped, then the drawer closes and pushes /ds-golden-tests', async () => {
+  it('given the open drawer, when DS golden tests is tapped, then the drawer closes and replaces the screen with /ds-golden-tests', async () => {
     const session = await app.render('/');
     await waitFor(() => {
       expect(screen.getByTestId('LibraryHomeMenuButton')).toBeTruthy();
@@ -66,7 +66,7 @@ describe('App drawer', () => {
     await session.tap('DrawerItemDsGoldenTests');
 
     await waitFor(() => {
-      expect(routerHarness().lastPush()).toBe('/ds-golden-tests');
+      expect(routerHarness().lastReplace()).toBe('/ds-golden-tests');
       expect(closeDrawer()).toBeNull();
     });
   });
@@ -128,6 +128,6 @@ describe('App drawer', () => {
     await screen.findByRole('button', { name: 'Open Coding agent' });
     await session.tap('AppDrawerCodingAgent');
     await waitFor(() => expect(closeDrawer()).toBeNull());
-    expect(routerHarness().lastPush()).toBe('/coding-agent');
+    expect(routerHarness().lastReplace()).toBe('/coding-agent');
   });
 });

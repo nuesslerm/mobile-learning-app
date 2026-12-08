@@ -1,11 +1,16 @@
+import type { ComponentProps } from 'react';
+
 import { resolveBootSkin } from './bootSkin';
 import { SKIN_BUNDLES } from './labSkins';
+import { useLeadingControl } from './useLeadingControl';
 
 const ui = SKIN_BUNDLES![resolveBootSkin()].ui;
 
 export const skinName = ui.skinName;
 export const skin = ui.skin;
-export const useScreenHeaderOptions = ui.useScreenHeaderOptions;
+export function useScreenHeaderOptions(props: Parameters<typeof ui.useScreenHeaderOptions>[0]) {
+  return ui.useScreenHeaderOptions(useLeadingControl(props));
+}
 export const useThemeMode = ui.useThemeMode;
 export const useNativeHeaderHeight = ui.useNativeHeaderHeight;
 export const useReducedMotion = ui.useReducedMotion;
@@ -98,7 +103,9 @@ export const SheetPager = ui.SheetPager;
 export const AlertDialog = ui.AlertDialog;
 export const PromptDialog = ui.PromptDialog;
 export const ContentDialog = ui.ContentDialog;
-export const ScreenHeader = ui.ScreenHeader;
+export function ScreenHeader(props: ComponentProps<typeof ui.ScreenHeader>) {
+  return <ui.ScreenHeader {...useLeadingControl(props)} />;
+}
 export const ScreenScroll = ui.ScreenScroll;
 export const CollapsingHeader = ui.CollapsingHeader;
 export const GlassFill = ui.GlassFill;

@@ -35,6 +35,7 @@ export interface RouterHarness {
   /** Hrefs passed to `router.push`, oldest first. */
   pushes(): string[];
   lastPush(): string | undefined;
+  lastReplace(): string | undefined;
   reset(): void;
 }
 
@@ -50,6 +51,7 @@ export function routerHarness(): RouterHarness {
     calls: () => [...state().calls],
     pushes: () => state().calls.filter((c) => c[0] === 'push').map((c) => c[1] as string),
     lastPush: () => state().calls.filter((c) => c[0] === 'push').map((c) => c[1] as string).at(-1),
+    lastReplace: () => state().calls.filter((c) => c[0] === 'replace').map((c) => c[1] as string).at(-1),
     reset: resetRouterHarness,
   };
 }

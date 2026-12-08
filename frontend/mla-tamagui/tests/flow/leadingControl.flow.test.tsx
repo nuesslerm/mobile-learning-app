@@ -1,0 +1,54 @@
+import { renderScreen } from '@lib/flow-test-harness';
+import { fireEvent, screen } from '@testing-library/react';
+import { createContext, type Context } from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { ScreenHeader } from '@feature/shell/multiUi';
+
+type FlowGlobals = {
+  __flowRouter: { stackDepth?: number };
+  __flowDrawerNavigation: Context<unknown>;
+};
+const flow = globalThis as unknown as FlowGlobals;
+
+function drawerNav(actions: string[]) {
+  return { getState: () => ({ type: 'drawer' }), dispatch: (action: { type: string }) => actions.push(action.type) };
+}
+
+function renderHeader(opts: { drawer: boolean; depth: number; onBack?: () => void }, actions: string[] = []) {
+  flow.__flowRouter.stackDepth = opts.depth;
+  const Provider = (flow.__flowDrawerNavigation ?? createContext(undefined)).Provider;
+  renderScreen(
+    <Provider value={opts.drawer ? drawerNav(actions) : undefined}>
+      <ScreenHeader title="Screen" testID="Hdr" onBack={opts.onBack} />
+    </Provider>
+  );
+}
+
+afterEach(() => {
+  flow.__flowRouter.stackDepth = undefined;
+});
+
+describe('the top-left control of a screen header', () => {
+  it('given a root screen under the drawer, when it renders, then the drawer button shows, no back arrow, and a tap opens the sidebar', () => {
+    const actions: string[] = [];
+    renderHeader({ drawer: true, depth: 0 }, actions);
+    expect(screen.queryByTestId('HdrBack')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Open menu'));
+    expect(actions).toEqual(['OPEN_DRAWER']);
+  });
+
+  it('given a screen with a screen below it, when it renders, then the back arrow shows and there is no drawer button', () => {
+    let backs = 0;
+    renderHeader({ drawer: true, depth: 1, onBack: () => (backs += 1) });
+    expect(screen.queryByLabelText('Open menu')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Go back'));
+    expect(backs).toBe(1);
+  });
+
+  it('given a screen with no drawer above it and nothing to go back to, when it renders, then the top left stays empty', () => {
+    renderHeader({ drawer: false, depth: 0 });
+    expect(screen.queryByLabelText('Open menu')).toBeNull();
+    expect(screen.queryByLabelText('Go back')).toBeNull();
+  });
+});

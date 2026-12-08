@@ -126,6 +126,7 @@ export function headerSignature(spec: ScreenHeaderSpec): string {
       menu: spec.leadingStatus.menu ? menuSignature(spec.leadingStatus.menu.items) : undefined,
     } : undefined,
     back: spec.onBack !== undefined,
+    leading: spec.leading ?? 'back',
     backLabel: spec.backAccessibilityLabel,
     busy: spec.busy === true,
     transparent: spec.transparent === true,

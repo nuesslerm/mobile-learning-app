@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { useContext } from 'react';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
-import { ChevronLeft } from '../../core/icons';
+import { ChevronLeft, Menu } from '../../core/icons';
 import { useHeaderHeightStore } from '../../core/lib/headerHeightStore';
 import { XStack, YStack } from '../../core/primitives';
 import { Icon } from '../ui/icon';
@@ -130,7 +130,8 @@ export function ClassicScreenHeader({
   title,
   subtitle,
   onBack,
-  backAccessibilityLabel = 'Go back',
+  leading = 'back',
+  backAccessibilityLabel = leading === 'drawer' ? 'Open menu' : 'Go back',
   busy,
   testID,
   ...spec
@@ -171,10 +172,10 @@ export function ClassicScreenHeader({
       <XStack width={compact ? undefined : flank} flex={compact ? 1 : undefined} items="center" gap={GROUP_GAP}>
         {onBack ? (
           <CircleButton
-            icon={ChevronLeft}
+            icon={leading === 'drawer' ? Menu : ChevronLeft}
             onPress={onBack}
             accessibilityLabel={backAccessibilityLabel}
-            testID={`${testID}Back`}
+            testID={`${testID}${leading === 'drawer' ? 'Menu' : 'Back'}`}
           />
         ) : null}
         {status?.menu ? (

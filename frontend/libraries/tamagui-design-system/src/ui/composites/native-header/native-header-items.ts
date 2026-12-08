@@ -43,6 +43,7 @@ type MenuItem =
   | NativeStackHeaderItemMenuSubmenu;
 
 const BACK_SYMBOL: SfSymbolName = 'chevron.left';
+const DRAWER_SYMBOL: SfSymbolName = 'line.3.horizontal';
 
 function symbol(name: SfSymbolName | undefined) {
   return name ? ({ type: 'sfSymbol', name } as const) : undefined;
@@ -149,11 +150,12 @@ export function buildNativeHeaderItems(
   const hideBackground = spec.hideNativeControlBackgrounds === true;
   const background = hideBackground ? { hidesSharedBackground: true } : {};
   if (spec.onBack) {
-    const label = spec.backAccessibilityLabel ?? 'Go back';
+    const drawer = spec.leading === 'drawer';
+    const label = spec.backAccessibilityLabel ?? (drawer ? 'Open menu' : 'Go back');
     left.push({
       type: 'button',
       label,
-      icon: symbol(BACK_SYMBOL),
+      icon: symbol(drawer ? DRAWER_SYMBOL : BACK_SYMBOL),
       accessibilityLabel: label,
       sharesBackground: false,
       ...background,

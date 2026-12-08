@@ -38,6 +38,7 @@ export function Drawer({ drawerContent, screenOptions }) {
       closeDrawer: () => dispatch({ type: 'CLOSE_DRAWER' }),
       toggleDrawer: () => dispatch({ type: 'TOGGLE_DRAWER' }),
       getParent: () => undefined,
+      getState: () => ({ type: 'drawer' }),
       setOptions: noop,
       addListener: () => noop,
       isFocused: () => true,

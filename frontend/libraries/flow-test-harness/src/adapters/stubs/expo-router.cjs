@@ -41,7 +41,7 @@ const ScreenSlot = (p) => {
 g.__flowDrawerNavigation = g.__flowDrawerNavigation ?? React.createContext(undefined);
 const useNavigation = () => {
   const drawer = React.useContext(g.__flowDrawerNavigation);
-  return { setOptions() {}, addListener: () => () => {}, getParent: () => drawer, dispatch: (action) => drawer?.dispatch(action) };
+  return { setOptions() {}, addListener: () => () => {}, getParent: () => drawer, getState: () => undefined, canGoBack: () => g.__flowRouter.stackDepth > 0, dispatch: (action) => drawer?.dispatch(action) };
 };
 
 // Opt-in (setStackHeadersRendered): the navigator's bar has no DOM, and turning it on for every test would move the editor-route goldens.
