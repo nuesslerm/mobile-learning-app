@@ -23,9 +23,14 @@ export function deriveDockStatus(threads: readonly ThreadLike[]): DockStatus {
   return { kind: 'idle' };
 }
 
-/** The pill with the desktop chats that are mid-turn counted in: a run that needs you still comes first. */
-export function withWorkingChats(status: DockStatus, titles: readonly string[]): DockStatus {
-  if (status.kind === 'needs-you' || titles.length === 0) return status;
-  if (status.kind === 'working') return { ...status, count: status.count + titles.length };
-  return { kind: 'working', count: titles.length, title: titles[0]! };
+export type ChatLike = { title: string; needsYou: boolean };
+
+/** The pill with the desktop chats counted in: a run or chat that needs you comes first, then the chats mid-turn add to the working count. */
+export function withChatActivity(status: DockStatus, chats: readonly ChatLike[]): DockStatus {
+  if (status.kind === 'needs-you') return status;
+  const waiting = chats.find((chat) => chat.needsYou);
+  if (waiting) return { kind: 'needs-you', title: waiting.title };
+  if (chats.length === 0) return status;
+  if (status.kind === 'working') return { ...status, count: status.count + chats.length };
+  return { kind: 'working', count: chats.length, title: chats[0]!.title };
 }
