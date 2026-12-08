@@ -1,6 +1,6 @@
 use sea_orm::{ColumnTrait, ConnectionTrait, DatabaseBackend, DbErr, EntityTrait, QueryFilter, QueryOrder, QuerySelect, Statement, TransactionTrait, Value};
 
-use super::entities::{ci_command, ci_job, ci_run, ci_step};
+use super::entities::{ci_job, ci_run, ci_step};
 use super::repo::SqliteCiStore;
 use crate::application::ports::StoreError;
 use crate::application::ports_jobs::{CiJobReader, CiJobWriter};
@@ -157,18 +157,6 @@ impl CiJobReader for SqliteCiStore {
         Ok(rows.into_iter().map(Into::into).collect())
     }
 
-    async fn commands(&self, run_id: &str) -> Result<Vec<CiCommand>, StoreError> {
-        let rows = ci_command::Entity::find()
-            .filter(ci_command::Column::RunId.eq(run_id))
-            .order_by_asc(ci_command::Column::Job)
-            .order_by_asc(ci_command::Column::StepNo)
-            .order_by_asc(ci_command::Column::Seq)
-            .all(&self.db)
-            .await
-            .map_err(backend)?;
-        Ok(rows.into_iter().map(Into::into).collect())
-    }
-
     async fn runs(&self) -> Result<Vec<CiRun>, StoreError> {
         Ok(ci_run::Entity::find().order_by_desc(ci_run::Column::RunId).all(&self.db).await.map_err(backend)?.into_iter().map(Into::into).collect())
     }
@@ -249,8 +237,8 @@ mod tests {
         let command = |ms: i64| CiCommand { run_id: "1".into(), job: "build".into(), step_no: 3, seq: 1, parent_step: "setup".into(), command: "rustup".into(), category: "setup".into(), subcategory: "toolchain".into(), source: "log".into(), started_ms: None, ended_ms: None, duration_ms: ms, outcome: None };
         store.record_commands(&[command(5)]).await.unwrap();
         store.record_commands(&[command(8)]).await.unwrap();
-        assert_eq!(store.commands("1").await.unwrap().iter().map(|c| c.duration_ms).collect::<Vec<_>>(), [8]);
-        assert!(store.commands("2").await.unwrap().is_empty());
+        assert_eq!(store.report("1").await.unwrap().commands.iter().map(|c| c.duration_ms).collect::<Vec<_>>(), [8]);
+        assert!(store.report("2").await.unwrap().commands.is_empty());
     }
 
     #[tokio::test]

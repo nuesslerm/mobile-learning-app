@@ -30,7 +30,4 @@ pub trait UnitsReader: Send + Sync {
     async fn failed_tests(&self, run_id: &str, job: &str, stage: &str) -> Result<Vec<CiTest>, StoreError>;
     /// Every reading, oldest first.
     async fn concurrency(&self) -> Result<Vec<CiConcurrency>, StoreError>;
-    async fn test_results(&self) -> Result<Vec<TestResult>, StoreError>;
-    async fn wf_usages(&self) -> Result<Vec<WfUsage>, StoreError>;
-    async fn health_reports(&self) -> Result<Vec<HealthReport>, StoreError>;
 }

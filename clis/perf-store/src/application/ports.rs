@@ -73,8 +73,6 @@ pub trait PerfReader: Send + Sync {
     /// The newest runs of a journey on a platform, newest first; a `limit` of 0 reads them all.
     async fn recent(&self, platform: &str, journey: &str, limit: u64) -> Result<Vec<PerfRun>, StoreError>;
     async fn regressions(&self, perf_run_id: &str) -> Result<Vec<Regression>, StoreError>;
-    /// The newest run of a journey on a platform with everything it measured.
-    async fn latest(&self, platform: &str, journey: &str) -> Result<Option<PerfReport>, StoreError>;
     /// The newest earlier run measured the same way (platform, journey, journey version, source and profile): what a run is compared to.
     async fn baseline(&self, run: &PerfRun) -> Result<Option<PerfReport>, StoreError>;
     /// Frame metrics newest first; the trend of a metric over the last runs of a journey.

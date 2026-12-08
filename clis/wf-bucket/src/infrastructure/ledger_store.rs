@@ -2,7 +2,7 @@
 //! again, so the file is a plain SQLite file whenever another tool (the raw connections of `raw_db`, the sealing) touches it.
 use super::raw_db::Connection;
 use ci_store::application::ports::StoreError;
-use ci_store::infrastructure::repo::SqliteCiStore;
+use ci_store::application::store::CiStore;
 use std::path::Path;
 
 fn failed(e: impl std::fmt::Display) -> String {
@@ -10,14 +10,14 @@ fn failed(e: impl std::fmt::Display) -> String {
 }
 
 /// Runs `job` against the store of the ledger file at `path` (made, with its tables, when absent).
-pub fn with_store<T>(path: &Path, job: impl AsyncFnOnce(&SqliteCiStore) -> Result<T, StoreError>) -> Result<T, String> {
+pub fn with_store<T>(path: &Path, job: impl AsyncFnOnce(&dyn CiStore) -> Result<T, StoreError>) -> Result<T, String> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(failed)?;
     runtime.block_on(async {
-        let store = SqliteCiStore::open(path).await.map_err(failed)?;
-        let out = job(&store).await.map_err(failed);
+        let store = ci_store::open(path).await.map_err(failed)?;
+        let out = job(&*store).await.map_err(failed);
         store.close().await.map_err(failed)?;
         out
     })

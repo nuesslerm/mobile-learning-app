@@ -1,12 +1,5 @@
 use serde_json::{json, Value};
-use wf_bucket::ci_db::{self, Connection, Working};
-
-const EVIDENCE: &str = "
-    SELECT RUN_ID AS runId, WORKFLOW AS workflow, WALL_S AS wallSeconds,
-           RUNNER_S AS runnerSeconds, QUEUE_S_TOTAL AS queueSeconds
-    FROM CI_RUN
-    WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
-    ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 300";
+use wf_bucket::ci_db::{self, Working};
 
 fn meaningful(before: &Value, after: &Value) -> bool {
     ["wallSeconds", "runnerSeconds", "queueSeconds"].iter().any(|metric| {
@@ -19,20 +12,16 @@ fn meaningful(before: &Value, after: &Value) -> bool {
 pub fn record(work: Working, model: &str) -> Result<Value, String> {
     let run = std::env::var("GITHUB_RUN_ID").map_err(|_| "GITHUB_RUN_ID is required")?;
     let path = ci_db::local_path().filter(|path| path.is_file()).ok_or("timings have not been recorded")?;
-    let local = Connection::open(&path)?;
-    ci_db::ensure_ledger(&local)?;
     let skip = |reason| Ok(json!({ "ok": true, "recorded": false, "reason": reason }));
-    let Some(current) = ci_db::query(&local, EVIDENCE)?.into_iter().find(|row| row["runId"] == run) else {
+    let Some(current) = ci_db::run_evidence_at(&path)?.into_iter().find(|row| row["runId"] == run) else {
         return skip("no completed job timings");
     };
-    let history = work.connect()?;
-    ci_db::ensure_ledger(&history)?;
-    for db in [&history, &local] {
-        if db.scalar("SELECT EXISTS(SELECT 1 FROM CI_RUN WHERE RUN_ID = ?1 AND SUGGESTION IS NOT NULL)", &[json!(run)])? == json!(1) {
+    for db in [&work.path, &path] {
+        if ci_db::run_has_suggestion_at(db, &run)? {
             return skip("suggestion already recorded");
         }
     }
-    let Some(baseline) = ci_db::query(&history, EVIDENCE)?.into_iter().find(|row| {
+    let Some(baseline) = ci_db::run_evidence_at(&work.path)?.into_iter().find(|row| {
         row["workflow"] == current["workflow"] && row["runId"].as_str().and_then(|id| id.parse::<u64>().ok()) < run.parse::<u64>().ok()
     }) else {
         return skip("no comparable workflow");
@@ -48,8 +37,6 @@ pub fn record(work: Working, model: &str) -> Result<Value, String> {
     let prompt = format!("Write one actionable CI optimization investigation for this public dashboard. Use only these two observations. State the measurement that changed and suggest what to compare next. Do not infer the cause or invent evidence. Output one plain-text sentence of at most 240 characters. {evidence}");
     let suggestion = opencode(model, &prompt)?;
     let baseline_id = baseline["runId"].as_str().ok_or("baseline run ID is missing")?;
-    let path = local.path().to_path_buf();
-    drop((local, history));
     ci_db::record_run_suggestion_at(&path, &run, baseline_id, &suggestion)?;
     Ok(json!({ "ok": true, "recorded": true, "runId": run, "baselineRunId": baseline_id }))
 }

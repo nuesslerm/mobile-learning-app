@@ -35,193 +35,6 @@ fn save(work: &Working, sealed_file: &Option<String>, message: &str) -> Result<V
     }
 }
 
-const DASHBOARD_RUNS: &str = "
-    WITH recent AS (
-        SELECT RUN_ID, WALL_S, RUNNER_S, QUEUE_S_TOTAL, PEAK_JOBS, AVG_JOBS, JOBS,
-               CRITICAL_PATH_JOB, CRITICAL_PATH_S, PARALLEL_EFFICIENCY,
-               CASE WORKFLOW
-                 WHEN 'mobile_build+publish+release-testing' THEN 'mobile-build'
-                 WHEN 'mobile_core+lint+pre-release-testing' THEN 'mobile-core'
-                 WHEN 'backend_core+lint+pre-release-testing' THEN 'backend-core'
-                 WHEN 'backend_build+deploy+release-testing' THEN 'backend-build'
-                 WHEN 'cli_core+lint+pre-release-testing' THEN 'cli-core'
-                 WHEN 'cli_build+publish+release-testing' THEN 'cli-build'
-               END AS workflow
-        FROM CI_RUN
-        WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
-        ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 300
-    ), cache AS (
-        SELECT e.RUN_ID,
-               SUM(CASE WHEN e.PHASE = 'restore' AND e.OUTCOME = 'ok' THEN 1 ELSE 0 END) AS hits,
-               SUM(CASE WHEN e.PHASE = 'restore' AND e.OUTCOME IN ('ok', 'miss', 'timeout', 'error') THEN 1 ELSE 0 END) AS attempts,
-               SUM(CASE WHEN e.PHASE = 'save' AND e.OUTCOME = 'ok' THEN 1 ELSE 0 END) AS puts,
-               SUM(CASE WHEN e.OUTCOME IN ('error', 'timeout') THEN 1 ELSE 0 END) AS errors,
-               AVG(CASE WHEN e.PHASE = 'restore' AND e.DURATION_MS > 0 THEN e.DURATION_MS END) AS getAvgMs,
-               AVG(CASE WHEN e.PHASE = 'save' AND e.DURATION_MS > 0 THEN e.DURATION_MS END) AS putAvgMs
-        FROM recent JOIN CI_CACHE_EVENT e USING (RUN_ID)
-        GROUP BY e.RUN_ID
-    ), nx AS (
-        SELECT n.RUN_ID,
-               SUM(CASE WHEN n.OUTCOME = 'hit' THEN 1 ELSE 0 END) AS nxHits,
-               SUM(CASE WHEN n.OUTCOME = 'ran' THEN 1 ELSE 0 END) AS nxMisses,
-               COUNT(*) AS nxTotal
-        FROM recent JOIN CI_TASK n USING (RUN_ID)
-        GROUP BY n.RUN_ID
-    ), jobs AS (
-        SELECT j.RUN_ID,
-               SUM(CASE WHEN j.CONCLUSION = 'success' THEN 1 ELSE 0 END) AS jobsPassed,
-               SUM(CASE WHEN j.CONCLUSION IN ('failure', 'timed_out') THEN 1 ELSE 0 END) AS jobsFailed
-        FROM recent JOIN CI_JOB j USING (RUN_ID)
-        WHERE j.SHA <> ''
-        GROUP BY j.RUN_ID
-    ), dates AS (
-        SELECT j.RUN_ID, MIN(j.STARTED) AS started
-        FROM recent JOIN CI_JOB j USING (RUN_ID)
-        WHERE j.STARTED > 0 GROUP BY j.RUN_ID
-    )
-    SELECT RUN_ID AS runId, workflow, strftime('%Y-%m-%dT%H:%M:%fZ', started, 'unixepoch') AS recordedAt,
-           WALL_S AS wallSeconds, RUNNER_S AS runnerSeconds,
-           QUEUE_S_TOTAL AS queueSeconds, PEAK_JOBS AS peakJobs,
-           AVG_JOBS AS avgJobs, JOBS AS jobsCount,
-           CRITICAL_PATH_JOB AS criticalPathJob, CRITICAL_PATH_S AS criticalPathSeconds,
-           PARALLEL_EFFICIENCY AS parallelEfficiency,
-           cache.hits AS cacheHits, cache.attempts AS cacheAttempts,
-           cache.puts AS cachePuts, cache.errors AS cacheErrors,
-           cache.getAvgMs AS cacheGetAvgMs, cache.putAvgMs AS cachePutAvgMs,
-           nx.nxHits AS nxHits, nx.nxMisses AS nxMisses, nx.nxTotal AS nxTotal,
-           jobs.jobsPassed AS jobsPassed, jobs.jobsFailed AS jobsFailed
-    FROM recent
-    LEFT JOIN cache USING (RUN_ID)
-    LEFT JOIN nx USING (RUN_ID)
-    LEFT JOIN jobs USING (RUN_ID)
-    LEFT JOIN dates USING (RUN_ID)
-    ORDER BY CAST(RUN_ID AS INTEGER) DESC";
-
-const DASHBOARD_JOBS: &str = "
-    WITH latest_runs AS (
-        SELECT DISTINCT RUN_ID FROM CI_JOB
-        WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
-        ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
-    ), job_cache AS (
-        SELECT RUN_ID, JOB,
-               SUM(CASE WHEN PHASE = 'restore' AND OUTCOME = 'ok' THEN 1 ELSE 0 END) AS hits,
-               SUM(CASE WHEN PHASE = 'restore' AND OUTCOME IN ('ok', 'miss', 'timeout', 'error') THEN 1 ELSE 0 END) AS attempts
-        FROM latest_runs JOIN CI_CACHE_EVENT USING (RUN_ID)
-        GROUP BY RUN_ID, JOB
-    ), job_nx AS (
-        SELECT RUN_ID, COALESCE(NULLIF(GH_JOB, ''), JOB) AS JOB,
-               SUM(CASE WHEN OUTCOME = 'hit' THEN 1 ELSE 0 END) AS hits,
-               COUNT(*) AS total
-        FROM latest_runs JOIN CI_TASK USING (RUN_ID)
-        GROUP BY RUN_ID, COALESCE(NULLIF(GH_JOB, ''), JOB)
-    ), slow_step AS (
-        SELECT RUN_ID, JOB, STEP, DURATION_S,
-               ROW_NUMBER() OVER (PARTITION BY RUN_ID, JOB ORDER BY DURATION_S DESC) AS rank
-        FROM latest_runs JOIN CI_STEP USING (RUN_ID)
-        WHERE DURATION_S >= 5
-    )
-    SELECT j.RUN_ID AS runId, j.JOB AS job, j.CONCLUSION AS conclusion,
-           j.SECS AS secs, j.QUEUED_S AS queuedS,
-           CASE WHEN j.CONCLUSION IN ('failure', 'timed_out') THEN j.STEP END AS failedStep,
-           CASE WHEN j.CONCLUSION IN ('failure', 'timed_out') THEN substr(j.EXCERPT, 1, 400) END AS excerpt,
-           j.CPU_AVG AS cpuAvg, j.CPU_MAX AS cpuMax,
-           j.MEM_PEAK_MB AS memPeakMb, j.MEM_TOTAL_MB AS memTotalMb,
-           j.IDLE_S AS idleS, j.SATURATED_S AS saturatedS,
-           jc.hits AS cacheHits, jc.attempts AS cacheAttempts,
-           jn.hits AS nxHits, jn.total AS nxTotal,
-           ss.STEP AS slowestStep, ss.DURATION_S AS slowestStepS
-    FROM latest_runs
-    JOIN CI_JOB j USING (RUN_ID)
-    LEFT JOIN job_cache jc ON jc.RUN_ID = j.RUN_ID AND jc.JOB = j.JOB
-    LEFT JOIN job_nx jn ON jn.RUN_ID = j.RUN_ID AND jn.JOB = j.JOB
-    LEFT JOIN slow_step ss ON ss.RUN_ID = j.RUN_ID AND ss.JOB = j.JOB AND ss.rank = 1
-    WHERE j.SHA <> ''
-    ORDER BY CAST(j.RUN_ID AS INTEGER) DESC, j.SECS DESC";
-
-const DASHBOARD_CACHE_LAYERS: &str = "
-    WITH latest_runs AS (
-        SELECT DISTINCT RUN_ID FROM CI_CACHE_EVENT
-        WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
-        ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
-    )
-    SELECT e.RUN_ID AS runId, e.LAYER AS layer,
-           SUM(CASE WHEN e.PHASE = 'restore' AND e.OUTCOME = 'ok' THEN 1 ELSE 0 END) AS hits,
-           SUM(CASE WHEN e.PHASE = 'restore' AND e.OUTCOME = 'miss' THEN 1 ELSE 0 END) AS misses,
-           SUM(CASE WHEN e.PHASE = 'save' AND e.OUTCOME = 'ok' THEN 1 ELSE 0 END) AS puts,
-           SUM(CASE WHEN e.OUTCOME IN ('error', 'timeout') THEN 1 ELSE 0 END) AS errors,
-           AVG(CASE WHEN e.PHASE = 'restore' AND e.DURATION_MS > 0 THEN e.DURATION_MS END) AS avgGetMs,
-           MAX(CASE WHEN e.PHASE = 'restore' THEN e.DURATION_MS END) AS maxGetMs,
-           AVG(CASE WHEN e.PHASE = 'save' AND e.DURATION_MS > 0 THEN e.DURATION_MS END) AS avgPutMs,
-           COALESCE(SUM(e.SIZE_BYTES), 0) AS bytes
-    FROM latest_runs JOIN CI_CACHE_EVENT e USING (RUN_ID)
-    GROUP BY e.RUN_ID, e.LAYER
-    ORDER BY CAST(e.RUN_ID AS INTEGER) DESC, (hits + misses + puts) DESC";
-
-const DASHBOARD_NX_MISSES: &str = "
-    WITH latest_runs AS (
-        SELECT DISTINCT RUN_ID FROM CI_TASK
-        WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
-        ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
-    )
-    SELECT n.RUN_ID AS runId,
-           COALESCE(NULLIF(n.GH_JOB, ''), n.JOB) AS job,
-           COALESCE(n.MISS_REASON, 'unknown') AS reason,
-           COUNT(*) AS count
-    FROM latest_runs JOIN CI_TASK n USING (RUN_ID)
-    WHERE n.OUTCOME = 'ran'
-    GROUP BY n.RUN_ID, COALESCE(NULLIF(n.GH_JOB, ''), n.JOB), COALESCE(n.MISS_REASON, 'unknown')
-    ORDER BY CAST(n.RUN_ID AS INTEGER) DESC, count DESC";
-
-const DASHBOARD_SLOW_STEPS: &str = "
-    WITH latest_runs AS (
-        SELECT DISTINCT RUN_ID FROM CI_STEP
-        WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
-        ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
-    ), ranked AS (
-        SELECT s.RUN_ID AS runId, s.JOB AS job, s.STEP AS step, s.DURATION_S AS durationS, s.CONCLUSION AS conclusion,
-               ROW_NUMBER() OVER (PARTITION BY s.RUN_ID ORDER BY s.DURATION_S DESC) AS rank
-        FROM latest_runs JOIN CI_STEP s USING (RUN_ID)
-        WHERE s.DURATION_S >= 1
-    )
-    SELECT runId, job, step, durationS, conclusion
-    FROM ranked WHERE rank <= 60
-    ORDER BY CAST(runId AS INTEGER) DESC, durationS DESC";
-
-const DASHBOARD_COMMANDS: &str = "
-    WITH latest_runs AS (
-        SELECT DISTINCT RUN_ID FROM CI_COMMAND
-        WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
-        ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
-    )
-    SELECT c.RUN_ID AS runId, c.JOB AS job, c.STEP_NO AS stepNo, c.SEQ AS seq,
-           c.PARENT_STEP AS parentStep, c.COMMAND AS command,
-           c.CATEGORY AS category, c.SUBCATEGORY AS subcategory,
-           c.SOURCE AS source, c.DURATION_MS AS durationMs, c.OUTCOME AS outcome
-    FROM latest_runs JOIN CI_COMMAND c USING (RUN_ID)
-    WHERE c.DURATION_MS >= 100
-    ORDER BY CAST(c.RUN_ID AS INTEGER) DESC, c.DURATION_MS DESC
-    LIMIT 2500";
-
-const DASHBOARD_CI_TASK: &str = "
-    WITH latest_runs AS (
-        SELECT DISTINCT RUN_ID FROM CI_TASK
-        WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
-        ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
-    ), ranked AS (
-        SELECT n.RUN_ID AS runId,
-               COALESCE(NULLIF(n.GH_JOB, ''), n.JOB) AS job,
-               n.TASK AS task,
-               n.OUTCOME AS outcome,
-               n.MS AS ms,
-               n.PASSED != 0 AS passed,
-               n.MISS_REASON AS missReason,
-               ROW_NUMBER() OVER (PARTITION BY n.RUN_ID ORDER BY n.PASSED ASC, n.MS DESC) AS rank
-        FROM latest_runs JOIN CI_TASK n USING (RUN_ID)
-    )
-    SELECT runId, job, task, outcome, ms, passed, missReason
-    FROM ranked WHERE rank <= 60
-    ORDER BY CAST(runId AS INTEGER) DESC, passed ASC, ms DESC";
-
 const FRAME_POINTS: u64 = 90;
 
 /// The newest points of each frame metric the dashboard charts: the hosted Android run and the local iOS recording, as the dashboard names them.
@@ -358,28 +171,7 @@ fn traces() -> Result<Vec<Value>, String> {
 }
 
 fn dashboard(work: Working) -> Result<Value, String> {
-    let conn = work.connect()?;
-    ci_db::ensure_ledger(&conn)?;
-    let tests = if has_table(&conn, "TEST_RESULTS")? {
-        ci_db::query(&conn, "
-            WITH latest_runs AS (
-                SELECT DISTINCT RUN_ID FROM TEST_RESULTS
-                WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
-                ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
-            )
-            SELECT t.RUN_ID AS runId, t.HARNESS AS harness, t.PLATFORM AS platform,
-                   COUNT(*) AS units,
-                   SUM(CASE WHEN lower(COALESCE(t.VERDICT,'')) IN ('fail','failed','error') THEN 1 ELSE 0 END) AS failedUnits,
-                   SUM(COALESCE(t.TESTS_TOTAL, 0)) AS testsTotal,
-                   SUM(COALESCE(t.TESTS_FAILED, 0)) AS testsFailed,
-                   SUM(COALESCE(t.WARNINGS, 0)) AS warnings,
-                   SUM(COALESCE(t.DURATION_S, 0)) AS durationS
-            FROM latest_runs JOIN TEST_RESULTS t USING (RUN_ID)
-            GROUP BY t.RUN_ID, t.HARNESS, t.PLATFORM
-            ORDER BY CAST(t.RUN_ID AS INTEGER) DESC, t.HARNESS, t.PLATFORM")?
-    } else {
-        Vec::new()
-    };
+    let ci = ci_db::dashboard_at(&work.path)?;
     // a history that cannot be read leaves the section empty and says why; the rest of the dashboard still builds
     let traces = match traces() {
         Ok(rows) => (rows, None),
@@ -388,22 +180,19 @@ fn dashboard(work: Working) -> Result<Value, String> {
     Ok(json!({
         "ok": true,
         "schemaVersion": 1,
-        "runs": ci_db::query(&conn, DASHBOARD_RUNS)?,
-        "jobs": ci_db::query(&conn, DASHBOARD_JOBS)?,
-        "cacheLayers": ci_db::query(&conn, DASHBOARD_CACHE_LAYERS)?,
-        "nxMisses": ci_db::query(&conn, DASHBOARD_NX_MISSES)?,
-        "slowSteps": ci_db::query(&conn, DASHBOARD_SLOW_STEPS)?,
-        "commands": ci_db::query(&conn, DASHBOARD_COMMANDS)?,
-        "nxTasks": ci_db::query(&conn, DASHBOARD_CI_TASK)?,
-        "tests": tests,
+        "runs": ci.runs,
+        "jobs": ci.jobs,
+        "cacheLayers": ci.cache_layers,
+        "nxMisses": ci.nx_misses,
+        "slowSteps": ci.slow_steps,
+        "commands": ci.commands,
+        "nxTasks": ci.nx_tasks,
+        "tests": ci.tests,
         "frames": dashboard_frames(&work.path)?,
         "traces": traces.0,
         "tracesError": traces.1,
         "react": dashboard_react(&work.path)?,
-        "suggestions": ci_db::query(&conn, "SELECT RUN_ID AS runId, BASELINE_RUN_ID AS baselineRunId, SUGGESTION AS text
-            FROM CI_RUN WHERE SUGGESTION IS NOT NULL AND RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
-              AND BASELINE_RUN_ID <> '' AND BASELINE_RUN_ID NOT GLOB '*[^0-9]*'
-            ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 12")?,
+        "suggestions": ci.suggestions,
     }))
 }
 

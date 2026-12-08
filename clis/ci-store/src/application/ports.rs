@@ -48,8 +48,6 @@ pub trait CiWriter: Send + Sync {
 pub trait CiReader: Send + Sync {
     /// Every row stored for one run id.
     async fn report(&self, run_id: &str) -> Result<CiReport, StoreError>;
-    /// The newest runs, newest first (run ids grow with time).
-    async fn recent_runs(&self, limit: u64) -> Result<Vec<CiRun>, StoreError>;
     /// The tasks of one run, or of every run, oldest first; `outcome` (`ran` or `hit`) narrows them.
     async fn tasks(&self, run_id: Option<&str>, outcome: Option<&str>) -> Result<Vec<CiTask>, StoreError>;
     /// The cache events of one run, or of every run, oldest first.

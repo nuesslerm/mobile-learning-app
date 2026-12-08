@@ -6,12 +6,9 @@ use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 pub use super::raw_db::Connection;
 use super::ledger_store;
-use ci_store::application::ports::{CiReader, CiReport, CiWriter};
-use ci_store::application::ports_jobs::{CiJobReader, CiJobWriter};
+use ci_store::application::ports::CiReport;
 use ci_store::domain::jobs::{CiJobResources, CiStepResources};
 use ci_store::domain::records::{CiCommand, CiJob, CiRun, CiStep};
-use ci_store::application::ports_metrics::{MetricsReader, MetricsWriter};
-use ci_store::application::ports_units::{UnitsReader, UnitsWriter};
 use ci_store::domain::metrics::CiMetric;
 use ci_store::domain::rows::{HealthReport, TestResult, WfUsage};
 use ci_store::domain::records::{CiCacheEvent, CiConcurrency, CiMissReason, CiTask, CiTaskResources, CiTest, CiUnit};
@@ -203,6 +200,78 @@ pub fn previous_run_tasks(path: &Path, excluding_run: &str) -> Result<Vec<Ledger
 /// The tasks of one run (every run when `run` is `None`) in the ledger file at `path`, oldest first; `outcome` narrows them.
 pub fn tasks_in(path: &Path, run: Option<&str>, outcome: Option<&str>) -> Result<Vec<LedgerTask>, String> {
     ledger_store::with_store(path, async |store| store.tasks(run, outcome).await).map(tasks_into)
+}
+
+pub use ci_store::application::ports_insight::CiDashboard;
+
+/// What the dashboard shows of the newest runs in the ledger file at `path`.
+pub fn dashboard_at(path: &Path) -> Result<CiDashboard, String> {
+    ledger_store::with_store(path, async |store| store.dashboard().await)
+}
+
+/// The timings of the newest runs, newest first, in the ledger file at `path`.
+pub fn run_evidence_at(path: &Path) -> Result<Vec<Value>, String> {
+    ledger_store::with_store(path, async |store| store.run_evidence().await)
+}
+
+/// Whether the run has a suggestion stored in the ledger file at `path`.
+pub fn run_has_suggestion_at(path: &Path, run: &str) -> Result<bool, String> {
+    ledger_store::with_store(path, async |store| store.run_has_suggestion(run).await)
+}
+
+/// The runs in which no job failed, newest first (`run`, `workflow`, `wall`, `critical`, `queue`, `ts`).
+pub fn successful_runs_at(path: &Path) -> Result<Vec<Value>, String> {
+    ledger_store::with_store(path, async |store| store.successful_runs().await)
+}
+
+/// The timed, unskipped jobs of these runs (`run`, `job`, `secs`).
+pub fn job_seconds_at(path: &Path, runs: &[String]) -> Result<Vec<Value>, String> {
+    ledger_store::with_store(path, async |store| store.job_seconds(runs).await)
+}
+
+/// Every run with its workflow, first timestamp and sha (`run`, `workflow`, `ts`, `sha`).
+pub fn run_rows_at(path: &Path) -> Result<Vec<Value>, String> {
+    ledger_store::with_store(path, async |store| store.run_workflows().await)
+}
+
+/// The parallelism profile row of one run (none when it is not stored).
+pub fn run_profile_rows_at(path: &Path, run: &str) -> Result<Vec<Value>, String> {
+    ledger_store::with_store(path, async |store| store.run_profile(run).await)
+}
+
+/// The sampled jobs of one run, by job.
+pub fn job_resource_rows_at(path: &Path, run: &str) -> Result<Vec<Value>, String> {
+    ledger_store::with_store(path, async |store| store.job_resources(run).await)
+}
+
+/// The steps of one run by job and number.
+pub fn step_timing_rows_at(path: &Path, run: &str) -> Result<Vec<Value>, String> {
+    ledger_store::with_store(path, async |store| store.step_timings(run).await)
+}
+
+/// The sampled steps of one run by job and number.
+pub fn step_resource_rows_at(path: &Path, run: &str) -> Result<Vec<Value>, String> {
+    ledger_store::with_store(path, async |store| store.step_resources(run).await)
+}
+
+/// The steps of these runs that have a duration (`run`, `step`, `secs`).
+pub fn step_duration_rows_at(path: &Path, runs: &[String]) -> Result<Vec<Value>, String> {
+    ledger_store::with_store(path, async |store| store.step_durations(runs).await)
+}
+
+/// The units that ran (`RUN_ID`, `STAGE`, `UNIT`, `MS`).
+pub fn ran_unit_rows_at(path: &Path) -> Result<Vec<Value>, String> {
+    ledger_store::with_store(path, async |store| store.ran_units().await)
+}
+
+/// The run of the unit that started last.
+pub fn latest_unit_run_at(path: &Path) -> Result<Option<String>, String> {
+    ledger_store::with_store(path, async |store| store.latest_unit_run().await)
+}
+
+/// The names of the jobs of one run.
+pub fn job_names_at(path: &Path, run: &str) -> Result<Vec<String>, String> {
+    ledger_store::with_store(path, async |store| store.job_names(run).await)
 }
 
 /// The workflow each run belongs to, as the run profiles of the ledger file at `path` hold it; empty when the file has none.

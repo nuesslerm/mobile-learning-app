@@ -213,12 +213,11 @@ pub fn run(args: &[String]) -> Option<i32> {
         Ok(w) => w,
         Err(e) => return fail(e, "check CI_DB_KEY and that the state ref is reachable"),
     };
-    let rows = |sql: &str| work.connect().and_then(|c| ci_db::ensure_ledger(&c).map(|()| c)).and_then(|c| ci_db::query(&c, sql));
     if report_mode {
-        return report_run(&work, &rows, run_id, send);
+        return report_run(&work, run_id, send);
     }
     let ran_tasks = ci_db::tasks_in(&work.path, None, Some("ran")).map(|tasks| tasks.into_iter().map(|t| json!({"RUN_ID": t.run, "JOB": t.job, "TASK": t.task, "MS": t.ms})).collect::<Vec<Value>>());
-    let (tasks, units) = match (ran_tasks, rows("SELECT RUN_ID AS RUN_ID, STAGE AS STAGE, UNIT AS UNIT, MS AS MS FROM CI_UNIT WHERE OUTCOME = 'ran'")) {
+    let (tasks, units) = match (ran_tasks, ci_db::ran_unit_rows_at(&work.path)) {
         (Ok(t), Ok(u)) => (t, u),
         (Err(e), _) | (_, Err(e)) => return fail(e, "check CI_DB_KEY and that the state ref is reachable"),
     };
@@ -236,14 +235,12 @@ pub fn run(args: &[String]) -> Option<i32> {
     Some(0)
 }
 
-fn report_run(work: &Working, rows: &dyn Fn(&str) -> Result<Vec<Value>, String>, run_id: Option<String>, send: bool) -> Option<i32> {
+fn report_run(work: &Working, run_id: Option<String>, send: bool) -> Option<i32> {
     let run = match run_id.or_else(|| std::env::var("GITHUB_RUN_ID").ok().filter(|v| !v.is_empty())) {
         Some(r) => r,
-        None => match rows("SELECT RUN_ID AS RUN_ID FROM CI_UNIT ORDER BY STARTED_MS DESC LIMIT 1") {
-            Ok(r) => match r.first().and_then(|r| r["RUN_ID"].as_str()) {
-                Some(id) => id.to_string(),
-                None => return fail("CI_UNIT holds no run yet", "run the shard stages in CI first, then `wf ci db merge`"),
-            },
+        None => match ci_db::latest_unit_run_at(&work.path) {
+            Ok(Some(id)) => id,
+            Ok(None) => return fail("CI_UNIT holds no run yet", "run the shard stages in CI first, then `wf ci db merge`"),
             Err(e) => return fail(e, "check CI_DB_KEY"),
         },
     };
@@ -252,9 +249,8 @@ fn report_run(work: &Working, rows: &dyn Fn(&str) -> Result<Vec<Value>, String>,
         Ok(_) => return fail(format!("CI_UNIT holds no rows of run {run}"), "pass --run <id> of a run the report job has merged"),
         Err(e) => return fail(e, "check CI_DB_KEY"),
     };
-    let literal = run.replace('\'', "''");
-    let names = rows(&format!("SELECT JOB FROM CI_JOB WHERE RUN_ID = '{literal}'")).unwrap_or_default();
-    let counts = shard_counts(names.iter().filter_map(|r| r["job"].as_str()));
+    let names = ci_db::job_names_at(&work.path, &run).unwrap_or_default();
+    let counts = shard_counts(names.iter().map(String::as_str));
     let stages = report(&spans, &counts);
     if send {
         let mut gauges = wf_bucket::ci_metrics::Gauges::new();

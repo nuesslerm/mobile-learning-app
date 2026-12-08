@@ -160,18 +160,6 @@ impl UnitsReader for SqliteCiStore {
         let rows = ci_concurrency::Entity::find().order_by_asc(ci_concurrency::Column::Ts).all(&self.db).await.map_err(backend)?;
         Ok(rows.into_iter().map(Into::into).collect())
     }
-
-    async fn test_results(&self) -> Result<Vec<TestResult>, StoreError> {
-        Ok(test_result::Entity::find().order_by_asc(test_result::Column::Ts).order_by_asc(test_result::Column::Key).all(&self.db).await.map_err(backend)?.into_iter().map(Into::into).collect())
-    }
-
-    async fn wf_usages(&self) -> Result<Vec<WfUsage>, StoreError> {
-        Ok(wf_usage::Entity::find().order_by_asc(wf_usage::Column::Ts).order_by_asc(wf_usage::Column::Key).all(&self.db).await.map_err(backend)?.into_iter().map(Into::into).collect())
-    }
-
-    async fn health_reports(&self) -> Result<Vec<HealthReport>, StoreError> {
-        Ok(health_report::Entity::find().order_by_asc(health_report::Column::Ts).order_by_asc(health_report::Column::Key).all(&self.db).await.map_err(backend)?.into_iter().map(Into::into).collect())
-    }
 }
 
 #[cfg(test)]
@@ -284,7 +272,9 @@ mod tests {
         store.record_wf_usage(&row).await.unwrap();
         store.record_wf_usage(&row).await.unwrap();
 
-        assert_eq!(store.wf_usages().await.unwrap(), [row]);
+        let stored: Vec<WfUsage> = wf_usage::Entity::find().all(&store.db).await.unwrap().into_iter().map(Into::into).collect();
+
+        assert_eq!(stored, [row]);
     }
 
     #[tokio::test]
@@ -296,7 +286,8 @@ mod tests {
         store.record_test_result(&result).await.unwrap();
         store.record_health_report(&report).await.unwrap();
 
-        assert_eq!(store.test_results().await.unwrap(), [result]);
-        assert_eq!(store.health_reports().await.unwrap(), [report]);
+        let results: Vec<TestResult> = test_result::Entity::find().all(&store.db).await.unwrap().into_iter().map(Into::into).collect();
+        let reports: Vec<HealthReport> = health_report::Entity::find().all(&store.db).await.unwrap().into_iter().map(Into::into).collect();
+        assert_eq!((results, reports), (vec![result], vec![report]));
     }
 }

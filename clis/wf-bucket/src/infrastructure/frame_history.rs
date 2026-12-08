@@ -4,8 +4,8 @@ use super::ci_db;
 pub use perf_store::application::ports::{FrameQuery, MetricPoint, PerfReport, ProfilePoint, SeriesCount};
 pub use perf_store::application::report::{self as report_model, BaselineChoice, JourneyReport, ReportRequest};
 pub use perf_store::domain::records::{FrameSeries, MetricSeries, PerfRun, ProfileSample, Regression};
-use perf_store::application::ports::{PerfReader, PerfWriter, StoreError};
-use perf_store::infrastructure::repo::SqlitePerfStore;
+use perf_store::application::ports::StoreError;
+use perf_store::application::store::PerfStore;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -37,14 +37,14 @@ fn failed(error: StoreError) -> String {
 }
 
 /// Runs `job` against the store of the file at `path` (made, with its tables, when absent) on its own current-thread runtime and closes it again.
-fn with_store<T>(path: &Path, job: impl AsyncFnOnce(&SqlitePerfStore) -> Result<T, StoreError>) -> Result<T, String> {
+fn with_store<T>(path: &Path, job: impl AsyncFnOnce(&dyn PerfStore) -> Result<T, StoreError>) -> Result<T, String> {
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| e.to_string())?;
     runtime.block_on(async {
-        let store = SqlitePerfStore::open_file(path).await.map_err(failed)?;
-        let out = job(&store).await.map_err(failed);
+        let store = perf_store::open(path).await.map_err(failed)?;
+        let out = job(&*store).await.map_err(failed);
         store.close().await.map_err(failed)?;
         out
     })

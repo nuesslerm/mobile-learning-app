@@ -92,6 +92,13 @@ impl PerfWriter for SqlitePerfStore {
 }
 
 #[async_trait::async_trait]
+impl crate::application::store::PerfStore for SqlitePerfStore {
+    async fn close(self: Box<Self>) -> Result<(), StoreError> {
+        SqlitePerfStore::close(*self).await
+    }
+}
+
+#[async_trait::async_trait]
 impl PerfReader for SqlitePerfStore {
     async fn report(&self, perf_run_id: &str) -> Result<Option<PerfReport>, StoreError> {
         match perf_run::Entity::find_by_id(perf_run_id).one(&self.db).await.map_err(backend)? {
@@ -116,21 +123,6 @@ impl PerfReader for SqlitePerfStore {
     async fn regressions(&self, perf_run_id: &str) -> Result<Vec<Regression>, StoreError> {
         let rows = perf_regression::Entity::find().filter(perf_regression::Column::PerfRunId.eq(perf_run_id)).all(&self.db).await.map_err(backend)?;
         Ok(rows.into_iter().map(Into::into).collect())
-    }
-
-    async fn latest(&self, platform: &str, journey: &str) -> Result<Option<PerfReport>, StoreError> {
-        let run = perf_run::Entity::find()
-            .filter(perf_run::Column::Platform.eq(platform))
-            .filter(perf_run::Column::Journey.eq(journey))
-            .order_by_desc(perf_run::Column::RecordedAt)
-            .order_by_desc(perf_run::Column::Id)
-            .one(&self.db)
-            .await
-            .map_err(backend)?;
-        match run {
-            Some(run) => Ok(Some(self.report_of(run).await?)),
-            None => Ok(None),
-        }
     }
 
     async fn baseline(&self, run: &PerfRun) -> Result<Option<PerfReport>, StoreError> {
@@ -310,7 +302,6 @@ mod tests {
         assert_eq!(baseline, a);
         assert_eq!((baseline.run.journey_version, baseline.run.source.as_str(), baseline.run.build_id.as_deref()), (2, "ci", Some("b-1")));
         assert_eq!(store.baseline(&a.run).await.unwrap(), None);
-        assert_eq!(store.latest("android", "editor").await.unwrap(), Some(c));
     }
 
     #[tokio::test]

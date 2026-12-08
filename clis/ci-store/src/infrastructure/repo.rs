@@ -9,7 +9,7 @@ use sea_orm_migration::MigratorTrait;
 use super::entities::{ci_cache_event, ci_command, ci_concurrency, ci_job, ci_run, ci_step, ci_task, ci_test, ci_unit};
 use super::migrations::Migrator;
 use crate::application::ports::{CiReader, CiReport, CiWriter, StoreError};
-use crate::domain::records::{CiCacheEvent, CiJobHitRate, CiMissReason, CiRun, CiTask, CiTaskResources};
+use crate::domain::records::{CiCacheEvent, CiJobHitRate, CiMissReason, CiTask, CiTaskResources};
 
 fn backend(e: DbErr) -> StoreError {
     StoreError::Backend(e.to_string())
@@ -136,11 +136,6 @@ impl CiReader for SqliteCiStore {
             tests: rows_of!(&self.db, ci_test, run_id),
             concurrency: rows_of!(&self.db, ci_concurrency, run_id),
         })
-    }
-
-    async fn recent_runs(&self, limit: u64) -> Result<Vec<CiRun>, StoreError> {
-        let rows = ci_run::Entity::find().order_by_desc(ci_run::Column::RunId).limit(limit).all(&self.db).await.map_err(backend)?;
-        Ok(rows.into_iter().map(Into::into).collect())
     }
 
     async fn tasks(&self, run_id: Option<&str>, outcome: Option<&str>) -> Result<Vec<CiTask>, StoreError> {
@@ -291,9 +286,6 @@ mod tests {
         store.write(&full_report("200")).await.unwrap();
         assert_eq!(store.report("200").await.unwrap(), full_report("200"));
         assert_eq!(store.report("999").await.unwrap(), CiReport::default());
-        let ids: Vec<_> = store.recent_runs(1).await.unwrap().into_iter().map(|r| r.run_id).collect();
-        assert_eq!(ids, ["200"]);
-        assert_eq!(store.recent_runs(10).await.unwrap().len(), 2);
     }
 
     fn task(run: &str, task: &str, hash: &str, ts: i64, outcome: &str) -> CiTask {

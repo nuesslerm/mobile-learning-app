@@ -122,10 +122,6 @@ files:
   - "**/reporting-service/service/src/**/*.rs"
   - "**/service-kit/src/**/*.rs"
   # END generated:ast-grep-files
-# Shrink-only: wf-bucket constructs the SQLite stores through the infrastructure ring today; the store crates gain a constructor in application and these go (issue 127 S3).
-ignores:
-  - "**/clis/wf-bucket/src/infrastructure/ledger_store.rs"
-  - "**/clis/wf-bucket/src/infrastructure/frame_history.rs"
 # BEGIN generated:ast-grep-forbid
 rule:
   any:

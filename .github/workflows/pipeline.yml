@@ -1466,7 +1466,7 @@ jobs:
           NX_DAEMON: "false"
         run: pnpm exec nx run mla-tamagui:export:eas --skip-nx-cache
       # a report, never a gate: the iOS bundle once more without bytecode, where the compiler's call sites can be counted;
-      # the counts go to the run comment (the line this step logs) and to CI_METRICS as ci.compiler.output
+      # the counts go to the run comment (the line this step logs) and to CI_METRIC as ci.compiler.output
       - name: Report what the Tamagui compiler left in the iOS bundle
         if: ${{ success() }}
         continue-on-error: true

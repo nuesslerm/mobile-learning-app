@@ -5,7 +5,6 @@
 //! per-stage view of how often an exact hash seen before replayed.
 use super::ci_db;
 use super::ledger_store;
-use ci_store::application::ports::{CiReader, CiWriter};
 use ci_store::domain::records::{CiCacheEvent, CiMissReason};
 use std::collections::BTreeMap;
 use std::path::Path;

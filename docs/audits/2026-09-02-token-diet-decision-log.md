@@ -4448,13 +4448,13 @@ The first hosted Terraform validation could install the signed AzAPI archive, bu
 
 ## 2026-11-30 · `wf ci compiler-output`: the compiler's output as a datapoint of every run ([#106](https://github.com/nuesslerm/mobile-learning-app/issues/106))
 
-Asked for by the owner after P2: something that shows when the compiler's output gets worse. Decided as a report, not a gate: `wf ci compiler-output <export-dir>` counts call sites in an iOS bundle exported without bytecode (stacks left to the runtime, `.XStack,{` and `.YStack,{`; hoisted styles, `._??(`; views bound to the theme, `_withStableStyle(`; bytes), prints them as JSON, logs one `compiler.output` line that the run comment shows under the job, and writes five readings to `CI_METRICS` as `ci.compiler.output{skin, measure}`. The `eas-update` job runs it after the publish, with `continue-on-error`.
+Asked for by the owner after P2: something that shows when the compiler's output gets worse. Decided as a report, not a gate: `wf ci compiler-output <export-dir>` counts call sites in an iOS bundle exported without bytecode (stacks left to the runtime, `.XStack,{` and `.YStack,{`; hoisted styles, `._??(`; views bound to the theme, `_withStableStyle(`; bytes), prints them as JSON, logs one `compiler.output` line that the run comment shows under the job, and writes five readings to `CI_METRIC` as `ci.compiler.output{skin, measure}`. The `eas-update` job runs it after the publish, with `continue-on-error`.
 
 Measured on the Mac on the bundle of `d2df2242` (n=1): the verb takes 1.3 s on a 13.7 MB bundle and returns 70 + 70 stacks, 365 hoisted styles, 59 theme-bound views, 13,729,697 bytes, the figures of the static half above counted by hand. The export it needs is the cost: 22 to 51 s on a Mac in the earlier entries; on a hosted runner not measured yet, the first run's step time is the number to read.
 
 Why not a unit test of one file: the Metro plugin of Tamagui 3.3.3 lowers a module from a plan it computed for the whole build, so a fixture would test the plugin's internals and not our bundle. Why the counts and not the plugin's own diagnostics: the counts are what the 29 and 30 Nov entries already hold, so the series starts with history.
 
-Decision: ship as a report. To read the series: `wf ci db query "SELECT RUN_ID, NAME, VALUE FROM CI_METRICS WHERE METRIC = 'ci.compiler.output' ORDER BY TS"`. A gate with limits is the next step if a regression ever passes unseen.
+Decision: ship as a report. To read the series: `wf ci db query "SELECT RUN_ID, NAME, VALUE FROM CI_METRIC WHERE METRIC = 'ci.compiler.output' ORDER BY TS"`. A gate with limits is the next step if a regression ever passes unseen.
 
 ### 2026-11-30 — Verify and publish the Azure RCA release
 
