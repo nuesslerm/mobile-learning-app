@@ -166,6 +166,16 @@ impl Viewer {
         json!({"type":"viewport","width":self.width,"height":self.height})
     }
 
+    /// What is under the phone's finger, for the composer's context chip: read-only, so it needs no control of the page.
+    fn inspect(&self, x: &Value, y: &Value) -> Result<Value, AgentError> {
+        let (Some(x), Some(y)) = (x.as_f64().filter(|v| v.is_finite()), y.as_f64().filter(|v| v.is_finite())) else {
+            return Ok(json!({"type":"element","element":null}));
+        };
+        let script = format!("(()=>{{const e=document.elementFromPoint({x},{y});if(!e)return null;const text=(e.innerText||'').trim().replace(/\\s+/g,' ').slice(0,120);return {{route:location.pathname,tag:e.tagName.toLowerCase(),role:e.getAttribute('role'),label:e.getAttribute('aria-label'),testId:e.getAttribute('data-testid'),text}}}})()");
+        let answer = self.page("browser.eval", json!({"expression":script}))?;
+        Ok(json!({"type":"element","element":answer["value"]}))
+    }
+
     pub fn input(&mut self, msg: &Value) -> Result<Option<Value>, AgentError> {
         let kind = msg["type"].as_str().unwrap_or_default();
         if kind == "takeControl" {
@@ -175,6 +185,9 @@ impl Viewer {
         if kind == "releaseControl" {
             self.release();
             return Ok(Some(self.control()));
+        }
+        if kind == "inspect" {
+            return self.inspect(&msg["x"], &msg["y"]).map(Some);
         }
         if !self.controlling {
             return Ok(None);

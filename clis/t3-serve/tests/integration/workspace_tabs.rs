@@ -205,3 +205,55 @@ fn a_checkout_without_chat_restores_its_active_tab_and_retries_creation_without_
         assert_eq!(request(Some(json!({"action":"close","id":"pty1"})))["tabs"], json!([]));
     });
 }
+
+#[test]
+fn live_preview_shows_a_changed_file_after_reload_and_names_the_element_under_a_point() {
+    exec_testkit::case!(SUITE, |case| {
+        // Given a dev server on the executor serving a page with a labelled button, opened through a paired phone
+        let port = free_port();
+        let allow = format!("127.0.0.1:{port}");
+        let browsers = std::env::var("PLAYWRIGHT_BROWSERS_PATH")
+            .unwrap_or_else(|_| format!("{}/.cache/ms-playwright", std::env::var("HOME").unwrap()));
+        let chain = Chain::start_with_env(&[
+            ("RCA_BROWSER", "1"),
+            ("RCA_EXEC_BROWSER_ALLOW", &allow),
+            ("RCA_EXEC_BROWSER_NO_SANDBOX", "1"),
+            ("PLAYWRIGHT_BROWSERS_PATH", &browsers),
+        ]);
+        let page = |label: &str| format!("<body style=\"margin:0\"><button aria-label=\"Buy\" style=\"position:absolute;left:0;top:0;width:200px;height:100px\">{label}</button></body>");
+        chain.repo.write("index.html", &page("Buy now"));
+        let mut desk = chain.direct();
+        desk.call("preview", "preview.start", json!({"workspace":"w1","port":port,"command":format!("exec python3 -m http.server {port} --bind 127.0.0.1"),"ready_timeout_ms":10000})).unwrap();
+        let scopes = t3_contracts::scopes::ALL_SCOPES.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let mut phone = Phone::connect_with(case, &chain, &scopes);
+        phone.seed(case, &chain);
+        let opened = phone.call(case, &chain, &["rpc:preview.open"], "preview.open", json!({"threadId":"t1","runtime":"server","url":format!("http://{allow}/"),"viewport":{"_tag":"freeform","width":390,"height":680}}));
+        let tab = success(&opened)["tabId"].as_str().unwrap();
+        let mut ws = viewer(&chain, &media_ticket(case, &chain, &phone), tab);
+        let first = jpeg(&mut ws);
+        // When the phone asks what is under a point, then the answer names the route, the element and its label
+        ws.send(Message::text(json!({"type":"inspect","x":10,"y":10}).to_string())).unwrap();
+        let element = loop {
+            if let Message::Text(text) = ws.read().unwrap() {
+                let message: Value = serde_json::from_str(&text).unwrap();
+                if message["type"] == "element" { break message["element"].clone(); }
+            }
+        };
+        assert_eq!((element["route"].as_str(), element["tag"].as_str(), element["label"].as_str(), element["text"].as_str()), (Some("/"), Some("button"), Some("Buy"), Some("Buy now")));
+        // When a file changes on disk and the phone reloads, then the next frame differs
+        chain.repo.write("index.html", &page("Buy later, bigger"));
+        ws.send(Message::text(json!({"type":"reload"}).to_string())).unwrap();
+        ws.send(Message::text(json!({"type":"ack"}).to_string())).unwrap();
+        let mut changed = false;
+        for _ in 0..20 {
+            let frame = jpeg(&mut ws);
+            if frame != first { changed = true; break; }
+            ws.send(Message::text(json!({"type":"ack"}).to_string())).unwrap();
+        }
+        assert!(changed, "the frame never changed after the file did");
+        let text = desk.call("browser", "browser.eval", json!({"workspace":"w1","key":tab,"expression":"document.querySelector('button').innerText"})).unwrap();
+        assert_eq!(text["value"], "Buy later, bigger");
+        drop(ws);
+        success(&phone.call(case, &chain, &["rpc:preview.close"], "preview.close", json!({"threadId":"t1","tabId":tab})));
+    });
+}
