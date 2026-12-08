@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CodingAgentContainer } from '../../di/CodingAgentContainer';
 import { agentDock, useAgentDock } from '../../state/agentDock';
 import { useDockStatus } from '../../state/useDockStatus';
+import { usePillVisible } from '../../state/usePillVisible';
 import { MemoryAgentNavProvider } from '../../state/agentNav';
 import { AgentRoutes } from './AgentRoutes';
 
@@ -26,6 +27,7 @@ export function AgentDock({ children }: { children: ReactNode }) {
   const progress = useDerivedValue(() => withTiming(open ? 1 : 0, { duration: OPEN_MS, easing: Easing.out(Easing.cubic) }));
   const drag = useSharedValue(0);
   const status = useDockStatus();
+  const pillVisible = usePillVisible() || open;
   const working = status.kind === 'working';
   const pulse = useDerivedValue(() => (working ? withRepeat(withTiming(1, { duration: 900 }), -1, true) : withTiming(0, { duration: 200 })));
   const glowStyle = useAnimatedStyle(() => ({ opacity: 0.15 + 0.5 * pulse.value }));
@@ -85,7 +87,7 @@ export function AgentDock({ children }: { children: ReactNode }) {
       {status.kind === 'working' ? (
         <Animated.View testID="AgentGlow" pointerEvents="none" style={[styles.glow, glowStyle]} />
       ) : null}
-      <GestureDetector gesture={pull}>
+      {pillVisible ? <GestureDetector gesture={pull}>
         <Pressable
           testID="AgentPill"
           accessibilityRole="button"
@@ -96,7 +98,7 @@ export function AgentDock({ children }: { children: ReactNode }) {
           <View style={[styles.dot, status.kind === 'needs-you' && styles.dotAlert]} />
           <Text variant="small" tone="onAccent" numberOfLines={1}>{label}</Text>
         </Pressable>
-      </GestureDetector>
+      </GestureDetector> : null}
     </View>
   );
 }
