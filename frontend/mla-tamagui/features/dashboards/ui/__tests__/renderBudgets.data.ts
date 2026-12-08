@@ -5,5 +5,6 @@ import type { RouteBudget } from '@lib/flow-test-harness';
 export const ROUTE_BUDGETS: Record<string, RouteBudget> = {
   'agents': { path: '/dashboards/agents', maxCommits: 4 },
   'index': { path: '/dashboards', maxCommits: 4 },
+  'perf': { path: '/dashboards/perf', maxCommits: 6 },
   'infra': { path: '/dashboards/infra', maxCommits: 4 },
 };

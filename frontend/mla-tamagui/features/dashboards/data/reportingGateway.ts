@@ -29,11 +29,11 @@ type FetchLike = (
 
 const ENV_BASE_URL_NAME = 'EXPO_PUBLIC_REPORTING_BASE_URL';
 
-function stripTrailingSlash(url: string): string {
+export function stripTrailingSlash(url: string): string {
   return url.endsWith('/') ? url.slice(0, -1) : url;
 }
 
-async function fetchAndParse<T>(
+export async function fetchAndParse<T>(
   fetchImpl: FetchLike,
   url: string,
   op: string,

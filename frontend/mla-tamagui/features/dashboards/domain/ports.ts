@@ -6,6 +6,7 @@ import type {
   PlansResponse,
   RunReport,
 } from './reportingSchema';
+import type { PerfReportDocument } from './perf/perfReportSchema';
 
 export type ReportingResult<T> =
   | { status: 'not-configured' }
@@ -32,6 +33,11 @@ export interface ReportingGateway {
   getRun(runId: string): Promise<ReportingResult<RunReport>>;
 }
 
+export interface PerfGateway {
+  getPerfReport(): Promise<ReportingResult<PerfReportDocument>>;
+}
+
 export type DashboardsPorts = {
   reportingGateway: ReportingGateway;
+  perfGateway: PerfGateway;
 };
