@@ -21,6 +21,7 @@ import { Toaster } from 'sonner-native';
 import { FullWindowOverlay } from 'react-native-screens';
 import { buoyEnabled } from '@lib/app-platform';
 import { AgentDock } from '@feature/coding-agent/AgentDock';
+import { CodingAgentContainer } from '@feature/coding-agent/CodingAgentContainer';
 import { registerBuoyRouteTree, useBuoyRouteTree } from '@lib/app-platform/buoyRouterStore';
 
 import { DeviceRunnerRoot, editorPageSource, PreparedEditorPages } from '@/features/leetcode';
@@ -146,7 +147,7 @@ export default function RootLayout() {
             <DeviceRunnerRoot>
             <PreparedEditorPages getSource={editorPageSource}>
             <ThemeProvider value={navigationTheme}>
-            <AgentDock>
+            <AgentDock Container={CodingAgentContainer}>
             <Stack screenOptions={{ orientation: 'portrait' }}>
               {/* `title` even though the header is hidden: a child route's
                   back button labels itself from its PARENT's title, so without

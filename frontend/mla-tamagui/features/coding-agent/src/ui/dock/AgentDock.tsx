@@ -1,16 +1,15 @@
 import { useSkin } from '@lib/skin';
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useDerivedValue, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CodingAgentContainer } from '../../di/CodingAgentContainer';
 import { agentDock, useAgentDock } from '../../state/agentDock';
+import { MemoryAgentNavProvider } from '../../state/agentNav';
 import { useDockStatus } from '../../state/useDockStatus';
 import { pillShift } from '../../state/pillShift';
 import { usePillVisible } from '../../state/usePillVisible';
-import { MemoryAgentNavProvider } from '../../state/agentNav';
 import { AgentRoutes } from './AgentRoutes';
 
 const OPEN_MS = 320;
@@ -21,7 +20,7 @@ const PILL_HEIGHT = 20;
  * The whole agent UI, one pull from any screen. The app is its child: it scales back and dims while the layer is up, and
  * the layer stays mounted after its first opening so threads, tabs and the browser keep their state.
  */
-export function AgentDock({ children }: { children: ReactNode }) {
+export function AgentDock({ children, Container }: { children: ReactNode; Container: ComponentType<{ children: ReactNode }> }) {
   const { open, opened } = useAgentDock();
   const { Text } = useSkin();
   const { height } = useWindowDimensions();
@@ -77,11 +76,11 @@ export function AgentDock({ children }: { children: ReactNode }) {
           accessibilityElementsHidden={!open}
           importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
         >
-          <CodingAgentContainer>
+          <Container>
             <MemoryAgentNavProvider focused={open}>
               <AgentRoutes />
             </MemoryAgentNavProvider>
-          </CodingAgentContainer>
+          </Container>
           <GestureDetector gesture={push}>
             <View style={[styles.handleArea, { height: insets.top + 24 }]} testID="AgentLayerHandle" />
           </GestureDetector>

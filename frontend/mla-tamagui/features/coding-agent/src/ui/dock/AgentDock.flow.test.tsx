@@ -8,11 +8,12 @@ import { reportChatActivity } from '../../state/dockActivity';
 import { useThreadShellStore } from '../../state/threadShellStore';
 import { SkinHarness } from '../../testing/SkinHarness';
 import { createFixturePorts } from '../../testing/fixturePorts';
+import { CodingAgentContainer } from '../../di/CodingAgentContainer';
 import { AgentDock } from './AgentDock';
 
 function Host() {
   return (
-    <AgentDock>
+    <AgentDock Container={CodingAgentContainer}>
       <Text>The app underneath</Text>
     </AgentDock>
   );
