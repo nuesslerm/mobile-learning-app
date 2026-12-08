@@ -93,7 +93,7 @@ export function AgentDock({ children }: { children: ReactNode }) {
           accessibilityRole="button"
           accessibilityLabel={open ? 'Close the agent' : 'Open the agent'}
           onPress={agentDock.toggle}
-          style={[styles.pill, { top: Math.max(insets.top - 6, 2) }]}
+          style={[styles.pill, { top: Math.max(insets.top - 14, 2) }]}
         >
           <View style={[styles.dot, status.kind === 'needs-you' && styles.dotAlert]} />
           <Text variant="small" tone="onAccent" numberOfLines={1}>{label}</Text>
