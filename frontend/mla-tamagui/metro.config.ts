@@ -6,9 +6,14 @@ const path = require('node:path');
 const { withTamagui } = require('@tamagui/metro-plugin');
 const { getDefaultConfig } = require('expo/metro-config');
 
+type BaseContext = import('metro-resolver').ResolutionContext;
+type ResolutionContext = BaseContext & {
+  resolveRequest: (context: BaseContext, moduleName: string, platform: string | null) => unknown;
+};
+
 const config = getDefaultConfig(__dirname, { isCSSEnabled: true });
 config.transformer.assetPlugins = [
-  require.resolve('./buoyIconAsset.cjs'),
+  require.resolve('./buoyIconAsset.ts'),
   ...(config.transformer.assetPlugins ?? []),
 ];
 
@@ -34,7 +39,7 @@ config.resolver.unstable_enablePackageExports = true;
 config.resolver.assetExts = [...config.resolver.assetExts, 'wasm', 'bin'];
 
 // Shrinks Metro's crawl/watch surface for this monorepo -- see
-// mobile-learning-app/metro.config.js's matching block for the full
+// mobile-learning-app/metro.config.ts's matching block for the full
 // rationale (why `dist/**` and nested node_modules are deliberately left
 // unblocked) and the `fs.inotify` pressure this addresses.
 // Anchored deliberately. An unanchored /\/ios\/.*/ matches any path with an
@@ -46,7 +51,7 @@ config.resolver.assetExts = [...config.resolver.assetExts, 'wasm', 'bin'];
 // still has to cover a package's TOP-LEVEL ios/ and android/ trees, though --
 // @shopify/react-native-skia's android/ alone is enough fs.inotify pressure to
 // make `expo start` die on startup -- so match those by position instead.
-const escapeForRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escapeForRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const sep = escapeForRegExp(path.sep);
 const ownDir = escapeForRegExp(__dirname + path.sep);
 config.resolver.blockList = [
@@ -65,10 +70,10 @@ config.maxWorkers = process.env.METRO_MAX_WORKERS
  * does not map `.js` to `.ts` on its own, so try the TypeScript extensions
  * when the import comes from a workspace source file.
  *
- * Ported from mobile-learning-app's metro.config.js. Omitting it is not a
+ * Ported from mobile-learning-app's metro.config.ts. Omitting it is not a
  * subtle degradation: any import of @lib/logging fails to bundle outright.
  */
-function resolveJsToTs(context, moduleName) {
+function resolveJsToTs(context: ResolutionContext, moduleName: string) {
   if (
     !moduleName.endsWith('.js') ||
     !context.originModulePath ||
@@ -98,7 +103,7 @@ function resolveJsToTs(context, moduleName) {
  * ("Cannot read properties of undefined (reading 'isReady')").
  */
 const SINGLETON_MODULES = ['expo-router'];
-function isSingleton(moduleName) {
+function isSingleton(moduleName: string) {
   return SINGLETON_MODULES.some((name) => moduleName === name || moduleName.startsWith(name + '/'));
 }
 
@@ -106,7 +111,7 @@ function isSingleton(moduleName) {
 // the graph, on every platform). The app only uses WheelPicker, so the picker's own date-fns import resolves to nothing.
 const WHEEL_PICKER_DIR = `${path.sep}@quidone${path.sep}react-native-wheel-picker${path.sep}`;
 
-config.resolver.resolveRequest = (context, moduleName, platform) => {
+config.resolver.resolveRequest = (context: ResolutionContext, moduleName: string, platform: string | null) => {
   if (
     platform !== 'web' &&
     moduleName === 'expo-router/build/global-state/router-store' &&
@@ -198,12 +203,12 @@ const compiled = withTamagui(config, {
   disable: process.env.TAMAGUI_COMPILER === 'off',
 });
 const compiledOptions = compiled.transformer.getTransformOptions;
-compiled.transformer.getTransformOptions = (entries, options, getDependencies) =>
+compiled.transformer.getTransformOptions = (entries: unknown, options: { platform?: string }, getDependencies: unknown) =>
   (options.platform === 'web' ? plain.options : compiledOptions)(entries, options, getDependencies);
 
 // Metro loads a transformer by path in each worker, so the two paths travel in a generated module.
 const platforms = JSON.stringify({ web: plain.transformer, native: compiled.transformer.babelTransformerPath });
-const bridge = `module.exports = require(${JSON.stringify(require.resolve('./tamaguiPlatformTransformer.cjs'))})(${platforms});\n`;
+const bridge = `module.exports = require(${JSON.stringify(require.resolve('./tamaguiPlatformTransformer.ts'))})(${platforms});\n`;
 const bridgePath = path.join(__dirname, 'node_modules', '.cache', 'app-build', `tamagui-platform-${crypto.createHash('sha256').update(bridge).digest('hex').slice(0, 16)}.cjs`);
 fs.mkdirSync(path.dirname(bridgePath), { recursive: true });
 fs.writeFileSync(bridgePath, bridge);

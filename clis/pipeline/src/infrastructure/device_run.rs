@@ -121,7 +121,7 @@ fn resolve_update(platform: &str, branch: &str, sha: &str, result: &str, pointer
         }
     }
     let Some(project) = crate::infrastructure::eas::config_field(&app_dir, "projectId") else {
-        return Err(problem("frontend/mla-tamagui/app.config.js names no projectId".to_string(), "restore the EAS projectId in app.config.js"));
+        return Err(problem("frontend/mla-tamagui/app.config.ts names no projectId".to_string(), "restore the EAS projectId in app.config.ts"));
     };
     let open = format!("exp://u.expo.dev/{project}/group/{group}");
     Ok(UpdateTarget { base: format!("{open}/--"), open, group, commit })

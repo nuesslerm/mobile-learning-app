@@ -8,7 +8,7 @@
  * crash. Tamagui does not wrap components at the JSX-runtime level, so that
  * entire class of conflict does not exist here.
  */
-module.exports = function babelConfig(api) {
+module.exports = function babelConfig(api: { cache: (enabled: boolean) => void }) {
   api.cache(true);
   return {
     presets: [

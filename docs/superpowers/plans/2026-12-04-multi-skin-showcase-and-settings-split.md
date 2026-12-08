@@ -171,7 +171,7 @@ Expected: PASS
 - Create: `multiLayout.tsx`
 - Modify: `frontend/mla-tamagui/features/shell/src/ui/skin/labSkins.ts` & `SkinRoot.tsx`
 - Modify: `frontend/mla-tamagui/features/shell/package.json` (add `"./multiUi"`, `"./multiLayout"` exports)
-- Modify: `frontend/mla-tamagui/metro.config.js` (resolve `@lib/skin/ui` & `@lib/skin/layout` to `multiUi`/`multiLayout` when `NODE_ENV !== 'production' || EXPO_PUBLIC_DEVICE_LAB === '1'`; drop `@lib/skin/showcase` special case)
+- Modify: `frontend/mla-tamagui/metro.config.ts` (resolve `@lib/skin/ui` & `@lib/skin/layout` to `multiUi`/`multiLayout` when `NODE_ENV !== 'production' || EXPO_PUBLIC_DEVICE_LAB === '1'`; drop `@lib/skin/showcase` special case)
 - Modify: `frontend/libraries/flow-test-harness/src/adapters/vitest/flowTestConfig.ts` (drop `@lib/skin/showcase` alias)
 - Modify: `frontend/mla-tamagui/app/_layout.tsx` (use `skinName` from `@lib/skin/ui` in `observeAppChrome()`, register `bootSkin` switch handler)
 - Create: `expoCounterparts.tsx`

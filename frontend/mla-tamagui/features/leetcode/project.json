@@ -370,7 +370,7 @@
   "namedInputs": {
     "unitShared": [
       "{workspaceRoot}/frontend/mla-tamagui/vitest*.ts",
-      "{workspaceRoot}/frontend/mla-tamagui/babel.config.js",
+      "{workspaceRoot}/frontend/mla-tamagui/babel.config.ts",
       "{workspaceRoot}/frontend/mla-tamagui/tsconfig.json",
       "{workspaceRoot}/frontend/mla-tamagui/features/packages.mjs",
       "{workspaceRoot}/frontend/mla-tamagui/package.json",

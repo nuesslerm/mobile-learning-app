@@ -105,7 +105,7 @@ export default defineConfig({
   },
   plugins: [
     babel({
-      babelConfig: { configFile: './babel.config.js' },
+      babelConfig: { configFile: './babel.config.ts' },
     }),
   ],
   test: {

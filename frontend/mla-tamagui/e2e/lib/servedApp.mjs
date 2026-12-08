@@ -147,7 +147,7 @@ export async function withServedApp(opts, run) {
   }
   assertWebExport();
 
-  // app.config.js sets experiments.baseUrl, and expo-router strips that prefix
+  // app.config.ts sets experiments.baseUrl, and expo-router strips that prefix
   // from location.pathname. Serving at the root would make the router see a
   // path matching no route and render Unmatched Route -- which looks exactly
   // like a Tamagui failure but is not one.

@@ -125,7 +125,7 @@ frontend/mla-tamagui/
 ## 3. Detailed Architecture
 
 ### 3.1 Multi-Skin Compilation & Build Gating
-- **Compile-time gate in `frontend/mla-tamagui/metro.config.js`:**
+- **Compile-time gate in `frontend/mla-tamagui/metro.config.ts`:**
   ```js
   const multiSkin = process.env.NODE_ENV !== 'production' || process.env.EXPO_PUBLIC_DEVICE_LAB === '1';
   ```

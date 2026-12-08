@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 use wf_kit::args::Parsed;
 
-/// Where Metro's `FileStore` and `tsc`'s `tsBuildInfoFile` both write (`metro.config.js`, `tsconfig.json`).
+/// Where Metro's `FileStore` and `tsc`'s `tsBuildInfoFile` both write (`metro.config.ts`, `tsconfig.json`).
 pub fn dir(root: &Path) -> PathBuf {
     root.join("frontend/mla-tamagui/node_modules/.cache/app-build")
 }

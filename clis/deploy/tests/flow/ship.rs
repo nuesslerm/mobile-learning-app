@@ -162,9 +162,9 @@ fn last_json(r: &RunResult) -> Value {
 
 /// The app's config as the publish reads it: the project id and runtime version the manifest is asked for with.
 fn with_app_config(cwd: &Path, app: &str) -> String {
-    let config = std::fs::read_to_string(repo_root().join("frontend/mla-tamagui/app.config.js")).unwrap();
+    let config = std::fs::read_to_string(repo_root().join("frontend/mla-tamagui/app.config.ts")).unwrap();
     std::fs::create_dir_all(cwd.join("frontend").join(app)).unwrap();
-    std::fs::write(cwd.join("frontend").join(app).join("app.config.js"), &config).unwrap();
+    std::fs::write(cwd.join("frontend").join(app).join("app.config.ts"), &config).unwrap();
     config
 }
 
@@ -195,7 +195,7 @@ fn ship_eas_publishes_the_app_as_an_eas_update_through_its_publish_script() {
             assert_eq!((q.method.as_str(), q.url.as_str()), ("GET", "/5d273b55-a8fc-4e4a-bae7-14d1a9f7eb57/group/g-123"));
             let h = |k: &str| q.headers.get(k).cloned().unwrap_or_default();
             assert_eq!((h("expo-platform"), h("expo-protocol-version"), h("accept")), ("android".into(), "1".into(), "multipart/mixed,application/expo+json,application/json".into()));
-            assert!(config.contains(&format!("runtimeVersion: '{}'", h("expo-runtime-version"))), "the runtime version comes from app.config.js: {:?}", h("expo-runtime-version"));
+            assert!(config.contains(&format!("runtimeVersion: '{}'", h("expo-runtime-version"))), "the runtime version comes from app.config.ts: {:?}", h("expo-runtime-version"));
         }
         // The pointer artifact contains metadata alone, even when the export produced a source map.
         assert_eq!(summary["maps"]["found"], 1, "{summary}");

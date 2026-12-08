@@ -1,6 +1,11 @@
 const { withAndroidManifest } = require('expo/config-plugins');
 const pkg = require('./package.json');
 
+type ExpoConfig = import('@expo/config-types').ExpoConfig;
+// SDK 58 types dropped these two keys, but they still ship in the config.
+type ExpoAppConfig = ExpoConfig & { newArchEnabled?: boolean; android?: { edgeToEdgeEnabled?: boolean } };
+type AndroidManifestProps = { modResults: { manifest: { application: { $: Record<string, string> }[] } } };
+
 /** Direct accessor for dw tooling, mirroring mobile-learning-app. */
 const BUNDLE_ID = 'com.nuesslerm.mla-tamagui';
 /** Direct accessor for dw tooling. */
@@ -19,13 +24,13 @@ const ANDROID_PACKAGE = 'com.nuesslerm.mla_tamagui';
  * @returns {{ expo: import('@expo/config-types').ExpoConfig }}
  */
 // The lab APK reaches the backends by tailnet IP over plain HTTP; production builds keep Android's cleartext block.
-const withCleartextLabTraffic = (config) =>
-  withAndroidManifest(config, (c) => {
+const withCleartextLabTraffic = (config: ExpoConfig) =>
+  withAndroidManifest(config, (c: AndroidManifestProps) => {
     c.modResults.manifest.application[0].$['android:usesCleartextTraffic'] = 'true';
     return c;
   });
 
-function expoConfig(_config) {
+function expoConfig(_config: ExpoConfig): { expo: ExpoAppConfig } {
   return {
     expo: {
       name: 'mla-tamagui',
@@ -91,7 +96,7 @@ function expoConfig(_config) {
   };
 }
 
-module.exports = (config) => {
+module.exports = (config: ExpoConfig) => {
   const { expo } = expoConfig(config);
   return process.env.EXPO_PUBLIC_ANDROID_CLEARTEXT === '1' ? withCleartextLabTraffic(expo) : { expo };
 };

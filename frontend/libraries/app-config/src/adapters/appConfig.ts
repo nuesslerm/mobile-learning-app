@@ -82,7 +82,7 @@ const CONFIG: Record<AppEnv, EnvConfig> = {
     agentBaseUrl: 'http://localhost:8787',
     leetcodeBackendBaseUrl: 'http://localhost:8789',
     // Not a secret: the seed a local backend starts with (VM_GATEWAY_AUTH_SEED=local-e2e-token). The override
-    // below replaces it; overrides only seemed to vanish because Metro's cache ignored them (metro.config.js).
+    // below replaces it; overrides only seemed to vanish because Metro's cache ignored them (metro.config.ts).
     leetcodeBackendToken: 'local-e2e-token'
   },
   // Staging/review builds boot at the LeetCode lecture list by default. Use
