@@ -8,6 +8,8 @@ files:
   - "**/clis/t3-serve/core/src/application/**/*.rs"
   - "**/leetcode-auth-cookie-capture/core/src/application/**/*.rs"
   - "**/leetcode-backend/core/src/application/**/*.rs"
+  - "**/libraries/ci-store/src/application/**/*.rs"
+  - "**/libraries/perf-store/src/application/**/*.rs"
   - "**/remote-chat-agent/cli-driver/src/application/**/*.rs"
   - "**/remote-chat-agent/core/src/application/**/*.rs"
   - "**/remote-chat-agent/group-accounts/src/application/**/*.rs"

@@ -48,6 +48,8 @@ files:
   - "**/leetcode-auth-cookie-capture/service/src/infrastructure/**/*.rs"
   - "**/leetcode-backend/service/src/infrastructure/**/*.rs"
   - "**/libraries/agent-api/agent-api-client/src/infrastructure/**/*.rs"
+  - "**/libraries/ci-store/src/infrastructure/**/*.rs"
+  - "**/libraries/perf-store/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/host/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/opencode/src/infrastructure/**/*.rs"
   - "**/remote-chat-agent/service/src/infrastructure/**/*.rs"

@@ -454,6 +454,18 @@ ls:
   libraries/agent-api/exec-testkit/src/bin:
     .dir: kebab-case
     .rs: kebab-case
+  libraries/ci-store/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  libraries/ci-store/src/*:
+    .dir: snake_case
+    .rs: snake_case
+  libraries/perf-store/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  libraries/perf-store/src/*:
+    .dir: snake_case
+    .rs: snake_case
   libraries/rca-core/src:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)

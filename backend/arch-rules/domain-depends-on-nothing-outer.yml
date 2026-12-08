@@ -63,6 +63,8 @@ files:
   - "**/libraries/agent-api/exec-proc/src/domain/**/*.rs"
   - "**/libraries/agent-api/exec-proto/src/domain/**/*.rs"
   - "**/libraries/agent-api/exec-pty/src/domain/**/*.rs"
+  - "**/libraries/ci-store/src/domain/**/*.rs"
+  - "**/libraries/perf-store/src/domain/**/*.rs"
   - "**/libraries/rca-core/plugins/ladder/src/domain/**/*.rs"
   - "**/libraries/rca-core/src/domain/**/*.rs"
   - "**/remote-chat-agent/agent-core/src/domain/**/*.rs"
