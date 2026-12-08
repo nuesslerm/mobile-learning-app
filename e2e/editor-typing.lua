@@ -309,7 +309,11 @@ for _, p in ipairs(SOL) do
   else
     -- a seeded editor is still focused from opening: a tap there could set its caret after Ctrl+End (18 Oct, two-sum part 2)
     if not focused then
-      device:tap_on({css='.cm-line:last-child'}) -- focusing the editor raises the keyboard and with it the toolbar rail
+      -- a tap before the editor hydrated is lost (hosted runner, 8 Dec two-sum part 2): it is repeated until the rail shows
+      for _ = 1, 3 do
+        device:tap_on({css='.cm-line:last-child'}) -- focusing the editor raises the keyboard and with it the toolbar rail
+        if device:extended_wait_until{visible={id='EditorHelperRails'}, timeout=4000, optional=true} then break end
+      end
       device:assert_visible({id='EditorHelperRails'})
     end
     device:press_key('Ctrl+End') -- typing goes on at the end of the buffer
