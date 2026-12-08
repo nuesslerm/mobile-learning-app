@@ -10,11 +10,12 @@ import type { Pairing } from '../domain/mobile';
 import type { T3MobilePort } from '../domain/t3Mobile';
 import { OrcaAgentsTab } from './home/OrcaAgentsTab';
 import { OrcaAutomationsTab } from './home/OrcaAutomationsTab';
-import { router } from 'expo-router';
 import { OrcaBotsTab } from './home/OrcaBotsTab';
 import { OrcaUsageTab } from './home/OrcaUsageTab';
+import { useAgentNav } from '../state/agentNav';
 
 export function OrcaHome({ feed, computer, api, pair }: { feed: ReactNode; computer: string | null | undefined; api?: T3MobilePort; pair?: Pairing }) {
+  const nav = useAgentNav();
   const { bottom } = useSafeAreaInsets();
   const { entries, active, visited, select } = useHomeNavigation();
 
@@ -49,7 +50,7 @@ export function OrcaHome({ feed, computer, api, pair }: { feed: ReactNode; compu
               <>
                 <HomeTabHeader title="Feed" actions={[{
                   id: 'settings', icon: 'settings', accessibilityLabel: 'Settings',
-                  onPress: () => router.push('/coding-agent/settings'),
+                  onPress: () => nav.push('/coding-agent/settings'),
                 }]} />
                 {feed}
               </>

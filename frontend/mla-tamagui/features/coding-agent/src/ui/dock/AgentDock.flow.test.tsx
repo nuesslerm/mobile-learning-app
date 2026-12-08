@@ -1,0 +1,66 @@
+import { act, createFlowApp, fireEvent, screen, userEvent, waitFor } from '@lib/flow-test-harness';
+import { Text } from 'react-native';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { CODING_AGENT_OVERRIDES } from '../../di/CodingAgentContainer';
+import { agentDock } from '../../state/agentDock';
+import { SkinHarness } from '../../testing/SkinHarness';
+import { createFixturePorts } from '../../testing/fixturePorts';
+import { AgentDock } from './AgentDock';
+
+function Host() {
+  return (
+    <AgentDock>
+      <Text>The app underneath</Text>
+    </AgentDock>
+  );
+}
+
+const app = createFlowApp({
+  routes: { '../../routes/index.tsx': { default: Host } },
+  routesRoot: '../../routes/',
+  basePath: '/coding-agent',
+  wrapper: SkinHarness,
+});
+
+const render = () => app.render('/coding-agent', { overrides: { [CODING_AGENT_OVERRIDES.name]: createFixturePorts() } });
+
+afterEach(() => act(() => agentDock.reset()));
+
+describe('The agent dock', () => {
+  it('Given a screen with the pill, when the pill is tapped, then the agent layer opens over the app', async () => {
+    await render();
+    expect(screen.queryByTestId('AgentLayer')).toBeNull();
+    await userEvent.click(screen.getByTestId('AgentPill'));
+    expect(await screen.findByTestId('AgentLayer')).toBeTruthy();
+    expect(screen.getByText('The app underneath')).toBeTruthy();
+  });
+
+  it('Given the open layer, when the pill is tapped again, then the dock reports closed', async () => {
+    await render();
+    await userEvent.click(screen.getByTestId('AgentPill'));
+    await screen.findByTestId('AgentLayer');
+    await userEvent.click(screen.getByTestId('AgentPill'));
+    await waitFor(() => expect(agentDock.getState().open).toBe(false));
+  });
+
+  it('Given the open layer, when the scrim is tapped, then the dock closes but the layer stays mounted to keep its state', async () => {
+    await render();
+    await userEvent.click(screen.getByTestId('AgentPill'));
+    await screen.findByTestId('AgentLayer');
+    const scrim = screen.getAllByLabelText('Close the agent').find((el) => el.getAttribute('data-testid') !== 'AgentPill')!;
+    await userEvent.click(scrim);
+    await waitFor(() => expect(agentDock.getState().open).toBe(false));
+    expect(screen.getByTestId('AgentLayer')).toBeTruthy();
+  });
+
+  it('Given the open layer, when the handle is pulled down far enough, then the dock closes', async () => {
+    await render();
+    await userEvent.click(screen.getByTestId('AgentPill'));
+    const handle = await screen.findByTestId('AgentLayerHandle');
+    fireEvent.pointerDown(handle, { clientX: 100, clientY: 10, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientX: 100, clientY: 160, pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientX: 100, clientY: 160, pointerId: 1 });
+    await waitFor(() => expect(agentDock.getState().open).toBe(false));
+  });
+});

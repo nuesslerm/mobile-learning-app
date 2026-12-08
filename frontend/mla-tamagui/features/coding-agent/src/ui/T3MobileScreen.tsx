@@ -4,7 +4,7 @@ import { T3HostWorkspaces } from './T3HostWorkspaces';
 import { desktopSummary } from '../domain/workspaceCatalog';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useAgentNav, useAgentParams } from '../state/agentNav';
 import { Button, ChatSurface, Composer, HostWorkspaceList, PairedDesktops, ScreenHeader, Text } from '@lib/skin/ui';
 import { WorktreeMissing, type T3MobilePort } from '../domain/t3Mobile';
 import { useCodingAgentPorts } from '../state/ports';
@@ -29,11 +29,8 @@ export function T3MobileScreen({ threadId }: { threadId?: string }) {
 }
 
 function Session({ api, threadId }: { api: T3MobilePort; threadId?: string }) {
-  const { workspace: workspaceMode, newTab, host, checkout, checkoutId } = useLocalSearchParams<{
-    workspace?:string; newTab?:string; host?: string;
-    checkout?: string;
-    checkoutId?: string;
-  }>();
+  const nav = useAgentNav();
+  const { workspace: workspaceMode, newTab, host, checkout, checkoutId } = useAgentParams();
   const { workspaceTabs } = useCodingAgentPorts();
   const hostOpen = host === '1' && !threadId;
   const state = useT3Mobile(api, hostOpen, threadId, checkoutId);
@@ -42,7 +39,7 @@ function Session({ api, threadId }: { api: T3MobilePort; threadId?: string }) {
   const checkoutMissing = resolvedCheckout.error instanceof WorktreeMissing && !resolvedCheckout.isFetching;
   const [pairing, setPairing] = useState(false);
   const goBack = () =>
-    router.canGoBack() ? router.back() : router.replace('/coding-agent');
+    nav.canGoBack() ? nav.back() : nav.replace('/coding-agent');
   if (pairing)
     return (
       <T3PairingScreen
@@ -104,7 +101,7 @@ function Session({ api, threadId }: { api: T3MobilePort; threadId?: string }) {
                 desktop={state.offline
                   ? { name: state.home?.host.name ?? new URL(state.pair.endpoint).hostname, summary: 'Offline · Reconnecting…', offline: true }
                   : state.home && { name: state.home.host.name, summary: desktopSummary(state.home) }}
-                onOpen={() => router.push('/coding-agent?host=1')}
+                onOpen={() => nav.push('/coding-agent?host=1')}
                 onPair={() => setPairing(true)}
               />
               {state.offline ? <AvailabilityNotice reconnecting onAction={state.retry} /> : state.error ? (
@@ -154,7 +151,7 @@ function Session({ api, threadId }: { api: T3MobilePort; threadId?: string }) {
         />
       )}
       {state.offline ? <AvailabilityNotice reconnecting onAction={state.retry} /> :
-        state.worktreeMissing ? <AvailabilityNotice missing onAction={() => router.replace('/coding-agent?host=1')} /> :
+        state.worktreeMissing ? <AvailabilityNotice missing onAction={() => nav.replace('/coding-agent?host=1')} /> :
         state.error ? (
           <View role="alert">
             <Text>{state.error}</Text>

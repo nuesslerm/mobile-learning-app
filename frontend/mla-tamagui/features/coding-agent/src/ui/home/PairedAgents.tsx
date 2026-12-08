@@ -1,13 +1,14 @@
 import { type HomeAgentSectionProps } from '@lib/skin';
 import { HomeAgentSection, HomeEmptyState } from '@lib/skin/ui';
 import { Logger } from '@lib/logging';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import type { Pairing } from '../../domain/mobile';
 import type { T3MobilePort } from '../../domain/t3Mobile';
 import { chatRoute } from '../../domain/workspaceCatalog';
 import { useDesktopAgents } from '../../state/sessionQueries';
 import { useRouteFocus } from '../../state/useRouteFocus';
+import { useAgentNav } from '../../state/agentNav';
 
 const statusRank = {
   waiting: 0,
@@ -52,6 +53,7 @@ export function PairedAgents({
   unreadOnly: boolean;
   groupBy: string;
 }) {
+  const nav = useAgentNav();
   const focused = useRouteFocus();
   const result = useDesktopAgents(api, pair, focused && active);
   const catalog = result.data;
@@ -78,7 +80,7 @@ export function PairedAgents({
       const target =
         sessions.sessions.find((session) => session.id === id)?.id ??
         sessions.active;
-      if (target) router.push(chatRoute(target, place.name, place.id));
+      if (target) nav.push(chatRoute(target, place.name, place.id));
       else setError('No saved chat is available in this checkout.');
     } catch {
       if (!controller.signal.aborted) {

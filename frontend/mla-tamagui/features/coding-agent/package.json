@@ -11,7 +11,8 @@
     ".": "./src/index.tsx",
     "./package.json": "./package.json",
     "./routes/*": "./src/routes/*.tsx",
-    "./testing": "./src/testing/index.ts"
+    "./testing": "./src/testing/index.ts",
+    "./AgentDock": "./src/ui/dock/AgentDock.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

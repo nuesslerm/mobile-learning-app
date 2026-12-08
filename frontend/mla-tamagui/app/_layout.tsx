@@ -20,6 +20,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Toaster } from 'sonner-native';
 import { FullWindowOverlay } from 'react-native-screens';
 import { buoyEnabled } from '@lib/app-platform';
+import { AgentDock } from '@feature/coding-agent/AgentDock';
 import { registerBuoyRouteTree, useBuoyRouteTree } from '@lib/app-platform/buoyRouterStore';
 
 import { DeviceRunnerRoot, editorPageSource, PreparedEditorPages } from '@/features/leetcode';
@@ -145,6 +146,7 @@ export default function RootLayout() {
             <DeviceRunnerRoot>
             <PreparedEditorPages getSource={editorPageSource}>
             <ThemeProvider value={navigationTheme}>
+            <AgentDock>
             <Stack screenOptions={{ orientation: 'portrait' }}>
               {/* `title` even though the header is hidden: a child route's
                   back button labels itself from its PARENT's title, so without
@@ -173,6 +175,7 @@ export default function RootLayout() {
                 }}
               />
             </Stack>
+            </AgentDock>
             </ThemeProvider>
             </PreparedEditorPages>
             </DeviceRunnerRoot>
