@@ -94,7 +94,7 @@ impl ReplayServer {
                             live.fetch_add(1, Ordering::SeqCst);
                             let guard = Live(live.clone());
                             std::thread::spawn(move || {
-                                let _ = guard;
+                                let _live = guard;
                                 let _ = serve(client, &replayer, &stop, started, explicit.as_deref());
                             });
                         }

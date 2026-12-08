@@ -235,9 +235,19 @@ impl Tool {
     }
 
     pub fn stop(&mut self) -> Ended {
+        self.terminate();
+        self.wait()
+    }
+
+    /// Signals the stop without waiting for the verb to end.
+    pub fn terminate(&self) {
         let child = self.child.as_ref().expect("the verb runs");
         let _ = Command::new("kill").arg("-TERM").arg(child.id().to_string()).status();
-        self.wait()
+    }
+
+    /// Whether the verb is still running.
+    pub fn running(&mut self) -> bool {
+        self.child.as_mut().is_some_and(|child| child.try_wait().is_ok_and(|status| status.is_none()))
     }
 
     pub fn wait(&mut self) -> Ended {

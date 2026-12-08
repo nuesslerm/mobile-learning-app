@@ -9,6 +9,7 @@ use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 use wf_testkit::MockHttps;
 
 const BEARER: &str = "CANARY-TLS-BEARER-7c1d0e55a9";
@@ -280,6 +281,31 @@ fn given_a_recording_made_through_the_explicit_proxy_when_it_is_replayed_with_th
     assert_eq!(ended.json["gaps"]["intercepted"][&host], 1);
     assert_eq!(ended.json["gaps"]["rejected_ca"][&host], 1);
     assert_eq!(&ended.json["gaps"]["refused"][&other.to_string()], &json!(1), "{}", ended.stdout);
+}
+
+#[test]
+fn given_a_client_still_in_its_handshake_when_the_recorder_is_stopped_then_the_stop_waits_for_it_and_names_its_gap() {
+    // Given an approved host and a client that holds a tunnel open without finishing the TLS handshake
+    let dir = tempfile::tempdir().unwrap();
+    let upstream = MockHttps::start();
+    let (set, ca) = (dir.path().join("set"), dir.path().join("mimic-ca.pem"));
+    let host = format!("127.0.0.1:{}", upstream.port);
+    let mut record = Tool::start(dir.path(), &["record", "--set", &text(&set), "--allow-host", &host, "--upstream-ca", &text(&upstream.ca), "--ca-out", &text(&ca)], &[]);
+    let held = tunnel(record.addr, &host).expect("a tunnel");
+
+    // When the recorder is told to stop and the client gives up only after the proxy no longer accepts connections
+    record.terminate();
+    while TcpStream::connect(record.addr).is_ok() {
+        std::thread::yield_now();
+    }
+    let ended_early = (0..25).any(|_| !record.running() || { std::thread::sleep(Duration::from_millis(20)); false });
+    drop(held);
+    let ended = record.wait();
+
+    // Then the recorder had waited for that connection, so its rejection is in the gaps
+    assert!(!ended_early, "the recorder ended with a client still in its handshake");
+    assert_eq!(ended.code, 0, "{}", ended.stdout);
+    assert_eq!(ended.json["gaps"]["rejected_ca"][&host], 1, "{}", ended.stdout);
 }
 
 #[test]

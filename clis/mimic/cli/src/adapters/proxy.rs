@@ -75,7 +75,7 @@ impl Proxy {
                             live.fetch_add(1, Ordering::SeqCst);
                             let guard = Live(live.clone());
                             std::thread::spawn(move || {
-                                let _ = guard;
+                                let _live = guard;
                                 if serve(client, upstream, sink.clone(), stop, exchanges, connections, options).is_err() {
                                     sink(Event::Failed { failure: Failure::Incomplete });
                                 }

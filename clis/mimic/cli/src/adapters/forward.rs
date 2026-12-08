@@ -149,7 +149,7 @@ impl Forward {
                             live.fetch_add(1, Ordering::SeqCst);
                             let guard = Live(live.clone());
                             std::thread::spawn(move || {
-                                let _ = guard;
+                                let _live = guard;
                                 handle(client, &stop);
                             });
                         }
