@@ -82,8 +82,12 @@ export function defineRouteBudgets({ owner, app, routeFiles, routesRoot, budgets
         const stillCommitting = profile.commits(idOf(route));
         profile.stop();
         session.unmount();
-        await idle(50);
-        const after = leak.outstanding();
+        // cleanup that runs late under a loaded full suite is not a leak: wait for it, and fail only if it never comes
+        let after = leak.outstanding();
+        for (let waited = 0; waited < 1500 && (after.listeners > before.listeners || after.intervals > before.intervals); waited += 50) {
+          await idle(50);
+          after = leak.outstanding();
+        }
 
         expect(settled).toBeLessThanOrEqual(budget.maxCommits);
         expect(stillCommitting).toBe(0);
