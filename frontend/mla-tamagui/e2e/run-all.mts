@@ -23,7 +23,7 @@ import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { withServedApp } from './lib/servedApp.mjs';
+import { withServedApp } from './lib/servedApp.mts';
 
 const APP_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO_ROOT = resolve(APP_DIR, '../..');
@@ -38,109 +38,109 @@ const OUT_DIR = !CAPTURE_ARGS && outIdx >= 0 ? resolve(process.argv[outIdx + 1])
 const CHECKS = [
   // First, because it is the cheapest and the most fundamental: if app #1
   // drifted, every check below is measuring against a moved reference.
-  ['the regression spine is untouched', 'verify-regression-spine.mjs', []],
-  ['design system renders themed', 'verify-renders.mjs', [], { path: 'showcase' }],
+  ['the regression spine is untouched', 'verify-regression-spine.mts', []],
+  ['design system renders themed', 'verify-renders.mts', [], { path: 'showcase' }],
   [
     'appearance settings: screen, mode control and a preset tile render themed',
-    'verify-settings.mjs',
+    'verify-settings.mts',
     [],
     { path: 'settings/appearance' },
   ],
-  ['leetcode: list, editor, typing, description', 'verify-leetcode.mjs', []],
+  ['leetcode: list, editor, typing, description', 'verify-leetcode.mts', []],
   [
     'tamil: course list, practice screen, grading advances',
-    'verify-tamil.mjs',
+    'verify-tamil.mts',
     [],
     { path: 'tamil' },
   ],
-  ['header menu: format, version history, login', 'verify-header-menu.mjs', []],
-  ['overlays: backdrop, dismissal, scroll, reopen', 'verify-sheet.mjs', []],
+  ['header menu: format, version history, login', 'verify-header-menu.mts', []],
+  ['overlays: backdrop, dismissal, scroll, reopen', 'verify-sheet.mts', []],
   [
     'overlay deep link: cold start on an overlay route dismisses to its parent',
-    'verify-overlay-deeplink.mjs',
+    'verify-overlay-deeplink.mts',
     [],
   ],
-  ['dark theme: surfaces and text stay visible', 'verify-dark-theme.mjs', [], { colorScheme: 'dark' }],
+  ['dark theme: surfaces and text stay visible', 'verify-dark-theme.mts', [], { colorScheme: 'dark' }],
   [
     'the shell color-scheme picker actually repaints the app',
-    'verify-color-scheme-picker.mjs',
+    'verify-color-scheme-picker.mts',
     [],
   ],
   [
     'run outcome and toasts clear what they describe',
-    'verify-result-and-toast.mjs',
+    'verify-result-and-toast.mts',
     [],
   ],
   [
     'keyboard overlays on iOS',
-    'verify-keyboard-platforms.mjs',
+    'verify-keyboard-platforms.mts',
     ['iphone-15-pro'],
   ],
-  ['keyboard resizes on Android', 'verify-keyboard-platforms.mjs', ['pixel-8'], { devicePreset: 'pixel-8' }],
+  ['keyboard resizes on Android', 'verify-keyboard-platforms.mts', ['pixel-8'], { devicePreset: 'pixel-8' }],
   [
     'coding-agent: thread list, new thread, server-side reload',
-    'verify-coding-agent-thread.mjs',
+    'verify-coding-agent-thread.mts',
     [],
   ],
   [
     'coding-agent: streamed text grows and Stop dispatches interrupt',
-    'verify-coding-agent-stream.mjs',
+    'verify-coding-agent-stream.mts',
     [],
   ],
   [
     'coding-agent: tool group toggle collapses and expands 8 rows',
-    'verify-coding-agent-tools.mjs',
+    'verify-coding-agent-tools.mts',
     [],
   ],
   [
     'coding-agent: ApprovalCard allow + deny wire the right decisions',
-    'verify-coding-agent-approval.mjs',
+    'verify-coding-agent-approval.mts',
     [],
   ],
   [
     'coding-agent: UserInputCard option + submit dispatches user-input.respond',
-    'verify-coding-agent-question.mjs',
+    'verify-coding-agent-question.mts',
     [],
   ],
   [
     'coding-agent: Plan segment placeholder, fixture:plan, and PlanCardImplement',
-    'verify-coding-agent-plan.mjs',
+    'verify-coding-agent-plan.mts',
     [],
   ],
   [
     'coding-agent: DiffView add/del rows paint distinct, non-transparent backgrounds',
-    'verify-coding-agent-diff.mjs',
+    'verify-coding-agent-diff.mts',
     [],
   ],
   [
     'coding-agent: ThreadSettingsButton opens the model picker with probe-sourced CLI groups',
-    'verify-coding-agent-model.mjs',
+    'verify-coding-agent-model.mts',
     [],
   ],
   [
     'coding-agent: AssistantMessage, ToolRow, ApprovalCard, and DiffView rows stay readable on dark',
-    'verify-coding-agent-dark.mjs',
+    'verify-coding-agent-dark.mts',
     [],
   ],
   [
     'coding-agent: dispatch runs section lists the fake opencode-log runs',
-    'verify-coding-agent-runs-list.mjs',
+    'verify-coding-agent-runs-list.mts',
     [],
   ],
   [
     'coding-agent: dispatch run transcript is read-only with a dashboard link',
-    'verify-coding-agent-runs-transcript.mjs',
+    'verify-coding-agent-runs-transcript.mts',
     [],
   ],
   [
     'coding-agent: running dispatch run tails live and flips to finished',
-    'verify-coding-agent-runs-live.mjs',
+    'verify-coding-agent-runs-live.mts',
     [],
   ],
 ];
 
 /**
- * `verify-result-and-toast.mjs` drives Run Local and Format, which are real
+ * `verify-result-and-toast.mts` drives Run Local and Format, which are real
  * calls to the leetcode backend. Without it the toast reads "Format failed --
  * Failed to fetch" and the check fails for a missing service rather than a
  * defect; worse, its geometry assertions would pass just as happily on that
@@ -229,11 +229,11 @@ const captureFor = (script, spec = {}) => ({
   path: spec.path ?? (script.startsWith('verify-coding-agent') ? 'coding-agent' : ''),
   devicePreset: spec.devicePreset ?? 'iphone-15-pro',
   colorScheme:
-    spec.colorScheme ?? (script === 'verify-coding-agent-dark.mjs' ? 'dark' : 'system'),
+    spec.colorScheme ?? (script === 'verify-coding-agent-dark.mts' ? 'dark' : 'system'),
 });
 
 const checkSlug = (script, args) =>
-  script.replace(/^verify-/, '').replace(/\.mjs$/, '') +
+  script.replace(/^verify-/, '').replace(/\.mts$/, '') +
   (args.length ? `-${args.join('-')}` : '');
 
 const backend = await startBackendIfNeeded();

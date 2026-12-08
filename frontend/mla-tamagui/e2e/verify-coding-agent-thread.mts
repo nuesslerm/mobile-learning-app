@@ -8,7 +8,7 @@
  * asserted -- nothing is "gated".
  *
  * The WebSocket is the fake agent server in
- * `frontend/mla-tamagui/features/coding-agent/src/testing/node/fakeWsAgentServer.mjs` on port 8787. It
+ * `frontend/mla-tamagui/features/coding-agent/src/testing/node/fakeWsAgentServer.mts` on port 8787. It
  * replays the fixtures under `fx-thread-<fixture>` ids, so the served list
  * shows ten rows; `fx-thread-fx-basic` is the completed two-message
  * conversation this check navigates into. `/__received` records every command
@@ -18,8 +18,8 @@
  * after the back-navigation, a fresh `goto` re-mounts the list and the
  * fixture rows the fake server seeds must still be there.
  */
-import { fail, withServedApp } from './lib/servedApp.mjs';
-import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
+import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mts';
 
 const LIST = '[data-testid="ThreadList"]';
 const EMPTY = '[data-testid="ThreadListEmpty"]';

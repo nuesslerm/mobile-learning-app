@@ -27,7 +27,7 @@
  * green run exercised only the error branch. The two "reached the backend
  * authenticated" assertions are what stop that reading as success again.
  */
-import { fail, withServedApp } from './lib/servedApp.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
 
 const problems = [];
 function check(name, ok, detail) {

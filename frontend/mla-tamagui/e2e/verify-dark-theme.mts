@@ -20,7 +20,7 @@
  * on. A token swap that keeps both readable should not fail this; a component
  * that inherits a light-surface default will.
  */
-import { fail, withServedApp } from './lib/servedApp.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
 
 const problems = [];
 function check(name, ok, detail) {

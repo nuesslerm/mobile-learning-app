@@ -10,7 +10,7 @@
  * carries a hand-rolled web portal. So: open it, and assert the content is
  * really on screen and really clickable, not merely mounted.
  */
-import { fail, withServedApp } from './lib/servedApp.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
 
 /**
  * The editor is a CodeMirror iframe, so its text is not in the app document --

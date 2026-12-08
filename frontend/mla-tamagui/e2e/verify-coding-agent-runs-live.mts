@@ -21,9 +21,9 @@
  * recorded at least 3 GETs for /runs/detail/fx-run-running.
  * Exits 1 on any failure with a FAIL: line.
  */
-import { fail, withServedApp } from './lib/servedApp.mjs';
-import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mjs';
-import { startFakeOpencodeLogServer } from '../features/coding-agent/src/testing/node/fakeOpencodeLogServer.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
+import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mts';
+import { startFakeOpencodeLogServer } from '../features/coding-agent/src/testing/node/fakeOpencodeLogServer.mts';
 
 const DISPATCH_RUNS_SECTION = '[data-testid="DispatchRunsSection"]';
 const RUNNING_ROW = '[data-testid="DispatchRunRow-fx-run-running"]';

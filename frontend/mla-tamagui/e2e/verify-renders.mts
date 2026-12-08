@@ -7,7 +7,7 @@
  * or the metro resolver were misconfigured, and none of that shows up in a
  * bundle's exit code.
  */
-import { fail, withServedApp } from './lib/servedApp.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
 
 // One showcase item at a time: each carries one of the themed elements asserted below.
 const ITEMS = { badge: 'BadgePrimary', button: 'ButtonDefault', list: 'ShowcaseGroup' };

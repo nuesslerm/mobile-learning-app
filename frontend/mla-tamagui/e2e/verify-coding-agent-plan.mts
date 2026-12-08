@@ -16,15 +16,15 @@
  * the check.
  *
  * The WebSocket is the fake agent server in
- * `frontend/mla-tamagui/features/coding-agent/src/testing/node/fakeWsAgentServer.mjs` on port 8787; the
+ * `frontend/mla-tamagui/features/coding-agent/src/testing/node/fakeWsAgentServer.mts` on port 8787; the
  * fx-plan fixture thread (`fx-thread-fx-plan`) carries a proposed plan already,
  * and `/__received` records every command the client dispatches. The
  * Implement assertion polls `/__received` for up to 4 s for a thread.turn.start
  * whose `sourceProposedPlan` is present and whose `interactionMode` is
  * `default`.
  */
-import { fail, withServedApp } from './lib/servedApp.mjs';
-import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
+import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mts';
 
 const LIST = '[data-testid="ThreadList"]';
 const EMPTY = '[data-testid="ThreadListEmpty"]';

@@ -50,7 +50,7 @@ EXPO_PUBLIC_DEVICE_LAB=1 EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN="$(wf secret get VM_
 # Serve under the export's baseUrl (/mla-tamagui). Served at the root, a dynamic route such as
 # /tamil/uyir-1 renders "No lesson with id [lessonId]" (dry run, 2026-10-05).
 mkdir -p .agents/tmp/device-lab-serve && ln -sfn "$PWD/frontend/mla-tamagui/dist" .agents/tmp/device-lab-serve/mla-tamagui
-setsid nohup node frontend/mla-tamagui/e2e/lib/staticServer.mjs .agents/tmp/device-lab-serve 8800 \
+setsid nohup node frontend/mla-tamagui/e2e/lib/staticServer.mts .agents/tmp/device-lab-serve 8800 \
   > .agents/tmp/device-lab-serve.log 2>&1 & echo $! > .agents/tmp/device-lab-serve.pid
 mkdir -p .agents/tmp/device-lab-g3
 wf browser start-device --device code --screen-size iphone-15-pro

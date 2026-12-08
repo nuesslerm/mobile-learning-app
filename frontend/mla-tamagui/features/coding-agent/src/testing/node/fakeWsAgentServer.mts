@@ -1,10 +1,10 @@
-// features/coding-agent/src/testing/node/fakeWsAgentServer.mjs
+// features/coding-agent/src/testing/node/fakeWsAgentServer.mts
 //
 // A fake orchestration WS agent server for e2e (started on port 8787) and
 // local dev. Plain Node ESM, no build step: speaks the wsRpc envelope from
 // `@app/remote-chat-agent-contracts` (hello on open, 401 on token mismatch,
 // response/event/complete/pong) and replays the deterministic fixtures in
-// `node/fixtures.json` (regenerated via export-fixtures.mjs when missing).
+// `node/fixtures.json` (regenerated via export-fixtures.mts when missing).
 //
 // Handled RPC: server.probe, orchestration.listThreads / getThread (from an
 // in-memory map seeded with fixtures), orchestration.subscribeShell /
@@ -14,7 +14,7 @@
 // interruptible). approval / question responses continue the script;
 // thread.turn.interrupt stops it. HTTP GET `/__received` returns every
 // received command as JSON. `pause()` / `resume()` close and reopen the socket
-// server for reconnect tests. CLI entry: `node fakeWsAgentServer.mjs --port 8787`.
+// server for reconnect tests. CLI entry: `node fakeWsAgentServer.mts --port 8787`.
 
 import { createServer } from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
@@ -44,7 +44,7 @@ function loadFixtures() {
     // fixtures.json is missing -- regenerate it via `tsx`, the only runtime
     // that can import the TypeScript fixture barrel. Fall back to the local
     // `tsx` binary, then to the workspace-root install.
-    const scriptPath = join(here, 'export-fixtures.mjs');
+    const scriptPath = join(here, 'export-fixtures.mts');
     const localTsx = join(here, '..', '..', '..', 'node_modules', '.bin', 'tsx');
     const rootTsx = join(here, '..', '..', '..', '..', '..', '..', '..', 'node_modules', '.bin', 'tsx');
     const tsxBin = existsSync(localTsx) ? localTsx : rootTsx;

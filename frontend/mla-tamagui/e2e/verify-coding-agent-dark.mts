@@ -4,7 +4,7 @@
  * thread surfaces (AssistantMessage, ToolRow, PendingApprovalCard, DiffView
  * rows) keep enough text-vs-background contrast on the dark theme to read.
  *
- * Distinct from `verify-dark-theme.mjs`, which picks the lightest surface and
+ * Distinct from `verify-dark-theme.mts`, which picks the lightest surface and
  * proves the shim repainted; this walks the actual thread surfaces and checks
  * at the WCAG AA body-text threshold of 4.5:1.
  *
@@ -21,8 +21,8 @@
  *   - fx-thread-fx-diff     -> ToolRowDiff (after expanding the tool row)
  * then, as a second step, the showcase's real DS DiffView rows.
  */
-import { fail, withServedApp } from './lib/servedApp.mjs';
-import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
+import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mts';
 
 const PORT = 8212;
 const NAME = 'coding-agent-dark-verify';
@@ -33,7 +33,7 @@ const BACK = '[data-testid="ThreadScreenHeaderBack"]';
 const DIFF_TOOL_ROWS = '[data-testid^="ToolRow-"]';
 const FATAL_ERROR_RE = /Minified React error|isReady/;
 
-/** Perceived brightness; the same <128 "this is actually dark" bar verify-dark-theme.mjs uses. */
+/** Perceived brightness; the same <128 "this is actually dark" bar verify-dark-theme.mts uses. */
 const LUMA = `(rgb) => {
   const m = /rgba?\\(([^)]+)\\)/.exec(rgb || '');
   if (!m) return null;

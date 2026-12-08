@@ -19,8 +19,8 @@
  * blocked by an in-app navigation bug; the rest of the harness is the
  * same wire the production code uses.
  */
-import { fail, withServedApp } from './lib/servedApp.mjs';
-import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
+import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mts';
 
 const LIST = '[data-testid="ThreadList"]';
 const BASIC_ROW = '[data-testid="ThreadRow-fx-thread-fx-basic"]';

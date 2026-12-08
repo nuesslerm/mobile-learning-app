@@ -12,7 +12,7 @@
  * means once the editor mounts a plain `document.querySelector` is looking
  * inside CodeMirror's srcdoc iframe and returns null for everything.
  */
-import { fail, withServedApp } from './lib/servedApp.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
 
 await withServedApp(
   { port: 8203, name: 'leetcode-verify' },

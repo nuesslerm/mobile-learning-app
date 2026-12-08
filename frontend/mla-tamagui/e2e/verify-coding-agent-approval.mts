@@ -12,13 +12,13 @@
  * `Minified React error` or `isReady` fails the check.
  *
  * The WebSocket is the fake agent server in
- * `frontend/mla-tamagui/features/coding-agent/src/testing/node/fakeWsAgentServer.mjs` on port 8787; the
+ * `frontend/mla-tamagui/features/coding-agent/src/testing/node/fakeWsAgentServer.mts` on port 8787; the
  * fx-approval fixture thread (`fx-thread-fx-approval`) carries two open
  * `request.opened` activities, and `/__received` records every command the
  * client dispatches.
  */
-import { fail, withServedApp } from './lib/servedApp.mjs';
-import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
+import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mts';
 
 const LIST = '[data-testid="ThreadList"]';
 const EMPTY = '[data-testid="ThreadListEmpty"]';

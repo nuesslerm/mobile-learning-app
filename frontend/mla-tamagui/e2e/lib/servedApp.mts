@@ -1,7 +1,7 @@
 /**
  * Serves the web export and drives it through @lib/browser-client (the Rust wf browser daemon).
  *
- * Extracted from verify-renders.mjs once a second checker needed the same
+ * Extracted from verify-renders.mts once a second checker needed the same
  * harness. CLAUDE.md forbids a standalone Playwright driver here and
  * `no-raw-playwright` enforces it, so every browser check goes through the SDK.
  */
@@ -50,7 +50,7 @@ async function assertOurServerIsAnswering(port, token) {
  * every app-level `querySelector` returns null -- which reads as "the screen
  * did not render" rather than "you are looking at the wrong document".
  */
-const STATIC_SERVER = resolve(dirname(fileURLToPath(import.meta.url)), 'staticServer.mjs');
+const STATIC_SERVER = resolve(dirname(fileURLToPath(import.meta.url)), 'staticServer.mts');
 
 export const APP_DOC = `const appDoc = (() => {
   let w = window;

@@ -14,9 +14,9 @@
  * fake server's recorded GET on /runs/list, and row-tap
  * navigation. Exits 1 on any failure with a FAIL: line.
  */
-import { fail, withServedApp } from './lib/servedApp.mjs';
-import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mjs';
-import { startFakeOpencodeLogServer } from '../features/coding-agent/src/testing/node/fakeOpencodeLogServer.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
+import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mts';
+import { startFakeOpencodeLogServer } from '../features/coding-agent/src/testing/node/fakeOpencodeLogServer.mts';
 
 const DISPATCH_RUNS_SECTION = '[data-testid="DispatchRunsSection"]';
 const FINISHED_ROW = '[data-testid="DispatchRunRow-fx-run-finished"]';

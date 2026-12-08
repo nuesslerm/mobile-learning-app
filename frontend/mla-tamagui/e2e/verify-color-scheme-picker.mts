@@ -1,7 +1,7 @@
 /**
  * The shell's Light/Dark picker, driven the way a person drives it.
  *
- * Distinct from `verify-dark-theme.mjs`, which opens the browser in dark and
+ * Distinct from `verify-dark-theme.mts`, which opens the browser in dark and
  * asserts what the app renders. This asserts the CONTROL: that changing the
  * select in the device-frame chrome actually re-emulates `prefers-color-scheme`
  * and repaints the app inside the frame.
@@ -12,7 +12,7 @@
  * state -> binding -> `page.emulateMedia`) fails silently. A picker that moves
  * and changes nothing looks exactly like one that works.
  */
-import { fail, withServedApp } from './lib/servedApp.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
 
 const problems = [];
 function check(name, ok, detail) {

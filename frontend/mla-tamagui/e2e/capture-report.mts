@@ -12,13 +12,13 @@
  * same moment in each scheme side by side.
  *
  * The coding-agent walk boots against a paused fake WS server
- * (frontend/mla-tamagui/features/coding-agent/src/testing/node/fakeWsAgentServer.mjs) so the empty list
+ * (frontend/mla-tamagui/features/coding-agent/src/testing/node/fakeWsAgentServer.mts) so the empty list
  * and the reconnecting banner are genuine states, then resumes it to fill the
  * list with the fixture threads. Every thread-route state the contract names
  * (composer, streaming feed, tool-group collapse/expand, diff, approval,
  * question, plan composer/card, model picker, error) is reached by tapping the
  * fixture row and polling for ThreadScreen -- the same `navigateIntoThread`
- * helper the honest verify-coding-agent-*.mjs checks use -- so the captures
+ * helper the honest verify-coding-agent-*.mts checks use -- so the captures
  * reflect the actual rendered surfaces, not the closest reachable list twin.
  * A state whose selector never appears throws with the state name rather than
  * silently skipping the capture.
@@ -28,9 +28,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { APP_DIR, fail, withServedApp } from './lib/servedApp.mjs';
-import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mjs';
-import { startFakeOpencodeLogServer } from '../features/coding-agent/src/testing/node/fakeOpencodeLogServer.mjs';
+import { APP_DIR, fail, withServedApp } from './lib/servedApp.mts';
+import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mts';
+import { startFakeOpencodeLogServer } from '../features/coding-agent/src/testing/node/fakeOpencodeLogServer.mts';
 
 const OUT_DIR = join(APP_DIR, '.report');
 
@@ -224,7 +224,7 @@ async function walk(ctx, device, scheme) {
  *
  * Every thread-route surface the contract names is reached by tapping the
  * fixture row and polling for `ThreadScreen` -- the same `navigateIntoThread`
- * helper the honest verify-coding-agent-*.mjs checks use -- so the captures
+ * helper the honest verify-coding-agent-*.mts checks use -- so the captures
  * reflect the actual rendered screens, not the closest reachable list twin.
  * The capture order is fixed (so `build-report` aligns frames across device
  * and scheme runs); a state whose expected selector never appears throws with
@@ -462,7 +462,7 @@ async function walkCodingAgent(ctx, device, scheme, server) {
   // dispatches thread.approval.respond(decision=accept) and only the server's
   // reply (or a future snapshot) drops the pending entry. The visible proof
   // the tap landed is the wire, not the card count: same contract the honest
-  // verify-coding-agent-approval.mjs check enforces.
+  // verify-coding-agent-approval.mts check enforces.
   await ctx.evalInApp(`(() => {
     const el = appDoc.querySelector('[data-testid^="ApprovalCardAllow-"]');
     if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', inline: 'nearest' });

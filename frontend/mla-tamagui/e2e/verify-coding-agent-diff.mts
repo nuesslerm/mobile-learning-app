@@ -17,8 +17,8 @@
  * Every Given/When/Then named here is executed and asserted -- nothing is
  * "gated".
  */
-import { fail, withServedApp } from './lib/servedApp.mjs';
-import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
+import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mts';
 
 const LIST = '[data-testid="ThreadList"]';
 const DIFF_ROW = '[data-testid="ThreadRow-fx-thread-fx-diff"]';

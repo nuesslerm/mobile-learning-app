@@ -1,4 +1,4 @@
-// features/coding-agent/src/testing/node/export-fixtures.mjs
+// features/coding-agent/src/testing/node/export-fixtures.mts
 //
 // Deterministic fixture export for the fake servers in this package (WS
 // agent + opencode-log). Runs via `tsx` (this package's devDependency)
@@ -6,8 +6,8 @@
 // `../fixtures/index.ts` and write the serializable
 // `fixtures.json` (beside this file) (FIXTURE_THREADS + FIXTURE_SERVER_CONFIG +
 // dispatchRuns) that the plain-JS servers load. Regenerated on demand when
-// `fakeWsAgentServer.mjs` finds the file missing or when
-// `fakeOpencodeLogServer.mjs` finds the `dispatchRuns` key missing.
+// `fakeWsAgentServer.mts` finds the file missing or when
+// `fakeOpencodeLogServer.mts` finds the `dispatchRuns` key missing.
 
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';

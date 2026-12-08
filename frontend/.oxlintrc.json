@@ -156,7 +156,7 @@
     },
     {
       // Node scripts and verification drivers report to a terminal
-      "files": ["mla-tamagui/e2e/**/*.mjs", "mla-tamagui/scripts/**", "**/*.config.{js,cjs,mjs,ts}", "**/scripts/**"],
+      "files": ["mla-tamagui/e2e/**/*.{mjs,mts}", "mla-tamagui/scripts/**", "**/*.config.{js,cjs,mjs,ts}", "**/scripts/**", "**/testing/node/**"],
       "rules": { "no-console": "off" }
     },
     {

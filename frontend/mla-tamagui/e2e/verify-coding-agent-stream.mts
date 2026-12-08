@@ -15,8 +15,8 @@
  *     composer; this check is gated on the exact Stop-button testID so a
  *     no-op tap does not register as success.
  */
-import { fail, withServedApp } from './lib/servedApp.mjs';
-import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
+import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mts';
 
 const LIST = '[data-testid="ThreadList"]';
 const EMPTY = '[data-testid="ThreadListEmpty"]';

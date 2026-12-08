@@ -1,8 +1,8 @@
-// features/coding-agent/src/testing/node/fakeOpencodeLogServer.mjs
+// features/coding-agent/src/testing/node/fakeOpencodeLogServer.mts
 //
 // A fake dispatch-runs HTTP server (the agent's `/runs/list` and `/runs/detail/<id>`) for e2e (port 8091) and local dev. Plain
 // Node ESM, no build step: serves the deterministic dispatch-runs fixtures
-// from `node/fixtures.json` (regenerated via export-fixtures.mjs when the
+// from `node/fixtures.json` (regenerated via export-fixtures.mts when the
 // `dispatchRuns` key is missing). The running fixture gains two text lines
 // per request until it has 12 lines, then flips to `finished` like the
 // impl-side fixture gateway in contract.md. HTTP GET `/__received` returns every
@@ -40,7 +40,7 @@ function readFixturesOrNull() {
 }
 
 function runExportFixtures() {
-  const scriptPath = join(here, 'export-fixtures.mjs');
+  const scriptPath = join(here, 'export-fixtures.mts');
   const localTsx = join(here, '..', '..', '..', 'node_modules', '.bin', 'tsx');
   const rootTsx = join(here, '..', '..', '..', '..', '..', '..', '..', 'node_modules', '.bin', 'tsx');
   const tsxBin = existsSync(localTsx) ? localTsx : rootTsx;

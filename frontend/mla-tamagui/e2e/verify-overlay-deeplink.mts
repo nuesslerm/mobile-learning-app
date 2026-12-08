@@ -24,7 +24,7 @@
  * here, so what it proves is a statement about the mobile rendering path and
  * not about a desktop viewport.
  */
-import { fail, withServedApp } from './lib/servedApp.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
 
 const PROBLEM = 'two-sum';
 const PARENT_PATH = `/leetcode/${PROBLEM}`;

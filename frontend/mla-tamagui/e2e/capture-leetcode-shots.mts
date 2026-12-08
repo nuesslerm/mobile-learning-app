@@ -14,7 +14,7 @@
  * The fixture switch is baked in at EXPORT time, not run time:
  * LeetCodeFixtureOverrides reads process.env.EXPO_PUBLIC_LEETCODE_FIXTURES at
  * module scope, so the flag must be present when expo bundles. The export goes
- * to the same dist/ withServedApp serves (lib/servedApp.mjs), with the flag
+ * to the same dist/ withServedApp serves (lib/servedApp.mts), with the flag
  * passed the same way as the other EXPO_PUBLIC_* vars the export:web script
  * already carries.
  *
@@ -22,15 +22,15 @@
  * share one process: the orchestrating invocation exports once, runs one child
  * per scheme, then exits non-zero if any of the nine PNGs was not written.
  *
- * Usage: node e2e/capture-leetcode-shots.mjs             (both schemes)
- *        node e2e/capture-leetcode-shots.mjs light|dark  (one scheme)
+ * Usage: node e2e/capture-leetcode-shots.mts             (both schemes)
+ *        node e2e/capture-leetcode-shots.mts light|dark  (one scheme)
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { APP_DIR, fail, withServedApp } from './lib/servedApp.mjs';
+import { APP_DIR, fail, withServedApp } from './lib/servedApp.mts';
 
 const OUT_DIR = join(APP_DIR, '.report', 'leetcode');
 const SCHEME = process.argv[2];

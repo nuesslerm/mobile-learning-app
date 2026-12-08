@@ -1,14 +1,14 @@
 /**
  * u28: prove the re-skinned appearance settings screen RENDERS themed, not just bundles.
  *
- * Same bar as verify-renders.mjs: a Tamagui theme token reaching a real
+ * Same bar as verify-renders.mts: a Tamagui theme token reaching a real
  * element is the thing that breaks silently when the config, babel plugin or
  * metro resolver drift, and none of that shows up in a bundle's exit code.
  * Here the screen, the System/Light/Dark control and a preset tile must carry
  * themed, non-transparent backgrounds -- presence alone would pass for
  * unstyled elements.
  */
-import { fail, withServedApp } from './lib/servedApp.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
 
 await withServedApp({ port: 8224, name: 'settings-verify', path: 'settings/appearance' }, async ({ eval: evalJson }) => {
   const result = await evalJson(`(() => {

@@ -1,4 +1,4 @@
-import { fail, withServedApp } from './lib/servedApp.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
 
 await withServedApp(
   { port: 8226, name: 'tamil-verify', path: 'tamil/alphabet' },

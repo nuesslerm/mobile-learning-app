@@ -14,13 +14,13 @@
  * the check.
  *
  * The WebSocket is the fake agent server in
- * `frontend/mla-tamagui/features/coding-agent/src/testing/node/fakeWsAgentServer.mjs` on port 8787; the
+ * `frontend/mla-tamagui/features/coding-agent/src/testing/node/fakeWsAgentServer.mts` on port 8787; the
  * fx-user-input fixture thread (`fx-thread-fx-user-input`) carries an open
  * `user-input.requested` activity with two questions, and `/__received`
  * records every command the client dispatches.
  */
-import { fail, withServedApp } from './lib/servedApp.mjs';
-import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
+import { startFakeWsAgentServer } from '../features/coding-agent/src/testing/node/fakeWsAgentServer.mts';
 
 const LIST = '[data-testid="ThreadList"]';
 const EMPTY = '[data-testid="ThreadListEmpty"]';

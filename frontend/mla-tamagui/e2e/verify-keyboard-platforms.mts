@@ -15,7 +15,7 @@
  * Asserted on the editor screen, whose toolbar rail is exactly such a
  * bottom-anchored bar.
  */
-import { fail, withServedApp } from './lib/servedApp.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
 
 const MEASURE = `(() => {
   const q = (id) => appDoc.querySelector('[data-testid="' + id + '"]');

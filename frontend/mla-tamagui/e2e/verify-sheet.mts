@@ -13,7 +13,7 @@
  * designed out structurally by using gorhom's non-portalling inline
  * `BottomSheet`, not detected.
  */
-import { fail, withServedApp } from './lib/servedApp.mjs';
+import { fail, withServedApp } from './lib/servedApp.mts';
 
 const problems = [];
 function check(name, ok, detail) {
