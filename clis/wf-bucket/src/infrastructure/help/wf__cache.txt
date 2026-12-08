@@ -122,7 +122,7 @@ Commands:
   save <kind>                 Upload the pnpm store after a green install, or
                               the app build directory after a build
   event <layer> <phase>       Record one restore or save of a CI cache layer in
-                              CI_CACHE_EVENTS; loud (an ::error annotation) when
+                              CI_CACHE_EVENT; loud (an ::error annotation) when
                               it failed, never a failed job
   gate <layer>                Decide whether a CI job's Nx cache is saved:
                               a task ran, or Nx's table or entries changed

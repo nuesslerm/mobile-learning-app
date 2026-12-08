@@ -139,14 +139,16 @@ fn step_resources_of(sealed: &Sealed, run: &str) -> Vec<StepResources> {
 
 /// (job, tasks that ran, tasks a cache replayed) from the run's Nx tasks.
 fn replay_of(sealed: &Sealed, run: &str) -> Vec<(String, usize, usize)> {
-    sealed
-        .rows(&format!("SELECT JOB AS job, SUM(CASE WHEN OUTCOME = 'hit' THEN 1 ELSE 0 END) AS hit, COUNT(*) AS n FROM NX_TASKS WHERE RUN_ID IN ({}) GROUP BY JOB ORDER BY JOB", quoted(&[run])))
-        .iter()
-        .map(|r| {
-            let (hit, n) = (r["hit"].as_i64().unwrap_or(0).max(0) as usize, r["n"].as_i64().unwrap_or(0).max(0) as usize);
-            (text(r, "job"), n.saturating_sub(hit), hit)
-        })
-        .collect()
+    let mut by_job: std::collections::BTreeMap<String, (usize, usize)> = std::collections::BTreeMap::new();
+    for t in wf_bucket::ci_db::tasks_in(sealed.path(), Some(run), None).unwrap_or_default() {
+        let entry = by_job.entry(t.job).or_default();
+        if t.outcome == "hit" {
+            entry.1 += 1;
+        } else {
+            entry.0 += 1;
+        }
+    }
+    by_job.into_iter().map(|(job, (ran, hit))| (job, ran, hit)).collect()
 }
 
 /// The slow steps of each job of the run (as `job_time` keeps them: no setup, post or complete steps, five seconds or more, longest first).
@@ -195,12 +197,10 @@ pub(crate) fn read(sealed: &Sealed, workflow: &str, current: &str, base: &str) -
     let cache_rows: Vec<CacheFacts> = t.replay.iter().map(|(job, ran, hit)| CacheFacts { name: job.clone(), nx: Some((*hit as u64, (ran + hit) as u64)), ..CacheFacts::default() }).collect();
     let cache = crate::ci_insights::cache_section(&cache_rows, &[]);
 
-    let conn = sealed.conn();
-    let events = conn.as_ref().ok().and_then(|c| wf_bucket::ci_db::cache_events_in(c, Some(&run)).ok()).unwrap_or_default();
+    let events = wf_bucket::ci_db::cache_events_of(sealed.path(), Some(&run)).unwrap_or_default();
     let replay: Vec<(String, u64, u64)> = t.replay.iter().map(|(job, ran, hit)| (job.clone(), *ran as u64, *hit as u64)).collect();
     let health = crate::infrastructure::ci_cache_health::section(&crate::infrastructure::ci_cache_health::assess_events(&events, &replay));
-    let found = conn
-        .and_then(|c| wf_bucket::miss_reason::classify_db(&c, Some(&run), false))
+    let found = wf_bucket::miss_reason::classify_db(sealed.path(), Some(&run), false)
         .map(|misses| crate::infrastructure::ci_cache_misses::Findings { misses, rates: Vec::new(), events: events.clone() });
     let problems = crate::infrastructure::ci_cache_misses::problems_in_events(&events);
     let mut problems_text = crate::infrastructure::ci_cache_misses::problems_section(&problems, Some(&found), false);

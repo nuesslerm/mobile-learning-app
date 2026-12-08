@@ -58,14 +58,14 @@ const DASHBOARD_RUNS: &str = "
                SUM(CASE WHEN e.OUTCOME IN ('error', 'timeout') THEN 1 ELSE 0 END) AS errors,
                AVG(CASE WHEN e.PHASE = 'restore' AND e.DURATION_MS > 0 THEN e.DURATION_MS END) AS getAvgMs,
                AVG(CASE WHEN e.PHASE = 'save' AND e.DURATION_MS > 0 THEN e.DURATION_MS END) AS putAvgMs
-        FROM recent JOIN CI_CACHE_EVENTS e USING (RUN_ID)
+        FROM recent JOIN CI_CACHE_EVENT e USING (RUN_ID)
         GROUP BY e.RUN_ID
     ), nx AS (
         SELECT n.RUN_ID,
                SUM(CASE WHEN n.OUTCOME = 'hit' THEN 1 ELSE 0 END) AS nxHits,
                SUM(CASE WHEN n.OUTCOME = 'ran' THEN 1 ELSE 0 END) AS nxMisses,
                COUNT(*) AS nxTotal
-        FROM recent JOIN NX_TASKS n USING (RUN_ID)
+        FROM recent JOIN CI_TASK n USING (RUN_ID)
         GROUP BY n.RUN_ID
     ), jobs AS (
         SELECT j.RUN_ID,
@@ -105,13 +105,13 @@ const DASHBOARD_JOBS: &str = "
         SELECT RUN_ID, JOB,
                SUM(CASE WHEN PHASE = 'restore' AND OUTCOME = 'ok' THEN 1 ELSE 0 END) AS hits,
                SUM(CASE WHEN PHASE = 'restore' AND OUTCOME IN ('ok', 'miss', 'timeout', 'error') THEN 1 ELSE 0 END) AS attempts
-        FROM latest_runs JOIN CI_CACHE_EVENTS USING (RUN_ID)
+        FROM latest_runs JOIN CI_CACHE_EVENT USING (RUN_ID)
         GROUP BY RUN_ID, JOB
     ), job_nx AS (
         SELECT RUN_ID, COALESCE(NULLIF(GH_JOB, ''), JOB) AS JOB,
                SUM(CASE WHEN OUTCOME = 'hit' THEN 1 ELSE 0 END) AS hits,
                COUNT(*) AS total
-        FROM latest_runs JOIN NX_TASKS USING (RUN_ID)
+        FROM latest_runs JOIN CI_TASK USING (RUN_ID)
         GROUP BY RUN_ID, COALESCE(NULLIF(GH_JOB, ''), JOB)
     ), slow_step AS (
         SELECT RUN_ID, JOB, STEP, DURATION_S,
@@ -139,7 +139,7 @@ const DASHBOARD_JOBS: &str = "
 
 const DASHBOARD_CACHE_LAYERS: &str = "
     WITH latest_runs AS (
-        SELECT DISTINCT RUN_ID FROM CI_CACHE_EVENTS
+        SELECT DISTINCT RUN_ID FROM CI_CACHE_EVENT
         WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
         ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
     )
@@ -152,13 +152,13 @@ const DASHBOARD_CACHE_LAYERS: &str = "
            MAX(CASE WHEN e.PHASE = 'restore' THEN e.DURATION_MS END) AS maxGetMs,
            AVG(CASE WHEN e.PHASE = 'save' AND e.DURATION_MS > 0 THEN e.DURATION_MS END) AS avgPutMs,
            COALESCE(SUM(e.SIZE_BYTES), 0) AS bytes
-    FROM latest_runs JOIN CI_CACHE_EVENTS e USING (RUN_ID)
+    FROM latest_runs JOIN CI_CACHE_EVENT e USING (RUN_ID)
     GROUP BY e.RUN_ID, e.LAYER
     ORDER BY CAST(e.RUN_ID AS INTEGER) DESC, (hits + misses + puts) DESC";
 
 const DASHBOARD_NX_MISSES: &str = "
     WITH latest_runs AS (
-        SELECT DISTINCT RUN_ID FROM NX_TASKS
+        SELECT DISTINCT RUN_ID FROM CI_TASK
         WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
         ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
     )
@@ -166,7 +166,7 @@ const DASHBOARD_NX_MISSES: &str = "
            COALESCE(NULLIF(n.GH_JOB, ''), n.JOB) AS job,
            COALESCE(n.MISS_REASON, 'unknown') AS reason,
            COUNT(*) AS count
-    FROM latest_runs JOIN NX_TASKS n USING (RUN_ID)
+    FROM latest_runs JOIN CI_TASK n USING (RUN_ID)
     WHERE n.OUTCOME = 'ran'
     GROUP BY n.RUN_ID, COALESCE(NULLIF(n.GH_JOB, ''), n.JOB), COALESCE(n.MISS_REASON, 'unknown')
     ORDER BY CAST(n.RUN_ID AS INTEGER) DESC, count DESC";
@@ -201,9 +201,9 @@ const DASHBOARD_COMMANDS: &str = "
     ORDER BY CAST(c.RUN_ID AS INTEGER) DESC, c.DURATION_MS DESC
     LIMIT 2500";
 
-const DASHBOARD_NX_TASKS: &str = "
+const DASHBOARD_CI_TASK: &str = "
     WITH latest_runs AS (
-        SELECT DISTINCT RUN_ID FROM NX_TASKS
+        SELECT DISTINCT RUN_ID FROM CI_TASK
         WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
         ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
     ), ranked AS (
@@ -215,51 +215,68 @@ const DASHBOARD_NX_TASKS: &str = "
                n.PASSED != 0 AS passed,
                n.MISS_REASON AS missReason,
                ROW_NUMBER() OVER (PARTITION BY n.RUN_ID ORDER BY n.PASSED ASC, n.MS DESC) AS rank
-        FROM latest_runs JOIN NX_TASKS n USING (RUN_ID)
+        FROM latest_runs JOIN CI_TASK n USING (RUN_ID)
     )
     SELECT runId, job, task, outcome, ms, passed, missReason
     FROM ranked WHERE rank <= 60
     ORDER BY CAST(runId AS INTEGER) DESC, passed ASC, ms DESC";
 
-const DASHBOARD_FRAMES: &str = "
-    WITH points AS (
-        SELECT strftime('%Y-%m-%dT%H:%M:%fZ', RECORDED_AT) AS recordedAt,
-               CASE WHEN CI_RUN <> '' AND CI_RUN NOT GLOB '*[^0-9]*' THEN CI_RUN END AS runId,
-               CASE WHEN SOURCE = 'ci' THEN 'redroid' ELSE 'ios-simulator' END AS lane,
-               JOURNEY AS journey, VERSION AS journeyVersion,
-               METRIC AS metric, MEDIAN AS value, SAMPLE_COUNT AS sampleCount,
-               ROW_NUMBER() OVER (PARTITION BY JOURNEY, SOURCE, VERSION, METRIC ORDER BY RECORDED_AT DESC) AS point
-        FROM APP_FRAME_METRICS
-        WHERE JOURNEY <> '' AND (
-            (SOURCE = 'ci' AND PLATFORM = 'android'
-              AND METRIC IN ('android.frames', 'android.jankyPct', 'android.frameP95Ms', 'android.frameP99Ms'))
-            OR (SOURCE = 'local' AND PLATFORM = 'ios'
-              AND SAMPLE_COUNT >= 3 AND METRIC IN ('ios.capturedFrames', 'ios.captureGapP95Ms'))
-        )
-    )
-    SELECT recordedAt, runId, lane, journey, journeyVersion, metric, value, sampleCount
-    FROM points WHERE point <= 90 AND recordedAt IS NOT NULL
-    ORDER BY recordedAt DESC LIMIT 2400";
+const FRAME_POINTS: u64 = 90;
 
-const DASHBOARD_REACT: &str = "
-    SELECT runId, recordedAt, skin, screen, interaction, commits, maxCommits FROM (
-        SELECT RUN_ID AS runId, strftime('%Y-%m-%dT%H:%M:%fZ', RECORDED_AT) AS recordedAt,
-               SKIN AS skin, 'tamil-review' AS screen, INTERACTION AS interaction,
-               COMMITS AS commits, NULL AS maxCommits
-        FROM APP_REACT_METRICS
-        WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
-          AND strftime('%Y-%m-%dT%H:%M:%fZ', RECORDED_AT) IS NOT NULL
-          AND SKIN IN ('tamagui', 'orca') AND INTERACTION IN ('open', 'reveal')
-        UNION ALL
-        SELECT RUN_ID AS runId, strftime('%Y-%m-%dT%H:%M:%fZ', RECORDED_AT) AS recordedAt,
-               SKIN AS skin, SCREEN AS screen, INTERACTION AS interaction,
-               COMMITS AS commits, MAX_COMMITS AS maxCommits
-        FROM APP_SCREEN_COMMITS
-        WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
-          AND strftime('%Y-%m-%dT%H:%M:%fZ', RECORDED_AT) IS NOT NULL
-          AND SKIN IN ('tamagui', 'orca')
-    )
-    ORDER BY recordedAt DESC LIMIT 2400";
+/// The newest points of each frame metric the dashboard charts: the hosted Android run and the local iOS recording, as the dashboard names them.
+fn dashboard_frames(path: &std::path::Path) -> Result<Vec<Value>, String> {
+    use wf_bucket::frame_history::{self, FrameQuery};
+    let lane = |source: &str, platform: &str, metrics: &[&str]| FrameQuery {
+        source: Some(source.into()), platform: Some(platform.into()), metrics: metrics.iter().map(|m| m.to_string()).collect(), per_series: FRAME_POINTS, ..FrameQuery::default()
+    };
+    let mut points = frame_history::trend(&[path], &lane("ci", "android", &["android.frames", "android.jankyPct", "android.frameP95Ms", "android.frameP99Ms"]))?;
+    points.extend(frame_history::trend(&[path], &lane("local", "ios", &["ios.capturedFrames", "ios.captureGapP95Ms"]))?.into_iter().filter(|p| p.metric.samples.len() >= 3));
+    points.retain(|p| !p.run.journey.is_empty());
+    points.sort_by(|a, b| (b.run.recorded_at, &b.run.id).cmp(&(a.run.recorded_at, &a.run.id)));
+    let mut kept = std::collections::HashMap::new();
+    points.retain(|p| {
+        let seen = kept.entry((p.run.journey.clone(), p.run.source.clone(), p.run.journey_version, p.metric.name.clone())).or_insert(0u64);
+        *seen += 1;
+        *seen <= FRAME_POINTS
+    });
+    points.truncate(2400);
+    Ok(points.into_iter().map(|p| json!({
+        "recordedAt": frame_history::iso(p.run.recorded_at).replace('Z', ".000Z"),
+        "runId": Some(p.run.ci_run_id.as_str()).filter(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())),
+        "lane": if p.run.source == "ci" { "redroid" } else { "ios-simulator" },
+        "journey": p.run.journey, "journeyVersion": p.run.journey_version,
+        "metric": p.metric.name, "value": p.metric.median, "sampleCount": p.metric.samples.len(),
+    })).collect())
+}
+
+/// The render counts of the CI runs the dashboard shows: the Tamil Review interactions and the per-screen commit counts, public numbers only (no component names).
+fn dashboard_react(path: &std::path::Path) -> Result<Vec<Value>, String> {
+    let points = wf_bucket::frame_history::profile_summaries(path, REACT_PLATFORM, 2400)?;
+    Ok(points.into_iter().filter(|p| {
+        let numeric = !p.run.ci_run_id.is_empty() && p.run.ci_run_id.bytes().all(|b| b.is_ascii_digit());
+        let review = p.run.journey == REVIEW_JOURNEY;
+        numeric && matches!(p.run.skin.as_deref(), Some("tamagui" | "orca")) && (!review || matches!(p.sample.interaction.as_str(), "open" | "reveal"))
+    }).map(|p| json!({
+        "runId": p.run.ci_run_id, "recordedAt": wf_bucket::frame_history::iso(p.run.recorded_at).replace('Z', ".000Z"), "skin": p.run.skin,
+        "screen": p.sample.screen, "interaction": p.sample.interaction, "commits": p.sample.commits, "maxCommits": p.sample.max_commits,
+    })).collect())
+}
+
+const REACT_PLATFORM: &str = "react";
+const REVIEW_JOURNEY: &str = "tamil-review";
+
+fn react_run(run: &str, skin: &str, journey: &str) -> wf_bucket::frame_history::PerfRun {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    wf_bucket::frame_history::PerfRun {
+        id: format!("react/{run}/{skin}/{journey}"), ci_run_id: run.into(), job: "react-render-budgets".into(), journey: journey.into(), platform: REACT_PLATFORM.into(),
+        device: "vitest".into(), skin: Some(skin.into()), app_sha: String::new(), boot_ms: None, outcome: "passed".into(), recorded_at: now,
+        journey_version: 1, source: "ci".into(), profile: "vitest".into(), build_id: None,
+    }
+}
+
+fn profile_row(run: &str, screen: &str, interaction: &str, component: &str, commits: i64, renders: i64, max_commits: Option<i64>) -> wf_bucket::frame_history::ProfileSample {
+    wf_bucket::frame_history::ProfileSample { perf_run_id: run.into(), screen: screen.into(), interaction: interaction.into(), component: component.into(), commits, renders, actual_ms: None, max_commits }
+}
 
 fn record_react(path: &str) -> Result<Value, String> {
     let source = std::fs::read(path).map_err(|error| error.to_string())?;
@@ -273,44 +290,36 @@ fn record_react(path: &str) -> Result<Value, String> {
         return Err("unsupported React performance report".into());
     }
     let db_path = ci_db::local_path().ok_or("a job-local CI database is required")?;
-    if let Some(parent) = db_path.parent() {
-        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-    }
-    let mut conn = ci_db::Connection::open(db_path).map_err(|error| error.to_string())?;
-    ci_db::ensure_ledger(&conn)?;
-    let tx = conn.transaction().map_err(|error| error.to_string())?;
     if report["kind"] == "screens" {
         let screens = report["screens"].as_array().filter(|rows| !rows.is_empty()).ok_or("screen commit rows are required")?;
-        let mut count = 0usize;
+        let run_id = react_run(&run, skin, "screens").id;
+        let mut rows = Vec::new();
         for row in screens {
             let screen = row["screen"].as_str().filter(|s| !s.is_empty()).ok_or("screen name is required")?;
             let interaction = row["interaction"].as_str().filter(|s| !s.is_empty()).unwrap_or("mount");
             let commits = row["commits"].as_i64().filter(|c| *c >= 0).ok_or("commits must be non-negative")?;
-            let max_commits = row["maxCommits"].as_i64();
-            tx.execute(
-                "INSERT OR REPLACE INTO APP_SCREEN_COMMITS VALUES (?1, datetime('now'), ?2, ?3, ?4, ?5, ?6)",
-                (&run, skin, screen, interaction, commits, max_commits),
-            ).map_err(|error| error.to_string())?;
-            count += 1;
+            rows.push(profile_row(&run_id, screen, interaction, "", commits, 0, row["maxCommits"].as_i64()));
         }
-        tx.commit().map_err(|error| error.to_string())?;
+        let count = rows.len();
+        wf_bucket::frame_history::merge_profile(&db_path, react_run(&run, skin, "screens"), rows)?;
         return Ok(json!({ "ok": true, "skin": skin, "screens": count }));
     }
     let interactions = report["interactions"].as_array().filter(|rows| rows.len() == 2).ok_or("two interactions are required")?;
-    if report["journey"] != "tamil-review" {
+    if report["journey"] != REVIEW_JOURNEY {
         return Err("unsupported React performance report".into());
     }
+    let run_row = react_run(&run, skin, REVIEW_JOURNEY);
+    let mut profile = Vec::new();
     for (row, interaction) in interactions.iter().zip(["open", "reveal"]) {
         let count = row["commits"].as_i64().filter(|count| *count > 0).ok_or("missing screen commits")?;
-        if row["interaction"] != interaction || !row["componentRenders"].is_object() {
+        let Some(renders) = row["componentRenders"].as_object().filter(|_| row["interaction"] == interaction) else {
             return Err("invalid React interaction row".into());
-        }
-        tx.execute(
-            "INSERT OR IGNORE INTO APP_REACT_METRICS VALUES (?1, datetime('now'), ?2, ?3, ?4, ?5)",
-            (&run, skin, interaction, count, row["componentRenders"].to_string()),
-        ).map_err(|error| error.to_string())?;
+        };
+        profile.push(profile_row(&run_row.id, REVIEW_JOURNEY, interaction, "", count, 0, None));
+        profile.extend(renders.iter().map(|(component, n)| profile_row(&run_row.id, REVIEW_JOURNEY, interaction, component, 0, n.as_i64().unwrap_or(0), None)));
     }
-    tx.commit().map_err(|error| error.to_string())?;
+    let report = wf_bucket::frame_history::PerfReport { run: run_row, frames: None, profile, resources: None, spans: vec![] };
+    wf_bucket::frame_history::write_new(&db_path, &[report])?;
     Ok(json!({ "ok": true, "skin": skin }))
 }
 
@@ -385,12 +394,12 @@ fn dashboard(work: Working) -> Result<Value, String> {
         "nxMisses": ci_db::query(&conn, DASHBOARD_NX_MISSES)?,
         "slowSteps": ci_db::query(&conn, DASHBOARD_SLOW_STEPS)?,
         "commands": ci_db::query(&conn, DASHBOARD_COMMANDS)?,
-        "nxTasks": ci_db::query(&conn, DASHBOARD_NX_TASKS)?,
+        "nxTasks": ci_db::query(&conn, DASHBOARD_CI_TASK)?,
         "tests": tests,
-        "frames": ci_db::query(&conn, DASHBOARD_FRAMES)?,
+        "frames": dashboard_frames(&work.path)?,
         "traces": traces.0,
         "tracesError": traces.1,
-        "react": ci_db::query(&conn, DASHBOARD_REACT)?,
+        "react": dashboard_react(&work.path)?,
         "suggestions": ci_db::query(&conn, "SELECT RUN_ID AS runId, BASELINE_RUN_ID AS baselineRunId, SUGGESTION AS text
             FROM CI_DASHBOARD_SUGGESTIONS WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
               AND BASELINE_RUN_ID <> '' AND BASELINE_RUN_ID NOT GLOB '*[^0-9]*'
@@ -427,7 +436,7 @@ pub fn run(args: &[String]) -> Option<i32> {
                 let mut classified = 0;
                 let mut unclassified = Vec::new();
                 for run in &runs {
-                    match wf_bucket::miss_reason::classify_db(&conn, Some(run), true) {
+                    match wf_bucket::miss_reason::classify_db(&work.path, Some(run), true) {
                         Ok(rows) => classified += rows.len(),
                         Err(e) => unclassified.push(json!({ "run": run, "error": e })),
                     }
@@ -517,19 +526,34 @@ mod tests {
         let work = Working::from_sealed([1; 32], None).unwrap();
         let conn = work.connect().unwrap();
         ci_db::ensure_ledger(&conn).unwrap();
-        conn.execute_batch(
-            "INSERT INTO APP_REACT_METRICS VALUES ('123','2026-12-03T00:00:00Z','orca','reveal',5,'private-component');
-             INSERT INTO APP_SCREEN_COMMITS VALUES ('124','2026-12-04T00:00:00Z','tamagui','home','mount',2,3);
-             INSERT INTO APP_FRAME_METRICS VALUES
-               ('private-key','2026-12-03T00:00:00Z','private-sha',NULL,'local','ios','private-device','tamil-review',2,
-                'ios.captureGapP95Ms','ms',3,35,34,36,'private-samples',NULL,'private-build'),
-               ('private-home','2026-12-04T00:00:00Z','private-sha',NULL,'local','ios','private-device','home',1,
-                'ios.captureGapP95Ms','ms',3,22,20,25,'private-samples',NULL,'private-build'),
-               ('private-control','2026-12-03T00:01:00Z','private-sha',NULL,'local','ios','private-device','tamil-review',2,
-                'ios.captureGapP95Ms','ms',1,37,37,37,'private-samples',NULL,'private-build'),
-               ('private-memory','2026-12-03T00:00:00Z','private-sha',NULL,'local','ios','private-device','tamil-review',2,
-                'ios.loopGrowthBytes','bytes',3,1,1,1,'private-samples','private-memory','private-build');",
-        ).unwrap();
+        use wf_bucket::frame_history::{merge_profile, write_new, FrameSeries, MetricSeries, PerfReport};
+        let frame_run = |id: &str, at: &str, journey: &str, version: i64, metric: &str, samples: Vec<f64>, memory: Option<&str>| {
+            let mut run = react_run("0", "tamagui", journey);
+            (run.id, run.ci_run_id, run.platform, run.skin, run.source) = (id.into(), String::new(), "ios".into(), None, "local".into());
+            (run.device, run.profile, run.app_sha, run.build_id, run.journey_version) = ("private-device".into(), "private-device".into(), "private-sha".into(), Some("private-build".into()), version);
+            run.recorded_at = wf_bucket::frame_history::epoch(at).unwrap();
+            let median = samples[samples.len() / 2];
+            let series = MetricSeries { name: metric.into(), unit: "ms".into(), median, min: median, max: median, samples };
+            let frames = FrameSeries { perf_run_id: id.into(), frames: 0, janky_frames: 0, janky_pct: 0.0, p50_ms: 0.0, p95_ms: 0.0, p99_ms: 0.0, loop_growth_bytes: None, metrics: vec![series], memory_json: memory.map(String::from) };
+            PerfReport { run, frames: Some(frames), profile: vec![], resources: None, spans: vec![] }
+        };
+        write_new(&work.path, &[
+            frame_run("private-key", "2026-12-03T00:00:00Z", "tamil-review", 2, "ios.captureGapP95Ms", vec![34.0, 35.0, 36.0], None),
+            frame_run("private-home", "2026-12-04T00:00:00Z", "home", 1, "ios.captureGapP95Ms", vec![20.0, 22.0, 25.0], None),
+            frame_run("private-control", "2026-12-03T00:01:00Z", "tamil-review", 2, "ios.captureGapP95Ms", vec![37.0], None),
+            frame_run("private-memory", "2026-12-03T00:00:00Z", "tamil-review", 2, "ios.loopGrowthBytes", vec![1.0, 1.0, 1.0], Some("private-memory")),
+        ]).unwrap();
+        let mut review = react_run("123", "orca", REVIEW_JOURNEY);
+        review.recorded_at = wf_bucket::frame_history::epoch("2026-12-03T00:00:00Z").unwrap();
+        let review_id = review.id.clone();
+        merge_profile(&work.path, review, vec![
+            profile_row(&review_id, REVIEW_JOURNEY, "reveal", "", 5, 0, None),
+            profile_row(&review_id, REVIEW_JOURNEY, "reveal", "private-component", 0, 4, None),
+        ]).unwrap();
+        let mut screens = react_run("124", "tamagui", "screens");
+        screens.recorded_at = wf_bucket::frame_history::epoch("2026-12-04T00:00:00Z").unwrap();
+        let screens_id = screens.id.clone();
+        merge_profile(&work.path, screens, vec![profile_row(&screens_id, "home", "mount", "", 2, 0, Some(3))]).unwrap();
         drop(conn);
         let reopened = Working::from_sealed([1; 32], Some(work.sealed().unwrap())).unwrap();
         let snapshot = dashboard(reopened).unwrap();
@@ -554,9 +578,9 @@ mod tests {
              VALUES ('500','flow-tests','cli-core','private-runner',4,12,68.5,95.0,99.0,1800,2400,8000,15,40);
              INSERT INTO CI_STEPS VALUES ('500','flow-tests',1,'Run flow tests',100,320,220,'failure');
              INSERT INTO CI_COMMANDS VALUES ('500','flow-tests',3,1,'Run ./.github/actions/setup-job','rustup toolchain install','setup','toolchain-rust','gh-log-group',1000,9500,8500,'success');
-             INSERT INTO CI_CACHE_EVENTS (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, SIZE_BYTES, DURATION_MS, OUTCOME)
+             INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, SIZE_BYTES, DURATION_MS, OUTCOME)
              VALUES ('500',1,'1','cli-core','flow-tests','flow','1','nx','restore','private-req','private-match','exact',1024,420,'ok');
-             INSERT INTO NX_TASKS (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, GH_JOB, MISS_REASON)
+             INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, GH_JOB, MISS_REASON)
              VALUES ('500','abc',1,'flow-tests','cli:flow','h1','ran',220000,0,'flow-tests','never-stored');",
         ).unwrap();
         drop(conn);

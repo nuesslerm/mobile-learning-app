@@ -1,5 +1,5 @@
 //! `wf ci plan shard-weights` through the built binary, against a sealed CI database made the way the report job makes it (job-local files merged by `wf ci db
-//! merge`): `--write` regenerates the weights file from the shard runner's unit spans (`CI_UNITS`) and falls back to the Nx tasks (`NX_TASKS`), `--report` sets one run's
+//! merge`): `--write` regenerates the weights file from the shard runner's unit spans (`CI_UNITS`) and falls back to the Nx tasks (`CI_TASK`), `--report` sets one run's
 //! split against what it measured.
 use crate::support::{last_json, run_wf, RunOpts};
 use serde_json::{json, Value};
@@ -29,7 +29,7 @@ fn unit(run: &str, stage: &str, name: &str, ms: i64) -> String {
 }
 
 fn task(run: &str, job: &str, task: &str, ms: i64) -> String {
-    format!("INSERT INTO NX_TASKS (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED) VALUES ('{run}','a',1,'{job}','{task}','h{ms}','ran',{ms},1);")
+    format!("INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED) VALUES ('{run}','a',1,'{job}','{task}','h{ms}','ran',{ms},1);")
 }
 
 #[test]

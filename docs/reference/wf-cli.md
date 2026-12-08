@@ -3817,12 +3817,12 @@ The iOS journey measures captured-frame cadence using the harness recording and 
 
 ### `wf perf history`
 
-Successful Tamil Review benchmarks write individual samples, summaries and memory series to `APP_FRAME_METRICS` in `clis/app-bench/history.sqlite` locally and to the job ledger in CI. The span receiver of `wf --performance` writes the same file. The first run carries rows of the former `.performance/history.sqlite` over and renames it `.migrated`. Set `WF_PERFORMANCE_DB` to select a local file or `off` to disable collection. Set `WF_FRAME_PROFILE` to a stable name for a specific machine and simulator configuration.
+Successful Tamil Review benchmarks write one run (`PERF_RUN`) with its metrics, samples and memory series (`PERF_FRAMES`) through `perf-store` to `clis/app-bench/history.sqlite` locally and to the job ledger in CI. The span receiver of `wf --performance` writes the same file. Set `WF_PERFORMANCE_DB` to select a local file or `off` to disable collection. Set `WF_FRAME_PROFILE` to a stable name for a specific machine and simulator configuration.
 
 ```sh
 wf perf history --sync
 wf perf history --import path/to/frames.json
-sqlite3 clis/app-bench/history.sqlite 'SELECT SOURCE, PLATFORM, METRIC, RECORDED_AT, MEDIAN FROM APP_FRAME_METRICS ORDER BY RECORDED_AT'
+sqlite3 clis/app-bench/history.sqlite 'SELECT SOURCE, PLATFORM, JOURNEY, RECORDED_AT, METRICS_JSON FROM PERF_RUN JOIN PERF_FRAMES ON PERF_RUN_ID = ID ORDER BY RECORDED_AT'
 ```
 
 `--sync` uses authenticated `gh` to import recent retained CI artifacts. With the CI ledger key available, `wf perf history --share` adds local measurements to the shared CI ledger. CI's performance section shows the latest medians and deltas for each profile and up to two charts for comparable frame timing and memory series.

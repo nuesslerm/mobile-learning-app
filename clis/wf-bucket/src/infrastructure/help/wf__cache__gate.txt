@@ -23,7 +23,7 @@ It does not save when ~/.nx/*/cache and ~/.nx/*/databases together exceed --max-
 (a warning; and an error annotation when tasks ran, see `wf cache event`), or when
 nothing changed.
 
-Every skip is recorded as a row of CI_CACHE_EVENTS (phase save, outcome skipped,
+Every skip is recorded as a row of CI_CACHE_EVENT (phase save, outcome skipped,
 the reason); a save carries its reason through the action's `Record the save` step
 (the step output `why`). A skip while tasks ran and passed prints
 `::error title=cache save skipped::` (problem save-skipped-tasks-ran).

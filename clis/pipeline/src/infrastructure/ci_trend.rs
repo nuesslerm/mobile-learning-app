@@ -56,6 +56,10 @@ impl Sealed {
         self.work.connect()
     }
 
+    pub(crate) fn path(&self) -> &std::path::Path {
+        &self.work.path
+    }
+
     /// The rows of a query, none when it fails.
     pub(crate) fn rows(&self, statement: &str) -> Vec<Value> {
         self.work.connect().and_then(|conn| ci_db::query(&conn, statement)).unwrap_or_default()

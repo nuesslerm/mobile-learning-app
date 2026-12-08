@@ -30,15 +30,13 @@ fn query(local: &Path, sql: &str) -> Value {
 }
 
 fn seed_tasks(path: &Path, tasks: &[(&str, &str, i64, i64, f64)]) {
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    let conn = rusqlite::Connection::open(path).unwrap();
-    conn.execute_batch(
-        "CREATE TABLE NX_TASKS (RUN_ID TEXT NOT NULL, SHA TEXT NOT NULL, TS INTEGER NOT NULL, JOB TEXT NOT NULL, TASK TEXT NOT NULL, HASH TEXT NOT NULL, OUTCOME TEXT NOT NULL, MS INTEGER NOT NULL,
-           PASSED INTEGER NOT NULL, STARTED_MS INTEGER, ENDED_MS INTEGER, CPU_S REAL, PRIMARY KEY (RUN_ID, TASK, HASH));",
-    )
-    .unwrap();
+    let conn = wf_bucket::ci_db::open_ledger(path).unwrap();
     for (task, outcome, from, to, cpu) in tasks {
-        conn.execute("INSERT INTO NX_TASKS VALUES ('9','abc',1,'core-tests',?1,?1,?2,?3,1,?4,?5,?6)", rusqlite::params![task, outcome, to - from, from, to, cpu]).unwrap();
+        conn.execute(
+            "INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, STARTED_MS, ENDED_MS, CPU_S) VALUES ('9','abc',1,'core-tests',?1,?1,?2,?3,1,?4,?5,?6)",
+            rusqlite::params![task, outcome, to - from, from, to, cpu],
+        )
+        .unwrap();
     }
 }
 
@@ -78,15 +76,17 @@ fn given_nx_task_intervals_in_a_jobs_database_when_the_resources_are_read_then_e
     // When the resources are read
     let r = run_wf(&["ci", "resources", "--stats", &stats.display().to_string(), "--ledgers", &ledgers.display().to_string(), "--run", "9"], &RunOpts::default().env("WF_CI_DB", &local.display().to_string()));
 
-    // Then only the tasks that ran have a row; each has its seconds, its share of the stage's CPU, the cores that makes, the two that overlapped, and the average CPU and memory peak of the samples over its interval
+    // Then only the tasks that ran carry the resource columns of their CI_TASK row (in the job's own database, which the merge brings along); each has its seconds, its share of the stage's CPU, the cores that makes, the two that overlapped, and the average CPU and memory peak of the samples over its interval
     assert_eq!((r.exit_code, line(&r)["tasks"].clone()), (0, json!(2)), "{}{}", r.stdout, r.stderr);
+    let ledger = ledgers.join("ci-db-core-tests/rows.sqlite");
     assert_eq!(
-        query(&local, "SELECT JOB, TASK, STARTED, ENDED, SECONDS, CPU_S, CORES_USED, CONCURRENT, CPU_AVG, MEM_PEAK_MB FROM CI_TASK_RESOURCES ORDER BY TASK"),
+        query(&ledger, "SELECT JOB, TASK, STARTED_MS / 1000 AS STARTED, ENDED_MS / 1000 AS ENDED, MS / 1000.0 AS SECONDS, CPU_S, CORES_USED, CONCURRENT, CPU_AVG, MEM_PEAK_MB FROM CI_TASK WHERE CORES_USED IS NOT NULL ORDER BY TASK"),
         json!([
-            {"JOB": "core-tests", "TASK": "app:test", "STARTED": 1005, "ENDED": 1015, "SECONDS": 10.0, "CPU_S": 20.0, "CORES_USED": 2.0, "CONCURRENT": 2, "CPU_AVG": 90.0, "MEM_PEAK_MB": 3000.0},
-            {"JOB": "core-tests", "TASK": "lib:test", "STARTED": 1012, "ENDED": 1022, "SECONDS": 10.0, "CPU_S": 5.0, "CORES_USED": 0.5, "CONCURRENT": 2, "CPU_AVG": 50.0, "MEM_PEAK_MB": 3000.0}
+            {"job": "core-tests", "task": "app:test", "STARTED": 1005, "ENDED": 1015, "SECONDS": 10.0, "cpu_s": 20.0, "cores_used": 2.0, "concurrent": 2, "cpu_avg": 90.0, "mem_peak_mb": 3000.0},
+            {"job": "core-tests", "task": "lib:test", "STARTED": 1012, "ENDED": 1022, "SECONDS": 10.0, "cpu_s": 5.0, "cores_used": 0.5, "concurrent": 2, "cpu_avg": 50.0, "mem_peak_mb": 3000.0}
         ])
     );
+    assert_eq!(query(&ledger, "SELECT TASK, CORES_USED FROM CI_TASK WHERE OUTCOME = 'hit'"), json!([{"task": "app:lint", "cores_used": null}]));
 }
 
 fn timed(name: &str, created: &str, started: &str, completed: &str) -> Value {

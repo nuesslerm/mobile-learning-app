@@ -1475,7 +1475,7 @@ fn the_cache_health_verb_uses_published_cache_events_when_github_is_unavailable(
            ('77', 2, 'ci.nx.tasks', 'flow-tests', 'hit', 3),
            ('77', 3, 'ci.nx.tasks', 'flow-tests', 'ran', 1),
            ('76', 4, 'ci.cache.degraded', 'metro', 'unreachable', 1);
-         INSERT INTO CI_CACHE_EVENTS (RUN_ID, TS, JOB, STAGE, SHARD, LAYER, PHASE, MATCH_KIND, OUTCOME, REASON)
+         INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, JOB, STAGE, SHARD, LAYER, PHASE, MATCH_KIND, OUTCOME, REASON)
          VALUES ('77', 5, 'core-tests', 'core-tests', '4/6', 'pnpm', 'restore', 'none', 'error', 'HTTP 503');",
     ).unwrap();
     drop(db);
@@ -2348,12 +2348,11 @@ fn frame_comment_compares_this_job_with_history_before_its_ledger_is_merged() {
         }
     });
     let work = wf_bucket::ci_db::Working::from_sealed([7; 32], None).unwrap();
-    wf_bucket::frame_history::import(&work.connect().unwrap(), &report("2026-12-01T10:00:00Z", 28.0, 0.0), Some("76"), Some("redroid")).unwrap();
+    wf_bucket::frame_history::import(&work.path, &report("2026-12-01T10:00:00Z", 28.0, 0.0), Some("76"), Some("redroid")).unwrap();
     let sealed = dir.path().join("history.sealed");
     std::fs::write(&sealed, work.sealed().unwrap()).unwrap();
     let path = dir.path().join("ci-db-redroid-performance/rows.sqlite");
-    let conn = wf_bucket::ci_db::open_ledger(&path).unwrap();
-    wf_bucket::frame_history::import(&conn, &report("2026-12-03T10:00:00Z", 25.0, -524288.0), Some("77"), Some("redroid")).unwrap();
+    wf_bucket::frame_history::import(&path, &report("2026-12-03T10:00:00Z", 25.0, -524288.0), Some("77"), Some("redroid")).unwrap();
     let github = Github::start();
     github.extra.borrow_mut().push(("GET /repos/o/r/actions/runs/77".to_string(), MockReply::json(200, json!({"id":77,"name":"mobile_build+publish"}))));
     let jobs = json!([job(501, "mobile_build / redroid-performance", "success", "2026-12-03T10:05:00Z", json!([]))]);
@@ -2613,18 +2612,14 @@ fn sealed_actions_with(dir: &std::path::Path, more: &dyn Fn(&rusqlite::Connectio
            CONCLUSION TEXT, PRIMARY KEY (RUN_ID, JOB));
          CREATE TABLE CI_STEPS (RUN_ID TEXT NOT NULL, JOB TEXT NOT NULL, STEP_NO INTEGER NOT NULL, STEP TEXT, STARTED INTEGER, COMPLETED INTEGER, DURATION_S INTEGER, CONCLUSION TEXT,
            PRIMARY KEY (RUN_ID, JOB, STEP_NO));
-         CREATE TABLE NX_TASKS (RUN_ID TEXT NOT NULL, SHA TEXT NOT NULL, TS INTEGER NOT NULL, JOB TEXT NOT NULL, TASK TEXT NOT NULL, HASH TEXT NOT NULL, OUTCOME TEXT NOT NULL, MS INTEGER NOT NULL,
-           PASSED INTEGER NOT NULL, STARTED_MS INTEGER, ENDED_MS INTEGER, CPU_S REAL, PRIMARY KEY (RUN_ID, TASK, HASH));
          CREATE TABLE CI_JOB_RESOURCES (RUN_ID TEXT NOT NULL, JOB TEXT NOT NULL, WORKFLOW TEXT, RUNNER TEXT, CORES INTEGER, SAMPLES INTEGER, CPU_AVG REAL, CPU_P95 REAL,
            CPU_MAX REAL, IOWAIT_AVG REAL, MEM_AVG_MB REAL, MEM_PEAK_MB REAL, MEM_TOTAL_MB REAL, SWAP_PEAK_MB REAL, LOAD1_MAX REAL, PSI_CPU_MAX REAL, PSI_MEM_MAX REAL, PSI_IO_MAX REAL,
            READ_MB REAL, WRITE_MB REAL, DURATION_S REAL, IDLE_S REAL, SATURATED_S REAL, PRIMARY KEY (RUN_ID, JOB));
          CREATE TABLE CI_STEP_RESOURCES (RUN_ID TEXT NOT NULL, JOB TEXT NOT NULL, STEP_NO INTEGER NOT NULL, STEP TEXT, DURATION_S REAL, IDLE_S REAL, SATURATED_S REAL,
-           IOWAIT_AVG REAL, PRIMARY KEY (RUN_ID, JOB, STEP_NO));
-         CREATE TABLE CI_CACHE_EVENTS (RUN_ID TEXT NOT NULL, TS INTEGER NOT NULL, ATTEMPT TEXT, WORKFLOW TEXT, JOB TEXT NOT NULL, STAGE TEXT NOT NULL, SHARD TEXT NOT NULL,
-           LAYER TEXT NOT NULL, PHASE TEXT NOT NULL, KEY_REQUESTED TEXT, KEY_MATCHED TEXT, MATCH_KIND TEXT NOT NULL, SIZE_BYTES INTEGER, DURATION_MS INTEGER, OUTCOME TEXT NOT NULL,
-           REASON TEXT, ENTRIES INTEGER, DB_ROWS INTEGER, WAL_BYTES INTEGER, PRIMARY KEY (RUN_ID, JOB, STAGE, SHARD, LAYER, PHASE, TS));",
+           IOWAIT_AVG REAL, PRIMARY KEY (RUN_ID, JOB, STEP_NO));",
     )
     .unwrap();
+    wf_bucket::ci_db::ensure_store(&local).unwrap();
     for i in 0..5 {
         let run = format!("{}", 10 + i);
         conn.execute("INSERT INTO CI_RUN_PROFILE VALUES (?1, 'backend_core+publish', 400.0, 400.0, 1, 1.0, 0.0, 0.0, 1, 'core-tests', 400.0, 1.0)", [&run]).unwrap();
@@ -2642,13 +2637,13 @@ fn sealed_actions_with(dir: &std::path::Path, more: &dyn Fn(&rusqlite::Connectio
             conn.execute("INSERT INTO CI_STEP_RESOURCES VALUES (?1, 'core-tests (1/3)', ?2, ?3, ?4, ?5, 0.0, 2.0)", rusqlite::params![run, no, step, secs, idle]).unwrap();
         }
         conn.execute(
-            "INSERT INTO CI_CACHE_EVENTS VALUES (?1, ?2, '1', 'backend_core+publish', 'core-tests', 'core-tests', '1of3', 'nx', 'restore', 'nx-key', NULL, 'none', NULL, 2100, ?3, 'Failed to restore: HTTP 503', NULL, NULL, NULL)",
+            "INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, SIZE_BYTES, DURATION_MS, OUTCOME, REASON, ENTRIES, DB_ROWS, WAL_BYTES) VALUES (?1, ?2, '1', 'backend_core+publish', 'core-tests', 'core-tests', '1of3', 'nx', 'restore', 'nx-key', NULL, 'none', NULL, 2100, ?3, 'Failed to restore: HTTP 503', NULL, NULL, NULL)",
             rusqlite::params![run, BASE - 7300 + i, if i == 4 { "error" } else { "ok" }],
         )
         .unwrap();
         for task in 0..4 {
             let outcome = if i < 3 || task < 2 { "hit" } else { "ran" };
-            conn.execute("INSERT INTO NX_TASKS VALUES (?1, 'abc', 1, 'core-tests-1', ?2, ?2, ?3, 10, 1, 0, 0, 0.0)", rusqlite::params![run, format!("t{task}"), outcome]).unwrap();
+            conn.execute("INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, STARTED_MS, ENDED_MS, CPU_S) VALUES (?1, 'abc', 1, 'core-tests-1', ?2, ?2, ?3, 10, 1, 0, 0, 0.0)", rusqlite::params![run, format!("t{task}"), outcome]).unwrap();
         }
     }
     more(&conn);
@@ -2688,14 +2683,9 @@ fn actions_run(github: &Github, with_steps: bool) -> std::path::PathBuf {
         })
         .collect();
     std::fs::write(stats.join("stats-core-tests-1.jsonl"), samples.join("\n")).unwrap();
-    let conn = rusqlite::Connection::open(ledgers.join("rows.sqlite")).unwrap();
-    conn.execute_batch(
-        "CREATE TABLE NX_TASKS (RUN_ID TEXT NOT NULL, SHA TEXT NOT NULL, TS INTEGER NOT NULL, JOB TEXT NOT NULL, TASK TEXT NOT NULL, HASH TEXT NOT NULL, OUTCOME TEXT NOT NULL, MS INTEGER NOT NULL,
-           PASSED INTEGER NOT NULL, STARTED_MS INTEGER, ENDED_MS INTEGER, CPU_S REAL, PRIMARY KEY (RUN_ID, TASK, HASH));",
-    )
-    .unwrap();
+    let conn = wf_bucket::ci_db::open_ledger(&ledgers.join("rows.sqlite")).unwrap();
     for (task, outcome) in [("t0", "hit"), ("t1", "hit"), ("t2", "hit"), ("t3", "ran")] {
-        conn.execute("INSERT INTO NX_TASKS VALUES ('77', 'abc', 1, 'core-tests-1', ?1, ?1, ?2, 10, 1, 0, 0, 0.0)", rusqlite::params![task, outcome]).unwrap();
+        conn.execute("INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, STARTED_MS, ENDED_MS, CPU_S) VALUES ('77', 'abc', 1, 'core-tests-1', ?1, ?1, ?2, 10, 1, 0, 0, 0.0)", rusqlite::params![task, outcome]).unwrap();
     }
     dir
 }
@@ -3098,8 +3088,8 @@ fn a_very_long_run_stays_under_the_size_limit_and_the_last_run_halves_shrink_bef
         for i in 0..80 {
             let job = format!("shard-{i}");
             conn.execute("INSERT INTO CI_JOB_RESOURCES (RUN_ID, JOB, CORES, SAMPLES, CPU_AVG, CPU_P95, CPU_MAX, IOWAIT_AVG, MEM_AVG_MB, MEM_PEAK_MB, MEM_TOTAL_MB, SWAP_PEAK_MB, LOAD1_MAX, PSI_CPU_MAX, PSI_MEM_MAX, PSI_IO_MAX, READ_MB, WRITE_MB, DURATION_S, IDLE_S, SATURATED_S) VALUES ('14', ?1, 4, 20, 40.0, 80.0, 95.0, 3.0, 2000.0, 3000.0, 16000.0, 0.0, 2.5, 5.0, 6.0, 7.0, 10.0, 20.0, 100.0, 30.0, 10.0)", [&job]).unwrap();
-            conn.execute("INSERT INTO CI_CACHE_EVENTS VALUES ('14', ?1, '1', 'backend_core+publish', ?2, 'core-tests', ?3, 'nx', 'restore', 'nx-key', NULL, 'none', NULL, 2100, 'error', 'Failed to restore: HTTP 503', NULL, NULL, NULL)", rusqlite::params![BASE - 7000 + i, job, format!("{i}of80")]).unwrap();
-            conn.execute("INSERT INTO NX_TASKS VALUES ('14', 'abc', 1, ?1, ?2, ?2, 'ran', 10, 1, 0, 0, 0.0)", rusqlite::params![job, format!("x{i}")]).unwrap();
+            conn.execute("INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, SIZE_BYTES, DURATION_MS, OUTCOME, REASON, ENTRIES, DB_ROWS, WAL_BYTES) VALUES ('14', ?1, '1', 'backend_core+publish', ?2, 'core-tests', ?3, 'nx', 'restore', 'nx-key', NULL, 'none', NULL, 2100, 'error', 'Failed to restore: HTTP 503', NULL, NULL, NULL)", rusqlite::params![BASE - 7000 + i, job, format!("{i}of80")]).unwrap();
+            conn.execute("INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, STARTED_MS, ENDED_MS, CPU_S) VALUES ('14', 'abc', 1, ?1, ?2, ?2, 'ran', 10, 1, 0, 0, 0.0)", rusqlite::params![job, format!("x{i}")]).unwrap();
         }
     };
     let many = |n: usize| {

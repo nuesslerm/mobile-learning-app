@@ -56,7 +56,7 @@ tempfile = "3"
 
 [dev-dependencies]
 wf-testkit = { path = "../wf-testkit" }
-# The telemetry flow tests seed a job's local database (NX_TASKS rows) the way a job leaves it.
+# The telemetry flow tests seed a job's local database (CI_TASK rows) the way a job leaves it.
 rusqlite = { version = "0.37", features = ["bundled"] }
 
 [package.metadata.arch]

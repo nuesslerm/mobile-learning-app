@@ -7,6 +7,7 @@ pub mod frame_history;
 pub mod ci_metrics;
 pub mod eas_maps;
 pub mod help_table;
+pub mod ledger_store;
 pub mod miss_reason;
 pub mod nx_gate;
 pub mod nx_store;

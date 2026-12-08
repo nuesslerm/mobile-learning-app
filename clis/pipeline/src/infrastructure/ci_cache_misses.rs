@@ -1,10 +1,9 @@
 //! `wf ci cache-misses` and the "Cache problems" block of the CI comment: every Nx task of the run that ran instead of replaying gets one reason
 //! (`wf_bucket::miss_reason`), decided in the report job from the CI database (this run's job files merged over the sealed history) and the job logs. The block
 //! lists each cache restore or save that failed, then the reasons with the seconds they cost; the cache section shows, per stage over the last runs,
-//! how often a hash that had already been executed replayed (the figure that must be near 100). `wf ci db merge` stores the reasons in `NX_TASKS.MISS_REASON`.
+//! how often a hash that had already been executed replayed (the figure that must be near 100). `wf ci db merge` stores the reasons in `CI_TASK.miss_reason`.
 use crate::infrastructure::ci_cache_health::{fields, get};
 use crate::infrastructure::ci_comment::{cell, log_lines, var};
-use wf_bucket::ci_db::Connection;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use wf_bucket::ci_db::{self, CacheEvent, Working};
@@ -92,8 +91,8 @@ impl Analysis {
         Ok(Analysis { work, run: run.to_string() })
     }
 
-    pub(crate) fn conn(&self) -> Result<Connection, String> {
-        self.work.connect()
+    pub(crate) fn path(&self) -> &Path {
+        &self.work.path
     }
 }
 
@@ -105,8 +104,8 @@ pub(crate) struct Findings {
 }
 
 pub(crate) fn analyse(a: &Analysis) -> Result<Findings, String> {
-    let conn = a.conn()?;
-    Ok(Findings { misses: miss_reason::classify_db(&conn, Some(&a.run), false)?, rates: miss_reason::hit_rates(&conn, RATE_RUNS)?, events: ci_db::cache_events_in(&conn, Some(&a.run))? })
+    let path = a.path();
+    Ok(Findings { misses: miss_reason::classify_db(path, Some(&a.run), false)?, rates: miss_reason::hit_rates(path, RATE_RUNS)?, events: ci_db::cache_events_of(path, Some(&a.run))? })
 }
 
 /// The job-local database files of the run that the report job downloaded (`WF_CI_LEDGERS`).

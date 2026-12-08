@@ -349,7 +349,7 @@ fn every_job_that_runs_a_weighted_stage_hands_its_database_rows_to_the_report_jo
         // Then each uploads the rows (the Nx tasks and unit spans its wf commands kept) under its own name
         assert!(block.contains("./.github/actions/hosted-stats\n        if: ${{ always() }}\n        with:\n          mode: upload"), "{job}");
     }
-    // And so does the e2e workflow, once per platform and shard: its tests never reached CI_UNITS or NX_TASKS before this step existed
+    // And so does the e2e workflow, once per platform and shard: its tests never reached CI_UNITS or CI_TASK before this step existed
     assert!(e2e.contains("./.github/actions/hosted-stats\n        if: ${{ always() }}\n        with:\n          mode: upload\n          job: ${{ inputs.platform }}-e2e-tests-${{ inputs.shard }}"));
     // And the name matches the one the job's sampler started under (setup-job), so the samples and the rows pair up
     let name = "job: ${{ inputs.platform }}-e2e-tests-${{ inputs.shard }}";

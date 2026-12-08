@@ -1,6 +1,6 @@
 //! `wf ci plan shard-weights [--write] [--report [--run <id>] [--send]] [--sealed-file <path>] [--out <path>]`: the cost of each flow, typecheck, integration, cli-e2e,
 //! browser and Android unit as the CI database measured it, in the format of `data/shard-weights.json`, so the shard split follows what the stages took and not a
-//! guess. The measure is the shard runner's own span of the unit (`CI_UNITS`); a unit it has none for falls back to its Nx tasks (`NX_TASKS`: the milliseconds of
+//! guess. The measure is the shard runner's own span of the unit (`CI_UNITS`); a unit it has none for falls back to its Nx tasks (`CI_TASK`: the milliseconds of
 //! every task that ran). A unit's cost in one run is that sum; its weight is the median over the runs, in seconds. `--report` sets the split of one run against
 //! what the shards measured: the seconds each shard was predicted to carry and the seconds its units took.
 use serde_json::{json, Map, Value};
@@ -104,7 +104,7 @@ pub fn merged(existing: &Value, measured: &BTreeMap<String, BTreeMap<String, u64
         ordered.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         slot["units"] = Value::Object(ordered.into_iter().map(|(k, v)| (k, json!(v))).collect::<Map<_, _>>());
     }
-    let note = format!("Measured units regenerated from CI_UNITS, else NX_TASKS (median of the ran spans over {runs} run(s)) by `wf ci plan shard-weights --write`.");
+    let note = format!("Measured units regenerated from CI_UNITS, else CI_TASK (median of the ran spans over {runs} run(s)) by `wf ci plan shard-weights --write`.");
     let about = file["about"].as_str().unwrap_or_default();
     let base = about.split(" Measured units regenerated").next().unwrap_or(about);
     file["about"] = json!(format!("{base} {note}").trim().to_string());
@@ -217,7 +217,8 @@ pub fn run(args: &[String]) -> Option<i32> {
     if report_mode {
         return report_run(&work, &rows, run_id, send);
     }
-    let (tasks, units) = match (rows("SELECT RUN_ID, JOB, TASK, MS FROM NX_TASKS WHERE OUTCOME = 'ran'"), rows("SELECT RUN_ID, STAGE, UNIT, MS FROM CI_UNITS WHERE OUTCOME = 'ran'")) {
+    let ran_tasks = ci_db::tasks_in(&work.path, None, Some("ran")).map(|tasks| tasks.into_iter().map(|t| json!({"RUN_ID": t.run, "JOB": t.job, "TASK": t.task, "MS": t.ms})).collect::<Vec<Value>>());
+    let (tasks, units) = match (ran_tasks, rows("SELECT RUN_ID, STAGE, UNIT, MS FROM CI_UNITS WHERE OUTCOME = 'ran'")) {
         (Ok(t), Ok(u)) => (t, u),
         (Err(e), _) | (_, Err(e)) => return fail(e, "check CI_DB_KEY and that the state ref is reachable"),
     };
@@ -351,7 +352,7 @@ mod tests {
         let units: Vec<(&String, &Value)> = file["stages"]["flow-tests"]["units"].as_object().unwrap().iter().collect();
         assert_eq!(units.iter().map(|(k, v)| (k.as_str(), v.as_u64().unwrap())).collect::<Vec<_>>(), vec![("crate-b", 500), ("crate-a", 300), ("crate-c", 20)]);
         assert_eq!(file["stages"]["flow-tests"]["default"], 40);
-        assert!(file["about"].as_str().unwrap().starts_with("Seeded. Measured units regenerated from CI_UNITS, else NX_TASKS"));
+        assert!(file["about"].as_str().unwrap().starts_with("Seeded. Measured units regenerated from CI_UNITS, else CI_TASK"));
         assert_eq!(merged(&file, &measured, 3)["about"], file["about"]);
     }
 }

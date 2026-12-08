@@ -387,7 +387,7 @@ pub fn run_perf_frames(args: &[String]) -> Option<i32> {
                     snapshot["env"]["profile"] = json!(profile);
                 }
                 if let Some(path) = wf_bucket::frame_history::database_path() {
-                    match wf_bucket::ci_db::open_ledger(&path).and_then(|conn| wf_bucket::frame_history::import(&conn, &snapshot, run.as_deref(), profile.as_deref())) {
+                    match wf_bucket::frame_history::import(&path, &snapshot, run.as_deref(), profile.as_deref()) {
                         Ok(rows) => snapshot["history"] = json!({ "rowsAdded": rows }),
                         Err(error) => {
                             wf_kit::wf_err!("frame history: {error}");

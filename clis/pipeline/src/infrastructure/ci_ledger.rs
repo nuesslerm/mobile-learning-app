@@ -1,4 +1,4 @@
-//! The ledger of what CI did, kept across runs: every Nx task with its input hash and what became of it (`NX_TASKS`), and every job's time
+//! The ledger of what CI did, kept across runs: every Nx task with its input hash and what became of it (`CI_TASK`), and every job's time
 //! (`CI_JOBS`). `wf ci audit` judges runs against it: a task that ran although the same hash was already produced is a miss that
 //! should have been a hit, and a task's time under one hash is comparable run to run whatever the cache did.
 //!
@@ -125,13 +125,18 @@ impl Ledger for DbLedger {
     }
 
     fn record_tasks(&self, rows: &[Observed]) -> Result<(), String> {
-        let t = sqlite_text;
-        self.write(
-            rows.iter()
-                .map(|o| format!("INSERT OR IGNORE INTO NX_TASKS (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {})", t(&o.run), t(&o.sha), o.ts, t(&o.job), t(&o.task), t(&o.hash), t(&o.outcome), o.ms, i32::from(o.passed)))
-                .collect(),
-            &format!("{} tasks", rows.len()),
-        )
+        if rows.is_empty() {
+            return Ok(());
+        }
+        let tasks: Vec<wf_bucket::ci_db::LedgerTask> = rows
+            .iter()
+            .map(|o| wf_bucket::ci_db::LedgerTask { run: o.run.clone(), sha: o.sha.clone(), ts: o.ts, job: o.job.clone(), task: o.task.clone(), hash: o.hash.clone(), outcome: o.outcome.clone(), ms: o.ms, passed: o.passed, ..Default::default() })
+            .collect();
+        wf_bucket::ci_db::record_tasks_at(&self.work.path, &tasks)?;
+        if self.publish {
+            self.work.publish(&format!("ci db: {} tasks", rows.len()))?;
+        }
+        Ok(())
     }
 
     fn record_jobs(&self, rows: &[JobRow]) -> Result<(), String> {
@@ -144,29 +149,18 @@ impl Ledger for DbLedger {
 
     fn priors(&self, hashes: &[String], run: &str) -> Result<Vec<Observed>, String> {
         self.ensure()?;
-        let mut out = Vec::new();
-        for chunk in hashes.chunks(200) {
-            let list = chunk.iter().map(|h| sqlite_text(h)).collect::<Vec<_>>().join(",");
-            let rows = self.rows(&format!("SELECT RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED FROM NX_TASKS WHERE RUN_ID <> {} AND HASH IN ({list})", sqlite_text(run)))?;
-            out.extend(rows.iter().map(|r| Observed { run: text_of(r, "RUN_ID"), sha: text_of(r, "SHA"), ts: int(r, "TS"), job: text_of(r, "JOB"), task: text_of(r, "TASK"), hash: text_of(r, "HASH"), outcome: text_of(r, "OUTCOME"), ms: int(r, "MS"), passed: int(r, "PASSED") != 0 }));
-        }
-        Ok(out)
+        Ok(wf_bucket::ci_db::tasks_with_hashes(&self.work.path, hashes, run)?.into_iter().map(observed).collect())
     }
 
     fn ever_hit(&self, tasks: &[String]) -> Result<BTreeSet<String>, String> {
         self.ensure()?;
-        let mut out = BTreeSet::new();
-        for chunk in tasks.chunks(200) {
-            let list = chunk.iter().map(|h| sqlite_text(h)).collect::<Vec<_>>().join(",");
-            out.extend(self.rows(&format!("SELECT DISTINCT TASK FROM NX_TASKS WHERE OUTCOME = 'hit' AND TASK IN ({list})"))?.iter().map(|r| text_of(r, "TASK")));
-        }
-        Ok(out)
+        Ok(wf_bucket::ci_db::tasks_ever_replayed(&self.work.path, tasks)?.into_iter().collect())
     }
 
     fn previous(&self, run: &str) -> Result<Option<RunHashes>, String> {
         self.ensure()?;
-        let rows = self.rows(&format!("SELECT SHA, TASK, HASH FROM NX_TASKS WHERE TS = (SELECT MAX(TS) FROM NX_TASKS WHERE RUN_ID <> {})", sqlite_text(run)))?;
-        Ok(rows.first().map(|r| (text_of(r, "SHA"), rows.iter().map(|r| (text_of(r, "TASK"), text_of(r, "HASH"))).collect())))
+        let rows = wf_bucket::ci_db::previous_run_tasks(&self.work.path, run)?;
+        Ok(rows.first().map(|r| (r.sha.clone(), rows.iter().map(|r| (r.task.clone(), r.hash.clone())).collect())))
     }
 
     fn cold_jobs(&self, runs: usize) -> Result<BTreeMap<String, Vec<i64>>, String> {
@@ -180,6 +174,10 @@ impl Ledger for DbLedger {
         let rows = self.rows(&format!("SELECT RUN_ID, JOB, GROUP_KEY, STARTED, SECS, CONCLUSION FROM CI_JOBS WHERE GROUP_KEY IS NOT NULL AND STARTED > 0 AND STARTED + SECS >= {since}"))?;
         Ok(rows.iter().map(|r| group_job_of(r, "RUN_ID", "JOB", "GROUP_KEY", "STARTED", "SECS", "CONCLUSION")).collect())
     }
+}
+
+fn observed(t: wf_bucket::ci_db::LedgerTask) -> Observed {
+    Observed { run: t.run, sha: t.sha, ts: t.ts, job: t.job, task: t.task, hash: t.hash, outcome: t.outcome, ms: t.ms, passed: t.passed }
 }
 
 fn group_job_of(r: &Value, run: &str, job: &str, key: &str, started: &str, secs: &str, conclusion: &str) -> GroupJob {

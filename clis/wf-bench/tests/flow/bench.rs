@@ -254,9 +254,9 @@ fn repo_bench_frames_reads_jank_and_memory_growth_from_an_android_device() {
     assert_eq!(report["metrics"]["android.frames"]["values"], json!([200]));
     assert_eq!(report["memorySamplesBytes"][0].as_array().unwrap().len(), 6);
     assert_eq!(report["history"]["rowsAdded"], 7);
-    let history = wf_bucket::ci_db::open_ledger(&history).unwrap();
-    let rows = wf_bucket::ci_db::query(&history, "SELECT SOURCE, MEDIAN FROM APP_FRAME_METRICS WHERE METRIC = 'android.frames'").unwrap();
-    assert_eq!(rows, [json!({"SOURCE":"local","MEDIAN":200.0})]);
+    let query = wf_bucket::frame_history::FrameQuery { metrics: vec!["android.frames".into()], ..Default::default() };
+    let points = wf_bucket::frame_history::trend(&[&history], &query).unwrap();
+    assert_eq!(points.iter().map(|p| (p.run.source.as_str(), p.metric.median)).collect::<Vec<_>>(), [("local", 200.0)]);
     assert_eq!(std::fs::read_to_string(&phases).unwrap().matches("phase=scroll").count(), 2);
 
     let baseline = dir.path().join("baseline.json");

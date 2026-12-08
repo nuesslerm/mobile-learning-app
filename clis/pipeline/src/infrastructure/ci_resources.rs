@@ -1,5 +1,5 @@
 //! `wf ci resources`: what each job's runner did while it ran, from the sampler's `stats-<job>.jsonl` files, as rows of `CI_JOB_RESOURCES`; and, joined with
-//! the Nx task intervals each job kept in its own database (`ci-db-<job>/rows.sqlite`), what each task that ran saw of the machine, as `CI_TASK_RESOURCES`.
+//! the Nx task intervals each job kept in its own database (`ci-db-<job>/rows.sqlite`), what each task that ran saw of the machine, as the resource columns of its `CI_TASK` row.
 //! Laid over the steps the job kept in `CI_STEPS`, the same samples give `CI_STEP_RESOURCES`: what the machine did during each step.
 //! The job is the artifact's name, taken from the data. Rows go to the report job's local database (`wf ci db merge` carries them on); `--send` makes them gauges.
 use crate::infrastructure::ci_comment::var;
@@ -133,6 +133,7 @@ pub(crate) fn task_resources(run: &str, job: &str, tasks: &[LedgerTask], samples
                 run: run.to_string(),
                 job: job.to_string(),
                 task: t.task.clone(),
+                hash: t.hash.clone(),
                 started: t.started_ms / 1000,
                 ended: t.ended_ms / 1000,
                 seconds,
@@ -248,16 +249,24 @@ fn resources(rest: &[String]) -> Option<i32> {
     let workflow = var("GITHUB_WORKFLOW").unwrap_or_default();
     let mut files: Vec<PathBuf> = std::fs::read_dir(&stats).map(|d| d.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).collect()).unwrap_or_default();
     files.sort();
-    let (mut jobs, mut tasks, mut sampled) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut jobs, mut task_count, mut sampled) = (Vec::new(), 0, Vec::new());
     for path in files {
         let job = path.file_stem().and_then(|n| n.to_str()).unwrap_or("job").trim_start_matches("stats-").to_string();
         let samples = samples_of(&path);
         let Some(row) = job_resources(&run, &job, &workflow, &samples) else { continue };
         let ledger = ledgers.as_ref().map(|d| d.join(format!("ci-db-{job}")).join("rows.sqlite")).filter(|p| p.is_file());
-        match ledger.map(|p| wf_bucket::ci_db::tasks_of(&p)) {
-            Some(Ok(ledger_tasks)) => tasks.extend(task_resources(&run, &job, &ledger_tasks, &samples)),
-            Some(Err(why)) => wf_kit::wf_err!("wf: ci task resources of {job} not read: {why}"),
-            None => {}
+        // the job's own ledger gets the columns: it is the file the merge later brings its task rows from
+        if let Some(path) = ledger {
+            match wf_bucket::ci_db::tasks_of(&path) {
+                Ok(ledger_tasks) => {
+                    let rows = task_resources(&run, &job, &ledger_tasks, &samples);
+                    task_count += rows.len();
+                    if let Err(why) = wf_bucket::ci_db::record_task_resources_at(&path, &rows) {
+                        wf_kit::wf_err!("wf: ci task resources of {job} not recorded: {why}");
+                    }
+                }
+                Err(why) => wf_kit::wf_err!("wf: ci task resources of {job} not read: {why}"),
+            }
         }
         jobs.push(row);
         sampled.push((job, samples));
@@ -275,14 +284,11 @@ fn resources(rest: &[String]) -> Option<i32> {
     if let Err(why) = wf_bucket::ci_db::record_job_resources_local(&jobs) {
         wf_kit::wf_err!("wf: ci job resources not recorded: {why}");
     }
-    if let Err(why) = wf_bucket::ci_db::record_task_resources_local(&tasks) {
-        wf_kit::wf_err!("wf: ci task resources not recorded: {why}");
-    }
     let sent = parsed.flag("send") && !jobs.is_empty();
     if sent {
         gauges(&jobs, &steps).send();
     }
-    println!("{}", json!({"ok": true, "run": run, "sent": sent, "jobs": jobs.iter().map(job_json).collect::<Vec<_>>(), "tasks": tasks.len(), "steps": steps.len()}));
+    println!("{}", json!({"ok": true, "run": run, "sent": sent, "jobs": jobs.iter().map(job_json).collect::<Vec<_>>(), "tasks": task_count, "steps": steps.len()}));
     Some(0)
 }
 

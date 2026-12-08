@@ -1,6 +1,6 @@
 Usage: wf cache event [options] <layer> <phase>
 
-Record one restore or save of a cache layer in a CI job: a row of CI_CACHE_EVENTS in
+Record one restore or save of a cache layer in a CI job: a row of CI_CACHE_EVENT in
 the job's database (the report job merges it into the sealed one), a `cache.event`
 line on stderr, the gauges ci.cache.events{layer,phase-outcome} and, for a problem,
 ci.cache.problems{layer,reason}. The cache actions call it right after
@@ -33,7 +33,7 @@ For the nx layer a restore also takes a snapshot of Nx's local cache (the entrie
 ~/.nx/*/cache, the hashes in the cache_outputs table of ~/.nx/*/databases/*.db, the
 size of the -wal file) into $RUNNER_TEMP/nx-cache.restore.json and exports
 WF_CACHE_RESTORE_FILE, WF_CACHE_STAGE and WF_CACHE_RESTORED_KEY to the job. A task
-that ran later is recorded (NX_TASKS) with whether its hash was in the restored
+that ran later is recorded (CI_TASK) with whether its hash was in the restored
 directory and in the table, which is what tells "the entry was there and Nx ran the
 task anyway" from "the entry was never there".
 

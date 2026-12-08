@@ -247,7 +247,7 @@ fn from_ledgers(reason: &str) -> Option<Health> {
     for (job, file) in crate::infrastructure::ci_telemetry::ledger_files() {
         let read = || {
             let db = wf_bucket::ci_db::open_ledger(&file)?;
-            let mut events = wf_bucket::ci_db::cache_events_in(&db, Some(&run))?;
+            let mut events = wf_bucket::ci_db::cache_events_of(&file, Some(&run))?;
             events.retain(|event| event.attempt == attempt || (attempt == "1" && event.attempt.is_empty()));
             let mut job_health = assess_events(&events, &[]);
             // Older metric rows identify the run but cannot distinguish rerun attempts.

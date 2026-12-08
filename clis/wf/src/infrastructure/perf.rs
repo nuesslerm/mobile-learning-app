@@ -21,7 +21,7 @@ pub fn run(args: &[String]) -> Option<i32> {
 }
 
 fn history(args: &[String]) -> Option<i32> {
-    use wf_bucket::{ci_db, frame_history};
+    use wf_bucket::frame_history;
     let parsed = parse_spec(args, &Spec {
         values: &["import", "ci-run", "profile"],
         flags: &["sync", "share"],
@@ -30,18 +30,18 @@ fn history(args: &[String]) -> Option<i32> {
     })?;
     let operation = || -> Result<Value, String> {
         let path = frame_history::database_path().ok_or("frame history is disabled")?;
-        let conn = ci_db::open_ledger(&path)?;
         let imported = match parsed.val("import") {
             Some(file) => {
                 let report = serde_json::from_slice(&std::fs::read(file).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-                frame_history::import(&conn, &report, parsed.val("ci-run"), parsed.val("profile"))?
+                frame_history::import(&path, &report, parsed.val("ci-run"), parsed.val("profile"))?
             }
             None if parsed.val("ci-run").is_some() || parsed.val("profile").is_some() => return Err("--ci-run and --profile require --import".into()),
             None => 0,
         };
         let shared = if parsed.flag("share") { share_history(&path)? } else { 0 };
-        let sync = if parsed.flag("sync") { sync_history(&conn)? } else { Value::Null };
-        let rows = ci_db::query(&conn, "SELECT SOURCE, PLATFORM, PROFILE, COUNT(*) AS METRICS, COUNT(DISTINCT RUN_KEY) AS RUNS FROM APP_FRAME_METRICS GROUP BY SOURCE, PLATFORM, PROFILE ORDER BY SOURCE, PLATFORM, PROFILE")?;
+        let sync = if parsed.flag("sync") { sync_history(&path)? } else { Value::Null };
+        let rows: Vec<Value> = frame_history::series_counts(&path)?.into_iter()
+            .map(|s| json!({ "SOURCE": s.source, "PLATFORM": s.platform, "PROFILE": s.profile, "METRICS": s.metrics, "RUNS": s.runs })).collect();
         Ok(json!({ "ok": true, "database": path, "imported": imported, "sync": sync, "shared": shared, "series": rows }))
     };
     match operation() {
@@ -114,7 +114,7 @@ fn share_history(path: &std::path::Path) -> Result<usize, String> {
     use wf_bucket::{ci_db, frame_history};
     let attempt = || {
         let work = ci_db::Working::fetch()?;
-        let shared = frame_history::copy(&work.connect()?, path, true)?;
+        let shared = frame_history::copy(&work.path, path, true)?;
         if shared > 0 {
             work.publish("ci db: share local frame benchmarks")?;
         }
@@ -130,9 +130,9 @@ fn share_history(path: &std::path::Path) -> Result<usize, String> {
     result
 }
 
-fn sync_history(conn: &wf_bucket::ci_db::Connection) -> Result<Value, String> {
-    let rows = wf_bucket::ci_db::query(conn, "SELECT DISTINCT CI_RUN FROM APP_FRAME_METRICS WHERE CI_RUN IS NOT NULL")?;
-    let known: std::collections::BTreeSet<_> = rows.iter().filter_map(|row| row["CI_RUN"].as_str()).collect();
+fn sync_history(path: &std::path::Path) -> Result<Value, String> {
+    let ids = wf_bucket::frame_history::ci_run_ids(path, "android")?;
+    let known: std::collections::BTreeSet<_> = ids.iter().map(String::as_str).collect();
     let listing = Command::new("gh").args(["api", "repos/{owner}/{repo}/actions/artifacts?name=redroid-performance&per_page=50"]).output().map_err(|e| e.to_string())?;
     if !listing.status.success() {
         return Err(format!("cannot list benchmark artifacts: {}", String::from_utf8_lossy(&listing.stderr).trim()));
@@ -152,7 +152,7 @@ fn sync_history(conn: &wf_bucket::ci_db::Connection) -> Result<Value, String> {
         match result.filter(|report| report["ok"] == true) {
             Some(report) => {
                 let profile = report["env"]["profile"].as_str().unwrap_or("redroid-14-x64-guest-720x1280-60hz");
-                added += wf_bucket::frame_history::import(conn, &report, Some(&id), Some(profile))?;
+                added += wf_bucket::frame_history::import(path, &report, Some(&id), Some(profile))?;
             }
             None => unavailable.push(id),
         }

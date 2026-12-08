@@ -13,7 +13,7 @@ fn var(key: &str) -> Option<String> {
     std::env::var(key).ok().filter(|v| !v.is_empty())
 }
 
-/// The job a stage's rows belong to: a `core-tests` job runs two stages, so the stage names it (as `NX_TASKS.JOB` does).
+/// The job a stage's rows belong to: a `core-tests` job runs two stages, so the stage names it (as `CI_TASK.JOB` does).
 pub(crate) fn job_of(stage: &str) -> String {
     var("GITHUB_JOB").map(|j| if j == "core-tests" { stage.to_string() } else { j }).unwrap_or_default()
 }
