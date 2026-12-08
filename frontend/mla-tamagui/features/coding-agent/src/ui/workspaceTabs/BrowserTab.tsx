@@ -4,6 +4,7 @@ import { FullscreenControl } from './FullscreenControl';
 import { pickTerminalImage } from './pickTerminalImage';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
 import { Platform, View } from 'react-native';
+import { browserAddress } from '../../domain/workspaceTabs/browserAddress';
 import { BrowserViewport } from './BrowserViewport';
 import { createBrowserConnectionStore } from '../../state/workspaceTabs/browserConnectionStore';
 import { TabControl, useTabColors } from './TabControls';
@@ -148,10 +149,7 @@ export function BrowserTab({
             onBlur={() => setDraftAddress(null)}
             onSubmitEditing={(e) => {
               const raw = e.nativeEvent.text.trim();
-              if (raw)
-                stream.current()?.navigate(
-                  /^https?:\/\//i.test(raw) ? raw : 'https://' + raw
-                );
+              if (raw) stream.current()?.navigate(browserAddress(raw));
             }}
           />
           <TabControl
