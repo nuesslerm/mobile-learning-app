@@ -4,4 +4,5 @@ Commands:
   renders   Run the React render budgets and unmount leak checks
   frames    Measure native frame timing and memory growth
   history   Inspect, import or sync the SQL history of frame benchmarks
+  report    Report the recorded runs, what regressed and the trend of each metric
   seal      Keep the local measurement database plain locally and sealed in git

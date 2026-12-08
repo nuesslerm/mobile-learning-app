@@ -4,6 +4,8 @@ use crate::domain::records::{FrameSeries, MetricSeries, PerfRun, ProfileSample, 
 pub enum StoreError {
     #[error("{0}")]
     Backend(String),
+    #[error("{0}")]
+    NotFound(String),
 }
 
 /// Everything one journey run measured.
@@ -51,6 +53,13 @@ pub struct SeriesCount {
     pub runs: i64,
 }
 
+/// A journey that has runs on a platform.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct JourneyKey {
+    pub platform: String,
+    pub journey: String,
+}
+
 #[async_trait::async_trait]
 pub trait PerfWriter: Send + Sync {
     /// Stores the report; a report for the same run id replaces the earlier one.
@@ -61,7 +70,7 @@ pub trait PerfWriter: Send + Sync {
 #[async_trait::async_trait]
 pub trait PerfReader: Send + Sync {
     async fn report(&self, perf_run_id: &str) -> Result<Option<PerfReport>, StoreError>;
-    /// The newest runs of a journey on a platform, newest first.
+    /// The newest runs of a journey on a platform, newest first; a `limit` of 0 reads them all.
     async fn recent(&self, platform: &str, journey: &str, limit: u64) -> Result<Vec<PerfRun>, StoreError>;
     async fn regressions(&self, perf_run_id: &str) -> Result<Vec<Regression>, StoreError>;
     /// The newest run of a journey on a platform with everything it measured.
@@ -74,6 +83,8 @@ pub trait PerfReader: Send + Sync {
     async fn profile_summaries(&self, platform: &str, limit: u64) -> Result<Vec<ProfilePoint>, StoreError>;
     /// Every report, or the reports of the runs measured at one `source`; what a copy to another database reads.
     async fn reports(&self, source: Option<&str>) -> Result<Vec<PerfReport>, StoreError>;
+    /// Every (platform, journey) that has a run, in name order.
+    async fn journeys(&self) -> Result<Vec<JourneyKey>, StoreError>;
     async fn series_counts(&self) -> Result<Vec<SeriesCount>, StoreError>;
     /// The CI run ids that already have a run on `platform`, so an importer skips them.
     async fn ci_run_ids(&self, platform: &str) -> Result<Vec<String>, StoreError>;

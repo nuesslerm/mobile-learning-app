@@ -17,3 +17,5 @@ mod report;
 mod surface;
 #[path = "flow/performance.rs"]
 mod performance;
+#[path = "flow/perf_report.rs"]
+mod perf_report;

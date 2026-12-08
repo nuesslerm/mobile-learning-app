@@ -241,7 +241,7 @@ fn nx_runs_an_e2e_test_exactly_when_its_feature_code_test_case_or_the_app_shell_
         ("a feature package's code", "frontend/mla-tamagui/features/coding-agent/src/contracts/dispatchRuns.ts", set(&["app-routes", "voice-edit"]), set(&[])),
         // the whole-app test is app-routes in the browser; no focused Android test is, so an app change none of them names publishes an update
         // no Android run loads (progress ledger, 22 Oct S3 stage 1: open items)
-        ("a feature package no test names", "frontend/mla-tamagui/features/settings/src/index.ts", set(&["app-routes"]), set(&[])),
+        ("a feature package no test names", "frontend/mla-tamagui/features/shell/src/index.ts", set(&["app-routes"]), set(&[])),
         ("one test case's script", "e2e/editor-typing.lua", set(&["editor-typing"]), set(&[])),
         ("the Android warm-up every Android test starts with", "e2e/warm-app.lua", set(&[]), all_a.clone()),
         ("an Android golden", "docs/runbooks/goldens/android/editor-two-sum-result.json", set(&[]), all_a.clone()),

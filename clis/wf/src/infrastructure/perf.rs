@@ -14,6 +14,7 @@ pub fn run(args: &[String]) -> Option<i32> {
     match verb.as_str() {
         "frames" => wf_kit::json_mode::run(options, wf_bench::run_perf_frames),
         "history" => history(options),
+        "report" => wf_kit::json_mode::run(options, report),
         "seal" => seal(options),
         "renders" => wf_kit::json_mode::run(options, renders),
         _ => None,
@@ -48,6 +49,85 @@ fn history(args: &[String]) -> Option<i32> {
         Ok(result) => { println!("{result}"); Some(0) }
         Err(error) => { println!("{}", json!({ "ok": false, "error": error })); Some(1) }
     }
+}
+
+const REPORT_OPTIONS: Spec = Spec {
+    values: &["run", "journey", "platform", "baseline", "threshold", "trend"],
+    positional: Positional::None,
+    ..Spec::NONE
+};
+
+fn report(args: &[String]) -> Option<i32> {
+    use wf_bucket::frame_history::{self, BaselineChoice, ReportRequest};
+    let parsed = parse_spec(args, &REPORT_OPTIONS)?;
+    let number = |name: &str, default: f64| -> Result<f64, String> {
+        match parsed.val(name) {
+            None => Ok(default),
+            Some(text) => text.parse::<f64>().ok().filter(|n| n.is_finite() && *n >= 0.0).ok_or(format!("--{name} must be a number of at least 0, got {text}")),
+        }
+    };
+    let outcome = || -> Result<(Value, String), String> {
+        let baseline = match parsed.val("baseline") {
+            None | Some("previous") => BaselineChoice::Previous,
+            Some("main") => BaselineChoice::Main,
+            Some(id) => BaselineChoice::Run(id.to_string()),
+        };
+        let request = ReportRequest {
+            ci_run: parsed.val("run").map(String::from),
+            journey: parsed.val("journey").map(String::from),
+            platform: parsed.val("platform").map(String::from),
+            baseline,
+            threshold_pct: number("threshold", 10.0)?,
+            trend: number("trend", 10.0)? as usize,
+        };
+        let path = frame_history::database_path().ok_or("frame history is disabled; unset WF_PERFORMANCE_DB=off or point it at a database")?;
+        if !path.exists() {
+            return Err(format!("no performance database at {}; record a run with `wf perf frames --journey tamil-review` or import one with `wf perf history --import <frames.json>`", path.display()));
+        }
+        let reports = frame_history::build_reports(&path, &request)?;
+        if reports.is_empty() {
+            let filters = [("run", &request.ci_run), ("journey", &request.journey), ("platform", &request.platform)].iter()
+                .filter_map(|(name, value)| value.as_ref().map(|v| format!(" --{name} {v}"))).collect::<String>();
+            return Err(format!("no performance runs{} in {}; list what it holds with `wf perf history`, then record a run with `wf perf frames --journey tamil-review`", if filters.is_empty() { String::new() } else { format!(" for{filters}") }, path.display()));
+        }
+        let generated_at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+        let document = frame_history::report_model::document(&path.display().to_string(), generated_at, reports);
+        let text = report_text(&document);
+        Ok((serde_json::to_value(&document).map_err(|e| e.to_string())?, text))
+    };
+    Some(match outcome() {
+        Ok((document, text)) => {
+            if !args.iter().any(|arg| arg == "--json") {
+                print!("{text}");
+            }
+            wf_kit::json_mode::set_result(document);
+            0
+        }
+        Err(error) => {
+            eprintln!("wf perf report: {error}");
+            2
+        }
+    })
+}
+
+fn report_text(document: &wf_bucket::frame_history::report_model::PerfReportDocument) -> String {
+    use std::fmt::Write;
+    let mut out = String::new();
+    for report in &document.reports {
+        let run = &report.run;
+        let _ = writeln!(out, "{} {} run {} (sha {}, {}, ci run {})", report.platform, report.journey, run.id, run.app_sha, wf_bucket::frame_history::iso(run.recorded_at), run.ci_run_id);
+        match &report.baseline {
+            Some(base) => { let _ = writeln!(out, "  baseline {} (sha {}, {})", base.id, base.app_sha, wf_bucket::frame_history::iso(base.recorded_at)); }
+            None => { let _ = writeln!(out, "  baseline none: no earlier run measured the same way"); }
+        }
+        for r in &report.regressions {
+            let _ = writeln!(out, "  {:<18} {:>12.2} -> {:>12.2} {:>+8.1}%  {}", r.metric, r.baseline, r.value, r.delta_pct, r.verdict);
+        }
+        let _ = writeln!(out, "  frames {}, profile rows {}, spans {}, metrics trended {}", report.frames.as_ref().map_or(0, |f| f.frames), report.profile.len(), report.spans.len(), report.trend.len());
+    }
+    let s = &document.summary;
+    let _ = writeln!(out, "{} regressed, {} improved, {} same", s.regressed, s.improved, s.same);
+    out
 }
 
 fn seal(args: &[String]) -> Option<i32> {

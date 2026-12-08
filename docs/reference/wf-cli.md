@@ -3833,6 +3833,16 @@ sqlite3 clis/app-bench/history.sqlite 'SELECT SOURCE, PLATFORM, JOURNEY, RECORDE
 
 `--sync` uses authenticated `gh` to import recent retained CI artifacts. With the CI ledger key available, `wf perf history --share` adds local measurements to the shared CI ledger. CI's performance section shows the latest medians and deltas for each profile and up to two charts for comparable frame timing and memory series.
 
+### `wf perf report`
+
+One call that says what the recorded measurements show, so an agent can optimise from it and see progress over time. Each run is compared with `--baseline` (`previous`, the run before it measured the same way; `main`, the newest earlier hosted run measured the same way; or a perf run id), and every metric that moved more than `--threshold` percent is `regressed` or `improved`. The regressions are stored through `perf-store` as well, so the dashboard reads them. Exits 2 when nothing matches.
+
+```text
+wf perf report [--run <ci-run-id> | --journey <name> --platform <ios|android|react|...>] [--baseline <perf-run-id|previous|main>] [--threshold <pct>] [--trend <n>] [--json]
+```
+
+`--json` prints one document: `schema` (1), `generatedAt` (epoch seconds), `source` (the database path), `summary` (`regressed`, `improved`, `same`) and `reports`, one per journey and platform with `run`, `frames` (with its `metrics` series), `profile` (screen and interaction summaries), `resources`, `spans` (flattened depth first, each with a `depth`), `baseline`, `regressions` (`metric`, `baseline`, `value`, `delta_pct`, `verdict`) and `trend` (metric to its newest `--trend` points `run_id`, `sha`, `recorded_at`, `value`, oldest first). The types are in `clis/perf-store/bindings/`.
+
 ### `wf test run --performance --serve`
 
 Runs the OTLP receiver of `wf --performance` until interrupted, for an app on a phone or simulator to export spans to; each session is one `app-session` run in the local database. `--host` (default `127.0.0.1`) and `--port` (default 4318) choose the address. It prints one JSON line with the endpoint. See `docs/runbooks/performance-traces.md`.
@@ -4897,6 +4907,8 @@ Commands:
   proxy setup [--service <name>]  Install the scoped macOS managed simulator proxy helper
   proxy record [options] --set <dir> --upstream <url>  Record a client against its server as a replayable cassette set
   proxy replay [options] <set>  Answer an unmodified client from a cassette set, with no server
+  proxy gateway [options]  Keep one phone proxy endpoint across capture runs
+  proxy mode <record|replay|pass-through>  Select the gateway route for new connections
   proxy restore [options]  Recover device settings after an interrupted Mimic run
   proxy check [options] <set> --addr <host:port>  Check a server against what a recorded client and its reference said
   help [command]              display help for command
@@ -6096,7 +6108,7 @@ wf mimic proxy record --set /tmp/t3-open-chat --upstream http://127.0.0.1:18498 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf mimic proxy record [options] --set <dir> (--upstream <url> | --allow-host <host,...> --ca-out <file>)
+Usage: wf mimic proxy record [options] (--set <dir> | --run-root <dir>) (--upstream <url> | --allow-host <host,...>)
 
 Record a client against the server it is configured for, as a cassette set a
 replay can answer from. The proxy is the same loopback reverse proxy as
@@ -6177,9 +6189,19 @@ proxy service.
 With --client-ip, the explicit listener accepts only that peer and refuses
 hosts outside --allow-host. Bind a specific private or link-local address
 with --listen and configure the phone's proxy manually.
+Use --ca-name to keep the phone's CA in private Mac state across runs.
+Install and trust its public certificate once, then reuse the same name.
+For a fixed phone endpoint with direct forwarding outside the selected
+hosts, put `wf mimic proxy gateway` in front of this loopback recorder.
+For unattended restarts, give the recorder an existing private directory
+with --run-root. Every launch creates a separate cassette, live trace and,
+for explicit capture, public CA file under it. A stable --ready file points
+to the current cassette and trace. With --set, explicit capture still needs
+--ca-out.
 
 Options:
   --set <dir>             the cassette set to write
+  --run-root <dir>        create separate private recording paths on each launch
   --upstream <url>        the server to record (http://127.0.0.1:<port>)
   --upstream-source <IP> bind outgoing connections to this loopback address
   --allow-host <host[:port]>,...  be an explicit proxy, and read these hosts only
@@ -6188,6 +6210,7 @@ Options:
   --client-ip <IPv4>     restrict a private explicit listener to one phone IP
   --allow-host-proxy     allow the Mac proxy change on a developer Mac
   --ca-out <file>         with --allow-host: where the test CA's certificate is written
+  --ca-name <name>       with --client-ip: reuse a Mac-local CA across record and replay
   --upstream-ca <pem>     with --allow-host: one more CA a real server's certificate may chain to
   --listen <addr>         where to listen (default 127.0.0.1:0)
   --preset default|t3     the rules a new set gets (default: ids and times;
@@ -6297,6 +6320,7 @@ proxy service.
 With --client-ip, the explicit listener accepts only that peer and refuses
 hosts outside --allow-host. Bind a specific private or link-local address
 with --listen and configure the phone's proxy manually.
+Use the same --ca-name as the recording to keep the phone's existing trust.
 
 Options:
   --listen <addr>         where to listen (default 127.0.0.1:0)
@@ -6309,6 +6333,7 @@ Options:
   --client-ip <IPv4>     restrict a private explicit listener to one phone IP
   --allow-host-proxy     allow the Mac proxy change on a developer Mac
   --ca-out <file>         with --allow-host: where the test CA's certificate is written
+  --ca-name <name>       with --client-ip: reuse a Mac-local CA across record and replay
   --mask <value>=<stand-in>,...  more values of this machine, as given to the record
   --reply-path <fixture-path>=<local-path>,...  restore selected paths in WebSocket JSON replies
   --suite <name>          write $WF_TEST_OUTPUT_DIR/<name>/report.json
@@ -6323,6 +6348,53 @@ Exit 0 every request had a recording, 1 a mismatch, 2 a usage or environment err
 ```
 
 </details>
+
+### `wf mimic proxy gateway`
+
+Keep one phone proxy endpoint across capture runs.
+
+```text
+Usage: wf mimic proxy gateway --listen <Mac IPv4:port> --client-ip <phone IPv4>
+                             --allow-host <host[:port],...> --recorder <loopback:port>
+                             [--replay <loopback:port>] [--mode-file <file>] [--ready <file>]
+
+Set the phone's Wi-Fi proxy to the gateway address once. Keep the gateway
+and recorder running across fuzzer jobs. In record mode, connections go
+directly to public destinations when the recorder is down. While it is up,
+only new connections to the selected hosts go to the recorder. Other
+HTTPS traffic remains encrypted end to end. The gateway writes no traffic
+files and does not change the phone's network settings.
+
+Run a capture on the named loopback address, with the same hosts and
+`--client-ip 127.0.0.1` for an IPv4 loopback recorder. Use the existing
+`--ca-name` and trusted profile. The trace is written during capture, and
+stopping the recorder seals the replayable cassette.
+
+Initialize a private --mode-file with `wf mimic proxy mode record --mode-file <file>`.
+Use the same command with `pass-through` to skip interception or `replay`
+to route the selected hosts to the dedicated replay endpoint. If that
+endpoint is down, replay requests fail without reaching the origin.
+Switching modes closes connections to the selected hosts so they reconnect
+through the new route. For isolated verification of zero upstream
+connections use the offline replay listener directly.
+
+The Mac must be awake and reachable at the configured Wi-Fi address.
+```
+
+### `wf mimic proxy mode`
+
+Select the gateway route for new connections.
+
+```text
+Usage: wf mimic proxy mode <record|replay|pass-through> --mode-file <file>
+
+Set the mode for the gateway listening on the phone's configured endpoint.
+Point the gateway at the same file. Changing the mode reconnects selected
+hosts through the new route. Other connections continue uninterrupted.
+Record forwards the selected hosts to the recorder when it is running.
+Replay forwards those hosts to the replay listener and never falls back
+to the origin. Pass-through sends traffic directly without interception.
+```
 
 ### `wf mimic proxy restore`
 

@@ -969,7 +969,9 @@ fn the_pre_push_hook_runs_the_sandbox_stages_and_the_agent_cannot_skip_it() {
 
     // Then, while a pre-push section exists (the owner removed it on 9 Nov 2026 while the hosted CI takes over), it runs `wf check --pushed` with git's ref lines on stdin, and `git push --no-verify` is denied
     assert!(section.is_empty() || (section.contains("run: wf check --pushed") && section.contains("use_stdin: true")), "{section}");
-    assert!(deny.contains(r#""args_sequential": ["^push$"], "args_any_of": ["^--no-verify$"]"#), "git push --no-verify is not denied");
+    let rules: Value = serde_json::from_str(&deny).unwrap();
+    let denies_push_no_verify = rules.as_object().unwrap().values().filter_map(Value::as_array).flatten().any(|r| r["command"] == "git" && r["args_sequential"] == serde_json::json!(["^push$"]) && r["args_any_of"] == serde_json::json!(["^--no-verify$"]));
+    assert!(denies_push_no_verify, "git push --no-verify is not denied");
 }
 
 #[test]

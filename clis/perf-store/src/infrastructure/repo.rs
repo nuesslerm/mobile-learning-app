@@ -3,7 +3,7 @@ use sea_orm_migration::MigratorTrait;
 
 use super::entities::{perf_frames, perf_profile, perf_regression, perf_resources, perf_run, perf_span};
 use super::migrations::Migrator;
-use crate::application::ports::{FrameQuery, MetricPoint, PerfReader, PerfReport, PerfWriter, ProfilePoint, SeriesCount, StoreError};
+use crate::application::ports::{FrameQuery, JourneyKey, MetricPoint, PerfReader, PerfReport, PerfWriter, ProfilePoint, SeriesCount, StoreError};
 use crate::domain::records::{PerfRun, Regression};
 
 fn backend(e: DbErr) -> StoreError {
@@ -101,14 +101,15 @@ impl PerfReader for SqlitePerfStore {
     }
 
     async fn recent(&self, platform: &str, journey: &str, limit: u64) -> Result<Vec<PerfRun>, StoreError> {
-        let rows = perf_run::Entity::find()
+        let mut select = perf_run::Entity::find()
             .filter(perf_run::Column::Platform.eq(platform))
             .filter(perf_run::Column::Journey.eq(journey))
             .order_by_desc(perf_run::Column::RecordedAt)
-            .limit(limit)
-            .all(&self.db)
-            .await
-            .map_err(backend)?;
+            .order_by_desc(perf_run::Column::Id);
+        if limit > 0 {
+            select = select.limit(limit);
+        }
+        let rows = select.all(&self.db).await.map_err(backend)?;
         Ok(rows.into_iter().map(Into::into).collect())
     }
 
@@ -220,6 +221,12 @@ impl PerfReader for SqlitePerfStore {
             out.push(self.report_of(run).await?);
         }
         Ok(out)
+    }
+
+    async fn journeys(&self) -> Result<Vec<JourneyKey>, StoreError> {
+        let runs = perf_run::Entity::find().all(&self.db).await.map_err(backend)?;
+        let keys: std::collections::BTreeSet<JourneyKey> = runs.into_iter().map(|r| JourneyKey { platform: r.platform, journey: r.journey }).collect();
+        Ok(keys.into_iter().collect())
     }
 
     async fn series_counts(&self) -> Result<Vec<SeriesCount>, StoreError> {

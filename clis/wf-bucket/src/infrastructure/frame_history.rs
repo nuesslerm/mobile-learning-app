@@ -2,7 +2,8 @@
 //! gives the synchronous callers of `wf` one blocking door to the async port.
 use super::ci_db;
 pub use perf_store::application::ports::{FrameQuery, MetricPoint, PerfReport, ProfilePoint, SeriesCount};
-pub use perf_store::domain::records::{FrameSeries, MetricSeries, PerfRun, ProfileSample};
+pub use perf_store::application::report::{self as report_model, BaselineChoice, JourneyReport, ReportRequest};
+pub use perf_store::domain::records::{FrameSeries, MetricSeries, PerfRun, ProfileSample, Regression};
 use perf_store::application::ports::{PerfReader, PerfWriter, StoreError};
 use perf_store::infrastructure::repo::SqlitePerfStore;
 use serde_json::Value;
@@ -210,6 +211,20 @@ pub fn merge_profile(path: &Path, run: PerfRun, samples: Vec<ProfileSample>) -> 
         report.profile.extend(samples.iter().cloned());
         store.write(&report).await
     })
+}
+
+/// Builds the reports `request` selects and stores the regressions they found, so the dashboard reads them.
+pub fn build_reports(path: &Path, request: &ReportRequest) -> Result<Vec<JourneyReport>, String> {
+    with_store(path, async |store| {
+        let reports = report_model::build(store, request).await?;
+        let found: Vec<Regression> = reports.iter().flat_map(|r| r.regressions.clone()).collect();
+        store.write_regressions(&found).await?;
+        Ok(reports)
+    })
+}
+
+pub fn regressions(path: &Path, run_id: &str) -> Result<Vec<Regression>, String> {
+    with_store(path, async |store| store.regressions(run_id).await)
 }
 
 pub fn profile_summaries(path: &Path, platform: &str, limit: u64) -> Result<Vec<ProfilePoint>, String> {

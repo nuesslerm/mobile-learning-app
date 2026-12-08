@@ -436,7 +436,7 @@ fn the_repos_android_tests_run_against_the_update_and_the_browser_ones_against_t
     for platform in ["android", "ios"] {
         assert_eq!(names(platform, "update", true), ["leetcode-native", "rca-native", "tamil-native"], "{rows:?}");
     }
-    assert_eq!(names("android", "update", false), ["stop-probe"], "{rows:?}");
+    assert_eq!(names("android", "update", false), ["agent-dock-android", "console-sheet-android", "editor-highlight", "stop-probe"], "{rows:?}");
     assert!(rows.iter().all(|r| r.2 != "metro"), "a test is still against the dev Metro: {rows:?}");
     assert!(rows.contains(&("debugger-probe", "browser", "export", false)) && !rows.iter().any(|r| r.0 == "debugger-probe" && r.1 == "android"), "{rows:?}");
     assert!(!rows.iter().any(|r| r.0 == "metro-smoke"), "the Metro smoke is retired: {rows:?}");
