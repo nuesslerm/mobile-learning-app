@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { CODING_AGENT_OVERRIDES } from '../../di/CodingAgentContainer';
 import { agentDock } from '../../state/agentDock';
+import { reportChatActivity } from '../../state/dockActivity';
 import { useThreadShellStore } from '../../state/threadShellStore';
 import { SkinHarness } from '../../testing/SkinHarness';
 import { createFixturePorts } from '../../testing/fixturePorts';
@@ -29,6 +30,7 @@ const render = () => app.render('/coding-agent', { overrides: { [CODING_AGENT_OV
 afterEach(() =>
   act(() => {
     agentDock.reset();
+    reportChatActivity('chat-1', null);
     useThreadShellStore.setState({ threads: [] });
   })
 );
@@ -90,5 +92,19 @@ describe('The agent dock', () => {
     setThreads([{ title: 'Broke', latestTurn: null, session: { status: 'error' } }]);
     await waitFor(() => expect(screen.getByTestId('AgentPill').textContent).toContain('Needs you'));
     expect(screen.queryByTestId('AgentGlow')).toBeNull();
+  });
+
+  it('Given a desktop chat that waits on an approval, when the dock shows, then the pill says Needs you with no glow', async () => {
+    await render();
+    act(() => reportChatActivity('chat-1', { title: 'Deploy', needsYou: true }));
+    await waitFor(() => expect(screen.getByTestId('AgentPill').textContent).toContain('Needs you'));
+    expect(screen.queryByTestId('AgentGlow')).toBeNull();
+  });
+
+  it('Given a desktop chat that is mid-turn, when the dock shows, then the pill carries its title and the glow is drawn', async () => {
+    await render();
+    act(() => reportChatActivity('chat-1', { title: 'New thread', needsYou: false }));
+    await waitFor(() => expect(screen.getByTestId('AgentPill').textContent).toContain('New thread'));
+    expect(screen.getByTestId('AgentGlow')).toBeTruthy();
   });
 });

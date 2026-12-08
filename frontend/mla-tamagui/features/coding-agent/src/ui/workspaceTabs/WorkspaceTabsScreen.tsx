@@ -94,7 +94,7 @@ export function WorkspaceTabsScreen({
       await run({ action: 'select', id: null });
       nav.replace(chatRoute(next, name, checkout));
     } catch (cause) {
-      Logger.withError(cause).warn('coding_agent.workspace_start_agent_failed');
+      Logger.withError(cause).withMetadata({ reason: cause instanceof Error ? cause.message : String(cause) }).warn('coding_agent.workspace_start_agent_failed');
       setAgentError('Could not start ' + agent.name + ' in this checkout.');
     }
   };
