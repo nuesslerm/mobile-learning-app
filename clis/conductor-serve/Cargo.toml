@@ -28,7 +28,7 @@ agent-api-workspace = { workspace = true }
 axum = { version = "0.8", features = ["ws"] }
 cli-http = { path = "../http" }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
-rusqlite = { version = "0.37", features = ["bundled"] }
+sqlx = { workspace = true }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "sync", "time"] }

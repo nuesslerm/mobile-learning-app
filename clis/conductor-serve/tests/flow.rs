@@ -1055,8 +1055,14 @@ fn given_a_pending_tool_approval_when_reopening_the_gateway_then_the_request_kee
     store.track(&track).unwrap();
     let frame = store.open_request(&track, 3, "approval", "toolApproval", &request).unwrap().unwrap();
     drop(store);
-    rusqlite::Connection::open(&path).unwrap()
-        .execute("ALTER TABLE approvals DROP COLUMN method", []).unwrap();
+    {
+        use sqlx::{ConnectOptions, Executor};
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        rt.block_on(async {
+            let mut db = sqlx::sqlite::SqliteConnectOptions::new().filename(&path).connect().await.unwrap();
+            db.execute("ALTER TABLE approvals DROP COLUMN method").await.unwrap();
+        });
+    }
 
     let mut store = Store::open(&path).unwrap();
     assert_eq!(store.cursor("chat").unwrap(), 3);

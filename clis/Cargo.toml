@@ -8,6 +8,7 @@ agent-api-client = { path = "../libraries/agent-api/agent-api-client" }
 agent-api-proto = { path = "../libraries/agent-api/agent-api-proto" }
 agent-api-workspace = { path = "../libraries/agent-api/agent-api-workspace" }
 exec-testkit = { path = "../libraries/agent-api/exec-testkit" }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite"] }
 
 # Line tables keep panics and backtraces readable; full debuginfo made the flow test binary 114 MB, and each wf crate adds one.
 [profile.dev]
