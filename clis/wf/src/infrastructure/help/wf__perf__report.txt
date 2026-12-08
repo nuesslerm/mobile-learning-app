@@ -1,4 +1,4 @@
-Usage: wf perf report [--run <ci-run-id> | --journey <name> --platform <ios|android|react|...>] [--baseline <perf-run-id|previous|main>] [--threshold <pct>] [--trend <n>] [--json]
+Usage: wf perf report [--run <ci-run-id> | --journey <name> --platform <ios|android|react|...>] [--baseline <perf-run-id|previous|main>] [--threshold <pct>] [--trend <n>] [--out <path>] [--json]
 
 What the recorded measurements say, for an agent to optimise from and to see
 progress over time. By default it reports the newest run of each journey on
@@ -12,6 +12,10 @@ for every metric. --trend sets the points kept per metric (default 10). The
 regressions are also stored in the database, where the dashboard and
 `wf perf history` read them. Reads clis/app-bench/history.sqlite, or
 WF_PERFORMANCE_DB when set. Exits 2 when nothing matches.
+
+--out <path> also writes the JSON document to that file (parent directories
+are created, the file is replaced atomically), whatever the print mode is; the
+CI Pages job uses it to publish perf/report.json for the perf dashboard.
 
 With --json it prints one document: { schema: 1, generatedAt, source, summary:
 { regressed, improved, same }, reports: [{ journey, platform, run, frames,

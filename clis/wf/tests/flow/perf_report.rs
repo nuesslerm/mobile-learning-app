@@ -141,3 +141,30 @@ fn given_an_unknown_baseline_when_reported_then_it_names_the_run_and_exits_two()
     assert_eq!(run.exit_code, 2);
     assert!(json_of(&run)["error"].as_str().unwrap().contains("baseline run nope is not in the database"));
 }
+
+#[test]
+fn given_an_out_path_when_reported_then_the_file_holds_the_same_document_the_run_prints() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = tmp.path().join("history.sqlite");
+    seed(tmp.path(), &db, &[("aaa", "2026-12-01T10:00:00Z", 10.0, "11"), ("bbb", "2026-12-02T10:00:00Z", 20.0, "12")]);
+    let out = tmp.path().join("site/perf/report.json");
+
+    let run = run_wf(&["perf", "report", "--out", out.to_str().unwrap(), "--json"], &opts(&db));
+
+    assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+    let written: Value = serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap();
+    assert_eq!(written, json_of(&run));
+    assert_eq!(written["summary"]["regressed"].as_i64(), Some(1));
+    assert!(!out.with_extension("json.tmp").exists());
+}
+
+#[test]
+fn given_no_data_when_reported_with_out_then_no_file_is_written() {
+    let tmp = tempfile::tempdir().unwrap();
+    let out = tmp.path().join("report.json");
+
+    let run = run_wf(&["perf", "report", "--out", out.to_str().unwrap()], &opts(&tmp.path().join("none.sqlite")));
+
+    assert_eq!(run.exit_code, 2);
+    assert!(!out.exists());
+}

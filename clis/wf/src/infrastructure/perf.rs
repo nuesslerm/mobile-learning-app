@@ -52,7 +52,7 @@ fn history(args: &[String]) -> Option<i32> {
 }
 
 const REPORT_OPTIONS: Spec = Spec {
-    values: &["run", "journey", "platform", "baseline", "threshold", "trend"],
+    values: &["run", "journey", "platform", "baseline", "threshold", "trend", "out"],
     positional: Positional::None,
     ..Spec::NONE
 };
@@ -93,7 +93,13 @@ fn report(args: &[String]) -> Option<i32> {
         let generated_at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         let document = frame_history::report_model::document(&path.display().to_string(), generated_at, reports);
         let text = report_text(&document);
-        Ok((serde_json::to_value(&document).map_err(|e| e.to_string())?, text))
+        let value = serde_json::to_value(&document).map_err(|e| e.to_string())?;
+        if let Some(out) = parsed.val("out") {
+            let mut file = json!({ "ok": true });
+            file.as_object_mut().into_iter().for_each(|o| o.extend(value.as_object().cloned().unwrap_or_default()));
+            write_atomically(std::path::Path::new(out), &file.to_string())?;
+        }
+        Ok((value, text))
     };
     Some(match outcome() {
         Ok((document, text)) => {
@@ -108,6 +114,16 @@ fn report(args: &[String]) -> Option<i32> {
             2
         }
     })
+}
+
+fn write_atomically(path: &std::path::Path, text: &str) -> Result<(), String> {
+    let io = |p: &std::path::Path, e: std::io::Error| format!("cannot write {}: {e}", p.display());
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent).map_err(|e| io(parent, e))?;
+    }
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, text).map_err(|e| io(&tmp, e))?;
+    std::fs::rename(&tmp, path).map_err(|e| io(path, e))
 }
 
 fn report_text(document: &wf_bucket::frame_history::report_model::PerfReportDocument) -> String {

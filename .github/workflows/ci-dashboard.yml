@@ -52,6 +52,14 @@ jobs:
           wf ci db dashboard > "$RUNNER_TEMP/metrics.v1.json"
           jq -e '.ok and .schemaVersion == 1' "$RUNNER_TEMP/metrics.v1.json"
           cp "$RUNNER_TEMP/metrics.v1.json" frontend/ci-dashboard/dist/
+      - name: Export the perf report
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          wf perf history --sync
+          wf perf report --out frontend/ci-dashboard/dist/perf/report.json --json > /dev/null
+          jq -e '.ok and .schema == 1' frontend/ci-dashboard/dist/perf/report.json
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         id: azure
         continue-on-error: true

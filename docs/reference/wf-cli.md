@@ -3838,8 +3838,10 @@ sqlite3 clis/app-bench/history.sqlite 'SELECT SOURCE, PLATFORM, JOURNEY, RECORDE
 One call that says what the recorded measurements show, so an agent can optimise from it and see progress over time. Each run is compared with `--baseline` (`previous`, the run before it measured the same way; `main`, the newest earlier hosted run measured the same way; or a perf run id), and every metric that moved more than `--threshold` percent is `regressed` or `improved`. The regressions are stored through `perf-store` as well, so the dashboard reads them. Exits 2 when nothing matches.
 
 ```text
-wf perf report [--run <ci-run-id> | --journey <name> --platform <ios|android|react|...>] [--baseline <perf-run-id|previous|main>] [--threshold <pct>] [--trend <n>] [--json]
+wf perf report [--run <ci-run-id> | --journey <name> --platform <ios|android|react|...>] [--baseline <perf-run-id|previous|main>] [--threshold <pct>] [--trend <n>] [--out <path>] [--json]
 ```
+
+`--out <path>` also writes the JSON document to that file (parent directories are created, the file is replaced atomically), whatever the print mode is. The CI Pages job writes `perf/report.json` this way for the perf dashboard.
 
 `--json` prints one document: `schema` (1), `generatedAt` (epoch seconds), `source` (the database path), `summary` (`regressed`, `improved`, `same`) and `reports`, one per journey and platform with `run`, `frames` (with its `metrics` series), `profile` (screen and interaction summaries), `resources`, `spans` (flattened depth first, each with a `depth`), `baseline`, `regressions` (`metric`, `baseline`, `value`, `delta_pct`, `verdict`) and `trend` (metric to its newest `--trend` points `run_id`, `sha`, `recorded_at`, `value`, oldest first). The types are in `clis/perf-store/bindings/`.
 

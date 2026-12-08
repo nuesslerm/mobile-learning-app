@@ -15,7 +15,7 @@ export const DASHBOARDS_OVERRIDES = overrideKey<DashboardsPorts>('dashboards');
 export function createDefaultPorts(overrides: Partial<DashboardsPorts> = {}): DashboardsPorts {
   return {
     reportingGateway: tracedPort(overrides.reportingGateway ?? createHttpReportingGateway(appConfig.reportingBaseUrl), 'reporting_gateway'),
-    perfGateway: tracedPort(overrides.perfGateway ?? createHttpPerfGateway(appConfig.reportingBaseUrl), 'perf_gateway'),
+    perfGateway: tracedPort(overrides.perfGateway ?? createHttpPerfGateway(appConfig.perfReportUrl), 'perf_gateway'),
   };
 }
 

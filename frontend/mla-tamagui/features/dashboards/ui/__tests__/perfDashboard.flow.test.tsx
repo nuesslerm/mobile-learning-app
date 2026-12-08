@@ -109,7 +109,7 @@ describe('Perf dashboard flow (fixture gateway, no network)', () => {
     expect(screen.getByTestId('PerfJourneyChip-tamil-writing')).toBeTruthy();
   });
 
-  it('given no reporting URL, when the screen renders, then it says the service is not configured', async () => {
+  it('given no perf report URL, when the screen renders, then it says the report is not configured', async () => {
     await app.render('/dashboards/perf', { overrides: { dashboards: { perfGateway: createHttpPerfGateway(undefined) } } });
 
     await waitFor(() => expect(screen.getByTestId('PerfDashboardScreen-NotConfigured')).toBeTruthy());
@@ -117,8 +117,21 @@ describe('Perf dashboard flow (fixture gateway, no network)', () => {
     expect(screen.queryByTestId('PerfSummaryTiles')).toBeNull();
   });
 
+  it('given a perf report URL, when the screen renders, then that exact URL is fetched and the report shows', async () => {
+    const urls: string[] = [];
+    const served = createHttpPerfGateway('http://perf.test/perf/report.json', async (url) => {
+      urls.push(url);
+      return new Response(JSON.stringify(fixture), { status: 200 });
+    });
+    await app.render('/dashboards/perf', { overrides: { dashboards: { perfGateway: served } } });
+
+    await waitFor(() => expect(screen.getByTestId('PerfSummaryTiles')).toBeTruthy());
+
+    expect(urls).toEqual(['http://perf.test/perf/report.json']);
+  });
+
   it('given a server error, when the screen renders, then it shows the unreachable reason', async () => {
-    const failing = createHttpPerfGateway('http://reporting.test', async () => new Response('boom', { status: 500 }));
+    const failing = createHttpPerfGateway('http://perf.test/perf/report.json', async () => new Response('boom', { status: 500 }));
     await app.render('/dashboards/perf', { overrides: { dashboards: { perfGateway: failing } } });
 
     await waitFor(() => expect(screen.getByTestId('PerfDashboardScreen-Unreachable')).toBeTruthy());
@@ -127,7 +140,7 @@ describe('Perf dashboard flow (fixture gateway, no network)', () => {
   });
 
   it('given a body the schema rejects, when the screen renders, then it shows the unreachable state', async () => {
-    const bad = createHttpPerfGateway('http://reporting.test', async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    const bad = createHttpPerfGateway('http://perf.test/perf/report.json', async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
     await app.render('/dashboards/perf', { overrides: { dashboards: { perfGateway: bad } } });
 
     await waitFor(() => expect(screen.getByTestId('PerfDashboardScreen-Unreachable').textContent).toContain('schema_failed'));
