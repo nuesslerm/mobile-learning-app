@@ -1,5 +1,8 @@
 import { Logger } from '@lib/logging';
 
+import { t3Working } from '../domain/t3Activity';
+import { reportChatWorking } from './dockActivity';
+
 import type { Pairing } from '../domain/mobile';
 import {
   RcaUnavailable,
@@ -75,6 +78,7 @@ export function createT3ConversationStore(
         if (!isCurrent()) return;
         session.failures = 0;
         publish({ snapshot, connected: true, offline: false, error: '' });
+        reportChatWorking(threadId, t3Working(snapshot) ? snapshot.thread.title : null);
       }, disconnected, checkoutId, session.controller.signal);
       if (!isCurrent()) {
         connection.close();
@@ -93,6 +97,7 @@ export function createT3ConversationStore(
     const current = binding;
     binding = null;
     state = { ...state, connected: false, conversation: undefined };
+    if (threadId) reportChatWorking(threadId, null);
     if (!current) return;
     clearTimeout(current.timer);
     current.controller.abort();

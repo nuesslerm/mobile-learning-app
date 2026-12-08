@@ -22,3 +22,10 @@ export function deriveDockStatus(threads: readonly ThreadLike[]): DockStatus {
   if (running.length > 0) return { kind: 'working', count: running.length, title: running[0]!.title };
   return { kind: 'idle' };
 }
+
+/** The pill with the desktop chats that are mid-turn counted in: a run that needs you still comes first. */
+export function withWorkingChats(status: DockStatus, titles: readonly string[]): DockStatus {
+  if (status.kind === 'needs-you' || titles.length === 0) return status;
+  if (status.kind === 'working') return { ...status, count: status.count + titles.length };
+  return { kind: 'working', count: titles.length, title: titles[0]! };
+}
