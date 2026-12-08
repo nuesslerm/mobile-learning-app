@@ -38,6 +38,16 @@ describe('the top-left control of a screen header', () => {
     expect(actions).toEqual(['OPEN_DRAWER']);
   });
 
+  it('given a root screen under the drawer that passes its own back handler, when it renders, then the drawer button still shows and the handler is not used', () => {
+    const actions: string[] = [];
+    let backs = 0;
+    renderHeader({ drawer: true, depth: 0, onBack: () => (backs += 1) }, actions);
+    expect(screen.queryByLabelText('Go back')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Open menu'));
+    expect(actions).toEqual(['OPEN_DRAWER']);
+    expect(backs).toBe(0);
+  });
+
   it('given a screen with a screen below it, when it renders, then the back arrow shows and there is no drawer button', () => {
     let backs = 0;
     renderHeader({ drawer: true, depth: 1, onBack: () => (backs += 1) });

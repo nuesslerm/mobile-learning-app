@@ -4,8 +4,7 @@ import { useCallback, useMemo } from 'react';
 
 type Nav = {
   getParent?: () => Nav | undefined;
-  getState?: () => { type?: string } | undefined;
-  canGoBack?: () => boolean;
+  getState?: () => { type?: string; index?: number } | undefined;
   dispatch: (action: { type: string }) => void;
 };
 
@@ -14,11 +13,19 @@ function drawerAbove(start: Nav | undefined): Nav | undefined {
   return undefined;
 }
 
+function stackIndex(start: Nav | undefined): number {
+  for (let nav = start; nav; nav = nav.getParent?.()) {
+    const state = nav.getState?.();
+    if (state?.type === 'stack') return state.index ?? 0;
+  }
+  return 0;
+}
+
 /** A screen with nothing to go back to and a drawer above it gets the drawer button in the top left; a screen that can go back keeps its back arrow. */
 export function useLeadingControl<P extends Pick<ScreenHeaderProps, 'onBack' | 'leading'>>(props: P): P {
   const navigation = useNavigation() as unknown as Nav;
-  const drawer = props.onBack ? undefined : drawerAbove(navigation);
-  const root = drawer !== undefined && navigation.canGoBack?.() !== true;
+  const drawer = drawerAbove(navigation);
+  const root = drawer !== undefined && stackIndex(navigation) === 0;
   const open = useCallback(() => drawer?.dispatch({ type: 'OPEN_DRAWER' }), [drawer]);
   return useMemo(() => (root ? { ...props, leading: 'drawer' as const, onBack: open } : props), [root, props, open]);
 }
