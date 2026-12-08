@@ -1,3 +1,4 @@
+import { impactAsync, ImpactFeedbackStyle } from 'expo-haptics';
 import { useSyncExternalStore } from 'react';
 import { BackHandler, Platform } from 'react-native';
 
@@ -25,6 +26,8 @@ const getState = () => state;
 let backSubscription: { remove: () => void } | null = null;
 
 function show(open: boolean) {
+  // a tick when the layer changes state, never on a repeated call
+  if (open !== state.open) void impactAsync(ImpactFeedbackStyle.Light).catch(() => undefined);
   if (open && Platform.OS === 'android' && !backSubscription) {
     backSubscription = BackHandler.addEventListener('hardwareBackPress', () => {
       agentDock.close();

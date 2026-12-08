@@ -78,9 +78,7 @@ export function AgentDock({ children }: { children: ReactNode }) {
             </MemoryAgentNavProvider>
           </CodingAgentContainer>
           <GestureDetector gesture={push}>
-            <View style={[styles.handleArea, { height: insets.top + 24 }]} testID="AgentLayerHandle">
-              <View style={styles.handle} />
-            </View>
+            <View style={[styles.handleArea, { height: insets.top + 24 }]} testID="AgentLayerHandle" />
           </GestureDetector>
         </Animated.View>
       ) : null}
@@ -118,8 +116,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 22,
     backgroundColor: '#0f1115',
   },
-  handleArea: { position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 6 },
-  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(128,128,128,0.6)' },
+  handleArea: { position: 'absolute', top: 0, left: 0, right: 0 },
   pill: {
     position: 'absolute',
     alignSelf: 'center',
