@@ -16,14 +16,14 @@
     "./dev-runtime-config.json": "./dev-runtime-config.json"
   },
   "dependencies": {
-    "@expo/ui": "~58.0.29",
+    "@expo/ui": "~58.1.0",
     "@lib/logging": "workspace:*",
     "zod": "^4.4.3"
   },
   "devDependencies": {
     "@typescript/native": "catalog:",
     "dependency-cruiser": "^17.4.3",
-    "expo-router": "~58.0.32"
+    "expo-router": "~58.0.34"
   },
   "peerDependencies": {
     "typescript": "catalog:",

@@ -22,7 +22,7 @@
     "zustand": "^5.0.14"
   },
   "peerDependencies": {
-    "expo-router": "~58.0.32",
+    "expo-router": "~58.0.34",
     "react": "catalog:",
     "react-native": "catalog:"
   },
@@ -31,7 +31,7 @@
     "@types/react": "catalog:",
     "@typescript/native": "catalog:",
     "dependency-cruiser": "^17.4.3",
-    "expo-router": "~58.0.32",
+    "expo-router": "~58.0.34",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
