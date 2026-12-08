@@ -137,9 +137,12 @@ config.resolver.resolveRequest = (context: ResolutionContext, moduleName: string
     };
   }
   if (moduleName === '@lib/skin/ui' || moduleName === '@lib/skin/layout') {
+    const orca = process.env.EXPO_PUBLIC_SKIN === 'orca';
     const target = multiSkin
       ? `@feature/shell/${moduleName === '@lib/skin/ui' ? 'multiUi' : 'multiLayout'}`
-      : moduleName.replace('@lib/skin', `@lib/${process.env.EXPO_PUBLIC_SKIN === 'orca' ? 'orca' : 'tamagui'}-skin`);
+      : moduleName === '@lib/skin/ui'
+        ? `@feature/shell/single${orca ? 'Orca' : 'Tamagui'}Ui`
+        : moduleName.replace('@lib/skin', `@lib/${orca ? 'orca' : 'tamagui'}-skin`);
     return context.resolveRequest(
       { ...context, originModulePath: path.join(__dirname, 'package.json') },
       target,

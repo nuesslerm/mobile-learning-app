@@ -1,16 +1,12 @@
-import type { ComponentProps } from 'react';
-
 import { resolveBootSkin } from './bootSkin';
 import { SKIN_BUNDLES } from './labSkins';
-import { useDrawerOpener, useLeadingControl } from './useLeadingControl';
+import { withLeading } from './leadingUi';
 
 const ui = SKIN_BUNDLES![resolveBootSkin()].ui;
 
 export const skinName = ui.skinName;
 export const skin = ui.skin;
-export function useScreenHeaderOptions(props: Parameters<typeof ui.useScreenHeaderOptions>[0]) {
-  return ui.useScreenHeaderOptions(useLeadingControl(props));
-}
+export const { ScreenHeader, useScreenHeaderOptions, HomeTabHeader } = withLeading(ui);
 export const useThemeMode = ui.useThemeMode;
 export const useNativeHeaderHeight = ui.useNativeHeaderHeight;
 export const useReducedMotion = ui.useReducedMotion;
@@ -45,10 +41,6 @@ export const HomeSettingsScreen = ui.HomeSettingsScreen;
 export const HomeSettingsNote = ui.HomeSettingsNote;
 export const HomeSurface = ui.HomeSurface;
 export const HomeTabBar = ui.HomeTabBar;
-export function HomeTabHeader(props: ComponentProps<typeof ui.HomeTabHeader>) {
-  const onMenu = useDrawerOpener();
-  return <ui.HomeTabHeader {...props} onMenu={props.onMenu ?? onMenu} />;
-}
 export const HomeEmptyState = ui.HomeEmptyState;
 export const HomeAgentSection = ui.HomeAgentSection;
 export const HomeSearchField = ui.HomeSearchField;
@@ -106,9 +98,6 @@ export const SheetPager = ui.SheetPager;
 export const AlertDialog = ui.AlertDialog;
 export const PromptDialog = ui.PromptDialog;
 export const ContentDialog = ui.ContentDialog;
-export function ScreenHeader(props: ComponentProps<typeof ui.ScreenHeader>) {
-  return <ui.ScreenHeader {...useLeadingControl(props)} />;
-}
 export const ScreenScroll = ui.ScreenScroll;
 export const CollapsingHeader = ui.CollapsingHeader;
 export const GlassFill = ui.GlassFill;

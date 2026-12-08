@@ -14,7 +14,9 @@
     "./labSkins": "./src/ui/skin/labSkins.ts",
     "./multiUi": "./src/ui/skin/multiUi.tsx",
     "./multiLayout": "./src/ui/skin/multiLayout.tsx",
-    "./routes/*": "./src/routes/*.tsx"
+    "./routes/*": "./src/routes/*.tsx",
+    "./singleTamaguiUi": "./src/ui/skin/singleTamaguiUi.tsx",
+    "./singleOrcaUi": "./src/ui/skin/singleOrcaUi.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

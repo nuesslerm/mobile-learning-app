@@ -4,6 +4,7 @@ import { createContext, type Context } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { HomeTabHeader, ScreenHeader } from '@feature/shell/multiUi';
+import * as production from '@feature/shell/singleTamaguiUi';
 
 type FlowGlobals = {
   __flowRouter: { stackDepth?: number };
@@ -79,5 +80,19 @@ describe('the top-left control of a screen header', () => {
     flow.__flowRouter.stackDepth = 0;
     renderScreen(<HomeTabHeader title="Feed" />);
     expect(screen.queryByLabelText('Open menu')).toBeNull();
+  });
+
+  it('given the production build, which has no skin switch, when a root screen under the drawer renders its header, then the drawer button shows there too', () => {
+    const actions: string[] = [];
+    flow.__flowRouter.stackDepth = 0;
+    const Provider = (flow.__flowDrawerNavigation ?? createContext(undefined)).Provider;
+    renderScreen(
+      <Provider value={drawerNav(actions)}>
+        <production.ScreenHeader title="Screen" testID="Hdr" onBack={() => undefined} />
+      </Provider>
+    );
+    expect(screen.queryByLabelText('Go back')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Open menu'));
+    expect(actions).toEqual(['OPEN_DRAWER']);
   });
 });
