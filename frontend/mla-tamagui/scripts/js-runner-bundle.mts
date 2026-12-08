@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Builds what the on-device JavaScript runner loads: jsPage.src.ts compiled by esbuild (with the worker prelude defined in it, see
-// js-runner-build.mjs) into the string jsPage.ts exports, which the hidden WebView runs. Generated, so it is rebuilt here, never edited by hand.
-// Usage: node scripts/js-runner-bundle.mjs [--check] (the package scripts build:js-runner and check:js-runner); prints one JSON line
+// js-runner-build.mts) into the string jsPage.ts exports, which the hidden WebView runs. Generated, so it is rebuilt here, never edited by hand.
+// Usage: node scripts/js-runner-bundle.mts [--check] (the package scripts build:js-runner and check:js-runner); prints one JSON line
 // {fresh, written, bytes} and, with --check, exits 1 when the committed page is stale.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { buildPage, buildPrelude } from './js-runner-build.mjs';
+import { buildPage, buildPrelude } from './js-runner-build.mts';
 
 const appDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUTPUT = 'features/leetcode/data/javascript/jsPage.ts';

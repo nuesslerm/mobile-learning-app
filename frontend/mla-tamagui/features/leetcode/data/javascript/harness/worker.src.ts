@@ -1,4 +1,4 @@
-// The harness that runs inside the worker. scripts/js-runner-build.mjs compiles it to one line, the prelude, and
+// The harness that runs inside the worker. scripts/js-runner-build.mts compiles it to one line, the prelude, and
 // workerSource.ts puts that line in front of the learner's code: the worker's script is the learner's own, so its top-level
 // var, function and class are the worker's globals and its line numbers are exact.
 import { createCapture, createConsole, createProcess } from './capture';

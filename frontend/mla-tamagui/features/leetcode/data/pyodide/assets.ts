@@ -1,5 +1,5 @@
 // The Pyodide runtime files Metro ships with the app, by the name the page expects them under. Copied from the pinned
-// `pyodide` package by scripts/pyodide-bundle.mjs.
+// `pyodide` package by scripts/pyodide-bundle.mts.
 export const PYODIDE_ASSET_MODULES = {
   asm: require('./assets/pyodide.asm.mjs.bin') as number,
   lock: require('./assets/pyodide-lock.json.bin') as number,

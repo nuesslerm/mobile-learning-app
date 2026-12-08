@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds the code editor's CodeMirror bundle: cm6Bundle.src.ts compiled by esbuild into the string cm6Bundle.ts exports,
 // which the WebView (a srcdoc iframe on web) runs. Generated, so it is rebuilt here, never edited by hand.
-// Usage: node scripts/cm6-bundle.mjs [--check] (the package scripts build:editor-bundle and check:editor-bundle); prints one JSON line
+// Usage: node scripts/cm6-bundle.mts [--check] (the package scripts build:editor-bundle and check:editor-bundle); prints one JSON line
 // {path, bytes, fresh, written} and, with --check, exits 1 when the committed file is stale.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

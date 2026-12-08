@@ -3,7 +3,7 @@
 // the data ring as Metro assets (the two text files get a `.bin` suffix, since Metro would otherwise bundle them as source),
 // and pyodidePage.src.ts compiled by esbuild into the string pyodidePage.ts exports, which the hidden WebView runs.
 // Generated, so it is rebuilt here, never edited by hand.
-// Usage: node scripts/pyodide-bundle.mjs [--check] (the package scripts build:pyodide and check:pyodide); prints one JSON line
+// Usage: node scripts/pyodide-bundle.mts [--check] (the package scripts build:pyodide and check:pyodide); prints one JSON line
 // {fresh, written, files} and, with --check, exits 1 when anything committed is stale.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

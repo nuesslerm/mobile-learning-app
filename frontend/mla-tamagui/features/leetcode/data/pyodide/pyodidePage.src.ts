@@ -1,6 +1,6 @@
 // The page the hidden WebView runs: it answers the app's calls over @lib/webview-rpc (handlers in pageHandlers.ts), receives the
 // Pyodide files (pulled by URL, or pushed in base64 chunks), boots the interpreter from memory and runs the judge. Compiled to
-// pyodidePage.ts by scripts/pyodide-bundle.mjs.
+// pyodidePage.ts by scripts/pyodide-bundle.mts.
 import { createPageTransport, createRpcServer, type PageWindow } from '@lib/webview-rpc';
 import { loadPyodide } from 'pyodide';
 

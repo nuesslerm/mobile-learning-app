@@ -196,7 +196,7 @@
           "fileset": "{workspaceRoot}/frontend/libraries/logging/src/**"
         },
         {
-          "fileset": "{projectRoot}/scripts/cm6-bundle.mjs"
+          "fileset": "{projectRoot}/scripts/cm6-bundle.mts"
         },
         {
           "fileset": "{projectRoot}/package.json"
@@ -215,7 +215,7 @@
           "fileset": "{projectRoot}/features/leetcode/data/pyodide/**"
         },
         {
-          "fileset": "{projectRoot}/scripts/pyodide-bundle.mjs"
+          "fileset": "{projectRoot}/scripts/pyodide-bundle.mts"
         },
         {
           "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
@@ -245,10 +245,10 @@
           "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
         },
         {
-          "fileset": "{projectRoot}/scripts/js-runner-build.mjs"
+          "fileset": "{projectRoot}/scripts/js-runner-build.mts"
         },
         {
-          "fileset": "{projectRoot}/scripts/js-runner-bundle.mjs"
+          "fileset": "{projectRoot}/scripts/js-runner-bundle.mts"
         },
         {
           "fileset": "{projectRoot}/package.json"

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { flowTestConfig } from '@lib/flow-test-harness/vitest';
 import { configDefaults } from 'vitest/config';
 
-import { featurePackages } from './features/packages.mjs';
+import { featurePackages } from './features/packages.ts';
 
 export default flowTestConfig({
   packageDir: path.dirname(fileURLToPath(import.meta.url)),

@@ -1,5 +1,5 @@
 // The page the hidden WebView runs for JavaScript: it answers the app's calls over @lib/webview-rpc and starts the workers that run the
-// learner's code (handlers in pageHandlers.ts). Compiled to jsPage.ts by scripts/js-runner-bundle.mjs.
+// learner's code (handlers in pageHandlers.ts). Compiled to jsPage.ts by scripts/js-runner-bundle.mts.
 import { createPageTransport, createRpcServer, type PageWindow, type Timers } from '@lib/webview-rpc';
 
 import { createBrowserSpawn, type WorkerEnvironment } from './browserWorker';

@@ -246,7 +246,7 @@
         "{projectRoot}/data/runner/**/*",
         "{projectRoot}/domain/**/*",
         "{projectRoot}/testing/**/*",
-        "{workspaceRoot}/frontend/mla-tamagui/scripts/js-runner-build.mjs",
+        "{workspaceRoot}/frontend/mla-tamagui/scripts/js-runner-build.mts",
         "{workspaceRoot}/backend/leetcode-backend/service/harness/python.py",
         "{workspaceRoot}/frontend/libraries/code-editor-api/**/*",
         "{workspaceRoot}/frontend/libraries/logging/**/*",
@@ -317,12 +317,12 @@
         "{workspaceRoot}/frontend/libraries/webview-rpc/**/*",
         "{workspaceRoot}/frontend/libraries/code-editor-api/**/*",
         "{workspaceRoot}/frontend/libraries/logging/**/*",
-        "{workspaceRoot}/frontend/mla-tamagui/scripts/cm6-bundle.mjs",
+        "{workspaceRoot}/frontend/mla-tamagui/scripts/cm6-bundle.mts",
         "{workspaceRoot}/pnpm-lock.yaml",
         "toolchain"
       ],
       "options": {
-        "command": "node scripts/cm6-bundle.mjs --check",
+        "command": "node scripts/cm6-bundle.mts --check",
         "cwd": "frontend/mla-tamagui"
       }
     },
@@ -334,13 +334,13 @@
         "!{projectRoot}/data/javascript/__tests__/**/*",
         "{projectRoot}/data/runner/judgeProtocol.ts",
         "{workspaceRoot}/frontend/libraries/webview-rpc/**/*",
-        "{workspaceRoot}/frontend/mla-tamagui/scripts/js-runner-build.mjs",
-        "{workspaceRoot}/frontend/mla-tamagui/scripts/js-runner-bundle.mjs",
+        "{workspaceRoot}/frontend/mla-tamagui/scripts/js-runner-build.mts",
+        "{workspaceRoot}/frontend/mla-tamagui/scripts/js-runner-bundle.mts",
         "{workspaceRoot}/pnpm-lock.yaml",
         "toolchain"
       ],
       "options": {
-        "command": "node scripts/js-runner-bundle.mjs --check",
+        "command": "node scripts/js-runner-bundle.mts --check",
         "cwd": "frontend/mla-tamagui"
       }
     },
@@ -352,12 +352,12 @@
         "!{projectRoot}/data/pyodide/__tests__/**/*",
         "{projectRoot}/data/runner/judgeProtocol.ts",
         "{workspaceRoot}/frontend/libraries/webview-rpc/**/*",
-        "{workspaceRoot}/frontend/mla-tamagui/scripts/pyodide-bundle.mjs",
+        "{workspaceRoot}/frontend/mla-tamagui/scripts/pyodide-bundle.mts",
         "{workspaceRoot}/pnpm-lock.yaml",
         "toolchain"
       ],
       "options": {
-        "command": "node scripts/pyodide-bundle.mjs --check",
+        "command": "node scripts/pyodide-bundle.mts --check",
         "cwd": "frontend/mla-tamagui"
       }
     }
@@ -372,7 +372,7 @@
       "{workspaceRoot}/frontend/mla-tamagui/vitest*.ts",
       "{workspaceRoot}/frontend/mla-tamagui/babel.config.ts",
       "{workspaceRoot}/frontend/mla-tamagui/tsconfig.json",
-      "{workspaceRoot}/frontend/mla-tamagui/features/packages.mjs",
+      "{workspaceRoot}/frontend/mla-tamagui/features/packages.ts",
       "{workspaceRoot}/frontend/mla-tamagui/package.json",
       "{workspaceRoot}/tsconfig.json",
       "{workspaceRoot}/nx.json",

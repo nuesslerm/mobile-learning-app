@@ -16,8 +16,8 @@
     "lint": "oxlint -c ../../.oxlintrc.json --deny-warnings && depcruise src --config .dependency-cruiser.cjs --ignore-known",
     "test": "vitest run",
     "test:unit": "vitest run",
-    "build:bundle": "node scripts/bundle.mjs",
-    "check:bundle": "node scripts/bundle.mjs --check"
+    "build:bundle": "node scripts/bundle.mts",
+    "check:bundle": "node scripts/bundle.mts --check"
   },
   "dependencies": {
     "react": "catalog:",

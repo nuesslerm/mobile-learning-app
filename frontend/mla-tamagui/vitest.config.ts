@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import babel from 'vite-plugin-babel';
 import { configDefaults, defineConfig } from 'vitest/config';
 
-import { featurePackages } from './features/packages.mjs';
+import { featurePackages } from './features/packages.ts';
 
 const APP_ROOT = path.dirname(fileURLToPath(import.meta.url));
 

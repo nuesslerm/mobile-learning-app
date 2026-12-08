@@ -211,7 +211,7 @@
       "{workspaceRoot}/frontend/mla-tamagui/vitest*.ts",
       "{workspaceRoot}/frontend/mla-tamagui/babel.config.ts",
       "{workspaceRoot}/frontend/mla-tamagui/tsconfig.json",
-      "{workspaceRoot}/frontend/mla-tamagui/features/packages.mjs",
+      "{workspaceRoot}/frontend/mla-tamagui/features/packages.ts",
       "{workspaceRoot}/frontend/mla-tamagui/package.json",
       "{workspaceRoot}/tsconfig.json",
       "{workspaceRoot}/nx.json",

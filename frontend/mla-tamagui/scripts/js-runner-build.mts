@@ -1,7 +1,7 @@
 // Compiles what the on-device JavaScript runner ships. buildPrelude turns the worker harness
 // (features/leetcode/data/javascript/harness/worker.src.ts) into the one line that goes in front of the learner's code, and buildPage turns
 // the hidden page (jsPage.src.ts) into the script the WebView runs, with the prelude defined in it as __JS_RUNNER_PRELUDE__. Shared by
-// the page build (js-runner-bundle.mjs) and the tests, so both run the same text.
+// the page build (js-runner-bundle.mts) and the tests, so both run the same text.
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

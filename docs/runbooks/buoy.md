@@ -11,7 +11,7 @@ Buoy has two halves that each need to be up: the **app** joins Buoy Desktop (bro
 The app activates itself from `EXPO_PUBLIC_BUOY_KEY` (`features/shell/src/ui/BuoyPreviewTools.tsx`). A build without it shows a **"BUOY · Sign in"** pill and never joins Buoy: that pill means the key was not baked in, not that anybody must sign in.
 
 - Store the key once on this Mac: `printf '%s' "<key>" | wf secret set BUOY_LICENSE_KEY` (macOS keychain; registry entry `BUOY_LICENSE_KEY`). Never put it in a file, a commit or a chat.
-- `wf ship eas` (`frontend/mla-tamagui/scripts/publish-eas-update.js`) embeds it on **any** preview branch whose appEnv is development or staging, looking in `BUOY_LICENSE_KEY`, then the Bitwarden vault, then the keychain. A production publish never gets it. It used to embed it only on the branch named `dev`, so a feature-branch update had no key (4 Dec 2026).
+- `wf ship eas` (`frontend/mla-tamagui/scripts/publish-eas-update.cts`) embeds it on **any** preview branch whose appEnv is development or staging, looking in `BUOY_LICENSE_KEY`, then the Bitwarden vault, then the keychain. A production publish never gets it. It used to embed it only on the branch named `dev`, so a feature-branch update had no key (4 Dec 2026).
 - Check the publish summary: `env` must list `EXPO_PUBLIC_BUOY_KEY`. It lists only variables with a value, so a missing name is the answer. The publisher also warns "no BUOY_LICENSE_KEY in the environment, the vault or the keychain".
 - CI's vault token cannot read the license: CI previews ship without it by design.
 

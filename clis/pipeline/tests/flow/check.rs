@@ -443,7 +443,7 @@ fn the_staged_gate_runs_through_nx() {
     for source in [
         "frontend/mla-tamagui/features/leetcode/data/javascript/jsPage.ts",
         "frontend/mla-tamagui/features/leetcode/data/javascript/harness/values.ts",
-        "frontend/mla-tamagui/scripts/js-runner-build.mjs",
+        "frontend/mla-tamagui/scripts/js-runner-build.mts",
     ] {
         w.put(source, "export {};\n");
         assert_eq!(w.staged(&["--files", source], json!([]), &[]).exit_code, 0, "{source}");
