@@ -5,6 +5,7 @@ import type { ViewStyle } from 'react-native';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { AppDrawerContent, useResolvedScheme } from '@feature/shell';
+import { drawerCanGoBack } from '@feature/shell/drawerHistory';
 
 /**
  * The app's only navigation shell.
@@ -16,12 +17,6 @@ import { AppDrawerContent, useResolvedScheme } from '@feature/shell';
  * window and the 0 is never recomputed after hydration. App #1 hit this and
  * documented it; the same navigator is in use here.
  */
-// The drawer keeps an entry for each time it was opened, and one can outlive a trip to Settings; only route entries and the parents count as history.
-function canGoBack(navigation: { getState: () => { history?: { type: string }[] }; getParent: () => { canGoBack: () => boolean } | undefined }) {
-  const routes = navigation.getState().history?.filter((entry) => entry.type === 'route').length ?? 1;
-  return routes > 1 || (navigation.getParent()?.canGoBack() ?? false);
-}
-
 export default function AppLayout() {
   const path = usePathname();
   const { workspace } = useGlobalSearchParams<{ workspace?: string }>();
@@ -46,7 +41,7 @@ export default function AppLayout() {
           overlayColor: 'transparent',
           keyboardDismissMode: 'on-drag',
           // The sidebar opens by swipe only where the top left shows the drawer button; a back arrow gives that edge to back-swipe.
-          swipeEnabled: !canGoBack(navigation) && !workspaceTabsOpen,
+          swipeEnabled: !drawerCanGoBack(navigation) && !workspaceTabsOpen,
           swipeEdgeWidth: 40,
         })}
       >
