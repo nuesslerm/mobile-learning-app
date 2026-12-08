@@ -191,6 +191,19 @@
         "cwd": "frontend/mla-tamagui"
       }
     },
+    "lint:testing": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/testing/**/*",
+        "sharedGlobals",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern features/dashboards/testing",
+        "cwd": "frontend/mla-tamagui"
+      }
+    },
     "test:unit:di": {
       "executor": "nx:run-commands",
       "cache": true,
