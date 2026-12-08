@@ -2,6 +2,16 @@ local function show(id)
   device:assert_visible({id=id}, {timeout=30000})
 end
 
+-- the cycle phase can start scrolled away from the top, and scroll_until_visible swipes down only
+local function to_top()
+  for _ = 1, 8 do
+    if device:get_element({id="TamilCourseHeroTitle"}) then return end
+    device:swipe("50%,35%", "50%,80%", {duration=300})
+  end
+  device:take_screenshot(".agents/tmp/tamil-review-cycle-no-top.png")
+  device:assert_visible({id="TamilCourseHeroTitle"}, {timeout=2000, label="the course top"})
+end
+
 local function enter()
   device:scroll_until_visible{element={id="TamilCourseReview"}, direction="DOWN"}
   device:tap_on({id="TamilCourseReview"})
@@ -39,6 +49,8 @@ elseif env.phase == "scroll" then
     device:swipe("50%,35%", "50%,75%", {duration=650})
   end
 elseif env.phase == "cycle" then
+  to_top()
+  device:take_screenshot(".agents/tmp/tamil-review-cycle-start.png")
   enter()
   leave()
 else
