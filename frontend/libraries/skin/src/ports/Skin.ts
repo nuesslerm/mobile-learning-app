@@ -118,7 +118,8 @@ export type HomeIconKind =
   | 'troubleshooting'
   | 'about'
   | 'privacyPolicy'
-  | 'support';
+  | 'support'
+  | 'menu';
 
 export interface HomeTabDescriptor {
   id: HomeTabId;
@@ -152,6 +153,8 @@ export interface HomeTabHeaderAction {
 
 export interface HomeTabHeaderProps {
   title: string;
+  /** Set on a root screen under the drawer: draws the drawer button in the top left. */
+  onMenu?: () => void;
   /** The header's icon actions; the original allows at most two. */
   actions?: readonly HomeTabHeaderAction[];
 }

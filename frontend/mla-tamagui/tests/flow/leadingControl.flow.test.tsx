@@ -3,7 +3,7 @@ import { fireEvent, screen } from '@testing-library/react';
 import { createContext, type Context } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ScreenHeader } from '@feature/shell/multiUi';
+import { HomeTabHeader, ScreenHeader } from '@feature/shell/multiUi';
 
 type FlowGlobals = {
   __flowRouter: { stackDepth?: number };
@@ -60,5 +60,24 @@ describe('the top-left control of a screen header', () => {
     renderHeader({ drawer: false, depth: 0 });
     expect(screen.queryByLabelText('Open menu')).toBeNull();
     expect(screen.queryByLabelText('Go back')).toBeNull();
+  });
+
+  it('given a coding-agent home tab under the drawer, when it renders, then its header shows the drawer button and a tap opens the sidebar', () => {
+    const actions: string[] = [];
+    flow.__flowRouter.stackDepth = 0;
+    const Provider = (flow.__flowDrawerNavigation ?? createContext(undefined)).Provider;
+    renderScreen(
+      <Provider value={drawerNav(actions)}>
+        <HomeTabHeader title="Feed" />
+      </Provider>
+    );
+    fireEvent.click(screen.getByLabelText('Open menu'));
+    expect(actions).toEqual(['OPEN_DRAWER']);
+  });
+
+  it('given a home tab with no drawer above it, when it renders, then its header has no menu button', () => {
+    flow.__flowRouter.stackDepth = 0;
+    renderScreen(<HomeTabHeader title="Feed" />);
+    expect(screen.queryByLabelText('Open menu')).toBeNull();
   });
 });

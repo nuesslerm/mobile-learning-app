@@ -15,6 +15,7 @@ export function HomeTabHeader(props: HomeTabHeaderProps) {
   const styles = useHomeTabStyles();
   return (
     <View style={styles.header}>
+      {props.onMenu ? <HeaderButton action={{ id: 'menu', accessibilityLabel: 'Open menu', icon: 'menu', onPress: props.onMenu }} /> : null}
       <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">
         {props.title}
       </Text>

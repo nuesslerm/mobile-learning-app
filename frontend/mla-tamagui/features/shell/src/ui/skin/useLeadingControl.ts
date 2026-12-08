@@ -21,6 +21,14 @@ function stackIndex(start: Nav | undefined): number {
   return 0;
 }
 
+/** The function that opens the drawer for a root screen under it, and nothing on a pushed screen or outside a drawer. */
+export function useDrawerOpener(): (() => void) | undefined {
+  const navigation = useNavigation() as unknown as Nav;
+  const drawer = drawerAbove(navigation);
+  const root = drawer !== undefined && stackIndex(navigation) === 0;
+  return useMemo(() => (root ? () => drawer.dispatch({ type: 'OPEN_DRAWER' }) : undefined), [root, drawer]);
+}
+
 /** A screen with nothing to go back to and a drawer above it gets the drawer button in the top left; a screen that can go back keeps its back arrow. */
 export function useLeadingControl<P extends Pick<ScreenHeaderProps, 'onBack' | 'leading'>>(props: P): P {
   const navigation = useNavigation() as unknown as Nav;

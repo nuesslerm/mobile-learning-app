@@ -21,7 +21,25 @@ export function HomeTabHeader(props: HomeTabHeaderProps) {
       borderBottomWidth={1}
       borderColor="border-color"
     >
-      <XStack width={FLANK_WIDTH} />
+      <XStack width={FLANK_WIDTH}>
+        {props.onMenu ? (
+          <XStack
+            testID="skin-home-header-menu"
+            role="button" accessible
+            aria-label="Open menu"
+            width={ACTION_SIZE + 4}
+            height={ACTION_SIZE + 4}
+            items="center"
+            justify="center"
+            rounded={9999}
+            bg="color3"
+            cursor="pointer"
+            onPress={props.onMenu}
+          >
+            <Icon as={homeIcons.menu} size={19} />
+          </XStack>
+        ) : null}
+      </XStack>
       <YStack flex={1} items="center">
         <Text variant="large" role="heading" numberOfLines={1}>
           {props.title}

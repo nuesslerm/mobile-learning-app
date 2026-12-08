@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 
 import { resolveBootSkin } from './bootSkin';
 import { SKIN_BUNDLES } from './labSkins';
-import { useLeadingControl } from './useLeadingControl';
+import { useDrawerOpener, useLeadingControl } from './useLeadingControl';
 
 const ui = SKIN_BUNDLES![resolveBootSkin()].ui;
 
@@ -45,7 +45,10 @@ export const HomeSettingsScreen = ui.HomeSettingsScreen;
 export const HomeSettingsNote = ui.HomeSettingsNote;
 export const HomeSurface = ui.HomeSurface;
 export const HomeTabBar = ui.HomeTabBar;
-export const HomeTabHeader = ui.HomeTabHeader;
+export function HomeTabHeader(props: ComponentProps<typeof ui.HomeTabHeader>) {
+  const onMenu = useDrawerOpener();
+  return <ui.HomeTabHeader {...props} onMenu={props.onMenu ?? onMenu} />;
+}
 export const HomeEmptyState = ui.HomeEmptyState;
 export const HomeAgentSection = ui.HomeAgentSection;
 export const HomeSearchField = ui.HomeSearchField;
