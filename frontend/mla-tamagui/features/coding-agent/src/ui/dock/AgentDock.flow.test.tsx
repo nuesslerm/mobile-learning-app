@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { CODING_AGENT_OVERRIDES } from '../../di/CodingAgentContainer';
 import { agentDock } from '../../state/agentDock';
+import { useThreadShellStore } from '../../state/threadShellStore';
 import { SkinHarness } from '../../testing/SkinHarness';
 import { createFixturePorts } from '../../testing/fixturePorts';
 import { AgentDock } from './AgentDock';
@@ -25,7 +26,14 @@ const app = createFlowApp({
 
 const render = () => app.render('/coding-agent', { overrides: { [CODING_AGENT_OVERRIDES.name]: createFixturePorts() } });
 
-afterEach(() => act(() => agentDock.reset()));
+afterEach(() =>
+  act(() => {
+    agentDock.reset();
+    useThreadShellStore.setState({ threads: [] });
+  })
+);
+
+const setThreads = (threads: unknown[]) => act(() => useThreadShellStore.setState({ threads: threads as never }));
 
 describe('The agent dock', () => {
   it('Given a screen with the pill, when the pill is tapped, then the agent layer opens over the app', async () => {
@@ -62,5 +70,25 @@ describe('The agent dock', () => {
     fireEvent.pointerMove(handle, { clientX: 100, clientY: 160, pointerId: 1 });
     fireEvent.pointerUp(handle, { clientX: 100, clientY: 160, pointerId: 1 });
     await waitFor(() => expect(agentDock.getState().open).toBe(false));
+  });
+
+  it('Given no running work, when the dock shows, then the pill says Agent and no glow is drawn', async () => {
+    await render();
+    expect(screen.getByTestId('AgentPill').textContent).toContain('Agent');
+    expect(screen.queryByTestId('AgentGlow')).toBeNull();
+  });
+
+  it('Given a running thread, when the dock shows, then the pill carries its title and the glow is drawn', async () => {
+    await render();
+    setThreads([{ title: 'Fix login', latestTurn: { state: 'running' }, session: { status: 'running' } }]);
+    await waitFor(() => expect(screen.getByTestId('AgentPill').textContent).toContain('Fix login'));
+    expect(screen.getByTestId('AgentGlow')).toBeTruthy();
+  });
+
+  it('Given a failed thread, when the dock shows, then the pill says Needs you and no glow is drawn', async () => {
+    await render();
+    setThreads([{ title: 'Broke', latestTurn: null, session: { status: 'error' } }]);
+    await waitFor(() => expect(screen.getByTestId('AgentPill').textContent).toContain('Needs you'));
+    expect(screen.queryByTestId('AgentGlow')).toBeNull();
   });
 });

@@ -1,11 +1,13 @@
-import { useEffect, type ReactNode } from 'react';
-import { BackHandler, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useSkin } from '@lib/skin';
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, runOnJS, useAnimatedStyle, useDerivedValue, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CodingAgentContainer } from '../../di/CodingAgentContainer';
 import { agentDock, useAgentDock } from '../../state/agentDock';
+import { useDockStatus } from '../../state/useDockStatus';
 import { MemoryAgentNavProvider } from '../../state/agentNav';
 import { AgentRoutes } from './AgentRoutes';
 
@@ -18,23 +20,16 @@ const PILL_HEIGHT = 20;
  */
 export function AgentDock({ children }: { children: ReactNode }) {
   const { open, opened } = useAgentDock();
+  const { Text } = useSkin();
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const progress = useSharedValue(0);
+  const progress = useDerivedValue(() => withTiming(open ? 1 : 0, { duration: OPEN_MS, easing: Easing.out(Easing.cubic) }));
   const drag = useSharedValue(0);
-
-  useEffect(() => {
-    progress.value = withTiming(open ? 1 : 0, { duration: OPEN_MS, easing: Easing.out(Easing.cubic) });
-  }, [open, progress]);
-
-  useEffect(() => {
-    if (!open || Platform.OS !== 'android') return;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      agentDock.close();
-      return true;
-    });
-    return () => subscription.remove();
-  }, [open]);
+  const status = useDockStatus();
+  const working = status.kind === 'working';
+  const pulse = useDerivedValue(() => (working ? withRepeat(withTiming(1, { duration: 900 }), -1, true) : withTiming(0, { duration: 200 })));
+  const glowStyle = useAnimatedStyle(() => ({ opacity: 0.15 + 0.5 * pulse.value }));
+  const label = status.kind === 'working' ? (status.count > 1 ? `${status.count} running` : status.title) : status.kind === 'needs-you' ? 'Needs you' : 'Agent';
 
   const appStyle = useAnimatedStyle(() => ({
     transform: [{ scale: 1 - 0.06 * progress.value }],
@@ -89,6 +84,9 @@ export function AgentDock({ children }: { children: ReactNode }) {
           </GestureDetector>
         </Animated.View>
       ) : null}
+      {status.kind === 'working' ? (
+        <Animated.View testID="AgentGlow" pointerEvents="none" style={[styles.glow, glowStyle]} />
+      ) : null}
       <GestureDetector gesture={pull}>
         <Pressable
           testID="AgentPill"
@@ -97,8 +95,8 @@ export function AgentDock({ children }: { children: ReactNode }) {
           onPress={agentDock.toggle}
           style={[styles.pill, { top: Math.max(insets.top - 6, 2) }]}
         >
-          <View style={styles.dot} />
-          <Text style={styles.pillText}>Agent</Text>
+          <View style={[styles.dot, status.kind === 'needs-you' && styles.dotAlert]} />
+          <Text variant="small" tone="onAccent" numberOfLines={1}>{label}</Text>
         </Pressable>
       </GestureDetector>
     </View>
@@ -127,6 +125,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     height: PILL_HEIGHT,
     minWidth: 72,
+    maxWidth: 220,
     paddingHorizontal: 12,
     borderRadius: PILL_HEIGHT / 2,
     backgroundColor: '#000',
@@ -135,6 +134,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
+  glow: {
+    ...StyleSheet.absoluteFill,
+    borderWidth: 3,
+    borderColor: '#7c8cff',
+    borderRadius: 40,
+    shadowColor: '#7c8cff',
+    shadowOpacity: 1,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  dotAlert: { backgroundColor: '#ff6b5e' },
   dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: '#7c8cff' },
-  pillText: { color: '#fff', fontSize: 12, fontWeight: '600' },
 });

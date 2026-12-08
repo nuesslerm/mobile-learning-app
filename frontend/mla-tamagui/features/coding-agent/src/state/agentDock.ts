@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { BackHandler, Platform } from 'react-native';
 
 export interface AgentDockState {
   /** The agent layer is showing. */
@@ -21,12 +22,32 @@ const subscribe = (listener: () => void) => {
 };
 const getState = () => state;
 
+let backSubscription: { remove: () => void } | null = null;
+
+function show(open: boolean) {
+  if (open && Platform.OS === 'android' && !backSubscription) {
+    backSubscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      agentDock.close();
+      return true;
+    });
+  }
+  if (!open) {
+    backSubscription?.remove();
+    backSubscription = null;
+  }
+  set(open ? { open: true, opened: true } : { open: false });
+}
+
+/** Android Back closes the layer before the app: its listener lives exactly while the layer is open. */
 export const agentDock = {
-  open: () => set({ open: true, opened: true }),
-  close: () => set({ open: false }),
-  toggle: () => set({ open: !state.open, opened: true }),
+  open: () => show(true),
+  close: () => show(false),
+  toggle: () => show(!state.open),
   getState,
-  reset: () => set({ open: false, opened: false }),
+  reset: () => {
+    show(false);
+    set({ opened: false });
+  },
 };
 
 export function useAgentDock(): AgentDockState {

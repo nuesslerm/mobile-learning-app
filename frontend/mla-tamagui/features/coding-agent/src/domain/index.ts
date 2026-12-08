@@ -15,3 +15,4 @@ export * from './workLog';
 export * from './wsUrl';
 
 export * from './ports';
+export * from './dockStatus';
