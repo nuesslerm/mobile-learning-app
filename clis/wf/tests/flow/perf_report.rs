@@ -15,7 +15,7 @@ fn frame_report(commit: &str, at: &str, p95: f64) -> Value {
 }
 
 fn opts(db: &Path) -> RunOpts {
-    RunOpts::default().env("WF_PERFORMANCE_DB", db.to_str().unwrap())
+    RunOpts::default().env("WF_PERFORMANCE_DB", db.to_str().unwrap()).env("GITHUB_ACTIONS", "")
 }
 
 fn seed(dir: &Path, db: &Path, runs: &[(&str, &str, f64, &str)]) {
