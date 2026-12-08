@@ -1759,7 +1759,9 @@ jobs:
           sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           export PATH="$sdk/cmdline-tools/latest/bin:$sdk/platform-tools:$sdk/emulator:$PATH"
           echo "$sdk/cmdline-tools/latest/bin:$sdk/platform-tools:$sdk/emulator" >> "$GITHUB_PATH"
+          booted=$(date +%s)
           wf android start-device --expo-go | tee "$RUNNER_TEMP/redroid-performance/device.json"
+          echo "$(( $(date +%s) - booted ))" > "$RUNNER_TEMP/redroid-performance/boot-seconds.txt"
       - name: Measure app screens
         shell: bash
         env:
@@ -1771,6 +1773,20 @@ jobs:
           for j in home leetcode-settings leetcode-collection leetcode-editor tamil-library tamil-write coding-agent dashboards settings; do
             wf perf frames --platform android --device "$WF_ANDROID_SERIAL" --url "$base" --journey "$j" --runs 2 --json > "$RUNNER_TEMP/redroid-performance/frames-$j.json" || true
           done
+      - name: Record what the emulator cost
+        if: always()
+        shell: bash
+        run: |
+          dir="$RUNNER_TEMP/redroid-performance"
+          pid=$(pgrep -f 'qemu-system' | head -1 || true)
+          rss=""; cpu=""
+          if [ -n "$pid" ]; then
+            rss=$(awk '/VmHWM/{print $2}' "/proc/$pid/status")
+            cpu=$(awk '{print ($14+$15)/100}' "/proc/$pid/stat")
+          fi
+          jq -n --arg boot "$(cat "$dir/boot-seconds.txt" 2>/dev/null || true)" --arg rss "$rss" --arg cpu "$cpu" \
+            --arg mem "$(free -m | awk '/Mem:/{print $2}')" \
+            '{bootSeconds: $boot, emulatorPeakRssKb: $rss, emulatorCpuSeconds: $cpu, runnerMemTotalMb: $mem}' | tee "$dir/emulator-cost.json"
       - name: Stop the benchmark device
         if: always()
         run: wf android stop-device
