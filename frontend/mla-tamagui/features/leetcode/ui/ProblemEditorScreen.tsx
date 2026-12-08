@@ -129,7 +129,10 @@ function ProblemEditorContent({
   const editorLanguage = toEditorLanguage(lang) ?? 'python';
   const [editorReady, setEditorReady] = React.useState(false);
   useFocusEffect(React.useCallback(() => {
-    if (editorReady) runner.warmUp?.(lang);
+    if (!editorReady) return;
+    // A hidden WebView starting freezes a slow Android UI thread, so it waits until the editor has settled.
+    const timer = setTimeout(() => runner.warmUp?.(lang), 1500);
+    return () => clearTimeout(timer);
   }, [editorReady, lang, runner]));
   const [canUndo, setCanUndo] = React.useState(false);
   const [editorSelection, setEditorSelection] = React.useState<Selection>({
