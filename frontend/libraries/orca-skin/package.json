@@ -16,7 +16,7 @@
     "test:unit": "vitest run"
   },
   "peerDependencies": {
-    "expo-router": "~58.0.34",
+    "expo-router": "~58.0.32",
     "lucide-react-native": "^1.17.0",
     "react": "catalog:",
     "react-native": "catalog:",
