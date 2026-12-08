@@ -1,11 +1,13 @@
 import { type WorkspaceTabInputHandle } from '@lib/skin';
-import { Button } from '@lib/skin/ui';
+import { Button, Chip } from '@lib/skin/ui';
 import { FullscreenControl } from './FullscreenControl';
 import { pickTerminalImage } from './pickTerminalImage';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
 import { Platform, View } from 'react-native';
 import { browserAddress } from '../../domain/workspaceTabs/browserAddress';
 import { BrowserViewport } from './BrowserViewport';
+import { pageContext, usePageContext } from '../../state/pageContextStore';
+import { summarizePageElement } from '../../domain/workspaceTabs/pageContext';
 import { createBrowserConnectionStore } from '../../state/workspaceTabs/browserConnectionStore';
 import { TabControl, useTabColors } from './TabControls';
 import type { Pairing } from '../../domain/mobile';
@@ -60,6 +62,8 @@ export function BrowserTab({
   }, []);
   const c = useTabColors();
   const [mobile, setMobile] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const picked = usePageContext();
   const [viewport, setViewport] = useState(initialViewport);
   const keyboard = useRef<WorkspaceTabInputHandle>(null);
   const size = useRef(browserSize(initialViewport, false));
@@ -154,6 +158,14 @@ export function BrowserTab({
           />
           <TabControl
             browser="tool"
+            label="Pick an element to add to the message"
+            selected={picking}
+            onPress={() => setPicking((on) => !on)}
+          >
+            <TabIcon name="hand" size={14} color={picking ? c.bg : color} />
+          </TabControl>
+          <TabControl
+            browser="tool"
             label="Show web website view"
             selected={!mobile}
             onPress={() => changeMobile(false)}
@@ -168,6 +180,17 @@ export function BrowserTab({
           >
             <TabIcon name="smartphone" size={14} color={mobile ? c.bg : color} />
           </TabControl>
+        </View>
+      )}
+      {picked && (
+        <View style={{ flexDirection: 'row', paddingHorizontal: 8, paddingVertical: 4 }}>
+          <Chip
+            testID="PageContextChip"
+            label={`${summarizePageElement(picked)}  ✕`}
+            icon="hand"
+            size="sm"
+            onPress={pageContext.clear}
+          />
         </View>
       )}
       <View style={{ flex: 1 }}>
@@ -199,6 +222,11 @@ export function BrowserTab({
           viewport={viewport}
           onLayout={(next) => { setViewport(next); resize(next, mobile); }}
           click={(x, y, right) => {
+            if (picking) {
+              stream.current()?.inspect(x * scale, y * scale);
+              setPicking(false);
+              return;
+            }
             stream.current()?.click(
               x * scale,
               y * scale,

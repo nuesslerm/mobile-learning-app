@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   routerHarness,
   screen,
@@ -7,6 +8,7 @@ import {
 } from '@lib/flow-test-harness';
 import { describe, expect, it, vi } from 'vitest';
 import { app } from '../../__tests__/flowApp';
+import { pageContext } from '../../state/pageContextStore';
 import { createSettingsPortDoubles } from '../../testing/settingsPorts';
 import { createWorkspaceTabsApi } from '../../data/t3/workspaceTabs';
 import type { WorkspaceLayout, WorkspaceTabsPort } from '../../domain/workspaceTabs/tabs';
@@ -775,6 +777,21 @@ describe('Orca chat with the T3 transport', () => {
     expect(sent).toEqual([]);
     await userEvent.click(screen.getByRole('button', {name: 'Done'}));
     expect(screen.queryByRole('button', {name: /^Default/})).toBeNull();
+  });
+
+  it('Given a tapped page element, when a message is sent, then the agent gets the element named first and the chip goes', async () => {
+    const port = backend();
+    const open = port.open;
+    const sent: string[] = [];
+    port.open = async (...args) => ({ ...await open(...args), send: async (_id, text) => { sent.push(text); } });
+    await app.render('/coding-agent/thread-42', { overrides: { 'coding-agent': { t3Mobile: port } } });
+    const field = await screen.findByPlaceholderText('Ask anything, @ to mention files, / for commands') as HTMLTextAreaElement;
+    act(() => pageContext.set({ route: '/library', tag: 'button', label: 'Buy' }));
+    expect(await screen.findByTestId('ComposerPageContext')).toBeTruthy();
+    await userEvent.type(field, 'Make it blue');
+    await userEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    await waitFor(() => expect(sent).toEqual(['[Page context: button “Buy” on /library]\nMake it blue']));
+    await waitFor(() => expect(screen.queryByTestId('ComposerPageContext')).toBeNull());
   });
 
   it('Given a structured chat, when picking or submitting /resume, then the notice preserves the draft and sends no turn', async () => {

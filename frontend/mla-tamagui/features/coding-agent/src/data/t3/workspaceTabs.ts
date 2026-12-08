@@ -342,7 +342,8 @@ export function createWorkspaceTabsApi(): WorkspaceTabsPort {
       failed,
       navigation,
       textFocus,
-      pickImage
+      pickImage,
+      element
     ) {
       const query = new URLSearchParams({
         threadId: layout.threadId,
@@ -379,6 +380,7 @@ export function createWorkspaceTabsApi(): WorkspaceTabsPort {
                 );
               });
           }
+          if (event.type === 'element') element?.(event.element);
           if (event.type === 'textFocus') textFocus?.(event.editable === true);
           if (event.type === 'navigation')
             navigation?.(event.url, event.canGoBack, event.canGoForward);
@@ -413,6 +415,7 @@ export function createWorkspaceTabsApi(): WorkspaceTabsPort {
         text: (text) => post('text', { text }),
         key: (key) => post('key', { key, action: 'down' }),
         navigate: (url) => post('navigate', { url }),
+        inspect: (x, y) => post('inspect', { x, y }),
         history: (delta) => post('history', { delta }),
         resize(width, height, mobile) {
           size = { width, height, mobile };

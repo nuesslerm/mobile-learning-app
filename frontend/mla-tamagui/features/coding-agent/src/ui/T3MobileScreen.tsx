@@ -5,7 +5,7 @@ import { desktopSummary } from '../domain/workspaceCatalog';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useAgentNav, useAgentParams } from '../state/agentNav';
-import { Button, ChatSurface, Composer, HostWorkspaceList, PairedDesktops, ScreenHeader, Text } from '@lib/skin/ui';
+import { Button, ChatSurface, Chip, Composer, HostWorkspaceList, PairedDesktops, ScreenHeader, Text } from '@lib/skin/ui';
 import { WorktreeMissing, type T3MobilePort } from '../domain/t3Mobile';
 import { useCodingAgentPorts } from '../state/ports';
 import { ChatKeyboardArea } from './ChatKeyboardArea';
@@ -19,6 +19,8 @@ import { T3PairingScreen } from './T3PairingScreen';
 import { useT3Mobile } from '../state/useT3Mobile';
 import { useThreadCheckout } from '../state/sessionQueries';
 import { useRouteFocus } from '../state/useRouteFocus';
+import { pageContext, usePageContext } from '../state/pageContextStore';
+import { summarizePageElement } from '../domain/workspaceTabs/pageContext';
 
 export function T3MobileScreen({ threadId }: { threadId?: string }) {
   const { t3Mobile } = useCodingAgentPorts();
@@ -34,6 +36,7 @@ function Session({ api, threadId }: { api: T3MobilePort; threadId?: string }) {
   const { workspaceTabs } = useCodingAgentPorts();
   const hostOpen = host === '1' && !threadId;
   const state = useT3Mobile(api, hostOpen, threadId, checkoutId);
+  const pageElement = usePageContext();
   const focused = useRouteFocus();
   const resolvedCheckout = useThreadCheckout(api, state.pair, threadId, checkoutId, focused && state.connected);
   const checkoutMissing = resolvedCheckout.error instanceof WorktreeMissing && !resolvedCheckout.isFetching;
@@ -169,6 +172,15 @@ function Session({ api, threadId }: { api: T3MobilePort; threadId?: string }) {
               />
             )}
           </ChatScroll>
+          {pageElement && (
+            <Chip
+              testID="ComposerPageContext"
+              label={`${summarizePageElement(pageElement)}  ✕`}
+              icon="hand"
+              size="sm"
+              onPress={pageContext.clear}
+            />
+          )}
           <Composer
             suggestions={state.imageSession}
             leadingControls={

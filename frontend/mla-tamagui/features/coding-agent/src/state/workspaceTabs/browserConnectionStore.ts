@@ -1,6 +1,8 @@
 import { Logger } from '@lib/logging';
 
 import type { Pairing } from '../../domain/mobile';
+import { PageElement } from '../../domain/workspaceTabs/pageContext';
+import { pageContext } from '../pageContextStore';
 import type { BrowserConnection, WorkspaceLayout, WorkspaceTab, WorkspaceTabsPort } from '../../domain/workspaceTabs/tabs';
 
 type BrowserSnapshot = { uri: string; url: string; back: boolean; forward: boolean; error: string };
@@ -47,6 +49,10 @@ export function createBrowserConnectionStore(
       (url, back, forward) => { if (active === attempt) publish({ url, back, forward }); },
       keyboard && ((editable) => { if (active === attempt) keyboard(editable); }),
       pickImage,
+      (picked) => {
+        const parsed = PageElement.safeParse(picked);
+        if (active === attempt && parsed.success) pageContext.set(parsed.data);
+      },
     ).then((opened) => {
       if (active !== attempt) {
         opened.close();

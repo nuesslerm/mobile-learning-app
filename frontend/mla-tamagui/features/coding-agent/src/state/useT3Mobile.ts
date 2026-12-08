@@ -1,3 +1,5 @@
+import { withPageContext } from '../domain/workspaceTabs/pageContext';
+import { pageContext } from './pageContextStore';
 import type { CheckoutRow } from '../domain/workspaceCatalog';
 import { Logger } from '@lib/logging';
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -144,7 +146,8 @@ export function useT3Mobile(api: T3MobilePort, hostOpen: boolean, threadId?: str
           setModelPickerOpen(true);
         }
       } else {
-        await session.send(pending.current.id, text);
+        await session.send(pending.current.id, withPageContext(text, pageContext.get()));
+        pageContext.clear();
       }
       if (conversation.snapshot().conversation !== session) return;
       setSendError(undefined);
