@@ -22,7 +22,7 @@ const WORKFLOWS: [&str; 6] = ["cli_core", "mobile_core", "backend_core", "cli_bu
 
 /// A successful run: no job failed, was cancelled or has no conclusion. The table keeps no branch, and only dev's pipeline merges its rows.
 const SQL: &str = "SELECT p.RUN_ID AS run, p.WORKFLOW AS workflow, p.WALL_S AS wall, p.CRITICAL_PATH_S AS critical, p.QUEUE_S_TOTAL AS queue, MIN(j.TS) AS ts \
-    FROM CI_RUN_PROFILE p JOIN CI_JOBS j ON j.RUN_ID = p.RUN_ID WHERE p.WORKFLOW LIKE '%+%' GROUP BY p.RUN_ID \
+    FROM CI_RUN p JOIN CI_JOB j ON j.RUN_ID = p.RUN_ID AND j.SHA <> '' WHERE p.WORKFLOW LIKE '%+%' GROUP BY p.RUN_ID \
     HAVING SUM(CASE WHEN j.CONCLUSION IS NULL OR j.CONCLUSION IN ('failure', 'cancelled') THEN 1 ELSE 0 END) = 0 ORDER BY ts DESC, p.RUN_ID DESC LIMIT 2000";
 
 #[derive(Clone)]
@@ -145,7 +145,7 @@ impl JobLine {
 fn instances(sealed: &Sealed, runs: &[&Past]) -> Vec<JobLine> {
     let ids: Vec<&str> = runs.iter().map(|p| p.run.as_str()).collect();
     let rows = sealed.rows(&format!(
-        "SELECT RUN_ID AS run, JOB AS job, SECS AS secs FROM CI_JOBS WHERE RUN_ID IN ({}) AND SECS > 0 AND COALESCE(CONCLUSION, '') <> 'skipped'",
+        "SELECT RUN_ID AS run, JOB AS job, SECS AS secs FROM CI_JOB WHERE RUN_ID IN ({}) AND SECS > 0 AND COALESCE(CONCLUSION, '') <> 'skipped'",
         quoted(&ids)
     ));
     let mut lines: Vec<JobLine> = Vec::new();

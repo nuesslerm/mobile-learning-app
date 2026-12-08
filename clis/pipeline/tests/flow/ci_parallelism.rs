@@ -41,7 +41,7 @@ fn seed_tasks(path: &Path, tasks: &[(&str, &str, i64, i64, f64)]) {
 }
 
 #[test]
-fn given_a_jobs_runner_samples_when_its_resources_are_read_then_the_peaks_the_p95_and_the_seconds_idle_and_saturated_are_one_row_of_ci_job_resources() {
+fn given_a_jobs_runner_samples_when_its_resources_are_read_then_the_peaks_the_p95_and_the_seconds_idle_and_saturated_are_the_sampler_columns_of_one_ci_job_row() {
     // Given six samples 5 s apart: two idle, three over 90% and one under it with CPU pressure over 20
     let dir = tempfile::tempdir().unwrap();
     let stats = dir.path().join("runner-stats");
@@ -55,11 +55,11 @@ fn given_a_jobs_runner_samples_when_its_resources_are_read_then_the_peaks_the_p9
     // Then the job's row has the runner, the cores, the peaks, the nearest-rank p95, the pressure peaks, the disk traffic and the seconds idle and saturated
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     assert_eq!((line(&r)["jobs"][0]["job"].clone(), line(&r)["tasks"].clone()), (json!("core-tests"), json!(0)));
-    let sql = "SELECT JOB, WORKFLOW, RUNNER, CORES, SAMPLES, ROUND(CPU_AVG, 1) AS cpu_avg, CPU_P95, CPU_MAX, MEM_PEAK_MB, MEM_TOTAL_MB, PSI_CPU_MAX, PSI_IO_MAX, READ_MB, WRITE_MB, DURATION_S, IDLE_S, SATURATED_S FROM CI_JOB_RESOURCES";
+    let sql = "SELECT JOB, WORKFLOW, RUNNER, CORES, SAMPLES, ROUND(CPU_AVG, 1) AS cpu_avg, CPU_P95, CPU_MAX, MEM_PEAK_MB, MEM_TOTAL_MB, PSI_CPU_MAX, PSI_IO_MAX, READ_MB, WRITE_MB, DURATION_S, IDLE_S, SATURATED_S FROM CI_JOB";
     assert_eq!(
         query(&local, sql),
-        json!([{"JOB": "core-tests", "WORKFLOW": "CI core", "RUNNER": "GitHub Actions 7", "CORES": 4, "SAMPLES": 6, "cpu_avg": 62.3, "CPU_P95": 100.0, "CPU_MAX": 100.0, "MEM_PEAK_MB": 6000.0, "MEM_TOTAL_MB": 16000.0,
-            "PSI_CPU_MAX": 30.0, "PSI_IO_MAX": 1.0, "READ_MB": 6.0, "WRITE_MB": 12.0, "DURATION_S": 30.0, "IDLE_S": 10.0, "SATURATED_S": 20.0}])
+        json!([{"job": "core-tests", "workflow": "CI core", "runner": "GitHub Actions 7", "cores": 4, "samples": 6, "cpu_avg": 62.3, "cpu_p95": 100.0, "cpu_max": 100.0, "mem_peak_mb": 6000.0, "mem_total_mb": 16000.0,
+            "psi_cpu_max": 30.0, "psi_io_max": 1.0, "read_mb": 6.0, "write_mb": 12.0, "duration_s": 30.0, "idle_s": 10.0, "saturated_s": 20.0}])
     );
 }
 
@@ -121,12 +121,12 @@ fn given_a_run_of_jobs_in_a_chain_and_two_shards_when_its_timings_are_read_then_
     assert!((p["parallel_efficiency"].as_f64().unwrap() - 1102.0 / 1620.0).abs() < 1e-9 && (p["avg_jobs"].as_f64().unwrap() - 1102.0 / 810.0).abs() < 1e-9, "{p}");
     assert_eq!((p["critical_path_job"].clone(), p["critical_path_s"].clone()), (json!("plan > wf-build > core-tests (1/2) > report"), json!(805.0)));
     // and the sealed database has the same row, keyed by the run
-    let rows = query(&local, "SELECT RUN_ID, WORKFLOW, PEAK_JOBS, CRITICAL_PATH_S FROM CI_RUN_PROFILE");
-    assert_eq!(rows, json!([{"RUN_ID": "90", "WORKFLOW": "CI core", "PEAK_JOBS": 2, "CRITICAL_PATH_S": 805.0}]));
+    let rows = query(&local, "SELECT RUN_ID, WORKFLOW, PEAK_JOBS, CRITICAL_PATH_S FROM CI_RUN");
+    assert_eq!(rows, json!([{"run_id": "90", "workflow": "CI core", "peak_jobs": 2, "critical_path_s": 805.0}]));
 }
 
 #[test]
-fn given_a_job_on_a_named_runner_with_setup_steps_when_its_timings_are_kept_then_ci_steps_has_every_step_and_ci_jobs_the_wait_to_start_and_the_runner() {
+fn given_a_job_on_a_named_runner_with_setup_steps_when_its_timings_are_kept_then_ci_step_has_every_step_and_ci_job_the_wait_to_start_and_the_runner() {
     // Given a job that waited 30 s, ran on a named runner, and has a setup step and a test step; and a job cancelled while pending
     let run = json!({"id": 91, "name": "CI core", "status": "completed", "created_at": "2026-11-19T10:00:00Z", "run_started_at": "2026-11-19T10:00:00Z", "head_sha": "abc"});
     let mut on_runner = job("run / core-tests (1/2)", "10:00:00", "10:00:30", "10:10:30", vec![step("Set up job", "10:00:31", "10:00:35"), step("Checkout", "10:00:35", "10:00:55"), step("Core tests", "10:00:55", "10:10:30")]);
@@ -144,12 +144,12 @@ fn given_a_job_on_a_named_runner_with_setup_steps_when_its_timings_are_kept_then
     // Then every step is a row with its length, and the job row has the wait from creation to start and the runner; the job that never started has neither
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     assert_eq!(
-        query(&local, "SELECT STEP_NO, STEP, DURATION_S, CONCLUSION FROM CI_STEPS WHERE JOB = 'core-tests (1/2)' ORDER BY STEP_NO"),
-        json!([{"STEP_NO": 1, "STEP": "Set up job", "DURATION_S": 4, "CONCLUSION": "success"}, {"STEP_NO": 2, "STEP": "Checkout", "DURATION_S": 20, "CONCLUSION": "success"}, {"STEP_NO": 3, "STEP": "Core tests", "DURATION_S": 575, "CONCLUSION": "success"}])
+        query(&local, "SELECT STEP_NO, STEP, DURATION_S, CONCLUSION FROM CI_STEP WHERE JOB = 'core-tests (1/2)' ORDER BY STEP_NO"),
+        json!([{"step_no": 1, "step": "Set up job", "duration_s": 4.0, "conclusion": "success"}, {"step_no": 2, "step": "Checkout", "duration_s": 20.0, "conclusion": "success"}, {"step_no": 3, "step": "Core tests", "duration_s": 575.0, "conclusion": "success"}])
     );
     assert_eq!(
-        query(&local, "SELECT JOB, QUEUED_S, RUNNER FROM CI_JOBS ORDER BY JOB"),
-        json!([{"JOB": "core-tests (1/2)", "QUEUED_S": 30, "RUNNER": "GitHub Actions 7"}, {"JOB": "core-tests (2/2)", "QUEUED_S": null, "RUNNER": null}])
+        query(&local, "SELECT JOB, QUEUED_S, RUNNER FROM CI_JOB ORDER BY JOB"),
+        json!([{"job": "core-tests (1/2)", "queued_s": 30, "runner": "GitHub Actions 7"}, {"job": "core-tests (2/2)", "queued_s": null, "runner": null}])
     );
 }
 
@@ -185,9 +185,9 @@ fn given_runs_in_progress_and_queued_across_workflows_when_concurrency_is_read_t
     assert_eq!(
         query(&local, "SELECT RUN_ID, PHASE, WORKFLOW, BUSY, QUEUED, RUNS_ACTIVE, CAP, HEADROOM FROM CI_CONCURRENCY ORDER BY WORKFLOW"),
         json!([
-            {"RUN_ID": "7", "PHASE": "end", "WORKFLOW": "CI core", "BUSY": 3, "QUEUED": 3, "RUNS_ACTIVE": 2, "CAP": 20, "HEADROOM": 15},
-            {"RUN_ID": "7", "PHASE": "end", "WORKFLOW": "CI mobile e2e", "BUSY": 2, "QUEUED": 0, "RUNS_ACTIVE": 1, "CAP": 20, "HEADROOM": 15},
-            {"RUN_ID": "7", "PHASE": "end", "WORKFLOW": "all", "BUSY": 5, "QUEUED": 3, "RUNS_ACTIVE": 3, "CAP": 20, "HEADROOM": 15}
+            {"run_id": "7", "phase": "end", "workflow": "CI core", "busy": 3, "queued": 3, "runs_active": 2, "cap": 20, "headroom": 15},
+            {"run_id": "7", "phase": "end", "workflow": "CI mobile e2e", "busy": 2, "queued": 0, "runs_active": 1, "cap": 20, "headroom": 15},
+            {"run_id": "7", "phase": "end", "workflow": "all", "busy": 5, "queued": 3, "runs_active": 3, "cap": 20, "headroom": 15}
         ])
     );
     // and the gauges went out with the workflow as scope and the phase as name
@@ -247,14 +247,14 @@ fn given_a_jobs_samples_and_its_kept_steps_when_the_resources_are_read_then_each
     // When the resources are read, twice (a retried report job), and the database is merged
     let (first, second) = (read(), read());
 
-    // Then CI_STEP_RESOURCES has one row per step with its duration, the idle and saturated seconds of the samples over it and their I/O wait average, each once
+    // Then CI_STEP has one row per step with its duration, the idle and saturated seconds of the samples over it and their I/O wait average, each once
     assert_eq!((first.exit_code, line(&first)["steps"].clone(), second.exit_code), (0, json!(3), 0), "{}{}", first.stdout, first.stderr);
     assert_eq!(
-        query(&local, "SELECT RUN_ID, JOB, STEP_NO, STEP, DURATION_S, IDLE_S, SATURATED_S, IOWAIT_AVG FROM CI_STEP_RESOURCES ORDER BY STEP_NO"),
+        query(&local, "SELECT RUN_ID, JOB, STEP_NO, STEP, DURATION_S, IDLE_S, SATURATED_S, IOWAIT_AVG FROM CI_STEP WHERE IDLE_S IS NOT NULL ORDER BY STEP_NO"),
         json!([
-            {"RUN_ID": "92", "JOB": "core-tests (1/3)", "STEP_NO": 1, "STEP": "Set up job", "DURATION_S": 10.0, "IDLE_S": 10.0, "SATURATED_S": 0.0, "IOWAIT_AVG": 0.0},
-            {"RUN_ID": "92", "JOB": "core-tests (1/3)", "STEP_NO": 2, "STEP": "Run ./.github/actions/install-test-deps", "DURATION_S": 40.0, "IDLE_S": 40.0, "SATURATED_S": 0.0, "IOWAIT_AVG": 10.0},
-            {"RUN_ID": "92", "JOB": "core-tests (1/3)", "STEP_NO": 3, "STEP": "Flow tests", "DURATION_S": 30.0, "IDLE_S": 0.0, "SATURATED_S": 30.0, "IOWAIT_AVG": 0.0}
+            {"run_id": "92", "job": "core-tests (1/3)", "step_no": 1, "step": "Set up job", "duration_s": 10.0, "idle_s": 10.0, "saturated_s": 0.0, "iowait_avg": 0.0},
+            {"run_id": "92", "job": "core-tests (1/3)", "step_no": 2, "step": "Run ./.github/actions/install-test-deps", "duration_s": 40.0, "idle_s": 40.0, "saturated_s": 0.0, "iowait_avg": 10.0},
+            {"run_id": "92", "job": "core-tests (1/3)", "step_no": 3, "step": "Flow tests", "duration_s": 30.0, "idle_s": 0.0, "saturated_s": 30.0, "iowait_avg": 0.0}
         ])
     );
     // And only the step over 30 s is a gauge of idle seconds, named by its job and step
@@ -265,7 +265,7 @@ fn given_a_jobs_samples_and_its_kept_steps_when_the_resources_are_read_then_each
 
 #[test]
 fn given_a_job_with_no_kept_steps_or_no_samples_when_the_resources_are_read_then_no_step_row_is_made_and_the_job_row_still_is() {
-    // Given samples of a job whose database has no CI_STEPS (the first run after the table existed)
+    // Given samples of a job whose database has no CI_STEP (the first run after the table existed)
     let dir = tempfile::tempdir().unwrap();
     let stats = dir.path().join("runner-stats");
     write_stats(&stats, "core-tests-1", &[plain_sample(1_795_082_405, 5, 0), plain_sample(1_795_082_410, 5, 0)]);
@@ -276,5 +276,5 @@ fn given_a_job_with_no_kept_steps_or_no_samples_when_the_resources_are_read_then
 
     // Then the job has its row and no step row exists
     assert_eq!((r.exit_code, line(&r)["steps"].clone(), line(&r)["jobs"][0]["job"].clone()), (0, json!(0), json!("core-tests-1")), "{}{}", r.stdout, r.stderr);
-    assert_eq!(query(&local, "SELECT COUNT(*) AS n FROM CI_STEP_RESOURCES"), json!([{"n": 0}]));
+    assert_eq!(query(&local, "SELECT COUNT(*) AS n FROM CI_STEP WHERE IDLE_S IS NOT NULL"), json!([{"n": 0}]));
 }

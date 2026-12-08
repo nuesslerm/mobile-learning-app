@@ -1,4 +1,4 @@
-//! The shard runner's per-unit rows (`CI_UNITS`) through the built binary: a stage run in a job with a local database leaves a span per unit, the report job's
+//! The shard runner's per-unit rows (`CI_UNIT`) through the built binary: a stage run in a job with a local database leaves a span per unit, the report job's
 //! merge folds it into the sealed database, and `wf ci progress` on that runner names the unit a job is in. Nx, pnpm and the Actions API are stubs.
 use crate::pipeline::Workspace;
 use crate::support::otlp::gauges;
@@ -33,11 +33,11 @@ fn a_stage_run_in_a_job_leaves_one_span_per_unit_the_merge_carries_into_the_seal
     assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
 
     // Then the unit has one row: ran, its 2 s, its interval, and no unit is left running (`lib` was started and ran no task)
-    let units = rows(&local, "SELECT STAGE, UNIT, OUTCOME, MS, STARTED_MS, ENDED_MS FROM CI_UNITS ORDER BY UNIT");
-    assert_eq!(units.iter().filter(|u| u["OUTCOME"] == "running").count(), 0, "{units:?}");
-    let app = units.iter().find(|u| u["UNIT"] == "app").unwrap_or_else(|| panic!("no span for app: {units:?}"));
-    assert_eq!((app["STAGE"].clone(), app["OUTCOME"].clone(), app["MS"].clone()), (json!("typecheck-lint-unit-tests"), json!("ran"), json!(2000)));
-    assert_eq!(app["ENDED_MS"].as_i64().unwrap() - app["STARTED_MS"].as_i64().unwrap(), 2000);
+    let units = rows(&local, "SELECT STAGE, UNIT, OUTCOME, MS, STARTED_MS, ENDED_MS FROM CI_UNIT ORDER BY UNIT");
+    assert_eq!(units.iter().filter(|u| u["outcome"] == "running").count(), 0, "{units:?}");
+    let app = units.iter().find(|u| u["unit"] == "app").unwrap_or_else(|| panic!("no span for app: {units:?}"));
+    assert_eq!((app["stage"].clone(), app["outcome"].clone(), app["ms"].clone()), (json!("typecheck-lint-unit-tests"), json!("ran"), json!(2000)));
+    assert_eq!(app["ended_ms"].as_i64().unwrap() - app["started_ms"].as_i64().unwrap(), 2000);
 
     // And the source received the unit's seconds, and the same reading is a row of CI_METRICS
     let seen = gauges(&source.requests());
@@ -47,8 +47,8 @@ fn a_stage_run_in_a_job_leaves_one_span_per_unit_the_merge_carries_into_the_seal
     // And the report job's merge folds the rows into the sealed database, where a query reads them
     let merged = w.wf(&["ci", "db", "merge", "--sealed-file", &sealed.display().to_string(), &local.display().to_string()], &env(&[]));
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
-    let q = w.wf(&["ci", "db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT UNIT, OUTCOME, MS FROM CI_UNITS WHERE UNIT = 'app'"], &env(&[]));
-    assert_eq!(last_json(&q)["rows"], json!([{"UNIT": "app", "OUTCOME": "ran", "MS": 2000}]), "{}{}", q.stdout, q.stderr);
+    let q = w.wf(&["ci", "db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT UNIT, OUTCOME, MS FROM CI_UNIT WHERE UNIT = 'app'"], &env(&[]));
+    assert_eq!(last_json(&q)["rows"], json!([{"unit": "app", "outcome": "ran", "ms": 2000}]), "{}{}", q.stdout, q.stderr);
 }
 
 #[test]
@@ -84,8 +84,8 @@ fn a_run_that_is_going_names_the_unit_its_job_is_in_when_asked_on_that_runner() 
     let at = 1_795_082_400_000i64;
     let started = at + 8 * 60_000 - 90_000;
     conn.execute_batch(&format!(
-        "INSERT INTO CI_UNITS VALUES ('77','flow-tests','flow-tests','crate-pipeline',{started},NULL,NULL,'running');
-         INSERT INTO CI_UNITS VALUES ('77','flow-tests','flow-tests','crate-wf',{at},{at},1000,'ran');"
+        "INSERT INTO CI_UNIT VALUES ('77','flow-tests','flow-tests','crate-pipeline',{started},NULL,NULL,'running');
+         INSERT INTO CI_UNIT VALUES ('77','flow-tests','flow-tests','crate-wf',{at},{at},1000,'ran');"
     ))
     .unwrap();
     drop(conn);

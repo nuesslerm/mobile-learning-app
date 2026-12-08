@@ -1,5 +1,5 @@
 //! The ledger of what CI did, kept across runs: every Nx task with its input hash and what became of it (`CI_TASK`), and every job's time
-//! (`CI_JOBS`). `wf ci audit` judges runs against it: a task that ran although the same hash was already produced is a miss that
+//! (`CI_JOB`). `wf ci audit` judges runs against it: a task that ran although the same hash was already produced is a miss that
 //! should have been a hit, and a task's time under one hash is comparable run to run whatever the cache did.
 //!
 //! Two stores behind one port: HEALTH_RPT in the Always Free Autonomous Database through ORDS's SQL endpoint (the CI's), and a JSON
@@ -35,7 +35,7 @@ pub struct JobRow {
     pub queued: i64,
 }
 
-/// One job that queued in a concurrency group (`CI_JOBS.GROUP_KEY`): when it started (epoch seconds, 0 when it never did), how long it ran and how it ended.
+/// One job that queued in a concurrency group (`CI_JOB.GROUP_KEY`): when it started (epoch seconds, 0 when it never did), how long it ran and how it ended.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GroupJob {
     pub run: String,
@@ -96,27 +96,6 @@ impl DbLedger {
         DbLedger { work, publish: false }
     }
 
-    fn rows(&self, statement: &str) -> Result<Vec<Value>, String> {
-        wf_bucket::ci_db::query(&self.work.connect()?, statement)
-    }
-
-    fn write(&self, statements: Vec<String>, what: &str) -> Result<(), String> {
-        if statements.is_empty() {
-            return Ok(());
-        }
-        let conn = self.work.connect()?;
-        wf_bucket::ci_db::ensure_ledger(&conn)?;
-        conn.execute_batch(&format!("BEGIN; {}; COMMIT;", statements.join("; "))).map_err(|e| format!("ci database: {e}"))?;
-        drop(conn);
-        if self.publish {
-            self.work.publish(&format!("ci db: {what}"))?;
-        }
-        Ok(())
-    }
-}
-
-fn sqlite_text(text: &str) -> String {
-    format!("'{}'", text.replace('\'', "''"))
 }
 
 impl Ledger for DbLedger {
@@ -140,11 +119,18 @@ impl Ledger for DbLedger {
     }
 
     fn record_jobs(&self, rows: &[JobRow]) -> Result<(), String> {
-        let t = sqlite_text;
-        self.write(
-            rows.iter().map(|j| format!("INSERT OR IGNORE INTO CI_JOBS (RUN_ID, SHA, TS, KIND, JOB, SECS, QUEUED) VALUES ({}, {}, {}, {}, {}, {}, {})", t(&j.run), t(&j.sha), j.ts, t(&j.kind), t(&j.job), j.secs, j.queued)).collect(),
-            &format!("{} jobs", rows.len()),
-        )
+        if rows.is_empty() {
+            return Ok(());
+        }
+        let jobs: Vec<wf_bucket::ci_db::JobRow> = rows
+            .iter()
+            .map(|j| wf_bucket::ci_db::JobRow { run: j.run.clone(), sha: j.sha.clone(), ts: j.ts, kind: j.kind.clone(), job: j.job.clone(), secs: j.secs, queued: j.queued, conclusion: None, started: None, group_key: None, step: None, excerpt: None, queued_s: None, runner: None })
+            .collect();
+        wf_bucket::ci_db::record_jobs_at(&self.work.path, &jobs)?;
+        if self.publish {
+            self.work.publish(&format!("ci db: {} jobs", rows.len()))?;
+        }
+        Ok(())
     }
 
     fn priors(&self, hashes: &[String], run: &str) -> Result<Vec<Observed>, String> {
@@ -164,15 +150,13 @@ impl Ledger for DbLedger {
     }
 
     fn cold_jobs(&self, runs: usize) -> Result<BTreeMap<String, Vec<i64>>, String> {
-        self.ensure()?;
-        let rows = self.rows(&format!("SELECT RUN_ID, TS, JOB, SECS FROM CI_JOBS WHERE KIND = 'cold' AND TS IN (SELECT DISTINCT TS FROM CI_JOBS WHERE KIND = 'cold' ORDER BY TS DESC LIMIT {runs})"))?;
-        Ok(newest_runs(&rows, runs, |r| (text_of(r, "RUN_ID"), int(r, "TS"), text_of(r, "JOB"), int(r, "SECS"))))
+        let rows = wf_bucket::ci_db::cold_jobs_at(&self.work.path, runs as u64)?;
+        Ok(newest_runs(&rows, runs, |j| (j.run.clone(), j.ts, j.job.clone(), j.secs)))
     }
 
     fn group_jobs(&self, since: i64) -> Result<Vec<GroupJob>, String> {
-        self.ensure()?;
-        let rows = self.rows(&format!("SELECT RUN_ID, JOB, GROUP_KEY, STARTED, SECS, CONCLUSION FROM CI_JOBS WHERE GROUP_KEY IS NOT NULL AND STARTED > 0 AND STARTED + SECS >= {since}"))?;
-        Ok(rows.iter().map(|r| group_job_of(r, "RUN_ID", "JOB", "GROUP_KEY", "STARTED", "SECS", "CONCLUSION")).collect())
+        let rows = wf_bucket::ci_db::group_jobs_at(&self.work.path, since)?;
+        Ok(rows.into_iter().filter_map(|j| Some(GroupJob { run: j.run, job: j.job, group_key: j.group_key?, started: j.started.unwrap_or(0), secs: j.secs, conclusion: j.conclusion.unwrap_or_default() })).collect())
     }
 }
 
@@ -251,7 +235,7 @@ impl Ledger for FileLedger {
 }
 
 /// Per job, the seconds of the newest `runs` runs, newest first.
-fn newest_runs(rows: &[Value], runs: usize, pick: impl Fn(&Value) -> (String, i64, String, i64)) -> BTreeMap<String, Vec<i64>> {
+fn newest_runs<T>(rows: &[T], runs: usize, pick: impl Fn(&T) -> (String, i64, String, i64)) -> BTreeMap<String, Vec<i64>> {
     let picked: Vec<(String, i64, String, i64)> = rows.iter().map(pick).collect();
     let mut order: Vec<(i64, String)> = picked.iter().map(|(run, ts, _, _)| (*ts, run.clone())).collect();
     order.sort_unstable();
@@ -462,12 +446,11 @@ mod tests {
     fn given_jobs_with_groups_in_the_sealed_database_when_asked_then_only_started_grouped_jobs_that_held_the_window_come_back() {
         // Given a working copy with a started grouped job, an ungrouped one, a grouped one that never started, one that ended before the window and one that began before it and ran into it
         let ledger = DbLedger::over(wf_bucket::ci_db::Working::from_sealed([4u8; 32], None).unwrap());
-        ledger.ensure().unwrap();
-        let conn = ledger.work.connect().unwrap();
-        for (run, job, group, started) in [("1", "a", Some("k"), 500), ("1", "b", None, 500), ("2", "c", Some("k"), 0), ("3", "d", Some("k"), 50), ("4", "e", Some("k"), 90)] {
-            conn.execute("INSERT INTO CI_JOBS (RUN_ID, SHA, TS, KIND, JOB, SECS, QUEUED, CONCLUSION, STARTED, GROUP_KEY) VALUES (?1, 's', 1, 'flow-tests', ?2, 30, 0, 'cancelled', ?3, ?4)", rusqlite::params![run, job, started, group]).unwrap();
-        }
-        drop(conn);
+        let row = |run: &str, job: &str, group: Option<&str>, started: i64| wf_bucket::ci_db::JobRow {
+            run: run.into(), sha: "s".into(), ts: 1, kind: "flow-tests".into(), job: job.into(), secs: 30, queued: 0, conclusion: Some("cancelled".into()), started: Some(started), group_key: group.map(str::to_string), step: None, excerpt: None, queued_s: None, runner: None,
+        };
+        let rows: Vec<_> = [("1", "a", Some("k"), 500), ("1", "b", None, 500), ("2", "c", Some("k"), 0), ("3", "d", Some("k"), 50), ("4", "e", Some("k"), 90)].into_iter().map(|(run, job, group, started)| row(run, job, group, started)).collect();
+        wf_bucket::ci_db::record_jobs_at(&ledger.work.path, &rows).unwrap();
 
         // When the grouped jobs since 100 are asked for
         let found = ledger.group_jobs(100).unwrap();

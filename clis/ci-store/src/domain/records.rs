@@ -17,6 +17,9 @@ pub struct CiRun {
     pub critical_path_job: Option<String>,
     pub critical_path_s: Option<f64>,
     pub parallel_efficiency: Option<f64>,
+    /// The earlier run of the same workflow a dashboard suggestion compares this one to, and the one-sentence suggestion.
+    pub baseline_run_id: Option<String>,
+    pub suggestion: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]

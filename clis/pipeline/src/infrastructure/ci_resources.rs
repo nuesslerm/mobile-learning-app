@@ -1,6 +1,6 @@
-//! `wf ci resources`: what each job's runner did while it ran, from the sampler's `stats-<job>.jsonl` files, as rows of `CI_JOB_RESOURCES`; and, joined with
+//! `wf ci resources`: what each job's runner did while it ran, from the sampler's `stats-<job>.jsonl` files, as the sampler columns of `CI_JOB`; and, joined with
 //! the Nx task intervals each job kept in its own database (`ci-db-<job>/rows.sqlite`), what each task that ran saw of the machine, as the resource columns of its `CI_TASK` row.
-//! Laid over the steps the job kept in `CI_STEPS`, the same samples give `CI_STEP_RESOURCES`: what the machine did during each step.
+//! Laid over the steps the job kept in `CI_STEP`, the same samples give its sampler columns: what the machine did during each step.
 //! The job is the artifact's name, taken from the data. Rows go to the report job's local database (`wf ci db merge` carries them on); `--send` makes them gauges.
 use crate::infrastructure::ci_comment::var;
 use serde_json::{json, Value};
@@ -271,17 +271,19 @@ fn resources(rest: &[String]) -> Option<i32> {
         jobs.push(row);
         sampled.push((job, samples));
     }
-    let steps = match wf_bucket::ci_db::steps_local(&run) {
-        Ok(rows) => step_resources(&rows, &sampled),
+    let (steps, api_names) = match wf_bucket::ci_db::steps_local(&run) {
+        Ok(rows) => (step_resources(&rows, &sampled), rows.iter().map(|s| (stats_key(&s.job), s.job.clone())).collect::<std::collections::BTreeMap<_, _>>()),
         Err(why) => {
             wf_kit::wf_err!("wf: ci steps not read: {why}");
-            Vec::new()
+            (Vec::new(), std::collections::BTreeMap::new())
         }
     };
     if let Err(why) = wf_bucket::ci_db::record_step_resources_local(&steps) {
         wf_kit::wf_err!("wf: ci step resources not recorded: {why}");
     }
-    if let Err(why) = wf_bucket::ci_db::record_job_resources_local(&jobs) {
+    // the job's row is the one the API's name made, which the sampler's file name only abbreviates
+    let named: Vec<JobResources> = jobs.iter().map(|r| JobResources { job: api_names.get(&r.job).cloned().unwrap_or_else(|| r.job.clone()), ..r.clone() }).collect();
+    if let Err(why) = wf_bucket::ci_db::record_job_resources_local(&named) {
         wf_kit::wf_err!("wf: ci job resources not recorded: {why}");
     }
     let sent = parsed.flag("send") && !jobs.is_empty();

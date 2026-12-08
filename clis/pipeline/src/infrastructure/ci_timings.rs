@@ -157,7 +157,7 @@ pub(crate) fn group_of(stage: &str, shard: &str) -> Option<String> {
     Some(format!("{prefix}-{}-{index}-{}{fresh}", var("GITHUB_WORKFLOW").unwrap_or_default(), keys.get(index)?))
 }
 
-/// Each finished job into the CI database's `CI_JOBS` (the job-local file the report job merges): how it ended, how long it ran, how long it waited
+/// Each finished job into the CI database's `CI_JOB` (the job-local file the report job merges): how it ended, how long it ran, how long it waited
 /// (a job cancelled while pending ran 0 s, never started, and waited until it was replaced), and the concurrency group it queued in. Best effort like the gauges.
 fn keep_jobs(env: &Env, run: &Value, run_id: &str, jobs: &[Value]) {
     let sha = run["head_sha"].as_str().unwrap_or_default().to_string();
@@ -199,8 +199,8 @@ fn keep_jobs(env: &Env, run: &Value, run_id: &str, jobs: &[Value]) {
                 job: name.to_string(),
                 secs,
                 queued,
-                conclusion,
-                started,
+                conclusion: Some(conclusion),
+                started: Some(started),
                 step: Some(step).filter(|s| !s.is_empty() && s != "-"),
                 excerpt: Some(excerpt).filter(|e| !e.is_empty()),
                 queued_s: created.filter(|_| started > 0).map(|c| (started - c).max(0)),
@@ -220,7 +220,7 @@ fn keep_jobs(env: &Env, run: &Value, run_id: &str, jobs: &[Value]) {
     }
 }
 
-/// Every step of every finished job (`CI_STEPS`), so the fixed per-runner overhead (checkout, toolchain, cache restore) is a query.
+/// Every step of every finished job (`CI_STEP`), so the fixed per-runner overhead (checkout, toolchain, cache restore) is a query.
 pub(crate) fn step_rows(run_id: &str, jobs: &[Value]) -> Vec<wf_bucket::ci_db::StepRow> {
     let mut out = Vec::new();
     for j in jobs.iter().filter(|j| j["conclusion"].is_string()) {
@@ -475,7 +475,7 @@ fn clean_command_name(raw_group: &str) -> Option<String> {
     None
 }
 
-/// Extracts granular categorized `CI_COMMANDS` rows per job using log `##[group]` millisecond timestamps when logs exist, falling back to `CI_STEPS`.
+/// Extracts granular categorized `CI_COMMAND` rows per job using log `##[group]` millisecond timestamps when logs exist, falling back to `CI_STEP`.
 pub(crate) fn command_rows(run_id: &str, jobs: &[Value], logs: &BTreeMap<String, String>) -> Vec<wf_bucket::ci_db::CommandRow> {
     let mut out = Vec::new();
     for j in jobs.iter().filter(|j| j["conclusion"].is_string() && j["conclusion"] != "skipped") {

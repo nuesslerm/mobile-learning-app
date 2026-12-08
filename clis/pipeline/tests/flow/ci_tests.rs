@@ -1,4 +1,4 @@
-//! The per-test rows (`CI_TESTS`) through the built binary: a stage whose Nx run prints libtest results leaves a row per slow or failed test, with the time between
+//! The per-test rows (`CI_TEST`) through the built binary: a stage whose Nx run prints libtest results leaves a row per slow or failed test, with the time between
 //! results as its duration (or the time libtest reported), a gauge per test of 10 s or more, and the report job's merge carries them into the sealed database. The
 //! stub below is the test binary: Nx itself prints what the tests print, prefixed with the project.
 use crate::pipeline::Workspace;
@@ -49,12 +49,12 @@ fn a_stage_whose_tests_print_results_leaves_a_row_per_slow_or_failed_test_a_gaug
     assert!(r.stderr.contains("app: test suite::quick ... ok"), "{}{}", r.stdout, r.stderr);
 
     // And the failed test, the one that waited 1 s and the one libtest timed are rows of the unit, and the quick one is not
-    let tests = rows(&local, "SELECT STAGE, UNIT, SUITE, TEST, MS, OUTCOME, BASIS FROM CI_TESTS ORDER BY TEST");
-    assert_eq!(tests.iter().map(|t| t["TEST"].as_str().unwrap()).collect::<Vec<_>>(), ["suite::broken", "suite::reported", "suite::waited"], "{tests:?}");
-    assert!(tests.iter().all(|t| t["STAGE"] == "typecheck-lint-unit-tests" && t["UNIT"] == "app" && t["SUITE"] == "flow"), "{tests:?}");
-    assert_eq!((tests[0]["OUTCOME"].clone(), tests[0]["BASIS"].clone()), (json!("failed"), json!("gap")));
-    assert_eq!((tests[1]["MS"].clone(), tests[1]["BASIS"].clone()), (json!(12500), json!("reported")));
-    let waited = tests[2]["MS"].as_i64().unwrap();
+    let tests = rows(&local, "SELECT STAGE, UNIT, SUITE, TEST, MS, OUTCOME, BASIS FROM CI_TEST ORDER BY TEST");
+    assert_eq!(tests.iter().map(|t| t["test"].as_str().unwrap()).collect::<Vec<_>>(), ["suite::broken", "suite::reported", "suite::waited"], "{tests:?}");
+    assert!(tests.iter().all(|t| t["stage"] == "typecheck-lint-unit-tests" && t["unit"] == "app" && t["suite"] == "flow"), "{tests:?}");
+    assert_eq!((tests[0]["outcome"].clone(), tests[0]["basis"].clone()), (json!("failed"), json!("gap")));
+    assert_eq!((tests[1]["ms"].clone(), tests[1]["basis"].clone()), (json!(12500), json!("reported")));
+    let waited = tests[2]["ms"].as_i64().unwrap();
     assert!(waited >= 950, "waited {waited} ms: {tests:?}");
 
     // And only the test of 10 s or more is a gauge, and the same reading is a row of CI_METRICS
@@ -67,8 +67,8 @@ fn a_stage_whose_tests_print_results_leaves_a_row_per_slow_or_failed_test_a_gaug
     // And the report job's merge folds the rows into the sealed database, where a query names the slowest test first
     let merged = w.wf(&["ci", "db", "merge", "--sealed-file", &sealed.display().to_string(), &local.display().to_string()], &env());
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
-    let q = w.wf(&["ci", "db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT UNIT, TEST, MS FROM CI_TESTS ORDER BY MS DESC LIMIT 1"], &env());
-    assert_eq!(last_json(&q)["rows"], json!([{"UNIT": "app", "TEST": "suite::reported", "MS": 12500}]), "{}{}", q.stdout, q.stderr);
+    let q = w.wf(&["ci", "db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT UNIT, TEST, MS FROM CI_TEST ORDER BY MS DESC LIMIT 1"], &env());
+    assert_eq!(last_json(&q)["rows"], json!([{"unit": "app", "test": "suite::reported", "ms": 12500}]), "{}{}", q.stdout, q.stderr);
 }
 
 #[test]

@@ -216,12 +216,12 @@ pub(crate) fn quoted(runs: &[&str]) -> String {
     runs.iter().map(|r| format!("'{}'", r.replace('\'', "''"))).collect::<Vec<_>>().join(", ")
 }
 
-/// The overhead share of each of the runs, from their `CI_STEPS` rows in the sealed database.
+/// The overhead share of each of the runs, from their `CI_STEP` rows in the sealed database.
 fn past_overheads(sealed: &Sealed, runs: &[&str]) -> Vec<f64> {
     if runs.is_empty() {
         return Vec::new();
     }
-    let rows = sealed.rows(&format!("SELECT RUN_ID AS run, STEP AS step, DURATION_S AS secs FROM CI_STEPS WHERE DURATION_S IS NOT NULL AND RUN_ID IN ({})", quoted(runs)));
+    let rows = sealed.rows(&format!("SELECT RUN_ID AS run, STEP AS step, DURATION_S AS secs FROM CI_STEP WHERE DURATION_S IS NOT NULL AND RUN_ID IN ({})", quoted(runs)));
     runs.iter().filter_map(|run| overhead_share(rows.iter().filter(|r| text(r, "run") == *run).map(|r| (r["step"].as_str().unwrap_or_default(), r["secs"].as_f64().unwrap_or(0.0))))).collect()
 }
 

@@ -1,6 +1,6 @@
-//! The per-test rows (`CI_TESTS`) of a weighted stage, read from what its Nx run already prints: a libtest `test <name> ... ok` line (stable libtest prints no time, so the
+//! The per-test rows (`CI_TEST`) of a weighted stage, read from what its Nx run already prints: a libtest `test <name> ... ok` line (stable libtest prints no time, so the
 //! time is the one since the previous result of the same project, or since its binary started) or a vitest result line that ends in its own milliseconds. Nothing is run
-//! twice and no runner flag changes, so no task hash moves. The rows go to the job-local database like `CI_UNITS`; the report job's merge folds them into the sealed one.
+//! twice and no runner flag changes, so no task hash moves. The rows go to the job-local database like `CI_UNIT`; the report job's merge folds them into the sealed one.
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::sync::{Arc, Mutex};

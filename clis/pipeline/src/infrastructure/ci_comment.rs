@@ -384,7 +384,7 @@ pub(crate) fn excerpt_of_log(token: &str, job: &Value, log: &str) -> (String, St
     (step, cleaned.join("\n").chars().take(700).collect())
 }
 
-/// The failed step of a finished job and the lines of its log that say why, as one short text for the CI database (`CI_JOBS.EXCERPT`): the same causes the run
+/// The failed step of a finished job and the lines of its log that say why, as one short text for the CI database (`CI_JOB.EXCERPT`): the same causes the run
 /// comment shows, joined, at most 700 characters. Empty when the log cannot be read.
 pub(crate) fn excerpt_of(env: &Env, job: &Value) -> (String, String) {
     let step = failed_step(job);
@@ -739,7 +739,7 @@ pub(crate) struct RunnerRow {
     pub extra: String,
 }
 
-/// The runners as stored for a finished run (`CI_JOB_RESOURCES`), laid out like the live ones.
+/// The runners as stored for a finished run (the sampler columns of `CI_JOB`), laid out like the live ones.
 pub(crate) fn runner_rows_of(resources: &[wf_bucket::ci_db::JobResources]) -> Vec<RunnerRow> {
     resources
         .iter()

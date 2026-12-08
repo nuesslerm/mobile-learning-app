@@ -47,7 +47,7 @@ const DASHBOARD_RUNS: &str = "
                  WHEN 'cli_core+lint+pre-release-testing' THEN 'cli-core'
                  WHEN 'cli_build+publish+release-testing' THEN 'cli-build'
                END AS workflow
-        FROM CI_RUN_PROFILE
+        FROM CI_RUN
         WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
         ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 300
     ), cache AS (
@@ -71,11 +71,12 @@ const DASHBOARD_RUNS: &str = "
         SELECT j.RUN_ID,
                SUM(CASE WHEN j.CONCLUSION = 'success' THEN 1 ELSE 0 END) AS jobsPassed,
                SUM(CASE WHEN j.CONCLUSION IN ('failure', 'timed_out') THEN 1 ELSE 0 END) AS jobsFailed
-        FROM recent JOIN CI_JOBS j USING (RUN_ID)
+        FROM recent JOIN CI_JOB j USING (RUN_ID)
+        WHERE j.SHA <> ''
         GROUP BY j.RUN_ID
     ), dates AS (
         SELECT j.RUN_ID, MIN(j.STARTED) AS started
-        FROM recent JOIN CI_JOBS j USING (RUN_ID)
+        FROM recent JOIN CI_JOB j USING (RUN_ID)
         WHERE j.STARTED > 0 GROUP BY j.RUN_ID
     )
     SELECT RUN_ID AS runId, workflow, strftime('%Y-%m-%dT%H:%M:%fZ', started, 'unixepoch') AS recordedAt,
@@ -98,7 +99,7 @@ const DASHBOARD_RUNS: &str = "
 
 const DASHBOARD_JOBS: &str = "
     WITH latest_runs AS (
-        SELECT DISTINCT RUN_ID FROM CI_JOBS
+        SELECT DISTINCT RUN_ID FROM CI_JOB
         WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
         ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
     ), job_cache AS (
@@ -116,25 +117,25 @@ const DASHBOARD_JOBS: &str = "
     ), slow_step AS (
         SELECT RUN_ID, JOB, STEP, DURATION_S,
                ROW_NUMBER() OVER (PARTITION BY RUN_ID, JOB ORDER BY DURATION_S DESC) AS rank
-        FROM latest_runs JOIN CI_STEPS USING (RUN_ID)
+        FROM latest_runs JOIN CI_STEP USING (RUN_ID)
         WHERE DURATION_S >= 5
     )
     SELECT j.RUN_ID AS runId, j.JOB AS job, j.CONCLUSION AS conclusion,
            j.SECS AS secs, j.QUEUED_S AS queuedS,
            CASE WHEN j.CONCLUSION IN ('failure', 'timed_out') THEN j.STEP END AS failedStep,
            CASE WHEN j.CONCLUSION IN ('failure', 'timed_out') THEN substr(j.EXCERPT, 1, 400) END AS excerpt,
-           r.CPU_AVG AS cpuAvg, r.CPU_MAX AS cpuMax,
-           r.MEM_PEAK_MB AS memPeakMb, r.MEM_TOTAL_MB AS memTotalMb,
-           r.IDLE_S AS idleS, r.SATURATED_S AS saturatedS,
+           j.CPU_AVG AS cpuAvg, j.CPU_MAX AS cpuMax,
+           j.MEM_PEAK_MB AS memPeakMb, j.MEM_TOTAL_MB AS memTotalMb,
+           j.IDLE_S AS idleS, j.SATURATED_S AS saturatedS,
            jc.hits AS cacheHits, jc.attempts AS cacheAttempts,
            jn.hits AS nxHits, jn.total AS nxTotal,
            ss.STEP AS slowestStep, ss.DURATION_S AS slowestStepS
     FROM latest_runs
-    JOIN CI_JOBS j USING (RUN_ID)
-    LEFT JOIN CI_JOB_RESOURCES r ON r.RUN_ID = j.RUN_ID AND r.JOB = j.JOB
+    JOIN CI_JOB j USING (RUN_ID)
     LEFT JOIN job_cache jc ON jc.RUN_ID = j.RUN_ID AND jc.JOB = j.JOB
     LEFT JOIN job_nx jn ON jn.RUN_ID = j.RUN_ID AND jn.JOB = j.JOB
     LEFT JOIN slow_step ss ON ss.RUN_ID = j.RUN_ID AND ss.JOB = j.JOB AND ss.rank = 1
+    WHERE j.SHA <> ''
     ORDER BY CAST(j.RUN_ID AS INTEGER) DESC, j.SECS DESC";
 
 const DASHBOARD_CACHE_LAYERS: &str = "
@@ -173,13 +174,13 @@ const DASHBOARD_NX_MISSES: &str = "
 
 const DASHBOARD_SLOW_STEPS: &str = "
     WITH latest_runs AS (
-        SELECT DISTINCT RUN_ID FROM CI_STEPS
+        SELECT DISTINCT RUN_ID FROM CI_STEP
         WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
         ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
     ), ranked AS (
         SELECT s.RUN_ID AS runId, s.JOB AS job, s.STEP AS step, s.DURATION_S AS durationS, s.CONCLUSION AS conclusion,
                ROW_NUMBER() OVER (PARTITION BY s.RUN_ID ORDER BY s.DURATION_S DESC) AS rank
-        FROM latest_runs JOIN CI_STEPS s USING (RUN_ID)
+        FROM latest_runs JOIN CI_STEP s USING (RUN_ID)
         WHERE s.DURATION_S >= 1
     )
     SELECT runId, job, step, durationS, conclusion
@@ -188,7 +189,7 @@ const DASHBOARD_SLOW_STEPS: &str = "
 
 const DASHBOARD_COMMANDS: &str = "
     WITH latest_runs AS (
-        SELECT DISTINCT RUN_ID FROM CI_COMMANDS
+        SELECT DISTINCT RUN_ID FROM CI_COMMAND
         WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
         ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 25
     )
@@ -196,7 +197,7 @@ const DASHBOARD_COMMANDS: &str = "
            c.PARENT_STEP AS parentStep, c.COMMAND AS command,
            c.CATEGORY AS category, c.SUBCATEGORY AS subcategory,
            c.SOURCE AS source, c.DURATION_MS AS durationMs, c.OUTCOME AS outcome
-    FROM latest_runs JOIN CI_COMMANDS c USING (RUN_ID)
+    FROM latest_runs JOIN CI_COMMAND c USING (RUN_ID)
     WHERE c.DURATION_MS >= 100
     ORDER BY CAST(c.RUN_ID AS INTEGER) DESC, c.DURATION_MS DESC
     LIMIT 2500";
@@ -401,7 +402,7 @@ fn dashboard(work: Working) -> Result<Value, String> {
         "tracesError": traces.1,
         "react": dashboard_react(&work.path)?,
         "suggestions": ci_db::query(&conn, "SELECT RUN_ID AS runId, BASELINE_RUN_ID AS baselineRunId, SUGGESTION AS text
-            FROM CI_DASHBOARD_SUGGESTIONS WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
+            FROM CI_RUN WHERE SUGGESTION IS NOT NULL AND RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
               AND BASELINE_RUN_ID <> '' AND BASELINE_RUN_ID NOT GLOB '*[^0-9]*'
             ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 12")?,
     }))
@@ -504,7 +505,7 @@ pub fn run(args: &[String]) -> Option<i32> {
             }
         }
         "query" => {
-            let Some(statement) = rest.first() else { return Some(fail("query wants one SQL statement", "wf ci db query 'SELECT COUNT(*) FROM CI_JOBS'")) };
+            let Some(statement) = rest.first() else { return Some(fail("query wants one SQL statement", "wf ci db query 'SELECT COUNT(*) FROM CI_JOB'")) };
             match working(&sealed_file).and_then(|work| ci_db::query(&work.connect()?, statement)) {
                 Ok(rows) => {
                     println!("{}", json!({ "ok": true, "rows": rows }));
@@ -570,15 +571,17 @@ mod tests {
         let work = Working::from_sealed([1; 32], None).unwrap();
         let conn = work.connect().unwrap();
         ci_db::ensure_ledger(&conn).unwrap();
+        let path = &work.path;
+        ci_db::record_run_profile_at(path, &ci_db::RunProfile { run: "500".into(), workflow: "cli_core+lint+pre-release-testing".into(), wall_s: 315.0, runner_s: 620.0, peak_jobs: 4, avg_jobs: 2.1, queue_s_total: 24.0, queue_s_max: 12.0, jobs: 4, critical_path_job: "flow-tests".into(), critical_path_s: 240.0, parallel_efficiency: 0.49 }).unwrap();
+        let job = ci_db::JobRow { run: "500".into(), sha: "abc".into(), ts: 1_733_270_000, kind: "core".into(), job: "flow-tests".into(), secs: 240, queued: 0, conclusion: Some("failure".into()), started: Some(1_733_270_000), group_key: Some("g".into()), step: Some("Flow tests".into()), excerpt: Some("panicked at src/lib.rs:42".into()), queued_s: Some(10), runner: Some("private-runner".into()) };
+        ci_db::record_jobs_at(path, &[job]).unwrap();
+        let resources = ci_db::JobResources { run: "500".into(), job: "flow-tests".into(), workflow: "cli-core".into(), runner: "private-runner".into(), cores: 4, samples: 12, cpu_avg: 68.5, cpu_p95: 95.0, cpu_max: 99.0, mem_avg_mb: 1800.0, mem_peak_mb: 2400.0, mem_total_mb: 8000.0, idle_s: 15.0, saturated_s: 40.0, ..Default::default() };
+        ci_db::record_job_resources_at(path, &[resources]).unwrap();
+        ci_db::record_steps_at(path, &[ci_db::StepRow { run: "500".into(), job: "flow-tests".into(), step_no: 1, step: "Run flow tests".into(), started: Some(100), completed: Some(320), duration_s: Some(220), conclusion: Some("failure".into()) }]).unwrap();
+        let command = ci_db::CommandRow { run: "500".into(), job: "flow-tests".into(), step_no: 3, seq: 1, parent_step: "Run ./.github/actions/setup-job".into(), command: "rustup toolchain install".into(), category: "setup".into(), subcategory: "toolchain-rust".into(), source: "gh-log-group".into(), started_ms: Some(1000), ended_ms: Some(9500), duration_ms: 8500, outcome: Some("success".into()) };
+        ci_db::record_commands_at(path, &[command]).unwrap();
         conn.execute_batch(
-            "INSERT INTO CI_RUN_PROFILE VALUES ('500','cli_core+lint+pre-release-testing',315,620,4,2.1,24,12,4,'flow-tests',240,0.49);
-             INSERT INTO CI_JOBS (RUN_ID, SHA, TS, KIND, JOB, SECS, QUEUED, CONCLUSION, STARTED, GROUP_KEY, STEP, EXCERPT, QUEUED_S, RUNNER)
-             VALUES ('500','abc',1733270000,'core','flow-tests',240,0,'failure',1733270000,'g','Flow tests','panicked at src/lib.rs:42',10,'private-runner');
-             INSERT INTO CI_JOB_RESOURCES (RUN_ID, JOB, WORKFLOW, RUNNER, CORES, SAMPLES, CPU_AVG, CPU_P95, CPU_MAX, MEM_AVG_MB, MEM_PEAK_MB, MEM_TOTAL_MB, IDLE_S, SATURATED_S)
-             VALUES ('500','flow-tests','cli-core','private-runner',4,12,68.5,95.0,99.0,1800,2400,8000,15,40);
-             INSERT INTO CI_STEPS VALUES ('500','flow-tests',1,'Run flow tests',100,320,220,'failure');
-             INSERT INTO CI_COMMANDS VALUES ('500','flow-tests',3,1,'Run ./.github/actions/setup-job','rustup toolchain install','setup','toolchain-rust','gh-log-group',1000,9500,8500,'success');
-             INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, SIZE_BYTES, DURATION_MS, OUTCOME)
+            "INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, SIZE_BYTES, DURATION_MS, OUTCOME)
              VALUES ('500',1,'1','cli-core','flow-tests','flow','1','nx','restore','private-req','private-match','exact',1024,420,'ok');
              INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, GH_JOB, MISS_REASON)
              VALUES ('500','abc',1,'flow-tests','cli:flow','h1','ran',220000,0,'flow-tests','never-stored');",

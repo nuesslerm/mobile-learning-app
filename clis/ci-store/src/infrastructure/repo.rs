@@ -36,7 +36,7 @@ macro_rules! rows_of {
 
 /// The SeaORM adapter over one SQLite file.
 pub struct SqliteCiStore {
-    db: DatabaseConnection,
+    pub(super) db: DatabaseConnection,
 }
 
 impl SqliteCiStore {
@@ -232,7 +232,7 @@ mod tests {
     fn full_report(run_id: &str) -> CiReport {
         let r = || run_id.to_string();
         CiReport {
-            run: Some(CiRun { run_id: r(), workflow: some_str("ci"), wall_s: Some(10.0), runner_s: Some(20.0), peak_jobs: Some(3), avg_jobs: Some(1.5), queue_s_total: Some(2.0), queue_s_max: Some(1.0), jobs: Some(1), critical_path_job: some_str("build"), critical_path_s: Some(9.0), parallel_efficiency: Some(0.5) }),
+            run: Some(CiRun { run_id: r(), workflow: some_str("ci"), wall_s: Some(10.0), runner_s: Some(20.0), peak_jobs: Some(3), avg_jobs: Some(1.5), queue_s_total: Some(2.0), queue_s_max: Some(1.0), jobs: Some(1), critical_path_job: some_str("build"), critical_path_s: Some(9.0), parallel_efficiency: Some(0.5), baseline_run_id: None, suggestion: None }),
             jobs: vec![CiJob {
                 run_id: r(), job: "build".into(), sha: "abc".into(), ts: 100, kind: "hosted".into(), secs: 9, queued: 1, conclusion: some_str("success"), started: Some(99), group_key: some_str("g"), step: some_str("s"), excerpt: None, queued_s: Some(1),
                 runner: some_str("gh"), workflow: some_str("ci"), cores: Some(4), samples: Some(5), cpu_avg: Some(0.5), cpu_p95: Some(0.9), cpu_max: Some(1.0), iowait_avg: Some(0.1), mem_avg_mb: Some(100.0), mem_peak_mb: Some(200.0), mem_total_mb: Some(1000.0),

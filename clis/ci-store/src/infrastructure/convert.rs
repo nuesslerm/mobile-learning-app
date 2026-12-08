@@ -18,6 +18,8 @@ impl From<d::CiRun> for e::ci_run::ActiveModel {
             critical_path_job: Set(r.critical_path_job),
             critical_path_s: Set(r.critical_path_s),
             parallel_efficiency: Set(r.parallel_efficiency),
+            baseline_run_id: Set(r.baseline_run_id),
+            suggestion: Set(r.suggestion),
         }
     }
 }
@@ -37,6 +39,8 @@ impl From<e::ci_run::Model> for d::CiRun {
             critical_path_job: m.critical_path_job,
             critical_path_s: m.critical_path_s,
             parallel_efficiency: m.parallel_efficiency,
+            baseline_run_id: m.baseline_run_id,
+            suggestion: m.suggestion,
         }
     }
 }

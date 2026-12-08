@@ -7,3 +7,6 @@ pub mod ci_cache_event;
 pub mod ci_unit;
 pub mod ci_test;
 pub mod ci_concurrency;
+pub mod test_result;
+pub mod wf_usage;
+pub mod health_report;

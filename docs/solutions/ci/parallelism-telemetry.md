@@ -31,7 +31,7 @@ Both are answered from the sealed CI database (`wf ci db query "<sql>"`, SQLite)
 | `wf ci timings [--send]` | `CI_JOBS` (+ `QUEUED_S`, `RUNNER`), `CI_STEPS`, `CI_RUN_PROFILE` | report job (already runs) |
 | `wf ci concurrency [--phase start\|end]` | `CI_CONCURRENCY` | any job; the first job and the report job of each workflow give a start and an end reading |
 | `wf test run --stage` (Nx ledger) | `NX_TASKS` with `STARTED_MS`, `ENDED_MS`, `CPU_S` | each test job's own database |
-| `wf test run --stage` (Nx output) | `CI_TESTS`, gauge `ci.test.duration_s` | each test job's own database |
+| `wf test run --stage` (Nx output) | `CI_TEST`, gauge `ci.test.duration_s` | each test job's own database |
 
 Wiring is in the workflows, not in the verbs: the verbs take job names from the data (the artifact name, the Actions API job name), never from a list, so a renamed or merged job needs no code change. The rows go to a job-local database (`WF_CI_DB`, else `$RUNNER_TEMP/wf-ci-db/rows.sqlite`); the job's `hosted-stats upload` step ships it and the report job's `wf ci db merge` folds it into the sealed one.
 
@@ -49,7 +49,7 @@ All timestamps are epoch seconds unless the column says `_MS`. The keys make a r
 
 **`CI_STEP_RESOURCES`**, one row per step of a job that a sample covers (`RUN_ID, JOB, STEP_NO`): `STEP`, `DURATION_S`, `IDLE_S` (seconds of the step over which the CPU was under 25%), `SATURATED_S` (CPU over 90% or CPU pressure over 20), `IOWAIT_AVG` (the samples' I/O wait, weighted by the seconds each covers of the step). `JOB` is the name `CI_STEPS` has. A sample at `t` covers the `dt` seconds before it (`dt` the median gap), and its overlap with the step's interval is what counts, so a step shorter than 5 s gets a fraction of a sample. `wf ci resources` joins the steps `wf ci timings` kept in the job-local database (`CI_STEPS`, so timings runs first in the report job) with the samples of the file `stats_key(job)` names (`core-tests (1/3)` is `core-tests-1`, `build (app)` is `build-app`, the arm `wf-build` is `clis-arm`). The samples were already timestamped and reach the report job as the `stats-<job>` artifact, so the sampler is unchanged. Gauge `ci.step.idle_s{job, step}` is sent for steps over 30 s.
 
-**`CI_TESTS`**, one row per slow or failed test of a weighted stage (`RUN_ID, JOB, STAGE, UNIT, SUITE, TEST`): `MS, OUTCOME` (`ok` or `failed`), `BASIS`. `UNIT` is the same unit as in `CI_UNITS` (`crate-wf`, `crate-t3-serve/replay-...`), `SUITE` the libtest binary (`flow`, `lib`, `integration`) or the vitest file, `TEST` the libtest path or the vitest `suite > test`. Stable libtest prints no test time, so nothing runs twice and no flag changes (a changed command would move the task hash): `wf test run --stage` reads the Nx output it already forwards to stderr and stamps each result line as it arrives. `BASIS` says how far to trust `MS`:
+**`CI_TEST`**, one row per slow or failed test of a weighted stage (`RUN_ID, JOB, STAGE, UNIT, SUITE, TEST`): `MS, OUTCOME` (`ok` or `failed`), `BASIS`. `UNIT` is the same unit as in `CI_UNIT` (`crate-wf`, `crate-t3-serve/replay-...`), `SUITE` the libtest binary (`flow`, `lib`, `integration`) or the vitest file, `TEST` the libtest path or the vitest `suite > test`. Stable libtest prints no test time, so nothing runs twice and no flag changes (a changed command would move the task hash): `wf test run --stage` reads the Nx output it already forwards to stderr and stamps each result line as it arrives. `BASIS` says how far to trust `MS`:
 
 | `BASIS` | Meaning |
 |---|---|
@@ -57,13 +57,13 @@ All timestamps are epoch seconds unless the column says `_MS`. The keys make a r
 | `gap` | tests run in parallel: the time since the previous result of the same project (or since its binary started). It is the quiet stretch before the result, not the test's own time: a fast test that finishes after a long one's start shows that stretch, and the slow one that finishes right after shows almost none, so the test it names is unreliable (not a lower bound). A `gap` row is never a gauge, and an unknown start (a result before any `Running` line) reads 0 |
 | `reported` | the runner printed the time (`<1.250s>` from `--report-time`, or a vitest `12ms`), exact |
 
-Passing tests under 250 ms are not rows (a crate has thousands); every failed test is, until a later call of the stage passes it (that row replaces it). A task Nx replayed from its cache has no rows (its output is old), the output of a failed test's `---- name stdout ----` section is not read, and the same title twice in one file keeps the failed or longer one. Nx's `project: ` prefix is the only handle on a line, so two targets of one crate running at once share a lane: their rows can carry the wrong suite or time. A test of 10 s or more is also the gauge `ci.test.duration_s{stage, unit::test}`, a row of `CI_METRICS`. The rows are job-local and the report job's `wf ci db merge` folds them in, like `CI_UNITS`. A vitest line carries its time only when the reporter prints it (the default prints one line per file, `verbose` one per test); `--reporter=json` is not wired, since the commands are the packages' scripts and a changed script moves the Nx hash.
+Passing tests under 250 ms are not rows (a crate has thousands); every failed test is, until a later call of the stage passes it (that row replaces it). A task Nx replayed from its cache has no rows (its output is old), the output of a failed test's `---- name stdout ----` section is not read, and the same title twice in one file keeps the failed or longer one. Nx's `project: ` prefix is the only handle on a line, so two targets of one crate running at once share a lane: their rows can carry the wrong suite or time. A test of 10 s or more is also the gauge `ci.test.duration_s{stage, unit::test}`, a row of `CI_METRICS`. The rows are job-local and the report job's `wf ci db merge` folds them in, like `CI_UNIT`. A vitest line carries its time only when the reporter prints it (the default prints one line per file, `verbose` one per test); `--reporter=json` is not wired, since the commands are the packages' scripts and a changed script moves the Nx hash.
 
 What the slowest tests of a crate are:
 ```sql
-SELECT UNIT, SUITE, TEST, MS, BASIS FROM CI_TESTS WHERE UNIT = 'crate-deploy' ORDER BY MS DESC LIMIT 10;
+SELECT UNIT, SUITE, TEST, MS, BASIS FROM CI_TEST WHERE UNIT = 'crate-deploy' ORDER BY MS DESC LIMIT 10;
 ```
-and which test got slower than its median (a trend per test: `SELECT TEST, RUN_ID, MS FROM CI_TESTS WHERE TEST = ? ORDER BY RUN_ID`).
+and which test got slower than its median (a trend per test: `SELECT TEST, RUN_ID, MS FROM CI_TEST WHERE TEST = ? ORDER BY RUN_ID`).
 
 **`CI_STEPS`**, one row per step of every finished job (`RUN_ID, JOB, STEP_NO`): `STEP, STARTED, COMPLETED, DURATION_S, CONCLUSION`. `JOB` is the API job name, as in `CI_JOBS`.
 
@@ -281,7 +281,7 @@ SELECT STEP, COUNT(*) AS runs, ROUND(AVG(IDLE_S)) AS idle_s, ROUND(AVG(DURATION_
 
 - Samples are 5 s apart: a task shorter than that sees one sample, so `CPU_AVG` is a coarse number for it.
 - `CI_TASK_RESOURCES` exists for jobs whose database reached the report job (`ci-db-<job>` artifact) and whose Nx ledger recorded intervals; a job that ran before the intervals existed has `STARTED_MS` 0 and no row.
-- `CI_TESTS` is written when the stage's Nx run ends, so a shard cancelled while hung leaves no test rows; the run's last printed `test ... ok` line in the job log is then the nearest evidence of which test it was in. A process a test leaves running can hold Nx's output open: the capture stops waiting 2 s after Nx exits.
+- `CI_TEST` is written when the stage's Nx run ends, so a shard cancelled while hung leaves no test rows; the run's last printed `test ... ok` line in the job log is then the nearest evidence of which test it was in. A process a test leaves running can hold Nx's output open: the capture stops waiting 2 s after Nx exits.
 - `CI_STEP_RESOURCES` has no row for a step the sampler's file does not cover (a job with no `stats-<job>` artifact, or a step that ended before its first sample) and none at all before the report job that carries it ran; a step's seconds are whole (the API's timestamps), the samples' coverage is not.
 - The 20-job cap is an account limit; `CI_CONCURRENCY` and the interval timeline see this repository only.
 - A job cancelled while pending ran 0 s: it is in `CI_JOBS` with `STARTED` 0, and in no timeline.

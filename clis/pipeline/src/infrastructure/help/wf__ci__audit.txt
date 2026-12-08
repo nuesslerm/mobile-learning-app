@@ -48,10 +48,10 @@ Findings (kind: what it means):
                     first; 0 turns it off
   cpu-iowait        the CPU's own I/O wait peak over the run above cpuIowaitPeak
                     percent (from reporting-service; skipped when unreachable)
-  group-overlap     two jobs of one concurrency group (CI_JOBS.GROUP_KEY) ran at
+  group-overlap     two jobs of one concurrency group (CI_JOB.GROUP_KEY) ran at
                     the same time, so the group did not serialise them. Hard.
   cancelled-while-running
-                    a job (CI_JOBS.STARTED > 0) ran more than 2 s and was then
+                    a job (CI_JOB.STARTED > 0) ran more than 2 s and was then
                     cancelled alone: a running job was killed. A job GitHub
                     ends within 2 s of its recorded start is a pending one a
                     newer job of its group replaced; the owner accepts that, so

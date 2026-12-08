@@ -4,7 +4,7 @@ use wf_bucket::ci_db::{self, Connection, Working};
 const EVIDENCE: &str = "
     SELECT RUN_ID AS runId, WORKFLOW AS workflow, WALL_S AS wallSeconds,
            RUNNER_S AS runnerSeconds, QUEUE_S_TOTAL AS queueSeconds
-    FROM CI_RUN_PROFILE
+    FROM CI_RUN
     WHERE RUN_ID <> '' AND RUN_ID NOT GLOB '*[^0-9]*'
     ORDER BY CAST(RUN_ID AS INTEGER) DESC LIMIT 300";
 
@@ -28,7 +28,7 @@ pub fn record(work: Working, model: &str) -> Result<Value, String> {
     let history = work.connect()?;
     ci_db::ensure_ledger(&history)?;
     for db in [&history, &local] {
-        let exists: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM CI_DASHBOARD_SUGGESTIONS WHERE RUN_ID = ?1)", [&run], |row| row.get(0))
+        let exists: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM CI_RUN WHERE RUN_ID = ?1 AND SUGGESTION IS NOT NULL)", [&run], |row| row.get(0))
             .map_err(|error| error.to_string())?;
         if exists {
             return skip("suggestion already recorded");
@@ -50,10 +50,9 @@ pub fn record(work: Working, model: &str) -> Result<Value, String> {
     let prompt = format!("Write one actionable CI optimization investigation for this public dashboard. Use only these two observations. State the measurement that changed and suggest what to compare next. Do not infer the cause or invent evidence. Output one plain-text sentence of at most 240 characters. {evidence}");
     let suggestion = opencode(model, &prompt)?;
     let baseline_id = baseline["runId"].as_str().ok_or("baseline run ID is missing")?;
-    local.execute(
-        "INSERT OR IGNORE INTO CI_DASHBOARD_SUGGESTIONS VALUES (?1, ?2, ?3)",
-        (&run, baseline_id, suggestion),
-    ).map_err(|error| error.to_string())?;
+    let path = local.path().map(std::path::PathBuf::from).ok_or("timings have not been recorded")?;
+    drop((local, history));
+    ci_db::record_run_suggestion_at(&path, &run, baseline_id, &suggestion)?;
     Ok(json!({ "ok": true, "recorded": true, "runId": run, "baselineRunId": baseline_id }))
 }
 

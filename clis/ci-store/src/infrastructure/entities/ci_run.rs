@@ -16,6 +16,8 @@ pub struct Model {
     pub critical_path_job: Option<String>,
     pub critical_path_s: Option<f64>,
     pub parallel_efficiency: Option<f64>,
+    pub baseline_run_id: Option<String>,
+    pub suggestion: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

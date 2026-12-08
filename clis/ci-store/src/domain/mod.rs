@@ -1,4 +1,6 @@
+pub mod jobs;
 pub mod records;
+pub mod rows;
 
 #[cfg(test)]
 mod tests {

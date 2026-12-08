@@ -2260,22 +2260,46 @@ fn a_job_that_still_runs_with_a_red_step_is_a_failing_now_row_at_the_top_of_the_
 const LAST_SHA: &str = "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432";
 const DB_KEY: &str = "0707070707070707070707070707070707070707070707070707070707070707";
 
+/// The run profile the fixtures store: `jobs` jobs, the critical path through `path`.
+fn stored_profile(run: &str, workflow: &str, wall: f64, queue: f64, jobs: i64, path: &str) -> wf_bucket::ci_db::RunProfile {
+    wf_bucket::ci_db::RunProfile {
+        run: run.into(),
+        workflow: workflow.into(),
+        wall_s: wall,
+        runner_s: wall,
+        peak_jobs: if jobs == 1 { 1 } else { 2 },
+        avg_jobs: 1.0,
+        queue_s_total: queue,
+        queue_s_max: queue,
+        jobs,
+        critical_path_job: path.into(),
+        critical_path_s: wall,
+        parallel_efficiency: if jobs == 1 { 1.0 } else { 0.5 },
+    }
+}
+
+fn stored_job(run: &str, sha: &str, ts: i64, job: &str, secs: i64, conclusion: &str) -> wf_bucket::ci_db::JobRow {
+    wf_bucket::ci_db::JobRow { run: run.into(), sha: sha.into(), ts, kind: "push".into(), job: job.into(), secs, queued: 0, conclusion: Some(conclusion.into()), started: None, group_key: None, step: None, excerpt: None, queued_s: None, runner: None }
+}
+
+fn stored_step(run: &str, job: &str, no: i64, step: &str, secs: i64) -> wf_bucket::ci_db::StepRow {
+    wf_bucket::ci_db::StepRow { run: run.into(), job: job.into(), step_no: no, step: step.into(), started: Some(0), completed: Some(0), duration_s: Some(secs), conclusion: Some("success".into()) }
+}
+
+fn stored_sampler(run: &str, job: &str) -> wf_bucket::ci_db::JobResources {
+    wf_bucket::ci_db::JobResources {
+        run: run.into(), job: job.into(), cores: 4, samples: 20, cpu_avg: 40.0, cpu_p95: 80.0, cpu_max: 95.0, iowait_avg: 3.0, mem_avg_mb: 2000.0, mem_peak_mb: 3000.0, mem_total_mb: 16000.0, load1_max: 2.5, psi_cpu_max: 5.0, psi_mem_max: 6.0,
+        psi_io_max: 7.0, read_mb: 10.0, write_mb: 20.0, duration_s: 100.0, idle_s: 30.0, saturated_s: 10.0, ..Default::default()
+    }
+}
+
 /// A sealed CI database holding the profile and one job of each run `(run, workflow, wall, queue, ts, conclusion)`, made the way the report job makes it: a job-local file merged in.
 fn sealed_history(dir: &std::path::Path, runs: &[(String, &str, f64, f64, i64, &str)]) -> String {
     let local = dir.join("rows.sqlite");
-    let conn = rusqlite::Connection::open(&local).unwrap();
-    conn.execute_batch(
-        "CREATE TABLE CI_RUN_PROFILE (RUN_ID TEXT NOT NULL PRIMARY KEY, WORKFLOW TEXT, WALL_S REAL, RUNNER_S REAL, PEAK_JOBS INTEGER, AVG_JOBS REAL, QUEUE_S_TOTAL REAL,
-           QUEUE_S_MAX REAL, JOBS INTEGER, CRITICAL_PATH_JOB TEXT, CRITICAL_PATH_S REAL, PARALLEL_EFFICIENCY REAL);
-         CREATE TABLE CI_JOBS (RUN_ID TEXT NOT NULL, SHA TEXT NOT NULL, TS INTEGER NOT NULL, KIND TEXT NOT NULL, JOB TEXT NOT NULL, SECS INTEGER NOT NULL, QUEUED INTEGER NOT NULL,
-           CONCLUSION TEXT, PRIMARY KEY (RUN_ID, JOB));",
-    )
-    .unwrap();
     for (run, workflow, wall, queue, ts, conclusion) in runs {
-        conn.execute("INSERT INTO CI_RUN_PROFILE VALUES (?1, ?2, ?3, ?3, 2, 1.0, ?4, ?4, 2, 'plan', ?3, 0.5)", rusqlite::params![run, workflow, wall, queue]).unwrap();
-        conn.execute("INSERT INTO CI_JOBS VALUES (?1, 'abc', ?2, 'push', 'plan', 5, 0, ?3)", rusqlite::params![run, ts, conclusion]).unwrap();
+        wf_bucket::ci_db::record_run_profile_at(&local, &stored_profile(run, workflow, *wall, *queue, 2, "plan")).unwrap();
+        wf_bucket::ci_db::record_jobs_at(&local, &[stored_job(run, "abc", *ts, "plan", 5, conclusion)]).unwrap();
     }
-    drop(conn);
     let sealed = dir.join("ci.sealed").display().to_string();
     let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
@@ -2288,22 +2312,11 @@ type JobRun = (String, &'static str, f64, i64, Vec<(&'static str, i64)>);
 /// A sealed CI database of earlier successful runs `(run, workflow, wall, ts, jobs as (name, seconds))`, each job a successful row; a job of 0 s is stored as skipped.
 fn sealed_jobs(dir: &std::path::Path, runs: &[JobRun]) -> String {
     let local = dir.join("job-rows.sqlite");
-    let conn = rusqlite::Connection::open(&local).unwrap();
-    conn.execute_batch(
-        "CREATE TABLE CI_RUN_PROFILE (RUN_ID TEXT NOT NULL PRIMARY KEY, WORKFLOW TEXT, WALL_S REAL, RUNNER_S REAL, PEAK_JOBS INTEGER, AVG_JOBS REAL, QUEUE_S_TOTAL REAL,
-           QUEUE_S_MAX REAL, JOBS INTEGER, CRITICAL_PATH_JOB TEXT, CRITICAL_PATH_S REAL, PARALLEL_EFFICIENCY REAL);
-         CREATE TABLE CI_JOBS (RUN_ID TEXT NOT NULL, SHA TEXT NOT NULL, TS INTEGER NOT NULL, KIND TEXT NOT NULL, JOB TEXT NOT NULL, SECS INTEGER NOT NULL, QUEUED INTEGER NOT NULL,
-           CONCLUSION TEXT, PRIMARY KEY (RUN_ID, JOB));",
-    )
-    .unwrap();
     for (run, workflow, wall, ts, jobs) in runs {
-        conn.execute("INSERT INTO CI_RUN_PROFILE VALUES (?1, ?2, ?3, ?3, 2, 1.0, 0.0, 0.0, 2, 'plan', ?3, 0.5)", rusqlite::params![run, workflow, wall]).unwrap();
-        for (name, secs) in jobs {
-            let conclusion = if *secs == 0 { "skipped" } else { "success" };
-            conn.execute("INSERT INTO CI_JOBS VALUES (?1, 'abc', ?2, 'push', ?3, ?4, 0, ?5)", rusqlite::params![run, ts, name, secs, conclusion]).unwrap();
-        }
+        wf_bucket::ci_db::record_run_profile_at(&local, &stored_profile(run, workflow, *wall, 0.0, 2, "plan")).unwrap();
+        let rows: Vec<_> = jobs.iter().map(|(name, secs)| stored_job(run, "abc", *ts, name, *secs, if *secs == 0 { "skipped" } else { "success" })).collect();
+        wf_bucket::ci_db::record_jobs_at(&local, &rows).unwrap();
     }
-    drop(conn);
     let sealed = dir.join("jobs.sealed").display().to_string();
     let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
@@ -2598,44 +2611,24 @@ fn a_database_that_does_not_open_leaves_the_trend_out_and_the_rest_of_the_commen
 /// A sealed database of five successful earlier runs of backend_core (wall 400 s, no wait; setup 10 s, install 10 s and tests 80 s per job, so 20% overhead; shard
 /// core-tests-1 replayed 2 of 4 tasks, and 4 of 4 in the first three, so the median is the whole job), made the way the report job makes it.
 fn sealed_actions(dir: &std::path::Path) -> String {
-    sealed_actions_with(dir, &|_| {})
+    sealed_actions_with(dir, &|_, _| {})
 }
 
 /// `sealed_actions` with `more` run on the job-local database before it is merged (extra rows for the previous run, 14).
-fn sealed_actions_with(dir: &std::path::Path, more: &dyn Fn(&rusqlite::Connection)) -> String {
+fn sealed_actions_with(dir: &std::path::Path, more: &dyn Fn(&std::path::Path, &rusqlite::Connection)) -> String {
     let local = dir.join("actions-rows.sqlite");
     let conn = rusqlite::Connection::open(&local).unwrap();
-    conn.execute_batch(
-        "CREATE TABLE CI_RUN_PROFILE (RUN_ID TEXT NOT NULL PRIMARY KEY, WORKFLOW TEXT, WALL_S REAL, RUNNER_S REAL, PEAK_JOBS INTEGER, AVG_JOBS REAL, QUEUE_S_TOTAL REAL,
-           QUEUE_S_MAX REAL, JOBS INTEGER, CRITICAL_PATH_JOB TEXT, CRITICAL_PATH_S REAL, PARALLEL_EFFICIENCY REAL);
-         CREATE TABLE CI_JOBS (RUN_ID TEXT NOT NULL, SHA TEXT NOT NULL, TS INTEGER NOT NULL, KIND TEXT NOT NULL, JOB TEXT NOT NULL, SECS INTEGER NOT NULL, QUEUED INTEGER NOT NULL,
-           CONCLUSION TEXT, PRIMARY KEY (RUN_ID, JOB));
-         CREATE TABLE CI_STEPS (RUN_ID TEXT NOT NULL, JOB TEXT NOT NULL, STEP_NO INTEGER NOT NULL, STEP TEXT, STARTED INTEGER, COMPLETED INTEGER, DURATION_S INTEGER, CONCLUSION TEXT,
-           PRIMARY KEY (RUN_ID, JOB, STEP_NO));
-         CREATE TABLE CI_JOB_RESOURCES (RUN_ID TEXT NOT NULL, JOB TEXT NOT NULL, WORKFLOW TEXT, RUNNER TEXT, CORES INTEGER, SAMPLES INTEGER, CPU_AVG REAL, CPU_P95 REAL,
-           CPU_MAX REAL, IOWAIT_AVG REAL, MEM_AVG_MB REAL, MEM_PEAK_MB REAL, MEM_TOTAL_MB REAL, SWAP_PEAK_MB REAL, LOAD1_MAX REAL, PSI_CPU_MAX REAL, PSI_MEM_MAX REAL, PSI_IO_MAX REAL,
-           READ_MB REAL, WRITE_MB REAL, DURATION_S REAL, IDLE_S REAL, SATURATED_S REAL, PRIMARY KEY (RUN_ID, JOB));
-         CREATE TABLE CI_STEP_RESOURCES (RUN_ID TEXT NOT NULL, JOB TEXT NOT NULL, STEP_NO INTEGER NOT NULL, STEP TEXT, DURATION_S REAL, IDLE_S REAL, SATURATED_S REAL,
-           IOWAIT_AVG REAL, PRIMARY KEY (RUN_ID, JOB, STEP_NO));",
-    )
-    .unwrap();
     wf_bucket::ci_db::ensure_store(&local).unwrap();
     for i in 0..5 {
         let run = format!("{}", 10 + i);
-        conn.execute("INSERT INTO CI_RUN_PROFILE VALUES (?1, 'backend_core+publish', 400.0, 400.0, 1, 1.0, 0.0, 0.0, 1, 'core-tests', 400.0, 1.0)", [&run]).unwrap();
-        conn.execute("INSERT INTO CI_JOBS VALUES (?1, ?2, ?3, 'push', 'plan', 5, 0, 'success')", rusqlite::params![run, LAST_SHA, BASE - 7300 + i]).unwrap();
-        for (no, step, secs) in [(1, "Set up job", 10), (2, "Run ./.github/actions/install-test-deps", 10), (3, "Flow tests", 80)] {
-            conn.execute("INSERT INTO CI_STEPS VALUES (?1, 'core-tests (1/3)', ?2, ?3, 0, 0, ?4, 'success')", rusqlite::params![run, no, step, secs]).unwrap();
-        }
-        conn.execute(
-            "INSERT INTO CI_JOB_RESOURCES (RUN_ID, JOB, WORKFLOW, RUNNER, CORES, SAMPLES, CPU_AVG, CPU_P95, CPU_MAX, IOWAIT_AVG, MEM_AVG_MB, MEM_PEAK_MB, MEM_TOTAL_MB, SWAP_PEAK_MB, LOAD1_MAX, PSI_CPU_MAX, PSI_MEM_MAX, PSI_IO_MAX, READ_MB, WRITE_MB, DURATION_S, IDLE_S, SATURATED_S) \
-             VALUES (?1, 'core-tests-1', 'backend_core+publish', 'GitHub Actions 3', 4, 20, 40.0, 80.0, 95.0, 3.0, 2000.0, 3000.0, 16000.0, 0.0, 2.5, 5.0, 6.0, 7.0, 10.0, 20.0, 100.0, 30.0, 10.0)",
-            [&run],
-        )
-        .unwrap();
-        for (no, step, secs, idle) in [(1, "Set up job", 10.0, 1.0), (2, "Run ./.github/actions/install-test-deps", 10.0, 6.0), (3, "Flow tests", 80.0, 40.0)] {
-            conn.execute("INSERT INTO CI_STEP_RESOURCES VALUES (?1, 'core-tests (1/3)', ?2, ?3, ?4, ?5, 0.0, 2.0)", rusqlite::params![run, no, step, secs, idle]).unwrap();
-        }
+        wf_bucket::ci_db::record_run_profile_at(&local, &stored_profile(&run, "backend_core+publish", 400.0, 0.0, 1, "core-tests")).unwrap();
+        wf_bucket::ci_db::record_jobs_at(&local, &[stored_job(&run, LAST_SHA, BASE - 7300 + i, "plan", 5, "success")]).unwrap();
+        let steps = [(1, "Set up job", 10, 1.0), (2, "Run ./.github/actions/install-test-deps", 10, 6.0), (3, "Flow tests", 80, 40.0)];
+        wf_bucket::ci_db::record_steps_at(&local, &steps.map(|(no, step, secs, _)| stored_step(&run, "core-tests (1/3)", no, step, secs))).unwrap();
+        let sampler = wf_bucket::ci_db::JobResources { workflow: "backend_core+publish".into(), runner: "GitHub Actions 3".into(), ..stored_sampler(&run, "core-tests-1") };
+        wf_bucket::ci_db::record_job_resources_at(&local, &[sampler]).unwrap();
+        let step_resources = steps.map(|(no, step, secs, idle)| wf_bucket::ci_db::StepResources { run: run.clone(), job: "core-tests (1/3)".into(), step_no: no, step: step.into(), duration_s: secs as f64, idle_s: idle, saturated_s: 0.0, iowait_avg: 2.0 });
+        wf_bucket::ci_db::record_step_resources_at(&local, &step_resources).unwrap();
         conn.execute(
             "INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, SIZE_BYTES, DURATION_MS, OUTCOME, REASON, ENTRIES, DB_ROWS, WAL_BYTES) VALUES (?1, ?2, '1', 'backend_core+publish', 'core-tests', 'core-tests', '1of3', 'nx', 'restore', 'nx-key', NULL, 'none', NULL, 2100, ?3, 'Failed to restore: HTTP 503', NULL, NULL, NULL)",
             rusqlite::params![run, BASE - 7300 + i, if i == 4 { "error" } else { "ok" }],
@@ -2646,7 +2639,7 @@ fn sealed_actions_with(dir: &std::path::Path, more: &dyn Fn(&rusqlite::Connectio
             conn.execute("INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, STARTED_MS, ENDED_MS, CPU_S) VALUES (?1, 'abc', 1, 'core-tests-1', ?2, ?2, ?3, 10, 1, 0, 0, 0.0)", rusqlite::params![run, format!("t{task}"), outcome]).unwrap();
         }
     }
-    more(&conn);
+    more(&local, &conn);
     drop(conn);
     let sealed = dir.join("actions.sealed").display().to_string();
     let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
@@ -3081,13 +3074,13 @@ fn a_previous_run_with_rows_for_some_sections_only_says_none_recorded_in_the_oth
 #[test]
 fn a_very_long_run_stays_under_the_size_limit_and_the_last_run_halves_shrink_before_this_runs_do() {
     // Given a previous run with long halves (200 jobs of steps, 80 runners, tasks, failed restores), and runs of many jobs of their own
-    let more = |conn: &rusqlite::Connection| {
-        for i in 0..200 {
-            conn.execute("INSERT INTO CI_STEPS VALUES ('14', ?1, 1, 'Flow tests', 0, 0, 90, 'success')", [format!("core-tests ({i}/200)")]).unwrap();
-        }
+    let more = |path: &std::path::Path, conn: &rusqlite::Connection| {
+        let steps: Vec<_> = (0..200).map(|i| stored_step("14", &format!("core-tests ({i}/200)"), 1, "Flow tests", 90)).collect();
+        wf_bucket::ci_db::record_steps_at(path, &steps).unwrap();
+        let samplers: Vec<_> = (0..80).map(|i| stored_sampler("14", &format!("shard-{i}"))).collect();
+        wf_bucket::ci_db::record_job_resources_at(path, &samplers).unwrap();
         for i in 0..80 {
             let job = format!("shard-{i}");
-            conn.execute("INSERT INTO CI_JOB_RESOURCES (RUN_ID, JOB, CORES, SAMPLES, CPU_AVG, CPU_P95, CPU_MAX, IOWAIT_AVG, MEM_AVG_MB, MEM_PEAK_MB, MEM_TOTAL_MB, SWAP_PEAK_MB, LOAD1_MAX, PSI_CPU_MAX, PSI_MEM_MAX, PSI_IO_MAX, READ_MB, WRITE_MB, DURATION_S, IDLE_S, SATURATED_S) VALUES ('14', ?1, 4, 20, 40.0, 80.0, 95.0, 3.0, 2000.0, 3000.0, 16000.0, 0.0, 2.5, 5.0, 6.0, 7.0, 10.0, 20.0, 100.0, 30.0, 10.0)", [&job]).unwrap();
             conn.execute("INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, SIZE_BYTES, DURATION_MS, OUTCOME, REASON, ENTRIES, DB_ROWS, WAL_BYTES) VALUES ('14', ?1, '1', 'backend_core+publish', ?2, 'core-tests', ?3, 'nx', 'restore', 'nx-key', NULL, 'none', NULL, 2100, 'error', 'Failed to restore: HTTP 503', NULL, NULL, NULL)", rusqlite::params![BASE - 7000 + i, job, format!("{i}of80")]).unwrap();
             conn.execute("INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, STARTED_MS, ENDED_MS, CPU_S) VALUES ('14', 'abc', 1, ?1, ?2, ?2, 'ran', 10, 1, 0, 0, 0.0)", rusqlite::params![job, format!("x{i}")]).unwrap();
         }
@@ -3132,10 +3125,9 @@ fn a_very_long_run_stays_under_the_size_limit_and_the_last_run_halves_shrink_bef
 #[test]
 fn a_long_last_run_slowest_steps_half_is_cut_with_its_details_block_closed_so_this_run_stays_outside_it() {
     // Given a previous run with 80 jobs of slow steps, so its collapsed Slowest steps table is over the half's cap
-    let more = |conn: &rusqlite::Connection| {
-        for i in 0..80 {
-            conn.execute("INSERT INTO CI_STEPS VALUES ('14', ?1, 1, 'Flow tests', 0, 0, 90, 'success')", [format!("core-tests ({i}/80)")]).unwrap();
-        }
+    let more = |path: &std::path::Path, _: &rusqlite::Connection| {
+        let steps: Vec<_> = (0..80).map(|i| stored_step("14", &format!("core-tests ({i}/80)"), 1, "Flow tests", 90)).collect();
+        wf_bucket::ci_db::record_steps_at(path, &steps).unwrap();
     };
     let (db, github) = (tempfile::tempdir().unwrap(), Github::start());
     let sealed = sealed_actions_with(db.path(), &more);
