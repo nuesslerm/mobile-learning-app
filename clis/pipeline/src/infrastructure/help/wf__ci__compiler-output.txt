@@ -14,7 +14,7 @@ Counted as call sites in the JavaScript:
 labels the build the bundle came from (EXPO_PUBLIC_SKIN).
 
 The counts also go to the job's log as one line (`compiler.output`), which the
-run comment shows under the job, and to CI_METRICS as ci.compiler.output{skin,
+run comment shows under the job, and to CI_METRIC as ci.compiler.output{skin,
 measure} (the job-local database, merged by `wf ci db merge`).
 
 Output: one JSON line {ok, skin, bundle, runtimeXStack, runtimeYStack,

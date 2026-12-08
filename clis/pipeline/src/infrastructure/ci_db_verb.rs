@@ -325,8 +325,7 @@ fn record_react(path: &str) -> Result<Value, String> {
 }
 
 fn has_table(conn: &wf_bucket::ci_db::Connection, name: &str) -> Result<bool, String> {
-    conn.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)", [name], |row| row.get(0))
-        .map_err(|error| error.to_string())
+    Ok(conn.scalar("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)", &[json!(name)])? == json!(1))
 }
 
 /// Screen timings and data-call latencies per run, from the rollup the measurement database keeps (`span_rollup`): FCP and LCP of each screen,
@@ -506,7 +505,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         }
         "query" => {
             let Some(statement) = rest.first() else { return Some(fail("query wants one SQL statement", "wf ci db query 'SELECT COUNT(*) FROM CI_JOB'")) };
-            match working(&sealed_file).and_then(|work| ci_db::query(&work.connect()?, statement)) {
+            match working(&sealed_file).and_then(|work| ci_db::query_file(&work.path, statement)) {
                 Ok(rows) => {
                     println!("{}", json!({ "ok": true, "rows": rows }));
                     0

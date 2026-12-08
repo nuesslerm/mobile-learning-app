@@ -399,4 +399,27 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!((report, sidecars), (full_report("100"), 1));
     }
+
+    #[tokio::test]
+    async fn given_a_database_that_still_holds_legacy_tables_when_the_store_connects_then_they_are_dropped_and_the_stored_rows_stay() {
+        let dir = std::env::temp_dir().join(format!("ci-store-legacy-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("rows.sqlite");
+        let store = SqliteCiStore::open(&file).await.unwrap();
+        store.write(&full_report("100")).await.unwrap();
+        for table in ["NX_TASKS", "CI_METRICS", "CI_JOBS", "CI_JOB_RESOURCES", "CI_TASK_RESOURCES", "CI_STEPS", "CI_STEP_RESOURCES", "CI_RUN_PROFILE", "CI_DASHBOARD_SUGGESTIONS", "CI_UNITS", "CI_TESTS", "CI_COMMANDS", "CI_CACHE_EVENTS"] {
+            store.db.execute_unprepared(&format!("CREATE TABLE {table} (RUN_ID TEXT)")).await.unwrap();
+        }
+        store.db.execute_unprepared("DROP TABLE CI_METRIC").await.unwrap();
+        store.db.execute_unprepared("DELETE FROM ci_seaql_migrations WHERE version = 'm0003_drop_legacy'").await.unwrap();
+        store.close().await.unwrap();
+
+        let reopened = SqliteCiStore::open(&file).await.unwrap();
+
+        let legacy = reopened.db.query_all_raw(Statement::from_string(DatabaseBackend::Sqlite, "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('NX_TASKS', 'CI_METRICS', 'CI_JOBS', 'CI_JOB_RESOURCES', 'CI_TASK_RESOURCES', 'CI_STEPS', 'CI_STEP_RESOURCES', 'CI_RUN_PROFILE', 'CI_DASHBOARD_SUGGESTIONS', 'CI_UNITS', 'CI_TESTS', 'CI_COMMANDS', 'CI_CACHE_EVENTS')")).await.unwrap();
+        let metric = reopened.db.query_all_raw(Statement::from_string(DatabaseBackend::Sqlite, "SELECT name FROM sqlite_master WHERE name = 'CI_METRIC'")).await.unwrap();
+        assert_eq!((legacy.len(), metric.len()), (0, 1));
+        assert_eq!(reopened.report("100").await.unwrap(), full_report("100"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

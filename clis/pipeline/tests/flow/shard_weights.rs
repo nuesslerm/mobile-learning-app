@@ -14,8 +14,7 @@ fn opts() -> RunOpts {
 /// A job-local database with the rows a job leaves, merged into a sealed file the verbs read with `--sealed-file`.
 fn sealed(dir: &std::path::Path, statements: &str) -> String {
     let local = dir.join("rows.sqlite");
-    let conn = rusqlite::Connection::open(&local).unwrap();
-    wf_bucket::ci_db::ensure_ledger(&conn).unwrap();
+    let conn = wf_bucket::ci_db::open_ledger(&local).unwrap();
     conn.execute_batch(statements).unwrap();
     drop(conn);
     let sealed = dir.join("ci.sealed").display().to_string();

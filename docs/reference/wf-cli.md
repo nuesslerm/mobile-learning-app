@@ -1284,7 +1284,7 @@ Options:
 
 #### `wf cache event`
 
-Record one restore or save of a CI cache layer in CI_CACHE_EVENTS; loud when it failed, never a failed job
+Record one restore or save of a CI cache layer in CI_CACHE_EVENT; loud when it failed, never a failed job
 
 Usage: `wf cache event [options] <layer> <phase>`
 
@@ -1299,7 +1299,7 @@ wf cache event nx restore --outcome error --key "$KEY" --reason "actions/cache/r
 ```text
 Usage: wf cache event [options] <layer> <phase>
 
-Record one restore or save of a cache layer in a CI job: a row of CI_CACHE_EVENTS in
+Record one restore or save of a cache layer in a CI job: a row of CI_CACHE_EVENT in
 the job's database (the report job merges it into the sealed one), a `cache.event`
 line on stderr, the gauges ci.cache.events{layer,phase-outcome} and, for a problem,
 ci.cache.problems{layer,reason}. The cache actions call it right after
@@ -1332,7 +1332,7 @@ For the nx layer a restore also takes a snapshot of Nx's local cache (the entrie
 ~/.nx/*/cache, the hashes in the cache_outputs table of ~/.nx/*/databases/*.db, the
 size of the -wal file) into $RUNNER_TEMP/nx-cache.restore.json and exports
 WF_CACHE_RESTORE_FILE, WF_CACHE_STAGE and WF_CACHE_RESTORED_KEY to the job. A task
-that ran later is recorded (NX_TASKS) with whether its hash was in the restored
+that ran later is recorded (CI_TASK) with whether its hash was in the restored
 directory and in the table, which is what tells "the entry was there and Nx ran the
 task anyway" from "the entry was never there".
 
@@ -1409,7 +1409,7 @@ It does not save when ~/.nx/*/cache and ~/.nx/*/databases together exceed --max-
 (a warning; and an error annotation when tasks ran, see `wf cache event`), or when
 nothing changed.
 
-Every skip is recorded as a row of CI_CACHE_EVENTS (phase save, outcome skipped,
+Every skip is recorded as a row of CI_CACHE_EVENT (phase save, outcome skipped,
 the reason); a save carries its reason through the action's `Record the save` step
 (the step output `why`). A skip while tasks ran and passed prints
 `::error title=cache save skipped::` (problem save-skipped-tasks-ran).
@@ -1888,10 +1888,10 @@ its jobs read to $GITHUB_OUTPUT.
                          --area mobile|cli|backend keeps one area's tests (the app and the workspace root, clis/, the rest) for a core workflow of its own.
   shard-weights [--write] [--sealed-file <path>] [--out <path>]
                          the flow, typecheck, integration, cli-e2e, browser and Android units' costs as the CI database measured them (the shard runner's own
-                         spans, `CI_UNITS`; a unit with none falls back to its Nx tasks, `NX_TASKS`; the median over runs, in seconds), merged into
+                         spans, `CI_UNIT`; a unit with none falls back to its Nx tasks, `CI_TASK`; the median over runs, in seconds), merged into
                          data/shard-weights.json; without --write it only prints them.
   shard-weights --report [--run <id>] [--send] [--sealed-file <path>]
-                         the split of one run (default the newest in CI_UNITS) set against what it measured: per stage and re-dealt shard (spans do not
+                         the split of one run (default the newest in CI_UNIT) set against what it measured: per stage and re-dealt shard (spans do not
                          record their shard) the seconds the committed weights predicted and the seconds the units took, as JSON and a markdown `table`; --send also gives them as the gauges
                          ci.shard.predicted_s and ci.shard.actual_s. The run's comment carries the same table.
   shard-keys --stage <s> --count <n> --plan <file> [--units]
@@ -2195,7 +2195,7 @@ Usage: wf ci timings [--run <id>] [--send]
 
 What a run's jobs took, from the Actions API: for each finished job its duration, the time it waited for a
 runner and its steps of 5 seconds or more; for each stage with several shards the spread (the slowest shard less
-the fastest) and the slowest shard; the run's wall time; the run's profile (runner seconds, peak and average concurrent jobs, queue waits, critical path, parallel efficiency). Prints one JSON line {ok, run, sent, timings, profile}. The jobs (with queued_s and the runner), every step and the profile are kept as rows of CI_JOBS, CI_STEPS and CI_RUN_PROFILE. With
+the fastest) and the slowest shard; the run's wall time; the run's profile (runner seconds, peak and average concurrent jobs, queue waits, critical path, parallel efficiency). Prints one JSON line {ok, run, sent, timings, profile}. The jobs (with queued_s and the runner), every step and the profile are kept as rows of CI_JOB, CI_STEP and CI_RUN. With
 --send the same numbers go as gauges to the Better Stack source of the cache gauges (ci.job.duration_s,
 ci.job.queue_s, ci.step.duration_s, ci.stage.spread_s, ci.run.wall_s, ci.run.runner_s, peak_jobs, avg_jobs, queue_s_total, queue_s_max, critical_path_s, parallel_efficiency), best effort: a refusing or missing source
 costs a log line and never fails the run. In a CI run the run, repository and token are the run's own; elsewhere
@@ -2257,15 +2257,15 @@ wf ci resources --stats "$RUNNER_TEMP/runner-stats" --send
 Usage: wf ci resources [--stats <dir>] [--ledgers <dir>] [--run <id>] [--send]
 
 What each job's runner did while it ran, from the sampler's stats-<job>.jsonl files (the report job downloads them to
-WF_CI_RUNNER_STATS_DIR): one row per job in CI_JOB_RESOURCES (cores, CPU average / p95 / max, I/O wait, memory and swap
+WF_CI_RUNNER_STATS_DIR): one row per job in CI_JOB, in its sampler columns (cores, CPU average / p95 / max, I/O wait, memory and swap
 peaks, load, PSI cpu / memory / io peaks, disk read and write MB, duration, idle_s with the CPU under 25%, saturated_s with
-the CPU over 90% or CPU pressure over 20). The tasks Nx ran in a job (the NX_TASKS rows in the job's own database,
+the CPU over 90% or CPU pressure over 20). The tasks Nx ran in a job (the CI_TASK rows in the job's own database,
 <--ledgers>/ci-db-<job>/rows.sqlite, default $RUNNER_TEMP/ci-db) are joined with the samples over their interval:
-CI_TASK_RESOURCES holds, per task, seconds, its share of the stage's CPU seconds (Nx reports CPU per run, so it is split by
+the same rows get, per task, seconds, its share of the stage's CPU seconds (Nx reports CPU per run, so it is split by
 milliseconds), cores_used, how many tasks ran at once, and the CPU average and memory peak the job showed meanwhile. The
-steps `wf ci timings` kept in the job-local database (CI_STEPS of the run) are laid over the same samples (a sample covers
-the seconds before its timestamp): CI_STEP_RESOURCES holds, per step, duration_s, idle_s (CPU under 25%), saturated_s and
-iowait_avg; a step no sample covers has no row, and a database with no CI_STEPS yet gives none. The job's samples are the
+steps `wf ci timings` kept in the job-local database (CI_STEP of the run) are laid over the same samples (a sample covers
+the seconds before its timestamp): CI_STEP holds, per step, duration_s, idle_s (CPU under 25%), saturated_s and
+iowait_avg; a step no sample covers has no row, and a database with no CI_STEP yet gives none. The job's samples are the
 file named after the job (`core-tests (1/3)` is stats-core-tests-1.jsonl). The job is the artifact's name, taken from the
 data. The rows go to the job-local database (`wf ci db merge` carries them on, each once).
 Prints one JSON line {ok, run, sent, jobs, tasks, steps}. With --send the same numbers go as gauges (ci.job.cpu_avg, cpu_p95,
@@ -2507,9 +2507,9 @@ say how often a hash that had already been executed replayed. Run it in the
 report job, after the jobs' databases are downloaded (WF_CI_LEDGERS): it opens
 the sealed CI database (CI_DB_KEY, or WF_CI_SEALED_FILE), merges this run's job
 files over it in a private copy, and decides each reason from what the jobs
-recorded (NX_TASKS: workflow, cache stage, whether the restored cache directory
-and Nx's cache_outputs table held the hash; CI_CACHE_EVENTS: the restores and
-saves). `wf ci db merge` stores the same reasons in NX_TASKS.MISS_REASON and
+recorded (CI_TASK: workflow, cache stage, whether the restored cache directory
+and Nx's cache_outputs table held the hash; CI_CACHE_EVENT: the restores and
+saves). `wf ci db merge` stores the same reasons in CI_TASK.miss_reason and
 MISS_DETAIL.
 
 Reasons (one per task that ran):
@@ -2578,7 +2578,7 @@ Counted as call sites in the JavaScript:
 labels the build the bundle came from (EXPO_PUBLIC_SKIN).
 
 The counts also go to the job's log as one line (`compiler.output`), which the
-run comment shows under the job, and to CI_METRICS as ci.compiler.output{skin,
+run comment shows under the job, and to CI_METRIC as ci.compiler.output{skin,
 measure} (the job-local database, merged by `wf ci db merge`).
 
 Output: one JSON line {ok, skin, bundle, runtimeXStack, runtimeYStack,
@@ -2600,7 +2600,7 @@ Usage: `wf ci db <merge|record|query|dashboard|record-react|suggest> [--sealed-f
 Examples:
 
 ```sh
-wf ci db query "SELECT JOB, AVG(SECS) FROM CI_JOBS GROUP BY JOB"
+wf ci db query "SELECT JOB, AVG(SECS) FROM CI_JOB GROUP BY JOB"
 wf ci db merge "$RUNNER_TEMP"/ci-db/*/rows.sqlite
 ```
 
@@ -2616,7 +2616,8 @@ file sealed with XChaCha20-Poly1305 under CI_DB_KEY on the state ref
 
   merge <rows.sqlite>...   fold the jobs' local databases into the sealed one
                            and push it (the report job); a row already held is
-                           kept once
+                           kept once; each task that ran in the merged runs is
+                           given its reason (CI_TASK.miss_reason, MISS_DETAIL)
   record <table> <json>    add one JSON row to this job's local database
                            (WF_CI_DB, else $RUNNER_TEMP/wf-ci-db/rows.sqlite on
                            a hosted runner); tables TEST_RESULTS, WF_USAGE,
@@ -2629,9 +2630,14 @@ file sealed with XChaCha20-Poly1305 under CI_DB_KEY on the state ref
 
 Tables (real columns, so plain SQL works): TEST_RESULTS (one row per published
 test run: verdict, duration_s, harness, suite_or_runbook, sha, tests_total...),
-WF_USAGE (one per wf command: command, exit_code, duration_ms, error), NX_TASKS
-(one per Nx task of a run: task, hash, outcome ran or hit, ms, passed) and
-CI_JOBS (one per job: secs, queued). A JSON key with no column is kept in EXTRA.
+WF_USAGE (one per wf command: command, exit_code, duration_ms, error), CI_TASK
+(one per Nx task of a run: task, hash, outcome ran or hit, ms, passed; workflow, gh_job, cache_stage, attempt, restored_key, dir_has_hash, db_has_hash;
+and for a task that ran its miss_reason and miss_detail: `wf ci cache-misses --help`), CI_CACHE_EVENT (one per restore or save of a cache layer: run,
+job, workflow, stage, shard, layer, phase, key_requested, key_matched, match_kind, size_bytes, duration_ms, outcome ok|miss|timeout|error|skipped, reason, entries,
+db_rows, wal_bytes; `wf cache event --help`) and
+CI_JOB (one per job: secs, queued, queued_s, runner, and the sampler columns below), CI_METRIC (every gauge reading both transports received) and CI_UNIT (one per test unit of a
+weighted stage: stage, unit, started_ms, ended_ms, ms, outcome running|ran|hit|failed; job-local, folded in by the merge), CI_TEST (one per slow or failed test: stage, unit, suite, test, ms, outcome ok|failed, basis serial|gap|reported). The parallelism telemetry (docs/solutions/ci/parallelism-telemetry.md):
+the sampler columns of CI_JOB (cores, cpu_avg, mem_peak_mb, idle_s, saturated_s, ...), the cores_used, concurrent, cpu_avg and mem_peak_mb columns of CI_TASK, CI_STEP (per step: duration_s, idle_s, saturated_s, iowait_avg), CI_COMMAND (per categorized command), CI_RUN (the run's parallelism and its dashboard suggestion) and CI_CONCURRENCY. A JSON key with no column is kept in EXTRA.
 
 Options:
   --sealed-file <path>     read and write a sealed file instead of the state ref

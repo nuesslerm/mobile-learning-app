@@ -4,13 +4,15 @@
 //! secret, but the file is sealed so the state ref carries nothing readable without the key.
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
-pub use rusqlite::Connection;
+pub use super::raw_db::Connection;
 use super::ledger_store;
 use ci_store::application::ports::{CiReader, CiReport, CiWriter};
 use ci_store::application::ports_jobs::{CiJobReader, CiJobWriter};
 use ci_store::domain::jobs::{CiJobResources, CiStepResources};
 use ci_store::domain::records::{CiCommand, CiJob, CiRun, CiStep};
+use ci_store::application::ports_metrics::{MetricsReader, MetricsWriter};
 use ci_store::application::ports_units::{UnitsReader, UnitsWriter};
+use ci_store::domain::metrics::CiMetric;
 use ci_store::domain::rows::{HealthReport, TestResult, WfUsage};
 use ci_store::domain::records::{CiCacheEvent, CiConcurrency, CiMissReason, CiTask, CiTaskResources, CiTest, CiUnit};
 use serde_json::{Map, Value};
@@ -36,17 +38,8 @@ pub fn local_path() -> Option<PathBuf> {
     Some(PathBuf::from(temp).join("wf-ci-db").join("rows.sqlite"))
 }
 
-fn sql(e: rusqlite::Error) -> String {
-    format!("ci database: {e}")
-}
-
 fn open_at(path: &Path) -> Result<Connection, String> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    }
-    let conn = Connection::open(path).map_err(sql)?;
-    conn.busy_timeout(std::time::Duration::from_secs(10)).map_err(sql)?;
-    Ok(conn)
+    Connection::open(path)
 }
 
 fn checked_table(table: &str) -> Result<(), String> {
@@ -59,15 +52,7 @@ fn checked_table(table: &str) -> Result<(), String> {
 
 /// The typed tables of the CI ledger, as `HEALTH_RPT` had them, and the parallelism telemetry (`docs/solutions/ci/parallelism-telemetry.md`).
 pub fn ensure_ledger(conn: &Connection) -> Result<(), String> {
-    conn.execute_batch(
-        "CREATE TABLE IF NOT EXISTS CI_METRICS (RUN_ID TEXT NOT NULL, TS INTEGER NOT NULL, METRIC TEXT NOT NULL, SCOPE TEXT NOT NULL, NAME TEXT NOT NULL, VALUE REAL NOT NULL,
-           PRIMARY KEY (RUN_ID, TS, METRIC, SCOPE, NAME));",
-    )
-    .map_err(sql)?;
-    if let Some(path) = conn.path().filter(|p| !p.is_empty()) {
-        ensure_store(Path::new(path))?;
-    }
-    Ok(())
+    ensure_store(conn.path())
 }
 
 /// The tables of the families that moved to `ci-store`, made in the ledger file at `path` by its migrations (what `ensure_ledger` does for the rest).
@@ -226,7 +211,7 @@ pub fn run_workflows(path: &Path) -> BTreeMap<String, String> {
     runs.into_iter().filter_map(|r| Some((r.run_id, r.workflow?))).collect()
 }
 
-/// One gauge reading (`CI_METRICS`): the same record the gauges send to Better Stack, two labels (`scope`, `name`), so both transports hold one thing.
+/// One gauge reading (`CI_METRIC`): the same record the gauges send to Better Stack, two labels (`scope`, `name`), so both transports hold one thing.
 pub struct MetricRow {
     pub run: String,
     pub ts: i64,
@@ -236,21 +221,17 @@ pub struct MetricRow {
     pub value: f64,
 }
 
-/// Writes readings to the typed `CI_METRICS` table of the job's local database (the report job merges it); `false`, and nothing written, without one.
+/// Writes readings to the typed `CI_METRIC` table of the job's local database (the report job merges it); `false`, and nothing written, without one.
 pub fn record_metrics_local(rows: &[MetricRow]) -> Result<bool, String> {
     let Some(path) = local_path() else { return Ok(false) };
-    let mut conn = open_at(&path)?;
-    ensure_ledger(&conn)?;
-    let tx = conn.transaction().map_err(sql)?;
-    for r in rows {
-        tx.execute(
-            "INSERT OR IGNORE INTO CI_METRICS (RUN_ID, TS, METRIC, SCOPE, NAME, VALUE) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            rusqlite::params![r.run, r.ts, r.metric, r.scope, r.name, r.value],
-        )
-        .map_err(sql)?;
-    }
-    tx.commit().map_err(sql)?;
-    Ok(true)
+    let rows: Vec<CiMetric> = rows.iter().map(|r| CiMetric { run_id: r.run.clone(), ts: r.ts, metric: r.metric.clone(), scope: r.scope.clone(), name: r.name.clone(), value: r.value }).collect();
+    ledger_store::with_store(&path, async |store| store.record_metrics(&rows).await).map(|()| true)
+}
+
+/// The readings of one run in the ledger file at `path`, oldest first.
+pub fn metrics_of_run(path: &Path, run: &str) -> Result<Vec<MetricRow>, String> {
+    let rows = ledger_store::with_store(path, async |store| store.metrics_of_run(run).await)?;
+    Ok(rows.into_iter().map(|m| MetricRow { run: m.run_id, ts: m.ts, metric: m.metric, scope: m.scope, name: m.name, value: m.value }).collect())
 }
 
 impl From<&JobRow> for CiJob {
@@ -629,9 +610,7 @@ pub fn cache_events_of(path: &Path, run: Option<&str>) -> Result<Vec<CacheEvent>
 
 /// Opens the database file at `path` with the ledger tables made (the typed ones a reader needs), for the verbs that classify what the jobs recorded.
 pub fn open_ledger(path: &Path) -> Result<Connection, String> {
-    let conn = open_at(path)?;
-    ensure_ledger(&conn)?;
-    Ok(conn)
+    ledger_store::open_raw(path)
 }
 
 /// One job's runner samples boiled down (`CI_JOB`'s sampler columns): what the machine did while the job ran.
@@ -845,29 +824,25 @@ pub fn record_concurrency_local(rows: &[ConcurrencyRow]) -> Result<bool, String>
 pub fn merge(into: &Connection, from: &Path) -> Result<usize, String> {
     // a sealed database made before a column existed gets it now, or the rows that carry it would lose it in the copy below
     ensure_ledger(into)?;
-    into.execute("ATTACH DATABASE ?1 AS other", [from.to_string_lossy()]).map_err(sql)?;
+    into.execute("ATTACH DATABASE ?1 AS other", &[Value::from(from.to_string_lossy().into_owned())])?;
     let result = (|| {
-        let tables: Vec<(String, String)> = {
-            let mut stmt = into.prepare("SELECT name, sql FROM other.sqlite_master WHERE type = 'table'").map_err(sql)?;
-            let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(sql)?;
-            rows.collect::<Result<_, _>>().map_err(sql)?
-        };
+        let tables = into.query("SELECT name, sql FROM other.sqlite_master WHERE type = 'table'")?;
         let mut copied = 0;
-        for (name, create) in tables {
-            into.execute_batch(&create.replacen("CREATE TABLE", "CREATE TABLE IF NOT EXISTS", 1)).map_err(sql)?;
-            let mut stmt = into.prepare(&format!("SELECT name FROM pragma_table_info('{name}', 'other')")).map_err(sql)?;
-            let theirs: Vec<String> = stmt.query_map([], |r| r.get(0)).map_err(sql)?.collect::<Result<_, _>>().map_err(sql)?;
-            drop(stmt);
-            let mut stmt = into.prepare(&format!("SELECT name FROM pragma_table_info('{name}', 'main')")).map_err(sql)?;
-            let ours: Vec<String> = stmt.query_map([], |r| r.get(0)).map_err(sql)?.collect::<Result<_, _>>().map_err(sql)?;
-            drop(stmt);
+        for table in tables {
+            let (Some(name), Some(create)) = (table["name"].as_str(), table["sql"].as_str()) else { continue };
+            into.execute_batch(&create.replacen("CREATE TABLE", "CREATE TABLE IF NOT EXISTS", 1))?;
+            let columns = |schema: &str| -> Result<Vec<String>, String> {
+                let rows = into.query_with("SELECT name FROM pragma_table_info(?1, ?2)", &[Value::from(name), Value::from(schema)])?;
+                Ok(rows.iter().filter_map(|r| r["name"].as_str().map(str::to_string)).collect())
+            };
+            let (theirs, ours) = (columns("other")?, columns("main")?);
             let shared: Vec<String> = theirs.into_iter().filter(|c| ours.contains(c)).map(|c| format!("\"{c}\"")).collect();
             let list = shared.join(", ");
-            copied += into.execute(&format!("INSERT OR IGNORE INTO main.\"{name}\" ({list}) SELECT {list} FROM other.\"{name}\""), []).map_err(sql)?;
+            copied += into.execute(&format!("INSERT OR IGNORE INTO main.\"{name}\" ({list}) SELECT {list} FROM other.\"{name}\""), &[])? as usize;
         }
         Ok(copied)
     })();
-    into.execute("DETACH DATABASE other", []).map_err(sql)?;
+    into.execute("DETACH DATABASE other", &[])?;
     result
 }
 
@@ -947,7 +922,7 @@ impl Working {
 
     /// The working copy, compacted and sealed, as the bytes the state ref keeps.
     pub fn sealed(&self) -> Result<Vec<u8>, String> {
-        self.connect()?.execute_batch("VACUUM").map_err(sql)?;
+        self.connect()?.execute_batch("VACUUM")?;
         seal(&self.key, &std::fs::read(&self.path).map_err(|e| e.to_string())?)
     }
 
@@ -962,30 +937,18 @@ impl Working {
 
 /// Rows of a query as JSON objects, column name to value.
 pub fn query(conn: &Connection, statement: &str) -> Result<Vec<Value>, String> {
-    let mut stmt = conn.prepare(statement).map_err(sql)?;
-    let names: Vec<String> = stmt.column_names().iter().map(|n| n.to_string()).collect();
-    let rows = stmt
-        .query_map([], |r| {
-            let mut out = Map::new();
-            for (i, name) in names.iter().enumerate() {
-                let v = match r.get_ref(i)? {
-                    rusqlite::types::ValueRef::Null => Value::Null,
-                    rusqlite::types::ValueRef::Integer(n) => Value::from(n),
-                    rusqlite::types::ValueRef::Real(f) => Value::from(f),
-                    rusqlite::types::ValueRef::Text(t) => Value::from(String::from_utf8_lossy(t).into_owned()),
-                    rusqlite::types::ValueRef::Blob(b) => Value::from(hex::encode(b)),
-                };
-                out.insert(name.clone(), v);
-            }
-            Ok(Value::Object(out))
-        })
-        .map_err(sql)?;
-    rows.collect::<Result<_, _>>().map_err(sql)
+    conn.query(statement)
+}
+
+/// Rows of a query over the ledger file at `path`, whose tables are made first, so the caller's SQL can name any table of the store.
+pub fn query_file(path: &Path, statement: &str) -> Result<Vec<Value>, String> {
+    ledger_store::with_raw(path, |conn| conn.query(statement))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     /// `WF_CI_DB` is the process's: the tests that set it run one at a time.
     static ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -1029,9 +992,9 @@ mod tests {
 
         std::env::remove_var("WF_CI_DB");
         let conn = Connection::open(&db).unwrap();
-        let n: i64 = conn.query_row("SELECT COUNT(*) FROM CI_TASK", [], |r| r.get(0)).unwrap();
+        let n = conn.scalar("SELECT COUNT(*) FROM CI_TASK", &[]).unwrap();
         assert!(first && again);
-        assert_eq!(n, 2);
+        assert_eq!(n, json!(2));
     }
 
     #[test]
@@ -1049,11 +1012,11 @@ mod tests {
         merge(&into, &a).unwrap();
         merge(&into, &b).unwrap();
 
-        let merged: i64 = into.query_row("SELECT COUNT(*) FROM TEST_RESULTS", [], |r| r.get(0)).unwrap();
-        let reports: i64 = into.query_row("SELECT COUNT(*) FROM HEALTH_REPORTS", [], |r| r.get(0)).unwrap();
-        let (verdict, secs, extra): (String, f64, String) = into.query_row("SELECT VERDICT, DURATION_S, EXTRA FROM TEST_RESULTS WHERE RUN_ID = 'r1'", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
-        assert_eq!((merged, reports), (2, 1));
-        assert_eq!((verdict.as_str(), secs, extra.as_str()), ("fail", 1.5, "{\"custom\":\"x\"}"));
+        let merged = into.scalar("SELECT COUNT(*) FROM TEST_RESULTS", &[]).unwrap();
+        let reports = into.scalar("SELECT COUNT(*) FROM HEALTH_REPORTS", &[]).unwrap();
+        let row = into.query("SELECT VERDICT, DURATION_S, EXTRA FROM TEST_RESULTS WHERE RUN_ID = 'r1'").unwrap();
+        assert_eq!((merged, reports), (json!(2), json!(1)));
+        assert_eq!(row, [json!({"VERDICT": "fail", "DURATION_S": 1.5, "EXTRA": "{\"custom\":\"x\"}"})]);
     }
 
     #[test]
@@ -1068,7 +1031,7 @@ mod tests {
     }
 
     #[test]
-    fn given_gauge_readings_when_they_are_sent_then_the_same_readings_are_rows_of_ci_metrics() {
+    fn given_gauge_readings_when_they_are_sent_then_the_same_readings_are_rows_of_ci_metric() {
         let _env = ENV.lock().unwrap_or_else(|p| p.into_inner());
         let dir = tempfile::tempdir().unwrap();
         let db = dir.path().join("rows.sqlite");
@@ -1080,8 +1043,8 @@ mod tests {
 
         std::env::remove_var("WF_CI_DB");
         let conn = Connection::open(&db).unwrap();
-        let (n, run, value): (i64, String, f64) = conn.query_row("SELECT COUNT(*), MAX(RUN_ID), MAX(VALUE) FROM CI_METRICS", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
-        assert_eq!((n, run.as_str(), value), (2, "4242", 1900.0));
+        let row = conn.query("SELECT COUNT(*) AS n, MAX(RUN_ID) AS run, MAX(VALUE) AS value FROM CI_METRIC").unwrap();
+        assert_eq!(row, [json!({"n": 2, "run": "4242", "value": 1900.0})]);
     }
 
     fn job(run: &str, name: &str, secs: i64) -> JobRow {
@@ -1102,8 +1065,8 @@ mod tests {
         let into = open_at(&sealed).unwrap();
         merge(&into, &local).unwrap();
 
-        let (n, conclusion, excerpt): (i64, String, String) = into.query_row("SELECT COUNT(*), MAX(CONCLUSION), MAX(EXCERPT) FROM CI_JOB", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
-        assert_eq!((n, conclusion.as_str(), excerpt.as_str()), (2, "success", "boom"));
+        let row = into.query("SELECT COUNT(*) AS n, MAX(CONCLUSION) AS conclusion, MAX(EXCERPT) AS excerpt FROM CI_JOB").unwrap();
+        assert_eq!(row, [json!({"n": 2, "conclusion": "success", "excerpt": "boom"})]);
     }
 
     #[test]
@@ -1116,9 +1079,8 @@ mod tests {
         insert_at(&db, "WF_USAGE", &row).unwrap();
 
         let conn = Connection::open(&db).unwrap();
-        let (n, command, ms, extra): (i64, String, i64, String) =
-            conn.query_row("SELECT COUNT(*), MAX(COMMAND), MAX(DURATION_MS), MAX(EXTRA) FROM WF_USAGE", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap();
-        assert_eq!((n, command.as_str(), ms, extra.as_str()), (1, "ci comment", 19927, "{\"new_field\":true}"));
+        let row = conn.query("SELECT COUNT(*) AS n, MAX(COMMAND) AS command, MAX(DURATION_MS) AS ms, MAX(EXTRA) AS extra FROM WF_USAGE").unwrap();
+        assert_eq!(row, [json!({"n": 1, "command": "ci comment", "ms": 19927, "extra": "{\"new_field\":true}"})]);
     }
 
     #[test]
@@ -1151,13 +1113,15 @@ mod tests {
         std::env::remove_var("WF_CI_DB");
         let into = open_at(&sealed).unwrap();
         merge(&into, &db).unwrap();
-        let count = |t: &str| into.query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get::<_, i64>(0)).unwrap();
-        let (p95, saturated, runner): (f64, f64, String) = into.query_row("SELECT CPU_P95, SATURATED_S, RUNNER FROM CI_JOB", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
-        let (cores, mem): (f64, Option<f64>) = into.query_row("SELECT CORES_USED, MEM_PEAK_MB FROM CI_TASK", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
-        let headroom: i64 = into.query_row("SELECT HEADROOM FROM CI_CONCURRENCY", [], |r| r.get(0)).unwrap();
+        let count = |t: &str| into.scalar(&format!("SELECT COUNT(*) FROM {t}"), &[]).unwrap().as_i64().unwrap();
+        let job_row = into.query("SELECT CPU_P95, SATURATED_S, RUNNER FROM CI_JOB").unwrap();
+        let task_row = into.query("SELECT CORES_USED, MEM_PEAK_MB FROM CI_TASK").unwrap();
+        let headroom = into.scalar("SELECT HEADROOM FROM CI_CONCURRENCY", &[]).unwrap();
         assert!(matches!(first, (Ok(true), Ok(()), Ok(true), Ok(true), Ok(true))));
         assert_eq!(["CI_JOB", "CI_TASK", "CI_STEP", "CI_RUN", "CI_CONCURRENCY"].map(count), [1, 1, 1, 1, 1]);
-        assert_eq!((p95, saturated, runner.as_str(), cores, mem, headroom), (97.0, 35.0, "GitHub Actions 7", 2.0, None, 3));
+        assert_eq!(job_row, [json!({"cpu_p95": 97.0, "saturated_s": 35.0, "runner": "GitHub Actions 7"})]);
+        assert_eq!(task_row, [json!({"cores_used": 2.0, "mem_peak_mb": null})]);
+        assert_eq!(headroom, json!(3));
     }
 
     #[test]
@@ -1176,10 +1140,10 @@ mod tests {
         let conn = open_at(&old).unwrap();
         merge(&conn, &local).unwrap();
 
-        let (n, queued_s, runner): (i64, i64, String) = conn.query_row("SELECT COUNT(*), MAX(QUEUED_S), MAX(RUNNER) FROM CI_JOB", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+        let row = conn.query("SELECT COUNT(*) AS n, MAX(QUEUED_S) AS queued_s, MAX(RUNNER) AS runner FROM CI_JOB").unwrap();
         drop(conn);
         let tasks = tasks_of(&old).unwrap();
-        assert_eq!((n, queued_s, runner.as_str()), (2, 4, "GitHub Actions 3"));
+        assert_eq!(row, [json!({"n": 2, "queued_s": 4, "runner": "GitHub Actions 3"})]);
         assert_eq!(tasks.iter().map(|t| (t.started_ms, t.ended_ms, t.cpu_s)).collect::<Vec<_>>(), [(0, 0, 0.0), (1000, 10000, 18.0)]);
     }
 
@@ -1209,9 +1173,7 @@ mod tests {
 
         let into = open_at(&sealed).unwrap();
         merge(&into, &db).unwrap();
-        let (command, cat, sub, ms): (String, String, String, i64) = into
-            .query_row("SELECT COMMAND, CATEGORY, SUBCATEGORY, DURATION_MS FROM CI_COMMAND WHERE RUN_ID = '12'", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
-            .unwrap();
-        assert_eq!((command.as_str(), cat.as_str(), sub.as_str(), ms), ("rustup toolchain install", "setup", "toolchain-rust", 8500));
+        let row = into.query("SELECT COMMAND, CATEGORY, SUBCATEGORY, DURATION_MS FROM CI_COMMAND WHERE RUN_ID = '12'").unwrap();
+        assert_eq!(row, [json!({"command": "rustup toolchain install", "category": "setup", "subcategory": "toolchain-rust", "duration_ms": 8500})]);
     }
 }

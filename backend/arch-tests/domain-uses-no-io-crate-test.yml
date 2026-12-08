@@ -1,0 +1,14 @@
+id: domain-uses-no-io-crate
+valid:
+  - "use std::collections::HashMap;"
+  - "use serde::Serialize;"
+  - "fn f(files: &dyn Files) -> String { files.read(p) }"
+invalid:
+  - "use std::fs;"
+  - "use std::{fs, io};"
+  - "use tokio::sync::watch;"
+  - "use sea_orm::DatabaseConnection;"
+  - "use sqlx::{Pool, Sqlite};"
+  - "fn f(c: sea_orm::DatabaseConnection) {}"
+  - "fn f() { let v = std::env::var(\"X\"); }"
+  - "fn f() { tokio::spawn(async {}); }"

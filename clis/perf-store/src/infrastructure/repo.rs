@@ -34,7 +34,7 @@ impl SqlitePerfStore {
         Self::connect_with(options).await
     }
 
-    /// Closes the connections, so the file is a plain SQLite file whenever another tool (rusqlite, the sealing) touches it.
+    /// Closes the connections, so the file is a plain SQLite file whenever another tool (a raw SQL connection, the sealing) touches it.
     pub async fn close(self) -> Result<(), StoreError> {
         self.db.close().await.map_err(backend)
     }
@@ -317,6 +317,28 @@ mod tests {
         let reopened = SqlitePerfStore::open_file(&path).await.unwrap();
         assert_eq!(reopened.ci_run_ids("android").await.unwrap(), ["77"]);
         assert_eq!(reopened.series_counts().await.unwrap(), [SeriesCount { source: "ci".into(), platform: "android".into(), profile: "redroid".into(), metrics: 1, runs: 1 }]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn given_a_database_that_still_holds_legacy_tables_when_the_store_connects_then_they_are_dropped_and_the_stored_run_stays() {
+        use sea_orm::{ConnectionTrait, Statement};
+        let dir = std::env::temp_dir().join(format!("perf-store-legacy-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("rows.sqlite");
+        let store = SqlitePerfStore::open_file(&path).await.unwrap();
+        store.write(&report("a", 1, 10.0)).await.unwrap();
+        for table in ["APP_FRAME_METRICS", "APP_REACT_METRICS", "APP_SCREEN_COMMITS"] {
+            store.db.execute_unprepared(&format!("CREATE TABLE {table} (RUN_ID TEXT)")).await.unwrap();
+        }
+        store.db.execute_unprepared("DELETE FROM perf_seaql_migrations WHERE version = 'm0002_drop_legacy'").await.unwrap();
+        store.close().await.unwrap();
+
+        let reopened = SqlitePerfStore::open_file(&path).await.unwrap();
+
+        let legacy = reopened.db.query_all_raw(Statement::from_string(sea_orm::DatabaseBackend::Sqlite, "SELECT name FROM sqlite_master WHERE name LIKE 'APP_%'")).await.unwrap();
+        assert_eq!(legacy.len(), 0);
+        assert_eq!(reopened.report("a").await.unwrap(), Some(report("a", 1, 10.0)));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

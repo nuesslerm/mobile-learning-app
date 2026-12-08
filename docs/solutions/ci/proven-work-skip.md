@@ -24,7 +24,7 @@ Written before the code (issue #83, Q4 (4)); the verbs and the workflow edits fo
 5. **A fresh run proves nothing and marks nothing.** `[cache:no]` (the weekly cache audit) runs every shard and saves no marker.
 6. **Unreadable means run.** A failed API call, a missing token or an unknown plan runs every shard.
 7. **Head-only gating.** A job whose work is only useful for the head of dev is skipped for a superseded commit (`needs.plan.outputs.is_head`): `deploy-build`, `eas-update`, `eas-update-e2e`, `deployment-verification-tests`, and `android-e2e-tests` (it loads the update `eas-update-e2e` publishes, and would fail without it). `is_head` is true off `dev`, so pull requests and dispatches run everything. The test stages are not head-only: a red superseded commit is still information.
-8. **Not built: skipping a run a newer commit covers.** It waits for the hosted numbers of `CI_RUN_PROFILE` and `CI_CONCURRENCY` (parallelism-telemetry.md).
+8. **Not built: skipping a run a newer commit covers.** It waits for the hosted numbers of `CI_RUN` and `CI_CONCURRENCY` (parallelism-telemetry.md).
 
 ## Where each cache key has its one writer
 
@@ -46,7 +46,7 @@ Each job restores each layer once.
 
 ## Proof
 
-`clis/pipeline/tests/flow/ci_proven.rs` (the verb against a fake Actions cache API), `ci_setup_cost.rs` and `pipeline.rs` (the workflow's structure), `ci_plan.rs` (the union of shards equals the plan's unit list). Hosted proof, over several pushes in a row: `CI_RUN_PROFILE` runner seconds per push before and after, and the `proven` list of `wf ci proven` in the plan job's log.
+`clis/pipeline/tests/flow/ci_proven.rs` (the verb against a fake Actions cache API), `ci_setup_cost.rs` and `pipeline.rs` (the workflow's structure), `ci_plan.rs` (the union of shards equals the plan's unit list). Hosted proof, over several pushes in a row: `CI_RUN` runner seconds per push before and after, and the `proven` list of `wf ci proven` in the plan job's log.
 
 ## What only a hosted run proves
 

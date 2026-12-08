@@ -1470,7 +1470,7 @@ fn the_cache_health_verb_uses_published_cache_events_when_github_is_unavailable(
     std::fs::create_dir(&job).unwrap();
     let db = wf_bucket::ci_db::open_ledger(&job.join("rows.sqlite")).unwrap();
     db.execute_batch(
-        "INSERT INTO CI_METRICS (RUN_ID, TS, METRIC, SCOPE, NAME, VALUE) VALUES
+        "INSERT INTO CI_METRIC (RUN_ID, TS, METRIC, SCOPE, NAME, VALUE) VALUES
            ('77', 1, 'ci.cache.degraded', 'nx', 'credential', 1),
            ('77', 2, 'ci.nx.tasks', 'flow-tests', 'hit', 3),
            ('77', 3, 'ci.nx.tasks', 'flow-tests', 'ran', 1),
@@ -2615,9 +2615,9 @@ fn sealed_actions(dir: &std::path::Path) -> String {
 }
 
 /// `sealed_actions` with `more` run on the job-local database before it is merged (extra rows for the previous run, 14).
-fn sealed_actions_with(dir: &std::path::Path, more: &dyn Fn(&std::path::Path, &rusqlite::Connection)) -> String {
+fn sealed_actions_with(dir: &std::path::Path, more: &dyn Fn(&std::path::Path, &wf_bucket::ci_db::Connection)) -> String {
     let local = dir.join("actions-rows.sqlite");
-    let conn = rusqlite::Connection::open(&local).unwrap();
+    let conn = wf_bucket::ci_db::Connection::open(&local).unwrap();
     wf_bucket::ci_db::ensure_store(&local).unwrap();
     for i in 0..5 {
         let run = format!("{}", 10 + i);
@@ -2631,12 +2631,12 @@ fn sealed_actions_with(dir: &std::path::Path, more: &dyn Fn(&std::path::Path, &r
         wf_bucket::ci_db::record_step_resources_at(&local, &step_resources).unwrap();
         conn.execute(
             "INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, SIZE_BYTES, DURATION_MS, OUTCOME, REASON, ENTRIES, DB_ROWS, WAL_BYTES) VALUES (?1, ?2, '1', 'backend_core+publish', 'core-tests', 'core-tests', '1of3', 'nx', 'restore', 'nx-key', NULL, 'none', NULL, 2100, ?3, 'Failed to restore: HTTP 503', NULL, NULL, NULL)",
-            rusqlite::params![run, BASE - 7300 + i, if i == 4 { "error" } else { "ok" }],
+            &[json!(run), json!(BASE - 7300 + i), json!(if i == 4 { "error" } else { "ok" })],
         )
         .unwrap();
         for task in 0..4 {
             let outcome = if i < 3 || task < 2 { "hit" } else { "ran" };
-            conn.execute("INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, STARTED_MS, ENDED_MS, CPU_S) VALUES (?1, 'abc', 1, 'core-tests-1', ?2, ?2, ?3, 10, 1, 0, 0, 0.0)", rusqlite::params![run, format!("t{task}"), outcome]).unwrap();
+            conn.execute("INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, STARTED_MS, ENDED_MS, CPU_S) VALUES (?1, 'abc', 1, 'core-tests-1', ?2, ?2, ?3, 10, 1, 0, 0, 0.0)", &[json!(run), json!(format!("t{task}")), json!(outcome)]).unwrap();
         }
     }
     more(&local, &conn);
@@ -2678,7 +2678,7 @@ fn actions_run(github: &Github, with_steps: bool) -> std::path::PathBuf {
     std::fs::write(stats.join("stats-core-tests-1.jsonl"), samples.join("\n")).unwrap();
     let conn = wf_bucket::ci_db::open_ledger(&ledgers.join("rows.sqlite")).unwrap();
     for (task, outcome) in [("t0", "hit"), ("t1", "hit"), ("t2", "hit"), ("t3", "ran")] {
-        conn.execute("INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, STARTED_MS, ENDED_MS, CPU_S) VALUES ('77', 'abc', 1, 'core-tests-1', ?1, ?1, ?2, 10, 1, 0, 0, 0.0)", rusqlite::params![task, outcome]).unwrap();
+        conn.execute("INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, STARTED_MS, ENDED_MS, CPU_S) VALUES ('77', 'abc', 1, 'core-tests-1', ?1, ?1, ?2, 10, 1, 0, 0, 0.0)", &[json!(task), json!(outcome)]).unwrap();
     }
     dir
 }
@@ -3074,15 +3074,15 @@ fn a_previous_run_with_rows_for_some_sections_only_says_none_recorded_in_the_oth
 #[test]
 fn a_very_long_run_stays_under_the_size_limit_and_the_last_run_halves_shrink_before_this_runs_do() {
     // Given a previous run with long halves (200 jobs of steps, 80 runners, tasks, failed restores), and runs of many jobs of their own
-    let more = |path: &std::path::Path, conn: &rusqlite::Connection| {
+    let more = |path: &std::path::Path, conn: &wf_bucket::ci_db::Connection| {
         let steps: Vec<_> = (0..200).map(|i| stored_step("14", &format!("core-tests ({i}/200)"), 1, "Flow tests", 90)).collect();
         wf_bucket::ci_db::record_steps_at(path, &steps).unwrap();
         let samplers: Vec<_> = (0..80).map(|i| stored_sampler("14", &format!("shard-{i}"))).collect();
         wf_bucket::ci_db::record_job_resources_at(path, &samplers).unwrap();
         for i in 0..80 {
             let job = format!("shard-{i}");
-            conn.execute("INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, SIZE_BYTES, DURATION_MS, OUTCOME, REASON, ENTRIES, DB_ROWS, WAL_BYTES) VALUES ('14', ?1, '1', 'backend_core+publish', ?2, 'core-tests', ?3, 'nx', 'restore', 'nx-key', NULL, 'none', NULL, 2100, 'error', 'Failed to restore: HTTP 503', NULL, NULL, NULL)", rusqlite::params![BASE - 7000 + i, job, format!("{i}of80")]).unwrap();
-            conn.execute("INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, STARTED_MS, ENDED_MS, CPU_S) VALUES ('14', 'abc', 1, ?1, ?2, ?2, 'ran', 10, 1, 0, 0, 0.0)", rusqlite::params![job, format!("x{i}")]).unwrap();
+            conn.execute("INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, SIZE_BYTES, DURATION_MS, OUTCOME, REASON, ENTRIES, DB_ROWS, WAL_BYTES) VALUES ('14', ?1, '1', 'backend_core+publish', ?2, 'core-tests', ?3, 'nx', 'restore', 'nx-key', NULL, 'none', NULL, 2100, 'error', 'Failed to restore: HTTP 503', NULL, NULL, NULL)", &[json!(BASE - 7000 + i), json!(job), json!(format!("{i}of80"))]).unwrap();
+            conn.execute("INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, STARTED_MS, ENDED_MS, CPU_S) VALUES ('14', 'abc', 1, ?1, ?2, ?2, 'ran', 10, 1, 0, 0, 0.0)", &[json!(job), json!(format!("x{i}"))]).unwrap();
         }
     };
     let many = |n: usize| {
@@ -3125,7 +3125,7 @@ fn a_very_long_run_stays_under_the_size_limit_and_the_last_run_halves_shrink_bef
 #[test]
 fn a_long_last_run_slowest_steps_half_is_cut_with_its_details_block_closed_so_this_run_stays_outside_it() {
     // Given a previous run with 80 jobs of slow steps, so its collapsed Slowest steps table is over the half's cap
-    let more = |path: &std::path::Path, _: &rusqlite::Connection| {
+    let more = |path: &std::path::Path, _: &wf_bucket::ci_db::Connection| {
         let steps: Vec<_> = (0..80).map(|i| stored_step("14", &format!("core-tests ({i}/80)"), 1, "Flow tests", 90)).collect();
         wf_bucket::ci_db::record_steps_at(path, &steps).unwrap();
     };

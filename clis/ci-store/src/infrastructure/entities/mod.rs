@@ -10,3 +10,4 @@ pub mod ci_concurrency;
 pub mod test_result;
 pub mod wf_usage;
 pub mod health_report;
+pub mod ci_metric;

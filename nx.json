@@ -47,7 +47,8 @@
       "{workspaceRoot}/backend/arch-utils/**",
       "{workspaceRoot}/clis/arch-rules/**",
       "{workspaceRoot}/clis/arch-utils/**",
-      "{workspaceRoot}/clis/rule-tests/**"
+      "{workspaceRoot}/clis/rule-tests/**",
+      "{workspaceRoot}/clis/pipeline/data/package-types.json"
     ],
     "default": [
       "{projectRoot}/**/*",

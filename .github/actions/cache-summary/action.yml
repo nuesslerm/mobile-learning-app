@@ -1,7 +1,7 @@
 name: Cache summary
 description: >-
   One line in the job summary for a cache layer: hit, partial (a restore key matched) or miss, and the restored size, from the outputs
-  of actions/cache/restore, and one row of CI_CACHE_EVENTS (`wf cache event`). A restore step that failed (its `outcome` is failure) or was cancelled is recorded
+  of actions/cache/restore, and one row of CI_CACHE_EVENT (`wf cache event`). A restore step that failed (its `outcome` is failure) or was cancelled is recorded
   as outcome error or timeout and shouted as an `::error title=cache restore failed::` annotation, so the restore step can be continue-on-error and the failure
   is never silent. Never fails the job.
 inputs:

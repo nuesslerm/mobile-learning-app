@@ -1,0 +1,281 @@
+id: application-uses-no-io-crate
+language: rust
+severity: error
+message: An application module names no database, HTTP or file-system crate (std fs, net, process, env, tokio fs, net, process, signal, io, sea_orm, sqlx, reqwest, axum); reach them through a port.
+files:
+  # BEGIN generated:ast-grep-files
+  - "**/clis/ci-store/src/application/**/*.rs"
+  - "**/clis/mimic/proxy-core/src/application/**/*.rs"
+  - "**/clis/perf-store/src/application/**/*.rs"
+  - "**/clis/t3-serve/core/src/application/**/*.rs"
+  - "**/leetcode-auth-cookie-capture/core/src/application/**/*.rs"
+  - "**/leetcode-backend/core/src/application/**/*.rs"
+  - "**/remote-chat-agent/cli-driver/src/application/**/*.rs"
+  - "**/remote-chat-agent/core/src/application/**/*.rs"
+  - "**/remote-chat-agent/group-accounts/src/application/**/*.rs"
+  - "**/remote-chat-agent/group-agent/src/application/**/*.rs"
+  - "**/remote-chat-agent/group-attachments/src/application/**/*.rs"
+  - "**/remote-chat-agent/group-browser/src/application/**/*.rs"
+  - "**/remote-chat-agent/group-catalog/src/application/**/*.rs"
+  - "**/remote-chat-agent/group-gateway/src/application/**/*.rs"
+  - "**/remote-chat-agent/group-git/src/application/**/*.rs"
+  - "**/remote-chat-agent/group-hosted/src/application/**/*.rs"
+  - "**/remote-chat-agent/group-preview/src/application/**/*.rs"
+  - "**/remote-chat-agent/group-schedules/src/application/**/*.rs"
+  - "**/remote-chat-agent/group-state/src/application/**/*.rs"
+  - "**/remote-chat-agent/group-terminal/src/application/**/*.rs"
+  - "**/remote-chat-agent/group-workspace/src/application/**/*.rs"
+  - "**/remote-chat-agent/service-core/src/application/**/*.rs"
+  - "**/reporting-service/core/src/application/**/*.rs"
+  # END generated:ast-grep-files
+# BEGIN generated:ast-grep-forbid
+rule:
+  any:
+    - kind: scoped_identifier
+      regex: '^axum::'
+    - kind: scoped_type_identifier
+      regex: '^axum::'
+    - kind: scoped_use_list
+      regex: '^axum::'
+    - kind: identifier
+      regex: '^axum$'
+      inside:
+        any:
+          - kind: use_declaration
+          - kind: use_list
+    - kind: scoped_identifier
+      regex: '^reqwest::'
+    - kind: scoped_type_identifier
+      regex: '^reqwest::'
+    - kind: scoped_use_list
+      regex: '^reqwest::'
+    - kind: identifier
+      regex: '^reqwest$'
+      inside:
+        any:
+          - kind: use_declaration
+          - kind: use_list
+    - kind: scoped_identifier
+      regex: '^sea_orm::'
+    - kind: scoped_type_identifier
+      regex: '^sea_orm::'
+    - kind: scoped_use_list
+      regex: '^sea_orm::'
+    - kind: identifier
+      regex: '^sea_orm$'
+      inside:
+        any:
+          - kind: use_declaration
+          - kind: use_list
+    - kind: scoped_identifier
+      regex: '^sea_orm_migration::'
+    - kind: scoped_type_identifier
+      regex: '^sea_orm_migration::'
+    - kind: scoped_use_list
+      regex: '^sea_orm_migration::'
+    - kind: identifier
+      regex: '^sea_orm_migration$'
+      inside:
+        any:
+          - kind: use_declaration
+          - kind: use_list
+    - kind: scoped_identifier
+      regex: '^sqlx::'
+    - kind: scoped_type_identifier
+      regex: '^sqlx::'
+    - kind: scoped_use_list
+      regex: '^sqlx::'
+    - kind: identifier
+      regex: '^sqlx$'
+      inside:
+        any:
+          - kind: use_declaration
+          - kind: use_list
+    - kind: scoped_identifier
+      regex: '^std::env\b'
+    - kind: scoped_type_identifier
+      regex: '^std::env\b'
+    - kind: scoped_use_list
+      regex: '^std::\{'
+      has:
+        kind: use_list
+        has:
+          any:
+            - kind: identifier
+              regex: '^env$'
+            - kind: scoped_identifier
+              regex: '^env::'
+            - kind: scoped_use_list
+              regex: '^env::'
+            - kind: use_wildcard
+              regex: '^env::'
+            - kind: use_as_clause
+              regex: '^env\b'
+    - kind: scoped_identifier
+      regex: '^std::fs\b'
+    - kind: scoped_type_identifier
+      regex: '^std::fs\b'
+    - kind: scoped_use_list
+      regex: '^std::\{'
+      has:
+        kind: use_list
+        has:
+          any:
+            - kind: identifier
+              regex: '^fs$'
+            - kind: scoped_identifier
+              regex: '^fs::'
+            - kind: scoped_use_list
+              regex: '^fs::'
+            - kind: use_wildcard
+              regex: '^fs::'
+            - kind: use_as_clause
+              regex: '^fs\b'
+    - kind: scoped_identifier
+      regex: '^std::net\b'
+    - kind: scoped_type_identifier
+      regex: '^std::net\b'
+    - kind: scoped_use_list
+      regex: '^std::\{'
+      has:
+        kind: use_list
+        has:
+          any:
+            - kind: identifier
+              regex: '^net$'
+            - kind: scoped_identifier
+              regex: '^net::'
+            - kind: scoped_use_list
+              regex: '^net::'
+            - kind: use_wildcard
+              regex: '^net::'
+            - kind: use_as_clause
+              regex: '^net\b'
+    - kind: scoped_identifier
+      regex: '^std::process\b'
+    - kind: scoped_type_identifier
+      regex: '^std::process\b'
+    - kind: scoped_use_list
+      regex: '^std::\{'
+      has:
+        kind: use_list
+        has:
+          any:
+            - kind: identifier
+              regex: '^process$'
+            - kind: scoped_identifier
+              regex: '^process::'
+            - kind: scoped_use_list
+              regex: '^process::'
+            - kind: use_wildcard
+              regex: '^process::'
+            - kind: use_as_clause
+              regex: '^process\b'
+    - kind: scoped_identifier
+      regex: '^tokio::fs\b'
+    - kind: scoped_type_identifier
+      regex: '^tokio::fs\b'
+    - kind: scoped_use_list
+      regex: '^tokio::\{'
+      has:
+        kind: use_list
+        has:
+          any:
+            - kind: identifier
+              regex: '^fs$'
+            - kind: scoped_identifier
+              regex: '^fs::'
+            - kind: scoped_use_list
+              regex: '^fs::'
+            - kind: use_wildcard
+              regex: '^fs::'
+            - kind: use_as_clause
+              regex: '^fs\b'
+    - kind: scoped_identifier
+      regex: '^tokio::io\b'
+    - kind: scoped_type_identifier
+      regex: '^tokio::io\b'
+    - kind: scoped_use_list
+      regex: '^tokio::\{'
+      has:
+        kind: use_list
+        has:
+          any:
+            - kind: identifier
+              regex: '^io$'
+            - kind: scoped_identifier
+              regex: '^io::'
+            - kind: scoped_use_list
+              regex: '^io::'
+            - kind: use_wildcard
+              regex: '^io::'
+            - kind: use_as_clause
+              regex: '^io\b'
+    - kind: scoped_identifier
+      regex: '^tokio::net\b'
+    - kind: scoped_type_identifier
+      regex: '^tokio::net\b'
+    - kind: scoped_use_list
+      regex: '^tokio::\{'
+      has:
+        kind: use_list
+        has:
+          any:
+            - kind: identifier
+              regex: '^net$'
+            - kind: scoped_identifier
+              regex: '^net::'
+            - kind: scoped_use_list
+              regex: '^net::'
+            - kind: use_wildcard
+              regex: '^net::'
+            - kind: use_as_clause
+              regex: '^net\b'
+    - kind: scoped_identifier
+      regex: '^tokio::process\b'
+    - kind: scoped_type_identifier
+      regex: '^tokio::process\b'
+    - kind: scoped_use_list
+      regex: '^tokio::\{'
+      has:
+        kind: use_list
+        has:
+          any:
+            - kind: identifier
+              regex: '^process$'
+            - kind: scoped_identifier
+              regex: '^process::'
+            - kind: scoped_use_list
+              regex: '^process::'
+            - kind: use_wildcard
+              regex: '^process::'
+            - kind: use_as_clause
+              regex: '^process\b'
+    - kind: scoped_identifier
+      regex: '^tokio::signal\b'
+    - kind: scoped_type_identifier
+      regex: '^tokio::signal\b'
+    - kind: scoped_use_list
+      regex: '^tokio::\{'
+      has:
+        kind: use_list
+        has:
+          any:
+            - kind: identifier
+              regex: '^signal$'
+            - kind: scoped_identifier
+              regex: '^signal::'
+            - kind: scoped_use_list
+              regex: '^signal::'
+            - kind: use_wildcard
+              regex: '^signal::'
+            - kind: use_as_clause
+              regex: '^signal\b'
+  not:
+    inside:
+      kind: mod_item
+      stopBy: end
+      has:
+        field: name
+        regex: '^tests?$'
+# END generated:ast-grep-forbid

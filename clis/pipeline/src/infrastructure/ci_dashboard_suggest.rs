@@ -19,7 +19,7 @@ fn meaningful(before: &Value, after: &Value) -> bool {
 pub fn record(work: Working, model: &str) -> Result<Value, String> {
     let run = std::env::var("GITHUB_RUN_ID").map_err(|_| "GITHUB_RUN_ID is required")?;
     let path = ci_db::local_path().filter(|path| path.is_file()).ok_or("timings have not been recorded")?;
-    let local = Connection::open(path).map_err(|error| error.to_string())?;
+    let local = Connection::open(&path)?;
     ci_db::ensure_ledger(&local)?;
     let skip = |reason| Ok(json!({ "ok": true, "recorded": false, "reason": reason }));
     let Some(current) = ci_db::query(&local, EVIDENCE)?.into_iter().find(|row| row["runId"] == run) else {
@@ -28,9 +28,7 @@ pub fn record(work: Working, model: &str) -> Result<Value, String> {
     let history = work.connect()?;
     ci_db::ensure_ledger(&history)?;
     for db in [&history, &local] {
-        let exists: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM CI_RUN WHERE RUN_ID = ?1 AND SUGGESTION IS NOT NULL)", [&run], |row| row.get(0))
-            .map_err(|error| error.to_string())?;
-        if exists {
+        if db.scalar("SELECT EXISTS(SELECT 1 FROM CI_RUN WHERE RUN_ID = ?1 AND SUGGESTION IS NOT NULL)", &[json!(run)])? == json!(1) {
             return skip("suggestion already recorded");
         }
     }
@@ -50,7 +48,7 @@ pub fn record(work: Working, model: &str) -> Result<Value, String> {
     let prompt = format!("Write one actionable CI optimization investigation for this public dashboard. Use only these two observations. State the measurement that changed and suggest what to compare next. Do not infer the cause or invent evidence. Output one plain-text sentence of at most 240 characters. {evidence}");
     let suggestion = opencode(model, &prompt)?;
     let baseline_id = baseline["runId"].as_str().ok_or("baseline run ID is missing")?;
-    let path = local.path().map(std::path::PathBuf::from).ok_or("timings have not been recorded")?;
+    let path = local.path().to_path_buf();
     drop((local, history));
     ci_db::record_run_suggestion_at(&path, &run, baseline_id, &suggestion)?;
     Ok(json!({ "ok": true, "recorded": true, "runId": run, "baselineRunId": baseline_id }))

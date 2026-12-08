@@ -1926,7 +1926,7 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_SHA: ${{ github.sha }}
         run: wf ci comment
-      # what every job and step of the run took, as gauges (Better Stack) and one JSON line in this log; and each job a row of CI_JOBS for the merge below; best effort, never a failure
+      # what every job and step of the run took, as gauges (Better Stack) and one JSON line in this log; and each job a row of CI_JOB for the merge below; best effort, never a failure
       - name: Timings
         continue-on-error: true
         timeout-minutes: 3

@@ -19,7 +19,7 @@ pub(crate) struct Fixture {
 fn task(c: &Connection, run: &str, ts: i64, job: &str, task: &str, hash: &str, outcome: &str, workflow: &str, stage: &str, facts: (Option<i64>, Option<i64>)) {
     c.execute(
         "INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, WORKFLOW, CACHE_STAGE, DIR_HAS_HASH, DB_HAS_HASH) VALUES (?1, 's', ?2, ?3, ?4, ?5, ?6, 10000, 1, ?7, ?8, ?9, ?10)",
-        rusqlite::params![run, ts, job, task, hash, outcome, workflow, stage, facts.0, facts.1],
+        &[json!(run), json!(ts), json!(job), json!(task), json!(hash), json!(outcome), json!(workflow), json!(stage), json!(facts.0), json!(facts.1)],
     )
     .unwrap();
 }
@@ -28,7 +28,7 @@ fn task(c: &Connection, run: &str, ts: i64, job: &str, task: &str, hash: &str, o
 fn event(c: &Connection, run: &str, ts: i64, workflow: &str, stage: &str, shard: &str, phase: &str, key: &str, matched: Option<&str>, outcome: &str, reason: Option<&str>) {
     c.execute(
         "INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, OUTCOME, REASON) VALUES (?1, ?2, '1', ?3, 'core-tests', ?4, ?5, 'nx', ?6, ?7, ?8, ?9, ?10, ?11)",
-        rusqlite::params![run, ts, workflow, stage, shard, phase, key, matched, if matched.is_some() { "restore-key" } else { "none" }, outcome, reason],
+        &[json!(run), json!(ts), json!(workflow), json!(stage), json!(shard), json!(phase), json!(key), json!(matched), json!(if matched.is_some() { "restore-key" } else { "none" }), json!(outcome), json!(reason)],
     )
     .unwrap();
 }
@@ -238,23 +238,5 @@ fn given_a_job_that_restored_the_nx_cache_when_its_stage_runs_then_its_tasks_rec
 }
 
 fn rows_of_local(db: &str, sql: &str) -> Vec<Value> {
-    let conn = Connection::open(db).unwrap();
-    let mut stmt = conn.prepare(sql).unwrap();
-    let names: Vec<String> = stmt.column_names().iter().map(|n| n.to_string()).collect();
-    stmt.query_map([], |r| {
-        let mut row = serde_json::Map::new();
-        for (i, name) in names.iter().enumerate() {
-            row.insert(name.clone(), match r.get_ref(i)? {
-                rusqlite::types::ValueRef::Null => Value::Null,
-                rusqlite::types::ValueRef::Integer(n) => json!(n),
-                rusqlite::types::ValueRef::Real(f) => json!(f),
-                rusqlite::types::ValueRef::Text(t) => json!(String::from_utf8_lossy(t)),
-                rusqlite::types::ValueRef::Blob(_) => Value::Null,
-            });
-        }
-        Ok(Value::Object(row))
-    })
-    .unwrap()
-    .map(Result::unwrap)
-    .collect()
+    Connection::open(Path::new(db)).unwrap().query(sql).unwrap()
 }

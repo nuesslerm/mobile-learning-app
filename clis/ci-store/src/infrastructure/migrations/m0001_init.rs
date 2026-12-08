@@ -3,7 +3,7 @@ use sea_orm_migration::prelude::{MigrationName, MigrationTrait, SchemaManager, T
 
 use crate::infrastructure::entities as e;
 
-/// Every table of this store, created from its entity. The tables of the layout it replaces stay until `m0002_drop_legacy`, so callers move one table family at a time.
+/// Every table of this store, created from its entity. The tables of the layout it replaces stay until `m0003_drop_legacy`, so callers move one table family at a time.
 pub struct M0001Init;
 
 impl MigrationName for M0001Init {

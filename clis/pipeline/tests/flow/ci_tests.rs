@@ -23,8 +23,7 @@ printf '{"tasks":[{"taskId":"app:typecheck","hash":"42","startTime":"2026-10-30T
 exit 0"#;
 
 fn rows(db: &std::path::Path, sql: &str) -> Vec<Value> {
-    let conn = rusqlite::Connection::open(db).unwrap();
-    wf_bucket::ci_db::query(&conn, sql).unwrap()
+    wf_bucket::ci_db::Connection::open(db).unwrap().query(sql).unwrap()
 }
 
 #[test]
@@ -57,12 +56,12 @@ fn a_stage_whose_tests_print_results_leaves_a_row_per_slow_or_failed_test_a_gaug
     let waited = tests[2]["ms"].as_i64().unwrap();
     assert!(waited >= 950, "waited {waited} ms: {tests:?}");
 
-    // And only the test of 10 s or more is a gauge, and the same reading is a row of CI_METRICS
+    // And only the test of 10 s or more is a gauge, and the same reading is a row of CI_METRIC
     let seen = gauges(&source.requests());
     let named: Vec<_> = seen.iter().filter(|g| g.metric == "ci.test.duration_s").collect();
     assert_eq!(named.len(), 1, "{seen:?}");
     assert_eq!((named[0].scope.as_str(), named[0].name.as_str(), named[0].value), ("typecheck-lint-unit-tests", "app::suite::reported", 12.5));
-    assert_eq!(rows(&local, "SELECT COUNT(*) AS n FROM CI_METRICS WHERE METRIC = 'ci.test.duration_s'")[0]["n"], json!(1));
+    assert_eq!(rows(&local, "SELECT COUNT(*) AS n FROM CI_METRIC WHERE METRIC = 'ci.test.duration_s'")[0]["n"], json!(1));
 
     // And the report job's merge folds the rows into the sealed database, where a query names the slowest test first
     let merged = w.wf(&["ci", "db", "merge", "--sealed-file", &sealed.display().to_string(), &local.display().to_string()], &env());

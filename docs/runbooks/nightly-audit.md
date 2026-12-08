@@ -16,7 +16,7 @@ The scheduled task itself is "Nightly audit clock (daily)" (cron `CRON_TZ=Europe
 
 - `findings[]`: `{kind, run, subject, hard, wasteSeconds, message, next}`. `hard` marks a correctness fault (the cache did not serve a result it held, refused a write, lost an entry, served a poisoned pass); the rest are cost over a threshold. `next` is the step to take.
 - What it judges: CPU-seconds per run against the ledger and `cpuSecondsThreshold`, the cache layers' health (`wf ci cache-health`'s findings), a pnpm store packed by any job other than `flow-tests`, the replay ratio of every Nx stage over the window, hash drift, slower-than-history tasks, runner waits, idle gaps, I/O stalls and, for a forced cold run, jobs slower than the recent cold runs. After it the job reruns the two package stages through the cache and with `--fresh`: a kind that passes cached and fails fresh is a `cache-poisoned` finding, and the cache moves to a new generation (`wf cache purge nx`).
-- Each judged run is recorded in the ledger (`HEALTH_RPT.CI_TASKS` and `CI_JOBS`) for the next night.
+- Each judged run is recorded in the ledger for the next night: `CI_TASK` and `CI_JOB` of the sealed CI database when `CI_DB_KEY` is readable (`wf ci db query` reads them), else `HEALTH_RPT.CI_TASKS` and `CI_JOBS` through ORDS.
 - Where the verdict lands: the artifact `ci-audit` (file `ci-audit.json`) and the job summary of the "CI audit" workflow run. A run with `ok: null` could not list the runs (read `reason`).
 - The thresholds are in `.github/ci-audit.json` (`WF_CI_AUDIT_FILE` names another file).
 

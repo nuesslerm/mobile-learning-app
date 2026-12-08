@@ -177,13 +177,12 @@ fn a_run_with_the_shared_cache_switched_off_says_so_in_a_line_and_a_warn_event()
 }
 
 fn metric_rows(db: &std::path::Path) -> Vec<(String, String, String)> {
-    let conn = rusqlite::Connection::open(db).unwrap();
-    let mut stmt = conn.prepare("SELECT METRIC, SCOPE, NAME FROM CI_METRICS ORDER BY METRIC, NAME").unwrap();
-    stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().collect::<Result<_, _>>().unwrap()
+    let rows = wf_bucket::ci_db::Connection::open(db).unwrap().query("SELECT METRIC, SCOPE, NAME FROM CI_METRIC ORDER BY METRIC, NAME").unwrap();
+    rows.iter().map(|r| (r["metric"].as_str().unwrap().to_string(), r["scope"].as_str().unwrap().to_string(), r["name"].as_str().unwrap().to_string())).collect()
 }
 
 #[test]
-fn a_job_whose_metrics_source_is_down_still_leaves_every_reading_as_a_row_of_ci_metrics() {
+fn a_job_whose_metrics_source_is_down_still_leaves_every_reading_as_a_row_of_ci_metric() {
     // Given a cold bucket, a job-local database, and a metrics source that is not listening
     let (_bucket, url) = bucket(503);
     let dir = tempfile::tempdir().unwrap();

@@ -8,8 +8,7 @@ use serde_json::{json, Value};
 const KEY: &str = "0707070707070707070707070707070707070707070707070707070707070707";
 
 fn rows(db: &std::path::Path, sql: &str) -> Vec<Value> {
-    let conn = rusqlite::Connection::open(db).unwrap();
-    wf_bucket::ci_db::query(&conn, sql).unwrap()
+    wf_bucket::ci_db::Connection::open(db).unwrap().query(sql).unwrap()
 }
 
 #[test]
@@ -39,10 +38,10 @@ fn a_stage_run_in_a_job_leaves_one_span_per_unit_the_merge_carries_into_the_seal
     assert_eq!((app["stage"].clone(), app["outcome"].clone(), app["ms"].clone()), (json!("typecheck-lint-unit-tests"), json!("ran"), json!(2000)));
     assert_eq!(app["ended_ms"].as_i64().unwrap() - app["started_ms"].as_i64().unwrap(), 2000);
 
-    // And the source received the unit's seconds, and the same reading is a row of CI_METRICS
+    // And the source received the unit's seconds, and the same reading is a row of CI_METRIC
     let seen = gauges(&source.requests());
     assert!(seen.iter().any(|g| g.metric == "ci.unit.duration_s" && g.scope == "typecheck-lint-unit-tests" && g.name == "app" && g.value == 2.0), "{seen:?}");
-    assert_eq!(rows(&local, "SELECT COUNT(*) AS n FROM CI_METRICS WHERE METRIC = 'ci.unit.duration_s'")[0]["n"], json!(1));
+    assert_eq!(rows(&local, "SELECT COUNT(*) AS n FROM CI_METRIC WHERE METRIC = 'ci.unit.duration_s'")[0]["n"], json!(1));
 
     // And the report job's merge folds the rows into the sealed database, where a query reads them
     let merged = w.wf(&["ci", "db", "merge", "--sealed-file", &sealed.display().to_string(), &local.display().to_string()], &env(&[]));
@@ -79,8 +78,7 @@ fn a_run_that_is_going_names_the_unit_its_job_is_in_when_asked_on_that_runner() 
     ]);
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("rows.sqlite");
-    let conn = rusqlite::Connection::open(&db).unwrap();
-    wf_bucket::ci_db::ensure_ledger(&conn).unwrap();
+    let conn = wf_bucket::ci_db::open_ledger(&db).unwrap();
     let at = 1_795_082_400_000i64;
     let started = at + 8 * 60_000 - 90_000;
     conn.execute_batch(&format!(

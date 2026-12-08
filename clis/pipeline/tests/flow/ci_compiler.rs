@@ -45,17 +45,17 @@ fn given_an_exported_bundle_when_its_compiler_output_is_counted_then_the_counts_
     let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed_arg, &db.display().to_string()], &opts);
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
     let q = run_wf(
-        &["ci", "db", "query", "--sealed-file", &sealed_arg, "SELECT NAME, VALUE FROM CI_METRICS WHERE METRIC = 'ci.compiler.output' AND RUN_ID = '77' AND SCOPE = 'tamagui' ORDER BY NAME"],
+        &["ci", "db", "query", "--sealed-file", &sealed_arg, "SELECT NAME, VALUE FROM CI_METRIC WHERE METRIC = 'ci.compiler.output' AND RUN_ID = '77' AND SCOPE = 'tamagui' ORDER BY NAME"],
         &opts,
     );
     assert_eq!(
         last_json(&q)["rows"],
         json!([
-            {"NAME": "bundle_bytes", "VALUE": BUNDLE.len() as f64},
-            {"NAME": "hoisted_styles", "VALUE": 3.0},
-            {"NAME": "runtime_xstack", "VALUE": 1.0},
-            {"NAME": "runtime_ystack", "VALUE": 1.0},
-            {"NAME": "stable_style_views", "VALUE": 1.0}
+            {"name": "bundle_bytes", "value": BUNDLE.len() as f64},
+            {"name": "hoisted_styles", "value": 3.0},
+            {"name": "runtime_xstack", "value": 1.0},
+            {"name": "runtime_ystack", "value": 1.0},
+            {"name": "stable_style_views", "value": 1.0}
         ]),
         "{}{}",
         q.stdout,

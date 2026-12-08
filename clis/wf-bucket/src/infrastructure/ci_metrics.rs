@@ -35,7 +35,7 @@ pub struct Gauges {
     rejected: Vec<String>,
 }
 
-/// The second `MetricsSink`: readings into `CI_METRICS` of the job's local database (the report job merges it), so a source that is down
+/// The second `MetricsSink`: readings into `CI_METRIC` of the job's local database (the report job merges it), so a source that is down
 /// or unconfigured still leaves the rows a query reads. Nothing is written outside a job with a local database.
 pub struct LocalDbSink {
     pub run: String,

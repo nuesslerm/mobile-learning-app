@@ -31,7 +31,7 @@ sha2 = "0.10"
 hex = "0.4"
 flate2 = "1"
 tiny_http = "0.12"
-rusqlite = { version = "0.37", features = ["bundled"] }
+sqlx = { workspace = true }
 ci-store = { path = "../ci-store" }
 perf-store = { path = "../perf-store" }
 tokio = { version = "1", features = ["rt"] }
