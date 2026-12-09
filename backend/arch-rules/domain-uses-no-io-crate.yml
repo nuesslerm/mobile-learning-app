@@ -41,6 +41,8 @@ files:
   - "**/clis/t3-serve/core/src/domain/**/*.rs"
   - "**/clis/wf-bucket/src/domain/**/*.rs"
   - "**/clis/wf-kit/src/domain/**/*.rs"
+  - "**/dbs/ci-store/src/domain/**/*.rs"
+  - "**/dbs/perf-store/src/domain/**/*.rs"
   - "**/leetcode-auth-cookie-capture/core/src/domain/**/*.rs"
   - "**/libraries/agent-api/agent-api-accounts/src/domain/**/*.rs"
   - "**/libraries/agent-api/agent-api-agent/src/domain/**/*.rs"

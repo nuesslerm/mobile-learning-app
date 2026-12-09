@@ -1,0 +1,25 @@
+[package]
+name = "ci-store"
+version = "0.1.0"
+edition = "2021"
+publish = false
+# What a published crate holds: tests and fixtures stay out unless named here (`wf lib release` refuses a manifest without it).
+include = ["src/**", "bindings/**", "Cargo.toml"]
+
+[dependencies]
+sea-orm = { version = "2", default-features = false, features = ["sqlx-sqlite", "runtime-tokio", "macros"] }
+sea-orm-migration = { version = "2", default-features = false, features = ["sqlx-sqlite", "runtime-tokio"] }
+async-trait = "0.1"
+serde = { version = "1", features = ["derive"] }
+ts-rs = "10"
+thiserror = "2"
+serde_json = "1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros"] }
+
+[features]
+testing = []
+
+[package.metadata.arch]
+type = "rust-lib"

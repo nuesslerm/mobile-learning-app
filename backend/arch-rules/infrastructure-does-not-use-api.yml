@@ -47,6 +47,8 @@ files:
   - "**/clis/wf-login/src/infrastructure/**/*.rs"
   - "**/clis/wf-tailnet/src/infrastructure/**/*.rs"
   - "**/clis/wf/src/infrastructure/**/*.rs"
+  - "**/dbs/ci-store/src/infrastructure/**/*.rs"
+  - "**/dbs/perf-store/src/infrastructure/**/*.rs"
   - "**/leetcode-auth-cookie-capture/service/src/infrastructure/**/*.rs"
   - "**/leetcode-backend/service/src/infrastructure/**/*.rs"
   - "**/libraries/agent-api/agent-api-client/src/infrastructure/**/*.rs"

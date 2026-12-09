@@ -8,6 +8,8 @@ files:
   - "**/clis/mimic/proxy-core/src/application/**/*.rs"
   - "**/clis/perf-store/src/application/**/*.rs"
   - "**/clis/t3-serve/core/src/application/**/*.rs"
+  - "**/dbs/ci-store/src/application/**/*.rs"
+  - "**/dbs/perf-store/src/application/**/*.rs"
   - "**/leetcode-auth-cookie-capture/core/src/application/**/*.rs"
   - "**/leetcode-backend/core/src/application/**/*.rs"
   - "**/remote-chat-agent/cli-driver/src/application/**/*.rs"

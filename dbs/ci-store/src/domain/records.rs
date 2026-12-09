@@ -1,0 +1,226 @@
+//! The rows of the store as plain data: no I/O, no database types.
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CiRun {
+    pub run_id: String,
+    pub workflow: Option<String>,
+    pub wall_s: Option<f64>,
+    pub runner_s: Option<f64>,
+    pub peak_jobs: Option<i64>,
+    pub avg_jobs: Option<f64>,
+    pub queue_s_total: Option<f64>,
+    pub queue_s_max: Option<f64>,
+    pub jobs: Option<i64>,
+    pub critical_path_job: Option<String>,
+    pub critical_path_s: Option<f64>,
+    pub parallel_efficiency: Option<f64>,
+    /// The earlier run of the same workflow a dashboard suggestion compares this one to, and the one-sentence suggestion.
+    pub baseline_run_id: Option<String>,
+    pub suggestion: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CiJob {
+    pub run_id: String,
+    pub job: String,
+    pub sha: String,
+    pub ts: i64,
+    pub kind: String,
+    pub secs: i64,
+    pub queued: i64,
+    pub conclusion: Option<String>,
+    pub started: Option<i64>,
+    pub group_key: Option<String>,
+    pub step: Option<String>,
+    pub excerpt: Option<String>,
+    pub queued_s: Option<i64>,
+    pub runner: Option<String>,
+    pub workflow: Option<String>,
+    pub cores: Option<i64>,
+    pub samples: Option<i64>,
+    pub cpu_avg: Option<f64>,
+    pub cpu_p95: Option<f64>,
+    pub cpu_max: Option<f64>,
+    pub iowait_avg: Option<f64>,
+    pub mem_avg_mb: Option<f64>,
+    pub mem_peak_mb: Option<f64>,
+    pub mem_total_mb: Option<f64>,
+    pub swap_peak_mb: Option<f64>,
+    pub load1_max: Option<f64>,
+    pub psi_cpu_max: Option<f64>,
+    pub psi_mem_max: Option<f64>,
+    pub psi_io_max: Option<f64>,
+    pub read_mb: Option<f64>,
+    pub write_mb: Option<f64>,
+    pub duration_s: Option<f64>,
+    pub idle_s: Option<f64>,
+    pub saturated_s: Option<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CiStep {
+    pub run_id: String,
+    pub job: String,
+    pub step_no: i64,
+    pub step: Option<String>,
+    pub started: Option<i64>,
+    pub completed: Option<i64>,
+    pub duration_s: Option<f64>,
+    pub conclusion: Option<String>,
+    pub idle_s: Option<f64>,
+    pub saturated_s: Option<f64>,
+    pub iowait_avg: Option<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CiCommand {
+    pub run_id: String,
+    pub job: String,
+    pub step_no: i64,
+    pub seq: i64,
+    pub parent_step: String,
+    pub command: String,
+    pub category: String,
+    pub subcategory: String,
+    pub source: String,
+    pub started_ms: Option<i64>,
+    pub ended_ms: Option<i64>,
+    pub duration_ms: i64,
+    pub outcome: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CiTask {
+    pub run_id: String,
+    pub task: String,
+    pub hash: String,
+    pub sha: String,
+    pub ts: i64,
+    pub job: String,
+    pub outcome: String,
+    pub ms: i64,
+    pub passed: i64,
+    pub started_ms: Option<i64>,
+    pub ended_ms: Option<i64>,
+    pub cpu_s: Option<f64>,
+    pub workflow: Option<String>,
+    pub gh_job: Option<String>,
+    pub cache_stage: Option<String>,
+    pub attempt: Option<String>,
+    pub restored_key: Option<String>,
+    pub dir_has_hash: Option<i64>,
+    pub db_has_hash: Option<i64>,
+    pub miss_reason: Option<String>,
+    pub miss_detail: Option<String>,
+    pub cores_used: Option<f64>,
+    pub concurrent: Option<i64>,
+    pub cpu_avg: Option<f64>,
+    pub mem_peak_mb: Option<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CiCacheEvent {
+    pub run_id: String,
+    pub ts: i64,
+    pub attempt: Option<String>,
+    pub workflow: Option<String>,
+    pub job: String,
+    pub stage: String,
+    pub shard: String,
+    pub layer: String,
+    pub phase: String,
+    pub key_requested: Option<String>,
+    pub key_matched: Option<String>,
+    pub match_kind: String,
+    pub size_bytes: Option<i64>,
+    pub duration_ms: Option<i64>,
+    pub outcome: String,
+    pub reason: Option<String>,
+    pub entries: Option<i64>,
+    pub db_rows: Option<i64>,
+    pub wal_bytes: Option<i64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CiUnit {
+    pub run_id: String,
+    pub job: String,
+    pub stage: String,
+    pub unit: String,
+    pub started_ms: i64,
+    pub ended_ms: Option<i64>,
+    pub ms: Option<i64>,
+    pub outcome: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CiTest {
+    pub run_id: String,
+    pub job: String,
+    pub stage: String,
+    pub unit: String,
+    pub suite: String,
+    pub test: String,
+    pub ms: i64,
+    pub outcome: String,
+    pub basis: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CiConcurrency {
+    pub run_id: String,
+    pub phase: String,
+    pub ts: i64,
+    pub workflow: String,
+    pub busy: i64,
+    pub queued: i64,
+    pub runs_active: i64,
+    pub cap: i64,
+    pub headroom: i64,
+}
+
+/// What the job's samples say about one task that ran; it completes the task's own row.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CiTaskResources {
+    pub run_id: String,
+    pub task: String,
+    pub hash: String,
+    pub cores_used: f64,
+    pub concurrent: i64,
+    pub cpu_avg: Option<f64>,
+    pub mem_peak_mb: Option<f64>,
+}
+
+/// Why a task that ran did not replay, as classified from the history.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CiMissReason {
+    pub run_id: String,
+    pub task: String,
+    pub hash: String,
+    pub reason: String,
+    pub detail: String,
+}
+
+/// One job's tasks over the last runs: how many replayed, and of those that ran, how many had a hash no earlier run executed and how many one an earlier run had executed and passed.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CiJobHitRate {
+    pub job: String,
+    pub tasks: i64,
+    pub replayed: i64,
+    pub new_hash: i64,
+    pub seen_before: i64,
+}
