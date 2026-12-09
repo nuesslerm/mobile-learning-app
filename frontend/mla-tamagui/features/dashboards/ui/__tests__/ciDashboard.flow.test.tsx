@@ -128,17 +128,20 @@ describe('CI home (fixture gateway, no network)', () => {
     expect(text('CiWindow-Count')).toBe(`${text('CiTiles-runs-Value')} runs`);
   });
 
-  it('given the runtime chart, when a bar is pressed, then the readout names that run and its run detail route is opened', async () => {
+  it('given the runtime chart, when a bar is hovered and then pressed, then the readout names that run, its run detail route is opened and no readout is left behind', async () => {
     const router = routerHarness();
     await open(real);
     await waitFor(() => expect(screen.getByTestId('CiRuntime-Chart-Bar-2')).toBeTruthy());
 
     expect(text('CiRuntime-Chart-Summary')).toContain('3 runs, oldest first');
-    await userEvent.click(screen.getByTestId('CiRuntime-Chart-Bar-2'));
-
+    await userEvent.hover(screen.getByTestId('CiRuntime-Chart-Bar-2'));
     await waitFor(() => expect(screen.getByTestId('CiRuntime-Chart-Readout')).toBeTruthy());
     expect(text('CiRuntime-Chart-Readout')).toBe('1h 02m');
+
+    await userEvent.click(screen.getByTestId('CiRuntime-Chart-Bar-2'));
+
     expect(router.lastPush()).toBe(`/dashboards/ci/run/${NEWEST}`);
+    await waitFor(() => expect(screen.queryByTestId('CiRuntime-Chart-Readout')).toBeNull());
   });
 
   it('given the run history, when a run is pressed, then its run detail route is opened', async () => {

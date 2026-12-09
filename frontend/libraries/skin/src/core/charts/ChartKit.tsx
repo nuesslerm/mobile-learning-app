@@ -169,6 +169,12 @@ function useScrub(count: number, fraction: (f: number) => number) {
   return { active, setActive, plotProps };
 }
 
+// A press that opens something leaves no readout behind for when the reader comes back.
+function pick(scrub: { setActive: (i: number | null) => void }, i: number, open?: () => void) {
+  scrub.setActive(open ? null : i);
+  open?.();
+}
+
 function Frame({ testID, header, readout, ink, height, plot, axis, xLabels, below, legend, summary }: { testID: string; header?: ChartHeader; readout: { value: string; label: string } | null; ink: ChartInk; height: number; plot: ReactNode; axis: ReactNode; xLabels?: { start: string; end: string }; below?: ReactNode; legend?: ReactNode; summary: string }) {
   const type = useType();
   return (
@@ -239,10 +245,7 @@ export function LineChartView({ ink, ...props }: LineChartProps & { ink: ChartIn
           accessibilityLabel={`${labelOf(i)}: ${format(v)}`}
           onHoverIn={() => scrub.setActive(i)}
           onHoverOut={() => scrub.setActive((a) => (a === i ? null : a))}
-          onPress={() => {
-            scrub.setActive(i);
-            props.data[i]?.onPress?.();
-          }}
+          onPress={() => pick(scrub, i, props.data[i]?.onPress)}
           testID={`${testID}-Point-${i}`}
           style={{ position: 'absolute', top: 0, bottom: 0, left: `${Math.max(0, leftPct(i, values.length) - column / 2)}%`, width: `${Math.min(100, column)}%` }}
         />
@@ -285,10 +288,7 @@ export function BarChartView({ ink, ...props }: BarChartProps & { ink: ChartInk 
               accessibilityLabel={`${bar.label}: ${format(bar.value)}`}
               onHoverIn={() => scrub.setActive(i)}
               onHoverOut={() => scrub.setActive((a) => (a === i ? null : a))}
-              onPress={() => {
-                scrub.setActive(i);
-                bar.onPress?.();
-              }}
+              onPress={() => pick(scrub, i, bar.onPress)}
               testID={`${testID}-Bar-${i}`}
               style={{ flex: 1, height: '100%', justifyContent: 'flex-end' }}
             >

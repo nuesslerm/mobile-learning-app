@@ -97,15 +97,18 @@ describe(`Charts through the skin port (${flowSkin})`, () => {
     await waitFor(() => expect(screen.getByTestId('Line-Readout').textContent).toBe('15.0 ms'));
   });
 
-  it('Given a bar chart without a header, When a bar is pressed, Then the readout names the bar and its onPress runs', async () => {
+  it('Given a bar chart without a header, When a bar is hovered and then pressed, Then the readout names the bar, its onPress runs and the readout clears', async () => {
     const pressed: string[] = [];
     render(<BarChart data={DATA.map((d) => ({ ...d, onPress: () => pressed.push(d.label) }))} formatValue={ms} testID="Bars" />);
     expect(screen.getByTestId('Bars-Summary').textContent).toBe('4 bars, from 12.0 ms to 22.0 ms; low 12.0 ms, high 22.0 ms.');
 
+    await userEvent.hover(screen.getByTestId('Bars-Bar-3'));
+    await waitFor(() => expect(screen.getByTestId('Bars-Readout').textContent).toBe('Run 4 · 22.0 ms'));
+
     await userEvent.click(screen.getByTestId('Bars-Bar-3'));
 
-    await waitFor(() => expect(screen.getByTestId('Bars-Readout').textContent).toBe('Run 4 · 22.0 ms'));
     expect(pressed).toEqual(['Run 4']);
+    await waitFor(() => expect(screen.queryByTestId('Bars-Readout')).toBeNull());
   });
 
   it('Given no data, When a chart renders, Then it shows its empty label instead of a plot', () => {
