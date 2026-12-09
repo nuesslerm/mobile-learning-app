@@ -14,6 +14,26 @@ fn post(model: &FakeModel, body: &Value) -> String {
     raw
 }
 
+/// The command's output, or a failure with what it printed so far once `limit` passes: a hang fails instead of growing.
+fn output_within(mut command: std::process::Command, limit: std::time::Duration) -> std::process::Output {
+    let dir = tempfile::tempdir().unwrap();
+    let (out, err) = (dir.path().join("stdout"), dir.path().join("stderr"));
+    let mut child = command.stdin(std::process::Stdio::null()).stdout(std::fs::File::create(&out).unwrap()).stderr(std::fs::File::create(&err).unwrap()).spawn().expect("opencode starts");
+    let deadline = std::time::Instant::now() + limit;
+    let status = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status;
+        }
+        if std::time::Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("opencode run did not end within {limit:?}:\n{}{}", std::fs::read_to_string(&out).unwrap_or_default(), std::fs::read_to_string(&err).unwrap_or_default());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    };
+    std::process::Output { status, stdout: std::fs::read(&out).unwrap(), stderr: std::fs::read(&err).unwrap() }
+}
+
 fn deltas(sse: &str) -> Vec<Value> {
     sse.lines().filter_map(|l| l.strip_prefix("data: ")).filter(|d| *d != "[DONE]").map(|d| serde_json::from_str(d).unwrap()).collect()
 }
@@ -76,13 +96,9 @@ fn opencode_run_against_the_scripted_model_prints_its_answer_and_sends_the_reque
     let model = FakeModel::start();
     let dir = tempfile::tempdir().unwrap();
     // When opencode run asks for PONG
-    let out = std::process::Command::new("opencode")
-        .args(["run", "-m", "opencode-go/deepseek-v4.1-flash", "Reply with exactly the word PONG and nothing else."])
-        .current_dir(dir.path())
-        .env("HOME", dir.path())
-        .envs(scripted_env(&model.base_url()))
-        .output()
-        .expect("opencode starts");
+    let mut command = std::process::Command::new("opencode");
+    command.args(["run", "-m", "opencode-go/deepseek-v4.1-flash", "Reply with exactly the word PONG and nothing else."]).current_dir(dir.path()).env("HOME", dir.path()).envs(scripted_env(&model.base_url()));
+    let out = output_within(command, std::time::Duration::from_secs(120));
     // Then it prints PONG
     assert!(String::from_utf8_lossy(&out.stdout).contains("PONG"), "{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
     // And the request the script read is a streamed chat completion for the model, carrying the user's text
