@@ -92,7 +92,13 @@ local function lower_keyboard()
   end
   if device:extended_wait_until{visible={id='EditorHelperRails'}, timeout=3000, optional=true} then
     local row, rail = bounds('ProblemEditorDiffRow'), bounds('EditorHelperRails')
-    device:tap_on({point=('%d,%d'):format((row.left + row.right) // 2, (row.top + math.min(row.bottom, rail.top - 4)) // 2)})
+    local point = ('%d,%d'):format((row.left + row.right) // 2, (row.top + math.min(row.bottom, rail.top - 4)) // 2)
+    -- A blur tap that lands while the editor is still settling is lost, as the focus tap is (focus-editor.lua).
+    for _ = 1, 2 do
+      device:tap_on({point=point})
+      if device:extended_wait_until{not_visible={id='EditorHelperRails'}, timeout=3000, optional=true} then return end
+    end
+    device:tap_on({point=point})
     device:assert_not_visible({id='EditorHelperRails'})
   end
 end
