@@ -3,6 +3,8 @@ name = "exec-preview"
 version = "0.1.0"
 edition = "2021"
 publish = false
+# What a published crate holds: tests and fixtures stay out unless named here (`wf lib release` refuses a manifest without it).
+include = ["src/**", "tests/fixtures/**", "Cargo.toml"]
 description = "The executor's preview actions (preview_start, preview_stop, preview_list): the workspace's dev server run where the workspace is, its arguments validated here (a bounded port, a confined directory, an environment that inherits no secret)"
 
 [lib]
@@ -12,7 +14,7 @@ doctest = false
 testing = ["exec-proto/testing"]
 
 [dependencies]
-exec-proto = { path = "../exec-proto" }
+exec-proto = { version = "0.1", registry = "mla", path = "../exec-proto" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
