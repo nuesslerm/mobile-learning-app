@@ -60,6 +60,12 @@ Options:
                      library-versions-known.json or an entry that no longer
                      occurs (the list only shrinks); --write-known rewrites it.
                      Policy: docs/solutions/architecture/library-versioning.md
+  --db-drift         JSON report of the dbs/<name> packages: the Zod schemas
+                     under ts/src/schema must equal what bindings/*.ts generate
+                     (one file per binding, bigint is z.number(), a stale,
+                     missing or orphaned one fails); --write regenerates them;
+                     --bindings also re-exports the bindings from the Rust types
+                     (cargo test) and fails when bindings/ differs
   --hook-launcher    JSON report of the git hooks that run the `wf` on PATH (a
                      stale release build) instead of ${CARGO_TARGET_DIR:-clis/
                      target}/debug/wf-lazy: a bare `wf` command or `command -v

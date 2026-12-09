@@ -17,7 +17,7 @@ fn title(metric: &str) -> (&str, &str, f64) {
 fn render(rows: &[Value], run: &str, job_url: &str) -> String {
     let mut out = String::from("\n### App performance · Tamil Review\n\n");
     if !rows.iter().any(|r| r["CI_RUN"] == run) {
-        out.push_str(&format!("No redroid measurements for this run. [Benchmark job]({job_url})\n\n"));
+        out.push_str(&format!("No Android measurements for this run. [Benchmark job]({job_url})\n\n"));
     }
     if rows.is_empty() {
         return out;
@@ -61,7 +61,7 @@ fn render(rows: &[Value], run: &str, job_url: &str) -> String {
 /// The trend rows of the databases a comment can see: the sealed ledger and this job's own file, which is not merged into it yet.
 fn trend_rows(sealed: Option<&Sealed>, ledgers: Option<&Path>) -> Result<Vec<Value>, String> {
     let sealed_path = sealed.map(|history| history.path().to_path_buf());
-    let job_path = ledgers.map(|dir| dir.join("ci-db-redroid-performance/rows.sqlite"));
+    let job_path = ledgers.map(|dir| dir.join("ci-db-android-performance/rows.sqlite"));
     let paths: Vec<&Path> = sealed_path.iter().chain(job_path.iter()).map(PathBuf::as_path).collect();
     let query = FrameQuery { journey: Some("tamil-review".into()), metrics: METRICS.map(String::from).to_vec(), per_series: 12, ..FrameQuery::default() };
     let mut points = frame_history::trend(&paths, &query)?;

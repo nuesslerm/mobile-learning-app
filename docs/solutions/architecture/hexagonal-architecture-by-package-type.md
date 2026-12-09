@@ -96,15 +96,17 @@ frontend/                                              (landed 21 Nov; was propo
 
 ## Package types
 
-Eight types. A package has any subset of its type's rings, always with `testing/` when it has a double or fixture (see the dependency rule).
+Ten types. A package has any subset of its type's rings, always with `testing/` when it has a double or fixture (see the dependency rule).
 
 | Type | Rings, inside to out | Edges inside a package | Members |
 | --- | --- | --- | --- |
 | `rust-service` | `domain`, `application`, `infrastructure`, `api`, `bin`, `testing` | `application -> domain`; `infrastructure -> application, domain`; `api -> application, domain` (never `infrastructure`); `bin -> all`; `testing -> domain, application` | a backend as a pair of crates: the core crate (`domain`, `application`, `testing`) and the binary crate (`api`, `infrastructure`, `bin`, `testing`): leetcode-backend, leetcode-auth-cookie-capture, reporting-service, remote-chat-agent, watchdog, vm-ops-api |
 | `rust-cli` | `domain`, `infrastructure`, `bin`, `testing` | `infrastructure -> domain`; `bin -> all`; `testing -> domain` | the 44 `clis/*` crates, rca-exec, agent-config-sync, the vnc-auth-capture listener |
 | `rust-lib` | `domain`, `application`, `infrastructure`, `testing`, any subset | as `rust-service` for the rings it has | shared crates, by the rings they carry: `rca-core` (`domain application`); the 13 `rca-group-*` capability groups (`application`); shared adapters `host`, `opencode`, `speech`, cdp, cli-http, telemetry, wf-kit, service-kit, agent-api-client (`infrastructure`, plus `domain` for a pure part); the `agent-api-*` and `exec-*` contract crates (`domain`, the shared kernel); `exec-testkit`, `wf-testkit` (`testing` only, shared by many crates, so not folded into one crate's `testing/`) |
+| `db-package` | Rust: `domain`, `application`, `infrastructure`, `testing`; `ts/` side: `schema`, `testing` (the type `db-ts`) | as `rust-lib`; `infrastructure -> application -> domain`; `ts/src/schema` has no import but `zod` | `dbs/perf-store`, `dbs/ci-store`: one home of a database's SeaORM entities, migrations, ts-rs bindings and Zod schemas (see the section below) |
 | `ts-feature` | `domain`, `data`, `state`, `ui`, `di`, `routes`, `testing` | `data -> domain`; `state -> domain`; `ui -> domain, state`; `di -> domain, data, state`; `routes -> di, ui`; `testing -> all` | leetcode, tamil-writing, coding-agent, service-report, dashboards; settings and the shell (`state`, `ui`, `routes`, `testing` only: presentation features) |
 | `ts-lib` | `ports`, `core`, `adapters`, `ui`, `testing` | `core -> ports`; `adapters -> core, ports`; `ui -> core, ports`; `testing -> all` | libraries by the rings they carry: `@lib/logging`, `code-editor-api`, `webview-rpc`, `keyboard`, `navigation`, the skins (`ports core adapters`); `app-config`, `app-di`, `gesture-geometry`, `lint-rules`, `voice-edit-dsl`, `@app/remote-chat-agent-contracts` (`core`); `@lib/browser-client` (`adapters`); `@lib/tamagui-design-system` (`core` with theme, primitives and `lib/`; `ui` with ui and composites); `@lib/flow-test-harness` (`adapters`: driver, stubs, vitest wiring) |
+| `db-ts` | `schema`, `testing`; the entry `index.ts` at the root | `testing -> schema` | the `ts/` side of a `db-package`: `@db/perf-store`, `@db/ci-store` |
 | `ts-tool` | `core`, `adapters`, `ui` (pages only), `testing`; entry files at the root | entry `->` `ui`, `adapters` `->` `core` | `@lib/hook-runtime`, `tooling/browser-harness`, `tooling/mimic-drivers` |
 | `ts-app` | `app`, `lib`; the `features/` it composes are their own `ts-feature` packages | `app -> lib` and the features (through their barrel, `routes/*` or `testing`); `lib` imports libraries only; no feature imports the app | `frontend/mla-tamagui`, the one app: `app/` is expo-router routes and the composition root (every route is a one-line re-export of a feature's `routes/*`), `lib/` is the platform shims that wire library ports. No UI lives in the app: the drawer, native chrome, navigation boundary and route logger are `features/shell` (a presentation feature), and the crash handler and run id are `ts-lib` adapters |
 | `config` | none | none | declarative files with no decision: Terraform, compose files, Dockerfiles, `vm-apps.json`, `infra/tailscale/policy.hujson`, lint configs, `clis/secrets`, `clis/app-bench`, `frontend/feature-kit` |
@@ -215,6 +217,30 @@ Rust: `domain/` of serde types and `testing/` of golden fixtures (the flat crate
 
 A driver API, native-module stubs, and the vitest host wiring as composition root. It stays feature-agnostic: it never ships a feature's doubles and never imports app or feature code. Today `@lib/flow-test-harness` still exports leetcode's audio and voice fakes.
 
+### Database package (`db-package` with `db-ts`)
+
+A database is a package under `dbs/<name>`: its own Cargo workspace (`dbs/Cargo.toml`), released to the `mla` registry and consumed by version, with a `ts/` side that is a pnpm workspace member. Owner decision of 9 Dec 2026 (issue 127, section D): database models (SeaORM entities and migrations, ts-rs types, Zod schemas) live only under `dbs/`, and each package is the one home of its Rust ORM, its generated types and its Zod, imported by `clis/`, the frontend and the backend.
+
+```
+dbs/<name>/
+  Cargo.toml          arch type db-package; [package.metadata.arch]
+  src/domain/         pure records of the tables, the ts-rs export; no I/O crate
+  src/application/    ports, report assembly, regression rules, the open() constructor traits; no I/O crate
+  src/infrastructure/ SeaORM entities, migrations, the repositories behind the ports
+  src/testing/        in-memory doubles behind the `testing` feature (when the package has any)
+  bindings/*.ts       ts-rs output, committed; one file per exported type
+  ts/                 arch type db-ts, `@db/<name>`, private at 0.0.0
+    src/schema/       one generated Zod schema file per binding, a generated barrel, and hand-written envelope files
+    src/testing/      fixtures that parse against the schemas
+    src/index.ts      the entry consumers import
+```
+
+- **Direction.** `infrastructure -> application -> domain`, checked as for `rust-lib`. A consumer (a CLI, a service, the app) imports `application`, the `open()` constructor and the `ts/` entry `@db/<name>`, never `infrastructure` (`store-infrastructure-stays-inside-its-crate`, from `crateSurfaces`), and no one outside `dbs/` writes an entity or a migration.
+- **Generated, not written.** `bindings/*.ts` come from the Rust types (`cargo test` exports them), and `ts/src/schema/*.ts` from the bindings by `wf check --db-drift --write` (a `bigint` is `z.number()`, `T | null` is `.nullable()`, an `Array<T>` is `z.array`, a string-keyed map is `z.record`). A shape the generator does not know fails loudly. A hand-written file in `schema/` (the `perfReportEnvelopeSchema` that adds `"ok": true`) is left alone.
+- **Drift.** `wf check --db-drift` fails on a stale, missing or orphaned schema; with `--bindings` it also re-exports the bindings from the Rust types into a scratch directory and fails when `bindings/` differs; `--write` fixes both. It runs in lefthook (job `db-drift`, on a change under `dbs/`), in `architecture.yml` (the fast form) and as the gated budget `db-drift-violations`.
+- **Versions.** `dbs/<name>/ts` is a TypeScript library under `docs/solutions/architecture/library-versioning.md`: `private`, `0.0.0`, consumed as `workspace:*`. Adding a package here is the one allowed TypeScript package outside `frontend/` (`wf check --ts-packages` skips `dbs/*/ts`).
+- **Tests.** The `schema` ring holds a unit test that parses the `testing` fixtures (Given/When/Then); the Rust rings follow `rust-lib`.
+
 ### Config and data (`config`); glue is not a package
 
 `config` has no rings: flat files, no decision. Glue (a script that only sequences other programs) is not a package: one file per entry point, and a decision in it moves into wf (root rule: capability goes in a `clis/*` package) or into a `small-tool`. Config is guarded by format checks and static contract tests owned by a package.
@@ -243,7 +269,7 @@ Pre-commit gap: `wf check --staged` runs the `lint` of the package that owns eac
 `ringContent` in `clis/pipeline/data/package-types.json` says, per package type and ring, what may live there. The rule bodies are generated from it (`wf check --layout --write`, regions `ast-grep-forbid` and `ring-content`), so a list is edited in one place.
 
 - Rust `domain/` names none of `std::fs`, `std::net`, `std::process`, `std::env`, `tokio`, `sea_orm`, `sea_orm_migration`, `sqlx`, `reqwest`, `axum` (rule `domain-uses-no-io-crate`, in every spelling: `use`, a path in code, a type path, a `use` list). `application/` names none of the same except that `tokio` is banned only for `fs`, `net`, `process`, `signal` and `io` (`application-uses-no-io-crate`; it also keeps `application-does-not-reach-outward`). A `mod tests` is exempt, as in `inner-rings-do-no-io`.
-- `DeriveEntityModel`, `MigrationTrait`, `MigratorTrait` and `sea_orm::entity` appear only under `infrastructure/` (`entities-and-migrations-live-in-infrastructure`).
+- `DeriveEntityModel`, `DeriveMigrationName`, `MigrationTrait`, `MigratorTrait`, `sea_orm::entity` and the `sea_orm_migration` crate appear only in the `infrastructure/` ring of a `db-package` under `dbs/` (`entities-and-migrations-live-in-infrastructure`, generated for every Rust package except the `db-package` type). The service stores (`conductor-serve`, `t3-store`, `rca-serve`) hold none of it (they use sqlx directly), so there is no exemption.
 - A consumer of `ci-store` or `perf-store` (`crateSurfaces` in the manifest) names their `domain` and `application` only, never `infrastructure` (`store-infrastructure-stays-inside-its-crate`).
 - A hexagonal CLI keeps its `.rs` files at `src/` root only as `lib.rs`, `main.rs`, `testing.rs` or in `bin/`, and everything else inside `domain/`, `infrastructure/` or `testing/` (pass `content` of `wf check --layout`; the other Rust types already had this through `allowedRoot`).
 - TypeScript features: `.tsx` files only in `ui/`, `routes/`, `di/`, `testing/`, a widget, a test or the barrel (`tsx-only-in-ui-routes-di-testing`); `expo-file-system`, `react-native-fs`, `expo-secure-store`, `@react-native-async-storage/async-storage`, `axios` and `ky` only from `data/` (`io-library-only-in-data`).

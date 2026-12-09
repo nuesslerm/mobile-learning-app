@@ -2,7 +2,7 @@ import { Row, Stack } from '@lib/skin/layout';
 import { Card, CardContent, CardHeader, Text } from '@lib/skin/ui';
 
 import { formatNumber } from '../../domain/perf/perfView';
-import type { ProfileSample, ResourceSummary, SpanRow } from '../../domain/perf/perfReportSchema';
+import type { ProfileSample, ResourceSummary, SpanRow } from '@db/perf-store';
 
 export function PerfProfilePanel({ profile }: { profile: ProfileSample[] }) {
   return (

@@ -12,8 +12,8 @@ pub struct Library {
 
 /// `kind` is cargo-sparse, crates-io, npm or npm-tarball. `url` may be `env:NAME`, a value read from that variable (the
 /// environment, then the vault) because a pre-authenticated link is a credential. `publish` names the adapter, or is null.
-/// `index_url` is the read proxy's sparse index base of a bucket registry (no secret, so Cargo.lock may record it); `url` and
-/// `token_env` are then only the bucket's read link (a fallback for readers off the tailnet) and write link.
+/// `index_url` is the public sparse index base of a git-sparse registry (no secret, so Cargo.lock may record it); `token_env`
+/// names the credential of a `cargo-publish` registry.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Registry {
     pub alias: String,
@@ -31,7 +31,7 @@ pub struct Catalog {
 }
 
 pub const REGISTRY_KINDS: [&str; 4] = ["cargo-sparse", "crates-io", "npm", "npm-tarball"];
-pub const PUBLISHERS: [&str; 5] = ["bucket-sparse", "git-sparse", "cargo-publish", "npm-publish", "npm-tarball"];
+pub const PUBLISHERS: [&str; 4] = ["git-sparse", "cargo-publish", "npm-publish", "npm-tarball"];
 
 impl Catalog {
     pub fn registry(&self, alias: &str) -> Option<&Registry> {

@@ -2,6 +2,7 @@ packages:
   - backend/*
   - clis/*
   - clis/harness-browser/plugins/device-frame-ui
+  - dbs/*/ts
   - frontend/ci-dashboard
   - frontend/feature-kit
   - frontend/mla-tamagui

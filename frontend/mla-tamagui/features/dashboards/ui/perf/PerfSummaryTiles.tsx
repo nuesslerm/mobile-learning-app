@@ -1,7 +1,7 @@
 import { Row, Stack } from '@lib/skin/layout';
 import { StatTile } from '@lib/skin/ui';
 
-import type { Summary } from '../../domain/perf/perfReportSchema';
+import type { Summary } from '@db/perf-store';
 
 export function PerfSummaryTiles({ summary }: { summary: Summary }) {
   return (

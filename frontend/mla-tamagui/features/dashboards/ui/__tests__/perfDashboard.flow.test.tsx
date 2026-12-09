@@ -2,8 +2,8 @@ import { screen, userEvent, waitFor } from '@lib/flow-test-harness';
 import { describe, expect, it } from 'vitest';
 
 import { createFixturePerfGateway, createHttpPerfGateway } from '../../data/perfGateway';
-import { perfReportEnvelopeSchema, type PerfReportDocument } from '../../domain/perf/perfReportSchema';
-import fixture from '../../testing/perfReportDocument.json';
+import { perfReportEnvelopeSchema, type PerfReportDocument } from '@db/perf-store';
+import { perfReportFixture as fixture } from '@db/perf-store/testing';
 
 import { app } from '../../../../tests/flow/app';
 

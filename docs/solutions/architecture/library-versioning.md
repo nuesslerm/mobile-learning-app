@@ -29,7 +29,7 @@ Issue #127 section A-DBS found 9 registered Rust libraries consistent (manifest 
 ## What is a library
 
 - **Rust:** a crate that another workspace consumes: every crate under `libraries/`, every crate in `libraries.json`, and every crate another workspace takes by path (a `wf check --workspace-crossings` target). A crate under `libraries/` with `publish = false` is exempt unless something takes it by path.
-- **TypeScript:** a package in `frontend/libraries/*`, `frontend/feature-kit` or `dbs/*`.
+- **TypeScript:** a package in `frontend/libraries/*`, `frontend/feature-kit` or `dbs/*/ts`.
 
 An app, a service or a CLI is not a library and has no rule here.
 

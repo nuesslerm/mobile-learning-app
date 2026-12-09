@@ -57,7 +57,7 @@ fn dashboard_frames(path: &std::path::Path) -> Result<Vec<Value>, String> {
     Ok(points.into_iter().map(|p| json!({
         "recordedAt": frame_history::iso(p.run.recorded_at).replace('Z', ".000Z"),
         "runId": Some(p.run.ci_run_id.as_str()).filter(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())),
-        "lane": if p.run.source == "ci" { "redroid" } else { "ios-simulator" },
+        "lane": if p.run.source == "ci" { "android" } else { "ios-simulator" },
         "journey": p.run.journey, "journeyVersion": p.run.journey_version,
         "metric": p.metric.name, "value": p.metric.median, "sampleCount": p.metric.samples.len(),
     })).collect())

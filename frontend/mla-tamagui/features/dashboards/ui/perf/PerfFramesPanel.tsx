@@ -2,7 +2,7 @@ import { Row, Stack } from '@lib/skin/layout';
 import { Card, CardContent, CardHeader, Text } from '@lib/skin/ui';
 
 import { formatNumber } from '../../domain/perf/perfView';
-import type { FrameSeries } from '../../domain/perf/perfReportSchema';
+import type { FrameSeries } from '@db/perf-store';
 
 function Figure({ label, value, testID }: { label: string; value: string; testID: string }) {
   return (

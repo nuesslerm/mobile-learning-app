@@ -1,6 +1,6 @@
 // The perf report is `wf perf report --json`; published as a static file by the CI Pages job.
 import type { PerfGateway, ReportingResult } from '../domain/ports';
-import { perfReportEnvelopeSchema, type PerfReportDocument } from '../domain/perf/perfReportSchema';
+import { perfReportEnvelopeSchema, type PerfReportDocument } from '@db/perf-store';
 
 import { fetchAndParse } from './reportingGateway';
 

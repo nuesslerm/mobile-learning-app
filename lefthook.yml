@@ -75,8 +75,14 @@ pre-commit:
         - name: library-versions
           # Every library is registered and released one step at a time, or private-internal at 0.0.0 (`wf check --library-versions`); a finding not in
           # the shrink-only clis/pipeline/data/library-versions-known.json fails. Policy: docs/solutions/architecture/library-versioning.md.
-          glob: '{**/Cargo.toml,frontend/libraries/*/package.json,frontend/feature-kit/package.json,dbs/*/package.json,libraries.json,registry/**,clis/pipeline/data/library-versions-known.json}'
+          glob: '{**/Cargo.toml,frontend/libraries/*/package.json,frontend/feature-kit/package.json,dbs/*/ts/package.json,libraries.json,registry/**,clis/pipeline/data/library-versions-known.json}'
           run: ${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy check --library-versions
+
+        - name: db-drift
+          # A dbs/<name> package's Zod schemas equal what its ts-rs bindings generate, and the bindings equal what its Rust types export (`wf check --db-drift --bindings`,
+          # which runs the package's export tests); `wf check --db-drift --bindings --write` regenerates both. Docs: hexagonal-architecture-by-package-type.md, db-package.
+          glob: 'dbs/**/{*.rs,Cargo.toml,bindings/*.ts,ts/src/**/*.ts}'
+          run: ${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy check --db-drift --bindings
 
         - name: hook-launcher
           # A hook runs the checkout's own `wf-lazy`, never the stale `wf` on PATH (`wf check --hook-launcher`); an exemption is recorded with its reason in

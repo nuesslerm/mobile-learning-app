@@ -1,5 +1,4 @@
-//! What the verbs need from outside. The blob store is blob-cache's `BlobStore` (data plane) and `BlobAdmin` (list, delete); the
-//! two ports here are the registry a release goes to and the files of a checkout.
+//! What the verbs need from outside: the registry a release goes to, its index, and the files of a checkout.
 use crate::domain::libraries::Library;
 use std::path::Path;
 
@@ -51,11 +50,6 @@ pub trait Publisher {
     fn already_released(&self, name: &str, version: &str) -> Result<bool, Failure>;
 
     fn publish(&self, release: &Release) -> Result<Published, Failure>;
-
-    /// Whether `prune` may delete from this registry: a bucket can, crates.io cannot.
-    fn can_delete(&self) -> bool {
-        false
-    }
 }
 
 /// The registry's sparse index as a reader sees it (through the read proxy): one crate's file by its sparse path, `None` when the

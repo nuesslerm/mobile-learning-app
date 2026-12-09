@@ -24,20 +24,6 @@ impl Checkout for WorkingTree {
     }
 }
 
-/// The files at one revision, as committed.
-pub struct GitRef {
-    pub root: PathBuf,
-    pub rev: String,
-}
-
-impl Checkout for GitRef {
-    fn files(&self, file_name: &str) -> Result<Vec<(String, String)>, Failure> {
-        let tree = git(&self.root, &["ls-tree", "-r", "--name-only", &self.rev])
-            .map_err(|f| Failure::new(f.error).next(format!("git fetch origin dev: {} is not a revision here", self.rev)))?;
-        named(&tree, file_name).into_iter().map(|p| git(&self.root, &["show", &format!("{}:{p}", self.rev)]).map(|t| (p, t))).collect()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::named;

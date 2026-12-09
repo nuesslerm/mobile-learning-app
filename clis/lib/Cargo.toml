@@ -3,7 +3,7 @@ name = "wf-lib"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "`wf lib`: versioned shared libraries on blob storage, a static Cargo sparse registry in a public bucket"
+description = "`wf lib`: versioned shared libraries, a static Cargo sparse registry in the repository"
 
 # The test kit hides every secret the registry names from the binary it runs.
 [package.metadata.flow]
@@ -20,7 +20,7 @@ path = "src/bin/wf-lib.rs"
 test = false
 
 [features]
-# The in-memory bucket the flow tests serve over loopback.
+# The doubles the flow tests serve over loopback.
 testing = ["dep:tiny_http"]
 
 [dependencies]

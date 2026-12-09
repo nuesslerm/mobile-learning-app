@@ -1,6 +1,7 @@
 pub mod arch_rules;
 pub mod cargo_inputs;
 pub mod core_purity;
+pub mod db_drift;
 pub mod hook_launcher;
 pub mod known;
 pub mod layout;

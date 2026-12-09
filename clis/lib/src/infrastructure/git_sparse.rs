@@ -1,7 +1,6 @@
-//! Our registry kept in the repository: the same sparse layout as the bucket (`registry/crates/`, `registry/index/`), written to the
-//! working tree, committed and pushed to `dev`. The public repository then serves it at `raw.githubusercontent.com`, so no write link
-//! and no bucket are involved.
-use super::bucket_sparse::BucketSparse;
+//! Our registry kept in the repository: the sparse layout (`registry/crates/`, `registry/index/`) written to the working tree,
+//! committed and pushed to `dev`. The public repository then serves it at `raw.githubusercontent.com`, so no write link is involved.
+use super::sparse_index::SparseIndexWriter;
 use crate::infrastructure::index_source::PublicIndex;
 use crate::ports::{Failure, Published, Publisher, Release};
 use blob_cache::infrastructure::DirStore;
@@ -12,7 +11,7 @@ pub const DIR: &str = "registry";
 
 pub struct GitSparse {
     root: PathBuf,
-    inner: BucketSparse,
+    inner: SparseIndexWriter,
 }
 
 fn git(root: &Path, args: &[&str]) -> Result<String, Failure> {
@@ -27,7 +26,7 @@ fn git(root: &Path, args: &[&str]) -> Result<String, Failure> {
 impl GitSparse {
     pub fn new(root: PathBuf, index_url: &str) -> Result<GitSparse, Failure> {
         let registry = root.join(DIR);
-        let inner = BucketSparse::new(Box::new(DirStore::new(&registry)), Box::new(PublicIndex::new(Box::new(DirStore::new(registry.join("index"))))), index_url)?;
+        let inner = SparseIndexWriter::new(Box::new(DirStore::new(&registry)), Box::new(PublicIndex::new(Box::new(DirStore::new(registry.join("index"))))), index_url)?;
         Ok(GitSparse { root, inner })
     }
 

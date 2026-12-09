@@ -1,5 +1,5 @@
 //! A repository to run `wf lib` in, and the doubles around it.
-pub use wf_lib::testing::{CargoRegistryFake, PublicReads, MemBucket};
+pub use wf_lib::testing::{CargoRegistryFake, PublicReads};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -8,11 +8,44 @@ use wf_testkit::{run_wf, RunOpts};
 
 pub struct Repo {
     pub dir: tempfile::TempDir,
-    pub bucket: MemBucket,
+    pub registry: RegistryDir,
     pub proxy: PublicReads,
-    pub bin: tempfile::TempDir,
     cargo_home: tempfile::TempDir,
     pub env: Vec<(String, String)>,
+}
+
+/// The `registry/` directory of the checkout, by names relative to it (`crates/...`, `index/...`).
+pub struct RegistryDir(PathBuf);
+
+impl RegistryDir {
+    pub fn names(&self) -> Vec<String> {
+        fn walk(root: &Path, dir: &Path, out: &mut Vec<String>) {
+            for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    walk(root, &path, out);
+                } else {
+                    out.push(path.strip_prefix(root).unwrap().to_string_lossy().into_owned());
+                }
+            }
+        }
+        let mut out = Vec::new();
+        walk(&self.0, &self.0, &mut out);
+        out.sort();
+        out
+    }
+
+    pub fn get(&self, name: &str) -> Option<Vec<u8>> {
+        std::fs::read(self.0.join(name)).ok()
+    }
+
+    pub fn text(&self, name: &str) -> Option<String> {
+        self.get(name).map(|b| String::from_utf8_lossy(&b).into_owned())
+    }
+
+    pub fn put(&self, name: &str, body: &[u8]) {
+        write(&self.0.join(name), &String::from_utf8_lossy(body));
+    }
 }
 
 pub fn git(dir: &Path, args: &[&str]) -> String {
@@ -26,13 +59,13 @@ pub fn write(path: &Path, text: &str) {
     std::fs::write(path, text).unwrap();
 }
 
-/// The `libraries.json` of the fixture: our bucket as `mla` and crates.io, one library on `mla`. `@INDEX@` becomes the read
-/// public bucket's index base when the `Repo` is made.
+/// The `libraries.json` of the fixture: our git-sparse registry as `mla` and crates.io, one library on `mla`. `@INDEX@` becomes the public
+/// index base when the `Repo` is made.
 pub fn libraries_json(registry: &str, extra_registries: &str, extra_libraries: &str) -> String {
     format!(
         r#"{{
   "registries": [
-    {{ "alias": "mla", "kind": "cargo-sparse", "tokenEnv": "LIBS_WRITE_PAR_URL", "publish": "bucket-sparse", "indexUrl": "@INDEX@" }},
+    {{ "alias": "mla", "kind": "cargo-sparse", "publish": "git-sparse", "indexUrl": "@INDEX@" }},
     {{ "alias": "crates-io", "kind": "crates-io", "url": "sparse+https://index.crates.io/", "tokenEnv": "CARGO_REGISTRY_TOKEN", "publish": "cargo-publish" }}{extra_registries}
   ],
   "libraries": [
@@ -50,8 +83,9 @@ pub fn crate_manifest(name: &str, version: &str, deps: &str) -> String {
 impl Repo {
     /// A repository on `dev` with a bare `origin`, `libs/fixture-core` at 0.1.0 and the given `libraries.json`.
     pub fn new(libraries: &str) -> Repo {
-        let bucket = MemBucket::start();
-        let repo = Repo { dir: tempfile::tempdir().unwrap(), proxy: PublicReads::start(&bucket), bucket, bin: tempfile::tempdir().unwrap(), cargo_home: tempfile::tempdir().unwrap(), env: Vec::new() };
+        let dir = tempfile::tempdir().unwrap();
+        let registry = RegistryDir(dir.path().join("work/registry"));
+        let repo = Repo { proxy: PublicReads::start(&registry.0), registry, dir, cargo_home: tempfile::tempdir().unwrap(), env: Vec::new() };
         let origin = repo.dir.path().join("origin.git");
         let work = repo.work();
         std::fs::create_dir_all(&work).unwrap();
@@ -63,13 +97,12 @@ impl Repo {
         write(&work.join("libraries.json"), &libraries.replace("@INDEX@", &repo.proxy.index_url()));
         write(&work.join(".gitignore"), "target/\n");
         repo.core("0.1.0", "pub fn answer() -> u32 { 42 }\n");
-        repo.bucket.oci_stub(repo.bin.path());
         repo.commit("init");
         repo.push();
         repo
     }
 
-    /// What Cargo is given as the registry index: the public bucket's index base, never a bucket link.
+    /// What Cargo is given as the registry index: the public index base.
     pub fn proxy_index(&self) -> String {
         format!("sparse+{}", self.proxy.index_url())
     }
@@ -109,8 +142,6 @@ impl Repo {
     pub fn opts(&self) -> RunOpts {
         let mut opts = RunOpts::default()
             .cwd(&self.work())
-            .bin_dir(self.bin.path())
-            .env("LIBS_WRITE_PAR_URL", &self.bucket.par_url())
             .env("CARGO_HOME", self.cargo_home.path().to_str().unwrap())
             .env("CARGO_HTTP_MULTIPLEXING", "false")
             .env("CARGO_REGISTRIES_MLA_INDEX", &self.proxy_index())
@@ -161,7 +192,7 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     String::from_utf8_lossy(&child.wait_with_output().unwrap().stdout).split_whitespace().next().unwrap().to_string()
 }
 
-/// A Cargo.lock that pins `name` at `version` from this registry (`source` carries the public bucket's index URL, as a real lock does) or as a path.
+/// A Cargo.lock that pins `name` at `version` from this registry (`source` carries the public index URL, as a real lock does) or as a path.
 pub fn lock(name: &str, version: &str, registry: bool) -> String {
     let source = if registry { "source = \"sparse+https://libs.example/o/index/\"\n" } else { "" };
     format!("version = 4\n\n[[package]]\nname = \"{name}\"\nversion = \"{version}\"\n{source}")

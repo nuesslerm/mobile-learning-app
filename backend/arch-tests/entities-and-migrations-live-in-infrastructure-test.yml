@@ -3,9 +3,12 @@ valid:
   - "use crate::domain::records::CiRun;"
   - "pub struct CiRun { pub id: String }"
   - "use sea_orm::DatabaseConnection;"
+  - "use sea_orm::{DatabaseConnection, Set};"
 invalid:
   - "#[derive(DeriveEntityModel)] pub struct Model { pub id: i32 }"
   - "impl MigrationTrait for Migration {}"
   - "impl MigratorTrait for Migrator {}"
   - "use sea_orm::entity::prelude::*;"
   - "use sea_orm::{entity::prelude::*, Set};"
+  - "use sea_orm_migration::prelude::*;"
+  - "#[derive(DeriveMigrationName)] pub struct Migration;"

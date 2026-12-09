@@ -23,8 +23,8 @@ fn given_local_and_hosted_reports_when_synced_twice_then_samples_remain_separate
     let (report, temp) = (android_report(), tempfile::tempdir().unwrap());
     let path = temp.path().join("rows.sqlite");
     assert_eq!(frame_history::import(&path, &report, None, None).unwrap(), 1);
-    assert_eq!(frame_history::import(&path, &report, Some("12"), Some("redroid")).unwrap(), 1);
-    assert_eq!(frame_history::import(&path, &report, Some("12"), Some("redroid")).unwrap(), 0);
+    assert_eq!(frame_history::import(&path, &report, Some("12"), Some("sdk-emulator-480x1040-60hz")).unwrap(), 1);
+    assert_eq!(frame_history::import(&path, &report, Some("12"), Some("sdk-emulator-480x1040-60hz")).unwrap(), 0);
     let merged = temp.path().join("merged.sqlite");
     assert_eq!(frame_history::copy(&merged, &path, true).unwrap(), 1);
     assert_eq!(frame_history::copy(&merged, &path, false).unwrap(), 1);

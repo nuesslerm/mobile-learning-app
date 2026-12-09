@@ -25,7 +25,7 @@ pnpm --filter mla-tamagui start   # a local Metro for your branch
 Open the app from Metro with Expo Go, or target a platform directly:
 
 ```bash
-wf android start-device      # the redroid device (CI runs it), then: wf android open-link <exp:// url>
+wf android start-device      # the SDK emulator (CI runs it), then: wf android open-link <exp:// url>
 ```
 
 ## Common checks and deploys

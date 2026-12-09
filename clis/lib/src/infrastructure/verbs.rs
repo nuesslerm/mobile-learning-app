@@ -1,22 +1,18 @@
 //! `wf lib <verb>`: parse the line, wire the adapters, run the use case, print one JSON object on stdout. A failure prints
 //! `{ok: false, error, next}` and exits 1; a malformed line exits 2. No verb prompts and none prints a link.
-use crate::infrastructure::git::{GitRef, WorkingTree};
+use crate::infrastructure::git::WorkingTree;
 use crate::domain::libraries::{parse, Catalog};
 use crate::domain::version::Bump;
 use crate::domain::ports::Failure;
-use crate::infrastructure::usecases::{outdated, prune, release, retarget, status};
+use crate::infrastructure::usecases::{outdated, release, retarget, status};
 use crate::infrastructure::wiring;
-use crate::infrastructure::wiring::LIBS_BUCKET;
-use blob_cache::infrastructure::OciCli;
 use serde_json::{json, Value};
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
 use wf_kit::args::{parse_spec, Parsed, Positional, Spec};
 
 const RELEASE: Spec = Spec { positional: Positional::Exactly(2), ..Spec::NONE };
 const STATUS: Spec = Spec { positional: Positional::None, ..Spec::NONE };
 const OUTDATED: Spec = Spec { flags: &["json"], positional: Positional::None, ..Spec::NONE };
-const PRUNE: Spec = Spec { values: &["grace-days"], flags: &["dry-run", "no-fetch"], positional: Positional::None, ..Spec::NONE };
 const RETARGET: Spec = Spec { positional: Positional::Exactly(2), ..Spec::NONE };
 
 pub fn run(args: &[String]) -> Option<i32> {
@@ -25,7 +21,6 @@ pub fn run(args: &[String]) -> Option<i32> {
         "release" => release_verb(&parse_spec(rest, &RELEASE)?),
         "status" => status_verb(&parse_spec(rest, &STATUS)?),
         "outdated" => outdated_verb(&parse_spec(rest, &OUTDATED)?),
-        "prune" => prune_verb(&parse_spec(rest, &PRUNE)?),
         "retarget" => retarget_verb(&parse_spec(rest, &RETARGET)?),
         _ => None,
     }
@@ -82,32 +77,6 @@ fn outdated_verb(_: &Parsed) -> Option<i32> {
         outdated::outdated(&catalog, &WorkingTree(root.clone()), store.as_deref())
     });
     finish("outdated", outcome)
-}
-
-fn prune_verb(p: &Parsed) -> Option<i32> {
-    let grace_days = match p.val("grace-days").map(str::parse::<i64>) {
-        None => 30,
-        Some(Ok(days)) if days >= 0 => days,
-        Some(_) => {
-            wf_kit::wf_err!("wf lib prune: --grace-days takes a number of days");
-            return Some(2);
-        }
-    };
-    let root = wf_kit::root::repo_root();
-    let outcome = catalog(&root).and_then(|catalog| {
-        if !p.flag("no-fetch") {
-            let fetched = Command::new("git").arg("-C").arg(&root).args(["fetch", "--quiet", "origin", "dev"]).stdin(Stdio::null()).output();
-            if !fetched.as_ref().is_ok_and(|o| o.status.success()) {
-                return Err(Failure::new("git fetch origin dev failed: a stale origin/dev could hide a pin").next("fix the remote, or pass --no-fetch when origin/dev is known to be current"));
-            }
-        }
-        let registry = wiring::first_bucket(&catalog).ok_or_else(|| Failure::new("libraries.json has no registry with a deletable (bucket-sparse) publisher"))?;
-        let store = wiring::libs_store(registry, true)?;
-        let dev = GitRef { root: root.clone(), rev: "origin/dev".into() };
-        let options = prune::Options { dry_run: p.flag("dry-run"), grace_days, now_ms: wf_kit::time::now_ms() };
-        prune::prune(&catalog, &dev, store.as_ref(), &OciCli::new(LIBS_BUCKET), &wiring::publisher_can_delete, &options)
-    });
-    finish("prune", outcome)
 }
 
 fn retarget_verb(p: &Parsed) -> Option<i32> {

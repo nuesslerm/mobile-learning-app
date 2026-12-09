@@ -15,6 +15,7 @@ const EXTERNAL = [...NON_SOURCE_NPM, 'npm-no-pkg', 'npm-unknown', 'unknown'];
 const RINGS = {
   'ts-feature': { domain: [], data: ['domain'], state: ['domain'], ui: ['domain', 'state'], di: ['domain', 'data', 'state'], routes: ['di', 'ui'] },
   'ts-lib': { ports: [], core: ['ports'], adapters: ['core', 'ports'], ui: ['core', 'ports'] },
+  'db-ts': { schema: [] },
   'ts-tool': { core: [], adapters: ['core'] },
   'ts-app': { app: ['lib'], lib: [] },
   'config': {  },
@@ -25,6 +26,7 @@ const RINGS = {
 // BEGIN generated:ring-content
 const RING_CONTENT = {
   'ts-feature': { tsx: ['data', 'state', 'ui', 'di', 'routes', 'testing'], io: ['data', 'state'], ioLibraries: ['expo-file-system', 'react-native-fs', 'expo-secure-store', '@react-native-async-storage/async-storage', 'axios', 'ky'] },
+  'db-ts': { tsx: [], io: [], ioLibraries: [] },
 };
 // END generated:ring-content
 

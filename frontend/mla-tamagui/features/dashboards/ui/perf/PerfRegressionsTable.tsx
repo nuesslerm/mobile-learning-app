@@ -2,7 +2,7 @@ import { Row, Stack } from '@lib/skin/layout';
 import { Badge, Card, CardContent, CardHeader, Text } from '@lib/skin/ui';
 
 import { formatDelta, formatNumber, verdictTone, worstFirst } from '../../domain/perf/perfView';
-import type { Regression } from '../../domain/perf/perfReportSchema';
+import type { Regression } from '@db/perf-store';
 
 export function PerfRegressionsTable({ regressions, baselineSha }: { regressions: Regression[]; baselineSha: string | null }) {
   return (

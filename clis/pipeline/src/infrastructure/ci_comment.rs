@@ -954,7 +954,7 @@ fn body(env: &Env, jobs: &[Value], logs: &[Result<String, String>], failures: &[
     let finished_jobs: Vec<&Value> = shown.iter().map(|(j, _)| *j).collect();
     let gathered = crate::infrastructure::ci_telemetry::gather(env, &finished_jobs, !running && !shown.is_empty());
     let sealed = Some(gathered.workflow.as_str()).filter(|w| w.contains('+')).and_then(|_| crate::infrastructure::ci_trend::Sealed::open(&env.run).ok());
-    if let Some(job) = jobs.iter().find(|job| text(job, "name").rsplit('/').next().is_some_and(|name| name.trim() == "redroid-performance") && job["status"] == "completed" && job["conclusion"] != "skipped") {
+    if let Some(job) = jobs.iter().find(|job| text(job, "name").rsplit('/').next().is_some_and(|name| name.trim() == "android-performance") && job["status"] == "completed" && job["conclusion"] != "skipped") {
         let ledgers = var("WF_CI_LEDGERS");
         out.push_str(&crate::infrastructure::ci_frame_history::section(sealed.as_ref(), ledgers.as_deref().map(std::path::Path::new), &env.run, job["html_url"].as_str().unwrap_or(&run)));
     }

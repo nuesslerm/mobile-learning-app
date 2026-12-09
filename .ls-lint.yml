@@ -308,15 +308,21 @@ ls:
     .dir: snake_case
     .rs: snake_case
   dbs/ci-store/src:
-    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .dir: regex:(src|domain|application|infrastructure|testing)
     .rs: regex:(lib|testing)
   dbs/ci-store/src/*:
     .dir: snake_case
     .rs: snake_case
+  dbs/ci-store/src/*/*:
+    .dir: snake_case
+    .rs: snake_case
   dbs/perf-store/src:
-    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .dir: regex:(src|domain|application|infrastructure|testing)
     .rs: regex:(lib|testing)
   dbs/perf-store/src/*:
+    .dir: snake_case
+    .rs: snake_case
+  dbs/perf-store/src/*/*:
     .dir: snake_case
     .rs: snake_case
   libraries/agent-api/agent-api-accounts/src:

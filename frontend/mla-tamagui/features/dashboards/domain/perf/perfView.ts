@@ -1,4 +1,4 @@
-import type { JourneyReport, PerfReportDocument, Regression } from './perfReportSchema';
+import type { JourneyReport, PerfReportDocument, Regression } from '@db/perf-store';
 
 export type VerdictTone = 'danger' | 'success' | 'neutral';
 

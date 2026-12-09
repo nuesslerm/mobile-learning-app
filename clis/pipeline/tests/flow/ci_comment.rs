@@ -2361,14 +2361,14 @@ fn frame_comment_compares_this_job_with_history_before_its_ledger_is_merged() {
         }
     });
     let work = wf_bucket::ci_db::Working::from_sealed([7; 32], None).unwrap();
-    wf_bucket::frame_history::import(&work.path, &report("2026-12-01T10:00:00Z", 28.0, 0.0), Some("76"), Some("redroid")).unwrap();
+    wf_bucket::frame_history::import(&work.path, &report("2026-12-01T10:00:00Z", 28.0, 0.0), Some("76"), Some("sdk-emulator-480x1040-60hz")).unwrap();
     let sealed = dir.path().join("history.sealed");
     std::fs::write(&sealed, work.sealed().unwrap()).unwrap();
-    let path = dir.path().join("ci-db-redroid-performance/rows.sqlite");
-    wf_bucket::frame_history::import(&path, &report("2026-12-03T10:00:00Z", 25.0, -524288.0), Some("77"), Some("redroid")).unwrap();
+    let path = dir.path().join("ci-db-android-performance/rows.sqlite");
+    wf_bucket::frame_history::import(&path, &report("2026-12-03T10:00:00Z", 25.0, -524288.0), Some("77"), Some("sdk-emulator-480x1040-60hz")).unwrap();
     let github = Github::start();
     github.extra.borrow_mut().push(("GET /repos/o/r/actions/runs/77".to_string(), MockReply::json(200, json!({"id":77,"name":"mobile_build+publish"}))));
-    let jobs = json!([job(501, "mobile_build / redroid-performance", "success", "2026-12-03T10:05:00Z", json!([]))]);
+    let jobs = json!([job(501, "mobile_build / android-performance", "success", "2026-12-03T10:05:00Z", json!([]))]);
     github.serve(&jobs, json!([]), created(), updated());
     let result = github.comment_wf_with(&["--dry-run"], &[
         ("WF_CI_LABEL", "mobile_build+publish"), ("WF_CI_LEDGERS", dir.path().to_str().unwrap()),
@@ -2376,9 +2376,9 @@ fn frame_comment_compares_this_job_with_history_before_its_ledger_is_merged() {
     ]);
     let output = last_json(&result);
     let body = output["body"].as_str().unwrap();
-    assert!(body.contains("| Android frame time p95 | ci · redroid · this run | 25.00 ms | -3.00 ms | 1 |"), "{body}");
+    assert!(body.contains("| Android frame time p95 | ci · sdk-emulator-480x1040-60hz · this run | 25.00 ms | -3.00 ms | 1 |"), "{body}");
     assert!(body.contains("line [28.000, 25.000]") && body.contains("line [0.000, -0.500]"), "{body}");
-    assert!(!body.contains("No redroid measurements"), "{body}");
+    assert!(!body.contains("No Android measurements"), "{body}");
 }
 
 #[test]

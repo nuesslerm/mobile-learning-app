@@ -158,6 +158,10 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
     for found in &library_versions {
         wf_kit::wf_err!("wf: library version rule broken ({found})");
     }
+    let db_drift = crate::db_drift::check(root, false, false).findings;
+    for found in &db_drift {
+        wf_kit::wf_err!("wf: database package drift ({found})");
+    }
     let hook_launcher = crate::hook_launcher::check(root).findings;
     for found in &hook_launcher {
         wf_kit::wf_err!("wf: hook launcher rule broken ({found})");
@@ -219,6 +223,8 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
         Budget { name: "versioned-library-path-deps", value: library_paths.len(), limit: 0, gated: true },
         // Every library is registered and released one step at a time, or private-internal at 0.0.0; the known list only shrinks (`library_versions`).
         Budget { name: "library-version-violations", value: library_versions.len(), limit: 0, gated: true },
+        // The Zod schemas of a `dbs/<name>/ts` package equal what its ts-rs bindings generate (`db_drift`; `--bindings` also checks the bindings against the Rust types).
+        Budget { name: "db-drift-violations", value: db_drift.len(), limit: 0, gated: true },
         // Every wf crate depends on the kit, so a line added there reruns every flow test: an addition needs three dependants.
         Budget { name: "wf-kit-lines", value: rust_lines(&root.join("clis/wf-kit/src")), limit: 1200, gated: true },
         Budget { name: "root-scripts", value: scripts, limit: 15, gated: false },
@@ -751,7 +757,7 @@ pub fn apps_for_paths(paths: &[String]) -> Vec<&'static str> {
     apps
 }
 
-pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "write-known", "cargo-inputs", "task-config"], positional: Positional::None, ..Spec::NONE };
+pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "db-drift", "write", "bindings", "write-known", "cargo-inputs", "task-config"], positional: Positional::None, ..Spec::NONE };
 
 /// `check --budget [--strict]`.
 pub fn budget(args: &[String]) -> Option<i32> {
@@ -790,6 +796,14 @@ pub fn budget(args: &[String]) -> Option<i32> {
         println!("{}", report.json);
         for found in &report.findings {
             wf_kit::wf_err!("wf: hook launcher rule broken ({found})");
+        }
+        return Some(i32::from(!report.findings.is_empty()));
+    }
+    if p.flag("db-drift") {
+        let report = crate::db_drift::check(&root, p.flag("write"), p.flag("bindings"));
+        println!("{}", report.json);
+        for found in &report.findings {
+            wf_kit::wf_err!("wf: database package drift ({found})");
         }
         return Some(i32::from(!report.findings.is_empty()));
     }

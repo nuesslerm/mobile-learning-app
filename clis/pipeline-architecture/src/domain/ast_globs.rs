@@ -33,6 +33,7 @@ pub(crate) fn render(root: &Path, entry: &Json, types: &Json, packages: &[Typed]
     let skip = strings(&entry["skipRings"]);
     let all_types = entry["allTypes"].as_bool() == Some(true);
     let excluded = strings(&entry["excludePackages"]);
+    let excluded_types = strings(&entry["excludeTypes"]);
     let all_rings = entry["rings"].as_str() == Some("*");
     let rings = strings(&entry["rings"]);
     // ast-grep matches a glob against the path from the directory of its sgconfig.yml (`backend/` for `backend/arch-rules`), so a package
@@ -43,7 +44,7 @@ pub(crate) fn render(root: &Path, entry: &Json, types: &Json, packages: &[Typed]
         let shown = p.dir.strip_prefix(base).map(|r| r.trim_start_matches('/')).filter(|_| !base.is_empty()).unwrap_or(p.dir);
         let Some(ty) = p.ty.filter(|t| types.get(*t).is_some_and(|s| s["ecosystem"] == "rust")) else { continue };
         let by_option = entry["option"].as_str().is_some_and(|name| p.options[name].as_bool() == Some(true));
-        if excluded.iter().any(|n| n == p.name) {
+        if excluded.iter().any(|n| n == p.name) || excluded_types.iter().any(|t| t == ty) {
             continue;
         }
         let by_type = wanted.iter().any(|t| t == ty) || by_option || all_types;
@@ -118,5 +119,20 @@ mod tests {
         let globs = render(&root, &entry, &types, &packages);
         std::fs::remove_dir_all(&root).unwrap();
         assert_eq!(globs, "  - \"**/a/src/domain/**/*.rs\"\n  - \"**/b/src/domain/**/*.rs\"\n");
+    }
+
+    #[test]
+    fn given_an_excluded_type_when_a_whole_src_is_asked_for_then_only_the_other_types_get_a_glob() {
+        let root = std::env::temp_dir().join(format!("ast-globs-types-{}", std::process::id()));
+        for dir in ["clis/a/src", "dbs/b/src"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        let types = json!({ "cli": { "ecosystem": "rust", "rings": {} }, "db": { "ecosystem": "rust", "rings": {} } });
+        let options = json!({});
+        let packages = [Typed { dir: "clis/a", name: "a", ty: Some("cli"), options: &options, root_files: &[] }, Typed { dir: "dbs/b", name: "b", ty: Some("db"), options: &options, root_files: &[] }];
+        let entry = json!({ "file": "x/rules/y.yml", "allTypes": true, "excludeTypes": ["db"] });
+        let globs = render(&root, &entry, &types, &packages);
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(globs, "  - \"**/clis/a/src/**/*.rs\"\n");
     }
 }

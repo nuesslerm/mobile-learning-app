@@ -22,7 +22,7 @@ fn seed(dir: &Path, db: &Path, runs: &[(&str, &str, f64, &str)]) {
     for (commit, at, p95, ci) in runs {
         let file = dir.join(format!("{commit}.json"));
         std::fs::write(&file, frame_report(commit, at, *p95).to_string()).unwrap();
-        let out = run_wf(&["perf", "history", "--import", file.to_str().unwrap(), "--ci-run", ci, "--profile", "redroid"], &opts(db));
+        let out = run_wf(&["perf", "history", "--import", file.to_str().unwrap(), "--ci-run", ci, "--profile", "sdk-emulator-480x1040-60hz"], &opts(db));
         assert_eq!(out.exit_code, 0, "{}{}", out.stdout, out.stderr);
     }
 }
@@ -72,7 +72,7 @@ fn given_a_named_ci_run_and_baseline_when_reported_then_that_run_is_compared_wit
     let tmp = tempfile::tempdir().unwrap();
     let db = tmp.path().join("history.sqlite");
     seed(tmp.path(), &db, &[("aaa", "2026-12-01T10:00:00Z", 10.0, "11"), ("bbb", "2026-12-02T10:00:00Z", 20.0, "12"), ("ccc", "2026-12-03T10:00:00Z", 40.0, "13")]);
-    let first = "ci/11/android/redroid/tamil-review/2026-12-01T10:00:00Z/aaa".to_string();
+    let first = "ci/11/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-01T10:00:00Z/aaa".to_string();
 
     let doc = json_of(&run_wf(&["perf", "report", "--run", "12", "--baseline", &first, "--json"], &opts(&db)));
 
@@ -107,7 +107,7 @@ fn given_a_report_when_run_twice_then_the_regressions_are_stored_and_read_back_b
     let second = run_wf(&["perf", "report", "--json"], &opts(&db));
     assert_eq!((first.exit_code, second.exit_code), (0, 0));
 
-    let stored = wf_bucket::frame_history::regressions(&db, "ci/12/android/redroid/tamil-review/2026-12-02T10:00:00Z/bbb").unwrap();
+    let stored = wf_bucket::frame_history::regressions(&db, "ci/12/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-02T10:00:00Z/bbb").unwrap();
 
     let mut seen: Vec<(&str, &str)> = stored.iter().map(|r| (r.metric.as_str(), r.verdict.as_str())).collect();
     seen.sort_unstable();

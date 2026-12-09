@@ -136,7 +136,7 @@ fn ts_dirs(root: &Path) -> Vec<String> {
     crate::ts_packages::manifest_dirs(root)
         .into_iter()
         .filter(|d| {
-            let library = d.starts_with("frontend/libraries/") && d.matches('/').count() == 2 || d == "frontend/feature-kit" || (d.starts_with("dbs/") && d.matches('/').count() == 1);
+            let library = d.starts_with("frontend/libraries/") && d.matches('/').count() == 2 || d == "frontend/feature-kit" || (d.starts_with("dbs/") && d.ends_with("/ts") && d.matches('/').count() == 2);
             library && !root.join(d).join("Cargo.toml").exists()
         })
         .collect()

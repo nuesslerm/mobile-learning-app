@@ -12,14 +12,14 @@ fn with_app(registry_extra: &str) -> Repo {
 }
 
 #[test]
-fn retargeting_to_the_bucket_and_to_crates_io_rewrites_the_dependency_lines_and_the_same_release_builds_either_way() {
+fn retargeting_to_the_registry_and_to_crates_io_rewrites_the_dependency_lines_and_the_same_release_builds_either_way() {
     // Given a released library and a consumer on the crates.io line shape
     let repo = with_app("");
     repo.settle();
     assert_eq!(repo.lib(&["release", "fixture-core", "patch"]).exit_code, 0);
     let app = repo.work().join("services/app/Cargo.toml");
 
-    // When it is retargeted to the bucket registry
+    // When it is retargeted to the git registry
     let r = repo.lib(&["retarget", "fixture-core", "mla"]);
 
     // Then both dependency lines name the alias, the path dependency is left and listed, and libraries.json records it
@@ -30,12 +30,12 @@ fn retargeting_to_the_bucket_and_to_crates_io_rewrites_the_dependency_lines_and_
     let text = std::fs::read_to_string(&app).unwrap();
     assert!(text.contains("fixture-core = { version = \"0.1.1\", registry = \"mla\" }") && text.contains("features = [], registry = \"mla\""), "{text}");
     assert!(repo.read("libraries.json").contains("\"registry\": \"mla\""));
-    // And the public bucket's index is written literally into the workspace config, with no link in it
+    // And the public index is written literally into the workspace config, with no link in it
     assert_eq!(out["configs"][0]["written"], true);
     let config = repo.read("services/app/.cargo/config.toml");
     assert!(config.contains("[registries.mla]") && config.contains(&format!("index = \"{}\"", repo.proxy_index())) && !config.contains("/p/"), "{config}");
 
-    // And the consumer builds from the bucket's files
+    // And the consumer builds from the registry's files
     assert_eq!(repo.cargo_run(&app, &[("CARGO_REGISTRIES_MLA_INDEX", &repo.proxy_index())]), "42");
 
     // When it is retargeted to crates.io
@@ -47,7 +47,7 @@ fn retargeting_to_the_bucket_and_to_crates_io_rewrites_the_dependency_lines_and_
     assert!(text.contains("fixture-core = \"0.1.1\"") && !text.contains("registry"), "{text}");
 
     // And the unchanged release builds from that shape too, with the crates.io source standing in as the same sparse files
-    let replaced = ["source.crates-io.replace-with=\"bucket\"".to_string(), format!("source.bucket.registry=\"{}\"", repo.proxy_index())];
+    let replaced = ["source.crates-io.replace-with=\"mirror\"".to_string(), format!("source.mirror.registry=\"{}\"", repo.proxy_index())];
     assert_eq!(repo.cargo_run_with(&app, &[], &replaced), "42");
 }
 
@@ -81,7 +81,7 @@ fn a_registry_whose_index_is_a_credential_gets_no_config_file_and_the_output_say
     let repo = with_app(extra);
 
     // When the library is retargeted to it
-    let r = repo.lib_with(&["retarget", "fixture-core", "linked"], repo.opts().env("LIBS_READ_PAR_URL", &repo.bucket.par_url()));
+    let r = repo.lib_with(&["retarget", "fixture-core", "linked"], repo.opts().env("LIBS_READ_PAR_URL", "http://127.0.0.1:1/p/secret/o/"));
 
     // Then nothing is written and the output names the variable to build with
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);

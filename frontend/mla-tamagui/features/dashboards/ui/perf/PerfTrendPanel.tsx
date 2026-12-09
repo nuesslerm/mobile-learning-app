@@ -2,7 +2,7 @@ import { Row, Stack } from '@lib/skin/layout';
 import { Card, CardContent, CardHeader, Text, TimeSeriesChart } from '@lib/skin/ui';
 
 import { formatNumber } from '../../domain/perf/perfView';
-import type { TrendPoint } from '../../domain/perf/perfReportSchema';
+import type { TrendPoint } from '@db/perf-store';
 
 export function PerfTrendPanel({ trend }: { trend: Record<string, TrendPoint[]> }) {
   const metrics = Object.keys(trend).sort();

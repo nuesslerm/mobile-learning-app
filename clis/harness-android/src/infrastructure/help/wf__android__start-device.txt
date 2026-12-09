@@ -1,4 +1,4 @@
-Usage: wf android start-device [--expo-go] [--dry-run] [--provider emulator|redroid]
+Usage: wf android start-device [--expo-go] [--dry-run]
 
 Boots the SDK emulator as a local process at serial emulator-5554 (the guest reaches the host at 10.0.2.2) and waits for it
 to boot. The script's progress goes to stderr; stdout carries the one JSON line.
@@ -6,6 +6,5 @@ to boot. The script's progress goes to stderr; stdout carries the one JSON line.
 Options:
   --expo-go              install Expo Go 58.0.5 once booted
   --dry-run              print the script in result.script instead of running it
-  --provider             emulator (default) or the pinned Linux redroid container at 127.0.0.1:5556
 
-Result: {name, provider, expoGo}; with --dry-run {dryRun: true, script}
+Result: {name, expoGo}; with --dry-run {dryRun: true, script}

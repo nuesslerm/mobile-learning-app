@@ -391,7 +391,7 @@ Options:
   --expo-go              install Expo Go 58.0.5 once booted
   --dry-run              print the script in result.script instead of running it
 
-Result: {name, provider, expoGo}; with --dry-run {dryRun: true, script}
+Result: {name, expoGo}; with --dry-run {dryRun: true, script}
 ```
 
 </details>
@@ -3362,25 +3362,33 @@ from; a registry is data there, never a code or manifest rewrite:
   {"registries": [{"alias", "kind", "url", "tokenEnv", "publish", "indexUrl"}],
    "libraries":  [{"name", "kind", "path", "registry"}]}
 kind is cargo-sparse, crates-io, npm or npm-tarball. url may be `env:NAME`, read
-from that variable (the environment, then the vault), because a pre-authenticated
-link is a credential and is never printed or committed. tokenEnv names the
-variable holding the publish credential. indexUrl (bucket registries) is the literal
-base of the bucket's public sparse index (`https://objectstorage.<region>.oraclecloud.com/n/<ns>/b/<bucket>/o/index/`),
+from that variable (the environment, then the vault), because a link carrying a
+credential is never printed or committed. tokenEnv names the
+variable holding the publish credential. indexUrl (git-sparse registries) is the literal
+base of the registry's public sparse index (`https://raw.githubusercontent.com/<owner>/<repo>/dev/registry/index/`),
 not a secret: Cargo records it in Cargo.lock, and the index is read from it with a plain GET.
-tokenEnv is then only the bucket's write link. publish names the adapter that releases
-there: bucket-sparse (our bucket: a static Cargo sparse registry),
+publish names the adapter that releases
+there: git-sparse (our registry/ directory of this repository: a static Cargo sparse registry),
 cargo-publish (`cargo publish --registry <alias>`: crates.io and any registry with
 Cargo's publish API), or null for a read-only registry. npm-publish and
 npm-tarball are named but not built yet.
 
-The bucket registry (alias mla) is a public bucket (read without listing) that holds only the
-index at index/ (config.json and one file per crate) and the .crate files at
-crates/<name>/<version>.crate. The libraries are public source, so a release publishes only
-files git tracks, committed, from a HEAD origin/dev already holds, that the manifest's `include` names, with no
-credential-shaped string and no vault value in them; anything else stops the release before it uploads. Readers (Cargo, `status`)
+The git registry (alias mla) is the registry/ directory of this repository: the
+index at registry/index/ (config.json and one file per crate) and the .crate files at
+registry/crates/<name>/<version>.crate. The libraries are public source, so a release publishes only
+files git tracks, committed, from a HEAD origin/dev already holds, with no credential-shaped
+string in them; anything else stops the release before it uploads. Readers (Cargo, `status`)
 fetch it with a plain GET (indexUrl); Cargo's config.json sends downloads to
-<bucket>/crates/. Writers (`release`, `prune`) write with LIBS_INDEX_WRITE_PAR_URL (a
-pre-authenticated write link ending in /o/). `prune` also needs the operator's `oci` CLI and ~/.oci.
+<registry>/crates/. `release` commits and pushes the entry to dev; no link is needed.
+
+Every service and CLI depends on a library by version and registry (`telemetry = { version =
+"0.1", registry = "mla" }`), never by path; `wf check` refuses a path dependency on a library
+(budget versioned-library-path-deps). Only a library's own manifest names a sibling by path,
+beside its version and registry. A service adopts a release by raising that version and
+committing its Cargo.lock, so a library edit with no release moves no image. To edit a
+library against a service without a release, patch it for one cargo call and do not commit the
+lockfile change: `cargo test --config 'patch.mla.service-kit.path="../service-kit"'` run in the
+service's workspace. Release in dependency order (telemetry, then service-kit).
 
 Every verb prints one JSON object on stdout and never prompts. A failure prints
 {ok: false, error, next} and exits 1; a malformed line exits 2.
@@ -3394,7 +3402,6 @@ Commands:
                               each service pins
   outdated [options]          Per library: manifest, latest release and the
                               consumers pinned below it
-  prune [options]             Delete released versions nothing on dev pins
   retarget <library> <alias>  Point every consumer of a library at a registry
   help [command]              display help for command
 ```
@@ -3418,20 +3425,17 @@ and when that fails the manifest is put back. A version is never replaced: a
 second release of a version is refused before anything is touched, and a fix is
 a new version.
 
-git-sparse: the bucket-sparse layout under registry/ of this repository (crates/, index/, index/config.json): the
-entry is written, committed and pushed to dev, readers fetch it at indexUrl (raw.githubusercontent.com). The checkout must
-hold the registry as origin/dev does; a failed commit or push removes what was written. No link is needed.
-bucket-sparse: `cargo package` the crate, upload crates/<name>/<version>.crate
-with an if-absent write, append the version to the crate's sparse index file
-(index/1/a, index/2/ab, index/3/a/abc, index/ab/cd/abcd...; the current file is read
-with a plain GET) and write index/config.json, all in the one public bucket. config.json's
-`dl` is <bucket base>/crates/{crate}/{version}.crate, derived from indexUrl; it holds no
-bucket link and no api field. Before anything is touched the release refuses: a HEAD that
+git-sparse: the sparse layout under registry/ of this repository (crates/, index/, index/config.json): `cargo package`
+the crate, store crates/<name>/<version>.crate, append the version to the crate's sparse index file
+(index/1/a, index/2/ab, index/3/a/abc, index/ab/cd/abcd...) and write index/config.json; then the
+entry is committed and pushed to dev and readers fetch it at indexUrl (raw.githubusercontent.com). config.json's
+`dl` is <registry base>/crates/{crate}/{version}.crate, derived from indexUrl; it has no api field. The checkout must
+hold the registry as origin/dev does; a failed commit or push removes what was written. No link is needed. Before anything is touched the release refuses: a HEAD that
 origin/dev does not hold, a file of the package that git does not track or that differs
 from HEAD, a manifest without an `include` list (a library ships only the paths it names), any
 file with a credential-shaped string (a private key, a GitHub, AWS, Slack or provider key, a
 JWT, a bearer token, a signed link, an Oracle id, a secret-named value assigned a literal) and any
-file holding a value the vault holds (the vault must be readable): the bucket is public, so it may
+file holding a value the vault holds (the vault must be readable): the repository is public, so the registry may
 hold only what the public repository holds. A hit is fixed by reading the value at runtime, never by
 skipping the release. After a release, commit and push the bumped manifest before the next.
 cargo-publish: `cargo publish --registry <alias>` with the registry and its token
@@ -3441,7 +3445,7 @@ dependency order.
 
 Output: one JSON object on stdout {ok, crate, previous, version, bump, registry,
 publisher, objects, checksum, bytes, warnings}; objects are the keys written
-(bucket-sparse), checksum the sha256 of the .crate. cargo-semver-checks is not
+(git-sparse), checksum the sha256 of the .crate. cargo-semver-checks is not
 run yet; the warning says so. A failure prints {ok: false, error, next}.
 
 Arguments:
@@ -3523,40 +3527,6 @@ Options:
 
 </details>
 
-### `wf lib prune`
-
-Delete released versions from the bucket registry. A version is deleted only if
-
-Usage: `wf lib prune [options]`
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf lib prune [options]
-
-Delete released versions from the bucket registry. A version is deleted only if
-no Cargo.lock at origin/dev names it (any lock entry of that crate and version,
-path entries included), it is not the latest version of its crate, and it is
-older than the grace period. Never the latest, never a pinned one. A deleted
-version is first marked yanked in the index, so a new resolution never picks it,
-then its .crate is removed. A registry whose adapter cannot delete (crates.io) is
-skipped and listed with the reason. It runs `git fetch origin dev` first, because
-a stale ref could hide a pin; --no-fetch skips that. Needs the operator's `oci` CLI
-and ~/.oci, and LIBS_INDEX_WRITE_PAR_URL (the yank is written to index/ through it).
-
-Output: one JSON object on stdout {ok, dryRun, graceDays, deleted | wouldDelete:
-[{crate, version, bytes, ageDays}], freedBytes, kept: [{crate, version, reason}],
-skipped: [{library, registry, why}]}. reason is latest, pinned or grace.
-
-Options:
-  --dry-run           print what would be deleted and delete nothing
-  --grace-days <n>    minimum age in days (default 30)
-  --no-fetch          do not fetch origin/dev first
-  -h, --help          display help for command
-```
-
-</details>
-
 ### `wf lib retarget`
 
 Point every consumer of a library at a registry named in libraries.json. In each
@@ -3574,7 +3544,7 @@ crates-io registry, loses it (a line left as just a version becomes `name = "1.2
 Path and git dependencies and lines that inherit from the workspace are left and
 listed. The `[registries.<alias>] index` entry of each changed workspace's
 .cargo/config.toml is regenerated from libraries.json, written literally from
-indexUrl (the bucket's public index, so no credential); a registry with no indexUrl whose url is
+indexUrl (the registry's public index, so no credential); a registry with no indexUrl whose url is
 `env:NAME` (a credential) gets nothing written and the output says which
 CARGO_REGISTRIES_<ALIAS>_INDEX to build with. libraries.json records the new
 alias. Idempotent. npm libraries and .npmrc are not handled yet.
@@ -3864,7 +3834,7 @@ wf perf frames --platform ios|android --device <id> --url <base> [--runs <n>] [-
 wf perf frames --platform ios|android --device <id> --url <base> --journey tamil-review [--baseline <report.json>] [--out <dir>] [--runs <n>] --json
 ```
 
-Tamil Review uses the same Lua journey on both platforms. It discards one warmup, measures scrolling in the alphabet list, and samples memory after each of five Review cycles. Save the JSON report and pass it as `--baseline` on a subsequent run to see median deltas. Keep the simulator or redroid settings and build mode fixed between runs. The comparison is report-only.
+Tamil Review uses the same Lua journey on both platforms. It discards one warmup, measures scrolling in the alphabet list, and samples memory after each of five Review cycles. Save the JSON report and pass it as `--baseline` on a subsequent run to see median deltas. Keep the simulator or emulator settings and build mode fixed between runs. The comparison is report-only.
 
 On the local Mac, run `wf test prepare-ios --fresh wf-perf-tamil-review --expo-go` and use the returned UDID. If idb returns an empty accessibility tree, use the harness's XCTest driver:
 
@@ -3874,7 +3844,7 @@ export WF_IOS_XCTEST_DRIVER=1
 wf test prepare-ios --device "$UDID"
 ```
 
-The iOS journey measures captured-frame cadence using the harness recording and `ffprobe`. Use `--out` with a fresh directory to retain the recording and its report. Linux CI's `redroid-performance` job collects Android `gfxinfo` timing using the update from the same workflow and publishes the JSON as an artifact.
+The iOS journey measures captured-frame cadence using the harness recording and `ffprobe`. Use `--out` with a fresh directory to retain the recording and its report. Linux CI's `android-performance` job collects Android `gfxinfo` timing using the update from the same workflow and publishes the JSON as an artifact.
 
 ### `wf perf history`
 

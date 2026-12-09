@@ -229,25 +229,30 @@ fn share_history(path: &std::path::Path) -> Result<usize, String> {
 fn sync_history(path: &std::path::Path) -> Result<Value, String> {
     let ids = wf_bucket::frame_history::ci_run_ids(path, "android")?;
     let known: std::collections::BTreeSet<_> = ids.iter().map(String::as_str).collect();
-    let listing = Command::new("gh").args(["api", "repos/{owner}/{repo}/actions/artifacts?name=redroid-performance&per_page=50"]).output().map_err(|e| e.to_string())?;
-    if !listing.status.success() {
-        return Err(format!("cannot list benchmark artifacts: {}", String::from_utf8_lossy(&listing.stderr).trim()));
+    // Runs before the rename (10-day retention) still hold their artifact under the old name.
+    let mut artifacts = Vec::new();
+    for name in ["android-performance", "redroid-performance"] {
+        let listing = Command::new("gh").args(["api", &format!("repos/{{owner}}/{{repo}}/actions/artifacts?name={name}&per_page=50")]).output().map_err(|e| e.to_string())?;
+        if !listing.status.success() {
+            return Err(format!("cannot list benchmark artifacts: {}", String::from_utf8_lossy(&listing.stderr).trim()));
+        }
+        let catalog: Value = serde_json::from_slice(&listing.stdout).map_err(|e| e.to_string())?;
+        artifacts.extend(catalog["artifacts"].as_array().cloned().into_iter().flatten().map(|a| (name, a)));
     }
-    let catalog: Value = serde_json::from_slice(&listing.stdout).map_err(|e| e.to_string())?;
     let mut runs = std::collections::BTreeSet::new();
     let (mut added, mut unavailable) = (0, Vec::new());
-    for artifact in catalog["artifacts"].as_array().into_iter().flatten().filter(|item| item["expired"] == false) {
+    for (name, artifact) in artifacts.iter().filter(|(_, item)| item["expired"] == false) {
         let Some(id) = artifact["workflow_run"]["id"].as_u64().map(|id| id.to_string()) else { continue };
         if known.contains(id.as_str()) || !runs.insert(id.clone()) {
             continue;
         }
         let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
-        let downloaded = Command::new("gh").args(["run", "download", &id, "--name", "redroid-performance", "--dir"]).arg(dir.path()).output().map_err(|e| e.to_string())?;
+        let downloaded = Command::new("gh").args(["run", "download", &id, "--name", name, "--dir"]).arg(dir.path()).output().map_err(|e| e.to_string())?;
         let result = downloaded.status.success().then(|| std::fs::read(dir.path().join("frames.json")).ok()).flatten()
             .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
         match result.filter(|report| report["ok"] == true) {
             Some(report) => {
-                let profile = report["env"]["profile"].as_str().unwrap_or("redroid-14-x64-guest-720x1280-60hz");
+                let profile = report["env"]["profile"].as_str().unwrap_or("sdk-emulator-480x1040-60hz");
                 added += wf_bucket::frame_history::import(path, &report, Some(&id), Some(profile))?;
             }
             None => unavailable.push(id),

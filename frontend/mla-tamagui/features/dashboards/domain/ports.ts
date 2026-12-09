@@ -6,7 +6,7 @@ import type {
   PlansResponse,
   RunReport,
 } from './reportingSchema';
-import type { PerfReportDocument } from './perf/perfReportSchema';
+import type { PerfReportDocument } from '@db/perf-store';
 
 export type ReportingResult<T> =
   | { status: 'not-configured' }

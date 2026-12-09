@@ -609,19 +609,19 @@ function RunInspector({
   );
 }
 
-type NativeLane = "ios-simulator" | "redroid";
+type NativeLane = "ios-simulator" | "android";
 type Skin = "tamagui" | "orca";
 const nativeLabels = {
   "ios-simulator": { name: "iOS Simulator", metric: "ios.captureGapP95Ms", frameMetric: "ios.capturedFrames", title: "Capture gap p95", unit: "ms" },
-  redroid: { name: "Android redroid", metric: "android.frameP95Ms", frameMetric: "android.frames", title: "Frame time p95", unit: "ms" },
+  android: { name: "Android", metric: "android.frameP95Ms", frameMetric: "android.frames", title: "Frame time p95", unit: "ms" },
 } as const;
 
 type ScreenRow = {
   screen: string;
   iosGapMs: number | null;
   iosFrames: number | null;
-  redroidP95Ms: number | null;
-  redroidJankyPct: number | null;
+  androidP95Ms: number | null;
+  androidJankyPct: number | null;
   tamaguiCommits: number | null;
   orcaCommits: number | null;
   maxCommits: number | null;
@@ -654,8 +654,8 @@ function buildScreenMatrix(frames: Frame[], react: ReactCommit[]): ScreenRow[] {
         screen: name,
         iosGapMs: null,
         iosFrames: null,
-        redroidP95Ms: null,
-        redroidJankyPct: null,
+        androidP95Ms: null,
+        androidJankyPct: null,
         tamaguiCommits: null,
         orcaCommits: null,
         maxCommits: null,
@@ -669,8 +669,8 @@ function buildScreenMatrix(frames: Frame[], react: ReactCommit[]): ScreenRow[] {
     const row = ensure(canonicalScreen(f.journey));
     if (f.lane === "ios-simulator" && f.metric === "ios.captureGapP95Ms" && row.iosGapMs == null) row.iosGapMs = f.value;
     if (f.lane === "ios-simulator" && f.metric === "ios.capturedFrames" && row.iosFrames == null) row.iosFrames = f.value;
-    if (f.lane === "redroid" && f.metric === "android.frameP95Ms" && row.redroidP95Ms == null) row.redroidP95Ms = f.value;
-    if (f.lane === "redroid" && f.metric === "android.jankyPct" && row.redroidJankyPct == null) row.redroidJankyPct = f.value;
+    if (f.lane === "android" && f.metric === "android.frameP95Ms" && row.androidP95Ms == null) row.androidP95Ms = f.value;
+    if (f.lane === "android" && f.metric === "android.jankyPct" && row.androidJankyPct == null) row.androidJankyPct = f.value;
   }
   const sortedReact = [...react].sort((a, b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt));
   for (const r of sortedReact) {
@@ -681,8 +681,8 @@ function buildScreenMatrix(frames: Frame[], react: ReactCommit[]): ScreenRow[] {
     if (r.skin === "orca") row.orcaCommits = Math.max(row.orcaCommits ?? 0, r.commits);
   }
   return [...byScreen.values()].sort((a, b) => {
-    const aHasFrame = a.iosGapMs != null || a.redroidP95Ms != null ? 0 : 1;
-    const bHasFrame = b.iosGapMs != null || b.redroidP95Ms != null ? 0 : 1;
+    const aHasFrame = a.iosGapMs != null || a.androidP95Ms != null ? 0 : 1;
+    const bHasFrame = b.iosGapMs != null || b.androidP95Ms != null ? 0 : 1;
     if (aHasFrame !== bHasFrame) return aHasFrame - bHasFrame;
     return (b.tamaguiCommits ?? 0) - (a.tamaguiCommits ?? 0) || a.screen.localeCompare(b.screen);
   });
@@ -1614,9 +1614,9 @@ function Dashboard() {
     .sort(([a], [b]) => a - b);
 
   const frameMedianMs = median(
-    screenMatrix.map((s) => (lane === "ios-simulator" ? s.iosGapMs : s.redroidP95Ms)).filter((v): v is number => v != null),
+    screenMatrix.map((s) => (lane === "ios-simulator" ? s.iosGapMs : s.androidP95Ms)).filter((v): v is number => v != null),
   );
-  const nativeMeasuredCount = screenMatrix.filter((s) => s.iosGapMs != null || s.redroidP95Ms != null).length;
+  const nativeMeasuredCount = screenMatrix.filter((s) => s.iosGapMs != null || s.androidP95Ms != null).length;
   const reactMeasuredCount = screenMatrix.filter((s) => s.tamaguiCommits != null || s.orcaCommits != null).length;
   const maxReactCommits = Math.max(0, ...screenMatrix.map((s) => Math.max(s.tamaguiCommits ?? 0, s.orcaCommits ?? 0)));
 
@@ -1639,13 +1639,13 @@ function Dashboard() {
   // Screen comparison bar groups
   const frameBarGroups: BarGroup[] = useMemo(
     () => screenMatrix
-      .filter((s) => s.iosGapMs != null || s.redroidP95Ms != null)
+      .filter((s) => s.iosGapMs != null || s.androidP95Ms != null)
       .slice(0, 14)
       .map((s) => ({
         label: journeyLabel(s.screen),
         values: [
           { name: "iOS Gap p95", value: s.iosGapMs, color: "#b4a1ff" },
-          { name: "Redroid p95", value: s.redroidP95Ms, color: "#6ee7c0" },
+          { name: "Android p95", value: s.androidP95Ms, color: "#6ee7c0" },
         ],
       })),
     [screenMatrix],
@@ -1667,7 +1667,7 @@ function Dashboard() {
 
   const filteredMatrix = useMemo(() => {
     if (screenFilter === "all") return screenMatrix;
-    if (screenFilter === "native") return screenMatrix.filter((s) => s.iosGapMs != null || s.redroidP95Ms != null);
+    if (screenFilter === "native") return screenMatrix.filter((s) => s.iosGapMs != null || s.androidP95Ms != null);
     return screenMatrix.filter((s) => s.screen.startsWith(screenFilter));
   }, [screenMatrix, screenFilter]);
 
@@ -1775,7 +1775,7 @@ function Dashboard() {
             <h1>{activeTab === "ci" ? "CI Pipeline & Cache Health" : activeTab === "screens" ? "App Screen Performance" : activeTab === "runs" ? "Run & Job Inspector" : "CI & App Health"}</h1>
             <p>
               {sha ? <>Scoped to commit <code>{sha.slice(0, 7)}</code> · <Link className="run-link" to="/">Show all commits</Link></>
-                : "Workflow timing, cache efficiency, failure diagnostics, and screen benchmarks across iOS Simulator, Redroid, and React."}
+                : "Workflow timing, cache efficiency, failure diagnostics, and screen benchmarks across iOS Simulator, Android, and React."}
             </p>
           </div>
           <Tabs label="Date range" value={period} options={[["7", "7 days"], ["14", "14 days"], ["30", "30 days"]]} onChange={setPeriod} />
@@ -2311,7 +2311,7 @@ function Dashboard() {
               <section className="panel">
                 <div className="panel-heading">
                   <div><h2>Native frame benchmark</h2><p>{journeyLabel(activeJourney)} · {native.name} · {native.title}</p></div>
-                  <Tabs<NativeLane> label="Native platform" value={lane} options={[["ios-simulator", "iOS"], ["redroid", "Redroid"]]} onChange={setLane} />
+                  <Tabs<NativeLane> label="Native platform" value={lane} options={[["ios-simulator", "iOS"], ["android", "Android"]]} onChange={setLane} />
                 </div>
                 <div className="pill-row">
                   {frameJourneys.map((j) => (
@@ -2380,8 +2380,8 @@ function Dashboard() {
                       <th>Screen / Journey</th>
                       <th>iOS Gap p95</th>
                       <th>iOS Frames</th>
-                      <th>Redroid p95</th>
-                      <th>Redroid Janky</th>
+                      <th>Android p95</th>
+                      <th>Android Janky</th>
                       <th>Tamagui Commits</th>
                       <th>Orca Commits</th>
                       <th>Budget</th>
@@ -2404,8 +2404,8 @@ function Dashboard() {
                         </td>
                         <td>{row.iosGapMs != null ? `${row.iosGapMs.toFixed(1)} ms` : "—"}</td>
                         <td>{row.iosFrames != null ? Math.round(row.iosFrames) : "—"}</td>
-                        <td>{row.redroidP95Ms != null ? `${row.redroidP95Ms.toFixed(1)} ms` : "—"}</td>
-                        <td>{row.redroidJankyPct != null ? `${row.redroidJankyPct.toFixed(1)}%` : "—"}</td>
+                        <td>{row.androidP95Ms != null ? `${row.androidP95Ms.toFixed(1)} ms` : "—"}</td>
+                        <td>{row.androidJankyPct != null ? `${row.androidJankyPct.toFixed(1)}%` : "—"}</td>
                         <td>{row.tamaguiCommits ?? "—"}</td>
                         <td>{row.orcaCommits ?? "—"}</td>
                         <td>{row.maxCommits ?? "—"}</td>

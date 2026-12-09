@@ -1723,7 +1723,7 @@ jobs:
           mode: upload
           job: react-performance-${{ matrix.skin }}
 
-  redroid-performance:
+  android-performance:
     needs: [plan, wf-build, eas-update-e2e]
     if: ${{ !cancelled() && needs.eas-update-e2e.result == 'success' && needs.wf-build.result == 'success' }}
     runs-on: ubuntu-24.04
@@ -1745,7 +1745,7 @@ jobs:
           install: 'false'
           keep-android: 'true'
           tailnet: 'false'
-          job: redroid-performance
+          job: android-performance
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: eas-pointer
@@ -1753,31 +1753,31 @@ jobs:
       - name: Boot the benchmark device
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/redroid-performance"
+          mkdir -p "$RUNNER_TEMP/android-performance"
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           export PATH="$sdk/cmdline-tools/latest/bin:$sdk/platform-tools:$sdk/emulator:$PATH"
           echo "$sdk/cmdline-tools/latest/bin:$sdk/platform-tools:$sdk/emulator" >> "$GITHUB_PATH"
           booted=$(date +%s)
-          wf android start-device --expo-go | tee "$RUNNER_TEMP/redroid-performance/device.json"
-          echo "$(( $(date +%s) - booted ))" > "$RUNNER_TEMP/redroid-performance/boot-seconds.txt"
+          wf android start-device --expo-go | tee "$RUNNER_TEMP/android-performance/device.json"
+          echo "$(( $(date +%s) - booted ))" > "$RUNNER_TEMP/android-performance/boot-seconds.txt"
       - name: Measure app screens
         shell: bash
         env:
-          WF_REVIEW_REPORT_DIR: ${{ runner.temp }}/redroid-performance/review
+          WF_REVIEW_REPORT_DIR: ${{ runner.temp }}/android-performance/review
         run: |
           base=$(jq -er '.served.url | sub("^https://"; "exp://") + "/--"' "$RUNNER_TEMP/eas-pointer/latest-$WF_NATIVE_UPDATE_BRANCH.json")
-          wf perf frames --platform android --device "$WF_ANDROID_SERIAL" --url "$base" --journey tamil-review --json | tee "$RUNNER_TEMP/redroid-performance/frames.json"
-          jq -e '.history.rowsAdded >= 0' "$RUNNER_TEMP/redroid-performance/frames.json"
+          wf perf frames --platform android --device "$WF_ANDROID_SERIAL" --url "$base" --journey tamil-review --json | tee "$RUNNER_TEMP/android-performance/frames.json"
+          jq -e '.history.rowsAdded >= 0' "$RUNNER_TEMP/android-performance/frames.json"
           for j in home leetcode-settings leetcode-collection leetcode-editor tamil-library tamil-write coding-agent dashboards settings; do
-            wf perf frames --platform android --device "$WF_ANDROID_SERIAL" --url "$base" --journey "$j" --runs 2 --json > "$RUNNER_TEMP/redroid-performance/frames-$j.json" || true
+            wf perf frames --platform android --device "$WF_ANDROID_SERIAL" --url "$base" --journey "$j" --runs 2 --json > "$RUNNER_TEMP/android-performance/frames-$j.json" || true
           done
       - name: Record what the emulator cost
         if: always()
         shell: bash
         run: |
-          dir="$RUNNER_TEMP/redroid-performance"
+          dir="$RUNNER_TEMP/android-performance"
           pid=$(pgrep -f 'qemu-system' | head -1 || true)
           rss=""; cpu=""
           if [ -n "$pid" ]; then
@@ -1794,15 +1794,15 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: redroid-performance
-          path: ${{ runner.temp }}/redroid-performance
+          name: android-performance
+          path: ${{ runner.temp }}/android-performance
           if-no-files-found: ignore
           retention-days: 10
       - uses: ./.github/actions/hosted-stats
         if: always()
         with:
           mode: upload
-          job: redroid-performance
+          job: android-performance
 
   eas-update-ios:
     needs: [plan, wf-build]
@@ -1871,7 +1871,7 @@ jobs:
   # the pushed commit. A failure to report never turns the run's result into the report's; a cache that degraded, lost or refused a write does.
   report:
     name: report
-    needs: [wf-build, plan, core-tests, clis, deploy-build, integration-tests, cli-e2e-tests, codex-session-proof, eas-update, eas-promote, eas-update-e2e, browser-e2e-tests, android-e2e-tests, eas-update-ios, ios-e2e-tests, native-t3-recordings, redroid-performance, react-performance]
+    needs: [wf-build, plan, core-tests, clis, deploy-build, integration-tests, cli-e2e-tests, codex-session-proof, eas-update, eas-promote, eas-update-e2e, browser-e2e-tests, android-e2e-tests, eas-update-ios, ios-e2e-tests, native-t3-recordings, android-performance, react-performance]
     if: ${{ always() }}
     runs-on: ${{ fromJSON(inputs.runner) }}
     timeout-minutes: 15
