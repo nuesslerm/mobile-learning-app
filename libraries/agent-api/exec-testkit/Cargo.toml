@@ -1,6 +1,6 @@
 [package]
 name = "exec-testkit"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 # What a published crate holds: the fakes read the cassettes and transcripts beside their source.
 include = ["src/**", "cassettes/**", "transcripts/**", "Cargo.toml"]
