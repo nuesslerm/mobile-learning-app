@@ -78,17 +78,21 @@ describe('Perf metric rail (fixture gateway, no network)', () => {
     expect(text('PerfRail')).not.toMatch(/regressed|improved|good|poor/i);
   });
 
-  it('given the frame chart, when p50 is picked, then the line follows the p50 series and the thresholds stay drawn as labelled rules', async () => {
+  it('given the frame chart, when p50 is picked, then the line and the header value follow the p50 series, the p95 tile change leaves the header and the thresholds stay drawn as labelled rules', async () => {
     await open(docOf(journey('steady', 120, STEADY, 5)));
     await waitFor(() => expect(screen.getByTestId('PerfChart-Plot-Summary')).toBeTruthy());
     expect(text('PerfChart-Plot-Summary')).toContain('latest 30.0 ms');
     expect(text('PerfChart-Plot-Threshold-0')).toBe('1 frame at 60 Hz · 16.7 ms');
     expect(text('PerfChart-Plot-Threshold-1')).toBe('2 frames · 33.3 ms');
     expect(screen.getByTestId('PerfChart-Plot').querySelector('polyline')).toBeTruthy();
+    expect(text('PerfChart-Plot-Value')).toBe('30.1 ms');
+    expect(screen.getByTestId('PerfChart-Plot-Delta')).toBeTruthy();
 
     await userEvent.click(screen.getByTestId('PerfChart-Percentile-p50'));
 
     await waitFor(() => expect(text('PerfChart-Plot-Summary')).toContain('latest 15.0 ms'));
+    expect(text('PerfChart-Plot-Value')).toBe('15.1 ms');
+    expect(screen.queryByTestId('PerfChart-Plot-Delta')).toBeNull();
     expect(screen.queryByTestId('PerfChart-Percentile-p99')).toBeNull();
   });
 

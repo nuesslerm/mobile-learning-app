@@ -5,7 +5,7 @@ import { Badge, Card, CardContent, Chip, LineChart, ScreenScroll, SegmentedContr
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { formatNumber } from '../../domain/figures';
+import { formatNumber, mean } from '../../domain/figures';
 import {
   chartOf,
   DEFAULT_PERCENTILE,
@@ -96,6 +96,9 @@ export function PerfTab({ window: pick, onWindow, breakpoint }: { window: Window
         const tiles = railTiles(reports, window);
         const tile = tiles.find((t) => t.id === metric.id);
         const value = (v: number) => `${formatNumber(v, metric.digits)} ${metric.unit}`;
+        const plotted = mean(chart.points.map((p) => p.v));
+        // The tile's change belongs to its own series: the ranked journeys at the default percentile.
+        const ownSeries = tile && picked === null && pct === DEFAULT_PERCENTILE;
         const first = chart.points[0];
         const last = chart.points[chart.points.length - 1];
         const rail = (
@@ -130,8 +133,8 @@ export function PerfTab({ window: pick, onWindow, breakpoint }: { window: Window
                   data={chart.points.map((p) => ({ value: p.v, label: `${formatStamp(p.t)} UTC` }))}
                   header={{
                     title: `${metric.label}${percentiles.length > 1 ? ` ${pct}` : ''}`,
-                    value: tile?.value == null ? '-' : value(tile.value),
-                    delta: tile ? { label: deltaLabel(tile), emphasis: tile.state === 'moved' } : undefined,
+                    value: plotted === null ? '-' : value(plotted),
+                    delta: ownSeries ? { label: deltaLabel(tile), emphasis: tile.state === 'moved' } : undefined,
                     caption: `Mean of ${chart.points.length} runs in the window`,
                   }}
                   formatValue={value}
