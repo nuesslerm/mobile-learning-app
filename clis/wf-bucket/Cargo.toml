@@ -32,8 +32,8 @@ hex = "0.4"
 flate2 = "1"
 tiny_http = "0.12"
 sqlx = { workspace = true }
-ci-store = { path = "../ci-store" }
-perf-store = { path = "../perf-store" }
+ci-store = { version = "0.1", registry = "mla" }
+perf-store = { version = "0.1", registry = "mla" }
 tokio = { version = "1", features = ["rt"] }
 chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
 getrandom = "0.4"

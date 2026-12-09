@@ -4,9 +4,7 @@ severity: error
 message: An application module may not use the infrastructure or api layer; reach it through a port defined in application.
 files:
   # BEGIN generated:ast-grep-files
-  - "**/clis/ci-store/src/application/**/*.rs"
   - "**/clis/mimic/proxy-core/src/application/**/*.rs"
-  - "**/clis/perf-store/src/application/**/*.rs"
   - "**/clis/t3-serve/core/src/application/**/*.rs"
   - "**/dbs/ci-store/src/application/**/*.rs"
   - "**/dbs/perf-store/src/application/**/*.rs"

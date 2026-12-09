@@ -4,9 +4,7 @@ severity: error
 message: An application module names no database, HTTP or file-system crate (std fs, net, process, env, tokio fs, net, process, signal, io, sea_orm, sqlx, reqwest, axum); reach them through a port.
 files:
   # BEGIN generated:ast-grep-files
-  - "**/clis/ci-store/src/application/**/*.rs"
   - "**/clis/mimic/proxy-core/src/application/**/*.rs"
-  - "**/clis/perf-store/src/application/**/*.rs"
   - "**/clis/t3-serve/core/src/application/**/*.rs"
   - "**/dbs/ci-store/src/application/**/*.rs"
   - "**/dbs/perf-store/src/application/**/*.rs"

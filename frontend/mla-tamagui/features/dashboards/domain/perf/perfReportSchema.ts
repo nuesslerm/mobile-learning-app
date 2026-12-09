@@ -1,4 +1,4 @@
-// Zod mirror of the ts-rs types in clis/perf-store/bindings. ts-rs types i64 as bigint,
+// Zod mirror of the ts-rs types in dbs/perf-store/bindings. ts-rs types i64 as bigint,
 // but the JSON `wf perf report --json` prints carries plain numbers.
 
 import { z } from 'zod';

@@ -3898,7 +3898,7 @@ wf perf report [--run <ci-run-id> | --journey <name> --platform <ios|android|rea
 
 `--out <path>` also writes the JSON document to that file (parent directories are created, the file is replaced atomically), whatever the print mode is. The CI Pages job writes `perf/report.json` this way for the perf dashboard.
 
-`--json` prints one document: `schema` (1), `generatedAt` (epoch seconds), `source` (the database path), `summary` (`regressed`, `improved`, `same`) and `reports`, one per journey and platform with `run`, `frames` (with its `metrics` series), `profile` (screen and interaction summaries), `resources`, `spans` (flattened depth first, each with a `depth`), `baseline`, `regressions` (`metric`, `baseline`, `value`, `delta_pct`, `verdict`) and `trend` (metric to its newest `--trend` points `run_id`, `sha`, `recorded_at`, `value`, oldest first). The types are in `clis/perf-store/bindings/`.
+`--json` prints one document: `schema` (1), `generatedAt` (epoch seconds), `source` (the database path), `summary` (`regressed`, `improved`, `same`) and `reports`, one per journey and platform with `run`, `frames` (with its `metrics` series), `profile` (screen and interaction summaries), `resources`, `spans` (flattened depth first, each with a `depth`), `baseline`, `regressions` (`metric`, `baseline`, `value`, `delta_pct`, `verdict`) and `trend` (metric to its newest `--trend` points `run_id`, `sha`, `recorded_at`, `value`, oldest first). The types are in `dbs/perf-store/bindings/`.
 
 ### `wf test run --performance --serve`
 

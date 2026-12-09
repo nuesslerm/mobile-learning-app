@@ -226,12 +226,6 @@ ls:
   clis/cdp/src/*:
     .dir: snake_case
     .rs: snake_case
-  clis/ci-store/src:
-    .dir: regex:(src|domain|application|infrastructure|testing|bin)
-    .rs: regex:(lib|testing)
-  clis/ci-store/src/*:
-    .dir: snake_case
-    .rs: snake_case
   clis/http/src:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)
@@ -275,12 +269,6 @@ ls:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)
   clis/orca-serve/core/src/*:
-    .dir: snake_case
-    .rs: snake_case
-  clis/perf-store/src:
-    .dir: regex:(src|domain|application|infrastructure|testing|bin)
-    .rs: regex:(lib|testing)
-  clis/perf-store/src/*:
     .dir: snake_case
     .rs: snake_case
   clis/t3-serve/contracts/src:

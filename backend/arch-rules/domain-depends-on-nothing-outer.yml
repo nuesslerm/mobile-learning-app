@@ -7,7 +7,6 @@ files:
   # BEGIN generated:ast-grep-files
   - "**/clis/agent-config-sync/src/domain/**/*.rs"
   - "**/clis/blob-cache/src/domain/**/*.rs"
-  - "**/clis/ci-store/src/domain/**/*.rs"
   - "**/clis/conductor-serve/src/domain/**/*.rs"
   - "**/clis/deploy/src/domain/**/*.rs"
   - "**/clis/device-api/src/domain/**/*.rs"
@@ -31,7 +30,6 @@ files:
   - "**/clis/orca-serve/map-settings/src/domain/**/*.rs"
   - "**/clis/orca-serve/map-terminal/src/domain/**/*.rs"
   - "**/clis/orca-serve/map-workspace/src/domain/**/*.rs"
-  - "**/clis/perf-store/src/domain/**/*.rs"
   - "**/clis/pipeline-architecture/src/domain/**/*.rs"
   - "**/clis/pipeline-reporting/src/domain/**/*.rs"
   - "**/clis/pipeline/src/domain/**/*.rs"
