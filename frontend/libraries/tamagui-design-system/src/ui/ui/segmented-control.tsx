@@ -43,6 +43,8 @@ export function thumbGeometry(index: number, count: number, trackWidth: number, 
   return { width, offset: Math.max(0, index) * (width + SEGMENT_GAP) };
 }
 
+type Segment = { x: number; width: number };
+
 const COMPACT_HEIGHT = 28;
 const COMPACT_PADDING = 2;
 
@@ -52,10 +54,10 @@ function raisedThumb(dark: boolean): ViewStyle {
     : { backgroundColor: '#FFFFFF', borderRadius: 7, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 2 };
 }
 
-function Thumb({ index, count, trackWidth, padding, tone, thumbStyle }: { index: number; count: number; trackWidth: number; padding: number; thumbStyle?: ViewStyle; tone: 'accent' | 'neutral' }) {
+function Thumb({ index, count, trackWidth, padding, tone, thumbStyle, measured }: { index: number; count: number; trackWidth: number; padding: number; thumbStyle?: ViewStyle; tone: 'accent' | 'neutral'; measured?: Segment }) {
   const theme = useTheme();
   const reduced = useReducedMotion();
-  const { width, offset } = thumbGeometry(index, count, trackWidth, padding);
+  const { width, offset } = measured ? { width: measured.width, offset: measured.x - padding } : thumbGeometry(index, count, trackWidth, padding);
   const style = useAnimatedStyle(() => ({
     transform: [{ translateX: reduced ? offset : withTiming(offset, { duration: THUMB_MS }) }],
   }), [offset, reduced]);
@@ -84,6 +86,7 @@ export function SegmentedControl({ options, value, onChange, pressLog, variant =
   const track: ViewStyle | undefined = small ? { height: COMPACT_HEIGHT, borderRadius: 9, backgroundColor: dark ? 'rgba(118,118,128,0.24)' : 'rgba(118,118,128,0.12)', ...trackStyle } : trackStyle;
   const raised: ViewStyle | undefined = small ? { ...raisedThumb(dark), ...thumbStyle } : thumbStyle;
   const [trackWidth, setTrackWidth] = useState(0);
+  const [segments, setSegments] = useState<Record<string, Segment>>({});
   const selectedIndex = options.findIndex((option) => option.value === value);
   return (
     <XStack
@@ -95,7 +98,7 @@ export function SegmentedControl({ options, value, onChange, pressLog, variant =
       gap="1"
       {...(thumb ? { role: 'tablist' as const, onLayout: (event: LayoutChangeEvent) => setTrackWidth(event.nativeEvent.layout.width) } : {})}
     >
-      {thumb ? <Thumb index={selectedIndex} count={options.length} trackWidth={trackWidth} padding={padding} tone={tone} thumbStyle={raised} /> : null}
+      {thumb ? <Thumb index={selectedIndex} count={options.length} trackWidth={trackWidth} padding={padding} tone={tone} thumbStyle={raised} measured={small ? segments[value] : undefined} /> : null}
       {options.map((option) => {
         const selected = option.value === value;
         const handlePress = (_event: GestureResponderEvent) => {
@@ -108,11 +111,15 @@ export function SegmentedControl({ options, value, onChange, pressLog, variant =
           }
           onChange(option.value);
         };
+        // Sized by its label: basis 0 in a track that hugs its content gives every label zero width on native.
+        const sizing = small
+          ? { flexGrow: 1, onLayout: (event: LayoutChangeEvent) => { const { x, width } = event.nativeEvent.layout; setSegments((all) => ({ ...all, [option.value]: { x, width } })); } }
+          : { flex: 1 };
         return (
           <XStack
             key={option.value}
             testID={testID ? `${testID}-${option.value}` : undefined}
-            flex={1}
+            {...sizing}
             items="center"
             justify="center"
             px="3"
