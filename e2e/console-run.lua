@@ -15,7 +15,7 @@ features: leetcode
 -- wf test run --platform browser console-run   (wf browser test e2e/console-run.lua --env base=http://127.0.0.1:8800/mla-tamagui)
 -- wf android test e2e/console-run.lua --env base=exp://u.expo.dev/<projectId>/group/<group>/--
 local android = device.platform == "android"
-local focus_editor = dofile("e2e/support/focus-editor.lua")
+local focus_editor_with = dofile("e2e/support/focus-editor.lua")
 local base = env.base or (not android and "http://127.0.0.1:8800/mla-tamagui" or nil)
 assert_true(base, "pass --env base=<update link>; wf test run does")
 device:add_network_stub("POST", "*/api/leetcode/run", { body_file = "e2e/stubs/leetcode-run-two-sum.json", headers = { ["content-type"] = "application/json" } })
@@ -81,6 +81,12 @@ local function open(path, id, secs)
   end
   device:assert_visible({id=id}, {timeout=5000, label='route ready'})
 end
+
+local function tap_outside_editor()
+  local row = bounds('ProblemEditorDiffRow')
+  if row then device:tap_on({point=('%d,%d'):format((row.left + row.right) // 2, (row.top + row.bottom) // 2)}) end
+end
+local function focus_editor(dev, selector) return focus_editor_with(dev, selector, {blur=tap_outside_editor}) end
 
 local function lower_keyboard()
   if android then
